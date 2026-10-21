@@ -379,7 +379,8 @@ struct Shown : talcite::ui::Root {
 // --- Recognition ---------------------------------------------------------------------------------
 
 // A loose episode in the root carries the series from the name before the code (with the year when
-// the name has one), and a title taken from a messy name loses the release tail. A tidy name stays
+// the name has one), and a title taken from a messy name loses the release tail, also with dashes
+// for spaces. A tidy name stays
 // as it is: "Into the Web" is a title. A code alone, with no name before it, gives no series and
 // stays a film; so does S1m0ne.
 TRIAL("Series: a loose episode carries the series from the name before the code, and the title loses the release tail") {
@@ -413,6 +414,13 @@ TRIAL("Series: a loose episode carries the series from the name before the code,
     same(dashed.number, std::optional<int>{5});
     ought(!dashed.through.has_value());
     same(guess(put(root, "show.s01e09.the_end.mkv"), on).title, std::string{"the end"});
+
+    const Identity joined = guess(put(root, "Breaking-Bad-S01E02-Cats-in-the-Bag-720p-HDTV-x264-GRP.mkv"), on);
+
+    same(joined.kind, Kind::episode);
+    same(joined.title, std::string{"Cats in the Bag"});
+    same(joined.number, std::optional<int>{2});
+    same(joined.parent->parent->title, std::string{"Breaking Bad"});
 
     const Identity bare = guess(put(root, "S01E01.mkv"), on);
 

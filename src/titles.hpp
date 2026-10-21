@@ -29,6 +29,8 @@ struct Tag {
 
 [[nodiscard]] std::optional<Tag> tag_of(std::string_view token);
 
+[[nodiscard]] bool contentless(std::string_view name);
+
 [[nodiscard]] std::string untailed(std::string_view given);
 
 [[nodiscard]] std::string unbracketed(std::string_view given);

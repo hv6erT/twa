@@ -383,6 +383,19 @@ bool dotted(std::string_view name) {
     return true;
 }
 
+// Whether the dashes of a name are its spaces: a name without spaces or underscores whose words
+// are joined by dashes, at least two of them and more than its dots
+// ("The-Dark-Knight-2008-1080p-BluRay-x264"). A name with dots for spaces keeps its dashes in
+// tags and groups ("The.Dark.Knight.2008.WEB-DL-GRP"), and a single dash is a word's own
+// ("Spider-Man.2002").
+bool dashed(std::string_view name) {
+    if (std::any_of(name.begin(), name.end(), [](char sign) { return blank(sign) || sign == '_'; })) return false;
+
+    const auto dashes = std::count(name.begin(), name.end(), '-');
+
+    return dashes >= 2 && dashes > std::count(name.begin(), name.end(), '.');
+}
+
 // --- The tokens -----------------------------------------------------------------------------
 
 // What a token of a name is: a word of a title, a dash between words, a year, or a tag.
@@ -507,6 +520,47 @@ std::vector<std::string> pieces_of(std::string_view word) {
     return made;
 }
 
+// The pieces of a word whose dashes are spaces (`dashed`): split at the dashes, and joined again
+// where a dash belongs to a tag (WEB-DL, DTS-HD), to a date (1999-03-31) or to a range of years
+// (1989-2013, the first not later than the second). A real hyphen of a title is lost with them:
+// "Spider-Man-2002" is Spider Man, which the sources find as well.
+std::vector<std::string> dash_pieces(std::string_view word) {
+    const std::vector<std::string> parts = split(word, '-');
+
+    std::vector<std::string> made;
+
+    for (std::size_t at = 0; at < parts.size();) {
+        if (at + 2 < parts.size()) {
+            const std::string date = parts[at] + "-" + parts[at + 1] + "-" + parts[at + 2];
+
+            if (dated(date)) {
+                made.push_back(date);
+                at += 3;
+
+                continue;
+            }
+        }
+
+        if (at + 1 < parts.size()) {
+            const std::string joined = parts[at] + "-" + parts[at + 1];
+            const bool range = yearlike(parts[at]) && yearlike(parts[at + 1]) && number(parts[at]) <= number(parts[at + 1]);
+
+            if (range || (tag_of(joined) && !(tag_of(parts[at]) && tag_of(parts[at + 1])))) {
+                made.push_back(joined);
+                at += 2;
+
+                continue;
+            }
+        }
+
+        if (!parts[at].empty()) made.push_back(parts[at]);
+
+        ++at;
+    }
+
+    return made;
+}
+
 // The pieces of a word with dots in a name with spaces: the word whole ("Mr.", "E.T.", "5.1"),
 // unless every piece of it is a tag or a year, which a dot only joins ("1080p.BluRay",
 // "1999.1080p").
@@ -524,13 +578,15 @@ std::vector<std::string> kept_whole(std::string word) {
 }
 
 // The tokens of a release name, in order, after its shell (`opened`, `unsited`). Underscores are
-// spaces, and dots too when they separate (`dotted`). A pair of parentheses makes a group, which
+// spaces, and dots too when they separate (`dotted`), or dashes in a name joined by them
+// (`dashed`). A pair of parentheses makes a group, which
 // its tokens remember: a group starting with a year or a tag is a part of the tail ("(1080p
 // BluRay x265 Tigole)"), and a year starting it is enclosed. Two words of an edition become weak
 // tags ("Directors Cut"), except at the start, where the title is.
 std::vector<Token> tokenized(std::string_view name) {
     const std::string bare = unsited(opened(name, Kept::enclosed));
     const bool separating = dotted(bare);
+    const bool dashing = dashed(bare);
 
     std::vector<Token> made;
     std::string word;
@@ -540,7 +596,8 @@ std::vector<Token> tokenized(std::string_view name) {
     const auto flush = [&] {
         if (word.empty()) return;
 
-        for (std::string& one : separating ? pieces_of(word) : kept_whole(word)) made.push_back(token_of(std::move(one), group));
+        for (std::string& one : dashing ? dash_pieces(word) : separating ? pieces_of(word) : kept_whole(word))
+            made.push_back(token_of(std::move(one), group));
 
         word.clear();
     };
@@ -819,6 +876,41 @@ void added(std::vector<Named>& readings, std::string_view title, const Years& ye
     }
 }
 
+// --- Names without content -----------------------------------------------------------------
+
+// Whether the name is one a ripping tool makes up when the disc gave it none: MakeMKV's "title_t00"
+// (and the older "title00"), a Blu-ray playlist's "B1_t00", a DVD's title set "VTS_01_1", a
+// stream's number "00001". A number that may be a year is a title ("1984").
+bool ripped(std::string_view name) {
+    const std::string low = lowered(std::string{name});
+    std::string_view rest = low;
+
+    if (digits(rest, 1, rest.size()) && !yearlike(rest)) return true;
+
+    if (rest.starts_with("title")) {
+        rest.remove_prefix(5);
+
+        if (rest.starts_with('_')) rest.remove_prefix(1);
+
+        if (rest.starts_with('t')) rest.remove_prefix(1);
+
+        return digits(rest, 2, 3);
+    }
+
+    if (rest.starts_with("vts_")) {
+        rest.remove_prefix(4);
+
+        const std::size_t cut = rest.find('_');
+
+        return cut != std::string_view::npos && digits(rest.substr(0, cut), 2, 2) && digits(rest.substr(cut + 1), 1, 2);
+    }
+
+    const std::size_t cut = rest.find("_t");
+
+    return cut != std::string_view::npos && cut >= 2 && std::isalpha(static_cast<unsigned char>(rest.front())) != 0 &&
+           digits(rest.substr(1, cut - 1), 1, 2) && digits(rest.substr(cut + 2), 2, 3);
+}
+
 // The text without the leading blanks, dashes, dots and underscores that separate it from what
 // came before.
 std::string after(std::string_view given) {
@@ -906,6 +998,22 @@ Named reading(std::string_view name) {
     std::vector<Named> all = readings(name);
 
     return all.empty() ? Named{} : std::move(all.front());
+}
+
+// Whether a name carries no title of a work: a ripping tool's name (`ripped`), or tokens that are
+// all strong tags, dashes and numbers that are no year ("1080p", "[GRP] 1080p x264", "01"). A
+// weak tag may be a title ("Web"), and a year as well ("1984"). For such a name the title comes
+// from the video's own tags, when it has any.
+bool contentless(std::string_view name) {
+    const std::string bare = trimmed(name);
+
+    if (ripped(bare)) return true;
+
+    const std::vector<Token> tokens = tokenized(bare);
+
+    return std::all_of(tokens.begin(), tokens.end(), [](const Token& one) {
+        return strong(one) || one.sense == Sense::dash || (one.sense == Sense::word && digits(one.text, 1, one.text.size()));
+    });
 }
 
 // The episode title from what follows the code. A scene-style name (no spaces, with dots or

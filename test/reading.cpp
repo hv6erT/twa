@@ -230,3 +230,33 @@ TRIAL("Titles: a description in parentheses after the title") {
     ought(offered("Zadzwo\xC5\x84 do Saula (Better Call Saul, 2015, serial)", "Better Call Saul|2015"));
     same(read("Dark (2017-2020)"), std::string{"Dark|2017"});
 }
+
+// A name whose words are joined by dashes reads like one with dots for spaces: the dashes of tags,
+// dates and ranges of years stay, a real hyphen of the title goes, and a name with dots for spaces
+// or a single dash keeps its dashes; an episode title after the code loses its tail the same way.
+TRIAL("Titles: dashes for spaces") {
+    same(likeliest("The-Dark-Knight-2008-1080p-BluRay-x264"), std::string{"The Dark Knight|2008"});
+    same(likeliest("the-dark-knight-2008"), std::string{"the dark knight|2008"});
+    same(likeliest("Mission-Impossible-Fallout-2018-2160p-WEB-DL-DDP5.1-HDR-HEVC-GRP"), std::string{"Mission Impossible Fallout|2018"});
+    same(likeliest("Pulp-Fiction-1080p-WEB-DL-GRP"), std::string{"Pulp Fiction|"});
+    same(likeliest("Blade-Runner-2049-2017-1080p"), std::string{"Blade Runner 2049|2017"});
+    same(likeliest("Ojciec-chrzestny-1972-PL-1080p"), std::string{"Ojciec chrzestny|1972"});
+    same(likeliest("Spider-Man-2002"), std::string{"Spider Man|2002"});
+    same(likeliest("Poirot-1989-2013"), std::string{"Poirot|1989"});
+    same(likeliest("Koncert-1999-03-31-1080p"), std::string{"Koncert|1999"});
+    same(likeliest("The.Dark.Knight.2008.1080p.WEB-DL-GRP"), std::string{"The Dark Knight|2008"});
+    same(likeliest("Spider-Man.2002.1080p"), std::string{"Spider-Man|2002"});
+    same(likeliest("X-Men (2000)"), std::string{"X-Men|2000"});
+    same(untailed("-Pilot-720p-HDTV-x264-GRP"), std::string{"Pilot"});
+}
+
+// A name carries no title when a ripping tool made it up, or when it holds only strong tags,
+// dashes and numbers; a year, a weak tag and any word are content.
+TRIAL("Titles: a name without content") {
+    for (const char* one : {"title_t00", "Title_T03", "title00", "B1_t00", "a12_t001", "VTS_01_1", "00001", "1080p", "[GRP] 1080p x264",
+                            "01 - 1080p", "", "[GRP]"})
+        ought(contentless(one));
+
+    for (const char* one : {"1984", "Web", "Heat", "title", "title_t0", "B_t00", "VTS_1_1", "Heat_t00", "T2", "2001 1080p"})
+        ought(!contentless(one));
+}

@@ -262,3 +262,32 @@ TRIAL("Tags: the container's own scheme wins over a foreign one") {
     same(own.title, std::string{"Z APE"});
     ought(own.artists == std::vector<std::string>{"Wykonawca z APE"});
 }
+
+// The title of a Matroska file is the field TITLE of its own scheme, which goes first in Matroska
+// and WebM; in other containers it ranks after their own schemes.
+TRIAL("Tags: the title of a Matroska file") {
+    Description mkv = described({
+        said(Scheme::id3v2, "TIT2", "Z ID3"),
+        said(Scheme::matroska, "TITLE", "Heat"),
+    });
+
+    mkv.type = "video/x-matroska";
+
+    same(tags_of(mkv).title, std::string{"Heat"});
+
+    Description webm = mkv;
+
+    webm.type = "video/webm";
+
+    same(tags_of(webm).title, std::string{"Heat"});
+
+    Description mp4 = described({
+        said(Scheme::matroska, "TITLE", "Heat"),
+        said(Scheme::itunes, "\xC2\xA9nam", "Z MP4"),
+    });
+
+    mp4.type = "video/mp4";
+
+    same(tags_of(mp4).title, std::string{"Z MP4"});
+    same(tags_of(described({said(Scheme::matroska, "TITLE", "Heat")})).title, std::string{"Heat"});
+}

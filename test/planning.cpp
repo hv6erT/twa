@@ -25,6 +25,7 @@
 #include "assent.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
+#include "tagger.hpp"
 #include "unwanted.hpp"
 
 // Recognition with certainty, and the plan for tidying up films. The plan runs on the pool and does
@@ -192,6 +193,78 @@ TRIAL("Recognition: a proper name is certain, a messy one with a year fair, a ba
     same(bare.certainty, Certainty::low);
     same(bare.identity.title, std::string{"rocky"});
     ought(!bare.identity.years.from.has_value());
+}
+
+// A name a ripping tool made up, or one of tags and numbers only, carries no title: the film is
+// read from the title in its video's tags, which are then its evidence, judged like a name. A film
+// folder of such a name is read from its content's tags, and a file inside speaks by the folder; a
+// film in a bag by its own tags. A name with a title keeps it whatever the tags say, and a title in
+// the tags that carries none either leaves the name as it is.
+TRIAL("Recognition: a name without content is read from the title in the video's tags") {
+    const stdfs::path root = nooked("twa-rozpoznanie-tagi");
+    const Library on = film(root);
+    const twa::codecs::Readers readers = faked(coded());
+
+    const auto read = [&](const stdfs::path& path) {
+        const std::optional<Recognition> made = recognition(path, on, readers);
+
+        ought(made.has_value());
+
+        return made.value_or(Recognition{});
+    };
+
+    const auto titled = [](const std::string& title) { return "type|x|video/x-matroska\nmatroska|TITLE|" + title + "\n"; };
+
+    const Recognition ripped = read(put(root, "title_t00.mkv", titled("Heat (1995)")));
+
+    same(ripped.identity.title, std::string{"Heat"});
+    same(ripped.identity.years.from, std::optional<int>{1995});
+    same(ripped.certainty, Certainty::high);
+    ought(ripped.evidence == std::vector<Evidence>{Evidence::tags});
+
+    const Recognition tagged = read(put(root, "1080p x264.mkv", titled("Gor\xC4\x85""czka")));
+
+    same(tagged.identity.title, std::string{"Gor\xC4\x85""czka"});
+    same(tagged.certainty, Certainty::low);
+    ought(tagged.evidence == std::vector<Evidence>{Evidence::tags});
+
+    put(root, "B1_t00/B1_t00.mkv", titled("The.Dark.Knight.2008.1080p"));
+
+    const Recognition disc = read(root / "B1_t00");
+
+    same(disc.identity.title, std::string{"The Dark Knight"});
+    same(disc.identity.years.from, std::optional<int>{2008});
+    same(disc.certainty, Certainty::fair);
+    ought(disc.evidence == std::vector<Evidence>{Evidence::tags});
+
+    const Recognition inside = read(root / "B1_t00" / "B1_t00.mkv");
+
+    same(inside.identity.title, std::string{"The Dark Knight"});
+    ought(inside.evidence == std::vector<Evidence>{Evidence::tags});
+
+    put(root, "Worek/Aliens.1986.mkv");
+    put(root, "Worek/Heat.1995.mkv");
+
+    const Recognition bagged = read(put(root, "Worek/00001.mkv", titled("Ronin (1998)")));
+
+    same(bagged.identity.title, std::string{"Ronin"});
+    same(bagged.identity.years.from, std::optional<int>{1998});
+    ought(bagged.evidence == std::vector<Evidence>{Evidence::tags});
+
+    const Recognition named = read(put(root, "Alien.1979.mkv", titled("Something Else (2001)")));
+
+    same(named.identity.title, std::string{"Alien"});
+    ought(named.evidence == std::vector<Evidence>{Evidence::name});
+
+    const Recognition empty = read(put(root, "VTS_01_1.mkv", titled("title_t01")));
+
+    same(empty.identity.title, std::string{"VTS 01 1"});
+    ought(empty.evidence == std::vector<Evidence>{Evidence::name});
+
+    const Recognition bare = read(put(root, "00002.mkv"));
+
+    same(bare.identity.title, std::string{"00002"});
+    ought(bare.evidence == std::vector<Evidence>{Evidence::name});
 }
 
 // The year is the last four-digit word before the release tail, but not the first word, since a

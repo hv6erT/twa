@@ -9,10 +9,11 @@
 #include <variant>
 #include <vector>
 
-// The meaning of music tags. talcite hands over fields in the spelling of their format (TPE2,
-// ALBUMARTIST, aART) and translates nothing; this is where a field gets its meaning. The function is
-// pure: it takes the description from the metadata seam and does not touch the disk, so it can be
-// tested without audio files.
+// The meaning of music tags, and of a video's title. talcite hands over fields in the spelling of
+// their format (TPE2, ALBUMARTIST, aART) and translates nothing; this is where a field gets its
+// meaning. The title of a Matroska file (its TITLE) names the film when the file's name does not.
+// The function is pure: it takes the description from the metadata seam and does not touch the
+// disk, so it can be tested without audio files.
 //
 // One table, where order is precedence. A row is (meaning, scheme, key); for each meaning the first
 // row present in the file wins and gives all its values. Schemes are not mixed, because three tags
@@ -78,6 +79,7 @@ constexpr auto rows = std::to_array<Row>({
     {Want::title, Scheme::itunes, "©nam"},
     {Want::title, Scheme::ape, "TITLE"},
     {Want::title, Scheme::id3v1, "title"},
+    {Want::title, Scheme::matroska, "TITLE"},
 
     // A separate list of artists (Picard: ARTISTS); when present, it says more than one string "A
     // feat. B".
@@ -214,21 +216,26 @@ constexpr auto genres = std::to_array<std::string_view>({
 });
 
 // The schemes of one file, in order of precedence.
-using Order = std::array<Scheme, 5>;
+using Order = std::array<Scheme, 6>;
 
 // The container's own scheme comes first. ID3v2 in front of a FLAC stream is a foreign tag (left by
 // a program that did not know FLAC), while Vorbis comments are its own; in WavPack the own one is
-// APE, in MP4 iTunes. MP3 and unknown types keep the order of the table. ID3v1 always comes last.
+// APE, in MP4 iTunes, in Matroska and WebM the title of the file. MP3 and unknown types keep the
+// order of the table. ID3v1 always comes last.
 [[nodiscard]] Order order_of(std::string_view type) {
-    if (type == "audio/flac" || type == "audio/ogg") return {Scheme::vorbis, Scheme::id3v2, Scheme::ape, Scheme::itunes, Scheme::id3v1};
+    if (type == "audio/flac" || type == "audio/ogg")
+        return {Scheme::vorbis, Scheme::id3v2, Scheme::ape, Scheme::itunes, Scheme::matroska, Scheme::id3v1};
 
     if (type == "audio/mp4" || type == "video/mp4" || type == "video/quicktime")
-        return {Scheme::itunes, Scheme::id3v2, Scheme::vorbis, Scheme::ape, Scheme::id3v1};
+        return {Scheme::itunes, Scheme::id3v2, Scheme::vorbis, Scheme::ape, Scheme::matroska, Scheme::id3v1};
 
     if (type == "audio/x-wavpack" || type == "audio/x-ape" || type == "audio/x-musepack")
-        return {Scheme::ape, Scheme::id3v2, Scheme::vorbis, Scheme::itunes, Scheme::id3v1};
+        return {Scheme::ape, Scheme::id3v2, Scheme::vorbis, Scheme::itunes, Scheme::matroska, Scheme::id3v1};
 
-    return {Scheme::id3v2, Scheme::ape, Scheme::vorbis, Scheme::itunes, Scheme::id3v1};
+    if (type == "video/x-matroska" || type == "audio/x-matroska" || type == "video/webm" || type == "audio/webm")
+        return {Scheme::matroska, Scheme::id3v2, Scheme::vorbis, Scheme::ape, Scheme::itunes, Scheme::id3v1};
+
+    return {Scheme::id3v2, Scheme::ape, Scheme::vorbis, Scheme::itunes, Scheme::matroska, Scheme::id3v1};
 }
 
 // The rows of one meaning in order of precedence for this file: schemes by the container, and

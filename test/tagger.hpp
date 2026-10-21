@@ -12,7 +12,8 @@
 #include "talcite/meta.hpp"
 #include "twa/codecs.hpp"
 
-// A fake tag provider for the music trials: a trial file consists of lines "scheme|key|value",
+// A fake tag provider for the music trials and the titles of videos: a trial file consists of lines
+// "scheme|key|value",
 // and the provider reads them through the same `Reader` through which the real one reads MP3, so
 // the scan and the plan take the real path through the disk and the seam, without audio files.
 class Faked final : public talcite::MetaProvider {
@@ -50,7 +51,10 @@ public:
 
             using talcite::meta::Scheme;
 
-            const Scheme chosen = scheme == "vorbis" ? Scheme::vorbis : scheme == "itunes" ? Scheme::itunes : Scheme::id3v2;
+            const Scheme chosen = scheme == "vorbis"     ? Scheme::vorbis
+                                  : scheme == "itunes"   ? Scheme::itunes
+                                  : scheme == "matroska" ? Scheme::matroska
+                                                         : Scheme::id3v2;
 
             into.fields.push_back({chosen, line.substr(one + 1, two - one - 1), line.substr(two + 1)});
         }

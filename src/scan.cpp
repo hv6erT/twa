@@ -140,6 +140,34 @@ bool holds(const Visited& folder, Media wanted) {
     return false;
 }
 
+// The content of a film in a directory, chosen the way media servers choose it: first the file
+// named like the directory, then the first one that is not an extra, in UTF-8 byte order rather
+// than by path's operator<, which compares differently on Windows. Only extras means a film without
+// a video. Taking simply the smallest path would be wrong: "Heat (1995)-trailer.mkv" sorts before
+// "Heat (1995).mkv" because "-" comes before ".", which would give the wrong size and, without a
+// movie.nfo, make the card window create the NFO under the trailer's name.
+const Visited::Seen* first(const Visited& folder, Media wanted) {
+    std::error_code why;
+
+    std::vector<const Visited::Seen*> found;
+
+    for (const Visited::Seen& one : folder.seen())
+        if (one.entry.is_regular_file(why) && mediated(one.entry.path()) == wanted) found.push_back(&one);
+
+    std::sort(found.begin(), found.end(),
+              [](const Visited::Seen* left, const Visited::Seen* right) { return left->name < right->name; });
+
+    const std::string named = text(folder.path().filename());
+
+    for (const Visited::Seen* one : found)
+        if (text(one->entry.path().stem()) == named) return one;
+
+    for (const Visited::Seen* one : found)
+        if (!extra(one->entry.path())) return one;
+
+    return nullptr;
+}
+
 // The films of a directory (videos that are not extras), in byte order of their names.
 std::vector<stdfs::path> films_of(const Visited& folder) {
     std::error_code why;
@@ -327,6 +355,36 @@ std::optional<Identity> show_of(std::string_view before) {
     return validated(built(Kind::series, told.title, {told.years.from, std::nullopt}));
 }
 
+// What a film is read from: its name, or, when the name carries no title (`contentless`), the
+// title in the video's own tags (a loose file's, a directory's content by `first`), which MakeMKV
+// and mkvmerge write into a Matroska file and taggers into an MP4. Without such a title the name
+// stays, and the person searches by hand.
+struct Spoken {
+    std::string text;
+    bool tagged = false;
+};
+
+// The text a film at `one` is read from, its name being `name` (`Spoken`).
+Spoken spoken_by(const Visited& one, std::string name, const Above& up) {
+    if (!contentless(name)) return {std::move(name), false};
+
+    stdfs::path video = one.path();
+
+    if (one.folder()) {
+        const Visited::Seen* content = first(one, Media::video);
+
+        if (content == nullptr) return {std::move(name), false};
+
+        video = content->entry.path();
+    }
+
+    const Tagged* tags = up.tags(video);
+
+    if (tags == nullptr || tags->title.empty() || contentless(tags->title)) return {std::move(name), false};
+
+    return {tags->title, true};
+}
+
 // Recognition in a film library. On the first level: a season pack, a single-episode release, a
 // series, or a film (a directory or a loose video file, possibly a loose episode). Deeper: seasons
 // under a series, a film's video, and episodes under a season or a series.
@@ -361,7 +419,8 @@ std::optional<Identity> filmed(const Visited& one, std::size_t depth, const Abov
             if (!holds(one, Media::video) && !holds(one, Media::nfo) && !imaged(one) && discs(path).empty())
                 return std::nullopt;
 
-            const Named told = likeliest(foldered(name));
+            const Spoken said = spoken_by(one, name, up);
+            const Named told = likeliest(said.tagged ? readings(said.text) : foldered(said.text));
 
             return validated(built(Kind::movie, told.title, {told.years.from, std::nullopt}));
         }
@@ -374,7 +433,7 @@ std::optional<Identity> filmed(const Visited& one, std::size_t depth, const Abov
             if (std::optional<Identity> show = show_of(coded->before))
                 return episode_of(*coded, within(Kind::season, {}, coded->season, std::move(*show)));
 
-        const Named told = reading(stem);
+        const Named told = reading(spoken_by(one, stem, up).text);
 
         return validated(built(Kind::movie, told.title, {told.years.from, std::nullopt}));
     }
@@ -767,34 +826,6 @@ std::chrono::sys_seconds dated(const stdfs::directory_entry& one) {
     return clocked(told);
 }
 
-// The content of a film in a directory, chosen the way media servers choose it: first the file
-// named like the directory, then the first one that is not an extra, in UTF-8 byte order rather
-// than by path's operator<, which compares differently on Windows. Only extras means a film without
-// a video. Taking simply the smallest path would be wrong: "Heat (1995)-trailer.mkv" sorts before
-// "Heat (1995).mkv" because "-" comes before ".", which would give the wrong size and, without a
-// movie.nfo, make the card window create the NFO under the trailer's name.
-const Visited::Seen* first(const Visited& folder, Media wanted) {
-    std::error_code why;
-
-    std::vector<const Visited::Seen*> found;
-
-    for (const Visited::Seen& one : folder.seen())
-        if (one.entry.is_regular_file(why) && mediated(one.entry.path()) == wanted) found.push_back(&one);
-
-    std::sort(found.begin(), found.end(),
-              [](const Visited::Seen* left, const Visited::Seen* right) { return left->name < right->name; });
-
-    const std::string named = text(folder.path().filename());
-
-    for (const Visited::Seen* one : found)
-        if (text(one->entry.path().stem()) == named) return one;
-
-    for (const Visited::Seen* one : found)
-        if (!extra(one->entry.path())) return one;
-
-    return nullptr;
-}
-
 // The first existing picture in the directory with the given stem and a .jpg, .jpeg or .png
 // extension, or an empty path.
 stdfs::path pictured_at(const stdfs::path& folder, std::string_view stem) {
@@ -1150,7 +1181,7 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
     std::optional<Identity> found;
 
     if (bagged) {
-        const Named told = reading(base);
+        const Named told = reading(spoken_by(one, base, up).text);
 
         found = validated(built(Kind::movie, told.title, {told.years.from, std::nullopt}));
     } else {
@@ -1163,15 +1194,23 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
     made.identity = *found;
 
     const bool inside = found->kind == Kind::movie && !folder && depth >= 2 && !bagged;
-    const std::string said = inside   ? text(path.parent_path().filename())
+    const std::string name = inside   ? text(path.parent_path().filename())
                              : folder ? text(path.filename())
                              : bagged ? base
                                       : text(path.stem());
 
-    made.evidence.push_back(inside ? Evidence::folder : Evidence::name);
-    made.certainty = certainty_of((inside || folder) && found->kind == Kind::movie ? unparted(said) : said);
+    // A film whose name carries no title was read from its video's tags (`spoken_by`), the film's
+    // directory's for a file inside it; the tags are then its evidence, judged like a name.
+    const Spoken spoken = found->kind != Kind::movie ? Spoken{name, false}
+                          : inside ? spoken_by(Visited{path.parent_path()}, name, up.higher(path.parent_path().parent_path()))
+                                   : spoken_by(one, name, up);
+    const std::string& said = spoken.text;
+    const bool foldered_name = (inside || folder) && !spoken.tagged;
 
-    if (found->kind == Kind::movie) made.alternatives = alternatives_of(*found, inside || folder ? foldered(said) : readings(said));
+    made.evidence.push_back(spoken.tagged ? Evidence::tags : inside ? Evidence::folder : Evidence::name);
+    made.certainty = certainty_of(foldered_name && found->kind == Kind::movie ? unparted(said) : said);
+
+    if (found->kind == Kind::movie) made.alternatives = alternatives_of(*found, foldered_name ? foldered(said) : readings(said));
 
     // Music from tags: an album when the tracks' vote named it, a track when it had its own tags.
     // Certainty from the vote: the same MusicBrainz id in all of them is high, all in agreement is
