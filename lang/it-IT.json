@@ -32,6 +32,10 @@
       "text": "Menu utente",
       "key": "u"
     },
+    "tree": {
+      "text": "Albero delle cartelle",
+      "key": "A"
+    },
     "mail": {
       "text": "Caselle...",
       "key": "l"
@@ -289,6 +293,9 @@
     "halt": "Ferma",
     "cancel": "Annul.",
     "rescan": "Rilegg",
+    "forget": "Dimen",
+    "static": "Static",
+    "dynamic": "Dinam",
     "hidden": "Nasc",
     "back": "Indiet",
     "forward": "Avanti",
@@ -851,6 +858,7 @@
       "terminal": "Terminale",
       "editor": "Editor",
       "viewer": "Visualizzatore",
+      "tree": "Albero delle cartelle",
       "libraries": "Biblioteche",
       "windows": "Finestre",
       "plan": "Finestra del piano",
@@ -969,7 +977,12 @@
     "screens": "Di una schermata",
     "edges": "Inizio e fine del testo",
     "frames": "In un'animazione: pausa, i fotogrammi, il primo fotogramma",
-    "viewed": "  F3 mostra il file sotto il cursore: un testo o un'immagine. Un'immagine è disegnata con i pixel del terminale dove si può, altrimenti con caratteri; Opzioni → Aspetto → Immagini sceglie come. Un'animazione parte da sola, e i tasti sopra la mettono in pausa e scorrono i suoi fotogrammi. Opzioni → Scorciatoie → Visualizza stabilisce i tasti."
+    "viewed": "  F3 mostra il file sotto il cursore: un testo o un'immagine. Un'immagine è disegnata con i pixel del terminale dove si può, altrimenti con caratteri; Opzioni → Aspetto → Immagini sceglie come. Un'animazione parte da sola, e i tasti sopra la mettono in pausa e scorrono i suoi fotogrammi. Opzioni → Scorciatoie → Visualizza stabilisce i tasti.",
+    "tree": "L’albero delle cartelle",
+    "tree_walk": "Scorrere le cartelle",
+    "tree_climb": "Navigazione dinamica: su alla cartella superiore, giù in quella sotto il cursore",
+    "tree_go": "Portare il pannello nella cartella sotto il cursore",
+    "treed": "  Sinistro o Destro → Albero mette l’albero delle cartelle al posto di quel pannello, e Comando → Albero delle cartelle lo apre in una finestra. L’albero mostra le cartelle che twa ha visto: ogni cartella elencata da un pannello gli insegna le sue sottocartelle, e le ricorda tra un avvio e l’altro. Nella navigazione dinamica mostra la cartella sopra il cursore, quelle accanto e quelle sotto; in quella statica ogni cartella conosciuta. F4 passa dall’una all’altra, e Opzioni → Pannello → Albero delle cartelle sceglie con quale l’albero comincia.\n\n  Accanto a un pannello l’albero segue la cartella in cui sta quel pannello, e Invio o un doppio clic vi porta il pannello; nella finestra Invio vi porta il pannello attivo e chiude la finestra, Esc e F10 la chiudono senza andare da nessuna parte. Una cartella che manca nell’albero compare dopo F2 sulla cartella sopra, e la freccia destra nella navigazione dinamica legge una cartella mai letta. F3 toglie una cartella dall’albero, non dal disco. Ctrl+S avvia una ricerca: le lettere digitate poi saltano alla prossima cartella il cui nome comincia con esse, e Ctrl+S passa alla successiva. F5, F6, F7 e F8 copiano, spostano, creano una cartella dentro ed eliminano la cartella sotto il cursore, con le stesse finestre del pannello. Opzioni → Scorciatoie → Albero imposta i tasti."
   },
   "kind": {
     "movie": "Film",
@@ -1022,6 +1035,10 @@
   "prefixes": {
     "mc": "Come MC: K, k",
     "norm": "Norma: Ki, k"
+  },
+  "trees": {
+    "dynamic": "Dinamico",
+    "static": "Statico"
   },
   "settings": {
     "value": {
@@ -1094,6 +1111,7 @@
       "sizes": "Formato dimensioni",
       "units": "Dividi dimensioni per",
       "prefixes": "Prefissi di unità",
+      "tree": "Albero delle cartelle",
       "popups": {
         "title": "Finestre che si aprono da sole"
       },
@@ -1193,6 +1211,18 @@
         "help": "Aiuto",
         "pull": "Barra dei menu",
         "about": "Tasti dell'editor; come scriverli: F1."
+      },
+      "tree": {
+        "title": "Albero",
+        "rescan": "Rileggi la cartella",
+        "forget": "Dimentica la cartella",
+        "navigate": "Navigazione statica o dinamica",
+        "copy": "Copia la cartella",
+        "move": "Sposta o rinomina la cartella",
+        "mkdir": "Nuova cartella nella cartella",
+        "delete": "Elimina la cartella",
+        "search": "Cerca per nome",
+        "about": "Tasti dell’albero; come scriverli: F1."
       },
       "viewer": {
         "title": "Visualizza",
@@ -2994,6 +3024,7 @@
       "terminal": "console, shell, riga di comando, prompt dei comandi, bash, zsh, fish, powershell, cmd, eseguire, comando, output",
       "editor": "modificare, testo, scrivere, blocco note, mcedit, blocco, appunti, cercare, sostituire, salvare, riga",
       "viewer": "vedere, anteprima, mostrare, immagine, foto, animazione, gif, leggere",
+      "tree": "albero, albero delle cartelle, cartelle, navigazione, rileggi, dimentica",
       "libraries": "biblioteca, raccolta, media, film, serie, musica, jellyfin, plex, emby, kodi, riordinare, cestino",
       "plan": "riordinare, organizzare, riconoscere, corrispondenza, approvare, rivedere, rinominare, coda",
       "candidates": "candidato, cercare, corrispondenza, titolo, anno, locandina, tmdb, imdb, link, film sbagliato",
@@ -3025,6 +3056,7 @@
         "sizes": "byte, kilobyte, megabyte, leggibile",
         "units": "1024, 1000, binario, decimale",
         "prefixes": "kib, kb, si, iec",
+        "tree": "cartelle, directory, navigazione, dinamico, statico, mc",
         "guard": "ritardo, digitare, finestra, accidentale, proteggere"
       },
       "terminal": {
@@ -3071,5 +3103,9 @@
         "tmdb": "chiave api, token, account, password, themoviedb"
       }
     }
+  },
+  "tree": {
+    "title": "Albero",
+    "search": "Cerca: {}"
   }
 }

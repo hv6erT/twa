@@ -32,6 +32,10 @@
       "text": "User menu",
       "key": "U"
     },
+    "tree": {
+      "text": "Directory tree",
+      "key": "D"
+    },
     "mail": {
       "text": "Mailboxes...",
       "key": "M"
@@ -287,6 +291,9 @@
     "halt": "Stop",
     "cancel": "Cancel",
     "rescan": "Rescan",
+    "forget": "Forget",
+    "static": "Static",
+    "dynamic": "Dynamc",
     "hidden": "Hidden",
     "back": "Back",
     "forward": "Fwd",
@@ -845,6 +852,7 @@
       "terminal": "Terminal",
       "editor": "Editor",
       "viewer": "Viewer",
+      "tree": "Directory tree",
       "libraries": "Libraries",
       "windows": "Windows",
       "plan": "Plan window",
@@ -963,7 +971,12 @@
     "screens": "By a screen",
     "edges": "Start and end of the text",
     "frames": "In an animation: pause, the frames, the first frame",
-    "viewed": "  F3 shows the file under the cursor: a text, or a picture. A picture is drawn with the terminal's own pixels where it can, otherwise with characters; Options → Appearance → Pictures chooses how. An animation plays by itself, and the keys above pause it and step through its frames. Options → Shortcuts → Viewer sets the keys."
+    "viewed": "  F3 shows the file under the cursor: a text, or a picture. A picture is drawn with the terminal's own pixels where it can, otherwise with characters; Options → Appearance → Pictures chooses how. An animation plays by itself, and the keys above pause it and step through its frames. Options → Shortcuts → Viewer sets the keys.",
+    "tree": "The directory tree",
+    "tree_walk": "Walk the folders",
+    "tree_climb": "Dynamic navigation: up to the folder above, down into the one under the cursor",
+    "tree_go": "Send the panel to the folder under the cursor",
+    "treed": "  Left or Right → Tree puts the directory tree in place of that panel, and Command → Directory tree opens it in a window. The tree shows the folders twa has seen: every folder a panel lists teaches it its subfolders, and it remembers them between runs. In the dynamic navigation it shows the folder above the cursor, the folders beside it and those below; in the static one every known folder. F4 switches between them, and Options → Panel → Directory tree sets which one the tree starts with.\n\n  Beside a panel the tree follows the folder that panel stands in, and Enter or a double click sends the panel there; in the window Enter sends the active panel and closes the window, Esc and F10 close it without going anywhere. A folder missing from the tree comes after F2 on the folder above it, and Right in the dynamic navigation reads a folder never read. F3 takes a folder out of the tree, not off the disk. Ctrl+S starts a search: the letters typed then jump to the next folder whose name begins with them, and Ctrl+S goes on to the next one. F5, F6, F7 and F8 copy, move, make a folder in and delete the folder under the cursor, through the same windows as on a panel. Options → Shortcuts → Tree sets the keys."
   },
   "kind": {
     "movie": "Movie",
@@ -1016,6 +1029,10 @@
   "prefixes": {
     "mc": "As in MC: K, k",
     "norm": "Standard: Ki, k"
+  },
+  "trees": {
+    "dynamic": "Dynamic",
+    "static": "Static"
   },
   "settings": {
     "value": {
@@ -1083,6 +1100,7 @@
       "sizes": "Size format",
       "units": "Divide sizes by",
       "prefixes": "Unit prefixes",
+      "tree": "Directory tree",
       "popups": {
         "title": "Windows that pop up by themselves"
       },
@@ -1182,6 +1200,18 @@
         "help": "Help",
         "pull": "Menu bar",
         "about": "Keys of the editor. F1 tells how to write them."
+      },
+      "tree": {
+        "title": "Tree",
+        "rescan": "Read the folder again",
+        "forget": "Forget the folder",
+        "navigate": "Static or dynamic navigation",
+        "copy": "Copy the folder",
+        "move": "Move or rename the folder",
+        "mkdir": "New folder in the folder",
+        "delete": "Delete the folder",
+        "search": "Search by name",
+        "about": "Keys of the tree. F1 tells how to write them."
       },
       "viewer": {
         "title": "Viewer",
@@ -2934,6 +2964,7 @@
       "terminal": "console, shell, bash, zsh, fish, powershell, cmd, command line, prompt, subshell, run, execute, output",
       "editor": "edit, text, write, notepad, mcedit, block, clipboard, search, replace, save, line",
       "viewer": "view, preview, show, picture, image, photo, animation, gif, read",
+      "tree": "tree, directory tree, folders, navigate, rescan, forget, mc tree",
       "libraries": "library, collection, media, films, movies, music, jellyfin, plex, emby, kodi, organize, trash",
       "plan": "tidy, organize, recognize, match, approve, review, rename, queue",
       "candidates": "candidate, search, match, title, year, poster, tmdb, imdb, link, wrong film",
@@ -2965,6 +2996,7 @@
         "sizes": "bytes, kilobytes, megabytes, human readable",
         "units": "1024, 1000, binary, decimal",
         "prefixes": "kib, kb, si, iec",
+        "tree": "folders, directories, navigation, dynamic, static, mc",
         "guard": "delay, typing, popup, accidental, protect"
       },
       "terminal": {
@@ -3011,5 +3043,9 @@
         "tmdb": "api key, token, account, password, themoviedb"
       }
     }
+  },
+  "tree": {
+    "title": "Tree",
+    "search": "Search: {}"
   }
 }

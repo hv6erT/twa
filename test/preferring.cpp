@@ -269,14 +269,15 @@ TRIAL("Options: sections in file order, opening on appearance") {
 
     const std::vector<std::string> sections = stage.window->sections();
 
-    same(sections.size(), std::size_t{10});
+    same(sections.size(), std::size_t{11});
     same(sections.front(), std::string{"appearance"});
     same(sections[2], std::string{"editor"});
     same(sections[3], std::string{"shortcuts.panels"});
     same(sections[4], std::string{"shortcuts.editor"});
     same(sections[5], std::string{"shortcuts.viewer"});
-    same(sections[6], std::string{"libraries"});
-    same(sections[8], std::string{"share"});
+    same(sections[6], std::string{"shortcuts.tree"});
+    same(sections[7], std::string{"libraries"});
+    same(sections[9], std::string{"share"});
     same(sections.back(), std::string{"keys"});
     same(stage.window->shown(), std::string{"appearance"});
 
@@ -291,7 +292,7 @@ TRIAL("Options: sections in file order, opening on appearance") {
 }
 
 // The libraries page holds how the panel works in a library, in blocks with headings, and no list
-// of libraries: a library is a directory with `.twa`. The three pages of keys stand under one
+// of libraries: a library is a directory with `.twa`. The four pages of keys stand under one
 // heading on the list, and the arrows on the list step over the heading.
 TRIAL("Options: the panel in a library on the libraries page, the keys pages under a heading") {
     twa::Settings settings;

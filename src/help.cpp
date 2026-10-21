@@ -148,6 +148,10 @@ constexpr std::array<Said, 4> looked{{{"↑ ↓", "scroll"},
                                       {"Home End", "edges"},
                                       {"Space ← → Home", "frames"}}};
 
+// The keys of the directory tree that walk it and do not change: the tree takes them before its
+// actions in the settings (`Twig`).
+constexpr std::array<Said, 3> climbed{{{"↑ ↓ PgUp PgDn Home End", "tree_walk"}, {"← →", "tree_climb"}, {"Enter", "tree_go"}}};
+
 // A line ready to be written out: the keys as shown and what they do, from the translation.
 struct Line {
     std::string press;
@@ -434,19 +438,22 @@ void paragraphs(std::string& into, std::string_view text, int wide) {
     into += '\n';
 }
 
-// The keys the help names: those of the panels, of the editor and of the viewer, from the
-// settings, so the help names exactly the keys that work.
+// The keys the help names: those of the panels, of the editor, of the viewer and of the directory
+// tree, from the settings, so the help names exactly the keys that work.
 struct Keyboard {
     Keys<Act> panels;
     Keys<Deed> editor;
     Keys<Sight> viewer;
+    Keys<Twig> tree;
 };
 
 // The keys from the settings.
-Keyboard keyboard_of(const Store& settings) { return {Keys<Act>::read(settings), Keys<Deed>::read(settings), Keys<Sight>::read(settings)}; }
+Keyboard keyboard_of(const Store& settings) {
+    return {Keys<Act>::read(settings), Keys<Deed>::read(settings), Keys<Sight>::read(settings), Keys<Twig>::read(settings)};
+}
 
 // The built-in keys, for a help opened without settings.
-Keyboard built_keyboard() { return {Keys<Act>::built(), Keys<Deed>::built(), Keys<Sight>::built()}; }
+Keyboard built_keyboard() { return {Keys<Act>::built(), Keys<Deed>::built(), Keys<Sight>::built(), Keys<Twig>::built()}; }
 
 // A chapter of the help in the table of contents: its key (help.titles.<key> is its title there,
 // terms.help.<key> its terms for Find) and whether it stands in the group of the windows.
@@ -457,11 +464,12 @@ struct Chapter {
 
 // The chapters in the order of the table of contents: what is looked for most comes first, the
 // windows of the dialogs make a group, and what concerns few people stands at the end.
-constexpr std::array<Chapter, 15> table{{{"panels"},
+constexpr std::array<Chapter, 16> table{{{"panels"},
                                         {"menu"},
                                         {"terminal"},
                                         {"editor"},
                                         {"viewer"},
+                                        {"tree"},
                                         {"libraries"},
                                         {"plan", true},
                                         {"candidates", true},
@@ -530,6 +538,15 @@ std::string written(std::string_view chapter, int wide, const Keyboard& keys) {
 
         alone(said.get("help", editor ? "editor" : "viewer"), lines);
         paragraphs(made, said.get("help", editor ? "edited" : "viewed"), wide);
+    } else if (chapter == "tree") {
+        // The tree's actions under their labels from the Shortcuts page, the keys that walk it,
+        // then how it works.
+        std::vector<Line> lines = screened(keys.tree);
+
+        for (const Line& one : lined(climbed)) lines.push_back(one);
+
+        alone(said.get("help", "tree"), lines);
+        paragraphs(made, said.get("help", "treed"), wide);
     } else if (chapter == "plan" || chapter == "candidates" || chapter == "card" || chapter == "clash" || chapter == "options") {
         // A dialog's keys, then what the keys alone do not say: how the plan goes from the answers
         // of the sources to the result, what the candidates show and fetch, what a clash compares

@@ -144,6 +144,8 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     sides_[1] = std::make_shared<talcite::ui::Box>();
     quick_ = std::make_shared<QuickView>(images_, readers_);
     info_ = std::make_shared<InfoView>(readers_, images_);
+    tree_ = std::make_shared<DirectoryTree>();
+    tree_view_ = std::make_shared<TreeView>(tree_);
 
     sides_[0]->children().add(left_);
     sides_[1]->children().add(right_);
@@ -207,6 +209,9 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     // panels, from birth, before anything is entered; dropping menus down from F9 (like "Drop down
     // menus" in MC) goes to the bar. The panel does not know the settings: it gets the values.
     sizes(sizes_of(settings_));
+
+    tree_view_->dynamic(settings_.get<std::string>("panel", "tree") != "static");
+    tree_view_->hidden(settings_.get<bool>("panel", "hidden"));
 
     for (const std::shared_ptr<Panel>& one : {left_, right_}) {
         one->sort(settled(settings_));
@@ -309,6 +314,36 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
 
         if (what.how() == talcite::Launched::copied) announce(filled(said.get("link", "copied"), {what.address()}));
         else if (what.how() == talcite::Launched::refused) announce(filled(said.get("link", "refused"), {what.address()}));
+
+        return false;
+    }));
+
+    // The directory tree beside a panel: Enter sends the panel beside to the folder under the
+    // cursor, the tree's keys come as `TreeEvent`s (from the window's tree too), and the key bar
+    // speaks of the tree while it has the focus. The tree's file comes from the program
+    // (`tree_at`); without one the tree lives only as long as the screen.
+    keep(tree_view_->on<FolderEvent>([this](FolderEvent& what) {
+        visit(beside_tree(), what.folder());
+
+        return true;
+    }));
+
+    keep(on<TreeEvent>([this](TreeEvent& what) {
+        treed(what);
+
+        return true;
+    }));
+
+    keep(tree_view_->body()->on<talcite::ui::FocusEvent>([this](talcite::ui::FocusEvent&) {
+        Menus::legended(*this);
+        Menus::governed(*this);
+
+        return false;
+    }));
+
+    keep(tree_view_->body()->on<talcite::ui::UnfocusEvent>([this](talcite::ui::UnfocusEvent&) {
+        Menus::legended(*this);
+        Menus::governed(*this);
 
         return false;
     }));
@@ -651,6 +686,10 @@ void Panels::revisit(const std::filesystem::path& folder) {
 
     for (const std::shared_ptr<Panel>& one : {left_, right_})
         if (!one->computer() && one->where() == folder) owe(one == right_ ? 1 : 0);
+
+    // The directory tree reads a folder it has read before again, so that a folder made, moved or
+    // deleted by twa shows in it.
+    if (tree_->scanned(folder)) rescanned(folder);
 }
 
 // A refresh request for the panel on this side: recorded while a reading runs, otherwise it goes.
@@ -772,6 +811,8 @@ void Panels::relist(const std::shared_ptr<Panel>& one) {
                                   std::optional<std::vector<shelf::Item>> interim;
 
                                   if (one->shelved()) interim = one->items();
+
+                                  learnt(where, made);
 
                                   one->hold(where, std::move(made), std::move(interim));
                                   one->shelving(scans_[side] && !scans_[side]->ready());
@@ -916,6 +957,8 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
                 // brings its own, so the card columns do not go blank meanwhile; another folder
                 // starts without items.
                 std::vector<shelf::Item> interim = arrived || !one->shelved() ? std::vector<shelf::Item>{} : one->items();
+
+                learnt(where, made.entries);
 
                 one->hold(where, std::move(made.entries), made.on ? std::optional{std::move(interim)} : std::nullopt);
 
@@ -1534,12 +1577,13 @@ void Panels::library_written(talcite::SharedPromise<void> write) { library_write
 
 // Help under F1 is a window, not a page, so it goes the way of the options window, not of the
 // viewer: a new modal on every opening, `modals_->open`, and that is all. The panels, the menu
-// and the key bar stay in place and can be seen under the window.
+// and the key bar stay in place and can be seen under the window. It opens at the chapter of the
+// panels, or of the directory tree while a tree has the focus.
 //
 // A new one on every opening, not one kept for good: the content is built from `Lang`, and the
 // language changes in the options without a restart, so a window kept in a field would go on
 // speaking the old one.
-void Panels::open_help() { modals_->open(std::make_shared<Help>("panels", settings_)); }
+void Panels::open_help() { modals_->open(std::make_shared<Help>(tree_focused() != nullptr ? "tree" : "panels", settings_)); }
 
 // The About window with the image seam: the logo is read from its file only now and is always
 // drawn as well as the terminal allows, which talcite decides.
@@ -1701,6 +1745,7 @@ void Panels::open_options(std::string section) {
 
                                    quick_->reword();
                                    info_->reword();
+                                   tree_view_->reword();
                                })
                                .recover(noted));
 
@@ -1913,6 +1958,7 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
 
         if (focused != nullptr && watched(*focused)) active_->table()->focus();
         else if (looks_[other] == Look::quick) quick_->enter();
+        else if (looks_[other] == Look::tree) tree_view_->enter();
         else info_->enter();
 
         return true;
@@ -1926,6 +1972,20 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
 // work on files have nothing to work on in This computer, which is why the key bar dims them there
 // (`Menus::governed`).
 bool Panels::reachable(Act act) const {
+    // The directory tree has keys of its own for its folders; the panel's actions on files would
+    // reach the panel beside it unseen.
+    if (tree_focused() != nullptr)
+        switch (act) {
+            case Act::menu:
+            case Act::view:
+            case Act::edit:
+            case Act::copy:
+            case Act::move:
+            case Act::mkdir:
+            case Act::erase: return false;
+            default: break;
+        }
+
     switch (act) {
         case Act::mark:
         case Act::all:
@@ -1953,10 +2013,16 @@ bool Panels::reachable(Act act) const {
 // menus alone: a menu rebuilt under someone's hand would be a different menu.
 void Panels::rekeyed() {
     Shortcuts fresh = Shortcuts::read(settings_);
+    Twigs twigs = Twigs::read(settings_);
 
-    if (!menubar_->menus().empty() && fresh == shortcuts_) return;
+    if (!menubar_->menus().empty() && fresh == shortcuts_ && twigs == twigs_) return;
 
     shortcuts_ = std::move(fresh);
+    twigs_ = std::move(twigs);
+
+    tree_view_->keys(twigs_);
+
+    if (const auto window = tree_window_.lock()) window->keys(twigs_);
 
     rebuilt();
 }
@@ -1993,11 +2059,13 @@ void Panels::sharing_at(std::filesystem::path runtime, std::optional<talcite::Co
     shareroom_->at(std::move(runtime), std::move(daemon));
 }
 
-// The mode of a side: its box holds the panel, Quick view or Info. Only one view at a time, as in
-// MC: a view on the other side then returns to the listing, because it would be looking at itself.
-// A panel taken off the tree loses nothing: its trail, order, selection and content wait in it,
-// and refreshes from disk reach it as always. The active panel cannot disappear under a view, so
-// the focus then goes to the other panel, as MC does with Quick view from the active side's menu.
+// The mode of a side: its box holds the panel, Quick view, Info or the directory tree. Only one
+// view at a time, as in MC: a view on the other side then returns to the listing, because it would
+// be looking at itself. A panel taken off the tree loses nothing: its trail, order, selection and
+// content wait in it, and refreshes from disk reach it as always. The active panel cannot disappear
+// under a view, so the focus then goes to the other panel, as MC does with Quick view from the
+// active side's menu; the directory tree takes the focus itself then, as MC's tree panel does, the
+// panel beside it staying the active one.
 void Panels::look(std::size_t side, Look how) {
     if (side > 1 || looks_[side] == how) return;
 
@@ -2014,6 +2082,7 @@ void Panels::look(std::size_t side, Look how) {
 
     if (how == Look::quick) put = quick_;
     else if (how == Look::info) put = info_;
+    else if (how == Look::tree) put = tree_view_;
 
     // A view taken away lets go of what it holds: the quick view of its picture and file, Info of
     // its questions about the drive and the owner.
@@ -2026,8 +2095,14 @@ void Panels::look(std::size_t side, Look how) {
     looks_[side] = how;
 
     // The removed view may have had the focus; the active panel may have been covered.
-    if (how != Look::listing && active_ == mine) theirs->table()->focus();
-    else if (inside || focused_node() == nullptr) active_->table()->focus();
+    if (how == Look::tree && active_ == mine) {
+        theirs->table()->focus();
+        tree_view_->enter();
+    } else if (how != Look::listing && active_ == mine) {
+        theirs->table()->focus();
+    } else if (inside || focused_node() == nullptr) {
+        active_->table()->focus();
+    }
 
     looked();
 }
@@ -2039,12 +2114,29 @@ void Panels::shown(const std::shared_ptr<Panel>& one) {
     if (looks_[side] != Look::listing) look(side, Look::listing);
 }
 
-// The view on one side follows the cursor of the panel on the other.
+// The view on one side follows the cursor of the panel on the other; the directory tree follows the
+// folder that panel stands in, which the tree knows from then on.
 void Panels::looked() {
     for (std::size_t side = 0; side < 2; ++side) {
         if (looks_[side] == Look::listing) continue;
 
-        const Pointed seen = (side == 0 ? right_ : left_)->pointed();
+        const std::shared_ptr<Panel>& other = side == 0 ? right_ : left_;
+
+        if (looks_[side] == Look::tree) {
+            if (other->computer() || other->where().empty()) continue;
+
+            const std::uint64_t was = tree_->version();
+
+            tree_->known(other->where());
+
+            if (tree_->version() != was) tree_saved();
+
+            tree_view_->follow(other->where());
+
+            continue;
+        }
+
+        const Pointed seen = other->pointed();
 
         if (looks_[side] == Look::quick) quick_->look(seen);
         else info_->look(seen);
@@ -2054,7 +2146,7 @@ void Panels::looked() {
 // Whether the node lies in a view that now stands in place of a panel.
 bool Panels::watched(const talcite::ui::Node& one) const {
     for (const talcite::ui::Handler* at = &one; at != nullptr; at = at->parent())
-        if (at == quick_.get() || at == info_.get()) return true;
+        if (at == quick_.get() || at == info_.get() || at == tree_view_.get()) return true;
 
     return false;
 }

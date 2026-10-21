@@ -34,6 +34,7 @@
 #include "talcite/share.hpp"
 #include "talcite/timer.hpp"
 #include "twa/codecs.hpp"
+#include "twa/directorytree.hpp"
 #include "twa/event.hpp"
 #include "twa/hooked.hpp"
 #include "twa/infoview.hpp"
@@ -47,12 +48,13 @@
 #include "twa/shortcuts.hpp"
 #include "twa/source.hpp"
 #include "twa/stocks.hpp"
+#include "twa/treeview.hpp"
 
 namespace twa::ui {
 
 struct Lookouts;
 
-enum class Look : std::uint8_t { listing, quick, info };
+enum class Look : std::uint8_t { listing, quick, info, tree };
 
 class Panels : public Hooked<talcite::ui::Root> {
 public:
@@ -119,6 +121,14 @@ public:
     [[nodiscard]] const std::shared_ptr<QuickView>& quick() const { return quick_; }
 
     [[nodiscard]] const std::shared_ptr<InfoView>& info() const { return info_; }
+
+    [[nodiscard]] const std::shared_ptr<TreeView>& tree() const { return tree_view_; }
+
+    [[nodiscard]] const DirectoryTree& directories() const { return *tree_; }
+
+    void tree_at(std::filesystem::path file);
+
+    [[nodiscard]] talcite::Promise<void> tree_kept();
 
     [[nodiscard]] bool prefixed() const { return prefixed_; }
 
@@ -206,6 +216,24 @@ private:
     void queued(const std::filesystem::path& where, bool on);
 
     void looked();
+
+    void learnt(const std::filesystem::path& where, const std::vector<talcite::fs::Entry>& entries);
+
+    void rescanned(std::filesystem::path folder);
+
+    [[nodiscard]] talcite::Promise<void> rescanning(std::filesystem::path folder);
+
+    void forgotten(const std::filesystem::path& folder);
+
+    void tree_saved();
+
+    void treed(const TreeEvent& what);
+
+    void open_tree();
+
+    [[nodiscard]] TreeView* tree_focused() const;
+
+    [[nodiscard]] const std::shared_ptr<Panel>& beside_tree() const;
 
     [[nodiscard]] bool watched(const talcite::ui::Node& one) const;
 
@@ -371,6 +399,16 @@ private:
     std::array<Look, 2> looks_{Look::listing, Look::listing};
     std::shared_ptr<QuickView> quick_;
     std::shared_ptr<InfoView> info_;
+    std::shared_ptr<DirectoryTree> tree_;
+    std::shared_ptr<TreeView> tree_view_;
+    std::weak_ptr<TreeView> tree_window_;
+    std::filesystem::path tree_file_;
+    std::optional<talcite::Promise<void>> tree_recalling_;
+    std::uint64_t tree_written_ = 0;
+    bool tree_recalled_ = false;
+    bool tree_owed_ = false;
+    bool tree_due_ = false;
+    Twigs twigs_;
     Shortcuts shortcuts_;
     bool prefixed_ = false;
     talcite::ui::Key prefix_;

@@ -32,6 +32,10 @@
       "text": "Uživatelská nabídka",
       "key": "b"
     },
+    "tree": {
+      "text": "Strom složek",
+      "key": "t"
+    },
     "mail": {
       "text": "Schránky...",
       "key": "r"
@@ -289,6 +293,9 @@
     "halt": "Přeruš",
     "cancel": "Zrušit",
     "rescan": "Obnov",
+    "forget": "Zapom",
+    "static": "Statik",
+    "dynamic": "Dynam",
     "hidden": "Skryté",
     "back": "Zpět",
     "forward": "Vpřed",
@@ -851,6 +858,7 @@
       "terminal": "Terminál",
       "editor": "Editor",
       "viewer": "Prohlížeč",
+      "tree": "Strom složek",
       "libraries": "Knihovny",
       "windows": "Okna",
       "plan": "Okno plánu",
@@ -969,7 +977,12 @@
     "screens": "O obrazovku",
     "edges": "Začátek a konec textu",
     "frames": "V animaci: pauza, snímky, první snímek",
-    "viewed": "  F3 ukáže soubor pod kurzorem: text, nebo obrázek. Obrázek kreslí pixely terminálu, pokud to terminál umí, jinak znaky; Nastavení → Vzhled → Obrázky volí způsob. Animace hraje sama a klávesy výše ji zastaví a procházejí jejími snímky. Nastavení → Zkratky → Prohlížeč určuje klávesy."
+    "viewed": "  F3 ukáže soubor pod kurzorem: text, nebo obrázek. Obrázek kreslí pixely terminálu, pokud to terminál umí, jinak znaky; Nastavení → Vzhled → Obrázky volí způsob. Animace hraje sama a klávesy výše ji zastaví a procházejí jejími snímky. Nastavení → Zkratky → Prohlížeč určuje klávesy.",
+    "tree": "Strom složek",
+    "tree_walk": "Pohyb po složkách",
+    "tree_climb": "Dynamická navigace: nahoru do nadřazené složky, dolů do složky pod kurzorem",
+    "tree_go": "Poslat panel do složky pod kurzorem",
+    "treed": "  Vlevo nebo Vpravo → Strom položí strom složek na místo toho panelu a Příkaz → Strom složek ho otevře v okně. Strom ukazuje složky, které twa vidělo: každá složka vypsaná v panelu ho naučí své podsložky a strom si je pamatuje mezi spuštěními. V dynamické navigaci ukazuje složku nad kurzorem, složky vedle ní a ty pod ní; ve statické každou známou složku. F4 mezi nimi přepíná a Nastavení → Panel → Strom složek určuje, kterou strom začíná.\n\n  Vedle panelu jde strom za složkou, ve které panel stojí, a Enter nebo dvojklik tam pošle panel; v okně Enter pošle aktivní panel a okno zavře, Esc a F10 ho zavřou bez přechodu. Složka, která ve stromu chybí, se objeví po F2 na složce nad ní a šipka vpravo v dynamické navigaci načte dosud nenačtenou složku. F3 vezme složku ze stromu, ne z disku. Ctrl+S začne hledání: potom psaná písmena skočí na další složku, jejíž název jimi začíná, a Ctrl+S jde na další. F5, F6, F7 a F8 kopírují, přesouvají, vytvoří složku a smažou složku pod kurzorem, přes stejná okna jako v panelu. Nastavení → Zkratky → Strom určují klávesy."
   },
   "kind": {
     "movie": "Film",
@@ -1022,6 +1035,10 @@
   "prefixes": {
     "mc": "Jako MC: K, k",
     "norm": "Norma: Ki, k"
+  },
+  "trees": {
+    "dynamic": "Dynamický",
+    "static": "Statický"
   },
   "settings": {
     "value": {
@@ -1094,6 +1111,7 @@
       "sizes": "Formát velikostí",
       "units": "Dělit velikosti",
       "prefixes": "Předpony jednotek",
+      "tree": "Strom složek",
       "popups": {
         "title": "Okna, která se objeví sama"
       },
@@ -1193,6 +1211,18 @@
         "help": "Nápověda",
         "pull": "Lišta nabídky",
         "about": "Klávesy editoru. Jak je zapsat, řekne F1."
+      },
+      "tree": {
+        "title": "Strom",
+        "rescan": "Znovu načíst složku",
+        "forget": "Zapomenout složku",
+        "navigate": "Statická nebo dynamická navigace",
+        "copy": "Kopírovat složku",
+        "move": "Přesunout nebo přejmenovat složku",
+        "mkdir": "Nová složka ve složce",
+        "delete": "Smazat složku",
+        "search": "Hledat podle názvu",
+        "about": "Klávesy stromu. Jak je zapsat, řekne F1."
       },
       "viewer": {
         "title": "Prohlížeč",
@@ -2994,6 +3024,7 @@
       "terminal": "konzole, shell, příkazová řádka, bash, zsh, fish, powershell, cmd, výzva, spustit, příkaz, výstup",
       "editor": "úpravy, text, psaní, poznámkový blok, mcedit, blok, schránka, hledání, nahrazení, uložení, řádek",
       "viewer": "prohlížení, náhled, zobrazit, obrázek, fotka, animace, gif, čtení",
+      "tree": "strom, strom složek, složky, navigace, znovu načíst, zapomenout",
       "libraries": "knihovna, sbírka, média, filmy, seriály, hudba, jellyfin, plex, emby, kodi, úklid, koš",
       "plan": "úklid, třídění, rozpoznání, shoda, schválení, kontrola, přejmenování, fronta",
       "candidates": "kandidát, hledání, shoda, název, rok, plakát, tmdb, imdb, odkaz, špatný film",
@@ -3025,6 +3056,7 @@
         "sizes": "bajty, kilobajty, megabajty, čitelné",
         "units": "1024, 1000, binární, desítkové",
         "prefixes": "kib, kb, si, iec",
+        "tree": "složky, adresáře, navigace, dynamický, statický, mc",
         "guard": "zpoždění, psaní, okno, náhodné, ochrana"
       },
       "terminal": {
@@ -3071,5 +3103,9 @@
         "tmdb": "klíč api, token, účet, heslo, themoviedb"
       }
     }
+  },
+  "tree": {
+    "title": "Strom",
+    "search": "Hledat: {}"
   }
 }

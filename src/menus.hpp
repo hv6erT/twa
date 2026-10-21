@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstddef>
+#include <filesystem>
 #include <memory>
+#include <vector>
 
 #include "talcite/menu.hpp"
 #include "twa/order.hpp"
@@ -45,9 +47,16 @@ struct Panels::Menus {
 
     static void making(Panels& panels);
 
+    static void making(Panels& panels, const std::filesystem::path& base);
+
     static void erasing(Panels& panels);
 
+    static void erasing(Panels& panels, const std::vector<const talcite::fs::Entry*>& targets, bool asking);
+
     static void carrying(Panels& panels, Batch::Action action);
+
+    static void carrying(Panels& panels, Batch::Action action, const std::vector<const talcite::fs::Entry*>& targets,
+                         const std::filesystem::path& here, const std::filesystem::path& to);
 
     static void viewing(Panels& panels);
 

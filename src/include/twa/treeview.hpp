@@ -1,0 +1,90 @@
+#pragma once
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "talcite/event.hpp"
+#include "talcite/frame.hpp"
+#include "talcite/node.hpp"
+#include "twa/directorytree.hpp"
+#include "twa/hooked.hpp"
+#include "twa/shortcuts.hpp"
+
+namespace twa::ui {
+
+class TreeEvent : public talcite::ui::Event {
+public:
+    TreeEvent(Twig act, std::filesystem::path folder) : act_(act), folder_(std::move(folder)) {}
+
+    [[nodiscard]] Twig act() const { return act_; }
+
+    [[nodiscard]] const std::filesystem::path& folder() const { return folder_; }
+
+private:
+    Twig act_;
+    std::filesystem::path folder_;
+};
+
+class FolderEvent : public talcite::ui::Event {
+public:
+    explicit FolderEvent(std::filesystem::path folder) : folder_(std::move(folder)) {}
+
+    [[nodiscard]] const std::filesystem::path& folder() const { return folder_; }
+
+private:
+    std::filesystem::path folder_;
+};
+
+class TreeView : public Hooked<talcite::ui::Frame> {
+public:
+    explicit TreeView(std::shared_ptr<const DirectoryTree> tree);
+
+    ~TreeView() override;
+
+    TreeView(const TreeView&) = delete;
+    TreeView& operator=(const TreeView&) = delete;
+    TreeView(TreeView&&) = delete;
+    TreeView& operator=(TreeView&&) = delete;
+
+    void keys(Twigs given);
+
+    [[nodiscard]] const Twigs& keys() const;
+
+    void follow(const std::filesystem::path& folder);
+
+    void select(const std::filesystem::path& folder);
+
+    [[nodiscard]] std::filesystem::path selected();
+
+    void dynamic(bool given);
+
+    [[nodiscard]] bool dynamic() const;
+
+    void hidden(bool given);
+
+    void enter();
+
+    [[nodiscard]] bool entered() const;
+
+    [[nodiscard]] bool searching() const;
+
+    [[nodiscard]] const std::string& sought() const;
+
+    void acted(Twig act);
+
+    void reword();
+
+    [[nodiscard]] std::vector<std::filesystem::path> shown();
+
+    [[nodiscard]] const std::shared_ptr<talcite::ui::Node>& body() const;
+
+private:
+    struct Held;
+
+    std::unique_ptr<Held> kept_;
+};
+
+}

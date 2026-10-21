@@ -213,10 +213,10 @@ void Panels::Menus::selecting(Panels& panels, bool on) {
     panels.modals()->open(asked);
 }
 
-// The Command menu as in Midnight Commander (create_command_menu): User menu, then mailboxes,
-// sharing and the screen list. The commands of a library live in the Library submenu of the Left
-// and Right menus, since each panel may stand in a library of its own. The rest will come together
-// with its operations.
+// The Command menu as in Midnight Commander (create_command_menu): User menu and Directory tree,
+// then mailboxes, sharing and the screen list. The commands of a library live in the Library
+// submenu of the Left and Right menus, since each panel may stand in a library of its own. The rest
+// will come together with its operations.
 void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
     const Lang& said = Lang::instance();
 
@@ -227,6 +227,17 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
 
     panels.menu_hooks_.push_back(made->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::menu);
+
+        return true;
+    }));
+
+    // The directory tree in a window of its own, as in Midnight Commander.
+    const std::shared_ptr<talcite::ui::MenuItem> treed = itemed(said.get("command", "tree", "text"), said.get("command", "tree", "key"), "");
+
+    one.children().add(treed);
+
+    panels.menu_hooks_.push_back(treed->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+        panels.open_tree();
 
         return true;
     }));
@@ -374,7 +385,11 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
 
         return true;
     }));
-    put("tree")->enabled(false);
+    panels.menu_hooks_.push_back(put("tree")->on<talcite::ui::PickEvent>([&panels, at](talcite::ui::PickEvent&) {
+        panels.look(at, Look::tree);
+
+        return true;
+    }));
     put("panelize")->enabled(false);
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
     put("format")->enabled(false);
@@ -548,12 +563,18 @@ std::string unspaced(std::string_view typed) {
 void Panels::Menus::making(Panels& panels) {
     if (panels.active()->computer()) return;
 
+    making(panels, panels.active()->where());
+}
+
+// The same in a given folder: F7 of the directory tree makes the new folder in the folder under its
+// cursor.
+void Panels::Menus::making(Panels& panels, const std::filesystem::path& base) {
     const Lang& said = Lang::instance();
 
     const auto asked = std::make_shared<Prompt>(said.get("make", "title"), said.get("make", "prompt"), "");
     const std::weak_ptr<Prompt> weak = asked;
 
-    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, weak, base](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         if (!one || !one->changed()) return false;
@@ -565,7 +586,7 @@ void Panels::Menus::making(Panels& panels) {
         // The field gives UTF-8, while a path built from a std::string under MSVC reads the bytes as
         // ANSI; without `from_string` a folder typed with non-ASCII letters would get a different
         // name than the one typed.
-        const std::filesystem::path where = panels.active()->where() / talcite::fs::from_string(named);
+        const std::filesystem::path where = base / talcite::fs::from_string(named);
 
         panels.tend(talcite::fs::make_folder(where).here().recover(blamed(panels, "make", where)), where.parent_path());
 
@@ -579,13 +600,17 @@ void Panels::Menus::making(Panels& panels) {
 // Delete 3 files?), then the erasing queue. In a library the question can be switched off
 // (shelf.confirm_erase in the options, on by default); outside a library it is always asked.
 void Panels::Menus::erasing(Panels& panels) {
-    const std::vector<const talcite::fs::Entry*> targets = panels.active()->targets();
+    erasing(panels, panels.active()->targets(), !panels.active()->shelved() || panels.settings_.get<bool>("shelf", "confirm_erase"));
+}
 
+// The same for given entries, asking first when `asking`: F8 of the directory tree always asks
+// about the folder under its cursor.
+void Panels::Menus::erasing(Panels& panels, const std::vector<const talcite::fs::Entry*>& targets, bool asking) {
     if (targets.empty()) return;
 
     const std::vector<std::filesystem::path> these = pathed(targets);
 
-    if (panels.active()->shelved() && !panels.settings_.get<bool>("shelf", "confirm_erase")) {
+    if (!asking) {
         Batch::start(panels, Batch::Action::erase, these, {});
 
         return;
@@ -618,8 +643,17 @@ void Panels::Menus::erasing(Panels& panels) {
 // When the other panel stands in a library, the window says beforehand that the plan comes first,
 // so that Enter does not surprise.
 void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
-    const std::vector<const talcite::fs::Entry*> targets = panels.active()->targets();
+    const std::shared_ptr<Panel>& other =
+        panels.active() == panels.left() ? panels.right() : panels.left();
 
+    carrying(panels, action, panels.active()->targets(), panels.active()->where(), other->where());
+}
+
+// The same for given entries lying in `here`, the field starting with `to`: F5 and F6 of the
+// directory tree carry the folder under its cursor, to the folder of the panel beside by default.
+// The hint about a library's plan speaks of the library a panel stands in at `to`.
+void Panels::Menus::carrying(Panels& panels, Batch::Action action, const std::vector<const talcite::fs::Entry*>& targets,
+                             const std::filesystem::path& here, const std::filesystem::path& to) {
     if (targets.empty()) return;
 
     const std::vector<std::filesystem::path> these = pathed(targets);
@@ -628,23 +662,24 @@ void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
 
     const char* what = Batch::key(action);
 
-    const std::shared_ptr<Panel>& other =
-        panels.active() == panels.left() ? panels.right() : panels.left();
-
-    const auto asked =
-        std::make_shared<Prompt>(said.get(what, "title"), phrased(what, targets), talcite::fs::to_string(other->where()));
+    const auto asked = std::make_shared<Prompt>(said.get(what, "title"), phrased(what, targets), talcite::fs::to_string(to));
     const std::weak_ptr<Prompt> weak = asked;
 
-    const std::optional<shelf::Library>& on = panels.shelves_[other == panels.right() ? 1 : 0];
+    for (std::size_t side = 0; side < 2; ++side) {
+        const std::shared_ptr<Panel>& panel = side == 0 ? panels.left() : panels.right();
+        const std::optional<shelf::Library>& on = panels.shelves_[side];
 
-    if (panels.settings_.get<std::string>("shelf", "drop") == "place" && on.has_value() && shelf::tidies(on->realm)) {
+        if (panel->computer() || panel->where() != to || !on.has_value()) continue;
+
+        if (panels.settings_.get<std::string>("shelf", "drop") != "place" || !shelf::tidies(on->realm)) break;
+
         const bool outside = std::none_of(these.begin(), these.end(),
                                           [&on](const std::filesystem::path& each) { return within(each, on->root); });
 
         if (outside) asked->hinted(filled(said.get("drop", "ahead"), {talcite::fs::to_string(on->root.filename())}));
-    }
 
-    const std::filesystem::path here = panels.active()->where();
+        break;
+    }
 
     asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, these, action, here, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
@@ -720,8 +755,25 @@ void Panels::Menus::legended(Panels& one) {
     legend.clear();
     one.legend_hooks_.clear();
 
+    const TreeView* tree = one.tree_focused();
+
     for (int number = 1; number <= 10; ++number) {
         const auto code = static_cast<talcite::ui::Code>(static_cast<int>(talcite::ui::Code::f1) + number - 1);
+
+        // While a directory tree has the focus its keys take their numbers, as in Midnight
+        // Commander's tree; the navigation's field names the mode it switches to.
+        if (const std::optional<Twig> twig = tree != nullptr ? one.twigs_.barred(number) : std::nullopt) {
+            const std::string label = *twig == Twig::navigate ? (tree->dynamic() ? "static" : "dynamic") : std::string{Twigs::label(*twig)};
+
+            one.legend_hooks_.push_back(lively(legend, "legend", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *twig](talcite::ui::PickEvent&) {
+                if (TreeView* now = one.tree_focused()) now->acted(done);
+
+                return true;
+            }));
+
+            continue;
+        }
+
         const std::optional<Act> act = one.shortcuts().barred(number);
 
         if (!act.has_value()) {
@@ -769,12 +821,15 @@ void Panels::Menus::governed(Panels& one) {
             deeper->hint(inside ? talcite::fs::to_string(on->root.filename()) : std::string{});
     }
 
+    const bool treed = one.tree_focused() != nullptr;
+
     for (const std::shared_ptr<talcite::ui::LegendItem>& item : one.legend()->items()) {
         if (item->keys().empty()) continue;
 
         const int number = static_cast<int>(item->keys().front().code()) - static_cast<int>(talcite::ui::Code::f1) + 1;
 
-        if (const std::optional<Act> act = one.shortcuts().barred(number)) item->enabled(one.reachable(*act));
+        if (treed && one.twigs_.barred(number)) item->enabled(true);
+        else if (const std::optional<Act> act = one.shortcuts().barred(number)) item->enabled(one.reachable(*act));
     }
 }
 
@@ -835,6 +890,10 @@ void Panels::Menus::acted(Panels& one, Act act) {
             stored(one);
 
             for (const std::shared_ptr<Panel>& each : {one.left(), one.right()}) each->hidden(wanted);
+
+            one.tree_view_->hidden(wanted);
+
+            if (const auto window = one.tree_window_.lock()) window->hidden(wanted);
 
             return;
         }

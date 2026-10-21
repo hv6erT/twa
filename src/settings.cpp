@@ -57,6 +57,7 @@ constexpr const char* plain_text = R"({
     "sizes": "long",
     "units": "1024",
     "prefixes": "mc",
+    "tree": "dynamic",
     "guard": 750
   },
   "terminal": {
@@ -143,6 +144,16 @@ constexpr const char* plain_text = R"({
       "close": "",
       "help": "F1",
       "pull": "F9"
+    },
+    "tree": {
+      "rescan": "F2, Ctrl+R",
+      "forget": "F3",
+      "navigate": "F4",
+      "copy": "F5",
+      "move": "F6",
+      "mkdir": "F7",
+      "delete": "F8",
+      "search": "Ctrl+S, Alt+S"
     },
     "viewer": {
       "help": "F1",

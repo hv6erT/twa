@@ -96,7 +96,7 @@ enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys, headi
 // them: it gets ready lists (`Offers`) from the screen, which read them on the pool.
 enum class Offered : std::uint8_t {
     none, skins, languages, tongues, colors, glyphs, orders, columns, saves, drops, films, music, recognitions, tidies, pictures,
-    sizes, units, prefixes, scans, carets
+    sizes, units, prefixes, scans, carets, trees
 };
 
 // An entry lives under its block's section, or one level deeper, under `inner`: the keys of the
@@ -283,6 +283,7 @@ std::pair<std::vector<std::string>, std::vector<std::string>> offered(Offered on
         case Offered::sizes: return labeled("sizes", {{"long", "long"}, {"short", "short"}});
         case Offered::units: return labeled("units", {{"1024", "binary"}, {"1000", "decimal"}});
         case Offered::prefixes: return labeled("prefixes", {{"mc", "mc"}, {"norm", "norm"}});
+        case Offered::trees: return labeled("trees", {{"dynamic", "dynamic"}, {"static", "static"}});
         case Offered::scans: return labeled("scan", {{"auto", "auto"}, {"ask", "ask"}, {"off", "off"}});
     }
 
@@ -319,7 +320,8 @@ std::vector<Page> tabled() {
           {"columns", Kind::list, 0, 0, Offered::columns},
           {"sizes", Kind::choice, 0, 0, Offered::sizes},
           {"units", Kind::choice, 0, 0, Offered::units},
-          {"prefixes", Kind::choice, 0, 0, Offered::prefixes}}},
+          {"prefixes", Kind::choice, 0, 0, Offered::prefixes},
+          {"tree", Kind::choice, 0, 0, Offered::trees}}},
         {"panel", "panel", {{"popups", Kind::heading}, {"guard", Kind::number, 0, 5000, Offered::none, {}, "ms"}}},
         {"panel",
          "terminal",
@@ -339,6 +341,7 @@ std::vector<Page> tabled() {
         keyed<Act>("shortcuts.panels"),
         keyed<Deed>("shortcuts.editor"),
         keyed<Sight>("shortcuts.viewer"),
+        keyed<Twig>("shortcuts.tree"),
         {"libraries", "shelf", {{"view", Kind::heading}, {"only", Kind::flag}, {"columns", Kind::list, 0, 0, Offered::columns}}},
         {"libraries",
          "shelf",
@@ -395,6 +398,7 @@ struct Keyboards {
     std::vector<Keyed<Act>> panels;
     std::vector<Keyed<Deed>> editor;
     std::vector<Keyed<Sight>> viewer;
+    std::vector<Keyed<Twig>> tree;
 };
 
 // Adds a field to the list of its screen, when the name is one of that screen's actions.
@@ -562,6 +566,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
                     if (one.inner == Keys<Act>::branch()) enlisted(kept_->keyed.panels, one.key, shaped);
                     if (one.inner == Keys<Deed>::branch()) enlisted(kept_->keyed.editor, one.key, shaped);
                     if (one.inner == Keys<Sight>::branch()) enlisted(kept_->keyed.viewer, one.key, shaped);
+                    if (one.inner == Keys<Twig>::branch()) enlisted(kept_->keyed.tree, one.key, shaped);
 
                     node = shaped;
                     break;
@@ -919,6 +924,7 @@ void Preferences::checked() {
     checked_keys(kept_->keyed.panels, kept_->warned, kept_->chorded);
     checked_keys(kept_->keyed.editor, kept_->warned, kept_->chorded);
     checked_keys(kept_->keyed.viewer, kept_->warned, kept_->chorded);
+    checked_keys(kept_->keyed.tree, kept_->warned, kept_->chorded);
 }
 
 // The hint line for the focused setting: why it has an exclamation mark, when it has one, or what
@@ -951,6 +957,7 @@ bool Preferences::readable() {
 
     if (wrong == nullptr) wrong = unread(kept_->keyed.editor);
     if (wrong == nullptr) wrong = unread(kept_->keyed.viewer);
+    if (wrong == nullptr) wrong = unread(kept_->keyed.tree);
 
     if (wrong == nullptr) return true;
 

@@ -32,6 +32,10 @@
       "text": "Menu utilisateur",
       "key": "u"
     },
+    "tree": {
+      "text": "Arborescence des dossiers",
+      "key": "A"
+    },
     "mail": {
       "text": "Boîtes aux lettres...",
       "key": "o"
@@ -289,6 +293,9 @@
     "halt": "Arrêt",
     "cancel": "Annul.",
     "rescan": "Relire",
+    "forget": "Oublie",
+    "static": "Statiq",
+    "dynamic": "Dynam",
     "hidden": "Cachés",
     "back": "Retour",
     "forward": "Avant",
@@ -851,6 +858,7 @@
       "terminal": "Terminal",
       "editor": "Éditeur",
       "viewer": "Visionneuse",
+      "tree": "Arborescence",
       "libraries": "Bibliothèques",
       "windows": "Fenêtres",
       "plan": "Fenêtre du plan",
@@ -969,7 +977,12 @@
     "screens": "D'un écran",
     "edges": "Début et fin du texte",
     "frames": "Dans une animation : pause, les images, la première image",
-    "viewed": "  F3 montre le fichier sous le curseur : un texte ou une image. Une image est dessinée avec les pixels du terminal quand il le peut, sinon avec des caractères ; Options → Apparence → Images choisit comment. Une animation se joue d'elle-même, et les touches ci-dessus la mettent en pause et parcourent ses images. Options → Raccourcis → Visionneuse règle les touches."
+    "viewed": "  F3 montre le fichier sous le curseur : un texte ou une image. Une image est dessinée avec les pixels du terminal quand il le peut, sinon avec des caractères ; Options → Apparence → Images choisit comment. Une animation se joue d'elle-même, et les touches ci-dessus la mettent en pause et parcourent ses images. Options → Raccourcis → Visionneuse règle les touches.",
+    "tree": "L’arborescence",
+    "tree_walk": "Parcourir les dossiers",
+    "tree_climb": "Navigation dynamique : remonter au dossier parent, descendre dans celui sous le curseur",
+    "tree_go": "Envoyer le panneau dans le dossier sous le curseur",
+    "treed": "  Gauche ou Droite → Arborescence met l’arborescence des dossiers à la place de ce panneau, et Commande → Arborescence des dossiers l’ouvre dans une fenêtre. L’arborescence montre les dossiers que twa a vus : chaque dossier qu’un panneau liste lui apprend ses sous-dossiers, et elle s’en souvient d’une exécution à l’autre. En navigation dynamique, elle montre le dossier au-dessus du curseur, les dossiers à côté et ceux en dessous ; en navigation statique, tous les dossiers connus. F4 passe de l’une à l’autre, et Options → Panneau → Arborescence choisit celle par laquelle elle commence.\n\n  À côté d’un panneau, l’arborescence suit le dossier où se trouve ce panneau, et Entrée ou un double clic y envoie le panneau ; dans la fenêtre, Entrée y envoie le panneau actif et ferme la fenêtre, Échap et F10 la ferment sans aller nulle part. Un dossier absent de l’arborescence apparaît après F2 sur le dossier au-dessus, et la flèche droite en navigation dynamique lit un dossier jamais lu. F3 retire un dossier de l’arborescence, pas du disque. Ctrl+S lance une recherche : les lettres tapées ensuite sautent au dossier suivant dont le nom commence par elles, et Ctrl+S passe au suivant. F5, F6, F7 et F8 copient, déplacent, créent un dossier dans le dossier sous le curseur et le suppriment, par les mêmes fenêtres que dans un panneau. Options → Raccourcis → Arborescence règle les touches."
   },
   "kind": {
     "movie": "Film",
@@ -1022,6 +1035,10 @@
   "prefixes": {
     "mc": "Comme MC : K, k",
     "norm": "Norme : Ki, k"
+  },
+  "trees": {
+    "dynamic": "Dynamique",
+    "static": "Statique"
   },
   "settings": {
     "value": {
@@ -1094,11 +1111,12 @@
       "sizes": "Format des tailles",
       "units": "Tailles divisées par",
       "prefixes": "Préfixes d'unités",
+      "tree": "Arborescence",
       "popups": {
         "title": "Fenêtres qui s’ouvrent d’elles-mêmes"
       },
       "guard": "Ignorent les touches",
-      "about": "Ce que montrent les panneaux, et dans quel ordre."
+      "about": "Ce que montrent les panneaux, dans quel ordre."
     },
     "terminal": {
       "pane": {
@@ -1193,6 +1211,18 @@
         "help": "Aide",
         "pull": "Barre de menus",
         "about": "Touches de l'éditeur. Leur écriture : F1."
+      },
+      "tree": {
+        "title": "Arbre",
+        "rescan": "Relire le dossier",
+        "forget": "Oublier le dossier",
+        "navigate": "Navigation statique ou dynamique",
+        "copy": "Copier le dossier",
+        "move": "Déplacer ou renommer le dossier",
+        "mkdir": "Nouveau dossier dans le dossier",
+        "delete": "Supprimer le dossier",
+        "search": "Chercher par nom",
+        "about": "Touches de l’arbre. Leur écriture : F1."
       },
       "viewer": {
         "title": "Visionneuse",
@@ -2994,6 +3024,7 @@
       "terminal": "console, shell, invite de commandes, ligne de commande, bash, zsh, fish, powershell, cmd, prompt, exécuter, commande, sortie",
       "editor": "éditer, modifier, texte, écrire, bloc-notes, mcedit, bloc, presse-papiers, chercher, remplacer, enregistrer, ligne",
       "viewer": "voir, aperçu, afficher, image, photo, animation, gif, lire",
+      "tree": "arborescence, arbre, dossiers, navigation, relire, oublier",
       "libraries": "bibliothèque, collection, médias, films, séries, musique, jellyfin, plex, emby, kodi, ranger, corbeille",
       "plan": "ranger, organiser, reconnaître, correspondance, approuver, vérifier, renommer, file d'attente",
       "candidates": "candidat, chercher, correspondance, titre, année, affiche, tmdb, imdb, lien, mauvais film",
@@ -3025,6 +3056,7 @@
         "sizes": "octets, kilooctets, mégaoctets, lisible",
         "units": "1024, 1000, binaire, décimal",
         "prefixes": "kio, ko, si, iec",
+        "tree": "dossiers, répertoires, navigation, dynamique, statique, mc",
         "guard": "délai, frappe, fenêtre, accidentel, protéger"
       },
       "terminal": {
@@ -3071,5 +3103,9 @@
         "tmdb": "clé api, jeton, compte, mot de passe, themoviedb"
       }
     }
+  },
+  "tree": {
+    "title": "Arborescence",
+    "search": "Chercher : {}"
   }
 }

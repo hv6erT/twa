@@ -447,15 +447,15 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         same(destination->hint(), std::string{"Ctrl+G"});
         ought(destination->keys().contains(talcite::ui::Key{U'o'}));
 
-        // Tree, Panelize, Listing format, Encoding and the three connections do nothing yet, so
-        // they stand dimmed; the working items stay live.
-        for (const std::size_t at : {5, 6, 8, 11, 13, 14, 15}) {
+        // Panelize, Listing format, Encoding and the three connections do nothing yet, so they
+        // stand dimmed; the working items, Tree among them, stay live.
+        for (const std::size_t at : {6, 8, 11, 13, 14, 15}) {
             const auto* dead = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[at].get());
 
             ought(dead != nullptr && !dead->enabled());
         }
 
-        for (const std::size_t at : {0, 2, 3, 4, 9, 10, 17, 18, 20}) {
+        for (const std::size_t at : {0, 2, 3, 4, 5, 9, 10, 17, 18, 20}) {
             const auto* working = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[at].get());
 
             ought(working != nullptr && working->enabled());
@@ -488,11 +488,11 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         }
     }
 
-    // `Command` has seven items: User menu (a second way to F2), Mailboxes..., Share...,
-    // Invitations..., Received..., Friends... and Screen list (Alt and the backquote), because
-    // only these have something to do: swapping panels, finding a file and comparing folders do not
-    // exist yet, and the commands of a library live in the Library submenu.
-    same(menus[2]->children().many(), std::size_t{7});
+    // `Command` has eight items: User menu (a second way to F2), Directory tree, Mailboxes...,
+    // Share..., Invitations..., Received..., Friends... and Screen list (Alt and the backquote),
+    // because only these have something to do: swapping panels, finding a file and comparing
+    // folders do not exist yet, and the commands of a library live in the Library submenu.
+    same(menus[2]->children().many(), std::size_t{8});
 
     const auto* user = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[0].get());
 
@@ -501,14 +501,20 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
     same(user->hint(), std::string{"F2"});
     ought(user->keys().contains(talcite::ui::Key{U'U'}));
 
-    const auto* mailed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[1].get());
+    const auto* tree = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[1].get());
+
+    ought(tree != nullptr && tree->enabled());
+    same(tree->text(), std::string{"Directory tree"});
+    ought(tree->keys().contains(talcite::ui::Key{U'D'}));
+
+    const auto* mailed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[2].get());
 
     ought(mailed != nullptr);
     same(mailed->text(), std::string{"Mailboxes..."});
     ought(mailed->keys().contains(talcite::ui::Key{U'M'}));
 
-    for (const auto& [at, text, key] : {std::tuple{2, "Share...", U'a'}, std::tuple{3, "Invitations...", U'I'},
-                                         std::tuple{4, "Received...", U'e'}, std::tuple{5, "Friends...", U'F'}}) {
+    for (const auto& [at, text, key] : {std::tuple{3, "Share...", U'a'}, std::tuple{4, "Invitations...", U'I'},
+                                         std::tuple{5, "Received...", U'e'}, std::tuple{6, "Friends...", U'F'}}) {
         const auto* shared = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[static_cast<std::size_t>(at)].get());
 
         ought(shared != nullptr);
@@ -519,7 +525,7 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         ought(shared->keys().contains(talcite::ui::Key{key}));
     }
 
-    const auto* listed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[6].get());
+    const auto* listed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[7].get());
 
     ought(listed != nullptr);
     same(listed->text(), std::string{"Screen list"});

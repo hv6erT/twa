@@ -32,6 +32,10 @@
       "text": "Menu użytkownika",
       "key": "M"
     },
+    "tree": {
+      "text": "Drzewo katalogów",
+      "key": "k"
+    },
     "mail": {
       "text": "Skrzynki...",
       "key": "S"
@@ -289,6 +293,9 @@
     "halt": "Przerw",
     "cancel": "Anuluj",
     "rescan": "Odśwż",
+    "forget": "Zapom",
+    "static": "Statyc",
+    "dynamic": "Dynam",
     "hidden": "Ukryte",
     "back": "Wstecz",
     "forward": "Dalej",
@@ -851,6 +858,7 @@
       "terminal": "Terminal",
       "editor": "Edytor",
       "viewer": "Podgląd",
+      "tree": "Drzewo katalogów",
       "libraries": "Biblioteki",
       "windows": "Okna",
       "plan": "Okno planu",
@@ -969,7 +977,12 @@
     "screens": "O ekran",
     "edges": "Początek i koniec tekstu",
     "frames": "W animacji: pauza, klatki, pierwsza klatka",
-    "viewed": "  F3 pokazuje plik spod kursora: tekst albo obraz. Obraz rysują piksele terminala, jeśli terminal to potrafi, a w przeciwnym razie znaki; Opcje → Wygląd → Obrazy wybierają sposób. Animacja gra sama, a klawisze wyżej ją zatrzymują i przechodzą po jej klatkach. Opcje → Skróty → Podgląd ustawiają klawisze."
+    "viewed": "  F3 pokazuje plik spod kursora: tekst albo obraz. Obraz rysują piksele terminala, jeśli terminal to potrafi, a w przeciwnym razie znaki; Opcje → Wygląd → Obrazy wybierają sposób. Animacja gra sama, a klawisze wyżej ją zatrzymują i przechodzą po jej klatkach. Opcje → Skróty → Podgląd ustawiają klawisze.",
+    "tree": "Drzewo katalogów",
+    "tree_walk": "Chodzenie po katalogach",
+    "tree_climb": "Nawigacja dynamiczna: w górę do katalogu nadrzędnego, w dół do katalogu spod kursora",
+    "tree_go": "Przejście panelu do katalogu spod kursora",
+    "treed": "  Lewy lub Prawy → Drzewo kładzie drzewo katalogów w miejsce tego panelu, a Polecenie → Drzewo katalogów otwiera je w oknie. Drzewo pokazuje katalogi, które twa widziało: każdy katalog wylistowany w panelu uczy je swoich podkatalogów, a drzewo pamięta je między uruchomieniami. W nawigacji dynamicznej pokazuje katalog nad kursorem, katalogi obok niego i te pod nim; w statycznej każdy znany katalog. F4 przełącza między nimi, a Opcje → Panel → Drzewo katalogów ustawiają, od której drzewo zaczyna.\n\n  Obok panelu drzewo idzie za katalogiem, w którym stoi panel, a Enter albo podwójne kliknięcie posyła tam panel; w oknie Enter posyła tam aktywny panel i zamyka okno, Esc i F10 zamykają je bez przejścia. Katalog, którego brakuje w drzewie, pojawi się po F2 na katalogu nad nim, a strzałka w prawo w nawigacji dynamicznej odczytuje katalog jeszcze nieczytany. F3 zabiera katalog z drzewa, nie z dysku. Ctrl+S zaczyna szukanie: wpisywane potem litery skaczą do następnego katalogu, którego nazwa od nich się zaczyna, a Ctrl+S idzie do kolejnego. F5, F6, F7 i F8 kopiują, przenoszą, tworzą katalog w katalogu spod kursora i go usuwają, przez te same okna co w panelu. Opcje → Skróty → Drzewo ustawiają klawisze."
   },
   "kind": {
     "movie": "Film",
@@ -1022,6 +1035,10 @@
   "prefixes": {
     "mc": "Jak w MC: K, k",
     "norm": "Wg normy: Ki, k"
+  },
+  "trees": {
+    "dynamic": "Dynamiczne",
+    "static": "Statyczne"
   },
   "settings": {
     "value": {
@@ -1094,6 +1111,7 @@
       "sizes": "Postać rozmiarów",
       "units": "Dziel rozmiary przez",
       "prefixes": "Przedrostki jednostek",
+      "tree": "Drzewo katalogów",
       "popups": {
         "title": "Okna, które pojawiają się same"
       },
@@ -1193,6 +1211,18 @@
         "help": "Pomoc",
         "pull": "Pasek menu",
         "about": "Klawisze edytora. Jak je zapisywać, mówi F1."
+      },
+      "tree": {
+        "title": "Drzewo",
+        "rescan": "Ponowny odczyt katalogu",
+        "forget": "Zapomnienie katalogu",
+        "navigate": "Nawigacja statyczna lub dynamiczna",
+        "copy": "Kopiowanie katalogu",
+        "move": "Przeniesienie lub zmiana nazwy katalogu",
+        "mkdir": "Nowy katalog w katalogu",
+        "delete": "Usunięcie katalogu",
+        "search": "Szukanie po nazwie",
+        "about": "Klawisze drzewa. Jak je zapisywać, mówi F1."
       },
       "viewer": {
         "title": "Podgląd",
@@ -2994,6 +3024,7 @@
       "terminal": "konsola, powłoka, wiersz poleceń, shell, bash, zsh, fish, powershell, cmd, znak zachęty, uruchamianie, polecenie, wyjście",
       "editor": "edycja, tekst, pisanie, notatnik, mcedit, blok, schowek, szukanie, zamiana, zapis, wiersz",
       "viewer": "przeglądanie, pokaż, obraz, obrazek, zdjęcie, animacja, gif, czytanie",
+      "tree": "drzewo, drzewo katalogów, katalogi, nawigacja, odczyt, zapomnij, drzewo mc",
       "libraries": "biblioteka, kolekcja, media, filmy, seriale, muzyka, jellyfin, plex, emby, kodi, porządkowanie, kosz",
       "plan": "porządkowanie, rozpoznawanie, dopasowanie, zatwierdzanie, przegląd, zmiana nazwy, kolejka",
       "candidates": "kandydat, szukanie, dopasowanie, tytuł, rok, plakat, tmdb, imdb, link, zły film",
@@ -3025,6 +3056,7 @@
         "sizes": "bajty, kilobajty, megabajty, czytelne",
         "units": "1024, 1000, binarne, dziesiętne",
         "prefixes": "kib, kb, si, iec",
+        "tree": "katalogi, foldery, nawigacja, dynamiczne, statyczne, mc",
         "guard": "opóźnienie, pisanie, okienko, przypadkowe, ochrona"
       },
       "terminal": {
@@ -3071,5 +3103,9 @@
         "tmdb": "klucz api, token, konto, hasło, themoviedb"
       }
     }
+  },
+  "tree": {
+    "title": "Drzewo",
+    "search": "Szukaj: {}"
   }
 }

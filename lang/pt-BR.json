@@ -32,6 +32,10 @@
       "text": "Menu do usuário",
       "key": "u"
     },
+    "tree": {
+      "text": "Árvore de pastas",
+      "key": "r"
+    },
     "mail": {
       "text": "Caixas postais...",
       "key": "x"
@@ -289,6 +293,9 @@
     "halt": "Parar",
     "cancel": "Cancel",
     "rescan": "Reler",
+    "forget": "Esquec",
+    "static": "Estát",
+    "dynamic": "Dinâm",
     "hidden": "Ocult",
     "back": "Voltar",
     "forward": "Avanç",
@@ -851,6 +858,7 @@
       "terminal": "Terminal",
       "editor": "Editor",
       "viewer": "Visualizador",
+      "tree": "Árvore de pastas",
       "libraries": "Bibliotecas",
       "windows": "Janelas",
       "plan": "Janela do plano",
@@ -969,7 +977,12 @@
     "screens": "Uma tela",
     "edges": "Início e fim do texto",
     "frames": "Numa animação: pausa, os quadros, o primeiro quadro",
-    "viewed": "  F3 mostra o arquivo sob o cursor: um texto ou uma imagem. A imagem é desenhada com os pixels do terminal onde ele consegue, senão com caracteres; Opções → Aparência → Imagens escolhe como. Uma animação toca sozinha, e as teclas acima a pausam e percorrem os quadros dela. Opções → Atalhos → Visualizar define as teclas."
+    "viewed": "  F3 mostra o arquivo sob o cursor: um texto ou uma imagem. A imagem é desenhada com os pixels do terminal onde ele consegue, senão com caracteres; Opções → Aparência → Imagens escolhe como. Uma animação toca sozinha, e as teclas acima a pausam e percorrem os quadros dela. Opções → Atalhos → Visualizar define as teclas.",
+    "tree": "A árvore de pastas",
+    "tree_walk": "Percorrer as pastas",
+    "tree_climb": "Navegação dinâmica: subir à pasta acima, descer para a do cursor",
+    "tree_go": "Levar o painel à pasta do cursor",
+    "treed": "  Esquerdo ou Direito → Árvore põe a árvore de pastas no lugar desse painel, e Comando → Árvore de pastas a abre numa janela. A árvore mostra as pastas que o twa viu: cada pasta que um painel lista lhe ensina suas subpastas, e ela as lembra entre execuções. Na navegação dinâmica mostra a pasta acima do cursor, as pastas ao lado e as de baixo; na estática, todas as pastas conhecidas. F4 alterna entre elas, e Opções → Painel → Árvore de pastas escolhe com qual a árvore começa.\n\n  Ao lado de um painel a árvore segue a pasta onde o painel está, e Enter ou um clique duplo leva o painel até lá; na janela, Enter leva o painel ativo e fecha a janela, Esc e F10 a fecham sem ir a lugar nenhum. Uma pasta que falta na árvore aparece após F2 na pasta de cima, e a seta para a direita na navegação dinâmica lê uma pasta nunca lida. F3 tira uma pasta da árvore, não do disco. Ctrl+S inicia uma busca: as letras digitadas depois saltam para a próxima pasta cujo nome começa com elas, e Ctrl+S passa à seguinte. F5, F6, F7 e F8 copiam, movem, criam uma pasta dentro e excluem a pasta do cursor, pelas mesmas janelas do painel. Opções → Atalhos → Árvore define as teclas."
   },
   "kind": {
     "movie": "Filme",
@@ -1022,6 +1035,10 @@
   "prefixes": {
     "mc": "Como no MC: K, k",
     "norm": "Norma: Ki, k"
+  },
+  "trees": {
+    "dynamic": "Dinâmica",
+    "static": "Estática"
   },
   "settings": {
     "value": {
@@ -1094,6 +1111,7 @@
       "sizes": "Formato de tamanhos",
       "units": "Dividir tamanhos por",
       "prefixes": "Prefixos de unidade",
+      "tree": "Árvore de pastas",
       "popups": {
         "title": "Janelas que se abrem sozinhas"
       },
@@ -1193,6 +1211,18 @@
         "help": "Ajuda",
         "pull": "Barra de menus",
         "about": "Teclas do editor; como escrevê-las: F1."
+      },
+      "tree": {
+        "title": "Árvore",
+        "rescan": "Reler a pasta",
+        "forget": "Esquecer a pasta",
+        "navigate": "Navegação estática ou dinâmica",
+        "copy": "Copiar a pasta",
+        "move": "Mover ou renomear a pasta",
+        "mkdir": "Nova pasta na pasta",
+        "delete": "Excluir a pasta",
+        "search": "Buscar pelo nome",
+        "about": "Teclas da árvore; como escrevê-las: F1."
       },
       "viewer": {
         "title": "Visualizar",
@@ -2994,6 +3024,7 @@
       "terminal": "console, shell, linha de comando, prompt de comando, bash, zsh, fish, powershell, cmd, executar, comando, saída",
       "editor": "editar, texto, escrever, bloco de notas, mcedit, bloco, área de transferência, buscar, substituir, salvar, linha",
       "viewer": "ver, pré-visualizar, mostrar, imagem, foto, animação, gif, ler",
+      "tree": "árvore, árvore de pastas, pastas, navegação, reler, esquecer",
       "libraries": "biblioteca, coleção, mídia, filmes, séries, música, jellyfin, plex, emby, kodi, organizar, lixeira",
       "plan": "arrumar, organizar, reconhecer, correspondência, aprovar, revisar, renomear, fila",
       "candidates": "candidato, buscar, correspondência, título, ano, pôster, tmdb, imdb, link, filme errado",
@@ -3025,6 +3056,7 @@
         "sizes": "bytes, kilobytes, megabytes, legível",
         "units": "1024, 1000, binário, decimal",
         "prefixes": "kib, kb, si, iec",
+        "tree": "pastas, diretórios, navegação, dinâmica, estática, mc",
         "guard": "atraso, digitação, janela, acidental, proteger"
       },
       "terminal": {
@@ -3071,5 +3103,9 @@
         "tmdb": "chave api, token, conta, senha, themoviedb"
       }
     }
+  },
+  "tree": {
+    "title": "Árvore",
+    "search": "Buscar: {}"
   }
 }

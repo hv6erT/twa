@@ -32,6 +32,10 @@
       "text": "Benutzermenü",
       "key": "B"
     },
+    "tree": {
+      "text": "Verzeichnisbaum",
+      "key": "V"
+    },
     "mail": {
       "text": "Postfächer...",
       "key": "P"
@@ -287,6 +291,9 @@
     "halt": "Abbr",
     "cancel": "Abbr.",
     "rescan": "Aktual",
+    "forget": "Vergiss",
+    "static": "Statik",
+    "dynamic": "Dynam",
     "hidden": "Verst",
     "back": "Zurück",
     "forward": "Vor",
@@ -845,6 +852,7 @@
       "terminal": "Terminal",
       "editor": "Editor",
       "viewer": "Betrachter",
+      "tree": "Verzeichnisbaum",
       "libraries": "Bibliotheken",
       "windows": "Fenster",
       "plan": "Planfenster",
@@ -963,7 +971,12 @@
     "screens": "Um einen Bildschirm",
     "edges": "Anfang und Ende des Textes",
     "frames": "In einer Animation: Pause, die Bilder, das erste Bild",
-    "viewed": "  F3 zeigt die Datei unter dem Cursor: einen Text oder ein Bild. Ein Bild wird mit den Pixeln des Terminals gezeichnet, wo es das kann, sonst mit Zeichen; Optionen → Darstellung → Bilder wählt, wie. Eine Animation läuft von selbst, und die Tasten oben halten sie an und gehen durch ihre Bilder. Optionen → Tastenkürzel → Betrachter legt die Tasten fest."
+    "viewed": "  F3 zeigt die Datei unter dem Cursor: einen Text oder ein Bild. Ein Bild wird mit den Pixeln des Terminals gezeichnet, wo es das kann, sonst mit Zeichen; Optionen → Darstellung → Bilder wählt, wie. Eine Animation läuft von selbst, und die Tasten oben halten sie an und gehen durch ihre Bilder. Optionen → Tastenkürzel → Betrachter legt die Tasten fest.",
+    "tree": "Der Verzeichnisbaum",
+    "tree_walk": "Durch die Ordner gehen",
+    "tree_climb": "Dynamische Navigation: hinauf zum Ordner darüber, hinab in den unter dem Cursor",
+    "tree_go": "Das Panel zum Ordner unter dem Cursor schicken",
+    "treed": "  Links oder Rechts → Baum setzt den Verzeichnisbaum an die Stelle dieses Panels, und Befehl → Verzeichnisbaum öffnet ihn in einem Fenster. Der Baum zeigt die Ordner, die twa gesehen hat: jeder Ordner, den ein Panel auflistet, lehrt ihn seine Unterordner, und er merkt sie sich zwischen den Starts. In der dynamischen Navigation zeigt er den Ordner über dem Cursor, die Ordner daneben und die darunter; in der statischen jeden bekannten Ordner. F4 wechselt zwischen ihnen, und Optionen → Panel → Verzeichnisbaum legt fest, mit welcher der Baum beginnt.\n\n  Neben einem Panel folgt der Baum dem Ordner, in dem das Panel steht, und Enter oder ein Doppelklick schickt das Panel dorthin; im Fenster schickt Enter das aktive Panel und schließt das Fenster, Esc und F10 schließen es, ohne irgendwohin zu gehen. Ein Ordner, der im Baum fehlt, erscheint nach F2 auf dem Ordner darüber, und die Pfeiltaste rechts liest in der dynamischen Navigation einen nie gelesenen Ordner. F3 nimmt einen Ordner aus dem Baum, nicht von der Platte. Strg+S beginnt eine Suche: die dann getippten Buchstaben springen zum nächsten Ordner, dessen Name mit ihnen beginnt, und Strg+S geht zum nächsten. F5, F6, F7 und F8 kopieren, verschieben, legen einen Ordner an und löschen den Ordner unter dem Cursor, über dieselben Fenster wie im Panel. Optionen → Tastenkürzel → Baum legt die Tasten fest."
   },
   "kind": {
     "movie": "Film",
@@ -1016,6 +1029,10 @@
   "prefixes": {
     "mc": "Wie MC: K, k",
     "norm": "Norm: Ki, k"
+  },
+  "trees": {
+    "dynamic": "Dynamisch",
+    "static": "Statisch"
   },
   "settings": {
     "value": {
@@ -1083,6 +1100,7 @@
       "sizes": "Größenformat",
       "units": "Größen teilen durch",
       "prefixes": "Einheitenpräfixe",
+      "tree": "Verzeichnisbaum",
       "popups": {
         "title": "Fenster, die von selbst aufgehen"
       },
@@ -1182,6 +1200,18 @@
         "help": "Hilfe",
         "pull": "Menüleiste",
         "about": "Tasten des Editors. Schreibweise: F1."
+      },
+      "tree": {
+        "title": "Baum",
+        "rescan": "Ordner neu lesen",
+        "forget": "Ordner vergessen",
+        "navigate": "Statische oder dynamische Navigation",
+        "copy": "Ordner kopieren",
+        "move": "Ordner verschieben oder umbenennen",
+        "mkdir": "Neuer Ordner im Ordner",
+        "delete": "Ordner löschen",
+        "search": "Nach Namen suchen",
+        "about": "Tasten des Baums. Schreibweise: F1."
       },
       "viewer": {
         "title": "Betrachter",
@@ -2934,6 +2964,7 @@
       "terminal": "Konsole, Shell, Kommandozeile, Eingabeaufforderung, bash, zsh, fish, powershell, cmd, Prompt, ausführen, Befehl, Ausgabe",
       "editor": "bearbeiten, Text, schreiben, Notepad, mcedit, Block, Zwischenablage, suchen, ersetzen, speichern, Zeile",
       "viewer": "ansehen, Vorschau, anzeigen, Bild, Foto, Animation, gif, lesen",
+      "tree": "Baum, Verzeichnisbaum, Ordner, Navigation, neu lesen, vergessen",
       "libraries": "Bibliothek, Sammlung, Medien, Filme, Serien, Musik, jellyfin, plex, emby, kodi, aufräumen, Papierkorb",
       "plan": "aufräumen, ordnen, erkennen, zuordnen, bestätigen, prüfen, umbenennen, Warteschlange",
       "candidates": "Kandidat, suchen, Treffer, Titel, Jahr, Poster, tmdb, imdb, Link, falscher Film",
@@ -2965,6 +2996,7 @@
         "sizes": "Bytes, Kilobyte, Megabyte, lesbar",
         "units": "1024, 1000, binär, dezimal",
         "prefixes": "kib, kb, si, iec",
+        "tree": "ordner, verzeichnisse, navigation, dynamisch, statisch, mc",
         "guard": "Verzögerung, tippen, Fenster, versehentlich, Schutz"
       },
       "terminal": {
@@ -3011,5 +3043,9 @@
         "tmdb": "API-Schlüssel, Token, Konto, Passwort, themoviedb"
       }
     }
+  },
+  "tree": {
+    "title": "Baum",
+    "search": "Suche: {}"
   }
 }

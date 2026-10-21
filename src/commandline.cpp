@@ -152,7 +152,13 @@ std::string CommandPrompt::said() const {
 // walk the panel. During a quick search the letters belong to the search. Nothing is taken: the key
 // goes on to the focus, wherever it now is.
 bool Panels::Commands::typed(Panels& panels, const talcite::ui::KeyEvent& what) {
-    if (panels.modals_->current() != nullptr || !panels.active_->table()->focused() || panels.active_->seeking()) return false;
+    if (panels.modals_->current() != nullptr) return false;
+
+    // Over the directory tree beside a panel too, as in Midnight Commander, but not while its
+    // search takes the letters.
+    const bool treed = panels.tree_view_->entered() && !panels.tree_view_->searching();
+
+    if (!treed && (!panels.active_->table()->focused() || panels.active_->seeking())) return false;
 
     if (what.mods().ctrl || what.mods().alt) return false;
 

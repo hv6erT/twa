@@ -32,6 +32,10 @@
       "text": "Gebruikersmenu",
       "key": "G"
     },
+    "tree": {
+      "text": "Mappenboom",
+      "key": "M"
+    },
     "mail": {
       "text": "Postvakken...",
       "key": "v"
@@ -287,6 +291,9 @@
     "halt": "Stop",
     "cancel": "Annul.",
     "rescan": "Herlez",
+    "forget": "Verget",
+    "static": "Statis",
+    "dynamic": "Dynam",
     "hidden": "Verbor",
     "back": "Terug",
     "forward": "Verder",
@@ -845,6 +852,7 @@
       "terminal": "Terminal",
       "editor": "Editor",
       "viewer": "Viewer",
+      "tree": "Mappenboom",
       "libraries": "Bibliotheken",
       "windows": "Vensters",
       "plan": "Planvenster",
@@ -963,7 +971,12 @@
     "screens": "Een scherm",
     "edges": "Begin en einde van de tekst",
     "frames": "In een animatie: pauze, de beelden, het eerste beeld",
-    "viewed": "  F3 toont het bestand onder de cursor: een tekst of een afbeelding. Een afbeelding wordt getekend met de pixels van de terminal waar dat kan, anders met tekens; Opties → Weergave → Afbeeldingen kiest hoe. Een animatie speelt vanzelf, en de toetsen hierboven pauzeren haar en lopen door haar beelden. Opties → Sneltoetsen → Viewer bepaalt de toetsen."
+    "viewed": "  F3 toont het bestand onder de cursor: een tekst of een afbeelding. Een afbeelding wordt getekend met de pixels van de terminal waar dat kan, anders met tekens; Opties → Weergave → Afbeeldingen kiest hoe. Een animatie speelt vanzelf, en de toetsen hierboven pauzeren haar en lopen door haar beelden. Opties → Sneltoetsen → Viewer bepaalt de toetsen.",
+    "tree": "De mappenboom",
+    "tree_walk": "Door de mappen lopen",
+    "tree_climb": "Dynamische navigatie: omhoog naar de map erboven, omlaag in die onder de cursor",
+    "tree_go": "Het paneel naar de map onder de cursor sturen",
+    "treed": "  Links of Rechts → Boom zet de mappenboom op de plaats van dat paneel, en Opdracht → Mappenboom opent hem in een venster. De boom toont de mappen die twa heeft gezien: elke map die een paneel opsomt, leert hem zijn submappen, en hij onthoudt ze tussen de keren dat twa draait. In de dynamische navigatie toont hij de map boven de cursor, de mappen ernaast en die eronder; in de statische elke bekende map. F4 wisselt ertussen, en Opties → Paneel → Mappenboom kiest waarmee de boom begint.\n\n  Naast een paneel volgt de boom de map waarin dat paneel staat, en Enter of een dubbelklik stuurt het paneel daarheen; in het venster stuurt Enter het actieve paneel en sluit het venster, Esc en F10 sluiten het zonder ergens heen te gaan. Een map die in de boom ontbreekt, verschijnt na F2 op de map erboven, en de pijl naar rechts leest in de dynamische navigatie een nooit gelezen map. F3 haalt een map uit de boom, niet van de schijf. Ctrl+S begint een zoekopdracht: de letters die je daarna typt springen naar de volgende map waarvan de naam ermee begint, en Ctrl+S gaat naar de volgende. F5, F6, F7 en F8 kopiëren, verplaatsen, maken een map in en wissen de map onder de cursor, via dezelfde vensters als in een paneel. Opties → Sneltoetsen → Boom stelt de toetsen in."
   },
   "kind": {
     "movie": "Film",
@@ -1016,6 +1029,10 @@
   "prefixes": {
     "mc": "Zoals MC: K, k",
     "norm": "Norm: Ki, k"
+  },
+  "trees": {
+    "dynamic": "Dynamisch",
+    "static": "Statisch"
   },
   "settings": {
     "value": {
@@ -1083,6 +1100,7 @@
       "sizes": "Grootte-notatie",
       "units": "Grootten delen door",
       "prefixes": "Voorvoegsels",
+      "tree": "Mappenboom",
       "popups": {
         "title": "Vensters die vanzelf opengaan"
       },
@@ -1182,6 +1200,18 @@
         "help": "Help",
         "pull": "Menubalk",
         "about": "Toetsen van de editor; schrijfwijze: zie F1."
+      },
+      "tree": {
+        "title": "Boom",
+        "rescan": "Map opnieuw lezen",
+        "forget": "Map vergeten",
+        "navigate": "Statische of dynamische navigatie",
+        "copy": "Map kopiëren",
+        "move": "Map verplaatsen of hernoemen",
+        "mkdir": "Nieuwe map in de map",
+        "delete": "Map wissen",
+        "search": "Zoeken op naam",
+        "about": "Toetsen van de boom; schrijfwijze: zie F1."
       },
       "viewer": {
         "title": "Viewer",
@@ -2934,6 +2964,7 @@
       "terminal": "console, shell, opdrachtregel, opdrachtprompt, bash, zsh, fish, powershell, cmd, prompt, uitvoeren, opdracht, uitvoer",
       "editor": "bewerken, tekst, schrijven, kladblok, mcedit, blok, klembord, zoeken, vervangen, opslaan, regel",
       "viewer": "bekijken, voorbeeld, tonen, afbeelding, foto, animatie, gif, lezen",
+      "tree": "boom, mappenboom, mappen, navigatie, herlezen, vergeten",
       "libraries": "bibliotheek, verzameling, media, films, series, muziek, jellyfin, plex, emby, kodi, opruimen, prullenbak",
       "plan": "opruimen, ordenen, herkennen, overeenkomst, goedkeuren, nakijken, hernoemen, wachtrij",
       "candidates": "kandidaat, zoeken, overeenkomst, titel, jaar, poster, tmdb, imdb, link, verkeerde film",
@@ -2965,6 +2996,7 @@
         "sizes": "bytes, kilobytes, megabytes, leesbaar",
         "units": "1024, 1000, binair, decimaal",
         "prefixes": "kib, kb, si, iec",
+        "tree": "mappen, directory's, navigatie, dynamisch, statisch, mc",
         "guard": "vertraging, typen, venster, per ongeluk, beschermen"
       },
       "terminal": {
@@ -3011,5 +3043,9 @@
         "tmdb": "api-sleutel, token, account, wachtwoord, themoviedb"
       }
     }
+  },
+  "tree": {
+    "title": "Boom",
+    "search": "Zoeken: {}"
   }
 }

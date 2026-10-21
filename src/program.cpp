@@ -332,6 +332,12 @@ struct Program::Held {
             } catch (const std::exception&) {
             }
 
+            // The directory tree too, when it changed since its last write.
+            try {
+                if (panels) panels->tree_kept().get();
+            } catch (const std::exception&) {
+            }
+
             // The shell under the panels is hung up and its startup files go, for the same reason:
             // after the loop the pool might not get to them.
             try {
@@ -437,6 +443,9 @@ struct Program::Held {
         screens.emplace(panels);
 
         Panels& one = *panels;
+
+        // The directory tree is kept beside the state, read now and written as it changes.
+        one.tree_at(settings.where().parent_path() / "tree.json");
 
         // Colors and glyphs from the settings: the terminal is set from the store, not the other way
         // around.

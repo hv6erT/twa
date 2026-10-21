@@ -80,6 +80,10 @@ struct Board {
 
 [[nodiscard]] Board<Act> board(Act);
 
+enum class Twig : std::uint8_t { rescan, forget, navigate, copy, move, mkdir, erase, search };
+
+[[nodiscard]] Board<Twig> board(Twig);
+
 template <typename Action>
 class Keys {
 public:
@@ -141,5 +145,7 @@ private:
 };
 
 using Shortcuts = Keys<Act>;
+
+using Twigs = Keys<Twig>;
 
 }

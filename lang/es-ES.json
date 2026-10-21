@@ -32,6 +32,10 @@
       "text": "Menú de usuario",
       "key": "u"
     },
+    "tree": {
+      "text": "Árbol de directorios",
+      "key": "r"
+    },
     "mail": {
       "text": "Buzones...",
       "key": "B"
@@ -289,6 +293,9 @@
     "halt": "Parar",
     "cancel": "Cancel",
     "rescan": "Releer",
+    "forget": "Olvida",
+    "static": "Estát",
+    "dynamic": "Dinám",
     "hidden": "Ocult",
     "back": "Atrás",
     "forward": "Adel",
@@ -851,6 +858,7 @@
       "terminal": "Terminal",
       "editor": "Editor",
       "viewer": "Visor",
+      "tree": "Árbol de directorios",
       "libraries": "Bibliotecas",
       "windows": "Ventanas",
       "plan": "Ventana del plan",
@@ -969,7 +977,12 @@
     "screens": "Una pantalla",
     "edges": "Inicio y fin del texto",
     "frames": "En una animación: pausa, las imágenes, la primera imagen",
-    "viewed": "  F3 muestra el archivo bajo el cursor: un texto o una imagen. La imagen se dibuja con los píxeles del terminal donde se puede, si no con caracteres; Opciones → Apariencia → Imágenes elige cómo. Una animación se reproduce sola, y las teclas de arriba la detienen y recorren sus imágenes. Opciones → Atajos → Visor fija las teclas."
+    "viewed": "  F3 muestra el archivo bajo el cursor: un texto o una imagen. La imagen se dibuja con los píxeles del terminal donde se puede, si no con caracteres; Opciones → Apariencia → Imágenes elige cómo. Una animación se reproduce sola, y las teclas de arriba la detienen y recorren sus imágenes. Opciones → Atajos → Visor fija las teclas.",
+    "tree": "El árbol de directorios",
+    "tree_walk": "Recorrer las carpetas",
+    "tree_climb": "Navegación dinámica: subir a la carpeta superior, bajar a la del cursor",
+    "tree_go": "Llevar el panel a la carpeta del cursor",
+    "treed": "  Izquierdo o Derecho → Árbol pone el árbol de directorios en lugar de ese panel, y Comando → Árbol de directorios lo abre en una ventana. El árbol muestra las carpetas que twa ha visto: cada carpeta que lista un panel le enseña sus subcarpetas, y las recuerda entre ejecuciones. En la navegación dinámica muestra la carpeta sobre el cursor, las de al lado y las de debajo; en la estática, todas las carpetas conocidas. F4 cambia entre ellas, y Opciones → Panel → Árbol de directorios elige con cuál empieza el árbol.\n\n  Junto a un panel, el árbol sigue la carpeta donde está ese panel, y Enter o un doble clic lleva allí el panel; en la ventana, Enter lleva el panel activo y cierra la ventana, y Esc y F10 la cierran sin ir a ninguna parte. Una carpeta que falta en el árbol aparece tras F2 sobre la carpeta de arriba, y la flecha derecha en la navegación dinámica lee una carpeta nunca leída. F3 quita una carpeta del árbol, no del disco. Ctrl+S inicia una búsqueda: las letras escritas luego saltan a la siguiente carpeta cuyo nombre empieza por ellas, y Ctrl+S pasa a la siguiente. F5, F6, F7 y F8 copian, mueven, crean una carpeta dentro y borran la carpeta del cursor, con las mismas ventanas que en un panel. Opciones → Atajos → Árbol fija las teclas."
   },
   "kind": {
     "movie": "Película",
@@ -1022,6 +1035,10 @@
   "prefixes": {
     "mc": "Como MC: K, k",
     "norm": "Norma: Ki, k"
+  },
+  "trees": {
+    "dynamic": "Dinámico",
+    "static": "Estático"
   },
   "settings": {
     "value": {
@@ -1094,6 +1111,7 @@
       "sizes": "Formato de tamaños",
       "units": "Dividir tamaños entre",
       "prefixes": "Prefijos de unidad",
+      "tree": "Árbol de directorios",
       "popups": {
         "title": "Ventanas que aparecen solas"
       },
@@ -1193,6 +1211,18 @@
         "help": "Ayuda",
         "pull": "Barra de menús",
         "about": "Teclas del editor; cómo escribirlas: F1."
+      },
+      "tree": {
+        "title": "Árbol",
+        "rescan": "Releer la carpeta",
+        "forget": "Olvidar la carpeta",
+        "navigate": "Navegación estática o dinámica",
+        "copy": "Copiar la carpeta",
+        "move": "Mover o renombrar la carpeta",
+        "mkdir": "Carpeta nueva en la carpeta",
+        "delete": "Borrar la carpeta",
+        "search": "Buscar por nombre",
+        "about": "Teclas del árbol; cómo escribirlas: F1."
       },
       "viewer": {
         "title": "Visor",
@@ -2994,6 +3024,7 @@
       "terminal": "consola, shell, intérprete, línea de órdenes, bash, zsh, fish, powershell, cmd, prompt, ejecutar, orden, salida",
       "editor": "editar, texto, escribir, bloc de notas, mcedit, bloque, portapapeles, buscar, reemplazar, guardar, línea",
       "viewer": "ver, vista previa, mostrar, imagen, foto, animación, gif, leer",
+      "tree": "árbol, árbol de directorios, carpetas, navegación, releer, olvidar",
       "libraries": "biblioteca, colección, medios, películas, series, música, jellyfin, plex, emby, kodi, ordenar, papelera",
       "plan": "ordenar, organizar, reconocer, coincidencia, aprobar, revisar, renombrar, cola",
       "candidates": "candidato, buscar, coincidencia, título, año, póster, tmdb, imdb, enlace, película equivocada",
@@ -3025,6 +3056,7 @@
         "sizes": "bytes, kilobytes, megabytes, legible",
         "units": "1024, 1000, binario, decimal",
         "prefixes": "kib, kb, si, iec",
+        "tree": "carpetas, directorios, navegación, dinámico, estático, mc",
         "guard": "retraso, escribir, ventana, accidental, proteger"
       },
       "terminal": {
@@ -3071,5 +3103,9 @@
         "tmdb": "clave api, token, cuenta, contraseña, themoviedb"
       }
     }
+  },
+  "tree": {
+    "title": "Árbol",
+    "search": "Buscar: {}"
   }
 }
