@@ -447,7 +447,7 @@ TRIAL("Music: the real talcite-tags parser on an MP3 in an album") {
 
     tree.file("Zespół/Płyta (2001)/plik.mp3", bytes_of(mp3_v24));
 
-    const twa::codecs::Readers readers{{}, twa::codecs::Meta{talcite::adapters::tags::provider()}};
+    const twa::codecs::Readers readers{{}, twa::codecs::Meta{talcite::adapters::tags::provider({})}};
     const std::vector<Item> tracks = scanned(tree.at("Zespół/Płyta (2001)"), tree.shelf(), readers);
 
     same(tracks.size(), std::size_t{1});

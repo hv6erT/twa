@@ -104,6 +104,7 @@ int main(int count, char** given) {
                                  talcite::net::Proxy::from_environment()},
         agent)};
     const talcite::Seam<twa::shelf::Vault> vault{twa::shelf::vault(settings)};
+    const talcite::Seam<talcite::UnpackProvider> unpacking{talcite::adapters::miniz::provider()};
 
     std::vector<talcite::Seam<twa::shelf::Source>> sources{
         talcite::Seam<twa::shelf::Source>{twa::sources::tmdb::source(fetcher, vault, twa::codecs::json())},
@@ -111,20 +112,21 @@ int main(int count, char** given) {
         talcite::Seam<twa::shelf::Source>{twa::sources::tvmaze::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::anilist::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::imdb::source(
-            fetcher, talcite::Seam<talcite::UnpackProvider>{talcite::adapters::miniz::provider()}, twa::paths::cached() / "imdb")},
+            fetcher, unpacking, twa::paths::cached() / "imdb")},
         talcite::Seam<twa::shelf::Source>{twa::sources::musicbrainz::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::coverart::source(fetcher)},
         talcite::Seam<twa::shelf::Source>{twa::sources::listenbrainz::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::wikipedia::source(fetcher, twa::codecs::json())}};
 
-    // The XML parser, the tag reader, the image decoder and the sources come in through seams here
-    // and only here. The panels read NFO files and music tags, the preview shows images and tidying
-    // asks the sources, but whether pugixml, stb, TMDB or TVmaze stands behind them is known only to
-    // whoever assembles the program. `Program` passes them on without knowing them.
+    // The XML parser, the tag reader (with the unpacker for PDF streams), the image decoder and the
+    // sources come in through seams here and only here. The panels read NFO files and music tags,
+    // the preview shows images and tidying asks the sources, but whether pugixml, stb, TMDB or
+    // TVmaze stands behind them is known only to whoever assembles the program. `Program` passes
+    // them on without knowing them.
     twa::ui::Program program{term,
                              settings,
                              twa::codecs::Readers{twa::codecs::Xml{talcite::adapters::pugixml::codec()},
-                                                  twa::codecs::Meta{talcite::adapters::tags::provider()}},
+                                                  twa::codecs::Meta{talcite::adapters::tags::provider(unpacking)}},
                              talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()},
                              talcite::clipboard(),
                              std::move(sources),
