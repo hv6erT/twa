@@ -121,7 +121,7 @@ public:
 
     // The candidate's card with a director, runtime and outline made from its id. While `holding`
     // is set, the answer is parked until `released`.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate one, Tongue) {
         details.fetch_add(1);
 
         Card made = one.card;
@@ -139,6 +139,15 @@ public:
         held_.push_back(Parked{std::move(made), std::move(settle)});
 
         return std::move(later);
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
+        });
     }
 
     // How many detail answers are parked, held back so that an answer can arrive when the cursor is
@@ -438,8 +447,8 @@ public:
     using Listed::Listed;
 
     // The candidate's card with the long description.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue tongue) override {
-        return Listed::detail(std::move(one), std::move(tongue)).then([](Card made) {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate one, Tongue tongue) {
+        return Listed::detail_card(std::move(one), std::move(tongue)).then([](Card made) {
             std::string story;
 
             for (int at = 1; at <= 60; ++at) story += "zdanie" + std::to_string(at) + " ";
@@ -447,6 +456,15 @@ public:
             made.description.set(Trait::plot, story);
 
             return made;
+        });
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
         });
     }
 };
@@ -592,10 +610,19 @@ public:
     using Listed::Listed;
 
     // Counts the asking and ends it cancelled.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate, Tongue) {
         details.fetch_add(1);
 
         return talcite::run(talcite::io(), []() -> Card { throw talcite::Cancelled{}; });
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
+        });
     }
 };
 

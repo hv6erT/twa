@@ -583,8 +583,8 @@ public:
     }
 
     // The candidate's own card.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::ready(Card(one.card));
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::ready(std::move(one));
     }
 
     // Counts the question and gives a tiny PNG.
@@ -961,8 +961,8 @@ public:
     }
 
     // The candidate's own card.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::ready(Card(one.card));
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::ready(std::move(one));
     }
 
     // Counts the question and answers with no episodes.

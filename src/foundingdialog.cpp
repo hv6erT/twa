@@ -31,10 +31,10 @@
 // (`shelf::placed`, `shelf::named`), so the example cannot drift from what tidying up does. The
 // NFO tick follows the program until the person touches it: Plex does not read NFO files.
 //
-// The rest a library has (the tidying mode and the trash period) comes from the options as they
-// are now and is copied into the library (`start`): a later change in the options does not change
-// a library that already exists. One sentence says so and where to change them; the window shows no
-// fields for them, so as not to burden a first library.
+// The rest a library has (the tidying mode, the trash period, the period of checking the sources
+// again) comes from the options as they are now and is copied into the library (`start`): a later
+// change in the options does not change a library that already exists. One sentence says so and
+// where to change them; the window shows no fields for them, so as not to burden a first library.
 //
 // The window reads no disk: the inspection, the state of `.twa` and what it keeps come ready. On a
 // forgotten library it is the Restore library window, with the old choices and a word on what comes
@@ -173,8 +173,8 @@ struct FoundingDialog::Held {
 
 // Builds the window for the folder of `start`, from the inspection `guess`, the state of its `.twa`
 // (`den`) and what `.twa` keeps (`hoard`). `start` is the library as the options would found it:
-// its root, tidying mode and trash period; on a forgotten library its old description wins, with
-// what that lacks taken from `start`.
+// its root, tidying mode, trash period and period of checking the sources again; on a forgotten
+// library its old description wins, with what that lacks taken from `start`.
 FoundingDialog::FoundingDialog(shelf::Inspection guess, shelf::Den den, shelf::Hoard hoard, shelf::Library start)
     : Hooked<talcite::ui::Form>(std::string{}), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -190,6 +190,7 @@ FoundingDialog::FoundingDialog(shelf::Inspection guess, shelf::Den den, shelf::H
 
         if (!kept.start.tidy) kept.start.tidy = start.tidy;
         if (!kept.start.trash_days) kept.start.trash_days = start.trash_days;
+        if (!kept.start.recheck_days) kept.start.recheck_days = start.recheck_days;
     } else {
         kept.start = std::move(start);
     }
@@ -349,7 +350,8 @@ FoundingDialog::FoundingDialog(shelf::Inspection guess, shelf::Den den, shelf::H
 
 FoundingDialog::~FoundingDialog() = default;
 
-// The library as the fields describe it, with the tidying mode and the trash period it starts with.
+// The library as the fields describe it, with the tidying mode, the trash period and the period of
+// checking the sources again it starts with.
 shelf::Library FoundingDialog::value() const { return kept_->library(); }
 
 // Closed with Create or Restore; only then does the screen have something to write.

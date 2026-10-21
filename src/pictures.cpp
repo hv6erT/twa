@@ -4,14 +4,20 @@
 #include <array>
 #include <cstddef>
 #include <exception>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
+#include "talcite/fs.hpp"
+#include "twa/convention.hpp"
+
 #include "guarded.hpp"
+#include "text.hpp"
 
 // A poster before it enters the library: what came from the network must be a JPEG or a PNG by
 // its first bytes, fit within the size limit and decode, by the same path and with the same pixel
@@ -21,6 +27,8 @@
 namespace twa::shelf {
 
 namespace {
+
+constexpr std::array<std::string_view, 3> endings{".jpg", ".jpeg", ".png"};
 
 constexpr std::array<unsigned char, 3> jpeg{0xFF, 0xD8, 0xFF};
 constexpr std::array<unsigned char, 8> png{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
@@ -130,5 +138,44 @@ bool picturable(const Search& search, const Candidate& one) {
 // The stem of an item's picture file in its directory: "poster" for a film or series, "folder" for
 // an album. Plex, Jellyfin, Emby and Kodi read these names.
 std::string_view pictured_as(Kind kind) { return kind == Kind::album ? "folder" : "poster"; }
+
+// Whether a file name is an item's picture in its folder, as tidying up and the servers read it:
+// for an album "cover" or "folder", for anything else "poster" or a name ending in "-poster", each
+// as an image.
+bool poster_named(const std::filesystem::path& name, Kind kind) {
+    if (media(name) != Media::image) return false;
+
+    const std::string stem = lowered(talcite::fs::to_string(name.stem()));
+
+    return kind == Kind::album ? stem == "cover" || stem == "folder" : stem == "poster" || stem.ends_with("-poster");
+}
+
+// The first existing picture in the directory with the given stem and a .jpg, .jpeg or .png
+// extension, or an empty path; the disk is read directly, so this runs on the pool.
+std::filesystem::path pictured_at(const std::filesystem::path& folder, std::string_view stem) {
+    std::error_code why;
+
+    for (const std::string_view ending : endings) {
+        const std::filesystem::path one = folder / talcite::fs::from_string(std::string{stem} + std::string{ending});
+
+        if (std::filesystem::is_regular_file(one, why)) return one;
+    }
+
+    return {};
+}
+
+// The same for a picture given as its path without the extension.
+std::filesystem::path pictured_at(const std::filesystem::path& stem) {
+    return pictured_at(stem.parent_path(), talcite::fs::to_string(stem.filename()));
+}
+
+// Where a film's poster lies, as a path without its extension: "poster" in the film's folder
+// (`item`), and beside a loose video its stem with the layout's suffix ("Heat (1995)-poster"). The
+// scan finds posters here and tidying up puts them here.
+std::filesystem::path poster_of(const Library& on, const std::filesystem::path& item, const std::filesystem::path& video, bool folder) {
+    if (folder) return item / "poster";
+
+    return video.parent_path() / talcite::fs::from_string(talcite::fs::to_string(video.stem()) + std::string{convention(on.layout).poster});
+}
 
 }

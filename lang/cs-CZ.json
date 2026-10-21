@@ -1216,6 +1216,7 @@
       "confirm_erase": "Potvrzovat mazání",
       "least_room": "Nechat volné na disku",
       "trash_days": "Ponechat v koši",
+      "recheck_days": "Kontrolovat zdroje každých",
       "only": "Jen rozpoznané",
       "columns": "Sloupce",
       "incoming": {
@@ -1323,6 +1324,8 @@
     "none": "žádné soubory NFO",
     "trash": "Držet v koši",
     "trash_hint": "0: nikdy nevyprázdnit",
+    "recheck": "Kontrolovat zdroje každých",
+    "recheck_hint": "0: jen na požádání",
     "described": "Zapisovat NFO s popisem ze zdroje",
     "tidy": "Uspořádání",
     "ask": "Ptát se před uspořádáním bez plánu",
@@ -1576,6 +1579,7 @@
       "filled": " · NFO se doplní: {}",
       "counted": " · NFO nová: {}, doplněná: {}"
     },
+    "poster": " · plakát: {}",
     "undescribed": "NFO bez podrobností ze zdroje: {} — vzniklo z výsledků hledání.",
     "unpostered": "Plakáty, které nedorazily nebo nejsou obrázky: {}.",
     "uncovered": "Obaly, které nedorazily nebo nejsou obrázky: {}.",
@@ -1740,12 +1744,14 @@
       "approve": "Ke schválení ({}) · označeno {}",
       "bring": "K vnesení ({}) · označeno {}",
       "move": "K přesunu ({}) · označeno {}",
+      "fill": "K doplnění ({}) · označeno {}",
       "tidy": "Uspořádané a schválené ({}) · označeno {}"
     },
     "about": {
       "approve": "Bez schválení se tu nic nestane: mezerník schválí to, co ukazuje řádek, Enter rozhodne jinak.",
       "bring": "Jisté přijdou označené. Neoznačená položka zůstane mimo knihovnu: mezerník schválí to, co ukazuje řádek, Enter rozhodne jinak.",
       "move": "Schválené dříve; přijdou na svá místa.",
+      "fill": "Schválené a na místě, ale bez NFO, děje v něm nebo plakátu. Označené dostanou chybějící ze zdrojů podle identifikátorů; odznačené zůstanou, jak jsou.",
       "tidy": "Schválené a na místě. Odznačené ztratí schválení a vrátí se k rozhodnutí."
     },
     "row": {
@@ -1766,6 +1772,10 @@
       "kept": "zůstává na místě, natrvalo",
       "approved": "schváleno",
       "moves": "schváleno · přijde na své místo",
+      "fills_nfo": "schváleno · NFO se doplní",
+      "fills_poster": "schváleno · dostane plakát",
+      "fills_both": "schváleno · doplní se NFO i plakát",
+      "unfilled": "schváleno · zůstane, jak je",
       "arranged": "přijde na své místo",
       "revoked": "schválení zrušeno",
       "inplace": "na místě",
@@ -1946,6 +1956,7 @@
   },
   "rest": {
     "waiting": "Čeká na rozhodnutí: {}.",
+    "filling": "K doplnění: {}.",
     "show": {
       "text": "Zobrazit",
       "key": "Z"
@@ -3026,6 +3037,7 @@
         "recognize": "složky, rozpoznání, dotaz",
         "tidy": "úklid, plán, automaticky, schválení",
         "trash_days": "koš, mazání, dny",
+        "recheck_days": "zdroje, obnovení, aktualizace, popisy, plakáty, dny",
         "confirm_erase": "mazání, odstranění, dotaz",
         "least_room": "místo na disku, volné místo, plný, megabajty"
       },

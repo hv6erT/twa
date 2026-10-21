@@ -1159,6 +1159,7 @@ TRIAL("Screen: New library from the Library submenu founds the library, and noth
     same(made->realm, twa::shelf::Realm::film);
     ought(made->tidy == std::optional{twa::shelf::Tidy::plan});
     ought(made->trash_days == std::optional{30});
+    ought(made->recheck_days == std::optional{30});
     same(one.libraries(), std::vector<stdfs::path>{where});
     ought(one.hint()->text().find("Library twa-ekran created. Alt+T tidies it up") != std::string::npos);
 

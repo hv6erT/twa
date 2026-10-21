@@ -278,14 +278,21 @@ public:
         });
     }
 
-    // The full card of a show, with its cast.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return asked("/shows/" + encoded(one.id) + "?embed=cast").then([](const json::Value& got) {
-            Card made = showed(got);
+    // The show with its full card and cast, and its picture as TVmaze has it now.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        const std::string path = "/shows/" + encoded(one.id) + "?embed=cast";
 
-            cast_into(made, got);
+        return asked(path).then([one = std::move(one)](const json::Value& got) mutable {
+            one.card = showed(got);
 
-            return made;
+            cast_into(one.card, got);
+
+            if (std::string poster = pictured(got); !poster.empty()) {
+                one.poster = std::move(poster);
+                one.pictured.clear();
+            }
+
+            return one;
         });
     }
 

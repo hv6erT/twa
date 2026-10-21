@@ -69,6 +69,7 @@ const char* section_key(const Review& review, Section one) {
     switch (one) {
         case Section::approve: return review.plan().cause == shelf::Cause::drop ? "bring" : "approve";
         case Section::move: return "move";
+        case Section::fill: return "fill";
         case Section::tidy: return "tidy";
         default: return "approve";
     }
@@ -120,6 +121,14 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
 
     if (!one.contests.empty())
         return review.resolved(item) ? alone(state("ruled"), aside) : alone(filled(state("contested"), {std::to_string(one.contests.size())}), reason);
+
+    // An item to fill in says what it gets: its NFO, its poster or both; unticked, it stays as it
+    // is.
+    if (section == Section::fill && !review.decision(item)) {
+        if (!review.ticked(item) || !one.lacking) return alone(state("unfilled"), aside);
+
+        return alone(state(one.lacking->nfo && one.lacking->poster ? "fills_both" : one.lacking->nfo ? "fills_nfo" : "fills_poster"), aside);
+    }
 
     if (section == Section::tidy)
         return review.ticked(item) && !review.decision(item) ? alone(state("approved"), aside)
@@ -188,15 +197,16 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
     return made;
 }
 
-// The mark of an item's row, as the name of its role in the skin: computing while the window
-// works on it or asks about it; a clash as blocked, and so an item whose plan could not be
-// computed (`Review::unplanned`); what is ticked and settled (a copy for the trash,
-// another version with its answer, a decision, an approval kept or brought in, a drop brought in as
-// it is) as certain when it moves and in order when nothing happens to it, and the same unticked as
-// waiting, since it then stays as it lies; and otherwise the item's verdict (`shelf::verdict`), as
-// the panel's lens shows it. A decision makes the plan approve the item even while its tick is off,
-// so the tick, not the plan, tells whether it settles anything. A dropped copy of a film the library
-// holds is in order: nothing comes. Undoing and redoing mark by the verdict alone.
+// The mark of an item's row, as the name of its role in the skin: computing while the window works
+// on it or asks about it; a clash as blocked, and so an item whose plan could not be computed
+// (`Review::unplanned`); what is ticked and settled (a copy for the trash, another version with its
+// answer, a decision, an approval kept or brought in, a drop brought in as it is) as certain when
+// it moves and in order when nothing happens to it, and the same unticked as waiting, since it then
+// stays as it lies; and otherwise the item's verdict (`shelf::verdict`), as the panel's lens shows
+// it. A decision makes the plan approve the item even while its tick is off, so the tick, not the
+// plan, tells whether it settles anything. A dropped copy of a film the library holds is in order:
+// nothing comes. An item to fill in is certain ticked, since something happens to it, and in order
+// unticked. Undoing and redoing mark by the verdict alone.
 const char* mark_of(const Review& review, std::size_t item) {
     const shelf::Placement& one = review.plan().placements[item];
     const Section section = review.section(item);
@@ -220,6 +230,8 @@ const char* mark_of(const Review& review, std::size_t item) {
 
         return made->stays ? "tidy" : settled;
     }
+
+    if (section == Section::fill) return ticked ? "certain" : "tidy";
 
     if (section == Section::tidy || section == Section::move) return ticked ? settled : "doubtful";
 
@@ -681,8 +693,9 @@ std::string met_said(const shelf::Placement& one) {
 
 // The fourth line of the pane: what happens to the item when carried out: where it goes (the first
 // file in full), another version beside the old file or in its place, what an album does with the
-// tracks it meets at its place, a copy to the trash, the NFO, or that it stays where it is because
-// it is not ticked; a clash names the place that is taken.
+// tracks it meets at its place, a copy to the trash, the NFO, what an item to fill in gets (its NFO
+// and its poster, the poster without its extension, which comes from the bytes), or that it stays
+// where it is because it is not ticked; a clash names the place that is taken.
 std::string fate_of(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
@@ -696,6 +709,20 @@ std::string fate_of(const Review& review, std::size_t item) {
 
     if (review.section(item) == Section::tidy && !ticked)
         return one.print ? said.get("review", "pane", "revoking") : said.get("plan", "row", "stays");
+
+    if (review.section(item) == Section::fill && !review.decision(item)) {
+        if (!ticked || !one.lacking) return said.get("plan", "row", "stays");
+
+        std::string made;
+
+        if (one.lacking->nfo) made += filled(said.get("plan", "nfo", one.lacking->nfo->fresh ? "fresh" : "filled"), {spelled(one.lacking->nfo->at.filename())});
+
+        if (one.lacking->poster) made += filled(said.get("plan", "poster"), {spelled(one.lacking->poster->filename())});
+
+        if (const std::string separator = " · "; made.starts_with(separator)) made.erase(0, separator.size());
+
+        return made;
+    }
 
     if (!ticked) return said.get("plan", "row", dropping ? "outside" : "stays");
 

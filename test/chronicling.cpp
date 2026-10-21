@@ -1310,3 +1310,26 @@ TRIAL("History: a library's own trash period comes back from its description") {
 
     ought(found(root).has_value() && !found(root)->trash_days.has_value());
 }
+
+// So does its period of checking the sources again: none in a description that predates it, its
+// own when it has one, and none for one that is no count of days.
+TRIAL("History: a library's own period of checking the sources comes back from its description") {
+    const stdfs::path root = nooked("twa-historia-zrodla");
+
+    Library made = film(root);
+
+    twa::shelf::founded(made, twa::codecs::json()).get();
+
+    ought(inside(root / ".twa" / "library.json").find("recheck_days") == std::string::npos);
+    ought(found(root).has_value() && !found(root)->recheck_days.has_value());
+
+    made.recheck_days = 0;
+
+    twa::shelf::founded(made, twa::codecs::json()).get();
+
+    ought(found(root).has_value() && found(root)->recheck_days == 0);
+
+    written(root / ".twa" / "library.json", "{\"realm\": \"film\", \"layout\": \"kodi\", \"recheck_days\": 99999}");
+
+    ought(found(root).has_value() && !found(root)->recheck_days.has_value());
+}

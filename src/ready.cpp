@@ -20,16 +20,21 @@
 #include "den.hpp"
 #include "pictures.hpp"
 #include "serials.hpp"
+#include "sourced.hpp"
 #include "text.hpp"
 
 // Before execution: descriptions and posters. The plan window has shown the user what will happen;
 // after "Carry out", items with an NFO step get the candidate's details (`detailed`), and items
 // marked for a poster get the poster, checked and put in .twa/incoming, from where a `Moved` step
-// will carry it into the library. Details that did not come stop nothing: the NFO is then made from
-// the candidate's card from the search. A poster that did not come or failed the check simply does
-// not arrive; the item keeps `pictured`, so that the caller can say so. An item that already has a
-// poster loses `pictured`: there is nothing to add. Nothing goes into the library here: `incoming`
-// lies in .twa.
+// will carry it into the library. An item in order that lacks something (`Placement::lacking`) has
+// no candidate of the search: it is known by its approval or by the ids of its NFO, and the
+// candidate comes from them (`identified`), without matching it again; its details also bring the
+// poster's address as the source has it now, which an approval does not keep. The ids of a work
+// whose details came go into `Placement::sourced`, for the memory of what the sources said. Details
+// that did not come stop nothing: the NFO is then made from the candidate's card from the search. A
+// poster that did not come or failed the check simply does not arrive; the item keeps `pictured`,
+// so that the caller can say so. An item that already has a poster loses `pictured`: there is
+// nothing to add. Nothing goes into the library here: `incoming` lies in .twa.
 //
 // A pump as in matching: at most `lanes` items at a time, progress and halting through `Tally`.
 // Halting finishes after the items in flight; the rest goes to execution without details and
@@ -86,14 +91,39 @@ bool noting(const Placement& one) {
     return std::any_of(one.steps.begin(), one.steps.end(), [](const Step& step) { return std::holds_alternative<Wrote>(step); });
 }
 
-// Whether a certain item with a chosen candidate needs anything before execution: details for its
-// NFO, or a poster that a source can give.
+// Whether a certain item needs anything before execution: details for its NFO, or a poster that a
+// source can give. An item to fill in may have no candidate yet, only the ids it is known by.
 bool needs(const Placement& one, const Search& search) {
+    if (one.standing != Standing::certain) return false;
+
     const Candidate* candidate = candidate_of(one);
 
-    if (candidate == nullptr || one.standing != Standing::certain) return false;
+    if (candidate == nullptr) return one.lacking && one.recognition && ((noting(one) && !one.described) || one.pictured);
 
-    return (noting(one) && !one.described) || (one.pictured && picturable(search, *candidate));
+    return (noting(one) && !one.described) || (one.pictured && (picturable(search, *candidate) || one.lacking));
+}
+
+// The candidate of an item to fill in that follows none: the work its recognition knows, by the
+// ids of its NFO (`identified`). Without one the item goes on without details and poster.
+talcite::Promise<void> resolving(const Held& ready, std::size_t at) {
+    const Placement& one = ready->plan.placements[at];
+
+    if (candidate_of(one) != nullptr || !one.lacking || !one.recognition) return talcite::ready();
+
+    const Weak weak = ready;
+
+    return identified(ready->search, one.recognition->identity, one.recognition->ids)
+        .then([weak, at](std::optional<Candidate> got) {
+            const Held held = weak.lock();
+
+            if (!held || !got) return;
+
+            Placement& mine = held->plan.placements[at];
+
+            mine.candidates = {Ranked{std::move(*got), 1.0, 1.0}};
+            mine.chosen = 0;
+        })
+        .recover([](const std::exception&) {});
 }
 
 // Whether the item already has a picture: in its folder (poster.*, or for an album cover.* or
@@ -101,15 +131,9 @@ bool needs(const Placement& one, const Search& search) {
 // (...-poster.*).
 bool postered(const std::vector<talcite::fs::Entry>& inside, const Placement& one) {
     const Candidate* candidate = candidate_of(one);
-    const bool album = candidate != nullptr && candidate->card.identity.kind == Kind::album;
+    const Kind kind = candidate != nullptr ? candidate->card.identity.kind : Kind::movie;
 
-    const auto called = [album](const stdfs::path& name) {
-        const std::string stem = lowered(talcite::fs::to_string(name.stem()));
-
-        if (media(name) != Media::image) return false;
-
-        return album ? stem == "cover" || stem == "folder" : stem == "poster" || stem.ends_with("-poster");
-    };
+    const auto called = [kind](const stdfs::path& name) { return poster_named(name, kind); };
 
     for (const talcite::fs::Entry& each : inside)
         if (each.kind == talcite::fs::Kind::file && called(each.where.filename())) return true;
@@ -181,21 +205,41 @@ talcite::Promise<void> chaptered(const Held& ready, std::size_t at) {
     return made;
 }
 
-// The details for the NFO; a failure leaves the item without them. A series then gets its episode
-// details; a film has no parts, so there are no season requests.
+// The details for the NFO, and for an item to fill in that wants a poster its candidate has no
+// address for, the details that bring the address; a failure leaves the item without them. The
+// details that came mark the work as asked (`sourced`). A series then gets its episode details; a
+// film has no parts, so there are no season requests.
 talcite::Promise<void> detailing(const Held& ready, std::size_t at) {
     Placement& one = ready->plan.placements[at];
+    const Candidate* candidate = candidate_of(one);
 
-    if (!noting(one)) return talcite::ready();
+    if (candidate == nullptr) return talcite::ready();
+
+    const bool addressing = one.pictured && one.lacking && candidate->poster.empty();
+
+    if (!noting(one) && !addressing) return talcite::ready();
 
     const Weak weak = ready;
 
     talcite::Promise<void> show = talcite::ready();
 
-    if (!one.described)
-        show = detailed(ready->search, *candidate_of(one))
+    if (!one.described || addressing)
+        show = detailed(ready->search, *candidate)
                    .then([weak, at](Candidate got) {
-                       if (const Held held = weak.lock()) held->plan.placements[at].described = std::move(got.card);
+                       const Held held = weak.lock();
+
+                       if (!held) return;
+
+                       Placement& mine = held->plan.placements[at];
+                       Candidate& followed = mine.candidates[*mine.chosen].candidate;
+
+                       if (!got.poster.empty()) {
+                           followed.poster = got.poster;
+                           followed.pictured = got.pictured;
+                       }
+
+                       mine.described = std::move(got.card);
+                       mine.sourced = keys_of(mine);
                    })
                    .recover([](const std::exception&) {});
 
@@ -212,7 +256,7 @@ talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
     const Placement& one = ready->plan.placements[at];
     const Candidate* candidate = candidate_of(one);
 
-    if (!one.pictured || !picturable(ready->search, *candidate)) return talcite::ready();
+    if (!one.pictured || candidate == nullptr || !picturable(ready->search, *candidate)) return talcite::ready();
 
     const Weak weak = ready;
     const stdfs::path root = ready->plan.library.root;
@@ -257,15 +301,22 @@ talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
                         Placement& mine = again->plan.placements[at];
                         const Kind kind = candidate_of(mine)->card.identity.kind;
 
-                        mine.steps.push_back(Moved{name, mine.to / talcite::fs::from_string(std::string{pictured_as(kind)} + ending)});
+                        // An item to fill in has its poster's place from the layout, also beside a
+                        // loose film; any other one in the folder it goes to.
+                        stdfs::path to = mine.lacking && mine.lacking->poster ? *mine.lacking->poster
+                                                                              : mine.to / talcite::fs::from_string(std::string{pictured_as(kind)});
+
+                        to += talcite::fs::from_string(ending);
+
+                        mine.steps.push_back(Moved{name, to});
                     }
                 });
         })
         .recover([](const std::exception&) {});
 }
 
-// The work for the next wanted item (details, then the poster, then one more done in the tally),
-// or nothing when halted or when all items are taken.
+// The work for the next wanted item (its candidate when it has none, details, then the poster, then
+// one more done in the tally), or nothing when halted or when all items are taken.
 std::optional<talcite::Promise<void>> next(const Held& ready) {
     if (ready->tally->halted.load()) return std::nullopt;
 
@@ -277,7 +328,12 @@ std::optional<talcite::Promise<void>> next(const Held& ready) {
     const Weak weak = ready;
     const std::shared_ptr<Tally> tally = ready->tally;
 
-    return detailing(ready, at)
+    return resolving(ready, at)
+        .then([weak, at] {
+            const Held held = weak.lock();
+
+            return held ? detailing(held, at) : talcite::ready();
+        })
         .then([weak, at] {
             const Held held = weak.lock();
 

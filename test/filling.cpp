@@ -1,0 +1,508 @@
+#include "twa/plan.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "talcite/fs.hpp"
+#include "talcite/seam.hpp"
+#include "twa/codecs.hpp"
+#include "twa/history.hpp"
+#include "twa/nfo.hpp"
+#include "twa/shelf.hpp"
+
+#include "approvals.hpp"
+#include "image.hpp"
+#include "review.hpp"
+#include "sourced.hpp"
+#include "xml.hpp"
+
+#include "proving.hpp"
+#include "stage.hpp"
+
+// Filling in what the items in order lack: an approved film in its place without an NFO, without a
+// story in it or without a poster stands apart in the plan window (`lacked`, `Section::fill`), and
+// before the execution the source it is known by gives its details and its poster by its ids,
+// without matching it again (`readied`, `identified`). What a source said, and when, is remembered
+// in .twa/sourced.json (`Sourcing`), so that what it could not give is not offered again until the
+// library's period of checking the sources passes. The plan and the execution run on the pool, so
+// the trials wait on the promises directly; the source is a fake.
+
+using namespace twa::shelf;
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+// A path from a UTF-8 string.
+stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
+
+// The XML codec backed by pugixml.
+twa::codecs::Xml coded() { return twa::codecs::Xml{talcite::adapters::pugixml::codec()}; }
+
+// Writes a file under the root, creating its folders, and returns its path.
+stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content = "x") {
+    const stdfs::path where = root / pathed(relative);
+
+    std::error_code why;
+
+    stdfs::create_directories(where.parent_path(), why);
+
+    std::ofstream{where, std::ios::binary} << content;
+
+    return where;
+}
+
+// The whole contents of a file.
+std::string inside(const stdfs::path& where) {
+    std::ifstream input{where, std::ios::binary};
+
+    return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+}
+
+// A Jellyfin film library at the root, writing NFO files unless told otherwise.
+Library film(const stdfs::path& root, bool described = true) { return Library{root, Layout::jellyfin, Realm::film, described}; }
+
+// An NFO of a film with its TMDB id, which approves it, and a story when one is given.
+std::string nfo(const std::string& title, int year, const std::string& id, const std::string& story = {}) {
+    return "<movie><title>" + title + "</title><year>" + std::to_string(year) + "</year>" + (story.empty() ? "" : "<plot>" + story + "</plot>") +
+           "<uniqueid type=\"tmdb\">" + id + "</uniqueid></movie>";
+}
+
+// What tidying up looks for: posters, sources to ask, a period of thirty days.
+Lacks wanted(bool pictures = true, bool asking = true, std::chrono::days recheck = std::chrono::days{30}) {
+    return Lacks{pictures, asking, recheck};
+}
+
+// The tidy-up plan of the library with the approvals and what its items lack.
+Plan looked(const Library& on, Lacks lacks = wanted()) {
+    const twa::codecs::Json json = twa::codecs::json();
+
+    return lacked(with_approvals(planned(on, coded()).get(), json, true).get(), lacks, json).get();
+}
+
+// The placement coming from the given relative path; throws when there is none. The name comes as a
+// view: a string made from a literal would be a temporary, and the compiler would suspect the
+// returned reference of pointing into it.
+const Placement& at(const Plan& from, std::string_view relative) {
+    for (const Placement& one : from.placements)
+        if (one.from == pathed(std::string{relative})) return one;
+
+    throw std::runtime_error{"There is no item " + std::string{relative} + "."};
+}
+
+// A 20x8 PNG, the same as the logo in the trials of the About window.
+talcite::Bytes picture() {
+    constexpr unsigned char png[] = {
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x14,
+        0x00, 0x00, 0x00, 0x08, 0x08, 0x06, 0x00, 0x00, 0x00, 0xf9, 0x9d, 0xdf, 0xed, 0x00, 0x00, 0x00, 0x16, 0x49, 0x44, 0x41,
+        0x54, 0x78, 0xda, 0x63, 0xb0, 0xd9, 0x77, 0xf2, 0x3f, 0x35, 0x31, 0xc3, 0x08, 0x34, 0x70, 0x14, 0x50, 0x0c, 0x00, 0x95,
+        0xa6, 0xdc, 0xa1, 0x9f, 0x6d, 0x4f, 0xb7, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+
+    talcite::Bytes made;
+
+    for (const unsigned char one : png) made.push_back(std::byte{one});
+
+    return made;
+}
+
+// The image provider backed by stb.
+talcite::Seam<talcite::ImageProvider> images() { return talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}; }
+
+// A fake TMDB: the details of the film asked for, with a story and the poster's address as it has
+// it now; the film by its IMDb id; the poster from `picture`. It counts the questions.
+class Told : public Source {
+public:
+    // The source's name shown to people.
+    [[nodiscard]] std::string_view name() const override { return "Atrapa TMDB"; }
+
+    // Known under TMDB's id, as the ids in NFO files are.
+    [[nodiscard]] std::string_view id() const override { return "tmdb"; }
+
+    // Only films.
+    [[nodiscard]] bool suits(Kind kind) const override { return kind == Kind::movie; }
+
+    // A search finds nothing: an item to fill in is never searched for.
+    [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override {
+        sought.fetch_add(1);
+
+        return talcite::ready(std::vector<Candidate>{});
+    }
+
+    // The film of the IMDb id tt0113277 as TMDB's 949; nothing for anything else.
+    [[nodiscard]] talcite::Promise<std::vector<Candidate>> identified(std::map<std::string, std::string> ids, Tongue) override {
+        const auto imdb = ids.find("imdb");
+
+        if (imdb == ids.end() || imdb->second != "tt0113277") return talcite::ready(std::vector<Candidate>{});
+
+        Candidate made;
+
+        made.source = "tmdb";
+        made.id = "949";
+        made.card.identity.kind = Kind::movie;
+        made.card.identity.title = "Heat";
+        made.card.identity.years.from = 1995;
+
+        return talcite::ready(std::vector<Candidate>{made});
+    }
+
+    // The details of the film asked for: its story, its ids and the poster's address now.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        details.fetch_add(1);
+
+        return talcite::run(talcite::io(), [one]() mutable -> Candidate {
+            one.card.description.set(Trait::plot, Value{std::string{"Złodziej i policjant."}});
+            one.card.description.set(Trait::ids, Value{std::map<std::string, std::string>{{"tmdb", one.id}, {"imdb", "tt0113277"}}});
+            one.poster = "https://image.tmdb.org/t/p/original/heat.jpg";
+
+            return one;
+        });
+    }
+
+    // Records the poster's address asked for and gives `picture`.
+    [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate one) override {
+        {
+            const std::lock_guard<std::mutex> held{guard_};
+
+            asked.push_back(one.poster);
+        }
+
+        return talcite::run(talcite::io(), []() -> talcite::Bytes { return picture(); });
+    }
+
+    // The poster addresses asked for so far.
+    [[nodiscard]] std::vector<std::string> posters() const {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        return asked;
+    }
+
+    std::atomic<int> details{0};
+    std::atomic<int> sought{0};
+
+private:
+    mutable std::mutex guard_;
+    std::vector<std::string> asked;
+};
+
+// A search over the one source, in Polish with English as the fallback.
+Search searched(const std::shared_ptr<Source>& one) {
+    Search made;
+
+    made.sources.push_back(talcite::Seam<Source>{one});
+    made.tongue = Tongue{"pl-PL", "en-US"};
+
+    return made;
+}
+
+// A film approved by the ledger, following TMDB's film `id`: an approval written as the plan window
+// writes one, by the print of its video.
+void approved_as(const stdfs::path& root, const stdfs::path& video, const std::string& from, const std::string& title, int year,
+                 const std::string& id) {
+    Approval made;
+
+    made.source = "tmdb";
+    made.id = id;
+    made.card.identity.kind = Kind::movie;
+    made.card.identity.title = title;
+    made.card.identity.years.from = year;
+
+    const std::optional<std::string> print = printed(video);
+
+    ought(print.has_value());
+
+    if (!print) return;
+
+    Plan plan;
+
+    plan.library = film(root);
+
+    Placement one;
+
+    one.from = pathed(from);
+    one.to = pathed(from);
+    one.standing = Standing::certain;
+    one.steps.push_back(Approved{*print, pathed(from), std::nullopt, made});
+
+    plan.placements.push_back(std::move(one));
+
+    (void)carried(History{root, twa::codecs::json()}, std::move(plan)).get();
+}
+
+// The NFO's description read anew.
+Description read_nfo(const stdfs::path& where) {
+    Nfo one{coded()};
+
+    one.bytes(talcite::bytes(inside(where)));
+
+    return one.description();
+}
+
+}
+
+// --- What the items in order lack
+// -----------------------------------------------------------------
+
+// An approved film in its place whose NFO holds no story and which has no poster is to fill in,
+// with its NFO under its own name and the poster's place in its folder. A film with a story and a
+// poster lacks nothing; a poster under the video's name with "-poster" counts as well; an item not
+// approved lacks nothing, since it waits for approval anyway.
+TRIAL("Fill in: an approved film in its place without a story or a poster is to fill in, and only that") {
+    const stdfs::path root = nooked("twa-uzupelnij-braki");
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "heat");
+    put(root, "Heat (1995)/Heat (1995).nfo", nfo("Heat", 1995, "949"));
+    put(root, "Alien (1979)/Alien (1979).mkv", "alien");
+    put(root, "Alien (1979)/Alien (1979).nfo", nfo("Alien", 1979, "348", "Kosmiczny statek."));
+    put(root, "Alien (1979)/poster.jpg");
+    put(root, "Ronin (1998)/Ronin (1998).mkv", "ronin");
+    put(root, "Ronin (1998)/Ronin (1998).nfo", nfo("Ronin", 1998, "8195", "Walizka."));
+    put(root, "Ronin (1998)/Ronin (1998)-poster.png");
+    put(root, "Lalka (1968)/Lalka (1968).mkv", "lalka");
+
+    const Plan made = looked(film(root));
+
+    const Placement& heat = at(made, "Heat (1995)");
+
+    same(heat.standing, Standing::tidy);
+    ought(heat.lacking.has_value());
+
+    if (heat.lacking) {
+        ought(heat.lacking->nfo == std::optional{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}});
+        ought(heat.lacking->poster == std::optional{pathed("Heat (1995)/poster")});
+    }
+
+    ought(!at(made, "Alien (1979)").lacking.has_value());
+    ought(!at(made, "Ronin (1998)").lacking.has_value());
+    ought(!at(made, "Lalka (1968)").lacking.has_value());
+}
+
+// What only a source gives is offered only when it can come: without posters wanted only the story,
+// without any source to ask nothing of the two, and a library without NFO files only the poster.
+TRIAL("Fill in: only what can come is offered") {
+    const stdfs::path root = nooked("twa-uzupelnij-co");
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "heat");
+    put(root, "Heat (1995)/Heat (1995).nfo", nfo("Heat", 1995, "949"));
+
+    const std::optional<Lacking> unpictured = at(looked(film(root), wanted(false)), "Heat (1995)").lacking;
+
+    ought(unpictured.has_value() && unpictured->nfo.has_value() && !unpictured->poster.has_value());
+    ought(!at(looked(film(root), wanted(true, false)), "Heat (1995)").lacking.has_value());
+
+    const std::optional<Lacking> plain = at(looked(film(root, false)), "Heat (1995)").lacking;
+
+    ought(plain.has_value() && !plain->nfo.has_value() && plain->poster.has_value());
+}
+
+// What a source said lately stays fresh for the library's period: a film it was asked about ten
+// days ago is not offered again within thirty days, but is within five; a period of zero never goes
+// stale by itself. A film approved by the ledger whose NFO is missing altogether is offered all the
+// same, as a new NFO, since it is written from what the approval knows.
+TRIAL("Fill in: what a source said lately is not offered again until the library's period passes") {
+    const stdfs::path root = nooked("twa-uzupelnij-swiezo");
+    const twa::codecs::Json json = twa::codecs::json();
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "heat");
+    put(root, "Heat (1995)/Heat (1995).nfo", nfo("Heat", 1995, "949"));
+
+    const stdfs::path gattaca = put(root, "Gattaca (1997)/Gattaca (1997).mkv", "gattaca");
+
+    put(root, "Gattaca (1997)/poster.jpg");
+
+    approved_as(root, gattaca, "Gattaca (1997)", "Gattaca", 1997, "782");
+
+    Sourcing memory;
+
+    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
+    memory.checked({"tmdb:949"}, now - std::chrono::days{10});
+    memory.checked({"tmdb:782"}, now - std::chrono::days{10});
+    memory.kept(root, json).get();
+
+    ought(!at(looked(film(root)), "Heat (1995)").lacking.has_value());
+    ought(at(looked(film(root), wanted(true, true, std::chrono::days{5})), "Heat (1995)").lacking.has_value());
+    ought(!at(looked(film(root), wanted(true, true, std::chrono::days{0})), "Heat (1995)").lacking.has_value());
+
+    const Plan made = looked(film(root));
+    const Placement& missing = at(made, "Gattaca (1997)");
+
+    same(missing.standing, Standing::tidy);
+    ought(missing.lacking.has_value() && missing.lacking->nfo == std::optional{Wrote{pathed("Gattaca (1997)/Gattaca (1997).nfo"), true}});
+    ought(missing.lacking.has_value() && !missing.lacking->poster.has_value());
+}
+
+// The memory of the sources knows a work by any of its ids: a record learnt by TMDB's id and one by
+// IMDb's become one when the details carry both, with the later moment; it is kept and read back,
+// and a broken file is an empty memory. Fresh is what was asked within the period, and anything
+// asked when the period is zero.
+TRIAL("Sources' memory: a work by any of its ids, kept and read back") {
+    const stdfs::path root = nooked("twa-pamiec-zrodel");
+    const twa::codecs::Json json = twa::codecs::json();
+
+    const auto early = std::chrono::sys_seconds{std::chrono::seconds{1'700'000'000}};
+    const auto late = early + std::chrono::days{3};
+
+    Sourcing memory;
+
+    memory.checked({"tmdb:949"}, early);
+    memory.checked({"imdb:tt0113277"}, early);
+    memory.checked({"tmdb:949", "imdb:tt0113277"}, late);
+
+    memory.kept(root, json).get();
+
+    const Sourcing read = Sourcing::recalled(root, json);
+    const Sourced* found = read.find({"imdb:tt0113277"});
+
+    ought(found != nullptr);
+
+    if (found != nullptr) {
+        ought(found->checked == std::optional{late});
+        same(found->ids.size(), std::size_t{2});
+    }
+
+    ought(read.find({"tmdb:348"}) == nullptr);
+
+    ought(fresh(found, std::chrono::days{30}, late + std::chrono::days{29}));
+    ought(!fresh(found, std::chrono::days{30}, late + std::chrono::days{31}));
+    ought(fresh(found, std::chrono::days{0}, late + std::chrono::days{3000}));
+    ought(!fresh(nullptr, std::chrono::days{0}, late));
+
+    put(root, ".twa/sourced.json", "{zepsute");
+
+    ought(Sourcing::recalled(root, json).empty());
+}
+
+// --- The plan window
+// ------------------------------------------------------------------------------
+
+// An item to fill in stands in its own section, ticked: carried out it gets the NFO step and the
+// poster, and with nobody to ask no poster; unticked it is left out, still approved, without its
+// approval taken back.
+TRIAL("Fill in: the plan window keeps the item apart, ticked, and carries out what it lacks") {
+    const stdfs::path root = nooked("twa-uzupelnij-okno");
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "heat");
+    put(root, "Heat (1995)/Heat (1995).nfo", nfo("Heat", 1995, "949"));
+    put(root, "Alien (1979)/Alien (1979).mkv", "alien");
+    put(root, "Alien (1979)/Alien (1979).nfo", nfo("Alien", 1979, "348", "Kosmiczny statek."));
+    put(root, "Alien (1979)/poster.jpg");
+
+    twa::ui::Review review{looked(film(root))};
+
+    const std::size_t heat = *review.item_of(pathed("Heat (1995)"));
+    const std::size_t alien = *review.item_of(pathed("Alien (1979)"));
+
+    same(review.section(heat), twa::ui::Section::fill);
+    same(review.section(alien), twa::ui::Section::tidy);
+    ought(review.ticked(heat));
+    same(review.ticked_many(), std::size_t{1});
+
+    const auto source = std::make_shared<Told>();
+    const Plan carried = review.chosen(true, searched(source));
+
+    same(carried.placements.size(), std::size_t{1});
+
+    if (carried.placements.size() == 1) {
+        const Placement& one = carried.placements.front();
+
+        same(one.from, pathed("Heat (1995)"));
+        same(one.standing, Standing::certain);
+        ought(one.steps == std::vector<Step>{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}});
+        ought(one.pictured);
+    }
+
+    ought(!review.chosen(true, Search{}).placements.front().pictured);
+    ought(!review.chosen(false, searched(source)).placements.front().pictured);
+
+    ought(review.tick(heat) == twa::ui::Refusal::none);
+    ought(!review.ticked(heat));
+    ought(review.chosen(true, searched(source)).placements.empty());
+}
+
+// --- Before and during the execution
+// --------------------------------------------------------------
+
+// The candidate of a work known by its ids: a source whose own id the ids carry stands for it at
+// once, without a question; with only an IMDb id the sources are asked by it; nothing when nobody
+// knows the work.
+TRIAL("Fill in: the candidate of a work comes from its ids, without a search") {
+    const auto source = std::make_shared<Told>();
+
+    Identity heat;
+
+    heat.kind = Kind::movie;
+    heat.title = "Heat";
+    heat.years.from = 1995;
+
+    const std::optional<Candidate> own = identified(searched(source), heat, {{"tmdb", "949"}, {"imdb", "tt0113277"}}).get();
+
+    ought(own.has_value() && own->source == "tmdb" && own->id == "949" && own->card.identity.title == "Heat");
+
+    const std::optional<Candidate> found = identified(searched(source), heat, {{"imdb", "tt0113277"}}).get();
+
+    ought(found.has_value() && found->id == "949");
+    ought(!identified(searched(source), heat, {{"imdb", "tt0000001"}}).get().has_value());
+    ought(!identified(searched(source), heat, {}).get().has_value());
+    same(source->sought.load(), 0);
+}
+
+// Carried out, an item to fill in known only by the ids of its NFO gets its candidate from them,
+// the details with a story and the poster's address as the source has it now, and the poster at
+// its place in the folder; the NFO keeps its title and gains the story, and the memory of the
+// sources knows the work was asked. The next tidy-up finds nothing to fill in.
+TRIAL("Fill in: carried out, the NFO gets its story and the film its poster, and the next tidy-up offers nothing") {
+    const stdfs::path root = nooked("twa-uzupelnij-wykonanie");
+    const twa::codecs::Json json = twa::codecs::json();
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "heat");
+    put(root, "Heat (1995)/Heat (1995).nfo", nfo("Heat", 1995, "949"));
+
+    const auto source = std::make_shared<Told>();
+    const twa::ui::Review review{looked(film(root))};
+
+    const Plan ready = readied(review.chosen(true, searched(source)), searched(source), images()).get();
+
+    same(ready.placements.size(), std::size_t{1});
+
+    if (ready.placements.size() != 1) return;
+
+    const Placement& one = ready.placements.front();
+
+    ought(one.chosen.has_value() && one.candidates[*one.chosen].candidate.id == "949");
+    ought(one.described.has_value());
+    ought(std::find(one.sourced.begin(), one.sourced.end(), "tmdb:949") != one.sourced.end());
+    ought(std::find(one.sourced.begin(), one.sourced.end(), "imdb:tt0113277") != one.sourced.end());
+    same(source->posters(), std::vector<std::string>{"https://image.tmdb.org/t/p/original/heat.jpg"});
+
+    const std::optional<Entry> entry = carried(History{root, json}, ready, {}, coded()).get();
+
+    ought(entry.has_value());
+
+    const Description told = read_nfo(root / "Heat (1995)" / "Heat (1995).nfo");
+
+    ought(told.get<std::string>(Trait::plot) != nullptr && *told.get<std::string>(Trait::plot) == "Złodziej i policjant.");
+    ought(stdfs::exists(root / "Heat (1995)" / "poster.png"));
+
+    const Sourcing memory = Sourcing::recalled(root, json);
+    const Sourced* asked = memory.find({"tmdb:949"});
+
+    ought(asked != nullptr && asked->checked.has_value());
+
+    ought(!at(looked(film(root)), "Heat (1995)").lacking.has_value());
+}

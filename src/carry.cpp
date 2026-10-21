@@ -1,6 +1,7 @@
 #include "twa/plan.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -21,6 +22,7 @@
 #include "approvals.hpp"
 #include "den.hpp"
 #include "pathtree.hpp"
+#include "sourced.hpp"
 #include "steps.hpp"
 
 // Carrying out a plan: the placements one after another, each step written ahead in the journal of
@@ -156,8 +158,9 @@ talcite::Promise<void> pruned(std::vector<std::pair<stdfs::path, stdfs::path>> m
 // came about stays in the entry and can be undone. After a tidy-up placement the folders it emptied
 // go to the trash, each clutter file and folder as a step added to the placement. Abort stops
 // before the next placement. At the end the entry is closed, as aborted after an Abort, the
-// inventory takes in what it touched, and the prints learn where the approved items now stand. When
-// no placement started, there is no entry.
+// inventory takes in what it touched, the prints learn where the approved items now stand, and the
+// memory of the sources learns which works were asked. When no placement started, there is no
+// entry.
 talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
     try {
         if (run->tally->halted.load()) co_return std::nullopt;
@@ -362,6 +365,36 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
         if (!placed.empty()) {
             try {
                 co_await reprinted(run->history.root(), std::move(placed), run->history.codec());
+            } catch (const talcite::Cancelled&) {
+                throw;
+            } catch (const std::exception&) {
+            }
+        }
+
+        // What the sources said (`Sourcing`): the works whose details came before the execution
+        // (`Placement::sourced`) were asked now, so tidying up does not offer to fill in from them
+        // again what they did not have, until the library's period passes. A memory that cannot be
+        // written now only makes tidying up offer them again.
+        std::vector<std::vector<std::string>> asked;
+
+        for (const Placement& one : places)
+            if (!one.sourced.empty()) asked.push_back(one.sourced);
+
+        if (!asked.empty()) {
+            try {
+                const stdfs::path root = run->history.root();
+                const codecs::Json codec = run->history.codec();
+                const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
+                const Sourcing memory = co_await talcite::run(talcite::io(), [root, codec, asked, now] {
+                    Sourcing made = Sourcing::recalled(root, codec);
+
+                    for (const std::vector<std::string>& ids : asked) made.checked(ids, now);
+
+                    return made;
+                });
+
+                co_await memory.kept(root, codec);
             } catch (const talcite::Cancelled&) {
                 throw;
             } catch (const std::exception&) {

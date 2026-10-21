@@ -126,7 +126,9 @@ public:
     }
 
     // The candidate's card as it is.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override { return talcite::ready(one.card); }
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::ready(std::move(one));
+    }
 
     // This fake has no posters.
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
@@ -372,6 +374,40 @@ TRIAL("Plan window: sections, a cursor that passes over the headings, the tidy o
     ought(anywhere(stage.seen(), "Heat (1995) · recognized from the file name"));
     ought(pressed(stage, talcite::ui::Code::down, talcite::ui::Mods{.ctrl = true}));
     ought(anywhere(stage.seen(), "Alien (1979) — approved"));
+}
+
+// An item in order that lacks something stands in its own section, ticked, and says what it gets;
+// the pane names its NFO and the poster's place; unticked it stays as it is, still approved, and
+// the button no longer counts it.
+TRIAL("Plan window: an item to fill in stands in its own section and says what it gets") {
+    talcite::Loop loop;
+
+    Placement gattaca = item("Gattaca (1997)", "Gattaca", 1997, "", Standing::tidy);
+
+    gattaca.approval = approval_of(movie("Gattaca", 1997, "782"));
+    gattaca.lacking = Lacking{Wrote{pathed("Gattaca (1997)/Gattaca (1997).nfo"), false}, pathed("Gattaca (1997)/poster")};
+
+    Placement ran = item("Ran (1985)", "Ran", 1985, "", Standing::tidy);
+
+    ran.approval = Approval{Approval::Way::stays};
+
+    Stage stage{by_hand({gattaca, ran})};
+
+    const talcite::View seen = stage.seen();
+
+    ought(anywhere(seen, "To fill in (1) · ticked 1"));
+    ought(anywhere(seen, "Tidy and approved: 1 (hidden)"));
+    ought(anywhere(seen, "Gattaca (1997) · approved · NFO and poster get"));
+    ought(anywhere(seen, "NFO gets filled in: Gattaca (1997).nfo · poster: poster"));
+    ought(anywhere(seen, "Carry out 1"));
+
+    ought(pressed(stage, U' '));
+
+    const talcite::View unticked = stage.seen();
+
+    ought(anywhere(unticked, "To fill in (1) · ticked 0"));
+    ought(anywhere(unticked, "approved · stays as it is"));
+    ought(anywhere(unticked, "stays where it is"));
 }
 
 // Space approves what the row shows: the row says so once the pool has computed it, the button
@@ -965,9 +1001,12 @@ TRIAL("Plan window: the headings, the key line and the buttons fit in 80 columns
     Placement heat = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::doubtful);
     Placement alien = item("Alien.1979.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::certain);
     Placement ran = item("Ran (1985)", "Ran", 1985, "", Standing::tidy);
+    Placement gattaca = item("Gattaca (1997)", "Gattaca", 1997, "", Standing::tidy);
 
     alien.approval = approval_of(movie("Alien", 1979, "348"));
     ran.approval = Approval{Approval::Way::stays};
+    gattaca.approval = approval_of(movie("Gattaca", 1997, "782"));
+    gattaca.lacking = Lacking{Wrote{pathed("Gattaca (1997)/Gattaca (1997).nfo"), false}, pathed("Gattaca (1997)/poster")};
 
     for (const std::string& code : tongues) {
         std::optional<Bundled> tongue;
@@ -978,7 +1017,7 @@ TRIAL("Plan window: the headings, the key line and the buttons fit in 80 columns
 
         const twa::Lang& said = twa::Lang::instance();
 
-        Stage stage{by_hand({heat, alien, ran}), searched(source)};
+        Stage stage{by_hand({heat, alien, ran, gattaca}), searched(source)};
 
         ought(awaited(loop, [&source] { return !source->waiting().empty(); }));
 
@@ -989,10 +1028,11 @@ TRIAL("Plan window: the headings, the key line and the buttons fit in 80 columns
 
         const talcite::View ended = stage.render({{0, 0}, {80, 24}});
 
-        const std::string carry = twa::filled(said.get("plan", "carry", "text"), {"1"});
+        const std::string carry = twa::filled(said.get("plan", "carry", "text"), {"2"});
 
         for (const std::string& each :
              {twa::filled(said.get("review", "section", "approve"), {"1", "0"}), twa::filled(said.get("review", "section", "move"), {"1", "1"}),
+              twa::filled(said.get("review", "section", "fill"), {"1", "1"}),
               twa::filled(said.get("review", "hidden"), {"1"}), said.get("review", "column"),
               twa::filled(said.get("review", "pane", "asking"), {twa::filled(said.get("review", "quoted", "dated"), {"Heat", "1995"})}),
               said.get("review", "keys", "tidy"), carry, said.get("review", "halt", "text"),

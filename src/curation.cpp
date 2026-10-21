@@ -42,6 +42,7 @@ shelf::Library started(const Settings& settings, std::filesystem::path root) {
     made.root = std::move(root);
     made.tidy = shelf::tidy(settings.get<std::string>("shelf", "tidy")).value_or(shelf::Tidy::plan);
     made.trash_days = static_cast<int>(trash_period(settings).count());
+    made.recheck_days = static_cast<int>(recheck_period(settings).count());
 
     return made;
 }

@@ -244,12 +244,12 @@ public:
         });
     }
 
-    // The card of a candidate, read again from the base; a candidate the base no longer holds (it
-    // was remembered before a refresh) keeps the card it came with.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue tongue) override {
+    // The candidate with its card read again from the base; a candidate the base no longer holds
+    // (it was remembered before a refresh) keeps the card it came with. The base has no posters.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
         const auto self = shared_from_this();
 
-        return talcite::run(talcite::io(), [self, one = std::move(one), tongue]() -> Card {
+        return talcite::run(talcite::io(), [self, one = std::move(one), tongue]() mutable -> Candidate {
             const std::shared_lock<std::shared_mutex> held{self->guard_};
 
             const std::filesystem::path base = self->base();
@@ -257,7 +257,9 @@ public:
             const std::optional<std::uint32_t> number = numbered(one.id);
             const std::optional<Title> title = state && number ? read(base, *number) : std::nullopt;
 
-            return title ? carded(*title, state->region, tongue) : one.card;
+            if (title) one.card = carded(*title, state->region, tongue);
+
+            return one;
         });
     }
 

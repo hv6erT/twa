@@ -283,8 +283,17 @@ public:
             });
     }
 
-    // The full card of a chosen candidate, whose id is the release-group id.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override { return looked(one.id); }
+    // The chosen candidate with its full card, by its release-group id. Covers come from the Cover
+    // Art Archive, so the candidate's picture stays as it came.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        const std::string group = one.id;
+
+        return looked(group).then([one = std::move(one)](Card got) mutable {
+            one.card = std::move(got);
+
+            return one;
+        });
+    }
 
     // What MusicBrainz adds to a card that already has a release-group id; an empty description for
     // a card without one.

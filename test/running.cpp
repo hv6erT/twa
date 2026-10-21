@@ -104,9 +104,9 @@ public:
         return talcite::run(talcite::io(), [made]() -> std::vector<twa::shelf::Candidate> { return std::vector<twa::shelf::Candidate>{made}; });
     }
 
-    // The candidate's own card, unchanged.
-    [[nodiscard]] talcite::Promise<twa::shelf::Card> detail(twa::shelf::Candidate one, twa::shelf::Tongue) override {
-        return talcite::run(talcite::io(), [one]() -> twa::shelf::Card { return one.card; });
+    // The candidate unchanged.
+    [[nodiscard]] talcite::Promise<twa::shelf::Candidate> detail(twa::shelf::Candidate one, twa::shelf::Tongue) override {
+        return talcite::run(talcite::io(), [one]() -> twa::shelf::Candidate { return one; });
     }
 
     std::atomic<int> calls{0};

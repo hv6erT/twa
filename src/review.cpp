@@ -17,7 +17,9 @@
 // proposed to be (the candidate that decides, or the guess from its name), so ticking it is the
 // approval of that proposal, and unticking takes such an approval back; a decision in the window
 // (`decide`) ticks it too. An approved item in its place stands in the hidden section, ticked; its
-// untick takes the approval back when carried out. Dropping works the same way: an item waits
+// untick takes the approval back when carried out. One that lacks its NFO, the story in it or its
+// poster (`Placement::lacking`) stands apart, to fill in, ticked: its tick fills in what it lacks,
+// and its untick leaves it as it is, still approved. Dropping works the same way: an item waits
 // unticked, outside the library, until a tick approves what its row shows and it goes to its place;
 // only the decision window brings it in as it is, unapproved, as a decision of its own (`brought`).
 // What the sources recognize with high confidence the window ticks itself, as Space would
@@ -37,7 +39,8 @@ namespace twa::ui {
 namespace {
 
 // The section of an item when the plan comes. Tidying and dropping: what is approved and in place
-// is tidy, what is approved and has something to do moves, everything else waits for approval. An
+// is tidy, or to fill in when it lacks something, what is approved and has something to do moves,
+// everything else waits for approval. An
 // approval decided just before the window (Recognize as..., `confirmed`) is the window's decision,
 // so its item waits for approval like any other, decided already. Undoing and redoing approve
 // nothing: the plan's standing sorts them.
@@ -45,7 +48,9 @@ Section sectioned(const shelf::Plan& plan, const shelf::Placement& one) {
     if (plan.cause == shelf::Cause::tidy || plan.cause == shelf::Cause::drop) {
         if (!shelf::approved(one) || (one.confirmed && one.approval)) return Section::approve;
 
-        return one.steps.empty() && one.standing != shelf::Standing::clashing ? Section::tidy : Section::move;
+        if (!one.steps.empty() || one.standing == shelf::Standing::clashing) return Section::move;
+
+        return one.lacking ? Section::fill : Section::tidy;
     }
 
     switch (one.standing) {
@@ -73,7 +78,8 @@ bool same_work(const shelf::Candidate& listed, const shelf::Candidate& wanted) {
 
 // Takes a plan: the sections of its items, which stay as they are, and the ticks they start with.
 // What is approved and moves is ticked, unless its place is taken or another version at its place
-// waits for the person's answer, and so is what is tidy (unticking it takes the approval back);
+// waits for the person's answer, and so is what is tidy (unticking it takes the approval back) and
+// what is to fill in;
 // what waits for approval is not, when tidying and when dropping alike (a drop ticks what the
 // sources recognize with high confidence later, `assured`, once nothing is asked about it); when
 // undoing, what is certain.
@@ -89,6 +95,7 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
 
         switch (mine.section) {
             case Section::move: mine.ticked = one.standing != shelf::Standing::clashing && !shelf::disputed(one); break;
+            case Section::fill:
             case Section::tidy: mine.ticked = true; break;
             case Section::ready: mine.ticked = one.standing == shelf::Standing::certain; break;
             case Section::approve:
@@ -159,12 +166,12 @@ std::size_t Review::waiting() const {
 
 // Why a tick cannot go on the item just now, or `Refusal::none`. An item whose row is being
 // computed anew is busy, and one whose computation failed has no plan for what the row shows
-// (`unplanned`). Undoing ticks only what is ready. A tidy item can always be ticked again. A copy
-// of a film the library holds can be ticked only when tidying, for the trash. Otherwise an item
-// needs a proposal to approve (bringing a dropped item in as it is needs none), a free place (not a
-// clash), with another version of the film at its place the person's answer about that version, and
-// when dropping something to bring, unless the library already holds it at its place, which
-// approving says.
+// (`unplanned`). Undoing ticks only what is ready. A tidy item can always be ticked again, and so
+// can one to fill in. A copy of a film the library holds can be ticked only when tidying, for the
+// trash. Otherwise an item needs a proposal to approve (bringing a dropped item in as it is needs
+// none), a free place (not a clash), with another version of the film at its place the person's
+// answer about that version, and when dropping something to bring, unless the library already holds
+// it at its place, which approving says.
 Refusal Review::refusal(std::size_t item) const {
     const shelf::Placement& one = plan_.placements[item];
     const Item& mine = items_[item];
@@ -175,7 +182,7 @@ Refusal Review::refusal(std::size_t item) const {
 
     if (!choosing()) return mine.section == Section::ready ? Refusal::none : Refusal::nothing;
 
-    if (mine.section == Section::tidy) return Refusal::none;
+    if (mine.section == Section::tidy || mine.section == Section::fill) return Refusal::none;
 
     if (one.twin) return plan_.cause == shelf::Cause::tidy ? Refusal::none : Refusal::nothing;
 
@@ -606,6 +613,9 @@ bool Review::settled() const {
 // The plan to carry out: the ticked items, all as certain, since execution carries out only certain
 // items, with posters or covers for those that follow a candidate with a picture when `pictured`
 // (only an approved item, or one decided about: what a drop brings in as it is gets no picture). An
+// item to fill in, ticked and not decided anew, gets what it lacks: the NFO step, and the poster
+// when `pictured` and there is anyone to ask; the sources it is known by are asked before the
+// execution (`readied`). An
 // item the person decided about in the window ends with its approval (`Approved`), at the place it
 // goes to, unless it is brought in as it is, unapproved; a tidy item unticked carries out only the
 // approval taken back, and one decided anew is carried out as decided. An item without a print
@@ -624,6 +634,22 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
         const shelf::Placement& one = plan_.placements[at];
 
         if (unplanned(at)) continue;
+
+        if (mine.section == Section::fill && !mine.decision) {
+            if (!mine.ticked || !one.lacking) continue;
+
+            shelf::Placement filled = one;
+
+            filled.standing = shelf::Standing::certain;
+
+            if (one.lacking->nfo) filled.steps.push_back(*one.lacking->nfo);
+
+            filled.pictured = pictured && search && one.lacking->poster && !search->sources.empty();
+
+            if (!filled.steps.empty() || filled.pictured) made.placements.push_back(std::move(filled));
+
+            continue;
+        }
 
         if (mine.section == Section::tidy && (!mine.ticked || !mine.decision)) {
             if (mine.ticked || !one.print) continue;

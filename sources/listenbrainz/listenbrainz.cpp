@@ -107,10 +107,8 @@ public:
         return talcite::ready(std::vector<Candidate>{});
     }
 
-    // Nothing to detail: the candidate's card is handed back as it is.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::ready(Card(std::move(one.card)));
-    }
+    // Nothing to detail: the candidate is handed back as it is.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override { return talcite::ready(std::move(one)); }
 
     // Looks up the album's genres by its release group id. A card without the id gets an empty
     // description; an answer other than 200, or one that is not JSON, rejects with a message.

@@ -224,8 +224,8 @@ public:
     }
 
     // The details are the candidate's own card.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::run(talcite::io(), [one]() -> Candidate { return one; });
     }
 
     // An empty poster.
@@ -261,7 +261,7 @@ public:
 
     // Counts the request and answers with the candidate's card, its years 2008-2013 (open-ended
     // while `ongoing`) and English as the original language; refuses while `failing`.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate one, Tongue) {
         detailed.fetch_add(1);
 
         const bool refusing = failing;
@@ -278,6 +278,15 @@ public:
             made.description.set(Trait::language, std::string{"en"});
 
             return made;
+        });
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
         });
     }
 

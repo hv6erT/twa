@@ -20,6 +20,8 @@ namespace twa::shelf {
 
 constexpr int max_trash_days = 3650;
 
+constexpr int max_recheck_days = 3650;
+
 struct Library {
     std::filesystem::path root;
     Layout layout = Layout::jellyfin;
@@ -28,6 +30,7 @@ struct Library {
     std::optional<Tidy> tidy{};
     bool trusted = false;
     std::optional<int> trash_days{};
+    std::optional<int> recheck_days{};
 };
 
 [[nodiscard]] std::optional<Library> library(const std::filesystem::path& path,

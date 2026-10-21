@@ -48,6 +48,21 @@ namespace twa::ui {
 
 namespace {
 
+// What tidying up looks for in the items in order (`shelf::lacked`), as far as the options say it,
+// read on the loop: posters when they are wanted, whether there are film sources to ask at all
+// (`asking`, from the same list the plan window asks), and the program's period of checking the
+// sources again; the library's own period comes in `lacks_in`.
+shelf::Lacks lacks_of(const Settings& settings, bool asking) {
+    return shelf::Lacks{settings.get<bool>("metadata", "pictures"), asking, recheck_period(settings)};
+}
+
+// The same for the library `on`: its own period of checking the sources again wins.
+shelf::Lacks lacks_in(shelf::Lacks wanted, const shelf::Library& on) {
+    wanted.recheck = recheck_period(wanted.recheck, on);
+
+    return wanted;
+}
+
 // Whether a path lies in a directory or is that directory.
 bool within(const std::filesystem::path& where, const std::filesystem::path& root) {
     const std::filesystem::path relative = where.lexically_normal().lexically_relative(root.lexically_normal());
@@ -309,6 +324,7 @@ void Panels::open_tidy(std::filesystem::path where) {
 
                     return shelf::planned(*on, readers)
                         .then([json](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
+                        .then([json, lacks = lacks_in(lacks_of(settings_, asks()), *on)](shelf::Plan made) { return shelf::lacked(std::move(made), lacks, json); })
                         .here()
                         .then([this](shelf::Plan made) { decided(std::move(made), {}, {}); });
                 }
@@ -544,6 +560,10 @@ bool Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
     return true;
 }
 
+// Whether tidying up films has any source to ask: the options name one the program has. Without one
+// nothing that only a source gives is offered to fill in.
+bool Panels::asks() const { return !searched(settings_, sources_, shelf::Realm::film).sources.empty(); }
+
 // Puts the chosen plan into the queue (`Carriage`), behind the file operations already waiting: the
 // plan window that chose it (`host`) has closed and comes back with the result; without one (the
 // certain items by themselves) a message brings it. `these` are what the person pointed at for a
@@ -681,6 +701,9 @@ void Panels::parted(const shelf::Plan& plan, std::filesystem::path folder, Resum
     keep_looking(work,
                  std::move(drawing)
                      .then([json = codecs::json()](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
+                     .then([json = codecs::json(), lacks = lacks_in(lacks_of(settings_, asks()), on)](shelf::Plan made) {
+                         return shelf::lacked(std::move(made), lacks, json);
+                     })
                      .then([search, resumed](shelf::Plan made) {
                          std::vector<shelf::Change> changes;
 
@@ -785,11 +808,12 @@ void Panels::remainder(std::filesystem::path root) {
     keep_looking(
         Work::library,
         shelf::found(root, json)
-            .then([readers = readers_, json](std::optional<shelf::Library> on) -> talcite::Promise<std::optional<shelf::Plan>> {
+            .then([readers = readers_, json, wanted = lacks_of(settings_, asks())](std::optional<shelf::Library> on) -> talcite::Promise<std::optional<shelf::Plan>> {
                 if (!on.has_value()) return talcite::ready(std::optional<shelf::Plan>{});
 
                 return shelf::planned(*on, readers)
                     .then([json](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
+                    .then([json, lacks = lacks_in(wanted, *on)](shelf::Plan made) { return shelf::lacked(std::move(made), lacks, json); })
                     .then([](shelf::Plan made) { return std::optional{std::move(made)}; });
             })
             .here()

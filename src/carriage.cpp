@@ -222,10 +222,19 @@ void Panels::Carriage::carrying() {
                  {});
 }
 
+// The items in order left to fill in, which a run of the certain items by themselves does not
+// touch: filling in asks the sources, and that run asks nobody. A plan from the window carries out
+// the ticked ones as certain and leaves the unticked out, so there it is none.
+std::size_t Panels::Carriage::unfilled() const {
+    return static_cast<std::size_t>(std::count_if(plan_.placements.begin(), plan_.placements.end(), [](const shelf::Placement& one) {
+        return one.lacking && one.standing != shelf::Standing::certain;
+    }));
+}
+
 // What the result says: how many items went of how many, or where the run stopped, how many were
 // skipped, what the sources did not give (details for the NFO, which was then written from the
 // search card, or a poster), and with the certain items by themselves how many still wait for a
-// decision.
+// decision and how many could be filled in.
 std::string Panels::Carriage::reported(const std::optional<shelf::Entry>& entry) const {
     const Lang& said = Lang::instance();
 
@@ -267,23 +276,26 @@ std::string Panels::Carriage::reported(const std::optional<shelf::Entry>& entry)
 
     if (undecided_ > 0 && !halted) text += "\n" + filled(said.get("rest", "waiting"), {std::to_string(undecided_)});
 
+    if (const std::size_t lacking = unfilled(); lacking > 0 && !halted) text += "\n" + filled(said.get("rest", "filling"), {std::to_string(lacking)});
+
     return text;
 }
 
 // The end of the run. The result comes by itself (`unbidden`): in the plan window that chose,
 // opened again in the phase of the result, or in a message. Both offer what follows from it: Show
-// the rest after the certain items by themselves, which opens the plan window with what waits,
-// planned again without the network from the memory matching has just written; and Undo entry, by
-// the same road as Ctrl+Z, through the plan window, only without looking for the entry. A run cut
-// short by Cancel ends the same way, since a part of an entry can be undone too. Then the panels on
-// the library read again, whoever waited for this plan (a mailbox that dropped into the library
-// with it) learns of it from the entry (`CarriedEvent`), and the panel the person dropped from
-// reads again too, without the marks of what came.
+// the rest after the certain items by themselves (what waits for a decision or could be filled in),
+// which opens the plan window with what waits, planned again without the network from the memory
+// matching has just written; and Undo entry, by the same road as Ctrl+Z, through the plan window,
+// only without looking for the entry. A run cut short by Cancel ends the same way, since a part of
+// an entry can be undone too. Then the panels on the library read again, whoever waited for this
+// plan (a mailbox that dropped into the library with it) learns of it from the entry
+// (`CarriedEvent`), and the panel the person dropped from reads again too, without the marks of
+// what came.
 void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
     const std::filesystem::path root = plan_.library.root;
     const shelf::Cause cause = plan_.cause;
 
-    const bool rest = undecided_ > 0 && !tally_->halted.load();
+    const bool rest = (undecided_ > 0 || unfilled() > 0) && !tally_->halted.load();
     const bool undoable = (cause == shelf::Cause::tidy || cause == shelf::Cause::drop) && entry && !entry->steps.empty();
     const std::uint64_t number = entry ? entry->number : 0;
 

@@ -255,43 +255,9 @@ std::optional<Approval::Way> way_of(std::string_view said) {
     return std::nullopt;
 }
 
-// A JSON document from a file of `.twa`, or nothing when the file is missing, broken or of another
-// version.
-std::optional<JsonValue> document(const stdfs::path& where, const codecs::Json& codec) {
-    std::error_code why;
-
-    if (!stdfs::is_regular_file(where, why)) return std::nullopt;
-
-    try {
-        JsonValue made = codec.decoded(slurped(where));
-
-        if (number_of(made, "version") != version) return std::nullopt;
-
-        return made;
-    } catch (const std::exception&) {
-        return std::nullopt;
-    }
-}
-
-// Writes a JSON document into a file of `.twa`. A refusal to encode rejects the promise rather than
-// throwing before it exists.
-talcite::Promise<void> written_document(const stdfs::path& where, JsonValue made, const codecs::Json& codec) {
-    talcite::Bytes bytes;
-
-    try {
-        bytes = codec.encoded(made);
-    } catch (...) {
-        return talcite::failed<void>(std::current_exception());
-    }
-
-    bytes.push_back(std::byte{'\n'});
-
-    return put(where, std::move(bytes));
-}
-
 // The ledger's cache as it lies in .twa/approvals.json, or nothing when there is none to read.
 std::optional<Ledger> cached(const stdfs::path& root, const codecs::Json& codec) {
-    const std::optional<JsonValue> all = document(den_of(root) / stdfs::path{ledger_file}, codec);
+    const std::optional<JsonValue> all = document(den_of(root) / stdfs::path{ledger_file}, codec, version);
 
     if (!all) return std::nullopt;
 
@@ -480,7 +446,7 @@ std::optional<std::string> printed(const stdfs::path& where) {
 Prints Prints::recalled(const stdfs::path& root, const codecs::Json& codec) {
     Prints made;
 
-    const std::optional<JsonValue> all = document(den_of(root) / stdfs::path{prints_file}, codec);
+    const std::optional<JsonValue> all = document(den_of(root) / stdfs::path{prints_file}, codec, version);
     const JsonValue* marks = all ? talcite::json::member(*all, "prints") : nullptr;
 
     if (marks == nullptr || marks->object() == nullptr) return made;

@@ -38,6 +38,8 @@ public:
 private:
     [[nodiscard]] bool readying() const;
 
+    [[nodiscard]] std::size_t unfilled() const;
+
     [[nodiscard]] std::string titled() const;
 
     void carrying();

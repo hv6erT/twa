@@ -59,9 +59,11 @@ void put(const stdfs::path& root, const std::string& relative, const std::string
 }
 
 // A loose film beside its NFO with a database id, which approves it (`approved`): with something to
-// do, it is certain.
+// do, it is certain. Its poster beside it goes along, so that in its place it lacks nothing to fill
+// in.
 void approved_film(const stdfs::path& root, const std::string& stem, const std::string& title, const std::string& id) {
     put(root, stem + ".mkv");
+    put(root, stem + "-poster.jpg");
     put(root, stem + ".nfo", "<movie><title>" + title + "</title><uniqueid type=\"tmdb\">" + id + "</uniqueid></movie>");
 }
 
@@ -111,8 +113,8 @@ public:
     }
 
     // The candidate's own card, without asking anything.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::run(talcite::io(), [one]() -> Candidate { return one; });
     }
 
     // An empty poster.
@@ -290,9 +292,10 @@ TRIAL("Certain items alone: a question the first time, Carry out moves the certa
     const stdfs::path root = shelved("twa-pewne-pytanie");
     const auto source = solaris();
 
-    // An item already approved and in order waits for nothing: it counts neither towards execution
-    // nor towards decisions.
+    // An item already approved and in order, with its poster, waits for nothing: it counts neither
+    // towards execution nor towards decisions.
     put(root, "Gattaca (1997)/Gattaca (1997).mkv");
+    put(root, "Gattaca (1997)/poster.jpg");
     put(root, "Gattaca (1997)/Gattaca (1997).nfo", "<movie><title>Gattaca</title><uniqueid type=\"tmdb\">782</uniqueid></movie>");
 
     twa::ui::Panels one{settings, xml(), sourced(source)};
@@ -572,6 +575,80 @@ TRIAL("Certain items alone: the library window shows and changes the exception a
 
     ought(nth<talcite::ui::Tick>(asking_one, 1)->ticked());
     ought(!asking_one.value().trusted);
+}
+
+// The certain items by themselves ask no source, so what could be filled in stays as it is; the
+// message says how many such items there are, and Show gives them in the plan window, where they
+// stand to fill in.
+TRIAL("Certain items alone: what could be filled in is said in the message, and Show gives it") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+    settings.set("shelf", "tidy", std::string{"certain"});
+
+    const stdfs::path root = shelved("twa-pewne-uzupelnij", std::nullopt, true);
+    const auto source = solaris();
+
+    put(root, "Gattaca (1997)/Gattaca (1997).mkv");
+    put(root, "Gattaca (1997)/Gattaca (1997).nfo", "<movie><title>Gattaca</title><uniqueid type=\"tmdb\">782</uniqueid></movie>");
+
+    twa::ui::Panels one{settings, xml(), sourced(source)};
+
+    one.visit(one.left(), root);
+
+    ought(turned(loop, *one.left(), root));
+    ought(tidied(loop, one) == Outcome::done);
+    ought(told(loop, one, "To fill in: 1."));
+    ought(!stdfs::exists(root / "Gattaca (1997)" / "poster.jpg"));
+
+    ought(clicked(*one.modals()->current(), "Show"));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "To fill in (1) · ticked 1"); }));
+
+    one.modals()->close();
+    settled(loop);
+}
+
+// The library window: how often tidying up asks the sources again about what is in order. A
+// description written before the period was copied in at founding shows the one new libraries
+// start with; the library's own period stands as it is, zero for only on request, and an emptied
+// field keeps the period the window opened with. Only a change of it is something to write.
+TRIAL("Library window: the period of checking the sources again") {
+    const stdfs::path root = nooked("twa-okno-zrodla");
+
+    Library defaults{root};
+
+    defaults.tidy = Tidy::plan;
+    defaults.trash_days = 30;
+    defaults.recheck_days = 45;
+
+    twa::ui::LibraryDialog older{Library{root, Layout::jellyfin, Realm::film, true}, Den{}, Hoard{}, defaults};
+
+    same(nth<talcite::ui::Field>(older, 1)->text(), std::string{"45"});
+    ought(older.value().recheck_days == std::optional{45});
+
+    Library own{root, Layout::jellyfin, Realm::film, true, Tidy::plan, false, 30};
+
+    own.recheck_days = 0;
+
+    twa::ui::LibraryDialog known{own, Den{}, Hoard{}, defaults};
+
+    same(nth<talcite::ui::Field>(known, 1)->text(), std::string{"0"});
+
+    nth<talcite::ui::Field>(known, 1)->text("");
+
+    ought(known.value().recheck_days == std::optional{0});
+
+    nth<talcite::ui::Field>(known, 1)->text("999999");
+
+    ought(known.value().recheck_days == std::optional{max_recheck_days});
+
+    nth<talcite::ui::Field>(known, 1)->text("7");
+
+    ought(known.value().recheck_days == std::optional{7});
+    ought(known.value().trash_days == std::optional{30});
 }
 
 // An execution without the plan cut short does not say how many wait: certain items that did not

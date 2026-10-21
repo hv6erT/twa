@@ -432,7 +432,7 @@ TRIAL("IMDb: by id, details, episodes and the address") {
     ought(stage.source->identified({{"imdb", "tt7777777"}}, polish).get().empty());
     ought(stage.source->identified({{"imdb", "nm0000001"}}, polish).get().empty());
 
-    const Card detailed = stage.source->detail(rain.front(), english).get();
+    const Card detailed = stage.source->detail(rain.front(), english).get().card;
 
     same(detailed.identity.title, std::string{"Singin' in the Rain"});
 
@@ -442,7 +442,7 @@ TRIAL("IMDb: by id, details, episodes and the address") {
     gone.id = "tt7777777";
     gone.card.identity.title = "Remembered";
 
-    same(stage.source->detail(gone, polish).get().identity.title, std::string{"Remembered"});
+    same(stage.source->detail(gone, polish).get().card.identity.title, std::string{"Remembered"});
 
     const Candidate friends = stage.source->seek(wanted(Kind::series, "Friends"), polish).get().front();
     const std::vector<Card> first = stage.source->episodes(friends, 1, polish).get();

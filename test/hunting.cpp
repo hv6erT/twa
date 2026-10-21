@@ -173,8 +173,8 @@ public:
     }
 
     // The candidate's own card, unchanged.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::run(talcite::io(), [one]() -> Candidate { return one; });
     }
 
     // The titles asked for so far, sorted, since the pool asks in any order.
@@ -236,8 +236,8 @@ public:
     }
 
     // The candidate's own card, unchanged.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::run(talcite::io(), [one]() -> Candidate { return one; });
     }
 
     // How many answers are parked, that is, how many questions are in flight.
@@ -279,13 +279,22 @@ public:
         : Scripted(std::move(answers)), minutes_(std::move(minutes)) {}
 
     // The candidate's card with its running time, when the table has one.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate one, Tongue) {
         details.fetch_add(1);
 
         if (const auto found = minutes_.find(one.id); found != minutes_.end())
             one.card.description.set(Trait::runtime, std::chrono::minutes{found->second});
 
         return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
+        });
     }
 
     std::atomic<int> details{0};
@@ -1215,13 +1224,22 @@ public:
     }
 
     // The candidate's card with a tagline that marks this source.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate one, Tongue) {
         return talcite::run(talcite::io(), [one]() -> Card {
             Card made = one.card;
 
             made.description.set(Trait::tagline, std::string{"z drugiej"});
 
             return made;
+        });
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
         });
     }
 
@@ -1372,7 +1390,16 @@ TRIAL("A source throwing before its promise gives a rejection, not an exception 
         }
 
         // Throws instead of returning a promise.
-        [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override { throw std::runtime_error{"The fake throws."}; }
+        [[nodiscard]] talcite::Promise<Card> detail_card(Candidate, Tongue) { throw std::runtime_error{"The fake throws."}; }
+
+        // The candidate with the card `detail_card` gives.
+        [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+            return detail_card(one, tongue).then([one](Card made) mutable {
+                one.card = std::move(made);
+
+                return one;
+            });
+        }
 
         // Throws instead of returning a promise.
         [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {

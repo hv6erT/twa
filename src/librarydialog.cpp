@@ -61,13 +61,14 @@ struct LibraryDialog::Held {
     std::shared_ptr<talcite::ui::Select> layout;
     std::shared_ptr<talcite::ui::Select> tidy;
     std::shared_ptr<talcite::ui::Field> trash;
+    std::shared_ptr<talcite::ui::Field> recheck;
     std::shared_ptr<talcite::ui::Tick> described;
     std::shared_ptr<talcite::ui::Tick> ask;
 };
 
 // Builds the window for `library` as its description says it, with the state of its `.twa` (`den`,
-// for the day of founding) and what `.twa` keeps (`hoard`); `defaults` give the tidying mode and
-// the trash period the description lacks.
+// for the day of founding) and what `.twa` keeps (`hoard`); `defaults` give the tidying mode, the
+// trash period and the period of checking the sources again the description lacks.
 LibraryDialog::LibraryDialog(shelf::Library library, shelf::Den den, shelf::Hoard hoard, shelf::Library defaults)
     : Hooked<talcite::ui::Form>(std::string{}), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -78,6 +79,7 @@ LibraryDialog::LibraryDialog(shelf::Library library, shelf::Den den, shelf::Hoar
 
     if (!kept.start.tidy) kept.start.tidy = defaults.tidy.value_or(shelf::Tidy::plan);
     if (!kept.start.trash_days) kept.start.trash_days = defaults.trash_days.value_or(0);
+    if (!kept.start.recheck_days) kept.start.recheck_days = defaults.recheck_days.value_or(0);
 
     for (const shelf::Convention& one : shelf::conventions()) kept.layouts.push_back(one.layout);
 
@@ -94,6 +96,11 @@ LibraryDialog::LibraryDialog(shelf::Library library, shelf::Den den, shelf::Hoar
     // The trash period: a number of days, zero for never emptied. Only digits go in.
     kept.trash = std::make_shared<talcite::ui::Field>(6, std::to_string(*kept.start.trash_days));
     kept.trash->allows([](char32_t one) { return one >= U'0' && one <= U'9'; });
+
+    // How often tidying up asks the sources again about what is in order: a number of days, zero
+    // for only on request. Only digits go in.
+    kept.recheck = std::make_shared<talcite::ui::Field>(6, std::to_string(*kept.start.recheck_days));
+    kept.recheck->allows([](char32_t one) { return one >= U'0' && one <= U'9'; });
 
     kept.described = std::make_shared<talcite::ui::Tick>(said.get("library", "described"), kept.start.described);
 
@@ -123,6 +130,7 @@ LibraryDialog::LibraryDialog(shelf::Library library, shelf::Den den, shelf::Hoar
     labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "tidy")));
     labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "trash")));
     labels->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "recheck")));
 
     picks->children().add(kept.layout);
     picks->children().add(kept.tidy);
@@ -140,6 +148,13 @@ LibraryDialog::LibraryDialog(shelf::Library library, shelf::Den den, shelf::Hoar
     trashed->role("twa.hint");
     picks->children().add(trashed);
 
+    const auto again = std::make_shared<talcite::ui::Row>(1);
+
+    again->children().add(kept.recheck);
+    again->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "unit")));
+
+    picks->children().add(again);
+
     const auto hint = std::make_shared<talcite::ui::Span>(said.get("library", "trash_hint"));
 
     hint->role("twa.hint");
@@ -147,6 +162,12 @@ LibraryDialog::LibraryDialog(shelf::Library library, shelf::Den den, shelf::Hoar
     for (int empty = 0; empty < 2; ++empty) notes->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
 
     notes->children().add(hint);
+    notes->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+
+    const auto asking = std::make_shared<talcite::ui::Span>(said.get("library", "recheck_hint"));
+
+    asking->role("twa.hint");
+    notes->children().add(asking);
 
     rows->children().add(labels);
     rows->children().add(picks);
@@ -199,8 +220,9 @@ LibraryDialog::LibraryDialog(shelf::Library library, shelf::Den den, shelf::Hoar
 LibraryDialog::~LibraryDialog() = default;
 
 // The library as the fields describe it: its root and realm as they were, the chosen program, the
-// NFO tick, the tidying mode, trust as the inverse of the ask tick, and the trash period, at most
-// the longest the program keeps; an emptied field keeps the period the window opened with.
+// NFO tick, the tidying mode, trust as the inverse of the ask tick, the trash period and the period
+// of checking the sources again, each at most the longest the program allows; an emptied field
+// keeps the period the window opened with.
 shelf::Library LibraryDialog::value() const {
     const Held& kept = *kept_;
 
@@ -214,6 +236,9 @@ shelf::Library LibraryDialog::value() const {
     if (const std::string& told = kept.trash->text(); !told.empty())
         made.trash_days = told.size() > 5 ? shelf::max_trash_days : std::min(std::stoi(told), shelf::max_trash_days);
 
+    if (const std::string& told = kept.recheck->text(); !told.empty())
+        made.recheck_days = told.size() > 5 ? shelf::max_recheck_days : std::min(std::stoi(told), shelf::max_recheck_days);
+
     return made;
 }
 
@@ -226,7 +251,7 @@ bool LibraryDialog::changed() const {
     const shelf::Library& was = kept_->was;
 
     return now.layout != was.layout || now.described != was.described || now.trusted != was.trusted || now.tidy != was.tidy ||
-           now.trash_days != was.trash_days;
+           now.trash_days != was.trash_days || now.recheck_days != was.recheck_days;
 }
 
 // Closed with Remove...: the screen opens the removal window for this library.

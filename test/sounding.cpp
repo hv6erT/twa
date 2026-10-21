@@ -227,7 +227,7 @@ TRIAL("MusicBrainz: details with genres from the most frequent and the Wikidata 
     one.source = "musicbrainz";
     one.id = wall;
 
-    const Card got = stage.source->detail(one, polish).get();
+    const Card got = stage.source->detail(one, polish).get().card;
 
     same(got.identity.title, std::string{"The Wall"});
     same(*got.description.get<std::vector<std::string>>(Trait::genre),
@@ -423,7 +423,7 @@ TRIAL("Cover Art Archive: knows an album with a MusicBrainz id, does not search,
 
     one.card = carded(Kind::album, {{"musicbrainzreleasegroup", wall}});
 
-    ought(source->detail(one, polish).get() == one.card);
+    ought(source->detail(one, polish).get().card == one.card);
     ought(web->requests.empty());
 }
 

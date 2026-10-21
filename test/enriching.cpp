@@ -168,7 +168,7 @@ public:
 
     // Counts the request and answers with `given` or the full card; refuses while `failing`, and
     // parks the answer while `holding`.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate, Tongue) {
         details.fetch_add(1);
 
         if (failing.load())
@@ -185,6 +185,15 @@ public:
         held_.push_back(Parked{std::move(made), std::move(settle)});
 
         return std::move(later);
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
+        });
     }
 
     // The poster: the bytes from `picture`, or a refusal without them.
@@ -991,8 +1000,8 @@ public:
     }
 
     // The details are the candidate's own card.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::ready(Card(one.card));
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::ready(std::move(one));
     }
 
     // Counts the request and answers with the test PNG.

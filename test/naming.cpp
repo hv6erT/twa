@@ -1217,6 +1217,8 @@ TRIAL("Loop: the sources do not touch the disk directly, except the listed files
         {"paths.cpp", "the program's folders are settled at start, before the loop runs"},
         {"history.cpp", "library history (entries, locks, the inventory, the trash) runs only on the pool"},
         {"plan.cpp", "the tidy-up plan runs only on the pool and writes nothing"},
+        {"lacking.cpp", "what the items in order lack is read only on the pool and nothing is written"},
+        {"pictures.cpp", "where an item's picture lies is looked up only on the pool (the scan, what items lack)"},
         {"serials.cpp", "series in the plan: part of the plan, only on the pool, no writing"},
         {"albums.cpp", "albums in the plan: part of the plan, only on the pool, no writing"},
         {"aired.cpp", "the memory of aired episodes reads and writes only on the pool; writes go through Rewrite"},

@@ -1216,6 +1216,7 @@
       "confirm_erase": "Confirmar exclusão",
       "least_room": "Deixar livre no disco",
       "trash_days": "Manter na lixeira",
+      "recheck_days": "Verificar fontes a cada",
       "only": "Só reconhecidos",
       "columns": "Colunas",
       "incoming": {
@@ -1323,6 +1324,8 @@
     "none": "nenhum arquivo NFO encontrado",
     "trash": "Na lixeira",
     "trash_hint": "0: nunca esvaziar",
+    "recheck": "Verificar fontes a cada",
+    "recheck_hint": "0: só a pedido",
     "described": "Gravar NFO a partir das descrições das fontes",
     "tidy": "Organização",
     "ask": "Perguntar antes de organizar sem o plano",
@@ -1576,6 +1579,7 @@
       "filled": " · NFO completados: {}",
       "counted": " · NFO novos: {}, completados: {}"
     },
+    "poster": " · pôster: {}",
     "undescribed": "NFO sem detalhes da fonte: {} — feitos com os resultados da busca.",
     "unpostered": "Pôsteres que não vieram ou não são imagens: {}.",
     "uncovered": "Capas que não vieram ou não são imagens: {}.",
@@ -1740,12 +1744,14 @@
       "approve": "A aprovar ({}) · marcados {}",
       "bring": "A trazer ({}) · marcados {}",
       "move": "A mover ({}) · marcados {}",
+      "fill": "A completar ({}) · marcados {}",
       "tidy": "Organizados e aprovados ({}) · marcados {}"
     },
     "about": {
       "approve": "Nada acontece aqui sem aprovação: Espaço aprova o que a linha mostra, Enter decide de outro modo.",
       "bring": "O que é certo já vem marcado. Sem marca, o item fica fora da biblioteca: Espaço aprova o que a linha mostra, Enter decide de outro modo.",
       "move": "Aprovados antes; vão para os seus lugares.",
+      "fill": "Aprovados e no lugar, mas sem NFO, sem sinopse nele ou sem pôster. Marcados, recebem o que falta das fontes pelos identificadores; desmarcados, ficam como estão.",
       "tidy": "Aprovados e no lugar. Desmarcados, perdem a aprovação e voltam à decisão."
     },
     "row": {
@@ -1766,6 +1772,10 @@
       "kept": "fica onde está, de vez",
       "approved": "aprovado",
       "moves": "aprovado · vai para o seu lugar",
+      "fills_nfo": "aprovado · o NFO é completado",
+      "fills_poster": "aprovado · recebe o pôster",
+      "fills_both": "aprovado · NFO e pôster são completados",
+      "unfilled": "aprovado · fica como está",
       "arranged": "vai para o seu lugar",
       "revoked": "aprovação retirada",
       "inplace": "no lugar",
@@ -1946,6 +1956,7 @@
   },
   "rest": {
     "waiting": "Aguardando uma decisão: {}.",
+    "filling": "A completar: {}.",
     "show": {
       "text": "Mostrar",
       "key": "M"
@@ -3026,6 +3037,7 @@
         "recognize": "pastas, detectar, perguntar",
         "tidy": "arrumar, plano, automático, aprovar",
         "trash_days": "lixeira, excluir, dias",
+        "recheck_days": "fontes, atualizar, descrições, pôsteres, dias",
         "confirm_erase": "excluir, apagar, perguntar",
         "least_room": "espaço em disco, espaço livre, cheio, megabytes"
       },

@@ -606,9 +606,9 @@ talcite::Promise<void> timed_up(Search search, Recognition known, std::vector<st
         const talcite::Seam<Source> from = *source;
         const Tongue tongue = search.tongue;
 
-        asked.push_back(guarded<Card>([&from, &candidate, &tongue] { return from.provider().detail(candidate, tongue); })
-                            .then([told, key = keyed(candidate)](Card card) {
-                                const auto* minutes = card.description.get<std::chrono::minutes>(Trait::runtime);
+        asked.push_back(guarded<Candidate>([&from, &candidate, &tongue] { return from.provider().detail(candidate, tongue); })
+                            .then([told, key = keyed(candidate)](const Candidate& got) {
+                                const auto* minutes = got.card.description.get<std::chrono::minutes>(Trait::runtime);
 
                                 if (minutes == nullptr || minutes->count() <= 0) return;
 

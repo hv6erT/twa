@@ -99,12 +99,21 @@ public:
     }
 
     // Counts the call and gives the card from construction, or refuses.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate, Tongue) {
         ++details;
 
         if (refusing_) return refused<Card>();
 
         return talcite::ready(Card(detail_));
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
+        });
     }
 
     // Counts the call and gives `poster_bytes`, refusing when there are none.

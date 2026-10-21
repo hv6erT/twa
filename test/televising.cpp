@@ -210,7 +210,7 @@ TRIAL("TVmaze: details with the cast") {
         {"person": {"name": "Idris Elba", "image": null}, "character": null})" + crowd + R"(
       ]}})")});
 
-    const Card card = stage.source->detail(wire(), polish).get();
+    const Card card = stage.source->detail(wire(), polish).get().card;
 
     const auto& cast = *card.description.get<std::vector<Actor>>(Trait::cast);
 
@@ -229,7 +229,7 @@ TRIAL("TVmaze: a series from a live recording, the episode runtime") {
 
     stage.web->said("/shows/179?embed=cast", {answer(200, R"json({"id": 179, "name": "The Wire", "language": "English", "genres": ["Drama", "Crime"], "status": "Ended", "runtime": 60, "averageRuntime": 60, "premiered": "2002-06-02", "ended": "2008-03-09", "network": {"name": "HBO", "country": {"name": "United States"}}, "webChannel": null, "externals": {"imdb": "tt0306414", "thetvdb": 79126}, "summary": "<p>The first season of <b>The Wire</b> (2002) concentrated on the often-futile efforts of police to infiltrate a West Baltimore drug ring headed by Avon Barksda</p>", "_embedded": {"cast": [{"person": {"name": "Lance Reddick"}, "character": {"name": "Lt. Cedric Daniels"}}, {"person": {"name": "Sonja Sohn"}, "character": {"name": "Det. Shakima \"Kima\" Greggs"}}]}})json")});
 
-    const Card card = stage.source->detail(wire(), polish).get();
+    const Card card = stage.source->detail(wire(), polish).get().card;
 
     same(card.identity.title, std::string{"The Wire"});
     same(card.identity.years, (Years{2002, 2008}));
@@ -242,14 +242,14 @@ TRIAL("TVmaze: a series from a live recording, the episode runtime") {
     uneven.web->said("/shows/179?embed=cast", {answer(200, R"json({"id": 179, "name": "The Wire", "premiered": "2002-06-02",
         "runtime": null, "averageRuntime": 58})json")});
 
-    same(*uneven.source->detail(wire(), polish).get().description.get<std::chrono::minutes>(Trait::runtime),
+    same(*uneven.source->detail(wire(), polish).get().card.description.get<std::chrono::minutes>(Trait::runtime),
          std::chrono::minutes{58});
 
     Stage none;
 
     none.web->said("/shows/179?embed=cast", {answer(200, R"json({"id": 179, "name": "The Wire", "runtime": 0})json")});
 
-    ought(none.source->detail(wire(), polish).get().description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
+    ought(none.source->detail(wire(), polish).get().card.description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
 }
 
 // Episodes come from one list per series: two seasons are one request. An episode without a number

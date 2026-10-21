@@ -199,6 +199,8 @@ private:
 
     [[nodiscard]] bool busy_with(const std::filesystem::path& root);
 
+    [[nodiscard]] bool asks() const;
+
     void hauled();
 
     void queued(const std::filesystem::path& where, bool on);

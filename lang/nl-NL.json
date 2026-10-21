@@ -1205,6 +1205,7 @@
       "confirm_erase": "Verwijderen bevestigen",
       "least_room": "Vrij laten op schijf",
       "trash_days": "Bewaren in prullenbak",
+      "recheck_days": "Bronnen controleren elke",
       "only": "Alleen herkende",
       "columns": "Kolommen",
       "incoming": {
@@ -1311,6 +1312,8 @@
     "none": "geen NFO-bestanden gevonden",
     "trash": "In prullenbak",
     "trash_hint": "0: nooit legen",
+    "recheck": "Bronnen controleren elke",
+    "recheck_hint": "0: alleen op verzoek",
     "described": "NFO schrijven uit de beschrijvingen van de bronnen",
     "tidy": "Opruimen",
     "ask": "Vragen voor het opruimen zonder plan",
@@ -1559,6 +1562,7 @@
       "filled": " · NFO wordt aangevuld: {}",
       "counted": " · NFO nieuw: {}, aangevuld: {}"
     },
+    "poster": " · poster: {}",
     "undescribed": "NFO zonder brongegevens: {} — gemaakt uit de zoekresultaten.",
     "unpostered": "Posters die niet kwamen of geen afbeelding zijn: {}.",
     "uncovered": "Hoezen die niet kwamen of geen afbeelding zijn: {}.",
@@ -1717,12 +1721,14 @@
       "approve": "Goed te keuren ({}) · aangevinkt {}",
       "bring": "Binnen te halen ({}) · aangevinkt {}",
       "move": "Te verplaatsen ({}) · aangevinkt {}",
+      "fill": "Aan te vullen ({}) · aangevinkt {}",
       "tidy": "Opgeruimd en goedgekeurd ({}) · aangevinkt {}"
     },
     "about": {
       "approve": "Hier gebeurt niets zonder goedkeuring: Spatie keurt goed wat de regel toont, Enter beslist anders.",
       "bring": "Wat zeker is, komt met vinkje. Zonder vinkje blijft een item buiten de bibliotheek: Spatie keurt goed wat de regel toont, Enter beslist anders.",
       "move": "Eerder goedgekeurd; ze gaan naar hun plek.",
+      "fill": "Goedgekeurd en op hun plek, maar zonder NFO, verhaal daarin of poster. Aangevinkt krijgen ze wat ontbreekt uit de bronnen via hun id’s; niet aangevinkt blijven ze zoals ze zijn.",
       "tidy": "Goedgekeurd en op hun plek. Niet aangevinkt verliezen ze de goedkeuring en komen terug voor een beslissing."
     },
     "row": {
@@ -1743,6 +1749,10 @@
       "kept": "blijft waar het is, voorgoed",
       "approved": "goedgekeurd",
       "moves": "goedgekeurd · gaat naar zijn plek",
+      "fills_nfo": "goedgekeurd · NFO wordt aangevuld",
+      "fills_poster": "goedgekeurd · krijgt een poster",
+      "fills_both": "goedgekeurd · NFO en poster worden aangevuld",
+      "unfilled": "goedgekeurd · blijft zoals het is",
       "arranged": "gaat naar zijn plek",
       "revoked": "goedkeuring ingetrokken",
       "inplace": "op zijn plek",
@@ -1918,6 +1928,7 @@
   },
   "rest": {
     "waiting": "Wacht op een beslissing: {}.",
+    "filling": "Aan te vullen: {}.",
     "show": {
       "text": "Tonen",
       "key": "T"
@@ -2966,6 +2977,7 @@
         "recognize": "mappen, herkennen, vragen",
         "tidy": "opruimen, plan, automatisch, goedkeuren",
         "trash_days": "prullenbak, verwijderen, dagen",
+        "recheck_days": "bronnen, verversen, bijwerken, beschrijvingen, posters, dagen",
         "confirm_erase": "verwijderen, wissen, vragen",
         "least_room": "schijfruimte, vrije ruimte, vol, megabytes"
       },

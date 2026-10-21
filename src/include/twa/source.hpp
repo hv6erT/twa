@@ -147,7 +147,7 @@ public:
     [[nodiscard]] virtual talcite::Promise<std::vector<Candidate>> identified(std::map<std::string, std::string> ids,
                                                                               Tongue tongue);
 
-    [[nodiscard]] virtual talcite::Promise<Card> detail(Candidate one, Tongue tongue) = 0;
+    [[nodiscard]] virtual talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) = 0;
 
     [[nodiscard]] virtual talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue tongue);
 

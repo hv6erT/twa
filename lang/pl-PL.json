@@ -1216,6 +1216,7 @@
       "confirm_erase": "Potwierdzaj kasowanie",
       "least_room": "Zostaw wolne na dysku",
       "trash_days": "Trzymaj w koszu",
+      "recheck_days": "Sprawdzaj źródła co",
       "only": "Tylko rozpoznane",
       "columns": "Kolumny",
       "incoming": {
@@ -1323,6 +1324,8 @@
     "none": "bez plików NFO",
     "trash": "Trzymaj w koszu",
     "trash_hint": "0: nigdy nie opróżniaj",
+    "recheck": "Sprawdzaj źródła co",
+    "recheck_hint": "0: tylko na żądanie",
     "described": "Zapisuj NFO z opisem ze źródła",
     "tidy": "Porządkowanie",
     "ask": "Pytaj przed porządkowaniem bez planu",
@@ -1576,6 +1579,7 @@
       "filled": " · NFO uzupełni się: {}",
       "counted": " · NFO nowe: {}, uzupełniane: {}"
     },
+    "poster": " · plakat: {}",
     "undescribed": "NFO bez szczegółów ze źródła: {} — powstało z wyników wyszukiwania.",
     "unpostered": "Plakaty, które nie przyszły albo nie są obrazem: {}.",
     "uncovered": "Okładki, które nie przyszły albo nie są obrazem: {}.",
@@ -1740,12 +1744,14 @@
       "approve": "Do zatwierdzenia ({}) · zaznaczone {}",
       "bring": "Do wniesienia ({}) · zaznaczone {}",
       "move": "Do przeniesienia ({}) · zaznaczone {}",
+      "fill": "Do uzupełnienia ({}) · zaznaczone {}",
       "tidy": "Uporządkowane i zatwierdzone ({}) · zaznaczone {}"
     },
     "about": {
       "approve": "Nic tu się nie dzieje bez zatwierdzenia: Spacja zatwierdza to, co pokazuje wiersz, Enter rozstrzyga inaczej.",
       "bring": "Pewne pozycje przychodzą zaznaczone. Niezaznaczona pozycja zostaje poza biblioteką: Spacja zatwierdza to, co pokazuje wiersz, Enter rozstrzyga inaczej.",
       "move": "Zatwierdzone wcześniej; trafią na swoje miejsca.",
+      "fill": "Zatwierdzone i na miejscu, ale bez NFO, opisu w nim albo plakatu. Zaznaczone dostaną brakujące ze źródeł po identyfikatorach; odznaczone zostają, jakie są.",
       "tidy": "Zatwierdzone i na miejscu. Odznaczone tracą zatwierdzenie i wracają do decyzji."
     },
     "row": {
@@ -1766,6 +1772,10 @@
       "kept": "zostaje na miejscu, na stałe",
       "approved": "zatwierdzone",
       "moves": "zatwierdzone · trafi na swoje miejsce",
+      "fills_nfo": "zatwierdzone · NFO się uzupełni",
+      "fills_poster": "zatwierdzone · dostanie plakat",
+      "fills_both": "zatwierdzone · uzupełni się NFO i plakat",
+      "unfilled": "zatwierdzone · zostaje, jakie jest",
       "arranged": "trafi na swoje miejsce",
       "revoked": "zatwierdzenie cofnięte",
       "inplace": "na miejscu",
@@ -1946,6 +1956,7 @@
   },
   "rest": {
     "waiting": "Czeka na decyzję: {}.",
+    "filling": "Do uzupełnienia: {}.",
     "show": {
       "text": "Pokaż",
       "key": "P"
@@ -3026,6 +3037,7 @@
         "recognize": "foldery, wykrywanie, pytanie",
         "tidy": "porządkowanie, plan, automatycznie, zatwierdzanie",
         "trash_days": "kosz, usuwanie, dni",
+        "recheck_days": "źródła, odświeżanie, aktualizacja, opisy, plakaty, dni",
         "confirm_erase": "usuwanie, kasowanie, pytanie",
         "least_room": "miejsce na dysku, wolne miejsce, pełny, megabajty"
       },

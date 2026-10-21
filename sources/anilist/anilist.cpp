@@ -349,18 +349,19 @@ public:
         });
     }
 
-    // The full card of an entry, with the characters and their voice actors.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
+    // The entry with its full card, the characters and their voice actors, and its cover as AniList
+    // has it now.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
         const std::optional<std::int64_t> number = whole(one.id);
 
         if (!number)
-            return talcite::failed<Card>(std::make_exception_ptr(broken("The AniList id is not a number.")));
+            return talcite::failed<Candidate>(std::make_exception_ptr(broken("The AniList id is not a number.")));
 
         const std::string query = "query ($id: Int) { Media(id: $id, type: ANIME) { " + std::string{fields} +
                                   " characters(sort: [ROLE, RELEVANCE], perPage: " + std::to_string(cast_most) +
                                   ") { edges { node { name { full } } voiceActors(language: JAPANESE) { name { full } image { medium } } } } } }";
 
-        return asked(query, json::Object{{"id", json::Value{*number}}}).then([](const json::Value& data) {
+        return asked(query, json::Object{{"id", json::Value{*number}}}).then([one = std::move(one)](const json::Value& data) mutable {
             const json::Value* media = json::member(data, "Media");
             std::optional<Card> made = media != nullptr ? carded(*media) : std::nullopt;
 
@@ -368,7 +369,14 @@ public:
 
             cast_into(*made, *media);
 
-            return *made;
+            one.card = std::move(*made);
+
+            if (std::string poster = pictured(*media); !poster.empty()) {
+                one.poster = std::move(poster);
+                one.pictured.clear();
+            }
+
+            return one;
         });
     }
 

@@ -501,25 +501,31 @@ public:
     }
 
     // The details of a film or a series; the candidate says which. A series also takes the IMDb and
-    // TVDB ids, which its own object lacks.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue tongue) override {
+    // TVDB ids, which its own object lacks. The poster's address comes with the details, as TMDB
+    // has it now, so a candidate remembered or approved long ago learns of a new poster.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
         const auto self = shared_from_this();
         const bool show = one.card.identity.kind == shelf::Kind::series;
         const std::string path = (show ? "/tv/" : "/movie/") + one.id;
 
         return asked(path, {{"language", tongue.language}, {"append_to_response", show ? "credits,external_ids" : "credits"}})
-            .then([self, path, tongue, show](const json::Value& got) -> talcite::Promise<Card> {
-                Card made = show ? showed(got) : carded(got);
+            .then([self, path, tongue, show, one = std::move(one)](const json::Value& got) mutable -> talcite::Promise<Candidate> {
+                one.card = show ? showed(got) : carded(got);
 
-                if (made.description.has(shelf::Trait::plot) || tongue.fallback.empty() || tongue.fallback == tongue.language)
-                    return talcite::ready(Card(std::move(made)));
+                if (const std::string* poster = text_of(got, "poster_path")) {
+                    one.poster = pictured(poster);
+                    one.pictured.clear();
+                }
+
+                if (one.card.description.has(shelf::Trait::plot) || tongue.fallback.empty() || tongue.fallback == tongue.language)
+                    return talcite::ready(Candidate(std::move(one)));
 
                 // Only the plot and the tagline come from the fallback; a film and a series have them
                 // under the same fields.
-                return self->asked(path, {{"language", tongue.fallback}}).then([made = std::move(made)](const json::Value& other) mutable {
+                return self->asked(path, {{"language", tongue.fallback}}).then([made = std::move(one)](const json::Value& other) mutable {
                     for (const auto& [trait, field] : {std::pair{shelf::Trait::plot, "overview"}, std::pair{shelf::Trait::tagline, "tagline"}})
-                        if (!made.description.has(trait))
-                            if (const std::string* said = text_of(other, field)) made.description.set(trait, *said);
+                        if (!made.card.description.has(trait))
+                            if (const std::string* said = text_of(other, field)) made.card.description.set(trait, *said);
 
                     return made;
                 });

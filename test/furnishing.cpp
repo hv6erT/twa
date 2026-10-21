@@ -241,7 +241,7 @@ public:
     }
 
     // Counts the question and gives the detailed card, or a refusal while `failing` is set.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate, Tongue) {
         details.fetch_add(1);
 
         return talcite::run(talcite::io(), [this]() -> Card {
@@ -250,6 +250,15 @@ public:
             }
 
             return detailed_card();
+        });
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
         });
     }
 

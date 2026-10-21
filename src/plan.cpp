@@ -2048,6 +2048,22 @@ Placement redrawn(const Library& on, Placement given) {
     return given;
 }
 
+// The NFO step of a film that stands in its place, as `noted` sets it up after the moves: the NFO
+// it has, or the one it would get. Nothing for what is not a film of one video.
+std::optional<Wrote> nfo_of(const Library& on, const Placement& one) {
+    const std::optional<Identity> identity = followed(one);
+
+    if (!identity || identity->kind != Kind::movie || one.content.empty()) return std::nullopt;
+
+    const stdfs::path at = on.root / one.from;
+
+    std::error_code why;
+
+    const bool folder = stdfs::is_directory(at, why);
+
+    return noted(one, one.content, folder ? listed(at) : listed(at.parent_path()), folder, *identity, on);
+}
+
 namespace {
 
 // What one entry of the root of a film library gives the plan, drawn on its own (`Reckoning::Drawing`):

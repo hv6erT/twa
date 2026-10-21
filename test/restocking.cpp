@@ -67,8 +67,8 @@ public:
     }
 
     // Gives the card back.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::run(talcite::io(), [one]() -> Candidate { return one; });
     }
 
     // Has no posters.

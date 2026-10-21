@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -24,5 +25,14 @@ inline constexpr std::size_t poster_most = 16u << 20;
 [[nodiscard]] bool picturable(const Search& search, const Candidate& one);
 
 [[nodiscard]] std::string_view pictured_as(Kind kind);
+
+[[nodiscard]] bool poster_named(const std::filesystem::path& name, Kind kind);
+
+[[nodiscard]] std::filesystem::path pictured_at(const std::filesystem::path& folder, std::string_view stem);
+
+[[nodiscard]] std::filesystem::path pictured_at(const std::filesystem::path& stem);
+
+[[nodiscard]] std::filesystem::path poster_of(const Library& on, const std::filesystem::path& item, const std::filesystem::path& video,
+                                              bool folder);
 
 }

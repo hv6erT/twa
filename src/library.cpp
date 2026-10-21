@@ -77,10 +77,10 @@ struct Claimed {
     std::optional<std::chrono::sys_seconds> created{};
 };
 
-// The library description written to library.json. The tidying mode and the trash period appear
-// only when the library has them; a description written before they were copied in at founding
-// lacks them, and then the program's settings stand in. The moment of founding is kept across
-// changes and forgetting.
+// The library description written to library.json. The tidying mode, the trash period and how often
+// the sources are checked again appear only when the library has them; a description written before
+// they were copied in at founding lacks them, and then the program's settings stand in. The moment
+// of founding is kept across changes and forgetting.
 Value described(const Library& one, bool forgotten, std::chrono::sys_seconds created) {
     Object made{
         {"version", Value{version}},
@@ -95,6 +95,8 @@ Value described(const Library& one, bool forgotten, std::chrono::sys_seconds cre
     if (one.tidy) made.push_back({"tidy", Value{std::string{name_of(*one.tidy)}}});
 
     if (one.trash_days) made.push_back({"trash_days", Value{static_cast<std::int64_t>(*one.trash_days)}});
+
+    if (one.recheck_days) made.push_back({"recheck_days", Value{static_cast<std::int64_t>(*one.recheck_days)}});
 
     return Value{std::move(made)};
 }
@@ -124,16 +126,20 @@ std::optional<Claimed> claimed(const stdfs::path& root, const codecs::Json& code
 
         // A description without `described` gets its NFO written, like every new library. Without
         // `tidy` and `trusted` the library behaves as in the settings and asks first; an unknown
-        // `tidy` word counts as missing too, and so does a trash period that is not a count of days.
+        // `tidy` word counts as missing too, and so does a trash period or a period of checking the
+        // sources again that is not a count of days.
         const Value* described = talcite::json::member(told, "described");
         const std::string* tidied = text_of(told, "tidy");
         const std::optional<std::int64_t> days = number_of(told, "trash_days");
+        const std::optional<std::int64_t> recheck = number_of(told, "recheck_days");
         const std::optional<std::int64_t> born = number_of(told, "created");
 
         Library made{root, *how, *which, described == nullptr || described->boolean() == nullptr || *described->boolean(),
                      tidied != nullptr ? tidy(*tidied) : std::nullopt, flag_of(told, "trusted")};
 
         if (days && *days >= 0 && *days <= max_trash_days) made.trash_days = static_cast<int>(*days);
+
+        if (recheck && *recheck >= 0 && *recheck <= max_recheck_days) made.recheck_days = static_cast<int>(*recheck);
 
         Claimed got{std::move(made), flag_of(told, "forgotten")};
 

@@ -71,6 +71,13 @@ struct Ruling {
     friend bool operator==(const Ruling&, const Ruling&) = default;
 };
 
+struct Lacking {
+    std::optional<Wrote> nfo{};
+    std::optional<std::filesystem::path> poster{};
+
+    friend bool operator==(const Lacking&, const Lacking&) = default;
+};
+
 struct Placement {
     std::filesystem::path from;
     std::optional<Recognition> recognition;
@@ -103,6 +110,8 @@ struct Placement {
     std::optional<std::string> print{};
     std::optional<Approval> approval{};
     std::vector<Collection> collections{};
+    std::optional<Lacking> lacking{};
+    std::vector<std::string> sourced{};
 };
 
 struct Clash {
@@ -268,6 +277,8 @@ struct Change {
 
 [[nodiscard]] talcite::Promise<Candidate> detailed(Search search, Candidate one);
 
+[[nodiscard]] talcite::Promise<std::optional<Candidate>> identified(Search search, Identity known, std::map<std::string, std::string> ids);
+
 [[nodiscard]] const talcite::Seam<Source>* source_named(const Search& search, std::string_view id, bool pointed);
 
 [[nodiscard]] bool linkish(std::string_view text);
@@ -284,6 +295,14 @@ struct Origin {
 };
 
 [[nodiscard]] std::vector<Origin> origins(const Search& search, const Candidate& one);
+
+struct Lacks {
+    bool pictures = true;
+    bool asking = true;
+    std::chrono::days recheck{30};
+};
+
+[[nodiscard]] talcite::Promise<Plan> lacked(Plan plan, Lacks wanted, codecs::Json codec);
 
 [[nodiscard]] talcite::Promise<Plan> readied(Plan plan, Search search, talcite::Seam<talcite::ImageProvider> images,
                                              std::shared_ptr<Tally> tally = {});

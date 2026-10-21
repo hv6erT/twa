@@ -14,6 +14,8 @@ namespace twa::shelf {
 
 [[nodiscard]] Placement redrawn(const Library& on, Placement given);
 
+[[nodiscard]] std::optional<Wrote> nfo_of(const Library& on, const Placement& one);
+
 struct Findings {
     std::vector<Clash> own;
     bool blocked = false;

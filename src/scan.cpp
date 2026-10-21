@@ -23,6 +23,7 @@
 #include "twa/nfo.hpp"
 #include "clocks.hpp"
 #include "names.hpp"
+#include "pictures.hpp"
 #include "probes.hpp"
 #include "sequence.hpp"
 #include "tagged.hpp"
@@ -42,7 +43,6 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-constexpr std::array<std::string_view, 3> pictured{".jpg", ".jpeg", ".png"};
 
 // A path as UTF-8 text.
 std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
@@ -826,20 +826,6 @@ std::chrono::sys_seconds dated(const stdfs::directory_entry& one) {
     return clocked(told);
 }
 
-// The first existing picture in the directory with the given stem and a .jpg, .jpeg or .png
-// extension, or an empty path.
-stdfs::path pictured_at(const stdfs::path& folder, std::string_view stem) {
-    std::error_code why;
-
-    for (const std::string_view ending : pictured) {
-        const stdfs::path one = folder / talcite::fs::from_string(std::string{stem} + std::string{ending});
-
-        if (stdfs::is_regular_file(one, why)) return one;
-    }
-
-    return {};
-}
-
 // The pictures next to an item, by the convention: poster and fanart in the item's directory, or
 // next to the file with a suffix; an episode's thumbnail next to the file; a season's poster where
 // the layout puts it; an album's cover as "cover" or "folder".
@@ -854,13 +840,10 @@ void pictured_in(Item& item, const Library& on, bool folder) {
         case Kind::movie:
             // In a film directory the pictures lie in the directory itself, also when there is no
             // video and the "file" would be the directory, with `beside` pointing one level up.
-            if (folder) {
-                item.poster = pictured_at(path, "poster");
-                item.fanart = pictured_at(path, "fanart");
-            } else {
-                item.poster = pictured_at(beside, stem + std::string{how.poster});
-                item.fanart = pictured_at(beside, stem + "-fanart");
-            }
+            item.poster = pictured_at(poster_of(on, path, file, folder));
+
+            if (folder) item.fanart = pictured_at(path, "fanart");
+            else item.fanart = pictured_at(beside, stem + "-fanart");
 
             return;
         case Kind::series:

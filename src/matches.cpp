@@ -445,7 +445,8 @@ std::vector<Ranked> joined(std::vector<Ranked> had, std::vector<Ranked> found, c
 
 // The details of a candidate, assembled from several sources. First the leading source (also one
 // the person's list leaves out, when the candidate came from a link, `source_named`), whose refusal
-// is a refusal of the details. Then, at once, every other enabled source that knows the candidate:
+// is a refusal of the details, and whose answer brings the poster's address as the source has it
+// now. Then, at once, every other enabled source that knows the candidate:
 // one absorbed when merging (`also`) gives its own details, and one that recognizes the card by its
 // ids (`knows`) adds what it knows (`added`). They are combined in the order of the settings
 // (`completed`), so the result does not depend on who answers first, and an earlier source wins
@@ -462,8 +463,10 @@ talcite::Promise<Candidate> detailed(Search search, Candidate one) {
 
     const talcite::Seam<Source> first = *leader;
 
-    return guarded<Card>([&first, &one, &search] { return first.provider().detail(one, search.tongue); })
-        .then([search, one](Card card) -> talcite::Promise<Candidate> {
+    return guarded<Candidate>([&first, &one, &search] { return first.provider().detail(one, search.tongue); })
+        .then([search, one](Candidate leading) -> talcite::Promise<Candidate> {
+            const Card card = leading.card;
+
             struct Heard {
                 std::mutex guard;
                 std::vector<std::optional<Card>> got;
@@ -495,8 +498,8 @@ talcite::Promise<Candidate> detailed(Search search, Candidate one) {
                 if (absorbed != one.also.end()) {
                     Candidate theirs{one.card, id, absorbed->substr(id.size() + 1), {}, {}, {}, {}, false};
 
-                    asked.push_back(guarded<Card>([&each, &theirs, &search] { return each.provider().detail(theirs, search.tongue); })
-                                        .then(kept));
+                    asked.push_back(guarded<Candidate>([&each, &theirs, &search] { return each.provider().detail(theirs, search.tongue); })
+                                        .then([kept](Candidate got) { kept(std::move(got.card)); }));
                 } else if (each.provider().knows(card)) {
                     heard->adding[at] = true;
 
@@ -511,12 +514,10 @@ talcite::Promise<Candidate> detailed(Search search, Candidate one) {
                 }
             }
 
-            return settled(std::move(asked)).then([heard, search, one, card = std::move(card)](const std::vector<talcite::Outcome<void>>&) mutable {
+            return settled(std::move(asked)).then([heard, search, leading = std::move(leading)](const std::vector<talcite::Outcome<void>>&) mutable {
                 const std::lock_guard<std::mutex> held{heard->guard};
 
-                Candidate made = one;
-
-                made.card = std::move(card);
+                Candidate made = std::move(leading);
 
                 for (std::size_t at = 0; at < heard->got.size(); ++at) {
                     if (!heard->got[at]) continue;
@@ -542,6 +543,49 @@ talcite::Promise<Candidate> detailed(Search search, Candidate one) {
                     return made;
                 });
         });
+}
+
+// The candidate of a work known by its ids, without searching: the first source of the person's
+// list that suits the kind and whose own id the ids carry ("tmdb": "949") stands for it at once,
+// with the identity and the ids as its card; otherwise the sources are asked one after another by
+// the ids (`Source::identified`: TMDB by the IMDb id), and the first candidate of the kind wins. A
+// source that refuses is passed over. Nothing when no source knows the work.
+talcite::Promise<std::optional<Candidate>> identified(Search search, Identity known, std::map<std::string, std::string> ids) {
+    if (ids.empty()) co_return std::nullopt;
+
+    for (const talcite::Seam<Source>& each : search.sources) {
+        const std::string id{each.provider().id()};
+
+        if (const auto found = ids.find(id); found != ids.end() && !found->second.empty() && each.provider().suits(known.kind)) {
+            Candidate made;
+
+            made.card.identity = known;
+            made.card.description.set(Trait::ids, ids);
+            made.source = id;
+            made.id = found->second;
+
+            co_return made;
+        }
+    }
+
+    for (const talcite::Seam<Source>& each : search.sources) {
+        if (!each.provider().suits(known.kind)) continue;
+
+        std::vector<Candidate> got;
+
+        try {
+            got = co_await guarded<std::vector<Candidate>>([&each, &ids, &search] { return each.provider().identified(ids, search.tongue); });
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception&) {
+            continue;
+        }
+
+        for (Candidate& one : got)
+            if (one.card.identity.kind == known.kind) co_return std::move(one);
+    }
+
+    co_return std::nullopt;
 }
 
 // Where the hint comes from: the leading source, those absorbed when merging, and those that

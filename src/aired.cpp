@@ -365,7 +365,8 @@ talcite::Promise<void> asked(const Held& run, const Work& work) {
 
     if (!work.season) {
         return from.detail(show, tongue)
-            .then([run, key](const Card& card) {
+            .then([run, key](const Candidate& got) {
+                const Card& card = got.card;
                 Show& kept = run->memory[key];
 
                 kept.asked = now();

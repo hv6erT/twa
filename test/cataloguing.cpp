@@ -336,7 +336,7 @@ TRIAL("Wikidata: details with directors, writers, genres and countries in the co
     one.source = "wikidata";
     one.id = "Q496255";
 
-    const Card card = stage.source->detail(one, polish).get();
+    const Card card = stage.source->detail(one, polish).get().card;
 
     same(card.identity.title, std::string{"Gorączka"});
     same(*card.description.get<std::vector<std::string>>(Trait::director), std::vector<std::string>{"Michael Mann"});
@@ -360,7 +360,7 @@ TRIAL("Wikidata: details with directors, writers, genres and countries in the co
 
     one.id = "Q1079";
 
-    same(bare.source->detail(one, polish).get().identity.title, std::string{"Breaking Bad"});
+    same(bare.source->detail(one, polish).get().card.identity.title, std::string{"Breaking Bad"});
     same(bare.web->requests.size(), std::size_t{1});
 }
 

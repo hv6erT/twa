@@ -1216,6 +1216,7 @@
       "confirm_erase": "Conferma l'eliminazione",
       "least_room": "Lascia libero su disco",
       "trash_days": "Tieni nel cestino",
+      "recheck_days": "Controlla le fonti ogni",
       "only": "Solo riconosciute",
       "columns": "Colonne",
       "incoming": {
@@ -1323,6 +1324,8 @@
     "none": "nessun file NFO trovato",
     "trash": "Nel cestino",
     "trash_hint": "0: mai svuotare",
+    "recheck": "Controlla le fonti ogni",
+    "recheck_hint": "0: solo su richiesta",
     "described": "Scrivi i NFO dalle descrizioni delle fonti",
     "tidy": "Riordino",
     "ask": "Chiedi prima di riordinare senza il piano",
@@ -1576,6 +1579,7 @@
       "filled": " · NFO completati: {}",
       "counted": " · NFO nuovi: {}, completati: {}"
     },
+    "poster": " · locandina: {}",
     "undescribed": "NFO senza dettagli dalla fonte: {} — creati dai risultati della ricerca.",
     "unpostered": "Locandine non arrivate o che non sono immagini: {}.",
     "uncovered": "Copertine non arrivate o che non sono immagini: {}.",
@@ -1740,12 +1744,14 @@
       "approve": "Da approvare ({}) · spuntati {}",
       "bring": "Da portare dentro ({}) · spuntati {}",
       "move": "Da spostare ({}) · spuntati {}",
+      "fill": "Da completare ({}) · spuntati {}",
       "tidy": "Riordinati e approvati ({}) · spuntati {}"
     },
     "about": {
       "approve": "Qui non accade nulla senza approvazione: Spazio approva ciò che mostra la riga, Invio decide altrimenti.",
       "bring": "Ciò che è certo arriva spuntato. Senza spunta, la voce resta fuori dalla libreria: Spazio approva ciò che mostra la riga, Invio decide altrimenti.",
       "move": "Approvati in precedenza; vanno al loro posto.",
+      "fill": "Approvati e al loro posto, ma senza NFO, senza trama o senza locandina. Spuntati, ricevono ciò che manca dalle fonti tramite i loro identificatori; senza spunta restano come sono.",
       "tidy": "Approvati e al loro posto. Senza spunta perdono l'approvazione e tornano alla decisione."
     },
     "row": {
@@ -1766,6 +1772,10 @@
       "kept": "resta dov'è, per sempre",
       "approved": "approvato",
       "moves": "approvato · va al suo posto",
+      "fills_nfo": "approvato · si completa l’NFO",
+      "fills_poster": "approvato · riceve la locandina",
+      "fills_both": "approvato · si completano NFO e locandina",
+      "unfilled": "approvato · resta com’è",
       "arranged": "va al suo posto",
       "revoked": "approvazione ritirata",
       "inplace": "al suo posto",
@@ -1946,6 +1956,7 @@
   },
   "rest": {
     "waiting": "In attesa di una decisione: {}.",
+    "filling": "Da completare: {}.",
     "show": {
       "text": "Mostra",
       "key": "M"
@@ -3026,6 +3037,7 @@
         "recognize": "cartelle, rilevare, chiedere",
         "tidy": "riordinare, piano, automatico, approvare",
         "trash_days": "cestino, eliminare, giorni",
+        "recheck_days": "fonti, aggiornare, descrizioni, locandine, giorni",
         "confirm_erase": "eliminare, cancellare, chiedere",
         "least_room": "spazio su disco, spazio libero, pieno, megabyte"
       },

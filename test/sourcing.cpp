@@ -525,7 +525,7 @@ TRIAL("TMDB: details give a full card") {
 
     stage.web->said(detail_target, {answer(200, detailed("Haker Neo.", "Witaj w prawdziwym świecie.", 25))});
 
-    const Card card = stage.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get();
+    const Card card = stage.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get().card;
 
     same(stage.web->requests.size(), std::size_t{1});
     same(card.identity.title, std::string{"Matrix"});
@@ -561,6 +561,34 @@ TRIAL("TMDB: details give a full card") {
     same(cast.back().name, std::string{"Aktor 19"});
 }
 
+// The details bring the poster's address as TMDB has it now, in place of the one the candidate
+// came with (remembered, or approved long ago); details without a poster keep the candidate's.
+TRIAL("TMDB: details give the poster's address as it is now") {
+    std::string told = detailed("Haker Neo.", "Witaj.", 1);
+
+    told.insert(told.find("\"genres\""), R"("poster_path": "/nowy.jpg",)");
+
+    Stage stage;
+
+    stage.web->said(detail_target, {answer(200, told)});
+
+    Candidate old{{}, "tmdb", "603", "https://image.tmdb.org/t/p/w780/stary.jpg"};
+
+    old.pictured = "tvmaze";
+
+    const Candidate got = stage.source->detail(old, polish).get();
+
+    same(got.poster, std::string{"https://image.tmdb.org/t/p/original/nowy.jpg"});
+    same(got.pictured, std::string{});
+    same(got.id, std::string{"603"});
+
+    Stage bare;
+
+    bare.web->said(detail_target, {answer(200, detailed("Haker Neo.", "Witaj.", 1))});
+
+    same(bare.source->detail(old, polish).get().poster, std::string{"https://image.tmdb.org/t/p/w780/stary.jpg"});
+}
+
 // A film of a series of films carries the collection TMDB puts it in, which its NFO writes as the
 // set; a film of no collection (null) has none.
 TRIAL("TMDB: a film of a collection carries its set") {
@@ -572,7 +600,7 @@ TRIAL("TMDB: a film of a collection carries its set") {
 
     stage.web->said(detail_target, {answer(200, told)});
 
-    const Card card = stage.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get();
+    const Card card = stage.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get().card;
 
     same(*card.description.get<std::string>(Trait::collection), std::string{"Matrix – kolekcja"});
 
@@ -584,7 +612,7 @@ TRIAL("TMDB: a film of a collection carries its set") {
 
     single.web->said(detail_target, {answer(200, alone)});
 
-    ought(!single.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get().description.has(Trait::collection));
+    ought(!single.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get().card.description.has(Trait::collection));
 }
 
 // There is no overview in the language, so it comes from the fallback together with the tagline, in
@@ -596,7 +624,7 @@ TRIAL("TMDB: overview and tagline from the fallback language") {
     stage.web->said(detail_target, {answer(200, detailed("", "", 1))});
     stage.web->said(fallback_target, {answer(200, detailed("A hacker learns the truth.", "Welcome to the real world.", 1))});
 
-    const Card card = stage.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get();
+    const Card card = stage.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get().card;
 
     same(stage.web->requests.size(), std::size_t{2});
     same(keyless(stage.web->requests[1].url.target), fallback_target);
@@ -608,7 +636,7 @@ TRIAL("TMDB: overview and tagline from the fallback language") {
 
     same_tongue.web->said("/3/movie/603?language=en-US&append_to_response=credits", {answer(200, detailed("", "", 1))});
 
-    ought(!same_tongue.source->detail(Candidate{{}, "tmdb", "603", {}}, Tongue{"en-US", "en-US"}).get().description.has(Trait::plot));
+    ought(!same_tongue.source->detail(Candidate{{}, "tmdb", "603", {}}, Tongue{"en-US", "en-US"}).get().card.description.has(Trait::plot));
     same(same_tongue.web->requests.size(), std::size_t{1});
 
     Stage bare;
@@ -623,7 +651,7 @@ TRIAL("TMDB: overview and tagline from the fallback language") {
     half.web->said(detail_target, {answer(200, detailed("", "Polskie hasło.", 1))});
     half.web->said(fallback_target, {answer(200, detailed("A hacker.", "Welcome.", 1))});
 
-    const Card mixed = half.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get();
+    const Card mixed = half.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get().card;
 
     same(*mixed.description.get<std::string>(Trait::plot), std::string{"A hacker."});
     same(*mixed.description.get<std::string>(Trait::tagline), std::string{"Polskie hasło."});
@@ -633,7 +661,7 @@ TRIAL("TMDB: overview and tagline from the fallback language") {
     kept.web->said(detail_target, {answer(200, detailed("Haker.", "", 1))});
     kept.web->said(fallback_target, {answer(200, detailed("A hacker.", "Welcome.", 1))});
 
-    const Card own = kept.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get();
+    const Card own = kept.source->detail(Candidate{{}, "tmdb", "603", {}}, polish).get().card;
 
     same(kept.web->requests.size(), std::size_t{1});
     same(*own.description.get<std::string>(Trait::plot), std::string{"Haker."});
@@ -742,7 +770,7 @@ TRIAL("TMDB: series details with a year range only for an ended series") {
 
     stage.web->said(tv_detail, {answer(200, show_detail("Ended", "Nauczyciel chemii."))});
 
-    const Card card = stage.source->detail(breaking(), polish).get();
+    const Card card = stage.source->detail(breaking(), polish).get().card;
 
     same(card.identity.kind, Kind::series);
     same(card.identity.years, (Years{2008, 2013}));
@@ -763,21 +791,21 @@ TRIAL("TMDB: series details with a year range only for an ended series") {
 
     canceled.web->said(tv_detail, {answer(200, show_detail("Canceled", "x"))});
 
-    same(canceled.source->detail(breaking(), polish).get().identity.years, (Years{2008, 2013}));
+    same(canceled.source->detail(breaking(), polish).get().card.identity.years, (Years{2008, 2013}));
 
     // An end before the start is crooked data, so there is no range.
     Stage crooked;
 
     crooked.web->said(tv_detail, {answer(200, show_detail("Ended", "x", "2007-01-01"))});
 
-    same(crooked.source->detail(breaking(), polish).get().identity.years, (Years{2008, std::nullopt}));
+    same(crooked.source->detail(breaking(), polish).get().card.identity.years, (Years{2008, std::nullopt}));
 
     Stage running;
 
     running.web->said(tv_detail, {answer(200, show_detail("Returning Series", ""))});
     running.web->said("/3/tv/1396?language=en-US", {answer(200, show_detail("Returning Series", "A chemistry teacher."))});
 
-    const Card open = running.source->detail(breaking(), polish).get();
+    const Card open = running.source->detail(breaking(), polish).get().card;
 
     same(open.identity.years, (Years{2008, std::nullopt}));
     same(*open.description.get<std::string>(Trait::plot), std::string{"A chemistry teacher."});
@@ -853,7 +881,7 @@ TRIAL("TMDB: a series from a live recording takes the runtime from the last epis
 
     stage.web->said(tv_detail, {answer(200, R"json({"id": 1396, "name": "Breaking Bad", "original_name": "Breaking Bad", "original_language": "en", "overview": "Głównym bohaterem jest Walter White, nauczyciel chemii mieszkający w Nowym Meksyku wraz z żoną oraz nastoletnim synem ci", "tagline": "", "first_air_date": "2008-01-20", "last_air_date": "2013-09-29", "status": "Ended", "episode_run_time": [], "last_episode_to_air": {"air_date": "2013-09-29", "episode_number": 16, "season_number": 5, "runtime": 56}, "next_episode_to_air": null, "genres": [{"id": 18, "name": "Dramat"}, {"id": 80, "name": "Kryminał"}], "networks": [{"id": 174, "name": "AMC"}], "production_countries": [{"iso_3166_1": "US", "name": "United States of America"}], "external_ids": {"imdb_id": "tt0903747", "tvdb_id": 81189}, "credits": {"cast": [{"name": "Bryan Cranston", "character": "Walter White", "order": 0}, {"name": "Aaron Paul", "character": "Jesse Pinkman", "order": 1}]}})json")});
 
-    const Card card = stage.source->detail(breaking(), polish).get();
+    const Card card = stage.source->detail(breaking(), polish).get().card;
 
     same(card.identity.title, std::string{"Breaking Bad"});
     same(card.identity.years, (Years{2008, 2013}));
@@ -870,7 +898,7 @@ TRIAL("TMDB: a series from a live recording takes the runtime from the last epis
         "status": "In Production", "episode_run_time": [], "last_episode_to_air": null,
         "next_episode_to_air": {"runtime": 42}})json")});
 
-    same(*upcoming.source->detail(breaking(), polish).get().description.get<std::chrono::minutes>(Trait::runtime),
+    same(*upcoming.source->detail(breaking(), polish).get().card.description.get<std::chrono::minutes>(Trait::runtime),
          std::chrono::minutes{42});
 
     // A runtime from episode_run_time, when present, wins over the last episode's runtime.
@@ -879,7 +907,7 @@ TRIAL("TMDB: a series from a live recording takes the runtime from the last epis
     both.web->said(tv_detail, {answer(200, R"json({"id": 1396, "name": "Oba", "first_air_date": "2008-01-20",
         "episode_run_time": [47], "last_episode_to_air": {"runtime": 56}})json")});
 
-    same(*both.source->detail(breaking(), polish).get().description.get<std::chrono::minutes>(Trait::runtime),
+    same(*both.source->detail(breaking(), polish).get().card.description.get<std::chrono::minutes>(Trait::runtime),
          std::chrono::minutes{47});
 
     Stage bare;
@@ -887,7 +915,7 @@ TRIAL("TMDB: a series from a live recording takes the runtime from the last epis
     bare.web->said(tv_detail, {answer(200, R"json({"id": 1396, "name": "Bez czasu", "first_air_date": "2008-01-20",
         "episode_run_time": [0], "last_episode_to_air": {"runtime": 0}, "next_episode_to_air": {"runtime": 0}})json")});
 
-    ought(bare.source->detail(breaking(), polish).get().description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
+    ought(bare.source->detail(breaking(), polish).get().card.description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
 }
 
 // A season's episodes: the title and overview in the language, the original title from a second

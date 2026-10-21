@@ -127,7 +127,9 @@ public:
     [[nodiscard]] talcite::Promise<std::vector<Candidate>> seek(Identity, Tongue) override { return talcite::ready(std::vector<Candidate>{}); }
 
     // The details are the candidate's own card.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override { return talcite::ready(Card(one.card)); }
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::ready(std::move(one));
+    }
 
     // Counts the question and answers with the Rambo collection.
     [[nodiscard]] talcite::Promise<std::vector<Collection>> collections(Identity, Tongue) override {

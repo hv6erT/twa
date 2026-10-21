@@ -212,6 +212,40 @@ talcite::Promise<void> put(std::filesystem::path where, talcite::Bytes what) {
         .finally([one] { one.drop(); });
 }
 
+// A JSON document from a file of `.twa`, read directly (on the pool), or nothing when the file is
+// missing, broken or of another `version` than the reader knows.
+std::optional<talcite::json::Value> document(const std::filesystem::path& where, const codecs::Json& codec, std::int64_t version) {
+    std::error_code why;
+
+    if (!std::filesystem::is_regular_file(where, why)) return std::nullopt;
+
+    try {
+        talcite::json::Value made = codec.decoded(slurped(where));
+
+        if (number_of(made, "version") != version) return std::nullopt;
+
+        return made;
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+}
+
+// Writes a JSON document into a file of `.twa` (`put`). A refusal to encode rejects the promise
+// rather than throwing before it exists.
+talcite::Promise<void> written_document(const std::filesystem::path& where, talcite::json::Value made, const codecs::Json& codec) {
+    talcite::Bytes bytes;
+
+    try {
+        bytes = codec.encoded(made);
+    } catch (...) {
+        return talcite::failed<void>(std::current_exception());
+    }
+
+    bytes.push_back(std::byte{'\n'});
+
+    return put(where, std::move(bytes));
+}
+
 // Whether a path relative to the library root lies in the twa directory, in the trash or in the
 // history.
 bool inside_den(const std::filesystem::path& relative) {

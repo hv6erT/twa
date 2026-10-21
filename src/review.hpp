@@ -13,9 +13,9 @@
 
 namespace twa::ui {
 
-enum class Section : std::uint8_t { approve, move, ready, clashing, unknown, tidy };
+enum class Section : std::uint8_t { approve, move, fill, ready, clashing, unknown, tidy };
 
-inline constexpr std::array<Section, 6> sections{Section::approve, Section::move,    Section::ready,
+inline constexpr std::array<Section, 7> sections{Section::approve,  Section::move,    Section::fill, Section::ready,
                                                  Section::clashing, Section::unknown, Section::tidy};
 
 enum class Asking : std::uint8_t { none, waiting, answered, aborted };

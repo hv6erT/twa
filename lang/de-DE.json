@@ -1205,6 +1205,7 @@
       "confirm_erase": "Löschen bestätigen",
       "least_room": "Freien Platz behalten",
       "trash_days": "Im Papierkorb behalten",
+      "recheck_days": "Quellen prüfen alle",
       "only": "Nur erkannte",
       "columns": "Spalten",
       "incoming": {
@@ -1311,6 +1312,8 @@
     "none": "keine NFO-Dateien gefunden",
     "trash": "Im Papierkorb",
     "trash_hint": "0: nie leeren",
+    "recheck": "Quellen prüfen alle",
+    "recheck_hint": "0: nur auf Wunsch",
     "described": "NFO aus den Beschreibungen der Quellen schreiben",
     "tidy": "Aufräumen",
     "ask": "Vor dem Aufräumen ohne Plan fragen",
@@ -1559,6 +1562,7 @@
       "filled": " · NFO wird ergänzt: {}",
       "counted": " · NFO neu: {}, ergänzt: {}"
     },
+    "poster": " · Poster: {}",
     "undescribed": "NFO ohne Details aus der Quelle: {} — aus den Suchergebnissen erstellt.",
     "unpostered": "Poster, die nicht kamen oder keine Bilder sind: {}.",
     "uncovered": "Cover, die nicht kamen oder keine Bilder sind: {}.",
@@ -1717,12 +1721,14 @@
       "approve": "Zu bestätigen ({}) · angehakt {}",
       "bring": "Hereinzubringen ({}) · angehakt {}",
       "move": "Zu verschieben ({}) · angehakt {}",
+      "fill": "Zu ergänzen ({}) · angehakt {}",
       "tidy": "Aufgeräumt und bestätigt ({}) · angehakt {}"
     },
     "about": {
       "approve": "Ohne Bestätigung geschieht hier nichts: Leertaste bestätigt, was die Zeile zeigt, Enter entscheidet anders.",
       "bring": "Sicheres kommt mit Häkchen. Ohne Häkchen bleibt ein Eintrag außerhalb der Bibliothek: Leertaste bestätigt, was die Zeile zeigt, Enter entscheidet anders.",
       "move": "Früher bestätigt; sie kommen an ihre Plätze.",
+      "fill": "Bestätigt und am Platz, aber ohne NFO, Handlung darin oder Poster. Angehakt bekommen sie das Fehlende anhand ihrer IDs aus den Quellen; nicht angehakt bleiben sie, wie sie sind.",
       "tidy": "Bestätigt und am Platz. Nicht angehakt verlieren sie die Bestätigung und kommen zur Entscheidung zurück."
     },
     "row": {
@@ -1743,6 +1749,10 @@
       "kept": "bleibt, wo es ist, dauerhaft",
       "approved": "bestätigt",
       "moves": "bestätigt · kommt an seinen Platz",
+      "fills_nfo": "bestätigt · NFO wird ergänzt",
+      "fills_poster": "bestätigt · bekommt ein Poster",
+      "fills_both": "bestätigt · NFO und Poster werden ergänzt",
+      "unfilled": "bestätigt · bleibt, wie es ist",
       "arranged": "kommt an seinen Platz",
       "revoked": "Bestätigung zurückgenommen",
       "inplace": "am Platz",
@@ -1918,6 +1928,7 @@
   },
   "rest": {
     "waiting": "Warten auf eine Entscheidung: {}.",
+    "filling": "Zu ergänzen: {}.",
     "show": {
       "text": "Zeigen",
       "key": "Z"
@@ -2966,6 +2977,7 @@
         "recognize": "Ordner, erkennen, fragen",
         "tidy": "aufräumen, Plan, automatisch, bestätigen",
         "trash_days": "Papierkorb, löschen, Tage",
+        "recheck_days": "Quellen, aktualisieren, Beschreibungen, Poster, Tage",
         "confirm_erase": "löschen, entfernen, fragen",
         "least_room": "Speicherplatz, freier Platz, voll, Megabyte"
       },

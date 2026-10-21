@@ -247,7 +247,7 @@ TRIAL("AniList: details add the voice actors as the cast") {
          {"node": {"name": {"full": "Bez głosu"}}, "voiceActors": []},
          {"node": {"name": {"full": "Haku"}}, "voiceActors": [{"name": {"full": "Miyu Irino"}, "image": null}]}]}}}})json")});
 
-    const Card made = stage.source->detail(spirited(), polish).get();
+    const Card made = stage.source->detail(spirited(), polish).get().card;
 
     ought(text_of(stage.web->requests.front()).find("199") != std::string::npos);
     ought(text_of(stage.web->requests.front()).find("voiceActors(language: JAPANESE)") != std::string::npos);

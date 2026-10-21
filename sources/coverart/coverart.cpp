@@ -68,10 +68,8 @@ public:
         return talcite::ready(std::vector<Candidate>{});
     }
 
-    // The archive adds no description: the candidate's card comes back unchanged.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::ready(Card(std::move(one.card)));
-    }
+    // The archive adds no description: the candidate comes back unchanged.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override { return talcite::ready(std::move(one)); }
 
     // Fetches the front cover. A 404 means the archive has no cover, not a broken exchange, and the
     // rejection says so.

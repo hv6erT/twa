@@ -442,13 +442,13 @@ public:
 
     // Details: the entry once more and the labels of what it points to (direction P57, writing P58,
     // genres P136, countries P495), in the language from settings, falling back to English.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue tongue) override {
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
         const std::vector<std::string> spoken_in = languages(tongue);
         const auto self = shared_from_this();
         const std::string id = one.id;
 
         return asked(entities_target({id}, "labels|claims", spoken_in))
-            .then([self, id, spoken_in](const json::Value& got) -> talcite::Promise<Card> {
+            .then([self, id, spoken_in, one = std::move(one)](const json::Value& got) mutable -> talcite::Promise<Candidate> {
                 const json::Value* entity = json::member(entities_of(got), id);
 
                 if (entity == nullptr) throw broken("Wikidata did not answer about " + id + ".");
@@ -457,10 +457,11 @@ public:
 
                 if (!card) throw broken("Wikidata says " + id + " is neither a film nor a series.");
 
-                return self->labelled(*entity, filmed, spoken_in).then([card = std::move(*card)](shelf::Description told) mutable {
+                return self->labelled(*entity, filmed, spoken_in).then([card = std::move(*card), one = std::move(one)](shelf::Description told) mutable {
                     card.description += told;
+                    one.card = std::move(card);
 
-                    return card;
+                    return one;
                 });
             });
     }

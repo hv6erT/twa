@@ -100,10 +100,8 @@ public:
         return talcite::ready(std::vector<Candidate>{});
     }
 
-    // Nothing to add to a candidate's card: it comes back as it is.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::ready(Card(std::move(one.card)));
-    }
+    // Nothing to add to a candidate: it comes back as it is.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override { return talcite::ready(std::move(one)); }
 
     // First Wikidata says which language editions of the article exist, then we take the summary of
     // the first wanted one. A disambiguation page is not an outline, so then there is nothing.

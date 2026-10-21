@@ -201,7 +201,7 @@ public:
 
     // Counts the call; answers with the card plus a director, or fails when `silent`, or waits for
     // `released` when `holding`.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate one, Tongue) {
         details.fetch_add(1);
 
         // Held details wait for `released`; by then the trial has aborted the preparation.
@@ -223,6 +223,15 @@ public:
         made.description.set(Trait::director, Value{std::vector<std::string>{"Michael Mann"}});
 
         return talcite::ready(std::move(made));
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
+        });
     }
 
     // The languages the source was asked in, in order.
@@ -308,8 +317,8 @@ public:
     }
 
     // The candidate's own card.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::run(talcite::io(), [one]() -> Card { return one.card; });
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::run(talcite::io(), [one]() -> Candidate { return one; });
     }
 
     // How many answers are held.
@@ -369,8 +378,17 @@ public:
     }
 
     // Throws instead of returning a promise.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate, Tongue) {
         throw std::runtime_error{"The fake breaks down."};
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
+        });
     }
 };
 
@@ -402,7 +420,9 @@ public:
     }
 
     // The candidate's own card.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override { return talcite::ready(Card(one.card)); }
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::ready(std::move(one));
+    }
 
 private:
     std::map<std::string, std::vector<Candidate>> answers_;
@@ -1387,8 +1407,8 @@ public:
     }
 
     // The candidate's own card.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
-        return talcite::ready(Card(one.card));
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
+        return talcite::ready(std::move(one));
     }
 
     // The cover from `picture`, or a refusal.

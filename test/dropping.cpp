@@ -223,13 +223,22 @@ public:
     }
 
     // The details add an outline, which shows that they arrived before execution (`readied`).
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate one, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate one, Tongue) {
         return talcite::run(talcite::io(), [one]() -> Card {
             Card made = one.card;
 
             made.description.set(Trait::outline, Value{std::string{"Ze szczegółów."}});
 
             return made;
+        });
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
         });
     }
 

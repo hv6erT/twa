@@ -168,10 +168,19 @@ public:
     }
 
     // The series details, counted in `details`.
-    [[nodiscard]] talcite::Promise<Card> detail(Candidate, Tongue) override {
+    [[nodiscard]] talcite::Promise<Card> detail_card(Candidate, Tongue) {
         details.fetch_add(1);
 
         return talcite::ready(Card(show_card()));
+    }
+
+    // The candidate with the card `detail_card` gives.
+    [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) override {
+        return detail_card(one, tongue).then([one](Card made) mutable {
+            one.card = std::move(made);
+
+            return one;
+        });
     }
 
     // The episodes of a season, recording which seasons and languages were asked for; refuses while
