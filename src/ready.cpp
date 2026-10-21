@@ -250,8 +250,9 @@ talcite::Promise<void> detailing(const Held& ready, std::size_t at) {
     });
 }
 
-// The poster: whether the item already has one, the download, the check, the write to `incoming`,
-// and the step into the library.
+// The poster: whether the item already has one (a poster the new one is to take the place of,
+// `Lacking::superseded`, does not count), the download, the check, the write to `incoming`, and the
+// step into the library.
 talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
     const Placement& one = ready->plan.placements[at];
     const Candidate* candidate = candidate_of(one);
@@ -278,7 +279,9 @@ talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
 
             Placement& mine = held->plan.placements[at];
 
-            if (postered(got, mine)) {
+            const bool superseding = mine.lacking && mine.lacking->superseded;
+
+            if (!superseding && postered(got, mine)) {
                 mine.pictured = false;
 
                 return talcite::ready(talcite::Bytes{});
@@ -302,7 +305,11 @@ talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
                         const Kind kind = candidate_of(mine)->card.identity.kind;
 
                         // An item to fill in has its poster's place from the layout, also beside a
-                        // loose film; any other one in the folder it goes to.
+                        // loose film; any other one in the folder it goes to. A poster the new one
+                        // takes the place of (one twa put before, `Lacking::superseded`) goes to
+                        // the trash first, only now that the new one is here.
+                        if (mine.lacking && mine.lacking->superseded) mine.steps.push_back(Trashed{*mine.lacking->superseded});
+
                         stdfs::path to = mine.lacking && mine.lacking->poster ? *mine.lacking->poster
                                                                               : mine.to / talcite::fs::from_string(std::string{pictured_as(kind)});
 

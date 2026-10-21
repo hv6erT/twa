@@ -1560,9 +1560,11 @@
     "nfo": {
       "fresh": " · nieuwe NFO: {}",
       "filled": " · NFO wordt aangevuld: {}",
+      "updated": " · NFO wordt bijgewerkt: {} ({})",
       "counted": " · NFO nieuw: {}, aangevuld: {}"
     },
     "poster": " · poster: {}",
+    "poster_new": " · nieuwe poster: {}",
     "undescribed": "NFO zonder brongegevens: {} — gemaakt uit de zoekresultaten.",
     "unpostered": "Posters die niet kwamen of geen afbeelding zijn: {}.",
     "uncovered": "Hoezen die niet kwamen of geen afbeelding zijn: {}.",
@@ -1721,14 +1723,14 @@
       "approve": "Goed te keuren ({}) · aangevinkt {}",
       "bring": "Binnen te halen ({}) · aangevinkt {}",
       "move": "Te verplaatsen ({}) · aangevinkt {}",
-      "fill": "Aan te vullen ({}) · aangevinkt {}",
+      "fill": "Aan te vullen uit de bronnen ({}) · aangevinkt {}",
       "tidy": "Opgeruimd en goedgekeurd ({}) · aangevinkt {}"
     },
     "about": {
       "approve": "Hier gebeurt niets zonder goedkeuring: Spatie keurt goed wat de regel toont, Enter beslist anders.",
       "bring": "Wat zeker is, komt met vinkje. Zonder vinkje blijft een item buiten de bibliotheek: Spatie keurt goed wat de regel toont, Enter beslist anders.",
       "move": "Eerder goedgekeurd; ze gaan naar hun plek.",
-      "fill": "Goedgekeurd en op hun plek, maar zonder NFO, verhaal daarin of poster. Aangevinkt krijgen ze wat ontbreekt uit de bronnen via hun id’s; niet aangevinkt blijven ze zoals ze zijn.",
+      "fill": "Goedgekeurd en op hun plek, maar zonder NFO, verhaal of poster, of met iets nieuws in de bron. Aangevinkt krijgen ze het via hun id’s; een waarde die iemand schreef blijft. Niet aangevinkt blijven ze zoals ze zijn.",
       "tidy": "Goedgekeurd en op hun plek. Niet aangevinkt verliezen ze de goedkeuring en komen terug voor een beslissing."
     },
     "row": {
@@ -1749,9 +1751,10 @@
       "kept": "blijft waar het is, voorgoed",
       "approved": "goedgekeurd",
       "moves": "goedgekeurd · gaat naar zijn plek",
-      "fills_nfo": "goedgekeurd · NFO wordt aangevuld",
-      "fills_poster": "goedgekeurd · krijgt een poster",
-      "fills_both": "goedgekeurd · NFO en poster worden aangevuld",
+      "nfo_fills": "NFO wordt aangevuld",
+      "nfo_updates": "NFO wordt bijgewerkt",
+      "poster_gets": "krijgt een poster",
+      "poster_new": "krijgt de nieuwe poster",
       "unfilled": "goedgekeurd · blijft zoals het is",
       "arranged": "gaat naar zijn plek",
       "revoked": "goedkeuring ingetrokken",
@@ -1858,6 +1861,10 @@
       "row": "{} · aangevinkt {}",
       "ticked": "{} van {} aangevinkt",
       "keys": "→ klapt uit, ← in · Spatie vinkt alles aan of uit · Enter klapt uit of in"
+    },
+    "recheck": {
+      "text": "Bronnen op wijzigingen controleren",
+      "key": "B"
     }
   },
   "history": {

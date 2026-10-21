@@ -605,7 +605,7 @@ TRIAL("Certain items alone: what could be filled in is said in the message, and 
 
     ought(clicked(*one.modals()->current(), "Show"));
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "To fill in (1) · ticked 1"); }));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "To fill in from the sources (1) · ticked 1"); }));
 
     one.modals()->close();
     settled(loop);

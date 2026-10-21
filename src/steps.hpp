@@ -35,7 +35,8 @@ private:
     std::optional<std::map<std::filesystem::path, std::vector<Card>>> captions_;
 };
 
-[[nodiscard]] talcite::Promise<Outcome> performed(Context on, Step step, std::optional<std::vector<Card>> cards);
+[[nodiscard]] talcite::Promise<Outcome> performed(Context on, Step step, std::optional<std::vector<Card>> cards,
+                                                  std::vector<Trait> replaced = {});
 
 [[nodiscard]] std::optional<std::vector<std::filesystem::path>> clutter(const std::filesystem::path& root,
                                                                          const std::filesystem::path& folder);

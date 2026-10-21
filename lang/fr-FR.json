@@ -1577,9 +1577,11 @@
     "nfo": {
       "fresh": " · nouveaux NFO : {}",
       "filled": " · NFO complétés : {}",
+      "updated": " · NFO mis à jour : {} ({})",
       "counted": " · NFO nouveaux : {}, complétés : {}"
     },
     "poster": " · affiche : {}",
+    "poster_new": " · nouvelle affiche : {}",
     "undescribed": "NFO sans détails de la source : {} — faits à partir des résultats de recherche.",
     "unpostered": "Affiches non reçues ou qui ne sont pas des images : {}.",
     "uncovered": "Pochettes non reçues ou qui ne sont pas des images : {}.",
@@ -1744,14 +1746,14 @@
       "approve": "À approuver ({}) · cochés {}",
       "bring": "À faire entrer ({}) · cochés {}",
       "move": "À déplacer ({}) · cochés {}",
-      "fill": "À compléter ({}) · cochés {}",
+      "fill": "À compléter depuis les sources ({}) · cochés {}",
       "tidy": "Rangés et approuvés ({}) · cochés {}"
     },
     "about": {
       "approve": "Rien ne se fait ici sans approbation : Espace approuve ce que montre la ligne, Entrée décide autrement.",
       "bring": "Ce qui est sûr arrive coché. Non coché, un élément reste hors de la bibliothèque : Espace approuve ce que montre la ligne, Entrée décide autrement.",
       "move": "Approuvés plus tôt ; ils vont à leur place.",
-      "fill": "Approuvés et en place, mais sans NFO, sans résumé dedans ou sans affiche. Cochés, ils reçoivent ce qui manque des sources d’après leurs identifiants ; décochés, ils restent tels quels.",
+      "fill": "Approuvés et en place, mais sans NFO, sans résumé ou sans affiche, ou avec du nouveau dans la source. Cochés, ils le reçoivent d’après leurs identifiants ; une valeur écrite par quelqu’un reste. Décochés, ils restent tels quels.",
       "tidy": "Approuvés et en place. Décochés, ils perdent leur approbation et reviennent à la décision."
     },
     "row": {
@@ -1772,9 +1774,10 @@
       "kept": "reste où il est, définitivement",
       "approved": "approuvé",
       "moves": "approuvé · va à sa place",
-      "fills_nfo": "approuvé · le NFO est complété",
-      "fills_poster": "approuvé · reçoit son affiche",
-      "fills_both": "approuvé · le NFO et l’affiche sont complétés",
+      "nfo_fills": "le NFO est complété",
+      "nfo_updates": "le NFO est mis à jour",
+      "poster_gets": "reçoit son affiche",
+      "poster_new": "reçoit la nouvelle affiche",
       "unfilled": "approuvé · reste tel quel",
       "arranged": "va à sa place",
       "revoked": "approbation retirée",
@@ -1885,6 +1888,10 @@
       "row": "{} · cochés {}",
       "ticked": "Cochés : {} sur {}",
       "keys": "→ déplie, ← replie · Espace coche ou décoche tout · Entrée déplie ou replie"
+    },
+    "recheck": {
+      "text": "Vérifier les changements des sources",
+      "key": "V"
     }
   },
   "history": {

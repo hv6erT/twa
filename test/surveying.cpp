@@ -395,9 +395,9 @@ TRIAL("Plan window: an item to fill in stands in its own section and says what i
 
     const talcite::View seen = stage.seen();
 
-    ought(anywhere(seen, "To fill in (1) · ticked 1"));
+    ought(anywhere(seen, "To fill in from the sources (1) · ticked 1"));
     ought(anywhere(seen, "Tidy and approved: 1 (hidden)"));
-    ought(anywhere(seen, "Gattaca (1997) · approved · NFO and poster get"));
+    ought(anywhere(seen, "Gattaca (1997) · approved · NFO gets filled in"));
     ought(anywhere(seen, "NFO gets filled in: Gattaca (1997).nfo · poster: poster"));
     ought(anywhere(seen, "Carry out 1"));
 
@@ -405,7 +405,7 @@ TRIAL("Plan window: an item to fill in stands in its own section and says what i
 
     const talcite::View unticked = stage.seen();
 
-    ought(anywhere(unticked, "To fill in (1) · ticked 0"));
+    ought(anywhere(unticked, "To fill in from the sources (1) · ticked 0"));
     ought(anywhere(unticked, "approved · stays as it is"));
     ought(anywhere(unticked, "stays where it is"));
 }

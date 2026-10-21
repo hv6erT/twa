@@ -46,19 +46,6 @@ bool storyless(const stdfs::path& where, const codecs::Xml& codec) {
     }
 }
 
-// Whether a film in its place has a poster: in its folder any picture the servers and tidying up
-// read as one (`poster_named`), beside a loose video the one its layout names (`poster_of`).
-bool postered(const Library& on, const Placement& one, bool folder) {
-    if (!folder) return !pictured_at(poster_of(on, on.root / one.from, one.content, false)).empty();
-
-    std::error_code why;
-
-    for (const stdfs::directory_entry& each : stdfs::directory_iterator{on.root / one.from, why})
-        if (each.is_regular_file(why) && poster_named(each.path().filename(), Kind::movie)) return true;
-
-    return false;
-}
-
 // What an approved film of one video in its place lacks (`nfo_of` tells it is one): its NFO (the
 // library wants NFO files, and it has none or one without a story), and its poster (posters are
 // wanted). A story and a poster come only from the sources, so without any to ask (`Lacks::asking`)
@@ -88,7 +75,9 @@ std::optional<Lacking> lacking_of(const Library& on, const Placement& one, const
     if (wanted.pictures && wanted.asking && !asked) {
         const bool folder = stdfs::is_directory(on.root / one.from, why);
 
-        if (!postered(on, one, folder)) made.poster = poster_of(on, on.root / one.from, one.content, folder).lexically_relative(on.root);
+        const stdfs::path stem = poster_of(on, on.root / one.from, one.content, folder);
+
+        if (poster_standing(on.root / one.from, stem, folder).empty()) made.poster = stem.lexically_relative(on.root);
     }
 
     if (!made.nfo && !made.poster) return std::nullopt;

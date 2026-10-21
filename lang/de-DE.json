@@ -1560,9 +1560,11 @@
     "nfo": {
       "fresh": " · neue NFO: {}",
       "filled": " · NFO wird ergänzt: {}",
+      "updated": " · NFO wird aktualisiert: {} ({})",
       "counted": " · NFO neu: {}, ergänzt: {}"
     },
     "poster": " · Poster: {}",
+    "poster_new": " · neues Poster: {}",
     "undescribed": "NFO ohne Details aus der Quelle: {} — aus den Suchergebnissen erstellt.",
     "unpostered": "Poster, die nicht kamen oder keine Bilder sind: {}.",
     "uncovered": "Cover, die nicht kamen oder keine Bilder sind: {}.",
@@ -1721,14 +1723,14 @@
       "approve": "Zu bestätigen ({}) · angehakt {}",
       "bring": "Hereinzubringen ({}) · angehakt {}",
       "move": "Zu verschieben ({}) · angehakt {}",
-      "fill": "Zu ergänzen ({}) · angehakt {}",
+      "fill": "Aus den Quellen zu ergänzen ({}) · angehakt {}",
       "tidy": "Aufgeräumt und bestätigt ({}) · angehakt {}"
     },
     "about": {
       "approve": "Ohne Bestätigung geschieht hier nichts: Leertaste bestätigt, was die Zeile zeigt, Enter entscheidet anders.",
       "bring": "Sicheres kommt mit Häkchen. Ohne Häkchen bleibt ein Eintrag außerhalb der Bibliothek: Leertaste bestätigt, was die Zeile zeigt, Enter entscheidet anders.",
       "move": "Früher bestätigt; sie kommen an ihre Plätze.",
-      "fill": "Bestätigt und am Platz, aber ohne NFO, Handlung darin oder Poster. Angehakt bekommen sie das Fehlende anhand ihrer IDs aus den Quellen; nicht angehakt bleiben sie, wie sie sind.",
+      "fill": "Bestätigt und am Platz, aber ohne NFO, Handlung darin oder Poster, oder mit etwas Neuem in der Quelle. Angehakt bekommen sie es anhand ihrer IDs; ein von jemandem geschriebener Wert bleibt. Nicht angehakt bleiben sie, wie sie sind.",
       "tidy": "Bestätigt und am Platz. Nicht angehakt verlieren sie die Bestätigung und kommen zur Entscheidung zurück."
     },
     "row": {
@@ -1749,9 +1751,10 @@
       "kept": "bleibt, wo es ist, dauerhaft",
       "approved": "bestätigt",
       "moves": "bestätigt · kommt an seinen Platz",
-      "fills_nfo": "bestätigt · NFO wird ergänzt",
-      "fills_poster": "bestätigt · bekommt ein Poster",
-      "fills_both": "bestätigt · NFO und Poster werden ergänzt",
+      "nfo_fills": "NFO wird ergänzt",
+      "nfo_updates": "NFO wird aktualisiert",
+      "poster_gets": "bekommt ein Poster",
+      "poster_new": "bekommt das neue Poster",
       "unfilled": "bestätigt · bleibt, wie es ist",
       "arranged": "kommt an seinen Platz",
       "revoked": "Bestätigung zurückgenommen",
@@ -1858,6 +1861,10 @@
       "row": "{} · angehakt {}",
       "ticked": "{} von {} mit Häkchen",
       "keys": "→ klappt auf, ← zu · Leertaste hakt alle an oder ab · Enter klappt auf oder zu"
+    },
+    "recheck": {
+      "text": "Quellen auf Änderungen prüfen",
+      "key": "Q"
     }
   },
   "history": {

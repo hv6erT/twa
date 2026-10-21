@@ -1560,9 +1560,11 @@
     "nfo": {
       "fresh": " · new NFO: {}",
       "filled": " · NFO gets filled in: {}",
+      "updated": " · NFO gets updated: {} ({})",
       "counted": " · NFO new: {}, filled in: {}"
     },
     "poster": " · poster: {}",
+    "poster_new": " · new poster: {}",
     "undescribed": "NFO without source details: {} — made from the search results.",
     "unpostered": "Posters that did not come or are not images: {}.",
     "uncovered": "Covers that did not come or are not images: {}.",
@@ -1721,14 +1723,14 @@
       "approve": "To approve ({}) · ticked {}",
       "bring": "To bring in ({}) · ticked {}",
       "move": "To move ({}) · ticked {}",
-      "fill": "To fill in ({}) · ticked {}",
+      "fill": "To fill in from the sources ({}) · ticked {}",
       "tidy": "Tidy and approved ({}) · ticked {}"
     },
     "about": {
       "approve": "Nothing here happens without approval: Space approves what the row shows, Enter decides otherwise.",
       "bring": "What is certain comes ticked. Unticked, an item stays outside the library: Space approves what the row shows, Enter decides otherwise.",
       "move": "Approved earlier; they go to their places.",
-      "fill": "Approved and in place, but without an NFO, its story or a poster. Ticked, they get what is missing from the sources by their ids; unticked, they stay as they are.",
+      "fill": "Approved and in place, but without an NFO, its story or a poster, or with something new in the source. Ticked, they get it by their ids; a value someone wrote stays. Unticked, they stay as they are.",
       "tidy": "Approved and in place. Unticked, they lose their approval and come back for a decision."
     },
     "row": {
@@ -1749,9 +1751,10 @@
       "kept": "stays put, for good",
       "approved": "approved",
       "moves": "approved · goes to its place",
-      "fills_nfo": "approved · NFO gets filled in",
-      "fills_poster": "approved · gets its poster",
-      "fills_both": "approved · NFO and poster get filled in",
+      "nfo_fills": "NFO gets filled in",
+      "nfo_updates": "NFO gets updated",
+      "poster_gets": "gets its poster",
+      "poster_new": "gets the new poster",
       "unfilled": "approved · stays as it is",
       "arranged": "goes to its place",
       "revoked": "approval taken back",
@@ -1858,6 +1861,10 @@
       "row": "{} · ticked {}",
       "ticked": "Ticked {} of {}",
       "keys": "→ unfolds, ← folds · Space ticks or unticks them all · Enter unfolds or folds"
+    },
+    "recheck": {
+      "text": "Check the sources for changes",
+      "key": "e"
     }
   },
   "history": {

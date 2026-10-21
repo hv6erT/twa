@@ -1577,9 +1577,11 @@
     "nfo": {
       "fresh": " · NFO nuovi: {}",
       "filled": " · NFO completati: {}",
+      "updated": " · NFO aggiornato: {} ({})",
       "counted": " · NFO nuovi: {}, completati: {}"
     },
     "poster": " · locandina: {}",
+    "poster_new": " · nuova locandina: {}",
     "undescribed": "NFO senza dettagli dalla fonte: {} — creati dai risultati della ricerca.",
     "unpostered": "Locandine non arrivate o che non sono immagini: {}.",
     "uncovered": "Copertine non arrivate o che non sono immagini: {}.",
@@ -1744,14 +1746,14 @@
       "approve": "Da approvare ({}) · spuntati {}",
       "bring": "Da portare dentro ({}) · spuntati {}",
       "move": "Da spostare ({}) · spuntati {}",
-      "fill": "Da completare ({}) · spuntati {}",
+      "fill": "Da completare dalle fonti ({}) · spuntati {}",
       "tidy": "Riordinati e approvati ({}) · spuntati {}"
     },
     "about": {
       "approve": "Qui non accade nulla senza approvazione: Spazio approva ciò che mostra la riga, Invio decide altrimenti.",
       "bring": "Ciò che è certo arriva spuntato. Senza spunta, la voce resta fuori dalla libreria: Spazio approva ciò che mostra la riga, Invio decide altrimenti.",
       "move": "Approvati in precedenza; vanno al loro posto.",
-      "fill": "Approvati e al loro posto, ma senza NFO, senza trama o senza locandina. Spuntati, ricevono ciò che manca dalle fonti tramite i loro identificatori; senza spunta restano come sono.",
+      "fill": "Approvati e al loro posto, ma senza NFO, trama o locandina, o con qualcosa di nuovo nella fonte. Spuntati, lo ricevono tramite gli identificatori; un valore scritto da qualcuno resta. Senza spunta restano come sono.",
       "tidy": "Approvati e al loro posto. Senza spunta perdono l'approvazione e tornano alla decisione."
     },
     "row": {
@@ -1772,9 +1774,10 @@
       "kept": "resta dov'è, per sempre",
       "approved": "approvato",
       "moves": "approvato · va al suo posto",
-      "fills_nfo": "approvato · si completa l’NFO",
-      "fills_poster": "approvato · riceve la locandina",
-      "fills_both": "approvato · si completano NFO e locandina",
+      "nfo_fills": "si completa l’NFO",
+      "nfo_updates": "si aggiorna l’NFO",
+      "poster_gets": "riceve la locandina",
+      "poster_new": "riceve la nuova locandina",
       "unfilled": "approvato · resta com’è",
       "arranged": "va al suo posto",
       "revoked": "approvazione ritirata",
@@ -1885,6 +1888,10 @@
       "row": "{} · spuntate {}",
       "ticked": "Spuntate {} su {}",
       "keys": "→ espande, ← comprime · Spazio spunta o toglie la spunta a tutte · Invio espande o comprime"
+    },
+    "recheck": {
+      "text": "Controlla le modifiche nelle fonti",
+      "key": "f"
     }
   },
   "history": {

@@ -1577,9 +1577,11 @@
     "nfo": {
       "fresh": " · nové NFO: {}",
       "filled": " · NFO se doplní: {}",
+      "updated": " · NFO se aktualizuje: {} ({})",
       "counted": " · NFO nová: {}, doplněná: {}"
     },
     "poster": " · plakát: {}",
+    "poster_new": " · nový plakát: {}",
     "undescribed": "NFO bez podrobností ze zdroje: {} — vzniklo z výsledků hledání.",
     "unpostered": "Plakáty, které nedorazily nebo nejsou obrázky: {}.",
     "uncovered": "Obaly, které nedorazily nebo nejsou obrázky: {}.",
@@ -1744,14 +1746,14 @@
       "approve": "Ke schválení ({}) · označeno {}",
       "bring": "K vnesení ({}) · označeno {}",
       "move": "K přesunu ({}) · označeno {}",
-      "fill": "K doplnění ({}) · označeno {}",
+      "fill": "K doplnění ze zdrojů ({}) · označeno {}",
       "tidy": "Uspořádané a schválené ({}) · označeno {}"
     },
     "about": {
       "approve": "Bez schválení se tu nic nestane: mezerník schválí to, co ukazuje řádek, Enter rozhodne jinak.",
       "bring": "Jisté přijdou označené. Neoznačená položka zůstane mimo knihovnu: mezerník schválí to, co ukazuje řádek, Enter rozhodne jinak.",
       "move": "Schválené dříve; přijdou na svá místa.",
-      "fill": "Schválené a na místě, ale bez NFO, děje v něm nebo plakátu. Označené dostanou chybějící ze zdrojů podle identifikátorů; odznačené zůstanou, jak jsou.",
+      "fill": "Schválené a na místě, ale bez NFO, děje v něm nebo plakátu, nebo s novinkou ve zdroji. Označené to dostanou podle identifikátorů; hodnota, kterou někdo napsal, zůstane. Odznačené zůstanou, jak jsou.",
       "tidy": "Schválené a na místě. Odznačené ztratí schválení a vrátí se k rozhodnutí."
     },
     "row": {
@@ -1772,9 +1774,10 @@
       "kept": "zůstává na místě, natrvalo",
       "approved": "schváleno",
       "moves": "schváleno · přijde na své místo",
-      "fills_nfo": "schváleno · NFO se doplní",
-      "fills_poster": "schváleno · dostane plakát",
-      "fills_both": "schváleno · doplní se NFO i plakát",
+      "nfo_fills": "NFO se doplní",
+      "nfo_updates": "NFO se aktualizuje",
+      "poster_gets": "dostane plakát",
+      "poster_new": "dostane nový plakát",
       "unfilled": "schváleno · zůstane, jak je",
       "arranged": "přijde na své místo",
       "revoked": "schválení zrušeno",
@@ -1885,6 +1888,10 @@
       "row": "{} · označeno {}",
       "ticked": "Označeno {} z {}",
       "keys": "→ rozbalí, ← sbalí · mezerník označí nebo odznačí všechny · Enter rozbalí nebo sbalí"
+    },
+    "recheck": {
+      "text": "Zkontrolovat změny ve zdrojích",
+      "key": "m"
     }
   },
   "history": {

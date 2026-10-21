@@ -74,6 +74,8 @@ struct Ruling {
 struct Lacking {
     std::optional<Wrote> nfo{};
     std::optional<std::filesystem::path> poster{};
+    std::vector<Trait> replaced{};
+    std::optional<std::filesystem::path> superseded{};
 
     friend bool operator==(const Lacking&, const Lacking&) = default;
 };
@@ -141,6 +143,7 @@ struct Plan {
     bool moving = false;
     codecs::Readers readers{};
     std::set<std::filesystem::path> apart{};
+    bool checked = false;
 };
 
 struct Tally {
@@ -303,6 +306,15 @@ struct Lacks {
 };
 
 [[nodiscard]] talcite::Promise<Plan> lacked(Plan plan, Lacks wanted, codecs::Json codec);
+
+struct Rechecks {
+    bool all = false;
+    bool pictures = true;
+    std::chrono::days period{30};
+    std::size_t most = 25;
+};
+
+[[nodiscard]] talcite::Promise<Plan> rechecked(Plan plan, Search search, Rechecks how, codecs::Json codec);
 
 [[nodiscard]] talcite::Promise<Plan> readied(Plan plan, Search search, talcite::Seam<talcite::ImageProvider> images,
                                              std::shared_ptr<Tally> tally = {});

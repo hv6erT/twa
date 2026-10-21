@@ -187,6 +187,7 @@ struct ReviewDialog::Held {
     std::shared_ptr<talcite::ui::Column> banner;
     std::shared_ptr<talcite::ui::Column> controls;
     std::shared_ptr<talcite::ui::Tick> tidies;
+    std::shared_ptr<talcite::ui::Tick> rechecking;
     std::shared_ptr<talcite::ui::Button> carry;
     std::shared_ptr<talcite::ui::Button> asker;
     std::shared_ptr<talcite::ui::Button> keyed;
@@ -1892,7 +1893,8 @@ struct ReviewDialog::Held {
         toggled(item);
     }
 
-    // The controls under the pane: the tidy section shown or not.
+    // The controls under the pane: the tidy section shown or not, and, in tidying up with sources
+    // to ask, the check of the sources for changes in every film in order (`rechecked`).
     void controlled() {
         const Lang& said = Lang::instance();
 
@@ -1900,6 +1902,7 @@ struct ReviewDialog::Held {
         control_hooks.clear();
 
         tidies.reset();
+        rechecking.reset();
 
         if (review.choosing() && !review.items(Section::tidy).empty()) {
             tidies = std::make_shared<talcite::ui::Tick>(said.get("review", "shown", "text"), shown);
@@ -1917,6 +1920,40 @@ struct ReviewDialog::Held {
 
             controls->children().add(tidies);
         }
+
+        const shelf::Plan& plan = review.plan();
+
+        if (searching() && plan.cause == shelf::Cause::tidy && (!review.items(Section::tidy).empty() || !review.items(Section::fill).empty())) {
+            rechecking = std::make_shared<talcite::ui::Tick>(said.get("review", "recheck", "text"), plan.checked);
+            rechecking->enabled(!plan.checked);
+
+            if (std::size_t at = 0; !said.get("review", "recheck", "key").empty())
+                rechecking->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("review", "recheck", "key"), at)});
+
+            control_hooks.push_back(rechecking->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+                rechecked();
+
+                return true;
+            }));
+
+            controls->children().add(rechecking);
+        }
+    }
+
+    // "Check the sources for changes": every film in order is to be asked about again, with what
+    // the window holds so far (`Review::resumed`), and the window closes (`RecheckEvent`); the plan
+    // is drawn again and a new window over it takes over, as after "Separate films". The asking
+    // stops first, so that what it would bring does not come to a window that is gone.
+    void rechecked() {
+        if (busy_asking()) aborted();
+
+        RecheckEvent what{review.resumed()};
+
+        const auto held = owner.shared_from_this();
+
+        (void)owner.trigger(what);
+
+        owner.close();
     }
 
     // Carry out: the plan of what is ticked, once the plan shows everything decided; the asking

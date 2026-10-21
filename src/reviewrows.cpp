@@ -122,12 +122,18 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
     if (!one.contests.empty())
         return review.resolved(item) ? alone(state("ruled"), aside) : alone(filled(state("contested"), {std::to_string(one.contests.size())}), reason);
 
-    // An item to fill in says what it gets: its NFO, its poster or both; unticked, it stays as it
-    // is.
+    // An item to fill in says what it gets: its NFO filled in or updated from the source, its
+    // poster or the source's new one; unticked, it stays as it is.
     if (section == Section::fill && !review.decision(item)) {
         if (!review.ticked(item) || !one.lacking) return alone(state("unfilled"), aside);
 
-        return alone(state(one.lacking->nfo && one.lacking->poster ? "fills_both" : one.lacking->nfo ? "fills_nfo" : "fills_poster"), aside);
+        joined(state("approved"), aside);
+
+        if (one.lacking->nfo) joined(state(one.lacking->replaced.empty() ? "nfo_fills" : "nfo_updates"), aside);
+
+        if (one.lacking->poster) joined(state(one.lacking->superseded ? "poster_new" : "poster_gets"), aside);
+
+        return made;
     }
 
     if (section == Section::tidy)
@@ -693,9 +699,10 @@ std::string met_said(const shelf::Placement& one) {
 
 // The fourth line of the pane: what happens to the item when carried out: where it goes (the first
 // file in full), another version beside the old file or in its place, what an album does with the
-// tracks it meets at its place, a copy to the trash, the NFO, what an item to fill in gets (its NFO
-// and its poster, the poster without its extension, which comes from the bytes), or that it stays
-// where it is because it is not ticked; a clash names the place that is taken.
+// tracks it meets at its place, a copy to the trash, the NFO, what an item to fill in gets (its
+// NFO, with the fields the source changed, and its poster, without its extension, which comes from
+// the bytes), or that it stays where it is because it is not ticked; a clash names the place that
+// is taken.
 std::string fate_of(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
@@ -715,9 +722,20 @@ std::string fate_of(const Review& review, std::size_t item) {
 
         std::string made;
 
-        if (one.lacking->nfo) made += filled(said.get("plan", "nfo", one.lacking->nfo->fresh ? "fresh" : "filled"), {spelled(one.lacking->nfo->at.filename())});
+        if (one.lacking->nfo) {
+            const std::string file = spelled(one.lacking->nfo->at.filename());
 
-        if (one.lacking->poster) made += filled(said.get("plan", "poster"), {spelled(one.lacking->poster->filename())});
+            std::string fields;
+
+            for (const shelf::Trait trait : one.lacking->replaced)
+                fields += (fields.empty() ? "" : ", ") + said.get("card", "trait", std::string{shelf::rule(trait).name});
+
+            made += fields.empty() ? filled(said.get("plan", "nfo", one.lacking->nfo->fresh ? "fresh" : "filled"), {file})
+                                   : filled(said.get("plan", "nfo", "updated"), {file, fields});
+        }
+
+        if (one.lacking->poster)
+            made += filled(said.get("plan", one.lacking->superseded ? "poster_new" : "poster"), {spelled(one.lacking->poster->filename())});
 
         if (const std::string separator = " · "; made.starts_with(separator)) made.erase(0, separator.size());
 

@@ -169,6 +169,20 @@ std::filesystem::path pictured_at(const std::filesystem::path& stem) {
     return pictured_at(stem.parent_path(), talcite::fs::to_string(stem.filename()));
 }
 
+// The poster a film has, or an empty path: in its folder (`item`) any picture the servers and
+// tidying up read as one (`poster_named`), beside a loose video the one at its place (`stem`, from
+// `poster_of`). The disk is read directly, so this runs on the pool.
+std::filesystem::path poster_standing(const std::filesystem::path& item, const std::filesystem::path& stem, bool folder) {
+    if (!folder) return pictured_at(stem);
+
+    std::error_code why;
+
+    for (const std::filesystem::directory_entry& each : std::filesystem::directory_iterator{item, why})
+        if (each.is_regular_file(why) && poster_named(each.path().filename(), Kind::movie)) return each.path();
+
+    return {};
+}
+
 // Where a film's poster lies, as a path without its extension: "poster" in the film's folder
 // (`item`), and beside a loose video its stem with the layout's suffix ("Heat (1995)-poster"). The
 // scan finds posters here and tidying up puts them here.

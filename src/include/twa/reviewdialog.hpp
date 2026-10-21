@@ -38,6 +38,16 @@ private:
     Resumed resumed_;
 };
 
+class RecheckEvent : public talcite::ui::Event {
+public:
+    explicit RecheckEvent(Resumed resumed) : resumed_(std::move(resumed)) {}
+
+    [[nodiscard]] const Resumed& resumed() const { return resumed_; }
+
+private:
+    Resumed resumed_;
+};
+
 class ReviewDialog : public Hooked<talcite::ui::Form> {
 public:
     ReviewDialog(const Store& settings, shelf::Plan plan, std::optional<shelf::Search> search = {},

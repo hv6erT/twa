@@ -239,7 +239,7 @@ const Sourced* Sourcing::find(const std::vector<std::string>& ids) const {
 Sourced& Sourcing::record(const std::vector<std::string>& ids) {
     Sourced made;
 
-    made.ids = ids;
+    for (const std::string& id : ids) added(made.ids, id);
 
     for (auto at = records_.begin(); at != records_.end();) {
         if (!shared(at->ids, made.ids)) {
@@ -397,6 +397,50 @@ bool ours(const Sourced* one, Trait trait, const Value& value) {
     if (found == one->written.end()) return false;
 
     return std::find(found->second.begin(), found->second.end(), digest_of(value)) != found->second.end();
+}
+
+// What the source's card would change in an NFO now: whether it adds what the file lacks (a field,
+// or an id of a kind it does not have), and which fields it would replace: those that differ from
+// the card and still stand as twa wrote them from the source (`ours`). A field someone else wrote
+// stays, however it differs. Both sides go through the same writing first, as in `sourced_in`. An
+// NFO that cannot be read changes nothing.
+Changed changed_in(const talcite::Bytes& nfo, const Card& card, const Sourced* record, Layout layout, const codecs::Xml& codec) {
+    using Ids = std::map<std::string, std::string>;
+
+    Changed made;
+
+    try {
+        Nfo there{codec};
+
+        there.bytes(nfo);
+
+        Nfo shaped{codec};
+
+        shaped.describe(card, layout);
+
+        const Description now = there.description();
+        const Description said = shaped.description();
+
+        for (const auto& [trait, value] : said.all()) {
+            const Value* standing = value_in(now, trait);
+
+            if (trait == Trait::ids) {
+                const Ids* had = standing != nullptr ? std::get_if<Ids>(standing) : nullptr;
+
+                for (const auto& [kind, id] : std::get<Ids>(value))
+                    if (had == nullptr || !had->contains(kind)) made.adds = true;
+
+                continue;
+            }
+
+            if (standing == nullptr) made.adds = true;
+            else if (digest_of(*standing) != digest_of(value) && ours(record, trait, *standing)) made.replaced.push_back(trait);
+        }
+    } catch (const std::exception&) {
+        return Changed{};
+    }
+
+    return made;
 }
 
 // Whether a poster is one twa once put from a source.

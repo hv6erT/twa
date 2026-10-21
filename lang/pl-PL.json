@@ -1577,9 +1577,11 @@
     "nfo": {
       "fresh": " · nowe NFO: {}",
       "filled": " · NFO uzupełni się: {}",
+      "updated": " · NFO się odświeży: {} ({})",
       "counted": " · NFO nowe: {}, uzupełniane: {}"
     },
     "poster": " · plakat: {}",
+    "poster_new": " · nowy plakat: {}",
     "undescribed": "NFO bez szczegółów ze źródła: {} — powstało z wyników wyszukiwania.",
     "unpostered": "Plakaty, które nie przyszły albo nie są obrazem: {}.",
     "uncovered": "Okładki, które nie przyszły albo nie są obrazem: {}.",
@@ -1744,14 +1746,14 @@
       "approve": "Do zatwierdzenia ({}) · zaznaczone {}",
       "bring": "Do wniesienia ({}) · zaznaczone {}",
       "move": "Do przeniesienia ({}) · zaznaczone {}",
-      "fill": "Do uzupełnienia ({}) · zaznaczone {}",
+      "fill": "Do uzupełnienia ze źródeł ({}) · zaznaczone {}",
       "tidy": "Uporządkowane i zatwierdzone ({}) · zaznaczone {}"
     },
     "about": {
       "approve": "Nic tu się nie dzieje bez zatwierdzenia: Spacja zatwierdza to, co pokazuje wiersz, Enter rozstrzyga inaczej.",
       "bring": "Pewne pozycje przychodzą zaznaczone. Niezaznaczona pozycja zostaje poza biblioteką: Spacja zatwierdza to, co pokazuje wiersz, Enter rozstrzyga inaczej.",
       "move": "Zatwierdzone wcześniej; trafią na swoje miejsca.",
-      "fill": "Zatwierdzone i na miejscu, ale bez NFO, opisu w nim albo plakatu. Zaznaczone dostaną brakujące ze źródeł po identyfikatorach; odznaczone zostają, jakie są.",
+      "fill": "Zatwierdzone i na miejscu, ale bez NFO, opisu w nim albo plakatu, albo ze zmianą w źródle. Zaznaczone dostaną to po identyfikatorach; wartość wpisana przez kogoś zostaje. Odznaczone zostają, jakie są.",
       "tidy": "Zatwierdzone i na miejscu. Odznaczone tracą zatwierdzenie i wracają do decyzji."
     },
     "row": {
@@ -1772,9 +1774,10 @@
       "kept": "zostaje na miejscu, na stałe",
       "approved": "zatwierdzone",
       "moves": "zatwierdzone · trafi na swoje miejsce",
-      "fills_nfo": "zatwierdzone · NFO się uzupełni",
-      "fills_poster": "zatwierdzone · dostanie plakat",
-      "fills_both": "zatwierdzone · uzupełni się NFO i plakat",
+      "nfo_fills": "NFO się uzupełni",
+      "nfo_updates": "NFO się odświeży",
+      "poster_gets": "dostanie plakat",
+      "poster_new": "dostanie nowy plakat",
       "unfilled": "zatwierdzone · zostaje, jakie jest",
       "arranged": "trafi na swoje miejsce",
       "revoked": "zatwierdzenie cofnięte",
@@ -1885,6 +1888,10 @@
       "row": "{} · zaznaczone {}",
       "ticked": "Zaznaczone {} z {}",
       "keys": "→ rozwija, ← zwija · Spacja zaznacza albo odznacza wszystkie · Enter rozwija lub zwija"
+    },
+    "recheck": {
+      "text": "Sprawdź zmiany w źródłach",
+      "key": "m"
     }
   },
   "history": {

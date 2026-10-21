@@ -69,4 +69,12 @@ private:
 
 [[nodiscard]] bool ours(const Sourced* one, const talcite::Bytes& poster);
 
+struct Changed {
+    bool adds = false;
+    std::vector<Trait> replaced{};
+};
+
+[[nodiscard]] Changed changed_in(const talcite::Bytes& nfo, const Card& card, const Sourced* record, Layout layout,
+                                 const codecs::Xml& codec);
+
 }

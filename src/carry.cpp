@@ -288,10 +288,17 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
                 if (weighing) run->tally->stepping(passed, weights[placement][step]);
 
                 std::optional<std::vector<Card>> mine;
+                std::vector<Trait> replaced;
 
-                if (const auto* nfo = std::get_if<Wrote>(&wanted)) mine = cards.of(nfo->at);
+                // The NFO of an item to fill in takes the source's newer values of the fields that
+                // changed (`Lacking::replaced`); any other only fills in.
+                if (const auto* nfo = std::get_if<Wrote>(&wanted)) {
+                    mine = cards.of(nfo->at);
 
-                const Outcome got = co_await performed(on, wanted, std::move(mine));
+                    if (one.lacking && one.lacking->nfo && one.lacking->nfo->at == nfo->at) replaced = one.lacking->replaced;
+                }
+
+                const Outcome got = co_await performed(on, wanted, std::move(mine), std::move(replaced));
 
                 if (weighing) {
                     passed = summed(passed, weights[placement][step]);

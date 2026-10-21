@@ -20,10 +20,16 @@
 #include <vector>
 
 #include "talcite/fs.hpp"
+#include "talcite/loop.hpp"
+#include "talcite/node.hpp"
 #include "talcite/seam.hpp"
+#include "talcite/tick.hpp"
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
 #include "twa/nfo.hpp"
+#include "twa/panels.hpp"
+#include "twa/reviewdialog.hpp"
+#include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 
 #include "approvals.hpp"
@@ -124,8 +130,9 @@ talcite::Bytes picture() {
 // The image provider backed by stb.
 talcite::Seam<talcite::ImageProvider> images() { return talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}; }
 
-// A fake TMDB: the details of the film asked for, with a story and the poster's address as it has
-// it now; the film by its IMDb id; the poster from `picture`. It counts the questions.
+// A fake TMDB: the details of the film asked for, with the story and the poster's address it has
+// now (`now`), and Heat's IMDb id; the film by its IMDb id; the poster from `picture`. It counts
+// the questions.
 class Told : public Source {
 public:
     // The source's name shown to people.
@@ -161,17 +168,44 @@ public:
         return talcite::ready(std::vector<Candidate>{made});
     }
 
-    // The details of the film asked for: its story, its ids and the poster's address now.
+    // The details of the film asked for: the story and the poster's address it has now, its TMDB
+    // id, and for Heat its IMDb id.
     [[nodiscard]] talcite::Promise<Candidate> detail(Candidate one, Tongue) override {
         details.fetch_add(1);
 
-        return talcite::run(talcite::io(), [one]() mutable -> Candidate {
-            one.card.description.set(Trait::plot, Value{std::string{"Złodziej i policjant."}});
-            one.card.description.set(Trait::ids, Value{std::map<std::string, std::string>{{"tmdb", one.id}, {"imdb", "tt0113277"}}});
-            one.poster = "https://image.tmdb.org/t/p/original/heat.jpg";
+        const Now said = told();
+
+        return talcite::run(talcite::io(), [one, said]() mutable -> Candidate {
+            std::map<std::string, std::string> ids{{"tmdb", one.id}};
+
+            if (one.id == "949") ids["imdb"] = "tt0113277";
+
+            one.card.description.set(Trait::plot, Value{said.story});
+            one.card.description.set(Trait::ids, Value{std::move(ids)});
+            one.poster = said.poster;
 
             return one;
         });
+    }
+
+    // What the source has now: the story of every film and the poster's address.
+    struct Now {
+        std::string story = "Złodziej i policjant.";
+        std::string poster = "https://image.tmdb.org/t/p/original/heat.jpg";
+    };
+
+    // Changes what the source has now.
+    void now(Now given) {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        now_ = std::move(given);
+    }
+
+    // What the source has now.
+    [[nodiscard]] Now told() const {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        return now_;
     }
 
     // Records the poster's address asked for and gives `picture`.
@@ -198,6 +232,7 @@ public:
 private:
     mutable std::mutex guard_;
     std::vector<std::string> asked;
+    Now now_;
 };
 
 // A search over the one source, in Polish with English as the fallback.
@@ -243,6 +278,19 @@ void approved_as(const stdfs::path& root, const stdfs::path& video, const std::s
 
     (void)carried(History{root, twa::codecs::json()}, std::move(plan)).get();
 }
+
+// The check box under `under` whose text starts with `text`, or null.
+talcite::ui::Tick* ticked_as(talcite::ui::Node& under, const std::string& text) {
+    if (auto* mine = dynamic_cast<talcite::ui::Tick*>(&under); mine != nullptr && mine->text().starts_with(text)) return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Tick* found = ticked_as(*under.children()[at], text); found != nullptr) return found;
+
+    return nullptr;
+}
+
+// The plan window on top of the panels, or null.
+twa::ui::ReviewDialog* planning(twa::ui::Panels& one) { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()); }
 
 // The NFO's description read anew.
 Description read_nfo(const stdfs::path& where) {
@@ -558,4 +606,303 @@ TRIAL("Sources' memory: the fields that stand as the source has them, and the la
     ought(ours(found, Trait::plot, Value{std::string{"opis 5"}}));
     ought(ours(found, Trait::plot, Value{std::string{"opis 2"}}));
     ought(!ours(found, Trait::plot, Value{std::string{"opis 1"}}));
+}
+
+// --- Changes in the sources
+// -----------------------------------------------------------------------
+
+// What the details change in an NFO: a field it lacks is added, a new kind of id as well; a field
+// that differs is replaced only when it stands as twa wrote it from the source, and someone's value
+// stays; the same values change nothing.
+TRIAL("Changes in the sources: a field is added, and replaced only when twa wrote it") {
+    Card card;
+
+    card.identity.kind = Kind::movie;
+    card.identity.title = "Heat";
+    card.identity.years.from = 1995;
+    card.description.set(Trait::plot, Value{std::string{"Nowy opis."}});
+    card.description.set(Trait::ids, Value{std::map<std::string, std::string>{{"tmdb", "949"}}});
+
+    const std::string old = "<movie><title>Heat</title><year>1995</year><plot>Stary opis.</plot><uniqueid type=\"tmdb\">949</uniqueid></movie>";
+
+    Sourcing memory;
+
+    Learnt was;
+
+    was.fields[std::string{rule(Trait::plot).name}] = digest_of(Value{std::string{"Stary opis."}});
+
+    memory.learnt({"tmdb:949"}, was);
+
+    const Changed ours_changed = changed_in(talcite::bytes(old), card, memory.find({"tmdb:949"}), Layout::jellyfin, coded());
+
+    ought(!ours_changed.adds);
+    ought(ours_changed.replaced == std::vector<Trait>{Trait::plot});
+
+    const Changed someones = changed_in(talcite::bytes(old), card, nullptr, Layout::jellyfin, coded());
+
+    ought(!someones.adds && someones.replaced.empty());
+
+    const std::string bare = "<movie><title>Heat</title><year>1995</year><uniqueid type=\"tmdb\">949</uniqueid></movie>";
+
+    const Changed added = changed_in(talcite::bytes(bare), card, nullptr, Layout::jellyfin, coded());
+
+    ought(added.adds && added.replaced.empty());
+
+    card.description.set(Trait::ids, Value{std::map<std::string, std::string>{{"tmdb", "949"}, {"imdb", "tt0113277"}}});
+
+    ought(changed_in(talcite::bytes(old), card, nullptr, Layout::jellyfin, coded()).adds);
+
+    card.description.set(Trait::plot, Value{std::string{"Stary opis."}});
+    card.description.set(Trait::ids, Value{std::map<std::string, std::string>{{"tmdb", "949"}}});
+
+    const Changed same_values = changed_in(talcite::bytes(old), card, memory.find({"tmdb:949"}), Layout::jellyfin, coded());
+
+    ought(!same_values.adds && same_values.replaced.empty());
+}
+
+// By itself tidying up asks only about the films whose memory went stale, those never asked first,
+// then the longest unasked, at most a few. A film with nothing to change is remembered as asked
+// now; one with something to change stays as it was until the change is carried out, so it is asked
+// about again first. On request it asks about every film in order and the plan says it was checked;
+// a period of zero asks only on request. Heat's details bring its IMDb id, a new kind of id, so it
+// stands to fill in; the others' details say what their NFO files say, apart from the story, which
+// is someone's.
+TRIAL("Changes in the sources: by itself only what went stale, a few at a time; on request everything") {
+    const stdfs::path root = nooked("twa-zmiany-wybor");
+    const twa::codecs::Json json = twa::codecs::json();
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "heat");
+    put(root, "Heat (1995)/Heat (1995).nfo", nfo("Heat", 1995, "949", "Kto inny."));
+    put(root, "Alien (1979)/Alien (1979).mkv", "alien");
+    put(root, "Alien (1979)/Alien (1979).nfo", nfo("Alien", 1979, "348", "Kosmiczny statek."));
+    put(root, "Ronin (1998)/Ronin (1998).mkv", "ronin");
+    put(root, "Ronin (1998)/Ronin (1998).nfo", nfo("Ronin", 1998, "8195", "Walizka."));
+    put(root, "Lalka (1968)/Lalka (1968).mkv", "lalka");
+    put(root, "Lalka (1968)/Lalka (1968).nfo", nfo("Lalka", 1968, "50701", "Wokulski."));
+
+    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
+    Sourcing memory;
+
+    memory.checked({"tmdb:949"}, now - std::chrono::days{40});
+    memory.checked({"tmdb:348"}, now - std::chrono::days{35});
+    memory.checked({"tmdb:8195"}, now - std::chrono::days{5});
+    memory.kept(root, json).get();
+
+    const auto source = std::make_shared<Told>();
+
+    const Plan base = looked(film(root), wanted(false));
+
+    ought(std::none_of(base.placements.begin(), base.placements.end(), [](const Placement& one) { return one.lacking.has_value(); }));
+
+    const Plan stale = rechecked(base, searched(source), Rechecks{false, false, std::chrono::days{30}, 2}, json).get();
+
+    same(source->details.load(), 2);
+    ought(!stale.checked);
+    ought(at(stale, "Heat (1995)").lacking.has_value());
+    ought(!at(stale, "Lalka (1968)").lacking.has_value());
+    ought(!at(stale, "Alien (1979)").lacking.has_value());
+
+    if (const std::optional<Lacking>& heat = at(stale, "Heat (1995)").lacking) {
+        ought(heat->nfo == std::optional{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}});
+        ought(heat->replaced.empty());
+        ought(!heat->poster.has_value());
+    }
+
+    const Sourcing after = Sourcing::recalled(root, json);
+
+    ought(fresh(after.find({"tmdb:50701"}), std::chrono::days{30}, now));
+    ought(!fresh(after.find({"tmdb:949"}), std::chrono::days{30}, now));
+    ought(!fresh(after.find({"tmdb:348"}), std::chrono::days{30}, now));
+
+    const std::vector<std::string>& sourced = at(stale, "Heat (1995)").sourced;
+
+    ought(std::find(sourced.begin(), sourced.end(), "imdb:tt0113277") != sourced.end());
+
+    // The next tidy-up asks about Heat again, the longest unasked, and about Alien.
+    const Plan next = rechecked(base, searched(source), Rechecks{false, false, std::chrono::days{30}, 2}, json).get();
+
+    same(source->details.load(), 4);
+    ought(at(next, "Heat (1995)").lacking.has_value());
+
+    (void)rechecked(base, searched(source), Rechecks{false, false, std::chrono::days{0}, 2}, json).get();
+
+    same(source->details.load(), 4);
+
+    const Plan all = rechecked(base, searched(source), Rechecks{true, false, std::chrono::days{0}, 2}, json).get();
+
+    same(source->details.load(), 8);
+    ought(all.checked);
+
+    const Plan unsourced = rechecked(base, Search{}, Rechecks{true, false, std::chrono::days{30}, 2}, json).get();
+
+    ought(unsourced.checked);
+    same(source->details.load(), 8);
+}
+
+// A story and a poster twa once wrote from the source are replaced by what the source has now: the
+// NFO gets the new story, the old poster goes to the library's trash and the new one takes its
+// place, and the memory knows the new poster's address. Someone's story and someone's poster stay,
+// even when the source has others. Undone, the old story and the old poster come back.
+TRIAL("Changes in the sources: what twa wrote is replaced, someone's stays, and undo brings it back") {
+    const stdfs::path root = nooked("twa-zmiany-wykonanie");
+    const twa::codecs::Json json = twa::codecs::json();
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "heat");
+    put(root, "Heat (1995)/Heat (1995).nfo", nfo("Heat", 1995, "949", "Stary opis."));
+    put(root, "Heat (1995)/poster.jpg", "stary plakat");
+    put(root, "Alien (1979)/Alien (1979).mkv", "alien");
+    put(root, "Alien (1979)/Alien (1979).nfo", nfo("Alien", 1979, "348", "Kosmiczny statek."));
+    put(root, "Alien (1979)/poster.jpg", "plakat kogoś");
+
+    Sourcing memory;
+
+    Learnt heat;
+
+    heat.fields[std::string{rule(Trait::plot).name}] = digest_of(Value{std::string{"Stary opis."}});
+    heat.poster = digest_of(talcite::bytes(std::string{"stary plakat"}));
+    heat.address = "https://image.tmdb.org/t/p/original/old.jpg";
+
+    memory.learnt({"tmdb:949", "imdb:tt0113277"}, heat);
+
+    // Alien's story and poster were once twa's, but someone has changed both since.
+    Learnt alien;
+
+    alien.fields[std::string{rule(Trait::plot).name}] = digest_of(Value{std::string{"Opis twa."}});
+    alien.poster = digest_of(talcite::bytes(std::string{"plakat twa"}));
+    alien.address = "https://image.tmdb.org/t/p/original/old.jpg";
+
+    memory.learnt({"tmdb:348"}, alien);
+    memory.kept(root, json).get();
+
+    const auto source = std::make_shared<Told>();
+    const Plan plan = rechecked(looked(film(root)), searched(source), Rechecks{true, true, std::chrono::days{30}}, json).get();
+
+    ought(!at(plan, "Alien (1979)").lacking.has_value());
+
+    const std::optional<Lacking>& lacks = at(plan, "Heat (1995)").lacking;
+
+    ought(lacks.has_value());
+
+    if (!lacks) return;
+
+    ought(lacks->replaced == std::vector<Trait>{Trait::plot});
+    ought(lacks->poster == std::optional{pathed("Heat (1995)/poster")});
+    ought(lacks->superseded == std::optional{pathed("Heat (1995)/poster.jpg")});
+
+    const twa::ui::Review review{plan};
+
+    same(review.section(*review.item_of(pathed("Heat (1995)"))), twa::ui::Section::fill);
+
+    const int asked = source->details.load();
+    const Plan ready = readied(review.chosen(true, searched(source)), searched(source), images()).get();
+
+    same(source->details.load(), asked);
+
+    const History history{root, json};
+    const std::optional<Entry> entry = carried(history, ready, {}, coded()).get();
+
+    ought(entry.has_value());
+
+    if (!entry) return;
+
+    const Description told = read_nfo(root / "Heat (1995)" / "Heat (1995).nfo");
+
+    ought(told.get<std::string>(Trait::plot) != nullptr && *told.get<std::string>(Trait::plot) == "Złodziej i policjant.");
+    ought(stdfs::exists(root / "Heat (1995)" / "poster.png"));
+    ought(!stdfs::exists(root / "Heat (1995)" / "poster.jpg"));
+    same(inside(root / "Alien (1979)" / "poster.jpg"), std::string{"plakat kogoś"});
+
+    const Sourcing learnt = Sourcing::recalled(root, json);
+    const Sourced* known = learnt.find({"tmdb:949"});
+
+    same(known != nullptr ? known->poster : std::string{}, std::string{"https://image.tmdb.org/t/p/original/heat.jpg"});
+
+    ought(carried(history, reversed(history, *entry).get(), {}, coded()).get().value().missed.empty());
+
+    const Description back = read_nfo(root / "Heat (1995)" / "Heat (1995).nfo");
+
+    ought(back.get<std::string>(Trait::plot) != nullptr && *back.get<std::string>(Trait::plot) == "Stary opis.");
+    same(inside(root / "Heat (1995)" / "poster.jpg"), std::string{"stary plakat"});
+    ought(!stdfs::exists(root / "Heat (1995)" / "poster.png"));
+}
+
+// The whole way in the panels: tidying up a library whose film was asked about lately asks nothing
+// and shows the check of the sources unticked; ticked, the window closes and comes again over the
+// plan drawn anew, where the source was asked about the film and the story twa wrote stands to be
+// updated, with the check ticked and no longer to be ticked.
+TRIAL("Changes in the sources: in the panels the check comes again with what changed") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-zmiany-panele");
+    const twa::codecs::Json json = twa::codecs::json();
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "heat");
+    put(root, "Heat (1995)/Heat (1995).nfo", nfo("Heat", 1995, "949", "Stary opis."));
+    put(root, "Heat (1995)/poster.jpg", "plakat");
+
+    founded(film(root), json).get();
+
+    Sourcing memory;
+
+    Learnt heat;
+
+    heat.fields[std::string{rule(Trait::plot).name}] = digest_of(Value{std::string{"Stary opis."}});
+
+    memory.learnt({"tmdb:949"}, heat);
+    memory.checked({"tmdb:949"}, std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+    memory.kept(root, json).get();
+
+    const auto source = std::make_shared<Told>();
+
+    twa::ui::Panels one{settings, coded(), {talcite::Seam<Source>{source}}};
+
+    one.visit(one.left(), root);
+
+    ought(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty() && !one.left()->shelving(); }));
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(awaited(loop, [&one] { return planning(one) != nullptr; }));
+
+    twa::ui::ReviewDialog* first = planning(one);
+
+    if (first == nullptr) return;
+
+    same(source->details.load(), 0);
+
+    talcite::ui::Tick* check = ticked_as(*first, "Check the sources for changes");
+
+    ought(check != nullptr && !check->ticked() && check->enabled());
+
+    if (check == nullptr) return;
+
+    // The window goes away once it is closed, and the new one may well take its address.
+    const std::weak_ptr<talcite::ui::Node> gone = first->shared_from_this();
+
+    {
+        const auto kept = first->shared_from_this();
+
+        check->pick();
+    }
+
+    ought(awaited(loop, [&one, &gone] { return gone.expired() && planning(one) != nullptr; }));
+
+    twa::ui::ReviewDialog* again = planning(one);
+
+    if (again == nullptr) return;
+
+    same(source->details.load(), 1);
+    ought(again->plan().checked);
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Heat (1995) · approved · NFO gets updated"));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "NFO gets updated: Heat (1995).nfo (Plot)"));
+
+    const talcite::ui::Tick* checked = ticked_as(*again, "Check the sources for changes");
+
+    ought(checked != nullptr && checked->ticked() && !checked->enabled());
+
+    one.modals()->close();
+    settled(loop);
 }

@@ -32,6 +32,8 @@ inline constexpr std::size_t poster_most = 16u << 20;
 
 [[nodiscard]] std::filesystem::path pictured_at(const std::filesystem::path& stem);
 
+[[nodiscard]] std::filesystem::path poster_standing(const std::filesystem::path& item, const std::filesystem::path& stem, bool folder);
+
 [[nodiscard]] std::filesystem::path poster_of(const Library& on, const std::filesystem::path& item, const std::filesystem::path& video,
                                               bool folder);
 

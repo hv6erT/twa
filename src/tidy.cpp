@@ -63,6 +63,11 @@ shelf::Lacks lacks_in(shelf::Lacks wanted, const shelf::Library& on) {
     return wanted;
 }
 
+// The check of the sources for changes in tidying up (`shelf::rechecked`), as `wanted` says it for
+// the library: every film in order on request (`all`), otherwise only what went stale, with posters
+// when they are wanted.
+shelf::Rechecks rechecks_of(const shelf::Lacks& wanted, bool all) { return shelf::Rechecks{all, wanted.pictures, wanted.recheck}; }
+
 // Whether a path lies in a directory or is that directory.
 bool within(const std::filesystem::path& where, const std::filesystem::path& root) {
     const std::filesystem::path relative = where.lexically_normal().lexically_relative(root.lexically_normal());
@@ -322,9 +327,18 @@ void Panels::open_tidy(std::filesystem::path where) {
                         return talcite::ready();
                     }
 
+                    const shelf::Lacks lacks = lacks_in(lacks_of(settings_, asks()), *on);
+
+                    shelf::Search search = searched(settings_, sources_, on->realm);
+
+                    search.meta = readers.meta;
+
                     return shelf::planned(*on, readers)
                         .then([json](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
-                        .then([json, lacks = lacks_in(lacks_of(settings_, asks()), *on)](shelf::Plan made) { return shelf::lacked(std::move(made), lacks, json); })
+                        .then([json, lacks](shelf::Plan made) { return shelf::lacked(std::move(made), lacks, json); })
+                        .then([json, lacks, search](shelf::Plan made) {
+                            return shelf::rechecked(std::move(made), search, rechecks_of(lacks, false), json);
+                        })
                         .here()
                         .then([this](shelf::Plan made) { decided(std::move(made), {}, {}); });
                 }
@@ -607,7 +621,21 @@ std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string tit
 
         if (!kept) return false;
 
-        parted(kept->plan(), what.folder(), what.resumed(), title, these);
+        std::set<std::filesystem::path> apart = kept->plan().apart;
+
+        apart.insert(what.folder());
+
+        redrawn(kept->plan(), std::move(apart), kept->plan().checked, what.resumed(), title, these);
+
+        return true;
+    }));
+
+    dialog->keep(dialog->on<RecheckEvent>([this, held, title, these](RecheckEvent& what) {
+        const auto kept = held.lock();
+
+        if (!kept) return false;
+
+        redrawn(kept->plan(), kept->plan().apart, true, what.resumed(), title, these);
 
         return true;
     }));
@@ -669,15 +697,17 @@ void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::files
     unbidden(dialog);
 }
 
-// "These are separate films" in the plan window (`ApartEvent`): the plan is drawn again in the
-// background with the folder held apart (`Plan::apart`, with those held apart before), as a tidying
-// up or as the same drop-in (`these`, into the same folder), with the approvals the ledger keeps;
+// The plan of a plan window drawn again in the background, after "These are separate films"
+// (`ApartEvent`, with the folder among those held apart, `apart`) or "Check the sources for
+// changes" (`RecheckEvent`, `checking` every film in order): as a tidying up or as the same drop-in
+// (`these`, into the same folder), with the approvals the ledger keeps and what the films in order
+// lack or what changed in the sources (`shelf::rechecked`; a plan checked before stays checked);
 // then what the window before decided goes into it, by the paths of the items (`Resumed::changes`,
 // through `shelf::drawn`, which also takes episode titles from the sources), and a new window over
 // it takes the ticks and answers over. A library with a plan's job in the queue is not planned
 // again meanwhile (`busy_with`).
-void Panels::parted(const shelf::Plan& plan, std::filesystem::path folder, Resumed resumed, std::string title,
-                    std::vector<std::filesystem::path> these) {
+void Panels::redrawn(const shelf::Plan& plan, std::set<std::filesystem::path> apart, bool checking, Resumed resumed, std::string title,
+                     std::vector<std::filesystem::path> these) {
     const shelf::Library on = plan.library;
     const bool dropping = plan.cause == shelf::Cause::drop;
     const Work work = dropping ? Work::drop : Work::library;
@@ -687,13 +717,11 @@ void Panels::parted(const shelf::Plan& plan, std::filesystem::path folder, Resum
 
     if (!look_out(work, on.root, filled(Lang::instance().get("looking", dropping ? "drop" : "tidy"), {name}))) return;
 
-    std::set<std::filesystem::path> apart = plan.apart;
-
-    apart.insert(std::move(folder));
-
     shelf::Search search = searched(settings_, sources_, on.realm);
 
     search.meta = readers_.meta;
+
+    const shelf::Lacks lacks = lacks_in(lacks_of(settings_, asks()), on);
 
     talcite::Promise<shelf::Plan> drawing = dropping ? shelf::dropped(on, these, on.root / plan.into, plan.moving, readers_, apart)
                                                      : shelf::planned(on, readers_, apart);
@@ -701,8 +729,9 @@ void Panels::parted(const shelf::Plan& plan, std::filesystem::path folder, Resum
     keep_looking(work,
                  std::move(drawing)
                      .then([json = codecs::json()](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
-                     .then([json = codecs::json(), lacks = lacks_in(lacks_of(settings_, asks()), on)](shelf::Plan made) {
-                         return shelf::lacked(std::move(made), lacks, json);
+                     .then([json = codecs::json(), lacks](shelf::Plan made) { return shelf::lacked(std::move(made), lacks, json); })
+                     .then([json = codecs::json(), lacks, search, checking](shelf::Plan made) {
+                         return shelf::rechecked(std::move(made), search, rechecks_of(lacks, checking), json);
                      })
                      .then([search, resumed](shelf::Plan made) {
                          std::vector<shelf::Change> changes;
@@ -808,12 +837,20 @@ void Panels::remainder(std::filesystem::path root) {
     keep_looking(
         Work::library,
         shelf::found(root, json)
-            .then([readers = readers_, json, wanted = lacks_of(settings_, asks())](std::optional<shelf::Library> on) -> talcite::Promise<std::optional<shelf::Plan>> {
+            .here()
+            .then([this, json](std::optional<shelf::Library> on) -> talcite::Promise<std::optional<shelf::Plan>> {
                 if (!on.has_value()) return talcite::ready(std::optional<shelf::Plan>{});
 
-                return shelf::planned(*on, readers)
+                const shelf::Lacks lacks = lacks_in(lacks_of(settings_, asks()), *on);
+
+                shelf::Search search = searched(settings_, sources_, on->realm);
+
+                search.meta = readers_.meta;
+
+                return shelf::planned(*on, readers_)
                     .then([json](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
-                    .then([json, lacks = lacks_in(wanted, *on)](shelf::Plan made) { return shelf::lacked(std::move(made), lacks, json); })
+                    .then([json, lacks](shelf::Plan made) { return shelf::lacked(std::move(made), lacks, json); })
+                    .then([json, lacks, search](shelf::Plan made) { return shelf::rechecked(std::move(made), search, rechecks_of(lacks, false), json); })
                     .then([](shelf::Plan made) { return std::optional{std::move(made)}; });
             })
             .here()

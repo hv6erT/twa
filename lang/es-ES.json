@@ -1577,9 +1577,11 @@
     "nfo": {
       "fresh": " · NFO nuevos: {}",
       "filled": " · NFO completados: {}",
+      "updated": " · NFO actualizado: {} ({})",
       "counted": " · NFO nuevos: {}, completados: {}"
     },
     "poster": " · póster: {}",
+    "poster_new": " · póster nuevo: {}",
     "undescribed": "NFO sin detalles de la fuente: {} — hechos con los resultados de búsqueda.",
     "unpostered": "Pósteres que no llegaron o no son imágenes: {}.",
     "uncovered": "Portadas que no llegaron o no son imágenes: {}.",
@@ -1744,14 +1746,14 @@
       "approve": "Por aprobar ({}) · marcados {}",
       "bring": "Por traer ({}) · marcados {}",
       "move": "Por mover ({}) · marcados {}",
-      "fill": "Por completar ({}) · marcados {}",
+      "fill": "Por completar desde las fuentes ({}) · marcados {}",
       "tidy": "Ordenados y aprobados ({}) · marcados {}"
     },
     "about": {
       "approve": "Aquí no pasa nada sin aprobación: Espacio aprueba lo que muestra la fila, Intro decide otra cosa.",
       "bring": "Lo seguro llega marcado. Sin marcar, el elemento se queda fuera de la biblioteca: Espacio aprueba lo que muestra la fila, Intro decide otra cosa.",
       "move": "Aprobados antes; van a sus sitios.",
-      "fill": "Aprobados y en su sitio, pero sin NFO, sin sinopsis en él o sin póster. Marcados, obtienen lo que falta de las fuentes por sus identificadores; sin marcar, se quedan como están.",
+      "fill": "Aprobados y en su sitio, pero sin NFO, sin sinopsis o sin póster, o con algo nuevo en la fuente. Marcados, lo reciben por sus identificadores; un valor que alguien escribió se queda. Sin marcar, se quedan como están.",
       "tidy": "Aprobados y en su sitio. Sin marcar, pierden la aprobación y vuelven a la decisión."
     },
     "row": {
@@ -1772,9 +1774,10 @@
       "kept": "se queda donde está, para siempre",
       "approved": "aprobado",
       "moves": "aprobado · va a su sitio",
-      "fills_nfo": "aprobado · se completa el NFO",
-      "fills_poster": "aprobado · recibe su póster",
-      "fills_both": "aprobado · se completan el NFO y el póster",
+      "nfo_fills": "se completa el NFO",
+      "nfo_updates": "se actualiza el NFO",
+      "poster_gets": "recibe su póster",
+      "poster_new": "recibe el póster nuevo",
       "unfilled": "aprobado · se queda como está",
       "arranged": "va a su sitio",
       "revoked": "aprobación retirada",
@@ -1885,6 +1888,10 @@
       "row": "{} · marcados {}",
       "ticked": "Marcados {} de {}",
       "keys": "→ despliega, ← pliega · Espacio marca o desmarca todos · Intro despliega o pliega"
+    },
+    "recheck": {
+      "text": "Buscar cambios en las fuentes",
+      "key": "f"
     }
   },
   "history": {
