@@ -1,283 +1,707 @@
 #include "twa/infoview.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
-#include <cstdint>
-#include <cstdio>
-#include <ctime>
 #include <exception>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "talcite/bytes.hpp"
-#include "talcite/share.hpp"
-#include "talcite/view.hpp"
+#include "talcite/pool.hpp"
+#include "talcite/row.hpp"
+#include "twa/history.hpp"
 #include "twa/lang.hpp"
-#include "twa/sizes.hpp"
-#include "cells.hpp"
-#include "sheets.hpp"
+#include "twa/plan.hpp"
+
+#include "census.hpp"
+#include "infosheet.hpp"
+#include "loading.hpp"
+#include "prose.hpp"
+#include "tagged.hpp"
 
 namespace twa::ui {
 
+// What Info knows of the thing it is showing, and the work still under way for it. A new thing gets
+// a new state: the old one goes with all its work, which cancels it, so nothing that comes late for
+// a thing no longer shown lands on the new one.
+struct InfoState {
+    Pointed pointed;
+    std::filesystem::path subject;
+    std::chrono::sys_seconds changed{};
+    bool upward = false;
+    bool live = false;
+    std::optional<talcite::fs::Volume> volume;
+    std::string owner;
+    std::string group;
+    std::optional<talcite::fs::Entry> folder;
+    std::optional<Contents> contents;
+    std::optional<std::uintmax_t> weight;
+    bool weighing = false;
+    bool listing = false;
+    std::optional<shelf::Look> look;
+    std::optional<Prose> prose;
+    std::optional<shelf::Library> library;
+    std::optional<Census> census;
+    bool censusing = false;
+    std::optional<std::vector<shelf::Episode>> episodes;
+    Pictures pictures;
+    bool seriesing = false;
+    std::vector<Song> songs;
+    bool singing = false;
+    bool reading = false;
+    bool postered = false;
+    std::size_t beat = 0;
+    Written written;
+    std::optional<talcite::Promise<void>> volumed;
+    std::optional<talcite::Promise<void>> owned;
+    std::optional<talcite::Promise<void>> grouped;
+    std::optional<talcite::Promise<void>> entered;
+    std::optional<talcite::Promise<void>> listed;
+    std::optional<talcite::Promise<void>> weighed;
+    std::optional<talcite::Promise<void>> looked;
+    std::optional<talcite::Promise<void>> found;
+    std::optional<talcite::Promise<void>> counted;
+    std::optional<talcite::Promise<void>> series;
+    std::optional<talcite::Promise<void>> sung;
+    std::optional<talcite::Promise<void>> drawn;
+    std::optional<talcite::Promise<void>> beating;
+};
+
 namespace {
 
-using Lines = std::vector<std::pair<std::string, std::string>>;
+// How often the turning glyph turns while something is counted.
+constexpr std::chrono::milliseconds pacing{100};
 
-// The full date and time in the computer's time zone, or empty for no time: in Info precision
-// matters, not room in a column. The time is already shifted to local, so it is formatted as UTC.
-std::string dated(std::chrono::sys_seconds when) {
-    if (when == std::chrono::sys_seconds{}) return {};
+// What a pointing is about: the folder for `..`, the item, the entry, the place.
+[[nodiscard]] std::filesystem::path subject_of(const Pointed& what) {
+    if (what.upward) return what.folder;
 
-    const std::time_t at = static_cast<std::time_t>(cells::localized(when).time_since_epoch().count());
+    if (what.item) return what.item->path;
 
-    std::tm told{};
+    if (what.entry) return what.entry->where;
 
-#ifdef _WIN32
-    if (gmtime_s(&told, &at) != 0) return {};
-#else
-    if (gmtime_r(&at, &told) == nullptr) return {};
-#endif
+    if (what.place) return what.place->where;
 
-    char made[32] = {};
-
-    if (std::strftime(made, sizeof made, "%Y-%m-%d %H:%M:%S", &told) == 0) return {};
-
-    return made;
+    return {};
 }
 
-// The permissions as in ls -l and in octal, as in MC's Info; empty when unknown.
-std::string righted(std::filesystem::perms rights) {
-    using std::filesystem::perms;
+// Whether the file is a PDF document, by its name: the content decides only once it is read.
+[[nodiscard]] bool documented(const std::filesystem::path& where) {
+    std::string ending = talcite::fs::to_string(where.extension());
 
-    if (rights == perms::unknown) return {};
+    std::transform(ending.begin(), ending.end(), ending.begin(), [](unsigned char one) { return static_cast<char>(std::tolower(one)); });
 
-    const unsigned bits = static_cast<unsigned>(rights) & 07777u;
-
-    constexpr const char* letters = "rwxrwxrwx";
-
-    std::string made;
-
-    for (int at = 0; at < 9; ++at) made += (bits & (0400u >> at)) != 0 ? letters[at] : '-';
-
-    char octal[8] = {};
-
-    (void)std::snprintf(octal, sizeof octal, "%04o", bits);
-
-    return made + " (" + octal + ")";
-}
-
-// Free and total space with the free percentage, or empty when the size of the volume is unknown.
-std::string spaced(const talcite::fs::Space& space) {
-    if (space.total == 0) return {};
-
-    const std::uintmax_t percent = space.free / (space.total / 100 == 0 ? 1 : space.total / 100);
-
-    return filled(Lang::instance().get("info", "space"),
-                  {spoken(space.free), spoken(space.total), std::to_string(std::min<std::uintmax_t>(percent, 100))});
-}
-
-// The exact size in bytes with thousands separated, and next to it the size as the panel writes it,
-// unless the two are the same.
-std::string weighed(std::uintmax_t much) {
-    const std::string exact = cells::grouped(much) + " B";
-    const std::string brief = spoken(much);
-
-    return brief == exact || brief == std::to_string(much) + " B" ? exact : exact + " (" + brief + ")";
-}
-
-// The sections as text, with labels padded to the widest one, as on a card page; an empty value
-// gives no row, an empty section no paragraph.
-std::string laid(const std::vector<Lines>& sections) {
-    int widest = 0;
-
-    for (const Lines& lines : sections)
-        for (const auto& [label, value] : lines)
-            if (!value.empty()) widest = std::max(widest, talcite::measured(label).wide);
-
-    std::string made;
-
-    for (const Lines& lines : sections) {
-        std::string part;
-
-        for (const auto& [label, value] : lines) {
-            if (value.empty()) continue;
-
-            std::string padded = label;
-
-            padded.append(static_cast<std::size_t>(std::max(0, widest - talcite::measured(label).wide)), ' ');
-
-            part += padded + "  " + value + "\n";
-        }
-
-        if (part.empty()) continue;
-
-        if (!made.empty()) made += "\n";
-
-        made += part;
-    }
-
-    return made;
+    return ending == ".pdf";
 }
 
 }
 
 // Info, like Info in MC: in place of the other panel it tells about what is under the active
-// panel's cursor. The file (name, exact size and the panel's writing of it, times, permissions,
-// owner, link), the volume (free and total, file system), the share (server and name), and for a
-// shelf item what the panel knows of it: the status line with the lens, and the composition. Part
-// comes at once from the entry; the volume and the owner's names come from the pool and are added
-// when they arrive, just as MC adds them after stat.
-InfoView::InfoView()
-    : Frame(Lang::instance().get("info", "title")), viewer_(std::make_shared<talcite::ui::Viewer>()) {
+// panel's cursor, in sections, each with what is known of the thing by now (`infosheet.cpp` writes
+// them). A file: its entry, the picture, sound and subtitles of a video, the tags and the sampling
+// of a piece of music with the album it belongs to, the pages and fonts of a PDF document, how a
+// text is written; a folder: what it holds and how large it is; a shelf item: the folder, the item
+// with the lens's verdict, and the file of its content; a series: its seasons and the pictures of
+// its episodes; the root of a library (pointed at, or `..` inside it): the census of the library.
+// Last comes the volume. A poster stands on the right when the item has one and there is room.
+//
+// Part comes at once from the entry; the rest is read on the pool and added as it arrives, the
+// slow sums (the size of a folder, the census, the episodes) one step after another with a turning
+// glyph, so the window is never empty while it counts.
+InfoView::InfoView(codecs::Readers readers, talcite::Seam<talcite::ImageProvider> images)
+    : Frame(Lang::instance().get("info", "title")), readers_(std::move(readers)), images_(std::move(images)),
+      viewer_(std::make_shared<talcite::ui::Viewer>()), poster_(std::make_shared<talcite::ui::Image>()), state_(std::make_unique<InfoState>()) {
     role("twa.panel");
     viewer_->role("twa.viewer");
+    viewer_->wrapped(false);
+    poster_->role("twa.image");
 
-    children().add(viewer_);
+    // The text takes the room but for a quarter on the right, at most 24 cells, while there is a
+    // poster and the panel is wide enough; the poster takes what is left.
+    const auto text = std::make_shared<talcite::ui::Box>([this](talcite::ui::Size room) {
+        const int poster = state_->postered && room.wide >= 60 ? std::min(24, room.wide / 4) : 0;
+
+        return talcite::ui::Size{room.wide - poster, room.high};
+    });
+
+    const auto picture = std::make_shared<talcite::ui::Box>();
+    const auto row = std::make_shared<talcite::ui::Row>();
+
+    text->children().add(viewer_);
+    picture->children().add(poster_);
+    row->children().add(text);
+    row->children().add(picture);
+
+    children().add(row);
 }
 
-// Drops the pending volume and owner lookups, so that none of them calls back into a dead view.
-InfoView::~InfoView() {
-    volumed_.reset();
-    owned_.reset();
-    grouped_.reset();
+// Drops the state with all its work first, so that none of it comes back into a dead view.
+InfoView::~InfoView() { state_.reset(); }
+
+// The text of the sheet now shown.
+const std::string& InfoView::text() const { return state_->written.text; }
+
+// Whether something is still being counted: the size or the contents of a folder, the census of
+// a library, the episodes of a series, the tracks of an album.
+bool InfoView::counting() const {
+    const InfoState& kept = *state_;
+
+    return kept.weighing || kept.listing || kept.censusing || kept.seriesing || kept.singing;
 }
 
-// Shows what the panel now points at, starting the volume and owner lookups for a new entry.
+// Whether anything about the thing is still under way: something counted, or the file read for
+// its picture, its sound, its document or its text.
+bool InfoView::reading() const { return counting() || state_->reading; }
+
+// Shows what the panel now points at. The same thing as before (the panel also says `PointedEvent`
+// for a lens result and for weighing) is only written again, with what the panel now knows of it;
+// another thing starts anew.
 void InfoView::look(const Pointed& what) {
-    const std::filesystem::path was = pointed_.entry ? pointed_.entry->where
-                                      : pointed_.place ? pointed_.place->where
-                                                       : std::filesystem::path{};
+    const std::filesystem::path subject = subject_of(what);
+    const std::chrono::sys_seconds changed = what.entry ? what.entry->modified : std::chrono::sys_seconds{};
 
-    pointed_ = what;
+    if (state_->live && subject == state_->subject && what.upward == state_->upward && changed == state_->changed) {
+        state_->pointed = what;
 
-    const std::filesystem::path now = what.entry ? what.entry->where : what.place ? what.place->where : std::filesystem::path{};
+        if (state_->census && !what.verdicts.empty()) {
+            state_->census->verdicts.clear();
 
-    // The volume and the owner are looked up again only for another entry: the panel also sends
-    // `PointedEvent` on a lens change and on weighing, and then rewriting the text is enough.
-    if (now != was || now.empty()) {
-        volumed_.reset();
-        owned_.reset();
-        grouped_.reset();
+            for (const shelf::Verdict one : what.verdicts) ++state_->census->verdicts[one];
+        }
 
-        volume_.reset();
-        owner_.clear();
-        group_.clear();
+        told();
 
-        if (!now.empty() && !what.upward) {
-            volumed_.emplace(talcite::fs::mounted(now)
-                                 .then([](std::filesystem::path root) { return talcite::fs::volume(root); })
+        return;
+    }
+
+    state_ = std::make_unique<InfoState>();
+    state_->pointed = what;
+    state_->subject = subject;
+    state_->changed = changed;
+    state_->upward = what.upward;
+    state_->live = !subject.empty() && (what.entry || what.item || what.upward);
+
+    poster_->clear();
+
+    began();
+    told();
+}
+
+// Starts the reading for a new thing: the volume and the owner always, then by what it is.
+void InfoView::began() {
+    InfoState& kept = *state_;
+
+    if (!kept.live) return;
+
+    const Pointed& what = kept.pointed;
+    const std::filesystem::path where = kept.subject;
+
+    kept.volumed.emplace(talcite::fs::mounted(where)
+                             .then([](std::filesystem::path root) { return talcite::fs::volume(root); })
+                             .here()
+                             .then([this](talcite::fs::Volume got) {
+                                 state_->volume = std::move(got);
+
+                                 told();
+                             })
+                             .recover([](const std::exception&) {}));
+
+    const auto owners = [this](const talcite::fs::Entry& one) {
+        if (one.owner) {
+            state_->owned.emplace(talcite::fs::owner(*one.owner)
+                                      .here()
+                                      .then([this](std::string got) {
+                                          state_->owner = std::move(got);
+
+                                          told();
+                                      })
+                                      .recover([](const std::exception&) {}));
+        }
+
+        if (one.group) {
+            state_->grouped.emplace(talcite::fs::group(*one.group)
+                                        .here()
+                                        .then([this](std::string got) {
+                                            state_->group = std::move(got);
+
+                                            told();
+                                        })
+                                        .recover([](const std::exception&) {}));
+        }
+    };
+
+    if (what.upward) {
+        kept.entered.emplace(talcite::fs::entry(where)
                                  .here()
-                                 .then([this](talcite::fs::Volume got) {
-                                     volume_ = std::move(got);
+                                 .then([this, owners](talcite::fs::Entry got) {
+                                     owners(got);
+                                     state_->folder = std::move(got);
 
                                      told();
                                  })
                                  .recover([](const std::exception&) {}));
 
-            if (what.entry && what.entry->owner) {
-                owned_.emplace(talcite::fs::owner(*what.entry->owner)
+        folder_of(where, true);
+        library_of(where);
+
+        return;
+    }
+
+    if (what.entry) owners(*what.entry);
+
+    if (what.item) {
+        const shelf::Item& item = *what.item;
+        const bool boxed = what.entry && what.entry->kind == talcite::fs::Kind::folder;
+
+        if (boxed) {
+            kept.folder = what.entry;
+            kept.weight = item.size;
+
+            folder_of(item.path, !item.size);
+        }
+
+        if (!item.poster.empty() && images_.bound()) {
+            kept.postered = true;
+            kept.drawn.emplace(drawn(item.poster, images_)
                                    .here()
-                                   .then([this](std::string got) {
-                                       owner_ = std::move(got);
+                                   .then([this](talcite::Figure figure) {
+                                       poster_->hold(std::move(figure));
+                                       poster_->play(true);
+                                   })
+                                   .recover([this](const std::exception&) {
+                                       state_->postered = false;
 
                                        told();
-                                   })
-                                   .recover([](const std::exception&) {}));
-            }
+                                   }));
+        }
 
-            if (what.entry && what.entry->group) {
-                grouped_.emplace(talcite::fs::group(*what.entry->group)
-                                     .here()
-                                     .then([this](std::string got) {
-                                         group_ = std::move(got);
+        if (item.card.identity.kind == shelf::Kind::series) {
+            kept.seriesing = true;
+            kept.series.emplace(seriesed(item).recover([this](const std::exception&) {
+                state_->seriesing = false;
 
-                                         told();
-                                     })
-                                     .recover([](const std::exception&) {}));
-            }
+                told();
+            }));
+        }
+
+        if (item.card.identity.kind == shelf::Kind::album) {
+            kept.singing = true;
+            kept.sung.emplace(sung(item.path).recover([this](const std::exception&) {
+                state_->singing = false;
+
+                told();
+            }));
+        }
+
+        const shelf::Media media = item.content.empty() ? shelf::Media::other : shelf::media(item.content);
+
+        if (media == shelf::Media::video || media == shelf::Media::audio) {
+            kept.reading = true;
+            kept.looked.emplace(shelf::looked(item.content, readers_.meta)
+                                    .here()
+                                    .then([this](shelf::Look got) {
+                                        state_->look = std::move(got);
+                                        state_->reading = false;
+
+                                        told();
+                                    })
+                                    .recover([this](const std::exception&) {
+                                        state_->reading = false;
+
+                                        told();
+                                    }));
+        }
+
+        if (media == shelf::Media::audio && item.card.identity.kind == shelf::Kind::track) {
+            kept.singing = true;
+            kept.sung.emplace(sung(item.content.parent_path()).recover([this](const std::exception&) {
+                state_->singing = false;
+
+                told();
+            }));
+        }
+
+        return;
+    }
+
+    if (!what.entry) return;
+
+    const talcite::fs::Entry& one = *what.entry;
+
+    if (one.reach == talcite::fs::Kind::folder) {
+        kept.folder = one;
+
+        folder_of(one.where, true);
+        library_of(one.where);
+
+        return;
+    }
+
+    if (one.reach != talcite::fs::Kind::file) return;
+
+    const shelf::Media media = shelf::media(one.where);
+
+    if (media == shelf::Media::video || media == shelf::Media::audio) {
+        kept.reading = true;
+        kept.looked.emplace(shelf::looked(one.where, readers_.meta)
+                                .here()
+                                .then([this](shelf::Look got) {
+                                    state_->look = std::move(got);
+                                    state_->reading = false;
+
+                                    told();
+                                })
+                                .recover([this](const std::exception&) {
+                                    state_->reading = false;
+
+                                    told();
+                                }));
+
+        if (media == shelf::Media::audio) {
+            kept.singing = true;
+            kept.sung.emplace(sung(one.where.parent_path()).recover([this](const std::exception&) {
+                state_->singing = false;
+
+                told();
+            }));
+        }
+
+        return;
+    }
+
+    if (documented(one.where) && readers_.meta.bound()) {
+        kept.reading = true;
+        kept.looked.emplace(readers_.meta.described(one.where)
+                                .here()
+                                .then([this, where](talcite::meta::Description got) {
+                                    shelf::Look made;
+
+                                    made.name = where;
+                                    made.told = std::move(got);
+                                    state_->look = std::move(made);
+                                    state_->reading = false;
+
+                                    told();
+                                })
+                                .recover([this](const std::exception&) {
+                                    state_->reading = false;
+
+                                    told();
+                                }));
+
+        return;
+    }
+
+    kept.reading = true;
+    kept.looked.emplace(prose_of(one.where)
+                            .here()
+                            .then([this](std::optional<Prose> got) {
+                                state_->prose = std::move(got);
+                                state_->reading = false;
+
+                                told();
+                            })
+                            .recover([this](const std::exception&) {
+                                state_->reading = false;
+
+                                told();
+                            }));
+}
+
+// What a folder holds, read on the pool, and its size, weighed as a separate job, since a large
+// folder takes long; without `weigh` its size is known already.
+void InfoView::folder_of(const std::filesystem::path& where, bool weigh) {
+    InfoState& kept = *state_;
+
+    kept.listing = true;
+    kept.listed.emplace(talcite::fs::list(where)
+                            .here()
+                            .then([this](std::vector<talcite::fs::Entry> listed) {
+                                Contents made;
+
+                                for (const talcite::fs::Entry& each : listed) {
+                                    if (each.kind == talcite::fs::Kind::folder) ++made.folders;
+                                    else ++made.files;
+                                }
+
+                                state_->contents = made;
+                                state_->listing = false;
+
+                                told();
+                            })
+                            .recover([this](const std::exception&) {
+                                state_->listing = false;
+
+                                told();
+                            }));
+
+    if (!weigh) return;
+
+    kept.weighing = true;
+    kept.weighed.emplace(shelf::weighed(where)
+                             .here()
+                             .then([this](std::uintmax_t size) {
+                                 state_->weight = size;
+                                 state_->weighing = false;
+
+                                 told();
+                             })
+                             .recover([this](const std::exception&) {
+                                 state_->weighing = false;
+
+                                 told();
+                             }));
+}
+
+// Whether the folder is the root of a library; if it is, its census starts.
+void InfoView::library_of(const std::filesystem::path& where) {
+    state_->found.emplace(shelf::found(where, codecs::json())
+                              .here()
+                              .then([this, where](std::optional<shelf::Library> on) {
+                                  if (!on || on->root.lexically_normal() != where.lexically_normal()) return;
+
+                                  InfoState& kept = *state_;
+
+                                  kept.library = *on;
+                                  kept.census = Census{};
+
+                                  for (const shelf::Verdict one : kept.pointed.verdicts) ++kept.census->verdicts[one];
+
+                                  kept.censusing = true;
+                                  kept.counted.emplace(censused(*on).recover([this](const std::exception&) {
+                                      state_->censusing = false;
+
+                                      told();
+                                  }));
+
+                                  told();
+                              })
+                              .recover([](const std::exception&) {}));
+}
+
+// The census of a library, step by step on the loop, each step read on the pool: the items, the
+// history, the episodes of each series, then the picture of every video, one after another. A
+// step that fails adds nothing and the census goes on; cancelling it (another thing is shown)
+// stops it at the next step.
+talcite::Promise<void> InfoView::censused(shelf::Library library) {
+    const codecs::Readers readers = readers_;
+
+    const std::vector<shelf::Item> items =
+        co_await talcite::run(talcite::io(), [library, readers] { return shelf::scanned(library.root, library, readers); }).here();
+
+    std::vector<std::pair<std::filesystem::path, shelf::Kind>> videos;
+    std::vector<shelf::Item> series;
+
+    for (const shelf::Item& one : items) {
+        counted(*state_->census, one);
+
+        if (one.card.identity.kind == shelf::Kind::series) series.push_back(one);
+        else if (!one.content.empty() && shelf::media(one.content) == shelf::Media::video) videos.emplace_back(one.content, one.card.identity.kind);
+    }
+
+    state_->census->listed = true;
+    state_->census->pictures.total = videos.size();
+
+    told();
+
+    try {
+        const std::vector<shelf::Entry> history = co_await shelf::History{library.root, codecs::json()}.entries().here();
+
+        counted(*state_->census, history);
+        told();
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+
+    for (const shelf::Item& one : series) {
+        try {
+            const std::vector<shelf::Episode> episodes = co_await shelf::episodes(one, library, readers).here();
+
+            counted(*state_->census, episodes);
+
+            for (const shelf::Episode& each : episodes) videos.emplace_back(each.video, shelf::Kind::episode);
+
+            state_->census->pictures.total = videos.size();
+
+            told();
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception&) {
         }
     }
+
+    for (const auto& [video, kind] : videos) {
+        try {
+            const shelf::Look look = co_await shelf::looked(video, readers.meta).here();
+
+            counted(*state_->census, look, kind);
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception&) {
+            ++state_->census->pictures.looked;
+        }
+
+        told();
+    }
+
+    state_->censusing = false;
 
     told();
 }
 
-// Rebuilds the text from what is known now and hands it to the viewer, only when it changed.
-void InfoView::told() {
-    const Lang& said = Lang::instance();
+// The episodes of a series and then the picture of each of them, one after another.
+talcite::Promise<void> InfoView::seriesed(shelf::Item item) {
+    const codecs::Readers readers = readers_;
+    const std::optional<shelf::Library> library = co_await shelf::found(item.path, codecs::json()).here();
 
-    std::vector<Lines> sections;
+    if (!library) {
+        state_->seriesing = false;
 
-    std::filesystem::path where;
+        told();
 
-    if (pointed_.entry && !pointed_.upward) {
-        const talcite::fs::Entry& one = *pointed_.entry;
-
-        where = one.where;
-
-        Lines lines;
-
-        lines.emplace_back(said.get("info", "file"), talcite::fs::to_string(one.where.filename()));
-
-        if (one.kind == talcite::fs::Kind::file) lines.emplace_back(said.get("info", "size"), weighed(one.size));
-        else if (pointed_.item && pointed_.item->size) lines.emplace_back(said.get("info", "size"), weighed(*pointed_.item->size));
-
-        lines.emplace_back(said.get("info", "modified"), dated(one.modified));
-        lines.emplace_back(said.get("info", "accessed"), dated(one.accessed));
-        lines.emplace_back(said.get("info", "rights"), righted(one.rights));
-
-        std::string owner = owner_.empty() && one.owner ? std::to_string(*one.owner) : owner_;
-        const std::string group = group_.empty() && one.group ? std::to_string(*one.group) : group_;
-
-        if (!group.empty()) owner += (owner.empty() ? "" : " / ") + group;
-
-        lines.emplace_back(said.get("info", "owner"), owner);
-        lines.emplace_back(said.get("info", "links"), one.links > 1 ? std::to_string(one.links) : std::string{});
-
-        if (one.target) lines.emplace_back(said.get("info", "target"), talcite::fs::to_string(*one.target));
-
-        sections.push_back(std::move(lines));
-    } else if (pointed_.place) {
-        where = pointed_.place->where;
-
-        sections.push_back(Lines{{said.get("info", "file"), talcite::fs::to_string(where)}});
+        co_return;
     }
 
-    if (pointed_.item) {
-        Lines lines;
+    const std::vector<shelf::Episode> episodes = co_await shelf::episodes(item, *library, readers).here();
 
-        lines.emplace_back(said.get("info", "item"), pointed_.state);
-        lines.emplace_back(said.get("info", "made"), composition(*pointed_.item));
+    state_->episodes = episodes;
+    state_->pictures.total = episodes.size();
 
-        sections.push_back(std::move(lines));
-    }
+    told();
 
-    if (!where.empty()) {
-        Lines lines;
+    for (const shelf::Episode& one : episodes) {
+        try {
+            const shelf::Look look = co_await shelf::looked(one.video, readers.meta).here();
 
-        if (const auto share = talcite::fs::shared(where))
-            lines.emplace_back(said.get("info", "share"), talcite::fs::written(talcite::fs::Share{share->server, share->name, {}, {}}));
-
-        if (volume_) {
-            std::string named = talcite::fs::to_string(volume_->where);
-
-            if (!volume_->label.empty()) named += " (" + volume_->label + ")";
-
-            lines.emplace_back(said.get("info", "volume"), named);
-            lines.emplace_back(said.get("info", "format"), volume_->format);
-            lines.emplace_back(said.get("info", "free"), spaced(volume_->space));
+            counted(state_->pictures, look);
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception&) {
+            ++state_->pictures.looked;
         }
 
-        sections.push_back(std::move(lines));
+        told();
     }
 
-    std::string text = laid(sections);
+    state_->seriesing = false;
 
-    if (text == text_) return;
+    told();
+}
 
-    text_ = std::move(text);
+// The tracks of an album: the sound files of its folder in the order of their names, then the
+// title and running time of each from its tags, one after another.
+talcite::Promise<void> InfoView::sung(std::filesystem::path folder) {
+    const codecs::Meta meta = readers_.meta;
 
-    viewer_->hold(talcite::bytes(text_));
+    std::vector<talcite::fs::Entry> listed = co_await talcite::fs::list(folder).here();
+
+    std::sort(listed.begin(), listed.end(), [](const talcite::fs::Entry& one, const talcite::fs::Entry& two) { return one.where < two.where; });
+
+    for (const talcite::fs::Entry& each : listed)
+        if (each.kind == talcite::fs::Kind::file && shelf::media(each.where) == shelf::Media::audio)
+            state_->songs.push_back(Song{each.where, talcite::fs::to_string(each.where.stem()), std::nullopt, each.size});
+
+    told();
+
+    for (std::size_t at = 0; at < state_->songs.size() && meta.bound(); ++at) {
+        const std::filesystem::path where = state_->songs[at].where;
+
+        try {
+            const talcite::meta::Description told_of = co_await meta.described(where).here();
+            const shelf::Tagged tags = shelf::tags_of(told_of);
+
+            Song& one = state_->songs[at];
+
+            if (!tags.title.empty()) one.title = tags.title;
+
+            one.length = told_of.properties.duration ? told_of.properties.duration : tags.duration;
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception&) {
+        }
+
+        told();
+    }
+
+    state_->singing = false;
+
+    told();
+}
+
+// Rebuilds the sheet from what is known now and hands it to the viewer, only when it changed; while
+// something is counted, the beat keeps the turning glyph turning.
+void InfoView::told() {
+    InfoState& kept = *state_;
+    const talcite::ui::Skin& skin = this->skin();
+    const Pointed& what = kept.pointed;
+
+    Facts facts;
+
+    if (kept.live) {
+        if (what.upward) {
+            folder_facts(facts, kept.subject, kept.folder ? &*kept.folder : nullptr, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat);
+        } else if (what.item) {
+            if (kept.folder) folder_facts(facts, kept.subject, &*kept.folder, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat);
+            else if (what.entry) file_facts(facts, *what.entry, kept.owner, kept.group, skin);
+
+            const bool music = what.item->card.identity.kind == shelf::Kind::track;
+
+            if (!music) item_facts(facts, *what.item, what.judgment, skin);
+
+            if (kept.episodes) episode_facts(facts, *kept.episodes, kept.pictures, skin, kept.beat);
+        } else if (what.entry) {
+            if (kept.folder) folder_facts(facts, kept.subject, &*kept.folder, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat);
+            else file_facts(facts, *what.entry, kept.owner, kept.group, skin);
+        }
+
+        if (kept.look) {
+            if (shelf::picture_of(*kept.look) != nullptr) {
+                picture_facts(facts, *kept.look, skin);
+                sound_facts(facts, *kept.look, skin);
+                subtitle_facts(facts, *kept.look, skin);
+            } else if (kept.look->told && kept.look->told->document) {
+                document_facts(facts, *kept.look->told, skin);
+            } else if (kept.look->told && shelf::media(kept.look->name) == shelf::Media::audio) {
+                track_facts(facts, *kept.look, what.judgment, what.item.has_value(), skin);
+            }
+        }
+
+        album_facts(facts, kept.songs, kept.look ? kept.look->name : std::filesystem::path{}, !kept.singing, skin, kept.beat);
+
+        if (kept.prose) prose_facts(facts, *kept.prose, skin);
+
+        if (kept.library && kept.census) library_facts(facts, *kept.census, *kept.library, skin, kept.beat);
+
+        volume_facts(facts, kept.subject, kept.volume, skin);
+    }
+
+    Written made = written(facts);
+
+    if (counting() && !kept.beating) {
+        kept.beating.emplace(talcite::later(pacing).here().then([this] {
+            state_->beating.reset();
+            ++state_->beat;
+
+            told();
+        }));
+    }
+
+    if (same(made, kept.written)) return;
+
+    kept.written = std::move(made);
+
+    viewer_->hold(talcite::bytes(kept.written.text));
+    viewer_->marks().all(kept.written.marks);
+}
+
+// After a change of language: the sheet is written anew in it.
+void InfoView::reword() {
+    title(Lang::instance().get("info", "title"));
+
+    told();
 }
 
 // Entering the view focuses its viewer, so that the text can be scrolled.

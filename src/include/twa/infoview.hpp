@@ -1,21 +1,31 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
+#include "talcite/box.hpp"
 #include "talcite/frame.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/image.hpp"
+#include "talcite/picture.hpp"
 #include "talcite/promise.hpp"
+#include "talcite/seam.hpp"
 #include "talcite/viewer.hpp"
+#include "twa/codecs.hpp"
 #include "twa/panel.hpp"
+#include "twa/shelf.hpp"
 
 namespace twa::ui {
 
+struct InfoState;
+
 class InfoView : public talcite::ui::Frame {
 public:
-    InfoView();
+    InfoView(codecs::Readers readers, talcite::Seam<talcite::ImageProvider> images);
 
     ~InfoView() override;
 
@@ -26,24 +36,38 @@ public:
 
     void look(const Pointed& what);
 
+    void reword();
+
     void enter();
 
-    [[nodiscard]] const std::string& text() const { return text_; }
+    [[nodiscard]] const std::string& text() const;
 
     [[nodiscard]] const std::shared_ptr<talcite::ui::Viewer>& viewer() const { return viewer_; }
 
+    [[nodiscard]] bool counting() const;
+
+    [[nodiscard]] bool reading() const;
+
 private:
+    void began();
+
     void told();
 
+    void folder_of(const std::filesystem::path& where, bool weigh);
+
+    void library_of(const std::filesystem::path& where);
+
+    [[nodiscard]] talcite::Promise<void> censused(shelf::Library library);
+
+    [[nodiscard]] talcite::Promise<void> seriesed(shelf::Item item);
+
+    [[nodiscard]] talcite::Promise<void> sung(std::filesystem::path folder);
+
+    codecs::Readers readers_;
+    talcite::Seam<talcite::ImageProvider> images_;
     std::shared_ptr<talcite::ui::Viewer> viewer_;
-    Pointed pointed_;
-    std::optional<talcite::fs::Volume> volume_;
-    std::string owner_;
-    std::string group_;
-    std::string text_;
-    std::optional<talcite::Promise<void>> volumed_;
-    std::optional<talcite::Promise<void>> owned_;
-    std::optional<talcite::Promise<void>> grouped_;
+    std::shared_ptr<talcite::ui::Image> poster_;
+    std::unique_ptr<InfoState> state_;
 };
 
 }

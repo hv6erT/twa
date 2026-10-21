@@ -2251,7 +2251,6 @@
   },
   "info": {
     "title": "Informatie",
-    "file": "Bestand",
     "size": "Grootte",
     "modified": "Gewijzigd",
     "accessed": "Geopend",
@@ -2259,13 +2258,238 @@
     "owner": "Eigenaar",
     "links": "Koppelingen",
     "target": "Doel",
-    "item": "Item",
     "made": "Inhoud",
     "share": "Share",
     "volume": "Volume",
     "format": "Bestandssysteem",
     "free": "Vrije ruimte",
-    "space": "{} vrij van {} ({}%)"
+    "space": "{} vrij van {} ({}%)",
+    "name": "Naam",
+    "contents": "Bevat",
+    "counting": "tellen…",
+    "titled": "Titel",
+    "sure": "Zekerheid",
+    "from_ids": "op grond van de id’s in de beschrijving",
+    "ids": "Databanken",
+    "described": "Beschrijving",
+    "nfo": "NFO",
+    "poster": "poster",
+    "fanart": "achtergrond",
+    "verdict": {
+      "tidy": "in orde",
+      "certain": "goedgekeurd",
+      "proposed": "voorgesteld",
+      "doubtful": "wacht op jou",
+      "unknown": "niet herkend",
+      "clashing": "in conflict"
+    },
+    "frame": "Beeld",
+    "pixels": "{} px",
+    "aspect": {
+      "screen": "televisie",
+      "wide": "breedbeeld",
+      "cinema": "bioscoop"
+    },
+    "lasting": {
+      "hours": "{} u {} min",
+      "minutes": "{} min",
+      "seconds": "{} s"
+    },
+    "rate": {
+      "mega": "{} Mb/s",
+      "kilo": "{} kb/s"
+    },
+    "inside": "In het bestand",
+    "beside": "Ernaast",
+    "artist": "Artiest",
+    "of": "{} van {}",
+    "disc": "schijf {}",
+    "sampling": "Bemonstering",
+    "hires": "Hi-Res",
+    "plane": "breedte: samplefrequentie · hoogte: bitdiepte",
+    "protection": "Beveiliging",
+    "encrypted": "versleuteld",
+    "subject": "Onderwerp",
+    "author": "Auteur",
+    "keywords": "Trefwoorden",
+    "creator": "Gemaakt met",
+    "producer": "Geproduceerd door",
+    "created": "Gemaakt",
+    "changed": "Gewijzigd",
+    "sheet": "Pagina",
+    "orientation": {
+      "portrait": "staand",
+      "landscape": "liggend",
+      "square": "vierkant"
+    },
+    "alike": "allemaal gelijk",
+    "texted": "{} van {} pagina’s met tekst",
+    "scan": "een scan",
+    "text": "Tekst",
+    "fonts": "Lettertypen",
+    "none": "geen",
+    "embedded_all": "{} · alle ingesloten",
+    "embedded_some": "{} · {} ingesloten",
+    "embedded_none": "{} · geen ingesloten",
+    "form": "Formulier",
+    "yes": "ja",
+    "no": "nee",
+    "coding": {
+      "ascii": "ASCII",
+      "utf8": "UTF-8",
+      "utf16le": "UTF-16 LE",
+      "utf16be": "UTF-16 BE",
+      "eight": "8-bits"
+    },
+    "coding_label": "Codering",
+    "marked": "met BOM",
+    "unmarked": "zonder BOM",
+    "cut": "eerste {}",
+    "endings": "Regeleinden",
+    "mixed": "gemengd",
+    "since": "(vanaf regel {})",
+    "end": "Einde van bestand",
+    "terminated": "met regeleinde",
+    "unterminated": "zonder regeleinde",
+    "lines": "Regels",
+    "empty": "{} leeg",
+    "words": "Woorden",
+    "characters": "Tekens",
+    "bytes": "{} bytes",
+    "foreign": "Buiten ASCII",
+    "longest": "Langste",
+    "line_at": "regel {}",
+    "tabs": "Tabs",
+    "mostly": "meestal {}",
+    "taken": "{}% bezet",
+    "unseasoned": "{} zonder seizoen",
+    "aspects": "Beeldverhoudingen",
+    "items": "Items",
+    "state": "Staat",
+    "identified": "{} van {} met id",
+    "history": "Geschiedenis",
+    "last": "laatste {} ({})",
+    "cause": {
+      "tidy": "opruimen",
+      "undo": "ongedaan",
+      "redo": "opnieuw",
+      "drop": "inworp",
+      "outside": "wijzigingen buiten twa",
+      "sync": "postbus"
+    },
+    "hours": "{} u",
+    "total": "Totaal",
+    "years": "Jaren",
+    "decade": "meestal uit {}–{}",
+    "average": "Gemiddeld",
+    "each": {
+      "movie": "film {}",
+      "series": "serie {}",
+      "season": "seizoen {}",
+      "episode": "aflevering {}",
+      "album": "album {}",
+      "track": "nummer {}",
+      "book": "boek {}",
+      "cycle": "reeks {}"
+    },
+    "section": {
+      "file": "Bestand",
+      "folder": "Map",
+      "item": "Bibliotheekitem",
+      "picture": "Beeld",
+      "sound": "Geluid",
+      "subtitles": "Ondertitels",
+      "volume": "Volume",
+      "episodes": "Afleveringen",
+      "library": "Bibliotheek",
+      "times": "Tijd en jaren",
+      "room": "Ruimte",
+      "track": "Nummer",
+      "album": "Album",
+      "document": "Document",
+      "pages": "Pagina’s",
+      "content": "Inhoud",
+      "text": "Tekst",
+      "lengths": "Regellengtes"
+    },
+    "tracks": {
+      "one": "{} nummer",
+      "other": "{} nummers"
+    },
+    "sizes": {
+      "one": "{} formaat",
+      "other": "{} formaten"
+    },
+    "pages_count": {
+      "one": "{} pagina",
+      "other": "{} pagina’s"
+    },
+    "bookmarks": {
+      "one": "{} bladwijzer",
+      "other": "{} bladwijzers"
+    },
+    "links_count": {
+      "one": "{} koppeling",
+      "other": "{} koppelingen"
+    },
+    "chars": {
+      "one": "{} teken",
+      "other": "{} tekens"
+    },
+    "seasons": {
+      "one": "{} seizoen",
+      "other": "{} seizoenen"
+    },
+    "episodes": {
+      "one": "{} aflevering",
+      "other": "{} afleveringen"
+    },
+    "files": {
+      "one": "{} bestand",
+      "other": "{} bestanden"
+    },
+    "entries": {
+      "one": "{} item",
+      "other": "{} items"
+    },
+    "days": {
+      "one": "{} dag achter elkaar",
+      "other": "{} dagen achter elkaar"
+    },
+    "kinds": {
+      "movie": {
+        "one": "{} film",
+        "other": "{} films"
+      },
+      "series": {
+        "one": "{} serie",
+        "other": "{} series"
+      },
+      "season": {
+        "one": "{} seizoen",
+        "other": "{} seizoenen"
+      },
+      "episode": {
+        "one": "{} aflevering",
+        "other": "{} afleveringen"
+      },
+      "album": {
+        "one": "{} album",
+        "other": "{} albums"
+      },
+      "track": {
+        "one": "{} nummer",
+        "other": "{} nummers"
+      },
+      "book": {
+        "one": "{} boek",
+        "other": "{} boeken"
+      },
+      "cycle": {
+        "one": "{} reeks",
+        "other": "{} reeksen"
+      }
+    }
   },
   "quick": {
     "reading": "Lezen…",

@@ -1588,6 +1588,228 @@
         "background": "black"
       }
     },
+    "twa.info.rule": {
+      "rgb": {
+        "foreground": "#3a3f63"
+      },
+      "256": {
+        "foreground": "color238"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
+    "twa.info.head": {
+      "rgb": {
+        "foreground": "#f0b45e",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color215",
+        "bold": true
+      },
+      "16": {
+        "foreground": "yellow",
+        "bold": true
+      }
+    },
+    "twa.info.badge": {
+      "rgb": {
+        "foreground": "#f0b45e",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color215",
+        "bold": true
+      },
+      "16": {
+        "foreground": "yellow",
+        "bold": true
+      }
+    },
+    "twa.info.label": {
+      "rgb": {
+        "foreground": "#8f94b4"
+      },
+      "256": {
+        "foreground": "color103"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
+    "twa.info.aside": {
+      "rgb": {
+        "foreground": "#8f94b4"
+      },
+      "256": {
+        "foreground": "color103"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
+    "twa.info.strong": {
+      "rgb": {
+        "foreground": "#eceef6",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color255",
+        "bold": true
+      },
+      "16": {
+        "foreground": "white",
+        "bold": true
+      }
+    },
+    "twa.info.outline": {
+      "rgb": {
+        "foreground": "#3e4468"
+      },
+      "256": {
+        "foreground": "color238"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
+    "twa.info.frame": {
+      "rgb": {
+        "foreground": "#7fb4e6"
+      },
+      "256": {
+        "foreground": "color110"
+      },
+      "16": {
+        "foreground": "cyan"
+      }
+    },
+    "twa.info.inside": {
+      "rgb": {
+        "background": "#262b46"
+      },
+      "256": {
+        "background": "color235"
+      },
+      "16": {
+        "background": "black"
+      }
+    },
+    "twa.info.size": {
+      "rgb": {
+        "foreground": "#eceef6",
+        "background": "#262b46",
+        "bold": true
+      },
+      "256": {
+        "foreground": "color255",
+        "background": "color235",
+        "bold": true
+      },
+      "16": {
+        "foreground": "white",
+        "background": "black",
+        "bold": true
+      }
+    },
+    "twa.info.sample": {
+      "rgb": {
+        "foreground": "#eceef6",
+        "background": "#2f3d63"
+      },
+      "256": {
+        "foreground": "color255",
+        "background": "color237"
+      },
+      "16": {
+        "foreground": "white",
+        "background": "blue"
+      }
+    },
+    "twa.info.cd": {
+      "rgb": {
+        "foreground": "#eceef6",
+        "background": "#4a5f8f"
+      },
+      "256": {
+        "foreground": "color255",
+        "background": "color61"
+      },
+      "16": {
+        "foreground": "black",
+        "background": "cyan"
+      }
+    },
+    "twa.info.bar": {
+      "rgb": {
+        "foreground": "#7fb4e6"
+      },
+      "256": {
+        "foreground": "color110"
+      },
+      "16": {
+        "foreground": "cyan"
+      }
+    },
+    "twa.info.dot": {
+      "rgb": {
+        "foreground": "#8fd18f"
+      },
+      "256": {
+        "foreground": "color114"
+      },
+      "16": {
+        "foreground": "green"
+      }
+    },
+    "twa.info.pill": {
+      "rgb": {
+        "foreground": "#aab4e2",
+        "background": "#2c3152"
+      },
+      "256": {
+        "foreground": "color146",
+        "background": "color236"
+      },
+      "16": {
+        "foreground": "lightgray",
+        "background": "blue"
+      }
+    },
+    "twa.info.warn": {
+      "rgb": {
+        "foreground": "#e5c07b"
+      },
+      "256": {
+        "foreground": "color180"
+      },
+      "16": {
+        "foreground": "yellow"
+      }
+    },
+    "twa.info.yes": {
+      "rgb": {
+        "foreground": "#8fd18f"
+      },
+      "256": {
+        "foreground": "color114"
+      },
+      "16": {
+        "foreground": "green"
+      }
+    },
+    "twa.info.no": {
+      "rgb": {
+        "foreground": "#3e4468"
+      },
+      "256": {
+        "foreground": "color238"
+      },
+      "16": {
+        "foreground": "gray"
+      }
+    },
     "twa.link": {
       "under": true
     },

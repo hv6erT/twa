@@ -2218,7 +2218,6 @@
   },
   "info": {
     "title": "정보",
-    "file": "파일",
     "size": "크기",
     "modified": "수정한 날짜",
     "accessed": "액세스한 날짜",
@@ -2226,13 +2225,219 @@
     "owner": "소유자",
     "links": "링크 수",
     "target": "대상",
-    "item": "항목",
     "made": "구성",
     "share": "공유",
     "volume": "볼륨",
     "format": "파일 시스템",
     "free": "사용 가능한 공간",
-    "space": "{} 사용 가능 / {} ({}%)"
+    "space": "{} 사용 가능 / {} ({}%)",
+    "name": "이름",
+    "contents": "내용",
+    "counting": "세는 중…",
+    "titled": "제목",
+    "sure": "확신도",
+    "from_ids": "설명의 ID 기준",
+    "ids": "데이터베이스",
+    "described": "설명",
+    "nfo": "NFO",
+    "poster": "포스터",
+    "fanart": "배경",
+    "verdict": {
+      "tidy": "정리됨",
+      "certain": "승인됨",
+      "proposed": "제안됨",
+      "doubtful": "결정 대기",
+      "unknown": "인식 안 됨",
+      "clashing": "충돌"
+    },
+    "frame": "프레임",
+    "pixels": "{} px",
+    "aspect": {
+      "screen": "TV",
+      "wide": "와이드",
+      "cinema": "시네마"
+    },
+    "lasting": {
+      "hours": "{}시간 {}분",
+      "minutes": "{}분",
+      "seconds": "{}초"
+    },
+    "rate": {
+      "mega": "{} Mb/s",
+      "kilo": "{} kb/s"
+    },
+    "inside": "파일 안",
+    "beside": "옆 파일",
+    "artist": "아티스트",
+    "of": "{} / {}",
+    "disc": "디스크 {}",
+    "sampling": "샘플링",
+    "hires": "하이레스",
+    "plane": "너비: 샘플링 주파수 · 높이: 비트 심도",
+    "protection": "보호",
+    "encrypted": "암호화됨",
+    "subject": "주제",
+    "author": "작성자",
+    "keywords": "키워드",
+    "creator": "작성 도구",
+    "producer": "PDF 변환",
+    "created": "만든 날짜",
+    "changed": "수정한 날짜",
+    "sheet": "페이지",
+    "orientation": {
+      "portrait": "세로",
+      "landscape": "가로",
+      "square": "정사각형"
+    },
+    "alike": "모두 같음",
+    "texted": "{} / {} 페이지에 텍스트",
+    "scan": "스캔",
+    "text": "텍스트",
+    "fonts": "글꼴",
+    "none": "없음",
+    "embedded_all": "{} · 모두 포함됨",
+    "embedded_some": "{} · 포함됨 {}",
+    "embedded_none": "{} · 포함 안 됨",
+    "form": "양식",
+    "yes": "있음",
+    "no": "없음",
+    "coding": {
+      "ascii": "ASCII",
+      "utf8": "UTF-8",
+      "utf16le": "UTF-16 LE",
+      "utf16be": "UTF-16 BE",
+      "eight": "8비트"
+    },
+    "coding_label": "인코딩",
+    "marked": "BOM 있음",
+    "unmarked": "BOM 없음",
+    "cut": "처음 {}",
+    "endings": "줄 끝",
+    "mixed": "혼합",
+    "since": "({}번째 줄부터)",
+    "end": "파일 끝",
+    "terminated": "줄 끝 있음",
+    "unterminated": "줄 끝 없음",
+    "lines": "줄",
+    "empty": "빈 줄 {}",
+    "words": "단어",
+    "characters": "문자",
+    "bytes": "{}바이트",
+    "foreign": "ASCII 외",
+    "longest": "가장 긴 줄",
+    "line_at": "{}번째 줄",
+    "tabs": "탭",
+    "mostly": "주로 {}",
+    "taken": "사용 {}%",
+    "unseasoned": "시즌 없음 {}",
+    "aspects": "화면비",
+    "items": "항목",
+    "state": "상태",
+    "identified": "{} / {} ID 있음",
+    "history": "기록",
+    "last": "마지막 {} ({})",
+    "cause": {
+      "tidy": "정리",
+      "undo": "실행 취소",
+      "redo": "다시 실행",
+      "drop": "넣기",
+      "outside": "twa 밖의 변경",
+      "sync": "우편함"
+    },
+    "hours": "{}시간",
+    "total": "합계",
+    "years": "연도",
+    "decade": "가장 많은 시기 {}–{}",
+    "average": "평균",
+    "each": {
+      "movie": "영화 {}",
+      "series": "시리즈 {}",
+      "season": "시즌 {}",
+      "episode": "에피소드 {}",
+      "album": "앨범 {}",
+      "track": "트랙 {}",
+      "book": "책 {}",
+      "cycle": "시리즈 {}"
+    },
+    "section": {
+      "file": "파일",
+      "folder": "폴더",
+      "item": "라이브러리 항목",
+      "picture": "영상",
+      "sound": "소리",
+      "subtitles": "자막",
+      "volume": "볼륨",
+      "episodes": "에피소드",
+      "library": "라이브러리",
+      "times": "시간과 연도",
+      "room": "공간",
+      "track": "트랙",
+      "album": "앨범",
+      "document": "문서",
+      "pages": "페이지",
+      "content": "내용",
+      "text": "텍스트",
+      "lengths": "줄 길이"
+    },
+    "tracks": {
+      "other": "{}곡"
+    },
+    "sizes": {
+      "other": "크기 {}종"
+    },
+    "pages_count": {
+      "other": "{}페이지"
+    },
+    "bookmarks": {
+      "other": "책갈피 {}개"
+    },
+    "links_count": {
+      "other": "링크 {}개"
+    },
+    "chars": {
+      "other": "{}자"
+    },
+    "seasons": {
+      "other": "{}개 시즌"
+    },
+    "episodes": {
+      "other": "{}개 에피소드"
+    },
+    "files": {
+      "other": "파일 {}개"
+    },
+    "entries": {
+      "other": "{}개 항목"
+    },
+    "days": {
+      "other": "쉬지 않고 {}일"
+    },
+    "kinds": {
+      "movie": {
+        "other": "영화 {}편"
+      },
+      "series": {
+        "other": "시리즈 {}편"
+      },
+      "season": {
+        "other": "{}개 시즌"
+      },
+      "episode": {
+        "other": "{}개 에피소드"
+      },
+      "album": {
+        "other": "앨범 {}장"
+      },
+      "track": {
+        "other": "{}곡"
+      },
+      "book": {
+        "other": "책 {}권"
+      },
+      "cycle": {
+        "other": "시리즈 {}개"
+      }
+    }
   },
   "quick": {
     "reading": "읽는 중…",

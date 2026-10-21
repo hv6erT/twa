@@ -2251,7 +2251,6 @@
   },
   "info": {
     "title": "Info",
-    "file": "File",
     "size": "Size",
     "modified": "Modified",
     "accessed": "Accessed",
@@ -2259,13 +2258,238 @@
     "owner": "Owner",
     "links": "Links",
     "target": "Target",
-    "item": "Item",
-    "made": "Contents",
+    "made": "Made of",
     "share": "Share",
     "volume": "Volume",
     "format": "File system",
     "free": "Free space",
-    "space": "{} free of {} ({}%)"
+    "space": "{} free of {} ({}%)",
+    "name": "Name",
+    "contents": "Holds",
+    "counting": "counting…",
+    "titled": "Title",
+    "sure": "Confidence",
+    "from_ids": "from the ids in its description",
+    "ids": "Databases",
+    "described": "Description",
+    "nfo": "NFO",
+    "poster": "poster",
+    "fanart": "backdrop",
+    "verdict": {
+      "tidy": "in order",
+      "certain": "approved",
+      "proposed": "proposed",
+      "doubtful": "waits for you",
+      "unknown": "unrecognized",
+      "clashing": "in conflict"
+    },
+    "frame": "Frame",
+    "pixels": "{} px",
+    "aspect": {
+      "screen": "television",
+      "wide": "widescreen",
+      "cinema": "cinema"
+    },
+    "lasting": {
+      "hours": "{} h {} min",
+      "minutes": "{} min",
+      "seconds": "{} s"
+    },
+    "rate": {
+      "mega": "{} Mb/s",
+      "kilo": "{} kb/s"
+    },
+    "inside": "In the file",
+    "beside": "Beside",
+    "artist": "Artist",
+    "of": "{} of {}",
+    "disc": "disc {}",
+    "sampling": "Sampling",
+    "hires": "Hi-Res",
+    "plane": "width: sample rate · height: bit depth",
+    "protection": "Protection",
+    "encrypted": "encrypted",
+    "subject": "Subject",
+    "author": "Author",
+    "keywords": "Keywords",
+    "creator": "Creator",
+    "producer": "Producer",
+    "created": "Created",
+    "changed": "Changed",
+    "sheet": "Page",
+    "orientation": {
+      "portrait": "portrait",
+      "landscape": "landscape",
+      "square": "square"
+    },
+    "alike": "all the same",
+    "texted": "{} of {} pages have text",
+    "scan": "a scan",
+    "text": "Text",
+    "fonts": "Fonts",
+    "none": "none",
+    "embedded_all": "{} · all embedded",
+    "embedded_some": "{} · {} embedded",
+    "embedded_none": "{} · none embedded",
+    "form": "Form",
+    "yes": "yes",
+    "no": "no",
+    "coding": {
+      "ascii": "ASCII",
+      "utf8": "UTF-8",
+      "utf16le": "UTF-16 LE",
+      "utf16be": "UTF-16 BE",
+      "eight": "8-bit"
+    },
+    "coding_label": "Coding",
+    "marked": "with BOM",
+    "unmarked": "without BOM",
+    "cut": "first {}",
+    "endings": "Line ends",
+    "mixed": "mixed",
+    "since": "(from line {})",
+    "end": "End of file",
+    "terminated": "with a line end",
+    "unterminated": "without a line end",
+    "lines": "Lines",
+    "empty": "{} empty",
+    "words": "Words",
+    "characters": "Characters",
+    "bytes": "{} bytes",
+    "foreign": "Outside ASCII",
+    "longest": "Longest",
+    "line_at": "line {}",
+    "tabs": "Tabs",
+    "mostly": "mostly {}",
+    "taken": "{}% taken",
+    "unseasoned": "{} without a season",
+    "aspects": "Proportions",
+    "items": "Items",
+    "state": "State",
+    "identified": "{} of {} have an id",
+    "history": "History",
+    "last": "last {} ({})",
+    "cause": {
+      "tidy": "tidying",
+      "undo": "undo",
+      "redo": "redo",
+      "drop": "drop",
+      "outside": "changes outside twa",
+      "sync": "mailbox"
+    },
+    "hours": "{} h",
+    "total": "Total",
+    "years": "Years",
+    "decade": "mostly from {}–{}",
+    "average": "Average",
+    "each": {
+      "movie": "film {}",
+      "series": "series {}",
+      "season": "season {}",
+      "episode": "episode {}",
+      "album": "album {}",
+      "track": "track {}",
+      "book": "book {}",
+      "cycle": "cycle {}"
+    },
+    "section": {
+      "file": "File",
+      "folder": "Folder",
+      "item": "Library item",
+      "picture": "Picture",
+      "sound": "Sound",
+      "subtitles": "Subtitles",
+      "volume": "Volume",
+      "episodes": "Episodes",
+      "library": "Library",
+      "times": "Time and years",
+      "room": "Space",
+      "track": "Track",
+      "album": "Album",
+      "document": "Document",
+      "pages": "Pages",
+      "content": "Contents",
+      "text": "Text",
+      "lengths": "Line lengths"
+    },
+    "tracks": {
+      "one": "{} track",
+      "other": "{} tracks"
+    },
+    "sizes": {
+      "one": "{} size",
+      "other": "{} sizes"
+    },
+    "pages_count": {
+      "one": "{} page",
+      "other": "{} pages"
+    },
+    "bookmarks": {
+      "one": "{} bookmark",
+      "other": "{} bookmarks"
+    },
+    "links_count": {
+      "one": "{} link",
+      "other": "{} links"
+    },
+    "chars": {
+      "one": "{} character",
+      "other": "{} characters"
+    },
+    "seasons": {
+      "one": "{} season",
+      "other": "{} seasons"
+    },
+    "episodes": {
+      "one": "{} episode",
+      "other": "{} episodes"
+    },
+    "files": {
+      "one": "{} file",
+      "other": "{} files"
+    },
+    "entries": {
+      "one": "{} entry",
+      "other": "{} entries"
+    },
+    "days": {
+      "one": "{} day without a break",
+      "other": "{} days without a break"
+    },
+    "kinds": {
+      "movie": {
+        "one": "{} film",
+        "other": "{} films"
+      },
+      "series": {
+        "one": "{} series",
+        "other": "{} series"
+      },
+      "season": {
+        "one": "{} season",
+        "other": "{} seasons"
+      },
+      "episode": {
+        "one": "{} episode",
+        "other": "{} episodes"
+      },
+      "album": {
+        "one": "{} album",
+        "other": "{} albums"
+      },
+      "track": {
+        "one": "{} track",
+        "other": "{} tracks"
+      },
+      "book": {
+        "one": "{} book",
+        "other": "{} books"
+      },
+      "cycle": {
+        "one": "{} cycle",
+        "other": "{} cycles"
+      }
+    }
   },
   "quick": {
     "reading": "Reading…",

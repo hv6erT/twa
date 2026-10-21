@@ -2284,7 +2284,6 @@
   },
   "info": {
     "title": "Informace",
-    "file": "Soubor",
     "size": "Velikost",
     "modified": "Změněno",
     "accessed": "Otevřeno",
@@ -2292,13 +2291,257 @@
     "owner": "Vlastník",
     "links": "Odkazy",
     "target": "Cíl",
-    "item": "Položka",
     "made": "Složení",
     "share": "Sdílená složka",
     "volume": "Svazek",
     "format": "Systém souborů",
     "free": "Volné místo",
-    "space": "{} volných z {} ({} %)"
+    "space": "{} volných z {} ({} %)",
+    "name": "Název",
+    "contents": "Obsah",
+    "counting": "počítá se…",
+    "titled": "Název",
+    "sure": "Jistota",
+    "from_ids": "z identifikátorů v popisu",
+    "ids": "Databáze",
+    "described": "Popis",
+    "nfo": "NFO",
+    "poster": "plakát",
+    "fanart": "pozadí",
+    "verdict": {
+      "tidy": "v pořádku",
+      "certain": "schváleno",
+      "proposed": "návrh",
+      "doubtful": "čeká na rozhodnutí",
+      "unknown": "nerozpoznáno",
+      "clashing": "kolize"
+    },
+    "frame": "Snímek",
+    "pixels": "{} px",
+    "aspect": {
+      "screen": "televizní",
+      "wide": "širokoúhlé",
+      "cinema": "kinové"
+    },
+    "lasting": {
+      "hours": "{} h {} min",
+      "minutes": "{} min",
+      "seconds": "{} s"
+    },
+    "rate": {
+      "mega": "{} Mb/s",
+      "kilo": "{} kb/s"
+    },
+    "inside": "V souboru",
+    "beside": "Vedle",
+    "artist": "Interpret",
+    "of": "{} z {}",
+    "disc": "disk {}",
+    "sampling": "Vzorkování",
+    "hires": "Hi-Res",
+    "plane": "šířka: vzorkovací kmitočet · výška: bitová hloubka",
+    "protection": "Ochrana",
+    "encrypted": "zašifrovaný",
+    "subject": "Předmět",
+    "author": "Autor",
+    "keywords": "Klíčová slova",
+    "creator": "Vytvořeno v",
+    "producer": "Vyrobeno",
+    "created": "Vytvořeno",
+    "changed": "Změněno",
+    "sheet": "Stránka",
+    "orientation": {
+      "portrait": "na výšku",
+      "landscape": "na šířku",
+      "square": "čtvercová"
+    },
+    "alike": "všechny stejné",
+    "texted": "{} z {} stránek má text",
+    "scan": "sken",
+    "text": "Text",
+    "fonts": "Písma",
+    "none": "žádné",
+    "embedded_all": "{} · všechna vložena",
+    "embedded_some": "{} · vloženo {}",
+    "embedded_none": "{} · žádné vložené",
+    "form": "Formulář",
+    "yes": "ano",
+    "no": "ne",
+    "coding": {
+      "ascii": "ASCII",
+      "utf8": "UTF-8",
+      "utf16le": "UTF-16 LE",
+      "utf16be": "UTF-16 BE",
+      "eight": "8bitové"
+    },
+    "coding_label": "Kódování",
+    "marked": "s BOM",
+    "unmarked": "bez BOM",
+    "cut": "prvních {}",
+    "endings": "Konce řádků",
+    "mixed": "smíšené",
+    "since": "(od řádku {})",
+    "end": "Konec souboru",
+    "terminated": "s koncem řádku",
+    "unterminated": "bez konce řádku",
+    "lines": "Řádky",
+    "empty": "prázdných {}",
+    "words": "Slova",
+    "characters": "Znaky",
+    "bytes": "bajtů {}",
+    "foreign": "Mimo ASCII",
+    "longest": "Nejdelší",
+    "line_at": "řádek {}",
+    "tabs": "Tabulátory",
+    "mostly": "nejčastěji {}",
+    "taken": "obsazeno {} %",
+    "unseasoned": "{} bez řady",
+    "aspects": "Poměry stran",
+    "items": "Položky",
+    "state": "Stav",
+    "identified": "{} z {} má identifikátor",
+    "history": "Historie",
+    "last": "poslední {} ({})",
+    "cause": {
+      "tidy": "úklid",
+      "undo": "zpět",
+      "redo": "znovu",
+      "drop": "vhození",
+      "outside": "změny mimo twa",
+      "sync": "schránka"
+    },
+    "hours": "{} h",
+    "total": "Celkem",
+    "years": "Roky",
+    "decade": "nejvíc z let {}–{}",
+    "average": "Průměrně",
+    "each": {
+      "movie": "film {}",
+      "series": "seriál {}",
+      "season": "řada {}",
+      "episode": "díl {}",
+      "album": "album {}",
+      "track": "skladba {}",
+      "book": "kniha {}",
+      "cycle": "cyklus {}"
+    },
+    "section": {
+      "file": "Soubor",
+      "folder": "Složka",
+      "item": "Položka knihovny",
+      "picture": "Obraz",
+      "sound": "Zvuk",
+      "subtitles": "Titulky",
+      "volume": "Svazek",
+      "episodes": "Díly",
+      "library": "Knihovna",
+      "times": "Čas a roky",
+      "room": "Místo",
+      "track": "Skladba",
+      "album": "Album",
+      "document": "Dokument",
+      "pages": "Stránky",
+      "content": "Obsah",
+      "text": "Text",
+      "lengths": "Délky řádků"
+    },
+    "tracks": {
+      "one": "{} skladba",
+      "few": "{} skladby",
+      "other": "{} skladeb"
+    },
+    "sizes": {
+      "one": "{} velikost",
+      "few": "{} velikosti",
+      "other": "{} velikostí"
+    },
+    "pages_count": {
+      "one": "{} stránka",
+      "few": "{} stránky",
+      "other": "{} stránek"
+    },
+    "bookmarks": {
+      "one": "{} záložka",
+      "few": "{} záložky",
+      "other": "{} záložek"
+    },
+    "links_count": {
+      "one": "{} odkaz",
+      "few": "{} odkazy",
+      "other": "{} odkazů"
+    },
+    "chars": {
+      "one": "{} znak",
+      "few": "{} znaky",
+      "other": "{} znaků"
+    },
+    "seasons": {
+      "one": "{} řada",
+      "few": "{} řady",
+      "other": "{} řad"
+    },
+    "episodes": {
+      "one": "{} díl",
+      "few": "{} díly",
+      "other": "{} dílů"
+    },
+    "files": {
+      "one": "{} soubor",
+      "few": "{} soubory",
+      "other": "{} souborů"
+    },
+    "entries": {
+      "one": "{} záznam",
+      "few": "{} záznamy",
+      "other": "{} záznamů"
+    },
+    "days": {
+      "one": "{} den v kuse",
+      "few": "{} dny v kuse",
+      "other": "{} dní v kuse"
+    },
+    "kinds": {
+      "movie": {
+        "one": "{} film",
+        "few": "{} filmy",
+        "other": "{} filmů"
+      },
+      "series": {
+        "one": "{} seriál",
+        "few": "{} seriály",
+        "other": "{} seriálů"
+      },
+      "season": {
+        "one": "{} řada",
+        "few": "{} řady",
+        "other": "{} řad"
+      },
+      "episode": {
+        "one": "{} díl",
+        "few": "{} díly",
+        "other": "{} dílů"
+      },
+      "album": {
+        "one": "{} album",
+        "few": "{} alba",
+        "other": "{} alb"
+      },
+      "track": {
+        "one": "{} skladba",
+        "few": "{} skladby",
+        "other": "{} skladeb"
+      },
+      "book": {
+        "one": "{} kniha",
+        "few": "{} knihy",
+        "other": "{} knih"
+      },
+      "cycle": {
+        "one": "{} cyklus",
+        "few": "{} cykly",
+        "other": "{} cyklů"
+      }
+    }
   },
   "quick": {
     "reading": "Načítání…",

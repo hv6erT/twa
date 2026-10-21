@@ -143,7 +143,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     sides_[0] = std::make_shared<talcite::ui::Box>([](Size room) { return Size{room.wide / 2, room.high}; });
     sides_[1] = std::make_shared<talcite::ui::Box>();
     quick_ = std::make_shared<QuickView>(images_, readers_);
-    info_ = std::make_shared<InfoView>();
+    info_ = std::make_shared<InfoView>(readers_, images_);
 
     sides_[0]->children().add(left_);
     sides_[1]->children().add(right_);
@@ -1700,6 +1700,7 @@ void Panels::open_options(std::string section) {
                                    for (const std::shared_ptr<Panel>& one : {left_, right_}) one->reword();
 
                                    quick_->reword();
+                                   info_->reword();
                                })
                                .recover(noted));
 

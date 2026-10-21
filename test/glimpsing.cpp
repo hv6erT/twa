@@ -482,7 +482,7 @@ TRIAL("Quick view: an item without a poster shows the card alone") {
 // --- Info -----------------------------------------------------------------------------------------
 
 // Info about a file: the name, the size exactly and in the short notation, the modification time;
-// the volume comes later from the pool.
+// the volume and how the text is written come later from the pool.
 TRIAL("Info: the file and its volume") {
     talcite::Loop loop;
 
@@ -507,7 +507,14 @@ TRIAL("Info: the file and its volume") {
     ought(text.find("Modified") != std::string::npos);
 
     ought(awaited(loop, [&one] { return one.info()->text().find("File system") != std::string::npos; }));
-    ought(seen(loop, one, "Free space"));
+    ought(one.info()->text().find("Free space") != std::string::npos);
+    ought(seen(loop, one, "Info"));
+
+    // The file is text, so Info says how it is written: UTF-8, one line ending with LF, two words,
+    // two characters outside ASCII.
+    ought(awaited(loop, [&one] { return one.info()->text().find("UTF-8") != std::string::npos; }));
+    ought(one.info()->text().find("LF (Unix)") != std::string::npos);
+    ought(one.info()->text().find("ć ś") != std::string::npos);
 
     // The volume is the root the file lies on, not the file itself.
     {
@@ -529,12 +536,12 @@ TRIAL("Info: the file and its volume") {
     ought(one.info()->text().find("a.txt") == std::string::npos);
 }
 
-// A shelf item in Info: the panel's status line and the contents.
-TRIAL("Info: a shelf item shows its state and contents") {
+// A shelf item in Info: the folder, then the item with its title and what it is made of.
+TRIAL("Info: a shelf item shows its folder, its title and its contents") {
     talcite::Loop loop;
     talcite::ui::Root top;
 
-    const auto view = std::make_shared<twa::ui::InfoView>();
+    const auto view = std::make_shared<twa::ui::InfoView>(twa::codecs::Readers{}, talcite::Seam<talcite::ImageProvider>{});
 
     top.children().add(view);
 
@@ -560,7 +567,9 @@ TRIAL("Info: a shelf item shows its state and contents") {
 
     view->look(what);
 
-    ought(view->text().find("Film 1995") != std::string::npos);
+    ought(view->text().find("Folder") != std::string::npos);
+    ought(view->text().find("Library item") != std::string::npos);
+    ought(view->text().find("Heat") != std::string::npos);
     ought(view->text().find("Director's Cut") != std::string::npos);
     ought(view->text().find("Extras: 1") != std::string::npos);
 

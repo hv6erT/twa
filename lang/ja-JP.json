@@ -2218,7 +2218,6 @@
   },
   "info": {
     "title": "情報",
-    "file": "ファイル",
     "size": "サイズ",
     "modified": "更新日時",
     "accessed": "アクセス日時",
@@ -2226,13 +2225,219 @@
     "owner": "所有者",
     "links": "リンク数",
     "target": "リンク先",
-    "item": "項目",
     "made": "構成",
     "share": "共有",
     "volume": "ボリューム",
     "format": "ファイルシステム",
     "free": "空き容量",
-    "space": "{} 空き / {}（{}%）"
+    "space": "{} 空き / {}（{}%）",
+    "name": "名前",
+    "contents": "内容",
+    "counting": "集計中…",
+    "titled": "タイトル",
+    "sure": "確度",
+    "from_ids": "説明の ID による",
+    "ids": "データベース",
+    "described": "説明",
+    "nfo": "NFO",
+    "poster": "ポスター",
+    "fanart": "背景",
+    "verdict": {
+      "tidy": "整理済み",
+      "certain": "承認済み",
+      "proposed": "提案",
+      "doubtful": "判断待ち",
+      "unknown": "未認識",
+      "clashing": "衝突"
+    },
+    "frame": "フレーム",
+    "pixels": "{} px",
+    "aspect": {
+      "screen": "テレビ",
+      "wide": "ワイド",
+      "cinema": "シネマ"
+    },
+    "lasting": {
+      "hours": "{} 時間 {} 分",
+      "minutes": "{} 分",
+      "seconds": "{} 秒"
+    },
+    "rate": {
+      "mega": "{} Mb/s",
+      "kilo": "{} kb/s"
+    },
+    "inside": "ファイル内",
+    "beside": "別ファイル",
+    "artist": "アーティスト",
+    "of": "{} / {}",
+    "disc": "ディスク {}",
+    "sampling": "サンプリング",
+    "hires": "ハイレゾ",
+    "plane": "幅: サンプリング周波数 · 高さ: ビット深度",
+    "protection": "保護",
+    "encrypted": "暗号化済み",
+    "subject": "件名",
+    "author": "作成者",
+    "keywords": "キーワード",
+    "creator": "作成ツール",
+    "producer": "PDF 変換",
+    "created": "作成日時",
+    "changed": "更新日時",
+    "sheet": "ページ",
+    "orientation": {
+      "portrait": "縦",
+      "landscape": "横",
+      "square": "正方形"
+    },
+    "alike": "すべて同じ",
+    "texted": "{} / {} ページにテキスト",
+    "scan": "スキャン",
+    "text": "テキスト",
+    "fonts": "フォント",
+    "none": "なし",
+    "embedded_all": "{} · すべて埋め込み",
+    "embedded_some": "{} · 埋め込み {}",
+    "embedded_none": "{} · 埋め込みなし",
+    "form": "フォーム",
+    "yes": "あり",
+    "no": "なし",
+    "coding": {
+      "ascii": "ASCII",
+      "utf8": "UTF-8",
+      "utf16le": "UTF-16 LE",
+      "utf16be": "UTF-16 BE",
+      "eight": "8 ビット"
+    },
+    "coding_label": "文字コード",
+    "marked": "BOM あり",
+    "unmarked": "BOM なし",
+    "cut": "先頭 {}",
+    "endings": "改行",
+    "mixed": "混在",
+    "since": "（{} 行目から）",
+    "end": "ファイル末尾",
+    "terminated": "改行あり",
+    "unterminated": "改行なし",
+    "lines": "行",
+    "empty": "空行 {}",
+    "words": "単語",
+    "characters": "文字",
+    "bytes": "{} バイト",
+    "foreign": "ASCII 外",
+    "longest": "最長行",
+    "line_at": "{} 行目",
+    "tabs": "タブ",
+    "mostly": "多くは {}",
+    "taken": "使用 {}%",
+    "unseasoned": "シーズンなし {}",
+    "aspects": "アスペクト比",
+    "items": "項目",
+    "state": "状態",
+    "identified": "{} / {} に ID",
+    "history": "履歴",
+    "last": "最終 {}（{}）",
+    "cause": {
+      "tidy": "整理",
+      "undo": "元に戻す",
+      "redo": "やり直し",
+      "drop": "投入",
+      "outside": "twa 外の変更",
+      "sync": "受信箱"
+    },
+    "hours": "{} 時間",
+    "total": "合計",
+    "years": "年代",
+    "decade": "最多は {}–{} 年",
+    "average": "平均",
+    "each": {
+      "movie": "映画 {}",
+      "series": "シリーズ {}",
+      "season": "シーズン {}",
+      "episode": "エピソード {}",
+      "album": "アルバム {}",
+      "track": "トラック {}",
+      "book": "本 {}",
+      "cycle": "シリーズ {}"
+    },
+    "section": {
+      "file": "ファイル",
+      "folder": "フォルダー",
+      "item": "ライブラリー項目",
+      "picture": "映像",
+      "sound": "音声",
+      "subtitles": "字幕",
+      "volume": "ボリューム",
+      "episodes": "エピソード",
+      "library": "ライブラリー",
+      "times": "時間と年代",
+      "room": "容量",
+      "track": "トラック",
+      "album": "アルバム",
+      "document": "文書",
+      "pages": "ページ",
+      "content": "内容",
+      "text": "テキスト",
+      "lengths": "行の長さ"
+    },
+    "tracks": {
+      "other": "{} 曲"
+    },
+    "sizes": {
+      "other": "{} 種類のサイズ"
+    },
+    "pages_count": {
+      "other": "{} ページ"
+    },
+    "bookmarks": {
+      "other": "しおり {} 個"
+    },
+    "links_count": {
+      "other": "リンク {} 個"
+    },
+    "chars": {
+      "other": "{} 文字"
+    },
+    "seasons": {
+      "other": "{} シーズン"
+    },
+    "episodes": {
+      "other": "{} エピソード"
+    },
+    "files": {
+      "other": "ファイル {} 個"
+    },
+    "entries": {
+      "other": "{} 件"
+    },
+    "days": {
+      "other": "連続 {} 日"
+    },
+    "kinds": {
+      "movie": {
+        "other": "映画 {} 本"
+      },
+      "series": {
+        "other": "シリーズ {} 本"
+      },
+      "season": {
+        "other": "{} シーズン"
+      },
+      "episode": {
+        "other": "{} エピソード"
+      },
+      "album": {
+        "other": "アルバム {} 枚"
+      },
+      "track": {
+        "other": "{} 曲"
+      },
+      "book": {
+        "other": "本 {} 冊"
+      },
+      "cycle": {
+        "other": "シリーズ {} 件"
+      }
+    }
   },
   "quick": {
     "reading": "読み込み中…",

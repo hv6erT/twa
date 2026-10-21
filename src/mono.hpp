@@ -262,6 +262,43 @@ inline constexpr const char* mono = R"json({
       "reverse": true
     },
     "twa.viewer": {},
+    "twa.info.rule": {},
+    "twa.info.head": {
+      "bold": true
+    },
+    "twa.info.badge": {
+      "bold": true
+    },
+    "twa.info.label": {},
+    "twa.info.aside": {},
+    "twa.info.strong": {
+      "bold": true
+    },
+    "twa.info.outline": {},
+    "twa.info.frame": {
+      "bold": true
+    },
+    "twa.info.inside": {},
+    "twa.info.size": {
+      "bold": true
+    },
+    "twa.info.sample": {
+      "reverse": true
+    },
+    "twa.info.cd": {
+      "reverse": true,
+      "bold": true
+    },
+    "twa.info.bar": {},
+    "twa.info.dot": {},
+    "twa.info.pill": {
+      "reverse": true
+    },
+    "twa.info.warn": {
+      "bold": true
+    },
+    "twa.info.yes": {},
+    "twa.info.no": {},
     "twa.link": {
       "under": true
     },
@@ -544,6 +581,106 @@ inline constexpr const char* mono = R"json({
     "twa.step.binned": {
       "ascii": "x",
       "unicode": "×"
+    },
+    "twa.info.rule": {
+      "ascii": "-",
+      "unicode": "─"
+    },
+    "twa.info.outline.across": {
+      "ascii": "-",
+      "unicode": "┄"
+    },
+    "twa.info.outline.upright": {
+      "ascii": ":",
+      "unicode": "┆"
+    },
+    "twa.info.bar.full": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "twa.info.bar.1": {
+      "ascii": " ",
+      "unicode": "▏"
+    },
+    "twa.info.bar.2": {
+      "ascii": " ",
+      "unicode": "▎"
+    },
+    "twa.info.bar.3": {
+      "ascii": " ",
+      "unicode": "▍"
+    },
+    "twa.info.bar.4": {
+      "ascii": "#",
+      "unicode": "▌"
+    },
+    "twa.info.bar.5": {
+      "ascii": "#",
+      "unicode": "▋"
+    },
+    "twa.info.bar.6": {
+      "ascii": "#",
+      "unicode": "▊"
+    },
+    "twa.info.bar.7": {
+      "ascii": "#",
+      "unicode": "▉"
+    },
+    "twa.info.spark.1": {
+      "ascii": "_",
+      "unicode": "▁"
+    },
+    "twa.info.spark.2": {
+      "ascii": ".",
+      "unicode": "▂"
+    },
+    "twa.info.spark.3": {
+      "ascii": ".",
+      "unicode": "▃"
+    },
+    "twa.info.spark.4": {
+      "ascii": "-",
+      "unicode": "▄"
+    },
+    "twa.info.spark.5": {
+      "ascii": "-",
+      "unicode": "▅"
+    },
+    "twa.info.spark.6": {
+      "ascii": "=",
+      "unicode": "▆"
+    },
+    "twa.info.spark.7": {
+      "ascii": "#",
+      "unicode": "▇"
+    },
+    "twa.info.spark.8": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "twa.info.stack": {
+      "ascii": "=",
+      "unicode": "━"
+    },
+    "twa.info.dot": {
+      "ascii": "o",
+      "unicode": "●"
+    },
+    "twa.info.times": {
+      "ascii": "x",
+      "unicode": "×"
+    },
+    "twa.info.yes": {
+      "ascii": "+",
+      "unicode": "✓"
+    },
+    "twa.info.no": {
+      "ascii": "-",
+      "unicode": "—"
+    },
+    "twa.info.pointer": {
+      "ascii": ">",
+      "unicode": "▸"
     }
   }
 })json";

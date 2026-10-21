@@ -2251,7 +2251,6 @@
   },
   "info": {
     "title": "Info",
-    "file": "Datei",
     "size": "Größe",
     "modified": "Geändert",
     "accessed": "Zugriff",
@@ -2259,13 +2258,238 @@
     "owner": "Besitzer",
     "links": "Links",
     "target": "Ziel",
-    "item": "Eintrag",
     "made": "Inhalt",
     "share": "Freigabe",
     "volume": "Laufwerk",
     "format": "Dateisystem",
     "free": "Freier Speicher",
-    "space": "{} frei von {} ({} %)"
+    "space": "{} frei von {} ({} %)",
+    "name": "Name",
+    "contents": "Enthält",
+    "counting": "wird gezählt…",
+    "titled": "Titel",
+    "sure": "Sicherheit",
+    "from_ids": "aus den IDs der Beschreibung",
+    "ids": "Datenbanken",
+    "described": "Beschreibung",
+    "nfo": "NFO",
+    "poster": "Poster",
+    "fanart": "Hintergrund",
+    "verdict": {
+      "tidy": "in Ordnung",
+      "certain": "bestätigt",
+      "proposed": "vorgeschlagen",
+      "doubtful": "wartet auf dich",
+      "unknown": "nicht erkannt",
+      "clashing": "Konflikt"
+    },
+    "frame": "Bild",
+    "pixels": "{} px",
+    "aspect": {
+      "screen": "Fernsehformat",
+      "wide": "Breitbild",
+      "cinema": "Kinoformat"
+    },
+    "lasting": {
+      "hours": "{} h {} min",
+      "minutes": "{} min",
+      "seconds": "{} s"
+    },
+    "rate": {
+      "mega": "{} Mbit/s",
+      "kilo": "{} kbit/s"
+    },
+    "inside": "In der Datei",
+    "beside": "Daneben",
+    "artist": "Interpret",
+    "of": "{} von {}",
+    "disc": "CD {}",
+    "sampling": "Abtastung",
+    "hires": "Hi-Res",
+    "plane": "Breite: Abtastrate · Höhe: Bittiefe",
+    "protection": "Schutz",
+    "encrypted": "verschlüsselt",
+    "subject": "Thema",
+    "author": "Autor",
+    "keywords": "Stichwörter",
+    "creator": "Erstellt mit",
+    "producer": "Erzeugt von",
+    "created": "Erstellt",
+    "changed": "Geändert",
+    "sheet": "Seite",
+    "orientation": {
+      "portrait": "Hochformat",
+      "landscape": "Querformat",
+      "square": "quadratisch"
+    },
+    "alike": "alle gleich",
+    "texted": "{} von {} Seiten mit Text",
+    "scan": "ein Scan",
+    "text": "Text",
+    "fonts": "Schriften",
+    "none": "keine",
+    "embedded_all": "{} · alle eingebettet",
+    "embedded_some": "{} · {} eingebettet",
+    "embedded_none": "{} · keine eingebettet",
+    "form": "Formular",
+    "yes": "ja",
+    "no": "nein",
+    "coding": {
+      "ascii": "ASCII",
+      "utf8": "UTF-8",
+      "utf16le": "UTF-16 LE",
+      "utf16be": "UTF-16 BE",
+      "eight": "8 Bit"
+    },
+    "coding_label": "Kodierung",
+    "marked": "mit BOM",
+    "unmarked": "ohne BOM",
+    "cut": "erste {}",
+    "endings": "Zeilenenden",
+    "mixed": "gemischt",
+    "since": "(ab Zeile {})",
+    "end": "Dateiende",
+    "terminated": "mit Zeilenende",
+    "unterminated": "ohne Zeilenende",
+    "lines": "Zeilen",
+    "empty": "{} leer",
+    "words": "Wörter",
+    "characters": "Zeichen",
+    "bytes": "{} Bytes",
+    "foreign": "Außerhalb ASCII",
+    "longest": "Längste",
+    "line_at": "Zeile {}",
+    "tabs": "Tabulatoren",
+    "mostly": "meist {}",
+    "taken": "{} % belegt",
+    "unseasoned": "{} ohne Staffel",
+    "aspects": "Seitenverhältnisse",
+    "items": "Einträge",
+    "state": "Zustand",
+    "identified": "{} von {} mit ID",
+    "history": "Verlauf",
+    "last": "zuletzt {} ({})",
+    "cause": {
+      "tidy": "Aufräumen",
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "drop": "Einwurf",
+      "outside": "Änderungen außerhalb von twa",
+      "sync": "Postfach"
+    },
+    "hours": "{} h",
+    "total": "Insgesamt",
+    "years": "Jahre",
+    "decade": "meist aus {}–{}",
+    "average": "Durchschnitt",
+    "each": {
+      "movie": "Film {}",
+      "series": "Serie {}",
+      "season": "Staffel {}",
+      "episode": "Folge {}",
+      "album": "Album {}",
+      "track": "Titel {}",
+      "book": "Buch {}",
+      "cycle": "Reihe {}"
+    },
+    "section": {
+      "file": "Datei",
+      "folder": "Ordner",
+      "item": "Bibliothekseintrag",
+      "picture": "Bild",
+      "sound": "Ton",
+      "subtitles": "Untertitel",
+      "volume": "Laufwerk",
+      "episodes": "Folgen",
+      "library": "Bibliothek",
+      "times": "Zeit und Jahre",
+      "room": "Platz",
+      "track": "Titel",
+      "album": "Album",
+      "document": "Dokument",
+      "pages": "Seiten",
+      "content": "Inhalt",
+      "text": "Text",
+      "lengths": "Zeilenlängen"
+    },
+    "tracks": {
+      "one": "{} Titel",
+      "other": "{} Titel"
+    },
+    "sizes": {
+      "one": "{} Größe",
+      "other": "{} Größen"
+    },
+    "pages_count": {
+      "one": "{} Seite",
+      "other": "{} Seiten"
+    },
+    "bookmarks": {
+      "one": "{} Lesezeichen",
+      "other": "{} Lesezeichen"
+    },
+    "links_count": {
+      "one": "{} Link",
+      "other": "{} Links"
+    },
+    "chars": {
+      "one": "{} Zeichen",
+      "other": "{} Zeichen"
+    },
+    "seasons": {
+      "one": "{} Staffel",
+      "other": "{} Staffeln"
+    },
+    "episodes": {
+      "one": "{} Folge",
+      "other": "{} Folgen"
+    },
+    "files": {
+      "one": "{} Datei",
+      "other": "{} Dateien"
+    },
+    "entries": {
+      "one": "{} Eintrag",
+      "other": "{} Einträge"
+    },
+    "days": {
+      "one": "{} Tag am Stück",
+      "other": "{} Tage am Stück"
+    },
+    "kinds": {
+      "movie": {
+        "one": "{} Film",
+        "other": "{} Filme"
+      },
+      "series": {
+        "one": "{} Serie",
+        "other": "{} Serien"
+      },
+      "season": {
+        "one": "{} Staffel",
+        "other": "{} Staffeln"
+      },
+      "episode": {
+        "one": "{} Folge",
+        "other": "{} Folgen"
+      },
+      "album": {
+        "one": "{} Album",
+        "other": "{} Alben"
+      },
+      "track": {
+        "one": "{} Titel",
+        "other": "{} Titel"
+      },
+      "book": {
+        "one": "{} Buch",
+        "other": "{} Bücher"
+      },
+      "cycle": {
+        "one": "{} Reihe",
+        "other": "{} Reihen"
+      }
+    }
   },
   "quick": {
     "reading": "Wird gelesen…",

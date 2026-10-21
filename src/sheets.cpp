@@ -14,8 +14,6 @@
 
 namespace twa::ui {
 
-namespace {
-
 // A running time as the players show it: m:ss, or h:mm:ss from an hour.
 std::string clocked(std::chrono::milliseconds much) {
     const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(much).count();
@@ -47,8 +45,6 @@ std::string rated(std::uint32_t hertz) {
         made += Lang::instance().get("meta", "decimal") + std::to_string(tenth);
 
     return made + " kHz";
-}
-
 }
 
 // What a film is made of, in one read-only line: the cuts by label (the main one in a word from the

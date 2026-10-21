@@ -1161,6 +1161,14 @@ Pointed Panel::pointed() const {
 
     made.state = stated(*this, upward_).text;
     made.upward = upward_ && table_->which() == std::optional<std::size_t>{0} && !computer_;
+    made.folder = where_;
+
+    if (const shelf::Judgment* judged = judgment(); judged != nullptr && made.item) made.judgment = *judged;
+
+    // On `..` of a library's folder, Info counts the library: the lens's verdicts of all its items
+    // go with the pointing, which is rare enough for the copy.
+    if (made.upward && shelved_)
+        for (const auto& [where, one] : judgments_) made.verdicts.push_back(one.verdict);
 
     return made;
 }

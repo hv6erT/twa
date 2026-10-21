@@ -1,0 +1,796 @@
+#include "twa/infoview.hpp"
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "talcite/bytes.hpp"
+#include "talcite/encoding.hpp"
+#include "talcite/fs.hpp"
+#include "talcite/loop.hpp"
+#include "talcite/meta.hpp"
+#include "talcite/root.hpp"
+#include "talcite/seam.hpp"
+#include "talcite/unpack.hpp"
+#include "talcite/view.hpp"
+#include "twa/codecs.hpp"
+#include "twa/history.hpp"
+#include "twa/panels.hpp"
+#include "twa/settings.hpp"
+#include "twa/shelf.hpp"
+#include "twa/skins.hpp"
+
+#include "census.hpp"
+#include "infosheet.hpp"
+#include "prose.hpp"
+#include "tagger.hpp"
+#include "tags.hpp"
+#include "unpack.hpp"
+#include "xml.hpp"
+
+#include "proving.hpp"
+#include "stage.hpp"
+
+// Trials of the Info window: the sums of a text file, the drawings to scale, the words of numbers,
+// the census of a library, and the window itself for a video, a piece of music in an album, a PDF
+// document (also an encrypted one), a library item, a series and the root of a library. The window
+// reads through the same seams as the program: the real tag reader with miniz for PDF, a fixed
+// description of a video for the picture, the fake tags of the music trials for an album.
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+constexpr talcite::ui::Mods ctrl{.ctrl = true};
+
+// The mono skin, with Unicode glyphs or ASCII ones.
+[[nodiscard]] talcite::ui::Skin monochrome(bool unicode) {
+    talcite::ui::Skin made = twa::skins::read("mono").get();
+
+    made.unicode(unicode);
+
+    return made;
+}
+
+// Bytes of a text.
+[[nodiscard]] talcite::Bytes bytes_of(std::string_view text) {
+    return talcite::Bytes(reinterpret_cast<const std::byte*>(text.data()), reinterpret_cast<const std::byte*>(text.data()) + text.size());
+}
+
+// The sums of a text fed at once.
+[[nodiscard]] std::optional<twa::ui::Prose> read_whole(std::string_view text) {
+    twa::ui::Reading reading;
+    const talcite::Bytes bytes = bytes_of(text);
+
+    if (!reading.fed(std::span<const std::byte>{bytes.data(), bytes.size()})) return std::nullopt;
+
+    return reading.ended();
+}
+
+// The sums of a text fed one byte at a time, so that every sequence and every CR LF is cut.
+[[nodiscard]] std::optional<twa::ui::Prose> read_bytewise(std::string_view text) {
+    twa::ui::Reading reading;
+    const talcite::Bytes bytes = bytes_of(text);
+
+    for (const std::byte& one : bytes)
+        if (!reading.fed(std::span<const std::byte>{&one, 1})) return std::nullopt;
+
+    return reading.ended();
+}
+
+// How many cells of a drawing's line lie in the role.
+[[nodiscard]] std::size_t cells_in(const twa::ui::Inked& one, std::string_view role) {
+    std::size_t made = 0;
+
+    for (const talcite::ui::Mark& mark : one.marks)
+        if (mark.role == role) made += static_cast<std::size_t>(talcite::measured(std::string_view{one.text}.substr(mark.from, mark.upto - mark.from)).wide);
+
+    return made;
+}
+
+// A video's description as a tag reader would give it: a picture of 1920 by 800 in HEVC with ten
+// bits and PQ, two sounds, Polish subtitles, an hour and a half; or, with `full_hd`, 1920 by 1080
+// in H.264.
+class Described final : public talcite::MetaProvider {
+public:
+    explicit Described(bool full_hd = false) : full_hd_(full_hd) {}
+
+    // The provider's name.
+    [[nodiscard]] std::string_view name() const override { return "fixed video"; }
+
+    // The same description for every file.
+    [[nodiscard]] std::string describe(talcite::meta::Reader&, talcite::meta::Description& into) override {
+        into.type = "video/x-matroska";
+        into.properties.duration = std::chrono::milliseconds{5'400'000};
+
+        talcite::meta::Stream picture;
+
+        picture.kind = talcite::meta::Stream::Kind::video;
+        picture.codec = full_hd_ ? "h264" : "hevc";
+        picture.width = 1920;
+        picture.height = full_hd_ ? 1080 : 800;
+        picture.depth = full_hd_ ? 8 : 10;
+        picture.transfer = full_hd_ ? talcite::meta::Transfer::standard : talcite::meta::Transfer::pq;
+
+        talcite::meta::Stream first;
+
+        first.kind = talcite::meta::Stream::Kind::audio;
+        first.codec = "dts";
+        first.channels = 6;
+        first.language = "eng";
+
+        talcite::meta::Stream second;
+
+        second.kind = talcite::meta::Stream::Kind::audio;
+        second.codec = "ac3";
+        second.channels = 2;
+        second.language = "pol";
+        second.name = "Lektor";
+
+        talcite::meta::Stream words;
+
+        words.kind = talcite::meta::Stream::Kind::subtitle;
+        words.codec = "srt";
+        words.language = "pol";
+
+        into.streams = {picture, first, second, words};
+
+        return {};
+    }
+
+    // No pictures.
+    [[nodiscard]] std::string picture(talcite::meta::Reader&, std::size_t, talcite::Bytes&) override { return "There is no such picture."; }
+
+private:
+    bool full_hd_ = false;
+};
+
+// The readers of the window with a tag reader behind the meta seam.
+[[nodiscard]] twa::codecs::Readers reading_with(std::shared_ptr<talcite::MetaProvider> meta) {
+    return twa::codecs::Readers{twa::codecs::Xml{talcite::adapters::pugixml::codec()}, twa::codecs::Meta{std::move(meta)}};
+}
+
+// The real tag reader with miniz unpacking PDF streams, as twa binds it.
+[[nodiscard]] std::shared_ptr<talcite::MetaProvider> real_tags() {
+    return talcite::adapters::tags::provider(talcite::Seam<talcite::UnpackProvider>{talcite::adapters::miniz::provider()});
+}
+
+// A file of the content, its folders made first.
+void put(const stdfs::path& where, std::string_view content = "wideo") {
+    stdfs::create_directories(where.parent_path());
+
+    std::ofstream{where, std::ios::binary} << content;
+}
+
+// A PDF file of the objects, numbered from one, with a classic cross-reference table computed from
+// where they land and a trailer with the extra keys.
+[[nodiscard]] std::string pdf_of(const std::vector<std::string>& objects, const std::string& trailer) {
+    std::string made = "%PDF-1.4\n";
+    std::vector<std::size_t> offsets;
+
+    for (std::size_t at = 0; at < objects.size(); ++at) {
+        offsets.push_back(made.size());
+        made += std::to_string(at + 1) + " 0 obj\n" + objects[at] + "\nendobj\n";
+    }
+
+    const std::size_t table = made.size();
+
+    made += "xref\n0 " + std::to_string(objects.size() + 1) + "\n0000000000 65535 f\r\n";
+
+    for (const std::size_t one : offsets) {
+        char line[32];
+
+        (void)std::snprintf(line, sizeof line, "%010zu 00000 n\r\n", one);
+
+        made += line;
+    }
+
+    made += "trailer\n<< /Size " + std::to_string(objects.size() + 1) + " " + trailer + " >>\nstartxref\n" + std::to_string(table) + "\n%%EOF\n";
+
+    return made;
+}
+
+// The window alone in a root with the mono skin, looking at an entry; returns once nothing is
+// counted any more and the volume has come.
+struct Shown {
+    talcite::Loop& loop;
+    talcite::ui::Root top;
+    std::shared_ptr<twa::ui::InfoView> view;
+
+    // A window over the readers, in a root with the mono skin and Unicode glyphs.
+    Shown(talcite::Loop& given, twa::codecs::Readers readers)
+        : loop(given), view(std::make_shared<twa::ui::InfoView>(std::move(readers), talcite::Seam<talcite::ImageProvider>{})) {
+        top.unicode(true);
+        top.skin(monochrome(true));
+        top.children().add(view);
+    }
+
+    // Points the window at the file or folder and waits until it has said all it can.
+    [[nodiscard]] bool looked(const stdfs::path& where, std::optional<twa::shelf::Item> item = std::nullopt) {
+        std::optional<talcite::fs::Entry> got;
+
+        (void)outcome(loop, talcite::fs::entry(where).then([&got](talcite::fs::Entry one) { got = one; }));
+
+        twa::ui::Pointed what;
+
+        what.entry = got;
+        what.item = std::move(item);
+        what.folder = where.parent_path();
+
+        view->look(what);
+
+        return awaited(loop, [this] { return !view->reading() && view->text().find("Volume") != std::string::npos; });
+    }
+
+    // The text of the window.
+    [[nodiscard]] const std::string& text() const { return view->text(); }
+};
+
+}
+
+// A text is read for how it is written: the ends of its lines (here mixed, CRLF first, LF from the
+// fourth line), whether its last line has one, its lines and empty lines, words, characters and
+// bytes, the characters outside ASCII in order, its longest line and its tabs. Fed byte by byte it
+// gives the same, so a sequence or a CR LF cut between two pieces is read whole.
+TRIAL("Info: a text is read for its line ends, lines, words, characters and longest line") {
+    const std::string_view text = "Ala ma kota\r\nżółć\r\n\r\n\tWiersz z tabulatorem\nostatni bez końca";
+
+    const std::optional<twa::ui::Prose> whole = read_whole(text);
+
+    ought(whole.has_value());
+
+    if (!whole) return;
+
+    same(whole->coding, twa::ui::Coding::utf8);
+    ought(!whole->marked);
+    same(whole->crlf, std::uint64_t{3});
+    same(whole->lf, std::uint64_t{1});
+    same(whole->switched, std::optional<std::uint64_t>{4});
+    ought(!whole->ended);
+    same(whole->lines, std::uint64_t{5});
+    same(whole->empty, std::uint64_t{1});
+    same(whole->words, std::uint64_t{10});
+    same(whole->characters, std::uint64_t{53});
+    same(whole->bytes, std::uint64_t{text.size()});
+    same(whole->foreign, std::uint64_t{5});
+    same(whole->letters, (std::vector<char32_t>{U'ó', U'ć', U'ł', U'ń', U'ż'}));
+    same(whole->measure.longest, std::uint64_t{21});
+    same(whole->measure.longest_at, std::uint64_t{4});
+    same(whole->tabs, std::uint64_t{1});
+
+    same(read_bytewise(text), whole);
+}
+
+// The coding: UTF-16 by its byte order mark in either order (a surrogate pair is one character),
+// UTF-8 with its mark, ASCII, and an eight-bit text of a code page, whose characters are its bytes
+// and whose letters are not named; a zero makes a file binary, which is no text at all.
+TRIAL("Info: UTF-16 and UTF-8 by their marks, ASCII, an eight-bit text, and a binary file") {
+    const std::optional<twa::ui::Prose> little = read_whole(std::string_view{"\xFF\xFE" "A\0B\x01\r\0\n\0=\xD8\x00\xDE", 14});
+
+    ought(little.has_value());
+
+    if (little) {
+        same(little->coding, twa::ui::Coding::utf16le);
+        ought(little->marked);
+        same(little->lines, std::uint64_t{2});
+        same(little->crlf, std::uint64_t{1});
+        same(little->characters, std::uint64_t{3});
+        same(little->letters, (std::vector<char32_t>{U'ł', U'\U0001F600'}));
+    }
+
+    const std::optional<twa::ui::Prose> big = read_whole(std::string_view{"\xFE\xFF\0A\x01B", 6});
+
+    ought(big.has_value() && big->coding == twa::ui::Coding::utf16be && big->characters == 2);
+
+    const std::optional<twa::ui::Prose> marked = read_whole("\xEF\xBB\xBFza\xC5\xBC\xC3\xB3\xC5\x82\xC4\x87\n");
+
+    ought(marked.has_value() && marked->coding == twa::ui::Coding::utf8 && marked->marked && marked->characters == 6 && marked->ended);
+
+    const std::optional<twa::ui::Prose> plain = read_whole("one two\nthree\n");
+
+    ought(plain.has_value() && plain->coding == twa::ui::Coding::ascii && plain->words == 3 && plain->lf == 2 && !plain->switched);
+
+    const std::optional<twa::ui::Prose> eight = read_whole("za\xBF\xF3\xB3\xE6 g\xEA\x9Cl\xB9\n");
+
+    ought(eight.has_value());
+
+    if (eight) {
+        same(eight->coding, twa::ui::Coding::eight);
+        same(eight->characters, eight->bytes);
+        same(eight->foreign, std::uint64_t{7});
+        ought(eight->letters.empty());
+        same(eight->measure.longest, std::uint64_t{12});
+    }
+
+    ought(!read_whole(std::string_view{"PK\x03\x04\0\0", 6}).has_value());
+    ought(!read_bytewise(std::string_view{"abc\0def", 7}).has_value());
+
+    const std::optional<twa::ui::Prose> nothing = read_whole("");
+
+    ought(nothing.has_value() && nothing->lines == 0 && nothing->ended);
+}
+
+// A frame is drawn to scale inside its 16:9 outline: a cinema frame of 2.40:1 fills the width and
+// takes six of the eight rows, a 4:3 frame fills the height and takes 22 of the 28 columns; the
+// label stands in the middle. A page is drawn the same way without the outline.
+TRIAL("Info: a frame and a page are drawn to scale") {
+    const talcite::ui::Skin skin = monochrome(false);
+
+    const std::vector<twa::ui::Inked> cinema = twa::ui::framed(1920, 800, "1920 x 800", true, skin);
+
+    same(cinema.size(), std::size_t{8});
+
+    std::size_t rows = 0;
+
+    for (const twa::ui::Inked& one : cinema)
+        if (cells_in(one, "twa.info.frame") > 0) ++rows;
+
+    same(rows, std::size_t{6});
+    same(cells_in(cinema[1], "twa.info.frame"), std::size_t{28});
+    ought(cinema[4].text.find("1920 x 800") != std::string::npos);
+    same(cells_in(cinema[0], "twa.info.outline"), std::size_t{28});
+
+    const std::vector<twa::ui::Inked> tv = twa::ui::framed(1440, 1080, "4:3", true, skin);
+
+    same(cells_in(tv[0], "twa.info.frame"), std::size_t{22});
+    same(cells_in(tv[0], "twa.info.outline"), std::size_t{6});
+
+    const std::vector<twa::ui::Inked> page = twa::ui::framed(5953, 8419, "210x297", false, skin);
+
+    same(cells_in(page[0], "twa.info.frame"), std::size_t{12});
+    same(cells_in(page[0], "twa.info.outline"), std::size_t{0});
+    ought(twa::ui::framed(0, 800, "x", true, skin).empty());
+}
+
+// The sampling plane: a file of 24 bit and 96 kHz takes half the width and three of the four rows
+// inside the outline of 192 kHz and 32 bit; a CD takes its corner. Bars go in eighths of a cell, a
+// stacked bar gives the cells left by rounding to the largest remainders, and the small chart has
+// eight heights.
+TRIAL("Info: the sampling plane, bars in eighths, a stacked bar and a small chart") {
+    const talcite::ui::Skin skin = monochrome(true);
+
+    const std::vector<twa::ui::Inked> plane = twa::ui::sampled(96000, 24, skin);
+
+    same(plane.size(), std::size_t{6});
+    same(cells_in(plane[2], "twa.info.sample") + cells_in(plane[2], "twa.info.size"), std::size_t{13});
+    same(cells_in(plane[1], "twa.info.sample"), std::size_t{0});
+    same(cells_in(plane[4], "twa.info.cd") + cells_in(plane[4], "twa.info.size"), std::size_t{6});
+    ought(plane[4].text.find("CD") != std::string::npos);
+
+    const std::string full = talcite::utf8::encode(skin.glyph("twa.info.bar.full"));
+    const std::string half = talcite::utf8::encode(skin.glyph("twa.info.bar.4"));
+
+    same(twa::ui::barred(0.5, 4, "twa.info.bar", skin).text, full + full + "  ");
+    same(twa::ui::barred(0.125, 4, "twa.info.bar", skin).text, half + "   ");
+    same(twa::ui::barred(2.0, 2, "twa.info.bar", skin).text, full + full);
+    same(twa::ui::barred(0.0, 3, "twa.info.bar", skin).text, std::string{"   "});
+
+    const twa::ui::Inked bar = twa::ui::stacked({{"twa.state.tidy", 1}, {"twa.state.proposed", 1}, {"twa.state.clashing", 1}}, 10, skin);
+
+    same(cells_in(bar, "twa.state.tidy"), std::size_t{4});
+    same(cells_in(bar, "twa.state.proposed"), std::size_t{3});
+    same(cells_in(bar, "twa.state.clashing"), std::size_t{3});
+
+    const twa::ui::Inked chart = twa::ui::sparked({0, 4, 8}, "twa.info.bar", skin);
+
+    same(chart.text, talcite::utf8::encode(skin.glyph("twa.info.spark.1")) + talcite::utf8::encode(skin.glyph("twa.info.spark.5")) +
+                         talcite::utf8::encode(skin.glyph("twa.info.spark.8")));
+}
+
+// The words of numbers: a running time, a rate, a ratio, a PDF date (the time as written, the
+// zone left out), a codec, a layout of channels, the proportions a census groups frames by.
+TRIAL("Info: running times, rates, ratios, dates, codecs and proportions in words") {
+    same(twa::ui::lasted(std::chrono::milliseconds{9'840'000}), std::string{"2 h 44 min"});
+    same(twa::ui::lasted(std::chrono::milliseconds{120'000}), std::string{"2 min"});
+    same(twa::ui::lasted(std::chrono::milliseconds{7'000}), std::string{"7 s"});
+    same(twa::ui::paced(50'140'000), std::string{"50.1 Mb/s"});
+    same(twa::ui::paced(119'000), std::string{"119 kb/s"});
+    same(twa::ui::ratio_of(1920, 800), std::string{"2.40:1"});
+    same(twa::ui::pdf_date("D:20260302141137+01'00'"), std::string{"2026-03-02 14:11:37"});
+    same(twa::ui::pdf_date("D:2026"), std::string{"2026"});
+    same(twa::ui::pdf_date("yesterday"), std::string{"yesterday"});
+    same(twa::ui::codec_name("hevc"), std::string{"HEVC"});
+    same(twa::ui::codec_name("pcm_s24le"), std::string{"PCM"});
+    same(twa::ui::codec_name("x-unknown"), std::string{"X-UNKNOWN"});
+    same(twa::ui::channels_of(6), std::string{"5.1"});
+    same(twa::ui::channels_of(2), std::string{"stereo"});
+    same(twa::ui::aspect_of(1920, 1080), std::string{"16:9"});
+    same(twa::ui::aspect_of(1920, 800), std::string{"2.39:1"});
+    same(twa::ui::aspect_of(1440, 1080), std::string{"4:3"});
+    same(twa::ui::aspect_of(1500, 1000), std::string{"1.50:1"});
+    same(twa::ui::aspect_of(0, 1000), std::string{});
+}
+
+// A census adds up items (their kinds, descriptions, posters, ids, decades), the episodes of a
+// series in their seasons, the pictures of videos by rung, light and proportions with their
+// running time and sizes per kind, and the history's entries with the last one.
+TRIAL("Info: a census adds up items, episodes, pictures and history") {
+    twa::ui::Census census;
+
+    twa::shelf::Item heat;
+
+    heat.card.identity = twa::shelf::Identity{twa::shelf::Kind::movie, "Heat", {}, twa::shelf::Years{1995, {}}};
+    heat.nfo = "/a/Heat.nfo";
+    heat.poster = "/a/poster.jpg";
+    heat.card.description.set(twa::shelf::Trait::ids, std::map<std::string, std::string>{{"tmdb", "949"}});
+
+    twa::shelf::Item alien;
+
+    alien.card.identity = twa::shelf::Identity{twa::shelf::Kind::movie, "Alien", {}, twa::shelf::Years{1979, {}}};
+
+    twa::ui::counted(census, heat);
+    twa::ui::counted(census, alien);
+
+    same(census.items, std::size_t{2});
+    same(census.kinds[twa::shelf::Kind::movie], std::size_t{2});
+    same(census.nfo, std::size_t{1});
+    same(census.posters, std::size_t{1});
+    same(census.identified, std::size_t{1});
+    same(census.decades, (std::map<int, std::size_t>{{1970, 1}, {1990, 1}}));
+
+    const auto season = [](int number) {
+        return std::make_shared<const twa::shelf::Identity>(twa::shelf::Identity{twa::shelf::Kind::season, {}, {}, {}, number});
+    };
+
+    std::vector<twa::shelf::Episode> episodes;
+
+    for (const int one : {1, 1, 2})
+        episodes.push_back(twa::shelf::Episode{"/a/e.mkv", {}, twa::shelf::Identity{twa::shelf::Kind::episode, "x", {}, {}, 1, {}, {}, season(one)}});
+
+    twa::ui::counted(census, episodes);
+
+    same(census.kinds[twa::shelf::Kind::episode], std::size_t{3});
+    same(census.seasons, std::size_t{2});
+
+    twa::shelf::Look look;
+
+    look.size = 1000;
+    look.told = talcite::meta::Description{};
+    look.told->properties.duration = std::chrono::milliseconds{3'600'000};
+
+    talcite::meta::Stream picture;
+
+    picture.kind = talcite::meta::Stream::Kind::video;
+    picture.width = 3840;
+    picture.height = 2160;
+    picture.transfer = talcite::meta::Transfer::hlg;
+
+    look.told->streams = {picture};
+
+    twa::ui::counted(census, look, twa::shelf::Kind::movie);
+    twa::ui::counted(census, twa::shelf::Look{}, twa::shelf::Kind::episode);
+
+    same(census.pictures.looked, std::size_t{2});
+    same(census.pictures.rungs, (std::map<std::string, std::size_t>{{"2160p", 1}}));
+    same(census.pictures.hlg, std::size_t{1});
+    same(census.pictures.aspects, (std::map<std::string, std::size_t>{{"16:9", 1}}));
+    same(census.pictures.lasting, std::chrono::milliseconds{3'600'000});
+    same(census.bytes[twa::shelf::Kind::movie], std::uintmax_t{1000});
+    same(census.sized[twa::shelf::Kind::episode], std::size_t{1});
+
+    twa::shelf::Entry early;
+    twa::shelf::Entry late;
+
+    early.when = std::chrono::sys_seconds{std::chrono::seconds{1000}};
+    late.when = std::chrono::sys_seconds{std::chrono::seconds{2000}};
+    late.cause = twa::shelf::Cause::drop;
+
+    twa::ui::counted(census, std::vector<twa::shelf::Entry>{late, early});
+
+    same(census.entries, std::optional<std::size_t>{2});
+    same(census.last, std::optional<std::chrono::sys_seconds>{late.when});
+    same(census.last_cause, std::optional<twa::shelf::Cause>{twa::shelf::Cause::drop});
+}
+
+// A video file: the frame to scale with its size, proportions and kind, codec, depth and light,
+// running time and rate, the container; each sound with its codec, layout and language; the
+// subtitles in the file and beside it; the volume last.
+TRIAL("Info: a video shows its frame to scale, its sounds and its subtitles") {
+    talcite::Loop loop;
+
+    const stdfs::path folder = nooked("twa-info-wideo");
+
+    put(folder / "Heat (1995).mkv", std::string(1000, 'x'));
+    put(folder / "Heat (1995).en.srt", "1\n");
+
+    Shown shown{loop, reading_with(std::make_shared<Described>())};
+
+    ought(shown.looked(folder / "Heat (1995).mkv"));
+
+    const std::string& text = shown.text();
+
+    ought(text.find("Picture  1080p") != std::string::npos);
+    ought(text.find("1920 × 800 px") != std::string::npos);
+    ought(text.find("2.40:1 · cinema") != std::string::npos);
+    ought(text.find("HEVC · 10-bit") != std::string::npos);
+    ought(text.find(" HDR10 ") != std::string::npos);
+    ought(text.find("1 h 30 min") != std::string::npos);
+    ought(text.find("Matroska") != std::string::npos);
+    ought(text.find("DTS 5.1") != std::string::npos);
+    ought(text.find("AC-3 stereo") != std::string::npos);
+    ought(text.find("Lektor") != std::string::npos);
+    ought(text.find("In the file") != std::string::npos);
+    ought(text.find("Beside") != std::string::npos);
+    ought(text.find("Volume") != std::string::npos);
+
+    settled(loop);
+}
+
+// A piece of music: what its tags say, how it sounds, and its album: the other sound files of its
+// folder in the order of their names, with their titles from the tags, the one pointed at marked.
+TRIAL("Info: a piece of music shows its tags and its album") {
+    talcite::Loop loop;
+
+    const stdfs::path folder = nooked("twa-info-album");
+
+    put(folder / "01 - Jeden.mp3", id3("Nagrania", "Czesław Niemen", "1/3", "Jednego serca"));
+    put(folder / "02 - Dwa.mp3", id3("Nagrania", "Czesław Niemen", "2/3", "Dziwny jest ten świat"));
+    put(folder / "03 - Trzy.mp3", id3("Nagrania", "Czesław Niemen", "3/3", "Sen o Warszawie"));
+    put(folder / "okładka.jpg", "jpeg");
+
+    Shown shown{loop, faked()};
+
+    ought(shown.looked(folder / "02 - Dwa.mp3"));
+
+    const std::string& text = shown.text();
+
+    ought(text.find("Dziwny jest ten świat") != std::string::npos);
+    ought(text.find("Czesław Niemen") != std::string::npos);
+    ought(text.find("2 of 3") != std::string::npos);
+    ought(text.find("Album  3 tracks") != std::string::npos);
+    ought(text.find("Jednego serca") != std::string::npos);
+    ought(text.find("Sen o Warszawie") != std::string::npos);
+    ought(text.find("▸ 2") != std::string::npos);
+    ought(text.find("okładka") == std::string::npos);
+
+    settled(loop);
+}
+
+// A PDF document through the real tag reader: its information, the most common page drawn with
+// its paper, how many sizes and pages, which pages carry text, the fonts and the form.
+TRIAL("Info: a PDF document shows its information, its pages and its fonts") {
+    talcite::Loop loop;
+
+    const stdfs::path folder = nooked("twa-info-pdf");
+
+    put(folder / "raport.pdf",
+        pdf_of({"<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.276 841.89] /Resources << /Font << /F1 5 0 R >> >> >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.276 419.53] >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+                "<< /Title (Raport roczny) /Author (Ewa) /Producer (pdfTeX-1.40.26) /CreationDate (D:20260302141137+01'00') >>"},
+               "/Root 1 0 R /Info 6 0 R"));
+
+    Shown shown{loop, reading_with(real_tags())};
+
+    ought(shown.looked(folder / "raport.pdf"));
+
+    const std::string& text = shown.text();
+
+    ought(text.find("Document  PDF 1.4") != std::string::npos);
+    ought(text.find("Raport roczny") != std::string::npos);
+    ought(text.find("Ewa") != std::string::npos);
+    ought(text.find("pdfTeX-1.40.26") != std::string::npos);
+    ought(text.find("2026-03-02 14:11:37") != std::string::npos);
+    ought(text.find("Pages  2") != std::string::npos);
+    ought(text.find("A4 · 210 × 297 mm") != std::string::npos);
+    ought(text.find("portrait · 2 sizes") != std::string::npos);
+    ought(text.find("1 of 2 pages have text") != std::string::npos);
+    ought(text.find("1 · none embedded") != std::string::npos);
+    ought(text.find("Form") != std::string::npos);
+
+    settled(loop);
+}
+
+// An encrypted PDF says that it is encrypted, and nothing else about itself.
+TRIAL("Info: an encrypted PDF says only that it is encrypted") {
+    talcite::Loop loop;
+
+    const stdfs::path folder = nooked("twa-info-pdf-zaszyfrowany");
+
+    put(folder / "tajne.pdf", pdf_of({"<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                                      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>", "<< /Title (Tajne) >>",
+                                      "<< /Filter /Standard /V 2 /R 3 /Length 128 /O <00> /U <00> /P -4 >>"},
+                                     "/Root 1 0 R /Info 4 0 R /Encrypt 5 0 R"));
+
+    Shown shown{loop, reading_with(real_tags())};
+
+    ought(shown.looked(folder / "tajne.pdf"));
+
+    const std::string& text = shown.text();
+
+    ought(text.find("Protection") != std::string::npos);
+    ought(text.find("encrypted") != std::string::npos);
+    ought(text.find("Pages") == std::string::npos);
+    ought(text.find("Tajne") == std::string::npos);
+
+    settled(loop);
+}
+
+// A text file through the window: how it is written, and how long its lines are once there are
+// enough of them for a chart, one column a length when the lines are short, with an axis that
+// names the ends and the middle and a note of the length most lines have.
+TRIAL("Info: a text file shows its coding, its line ends and the lengths of its lines") {
+    talcite::Loop loop;
+
+    const stdfs::path folder = nooked("twa-info-tekst");
+
+    std::string lines;
+
+    for (int at = 0; at < 30; ++at) lines += std::string(static_cast<std::size_t>(at % 7 + 1), 'a') + "\r\n";
+
+    put(folder / "list.txt", lines);
+
+    Shown shown{loop, twa::codecs::Readers{}};
+
+    ought(shown.looked(folder / "list.txt"));
+
+    const std::string& text = shown.text();
+
+    ought(text.find("Text  ASCII") != std::string::npos);
+    ought(text.find("CRLF (Windows)") != std::string::npos);
+    ought(text.find("with a line end") != std::string::npos);
+    ought(text.find("Line lengths") != std::string::npos);
+    ought(text.find("7 characters · line 7") != std::string::npos);
+    ought(text.find("0  3   7\n") != std::string::npos);
+    ought(text.find("mostly 1 character\n") != std::string::npos);
+
+    settled(loop);
+}
+
+// Lines of every length from 0 to 99 make a chart of twenty columns of five lengths each: the axis
+// names 0, the middle column's 45 and 99, and the note gives the range of the first column, since
+// all hold as many lines.
+TRIAL("Info: the chart of long lines groups their lengths into twenty columns") {
+    std::string text;
+
+    for (std::size_t length = 0; length < 100; ++length) text += std::string(length, 'a') + "\n";
+
+    const std::optional<twa::ui::Prose> read = read_whole(text);
+
+    ought(read.has_value());
+
+    if (!read) return;
+
+    twa::ui::Facts facts;
+
+    twa::ui::prose_facts(facts, *read, monochrome(true));
+
+    const std::string written = twa::ui::written(facts).text;
+
+    ought(written.find("0        45       99\n") != std::string::npos);
+    ought(written.find("mostly 0–4 characters\n") != std::string::npos);
+}
+
+// A library item: its folder, then the item with the lens's verdict (here none: no panel judged
+// it), its title and kind, its ids, its description files and its director; then its video.
+TRIAL("Info: a library item shows its folder, its card and its video") {
+    talcite::Loop loop;
+
+    const stdfs::path folder = nooked("twa-info-pozycja") / "Heat (1995)";
+
+    put(folder / "Heat (1995).mkv", std::string(100, 'x'));
+
+    twa::shelf::Item heat;
+
+    heat.card.identity = twa::shelf::Identity{twa::shelf::Kind::movie, "Gorączka", {}, twa::shelf::Years{1995, {}}};
+    heat.card.description.set(twa::shelf::Trait::original, std::string{"Heat"});
+    heat.card.description.set(twa::shelf::Trait::ids, std::map<std::string, std::string>{{"tmdb", "949"}, {"imdb", "tt0113277"}});
+    heat.card.description.set(twa::shelf::Trait::director, std::vector<std::string>{"Michael Mann"});
+    heat.path = folder;
+    heat.content = folder / "Heat (1995).mkv";
+    heat.nfo = folder / "Heat (1995).nfo";
+    heat.size = 100;
+
+    Shown shown{loop, reading_with(std::make_shared<Described>())};
+
+    ought(shown.looked(folder, heat));
+
+    const std::string& text = shown.text();
+
+    ought(text.find("Folder") != std::string::npos);
+    ought(text.find("1 file · 0 folders") != std::string::npos);
+    ought(text.find("Library item") != std::string::npos);
+    ought(text.find("Gorączka") != std::string::npos);
+    ought(text.find("Heat · 1995 · Movie") != std::string::npos);
+    ought(text.find("imdb tt0113277 · tmdb 949") != std::string::npos);
+    ought(text.find("NFO ✓ · poster — · backdrop —") != std::string::npos);
+    ought(text.find("Michael Mann") != std::string::npos);
+    ought(text.find("1920 × 800 px") != std::string::npos);
+
+    settled(loop);
+}
+
+// The root of a library, from `..` inside it: the folder, then the census: the items by kind,
+// the seasons and episodes of its series, how many have their description and an id, the history;
+// the pictures of all its videos by rung; the running time and the decades; the average size of
+// a film and of an episode.
+TRIAL("Info: the root of a library shows the census of the library") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    const stdfs::path root = nooked("twa-info-biblioteka");
+
+    put(root / "Heat (1995)" / "Heat (1995).mkv", std::string(3000, 'x'));
+    put(root / "Heat (1995)" / "Heat (1995).nfo", "<movie><title>Heat</title><uniqueid type=\"tmdb\">949</uniqueid></movie>");
+    put(root / "Alien (1979).mkv", std::string(1000, 'x'));
+    put(root / "Poirot (1989)" / "tvshow.nfo", "<tvshow><title>Poirot</title></tvshow>");
+    put(root / "Poirot (1989)" / "Season 01" / "Poirot S01E01.mkv", std::string(10, 'x'));
+    put(root / "Poirot (1989)" / "Season 01" / "Poirot S01E02.mkv", std::string(30, 'x'));
+    put(root / "Poirot (1989)" / "Season 02" / "Poirot S02E01.mkv", std::string(20, 'x'));
+
+    twa::shelf::founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
+
+    twa::ui::Panels one{settings, reading_with(std::make_shared<Described>(true))};
+
+    one.unicode(true);
+    one.skin(monochrome(true));
+    one.visit(one.left(), root);
+
+    ought(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty() && !one.left()->shelving(); }));
+
+    one.left()->table()->which(0);
+
+    ought(pressed(one, U'x', ctrl));
+    ought(pressed(one, U'i'));
+    ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("Average") != std::string::npos; }));
+
+    const std::string& text = one.info()->text();
+
+    ought(text.find("Library  Jellyfin") != std::string::npos);
+    ought(text.find("3 · 2 films · 1 series") != std::string::npos);
+    ought(text.find("2 seasons · 3 episodes") != std::string::npos);
+    ought(text.find("1 of 3 have an id") != std::string::npos);
+    ought(text.find("0 entries") != std::string::npos);
+    ought(text.find("Picture  5 files") != std::string::npos);
+    ought(text.find("1080p") != std::string::npos);
+    ought(text.find("16:9 ×5") != std::string::npos);
+    ought(text.find("7 h 30 min") != std::string::npos);
+    ought(text.find("film 2.0 KB · episode 20 B") != std::string::npos);
+
+    settled(loop);
+}
+
+// A series: its seasons with a dot for every episode, and the pictures of its episodes.
+TRIAL("Info: a series shows its seasons and the pictures of its episodes") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-info-serial");
+    const stdfs::path series = root / "Poirot (1989)";
+
+    put(series / "tvshow.nfo", "<tvshow><title>Poirot</title></tvshow>");
+    put(series / "Season 01" / "Poirot S01E01.mkv");
+    put(series / "Season 01" / "Poirot S01E02.mkv");
+    put(series / "Season 01" / "Poirot S01E03.mkv");
+    put(series / "Season 02" / "Poirot S02E01.mkv");
+
+    twa::shelf::founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
+
+    twa::shelf::Item poirot;
+
+    poirot.card.identity = twa::shelf::Identity{twa::shelf::Kind::series, "Poirot", {}, twa::shelf::Years{1989, {}}};
+    poirot.path = series;
+
+    Shown shown{loop, reading_with(std::make_shared<Described>(true))};
+
+    ought(shown.looked(series, poirot));
+
+    const std::string& text = shown.text();
+
+    ought(text.find("Episodes  2 seasons · 4 episodes") != std::string::npos);
+    ought(text.find("S01 ●●●   3") != std::string::npos);
+    ought(text.find("S02 ●     1") != std::string::npos);
+    ought(text.find("Picture  4 files") != std::string::npos);
+    ought(text.find("16:9 ×4") != std::string::npos);
+
+    settled(loop);
+}

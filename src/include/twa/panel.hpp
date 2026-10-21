@@ -32,6 +32,9 @@ struct Pointed {
     std::optional<Place> place;
     std::string state;
     bool upward = false;
+    std::filesystem::path folder{};
+    std::optional<shelf::Judgment> judgment{};
+    std::vector<shelf::Verdict> verdicts{};
 };
 
 class Panel : public Hooked<talcite::ui::Frame> {

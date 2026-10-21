@@ -2284,7 +2284,6 @@
   },
   "info": {
     "title": "Informacje",
-    "file": "Plik",
     "size": "Rozmiar",
     "modified": "Zmieniony",
     "accessed": "Otwierany",
@@ -2292,13 +2291,257 @@
     "owner": "Właściciel",
     "links": "Dowiązania",
     "target": "Cel",
-    "item": "Pozycja",
     "made": "Skład",
     "share": "Udział",
     "volume": "Nośnik",
     "format": "System plików",
     "free": "Wolne miejsce",
-    "space": "{} wolne z {} ({}%)"
+    "space": "{} wolne z {} ({}%)",
+    "name": "Nazwa",
+    "contents": "Zawartość",
+    "counting": "liczenie…",
+    "titled": "Tytuł",
+    "sure": "Pewność",
+    "from_ids": "z identyfikatorów w opisie",
+    "ids": "Bazy",
+    "described": "Opis",
+    "nfo": "NFO",
+    "poster": "plakat",
+    "fanart": "tło",
+    "verdict": {
+      "tidy": "w porządku",
+      "certain": "zatwierdzona",
+      "proposed": "propozycja",
+      "doubtful": "czeka na decyzję",
+      "unknown": "nierozpoznana",
+      "clashing": "kolizja"
+    },
+    "frame": "Klatka",
+    "pixels": "{} px",
+    "aspect": {
+      "screen": "telewizyjna",
+      "wide": "panoramiczna",
+      "cinema": "kinowa"
+    },
+    "lasting": {
+      "hours": "{} h {} min",
+      "minutes": "{} min",
+      "seconds": "{} s"
+    },
+    "rate": {
+      "mega": "{} Mb/s",
+      "kilo": "{} kb/s"
+    },
+    "inside": "W pliku",
+    "beside": "Obok",
+    "artist": "Wykonawca",
+    "of": "{} z {}",
+    "disc": "dysk {}",
+    "sampling": "Próbkowanie",
+    "hires": "Hi-Res",
+    "plane": "szerokość: częstotliwość · wysokość: głębia",
+    "protection": "Ochrona",
+    "encrypted": "zaszyfrowany",
+    "subject": "Temat",
+    "author": "Autor",
+    "keywords": "Słowa kluczowe",
+    "creator": "Twórca",
+    "producer": "Producent",
+    "created": "Utworzony",
+    "changed": "Zmieniony",
+    "sheet": "Strona",
+    "orientation": {
+      "portrait": "pionowa",
+      "landscape": "pozioma",
+      "square": "kwadratowa"
+    },
+    "alike": "wszystkie równe",
+    "texted": "{} z {} stron ma tekst",
+    "scan": "skan",
+    "text": "Tekst",
+    "fonts": "Czcionki",
+    "none": "brak",
+    "embedded_all": "{} · wszystkie osadzone",
+    "embedded_some": "{} · osadzone {}",
+    "embedded_none": "{} · żadna nie osadzona",
+    "form": "Formularz",
+    "yes": "tak",
+    "no": "nie",
+    "coding": {
+      "ascii": "ASCII",
+      "utf8": "UTF-8",
+      "utf16le": "UTF-16 LE",
+      "utf16be": "UTF-16 BE",
+      "eight": "8-bitowe"
+    },
+    "coding_label": "Kodowanie",
+    "marked": "z BOM",
+    "unmarked": "bez BOM",
+    "cut": "pierwsze {}",
+    "endings": "Końce wierszy",
+    "mixed": "mieszane",
+    "since": "(od wiersza {})",
+    "end": "Koniec pliku",
+    "terminated": "z końcem wiersza",
+    "unterminated": "bez końca wiersza",
+    "lines": "Wiersze",
+    "empty": "puste {}",
+    "words": "Słowa",
+    "characters": "Znaki",
+    "bytes": "bajtów {}",
+    "foreign": "Spoza ASCII",
+    "longest": "Najdłuższy",
+    "line_at": "wiersz {}",
+    "tabs": "Tabulatory",
+    "mostly": "najczęściej {}",
+    "taken": "zajęte {}%",
+    "unseasoned": "{} bez sezonu",
+    "aspects": "Proporcje",
+    "items": "Pozycje",
+    "state": "Stan",
+    "identified": "{} z {} ma identyfikator",
+    "history": "Historia",
+    "last": "ostatni {} ({})",
+    "cause": {
+      "tidy": "porządkowanie",
+      "undo": "cofnięcie",
+      "redo": "ponowienie",
+      "drop": "wrzucenie",
+      "outside": "zmiany spoza twa",
+      "sync": "skrzynka"
+    },
+    "hours": "{} h",
+    "total": "Łącznie",
+    "years": "Lata",
+    "decade": "najwięcej z lat {}–{}",
+    "average": "Średnio",
+    "each": {
+      "movie": "film {}",
+      "series": "serial {}",
+      "season": "sezon {}",
+      "episode": "odcinek {}",
+      "album": "album {}",
+      "track": "utwór {}",
+      "book": "książka {}",
+      "cycle": "cykl {}"
+    },
+    "section": {
+      "file": "Plik",
+      "folder": "Katalog",
+      "item": "Pozycja biblioteki",
+      "picture": "Obraz",
+      "sound": "Dźwięk",
+      "subtitles": "Napisy",
+      "volume": "Nośnik",
+      "episodes": "Odcinki",
+      "library": "Biblioteka",
+      "times": "Czas i lata",
+      "room": "Miejsce",
+      "track": "Utwór",
+      "album": "Album",
+      "document": "Dokument",
+      "pages": "Strony",
+      "content": "Zawartość",
+      "text": "Tekst",
+      "lengths": "Długość wierszy"
+    },
+    "tracks": {
+      "one": "{} utwór",
+      "few": "{} utwory",
+      "many": "{} utworów"
+    },
+    "sizes": {
+      "one": "{} rozmiar",
+      "few": "{} rozmiary",
+      "many": "{} rozmiarów"
+    },
+    "pages_count": {
+      "one": "{} strona",
+      "few": "{} strony",
+      "many": "{} stron"
+    },
+    "bookmarks": {
+      "one": "{} zakładka",
+      "few": "{} zakładki",
+      "many": "{} zakładek"
+    },
+    "links_count": {
+      "one": "{} odnośnik",
+      "few": "{} odnośniki",
+      "many": "{} odnośników"
+    },
+    "chars": {
+      "one": "{} znak",
+      "few": "{} znaki",
+      "many": "{} znaków"
+    },
+    "seasons": {
+      "one": "{} sezon",
+      "few": "{} sezony",
+      "many": "{} sezonów"
+    },
+    "episodes": {
+      "one": "{} odcinek",
+      "few": "{} odcinki",
+      "many": "{} odcinków"
+    },
+    "files": {
+      "one": "{} plik",
+      "few": "{} pliki",
+      "many": "{} plików"
+    },
+    "entries": {
+      "one": "{} wpis",
+      "few": "{} wpisy",
+      "many": "{} wpisów"
+    },
+    "days": {
+      "one": "{} dzień bez przerwy",
+      "few": "{} dni bez przerwy",
+      "many": "{} dni bez przerwy"
+    },
+    "kinds": {
+      "movie": {
+        "one": "{} film",
+        "few": "{} filmy",
+        "many": "{} filmów"
+      },
+      "series": {
+        "one": "{} serial",
+        "few": "{} seriale",
+        "many": "{} seriali"
+      },
+      "season": {
+        "one": "{} sezon",
+        "few": "{} sezony",
+        "many": "{} sezonów"
+      },
+      "episode": {
+        "one": "{} odcinek",
+        "few": "{} odcinki",
+        "many": "{} odcinków"
+      },
+      "album": {
+        "one": "{} album",
+        "few": "{} albumy",
+        "many": "{} albumów"
+      },
+      "track": {
+        "one": "{} utwór",
+        "few": "{} utwory",
+        "many": "{} utworów"
+      },
+      "book": {
+        "one": "{} książka",
+        "few": "{} książki",
+        "many": "{} książek"
+      },
+      "cycle": {
+        "one": "{} cykl",
+        "few": "{} cykle",
+        "many": "{} cykli"
+      }
+    }
   },
   "quick": {
     "reading": "Odczyt…",

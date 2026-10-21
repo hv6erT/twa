@@ -2218,7 +2218,6 @@
   },
   "info": {
     "title": "信息",
-    "file": "文件",
     "size": "大小",
     "modified": "修改时间",
     "accessed": "访问时间",
@@ -2226,13 +2225,219 @@
     "owner": "所有者",
     "links": "链接数",
     "target": "目标",
-    "item": "条目",
     "made": "组成",
     "share": "共享",
     "volume": "卷",
     "format": "文件系统",
     "free": "可用空间",
-    "space": "{} 可用，共 {}（{}%）"
+    "space": "{} 可用，共 {}（{}%）",
+    "name": "名称",
+    "contents": "内容",
+    "counting": "正在统计…",
+    "titled": "标题",
+    "sure": "把握度",
+    "from_ids": "依据描述中的 ID",
+    "ids": "数据库",
+    "described": "描述",
+    "nfo": "NFO",
+    "poster": "海报",
+    "fanart": "背景",
+    "verdict": {
+      "tidy": "已整理",
+      "certain": "已批准",
+      "proposed": "建议",
+      "doubtful": "等待决定",
+      "unknown": "未识别",
+      "clashing": "冲突"
+    },
+    "frame": "画面",
+    "pixels": "{} 像素",
+    "aspect": {
+      "screen": "电视",
+      "wide": "宽屏",
+      "cinema": "电影"
+    },
+    "lasting": {
+      "hours": "{} 小时 {} 分",
+      "minutes": "{} 分",
+      "seconds": "{} 秒"
+    },
+    "rate": {
+      "mega": "{} Mb/s",
+      "kilo": "{} kb/s"
+    },
+    "inside": "文件内",
+    "beside": "旁边",
+    "artist": "艺人",
+    "of": "{} / {}",
+    "disc": "光盘 {}",
+    "sampling": "采样",
+    "hires": "高解析",
+    "plane": "宽：采样率 · 高：位深",
+    "protection": "保护",
+    "encrypted": "已加密",
+    "subject": "主题",
+    "author": "作者",
+    "keywords": "关键词",
+    "creator": "创建工具",
+    "producer": "PDF 生成器",
+    "created": "创建时间",
+    "changed": "修改时间",
+    "sheet": "页面",
+    "orientation": {
+      "portrait": "纵向",
+      "landscape": "横向",
+      "square": "正方形"
+    },
+    "alike": "全部相同",
+    "texted": "{} / {} 页有文字",
+    "scan": "扫描件",
+    "text": "文字",
+    "fonts": "字体",
+    "none": "无",
+    "embedded_all": "{} · 全部嵌入",
+    "embedded_some": "{} · 嵌入 {}",
+    "embedded_none": "{} · 均未嵌入",
+    "form": "表单",
+    "yes": "有",
+    "no": "无",
+    "coding": {
+      "ascii": "ASCII",
+      "utf8": "UTF-8",
+      "utf16le": "UTF-16 LE",
+      "utf16be": "UTF-16 BE",
+      "eight": "8 位"
+    },
+    "coding_label": "编码",
+    "marked": "带 BOM",
+    "unmarked": "无 BOM",
+    "cut": "前 {}",
+    "endings": "换行符",
+    "mixed": "混合",
+    "since": "（从第 {} 行起）",
+    "end": "文件末尾",
+    "terminated": "有换行",
+    "unterminated": "无换行",
+    "lines": "行",
+    "empty": "空行 {}",
+    "words": "词",
+    "characters": "字符",
+    "bytes": "{} 字节",
+    "foreign": "ASCII 以外",
+    "longest": "最长行",
+    "line_at": "第 {} 行",
+    "tabs": "制表符",
+    "mostly": "多为 {}",
+    "taken": "已用 {}%",
+    "unseasoned": "{} 无季",
+    "aspects": "画面比例",
+    "items": "条目",
+    "state": "状态",
+    "identified": "{} / {} 有 ID",
+    "history": "历史",
+    "last": "最近 {}（{}）",
+    "cause": {
+      "tidy": "整理",
+      "undo": "撤销",
+      "redo": "重做",
+      "drop": "投放",
+      "outside": "twa 之外的更改",
+      "sync": "信箱"
+    },
+    "hours": "{} 小时",
+    "total": "合计",
+    "years": "年代",
+    "decade": "最多为 {}–{} 年",
+    "average": "平均",
+    "each": {
+      "movie": "电影 {}",
+      "series": "剧集 {}",
+      "season": "季 {}",
+      "episode": "单集 {}",
+      "album": "专辑 {}",
+      "track": "曲目 {}",
+      "book": "书 {}",
+      "cycle": "系列 {}"
+    },
+    "section": {
+      "file": "文件",
+      "folder": "文件夹",
+      "item": "库条目",
+      "picture": "画面",
+      "sound": "声音",
+      "subtitles": "字幕",
+      "volume": "卷",
+      "episodes": "剧集",
+      "library": "库",
+      "times": "时长与年代",
+      "room": "空间",
+      "track": "曲目",
+      "album": "专辑",
+      "document": "文档",
+      "pages": "页面",
+      "content": "内容",
+      "text": "文本",
+      "lengths": "行长度"
+    },
+    "tracks": {
+      "other": "{} 首"
+    },
+    "sizes": {
+      "other": "{} 种尺寸"
+    },
+    "pages_count": {
+      "other": "{} 页"
+    },
+    "bookmarks": {
+      "other": "{} 个书签"
+    },
+    "links_count": {
+      "other": "{} 个链接"
+    },
+    "chars": {
+      "other": "{} 个字符"
+    },
+    "seasons": {
+      "other": "{} 季"
+    },
+    "episodes": {
+      "other": "{} 集"
+    },
+    "files": {
+      "other": "{} 个文件"
+    },
+    "entries": {
+      "other": "{} 条记录"
+    },
+    "days": {
+      "other": "连续 {} 天"
+    },
+    "kinds": {
+      "movie": {
+        "other": "{} 部电影"
+      },
+      "series": {
+        "other": "{} 部剧集"
+      },
+      "season": {
+        "other": "{} 季"
+      },
+      "episode": {
+        "other": "{} 集"
+      },
+      "album": {
+        "other": "{} 张专辑"
+      },
+      "track": {
+        "other": "{} 首"
+      },
+      "book": {
+        "other": "{} 本书"
+      },
+      "cycle": {
+        "other": "{} 个系列"
+      }
+    }
   },
   "quick": {
     "reading": "正在读取…",
