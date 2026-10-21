@@ -199,7 +199,7 @@ private:
 
     [[nodiscard]] bool busy_with(const std::filesystem::path& root);
 
-    [[nodiscard]] bool asks() const;
+    [[nodiscard]] bool asks(shelf::Realm realm) const;
 
     void hauled();
 

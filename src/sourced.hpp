@@ -6,6 +6,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "talcite/bytes.hpp"
@@ -25,14 +26,18 @@ struct Sourced {
     std::optional<std::chrono::sys_seconds> checked{};
     std::map<std::string, std::vector<std::string>> written{};
     std::vector<std::string> posters{};
-    std::string poster{};
+    std::map<std::string, std::string> addresses{};
 };
 
 struct Learnt {
     std::map<std::string, std::string> fields{};
-    std::string poster{};
-    std::string address{};
+    std::vector<std::string> posters{};
+    std::map<std::string, std::string> addresses{};
 };
+
+[[nodiscard]] std::string scope_of(const Identity& one);
+
+[[nodiscard]] std::string scope_of(std::optional<int> season);
 
 class Sourcing {
 public:
@@ -62,19 +67,19 @@ private:
 
 [[nodiscard]] std::string digest_of(const talcite::Bytes& one);
 
-[[nodiscard]] std::map<std::string, std::string> sourced_in(const talcite::Bytes& nfo, const Card& card, Layout layout,
+[[nodiscard]] std::map<std::string, std::string> sourced_in(const talcite::Bytes& nfo, const std::vector<Card>& cards, Layout layout,
                                                             const codecs::Xml& codec);
 
-[[nodiscard]] bool ours(const Sourced* one, Trait trait, const Value& value);
+[[nodiscard]] bool ours(const Sourced* one, std::string_view scope, Trait trait, const Value& value);
 
 [[nodiscard]] bool ours(const Sourced* one, const talcite::Bytes& poster);
 
 struct Changed {
     bool adds = false;
-    std::vector<Trait> replaced{};
+    std::map<std::string, std::vector<Trait>> replaced{};
 };
 
-[[nodiscard]] Changed changed_in(const talcite::Bytes& nfo, const Card& card, const Sourced* record, Layout layout,
+[[nodiscard]] Changed changed_in(const talcite::Bytes& nfo, const std::vector<Card>& cards, const Sourced* record, Layout layout,
                                  const codecs::Xml& codec);
 
 }

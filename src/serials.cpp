@@ -14,11 +14,13 @@
 #include <system_error>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "talcite/fs.hpp"
 #include "drafts.hpp"
 #include "names.hpp"
+#include "pictures.hpp"
 #include "probes.hpp"
 #include "sequence.hpp"
 #include "twa/convention.hpp"
@@ -1023,6 +1025,38 @@ std::vector<Caption> captions(const Library& on, const Placement& one, const Ide
     return made;
 }
 
+// Where the posters of a series' seasons lie, by season, as paths without their extensions under
+// the root (`season_poster_of`): one for each season the item's episodes are in, in the series
+// folder the item goes to (or the one the layout names, when the plan has not set it).
+std::map<int, stdfs::path> season_posters_of(const Library& on, const Placement& one, const Identity& show) {
+    std::map<int, stdfs::path> made;
+
+    const stdfs::path to = one.to.empty() ? homed(show, on) : one.to;
+    const Seasoned how = convention(on.layout).seasons;
+
+    for (const Part& part : one.parts) {
+        const int season = season_number(part);
+
+        made.emplace(season, season_poster_of(how, to, season_at(to, show, season, on), season));
+    }
+
+    return made;
+}
+
+// Where a path after the steps stood before them: a folder moved by a step carries what lies in it,
+// so a path inside the folder's target was inside its source; the steps are followed back from the
+// last one.
+stdfs::path before_steps(const std::vector<Step>& steps, stdfs::path at) {
+    for (auto step = steps.rbegin(); step != steps.rend(); ++step)
+        if (const auto* moved = std::get_if<Moved>(&*step)) {
+            const stdfs::path inner = at.lexically_relative(moved->to);
+
+            if (!inner.empty() && *inner.begin() != ".." && inner != ".") at = moved->from / inner;
+        }
+
+    return at;
+}
+
 // The NFO steps of a series. A series blocked as a whole (a file or a film in the place of its
 // folder) has none; an episode that stays because of a clash has no NFO of its own, and neither
 // does a season when none of its episodes goes. An NFO is new (`Wrote::fresh`) when nothing lies
@@ -1052,17 +1086,10 @@ std::vector<Wrote> described(const Library& on, const Placement& one, const Iden
         return false;
     };
 
-    const auto stands = [&on, &laid](stdfs::path at) {
-        for (auto step = laid.steps.rbegin(); step != laid.steps.rend(); ++step)
-            if (const auto* moved = std::get_if<Moved>(&*step)) {
-                const stdfs::path inner = at.lexically_relative(moved->to);
-
-                if (!inner.empty() && *inner.begin() != ".." && inner != ".") at = moved->from / inner;
-            }
-
+    const auto stands = [&on, &laid](const stdfs::path& at) {
         std::error_code why;
 
-        return stdfs::exists(stdfs::symlink_status(on.root / at, why));
+        return stdfs::exists(stdfs::symlink_status(on.root / before_steps(laid.steps, at), why));
     };
 
     const std::vector<Caption> all = captions(on, one, show, Card{});

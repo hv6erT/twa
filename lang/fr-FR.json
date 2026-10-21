@@ -1578,10 +1578,13 @@
       "fresh": " · nouveaux NFO : {}",
       "filled": " · NFO complétés : {}",
       "updated": " · NFO mis à jour : {} ({})",
-      "counted": " · NFO nouveaux : {}, complétés : {}"
+      "counted": " · NFO nouveaux : {}, complétés : {}",
+      "recounted": " · NFO nouveaux : {}, complétés : {}, mis à jour : {}"
     },
     "poster": " · affiche : {}",
     "poster_new": " · nouvelle affiche : {}",
+    "posters": " · affiches : {}",
+    "posters_replaced": " · affiches : {}, remplacées : {}",
     "undescribed": "NFO sans détails de la source : {} — faits à partir des résultats de recherche.",
     "unpostered": "Affiches non reçues ou qui ne sont pas des images : {}.",
     "uncovered": "Pochettes non reçues ou qui ne sont pas des images : {}.",
@@ -1778,6 +1781,7 @@
       "nfo_updates": "le NFO est mis à jour",
       "poster_gets": "reçoit son affiche",
       "poster_new": "reçoit la nouvelle affiche",
+      "posters_get": "reçoit des affiches ({})",
       "unfilled": "approuvé · reste tel quel",
       "arranged": "va à sa place",
       "revoked": "approbation retirée",

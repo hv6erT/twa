@@ -46,8 +46,16 @@ struct Candidate {
     std::string pictured{};
     bool pointed = false;
     std::map<int, int> seasons{};
+    std::map<int, std::string> season_posters{};
 
     friend bool operator==(const Candidate&, const Candidate&) = default;
+};
+
+struct Episodes {
+    std::vector<Card> cards{};
+    std::string poster{};
+
+    friend bool operator==(const Episodes&, const Episodes&) = default;
 };
 
 struct Collection {
@@ -149,7 +157,7 @@ public:
 
     [[nodiscard]] virtual talcite::Promise<Candidate> detail(Candidate one, Tongue tongue) = 0;
 
-    [[nodiscard]] virtual talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue tongue);
+    [[nodiscard]] virtual talcite::Promise<Episodes> episodes(Candidate show, int season, Tongue tongue);
 
     [[nodiscard]] virtual talcite::Promise<std::map<int, int>> seasons(Candidate show);
 

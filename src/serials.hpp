@@ -57,6 +57,10 @@ struct Caption {
 
 [[nodiscard]] std::vector<Caption> captions(const Library& on, const Placement& one, const Identity& show, const Card& card);
 
+[[nodiscard]] std::map<int, std::filesystem::path> season_posters_of(const Library& on, const Placement& one, const Identity& show);
+
+[[nodiscard]] std::filesystem::path before_steps(const std::vector<Step>& steps, std::filesystem::path at);
+
 [[nodiscard]] std::vector<Wrote> described(const Library& on, const Placement& one, const Identity& show, const Laid& laid);
 
 }

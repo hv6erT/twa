@@ -25,6 +25,7 @@
 #include "drafts.hpp"
 #include "names.hpp"
 #include "pathtree.hpp"
+#include "pictures.hpp"
 #include "probes.hpp"
 #include "sequence.hpp"
 #include "serials.hpp"
@@ -709,8 +710,10 @@ Wrote noted(const Placement& placement, const stdfs::path& video, const Folder& 
     return Wrote{placement.to / talcite::fs::from_string(wanted), !there};
 }
 
+}
+
 // The identity the item follows now: that of the chosen candidate, or of the recognition.
-std::optional<Identity> followed(const Placement& one) {
+std::optional<Identity> identity_of(const Placement& one) {
     if (one.chosen && *one.chosen < one.candidates.size()) return adopted(one.candidates[*one.chosen].candidate);
 
     if (one.recognition) return one.recognition->identity;
@@ -718,9 +721,11 @@ std::optional<Identity> followed(const Placement& one) {
     return std::nullopt;
 }
 
+namespace {
+
 // Whether the item follows a series.
 bool serialized(const Placement& one) {
-    const std::optional<Identity> show = followed(one);
+    const std::optional<Identity> show = identity_of(one);
 
     return show && show->kind == Kind::series;
 }
@@ -1473,14 +1478,14 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
         const bool arranged = wanted[at] == Standing::certain || (wanted[at] == Standing::doubtful && !one.brought);
 
         // A series knows the clashes of its episodes; it already has its steps from `redrawn`.
-        if (arranged && serialized(one)) own[at] = asked ? remembered(plan.library, one, *followed(one)).clashes : one.findings->own;
+        if (arranged && serialized(one)) own[at] = asked ? remembered(plan.library, one, *identity_of(one)).clashes : one.findings->own;
 
         // A film goes to its place from the layout, where the library may already hold it (`faced`):
         // then it is there already, or it is another version, which the person settles. An album
         // merges with the one standing at its place (`met`), and the tracks and files it meets
         // there are the person's to settle too.
         if (asked && arranged && !serialized(one) && !one.present && !disputed(one)) {
-            if (const std::optional<Identity> follows = followed(one); follows && follows->kind == Kind::album)
+            if (const std::optional<Identity> follows = identity_of(one); follows && follows->kind == Kind::album)
                 met(plan.library, plan.readers, one);
             else faced(plan.library, one);
         }
@@ -1763,7 +1768,7 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
             continue;
         }
 
-        own[at] = asks(at) ? remembered(on, one, *followed(one)).clashes : one.findings->own;
+        own[at] = asks(at) ? remembered(on, one, *identity_of(one)).clashes : one.findings->own;
         serials[at] = true;
     }
 
@@ -1900,7 +1905,7 @@ Placement redrawn(const Library& on, Placement given) {
     const stdfs::path root = on.root;
 
     const bool candidate = given.chosen && *given.chosen < given.candidates.size();
-    const std::optional<Identity> identity = followed(given);
+    const std::optional<Identity> identity = identity_of(given);
 
     // Following a candidate writes its description into the NFO, but not when the item only keeps
     // an approval from the ledger: its NFO was written when the person approved it. A decision taken
@@ -2048,20 +2053,107 @@ Placement redrawn(const Library& on, Placement given) {
     return given;
 }
 
-// The NFO step of a film that stands in its place, as `noted` sets it up after the moves: the NFO
-// it has, or the one it would get. Nothing for what is not a film of one video.
-std::optional<Wrote> nfo_of(const Library& on, const Placement& one) {
-    const std::optional<Identity> identity = followed(one);
+// The NFO steps of an item that stands in its place, as the plan sets them up after the moves, each
+// as something to fill in, with the season it belongs to: the NFO files it has, or those it would
+// get. A film of one video has its NFO (`noted`); a series tvshow.nfo, season.nfo where the layout
+// keeps one and the NFO of each episode (`captions`); an album its album.nfo. A file that does not
+// stand yet is new (`Wrote::fresh`). Nothing for a film of several videos or for anything without
+// an identity to follow; the disk is read directly, so this runs on the pool.
+std::vector<Fill> nfos_of(const Library& on, const Placement& one) {
+    const std::optional<Identity> identity = identity_of(one);
 
-    if (!identity || identity->kind != Kind::movie || one.content.empty()) return std::nullopt;
-
-    const stdfs::path at = on.root / one.from;
+    if (!identity) return {};
 
     std::error_code why;
 
-    const bool folder = stdfs::is_directory(at, why);
+    const auto standing = [&on, &why](const stdfs::path& at) { return stdfs::exists(stdfs::symlink_status(on.root / at, why)); };
 
-    return noted(one, one.content, folder ? listed(at) : listed(at.parent_path()), folder, *identity, on);
+    switch (identity->kind) {
+        case Kind::movie: {
+            if (one.content.empty()) return {};
+
+            const stdfs::path at = on.root / one.from;
+            const bool folder = stdfs::is_directory(at, why);
+
+            return {Fill{noted(one, one.content, folder ? listed(at) : listed(at.parent_path()), folder, *identity, on)}};
+        }
+        case Kind::series: {
+            std::vector<Fill> made;
+
+            for (const Caption& each : captions(on, one, *identity, Card{})) {
+                const Identity& told = each.cards.front().identity;
+                const std::optional<int> season = told.kind == Kind::season    ? told.number
+                                                  : told.kind == Kind::episode ? told.parent->number
+                                                                               : std::nullopt;
+
+                made.push_back(Fill{Wrote{each.at, !standing(each.at)}, {}, season});
+            }
+
+            return made;
+        }
+        case Kind::album: {
+            const stdfs::path at = one.from / "album.nfo";
+
+            return {Fill{Wrote{at, !standing(at)}}};
+        }
+        default: return {};
+    }
+}
+
+// Where the posters of the seasons of a series item lie, at the place it goes to
+// (`season_posters_of`); nothing for anything but a series.
+std::map<int, stdfs::path> season_posters_of(const Library& on, const Placement& one) {
+    const std::optional<Identity> show = identity_of(one);
+
+    if (!show || show->kind != Kind::series) return {};
+
+    return season_posters_of(on, one, *show);
+}
+
+// Where the posters of an item that stands in its place lie, each with the picture standing there
+// now (empty when there is none), all under the root: a film's poster in its folder (any picture
+// the servers read as one) or beside its loose video (`poster_of`); a series' poster in its folder
+// and the poster of each of its seasons (`season_posters_of`); an album's cover ("cover" or
+// "folder", a new one as "folder"). Nothing for a film of several videos or for anything without an
+// identity to follow; the disk is read directly, so this runs on the pool.
+std::vector<PosterPlace> posters_of(const Library& on, const Placement& one) {
+    const std::optional<Identity> identity = identity_of(one);
+
+    if (!identity) return {};
+
+    std::error_code why;
+
+    const auto relative = [&on](const stdfs::path& at) { return at.empty() ? at : at.lexically_relative(on.root); };
+
+    switch (identity->kind) {
+        case Kind::movie: {
+            if (one.content.empty()) return {};
+
+            const stdfs::path item = on.root / one.from;
+            const bool folder = stdfs::is_directory(item, why);
+            const stdfs::path stem = poster_of(on, item, one.content, folder);
+
+            return {PosterPlace{Poster{relative(stem)}, relative(poster_standing(item, stem, folder))}};
+        }
+        case Kind::series: {
+            const stdfs::path stem = one.from / talcite::fs::from_string(std::string{pictured_as(Kind::series)});
+
+            std::vector<PosterPlace> made{PosterPlace{Poster{stem}, relative(pictured_at(on.root / stem))}};
+
+            for (const auto& [season, at] : season_posters_of(on, one, *identity))
+                made.push_back(PosterPlace{Poster{at, season}, relative(pictured_at(on.root / at))});
+
+            return made;
+        }
+        case Kind::album: {
+            stdfs::path standing = pictured_at(on.root / one.from, "cover");
+
+            if (standing.empty()) standing = pictured_at(on.root / one.from, "folder");
+
+            return {PosterPlace{Poster{one.from / talcite::fs::from_string(std::string{pictured_as(Kind::album)})}, relative(standing)}};
+        }
+        default: return {};
+    }
 }
 
 namespace {

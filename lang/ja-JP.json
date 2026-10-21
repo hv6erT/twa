@@ -1544,10 +1544,13 @@
       "fresh": " · 新しい NFO: {}",
       "filled": " · NFO を補完: {}",
       "updated": " · NFO を更新: {} ({})",
-      "counted": " · NFO 新規: {}、補完: {}"
+      "counted": " · NFO 新規: {}、補完: {}",
+      "recounted": " · NFO 新規: {}、補完: {}、更新: {}"
     },
     "poster": " · ポスター: {}",
     "poster_new": " · 新しいポスター: {}",
+    "posters": " · ポスター: {}",
+    "posters_replaced": " · ポスター: {}、交換: {}",
     "undescribed": "ソースの詳細がない NFO: {} — 検索結果から作成しました。",
     "unpostered": "取得できなかった、または画像でないポスター: {}。",
     "uncovered": "取得できなかった、または画像でないジャケット: {}。",
@@ -1732,6 +1735,7 @@
       "nfo_updates": "NFO を更新",
       "poster_gets": "ポスターを取得",
       "poster_new": "新しいポスターに交換",
+      "posters_get": "ポスターを取得 ({})",
       "unfilled": "承認済み · そのまま",
       "arranged": "所定の場所へ",
       "revoked": "承認を取り消し",

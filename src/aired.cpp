@@ -384,12 +384,12 @@ talcite::Promise<void> asked(const Held& run, const Work& work) {
     const Candidate told = run->memory.contains(key) ? informed(show, run->memory[key]) : show;
 
     return from.episodes(told, season, tongue)
-        .then([run, key, season, tongue](const std::vector<Card>& cards) {
+        .then([run, key, season, tongue](const Episodes& got) {
             Season made;
 
             made.tongue = tongue.language;
 
-            for (const Card& card : cards) {
+            for (const Card& card : got.cards) {
                 const std::string* original = card.description.get<std::string>(Trait::original);
 
                 made.episodes[*card.identity.number] =

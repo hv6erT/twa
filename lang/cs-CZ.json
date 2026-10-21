@@ -1578,10 +1578,13 @@
       "fresh": " · nové NFO: {}",
       "filled": " · NFO se doplní: {}",
       "updated": " · NFO se aktualizuje: {} ({})",
-      "counted": " · NFO nová: {}, doplněná: {}"
+      "counted": " · NFO nová: {}, doplněná: {}",
+      "recounted": " · NFO nové: {}, doplněné: {}, aktualizované: {}"
     },
     "poster": " · plakát: {}",
     "poster_new": " · nový plakát: {}",
+    "posters": " · plakáty: {}",
+    "posters_replaced": " · plakáty: {}, vyměněné: {}",
     "undescribed": "NFO bez podrobností ze zdroje: {} — vzniklo z výsledků hledání.",
     "unpostered": "Plakáty, které nedorazily nebo nejsou obrázky: {}.",
     "uncovered": "Obaly, které nedorazily nebo nejsou obrázky: {}.",
@@ -1778,6 +1781,7 @@
       "nfo_updates": "NFO se aktualizuje",
       "poster_gets": "dostane plakát",
       "poster_new": "dostane nový plakát",
+      "posters_get": "dostane plakáty ({})",
       "unfilled": "schváleno · zůstane, jak je",
       "arranged": "přijde na své místo",
       "revoked": "schválení zrušeno",

@@ -1578,10 +1578,13 @@
       "fresh": " · nowe NFO: {}",
       "filled": " · NFO uzupełni się: {}",
       "updated": " · NFO się odświeży: {} ({})",
-      "counted": " · NFO nowe: {}, uzupełniane: {}"
+      "counted": " · NFO nowe: {}, uzupełniane: {}",
+      "recounted": " · NFO nowe: {}, uzupełniane: {}, odświeżane: {}"
     },
     "poster": " · plakat: {}",
     "poster_new": " · nowy plakat: {}",
+    "posters": " · plakaty: {}",
+    "posters_replaced": " · plakaty: {}, wymieniane: {}",
     "undescribed": "NFO bez szczegółów ze źródła: {} — powstało z wyników wyszukiwania.",
     "unpostered": "Plakaty, które nie przyszły albo nie są obrazem: {}.",
     "uncovered": "Okładki, które nie przyszły albo nie są obrazem: {}.",
@@ -1778,6 +1781,7 @@
       "nfo_updates": "NFO się odświeży",
       "poster_gets": "dostanie plakat",
       "poster_new": "dostanie nowy plakat",
+      "posters_get": "dostanie plakaty ({})",
       "unfilled": "zatwierdzone · zostaje, jakie jest",
       "arranged": "trafi na swoje miejsce",
       "revoked": "zatwierdzenie cofnięte",

@@ -265,11 +265,11 @@ public:
 
     // The episodes of a season of the series, in the order of their numbers. IMDb knows episodes
     // only in their original language, so an episode's title is also its original title; an
-    // episode IMDb knows no title for has only its number.
-    [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue) override {
+    // episode IMDb knows no title for has only its number. IMDb's data sets have no posters.
+    [[nodiscard]] talcite::Promise<shelf::Episodes> episodes(Candidate show, int season, Tongue) override {
         const std::optional<std::uint32_t> parent = numbered(show.id);
 
-        if (!parent || season < 0) return ready(std::vector<Card>{});
+        if (!parent || season < 0) return ready(shelf::Episodes{});
 
         shelf::Identity numbered_season;
 
@@ -279,12 +279,12 @@ public:
 
         const auto self = shared_from_this();
 
-        return talcite::run(talcite::io(), [self, parent = *parent, season, numbered_season]() -> std::vector<Card> {
+        return talcite::run(talcite::io(), [self, parent = *parent, season, numbered_season]() -> shelf::Episodes {
             const std::shared_lock<std::shared_mutex> held{self->guard_};
 
             const std::filesystem::path base = self->base();
 
-            std::vector<Card> made;
+            shelf::Episodes made;
 
             if (!stated(base)) {
                 return made;
@@ -308,7 +308,7 @@ public:
 
                 card.description.set(shelf::Trait::ids, std::map<std::string, std::string>{{"imdb", named(one->id)}});
 
-                made.push_back(std::move(card));
+                made.cards.push_back(std::move(card));
             }
 
             return made;

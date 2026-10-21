@@ -6,11 +6,13 @@
 #include <cstdint>
 #include <exception>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "talcite/digest.hpp"
 #include "talcite/json.hpp"
@@ -29,9 +31,12 @@
 //
 // It also keeps what twa itself wrote from the sources (`Learnt`): for every field of an NFO, the
 // digests of the last few values that stood in the file as the source gave them, and of the posters
-// twa put. A value whose digest is there is the source's and may give way to a newer one from it;
-// any other value someone wrote, and it stays (`ours`). A few digests per field, not one, so that a
-// value an undo brought back is still known as the source's. Comparing digests, not trusting
+// twa put, with the address each came from. A series keeps its seasons and episodes in its own
+// record, each under its scope (`scope_of`: "s1" for a season, "s1e5" for an episode), so that a
+// field reads "s1e5/plot" and a season's poster address stands under "s1"; the work itself has the
+// empty scope. A value whose digest is there is the source's and may give way to a newer one from
+// it; any other value someone wrote, and it stays (`ours`). A few digests per field, not one, so
+// that a value an undo brought back is still known as the source's. Comparing digests, not trusting
 // marks in the NFO, makes it hold whoever edits the file and with whatever tool.
 //
 // A memory, not the truth: a missing or broken file is an empty memory, and then a source is asked
@@ -89,9 +94,19 @@ std::optional<Sourced> sourced_from(const talcite::json::Value& one) {
         for (const talcite::json::Value& each : *posters->array())
             if (const std::string* digest = each.string()) added(made.posters, *digest);
 
-    if (const std::string* address = text_of(one, "poster")) made.poster = *address;
+    if (const talcite::json::Value* addresses = talcite::json::member(one, "addresses"); addresses != nullptr && addresses->object() != nullptr)
+        for (const talcite::json::Member& each : *addresses->object())
+            if (const std::string* address = each.value.string()) made.addresses[each.name] = *address;
 
     return made;
+}
+
+// The name a field of a scope is kept under: the trait's name, after the scope and a slash when
+// there is one.
+std::string field_of(std::string_view scope, Trait trait) {
+    const std::string name{rule(trait).name};
+
+    return scope.empty() ? name : std::string{scope} + "/" + name;
 }
 
 // Adds the digest as the newest of a list, which keeps the last `digests_kept`.
@@ -117,7 +132,7 @@ void merged(Sourced& into, const Sourced& from) {
 
     for (const std::string& digest : from.posters) kept_last(into.posters, digest);
 
-    if (!from.poster.empty()) into.poster = from.poster;
+    for (const auto& [scope, address] : from.addresses) into.addresses[scope] = address;
 }
 
 // The text a value is digested from: its kind and every part of it, apart from one another, so
@@ -200,7 +215,13 @@ talcite::json::Value value_of(const Sourced& one) {
         made.push_back({"posters", talcite::json::Value{std::move(listed)}});
     }
 
-    if (!one.poster.empty()) made.push_back({"poster", talcite::json::Value{one.poster}});
+    if (!one.addresses.empty()) {
+        talcite::json::Object listed;
+
+        for (const auto& [scope, address] : one.addresses) listed.push_back({scope, talcite::json::Value{address}});
+
+        made.push_back({"addresses", talcite::json::Value{std::move(listed)}});
+    }
 
     return talcite::json::Value{std::move(made)};
 }
@@ -270,18 +291,33 @@ void Sourcing::checked(const std::vector<std::string>& ids, std::chrono::sys_sec
 }
 
 // Notes what twa wrote of the work with the ids just now from a source: the digests of its fields,
-// and of its poster with the address it came from.
+// and of its posters with the addresses they came from, by scope.
 void Sourcing::learnt(const std::vector<std::string>& ids, const Learnt& what) {
-    if (ids.empty() || (what.fields.empty() && what.poster.empty())) return;
+    if (ids.empty() || (what.fields.empty() && what.posters.empty())) return;
 
     Sourced& made = record(ids);
 
     for (const auto& [field, digest] : what.fields) kept_last(made.written[field], digest);
 
-    kept_last(made.posters, what.poster);
+    for (const std::string& digest : what.posters) kept_last(made.posters, digest);
 
-    if (!what.address.empty()) made.poster = what.address;
+    for (const auto& [scope, address] : what.addresses)
+        if (!address.empty()) made.addresses[scope] = address;
 }
+
+// The scope of a part of a work in its record: "s1" for a season, "s1e5" for an episode (by the
+// season above it), empty for the work itself.
+std::string scope_of(const Identity& one) {
+    if (one.kind == Kind::season && one.number) return scope_of(one.number);
+
+    if (one.kind == Kind::episode && one.number && one.parent && one.parent->number)
+        return scope_of(one.parent->number) + "e" + std::to_string(*one.number);
+
+    return {};
+}
+
+// The scope of a season, or of the work itself without one.
+std::string scope_of(std::optional<int> season) { return season ? "s" + std::to_string(*season) : std::string{}; }
 
 // Writes the memory to `.twa/sourced.json`.
 talcite::Promise<void> Sourcing::kept(const stdfs::path& root, const codecs::Json& codec) const {
@@ -352,33 +388,61 @@ std::string digest_of(const talcite::Bytes& one) {
     return made;
 }
 
-// Which fields of an NFO (`nfo`) stand as the source's card says them, each with the digest of its
-// value as it reads from the file: the card is written into an NFO of its own the same way and read
-// back, so that both sides went through the same writing. The ids are left out: they always merge.
-// An NFO that cannot be read gives nothing.
-std::map<std::string, std::string> sourced_in(const talcite::Bytes& nfo, const Card& card, Layout layout, const codecs::Xml& codec) {
-    std::map<std::string, std::string> made;
+namespace {
 
-    try {
-        Nfo there{codec};
+// The roots of an NFO (`nfo`) and of the same cards written into an NFO of their own the same way
+// and read back, card by card: an episode's card is aimed at its root, so a file with several
+// episodes is compared root by root. Both sides went through the same writing, so a value reads
+// alike on both when it is the same. An NFO that cannot be read throws.
+std::vector<std::pair<Description, Description>> compared(const talcite::Bytes& nfo, const std::vector<Card>& cards, Layout layout,
+                                                          const codecs::Xml& codec) {
+    Nfo there{codec};
 
-        there.bytes(nfo);
+    there.bytes(nfo);
 
+    std::vector<std::pair<Description, Description>> made;
+
+    for (const Card& card : cards) {
         Nfo shaped{codec};
+
+        if (card.identity.kind == Kind::episode && card.identity.number) {
+            there.aim(*card.identity.number);
+            shaped.aim(*card.identity.number);
+        }
 
         shaped.describe(card, layout);
 
-        const Description now = there.description();
-        const Description said = shaped.description();
+        made.emplace_back(there.description(), shaped.description());
+    }
 
-        for (const auto& [trait, value] : said.all()) {
-            if (trait == Trait::ids) continue;
+    return made;
+}
 
-            const Value* standing = value_in(now, trait);
+}
 
-            if (standing == nullptr) continue;
+// Which fields of an NFO (`nfo`) stand as the source's cards say them, each under its scope
+// (`field_of`) with the digest of its value as it reads from the file (`compared`). The ids are
+// left out: they always merge. An NFO that cannot be read gives nothing.
+std::map<std::string, std::string> sourced_in(const talcite::Bytes& nfo, const std::vector<Card>& cards, Layout layout,
+                                              const codecs::Xml& codec) {
+    std::map<std::string, std::string> made;
 
-            if (const std::string digest = digest_of(*standing); digest == digest_of(value)) made.emplace(std::string{rule(trait).name}, digest);
+    try {
+        const std::vector<std::pair<Description, Description>> roots = compared(nfo, cards, layout, codec);
+
+        for (std::size_t at = 0; at < roots.size(); ++at) {
+            const std::string scope = scope_of(cards[at].identity);
+            const auto& [now, said] = roots[at];
+
+            for (const auto& [trait, value] : said.all()) {
+                if (trait == Trait::ids) continue;
+
+                const Value* standing = value_in(now, trait);
+
+                if (standing == nullptr) continue;
+
+                if (const std::string digest = digest_of(*standing); digest == digest_of(value)) made.emplace(field_of(scope, trait), digest);
+            }
         }
     } catch (const std::exception&) {
         made.clear();
@@ -387,54 +451,50 @@ std::map<std::string, std::string> sourced_in(const talcite::Bytes& nfo, const C
     return made;
 }
 
-// Whether the value of a field stands as twa once wrote it from a source: then a newer value from
-// the source may take its place.
-bool ours(const Sourced* one, Trait trait, const Value& value) {
+// Whether the value of a field of a scope stands as twa once wrote it from a source: then a newer
+// value from the source may take its place.
+bool ours(const Sourced* one, std::string_view scope, Trait trait, const Value& value) {
     if (one == nullptr) return false;
 
-    const auto found = one->written.find(std::string{rule(trait).name});
+    const auto found = one->written.find(field_of(scope, trait));
 
     if (found == one->written.end()) return false;
 
     return std::find(found->second.begin(), found->second.end(), digest_of(value)) != found->second.end();
 }
 
-// What the source's card would change in an NFO now: whether it adds what the file lacks (a field,
-// or an id of a kind it does not have), and which fields it would replace: those that differ from
-// the card and still stand as twa wrote them from the source (`ours`). A field someone else wrote
-// stays, however it differs. Both sides go through the same writing first, as in `sourced_in`. An
-// NFO that cannot be read changes nothing.
-Changed changed_in(const talcite::Bytes& nfo, const Card& card, const Sourced* record, Layout layout, const codecs::Xml& codec) {
+// What the source's cards would change in an NFO now: whether they add what the file lacks (a
+// field, an id of a kind it does not have, or a whole episode's root), and which fields they would
+// replace, by scope: those that differ from the card and still stand as twa wrote them from the
+// source (`ours`). A field someone else wrote stays, however it differs. Both sides go through the
+// same writing first (`compared`). An NFO that cannot be read changes nothing.
+Changed changed_in(const talcite::Bytes& nfo, const std::vector<Card>& cards, const Sourced* record, Layout layout, const codecs::Xml& codec) {
     using Ids = std::map<std::string, std::string>;
 
     Changed made;
 
     try {
-        Nfo there{codec};
+        const std::vector<std::pair<Description, Description>> roots = compared(nfo, cards, layout, codec);
 
-        there.bytes(nfo);
+        for (std::size_t at = 0; at < roots.size(); ++at) {
+            const std::string scope = scope_of(cards[at].identity);
+            const auto& [now, said] = roots[at];
 
-        Nfo shaped{codec};
+            for (const auto& [trait, value] : said.all()) {
+                const Value* standing = value_in(now, trait);
 
-        shaped.describe(card, layout);
+                if (trait == Trait::ids) {
+                    const Ids* had = standing != nullptr ? std::get_if<Ids>(standing) : nullptr;
 
-        const Description now = there.description();
-        const Description said = shaped.description();
+                    for (const auto& [kind, id] : std::get<Ids>(value))
+                        if (had == nullptr || !had->contains(kind)) made.adds = true;
 
-        for (const auto& [trait, value] : said.all()) {
-            const Value* standing = value_in(now, trait);
+                    continue;
+                }
 
-            if (trait == Trait::ids) {
-                const Ids* had = standing != nullptr ? std::get_if<Ids>(standing) : nullptr;
-
-                for (const auto& [kind, id] : std::get<Ids>(value))
-                    if (had == nullptr || !had->contains(kind)) made.adds = true;
-
-                continue;
+                if (standing == nullptr) made.adds = true;
+                else if (digest_of(*standing) != digest_of(value) && ours(record, scope, trait, *standing)) made.replaced[scope].push_back(trait);
             }
-
-            if (standing == nullptr) made.adds = true;
-            else if (digest_of(*standing) != digest_of(value) && ours(record, trait, *standing)) made.replaced.push_back(trait);
         }
     } catch (const std::exception&) {
         return Changed{};

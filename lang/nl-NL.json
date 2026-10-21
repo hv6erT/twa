@@ -1561,10 +1561,13 @@
       "fresh": " · nieuwe NFO: {}",
       "filled": " · NFO wordt aangevuld: {}",
       "updated": " · NFO wordt bijgewerkt: {} ({})",
-      "counted": " · NFO nieuw: {}, aangevuld: {}"
+      "counted": " · NFO nieuw: {}, aangevuld: {}",
+      "recounted": " · NFO nieuw: {}, aangevuld: {}, bijgewerkt: {}"
     },
     "poster": " · poster: {}",
     "poster_new": " · nieuwe poster: {}",
+    "posters": " · posters: {}",
+    "posters_replaced": " · posters: {}, vervangen: {}",
     "undescribed": "NFO zonder brongegevens: {} — gemaakt uit de zoekresultaten.",
     "unpostered": "Posters die niet kwamen of geen afbeelding zijn: {}.",
     "uncovered": "Hoezen die niet kwamen of geen afbeelding zijn: {}.",
@@ -1755,6 +1758,7 @@
       "nfo_updates": "NFO wordt bijgewerkt",
       "poster_gets": "krijgt een poster",
       "poster_new": "krijgt de nieuwe poster",
+      "posters_get": "krijgt posters ({})",
       "unfilled": "goedgekeurd · blijft zoals het is",
       "arranged": "gaat naar zijn plek",
       "revoked": "goedkeuring ingetrokken",

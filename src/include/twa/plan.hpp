@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -45,6 +46,7 @@ struct Part {
     std::optional<int> counted{};
     bool guessed = false;
     std::optional<int> piece{};
+    bool told = false;
 
     friend bool operator==(const Part&, const Part&) = default;
 };
@@ -71,13 +73,36 @@ struct Ruling {
     friend bool operator==(const Ruling&, const Ruling&) = default;
 };
 
-struct Lacking {
-    std::optional<Wrote> nfo{};
-    std::optional<std::filesystem::path> poster{};
-    std::vector<Trait> replaced{};
+struct Fill {
+    Wrote nfo;
+    std::map<std::string, std::vector<Trait>> replaced{};
+    std::optional<int> season{};
+
+    friend bool operator==(const Fill&, const Fill&) = default;
+};
+
+struct Poster {
+    std::filesystem::path at;
+    std::optional<int> season{};
     std::optional<std::filesystem::path> superseded{};
 
+    friend bool operator==(const Poster&, const Poster&) = default;
+};
+
+struct Lacking {
+    Identity identity;
+    std::vector<Fill> nfos{};
+    std::vector<Poster> posters{};
+
     friend bool operator==(const Lacking&, const Lacking&) = default;
+};
+
+struct Posted {
+    std::filesystem::path at;
+    std::optional<int> season{};
+    std::string address{};
+
+    friend bool operator==(const Posted&, const Posted&) = default;
 };
 
 struct Placement {
@@ -114,6 +139,7 @@ struct Placement {
     std::vector<Collection> collections{};
     std::optional<Lacking> lacking{};
     std::vector<std::string> sourced{};
+    std::vector<Posted> posted{};
 };
 
 struct Clash {

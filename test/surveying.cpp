@@ -385,7 +385,7 @@ TRIAL("Plan window: an item to fill in stands in its own section and says what i
     Placement gattaca = item("Gattaca (1997)", "Gattaca", 1997, "", Standing::tidy);
 
     gattaca.approval = approval_of(movie("Gattaca", 1997, "782"));
-    gattaca.lacking = Lacking{Wrote{pathed("Gattaca (1997)/Gattaca (1997).nfo"), false}, pathed("Gattaca (1997)/poster")};
+    gattaca.lacking = Lacking{gattaca.recognition->identity, {Fill{Wrote{pathed("Gattaca (1997)/Gattaca (1997).nfo"), false}}}, {Poster{pathed("Gattaca (1997)/poster")}}};
 
     Placement ran = item("Ran (1985)", "Ran", 1985, "", Standing::tidy);
 
@@ -1006,7 +1006,7 @@ TRIAL("Plan window: the headings, the key line and the buttons fit in 80 columns
     alien.approval = approval_of(movie("Alien", 1979, "348"));
     ran.approval = Approval{Approval::Way::stays};
     gattaca.approval = approval_of(movie("Gattaca", 1997, "782"));
-    gattaca.lacking = Lacking{Wrote{pathed("Gattaca (1997)/Gattaca (1997).nfo"), false}, pathed("Gattaca (1997)/poster")};
+    gattaca.lacking = Lacking{gattaca.recognition->identity, {Fill{Wrote{pathed("Gattaca (1997)/Gattaca (1997).nfo"), false}}}, {Poster{pathed("Gattaca (1997)/poster")}}};
 
     for (const std::string& code : tongues) {
         std::optional<Bundled> tongue;

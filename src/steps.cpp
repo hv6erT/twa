@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <exception>
+#include <map>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -13,6 +14,7 @@
 #include "twa/rewrite.hpp"
 
 #include "serials.hpp"
+#include "sourced.hpp"
 #include "text.hpp"
 
 // Each kind of step of a plan as the execution carries it out. A step never fails: whatever goes
@@ -227,14 +229,14 @@ std::optional<Card> filled(const Card& card, const Nfo& was, const std::vector<T
 
 // Writes the description from a source into the NFO. An NFO that already exists is only completed:
 // traits that stand in it stay, so do the title and the year, and the ids merge with ours; only the
-// fields `replaced` take the source's newer values, since they stood as twa once wrote them from it
-// (`changed_in`). Only the card window overwrites otherwise, and explicitly. The previous version
-// goes to the entry's `kept/` before the write, and undoing returns to it. The file is written
-// through `Rewrite`, as from the card, so an interrupted write never leaves half a file. An NFO
-// that cannot be read stays untouched and the step is missed; an NFO that would gain nothing needs
-// nothing. Without the XML seam the document cannot be turned into bytes, so the step is missed the
-// same way as with a bad file.
-talcite::Promise<Outcome> wrote(Context on, Wrote step, std::vector<Card> cards, std::vector<Trait> replaced) {
+// fields `replaced`, each card those of its scope (`scope_of`), take the source's newer values,
+// since they stood as twa once wrote them from it (`changed_in`). Only the card window overwrites
+// otherwise, and explicitly. The previous version goes to the entry's `kept/` before the write, and
+// undoing returns to it. The file is written through `Rewrite`, as from the card, so an interrupted
+// write never leaves half a file. An NFO that cannot be read stays untouched and the step is
+// missed; an NFO that would gain nothing needs nothing. Without the XML seam the document cannot be
+// turned into bytes, so the step is missed the same way as with a bad file.
+talcite::Promise<Outcome> wrote(Context on, Wrote step, std::vector<Card> cards, std::map<std::string, std::vector<Trait>> replaced) {
     const stdfs::path where = on.history.root() / step.at;
     const stdfs::path aside = on.history.kept(on.entry, step.at);
     const Rewrite rewrite{where, Rewrite::Way::automatic};
@@ -253,7 +255,10 @@ talcite::Promise<Outcome> wrote(Context on, Wrote step, std::vector<Card> cards,
     for (const Card& each : cards) {
         if (each.identity.kind == Kind::episode && each.identity.number) one.aim(*each.identity.number);
 
-        if (const std::optional<Card> adding = filled(each, one, replaced)) {
+        const auto scoped = replaced.find(scope_of(each.identity));
+        const std::vector<Trait> mine = scoped != replaced.end() ? scoped->second : std::vector<Trait>{};
+
+        if (const std::optional<Card> adding = filled(each, one, mine)) {
             one.describe(*adding, on.layout);
 
             added = true;
@@ -314,7 +319,8 @@ talcite::Promise<Outcome> brought(Context on, Brought step) {
 // refused, as is an NFO without a card to write from; an NFO takes the source's newer values of the
 // fields `replaced`. An approval changes nothing on the disk: the step in the entry is the
 // approval, so it comes about as it is.
-talcite::Promise<Outcome> carried_out(const Context& on, const Step& step, std::optional<std::vector<Card>> cards, std::vector<Trait> replaced) {
+talcite::Promise<Outcome> carried_out(const Context& on, const Step& step, std::optional<std::vector<Card>> cards,
+                                      std::map<std::string, std::vector<Trait>> replaced) {
     if (const auto* one = std::get_if<Made>(&step)) return made(on, *one);
 
     if (const auto* one = std::get_if<Moved>(&step)) return shifted(on, *one);
@@ -339,15 +345,17 @@ talcite::Promise<Outcome> carried_out(const Context& on, const Step& step, std::
 // The cards for the NFO files of one placement, worked out once. The card comes from `readied`
 // (the details), and without it, the candidate's card from the search. A series has many NFO files:
 // the series', the seasons' and the episodes'. The cards for a file are found by the same path from
-// which the plan set up the step, so a file holding several episodes gets a card for each.
+// which the plan set up the step, so a file holding several episodes gets a card for each; for an
+// item to fill in that is the series it stands in its place as (`Lacking::identity`), whatever the
+// source calls it now.
 Cards::Cards(const Plan& plan, const Placement& placement) : card_(placement.described) {
     const bool picked = placement.chosen && *placement.chosen < placement.candidates.size();
 
     if (!card_ && picked) card_ = placement.candidates[*placement.chosen].candidate.card;
 
-    if (!card_ || !picked || !episodic(placement)) return;
+    if (!card_ || (!picked && !placement.lacking) || !episodic(placement)) return;
 
-    const Identity show = adopted(placement.candidates[*placement.chosen].candidate);
+    const Identity show = placement.lacking ? placement.lacking->identity : adopted(placement.candidates[*placement.chosen].candidate);
 
     captions_.emplace();
 
@@ -369,7 +377,7 @@ std::optional<std::vector<Card>> Cards::of(const stdfs::path& at) const {
 // Carries out one step of any kind and always ends with its outcome: whatever fails inside the
 // step becomes a missed step, with the reason read from the disk afterwards. The fields `replaced`
 // go to an NFO step (`wrote`).
-talcite::Promise<Outcome> performed(Context on, Step step, std::optional<std::vector<Card>> cards, std::vector<Trait> replaced) {
+talcite::Promise<Outcome> performed(Context on, Step step, std::optional<std::vector<Card>> cards, std::map<std::string, std::vector<Trait>> replaced) {
     try {
         co_return co_await carried_out(on, step, std::move(cards), std::move(replaced));
     } catch (const talcite::Cancelled&) {

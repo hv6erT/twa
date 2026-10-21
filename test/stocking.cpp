@@ -445,7 +445,7 @@ TRIAL("IMDb: by id, details, episodes and the address") {
     same(stage.source->detail(gone, polish).get().card.identity.title, std::string{"Remembered"});
 
     const Candidate friends = stage.source->seek(wanted(Kind::series, "Friends"), polish).get().front();
-    const std::vector<Card> first = stage.source->episodes(friends, 1, polish).get();
+    const std::vector<Card> first = stage.source->episodes(friends, 1, polish).get().cards;
 
     same(first.size(), std::size_t{2});
     same(first[0].identity.kind, Kind::episode);
@@ -457,8 +457,8 @@ TRIAL("IMDb: by id, details, episodes and the address") {
     same(first[1].identity.number, std::optional<int>{2});
     same(first[1].identity.title, std::string{});
 
-    ought(stage.source->episodes(friends, 2, polish).get().empty());
-    ought(stage.source->episodes(friends, -1, polish).get().empty());
+    ought(stage.source->episodes(friends, 2, polish).get().cards.empty());
+    ought(stage.source->episodes(friends, -1, polish).get().cards.empty());
 
     threw((void)stage.source->poster(friends).get());
 

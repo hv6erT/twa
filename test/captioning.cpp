@@ -185,7 +185,7 @@ public:
 
     // The episodes of a season, recording which seasons and languages were asked for; refuses while
     // `failing` is set.
-    [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue) override {
+    [[nodiscard]] talcite::Promise<Episodes> episodes(Candidate show, int season, Tongue) override {
         {
             const std::lock_guard<std::mutex> held{guard_};
 
@@ -196,16 +196,16 @@ public:
             languages.push_back(language != nullptr ? *language : "");
         }
 
-        return talcite::run(talcite::io(), [this, season]() -> std::vector<Card> {
+        return talcite::run(talcite::io(), [this, season]() -> Episodes {
             if (failing.load()) {
                 throw SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."};
             }
 
-            std::vector<Card> made;
+            Episodes made;
 
             // The source does not know the title of episode 2x1, so the title from the disk stays.
             for (int number = 1; number <= 3; ++number)
-                made.push_back(episode_card(season, number,
+                made.cards.push_back(episode_card(season, number,
                                             season == 2 && number == 1 ? std::string{}
                                                                        : "Odcinek " + std::to_string(season) + "x" + std::to_string(number)));
 

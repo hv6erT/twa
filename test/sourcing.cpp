@@ -706,7 +706,7 @@ std::string show_detail(const std::string& status, const std::string& overview, 
 // A recorded season answer with two numbered episodes, one numbered zero and one without a number.
 std::string season_answer(const std::string& first, const std::string& first_plot, const std::string& second,
                           const std::string& second_plot = "") {
-    return R"({"season_number": 1, "episodes": [
+    return R"({"season_number": 1, "poster_path": "/sezon1.jpg", "episodes": [
   {"id": 62085, "episode_number": 1, "name": ")" + first + R"(", "overview": ")" + first_plot + R"(",
    "air_date": "2008-01-20", "runtime": 58,
    "crew": [{"name": "Vince Gilligan", "job": "Director", "department": "Directing"}],
@@ -922,15 +922,17 @@ TRIAL("TMDB: a series from a live recording takes the runtime from the last epis
 // request in the series' original language; a missing overview need not be asked a third time when
 // the fallback is the original language. An episode without a number or with zero drops out; an
 // episode has a season under the candidate's series, the air date, the runtime, the direction and
-// the guests as cast.
+// the guests as cast. The season's object also gives the address of its poster.
 TRIAL("TMDB: a season's episodes with the original title and the overview from the fallback") {
     Stage stage;
 
     stage.web->said(season_pl, {answer(200, season_answer("Pilot (PL)", "", "Kot w worku"))});
     stage.web->said(season_en, {answer(200, season_answer("Pilot", "A teacher.", "Cat's in the Bag..."))});
 
-    const std::vector<Card> cards = stage.source->episodes(breaking(), 1, polish).get();
+    const Episodes got = stage.source->episodes(breaking(), 1, polish).get();
+    const std::vector<Card>& cards = got.cards;
 
+    same(got.poster, std::string{"https://image.tmdb.org/t/p/original/sezon1.jpg"});
     same(stage.web->requests.size(), std::size_t{2});
     same(cards.size(), std::size_t{2});
 
@@ -958,7 +960,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
     native.web->said(season_pl, {answer(200, season_answer("Pilot", "Zarys.", "Drugi"))});
     native.web->said("/3/tv/1396/season/1?language=en-US", {answer(200, season_answer("Pilot", "Plot.", "Second"))});
 
-    const std::vector<Card> own = native.source->episodes(breaking("pl"), 1, polish).get();
+    const std::vector<Card> own = native.source->episodes(breaking("pl"), 1, polish).get().cards;
 
     same(native.web->requests.size(), std::size_t{2});
     same(keyless(native.web->requests[1].url.target), std::string{"/3/tv/1396/season/1?language=en-US"});
@@ -972,7 +974,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
     third.web->said(season_en, {answer(200, season_answer("Pilot", "A teacher.", "Cat"))});
     third.web->said("/3/tv/1396/season/1?language=de-DE", {answer(200, season_answer("Pilot", "Ein Lehrer.", "Katze"))});
 
-    const std::vector<Card> german = third.source->episodes(breaking(), 1, Tongue{"pl-PL", "de-DE"}).get();
+    const std::vector<Card> german = third.source->episodes(breaking(), 1, Tongue{"pl-PL", "de-DE"}).get().cards;
 
     same(third.web->requests.size(), std::size_t{3});
     same(*german.front().description.get<std::string>(Trait::plot), std::string{"Ein Lehrer."});
@@ -983,7 +985,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
 
     bare.web->said(season_pl, {answer(200, season_answer("Pilot (PL)", "", "Kot"))});
 
-    const std::vector<Card> plain = bare.source->episodes(breaking(""), 1, Tongue{"pl-PL", "pl-PL"}).get();
+    const std::vector<Card> plain = bare.source->episodes(breaking(""), 1, Tongue{"pl-PL", "pl-PL"}).get().cards;
 
     same(bare.web->requests.size(), std::size_t{1});
     same(*plain.front().description.get<std::string>(Trait::original), std::string{"Pilot (PL)"});
@@ -1015,7 +1017,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
     british.web->said("/3/tv/1396/season/1?language=en-GB", {answer(200, season_answer("Pilot", "", "Cat"))});
     british.web->said("/3/tv/1396/season/1?language=en-US", {answer(200, season_answer("Pilot", "A teacher.", "Cat"))});
 
-    const std::vector<Card> english = british.source->episodes(breaking(), 1, Tongue{"en-GB", "en-US"}).get();
+    const std::vector<Card> english = british.source->episodes(breaking(), 1, Tongue{"en-GB", "en-US"}).get().cards;
 
     same(british.web->requests.size(), std::size_t{2});
     same(*english.front().description.get<std::string>(Trait::plot), std::string{"A teacher."});

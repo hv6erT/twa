@@ -1578,10 +1578,13 @@
       "fresh": " · NFO novos: {}",
       "filled": " · NFO completados: {}",
       "updated": " · NFO atualizado: {} ({})",
-      "counted": " · NFO novos: {}, completados: {}"
+      "counted": " · NFO novos: {}, completados: {}",
+      "recounted": " · NFO novos: {}, completados: {}, atualizados: {}"
     },
     "poster": " · pôster: {}",
     "poster_new": " · pôster novo: {}",
+    "posters": " · pôsteres: {}",
+    "posters_replaced": " · pôsteres: {}, substituídos: {}",
     "undescribed": "NFO sem detalhes da fonte: {} — feitos com os resultados da busca.",
     "unpostered": "Pôsteres que não vieram ou não são imagens: {}.",
     "uncovered": "Capas que não vieram ou não são imagens: {}.",
@@ -1778,6 +1781,7 @@
       "nfo_updates": "o NFO é atualizado",
       "poster_gets": "recebe o pôster",
       "poster_new": "recebe o pôster novo",
+      "posters_get": "recebe pôsteres ({})",
       "unfilled": "aprovado · fica como está",
       "arranged": "vai para o seu lugar",
       "revoked": "aprovação retirada",

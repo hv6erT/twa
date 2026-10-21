@@ -1544,10 +1544,13 @@
       "fresh": " · 新 NFO：{}",
       "filled": " · 补全 NFO：{}",
       "updated": " · 更新 NFO：{}（{}）",
-      "counted": " · 新 NFO：{}，补全：{}"
+      "counted": " · 新 NFO：{}，补全：{}",
+      "recounted": " · NFO 新建：{}，补全：{}，更新：{}"
     },
     "poster": " · 海报：{}",
     "poster_new": " · 新海报：{}",
+    "posters": " · 海报：{}",
+    "posters_replaced": " · 海报：{}，替换：{}",
     "undescribed": "缺少来源详情的 NFO：{} — 根据搜索结果生成。",
     "unpostered": "未获取到或不是图片的海报：{}。",
     "uncovered": "未获取到或不是图片的封面：{}。",
@@ -1732,6 +1735,7 @@
       "nfo_updates": "更新 NFO",
       "poster_gets": "获取海报",
       "poster_new": "换上新海报",
+      "posters_get": "获取海报（{}）",
       "unfilled": "已确认 · 保持原样",
       "arranged": "移到其位置",
       "revoked": "已撤销确认",

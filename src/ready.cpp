@@ -18,22 +18,24 @@
 #include "talcite/random.hpp"
 
 #include "den.hpp"
+#include "drafts.hpp"
 #include "pictures.hpp"
 #include "serials.hpp"
 #include "sourced.hpp"
 #include "text.hpp"
 
 // Before execution: descriptions and posters. The plan window has shown the user what will happen;
-// after "Carry out", items with an NFO step get the candidate's details (`detailed`), and items
-// marked for a poster get the poster, checked and put in .twa/incoming, from where a `Moved` step
-// will carry it into the library. An item in order that lacks something (`Placement::lacking`) has
+// after "Carry out", items with an NFO step get the candidate's details (`detailed`), a series also
+// those of its episodes, and items marked for a poster get the poster (a series also the posters
+// of its seasons), checked and put in .twa/incoming, from where a `Moved` step will carry it into
+// the library. An item in order that lacks something (`Placement::lacking`) has
 // no candidate of the search: it is known by its approval or by the ids of its NFO, and the
 // candidate comes from them (`identified`), without matching it again; its details also bring the
 // poster's address as the source has it now, which an approval does not keep. The ids of a work
 // whose details came go into `Placement::sourced`, for the memory of what the sources said. Details
 // that did not come stop nothing: the NFO is then made from the candidate's card from the search. A
 // poster that did not come or failed the check simply does not arrive; the item keeps `pictured`,
-// so that the caller can say so. An item that already has a poster loses `pictured`: there is
+// so that the caller can say so. An item that already has its posters loses `pictured`: there is
 // nothing to add. Nothing goes into the library here: `incoming` lies in .twa.
 //
 // A pump as in matching: at most `lanes` items at a time, progress and halting through `Tally`.
@@ -92,7 +94,8 @@ bool noting(const Placement& one) {
 }
 
 // Whether a certain item needs anything before execution: details for its NFO, or a poster that a
-// source can give. An item to fill in may have no candidate yet, only the ids it is known by.
+// source can give (for a series also its seasons' posters). An item to fill in may have no
+// candidate yet, only the ids it is known by.
 bool needs(const Placement& one, const Search& search) {
     if (one.standing != Standing::certain) return false;
 
@@ -100,7 +103,7 @@ bool needs(const Placement& one, const Search& search) {
 
     if (candidate == nullptr) return one.lacking && one.recognition && ((noting(one) && !one.described) || one.pictured);
 
-    return (noting(one) && !one.described) || (one.pictured && (picturable(search, *candidate) || one.lacking));
+    return (noting(one) && !one.described) || (one.pictured && (picturable(search, *candidate) || one.lacking || episodic(one)));
 }
 
 // The candidate of an item to fill in that follows none: the work its recognition knows, by the
@@ -153,11 +156,39 @@ std::optional<talcite::Seam<Source>> source_of(const Search& search, const Candi
     return std::nullopt;
 }
 
-// The episode details of a series, season by season: one request per season gives the cards of
-// all its episodes, and each episode of the item takes its own (a file with several episodes takes
-// a card for each). The candidate goes to the source with the series card from the details,
-// because that card knows the original language the titles come from. A season that did not come
-// leaves its episodes without details; their NFO is made from the identity alone.
+// The seasons of a series item whose episodes the source is to be asked for: for an item to fill
+// in, those its NFO files and posters to fill in belong to (`Fill::season`, `Poster::season`);
+// otherwise every season of its episodes, when it writes NFO files or gets posters. A season whose
+// episodes the source has told already (`Part::told`, by a check of the sources) is not asked
+// again.
+std::set<int> seasons_wanted(const Placement& one) {
+    std::set<int> made;
+
+    if (one.lacking) {
+        for (const Fill& each : one.lacking->nfos)
+            if (each.season) made.insert(*each.season);
+
+        for (const Poster& each : one.lacking->posters)
+            if (each.season) made.insert(*each.season);
+    } else if (noting(one) || one.pictured) {
+        for (const Part& part : one.parts) made.insert(*part.identity.parent->number);
+    }
+
+    std::erase_if(made, [&one](int season) {
+        return std::all_of(one.parts.begin(), one.parts.end(),
+                           [season](const Part& part) { return *part.identity.parent->number != season || part.told; });
+    });
+
+    return made;
+}
+
+// The episode details of a series, season by season (`seasons_wanted`): one request per season
+// gives the cards of all its episodes, and each episode of the item takes its own (a file with
+// several episodes takes a card for each), and the address of the season's poster, which the
+// candidate keeps (`Candidate::season_posters`). The candidate goes to the source with the series
+// card from the details, because that card knows the original language the titles come from. A
+// season that did not come leaves its episodes without details; their NFO is made from the identity
+// alone.
 talcite::Promise<void> chaptered(const Held& ready, std::size_t at) {
     const Placement& one = ready->plan.placements[at];
     const Candidate* candidate = candidate_of(one);
@@ -170,34 +201,38 @@ talcite::Promise<void> chaptered(const Held& ready, std::size_t at) {
 
     if (one.described) told.card = *one.described;
 
-    std::set<int> seasons;
-
-    for (const Part& part : one.parts) seasons.insert(*part.identity.parent->number);
-
     const Weak weak = ready;
     const Tongue tongue = ready->search.tongue;
 
     talcite::Promise<void> made = talcite::ready();
 
-    for (const int season : seasons)
+    for (const int season : seasons_wanted(one))
         made = std::move(made).then([weak, at, source = *source, told, season, tongue] {
             return source.provider()
                 .episodes(told, season, tongue)
-                .then([weak, at, season](std::vector<Card> got) {
+                .then([weak, at, season](Episodes got) {
                     const Held held = weak.lock();
 
                     if (!held) return;
 
-                    for (Part& part : held->plan.placements[at].parts) {
+                    Placement& mine = held->plan.placements[at];
+
+                    for (Part& part : mine.parts) {
                         if (*part.identity.parent->number != season) continue;
 
                         const int first = *part.identity.number;
                         const int last = part.identity.through.value_or(first);
 
+                        part.described.clear();
+
                         for (int number = first; number <= last; ++number)
-                            for (const Card& card : got)
+                            for (const Card& card : got.cards)
                                 if (card.identity.number == number) part.described.push_back(card);
+
+                        part.told = true;
                     }
+
+                    if (!got.poster.empty()) mine.candidates[*mine.chosen].candidate.season_posters[season] = got.poster;
                 })
                 .recover([](const std::exception&) {});
         });
@@ -207,8 +242,9 @@ talcite::Promise<void> chaptered(const Held& ready, std::size_t at) {
 
 // The details for the NFO, and for an item to fill in that wants a poster its candidate has no
 // address for, the details that bring the address; a failure leaves the item without them. The
-// details that came mark the work as asked (`sourced`). A series then gets its episode details; a
-// film has no parts, so there are no season requests.
+// details that came mark the work as asked (`sourced`). A series then gets its episode details and
+// the addresses of its seasons' posters (`chaptered`), also when it only gets posters; a film has
+// no parts, so there are no season requests.
 talcite::Promise<void> detailing(const Held& ready, std::size_t at) {
     Placement& one = ready->plan.placements[at];
     const Candidate* candidate = candidate_of(one);
@@ -216,8 +252,9 @@ talcite::Promise<void> detailing(const Held& ready, std::size_t at) {
     if (candidate == nullptr) return talcite::ready();
 
     const bool addressing = one.pictured && one.lacking && candidate->poster.empty();
+    const bool seasoning = episodic(one) && !seasons_wanted(one).empty();
 
-    if (!noting(one) && !addressing) return talcite::ready();
+    if (!noting(one) && !addressing && !seasoning) return talcite::ready();
 
     const Weak weak = ready;
 
@@ -250,46 +287,88 @@ talcite::Promise<void> detailing(const Held& ready, std::size_t at) {
     });
 }
 
-// The poster: whether the item already has one (a poster the new one is to take the place of,
-// `Lacking::superseded`, does not count), the download, the check, the write to `incoming`, and the
-// step into the library.
-talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
-    const Placement& one = ready->plan.placements[at];
+// One poster to put: where it goes (a path without its extension under the root), for which
+// season (none for the item's own), the candidate whose address it comes from, and the poster twa
+// put before that it takes the place of (`Poster::superseded`).
+struct Wanted {
+    stdfs::path at;
+    std::optional<int> season;
+    Candidate from;
+    std::optional<stdfs::path> superseded{};
+};
+
+// The candidate of a season's poster: the series' candidate with the season's address in place of
+// its own (`Candidate::season_posters`), so that only the source that told it downloads it; nothing
+// when the source gave no address for the season, or is not here to ask.
+std::optional<Candidate> season_candidate(const Search& search, const Candidate& show, int season) {
+    const auto found = show.season_posters.find(season);
+
+    if (found == show.season_posters.end() || found->second.empty() || !source_of(search, show)) return std::nullopt;
+
+    Candidate made = show;
+
+    made.poster = found->second;
+    made.pictured.clear();
+
+    return made;
+}
+
+// Whether a picture will stand at the stem once the item's steps are done: one a step brings there,
+// or one that stands now where the steps take it from (`before_steps`). The disk is read directly,
+// so this runs on the pool.
+bool pictured_after(const Library& on, const Placement& one, const stdfs::path& stem) {
+    for (const Step& step : one.steps)
+        if (const auto* moved = std::get_if<Moved>(&step); moved != nullptr && moved->to.parent_path() / moved->to.stem() == stem)
+            if (media(moved->to) == Media::image) return true;
+
+    return !pictured_at(on.root / before_steps(one.steps, stem)).empty();
+}
+
+// The posters an item gets. An item to fill in gets those it lacks (`Lacking::posters`), each in
+// its place, taking the place of the one it supersedes. Any other gets its own poster in the folder
+// it goes to, unless one is there already (`postered`), and a series the poster of each season the
+// source has one for, where none will stand (`pictured_after`). Runs on the pool.
+std::vector<Wanted> wanted_of(const Search& search, const Library& on, const Placement& one, const std::vector<talcite::fs::Entry>& inside) {
     const Candidate* candidate = candidate_of(one);
 
-    if (!one.pictured || candidate == nullptr || !picturable(ready->search, *candidate)) return talcite::ready();
+    std::vector<Wanted> made;
 
+    if (candidate == nullptr) return made;
+
+    if (one.lacking) {
+        for (const Poster& each : one.lacking->posters)
+            if (!each.season) {
+                if (picturable(search, *candidate)) made.push_back(Wanted{each.at, std::nullopt, *candidate, each.superseded});
+            } else if (std::optional<Candidate> from = season_candidate(search, *candidate, *each.season)) {
+                made.push_back(Wanted{each.at, each.season, std::move(*from), each.superseded});
+            }
+
+        return made;
+    }
+
+    const Kind kind = candidate->card.identity.kind;
+
+    if (picturable(search, *candidate) && !postered(inside, one))
+        made.push_back(Wanted{one.to / talcite::fs::from_string(std::string{pictured_as(kind)}), std::nullopt, *candidate});
+
+    if (kind == Kind::series)
+        for (const auto& [season, stem] : season_posters_of(on, one))
+            if (std::optional<Candidate> from = season_candidate(search, *candidate, season); from && !pictured_after(on, one, stem))
+                made.push_back(Wanted{stem, season, std::move(*from)});
+
+    return made;
+}
+
+// One poster: the download, the check, the write to `incoming`, and the step into the library, with
+// the step that takes the poster it supersedes to the trash first, only now that the new one is
+// here; the item remembers where it put which (`Placement::posted`). A poster that does not come or
+// fails the check simply does not arrive.
+talcite::Promise<void> posting(const Held& ready, std::size_t at, Wanted one) {
     const Weak weak = ready;
     const stdfs::path root = ready->plan.library.root;
 
-    // A loose item is not a folder: then there is no listing and only the companion files count.
-    // A series starts at the series folder when that stands in the library, so its poster is here,
-    // in the item's listing.
-    const auto inside = std::make_shared<std::vector<talcite::fs::Entry>>();
-
-    return talcite::fs::list(root / one.from)
-        .then([inside](std::vector<talcite::fs::Entry> got) { *inside = std::move(got); })
-        .recover([](const std::exception&) {})
-        .then([weak, at, inside]() -> talcite::Promise<talcite::Bytes> {
-            const std::vector<talcite::fs::Entry>& got = *inside;
-
-            const Held held = weak.lock();
-
-            if (!held) return talcite::ready(talcite::Bytes{});
-
-            Placement& mine = held->plan.placements[at];
-
-            const bool superseding = mine.lacking && mine.lacking->superseded;
-
-            if (!superseding && postered(got, mine)) {
-                mine.pictured = false;
-
-                return talcite::ready(talcite::Bytes{});
-            }
-
-            return posted(held->search, *candidate_of(mine));
-        })
-        .then([weak, at, root](talcite::Bytes got) -> talcite::Promise<void> {
+    return posted(ready->search, one.from)
+        .then([weak, at, root, one](talcite::Bytes got) -> talcite::Promise<void> {
             const Held held = weak.lock();
 
             if (!held || got.empty()) return talcite::ready();
@@ -299,25 +378,74 @@ talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
 
             return talcite::fs::make_folder(root / incoming())
                 .then([root, name, got] { return talcite::fs::write(root / name, got, talcite::fs::Conflict::fail); })
-                .then([weak, at, name, ending] {
-                    if (const Held again = weak.lock()) {
-                        Placement& mine = again->plan.placements[at];
-                        const Kind kind = candidate_of(mine)->card.identity.kind;
+                .then([weak, at, name, ending, one] {
+                    const Held again = weak.lock();
 
-                        // An item to fill in has its poster's place from the layout, also beside a
-                        // loose film; any other one in the folder it goes to. A poster the new one
-                        // takes the place of (one twa put before, `Lacking::superseded`) goes to
-                        // the trash first, only now that the new one is here.
-                        if (mine.lacking && mine.lacking->superseded) mine.steps.push_back(Trashed{*mine.lacking->superseded});
+                    if (!again) return;
 
-                        stdfs::path to = mine.lacking && mine.lacking->poster ? *mine.lacking->poster
-                                                                              : mine.to / talcite::fs::from_string(std::string{pictured_as(kind)});
+                    Placement& mine = again->plan.placements[at];
 
-                        to += talcite::fs::from_string(ending);
+                    if (one.superseded) mine.steps.push_back(Trashed{*one.superseded});
 
-                        mine.steps.push_back(Moved{name, to});
-                    }
+                    stdfs::path to = one.at;
+
+                    to += talcite::fs::from_string(ending);
+
+                    mine.steps.push_back(Moved{name, to});
+                    mine.posted.push_back(Posted{to, one.season, one.from.poster});
                 });
+        })
+        .recover([](const std::exception&) {});
+}
+
+// The posters of an item, one after another (`wanted_of`, `posting`). An item that turns out to
+// want none loses `pictured`: there is nothing to add. A loose item is not a folder: then there is
+// no listing and only the companion files count.
+talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
+    const Placement& one = ready->plan.placements[at];
+
+    if (!one.pictured || candidate_of(one) == nullptr) return talcite::ready();
+
+    const Weak weak = ready;
+    const stdfs::path root = ready->plan.library.root;
+
+    // A series starts at the series folder when that stands in the library, so its poster is here,
+    // in the item's listing.
+    const auto inside = std::make_shared<std::vector<talcite::fs::Entry>>();
+
+    return talcite::fs::list(root / one.from)
+        .then([inside](std::vector<talcite::fs::Entry> got) { *inside = std::move(got); })
+        .recover([](const std::exception&) {})
+        .then([weak, at, inside]() -> talcite::Promise<std::vector<Wanted>> {
+            const Held held = weak.lock();
+
+            if (!held) return talcite::ready(std::vector<Wanted>{});
+
+            return talcite::run(talcite::io(), [search = held->search, on = held->plan.library, one = held->plan.placements[at], inside] {
+                return wanted_of(search, on, one, *inside);
+            });
+        })
+        .then([weak, at](std::vector<Wanted> wanted) -> talcite::Promise<void> {
+            const Held held = weak.lock();
+
+            if (!held) return talcite::ready();
+
+            if (wanted.empty()) {
+                held->plan.placements[at].pictured = false;
+
+                return talcite::ready();
+            }
+
+            talcite::Promise<void> made = talcite::ready();
+
+            for (Wanted& each : wanted)
+                made = std::move(made).then([weak, at, each = std::move(each)] {
+                    const Held again = weak.lock();
+
+                    return again ? posting(again, at, each) : talcite::ready();
+                });
+
+            return made;
         })
         .recover([](const std::exception&) {});
 }

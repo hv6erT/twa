@@ -49,8 +49,8 @@ namespace twa::ui {
 namespace {
 
 // What tidying up looks for in the items in order (`shelf::lacked`), as far as the options say it,
-// read on the loop: posters when they are wanted, whether there are film sources to ask at all
-// (`asking`, from the same list the plan window asks), and the program's period of checking the
+// read on the loop: posters when they are wanted, whether there are sources of the realm to ask at
+// all (`asking`, from the same list the plan window asks), and the program's period of checking the
 // sources again; the library's own period comes in `lacks_in`.
 shelf::Lacks lacks_of(const Settings& settings, bool asking) {
     return shelf::Lacks{settings.get<bool>("metadata", "pictures"), asking, recheck_period(settings)};
@@ -327,7 +327,7 @@ void Panels::open_tidy(std::filesystem::path where) {
                         return talcite::ready();
                     }
 
-                    const shelf::Lacks lacks = lacks_in(lacks_of(settings_, asks()), *on);
+                    const shelf::Lacks lacks = lacks_in(lacks_of(settings_, asks(on->realm)), *on);
 
                     shelf::Search search = searched(settings_, sources_, on->realm);
 
@@ -574,9 +574,9 @@ bool Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
     return true;
 }
 
-// Whether tidying up films has any source to ask: the options name one the program has. Without one
-// nothing that only a source gives is offered to fill in.
-bool Panels::asks() const { return !searched(settings_, sources_, shelf::Realm::film).sources.empty(); }
+// Whether tidying up the realm has any source to ask: the options name one of the realm's list the
+// program has. Without one nothing that only a source gives is offered to fill in.
+bool Panels::asks(shelf::Realm realm) const { return !searched(settings_, sources_, realm).sources.empty(); }
 
 // Puts the chosen plan into the queue (`Carriage`), behind the file operations already waiting: the
 // plan window that chose it (`host`) has closed and comes back with the result; without one (the
@@ -721,7 +721,7 @@ void Panels::redrawn(const shelf::Plan& plan, std::set<std::filesystem::path> ap
 
     search.meta = readers_.meta;
 
-    const shelf::Lacks lacks = lacks_in(lacks_of(settings_, asks()), on);
+    const shelf::Lacks lacks = lacks_in(lacks_of(settings_, asks(on.realm)), on);
 
     talcite::Promise<shelf::Plan> drawing = dropping ? shelf::dropped(on, these, on.root / plan.into, plan.moving, readers_, apart)
                                                      : shelf::planned(on, readers_, apart);
@@ -841,7 +841,7 @@ void Panels::remainder(std::filesystem::path root) {
             .then([this, json](std::optional<shelf::Library> on) -> talcite::Promise<std::optional<shelf::Plan>> {
                 if (!on.has_value()) return talcite::ready(std::optional<shelf::Plan>{});
 
-                const shelf::Lacks lacks = lacks_in(lacks_of(settings_, asks()), *on);
+                const shelf::Lacks lacks = lacks_in(lacks_of(settings_, asks(on->realm)), *on);
 
                 shelf::Search search = searched(settings_, sources_, on->realm);
 

@@ -17,13 +17,13 @@
 // proposed to be (the candidate that decides, or the guess from its name), so ticking it is the
 // approval of that proposal, and unticking takes such an approval back; a decision in the window
 // (`decide`) ticks it too. An approved item in its place stands in the hidden section, ticked; its
-// untick takes the approval back when carried out. One that lacks its NFO, the story in it or its
-// poster (`Placement::lacking`) stands apart, to fill in, ticked: its tick fills in what it lacks,
-// and its untick leaves it as it is, still approved. Dropping works the same way: an item waits
-// unticked, outside the library, until a tick approves what its row shows and it goes to its place;
-// only the decision window brings it in as it is, unapproved, as a decision of its own (`brought`).
-// What the sources recognize with high confidence the window ticks itself, as Space would
-// (`assured`), unless the person has said something about the item.
+// untick takes the approval back when carried out. One that lacks an NFO, the story in one or a
+// poster, or whose source has changed (`Placement::lacking`), stands apart, to fill in, ticked: its
+// tick fills in what it lacks, and its untick leaves it as it is, still approved. Dropping works
+// the same way: an item waits unticked, outside the library, until a tick approves what its row
+// shows and it goes to its place; only the decision window brings it in as it is, unapproved, as a
+// decision of its own (`brought`). What the sources recognize with high confidence the window ticks
+// itself, as Space would (`assured`), unless the person has said something about the item.
 // When undoing, a tick undoes.
 //
 // The plan is computed again on the pool after every change of what an item follows: the window asks
@@ -642,9 +642,9 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
 
             filled.standing = shelf::Standing::certain;
 
-            if (one.lacking->nfo) filled.steps.push_back(*one.lacking->nfo);
+            for (const shelf::Fill& each : one.lacking->nfos) filled.steps.push_back(each.nfo);
 
-            filled.pictured = pictured && search && one.lacking->poster && !search->sources.empty();
+            filled.pictured = pictured && search && !one.lacking->posters.empty() && !search->sources.empty();
 
             if (!filled.steps.empty() || filled.pictured) made.placements.push_back(std::move(filled));
 

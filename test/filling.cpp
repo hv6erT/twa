@@ -331,8 +331,8 @@ TRIAL("Fill in: an approved film in its place without a story or a poster is to 
     ought(heat.lacking.has_value());
 
     if (heat.lacking) {
-        ought(heat.lacking->nfo == std::optional{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}});
-        ought(heat.lacking->poster == std::optional{pathed("Heat (1995)/poster")});
+        ought(heat.lacking->nfos == std::vector<Fill>{Fill{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}}});
+        ought(heat.lacking->posters == std::vector<Poster>{Poster{pathed("Heat (1995)/poster")}});
     }
 
     ought(!at(made, "Alien (1979)").lacking.has_value());
@@ -350,12 +350,12 @@ TRIAL("Fill in: only what can come is offered") {
 
     const std::optional<Lacking> unpictured = at(looked(film(root), wanted(false)), "Heat (1995)").lacking;
 
-    ought(unpictured.has_value() && unpictured->nfo.has_value() && !unpictured->poster.has_value());
+    ought(unpictured.has_value() && unpictured->nfos.size() == 1 && unpictured->posters.empty());
     ought(!at(looked(film(root), wanted(true, false)), "Heat (1995)").lacking.has_value());
 
     const std::optional<Lacking> plain = at(looked(film(root, false)), "Heat (1995)").lacking;
 
-    ought(plain.has_value() && !plain->nfo.has_value() && plain->poster.has_value());
+    ought(plain.has_value() && plain->nfos.empty() && plain->posters.size() == 1);
 }
 
 // What a source said lately stays fresh for the library's period: a film it was asked about ten
@@ -391,8 +391,8 @@ TRIAL("Fill in: what a source said lately is not offered again until the library
     const Placement& missing = at(made, "Gattaca (1997)");
 
     same(missing.standing, Standing::tidy);
-    ought(missing.lacking.has_value() && missing.lacking->nfo == std::optional{Wrote{pathed("Gattaca (1997)/Gattaca (1997).nfo"), true}});
-    ought(missing.lacking.has_value() && !missing.lacking->poster.has_value());
+    ought(missing.lacking.has_value() && missing.lacking->nfos == std::vector<Fill>{Fill{Wrote{pathed("Gattaca (1997)/Gattaca (1997).nfo"), true}}});
+    ought(missing.lacking.has_value() && missing.lacking->posters.empty());
 }
 
 // The memory of the sources knows a work by any of its ids: a record learnt by TMDB's id and one by
@@ -554,11 +554,12 @@ TRIAL("Fill in: carried out, the NFO gets its story and the film its poster, and
 
     // What twa wrote from the source is known as the source's: the story it added, and the title
     // that already stood as the source has it; the poster by its bytes and its address.
-    ought(told.get<std::string>(Trait::plot) != nullptr && ours(asked, Trait::plot, Value{*told.get<std::string>(Trait::plot)}));
-    ought(!ours(asked, Trait::plot, Value{std::string{"Opis kogoś."}}));
+    ought(told.get<std::string>(Trait::plot) != nullptr && ours(asked, "", Trait::plot, Value{*told.get<std::string>(Trait::plot)}));
+    ought(!ours(asked, "", Trait::plot, Value{std::string{"Opis kogoś."}}));
     ought(ours(asked, talcite::bytes(inside(root / "Heat (1995)" / "poster.png"))));
     ought(!ours(asked, talcite::bytes(std::string{"inny plakat"})));
-    same(asked != nullptr ? asked->poster : std::string{}, std::string{"https://image.tmdb.org/t/p/original/heat.jpg"});
+    same(asked != nullptr && asked->addresses.contains("") ? asked->addresses.at("") : std::string{},
+         std::string{"https://image.tmdb.org/t/p/original/heat.jpg"});
 
     ought(!at(looked(film(root)), "Heat (1995)").lacking.has_value());
 }
@@ -579,12 +580,12 @@ TRIAL("Sources' memory: the fields that stand as the source has them, and the la
     const std::string written = "<movie><title>Heat</title><year>1995</year><plot>Złodziej i policjant.</plot>"
                                 "<director>Ktoś inny</director><uniqueid type=\"tmdb\">949</uniqueid></movie>";
 
-    const std::map<std::string, std::string> fields = sourced_in(talcite::bytes(written), card, Layout::jellyfin, coded());
+    const std::map<std::string, std::string> fields = sourced_in(talcite::bytes(written), {card}, Layout::jellyfin, coded());
 
     ought(fields.contains(std::string{rule(Trait::plot).name}));
     ought(!fields.contains(std::string{rule(Trait::director).name}));
     ought(!fields.contains(std::string{rule(Trait::ids).name}));
-    ought(sourced_in(talcite::bytes(std::string{"nie xml"}), card, Layout::jellyfin, coded()).empty());
+    ought(sourced_in(talcite::bytes(std::string{"nie xml"}), {card}, Layout::jellyfin, coded()).empty());
 
     ought(digest_of(Value{std::string{"a"}}) != digest_of(Value{std::vector<std::string>{"a"}}));
     ought(digest_of(Value{std::vector<std::string>{"a", "b"}}) != digest_of(Value{std::vector<std::string>{"ab"}}));
@@ -603,9 +604,9 @@ TRIAL("Sources' memory: the fields that stand as the source has them, and the la
     const Sourced* found = memory.find({"tmdb:949"});
 
     ought(found != nullptr && found->written.at(std::string{rule(Trait::plot).name}).size() == digests_kept);
-    ought(ours(found, Trait::plot, Value{std::string{"opis 5"}}));
-    ought(ours(found, Trait::plot, Value{std::string{"opis 2"}}));
-    ought(!ours(found, Trait::plot, Value{std::string{"opis 1"}}));
+    ought(ours(found, "", Trait::plot, Value{std::string{"opis 5"}}));
+    ought(ours(found, "", Trait::plot, Value{std::string{"opis 2"}}));
+    ought(!ours(found, "", Trait::plot, Value{std::string{"opis 1"}}));
 }
 
 // --- Changes in the sources
@@ -633,29 +634,29 @@ TRIAL("Changes in the sources: a field is added, and replaced only when twa wrot
 
     memory.learnt({"tmdb:949"}, was);
 
-    const Changed ours_changed = changed_in(talcite::bytes(old), card, memory.find({"tmdb:949"}), Layout::jellyfin, coded());
+    const Changed ours_changed = changed_in(talcite::bytes(old), {card}, memory.find({"tmdb:949"}), Layout::jellyfin, coded());
 
     ought(!ours_changed.adds);
-    ought(ours_changed.replaced == std::vector<Trait>{Trait::plot});
+    ought(ours_changed.replaced == (std::map<std::string, std::vector<Trait>>{{"", {Trait::plot}}}));
 
-    const Changed someones = changed_in(talcite::bytes(old), card, nullptr, Layout::jellyfin, coded());
+    const Changed someones = changed_in(talcite::bytes(old), {card}, nullptr, Layout::jellyfin, coded());
 
     ought(!someones.adds && someones.replaced.empty());
 
     const std::string bare = "<movie><title>Heat</title><year>1995</year><uniqueid type=\"tmdb\">949</uniqueid></movie>";
 
-    const Changed added = changed_in(talcite::bytes(bare), card, nullptr, Layout::jellyfin, coded());
+    const Changed added = changed_in(talcite::bytes(bare), {card}, nullptr, Layout::jellyfin, coded());
 
     ought(added.adds && added.replaced.empty());
 
     card.description.set(Trait::ids, Value{std::map<std::string, std::string>{{"tmdb", "949"}, {"imdb", "tt0113277"}}});
 
-    ought(changed_in(talcite::bytes(old), card, nullptr, Layout::jellyfin, coded()).adds);
+    ought(changed_in(talcite::bytes(old), {card}, nullptr, Layout::jellyfin, coded()).adds);
 
     card.description.set(Trait::plot, Value{std::string{"Stary opis."}});
     card.description.set(Trait::ids, Value{std::map<std::string, std::string>{{"tmdb", "949"}}});
 
-    const Changed same_values = changed_in(talcite::bytes(old), card, memory.find({"tmdb:949"}), Layout::jellyfin, coded());
+    const Changed same_values = changed_in(talcite::bytes(old), {card}, memory.find({"tmdb:949"}), Layout::jellyfin, coded());
 
     ought(!same_values.adds && same_values.replaced.empty());
 }
@@ -704,9 +705,8 @@ TRIAL("Changes in the sources: by itself only what went stale, a few at a time; 
     ought(!at(stale, "Alien (1979)").lacking.has_value());
 
     if (const std::optional<Lacking>& heat = at(stale, "Heat (1995)").lacking) {
-        ought(heat->nfo == std::optional{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}});
-        ought(heat->replaced.empty());
-        ought(!heat->poster.has_value());
+        ought(heat->nfos == std::vector<Fill>{Fill{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}}});
+        ought(heat->posters.empty());
     }
 
     const Sourcing after = Sourcing::recalled(root, json);
@@ -760,8 +760,8 @@ TRIAL("Changes in the sources: what twa wrote is replaced, someone's stays, and 
     Learnt heat;
 
     heat.fields[std::string{rule(Trait::plot).name}] = digest_of(Value{std::string{"Stary opis."}});
-    heat.poster = digest_of(talcite::bytes(std::string{"stary plakat"}));
-    heat.address = "https://image.tmdb.org/t/p/original/old.jpg";
+    heat.posters = {digest_of(talcite::bytes(std::string{"stary plakat"}))};
+    heat.addresses[""] = "https://image.tmdb.org/t/p/original/old.jpg";
 
     memory.learnt({"tmdb:949", "imdb:tt0113277"}, heat);
 
@@ -769,8 +769,8 @@ TRIAL("Changes in the sources: what twa wrote is replaced, someone's stays, and 
     Learnt alien;
 
     alien.fields[std::string{rule(Trait::plot).name}] = digest_of(Value{std::string{"Opis twa."}});
-    alien.poster = digest_of(talcite::bytes(std::string{"plakat twa"}));
-    alien.address = "https://image.tmdb.org/t/p/original/old.jpg";
+    alien.posters = {digest_of(talcite::bytes(std::string{"plakat twa"}))};
+    alien.addresses[""] = "https://image.tmdb.org/t/p/original/old.jpg";
 
     memory.learnt({"tmdb:348"}, alien);
     memory.kept(root, json).get();
@@ -786,9 +786,9 @@ TRIAL("Changes in the sources: what twa wrote is replaced, someone's stays, and 
 
     if (!lacks) return;
 
-    ought(lacks->replaced == std::vector<Trait>{Trait::plot});
-    ought(lacks->poster == std::optional{pathed("Heat (1995)/poster")});
-    ought(lacks->superseded == std::optional{pathed("Heat (1995)/poster.jpg")});
+    same(lacks->nfos.size(), std::size_t{1});
+    ought(!lacks->nfos.empty() && lacks->nfos.front().replaced == (std::map<std::string, std::vector<Trait>>{{"", {Trait::plot}}}));
+    ought(lacks->posters == std::vector<Poster>{Poster{pathed("Heat (1995)/poster"), std::nullopt, pathed("Heat (1995)/poster.jpg")}});
 
     const twa::ui::Review review{plan};
 
@@ -816,7 +816,8 @@ TRIAL("Changes in the sources: what twa wrote is replaced, someone's stays, and 
     const Sourcing learnt = Sourcing::recalled(root, json);
     const Sourced* known = learnt.find({"tmdb:949"});
 
-    same(known != nullptr ? known->poster : std::string{}, std::string{"https://image.tmdb.org/t/p/original/heat.jpg"});
+    same(known != nullptr && known->addresses.contains("") ? known->addresses.at("") : std::string{},
+         std::string{"https://image.tmdb.org/t/p/original/heat.jpg"});
 
     ought(carried(history, reversed(history, *entry).get(), {}, coded()).get().value().missed.empty());
 

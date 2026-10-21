@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -14,7 +15,18 @@ namespace twa::shelf {
 
 [[nodiscard]] Placement redrawn(const Library& on, Placement given);
 
-[[nodiscard]] std::optional<Wrote> nfo_of(const Library& on, const Placement& one);
+[[nodiscard]] std::optional<Identity> identity_of(const Placement& one);
+
+[[nodiscard]] std::vector<Fill> nfos_of(const Library& on, const Placement& one);
+
+[[nodiscard]] std::map<int, std::filesystem::path> season_posters_of(const Library& on, const Placement& one);
+
+struct PosterPlace {
+    Poster poster;
+    std::filesystem::path standing;
+};
+
+[[nodiscard]] std::vector<PosterPlace> posters_of(const Library& on, const Placement& one);
 
 struct Findings {
     std::vector<Clash> own;

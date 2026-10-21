@@ -122,16 +122,23 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
     if (!one.contests.empty())
         return review.resolved(item) ? alone(state("ruled"), aside) : alone(filled(state("contested"), {std::to_string(one.contests.size())}), reason);
 
-    // An item to fill in says what it gets: its NFO filled in or updated from the source, its
-    // poster or the source's new one; unticked, it stays as it is.
+    // An item to fill in says what it gets: its NFO files filled in, or updated from the source
+    // when any of them is; its poster or the source's new one, or how many posters a series gets;
+    // unticked, it stays as it is.
     if (section == Section::fill && !review.decision(item)) {
         if (!review.ticked(item) || !one.lacking) return alone(state("unfilled"), aside);
 
         joined(state("approved"), aside);
 
-        if (one.lacking->nfo) joined(state(one.lacking->replaced.empty() ? "nfo_fills" : "nfo_updates"), aside);
+        const std::vector<shelf::Fill>& nfos = one.lacking->nfos;
+        const std::vector<shelf::Poster>& posters = one.lacking->posters;
 
-        if (one.lacking->poster) joined(state(one.lacking->superseded ? "poster_new" : "poster_gets"), aside);
+        const bool updating = std::any_of(nfos.begin(), nfos.end(), [](const shelf::Fill& each) { return !each.replaced.empty(); });
+
+        if (!nfos.empty()) joined(state(updating ? "nfo_updates" : "nfo_fills"), aside);
+
+        if (posters.size() == 1) joined(state(posters.front().superseded ? "poster_new" : "poster_gets"), aside);
+        else if (posters.size() > 1) joined(filled(state("posters_get"), {std::to_string(posters.size())}), aside);
 
         return made;
     }
@@ -722,20 +729,46 @@ std::string fate_of(const Review& review, std::size_t item) {
 
         std::string made;
 
-        if (one.lacking->nfo) {
-            const std::string file = spelled(one.lacking->nfo->at.filename());
+        const std::vector<shelf::Fill>& nfos = one.lacking->nfos;
+        const std::vector<shelf::Poster>& posters = one.lacking->posters;
+
+        // One NFO is named, with the fields the source replaces in it; several are counted: new,
+        // filled in and updated.
+        if (nfos.size() == 1) {
+            const shelf::Fill& only = nfos.front();
+            const std::string file = spelled(only.nfo.at.filename());
+
+            std::vector<shelf::Trait> traits;
+
+            for (const auto& [scope, these] : only.replaced)
+                for (const shelf::Trait trait : these)
+                    if (std::find(traits.begin(), traits.end(), trait) == traits.end()) traits.push_back(trait);
 
             std::string fields;
 
-            for (const shelf::Trait trait : one.lacking->replaced)
+            for (const shelf::Trait trait : traits)
                 fields += (fields.empty() ? "" : ", ") + said.get("card", "trait", std::string{shelf::rule(trait).name});
 
-            made += fields.empty() ? filled(said.get("plan", "nfo", one.lacking->nfo->fresh ? "fresh" : "filled"), {file})
+            made += fields.empty() ? filled(said.get("plan", "nfo", only.nfo.fresh ? "fresh" : "filled"), {file})
                                    : filled(said.get("plan", "nfo", "updated"), {file, fields});
+        } else if (nfos.size() > 1) {
+            const auto fresh = std::count_if(nfos.begin(), nfos.end(), [](const shelf::Fill& each) { return each.nfo.fresh; });
+            const auto updated = std::count_if(nfos.begin(), nfos.end(), [](const shelf::Fill& each) { return !each.replaced.empty(); });
+            const auto refilled = static_cast<std::ptrdiff_t>(nfos.size()) - fresh - updated;
+
+            made += updated == 0 ? filled(said.get("plan", "nfo", "counted"), {std::to_string(fresh), std::to_string(refilled)})
+                                 : filled(said.get("plan", "nfo", "recounted"), {std::to_string(fresh), std::to_string(refilled), std::to_string(updated)});
         }
 
-        if (one.lacking->poster)
-            made += filled(said.get("plan", one.lacking->superseded ? "poster_new" : "poster"), {spelled(one.lacking->poster->filename())});
+        // One poster is named; several are counted, with how many of them replace one twa put.
+        if (posters.size() == 1) {
+            made += filled(said.get("plan", posters.front().superseded ? "poster_new" : "poster"), {spelled(posters.front().at.filename())});
+        } else if (posters.size() > 1) {
+            const auto replaced = std::count_if(posters.begin(), posters.end(), [](const shelf::Poster& each) { return each.superseded.has_value(); });
+
+            made += replaced == 0 ? filled(said.get("plan", "posters"), {std::to_string(posters.size())})
+                                  : filled(said.get("plan", "posters_replaced"), {std::to_string(posters.size()), std::to_string(replaced)});
+        }
 
         if (const std::string separator = " · "; made.starts_with(separator)) made.erase(0, separator.size());
 

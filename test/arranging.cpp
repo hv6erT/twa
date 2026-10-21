@@ -966,10 +966,10 @@ public:
     }
 
     // Counts the question and answers with no episodes.
-    [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate, int, Tongue) override {
+    [[nodiscard]] talcite::Promise<Episodes> episodes(Candidate, int, Tongue) override {
         asked.fetch_add(1);
 
-        return talcite::ready(std::vector<Card>{});
+        return talcite::ready(Episodes{});
     }
 
     // An empty poster.

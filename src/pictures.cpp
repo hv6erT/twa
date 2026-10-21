@@ -140,14 +140,19 @@ bool picturable(const Search& search, const Candidate& one) {
 std::string_view pictured_as(Kind kind) { return kind == Kind::album ? "folder" : "poster"; }
 
 // Whether a file name is an item's picture in its folder, as tidying up and the servers read it:
-// for an album "cover" or "folder", for anything else "poster" or a name ending in "-poster", each
-// as an image.
+// for an album "cover" or "folder"; for a series only "poster", since a name ending in "-poster"
+// in its folder is a season's ("season01-poster"); for anything else "poster" or a name ending in
+// "-poster"; each as an image.
 bool poster_named(const std::filesystem::path& name, Kind kind) {
     if (media(name) != Media::image) return false;
 
     const std::string stem = lowered(talcite::fs::to_string(name.stem()));
 
-    return kind == Kind::album ? stem == "cover" || stem == "folder" : stem == "poster" || stem.ends_with("-poster");
+    if (kind == Kind::album) return stem == "cover" || stem == "folder";
+
+    if (kind == Kind::series) return stem == "poster";
+
+    return stem == "poster" || stem.ends_with("-poster");
 }
 
 // The first existing picture in the directory with the given stem and a .jpg, .jpeg or .png
@@ -190,6 +195,21 @@ std::filesystem::path poster_of(const Library& on, const std::filesystem::path& 
     if (folder) return item / "poster";
 
     return video.parent_path() / talcite::fs::from_string(talcite::fs::to_string(video.stem()) + std::string{convention(on.layout).poster});
+}
+
+// Where a season's poster lies, as a path without its extension, as the layout's server reads it
+// (`how`): "poster" in the season's folder (`season`) when the layout keeps a season's things
+// there; otherwise in the series folder (`series`) under the season's number, "Season01" for Plex
+// and "season01-poster" for Kodi, and season zero, the specials, as "season-specials-poster". The
+// scan finds season posters here and tidying up puts them here.
+std::filesystem::path season_poster_of(Seasoned how, const std::filesystem::path& series, const std::filesystem::path& season, int number) {
+    if (how == Seasoned::inside) return season / "poster";
+
+    if (number == 0) return series / "season-specials-poster";
+
+    if (how == Seasoned::stamped) return series / talcite::fs::from_string("Season" + padded(number));
+
+    return series / talcite::fs::from_string("season" + padded(number) + "-poster");
 }
 
 }

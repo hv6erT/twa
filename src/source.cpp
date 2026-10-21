@@ -41,12 +41,10 @@ talcite::Promise<std::vector<Candidate>> Source::identified(std::map<std::string
     return talcite::ready(std::vector<Candidate>{});
 }
 
-// A source that does not know series does not know their episodes either, so by default it answers
-// with an empty list rather than a refusal: missing episodes are not a fault of the source, only
-// the limit of what it can do.
-talcite::Promise<std::vector<Card>> Source::episodes(Candidate, int, Tongue) {
-    return talcite::ready(std::vector<Card>{});
-}
+// The episodes of a season and the address of the season's poster. A source that does not know
+// series does not know their episodes either, so by default it answers with none rather than a
+// refusal: missing episodes are not a fault of the source, only the limit of what it can do.
+talcite::Promise<Episodes> Source::episodes(Candidate, int, Tongue) { return talcite::ready(Episodes{}); }
 
 // How many episodes each season of the candidate series has, season zero (the specials) aside: what
 // the count of an item's episodes is compared with (`ranked`), and what places episodes that are

@@ -292,15 +292,15 @@ public:
 
     // Counts the request, halts `stopping` if set, and answers with three episodes of the season;
     // the original titles come only when the show's card knows its language.
-    [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue tongue) override {
+    [[nodiscard]] talcite::Promise<Episodes> episodes(Candidate show, int season, Tongue tongue) override {
         aired.fetch_add(1);
 
         if (stopping) stopping->halted.store(true);
 
         const bool knew = show.card.description.has(Trait::language);
 
-        return talcite::run(talcite::io(), [season, tongue, knew]() -> std::vector<Card> {
-            std::vector<Card> made;
+        return talcite::run(talcite::io(), [season, tongue, knew]() -> Episodes {
+            Episodes made;
 
             // The source knows the third episode of every season, but without a title.
             for (int number = 1; number <= 3; ++number) {
@@ -310,7 +310,7 @@ public:
                 one.identity.number = number;
 
                 if (number == 3) {
-                    made.push_back(std::move(one));
+                    made.cards.push_back(std::move(one));
 
                     continue;
                 }
@@ -319,7 +319,7 @@ public:
 
                 if (knew) one.description.set(Trait::original, "Episode " + std::to_string(season) + "x" + std::to_string(number));
 
-                made.push_back(std::move(one));
+                made.cards.push_back(std::move(one));
             }
 
             return made;
@@ -1086,7 +1086,7 @@ TRIAL("Series: matching does not ask film sources about a series and does not ca
     ought(memory.find("Fargo") == std::string::npos);
 
     // A film source knows no episodes: it answers with an empty list, not a refusal.
-    ought(source->episodes(Candidate{}, 1, Tongue{}).get().empty());
+    ought(source->episodes(Candidate{}, 1, Tongue{}).get().cards.empty());
 }
 
 // The plan window says of a series, in the pane, how many episodes it carries and how many stay put

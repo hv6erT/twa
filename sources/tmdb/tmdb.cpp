@@ -537,8 +537,9 @@ public:
     // second request when that is another language; a missing plot from the fallback language with a
     // third, unless that is the original language, which has already arrived. The card from the
     // details knows the original language, and so does a candidate from a search, but a candidate
-    // from the cache does not: then the original title is the title in the language.
-    [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue tongue) override {
+    // from the cache does not: then the original title is the title in the language. The season's
+    // own object also gives the address of its poster.
+    [[nodiscard]] talcite::Promise<shelf::Episodes> episodes(Candidate show, int season, Tongue tongue) override {
         const auto self = shared_from_this();
         const std::string path = "/tv/" + show.id + "/season/" + std::to_string(season);
 
@@ -554,6 +555,7 @@ public:
         struct Gathered {
             std::map<int, Card> cards;
             std::map<int, Card> original;
+            std::string poster;
         };
 
         const auto gathered = std::make_shared<Gathered>();
@@ -561,6 +563,7 @@ public:
         return asked(path, {{"language", tongue.language}})
             .then([self, path, numbered, language, tongue, gathered](const json::Value& got) -> talcite::Promise<void> {
                 gathered->cards = seasoned(got, numbered);
+                gathered->poster = pictured(text_of(got, "poster_path"));
 
                 if (language.empty() || spoken(tongue.language, language)) return done();
 
@@ -586,7 +589,7 @@ public:
                 });
             })
             .then([gathered] {
-                std::vector<Card> made;
+                shelf::Episodes made;
 
                 for (auto& [number, card] : gathered->cards) {
                     const auto there = gathered->original.find(number);
@@ -594,8 +597,10 @@ public:
 
                     if (!original.empty()) card.description.set(shelf::Trait::original, original);
 
-                    made.push_back(std::move(card));
+                    made.cards.push_back(std::move(card));
                 }
+
+                made.poster = gathered->poster;
 
                 return made;
             });

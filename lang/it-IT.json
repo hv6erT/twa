@@ -1578,10 +1578,13 @@
       "fresh": " · NFO nuovi: {}",
       "filled": " · NFO completati: {}",
       "updated": " · NFO aggiornato: {} ({})",
-      "counted": " · NFO nuovi: {}, completati: {}"
+      "counted": " · NFO nuovi: {}, completati: {}",
+      "recounted": " · NFO nuovi: {}, completati: {}, aggiornati: {}"
     },
     "poster": " · locandina: {}",
     "poster_new": " · nuova locandina: {}",
+    "posters": " · locandine: {}",
+    "posters_replaced": " · locandine: {}, sostituite: {}",
     "undescribed": "NFO senza dettagli dalla fonte: {} — creati dai risultati della ricerca.",
     "unpostered": "Locandine non arrivate o che non sono immagini: {}.",
     "uncovered": "Copertine non arrivate o che non sono immagini: {}.",
@@ -1778,6 +1781,7 @@
       "nfo_updates": "si aggiorna l’NFO",
       "poster_gets": "riceve la locandina",
       "poster_new": "riceve la nuova locandina",
+      "posters_get": "riceve locandine ({})",
       "unfilled": "approvato · resta com’è",
       "arranged": "va al suo posto",
       "revoked": "approvazione ritirata",

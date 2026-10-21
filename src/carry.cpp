@@ -288,14 +288,16 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
                 if (weighing) run->tally->stepping(passed, weights[placement][step]);
 
                 std::optional<std::vector<Card>> mine;
-                std::vector<Trait> replaced;
+                std::map<std::string, std::vector<Trait>> replaced;
 
                 // The NFO of an item to fill in takes the source's newer values of the fields that
-                // changed (`Lacking::replaced`); any other only fills in.
+                // changed (`Fill::replaced`); any other only fills in.
                 if (const auto* nfo = std::get_if<Wrote>(&wanted)) {
                     mine = cards.of(nfo->at);
 
-                    if (one.lacking && one.lacking->nfo && one.lacking->nfo->at == nfo->at) replaced = one.lacking->replaced;
+                    if (one.lacking)
+                        for (const Fill& each : one.lacking->nfos)
+                            if (each.nfo.at == nfo->at) replaced = each.replaced;
                 }
 
                 const Outcome got = co_await performed(on, wanted, std::move(mine), std::move(replaced));
@@ -346,37 +348,43 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
             if (approved(one)) placed.push_back(one.to.empty() ? one.from : one.to);
 
-            // What twa wrote of a film from its source (`learnt`): the fields of its NFO as the
-            // card has them, and the poster it put, read back from the disk now. Its memory lets a
-            // later check of the sources tell the source's values from someone's.
+            // What twa wrote of an item from its source (`learnt`): the fields of each NFO it wrote
+            // as the cards have them, by scope (a series' seasons and episodes apart), and the
+            // posters it put with the addresses they came from (`Placement::posted`), read back
+            // from the disk now. Its memory lets a later check of the sources tell the source's
+            // values from someone's.
             if (std::vector<std::string> ids = keys_of(one); !ids.empty() && (!noted.empty() || !pictured.empty())) {
-                const std::optional<std::vector<Card>> card = cards.of(noted.empty() ? stdfs::path{} : noted.front());
-                const bool film = card && card->size() == 1 && card->front().identity.kind == Kind::movie;
-                const bool picked = one.chosen && *one.chosen < one.candidates.size();
-                const std::string address = picked ? one.candidates[*one.chosen].candidate.poster : std::string{};
+                std::vector<std::pair<stdfs::path, std::vector<Card>>> written;
 
-                if (film) {
-                    try {
-                        Learnt made = co_await talcite::run(
-                            talcite::io(), [root = run->history.root(), xml = run->codec, layout = run->plan.library.layout, noted, pictured,
-                                            card = card->front(), address] {
-                                Learnt told;
+                for (const stdfs::path& at : noted)
+                    if (std::optional<std::vector<Card>> told = cards.of(at); told && !told->empty()) written.emplace_back(at, std::move(*told));
 
-                                for (const stdfs::path& at : noted) told.fields = sourced_in(slurped(root / at), card, layout, xml);
+                std::vector<Posted> put;
 
-                                if (!pictured.empty()) {
-                                    told.poster = digest_of(slurped(root / pictured.back()));
-                                    told.address = address;
-                                }
+                for (const stdfs::path& at : pictured)
+                    for (const Posted& each : one.posted)
+                        if (each.at == at) put.push_back(each);
 
-                                return told;
-                            });
+                try {
+                    Learnt made = co_await talcite::run(
+                        talcite::io(), [root = run->history.root(), xml = run->codec, layout = run->plan.library.layout, written, put] {
+                            Learnt told;
 
-                        learnt.emplace_back(std::move(ids), std::move(made));
-                    } catch (const talcite::Cancelled&) {
-                        throw;
-                    } catch (const std::exception&) {
-                    }
+                            for (const auto& [at, these] : written)
+                                for (const auto& [field, digest] : sourced_in(slurped(root / at), these, layout, xml)) told.fields[field] = digest;
+
+                            for (const Posted& each : put) {
+                                told.posters.push_back(digest_of(slurped(root / each.at)));
+                                told.addresses[scope_of(each.season)] = each.address;
+                            }
+
+                            return told;
+                        });
+
+                    learnt.emplace_back(std::move(ids), std::move(made));
+                } catch (const talcite::Cancelled&) {
+                    throw;
+                } catch (const std::exception&) {
                 }
             }
 

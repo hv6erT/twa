@@ -1544,10 +1544,13 @@
       "fresh": " · 새 NFO: {}",
       "filled": " · NFO 보충: {}",
       "updated": " · NFO 업데이트: {} ({})",
-      "counted": " · NFO 새로: {}, 보충: {}"
+      "counted": " · NFO 새로: {}, 보충: {}",
+      "recounted": " · NFO 새로: {}, 보충: {}, 업데이트: {}"
     },
     "poster": " · 포스터: {}",
     "poster_new": " · 새 포스터: {}",
+    "posters": " · 포스터: {}",
+    "posters_replaced": " · 포스터: {}, 교체: {}",
     "undescribed": "소스 정보가 없는 NFO: {} — 검색 결과로 만들었습니다.",
     "unpostered": "받지 못했거나 이미지가 아닌 포스터: {}.",
     "uncovered": "받지 못했거나 이미지가 아닌 커버: {}.",
@@ -1732,6 +1735,7 @@
       "nfo_updates": "NFO 업데이트",
       "poster_gets": "포스터 받기",
       "poster_new": "새 포스터로 교체",
+      "posters_get": "포스터 받기 ({})",
       "unfilled": "승인됨 · 그대로 둠",
       "arranged": "제자리로 이동",
       "revoked": "승인 취소됨",

@@ -261,8 +261,8 @@ TRIAL("TVmaze: the episodes of a season from one list per series") {
 
     stage.web->said("/shows/179/episodes", {answer(200, episodes)});
 
-    const std::vector<Card> first = stage.source->episodes(wire(), 1, polish).get();
-    const std::vector<Card> second = stage.source->episodes(wire(), 2, polish).get();
+    const std::vector<Card> first = stage.source->episodes(wire(), 1, polish).get().cards;
+    const std::vector<Card> second = stage.source->episodes(wire(), 2, polish).get().cards;
 
     same(stage.web->requests.size(), std::size_t{1});
     same(first.size(), std::size_t{2});
@@ -283,7 +283,7 @@ TRIAL("TVmaze: the episodes of a season from one list per series") {
 
     other.id = "181";
 
-    ought(stage.source->episodes(other, 0, polish).get().empty());
+    ought(stage.source->episodes(other, 0, polish).get().cards.empty());
     same(stage.web->requests.size(), std::size_t{1});
 }
 
@@ -295,7 +295,7 @@ TRIAL("TVmaze: the counts of the seasons from the list of episodes") {
     stage.web->said("/shows/179/episodes", {answer(200, episodes)});
 
     ought(stage.source->seasons(wire()).get() == (std::map<int, int>{{1, 2}, {2, 1}}));
-    same(stage.source->episodes(wire(), 1, polish).get().size(), std::size_t{2});
+    same(stage.source->episodes(wire(), 1, polish).get().cards.size(), std::size_t{2});
     same(stage.web->requests.size(), std::size_t{1});
 }
 

@@ -297,10 +297,11 @@ public:
     }
 
     // The episodes of a season, sorted by number, from the list of all the series' episodes: one
-    // request per series, then from the source's memory. TVmaze has no season zero.
-    [[nodiscard]] talcite::Promise<std::vector<Card>> episodes(Candidate show, int season, Tongue) override {
+    // request per series, then from the source's memory. TVmaze has no season zero, and the list
+    // carries no season posters.
+    [[nodiscard]] talcite::Promise<shelf::Episodes> episodes(Candidate show, int season, Tongue) override {
         if (season < 1)
-            return talcite::ready(std::vector<Card>{});
+            return talcite::ready(shelf::Episodes{});
 
         shelf::Identity numbered;
 
@@ -309,13 +310,13 @@ public:
         numbered.parent = std::make_shared<const shelf::Identity>(show.card.identity);
 
         return listed(show.id).then([numbered, season](const json::Value& got) {
-            std::vector<Card> made;
+            shelf::Episodes made;
 
             for (const json::Value& one : *got.array())
                 if (number_of(one, "season") == std::optional<std::int64_t>{season})
-                    if (std::optional<Card> card = episoded(one, numbered)) made.push_back(std::move(*card));
+                    if (std::optional<Card> card = episoded(one, numbered)) made.cards.push_back(std::move(*card));
 
-            std::stable_sort(made.begin(), made.end(), [](const Card& left, const Card& right) {
+            std::stable_sort(made.cards.begin(), made.cards.end(), [](const Card& left, const Card& right) {
                 return *left.identity.number < *right.identity.number;
             });
 

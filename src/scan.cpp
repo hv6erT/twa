@@ -851,21 +851,10 @@ void pictured_in(Item& item, const Library& on, bool folder) {
             item.fanart = pictured_at(path, "fanart");
 
             return;
-        case Kind::season: {
-            // In Plex and Kodi season zero has its poster under one separate name
-            // ("season-specials-poster"), not under its number; inside the season directory it is
-            // like any other.
-            const int count = item.card.identity.number.value_or(0);
-            const bool special = count == 0;
-
-            if (how.seasons == Seasoned::inside) item.poster = pictured_at(path, "poster");
-            if (how.seasons == Seasoned::stamped)
-                item.poster = pictured_at(beside, special ? "season-specials-poster" : "Season" + padded(count));
-            if (how.seasons == Seasoned::above)
-                item.poster = pictured_at(beside, special ? "season-specials-poster" : "season" + padded(count) + "-poster");
+        case Kind::season:
+            item.poster = pictured_at(season_poster_of(how.seasons, beside, path, item.card.identity.number.value_or(0)));
 
             return;
-        }
         case Kind::episode:
             item.thumb = pictured_at(beside, stem + std::string{how.thumb});
 

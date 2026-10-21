@@ -1561,10 +1561,13 @@
       "fresh": " · new NFO: {}",
       "filled": " · NFO gets filled in: {}",
       "updated": " · NFO gets updated: {} ({})",
-      "counted": " · NFO new: {}, filled in: {}"
+      "counted": " · NFO new: {}, filled in: {}",
+      "recounted": " · NFO new: {}, filled in: {}, updated: {}"
     },
     "poster": " · poster: {}",
     "poster_new": " · new poster: {}",
+    "posters": " · posters: {}",
+    "posters_replaced": " · posters: {}, replaced: {}",
     "undescribed": "NFO without source details: {} — made from the search results.",
     "unpostered": "Posters that did not come or are not images: {}.",
     "uncovered": "Covers that did not come or are not images: {}.",
@@ -1755,6 +1758,7 @@
       "nfo_updates": "NFO gets updated",
       "poster_gets": "gets its poster",
       "poster_new": "gets the new poster",
+      "posters_get": "gets posters ({})",
       "unfilled": "approved · stays as it is",
       "arranged": "goes to its place",
       "revoked": "approval taken back",

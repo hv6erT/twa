@@ -9,6 +9,7 @@
 #include "talcite/picture.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/seam.hpp"
+#include "twa/convention.hpp"
 #include "twa/plan.hpp"
 #include "twa/source.hpp"
 
@@ -36,5 +37,8 @@ inline constexpr std::size_t poster_most = 16u << 20;
 
 [[nodiscard]] std::filesystem::path poster_of(const Library& on, const std::filesystem::path& item, const std::filesystem::path& video,
                                               bool folder);
+
+[[nodiscard]] std::filesystem::path season_poster_of(Seasoned how, const std::filesystem::path& series, const std::filesystem::path& season,
+                                                     int number);
 
 }
