@@ -362,8 +362,7 @@ Plan carried_out(const Plan& plan, const Search& search) {
 
 }
 
-// --- Season posters
-// ------------------------------------------------------------------------------
+// --- Season posters ------------------------------------------------------------------------------
 
 // Where a season's poster lies in each layout: in the season's folder, or in the series folder
 // under the number (Plex) or with a suffix (Kodi), the specials under a name of their own. Tidying
@@ -399,8 +398,7 @@ TRIAL("Season posters: where they lie, and tidying up a series puts them") {
     ought(known->written.contains("plot"));
 }
 
-// --- What a series in order lacks
-// ---------------------------------------------------------------
+// --- What a series in order lacks ----------------------------------------------------------------
 
 // A series in order whose episode lost its NFO and whose season lost its poster stands to fill in
 // once the source was not asked lately: the missing NFO as new, the season's poster under its
@@ -444,8 +442,7 @@ TRIAL("Series in order: a missing episode NFO and a season's poster are offered 
     ought(there(root, std::string{show} + "/Season 01/poster.png"));
 }
 
-// --- Changes in the sources
-// -----------------------------------------------------------------------
+// --- Changes in the sources ----------------------------------------------------------------------
 
 // The source changed the story of the first episode, which twa wrote, and of the second, which
 // someone has rewritten since, and has a new poster for the season: a check asks for the details
@@ -566,8 +563,7 @@ TRIAL("Series changes: a series costs a request for each of its seasons in the l
     same(source->seasons.load(), seasons + 4);
 }
 
-// --- Albums
-// --------------------------------------------------------------------------------------
+// --- Albums --------------------------------------------------------------------------------------
 
 namespace {
 

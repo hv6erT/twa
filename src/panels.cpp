@@ -2064,8 +2064,8 @@ void Panels::sharing_at(std::filesystem::path runtime, std::optional<talcite::Co
 // be looking at itself. A panel taken off the tree loses nothing: its trail, order, selection and
 // content wait in it, and refreshes from disk reach it as always. The active panel cannot disappear
 // under a view, so the focus then goes to the other panel, as MC does with Quick view from the
-// active side's menu; the directory tree takes the focus itself then, as MC's tree panel does, the
-// panel beside it staying the active one.
+// active side's menu. The directory tree takes the focus itself on either side, the panel beside it
+// being the active one.
 void Panels::look(std::size_t side, Look how) {
     if (side > 1 || looks_[side] == how) return;
 
@@ -2094,9 +2094,12 @@ void Panels::look(std::size_t side, Look how) {
 
     looks_[side] = how;
 
-    // The removed view may have had the focus; the active panel may have been covered.
-    if (how == Look::tree && active_ == mine) {
-        theirs->table()->focus();
+    // The removed view may have had the focus; the active panel may have been covered. The tree
+    // takes the focus on whichever side it comes, since one opens it to walk it; the panel beside
+    // it becomes, or stays, the active one.
+    if (how == Look::tree) {
+        if (active_ == mine) theirs->table()->focus();
+
         tree_view_->enter();
     } else if (how != Look::listing && active_ == mine) {
         theirs->table()->focus();

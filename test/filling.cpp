@@ -303,8 +303,7 @@ Description read_nfo(const stdfs::path& where) {
 
 }
 
-// --- What the items in order lack
-// -----------------------------------------------------------------
+// --- What the items in order lack ----------------------------------------------------------------
 
 // An approved film in its place whose NFO holds no story and which has no poster is to fill in,
 // with its NFO under its own name and the poster's place in its folder. A film with a story and a
@@ -436,8 +435,7 @@ TRIAL("Sources' memory: a work by any of its ids, kept and read back") {
     ought(Sourcing::recalled(root, json).empty());
 }
 
-// --- The plan window
-// ------------------------------------------------------------------------------
+// --- The plan window -----------------------------------------------------------------------------
 
 // An item to fill in stands in its own section, ticked: carried out it gets the NFO step and the
 // poster, and with nobody to ask no poster; unticked it is left out, still approved, without its
@@ -483,8 +481,7 @@ TRIAL("Fill in: the plan window keeps the item apart, ticked, and carries out wh
     ought(review.chosen(true, searched(source)).placements.empty());
 }
 
-// --- Before and during the execution
-// --------------------------------------------------------------
+// --- Before and during the execution -------------------------------------------------------------
 
 // The candidate of a work known by its ids: a source whose own id the ids carry stands for it at
 // once, without a question; with only an IMDb id the sources are asked by it; nothing when nobody
@@ -609,8 +606,7 @@ TRIAL("Sources' memory: the fields that stand as the source has them, and the la
     ought(!ours(found, "", Trait::plot, Value{std::string{"opis 1"}}));
 }
 
-// --- Changes in the sources
-// -----------------------------------------------------------------------
+// --- Changes in the sources ----------------------------------------------------------------------
 
 // What the details change in an NFO: a field it lacks is added, a new kind of id as well; a field
 // that differs is replaced only when it stands as twa wrote it from the source, and someone's value

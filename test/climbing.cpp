@@ -121,8 +121,7 @@ talcite::ui::MenuItem* tree_item(twa::ui::Panels& one) {
 
 }
 
-// --- What the tree knows
-// --------------------------------------------------------------------------
+// --- What the tree knows -------------------------------------------------------------------------
 
 // A folder seen brings every folder above it, none of them read; a listing teaches the subfolders,
 // with their hiding, and keeps what was known below those that stay; a listing without a subfolder
@@ -263,8 +262,7 @@ TRIAL("Tree: kept in a file and recalled, joined with what was learnt meanwhile"
     same(DirectoryTree::recalled(base / "broken.json", twa::codecs::json()).size(), std::size_t{0});
 }
 
-// --- The figure
-// -----------------------------------------------------------------------------------
+// --- The figure ----------------------------------------------------------------------------------
 
 // The dynamic navigation: the folder above the cursor's, those beside it, and below the cursor's
 // its own. Up and Down walk among the folders beside, Left goes up, Right down. Hidden folders do
@@ -514,8 +512,9 @@ TRIAL("Tree: Enter and the keys of MC announce the folder, Ctrl+S searches by na
     ought(anywhere(top.render({{0, 0}, {60, 12}}), talcite::fs::to_string(base / "beta")));
 }
 
-// A click puts the cursor on the folder, a double click is Enter there, the wheel walks.
-TRIAL("Tree: a click chooses the folder, a double click enters it, the wheel walks") {
+// A click puts the cursor on the folder, a double click is Enter there, the wheel goes through
+// every row in sight, into the subfolders and up, unlike the arrows.
+TRIAL("Tree: a click chooses the folder, a double click enters it, the wheel goes through every row") {
     talcite::ui::Root top;
 
     const stdfs::path base = nooked("twa-drzewo-mysz");
@@ -549,14 +548,28 @@ TRIAL("Tree: a click chooses the folder, a double click enters it, the wheel wal
     ought(top.dispatch(twice));
     same(entered, std::optional<stdfs::path>{base / "a"});
 
+    // The wheel goes through every row: from a into x below it, back to a, and up to the folder
+    // above.
     talcite::ui::WheelEvent down{{4, 3}, -1};
+    talcite::ui::WheelEvent up{{4, 3}, 1};
 
     ought(top.dispatch(down));
-    same(view->selected(), base / "b");
+    same(view->selected(), base / "a" / "x");
+
+    ought(top.dispatch(up));
+    same(view->selected(), base / "a");
+
+    ought(top.dispatch(up));
+    same(view->selected(), base);
+
+    // Three steps at once go three rows: a, x and y.
+    talcite::ui::WheelEvent further{{4, 3}, -3};
+
+    ought(top.dispatch(further));
+    same(view->selected(), base / "a" / "y");
 }
 
-// --- The tree on the screen
-// -----------------------------------------------------------------------
+// --- The tree on the screen ----------------------------------------------------------------------
 
 // Left > Tree: the tree stands on the left and takes the focus, the right panel staying the active
 // one; it follows the folder that panel stands in, which taught it its subfolders, and Enter sends
@@ -630,6 +643,52 @@ TRIAL("Tree: Left > Tree follows the right panel, Enter sends it, the keys of th
 
     ought(one.look(0) == Look::listing);
     ought(one.right()->table()->focused());
+}
+
+// Right > Tree while the left panel is active: the tree takes the focus, the left panel stays the
+// active one and the one the tree follows and sends. The wheel over the tree goes into the folders
+// under the cursor at once, without a click.
+TRIAL("Tree: Right > Tree beside the active panel takes the focus, the wheel goes in at once") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path base = laid("twa-drzewo-obok");
+
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), base);
+
+    ought(stood(loop, *one.left(), base));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    const talcite::ui::Menu& right = *one.menubar()->menus()[4];
+    auto* tree = dynamic_cast<talcite::ui::MenuItem*>(right.children()[5].get());
+
+    ought(tree != nullptr);
+
+    if (tree == nullptr) return;
+
+    same(tree->text(), std::string{"Tree"});
+
+    tree->pick();
+
+    ought(one.look(1) == Look::tree);
+    ought(one.tree()->entered());
+    ought(one.active() == one.left());
+    same(one.tree()->selected(), base);
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    talcite::ui::WheelEvent down{{60, 6}, -1};
+
+    ought(one.dispatch(down));
+    same(one.tree()->selected(), base / "inny");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(stood(loop, *one.left(), base / "inny"));
+    ought(one.tree()->entered());
 }
 
 // Right on a folder never read reads it on the pool, and the cursor goes down into it then.

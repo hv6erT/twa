@@ -1,6 +1,7 @@
 #include "twa/treeview.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -29,13 +30,14 @@
 // folder above the cursor, the folders beside it and those below it stand in the figure: Up and
 // Down walk among the folders beside, Left goes up, and Right goes down, rescanning a folder whose
 // subfolders were never read. In the static navigation every known folder stands, and Up and Down
-// walk through them all. Enter, or a double click, announces the folder under the cursor
-// (`FolderEvent`): the screen sends the other panel there, or the window's panel. The search starts
-// with its key (Ctrl+S): what is typed then jumps to the next folder whose name begins with it, and
-// the key again goes on to the next one. The other keys of the tree (`Twig`) are announced with the
-// folder under the cursor (`TreeEvent`) for the screen to carry out: Rescan, Forget, copying,
-// moving, a new folder and deleting; switching the navigation is the tree's own, and is announced
-// too, so that the screen keeps it in the settings.
+// walk through them all. The wheel goes through every row in sight in both. Enter, or a double
+// click, announces the folder under the cursor (`FolderEvent`): the screen sends the other panel
+// there, or the window's panel. The search starts with its key (Ctrl+S): what is typed then jumps
+// to the next folder whose name begins with it, and the key again goes on to the next one. The
+// other keys of the tree (`Twig`) are announced with the folder under the cursor (`TreeEvent`) for
+// the screen to carry out: Rescan, Forget, copying, moving, a new folder and deleting; switching
+// the navigation is the tree's own, and is announced too, so that the screen keeps it in the
+// settings.
 //
 // The tree reads nothing itself: it draws what it is given. A folder that leaves the tree under the
 // cursor gives the cursor to the nearest folder above it that stays.
@@ -347,11 +349,11 @@ protected:
         return true;
     }
 
-    // The wheel walks as the arrows do.
+    // The wheel goes through every row of the figure, one row a step (`rolled`).
     bool handle(talcite::ui::WheelEvent& what) override {
         if (what.axis() != talcite::ui::Axis::vertical) return false;
 
-        return walked(-what.steps());
+        return rolled(-what.steps());
     }
 
 private:
@@ -589,6 +591,28 @@ private:
         const auto to = static_cast<std::size_t>(std::clamp(static_cast<std::ptrdiff_t>(mine) + step, std::ptrdiff_t{0}, last));
 
         if (walkable[to] != *at) moved(walkable[to]);
+
+        return true;
+    }
+
+    // The wheel: unlike the arrows, which in the dynamic navigation keep to the folders beside the
+    // cursor, it goes through every row in sight, into the subfolders under the cursor and up to
+    // the folder above, as one scrolls a list. The dynamic figure is built anew around every folder
+    // it stops on, so it goes one row at a time. The wheel over the figure is the figure's, also
+    // when the cursor cannot go further.
+    bool rolled(int steps) {
+        for (int step = 0; step < std::abs(steps); ++step) {
+            const std::vector<Row>& all = rows();
+            const std::optional<std::size_t> at = cursor();
+
+            if (!at) break;
+
+            const std::size_t to = steps > 0 ? *at + 1 : *at == 0 ? 0 : *at - 1;
+
+            if (to == *at || to >= all.size()) break;
+
+            moved(to);
+        }
 
         return true;
     }
