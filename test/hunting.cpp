@@ -738,7 +738,9 @@ TRIAL("Matching: a TLS handshake refusal reaches the plan with the reason and th
     same(plain, std::size_t{1});
 }
 
-TRIAL("Matching: two items following one candidate clash") {
+// Two items a source takes for one film are two copies of it: they do not take its place from each
+// other, the first by name goes there, and the other one faces it as another version.
+TRIAL("Matching: two items following one candidate are two copies of one film") {
     const stdfs::path root = nooked("twa-dopasowanie-kolizja");
 
     put(root, "heat.mkv");
@@ -746,10 +748,11 @@ TRIAL("Matching: two items following one candidate clash") {
 
     const Plan made = hunted(film(root), std::make_shared<Scripted>(table()));
 
-    same(at(made, "heat.mkv").standing, Standing::clashing);
-    same(at(made, "goraczka.mkv").standing, Standing::clashing);
-    same(made.clashes.size(), std::size_t{1});
-    same(slashed(made.clashes.front().at), std::string{"Heat (1995)"});
+    ought(made.clashes.empty());
+    ought(at(made, "goraczka.mkv").standing != Standing::clashing);
+    ought(!at(made, "goraczka.mkv").rival.has_value());
+    same(at(made, "heat.mkv").standing, Standing::doubtful);
+    same(slashed(*at(made, "heat.mkv").rival), std::string{"Heat (1995)/Heat (1995).mkv"});
 }
 
 TRIAL("Matching: at most as many candidates as the search allows") {

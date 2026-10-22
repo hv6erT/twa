@@ -20,7 +20,7 @@ inline constexpr std::array<Section, 7> sections{Section::approve,  Section::mov
 
 enum class Asking : std::uint8_t { none, waiting, answered, aborted };
 
-enum class Refusal : std::uint8_t { none, nothing, taken, version, tracks, busy, unplanned };
+enum class Refusal : std::uint8_t { none, nothing, taken, version, tracks, leader, busy, unplanned };
 
 struct Decision {
     std::optional<shelf::Candidate> follows{};
@@ -49,6 +49,12 @@ public:
     [[nodiscard]] const std::vector<std::size_t>& items(Section one) const { return sections_[static_cast<std::size_t>(one)]; }
 
     [[nodiscard]] std::optional<std::size_t> item_of(const std::filesystem::path& from) const;
+
+    [[nodiscard]] std::optional<std::size_t> leader(std::size_t item) const;
+
+    [[nodiscard]] bool follows(std::size_t item) const;
+
+    [[nodiscard]] std::optional<std::size_t> replaced_by(std::size_t item) const;
 
     [[nodiscard]] bool ticked(std::size_t item) const { return items_[item].ticked; }
 
@@ -150,12 +156,17 @@ private:
 
     void touched(std::size_t item);
 
+    [[nodiscard]] std::vector<std::size_t> leaders_first(const std::vector<std::size_t>& some) const;
+
+    void rallied();
+
     Refusal toggled(std::size_t item);
 
     shelf::Plan plan_;
     std::vector<Item> items_;
     std::array<std::vector<std::size_t>, sections.size()> sections_;
     std::map<std::filesystem::path, std::size_t> places_;
+    std::vector<std::vector<std::size_t>> followers_;
     std::vector<shelf::Hitch> hitches_;
     std::uint64_t token_ = 0;
     std::optional<std::uint64_t> flying_;

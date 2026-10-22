@@ -513,10 +513,12 @@
       "file": "W folderze „{}” jest już plik „{}”.",
       "folder": "W folderze „{}” jest już folder „{}”.",
       "version": "W folderze „{}” jest już inna wersja tego filmu: „{}”.",
+      "coming": "Do folderu „{}” trafia razem z nim inna wersja tego filmu: „{}”.",
       "track": "W albumie jest już utwór {} z płyty {}: „{}”."
     },
     "incoming": "NOWY",
     "present": "OBECNY",
+    "coming": "TEŻ NOWY",
     "from": "z {}",
     "in": "w {}",
     "shelved": "w bibliotece",
@@ -589,6 +591,8 @@
     "about": {
       "replace": "Zastąp: obecny plik zniknie na dobre, a nowy zajmie jego miejsce.",
       "replace_library": "Zastąp: obecny plik trafi do kosza biblioteki; wpis da się cofnąć.",
+      "replace_coming": "Zastąp: tamta wersja trafi do kosza biblioteki; wpis da się cofnąć.",
+      "replace_outside": "Zastąp: tamta wersja zostanie poza biblioteką, a ta zajmie jej miejsce.",
       "both": "Zachowaj oba: nowy plik przyjdzie jako „{}”; obie nazwy można jeszcze zmienić.",
       "skip": "Pomiń: nic się tu nie zmieni.",
       "skip_move": "Pomiń: nic się nie zmieni, a nowy plik zostanie tam, gdzie jest.",
@@ -934,7 +938,7 @@
     "shut": "Zamknięcie bez zmian",
     "planned": "  Biblioteka jest przeglądana w tle: wiersz podpowiedzi pokazuje to z paskiem i Anuluj, panele są wolne, a okno przychodzi samo, gdy plan jest gotowy. Pyta źródła w tle, najwyżej o cztery pozycje naraz; co czeka, mówi o tym, Przerwij zostawia resztę niezapytaną, a Zapytaj ponownie pyta o nią później. Nic nie staje się pewne bez zatwierdzenia: źródło i nazwa pliku tylko proponują. Wykonaj zamyka okno, a wykonanie czeka na swoją kolej za kopiowaniem, które już trwa: wiersz podpowiedzi pokazuje je z paskiem i Anuluj, które zatrzymuje po bieżącej pozycji. Na koniec okno wraca samo, mówi, jak poszło, i proponuje Cofnij wpis.\n\n  Lista ma sekcje. Do zatwierdzenia: wszystko, co nie jest jeszcze zatwierdzone, niezaznaczone; wiersz pokazuje, czym pozycja ma być, i jak to stoi — z nazwy pliku, niesprawdzone; kandydat źródła z pytaniem, które padło; nie zapytano, przerwane; miejsce zajęte. Spacja zatwierdza to, co pokazuje wiersz, klik w znacznik robi to samo; Enter rozstrzyga inaczej. Do przeniesienia: zatwierdzone wcześniej, ale nie tam, gdzie każe układ, zaznaczone. Uporządkowane i zatwierdzone: tylko liczba, chyba że zaznaczono Pokaż uporządkowane; odznaczona taka pozycja traci zatwierdzenie i wraca do decyzji. Zatwierdzenie idzie za plikiem, nie za nazwą: twa poznaje plik po rozmiarze i końcach zawartości, więc plik przeniesiony poza twa je zachowuje, a zmieniony wraca.\n\n  Każdy wiersz ma przed nazwą znak, ten sam, który pokazują panele w korzeniu biblioteki: ✓ uporządkowane i zatwierdzone, ● zatwierdzone i trafi na swoje miejsce, ◇ proponowane przez źródło, ? czeka na decyzję (zgadnięte z nazwy, wybór spośród kandydatów, kopia, inna wersja, wątpliwość), ! miejsce zajęte, · nieznane, … liczenie; terminal bez Unicode pokazuje = + * ? ! . ~. W korzeniu biblioteki wiersz stanu pod panelem mówi, na czym znak się opiera, co zrobi z tym Uporządkuj i dokąd pozycja by trafiła.\n\n  → na pozycji rozwija pod nią jej pliki, jak w oknie historii: co dokąd idzie, (nowy) przy tym, co przybywa, (do kosza) przy tym, co znika; ← je zwija, a Ctrl+→ i Ctrl+← robią to dla całej sekcji. Na wierszu pliku panel podaje obie ścieżki w całości, a Spacja i Enter działają na całą pozycję. Gdy pozycja jest liczona, jej pliki ustępują jednemu wierszowi.\n\n  Enter otwiera kandydatów ze źródeł z wyszukiwaniem innego tytułu, a pod nimi oferty okna: Opisz ręcznie… (cała karta, zapisana do NFO przy wykonaniu planu), Zostaw zgadnięte (NFO dostaje tytuł i rok), Nie ruszaj tego pliku (zostaje na miejscu i nie wraca), Zapytaj źródła ponownie, a na pozycji uporządkowanej Cofnij zatwierdzenie. Kopia innego filmu pyta, czy trafi do kosza; inna wersja filmu, który biblioteka ma, pyta, czy stanie obok starej, w jej miejsce, czy ją pominąć. Esc zamyka okno; po decyzji najpierw pyta. Serial, który plan złożył z ponumerowanych nazw, ma też To osobne filmy, nie odcinki: plan liczy się od nowa, a każdy film z katalogu staje się osobną pozycją. Gdy TMDB zna kolekcję filmów pod tytułem katalogu, Kolekcja: … robi to samo, a każdy film z katalogu idzie po kolei za filmem kolekcji.\n\n  W panelach Lewy albo Prawy → Biblioteka → Rozpoznaj jako... rozstrzyga o pozycji pod kursorem: okno planu pokazuje wtedy tylko tę pozycję, rozstrzygniętą.\n\n  Wrzucanie do biblioteki działa tak samo: to, co niezatwierdzone, czeka niezaznaczone i zostaje poza biblioteką; Spacja zatwierdza to, co pokazuje wiersz, i pozycja trafia na swoje miejsce według układu. To, co źródła rozpoznały z wysoką pewnością, przychodzi zaznaczone, jakby Spacja już padła; odznaczone też zostaje poza biblioteką. Enter rozstrzyga inaczej, także wtedy, gdy pozycja ma wejść pod własną nazwą, bez zatwierdzenia, a porządkowanie ma zapytać o nią później (Wnieś tak, jak jest). Już w bibliotece: ten sam plik, równy rozmiarem i zawartością, już tam jest, więc nic nie jest kopiowane. Inna wersja: czeka na odpowiedź, jak przy porządkowaniu. Katalog, który nie jest jednym filmem, tylko trzyma filmy albo seriale w swoich katalogach, na dowolnej głębokości, daje każdy z nich jako osobną pozycję pod swoim wierszem: →, Enter albo klik w nazwę go rozwija, Spacja albo klik w znacznik zaznacza wszystko, co trzyma. Katalogi po drodze i reszta tego, co w nich leży, zostają; po przeniesieniu znika katalog, który trzymał filmy albo muzykę i opustoszał. Muzyka tak samo, z albumami i luźnymi utworami.",
     "candidated": "  Lista ma propozycje źródeł, a pod nimi inne wyjścia okna; karta obok pokazuje tę pod kursorem, z plakatem i całym opisem. Szczegóły i plakat pobierają się tylko dla propozycji, na której kursor się zatrzymał, po jednym; zanim plakat przyjdzie, w jego miejscu stoi ramka. Pole Szukaj przyjmuje tytuł (z rokiem obok) albo link: adres TMDB, IMDb, TVmaze, Wikidata, AniList lub MusicBrainz pokazuje tylko to, na co wskazuje, także ze źródła, którego nie ma na liście w Opcjach; wklejenie linku szuka od razu.",
-    "clashing": "  Okno otwiera się, gdy plik ma trafić tam, gdzie jest już inny o tej samej nazwie. U góry stoją oba pliki obok siebie: wideo z obrazem, przepływnością, ścieżkami dźwięku i napisami, plik dźwiękowy z formatem, próbkowaniem, głębią, kanałami, tagami i okładką, wszystko inne z rozmiarem i datą. Strona, która w wierszu prowadzi, jest podświetlona i oznaczona ▲, a werdykt pod spodem mówi, który plik jest lepszy i czemu. Gdy oba mają jeden rozmiar, porównywane są też ich bajty.\n  Zastąp usuwa obecny plik na dobre, jak w Eksploratorze Windows, więc poza biblioteką Enter nigdy na nim nie stoi. Zachowaj oba… otwiera drugi krok, Pomiń zostawia oba pliki bez zmian, a Przerwij kończy zadanie. Zalecany wybór ma ▲, a wiersz pod porównaniem mówi, co zrobi wybór pod kursorem.\n  W drugim kroku obie nazwy są polami: nowy plik zaczyna od nazwy, jaką dałby mu Eksplorator („Film (2).mkv”), stary zachowuje swoją, chyba że ją zmienisz. Wiersz pod nimi sprawdza nazwy w trakcie pisania, a Zachowaj oba czeka, aż nic ich nie blokuje. Wróć albo Esc poza polem wraca do wyborów i pamięta, co wpisano; Esc w polu przywraca jego propozycję.\n  Gdy idą kolejne pozycje, wiersz reszty rozstrzyga spory po tym: pytaj za każdym razem, tak samo albo zostaw lepszy. Lepszy zastępuje tylko wtedy, gdy drugi w niczym nie prowadzi; inaczej okno pyta. Identyczne pliki są pomijane bez pytania, dopóki to pole jest zaznaczone; po przeniesieniu ich źródła zostają na miejscu, a wiersz podpowiedzi mówi, ile ich było. Folder na folder o tej samej nazwie łączy je, jak w Eksploratorze, a o każdy spór plików w środku okno pyta osobno.\n  W bibliotece to samo okno pyta o inną wersję filmu na jego miejscu. Zastąp posyła stary plik z plikami nazwanymi po nim do kosza biblioteki, a Cofnij wpis go przywraca, więc Enter stoi tam na zaleceniu; zamiast Przerwij jest Co to jest…, które otwiera okno decyzji, a Esc zostawia pozycję bez decyzji. Zachowaj oba proponuje nazwę z etykietą nowego pliku („Heat (1995) - 2160p.mkv”); w Pleksie wydanie dostaje „{edition-…}” i własny folder. Nowa nazwa starego pliku zmienia ją razem z jego napisami i NFO, zanim przyjdzie nowy.\n  Album wrzucony na album, który biblioteka już ma, łączy się z nim: przychodzi to, co nowe, a identyczne pliki zostają pominięte. Utwór na miejscu, które album już zajmuje, ta sama płyta i numer, jest sporem także pod innym rozszerzeniem, FLAC wobec MP3, podobnie każdy inny plik o innych bajtach pod zajętą nazwą. Okno pyta o nie po kolei, a wiersz reszty decyduje za resztę albumu: zostaw lepszy zastępuje gorszy utwór, a resztę pomija. Zastąp posyła stary utwór do kosza biblioteki, a jego tekst przechodzi na nowy; Zachowaj oba zostawia dubel w albumie, bo żaden serwer muzyki nie zna wersji utworu.",
+    "clashing": "  Okno otwiera się, gdy plik ma trafić tam, gdzie jest już inny o tej samej nazwie. U góry stoją oba pliki obok siebie: wideo z obrazem, przepływnością, ścieżkami dźwięku i napisami, plik dźwiękowy z formatem, próbkowaniem, głębią, kanałami, tagami i okładką, wszystko inne z rozmiarem i datą. Strona, która w wierszu prowadzi, jest podświetlona i oznaczona ▲, a werdykt pod spodem mówi, który plik jest lepszy i czemu. Gdy oba mają jeden rozmiar, porównywane są też ich bajty.\n  Zastąp usuwa obecny plik na dobre, jak w Eksploratorze Windows, więc poza biblioteką Enter nigdy na nim nie stoi. Zachowaj oba… otwiera drugi krok, Pomiń zostawia oba pliki bez zmian, a Przerwij kończy zadanie. Zalecany wybór ma ▲, a wiersz pod porównaniem mówi, co zrobi wybór pod kursorem.\n  W drugim kroku obie nazwy są polami: nowy plik zaczyna od nazwy, jaką dałby mu Eksplorator („Film (2).mkv”), stary zachowuje swoją, chyba że ją zmienisz. Wiersz pod nimi sprawdza nazwy w trakcie pisania, a Zachowaj oba czeka, aż nic ich nie blokuje. Wróć albo Esc poza polem wraca do wyborów i pamięta, co wpisano; Esc w polu przywraca jego propozycję.\n  Gdy idą kolejne pozycje, wiersz reszty rozstrzyga spory po tym: pytaj za każdym razem, tak samo albo zostaw lepszy. Lepszy zastępuje tylko wtedy, gdy drugi w niczym nie prowadzi; inaczej okno pyta. Identyczne pliki są pomijane bez pytania, dopóki to pole jest zaznaczone; po przeniesieniu ich źródła zostają na miejscu, a wiersz podpowiedzi mówi, ile ich było. Folder na folder o tej samej nazwie łączy je, jak w Eksploratorze, a o każdy spór plików w środku okno pyta osobno.\n  W bibliotece to samo okno pyta o inną wersję filmu na jego miejscu. Zastąp posyła stary plik z plikami nazwanymi po nim do kosza biblioteki, a Cofnij wpis go przywraca, więc Enter stoi tam na zaleceniu; zamiast Przerwij jest Co to jest…, które otwiera okno decyzji, a Esc zostawia pozycję bez decyzji. Zachowaj oba proponuje nazwę z etykietą nowego pliku („Heat (1995) - 2160p.mkv”); w Pleksie wydanie dostaje „{edition-…}” i własny folder. Nowa nazwa starego pliku zmienia ją razem z jego napisami i NFO, zanim przyjdzie nowy. Dwie kopie jednego filmu, które razem trafiają w jedno miejsce, nie zabierają go sobie: trafia tam lepsza, a gdy żadna nie jest lepsza, pierwsza według nazwy, i okno pyta tylko o drugą, jak o wersję, która już tam jest. Ta idzie tylko razem z lepszą, którą jej odpowiedź też zaznacza; Zastąp zostawia lepszą poza biblioteką przy wrzucaniu, a przy porządkowaniu posyła ją do kosza biblioteki.\n  Album wrzucony na album, który biblioteka już ma, łączy się z nim: przychodzi to, co nowe, a identyczne pliki zostają pominięte. Utwór na miejscu, które album już zajmuje, ta sama płyta i numer, jest sporem także pod innym rozszerzeniem, FLAC wobec MP3, podobnie każdy inny plik o innych bajtach pod zajętą nazwą. Okno pyta o nie po kolei, a wiersz reszty decyduje za resztę albumu: zostaw lepszy zastępuje gorszy utwór, a resztę pomija. Zastąp posyła stary utwór do kosza biblioteki, a jego tekst przechodzi na nowy; Zachowaj oba zostawia dubel w albumie, bo żaden serwer muzyki nie zna wersji utworu.",
     "take": "Wybór kandydata",
     "browse": "Przewinięcie opisu propozycji",
     "aside": "Następne pole albo przycisk",
@@ -1602,7 +1606,9 @@
     "target": "Trafi do: {}",
     "rival": {
       "version": "Obok {} jako {}",
-      "replace": "W miejsce {}, stary do kosza"
+      "replace": "W miejsce {}, stary do kosza",
+      "replace_coming": "W miejsce {}, tamta wersja do kosza biblioteki",
+      "replace_outside": "W miejsce {}, tamta wersja zostaje poza biblioteką"
     },
     "nfo": {
       "fresh": " · nowe NFO: {}",
@@ -1658,6 +1664,8 @@
     "row": {
       "stays": "zostaje na miejscu",
       "outside": "zostaje poza biblioteką",
+      "yields_outside": "zostaje poza biblioteką, jej miejsce zajmuje {}",
+      "yields_trash": "do kosza biblioteki, jej miejsce zajmuje {}",
       "twin": "kopia „{}”",
       "there": "już jest: {}",
       "clash": "miejsce zajęte: {}",
@@ -1802,6 +1810,10 @@
       "rival": "inna wersja jest w bibliotece",
       "beside": "obok starego",
       "instead": "w miejsce starego",
+      "coming": "inna wersja trafia w to samo miejsce",
+      "beside_coming": "obok tamtej wersji",
+      "instead_coming": "w miejsce tamtej wersji",
+      "yields": "jej miejsce zajmuje inna wersja",
       "twin": "identyczna kopia: {}",
       "decided": "rozstrzygnięte",
       "kept": "zostaje na miejscu, na stałe",
@@ -1855,7 +1867,8 @@
         "version": "Tam jest inna wersja: Enter mówi, co z nią zrobić.",
         "busy": "Trwa liczenie — chwila.",
         "unplanned": "Nie dało się policzyć jej planu: Enter rozstrzyga ją znowu.",
-        "tracks": "Część jest już w albumie: Enter mówi, co z nią zrobić."
+        "tracks": "Część jest już w albumie: Enter mówi, co z nią zrobić.",
+        "leader": "Trafia w to samo miejsce co inna wersja: najpierw trzeba zaznaczyć tamtą."
       },
       "waiting": "Czekanie na przeliczenie planu…",
       "files": {

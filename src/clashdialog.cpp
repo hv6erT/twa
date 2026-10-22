@@ -630,6 +630,21 @@ Said verdict_said(const Weighing& verdict, const Look& mine, const Look& theirs,
     return Said{};
 }
 
+// The `Lang` key of what Replace does: deletes the file there for good, or in a library sends it to
+// the library's trash; another version that comes with the new file goes to the trash too, or,
+// coming from outside, stays outside.
+const char* replacing(const ClashDialog::Setting& setting) {
+    if (setting.place != ClashDialog::Place::library) return "replace";
+
+    switch (setting.present) {
+        case ClashDialog::There::stands: return "replace_library";
+        case ClashDialog::There::comes: return "replace_coming";
+        case ClashDialog::There::comes_from_outside: return "replace_outside";
+    }
+
+    return "replace_library";
+}
+
 }
 
 struct ClashDialog::Held {
@@ -703,7 +718,7 @@ struct ClashDialog::Held {
 
         switch (*way) {
             case Answer::Way::replace:
-                text = said.get("clash", "about", setting.place == Place::library ? "replace_library" : "replace");
+                text = said.get("clash", "about", replacing(setting));
 
                 if (setting.seat && (!recommended || *recommended == Answer::Way::replace)) text += " " + said.get("clash", "about", "doubled");
 
@@ -906,11 +921,13 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
         }
     }
 
-    // The sentence of the clash: another version of a film, a track at the seat the album already
-    // fills, or a name taken.
+    // The sentence of the clash: another version of a film, there or coming with the new file, a
+    // track at the seat the album already fills, or a name taken.
+    const char* versioned = how.present == There::stands ? "version" : "coming";
+
     const std::string sentence =
         how.seat ? filled(said.get("clash", "lead", "track"), {std::to_string(how.seat->number), std::to_string(how.seat->disc), kept.theirs_original()})
-        : how.place == Place::library && how.naming.film ? filled(said.get("clash", "lead", "version"), {how.target, kept.theirs_original()})
+        : how.place == Place::library && how.naming.film ? filled(said.get("clash", "lead", versioned), {how.target, kept.theirs_original()})
                                                          : filled(said.get("clash", "lead", kept.theirs.folder ? "folder" : "file"), {how.target, kept.theirs_original()});
 
     const auto lead = std::make_shared<talcite::ui::Span>(sentence);
@@ -920,9 +937,16 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
 
     Said verdict = how.kinds ? Said{"·", "twa.clash.said", said.get("clash", "verdict", "kinds")} : verdict_said(kept.verdict, kept.mine, kept.theirs, how.place);
 
+    // The other side is the file there, or the version that comes with the new file, from where it
+    // comes.
+    const bool coming = how.present != There::stands;
+
+    const std::string where = coming                         ? filled(said.get("clash", "from"), {how.present_from})
+                              : how.place == Place::library ? said.get("clash", "shelved")
+                                                            : filled(said.get("clash", "in"), {how.target});
+
     body()->children().add(std::make_shared<Ledger>(said.get("clash", "incoming"), filled(said.get("clash", "from"), {how.source}),
-                                                    said.get("clash", "present"),
-                                                    how.place == Place::library ? said.get("clash", "shelved") : filled(said.get("clash", "in"), {how.target}),
+                                                    said.get("clash", coming ? "coming" : "present"), where,
                                                     lines_of(kept.mine, kept.theirs, same, how.kinds), std::move(verdict)));
     body()->children().add(std::make_shared<talcite::ui::Span>(" "));
 

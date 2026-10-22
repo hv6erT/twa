@@ -1,0 +1,519 @@
+#include "twa/plan.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <variant>
+#include <vector>
+
+#include "talcite/button.hpp"
+#include "talcite/fs.hpp"
+#include "talcite/loop.hpp"
+#include "talcite/meta.hpp"
+#include "talcite/modals.hpp"
+#include "talcite/root.hpp"
+#include "talcite/seam.hpp"
+#include "talcite/skin.hpp"
+#include "twa/codecs.hpp"
+#include "twa/history.hpp"
+#include "twa/reviewdialog.hpp"
+#include "twa/shelf.hpp"
+#include "twa/skins.hpp"
+
+#include "review.hpp"
+#include "reviewrows.hpp"
+#include "xml.hpp"
+
+#include "proving.hpp"
+#include "stage.hpp"
+
+// Two copies of one film that come to one place together, dropped in or tidied up: the better one
+// goes to its place, and only the other one asks, as another version at that place would.
+
+using namespace twa::shelf;
+
+using twa::ui::Refusal;
+using twa::ui::Review;
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+// A path from UTF-8 text.
+stdfs::path pathed(const std::string& one) { return talcite::fs::from_string(one); }
+
+// Writes a file under `root`, creating its folders, and gives its path.
+stdfs::path put(const stdfs::path& root, const std::string& relative, const std::string& content) {
+    const stdfs::path where = root / pathed(relative);
+
+    std::error_code why;
+
+    stdfs::create_directories(where.parent_path(), why);
+
+    std::ofstream{where, std::ios::binary} << content;
+
+    return where;
+}
+
+// The whole contents of a file; empty when it cannot be read.
+std::string inside(const stdfs::path& where) {
+    std::ifstream input{where, std::ios::binary};
+
+    return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+}
+
+// A reader of media descriptions that takes the height of a file's picture from its contents, the
+// digits it holds: "2160" is a film in 4K, "720" one in HD.
+class Heights final : public talcite::MetaProvider {
+public:
+    Heights() = default;
+
+    // The reader's name.
+    [[nodiscard]] std::string_view name() const override { return "heights"; }
+
+    // One video stream as high as the file's digits say.
+    [[nodiscard]] std::string describe(talcite::meta::Reader& from, talcite::meta::Description& into) override {
+        const talcite::Bytes bytes = from.read(0, static_cast<std::size_t>(from.size()));
+
+        std::string digits;
+
+        for (const std::byte one : bytes) digits.push_back(static_cast<char>(one));
+
+        talcite::meta::Stream video;
+
+        video.kind = talcite::meta::Stream::Kind::video;
+        video.codec = "hevc";
+        video.height = static_cast<std::uint32_t>(std::stoul(digits));
+        video.width = *video.height * 16 / 9;
+
+        into.type = "Matroska";
+        into.streams.push_back(video);
+
+        return {};
+    }
+
+    // No pictures.
+    [[nodiscard]] std::string picture(talcite::meta::Reader&, std::size_t, talcite::Bytes&) override { return "no picture"; }
+};
+
+// The readers of the trials: NFO files over pugixml, and the heights of pictures.
+twa::codecs::Readers readers() {
+    return twa::codecs::Readers{twa::codecs::Xml{talcite::adapters::pugixml::codec()},
+                                twa::codecs::Meta{std::make_shared<Heights>()}};
+}
+
+// A library in the trials folder, with `.twa`, and beside it a folder of "downloads".
+struct Ground {
+    stdfs::path root;
+    stdfs::path down;
+    Library on;
+
+    // Founds a Jellyfin film library named after the trial, next to an empty downloads folder.
+    explicit Ground(std::string_view name)
+        : root(nooked(std::string{name} + "-lib")), down(nooked(std::string{name} + "-dl")),
+          on{root, Layout::jellyfin, Realm::film, true} {
+        founded(on, twa::codecs::json()).get();
+    }
+};
+
+// A TMDB candidate for Heat (1995).
+Candidate heat() {
+    Candidate made;
+
+    made.source = "tmdb";
+    made.id = "949";
+    made.card.identity.kind = Kind::movie;
+    made.card.identity.title = "Heat";
+    made.card.identity.years.from = 1995;
+
+    return made;
+}
+
+// The plan of a drop with every item following Heat (1995), decided by the person.
+Plan heated(const Ground& ground, const std::vector<stdfs::path>& things) {
+    Plan made = dropped(ground.on, things, ground.root, false, readers()).get();
+
+    for (Placement& one : made.placements) one.candidates = {Ranked{heat(), 1.0}};
+
+    for (std::size_t at = 0; at < made.placements.size(); ++at) made = chosen(made, at, 0).get();
+
+    return made;
+}
+
+// The item of the plan from that source.
+std::size_t item_of(const Plan& plan, const stdfs::path& from) {
+    for (std::size_t at = 0; at < plan.placements.size(); ++at)
+        if (plan.placements[at].from == from) return at;
+
+    return plan.placements.size();
+}
+
+// Whether the steps contain this one, traces aside.
+bool has(const std::vector<Step>& steps, const Step& wanted) {
+    const auto untraced = [](Step step) {
+        std::visit(
+            [](auto& one) {
+                if constexpr (requires { one.trace; }) one.trace.reset();
+            },
+            step);
+
+        return step;
+    };
+
+    return std::any_of(steps.begin(), steps.end(), [&](const Step& one) { return untraced(one) == untraced(wanted); });
+}
+
+// Whether any step sends something to the trash.
+bool trashing(const std::vector<Step>& steps) {
+    return std::any_of(steps.begin(), steps.end(), [](const Step& one) { return std::holds_alternative<Trashed>(one); });
+}
+
+// What the review asks the pool for, computed there as the window would have it, and given back.
+void computed(Review& review) {
+    std::optional<twa::ui::Redraw> wanted = review.redraw();
+
+    if (!wanted) return;
+
+    ought(review.drawn(wanted->token, drawn(wanted->plan, wanted->changes, Search{}, twa::codecs::json()).get()));
+}
+
+// The history of the library at `root`.
+History chronicle(const stdfs::path& root) { return History{root, twa::codecs::json()}; }
+
+// The first button with this text under the node, or null.
+talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
+    if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Button* found = button(*under.children()[at], text); found != nullptr) return found;
+
+    return nullptr;
+}
+
+// The text of an item's row, every cell of it.
+std::string row_of(const Review& review, std::size_t item) {
+    const talcite::ui::Skin skin = twa::skins::read("mono").get();
+
+    std::string made;
+
+    for (const talcite::ui::TableCell& cell : twa::ui::item_row(review, item, skin, 0)) made += cell.text + " | ";
+
+    return made;
+}
+
+}
+
+// Two downloads of one film dropped in together aim at one place. The better one, 4K against HD,
+// goes there, though it comes later by name; the other one faces it as another version at that
+// place, set to join beside it under a label, and waits for an answer, without a clash. The folder
+// is made once, by the better one.
+TRIAL("Two copies: dropped in together, the better one goes to its place and only the other one asks") {
+    const Ground ground{"twa-dwie-kopie"};
+
+    const stdfs::path worse = put(ground.down, "heat.1995.a.mkv", "720");
+    const stdfs::path better = put(ground.down, "heat.1995.b.mkv", "2160");
+
+    const Plan plan = heated(ground, {worse, better});
+    const Placement& leader = plan.placements[item_of(plan, better)];
+    const Placement& follower = plan.placements[item_of(plan, worse)];
+
+    ought(plan.clashes.empty());
+    ought(leader.standing == Standing::certain);
+    ought(!leader.rival.has_value());
+    ought(!leader.coming.has_value());
+    ought(has(leader.steps, Made{pathed("Heat (1995)")}));
+    ought(has(leader.steps, Brought{better, pathed("Heat (1995)/Heat (1995).mkv"), false}));
+
+    ought(follower.standing == Standing::doubtful);
+    same(follower.rival, std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+    ought(follower.coming == std::optional<Coming>{Coming{better, better}});
+    ought(follower.rivalry == Rivalry::version);
+    ought(!has(follower.steps, Made{pathed("Heat (1995)")}));
+    ought(!has(follower.steps, Brought{worse, pathed("Heat (1995)/Heat (1995).mkv"), false}));
+    ought(!follower.suggested.empty());
+    ought(follower.suggested.parent_path() == pathed("Heat (1995)"));
+}
+
+// When neither copy is better, the first by name goes to its place, and the other one asks.
+TRIAL("Two copies: of one quality, the first by name goes to its place") {
+    const Ground ground{"twa-dwie-kopie-rowne"};
+
+    const stdfs::path first = put(ground.down, "heat.1995.a.mkv", "1080");
+    const stdfs::path second = put(ground.down, "heat.1995.b.mkv", "1080");
+
+    const Plan plan = heated(ground, {second, first});
+
+    ought(plan.clashes.empty());
+    ought(!plan.placements[item_of(plan, first)].rival.has_value());
+    ought(plan.placements[item_of(plan, second)].coming == std::optional<Coming>{Coming{first, first}});
+}
+
+// The window: the better copy comes ticked, the other one waits for its answer. Keep both ticks it,
+// and the carry-out brings the better one first, so both stand in the folder, the other one under
+// its label. Unticking the better one unticks the other one, which cannot go alone: a tick on it is
+// refused until the better one has its tick back.
+TRIAL("Two copies: keep both, carried out the better one first, and the other one goes only with it") {
+    const Ground ground{"twa-dwie-kopie-obie"};
+
+    const stdfs::path worse = put(ground.down, "heat.1995.a.mkv", "720");
+    const stdfs::path better = put(ground.down, "heat.1995.b.mkv", "2160");
+
+    Review review{heated(ground, {worse, better})};
+
+    const std::size_t leader = item_of(review.plan(), better);
+    const std::size_t follower = item_of(review.plan(), worse);
+
+    ought(review.ticked(leader));
+    ought(!review.ticked(follower));
+    ought(review.refusal(follower) == Refusal::version);
+    ought(row_of(review, follower).find("another version comes to the same place") != std::string::npos);
+
+    // Unticked, the better one holds the other one back.
+    ought(review.tick(leader) == Refusal::none);
+    ought(!review.ticked(leader));
+
+    review.versioned(follower, Rivalry::version);
+
+    ought(review.ticked(leader));
+    ought(review.ticked(follower));
+
+    computed(review);
+
+    ought(row_of(review, follower).find("beside the other version") != std::string::npos);
+
+    ought(review.tick(leader) == Refusal::none);
+    ought(!review.ticked(follower));
+    ought(review.tick(follower) == Refusal::leader);
+    same(twa::ui::refusal_said(Refusal::leader), std::string{"It goes to the same place as another version: that one needs its tick first."});
+    ought(review.tick(leader) == Refusal::none);
+    ought(review.tick(follower) == Refusal::none);
+
+    const Plan carried_out = review.chosen(false, std::nullopt);
+
+    ought(carried_out.placements.size() == 2);
+    ought(carried_out.placements.front().from == better);
+
+    const std::optional<Entry> done = carried(chronicle(ground.root), carried_out, {}, readers().xml).get();
+
+    ought(done.has_value());
+    ought(done->missed.empty());
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"2160"});
+    same(inside(ground.root / review.plan().placements[follower].suggested), std::string{"720"});
+}
+
+// Replace on a drop: the other copy goes to the place as if alone, the folder made by it, and the
+// better one stays outside, as an old version would stay where it was; its row says so.
+TRIAL("Two copies: replace on a drop leaves the better one outside") {
+    const Ground ground{"twa-dwie-kopie-zamiast"};
+
+    const stdfs::path worse = put(ground.down, "heat.1995.a.mkv", "720");
+    const stdfs::path better = put(ground.down, "heat.1995.b.mkv", "2160");
+
+    Review review{heated(ground, {worse, better})};
+
+    const std::size_t leader = item_of(review.plan(), better);
+    const std::size_t follower = item_of(review.plan(), worse);
+
+    review.versioned(follower, Rivalry::replace);
+
+    computed(review);
+
+    const Placement& one = review.plan().placements[follower];
+
+    ought(review.plan().clashes.empty());
+    ought(review.plan().placements[leader].standing != Standing::clashing);
+    ought(one.rivalry == Rivalry::replace);
+    ought(has(one.steps, Made{pathed("Heat (1995)")}));
+    ought(has(one.steps, Brought{worse, pathed("Heat (1995)/Heat (1995).mkv"), false}));
+    ought(!trashing(one.steps));
+
+    ought(review.replaced_by(leader) == std::optional<std::size_t>{follower});
+    ought(row_of(review, follower).find("in place of the other version") != std::string::npos);
+    ought(row_of(review, leader).find("another version takes its place") != std::string::npos);
+    same(twa::ui::fate_of(review, leader), std::string{"stays outside the library, heat.1995.a.mkv takes its place"});
+    ought(twa::ui::fate_of(review, follower).starts_with(native("In place of Heat (1995)/Heat (1995).mkv, the other version stays outside the library")));
+
+    const Plan carried_out = review.chosen(false, std::nullopt);
+
+    ought(carried_out.placements.size() == 1);
+    ought(carried_out.placements.front().from == worse);
+
+    const std::optional<Entry> done = carried(chronicle(ground.root), carried_out, {}, readers().xml).get();
+
+    ought(done.has_value());
+    ought(done->missed.empty());
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"720"});
+    same(inside(better), std::string{"2160"});
+}
+
+// Tidying up two loose copies and a folder with a third: the best one goes to its place; the loose
+// worse one faces it as another version, and the folder, which cannot stand beside it, finds the
+// place taken on its own. Keep both carries out the better one first, though it comes later by
+// name, and the other one joins it under a label.
+TRIAL("Two copies: tidied up, the better one goes first and the other one joins it") {
+    const Ground ground{"twa-dwie-kopie-porzadek"};
+
+    put(ground.root, "Heat.1995.a.mkv", "720");
+    put(ground.root, "Heat.1995.b.mkv", "2160");
+    put(ground.root, "Heat.1995.c/heat.1995.c.mkv", "480");
+
+    const Plan plan = planned(ground.on, readers()).get();
+
+    const std::size_t leader = item_of(plan, pathed("Heat.1995.b.mkv"));
+    const std::size_t follower = item_of(plan, pathed("Heat.1995.a.mkv"));
+    const std::size_t folder = item_of(plan, pathed("Heat.1995.c"));
+
+    ought(plan.placements[leader].standing != Standing::clashing);
+    ought(!plan.placements[leader].rival.has_value());
+    ought(plan.placements[follower].standing == Standing::doubtful);
+    same(plan.placements[follower].rival, std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+    ought(!has(plan.placements[follower].steps, Made{pathed("Heat (1995)")}));
+    ought(plan.placements[folder].standing == Standing::clashing);
+    ought(plan.clashes.size() == 1);
+    ought(plan.clashes.front().from == std::vector<stdfs::path>{pathed("Heat.1995.c")});
+
+    Review review{plan};
+
+    review.versioned(follower, Rivalry::version);
+
+    ought(review.ticked(leader));
+    ought(review.ticked(follower));
+
+    computed(review);
+
+    const Plan carried_out = review.chosen(false, std::nullopt);
+
+    ought(carried_out.placements.size() == 2);
+    ought(carried_out.placements.front().from == pathed("Heat.1995.b.mkv"));
+
+    const std::optional<Entry> done = carried(chronicle(ground.root), carried_out, {}, readers().xml).get();
+
+    ought(done.has_value());
+    ought(done->missed.empty());
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"2160"});
+    same(inside(ground.root / review.plan().placements[follower].suggested), std::string{"720"});
+}
+
+// Replace when tidying up: the other copy goes to the place as if alone, and the better one, with
+// the subtitle that would follow it, goes to the library's trash where it lies, as an old version
+// would; it is not carried out itself, and its row says so. Undo brings both back where they lay.
+TRIAL("Two copies: replace when tidying up sends the better one to the library's trash") {
+    const Ground ground{"twa-dwie-kopie-porzadek-zamiast"};
+
+    put(ground.root, "Heat.1995.a.mkv", "720");
+    put(ground.root, "Heat.1995.b.mkv", "2160");
+    put(ground.root, "Heat.1995.b.pl.srt", "napisy");
+
+    Review review{planned(ground.on, readers()).get()};
+
+    const std::size_t leader = item_of(review.plan(), pathed("Heat.1995.b.mkv"));
+    const std::size_t follower = item_of(review.plan(), pathed("Heat.1995.a.mkv"));
+
+    review.versioned(follower, Rivalry::replace);
+
+    ought(!review.ticked(leader));
+    ought(review.ticked(follower));
+
+    computed(review);
+
+    const Placement& one = review.plan().placements[follower];
+
+    ought(has(one.steps, Trashed{pathed("Heat.1995.b.mkv")}));
+    ought(has(one.steps, Trashed{pathed("Heat.1995.b.pl.srt")}));
+    ought(has(one.steps, Made{pathed("Heat (1995)")}));
+    ought(has(one.steps, Moved{pathed("Heat.1995.a.mkv"), pathed("Heat (1995)/Heat (1995).mkv")}));
+    ought(review.plan().clashes.empty());
+    same(twa::ui::fate_of(review, leader), std::string{"to the library's trash, Heat.1995.a.mkv takes its place"});
+    ought(twa::ui::fate_of(review, follower).starts_with(native("In place of Heat (1995)/Heat (1995).mkv, the other version to the library's trash")));
+
+    // Ticked or not, the better one is carried out by the other one alone.
+    ought(review.tick(leader) == Refusal::none);
+    ought(review.ticked_many() == 1);
+
+    const Plan carried_out = review.chosen(false, std::nullopt);
+
+    ought(carried_out.placements.size() == 1);
+    ought(carried_out.placements.front().from == pathed("Heat.1995.a.mkv"));
+
+    const std::optional<Entry> done = carried(chronicle(ground.root), carried_out, {}, readers().xml).get();
+
+    ought(done.has_value());
+    ought(done->missed.empty());
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"720"});
+    ought(!stdfs::exists(ground.root / "Heat.1995.b.mkv"));
+    ought(!stdfs::exists(ground.root / "Heat.1995.b.pl.srt"));
+
+    const Plan undo = reversed(chronicle(ground.root), *done).get();
+
+    ought(carried(chronicle(ground.root), undo, {}, readers().xml).get().has_value());
+    same(inside(ground.root / "Heat.1995.a.mkv"), std::string{"720"});
+    same(inside(ground.root / "Heat.1995.b.mkv"), std::string{"2160"});
+    same(inside(ground.root / "Heat.1995.b.pl.srt"), std::string{"napisy"});
+}
+
+// In the window the other copy waits for its answer; Enter opens the clash window, which says that
+// the other version comes to the folder with it, from where, and what Replace does on a drop.
+// Replace computes the plan anew: the row of the better copy says another version takes its place.
+TRIAL("Two copies: the clash window says the other version comes with it") {
+    talcite::Loop loop;
+
+    const Ground ground{"twa-dwie-kopie-okno"};
+
+    const stdfs::path worse = put(ground.down, "heat.1995.a.mkv", "720");
+    const stdfs::path better = put(ground.down, "heat.1995.b.mkv", "2160");
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    const auto window = std::make_shared<twa::ui::ReviewDialog>(defaults(), heated(ground, {worse, better}));
+
+    modals->open(window);
+
+    const talcite::View seen = top.render({{0, 0}, {120, 40}});
+
+    ought(!listed(seen, "[ ]", "heat.1995.a.mkv").empty());
+    ought(!listed(seen, "[x]", "heat.1995.b.mkv").empty());
+    ought(anywhere(seen, "another version comes to the same place"));
+    ought(!anywhere(seen, "target taken"));
+
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "comes to the folder"); }));
+
+    const talcite::View asked = top.render({{0, 0}, {120, 40}});
+
+    ought(anywhere(asked, "ALSO NEW"));
+    ought(anywhere(asked, "from twa-dwie-kopie-okno-dl"));
+    ought(anywhere(asked, "Heat (1995).mkv"));
+
+    // The window is held while its button closes it, as the key path holds it in the program.
+    const auto clash = modals->current()->shared_from_this();
+
+    talcite::ui::Button* replace = button(*clash, "Replace");
+
+    ought(replace != nullptr);
+
+    if (replace != nullptr) replace->pick();
+
+    ought(awaited(loop, [&window, &worse] {
+        for (const Placement& one : window->plan().placements)
+            if (one.from == worse) return one.rivalry == Rivalry::replace;
+
+        return false;
+    }));
+    ought(awaited(loop, [&top] { return !anywhere(top.render({{0, 0}, {120, 40}}), "computing"); }));
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "in place of the other version"));
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "another version takes its place"));
+}

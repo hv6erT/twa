@@ -105,6 +105,13 @@ struct Posted {
     friend bool operator==(const Posted&, const Posted&) = default;
 };
 
+struct Coming {
+    std::filesystem::path item;
+    std::filesystem::path file;
+
+    friend bool operator==(const Coming&, const Coming&) = default;
+};
+
 struct Placement {
     std::filesystem::path from;
     std::optional<Recognition> recognition;
@@ -120,6 +127,7 @@ struct Placement {
     std::optional<Card> described;
     bool pictured = false;
     std::optional<std::filesystem::path> rival{};
+    std::optional<Coming> coming{};
     Rivalry rivalry = Rivalry::version;
     std::string versioned{};
     std::string displaced{};

@@ -113,14 +113,22 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
 
     if (one.standing == shelf::Standing::clashing) return alone(state("taken"), reason);
 
+    // Another version in the library, or one that comes to the same place with the item.
     if (one.rival) {
-        if (!review.rivalry(item)) return alone(state("rival"), reason);
+        const bool coming = one.coming.has_value();
 
-        return alone(state(*review.rivalry(item) == shelf::Rivalry::replace ? "instead" : "beside"), aside);
+        if (!review.rivalry(item)) return alone(state(coming ? "coming" : "rival"), reason);
+
+        if (*review.rivalry(item) == shelf::Rivalry::replace) return alone(state(coming ? "instead_coming" : "instead"), aside);
+
+        return alone(state(coming ? "beside_coming" : "beside"), aside);
     }
 
     if (!one.contests.empty())
         return review.resolved(item) ? alone(state("ruled"), aside) : alone(filled(state("contested"), {std::to_string(one.contests.size())}), reason);
+
+    // A version another one takes the place of (`Review::replaced_by`).
+    if (review.replaced_by(item)) return alone(state("yields"), aside);
 
     // An item to fill in says what it gets: its NFO files filled in, or updated from the source
     // when any of them is; its poster or the source's new one, or how many posters a series gets;
@@ -705,7 +713,9 @@ std::string met_said(const shelf::Placement& one) {
 }
 
 // The fourth line of the pane: what happens to the item when carried out: where it goes (the first
-// file in full), another version beside the old file or in its place, what an album does with the
+// file in full), another version beside the old file or in its place, or beside or in place of a
+// version that comes to the same place with it, which then goes to the library's trash or stays
+// outside, as the row of that version says, what an album does with the
 // tracks it meets at its place, a copy to the trash, the NFO, what an item to fill in gets (its
 // NFO, with the fields the source changed, and its poster, without its extension, which comes from
 // the bytes), or that it stays where it is because it is not ticked; a clash names the place that
@@ -775,14 +785,23 @@ std::string fate_of(const Review& review, std::size_t item) {
         return made;
     }
 
+    // A version another one takes the place of: to the library's trash when tidying, outside on a
+    // drop, whatever its tick.
+    if (const std::optional<std::size_t> by = review.replaced_by(item))
+        return filled(said.get("plan", "row", dropping ? "yields_outside" : "yields_trash"), {spelled(plan.placements[*by].from.filename())});
+
     if (!ticked) return said.get("plan", "row", dropping ? "outside" : "stays");
 
     if (one.twin) return said.get("plan", "choice", "bin");
 
     std::string made;
 
+    // Taking the place of a version that comes with the item leaves that one outside on a drop and
+    // sends it to the library's trash when tidying.
+    const char* replacing = !one.coming ? "replace" : dropping ? "replace_outside" : "replace_coming";
+
     if (one.rival)
-        made = one.rivalry == shelf::Rivalry::replace ? filled(said.get("plan", "rival", "replace"), {spelled(*one.rival)})
+        made = one.rivalry == shelf::Rivalry::replace ? filled(said.get("plan", "rival", replacing), {spelled(*one.rival)})
                                                       : filled(said.get("plan", "rival", "version"), {spelled(*one.rival), video_of(one)});
 
     if (!one.contests.empty()) made = met_said(one);
@@ -910,6 +929,7 @@ std::string refusal_said(Refusal why) {
         case Refusal::taken: return said.get("review", "pane", "refused", "taken");
         case Refusal::version: return said.get("review", "pane", "refused", "version");
         case Refusal::tracks: return said.get("review", "pane", "refused", "tracks");
+        case Refusal::leader: return said.get("review", "pane", "refused", "leader");
         case Refusal::busy: return said.get("review", "pane", "refused", "busy");
         case Refusal::unplanned: return said.get("review", "pane", "refused", "unplanned");
         case Refusal::none: break;

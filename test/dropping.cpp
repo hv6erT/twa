@@ -2157,11 +2157,12 @@ TRIAL("Drop in: what waits for approval keeps its place from the layout, only a 
     same(again.placements.front().to, pathed("Heat (1995)"));
 }
 
-// Two dropped and approved films whose targets differ only in case are one clash, as when tidying
-// up; waiting for approval, they do not block each other. Approved, a
-// folder with a Jellyfin id marker comes under the layout name with the marker, and a loose film
-// carries its marker in the file name.
-TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
+// Two dropped and approved films whose targets differ only in case are two copies of one film: the
+// second by name faces the first as another version at its place, spelled as the first spells it;
+// waiting for approval, they do not block each other. Approved, a folder with a Jellyfin id marker
+// comes under the layout name with the marker, and a loose film carries its marker in the file
+// name.
+TRIAL("Drop in: targets differing only in case are one place, and id markers stay") {
     const Ground ground{"twa-wrzut-unicode"};
 
     const stdfs::path upper = put(ground.down, "Heat (1995).mkv");
@@ -2173,8 +2174,10 @@ TRIAL("Drop in: targets differing only in case clash, and id markers stay") {
 
     const Plan both = approving(dropped(ground.quiet(), {upper, lower}, ground.root, false, coded()).get());
 
-    ought(from(both, upper).standing == Standing::clashing);
-    ought(from(both, lower).standing == Standing::clashing);
+    ought(both.clashes.empty());
+    ought(!from(both, upper).rival.has_value());
+    same(from(both, lower).rival, std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+    ought(from(both, lower).standing == Standing::doubtful);
 
     const stdfs::path folder = ground.down / "Alien (1979) [imdbid=tt0078748]";
     const stdfs::path video = put(folder, "Alien.1979.mkv");

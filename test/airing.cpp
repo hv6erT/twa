@@ -1112,8 +1112,8 @@ TRIAL("Series: the plan window tells of the series' episodes and clashes") {
 
     put(other, "Show.2005.S01E01.mkv");
     put(other, "Show.2005.S01E02.mkv");
-    put(other, "Heat.1995.720p.mkv");
     put(other, "Heat.1995.1080p.mkv");
+    put(other, "Heat.1995.720p/Heat.1995.720p.mkv");
 
     Shown clean{plan(film(other))};
 

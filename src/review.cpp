@@ -129,6 +129,8 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
         places_.emplace(one.from, at);
     }
 
+    rallied();
+
     hitches_ = plan_.hitches;
 }
 
@@ -143,15 +145,48 @@ std::optional<std::size_t> Review::item_of(const std::filesystem::path& from) co
     return found == places_.end() ? std::nullopt : std::optional{found->second};
 }
 
+// The item another version comes to the same place with, when the item is one
+// (`Placement::coming`): the leader, which goes there first. Beside it the item goes only with it,
+// in its place without it (`replaced_by`).
+std::optional<std::size_t> Review::leader(std::size_t item) const {
+    const std::optional<shelf::Coming>& coming = plan_.placements[item].coming;
+
+    return coming && plan_.placements[item].rival ? item_of(coming->item) : std::nullopt;
+}
+
+// Whether the item comes beside a leader (`leader`), so that it goes only with it.
+bool Review::follows(std::size_t item) const {
+    return leader(item) && plan_.placements[item].rivalry == shelf::Rivalry::version;
+}
+
+// The ticked item that takes the place of a leader, as its answer says (`Rivalry::replace`), if
+// there is one: the leader is then not carried out; it goes to the library's trash where it lies
+// when tidying, as a step of that item, and stays outside on a drop.
+std::optional<std::size_t> Review::replaced_by(std::size_t item) const {
+    for (const std::size_t at : followers_[item])
+        if (items_[at].ticked && !unplanned(at) && plan_.placements[at].rivalry == shelf::Rivalry::replace) return at;
+
+    return std::nullopt;
+}
+
+// Gathers the versions that come with each item as their leader (`leader`), anew for every plan.
+void Review::rallied() {
+    followers_.assign(items_.size(), {});
+
+    for (std::size_t at = 0; at < items_.size(); ++at)
+        if (const std::optional<std::size_t> led = leader(at)) followers_[*led].push_back(at);
+}
+
 // How many things the carry-out button carries out: the ticked items, the tidy ones unticked, whose
-// approvals go, and the tidy ones decided anew; none whose plan could not be computed.
+// approvals go, and the tidy ones decided anew; none whose plan could not be computed, nor one
+// another version takes the place of (`replaced_by`), since that version carries it out.
 std::size_t Review::ticked_many() const {
     std::size_t made = 0;
 
     for (std::size_t at = 0; at < items_.size(); ++at) {
         const Item& one = items_[at];
 
-        if (!unplanned(at) && (one.section == Section::tidy ? !one.ticked || one.decision : one.ticked)) ++made;
+        if (!unplanned(at) && (one.section == Section::tidy ? !one.ticked || one.decision : one.ticked && !replaced_by(at))) ++made;
     }
 
     return made;
@@ -171,7 +206,8 @@ std::size_t Review::waiting() const {
 // trash. Otherwise an item needs a proposal to approve (bringing a dropped item in as it is needs
 // none), a free place (not a clash), with another version of the film at its place the person's
 // answer about that version, and when dropping something to bring, unless the library already holds
-// it at its place, which approving says.
+// it at its place, which approving says. Another version that comes to the same place with a better
+// one (`leader`) beside it goes only with it (`follows`): the leader's tick first.
 Refusal Review::refusal(std::size_t item) const {
     const shelf::Placement& one = plan_.placements[item];
     const Item& mine = items_[item];
@@ -192,6 +228,8 @@ Refusal Review::refusal(std::size_t item) const {
 
     if (shelf::disputed(one) && !resolved(item)) return one.rival ? Refusal::version : Refusal::tracks;
 
+    if (follows(item) && !items_[*leader(item)].ticked) return Refusal::leader;
+
     if (plan_.cause == shelf::Cause::drop && one.steps.empty() && !one.present) return Refusal::nothing;
 
     return Refusal::none;
@@ -211,12 +249,16 @@ Refusal Review::tick(std::size_t item) {
 // Ticks or unticks an item. Taking a tick off always works; putting one on works only without a
 // refusal, which it returns. When tidying or dropping, a tick on an item waiting for approval
 // approves what its row shows, so it becomes the item's decision, and taking the tick off takes
-// such a decision back; one made in the window stays until another takes its place.
+// such a decision back; one made in the window stays until another takes its place. Taking the tick
+// off a leader takes it off the versions that come beside it (`follows`), which cannot go alone.
 Refusal Review::toggled(std::size_t item) {
     Item& mine = items_[item];
 
     if (!mine.ticked) {
         if (const Refusal why = refusal(item); why != Refusal::none) return why;
+    } else {
+        for (const std::size_t at : followers_[item])
+            if (items_[at].ticked && follows(at)) (void)toggled(at);
     }
 
     const bool approving = choosing() && mine.section == Section::approve && !plan_.placements[item].twin;
@@ -280,10 +322,11 @@ std::size_t Review::assured() {
 }
 
 // `+` and `-`: ticks or unticks every item of a section that can be; how many changed.
+// Leaders go first, so that the versions that come with them can follow (`leaders_first`).
 std::size_t Review::tick_all(Section one, bool on) {
     std::size_t made = 0;
 
-    for (const std::size_t item : items(one))
+    for (const std::size_t item : leaders_first(items(one)))
         if (items_[item].ticked != on && tick(item) == Refusal::none && items_[item].ticked == on) ++made;
 
     return made;
@@ -334,6 +377,12 @@ void Review::decide(std::size_t item, Decision made) {
 // when empty) and with a new name for the old one (`old`; it stays when empty). The item is ticked
 // and computed anew; for an item waiting for approval, the answer approves what its row shows, as
 // a decision of the window.
+//
+// Another version that comes beside a leader (`leader`) goes only with it, so that answer ticks the
+// leader too, as Space would, and the item only when the leader is ticked. One version alone does
+// something to the leader's file: taking its place or giving it a new name; an answer that does
+// takes back such an answer of the other versions that come with the same leader, which are asked
+// again.
 void Review::versioned(std::size_t item, shelf::Rivalry how, std::string fresh, std::string old) {
     Item& mine = items_[item];
 
@@ -345,7 +394,28 @@ void Review::versioned(std::size_t item, shelf::Rivalry how, std::string fresh, 
     mine.rivalry = how;
     mine.versioned = how == shelf::Rivalry::version ? std::move(fresh) : std::string{};
     mine.displaced = how == shelf::Rivalry::version ? std::move(old) : std::string{};
-    mine.ticked = true;
+
+    const std::optional<std::size_t> led = leader(item);
+
+    if (led && (how == shelf::Rivalry::replace || !mine.displaced.empty()))
+        for (const std::size_t at : followers_[*led]) {
+            Item& other = items_[at];
+
+            if (at == item || !other.rivalry || (*other.rivalry != shelf::Rivalry::replace && other.displaced.empty())) continue;
+
+            other.rivalry.reset();
+            other.versioned.clear();
+            other.displaced.clear();
+            other.ticked = false;
+
+            touched(at);
+        }
+
+    const bool beside = led && how == shelf::Rivalry::version;
+
+    if (beside && !items_[*led].ticked) (void)tick(*led);
+
+    mine.ticked = !beside || items_[*led].ticked;
 
     touched(item);
 }
@@ -550,13 +620,39 @@ std::optional<Redraw> Review::redraw() {
 // Takes the plan computed for a `redraw`: only the one on its way, by its token. The items it was
 // computed for now show it; those changed meanwhile stay pending. A clash, which the new plan may
 // bring to any item, is never ticked, and neither is another version found at an item's new place
-// until the person answers about it. What the new plan of a drop proposes with high confidence is
-// ticked (`assured`). Whether it was taken.
+// until the person answers about it, nor one beside a leader that is not ticked (`follows`). An
+// answer about another version is about that version: when the item faces another one now, or none,
+// the answer goes, and the item is computed anew without it. What the new plan of a drop proposes
+// with high confidence is ticked (`assured`). Whether it was taken.
 bool Review::drawn(std::uint64_t token, shelf::Plan made) {
     if (flying_ != token) return false;
 
+    // What each item faced before: an answer is about that version and no other.
+    std::vector<std::pair<std::optional<std::filesystem::path>, std::optional<std::filesystem::path>>> faced;
+
+    for (const shelf::Placement& one : plan_.placements)
+        faced.emplace_back(one.rival, one.coming ? std::optional{one.coming->item} : std::nullopt);
+
     made.hitches = hitches_;
     plan_ = std::move(made);
+
+    rallied();
+
+    for (std::size_t at = 0; at < items_.size() && at < faced.size(); ++at) {
+        Item& one = items_[at];
+        const shelf::Placement& now = plan_.placements[at];
+
+        const auto coming = now.coming ? std::optional{now.coming->item} : std::nullopt;
+
+        if (!one.rivalry || !faced[at].first || (faced[at].first == now.rival && faced[at].second == coming)) continue;
+
+        one.rivalry.reset();
+        one.versioned.clear();
+        one.displaced.clear();
+        one.ticked = false;
+
+        touched(at);
+    }
 
     for (std::size_t at = 0; at < items_.size(); ++at) {
         Item& one = items_[at];
@@ -572,6 +668,10 @@ bool Review::drawn(std::uint64_t token, shelf::Plan made) {
 
         if (one.section != Section::tidy && (now.standing == shelf::Standing::clashing || (shelf::disputed(now) && !resolved(at)))) one.ticked = false;
     }
+
+    // Nor can another version go beside a leader that stays, which the new plan may name anew.
+    for (std::size_t at = 0; at < items_.size(); ++at)
+        if (follows(at) && !items_[*leader(at)].ticked) items_[at].ticked = false;
 
     flying_.reset();
 
@@ -623,13 +723,22 @@ bool Review::settled() const {
 // computed (`unplanned`) is not carried out at all. What an item follows by hand has no source to
 // fetch details from: its card is all there is, and it is the description of its NFO
 // (`Placement::described`).
+//
+// Another version that comes to the same place with a leader is carried out after it, since its
+// steps meet the leader's files there (`leaders_first`). A leader another version takes the place
+// of (`replaced_by`) is not carried out: that version sends it to the library's trash when tidying,
+// and on a drop it stays outside, as an old version would stay where it was.
 shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& search) const {
     shelf::Plan made = plan_;
 
     made.placements.clear();
     made.clashes.clear();
 
-    for (std::size_t at = 0; at < items_.size(); ++at) {
+    std::vector<std::size_t> all(items_.size());
+
+    for (std::size_t at = 0; at < all.size(); ++at) all[at] = at;
+
+    for (const std::size_t at : leaders_first(all)) {
         const Item& mine = items_[at];
         const shelf::Placement& one = plan_.placements[at];
 
@@ -664,7 +773,7 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
             continue;
         }
 
-        if (!mine.ticked) continue;
+        if (!mine.ticked || replaced_by(at)) continue;
 
         shelf::Placement carried = one;
 
@@ -710,8 +819,8 @@ Resumed Review::resumed() const {
 // Takes over what the window before held (`resumed`), in a window over the plan drawn anew, which
 // already follows what was decided there (the changes went into it): an item answered there is not
 // asked again, the candidates the plan holds now being its answer, and each item takes the tick it
-// had, as far as a tick can go on it. An item the window before did not know (a film of a folder
-// held apart) starts as any item does.
+// had, as far as a tick can go on it, leaders first (`leaders_first`). An item the window before
+// did not know (a film of a folder held apart) starts as any item does.
 void Review::resume(const Resumed& had) {
     for (std::size_t at = 0; at < items_.size(); ++at) {
         Item& mine = items_[at];
@@ -721,9 +830,15 @@ void Review::resume(const Resumed& had) {
             mine.asking = Asking::answered;
             mine.heard = mine.had;
         }
-
-        if (const auto found = had.ticks.find(from); found != had.ticks.end() && found->second != mine.ticked) (void)tick(at);
     }
+
+    std::vector<std::size_t> all(items_.size());
+
+    for (std::size_t at = 0; at < all.size(); ++at) all[at] = at;
+
+    for (const std::size_t at : leaders_first(all))
+        if (const auto found = had.ticks.find(plan_.placements[at].from); found != had.ticks.end() && found->second != items_[at].ticked)
+            (void)tick(at);
 }
 
 // What an item follows now, for the pool to compute it: the person's decision (a candidate, kept
@@ -803,5 +918,14 @@ Decision Review::proposed(std::size_t item) const {
 
 // Marks an item changed: its row waits for the next computation of the plan.
 void Review::touched(std::size_t item) { ++items_[item].wanted; }
+
+// Some items in their order, those that come with a leader (`leader`) after all the others.
+std::vector<std::size_t> Review::leaders_first(const std::vector<std::size_t>& some) const {
+    std::vector<std::size_t> made = some;
+
+    std::stable_partition(made.begin(), made.end(), [this](std::size_t at) { return !leader(at); });
+
+    return made;
+}
 
 }

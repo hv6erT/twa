@@ -1434,6 +1434,10 @@ void faced(const Library& on, Placement& one) {
     one.steps = std::move(made);
 }
 
+std::set<std::size_t> arrived_together(const Library& on, Plan& plan, const std::vector<bool>& taking, bool dropping);
+
+bool beside(const Placement& one, const Placement& other);
+
 // The standings of a drop. An approved item (`approved`) goes to its place from the layout, and is
 // certain. One waiting for approval keeps the place the layout gives what it is proposed to be, as
 // doubtful, so that its rows show what approving it does, clashes and other versions included;
@@ -1508,6 +1512,27 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
             if (auto* file = std::get_if<Brought>(&step)) file->moved = plan.moving;
     }
 
+    // Versions of one film that come to one place: the better one goes there, and each other one
+    // faces it as another version at its place (`arrived_together`). What it changed is asked about
+    // anew, and stands as an item drawn so would: waiting for an answer about the version it faces.
+    std::vector<bool> taking(plan.placements.size(), false);
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at)
+        taking[at] = wanted[at] == Standing::certain || (wanted[at] == Standing::doubtful && !plan.placements[at].brought);
+
+    const std::set<std::size_t> anew = arrived_together(plan.library, plan, taking, true);
+
+    for (const std::size_t at : anew) {
+        const Placement& one = plan.placements[at];
+
+        if (approved(one) && (one.chosen || one.recognition) && !one.steps.empty() && !one.as_is) wanted[at] = Standing::certain;
+        else if (one.recognition) wanted[at] = Standing::doubtful;
+
+        if (disputed(one)) wanted[at] = Standing::doubtful;
+    }
+
+    const auto looked_anew = [&asks, &anew](std::size_t at) { return asks(at) || anew.contains(at); };
+
     // Targets are grouped by a key without case and Unicode form: "Heat (1995)" and "heat (1995)"
     // are one folder on Windows and macOS, and a library is often shared with them over the network,
     // so two such targets are a clash on Linux too.
@@ -1518,7 +1543,7 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
         const std::vector<stdfs::path> all = targets(plan.placements[at]);
 
         // Whether each target stands on disk: asked, or as the item's findings remember it.
-        if (asks(at)) {
+        if (looked_anew(at)) {
             for (const stdfs::path& one : all) {
                 std::error_code why;
 
@@ -1565,6 +1590,13 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
                            [&key](const Step& step) { return clearing(step, key); });
     };
 
+    // Another version that cannot stand beside the one it faces finds its place taken by it.
+    for (std::size_t at = 0; at < plan.placements.size(); ++at)
+        if (const Placement& one = plan.placements[at]; one.coming && !one.rival) {
+            clashing[at] = true;
+            plan.clashes.push_back(Clash{one.to, {one.from}});
+        }
+
     for (const auto& [key, slot] : aimed) {
         const std::vector<std::size_t>& which = slot.which;
 
@@ -1582,12 +1614,14 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
 
         // Of the items aiming here, those a carry-out would bring: the certain and those brought in
         // as they are. One waiting for approval takes the place from nobody, it only finds it taken,
-        // on disk or by one of those; so two of them never block each other's approval.
+        // on disk or by one of those; so two of them never block each other's approval. Versions of
+        // one film that come together share the place (`beside`).
         const auto carried = [&](std::size_t at) { return wanted[at] == Standing::certain || plan.placements[at].brought; };
-        const auto bringing = static_cast<std::size_t>(std::count_if(which.begin(), which.end(), carried));
 
         for (const std::size_t at : which) {
-            if (clashing[at] || !(stood || bringing >= (carried(at) ? 2U : 1U))) continue;
+            const bool crowded = std::any_of(which.begin(), which.end(), [&](std::size_t other) { return other != at && carried(other) && !beside(plan.placements[at], plan.placements[other]); });
+
+            if (clashing[at] || !(stood || crowded)) continue;
 
             clashing[at] = true;
             plan.clashes.push_back(Clash{plan.placements[at].to, {plan.placements[at].from}});
@@ -1600,7 +1634,7 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
 
         one.standing = clashing[at] || (one.steps.empty() && !own[at].empty()) ? Standing::clashing : wanted[at];
 
-        if (asks(at)) one.findings = std::make_shared<const Findings>(Findings{std::move(own[at]), false, std::move(stands[at])});
+        if (looked_anew(at)) one.findings = std::make_shared<const Findings>(Findings{std::move(own[at]), false, std::move(stands[at])});
     }
 }
 
@@ -1722,6 +1756,452 @@ bool crowding(const stdfs::path& root, const Placement& one) {
     return false;
 }
 
+// A film that comes to its place in this plan with one video: where that video is before the
+// carry-out (`video`, a full path) and where the plan puts it (`at`, in the library).
+struct Arrival {
+    stdfs::path video;
+    stdfs::path at;
+};
+
+// The place a path of the item reaches through the item's moves, in their order: what a move takes
+// along lies under its target afterwards.
+stdfs::path carried_along(const stdfs::path& start, const std::vector<Step>& steps) {
+    stdfs::path at = start;
+
+    for (const Step& step : steps) {
+        const auto* moved = std::get_if<Moved>(&step);
+
+        if (moved == nullptr || !shelf::tree::within(at, moved->from)) continue;
+
+        const stdfs::path rest = at.lexically_relative(moved->from);
+
+        at = rest == "." ? moved->to : moved->to / rest;
+    }
+
+    return at;
+}
+
+// The one video of a film that comes to its place in this plan, or nothing: a film of a single
+// video (`identity_of`), with steps, neither a copy (`twin`) nor present already, without another
+// version standing at its place (`rival` from the disk) and not brought in as it is. On a drop the
+// video is the one file brought that is a video; when tidying it is the item itself, a loose film,
+// or the one film in its folder, followed through the item's moves to its place.
+std::optional<Arrival> arriving(const Library& on, const Placement& one, bool dropping) {
+    if (one.steps.empty() || one.twin || one.present || one.brought || one.as_is) return std::nullopt;
+
+    if (one.rival && !one.coming) return std::nullopt;
+
+    const std::optional<Identity> follows = identity_of(one);
+
+    if (!follows || follows->kind != Kind::movie) return std::nullopt;
+
+    // An item already facing its leader goes, as far as the place is concerned, where the leader's
+    // video does: its own steps have the name with a label by now.
+    const auto placed = [&one](stdfs::path at) { return one.coming && one.rival ? *one.rival : at; };
+
+    if (dropping) {
+        std::optional<Arrival> made;
+
+        for (const Step& step : one.steps)
+            if (const auto* brought = std::get_if<Brought>(&step); brought != nullptr && media(brought->at) == Media::video) {
+                if (made) return std::nullopt;
+
+                made = Arrival{brought->origin, placed(brought->at)};
+            }
+
+        return made;
+    }
+
+    std::error_code why;
+
+    const stdfs::path root = on.root;
+
+    if (stdfs::is_regular_file(root / one.from, why)) {
+        if (media(one.from) != Media::video) return std::nullopt;
+
+        return Arrival{root / one.from, placed(carried_along(one.from, one.steps))};
+    }
+
+    const std::vector<stdfs::path> videos = films_in(listed(root / one.from));
+
+    if (videos.size() != 1) return std::nullopt;
+
+    const stdfs::path inner = videos.front().lexically_relative(root);
+
+    return Arrival{videos.front(), placed(carried_along(inner, one.steps))};
+}
+
+// The place a film's video comes to, as a key without case and Unicode form: its folder and its
+// name without the extension, since two copies of one film in other containers are as much one
+// film at one place as two of the same.
+std::string place_of(const Arrival& one) { return unicode::caseless(text(one.at.parent_path() / one.at.stem())); }
+
+// The places an item fills: the folders it makes and what it brings, moves or writes.
+std::vector<stdfs::path> filled_by(const Placement& one) {
+    std::vector<stdfs::path> made;
+
+    for (const Step& step : one.steps) {
+        if (const auto* folder = std::get_if<Made>(&step)) made.push_back(folder->at);
+        else if (const auto* brought = std::get_if<Brought>(&step)) made.push_back(brought->at);
+        else if (const auto* moved = std::get_if<Moved>(&step)) made.push_back(moved->to);
+        else if (const auto* wrote = std::get_if<Wrote>(&step)) made.push_back(wrote->at);
+    }
+
+    return made;
+}
+
+// Whether a place is among the places filled, without case and Unicode form.
+bool among(const std::vector<stdfs::path>& places, const stdfs::path& one) {
+    const std::string key = unicode::caseless(text(one));
+
+    return std::any_of(places.begin(), places.end(), [&key](const stdfs::path& each) { return unicode::caseless(text(each)) == key; });
+}
+
+// The old version under the name the person gave it (`displaced`) when it is not there yet but
+// comes with another item: the video the leader brings (`rival`) and the files the leader puts
+// beside it named after it, renamed once they stand, as `displacing` does with what stands.
+std::vector<Step> displacing_coming(const std::string& displaced, const stdfs::path& rival, const std::vector<stdfs::path>& leading) {
+    if (displaced.empty() || displaced == text(rival.filename())) return {};
+
+    const stdfs::path folder = rival.parent_path();
+    const std::string fresh = text(talcite::fs::from_string(displaced).stem());
+    const std::string stem = unicode::caseless(text(rival.stem()));
+
+    std::vector<Step> made{Moved{rival, folder / talcite::fs::from_string(displaced)}};
+
+    for (const stdfs::path& each : leading) {
+        if (each.parent_path() != folder || unicode::caseless(text(each)) == unicode::caseless(text(rival))) continue;
+
+        const std::string low = unicode::caseless(text(each.filename()));
+
+        if (low.size() > stem.size() && low.starts_with(stem) && (low[stem.size()] == '.' || low[stem.size()] == '-'))
+            made.push_back(Moved{each, folder / renamed(each, rival, fresh)});
+    }
+
+    return made;
+}
+
+// What an item being tidied up leaves where it lies when it does not go: the item itself and every
+// other file it would take along, as its moves say; a move of what an earlier move took along
+// already is no other file.
+std::vector<stdfs::path> left_behind(const Placement& one) {
+    std::vector<stdfs::path> made{one.from};
+    std::vector<stdfs::path> taken{one.from};
+
+    for (const Step& step : one.steps) {
+        const auto* moved = std::get_if<Moved>(&step);
+
+        if (moved == nullptr) continue;
+
+        const bool along = std::any_of(taken.begin(), taken.end(), [&moved](const stdfs::path& each) { return shelf::tree::within(moved->from, each); });
+
+        if (!along) made.push_back(moved->from);
+
+        taken.push_back(moved->to);
+    }
+
+    return made;
+}
+
+// A target of an item under the spelling of the leader's place (`confronted`): the leader's folder
+// itself, or a file in it, its folder as the leader spells it, and its name, when it starts with
+// the leader's stem but for case, starting with that stem. Two downloads of one film often differ
+// only in the case of their names, and a disk that tells case apart would otherwise get two
+// folders.
+stdfs::path respelled(const stdfs::path& at, const stdfs::path& folder, const std::string& stem) {
+    const std::string home = unicode::caseless(text(folder));
+
+    if (unicode::caseless(text(at)) == home) return folder;
+
+    if (unicode::caseless(text(at.parent_path())) != home) return at;
+
+    std::string name = text(at.filename());
+
+    if (name.size() >= stem.size() && unicode::caseless(name.substr(0, stem.size())) == unicode::caseless(stem)) name.replace(0, stem.size(), stem);
+
+    return folder / talcite::fs::from_string(name);
+}
+
+// Another version of a film that comes to the same place as the better one in this plan, the
+// leader: the item faces the leader's video as it would face one standing there (`faced`,
+// `hosted`), only that the leader's files are not there yet but come first. The item's rival is the
+// leader's video at its place, and `coming` names the leader and where its video is now. The answer
+// (`rivalry`) shapes the steps: beside the leader under the name with a label (`versioned_as`), the
+// leader's video renamed first when the person gave it a new name, or in its place, as if alone,
+// the leader left out: on a drop it stays outside, when tidying it goes to the library's trash
+// first. Beside the leader, a folder the leader makes is not made again. The item's targets take
+// the spelling of the leader's place first (`respelled`). Only a film whose every other file is
+// named after its video can stand beside another; any other stays as it is, its place taken by the
+// leader. Whether it was shaped.
+bool confronted(const Library& on, Placement& one, const Placement& leader, const Arrival& mine, const Arrival& theirs, bool dropping) {
+    const stdfs::path& rival = theirs.at;
+    const stdfs::path folder = rival.parent_path();
+    const std::string stem = text(rival.stem());
+
+    std::error_code why;
+
+    std::vector<Step> spelled = one.steps;
+
+    for (Step& step : spelled) {
+        if (auto* brought = std::get_if<Brought>(&step)) brought->at = respelled(brought->at, folder, stem);
+        else if (auto* moved = std::get_if<Moved>(&step)) moved->to = respelled(moved->to, folder, stem);
+        else if (auto* wrote = std::get_if<Wrote>(&step)) wrote->at = respelled(wrote->at, folder, stem);
+        else if (auto* made = std::get_if<Made>(&step)) made->at = respelled(made->at, folder, stem);
+    }
+
+    for (const Step& step : spelled) {
+        stdfs::path at;
+
+        if (const auto* brought = std::get_if<Brought>(&step)) at = brought->at;
+        else if (const auto* moved = std::get_if<Moved>(&step); moved != nullptr && moved->from != one.from) at = moved->to;
+
+        if (!at.empty() && at.parent_path() == folder && !text(at.filename()).starts_with(stem)) return false;
+    }
+
+    if (!dropping && !stdfs::is_regular_file(on.root / one.from, why)) return false;
+
+    one.steps = std::move(spelled);
+    one.to = respelled(one.to, folder, stem);
+
+    const std::vector<stdfs::path> leading = filled_by(leader);
+    const stdfs::path extension = mine.at.extension();
+
+    one.rival = rival;
+
+    const Versioned offer = versioned_as(on, {}, folder, stem, mine.video, extension);
+
+    one.suggested = offer.folder / talcite::fs::from_string(offer.stem + text(extension));
+
+    // A folder the leader makes stands by then.
+    const auto made_by_leader = [&leading](const Step& step) {
+        const auto* made = std::get_if<Made>(&step);
+
+        return made != nullptr && among(leading, made->at);
+    };
+
+    std::vector<Step> made;
+
+    // In the leader's place the item goes as if alone, and the carry-out leaves the leader out: on
+    // a drop it stays outside, as an old version would stay where it was; when tidying it goes to
+    // the library's trash where it lies (`left_behind`), as an old version would, before the item
+    // comes.
+    if (one.rivalry == Rivalry::replace) {
+        if (dropping) return true;
+
+        for (const stdfs::path& each : left_behind(leader)) made.push_back(Trashed{each});
+
+        for (const Step& step : one.steps) made.push_back(step);
+
+        one.steps = std::move(made);
+
+        return true;
+    }
+
+    const Versioned version = versioned_as(on, one.versioned, folder, stem, mine.video, extension);
+
+    made = displacing_coming(one.displaced, rival, leading);
+
+    if (version.folder != folder && !stdfs::is_directory(on.root / version.folder, why) && !among(leading, version.folder))
+        made.push_back(Made{version.folder});
+
+    for (Step step : one.steps) {
+        if (made_by_leader(step)) continue;
+
+        if (auto* brought = std::get_if<Brought>(&step)) {
+            brought->at = versioned_path(brought->at, folder, stem, version);
+        } else if (auto* moved = std::get_if<Moved>(&step)) {
+            moved->to = versioned_path(moved->to, folder, stem, version);
+        } else if (auto* wrote = std::get_if<Wrote>(&step)) {
+            wrote->at = versioned_path(wrote->at, folder, stem, version);
+            wrote->fresh = !stdfs::exists(on.root / wrote->at, why);
+        }
+
+        made.push_back(std::move(step));
+    }
+
+    one.steps = std::move(made);
+
+    return true;
+}
+
+// Whether one version is better than another, as the window of a clash weighs them (`judged`):
+// better by its picture, sound and the rest, not only equal or each ahead in something else.
+bool outweighs(const Look& one, const Look& other) {
+    const std::optional<bool> same = one.size == other.size ? std::optional{same_bytes(one.name, other.name)} : std::optional{false};
+    const Weighing weighing = judged(one, other, same);
+
+    return weighing.way == Weighing::Way::better && weighing.side == Side::incoming;
+}
+
+// The versions of one film that come to one place in this plan (`place_of`). Two downloads of the
+// same film would otherwise both find their place taken, each by the other. The better one, as the
+// window of a clash weighs them (`outweighs`), goes to its place, the leader; when none is better
+// than all the others, the first of them by name. Each other one is another version at that place
+// (`confronted`), asked about as a version standing there would be, so that only it shows the place
+// taken. The files are read here, on the pool, only for films that meet so (`looked_here`).
+//
+// The steps of an item are shaped once: an item that already faces its leader, at the place as the
+// leader spells it now, keeps them, and any other one that faced a leader before is drawn anew
+// first (`redrawn`); one whose leader changed, or that leads now, or that comes alone again, loses
+// its answer about the old leader. Which items changed, so that the plan asks the
+// disk about them anew.
+std::set<std::size_t> arrived_together(const Library& on, Plan& plan, const std::vector<bool>& taking, bool dropping) {
+    std::set<std::size_t> changed;
+
+    std::map<std::string, std::vector<std::size_t>> places;
+    std::vector<std::optional<Arrival>> arrivals(plan.placements.size());
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        if (!taking[at]) continue;
+
+        arrivals[at] = arriving(on, plan.placements[at], dropping);
+
+        if (arrivals[at]) places[place_of(*arrivals[at])].push_back(at);
+    }
+
+    // The item drawn anew without what the plan said about the other version it faced.
+    const auto plain = [&](std::size_t at) {
+        Placement& one = plan.placements[at];
+
+        if (one.rival) {
+            one = redrawn(on, std::move(one));
+
+            if (dropping)
+                for (Step& step : one.steps)
+                    if (auto* file = std::get_if<Brought>(&step)) file->moved = plan.moving;
+        }
+
+        one.rival.reset();
+        one.coming.reset();
+        one.suggested.clear();
+
+        changed.insert(at);
+    };
+
+    // An item that faced a leader and comes alone now, or that cannot come any more.
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        const Placement& one = plan.placements[at];
+
+        if (!one.coming) continue;
+
+        const auto found = arrivals[at] ? places.find(place_of(*arrivals[at])) : places.end();
+
+        if (found == places.end() || found->second.size() < 2) {
+            plain(at);
+
+            plan.placements[at].rivalry = Rivalry::version;
+            plan.placements[at].versioned.clear();
+            plan.placements[at].displaced.clear();
+        }
+    }
+
+    for (auto& [key, which] : places) {
+        if (which.size() < 2) continue;
+
+        std::sort(which.begin(), which.end(), [&plan](std::size_t one, std::size_t other) {
+            return text(plan.placements[one].from) < text(plan.placements[other].from);
+        });
+
+        std::vector<Look> looks;
+
+        for (const std::size_t at : which) looks.push_back(looked_here(arrivals[at]->video, plan.readers.meta));
+
+        std::size_t leading = 0;
+
+        for (std::size_t one = 0; one < which.size(); ++one) {
+            bool best = true;
+
+            for (std::size_t other = 0; other < which.size() && best; ++other)
+                if (other != one && !outweighs(looks[one], looks[other])) best = false;
+
+            if (best) {
+                leading = one;
+
+                break;
+            }
+        }
+
+        const std::size_t leader = which[leading];
+
+        if (plan.placements[leader].coming) {
+            plain(leader);
+
+            plan.placements[leader].rivalry = Rivalry::version;
+            plan.placements[leader].versioned.clear();
+            plan.placements[leader].displaced.clear();
+        }
+
+        const Coming wanted{plan.placements[leader].from, arrivals[leader]->video};
+
+        for (const std::size_t at : which) {
+            if (at == leader) continue;
+
+            Placement& one = plan.placements[at];
+
+            // Facing the leader as it comes now: kept. Otherwise drawn anew first, since the place
+            // may be spelled otherwise now; the answer goes only with another leader.
+            if (one.coming == wanted && one.rival && *one.rival == arrivals[leader]->at) continue;
+
+            if (one.coming) {
+                const bool other = one.coming != wanted;
+
+                plain(at);
+
+                if (other) {
+                    one.rivalry = Rivalry::version;
+                    one.versioned.clear();
+                    one.displaced.clear();
+                }
+            }
+
+            one.coming = wanted;
+
+            const std::optional<Arrival> mine = arriving(on, one, dropping);
+
+            if (mine) (void)confronted(on, one, plan.placements[leader], *mine, *arrivals[leader], dropping);
+
+            changed.insert(at);
+        }
+    }
+
+    return changed;
+}
+
+// Whether two items aiming at one place may share it as versions of one film that come together
+// (`arrived_together`): one faces the other as its leader, or both face the same leader, and no
+// place either of them fills is filled by the other too, unless one of them sends it to the trash
+// first. A version that takes the leader's place shares it with the leader, which goes to the trash
+// or stays outside (`confronted`). Another version that could not be shaped finds its place taken
+// on its own and takes it from nobody.
+bool beside(const Placement& one, const Placement& other) {
+    const auto leads = [](const Placement& follower, const Placement& leader) {
+        return follower.coming && follower.coming->item == leader.from;
+    };
+
+    const auto shares = [&leads](const Placement& follower, const Placement& leader) {
+        return leads(follower, leader) && (!follower.rival || follower.rivalry == Rivalry::replace);
+    };
+
+    const bool siblings = one.coming && other.coming && one.coming->item == other.coming->item;
+
+    if (!leads(one, other) && !leads(other, one) && !siblings) return false;
+
+    if (shares(one, other) || shares(other, one)) return true;
+
+    std::vector<stdfs::path> thrown;
+
+    for (const Placement* each : {&one, &other})
+        for (const Step& step : each->steps)
+            if (const auto* trashed = std::get_if<Trashed>(&step)) thrown.push_back(trashed->from);
+
+    const std::vector<stdfs::path> theirs = filled_by(other);
+
+    for (const stdfs::path& at : filled_by(one))
+        if (among(theirs, at) && !among(thrown, at)) return false;
+
+    return true;
+}
+
 }
 
 // The clashes and standings of the whole plan, anew. An item with steps collides with another when
@@ -1771,6 +2251,19 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
         own[at] = asks(at) ? remembered(on, one, *identity_of(one)).clashes : one.findings->own;
         serials[at] = true;
     }
+
+    // Versions of one film that come to one place: the better one goes there, and each other one
+    // faces it as another version at its place (`arrived_together`). An item this changed is asked
+    // about anew, and one that comes alone again may meet a version standing at its place.
+    std::vector<bool> taking(plan.placements.size(), false);
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) taking[at] = !plan.placements[at].steps.empty();
+
+    const std::set<std::size_t> anew = arrived_together(on, plan, taking, false);
+
+    for (const std::size_t at : anew) hosted(on, plan.placements[at]);
+
+    const auto looked_anew = [&asks, &anew](std::size_t at) { return asks(at) || anew.contains(at); };
 
     std::map<std::string, Aimed> aimed;
 
@@ -1835,11 +2328,15 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
     // Whether what an item moves onto stands already: asked, or as its findings remember it.
     std::vector<bool> blocked(plan.placements.size(), false);
 
+    // Another version that cannot stand beside the one it faces finds its place taken by it.
+    for (std::size_t at = 0; at < plan.placements.size(); ++at)
+        if (plan.placements[at].coming && !plan.placements[at].rival) clashing[at] = true;
+
     for (const auto& [key, slot] : aimed) {
         const stdfs::path& to = slot.where;
         const std::vector<std::size_t>& which = slot.which;
 
-        bool crowded = which.size() > 1;
+        bool stood = false;
 
         for (const std::size_t at : which) {
             std::error_code why;
@@ -1848,24 +2345,29 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
 
             if (serials[at]) continue;
 
-            if (!asks(at)) blocked[at] = one.findings->blocked;
+            if (!looked_anew(at)) blocked[at] = one.findings->blocked;
             else if (one.rival) blocked[at] = crowding(root, one);
             else blocked[at] = taken(root, one, stdfs::is_directory(root / one.from, why)) || spelled_otherwise(one);
 
-            if (blocked[at]) crowded = true;
+            if (blocked[at]) stood = true;
         }
 
-        if (!crowded) continue;
-
+        // Every item aiming here clashes when the place stands, and with any other aiming here,
+        // save versions of one film that come together (`beside`).
         Clash clash;
         clash.at = to;
 
         for (const std::size_t at : which) {
-            clash.from.push_back(plan.placements[at].from);
-            clashing[at] = true;
+            const bool crowded = std::any_of(which.begin(), which.end(), [&](std::size_t other) {
+                return other != at && !beside(plan.placements[at], plan.placements[other]);
+            });
+
+            clashing[at] = clashing[at] || stood || crowded;
+
+            if (clashing[at]) clash.from.push_back(plan.placements[at].from);
         }
 
-        plan.clashes.push_back(std::move(clash));
+        if (!clash.from.empty()) plan.clashes.push_back(std::move(clash));
     }
 
     for (const std::vector<Clash>& some : own)
@@ -1874,7 +2376,7 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         Placement& one = plan.placements[at];
 
-        if (asks(at)) one.findings = std::make_shared<const Findings>(Findings{own[at], blocked[at], {}});
+        if (looked_anew(at)) one.findings = std::make_shared<const Findings>(Findings{own[at], blocked[at], {}});
 
         // A copy of another film waits for the person's tick before it goes to the trash.
         if (one.twin) {
@@ -2300,11 +2802,13 @@ Drawing drawn_loose(const Library& on, const codecs::Readers& readers, const Fol
 // The plan of a film library from the drawings of its entries, with `top` the listing of its root:
 // the films that wait for their place placed (`loose`, in the listing they lie in), the series things
 // of all entries gathered into series, the items in the order of their sources, copies found, and
-// every item settled. The series things go to `gathered` in the order of the root listing, as one
-// walk over it would find them.
-Plan assembled(const Library& on, std::vector<Drawing> drawings, const Folder& top) {
+// every item settled with the readers given, which the settling reads the versions of one film
+// with. The series things go to `gathered` in the order of the root listing, as one walk over it
+// would find them.
+Plan assembled(const Library& on, const codecs::Readers& readers, std::vector<Drawing> drawings, const Folder& top) {
     Plan made;
     made.library = on;
+    made.readers = readers;
 
     std::map<stdfs::path, std::vector<stdfs::path>> filmed;
     std::vector<Serial> serials;
@@ -2559,9 +3063,8 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept, c
         drawings.push_back(drawn_loose(on, readers, top));
     }
 
-    Plan made = assembled(on, std::move(drawings), top);
+    Plan made = assembled(on, readers, std::move(drawings), top);
 
-    made.readers = readers;
     made.apart = apart;
 
     return made;

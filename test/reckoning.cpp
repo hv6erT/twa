@@ -229,6 +229,7 @@ Plan chosen_slowly(Plan plan, std::size_t item, std::optional<std::size_t> candi
 
     one = redrawn(plan.library, std::move(one));
     one.rival.reset();
+    one.coming.reset();
     one.present = false;
 
     return resettled(std::move(plan));
@@ -241,6 +242,7 @@ Plan rivaled_slowly(Plan plan, std::size_t item, Rivalry how) {
 
     one = redrawn(plan.library, std::move(one));
     one.rival.reset();
+    one.coming.reset();
     one.present = false;
     one.rivalry = how;
 

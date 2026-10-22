@@ -1191,20 +1191,15 @@ struct ReviewDialog::Held {
         std::vector<std::string> taken;
     };
 
-    // Both sides of a clash and the names taken in the old one's folder and in the folder the new
-    // one goes to, when that is another, on the pool (their entries, what talcite reads in them,
-    // the subtitles beside them). A folder that cannot be listed takes no name; the plan still
-    // refuses what it cannot do.
+    // Both sides of a clash and the names taken in the folders given, on the pool (their entries,
+    // what talcite reads in them, the subtitles beside them). A folder that cannot be listed takes
+    // no name; the plan still refuses what it cannot do.
     static talcite::Promise<Both> both_read(std::filesystem::path mine, std::filesystem::path theirs, codecs::Meta meta,
-                                            std::filesystem::path into = {}) {
+                                            std::vector<std::filesystem::path> folders) {
         Both made;
 
         made.incoming = co_await shelf::looked(mine, meta);
         made.present = co_await shelf::looked(theirs, meta);
-
-        std::vector<std::filesystem::path> folders{theirs.parent_path()};
-
-        if (!into.empty() && into != theirs.parent_path()) folders.push_back(into);
 
         for (const std::filesystem::path& folder : folders) {
             try {
@@ -1219,6 +1214,25 @@ struct ReviewDialog::Held {
         co_return made;
     }
 
+    // The names of the files and folders an item brings into a folder of the library, its leader
+    // for another version that comes with it.
+    [[nodiscard]] static std::vector<std::string> brought_into(const shelf::Placement& one, const std::filesystem::path& folder) {
+        std::vector<std::string> made;
+
+        for (const shelf::Step& step : one.steps) {
+            std::filesystem::path at;
+
+            if (const auto* brought = std::get_if<shelf::Brought>(&step)) at = brought->at;
+            else if (const auto* moved = std::get_if<shelf::Moved>(&step)) at = moved->to;
+            else if (const auto* wrote = std::get_if<shelf::Wrote>(&step)) at = wrote->at;
+            else if (const auto* folded = std::get_if<shelf::Made>(&step)) at = folded->at;
+
+            if (!at.empty() && at.parent_path() == folder) made.push_back(talcite::fs::to_string(at.filename()));
+        }
+
+        return made;
+    }
+
     // Whether the bytes of two files of one size may still be the same: the plan compared them, so
     // a clash of one size is of other bytes; of two sizes nothing needs telling.
     [[nodiscard]] static std::optional<bool> same_of(const Both& both) {
@@ -1229,14 +1243,40 @@ struct ReviewDialog::Held {
     // both files compared, read on the pool first (`both_read`). Replace sends the old file to the
     // library's trash, Keep both brings the names the person gave both files (the plan's proposal
     // when unchanged), Skip skips, What is it… opens the decision window, and Esc decides nothing.
+    //
+    // Another version that comes to the same place with the item (`Placement::coming`) is read
+    // where it lies now and shows under the name it gets there; the names its leader brings into
+    // the folder are taken too (`brought_into`), and those of a folder it moves there as a whole.
     void rivaled(std::size_t item) {
         const shelf::Plan& plan = review.plan();
         const shelf::Placement& one = plan.placements[item];
+        const std::filesystem::path there = plan.library.root / *one.rival;
+        const std::filesystem::path read = one.coming ? one.coming->file : there;
 
-        rivalling = both_read(incoming_of(one), plan.library.root / *one.rival, search ? search->meta : codecs::Meta{})
+        std::vector<std::filesystem::path> folders{there.parent_path()};
+        std::vector<std::string> coming;
+
+        if (one.coming)
+            if (const std::optional<std::size_t> leader = review.item_of(one.coming->item)) {
+                const shelf::Placement& leading = plan.placements[*leader];
+
+                coming = brought_into(leading, one.rival->parent_path());
+
+                for (const shelf::Step& step : leading.steps)
+                    if (const auto* moved = std::get_if<shelf::Moved>(&step); moved != nullptr && moved->to == one.rival->parent_path())
+                        folders.push_back(plan.library.root / moved->from);
+            }
+
+        rivalling = both_read(incoming_of(one), read, search ? search->meta : codecs::Meta{}, std::move(folders))
                         .here()
-                        .then([this, item, alive = std::weak_ptr<int>{life}](Both both) {
+                        .then([this, item, there, coming = std::move(coming), named = one.coming.has_value(),
+                               alive = std::weak_ptr<int>{life}](Both both) {
                             if (alive.expired()) return;
+
+                            if (named) both.present.name = there;
+
+                            for (const std::string& each : coming)
+                                if (std::find(both.taken.begin(), both.taken.end(), each) == both.taken.end()) both.taken.push_back(each);
 
                             asked_about(item, std::move(both.incoming), std::move(both.present), std::move(both.taken));
                         })
@@ -1304,7 +1344,11 @@ struct ReviewDialog::Held {
                     continue;
                 }
 
-                Both both = co_await both_read(contest.incoming, root / contest.present, meta, root / contest.at.parent_path()).here();
+                std::vector<std::filesystem::path> folders{(root / contest.present).parent_path()};
+
+                if (contest.at.parent_path() != contest.present.parent_path()) folders.push_back(root / contest.at.parent_path());
+
+                Both both = co_await both_read(contest.incoming, root / contest.present, meta, std::move(folders)).here();
 
                 if (alive.expired()) co_return;
 
@@ -1482,6 +1526,12 @@ struct ReviewDialog::Held {
         setting.naming.layout = plan.library.layout;
         setting.naming.folder = talcite::fs::to_string(folder.filename());
         setting.proposed = talcite::fs::to_string((one.suggested.empty() ? incoming.name : one.suggested).filename());
+
+        // Another version that comes with the item, from outside on a drop.
+        if (one.coming) {
+            setting.present = plan.cause == shelf::Cause::drop ? ClashDialog::There::comes_from_outside : ClashDialog::There::comes;
+            setting.present_from = talcite::fs::to_string(one.coming->file.parent_path().filename());
+        }
 
         const std::optional<bool> same = incoming.size == present.size ? std::optional{false} : std::nullopt;
         const std::string proposed = setting.proposed;

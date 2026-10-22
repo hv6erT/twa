@@ -688,24 +688,33 @@ TRIAL("Plan: a film with a bare title and nothing to do is to confirm, not in or
     ought(heat->steps.empty());
 }
 
-// Two sources for one target are a clash: both items stand as clashing, and the clash knows the
-// target and both sources. A remake with another year is another target, with no clash.
-TRIAL("Plan: two sources for one target clash, a remake does not") {
+// Two copies of one film for one target do not take it from each other: of one quality, the first
+// by name goes there, and the other one faces it as another version, waiting for an answer. A copy
+// in a folder, which cannot stand beside another, is a clash of its own, which knows the target and
+// that one source. A remake with another year is another target, with no clash.
+TRIAL("Plan: two copies for one target, the other one faces the first, a remake is another target") {
     const stdfs::path root = nooked("twa-plan-kolizja");
 
     put(root, "Heat.1995.720p.mkv");
     put(root, "Heat.1995.1080p.mkv");
+    put(root, "Rocky.1976.mkv");
+    put(root, "Rocky.1976.x/Rocky.1976.x.mkv");
     put(root, "Suspiria.1977.mkv");
     put(root, "Suspiria.2018.mkv");
 
     const Plan made = plan(film(root));
 
     same(made.clashes.size(), std::size_t{1});
-    same(slashed(made.clashes.front().at), std::string{"Heat (1995)"});
-    same(made.clashes.front().from.size(), std::size_t{2});
+    same(slashed(made.clashes.front().at), std::string{"Rocky (1976)"});
+    same(made.clashes.front().from.size(), std::size_t{1});
+    same(slashed(made.clashes.front().from.front()), std::string{"Rocky.1976.x"});
 
-    same(at(made, "Heat.1995.720p.mkv")->standing, Standing::clashing);
-    same(at(made, "Heat.1995.1080p.mkv")->standing, Standing::clashing);
+    same(at(made, "Heat.1995.1080p.mkv")->standing, Standing::doubtful);
+    ought(!at(made, "Heat.1995.1080p.mkv")->rival.has_value());
+    same(at(made, "Heat.1995.720p.mkv")->standing, Standing::doubtful);
+    same(slashed(*at(made, "Heat.1995.720p.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
+    same(at(made, "Rocky.1976.mkv")->standing, Standing::doubtful);
+    same(at(made, "Rocky.1976.x")->standing, Standing::clashing);
     same(at(made, "Suspiria.1977.mkv")->standing, Standing::doubtful);
     same(at(made, "Suspiria.2018.mkv")->standing, Standing::doubtful);
 }
@@ -1087,8 +1096,10 @@ TRIAL("Plan: names outside UTF-8 do not merge into one") {
 #endif
 
 // Two targets differing only in case or Unicode form are one place on Windows and macOS, and a
-// library is often shared with them over the network, so this is a clash on Linux too.
-TRIAL("Plan: targets differing only in case clash") {
+// library is often shared with them over the network, so they are one place on Linux too: two
+// copies of one film meet there as versions, the second facing the first, and a folder, which
+// cannot stand beside another copy, clashes.
+TRIAL("Plan: targets differing only in case are one place") {
     const stdfs::path root = nooked("twa-plan-kolizja-wielkosc");
 
     put(root, "heat.1995.720p.mkv");
@@ -1098,10 +1109,11 @@ TRIAL("Plan: targets differing only in case clash") {
 
     const Plan made = plan(film(root));
 
-    same(made.clashes.size(), std::size_t{2});
-    same(at(made, "heat.1995.720p.mkv")->standing, Standing::clashing);
-    same(at(made, "Heat.1995.1080p.mkv")->standing, Standing::clashing);
-    same(at(made, "Ame\xCC\x81lie.2001.mkv")->standing, Standing::clashing);
+    same(made.clashes.size(), std::size_t{1});
+    ought(!at(made, "Heat.1995.1080p.mkv")->rival.has_value());
+    same(at(made, "heat.1995.720p.mkv")->standing, Standing::doubtful);
+    same(slashed(*at(made, "heat.1995.720p.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
+    same(at(made, "Ame\xCC\x81lie.2001.mkv")->standing, Standing::doubtful);
     same(at(made, "Am\xC3\xA9lie.2001.DVDRip")->standing, Standing::clashing);
 }
 
@@ -1537,7 +1549,8 @@ TRIAL("Plan: versions in a bag and in the root go together") {
 
 // Suffixed extras are not a second film, also after a hyphen with spaces around it, as people write
 // it by hand ("Alien (1979) - Interview.mkv"), and a release group after a release marker
-// (`x264-SHORT`) is not an extra. Two videos that would get the same name go separately, as a clash.
+// (`x264-SHORT`) is not an extra. Two videos that would get the same name go separately, the second
+// facing the first as another version.
 TRIAL("Plan: extras suffixes, the release group and indistinguishable videos") {
     const stdfs::path root = nooked("twa-plan-dodatki");
 
@@ -1562,7 +1575,9 @@ TRIAL("Plan: extras suffixes, the release group and indistinguishable videos") {
     ought(at(made, "Rocky (1976)/Scene.mkv") != nullptr);
     ought(at(made, "Heat (1995)/Heat.1995.mkv") != nullptr);
     ought(at(made, "Heat (1995)/Heat.1995.DVDRip.mkv") != nullptr);
-    same(clashes_of(made), std::string{"Heat (1995)"});
+    ought(!at(made, "Heat (1995)/Heat.1995.DVDRip.mkv")->rival.has_value());
+    same(slashed(*at(made, "Heat (1995)/Heat.1995.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
+    same(clashes_of(made), std::string{});
 }
 
 // The scan gives the versions and extras of a film in its folder: the main one first, then by label,
@@ -1673,26 +1688,33 @@ TRIAL("Plan: a lone part, a part next to the whole, and a label after a dot") {
          std::string{"Heat (1995)/Heat (1995).featurette.mkv -> Heat (1995)/Heat (1995) - featurette.mkv"});
 }
 
-// Two versions that would be left with one name go separately; otherwise one would overwrite the
-// other without a clash. A companion matching videos with equal stems goes once, with the first; one
-// matching a longer stem goes with that one. A title outside the versions, with a guessed base, stays
-// a separate film.
+// Two versions that would be left with one name go separately, the second facing the first as
+// another version; otherwise one would overwrite the other unasked. A companion matching videos
+// with equal stems goes once, with the first; one matching a longer stem goes with that one. A
+// title outside the versions, with a guessed base, stays a separate film.
 TRIAL("Plan: indistinguishable versions, companions with equal stems, a guessed base") {
     const stdfs::path same_name = nooked("twa-plan-jedna-nazwa");
 
     put(same_name, "Heat (1995)/Heat (1995) - DC.mkv");
     put(same_name, "Heat (1995)/Heat (1995).DC.mkv");
 
-    same(clashes_of(plan(film(same_name))), std::string{"Heat (1995)"});
+    const Plan named = plan(film(same_name));
 
-    // Loose in the root the target does not exist yet, so only separating them protects from
-    // overwriting.
+    same(clashes_of(named), std::string{});
+    same(slashed(*at(named, "Heat (1995)/Heat (1995).DC.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
+
+    // Loose in the root the target does not exist yet, so only the second facing the first protects
+    // from overwriting.
     const stdfs::path loose_name = nooked("twa-plan-jedna-nazwa-luzem");
 
     put(loose_name, "Heat (1995) - DC.mkv");
     put(loose_name, "Heat (1995) [DC].mkv");
 
-    same(clashes_of(plan(film(loose_name))), std::string{"Heat (1995)"});
+    const Plan loose = plan(film(loose_name));
+
+    same(clashes_of(loose), std::string{});
+    ought(!at(loose, "Heat (1995) - DC.mkv")->rival.has_value());
+    ought(at(loose, "Heat (1995) [DC].mkv")->rival.has_value());
 
     const stdfs::path equal = nooked("twa-plan-rowne-trzony");
 
@@ -1958,7 +1980,7 @@ TRIAL("Plan: skips NAS system folders, not a film starting with #") {
     same(names, std::string{"#Alive (2020) | Heat (1995)"});
 }
 
-// --- Discs in subfolders ----------------------------------------------------------------------
+// --- Discs in subfolders -------------------------------------------------------------------------
 
 // A layout from the CD era: a film split into disc subfolders. The parts go into the film folder as
 // ` - partN` with their disc's subtitles; a subfolder left empty goes to the trash, while one with

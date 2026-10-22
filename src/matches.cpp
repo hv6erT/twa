@@ -148,9 +148,11 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
 
         one = redrawn(plan.library, std::move(one));
 
-        // A new identity has a new place, so what stood at the old one says nothing any more, nor
-        // the names given to the versions there, nor the answers about an album's tracks there.
+        // A new identity has a new place, so what stood at the old one or came to it with another
+        // item says nothing any more, nor the names given to the versions there, nor the answers
+        // about an album's tracks there.
         one.rival.reset();
+        one.coming.reset();
         one.suggested.clear();
         one.contests.clear();
         one.rulings.clear();
@@ -169,9 +171,9 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
 // another version (without one, the plain default, so that an answer forgotten in the window does
 // not live on in the plan) and whether a dropped item comes in as it is, and gets its place and
 // steps anew (`redrawn`); one approved to stay where it lies has none. A new identity has a new
-// place, so what stood at the old one says nothing any more. Then the clashes and standings of the
-// plan, asking the disk only about the changed items, and a series that follows a candidate takes
-// the years and episode titles from the source.
+// place, so what stood at the old one or came to it with another item says nothing any more. Then
+// the clashes and standings of the plan, asking the disk only about the changed items, and a series
+// that follows a candidate takes the years and episode titles from the source.
 talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search search, codecs::Json codec) {
     Plan made = co_await talcite::run(talcite::io(), [plan = std::move(plan), changes = std::move(changes)]() mutable -> Plan {
         std::set<std::size_t> fresh;
@@ -197,6 +199,7 @@ talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search sear
 
             one = redrawn(plan.library, std::move(one));
             one.rival.reset();
+            one.coming.reset();
             one.suggested.clear();
             one.contests.clear();
             one.present = false;
@@ -230,6 +233,7 @@ talcite::Promise<Plan> rivaled(Plan plan, std::size_t placement, Rivalry how, st
 
         one = redrawn(plan.library, std::move(one));
         one.rival.reset();
+        one.coming.reset();
         one.suggested.clear();
         one.contests.clear();
         one.present = false;

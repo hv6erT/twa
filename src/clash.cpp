@@ -16,6 +16,7 @@
 
 #include "talcite/fs.hpp"
 #include "talcite/promise.hpp"
+#include "clocks.hpp"
 #include "names.hpp"
 #include "probes.hpp"
 #include "text.hpp"
@@ -721,6 +722,85 @@ talcite::Promise<Look> looked(std::filesystem::path file, codecs::Meta meta) {
     }
 
     co_return co_await looked(one, std::move(around), std::move(meta));
+}
+
+namespace {
+
+// A file the metadata provider reads on the caller's thread, by offsets, as the provider wants: a
+// read past the end gives fewer bytes or none, and a file that cannot be opened is empty.
+class Opened final : public talcite::meta::Reader {
+public:
+    // The file opened for reading, with its size at that moment.
+    explicit Opened(const std::filesystem::path& file) : in_(file, std::ios::binary) {
+        std::error_code why;
+
+        size_ = std::filesystem::file_size(file, why);
+
+        if (why || !in_) size_ = 0;
+    }
+
+    // The size of the file when it was opened.
+    [[nodiscard]] std::uintmax_t size() const override { return size_; }
+
+    // Up to `much` bytes from offset `at`, cut at the end of the file.
+    [[nodiscard]] talcite::Bytes read(std::uintmax_t at, std::size_t much) override {
+        if (at >= size_ || much == 0) return {};
+
+        talcite::Bytes made(static_cast<std::size_t>(std::min<std::uintmax_t>(much, size_ - at)));
+
+        in_.clear();
+        in_.seekg(static_cast<std::streamoff>(at));
+        in_.read(reinterpret_cast<char*>(made.data()), static_cast<std::streamsize>(made.size()));
+
+        made.resize(static_cast<std::size_t>(std::max<std::streamsize>(in_.gcount(), 0)));
+
+        return made;
+    }
+
+private:
+    std::ifstream in_;
+    std::uintmax_t size_ = 0;
+};
+
+}
+
+// One side of a clash read at once, on the caller's thread, for the plan, which already runs on the
+// pool and has to know which of the versions of a film that come to one place is the better before
+// it shows them (`judged`): the file's size and time, what the metadata provider reads in a video
+// or a sound file, and for a video the subtitles beside it. What cannot be read stays unknown.
+Look looked_here(const std::filesystem::path& file, const codecs::Meta& meta) {
+    Look made;
+
+    std::error_code why;
+
+    made.name = file;
+    made.size = std::filesystem::file_size(file, why);
+
+    if (why) made.size = 0;
+
+    if (const std::filesystem::file_time_type written = std::filesystem::last_write_time(file, why); !why) made.changed = clocked(written);
+
+    const Media kind = media(file);
+
+    if (meta.bound() && (kind == Media::video || kind == Media::audio)) {
+        Opened from{file};
+        talcite::meta::Description told;
+
+        try {
+            if (meta.provider().describe(from, told).empty()) made.told = std::move(told);
+        } catch (const std::exception&) {
+        }
+    }
+
+    if (kind == Media::video) {
+        std::vector<std::filesystem::path> around;
+
+        for (const std::filesystem::directory_entry& one : std::filesystem::directory_iterator{file.parent_path(), why}) around.push_back(one.path());
+
+        made.beside = beside_of(file, around);
+    }
+
+    return made;
 }
 
 }

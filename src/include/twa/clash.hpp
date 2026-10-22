@@ -85,6 +85,8 @@ struct Weighing {
 
 [[nodiscard]] talcite::Promise<Look> looked(std::filesystem::path file, codecs::Meta meta);
 
+[[nodiscard]] Look looked_here(const std::filesystem::path& file, const codecs::Meta& meta);
+
 [[nodiscard]] std::optional<std::string> rung(const talcite::meta::Stream& picture);
 
 [[nodiscard]] Side ahead(Ground ground, const Look& incoming, const Look& present);
