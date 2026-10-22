@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <limits>
+#include <unordered_map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -20,6 +21,7 @@
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
 
+#include "pathtree.hpp"
 #include "unicode.hpp"
 
 // The directory tree as in Midnight Commander: a figure of the folders twa knows (`DirectoryTree`),
@@ -35,9 +37,8 @@
 // moving, a new folder and deleting; switching the navigation is the tree's own, and is announced
 // too, so that the screen keeps it in the settings.
 //
-// The tree reads nothing itself: it draws what it is given, and the figure is built again only when
-// the tree, the folder under the cursor or the way of showing it changed. A folder that leaves the
-// tree under the cursor gives the cursor to the nearest folder above it that stays.
+// The tree reads nothing itself: it draws what it is given. A folder that leaves the tree under the
+// cursor gives the cursor to the nearest folder above it that stays.
 namespace twa::ui {
 
 namespace {
@@ -61,17 +62,40 @@ struct Row {
     bool walkable = true;
 };
 
-// What the figure was built for, so that it is built again only when one of these changed.
+// A subfolder as the figure orders it: its path, its name, the name's key in the order of the
+// language, and whether it is hidden.
+struct Named {
+    stdfs::path where;
+    std::string name;
+    std::string key;
+    bool hidden = false;
+};
+
+// The subfolders of a folder in the order of their names, worked out for an edition of the folder
+// (`DirectoryTree::edition`) and good until the next.
+struct Sorted {
+    std::uint64_t edition = 0;
+    std::vector<Named> all;
+};
+
+// What a figure was built for, so that it is built again only when one of these changed: the
+// version of the tree, the folder it is built around and whether hidden folders are shown.
 struct Built {
     std::uint64_t version = std::numeric_limits<std::uint64_t>::max();
-    stdfs::path selected;
-    bool dynamic = true;
+    stdfs::path around;
     bool hidden = false;
 
     friend bool operator==(const Built&, const Built&) = default;
 };
 
 // The figure itself: the rows, the cursor, the search, and the keys and the mouse that move them.
+//
+// A tree may hold tens of thousands of folders, so nothing is worked out again that did not change.
+// The order of the subfolders of a folder is kept until the folder's edition changes (`ordered`).
+// The static figure is built around the deepest hidden folder at or above the cursor, all it takes
+// from the cursor, so walking does not build it again; the dynamic one is built around the
+// cursor's folder, from the two orders it needs. The cursor's row is looked up once a figure or the
+// cursor changed (`cursor`), and a walk that knows the row it goes to says it (`moved`).
 class Grove final : public talcite::ui::Node {
 public:
     // A figure of the tree; the status line under it says where the cursor stands, or what is
@@ -97,7 +121,8 @@ public:
 
     // Puts the cursor on the folder.
     void select(const stdfs::path& folder) {
-        selected_ = folder.lexically_normal();
+        selected_ = shaped(folder);
+        placed_ = false;
         descending_.clear();
 
         told();
@@ -113,6 +138,7 @@ public:
     // The dynamic navigation (true) or the static one.
     void dynamic(bool given) {
         dynamic_ = given;
+        placed_ = false;
 
         told();
     }
@@ -147,11 +173,7 @@ public:
             return;
         }
 
-        if (act == Twig::navigate) {
-            dynamic_ = !dynamic_;
-
-            told();
-        }
+        if (act == Twig::navigate) dynamic(!dynamic_);
 
         if (here.empty() && act != Twig::navigate) return;
 
@@ -187,30 +209,24 @@ public:
     // The figure holds no children.
     [[nodiscard]] int capacity() const override { return 0; }
 
-    // The rows of the figure, built again when what they show changed; the cursor settles first on
-    // a folder the tree knows.
+    // The rows of the figure in the navigation in use; the cursor settles first on a folder the
+    // tree knows. A Right that rescanned a folder goes down into it once its subfolders came.
     const std::vector<Row>& rows() {
         settle();
 
-        const Built now{tree_->version(), selected_, dynamic_, hidden_};
+        const std::vector<Row>& all = dynamic_ ? dynamically() : statically();
 
-        if (now == built_) return rows_;
+        if (descending_.empty() || descending_ != selected_ || !tree_->scanned(selected_)) return all;
 
-        built_ = now;
-        rows_ = dynamic_ ? dynamically() : statically();
+        descending_.clear();
 
-        // A Right that rescanned a folder goes down into it once its subfolders came.
-        if (!descending_.empty() && descending_ == selected_ && tree_->scanned(selected_)) {
-            descending_.clear();
+        if (const std::optional<std::size_t> at = cursor(); at && *at + 1 < all.size() && all[*at + 1].depth > all[*at].depth) {
+            moved(*at + 1);
 
-            if (const std::optional<std::size_t> at = cursor(); at && *at + 1 < rows_.size() && rows_[*at + 1].depth > rows_[*at].depth) {
-                selected_ = rows_[*at + 1].where;
-
-                return rows();
-            }
+            return rows();
         }
 
-        return rows_;
+        return all;
     }
 
 protected:
@@ -314,18 +330,18 @@ protected:
     bool handle(talcite::ui::ClickEvent& what) override {
         focus();
 
-        if (const std::optional<stdfs::path> one = under(what.where())) select(*one);
+        if (const std::optional<std::size_t> one = under(what.where())) moved(*one);
 
         return true;
     }
 
     // A double click is Enter on the folder clicked.
     bool handle(talcite::ui::DoubleClickEvent& what) override {
-        const std::optional<stdfs::path> one = under(what.where());
+        const std::optional<std::size_t> one = under(what.where());
 
         if (!one) return false;
 
-        select(*one);
+        moved(*one);
         chosen();
 
         return true;
@@ -356,29 +372,53 @@ private:
             at = roots.empty() ? stdfs::path{} : roots.front();
         }
 
-        if (at != selected_) {
-            selected_ = at;
-
-            told();
-        }
+        if (at != selected_) select(at);
     }
 
-    // The folders of `these` that stand in the figure, in the order of their names: hidden ones
-    // only when hidden folders are shown, but the cursor's folder and those above it always.
-    [[nodiscard]] std::vector<stdfs::path> sorted(std::vector<stdfs::path> these) const {
-        std::erase_if(these, [this](const stdfs::path& one) {
-            if (hidden_ || !tree_->hidden(one)) return false;
+    // The subfolders of a folder in the order of their names, with their keys worked out once per
+    // edition of the folder. They come from the store `into` when it has them for this edition,
+    // else from the kept ones (`sorted_`), else they are sorted anew; either way they end up in
+    // `into`, found by the text of the path. A reference to an element of a hash map stays good
+    // while other folders join it.
+    const std::vector<Named>& ordered(const stdfs::path& folder, std::unordered_map<stdfs::path::string_type, Sorted>& into) {
+        const std::uint64_t edition = tree_->edition(folder);
 
-            const stdfs::path inner = selected_.lexically_relative(one);
+        if (const auto found = into.find(folder.native()); found != into.end() && found->second.edition == edition) return found->second.all;
 
-            return inner.empty() || *inner.begin() == "..";
-        });
+        if (&into != &sorted_)
+            if (const auto kept = sorted_.find(folder.native()); kept != sorted_.end() && kept->second.edition == edition)
+                return (into[folder.native()] = std::move(kept->second)).all;
 
-        std::stable_sort(these.begin(), these.end(), [this](const stdfs::path& one, const stdfs::path& two) {
-            return collation_.compare(talcite::fs::to_string(one.filename()), talcite::fs::to_string(two.filename())) < 0;
-        });
+        Sorted made{edition, {}};
 
-        return these;
+        for (const stdfs::path& one : tree_->children(folder)) {
+            std::string name = talcite::fs::to_string(one.filename());
+            std::string key = collation_.key(name);
+
+            made.all.push_back(Named{one, std::move(name), std::move(key), tree_->hidden(one)});
+        }
+
+        std::stable_sort(made.all.begin(), made.all.end(), [](const Named& one, const Named& two) { return one.key < two.key; });
+
+        return (into[folder.native()] = std::move(made)).all;
+    }
+
+    // Whether a subfolder stands in the figure: hidden ones only when hidden folders are shown, but
+    // the cursor's folder and those above it always.
+    [[nodiscard]] bool visible(const Named& one) const { return !one.hidden || hidden_ || shelf::tree::within(selected_, one.where); }
+
+    // The deepest hidden folder at the cursor or above it, when hidden folders are not shown: the
+    // static figure shows the hidden folders on the way to the cursor, and only these.
+    [[nodiscard]] stdfs::path exposed() const {
+        if (hidden_) return {};
+
+        for (stdfs::path at = selected_; !at.empty(); at = at.parent_path()) {
+            if (tree_->hidden(at)) return at;
+
+            if (rooted(at)) break;
+        }
+
+        return {};
     }
 
     // The name a folder stands under: a root as its whole path, any other by its own name.
@@ -386,69 +426,133 @@ private:
         return talcite::fs::to_string(rooted(one) ? one : one.filename());
     }
 
-    // A folder and everything known below it in the figure, depth first.
-    void grown(std::vector<Row>& into, const stdfs::path& folder, int depth, std::vector<bool> rails, bool last) const {
-        into.push_back(Row{folder, named(folder), depth, rails, last, true});
+    // A folder and everything known below it in the figure, depth first, the orders kept in `into`.
+    void grown(std::unordered_map<stdfs::path::string_type, Sorted>& into, const stdfs::path& folder, std::string name, int depth, std::vector<bool> rails,
+               bool last) {
+        static_rows_.push_back(Row{folder, std::move(name), depth, rails, last, true});
 
-        const std::vector<stdfs::path> inner = sorted(tree_->children(folder));
+        const std::vector<Named>& inner = ordered(folder, into);
+
+        std::size_t many = 0;
+
+        for (const Named& one : inner)
+            if (visible(one)) ++many;
 
         if (depth > 0) rails.push_back(!last);
 
-        for (std::size_t at = 0; at < inner.size(); ++at) grown(into, inner[at], depth + 1, rails, at + 1 == inner.size());
+        std::size_t at = 0;
+
+        for (const Named& one : inner)
+            if (visible(one)) grown(into, one.where, one.name, depth + 1, rails, ++at == many);
     }
 
-    // The static figure: every root with everything known below it.
-    [[nodiscard]] std::vector<Row> statically() const {
-        std::vector<Row> made;
+    // The static figure: every root with everything known below it, built again only when the tree
+    // or the hidden folders on the way to the cursor changed. The orders it used are the ones kept
+    // from then on, so that what left the tree leaves them too.
+    const std::vector<Row>& statically() {
+        const Built now{tree_->version(), exposed(), hidden_};
 
-        for (const stdfs::path& root : tree_->roots()) grown(made, root, 0, {}, true);
+        if (now == static_built_) return static_rows_;
 
-        return made;
+        static_built_ = now;
+        static_rows_.clear();
+        placed_ = false;
+
+        std::unordered_map<stdfs::path::string_type, Sorted> into;
+
+        for (const stdfs::path& root : tree_->roots()) grown(into, root, named(root), 0, {}, true);
+
+        sorted_ = std::move(into);
+
+        return static_rows_;
     }
 
     // The dynamic figure: the folder above the cursor's, the folders beside it, and below the
     // cursor's folder its own; only the folders beside are walked. A root has no folder above it:
     // the roots stand beside it then.
-    [[nodiscard]] std::vector<Row> dynamically() const {
-        std::vector<Row> made;
+    const std::vector<Row>& dynamically() {
+        const Built now{tree_->version(), selected_, hidden_};
 
-        if (selected_.empty()) return made;
+        if (now == dynamic_built_) return dynamic_rows_;
+
+        dynamic_built_ = now;
+        dynamic_rows_.clear();
+        placed_ = false;
+
+        if (selected_.empty()) return dynamic_rows_;
 
         const bool top = rooted(selected_);
         const stdfs::path above = selected_.parent_path();
         const int depth = top ? 0 : 1;
 
-        if (!top) made.push_back(Row{above, talcite::fs::to_string(above), 0, {}, true, false});
+        if (!top) dynamic_rows_.push_back(Row{above, talcite::fs::to_string(above), 0, {}, true, false});
 
-        const std::vector<stdfs::path> beside = top ? tree_->roots() : sorted(tree_->children(above));
+        std::vector<Named> roots;
+
+        if (top)
+            for (const stdfs::path& one : tree_->roots()) roots.push_back(Named{one, named(one), {}, false});
+
+        std::vector<const Named*> beside;
+
+        for (const Named& one : top ? roots : ordered(above, sorted_))
+            if (visible(one)) beside.push_back(&one);
 
         for (std::size_t at = 0; at < beside.size(); ++at) {
             const bool last = at + 1 == beside.size();
 
-            made.push_back(Row{beside[at], named(beside[at]), depth, {}, last, true});
+            dynamic_rows_.push_back(Row{beside[at]->where, beside[at]->name, depth, {}, last, true});
 
-            if (beside[at] != selected_) continue;
+            if (beside[at]->where.native() != selected_.native()) continue;
 
-            const std::vector<stdfs::path> inner = sorted(tree_->children(selected_));
+            std::vector<const Named*> inner;
+
+            for (const Named& one : ordered(selected_, sorted_))
+                if (visible(one)) inner.push_back(&one);
+
             const std::vector<bool> rails = depth > 0 ? std::vector<bool>{!last} : std::vector<bool>{};
 
             for (std::size_t one = 0; one < inner.size(); ++one)
-                made.push_back(Row{inner[one], named(inner[one]), depth + 1, rails, one + 1 == inner.size(), false});
+                dynamic_rows_.push_back(Row{inner[one]->where, inner[one]->name, depth + 1, rails, one + 1 == inner.size(), false});
         }
 
-        return made;
+        return dynamic_rows_;
     }
 
-    // The row of the cursor, when the figure has it.
-    [[nodiscard]] std::optional<std::size_t> cursor() const {
-        for (std::size_t at = 0; at < rows_.size(); ++at)
-            if (rows_[at].where == selected_) return at;
+    // The row of the cursor in the figure in use, looked up once after the figure or the cursor
+    // changed.
+    [[nodiscard]] std::optional<std::size_t> cursor() {
+        if (placed_) return at_;
 
-        return std::nullopt;
+        const std::vector<Row>& all = dynamic_ ? dynamic_rows_ : static_rows_;
+
+        at_.reset();
+
+        for (std::size_t one = 0; one < all.size() && !at_; ++one)
+            if (all[one].where.native() == selected_.native()) at_ = one;
+
+        placed_ = true;
+
+        return at_;
     }
 
-    // The folder of the row at a point on the screen, or none.
-    [[nodiscard]] std::optional<stdfs::path> under(talcite::ui::Spot where) {
+    // The cursor goes to a row of the figure in use. The static figure does not change with the
+    // cursor as long as no hidden folder comes or goes on its way, so its row is known then; the
+    // dynamic one is built around the cursor and finds it again.
+    void moved(std::size_t row) {
+        const std::vector<Row>& all = rows();
+
+        if (row >= all.size()) return;
+
+        select(all[row].where);
+
+        if (!dynamic_ && static_built_ == Built{tree_->version(), exposed(), hidden_}) {
+            at_ = row;
+            placed_ = true;
+        }
+    }
+
+    // The row at a point on the screen, or none.
+    [[nodiscard]] std::optional<std::size_t> under(talcite::ui::Spot where) {
         const std::vector<Row>& all = rows();
         const int line = local(where).y;
 
@@ -458,7 +562,7 @@ private:
 
         if (number >= all.size()) return std::nullopt;
 
-        return all[number].where;
+        return number;
     }
 
     // Moves the cursor by `step` walkable rows (a page is a window's height); false when it stays.
@@ -484,9 +588,7 @@ private:
         const auto last = static_cast<std::ptrdiff_t>(walkable.size()) - 1;
         const auto to = static_cast<std::size_t>(std::clamp(static_cast<std::ptrdiff_t>(mine) + step, std::ptrdiff_t{0}, last));
 
-        if (walkable[to] == *at) return true;
-
-        select(all[walkable[to]].where);
+        if (walkable[to] != *at) moved(walkable[to]);
 
         return true;
     }
@@ -499,7 +601,7 @@ private:
             const std::size_t at = last ? all.size() - 1 - one : one;
 
             if (all[at].walkable) {
-                select(all[at].where);
+                moved(at);
 
                 return true;
             }
@@ -528,7 +630,7 @@ private:
         if (!at) return true;
 
         if (*at + 1 < all.size() && all[*at + 1].depth > all[*at].depth) {
-            select(all[*at + 1].where);
+            moved(*at + 1);
 
             return true;
         }
@@ -599,19 +701,25 @@ private:
     void seek(bool onward) {
         if (sought_.empty()) return;
 
-        const std::vector<Row> all = statically();
+        settle();
+
+        const std::vector<Row>& all = statically();
+
+        if (all.empty()) return;
+
         const std::string wanted = unicode::caseless(sought_);
 
         std::size_t from = 0;
 
         for (std::size_t at = 0; at < all.size(); ++at)
-            if (all[at].where == selected_) from = at;
+            if (all[at].where.native() == selected_.native()) from = at;
 
         for (std::size_t step = onward ? 1 : 0; step <= all.size(); ++step) {
-            const Row& one = all[(from + step) % all.size()];
+            const std::size_t at = (from + step) % all.size();
 
-            if (unicode::caseless(talcite::fs::to_string(one.where.filename())).starts_with(wanted)) {
-                select(one.where);
+            if (unicode::caseless(talcite::fs::to_string(all[at].where.filename())).starts_with(wanted)) {
+                if (dynamic_) select(all[at].where);
+                else moved(at);
 
                 return;
             }
@@ -622,14 +730,19 @@ private:
     std::shared_ptr<talcite::ui::Span> status_;
     talcite::Collation collation_;
     Twigs keys_ = Twigs::built();
-    std::vector<Row> rows_;
-    Built built_;
+    std::unordered_map<stdfs::path::string_type, Sorted> sorted_;
+    std::vector<Row> static_rows_;
+    std::vector<Row> dynamic_rows_;
+    Built static_built_;
+    Built dynamic_built_;
     stdfs::path selected_;
     stdfs::path followed_;
     stdfs::path descending_;
     std::string sought_;
+    std::optional<std::size_t> at_;
     int top_ = 0;
     int high_ = 1;
+    bool placed_ = false;
     bool dynamic_ = true;
     bool hidden_ = false;
     bool searching_ = false;

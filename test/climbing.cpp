@@ -181,8 +181,8 @@ TRIAL("Tree: a folder seen brings those above it, a listing teaches the subfolde
     same(tree.size(), many);
 }
 
-// The children come in path order, which a subtree keeps together: a folder whose name starts like
-// another's does not get mixed into it.
+// The children of a folder are its own: a folder whose name starts like another's does not get
+// mixed into it, and Forget does not take it along.
 TRIAL("Tree: the children of a folder are its own, not those of a folder whose name starts the same") {
     const stdfs::path base = nooked("twa-drzewo-dzieci");
 
@@ -199,6 +199,30 @@ TRIAL("Tree: the children of a folder are its own, not those of a folder whose n
 
     ought(tree.knows(base / "a b"));
     ought(tree.knows(base / "ab" / "y"));
+}
+
+// A folder is the same folder however its path is written: with a separator at the end, with a
+// doubled one, with `.` and `..` in it.
+TRIAL("Tree: a folder is the same however its path is written") {
+    const stdfs::path base = nooked("twa-drzewo-ksztalt");
+
+    DirectoryTree tree;
+
+    tree.learnt(base, children_of(base, {"a"}));
+
+    const std::string text = talcite::fs::to_string(base / "a");
+    const std::string separator = talcite::fs::to_string(stdfs::path{"x"} / "y").substr(1, 1);
+
+    ought(tree.knows(talcite::fs::from_string(text + separator)));
+    ought(tree.knows(talcite::fs::from_string(talcite::fs::to_string(base) + separator + separator + "a")));
+    ought(tree.knows(base / "." / "a"));
+    ought(tree.knows(base / "a" / "b" / ".."));
+    ought(tree.scanned(talcite::fs::from_string(talcite::fs::to_string(base) + separator)));
+
+    tree.learnt(talcite::fs::from_string(text + separator), children_of(base / "a", {"x"}));
+
+    same(tree.children(base / "a"), std::vector<stdfs::path>{base / "a" / "x"});
+    same(tree.children(base), std::vector<stdfs::path>{base / "a"});
 }
 
 // The tree goes into a file and comes back from it with what was scanned and what is hidden; a
@@ -320,6 +344,50 @@ TRIAL("Tree: the static figure shows every known folder and walks through them a
 
     ought(!pressed(top, talcite::ui::Code::right));
     same(view->selected(), base.root_path());
+}
+
+// The figure follows the tree: a folder that comes stands in it, one forgotten leaves it, one that
+// becomes hidden leaves it, in both navigations, and the cursor stays where it was.
+TRIAL("Tree: the figure follows the changes of the tree in both navigations") {
+    talcite::ui::Root top;
+
+    const stdfs::path base = nooked("twa-drzewo-zmiany");
+    const std::shared_ptr<DirectoryTree> tree = planted(base);
+    const std::shared_ptr<twa::ui::TreeView> view = viewed(top, tree);
+
+    for (const bool dynamic : {true, false}) {
+        view->dynamic(dynamic);
+        view->select(base / "a");
+
+        (void)top.render({{0, 0}, {60, 12}});
+
+        tree->learnt(base / "a", children_of(base / "a", {"w", "x", "y"}));
+
+        std::vector<stdfs::path> shown = below_of(view->shown(), base);
+
+        same(shown, (std::vector<stdfs::path>{base, base / "a", base / "a" / "w", base / "a" / "x", base / "a" / "y", base / "b"}));
+
+        ought(pressed(top, talcite::ui::Code::down));
+        same(view->selected(), dynamic ? base / "b" : base / "a" / "w");
+
+        tree->learnt(base, children_of(base, {"a", "b"}, {"a"}));
+
+        shown = below_of(view->shown(), base);
+
+        const std::vector<stdfs::path> expected =
+            dynamic ? std::vector<stdfs::path>{base, base / "b"}
+                    : std::vector<stdfs::path>{base, base / "a", base / "a" / "w", base / "a" / "x", base / "a" / "y", base / "b"};
+
+        same(shown, expected);
+
+        tree->forgot(base / "b");
+
+        ought(!anywhere(top.render({{0, 0}, {60, 12}}), "\u2500b"));
+
+        // Back as it was for the other navigation.
+        tree->learnt(base, children_of(base, {"a", "b", "c"}, {"c"}));
+        tree->learnt(base / "a", children_of(base / "a", {"x", "y"}));
+    }
 }
 
 // Names in the order of the language, numbers by their value: a2 before a10.
@@ -655,4 +723,35 @@ TRIAL("Tree: kept in its file between screens") {
 
     ought(awaited(loop, [&two, &base] { return two.directories().knows(base / "kat"); }));
     ought(two.directories().scanned(base));
+}
+
+// What the panels taught before the tree of the last run arrived is not lost: the tree joins both,
+// and writes them together.
+TRIAL("Tree: what was learnt before the file was read joins it and is written") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path base = laid("twa-drzewo-przed");
+    const stdfs::path old = nooked("twa-drzewo-przed-dawne");
+    const stdfs::path file = nooked("twa-drzewo-przed-plik") / "tree.json";
+
+    DirectoryTree last;
+
+    last.learnt(old, children_of(old, {"zostaje"}));
+
+    same(outcome(loop, last.kept(file, twa::codecs::json())), std::string{});
+
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), base);
+
+    ought(stood(loop, *one.left(), base));
+
+    one.tree_at(file);
+
+    ought(awaited(loop, [&one, &old] { return one.directories().knows(old / "zostaje"); }));
+    ought(one.directories().knows(base / "kat"));
+    ought(awaited(loop, [&file, &base] { return DirectoryTree::recalled(file, twa::codecs::json()).knows(base / "kat"); }));
+    ought(DirectoryTree::recalled(file, twa::codecs::json()).knows(old / "zostaje"));
 }

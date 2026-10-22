@@ -225,6 +225,8 @@ private:
 
     void forgotten(const std::filesystem::path& folder);
 
+    void tree_arrived();
+
     void tree_saved();
 
     void treed(const TreeEvent& what);

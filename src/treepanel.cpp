@@ -104,7 +104,7 @@ void Panels::forgotten(const std::filesystem::path& folder) {
 }
 
 // The file the tree is kept in between runs: the tree of the last run is read on the pool and joins
-// what the panels have taught meanwhile, and a change made before it arrived is written then.
+// what the panels have taught meanwhile (`tree_arrived`).
 void Panels::tree_at(std::filesystem::path file) {
     tree_file_ = std::move(file);
     tree_recalled_ = false;
@@ -113,24 +113,32 @@ void Panels::tree_at(std::filesystem::path file) {
                                 .here()
                                 .then([this](DirectoryTree got) {
                                     tree_->merged(got);
-                                    tree_written_ = tree_->version();
-                                    tree_recalled_ = true;
-
-                                    if (tree_owed_) tree_saved();
+                                    tree_arrived();
                                 })
-                                .recover([this](const std::exception&) {
-                                    tree_recalled_ = true;
+                                .recover([this](const std::exception&) { tree_arrived(); }));
+}
 
-                                    if (tree_owed_) tree_saved();
-                                }));
+// The tree of the last run has arrived, or could not be read. With nothing changed meanwhile the
+// file holds what the tree holds now; a change made before it arrived is written now, together
+// with what came from the file.
+void Panels::tree_arrived() {
+    tree_recalled_ = true;
+
+    if (!tree_owed_) {
+        tree_written_ = tree_->version();
+
+        return;
+    }
+
+    tree_owed_ = false;
+
+    tree_saved();
 }
 
 // A change of the tree is written a second later, together with the changes that come meanwhile.
 // Until the file has been read, nothing is written, so that the tree of the last run is not lost:
-// the write waits for the reading (`tree_owed_`).
+// the write waits for the reading (`tree_owed_`), also when the file is not even known yet.
 void Panels::tree_saved() {
-    if (tree_file_.empty()) return;
-
     if (!tree_recalled_) {
         tree_owed_ = true;
 

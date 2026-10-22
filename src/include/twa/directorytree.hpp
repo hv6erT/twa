@@ -3,7 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
-#include <map>
+#include <set>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -37,6 +38,8 @@ public:
 
     [[nodiscard]] bool hidden(const std::filesystem::path& folder) const;
 
+    [[nodiscard]] std::uint64_t edition(const std::filesystem::path& folder) const;
+
     [[nodiscard]] std::vector<std::filesystem::path> children(const std::filesystem::path& folder) const;
 
     [[nodiscard]] std::vector<std::filesystem::path> roots() const;
@@ -46,17 +49,28 @@ public:
     [[nodiscard]] std::uint64_t version() const { return version_; }
 
 private:
+    using Name = std::filesystem::path::string_type;
+
     struct Folder {
         bool scanned = false;
         bool hidden = false;
+        std::uint64_t edition = 0;
+        std::set<Name> inner;
     };
 
-    void put(const std::filesystem::path& folder, Folder what);
+    void put(const std::filesystem::path& folder, bool scanned, bool hidden);
 
-    std::map<std::filesystem::path, Folder> folders_;
+    void touched(const std::filesystem::path& folder);
+
+    void erased(const std::filesystem::path& folder);
+
+    std::unordered_map<Name, Folder> folders_;
+    std::set<std::filesystem::path> roots_;
     std::uint64_t version_ = 0;
 };
 
 [[nodiscard]] bool rooted(const std::filesystem::path& folder);
+
+[[nodiscard]] std::filesystem::path shaped(const std::filesystem::path& folder);
 
 }
