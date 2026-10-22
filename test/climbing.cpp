@@ -512,9 +512,8 @@ TRIAL("Tree: Enter and the keys of MC announce the folder, Ctrl+S searches by na
     ought(anywhere(top.render({{0, 0}, {60, 12}}), talcite::fs::to_string(base / "beta")));
 }
 
-// A click puts the cursor on the folder, a double click is Enter there, the wheel goes through
-// every row in sight, into the subfolders and up, unlike the arrows.
-TRIAL("Tree: a click chooses the folder, a double click enters it, the wheel goes through every row") {
+// A click puts the cursor on the folder, a double click is Enter there.
+TRIAL("Tree: a click chooses the folder, a double click enters it") {
     talcite::ui::Root top;
 
     const stdfs::path base = nooked("twa-drzewo-mysz");
@@ -548,25 +547,70 @@ TRIAL("Tree: a click chooses the folder, a double click enters it, the wheel goe
     ought(top.dispatch(twice));
     same(entered, std::optional<stdfs::path>{base / "a"});
 
-    // The wheel goes through every row: from a into x below it, back to a, and up to the folder
-    // above.
+}
+
+// The wheel scrolls the figure as it scrolls a panel, three rows a step, and leaves the cursor
+// where it is, so no folder opens under the mouse; a click picks a folder scrolled into sight, and
+// the arrows bring the cursor back into sight.
+TRIAL("Tree: the wheel scrolls the figure and leaves the cursor, a click picks") {
+    talcite::ui::Root top;
+
+    const stdfs::path base = nooked("twa-drzewo-kolko");
+    const auto tree = std::make_shared<DirectoryTree>();
+
+    std::vector<std::string> names;
+
+    for (int at = 10; at < 40; ++at) names.push_back("k" + std::to_string(at));
+
+    tree->learnt(base, children_of(base, names));
+
+    const std::shared_ptr<twa::ui::TreeView> view = viewed(top, tree);
+
+    view->select(base);
+
+    talcite::View drawn = top.render({{0, 0}, {60, 12}});
+
+    ought(anywhere(drawn, "\u2500k10"));
+    ought(!anywhere(drawn, "\u2500k39"));
+
     talcite::ui::WheelEvent down{{4, 3}, -1};
-    talcite::ui::WheelEvent up{{4, 3}, 1};
 
     ought(top.dispatch(down));
-    same(view->selected(), base / "a" / "x");
-
-    ought(top.dispatch(up));
-    same(view->selected(), base / "a");
-
-    ought(top.dispatch(up));
     same(view->selected(), base);
 
-    // Three steps at once go three rows: a, x and y.
-    talcite::ui::WheelEvent further{{4, 3}, -3};
+    drawn = top.render({{0, 0}, {60, 12}});
 
-    ought(top.dispatch(further));
-    same(view->selected(), base / "a" / "y");
+    ought(!anywhere(drawn, "\u2500k10"));
+    ought(anywhere(drawn, "\u2500k11"));
+
+    for (int step = 0; step < 20; ++step) (void)top.dispatch(down);
+
+    drawn = top.render({{0, 0}, {60, 12}});
+
+    ought(anywhere(drawn, "\u2500k39"));
+    same(view->selected(), base);
+
+    // The last row of the figure is k39; a click on it picks it.
+    int last = -1;
+
+    for (int y = 0; y < drawn.size().high; ++y)
+        if (read(drawn, y).find("\u2500k39") != std::string::npos) last = y;
+
+    ought(last > 0);
+
+    talcite::ui::ClickEvent click{{6, last}, talcite::ui::Mouse::left};
+
+    ought(top.dispatch(click));
+    same(view->selected(), base / "k39");
+
+    // Up at k38 brings the cursor and its row into sight wherever the wheel left the figure.
+    talcite::ui::WheelEvent up{{4, 3}, 1};
+
+    for (int step = 0; step < 20; ++step) (void)top.dispatch(up);
+
+    ought(pressed(top, talcite::ui::Code::up));
+    same(view->selected(), base / "k38");
+    ought(anywhere(top.render({{0, 0}, {60, 12}}), "\u2500k38"));
 }
 
 // --- The tree on the screen ----------------------------------------------------------------------
@@ -646,9 +690,9 @@ TRIAL("Tree: Left > Tree follows the right panel, Enter sends it, the keys of th
 }
 
 // Right > Tree while the left panel is active: the tree takes the focus, the left panel stays the
-// active one and the one the tree follows and sends. The wheel over the tree goes into the folders
-// under the cursor at once, without a click.
-TRIAL("Tree: Right > Tree beside the active panel takes the focus, the wheel goes in at once") {
+// active one and the one the tree follows and sends. The wheel is the tree's at once, and a click
+// picks a subfolder.
+TRIAL("Tree: Right > Tree beside the active panel takes the focus, a click picks a subfolder") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -684,6 +728,20 @@ TRIAL("Tree: Right > Tree beside the active panel takes the focus, the wheel goe
     talcite::ui::WheelEvent down{{60, 6}, -1};
 
     ought(one.dispatch(down));
+    same(one.tree()->selected(), base);
+
+    const talcite::View shown = one.render({{0, 0}, {80, 24}});
+
+    int inny = -1;
+
+    for (int y = 0; y < shown.size().high; ++y)
+        if (read(shown, y).find("\u2500inny") != std::string::npos) inny = y;
+
+    ought(inny > 0);
+
+    talcite::ui::ClickEvent click{{60, inny}, talcite::ui::Mouse::left};
+
+    ought(one.dispatch(click));
     same(one.tree()->selected(), base / "inny");
 
     ought(pressed(one, talcite::ui::Code::enter));

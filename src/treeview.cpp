@@ -1,7 +1,6 @@
 #include "twa/treeview.hpp"
 
 #include <algorithm>
-#include <cstdlib>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -30,14 +29,14 @@
 // folder above the cursor, the folders beside it and those below it stand in the figure: Up and
 // Down walk among the folders beside, Left goes up, and Right goes down, rescanning a folder whose
 // subfolders were never read. In the static navigation every known folder stands, and Up and Down
-// walk through them all. The wheel goes through every row in sight in both. Enter, or a double
-// click, announces the folder under the cursor (`FolderEvent`): the screen sends the other panel
-// there, or the window's panel. The search starts with its key (Ctrl+S): what is typed then jumps
-// to the next folder whose name begins with it, and the key again goes on to the next one. The
-// other keys of the tree (`Twig`) are announced with the folder under the cursor (`TreeEvent`) for
-// the screen to carry out: Rescan, Forget, copying, moving, a new folder and deleting; switching
-// the navigation is the tree's own, and is announced too, so that the screen keeps it in the
-// settings.
+// walk through them all. The wheel scrolls the figure without moving the cursor, as in a panel.
+// Enter, or a double click, announces the folder under the cursor (`FolderEvent`): the screen sends
+// the other panel there, or the window's panel. The search starts with its key (Ctrl+S): what is
+// typed then jumps to the next folder whose name begins with it, and the key again goes on to the
+// next one. The other keys of the tree (`Twig`) are announced with the folder under the cursor
+// (`TreeEvent`) for the screen to carry out: Rescan, Forget, copying, moving, a new folder and
+// deleting; switching the navigation is the tree's own, and is announced too, so that the screen
+// keeps it in the settings.
 //
 // The tree reads nothing itself: it draws what it is given. A folder that leaves the tree under the
 // cursor gives the cursor to the nearest folder above it that stays.
@@ -50,6 +49,9 @@ namespace stdfs = std::filesystem;
 using talcite::ui::Area;
 using talcite::ui::Code;
 using talcite::ui::Size;
+
+// The rows a step of the wheel scrolls, as many as in a panel's table.
+constexpr int stepping = 3;
 
 // One line of the figure: the folder, its name as it stands there, how deep it lies in the figure,
 // whether each folder above it below the top still has folders after it (the upright lines, one for
@@ -125,6 +127,7 @@ public:
     void select(const stdfs::path& folder) {
         selected_ = shaped(folder);
         placed_ = false;
+        sighted_ = false;
         descending_.clear();
 
         told();
@@ -141,6 +144,7 @@ public:
     void dynamic(bool given) {
         dynamic_ = given;
         placed_ = false;
+        sighted_ = false;
 
         told();
     }
@@ -249,11 +253,14 @@ protected:
 
         high_ = std::max(given.high, 1);
 
-        if (at) {
+        // The cursor comes into sight once after it moved; afterwards the wheel may scroll it away.
+        if (at && !sighted_) {
             const int row = static_cast<int>(*at);
 
             if (row < top_) top_ = row;
             if (row >= top_ + high_) top_ = row - high_ + 1;
+
+            sighted_ = true;
         }
 
         top_ = std::clamp(top_, 0, std::max(static_cast<int>(all.size()) - high_, 0));
@@ -349,11 +356,18 @@ protected:
         return true;
     }
 
-    // The wheel goes through every row of the figure, one row a step (`rolled`).
+    // The wheel scrolls the figure as it scrolls a panel's table, by `stepping` rows a step, and
+    // leaves the cursor where it is: in the dynamic navigation the figure is built around the
+    // cursor, so a wheel that moved it would open and close folders under the mouse. A click then
+    // picks the folder. The wheel over the figure is the figure's, also at its ends.
     bool handle(talcite::ui::WheelEvent& what) override {
         if (what.axis() != talcite::ui::Axis::vertical) return false;
 
-        return rolled(-what.steps());
+        const int most = std::max(static_cast<int>(rows().size()) - high_, 0);
+
+        top_ = std::clamp(top_ - what.steps() * stepping, 0, most);
+
+        return true;
     }
 
 private:
@@ -595,28 +609,6 @@ private:
         return true;
     }
 
-    // The wheel: unlike the arrows, which in the dynamic navigation keep to the folders beside the
-    // cursor, it goes through every row in sight, into the subfolders under the cursor and up to
-    // the folder above, as one scrolls a list. The dynamic figure is built anew around every folder
-    // it stops on, so it goes one row at a time. The wheel over the figure is the figure's, also
-    // when the cursor cannot go further.
-    bool rolled(int steps) {
-        for (int step = 0; step < std::abs(steps); ++step) {
-            const std::vector<Row>& all = rows();
-            const std::optional<std::size_t> at = cursor();
-
-            if (!at) break;
-
-            const std::size_t to = steps > 0 ? *at + 1 : *at == 0 ? 0 : *at - 1;
-
-            if (to == *at || to >= all.size()) break;
-
-            moved(to);
-        }
-
-        return true;
-    }
-
     // Home and End: the first or the last walkable row.
     bool ended(bool last) {
         const std::vector<Row>& all = rows();
@@ -767,6 +759,7 @@ private:
     int top_ = 0;
     int high_ = 1;
     bool placed_ = false;
+    bool sighted_ = false;
     bool dynamic_ = true;
     bool hidden_ = false;
     bool searching_ = false;
