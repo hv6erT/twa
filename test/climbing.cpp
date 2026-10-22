@@ -549,68 +549,78 @@ TRIAL("Tree: a click chooses the folder, a double click enters it") {
 
 }
 
-// The wheel scrolls the figure as it scrolls a panel, three rows a step, and leaves the cursor
-// where it is, so no folder opens under the mouse; a click picks a folder scrolled into sight, and
-// the arrows bring the cursor back into sight.
-TRIAL("Tree: the wheel scrolls the figure and leaves the cursor, a click picks") {
+// The wheel moves the cursor a row a step through the figure as it stands: into the subfolders
+// under the cursor, past them to the next folder, up to the folder above, without the figure
+// opening the folder it stops on. The next key builds the figure around the cursor again, and the
+// arrows walk from there; so does a click.
+TRIAL("Tree: the wheel moves the cursor through the rows without opening a folder") {
     talcite::ui::Root top;
 
     const stdfs::path base = nooked("twa-drzewo-kolko");
-    const auto tree = std::make_shared<DirectoryTree>();
-
-    std::vector<std::string> names;
-
-    for (int at = 10; at < 40; ++at) names.push_back("k" + std::to_string(at));
-
-    tree->learnt(base, children_of(base, names));
-
+    const std::shared_ptr<DirectoryTree> tree = planted(base);
     const std::shared_ptr<twa::ui::TreeView> view = viewed(top, tree);
 
-    view->select(base);
+    tree->learnt(base / "a" / "x", children_of(base / "a" / "x", {"deep"}));
 
-    talcite::View drawn = top.render({{0, 0}, {60, 12}});
+    view->select(base / "a");
 
-    ought(anywhere(drawn, "\u2500k10"));
-    ought(!anywhere(drawn, "\u2500k39"));
+    const std::vector<stdfs::path> figure{base, base / "a", base / "a" / "x", base / "a" / "y", base / "b"};
+
+    same(view->shown(), figure);
+
+    (void)top.render({{0, 0}, {60, 12}});
 
     talcite::ui::WheelEvent down{{4, 3}, -1};
-
-    ought(top.dispatch(down));
-    same(view->selected(), base);
-
-    drawn = top.render({{0, 0}, {60, 12}});
-
-    ought(!anywhere(drawn, "\u2500k10"));
-    ought(anywhere(drawn, "\u2500k11"));
-
-    for (int step = 0; step < 20; ++step) (void)top.dispatch(down);
-
-    drawn = top.render({{0, 0}, {60, 12}});
-
-    ought(anywhere(drawn, "\u2500k39"));
-    same(view->selected(), base);
-
-    // The last row of the figure is k39; a click on it picks it.
-    int last = -1;
-
-    for (int y = 0; y < drawn.size().high; ++y)
-        if (read(drawn, y).find("\u2500k39") != std::string::npos) last = y;
-
-    ought(last > 0);
-
-    talcite::ui::ClickEvent click{{6, last}, talcite::ui::Mouse::left};
-
-    ought(top.dispatch(click));
-    same(view->selected(), base / "k39");
-
-    // Up at k38 brings the cursor and its row into sight wherever the wheel left the figure.
     talcite::ui::WheelEvent up{{4, 3}, 1};
 
-    for (int step = 0; step < 20; ++step) (void)top.dispatch(up);
+    ought(top.dispatch(down));
+    same(view->selected(), base / "a" / "x");
+    same(view->shown(), figure);
 
-    ought(pressed(top, talcite::ui::Code::up));
-    same(view->selected(), base / "k38");
-    ought(anywhere(top.render({{0, 0}, {60, 12}}), "\u2500k38"));
+    ought(top.dispatch(down));
+    ought(top.dispatch(down));
+    same(view->selected(), base / "b");
+    same(view->shown(), figure);
+
+    // At the end the wheel stays the tree's and the cursor stays.
+    ought(top.dispatch(down));
+    same(view->selected(), base / "b");
+
+    for (int step = 0; step < 4; ++step) ought(top.dispatch(up));
+
+    same(view->selected(), base);
+    same(view->shown(), figure);
+    ought(anywhere(top.render({{0, 0}, {60, 12}}), talcite::fs::to_string(base)));
+
+    // Two steps at once go two rows.
+    talcite::ui::WheelEvent further{{4, 3}, -2};
+
+    ought(top.dispatch(further));
+    same(view->selected(), base / "a" / "x");
+
+    // A key builds the figure around the cursor: x opens, and Down walks to y beside it.
+    ought(pressed(top, talcite::ui::Code::down));
+    same(view->selected(), base / "a" / "y");
+    same(view->shown(), (std::vector<stdfs::path>{base / "a", base / "a" / "x", base / "a" / "y"}));
+
+    // A click after the wheel builds the figure around the folder clicked.
+    ought(top.dispatch(up));
+    same(view->selected(), base / "a" / "x");
+
+    const talcite::View drawn = top.render({{0, 0}, {60, 12}});
+
+    int row = -1;
+
+    for (int y = 0; y < drawn.size().high; ++y)
+        if (read(drawn, y).find("\u2500y") != std::string::npos) row = y;
+
+    ought(row > 0);
+
+    talcite::ui::ClickEvent click{{6, row}, talcite::ui::Mouse::left};
+
+    ought(top.dispatch(click));
+    same(view->selected(), base / "a" / "y");
+    same(view->shown(), (std::vector<stdfs::path>{base / "a", base / "a" / "x", base / "a" / "y"}));
 }
 
 // --- The tree on the screen ----------------------------------------------------------------------
@@ -690,9 +700,9 @@ TRIAL("Tree: Left > Tree follows the right panel, Enter sends it, the keys of th
 }
 
 // Right > Tree while the left panel is active: the tree takes the focus, the left panel stays the
-// active one and the one the tree follows and sends. The wheel is the tree's at once, and a click
-// picks a subfolder.
-TRIAL("Tree: Right > Tree beside the active panel takes the focus, a click picks a subfolder") {
+// active one and the one the tree follows and sends. The wheel goes at once into the subfolders of
+// the panel's folder, without a click, and Enter sends the panel there.
+TRIAL("Tree: Right > Tree beside the active panel takes the focus, the wheel goes into the subfolders") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -725,24 +735,13 @@ TRIAL("Tree: Right > Tree beside the active panel takes the focus, a click picks
 
     (void)one.render({{0, 0}, {80, 24}});
 
+    const std::vector<stdfs::path> figure = one.tree()->shown();
+
     talcite::ui::WheelEvent down{{60, 6}, -1};
 
     ought(one.dispatch(down));
-    same(one.tree()->selected(), base);
-
-    const talcite::View shown = one.render({{0, 0}, {80, 24}});
-
-    int inny = -1;
-
-    for (int y = 0; y < shown.size().high; ++y)
-        if (read(shown, y).find("\u2500inny") != std::string::npos) inny = y;
-
-    ought(inny > 0);
-
-    talcite::ui::ClickEvent click{{60, inny}, talcite::ui::Mouse::left};
-
-    ought(one.dispatch(click));
     same(one.tree()->selected(), base / "inny");
+    same(one.tree()->shown(), figure);
 
     ought(pressed(one, talcite::ui::Code::enter));
     ought(stood(loop, *one.left(), base / "inny"));

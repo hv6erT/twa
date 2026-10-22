@@ -29,7 +29,7 @@
 // folder above the cursor, the folders beside it and those below it stand in the figure: Up and
 // Down walk among the folders beside, Left goes up, and Right goes down, rescanning a folder whose
 // subfolders were never read. In the static navigation every known folder stands, and Up and Down
-// walk through them all. The wheel scrolls the figure without moving the cursor, as in a panel.
+// walk through them all. The wheel moves the cursor through every row of the figure as it stands.
 // Enter, or a double click, announces the folder under the cursor (`FolderEvent`): the screen sends
 // the other panel there, or the window's panel. The search starts with its key (Ctrl+S): what is
 // typed then jumps to the next folder whose name begins with it, and the key again goes on to the
@@ -49,9 +49,6 @@ namespace stdfs = std::filesystem;
 using talcite::ui::Area;
 using talcite::ui::Code;
 using talcite::ui::Size;
-
-// The rows a step of the wheel scrolls, as many as in a panel's table.
-constexpr int stepping = 3;
 
 // One line of the figure: the folder, its name as it stands there, how deep it lies in the figure,
 // whether each folder above it below the top still has folders after it (the upright lines, one for
@@ -96,10 +93,15 @@ struct Built {
 //
 // A tree may hold tens of thousands of folders, so nothing is worked out again that did not change.
 // The order of the subfolders of a folder is kept until the folder's edition changes (`ordered`).
-// The static figure is built around the deepest hidden folder at or above the cursor, all it takes
-// from the cursor, so walking does not build it again; the dynamic one is built around the
-// cursor's folder, from the two orders it needs. The cursor's row is looked up once a figure or the
-// cursor changed (`cursor`), and a walk that knows the row it goes to says it (`moved`).
+// The static figure is built around the deepest hidden folder at or above the folder the figure
+// stands around, all it takes from it, so walking does not build it again; the dynamic one is built
+// around that folder, from the two orders it needs. The cursor's row is looked up once a figure or
+// the cursor changed (`cursor`), and a walk that knows the row it goes to says it (`moved`).
+//
+// The figure stands around the cursor's folder (`around_`), except while the wheel moves the
+// cursor: then it stays as it was, the cursor going through its rows, into the subfolders and up
+// to the folder above, without a folder opening under the mouse (`glided`). The next key or click
+// builds the figure around the cursor again (`centered`).
 class Grove final : public talcite::ui::Node {
 public:
     // A figure of the tree; the status line under it says where the cursor stands, or what is
@@ -123,11 +125,11 @@ public:
         select(folder);
     }
 
-    // Puts the cursor on the folder.
+    // Puts the cursor on the folder, and the figure around it.
     void select(const stdfs::path& folder) {
         selected_ = shaped(folder);
+        around_ = selected_;
         placed_ = false;
-        sighted_ = false;
         descending_.clear();
 
         told();
@@ -144,7 +146,6 @@ public:
     void dynamic(bool given) {
         dynamic_ = given;
         placed_ = false;
-        sighted_ = false;
 
         told();
     }
@@ -164,6 +165,8 @@ public:
     // An action of the tree, from its key or from the key bar: the search and the navigation are
     // the tree's own, the rest goes to the screen with the folder under the cursor.
     void acted(Twig act) {
+        centered();
+
         const stdfs::path here = selected();
 
         if (act == Twig::search) {
@@ -253,14 +256,11 @@ protected:
 
         high_ = std::max(given.high, 1);
 
-        // The cursor comes into sight once after it moved; afterwards the wheel may scroll it away.
-        if (at && !sighted_) {
+        if (at) {
             const int row = static_cast<int>(*at);
 
             if (row < top_) top_ = row;
             if (row >= top_ + high_) top_ = row - high_ + 1;
-
-            sighted_ = true;
         }
 
         top_ = std::clamp(top_, 0, std::max(static_cast<int>(all.size()) - high_, 0));
@@ -303,6 +303,8 @@ protected:
     // search and goes on.
     bool handle(talcite::ui::KeyEvent& what) override {
         const talcite::ui::Key key = what.key();
+
+        centered();
 
         if (searching_ && searched(what)) return true;
 
@@ -356,23 +358,46 @@ protected:
         return true;
     }
 
-    // The wheel scrolls the figure as it scrolls a panel's table, by `stepping` rows a step, and
-    // leaves the cursor where it is: in the dynamic navigation the figure is built around the
-    // cursor, so a wheel that moved it would open and close folders under the mouse. A click then
-    // picks the folder. The wheel over the figure is the figure's, also at its ends.
+    // The wheel moves the cursor a row a step through the figure as it stands (`glided`). The wheel
+    // over the figure is the figure's, also at its ends.
     bool handle(talcite::ui::WheelEvent& what) override {
         if (what.axis() != talcite::ui::Axis::vertical) return false;
 
-        const int most = std::max(static_cast<int>(rows().size()) - high_, 0);
+        const std::vector<Row>& all = rows();
+        const std::optional<std::size_t> at = cursor();
 
-        top_ = std::clamp(top_ - what.steps() * stepping, 0, most);
+        if (!at || all.empty()) return true;
+
+        const auto to = std::clamp<std::ptrdiff_t>(static_cast<std::ptrdiff_t>(*at) - what.steps(), 0,
+                                                   static_cast<std::ptrdiff_t>(all.size()) - 1);
+
+        if (static_cast<std::size_t>(to) != *at) glided(static_cast<std::size_t>(to));
 
         return true;
     }
 
 private:
+    // The figure around the cursor again, after the wheel moved the cursor through it.
+    void centered() {
+        if (around_.native() == selected_.native()) return;
+
+        around_ = selected_;
+        placed_ = false;
+    }
+
+    // The cursor goes to a row of the figure, which stays as it stands: the wheel's step.
+    void glided(std::size_t row) {
+        selected_ = rows()[row].where;
+        at_ = row;
+        placed_ = true;
+        descending_.clear();
+
+        told();
+    }
+
     // The cursor on a folder the tree knows: the folder itself, or the nearest one above it; on the
-    // first root when none is known.
+    // first root when none is known. A figure standing around a folder that left the tree stands
+    // around the cursor again.
     void settle() {
         stdfs::path at = selected_;
 
@@ -389,6 +414,8 @@ private:
         }
 
         if (at != selected_) select(at);
+
+        if (!tree_->knows(around_)) centered();
     }
 
     // The subfolders of a folder in the order of their names, with their keys worked out once per
@@ -420,15 +447,16 @@ private:
     }
 
     // Whether a subfolder stands in the figure: hidden ones only when hidden folders are shown, but
-    // the cursor's folder and those above it always.
-    [[nodiscard]] bool visible(const Named& one) const { return !one.hidden || hidden_ || shelf::tree::within(selected_, one.where); }
+    // the folder the figure stands around and those above it always.
+    [[nodiscard]] bool visible(const Named& one) const { return !one.hidden || hidden_ || shelf::tree::within(around_, one.where); }
 
-    // The deepest hidden folder at the cursor or above it, when hidden folders are not shown: the
-    // static figure shows the hidden folders on the way to the cursor, and only these.
+    // The deepest hidden folder at or above the folder the figure stands around, when hidden
+    // folders are not shown: the static figure shows the hidden folders on the way to that folder,
+    // and only these.
     [[nodiscard]] stdfs::path exposed() const {
         if (hidden_) return {};
 
-        for (stdfs::path at = selected_; !at.empty(); at = at.parent_path()) {
+        for (stdfs::path at = around_; !at.empty(); at = at.parent_path()) {
             if (tree_->hidden(at)) return at;
 
             if (rooted(at)) break;
@@ -487,7 +515,7 @@ private:
     // cursor's folder its own; only the folders beside are walked. A root has no folder above it:
     // the roots stand beside it then.
     const std::vector<Row>& dynamically() {
-        const Built now{tree_->version(), selected_, hidden_};
+        const Built now{tree_->version(), around_, hidden_};
 
         if (now == dynamic_built_) return dynamic_rows_;
 
@@ -495,10 +523,10 @@ private:
         dynamic_rows_.clear();
         placed_ = false;
 
-        if (selected_.empty()) return dynamic_rows_;
+        if (around_.empty()) return dynamic_rows_;
 
-        const bool top = rooted(selected_);
-        const stdfs::path above = selected_.parent_path();
+        const bool top = rooted(around_);
+        const stdfs::path above = around_.parent_path();
         const int depth = top ? 0 : 1;
 
         if (!top) dynamic_rows_.push_back(Row{above, talcite::fs::to_string(above), 0, {}, true, false});
@@ -518,11 +546,11 @@ private:
 
             dynamic_rows_.push_back(Row{beside[at]->where, beside[at]->name, depth, {}, last, true});
 
-            if (beside[at]->where.native() != selected_.native()) continue;
+            if (beside[at]->where.native() != around_.native()) continue;
 
             std::vector<const Named*> inner;
 
-            for (const Named& one : ordered(selected_, sorted_))
+            for (const Named& one : ordered(around_, sorted_))
                 if (visible(one)) inner.push_back(&one);
 
             const std::vector<bool> rails = depth > 0 ? std::vector<bool>{!last} : std::vector<bool>{};
@@ -752,6 +780,7 @@ private:
     Built static_built_;
     Built dynamic_built_;
     stdfs::path selected_;
+    stdfs::path around_;
     stdfs::path followed_;
     stdfs::path descending_;
     std::string sought_;
@@ -759,7 +788,6 @@ private:
     int top_ = 0;
     int high_ = 1;
     bool placed_ = false;
-    bool sighted_ = false;
     bool dynamic_ = true;
     bool hidden_ = false;
     bool searching_ = false;
