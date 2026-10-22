@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "talcite/fs.hpp"
+#include "talcite/json.hpp"
 #include "talcite/seam.hpp"
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
@@ -27,6 +28,7 @@
 #include "twa/shelf.hpp"
 
 #include "approvals.hpp"
+#include "drafts.hpp"
 #include "image.hpp"
 #include "pictures.hpp"
 #include "review.hpp"
@@ -362,6 +364,45 @@ Plan carried_out(const Plan& plan, const Search& search) {
 
 }
 
+// The episode cache of Breaking Bad changed as a later answer of the source would change it: the
+// series ending in `to`, and its first episode under the original title `first`.
+void recached(const stdfs::path& root, int to, const std::string& first) {
+    const stdfs::path file = root / ".twa" / "episodes.json";
+    const std::string text = inside(file);
+
+    talcite::Bytes bytes;
+
+    for (const char one : text) bytes.push_back(static_cast<std::byte>(one));
+
+    talcite::json::Value all = twa::codecs::json().decoded(bytes);
+    talcite::json::Value* shows = talcite::json::member(all, "shows");
+    talcite::json::Value* show = shows != nullptr ? talcite::json::member(*shows, "tmdb:1396") : nullptr;
+
+    ought(show != nullptr && show->object() != nullptr);
+
+    if (show == nullptr || show->object() == nullptr) return;
+
+    if (talcite::json::Value* ending = talcite::json::member(*show, "to")) *ending = talcite::json::Value{to};
+    else show->object()->push_back(talcite::json::Member{"to", talcite::json::Value{to}});
+
+    talcite::json::Value* seasons = talcite::json::member(*show, "seasons");
+    talcite::json::Value* season = seasons != nullptr ? talcite::json::member(*seasons, "1") : nullptr;
+    talcite::json::Value* episodes = season != nullptr ? talcite::json::member(*season, "episodes") : nullptr;
+
+    ought(episodes != nullptr && episodes->array() != nullptr && !episodes->array()->empty());
+
+    if (episodes == nullptr || episodes->array() == nullptr || episodes->array()->empty()) return;
+
+    talcite::json::Value& one = episodes->array()->front();
+
+    if (talcite::json::Value* original = talcite::json::member(one, "original")) *original = talcite::json::Value{first};
+    else one.object()->push_back(talcite::json::Member{"original", talcite::json::Value{first}});
+
+    const talcite::Bytes written = twa::codecs::json().encoded(all);
+
+    std::ofstream{file, std::ios::binary | std::ios::trunc}.write(reinterpret_cast<const char*>(written.data()), static_cast<std::streamsize>(written.size()));
+}
+
 // --- Season posters ------------------------------------------------------------------------------
 
 // Where a season's poster lies in each layout: in the season's folder, or in the series folder
@@ -440,6 +481,69 @@ TRIAL("Series in order: a missing episode NFO and a season's poster are offered 
 
     same(story_of(root / pathed(std::string{show} + "/Season 01/Breaking Bad S01E02.nfo"), 2), std::string{"Zarys 1x2."});
     ought(there(root, std::string{show} + "/Season 01/poster.png"));
+}
+
+// A series in order whose cached episodes changed since it was tidied up under them: tidying up and
+// the lens see the same thing, the first episode under the title the cache knows now ("I.F.T", dots
+// and all), and the series stays where it is, under the years the person approved, though the cache
+// says another end. Carried out, the episode stands under its new name, and both see the series in
+// order.
+TRIAL("Series in order: tidying up and the lens name the episodes alike, the approval keeps the years") {
+    const stdfs::path root = nooked("twa-sezony-zgodnie");
+    const auto source = std::make_shared<Aired>();
+    const Library on = films(root);
+
+    aired(on, source);
+
+    // The source's episodes go into the cache, as a plan that asks the sources keeps them.
+    (void)twa::shelf::aired(with_approvals(planned(on, coded()).get(), twa::codecs::json(), false).get(), searched({source}), twa::codecs::json())
+        .get();
+
+    ought(stdfs::exists(root / ".twa" / "episodes.json"));
+
+    // Tidied up once more, the episodes take the cached titles, and the series is in order.
+    const auto tidied = [&on, &root] {
+        const Plan tidying = with_approvals(planned(on, coded()).get(), twa::codecs::json(), true).get();
+
+        Plan going = tidying;
+
+        going.placements = {at(tidying, show)};
+        going.clashes.clear();
+
+        ought(carried(History{root, twa::codecs::json()}, going, {}, coded()).get().has_value());
+    };
+
+    tidied();
+
+    ought(there(root, std::string{show} + "/Season 01/Breaking Bad S01E01 - Odcinek 1x1.mkv"));
+    same(at(reckoned(on, coded(), searched({source}), twa::codecs::json()).get(), show).standing, Standing::tidy);
+
+    recached(root, 2014, "I.F.T");
+
+    const Plan tidying = with_approvals(planned(on, coded()).get(), twa::codecs::json(), true).get();
+    const Plan lens = reckoned(on, coded(), searched({source}), twa::codecs::json()).get();
+    const Placement& one = at(tidying, show);
+    const Placement& seen = at(lens, show);
+
+    same(one.to, pathed(std::string{show}));
+    same(seen.to, pathed(std::string{show}));
+    same(one.standing, Standing::certain);
+    ought(one.steps == seen.steps);
+
+    bool renamed = false;
+
+    for (const Step& step : one.steps)
+        if (const auto* moved = std::get_if<Moved>(&step))
+            renamed = renamed || moved->to.filename() == pathed("Breaking Bad S01E01 - I.F.T.mkv");
+
+    ought(renamed);
+
+    tidied();
+
+    ought(there(root, std::string{show} + "/Season 01/Breaking Bad S01E01 - I.F.T.mkv"));
+
+    same(at(with_approvals(planned(on, coded()).get(), twa::codecs::json(), true).get(), show).standing, Standing::tidy);
+    same(at(reckoned(on, coded(), searched({source}), twa::codecs::json()).get(), show).standing, Standing::tidy);
 }
 
 // --- Changes in the sources ----------------------------------------------------------------------

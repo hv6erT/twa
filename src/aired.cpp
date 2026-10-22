@@ -416,6 +416,12 @@ talcite::Promise<void> worked(const Held& run, std::size_t at) {
     });
 }
 
+// Whether the item follows its approval as the ledger keeps it, not a choice made now: the person
+// approved the series with its years, so they stand, and the source's years, which may differ from
+// one answer to another, do not rename a series in order. The episode titles still come from the
+// cache, since the approval holds none.
+bool approving(const Placement& one) { return one.approval && one.approval->way == Approval::Way::follows && !one.confirmed; }
+
 // Episode titles from the cache: the original one, or without it the one in the language; an empty
 // title keeps the title from disk. A file with several episodes takes the title of the first.
 void titled(Placement& one, const Show& show) {
@@ -442,8 +448,9 @@ void titled(Placement& one, const Show& show) {
 // episodes numbered across the series need them (`sized_works`), and the episodes take their places
 // (`placed_by_sizes`); then the series and the seasons the episodes stand in. Progress and stopping
 // go through `Tally`. Trouble with a source does not stop the run: it goes into `hitches`, and the
-// series keeps what is known. At the end the titles and years go into the items, the plan is
-// computed again, and the cache, if anything was added, goes to disk.
+// series keeps what is known. At the end the titles and years go into the items (the years of a
+// kept approval stay, `approving`), the plan is computed again, and the cache, if anything was
+// added, goes to disk.
 talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::shared_ptr<Tally> tally) {
     auto run = std::make_shared<Run>();
 
@@ -486,7 +493,7 @@ talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::
                     renumbered(one, chosen.seasons);
 
                     if (known != run->memory.end()) {
-                        if (known->second.years.from) chosen.card.identity.years = known->second.years;
+                        if (known->second.years.from && !approving(one)) chosen.card.identity.years = known->second.years;
 
                         titled(one, known->second);
                     }

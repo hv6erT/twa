@@ -33,6 +33,8 @@ struct Tag {
 
 [[nodiscard]] std::string untailed(std::string_view given);
 
+[[nodiscard]] std::string spaced_title(std::string_view given);
+
 [[nodiscard]] std::string unbracketed(std::string_view given);
 
 }

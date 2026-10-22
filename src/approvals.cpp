@@ -729,10 +729,11 @@ talcite::Promise<void> ledger_kept(const stdfs::path& root, const Ledger& ledger
 // whose print is that film's) gets the print of its principal file, and an item the ledger knows by
 // that print takes its approval. An approval to follow something has the item follow it as a
 // candidate, with its place and steps anew (`redrawn`), and without an NFO step, since the NFO was
-// written when the person approved; one to stay keeps the item where it lies, with nothing to do; one
-// taken back leaves the item as the plan drew it, not approved. The plan then settles the items that
-// changed. A person's later decision in the plan window is `confirmed`, a kept approval is not, and
-// that is how the two are told apart.
+// written when the person approved; one to stay keeps the item where it lies, with nothing to do;
+// one taken back leaves the item as the plan drew it, not approved. The plan then settles the items
+// that changed, and a series that follows a candidate takes the episodes the cache knows (`aired`).
+// A person's later decision in the plan window is `confirmed`, a kept approval is not, and that is
+// how the two are told apart.
 //
 // Tidying (`keeping`) reads the prints of files not known yet, takes over the choices of the match
 // memory when the ledger has no cache, and keeps the caches of both; a look that must not write (the
@@ -821,7 +822,14 @@ talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keepin
         if (made.settled) co_await ledger_kept(root, *made.settled, codec).recover([](const std::exception&) {});
     }
 
-    co_return std::move(made.plan);
+    // A series that follows a candidate takes its episodes from the cache, now that it follows one:
+    // so every look at the library names the episodes alike, tidying up as the lens, whether or not
+    // the plan asks the sources later.
+    Search cached;
+
+    cached.offline = true;
+
+    co_return co_await aired(std::move(made.plan), std::move(cached), codec);
 }
 
 }

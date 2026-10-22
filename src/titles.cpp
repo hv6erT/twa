@@ -1032,4 +1032,11 @@ std::string untailed(std::string_view given) {
     return tidied(spoken(tokens, 0, tail_of(tokens, 0, limit_of(tokens, 0))));
 }
 
+// The episode title of a name in the spaced form, "Show S01E03 - Title", from what follows its
+// " - ": the words as they stand, dots included ("I.F.T", "...And the Bag's in the River"), since
+// the separators of such a name are spaces; only the brackets with marks and tags go, and the loose
+// signs at its ends, as in a tidy name (`untailed`). This is how a name twa wrote reads back as it
+// was written.
+std::string spaced_title(std::string_view given) { return tidied(unbracketed(trimmed(given))); }
+
 }

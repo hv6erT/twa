@@ -622,6 +622,39 @@ TRIAL("Shelf: an episode in several files has its parts by letters") {
     same(first ? first->title : std::string{}, std::string{"Samotny Dom"});
 }
 
+// An episode's name as twa writes it reads back as written: in the spaced form the title after the
+// " - " keeps its dots, also at its start, and a " - part2" at its end is the file's part of an
+// episode in several files, with no title or with one. A release name still has dots for spaces,
+// and a tidy name loses only its brackets with tags.
+TRIAL("Shelf: an episode name twa writes reads back as written") {
+    const Library on{stdfs::path{"/"}, Layout::jellyfin, Realm::film};
+
+    for (const std::string title : {"...And the Bag's in the River", "I.F.T", "Pilot", "Mr. Robot", "Peril at End House", "Część - druga"}) {
+        for (const std::optional<int> piece : {std::optional<int>{}, std::optional<int>{1}, std::optional<int>{2}}) {
+            const std::string ending = (piece ? " - part" + std::to_string(*piece) : std::string{}) + ".mkv";
+            const std::string name = named(episode(title), on, ending);
+            const std::optional<Episodic> read = episodic(name.substr(0, name.size() - 4));
+
+            ought(read.has_value());
+
+            if (!read) continue;
+
+            same(read->title, title);
+            same(read->part, piece);
+            same(read->number, 5);
+            same(read->before, std::string{"Show "});
+        }
+    }
+
+    const std::optional<Episodic> untitled = episodic("Show S02E05 - part2");
+
+    ought(untitled.has_value() && untitled->title.empty() && untitled->part == std::optional<int>{2});
+
+    same(episodic("Show.S01E03.I.F.T.720p.HDTV")->title, std::string{"I F T"});
+    same(episodic("S01E03 - I nie ma ptaszka [720p]")->title, std::string{"I nie ma ptaszka"});
+    same(episodic("Show S01E03 - The Department, part2")->part, std::optional<int>{});
+}
+
 // A folder inside a series whose videos are all episodes of one season by their codes is that
 // season, whatever it is called, when the episodes name no series or the series above; a folder of
 // bonus material, one whose episodes name another series or several, and one of mixed seasons or
