@@ -21,6 +21,7 @@
 #include "den.hpp"
 #include "inventory.hpp"
 #include "journal.hpp"
+#include "pathtree.hpp"
 #include "probes.hpp"
 
 // The history of a library: its entries, how they are opened, written and closed, how an entry
@@ -1106,6 +1107,27 @@ talcite::Promise<std::optional<Entry>> History::Writing::closed(Ended how) {
     co_await shed(lock_file(root, number));
 
     co_return made;
+}
+
+// Where a folder of the library stands after the steps of an entry, on the pool: under the new name
+// of a folder the entry moved it with (its `Moved` steps, in their order), and when it is gone, the
+// nearest folder above it that still stands, at worst the root. The panels standing in the library
+// read themselves again there once a plan or a return has changed it.
+talcite::Promise<stdfs::path> standing_after(stdfs::path where, stdfs::path root, std::vector<Step> steps) {
+    return talcite::run(talcite::io(), [where = std::move(where), root = std::move(root), steps = std::move(steps)]() mutable {
+        for (const Step& step : steps)
+            if (const auto* moved = std::get_if<Moved>(&step); moved != nullptr && tree::within(where, root / moved->from)) {
+                const stdfs::path inner = where.lexically_relative(root / moved->from);
+
+                where = inner == "." ? root / moved->to : root / moved->to / inner;
+            }
+
+        std::error_code why;
+
+        while (where != root && !stdfs::is_directory(where, why)) where = where.parent_path();
+
+        return where;
+    });
 }
 
 }

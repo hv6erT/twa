@@ -2411,8 +2411,10 @@ Placement redrawn(const Library& on, Placement given) {
 
     // Following a candidate writes its description into the NFO, but not when the item only keeps
     // an approval from the ledger: its NFO was written when the person approved it. A decision taken
-    // anew is `confirmed`, and writes.
-    const bool kept = given.approval && given.approval->way == Approval::Way::follows && !given.confirmed;
+    // anew is `confirmed`, and writes. A dropped item (its source outside the library) brings files
+    // the library does not have yet, so it writes even under a kept approval: the episodes a drop
+    // adds to an approved series have no NFO, nor has a season they open.
+    const bool kept = given.approval && given.approval->way == Approval::Way::follows && !given.confirmed && !given.from.is_absolute();
     const bool noting = candidate && on.described && !kept;
 
     given.as_is = false;

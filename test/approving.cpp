@@ -615,7 +615,8 @@ TRIAL("Approval: the lens knows only the kept prints and writes nothing") {
 }
 
 // A drop: what comes from outside is printed directly, the cache of prints does not reach there, and
-// a file the library approved before goes to its approved place, approved, without an NFO step.
+// a file the library approved before goes to its approved place, approved. Its NFO is written
+// there all the same: the approval says what the file is, but at its new place nothing stands yet.
 TRIAL("Approval: a dropped file approved before goes to its approved place") {
     const stdfs::path root = nooked("twa-zrzut-zatwierdzony");
     const stdfs::path outside = nooked("twa-zrzut-zatwierdzony-z");
@@ -635,7 +636,7 @@ TRIAL("Approval: a dropped file approved before goes to its approved place") {
     same(one.print, printed(heat));
     same(one.approval, std::optional{following("Gorączka", 1995, "949")});
     ought(!one.as_is);
-    ought(!noting(one));
+    ought(noting(one));
     same(one.standing, Standing::certain);
     ought(std::any_of(one.steps.begin(), one.steps.end(), [](const Step& step) {
         const auto* brought = std::get_if<Brought>(&step);

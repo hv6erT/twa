@@ -536,7 +536,9 @@ TRIAL("Framing: a series named by the id in its tvshow.nfo is asked by that id")
 
 // On screen: F5 into a season folder of an approved series. The episode the source knows comes
 // ticked; the one it does not waits, and the pane says the series lacks it. Enter offers Keep the
-// guess with the place in the series, and taking it puts the file there.
+// guess with the place in the series, and taking it puts the file there. The panel the person
+// dropped into stays in that folder afterwards; one in the season the drop opened goes up to the
+// series when the drop is undone.
 TRIAL("Framing: on screen a file the series lacks says so, and Keep the guess puts it into the series") {
     twa::Settings settings;
 
@@ -618,6 +620,34 @@ TRIAL("Framing: on screen a file the series lacks says so, and Keep the guess pu
     same(inside(ground.root / "1670 (2023)" / "Season 04" / "1670 S04E01.mkv"), std::string{"e41"});
 
     one.modals()->close();
+
+    // The panel the person dropped into stays where it stood, read again with what came.
+    ought(awaited(loop, [&one] {
+        const auto& seen = one.right()->entries();
+
+        return std::any_of(seen.begin(), seen.end(), [](const talcite::fs::Entry& each) { return each.where.filename() == "1670 S02E05.mkv"; });
+    }));
+    settled(loop);
+    same(one.right()->where(), season);
+
+    // In the season the drop opened, undoing the drop takes the season away, and the panel goes to
+    // the nearest folder that still stands.
+    const stdfs::path fourth = ground.root / "1670 (2023)" / "Season 04";
+
+    one.visit(one.right(), fourth);
+
+    ought(awaited(loop, [&one, &fourth] { return one.right()->where() == fourth && !one.right()->entries().empty(); }));
+    ought(pressed(one, talcite::ui::Code::tab));
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {110, 30}}), "Undo 2"); }));
+    ought(pressed(one, U'U'));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {110, 30}}), "Undid 2 of 2 items."); }));
+    ought(!stdfs::exists(fourth));
+
+    one.modals()->close();
+
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root / "1670 (2023)"; }));
     settled(loop);
 }
 

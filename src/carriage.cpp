@@ -78,12 +78,6 @@ bool touches(const std::vector<std::filesystem::path>& these, const std::filesys
 
 }
 
-// Panels standing in the library are read again: those at the root stay there, those deeper go back
-// to the root, because their directory may just have been renamed.
-void refreshed(Panels& panels, const std::filesystem::path& root) {
-    for (const std::shared_ptr<Panel>& one : {panels.left(), panels.right()})
-        if (within(one->where(), root)) panels.visit(one, same(one->where(), root) ? one->where() : root);
-}
 
 // Whether a reversal plan has anything to show: something to do, something to decide (a file that
 // changed since the entry), or a clash that must be reported.
@@ -349,7 +343,7 @@ void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
         panels_.unbidden(told);
     }
 
-    refreshed(panels_, root);
+    panels_.reread(root, entry ? entry->steps : std::vector<shelf::Step>{});
 
     if (entry) {
         CarriedEvent what{root, *entry};
@@ -467,6 +461,24 @@ Panels::Return::Return(Panels& panels, shelf::History history, std::vector<shelf
 // The library the return goes back in.
 std::filesystem::path Panels::Return::library() const { return walk_->history.root(); }
 
+// Panels standing in the library are read again where they stand, once a plan or a return changed
+// it: where the folder stands now (`shelf::standing_after`, on the pool), since the entry may have
+// moved or emptied it. A panel the person took elsewhere meanwhile stays where it went.
+void Panels::reread(const std::filesystem::path& root, std::vector<shelf::Step> steps) {
+    for (const std::shared_ptr<Panel>& one : {left_, right_}) {
+        const std::filesystem::path where = one->where();
+
+        if (!within(where, root)) continue;
+
+        tend(shelf::standing_after(where, root, steps)
+                 .here()
+                 .then([this, one, where, alive = std::weak_ptr<int>{life_}](std::filesystem::path at) {
+                     if (!alive.expired() && one->where() == where) visit(one, at);
+                 }),
+             {});
+    }
+}
+
 // The job's turn has come: the meter counts the entries under the word of the return, each by the
 // count of its steps (`Meter::sums`), which its undoing mirrors, and the walk begins.
 void Panels::Return::begin(std::shared_ptr<Meter> meter) {
@@ -563,7 +575,7 @@ void Panels::Return::ended() {
 
     panels_.unbidden(note(title, text, nullptr));
 
-    refreshed(panels_, root);
+    panels_.reread(root, {});
 
     panels_.queue_->ended();
 }

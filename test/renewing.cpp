@@ -628,6 +628,41 @@ TRIAL("Series changes: what twa wrote of an episode and of a season is updated, 
     ought(there(root, std::string{show} + "/Season 01/poster.png"));
 }
 
+// A new season dropped into an approved series (a file named by its code alone, into the series'
+// folder): the series' approval stands for what it is, but what comes is new to the library, so the
+// episode gets its NFO, the new season its season.nfo and its poster, as for any series that comes.
+TRIAL("Series drop: a new season in an approved series gets its NFO files and its poster") {
+    const stdfs::path root = nooked("twa-sezony-wrzut");
+    const stdfs::path down = nooked("twa-sezony-wrzut-dl");
+    const auto source = std::make_shared<Aired>();
+    const Library on = films(root);
+    const twa::codecs::Json json = twa::codecs::json();
+
+    aired(on, source);
+
+    const stdfs::path video = put(down, "S02E01.mkv", "n1");
+
+    const Plan plan = unframed(with_approvals(dropped(on, {video}, root / pathed(std::string{show}), false, coded()).get(), json, true).get(),
+                               searched({source}), json)
+                          .get();
+
+    same(plan.placements.size(), std::size_t{1});
+    ought(approved(plan.placements.front()));
+
+    // The series has its poster already; only the new season's comes.
+    const std::size_t asked = source->posters().size();
+
+    ought(carried(History{root, json}, carried_out(plan, searched({source})), {}, coded()).get().has_value());
+
+    same(source->posters().size(), asked + 1);
+    same(source->posters().back(), std::string{"https://image.tmdb.org/t/p/original/sezon.jpg"});
+
+    same(inside(root / pathed(std::string{show} + "/Season 02/Breaking Bad S02E01.mkv")), std::string{"n1"});
+    same(story_of(root / pathed(std::string{show} + "/Season 02/Breaking Bad S02E01.nfo"), 1), std::string{"Zarys 2x1."});
+    ought(there(root, std::string{show} + "/Season 02/season.nfo"));
+    ought(there(root, std::string{show} + "/Season 02/poster.png"));
+}
+
 // By itself tidying up counts a series as one request and one more for each of its seasons: with a
 // limit of three requests the series of two seasons, the longest unasked, takes them all, and the
 // film waits; with four both are asked.

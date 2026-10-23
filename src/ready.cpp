@@ -410,10 +410,12 @@ talcite::Promise<void> picturing(const Held& ready, std::size_t at) {
     const stdfs::path root = ready->plan.library.root;
 
     // A series starts at the series folder when that stands in the library, so its poster is here,
-    // in the item's listing.
+    // in the item's listing. A dropped item starts outside the library, and what already stands
+    // there stands at its place: a series a drop adds episodes to has its poster in its folder.
     const auto inside = std::make_shared<std::vector<talcite::fs::Entry>>();
+    const stdfs::path listed = one.from.is_absolute() ? root / one.to : root / one.from;
 
-    return talcite::fs::list(root / one.from)
+    return talcite::fs::list(listed)
         .then([inside](std::vector<talcite::fs::Entry> got) { *inside = std::move(got); })
         .recover([](const std::exception&) {})
         .then([weak, at, inside]() -> talcite::Promise<std::vector<Wanted>> {

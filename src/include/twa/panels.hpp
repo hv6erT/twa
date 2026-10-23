@@ -346,6 +346,8 @@ private:
 
     void tend(talcite::Promise<void> work, std::filesystem::path touched);
 
+    void reread(const std::filesystem::path& root, std::vector<shelf::Step> steps);
+
     [[nodiscard]] talcite::Promise<void> after_library_writes() const;
 
     void library_written(talcite::SharedPromise<void> write);

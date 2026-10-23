@@ -7,6 +7,7 @@
 
 #include "approvals.hpp"
 #include "pictures.hpp"
+#include "serials.hpp"
 
 // What the plan window shows and what the person decides in it, without the screen and without the
 // disk: the review of a plan. It holds the plan as last computed, the section of every item (fixed
@@ -712,7 +713,9 @@ bool Review::settled() const {
 
 // The plan to carry out: the ticked items, all as certain, since execution carries out only certain
 // items, with posters or covers for those that follow a candidate with a picture when `pictured`
-// (only an approved item, or one decided about: what a drop brings in as it is gets no picture). An
+// (only an approved item, or one decided about: what a drop brings in as it is gets no picture);
+// a series follows one even without its own picture address, since the posters of its seasons come
+// with its episodes from the source (`shelf::episodic`), as the season a drop opens needs. An
 // item to fill in, ticked and not decided anew, gets what it lacks: the NFO step, and the poster
 // when `pictured` and there is anyone to ask; the sources it is known by are asked before the
 // execution (`readied`). An
@@ -781,7 +784,7 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
 
         carried.standing = shelf::Standing::certain;
         carried.pictured = pictured && search && follows && ((mine.decision && !mine.decision->brought) || shelf::approved(one)) &&
-                           shelf::picturable(*search, carried.candidates[*carried.chosen].candidate);
+                           (shelf::picturable(*search, carried.candidates[*carried.chosen].candidate) || shelf::episodic(one));
 
         if (follows && shelf::handmade(carried.candidates[*carried.chosen].candidate))
             carried.described = carried.candidates[*carried.chosen].candidate.card;

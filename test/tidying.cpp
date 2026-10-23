@@ -321,6 +321,56 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     ought(carry != nullptr && !carry->enabled());
 }
 
+// A panel standing inside the library stays there after the plan: one in a folder the plan renamed
+// follows it to its new name, and back to the old one when the entry is undone; one at the root
+// stays at the root.
+TRIAL("Tidy up: a panel inside the library stays where it stood, following a renamed folder") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path where = library_at("twa-porzadek-panel");
+
+    stdfs::create_directories(where / "Heat.1995.1080p");
+    std::ofstream{where / "Heat.1995.1080p" / "Heat.1995.1080p.mkv"} << "wideo";
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+    one.visit(one.left(), where);
+    one.visit(one.right(), where / "Heat.1995.1080p");
+
+    ought(turned(loop, *one.left(), where));
+    ought(awaited(loop, [&one, &where] { return one.right()->where() == where / "Heat.1995.1080p" && !one.right()->entries().empty(); }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(approved_by(loop, one, U' '));
+    ought(pressed(one, U'o'));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."); }));
+    ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).mkv"));
+    ought(button(*one.modals()->current(), "Undo entry") != nullptr);
+
+    // The window stays over the run; the panel has followed the folder meanwhile.
+    ought(awaited(loop, [&one, &where] { return one.right()->where() == where / "Heat (1995)"; }));
+    settled(loop);
+    same(one.right()->where(), where / "Heat (1995)");
+    same(one.left()->where(), where);
+
+    // Undone, the folder takes its old name back, and the panel goes with it.
+    ought(pressed(one, U'U'));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(pressed(one, U'U'));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Undid 1 of 1 item."); }));
+    ought(stdfs::exists(where / "Heat.1995.1080p" / "Heat.1995.1080p.mkv"));
+    ought(awaited(loop, [&one, &where] { return one.right()->where() == where / "Heat.1995.1080p"; }));
+
+    one.modals()->close();
+}
+
 // A folder of books does not become a library: a message says that tidying up is for films and
 // music for now, and nothing changes on the disk.
 TRIAL("Tidy up: a folder of books gets a message, not a library") {

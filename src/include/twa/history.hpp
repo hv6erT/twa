@@ -229,4 +229,7 @@ struct Hoard {
 
 [[nodiscard]] talcite::Promise<void> erased(std::filesystem::path root);
 
+[[nodiscard]] talcite::Promise<std::filesystem::path> standing_after(std::filesystem::path where, std::filesystem::path root,
+                                                                     std::vector<Step> steps);
+
 }
