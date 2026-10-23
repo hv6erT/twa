@@ -41,6 +41,8 @@ struct ListLine {
 
 [[nodiscard]] talcite::ui::TableRow heading_row(const Review& review, Section one);
 
+[[nodiscard]] bool assembled(const shelf::Plan& plan, const shelf::Placement& one);
+
 [[nodiscard]] talcite::ui::TableRow item_row(const Review& review, std::size_t item, const talcite::ui::Skin& skin, std::size_t beat);
 
 [[nodiscard]] talcite::ui::TableRow container_row(const Review& review, const std::filesystem::path& folder,

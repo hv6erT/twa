@@ -1163,7 +1163,8 @@ TRIAL("Series: a dropped pack adds episodes to a series that already exists") {
 }
 
 // Dropping in after a candidate: a tvshow.nfo that comes with the dropped directory is filled in, and
-// the episode's NFO file is created new.
+// the episode's NFO file is created new, under the code alone, since the title in the name is not
+// the source's.
 TRIAL("Series: dropping in after a candidate fills in the brought tvshow.nfo") {
     const Ground ground{"twa-seriale-wrzut-nfo"};
 
@@ -1183,7 +1184,7 @@ TRIAL("Series: dropping in after a candidate fills in the brought tvshow.nfo") {
     const std::string steps = told(chosen(std::move(made), 0, 0).get().placements.front().steps, ground.down);
 
     ought(steps.find("nfo+ Firefly (2002-2003)/tvshow.nfo") != std::string::npos);
-    ought(steps.find("nfo Firefly (2002-2003)/Season 01/Firefly S01E01 - Serenity.nfo") != std::string::npos);
+    ought(steps.find("nfo Firefly (2002-2003)/Season 01/Firefly S01E01.nfo") != std::string::npos);
 }
 
 // A series directory and a loose episode dropped together are one item: approved, the directories
@@ -1213,7 +1214,7 @@ TRIAL("Series: a dropped series directory with a loose episode is one item") {
     same(told(one.steps, ground.down),
          std::string{"made Firefly (2002-2003)"
                      " | made Firefly (2002-2003)/Season 01"
-                     " | @/Firefly (2002-2003)/Season 1/Firefly S01E01 - Serenity.mkv => Firefly (2002-2003)/Season 01/Firefly S01E01 - Serenity.mkv"
+                     " | @/Firefly (2002-2003)/Season 1/Firefly S01E01 - Serenity.mkv => Firefly (2002-2003)/Season 01/Firefly S01E01.mkv"
                      " | @/Firefly.S01E02.mkv => Firefly (2002-2003)/Season 01/Firefly S01E02.mkv"
                      " | @/Firefly (2002-2003)/tvshow.nfo => Firefly (2002-2003)/tvshow.nfo"
                      " | @/Firefly (2002-2003)/Season 1/poster.jpg => Firefly (2002-2003)/Season 01/poster.jpg"});
@@ -1686,8 +1687,9 @@ TRIAL("Series: the title key ignores Unicode case") {
 // A series dropped in as people keep it: the folder describes the series in parentheses, the
 // seasons carry their year, one episode lies in two files (S02E01a, S02E01b) and the titles carry
 // tags in brackets. It is one series with all its seasons; the two files of one episode keep their
-// order as its parts. A season folder brings its other files, and a video in a folder that is no
-// season stays outside, which the plan tells.
+// order as its parts. The titles in the names are no titles twa trusts, so without the source the
+// episodes come in under their codes. A season folder brings its other files, and a video in a
+// folder that is no season stays outside, which the plan tells.
 TRIAL("Series: a dropped series with seasons named with a year and an episode in two files") {
     const Ground ground{"twa-seriale-poirot"};
 
@@ -1714,13 +1716,13 @@ TRIAL("Series: a dropped series with seasons named with a year and an episode in
     same(told(one.steps, ground.down),
          std::string{"made Poirot (1989) | made Poirot (1989)/Season 01 | made Poirot (1989)/Season 02"
                      " | @/Poirot (1989-2013, serial)/Sezon 1 (1989)/S01E01 - Przygoda kucharki [HD].mp4"
-                     " => Poirot (1989)/Season 01/Poirot S01E01 - Przygoda kucharki.mp4"
+                     " => Poirot (1989)/Season 01/Poirot S01E01.mp4"
                      " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E01a - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 I, HD].mp4"
-                     " => Poirot (1989)/Season 02/Poirot S02E01 - Samotny Dom - part1.mp4"
+                     " => Poirot (1989)/Season 02/Poirot S02E01 - part1.mp4"
                      " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E01b - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 II, HD].mp4"
-                     " => Poirot (1989)/Season 02/Poirot S02E01 - Samotny Dom - part2.mp4"
+                     " => Poirot (1989)/Season 02/Poirot S02E01 - part2.mp4"
                      " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E02 - Dama w woalce [720p].mp4"
-                     " => Poirot (1989)/Season 02/Poirot S02E02 - Dama w woalce.mp4"
+                     " => Poirot (1989)/Season 02/Poirot S02E02.mp4"
                      " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/Wywiad.mp4 => Poirot (1989)/Season 02/Wywiad.mp4"});
 }
 
@@ -1755,9 +1757,9 @@ TRIAL("Series: a season left behind joins the series on the shelf") {
     same(told(one.steps, ground.down),
          std::string{"made Agatha Christie's Poirot (1989-2013)/Season 02"
                      " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E01a - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 I, HD].mp4"
-                     " => Agatha Christie's Poirot (1989-2013)/Season 02/Agatha Christie's Poirot S02E01 - Samotny Dom - part1.mp4"
+                     " => Agatha Christie's Poirot (1989-2013)/Season 02/Agatha Christie's Poirot S02E01 - part1.mp4"
                      " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E01b - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 II, HD].mp4"
-                     " => Agatha Christie's Poirot (1989-2013)/Season 02/Agatha Christie's Poirot S02E01 - Samotny Dom - part2.mp4"
+                     " => Agatha Christie's Poirot (1989-2013)/Season 02/Agatha Christie's Poirot S02E01 - part2.mp4"
                      " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E02 - Dama w woalce [720p].mp4"
-                     " => Agatha Christie's Poirot (1989-2013)/Season 02/Agatha Christie's Poirot S02E02 - Dama w woalce.mp4"});
+                     " => Agatha Christie's Poirot (1989-2013)/Season 02/Agatha Christie's Poirot S02E02.mp4"});
 }

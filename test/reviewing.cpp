@@ -545,6 +545,70 @@ TRIAL("Review: the plan to carry out, with approvals where the person decided") 
                        [](const Step& one) { return std::holds_alternative<Approved>(one); }));
 }
 
+// A dropped item made of several files pointed at one by one says so on its row: how many files,
+// before the first, and the season when its episodes share one, with how many episodes. A folder
+// dropped in, and a single file, go by their own names.
+TRIAL("Review: a dropped item of several files says how many on its row, and the season they share") {
+    const talcite::ui::Skin skin = twa::skins::read("mono").get();
+
+    Identity show;
+    show.kind = Kind::series;
+    show.title = "1670";
+    show.years.from = 2023;
+
+    const auto episode = [&show](const std::string& from, int season, int number) {
+        Identity seasoned;
+        seasoned.kind = Kind::season;
+        seasoned.number = season;
+        seasoned.parent = std::make_shared<const Identity>(show);
+
+        Identity made;
+        made.kind = Kind::episode;
+        made.number = number;
+        made.parent = std::make_shared<const Identity>(std::move(seasoned));
+
+        return Part{.from = pathed(from), .identity = std::move(made)};
+    };
+
+    const auto series = [&show](const std::string& from, std::vector<Part> parts) {
+        Placement made;
+        made.from = pathed(from);
+        made.recognition = Recognition{};
+        made.recognition->identity = show;
+        made.recognition->evidence = {Evidence::name};
+        made.standing = Standing::doubtful;
+        made.parts = std::move(parts);
+
+        return made;
+    };
+
+    Plan plan = tidying({series("/pobrane/1670 S02E05.mkv", {episode("/pobrane/1670 S02E05.mkv", 2, 5), episode("/pobrane/1670 S02E06.mkv", 2, 6)}),
+                         series("/pobrane/1670 S02E07.mkv", {episode("/pobrane/1670 S02E07.mkv", 2, 7), episode("/pobrane/1670 S03E01.mkv", 3, 1)}),
+                         series("/pobrane/Sezon 2", {episode("/pobrane/Sezon 2/a.mkv", 2, 1), episode("/pobrane/Sezon 2/b.mkv", 2, 2)}),
+                         series("/pobrane/1670 S02E08.mkv", {episode("/pobrane/1670 S02E08.mkv", 2, 8)})});
+
+    plan.cause = Cause::drop;
+
+    const Review review{plan};
+
+    const auto cells = [&review, &skin](std::size_t item) { return twa::ui::item_row(review, item, skin, 0); };
+
+    ought(cells(0)[3].text.starts_with("2 files: "));
+    ought(cells(0)[4].text.starts_with("1670 (2023) · season 2 · 2 episodes"));
+    ought(cells(1)[3].text.starts_with("2 files: "));
+    ought(cells(1)[4].text.starts_with("1670 (2023) · 2 episodes"));
+    ought(!cells(2)[3].text.starts_with("2 files"));
+    ought(cells(2)[4].text.find("2 episodes") == std::string::npos);
+    ought(!cells(3)[3].text.starts_with("1 file"));
+
+    ought(twa::ui::assembled(plan, plan.placements[0]) && twa::ui::assembled(plan, plan.placements[1]));
+    ought(!twa::ui::assembled(plan, plan.placements[2]) && !twa::ui::assembled(plan, plan.placements[3]));
+
+    plan.cause = Cause::tidy;
+
+    ought(!twa::ui::assembled(plan, plan.placements[0]));
+}
+
 // A folder of the library meets what lies in it and what holds it, whole names compared, and the
 // whole library meets everything. Tidying up a folder, only its items count as certain or waiting,
 // and only they go when the certain ones go by themselves, with the clashes at places in it.

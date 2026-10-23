@@ -3437,6 +3437,11 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
         for (Placement& one : gathered(std::move(serials), on, true)) {
             if (frame && one.recognition && framing(one.recognition->identity, *frame)) framed_in(one, *frame);
 
+            // What follows the code in a dropped file's name is no title twa can trust ("-copy",
+            // what is left of a release name): an episode brought in takes its title only from the
+            // source (`aired`), and without one its name is the code alone.
+            for (Part& part : one.parts) part.identity.title.clear();
+
             made.placements.push_back(redrawn(on, std::move(one)));
         }
 

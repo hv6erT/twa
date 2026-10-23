@@ -363,10 +363,14 @@ void entitled(std::string_view rest, Episodic& made) {
 // episodes has more after the code: S01E01E02, S01E01-E02, S01E01-02; the last of them is
 // `through`. A letter from a to d right after the number names a part of one episode in several
 // files: S02E01a and S02E01b are its first and second (`Episodic::part`), as " - part2" at the end
-// of a name in the spaced form does.
+// of a name in the spaced form does. A code glued to the series before it ("1670S03E02",
+// "PoirotS03E02") counts only in capitals, S and E, since in small letters it may as well close a
+// word; the 2x05 form never glues, since "1920x1080" is no episode.
 std::optional<Episodic> episodic(std::string_view stem) {
     for (std::size_t at = 0; at < stem.size(); ++at) {
-        if (at > 0 && lettered(stem[at - 1])) continue;
+        const bool glued = at > 0 && lettered(stem[at - 1]);
+
+        if (glued && stem[at] != 'S') continue;
 
         std::size_t on = at;
 
@@ -382,7 +386,7 @@ std::optional<Episodic> episodic(std::string_view stem) {
 
         const char joint = on < stem.size() ? stem[on] : '\0';
 
-        if (coded ? (joint != 'E' && joint != 'e') : (joint != 'x' && joint != 'X')) continue;
+        if (coded ? (joint != 'E' && (glued || joint != 'e')) : (joint != 'x' && joint != 'X')) continue;
 
         const std::size_t start = ++on;
 

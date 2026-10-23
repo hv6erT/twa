@@ -2299,6 +2299,11 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
     spare(*this);
     keep(helpful(*this, "plan"));
 
+    // A dropped item made of several files pointed at one by one comes unfolded: each of them, and
+    // where it goes, is in view at once (`assembled`).
+    for (std::size_t at = 0; at < kept.review.plan().placements.size(); ++at)
+        if (assembled(kept.review.plan(), kept.review.plan().placements[at])) kept.unfolded.insert(at);
+
     // The list starts from its top, its first heading in view above the cursor.
     kept.laid(std::nullopt);
     kept.table->first(0);

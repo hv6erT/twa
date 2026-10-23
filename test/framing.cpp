@@ -534,6 +534,67 @@ TRIAL("Framing: a series named by the id in its tvshow.nfo is asked by that id")
     ought(fourth != nullptr && fourth->otherwise != nullptr && fourth->otherwise->chosen.has_value());
 }
 
+// Two copies of episodes dropped into a season, one with its code glued to the series' name: they
+// make one item of the series, whose row says it holds two files and two episodes of the season and
+// comes unfolded, each file in view with its place; what followed the code ("-copy") is no title,
+// so both come in under the code alone.
+TRIAL("Framing: copies dropped into a season come in under the code alone, both in view") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-ramka-kopie"};
+
+    shelved(ground, true);
+
+    put(ground.down, "1670 S02E05-copy.mp4", "e5");
+    put(ground.down, "1670S02E06-copy.mp4", "e6");
+
+    const stdfs::path season = ground.root / "1670 (2023)" / "Season 02";
+
+    twa::ui::Panels one{settings, coded(), {talcite::Seam<Source>{std::make_shared<Shows>(std::map<int, int>{{1, 8}, {2, 8}})}}};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), season);
+
+    ought(awaited(loop, [&one, &ground] { return one.left()->where() == ground.down && !one.left()->entries().empty(); }));
+    ought(awaited(loop, [&one, &season] { return one.right()->where() == season; }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::insert));
+    ought(pressed(one, talcite::ui::Code::insert));
+    same(one.left()->marked().size(), std::size_t{2});
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {120, 30}});
+
+        return anywhere(seen, "Drop in 1 >") && !anywhere(seen, "computing");
+    }));
+
+    const talcite::View seen = one.render({{0, 0}, {120, 30}});
+
+    ought(anywhere(seen, "2 files: "));
+    ought(anywhere(seen, "1670 (2023) · season 2 · 2 episodes"));
+    ought(anywhere(seen, native("1670 (2023)/Season 02/1670 S02E05.mp4")));
+    ought(anywhere(seen, native("1670 (2023)/Season 02/1670 S02E06.mp4")));
+    ought(!anywhere(seen, "S02E05 - copy"));
+
+    ought(pressed(one, U'd'));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "Dropped in 1 of 1 item."); }));
+    same(inside(season / "1670 S02E05.mp4"), std::string{"e5"});
+    same(inside(season / "1670 S02E06.mp4"), std::string{"e6"});
+
+    one.modals()->close();
+    settled(loop);
+}
+
+
 // On screen: F5 into a season folder of an approved series. The episode the source knows comes
 // ticked; the one it does not waits, and the pane says the series lacks it. Enter offers Keep the
 // guess with the place in the series, and taking it puts the file there. The panel the person

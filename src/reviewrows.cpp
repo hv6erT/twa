@@ -390,6 +390,17 @@ Inked worded(const Review& review, std::size_t item) {
 
     made.add(is);
 
+    // An item made of several files says what they are together: the season, when they share one,
+    // and how many episodes.
+    if (assembled(review.plan(), one)) {
+        const int season = *one.parts.front().identity.parent->number;
+
+        if (std::all_of(one.parts.begin(), one.parts.end(), [season](const shelf::Part& part) { return *part.identity.parent->number == season; }))
+            made.add(filled(said.get("review", "season"), {std::to_string(season)}));
+
+        made.add(parts_of(review.plan(), one, said));
+    }
+
     const Inked state = state_of(review, item, std::string{"twa.state."} + mark_of(review, item));
 
     if (!state.text.empty()) {
@@ -494,6 +505,15 @@ talcite::ui::TableRow heading_row(const Review& review, Section one) {
             talcite::ui::TableCell{headed(review, one), "twa.plan.group", true}};
 }
 
+// Whether a dropped item is made of several files pointed at one by one, as a series of loose
+// episodes is: some of its parts lie outside the thing it starts at. A folder dropped in holds its
+// parts.
+bool assembled(const shelf::Plan& plan, const shelf::Placement& one) {
+    return plan.cause == shelf::Cause::drop && std::any_of(one.parts.begin(), one.parts.end(), [&one](const shelf::Part& part) {
+               return !shelf::tree::within(part.from, one.from);
+           });
+}
+
 // The row of an item: its tick, the meter of how sure twa is of it (`sureness_of`), the mark of how
 // it stands (`mark_of`) with the glyph from the skin, turning at the beat while the item is asked
 // about or computed, its name as it lies now, and its words (`worded`) with their reasons in the
@@ -512,6 +532,10 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item, const tal
     if (one.twin) name = spelled(one.from.filename());
     else if (!files.empty() && files.front().left.has_value()) name = files.front().left->text;
     else if (plan.cause == shelf::Cause::drop) name = spelled(one.from.filename());
+
+    // An item made of several files pointed at one by one says how many, before the first of them,
+    // so the row does not look like one file.
+    if (assembled(plan, one)) name = filled(Lang::instance().counted(one.parts.size(), "review", "gathered"), {std::to_string(one.parts.size()), name});
 
     // In a list narrowed to a folder, an item lying in it goes by its path from there, since the
     // window's title names the folder; one that is the folder or holds it keeps its path from the

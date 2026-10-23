@@ -340,7 +340,8 @@ TRIAL("Sequence: films with their own years stay films") {
     }
 }
 
-// Dropping in a folder of a sequence brings one series, with the season guessed and said so.
+// Dropping in a folder of a sequence brings one series, with the season guessed and said so; the
+// titles in the names wait for the source, so the episodes come in under their codes.
 TRIAL("Sequence: a dropped folder of a sequence is one series") {
     const stdfs::path root = nooked("twa-sekwencja-wrzut-lib");
     const stdfs::path down = nooked("twa-sekwencja-wrzut-dl");
@@ -370,7 +371,7 @@ TRIAL("Sequence: a dropped folder of a sequence is one series") {
     same(told(approved.placements.front().steps, down),
          std::string{"made Stawka większa niż życie"
                      " | made Stawka większa niż życie/Season 01"
-                     " | @/Stawka większa niż życie/E01 - „Wróg”.mkv => Stawka większa niż życie/Season 01/Stawka większa niż życie S01E01 - Wróg.mkv"
-                     " | @/Stawka większa niż życie/E02 - „Hasło”.mkv => Stawka większa niż życie/Season 01/Stawka większa niż życie S01E02 - Hasło.mkv"
-                     " | @/Stawka większa niż życie/E03 - „Mosty”.mkv => Stawka większa niż życie/Season 01/Stawka większa niż życie S01E03 - Mosty.mkv"});
+                     " | @/Stawka większa niż życie/E01 - „Wróg”.mkv => Stawka większa niż życie/Season 01/Stawka większa niż życie S01E01.mkv"
+                     " | @/Stawka większa niż życie/E02 - „Hasło”.mkv => Stawka większa niż życie/Season 01/Stawka większa niż życie S01E02.mkv"
+                     " | @/Stawka większa niż życie/E03 - „Mosty”.mkv => Stawka większa niż życie/Season 01/Stawka większa niż życie S01E03.mkv"});
 }

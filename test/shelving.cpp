@@ -622,6 +622,28 @@ TRIAL("Shelf: an episode in several files has its parts by letters") {
     same(first ? first->title : std::string{}, std::string{"Samotny Dom"});
 }
 
+// A code glued to the series before it counts in capitals: the series is what precedes it, and
+// what follows is the title as anywhere else. In small letters, or in the 2x05 form, a code glued
+// to a word is none.
+TRIAL("Shelf: an episode code glued to the series' name counts in capitals") {
+    const std::optional<Episodic> numbered = episodic("1670S03E02-copy");
+
+    ought(numbered.has_value());
+
+    if (numbered) {
+        same(numbered->season, 3);
+        same(numbered->number, 2);
+        same(numbered->before, std::string{"1670"});
+        same(numbered->title, std::string{"copy"});
+    }
+
+    const std::optional<Episodic> named = episodic("PoirotS07E01");
+
+    ought(named.has_value() && named->before == "Poirot" && named->season == 7 && named->number == 1);
+
+    for (const std::string_view stem : {"Grasss03e02", "PoirotS07e01", "Poirot7x01", "Glass2E1x", "1920x1080"}) ought(!episodic(stem).has_value());
+}
+
 // An episode's name as twa writes it reads back as written: in the spaced form the title after the
 // " - " keeps its dots, also at its start, and a " - part2" at its end is the file's part of an
 // episode in several files, with no title or with one. A release name still has dots for spaces,
