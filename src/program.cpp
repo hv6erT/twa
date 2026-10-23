@@ -576,9 +576,26 @@ struct Program::Held {
 
                 // The filter comes back together with the folder: a panel that showed only `*.mkv`
                 // on exit must not pretend after the start that the folder holds nothing more, nor
-                // that it holds more.
-                panel->filter(Filter{session.get<std::string>(side, "filter"), session.get<bool>(side, "files"),
-                                     session.get<bool>(side, "exact")});
+                // that it holds more. What it asks the card comes back with it.
+                Filter filter{session.get<std::string>(side, "filter"), session.get<bool>(side, "files"),
+                              session.get<bool>(side, "exact")};
+
+                for (const std::string& word : session.get<std::vector<std::string>>(side, "card", "dropped"))
+                    if (const std::optional<Mark> mark = worded_mark(word)) filter.dropped.insert(*mark);
+
+                // A bound of zero is none.
+                const auto bound = [this, side](const char* what, const char* end) -> std::optional<int> {
+                    const int number = session.get<int>(side, "card", what, end);
+
+                    return number > 0 ? std::optional{number} : std::nullopt;
+                };
+
+                filter.genres = session.get<std::vector<std::string>>(side, "card", "genres");
+                filter.years = Bounds{bound("years", "from"), bound("years", "upto")};
+                filter.minutes = Bounds{bound("minutes", "from"), bound("minutes", "upto")};
+                filter.rated = session.get<std::string>(side, "card", "rated");
+
+                panel->filter(std::move(filter));
             }
         }
 
@@ -615,6 +632,20 @@ struct Program::Held {
                 session.set(side, "filter", panel->filter().pattern);
                 session.set(side, "files", panel->filter().only);
                 session.set(side, "exact", panel->filter().exact);
+
+                const Filter& filter = panel->filter();
+
+                std::vector<std::string> dropped;
+
+                for (const Mark mark : filter.dropped) dropped.emplace_back(mark_word(mark));
+
+                session.set(side, "card", "dropped", dropped);
+                session.set(side, "card", "genres", filter.genres);
+                session.set(side, "card", "years", "from", filter.years.from.value_or(0));
+                session.set(side, "card", "years", "upto", filter.years.upto.value_or(0));
+                session.set(side, "card", "minutes", "from", filter.minutes.from.value_or(0));
+                session.set(side, "card", "minutes", "upto", filter.minutes.upto.value_or(0));
+                session.set(side, "card", "rated", filter.rated);
                 session.set(side, "sort", "order", std::string{order_word(panel->sort().order)});
                 session.set(side, "sort", "reverse", panel->sort().reverse);
                 session.set(side, "sort", "exact", panel->sort().exact);

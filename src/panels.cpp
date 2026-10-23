@@ -294,6 +294,22 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
         return true;
     }));
 
+    // A click on the footer of a filtered panel opens the filter window of that panel, as Filter...
+    // in the menu of its side.
+    keep(on<FilterEvent>([this](FilterEvent& what) {
+        for (const std::shared_ptr<Panel>& one : {left_, right_})
+            if (what.target() == one.get() && modals_->current() == nullptr) Menus::filtering(*this, one);
+
+        return true;
+    }));
+
+    // A quick filter kept in a panel goes into the state, as a filter from its window does.
+    keep(on<FilteredEvent>([this](FilteredEvent&) {
+        placed();
+
+        return true;
+    }));
+
     // A click on a column header sets the sort order of the panel clicked, like OK in the sort
     // window of its side, and the state keeps it.
     keep(on<SortEvent>([this](SortEvent& what) {

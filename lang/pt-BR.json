@@ -269,6 +269,13 @@
     "library": {
       "text": "Biblioteca",
       "key": "B"
+    },
+    "narrowing": "Filtro: {}",
+    "sifted": {
+      "count": "{} de {}",
+      "since": "desde {}",
+      "until": "até {}",
+      "minutes": "{} min"
     }
   },
   "legend": {
@@ -438,6 +445,43 @@
     "exact": {
       "text": "Diferenciar maiúsculas",
       "key": "D"
+    },
+    "hint": "“;” separa padrões, “!” à frente exclui",
+    "card": "Da ficha",
+    "state": "Estado:",
+    "marks": {
+      "tidy": "em ordem",
+      "certain": "para o seu lugar",
+      "proposed": "proposto",
+      "doubtful": "aguarda decisão",
+      "clashing": "destino ocupado",
+      "unknown": "desconhecido"
+    },
+    "genres": {
+      "text": "Gêneros:",
+      "any": "qualquer",
+      "pick": {
+        "text": "Escolher…",
+        "key": "E"
+      },
+      "title": "Gêneros",
+      "none": "As fichas daqui não indicam gênero."
+    },
+    "years": "Anos:",
+    "since": "de",
+    "until": "a",
+    "minutes": {
+      "text": "Duração:",
+      "unit": "min"
+    },
+    "rated": {
+      "text": "Classificação:",
+      "any": "qualquer"
+    },
+    "count": "Correspondem {} de {}",
+    "clear": {
+      "text": "Limpar",
+      "key": "L"
     }
   },
   "make": {
@@ -919,7 +963,7 @@
     "sources": "Fontes de metadados",
     "sourced": "  A organização consulta o TMDB (The Movie Database) sobre os itens\n  cujo nome no disco não diz tudo, e propõe o título original com o\n  ano. As respostas ficam na pasta .twa da biblioteca, então sobre\n  os mesmos arquivos se pergunta só uma vez.\n\n  O TMDB exige uma chave. A chave é gratuita: crie uma conta em\n  themoviedb.org e peça uma chave na parte API das configurações da\n  conta (themoviedb.org/settings/api). Insira a chave de API (v3) ou\n  o token de acesso de leitura em Opções → Chaves. Sem chave, o\n  plano conhece só os nomes do disco.\n\n  Sobre as séries também se consulta o TVmaze, que não exige chave —\n  então, sem chave do TMDB, os filmes ficam com os nomes do disco,\n  enquanto as séries recebem mesmo assim seus anos e os títulos dos\n  episódios. Os títulos dos episódios no disco ficam no idioma\n  original da série, como os títulos dos filmes.\n\n  Sem chave do TMDB, sobre os filmes se consulta o Wikidata, que\n  também não exige chave; com chave, o Wikidata completa o que falta\n  no TMDB.\n\n  Sobre animes também se consulta o AniList, que não exige chave.\n\n  O IMDb responde a partir de uma base local neste computador: Opções → Metadados → Bases locais a baixa (cerca de 0,7 GB, para uso pessoal e não comercial) e a atualiza; sem a base, o IMDb não encontra nada. O IMDb fica no fim da lista de fontes de filmes, então só é consultado quando as fontes antes dele não deram uma resposta certa.\n\n  Quais fontes consultar, e em que ordem, se ajusta em Opções →\n  Metadados. As respostas de várias fontes sobre o mesmo filme\n  viram um só candidato. Uma lista vazia significa que o programa\n  não consulta ninguém.\n\n  Os itens certos podem ir sem a janela do plano: Opções → Bibliotecas →\n  Organização, ou para uma só biblioteca nas configurações dela. O\n  resto espera pelo botão Mostrar na mensagem depois da organização.\n\n  A ficha de um álbum consulta o MusicBrainz, por título e artista ou\n  pelo número das tags dos arquivos. As capas vêm do Cover Art Archive,\n  os gêneros do MusicBrainz também pelo ListenBrainz, e o Wikidata e a\n  Wikipédia completam álbuns e filmes com o que falta nos outros.\n  Nenhum exige chave. “Fontes:” ao lado de uma sugestão diz de onde ela\n  veio.\n\n  Organizar uma biblioteca de música consulta as mesmas fontes que\n  a ficha de um álbum. Um álbum vai para Artista/Álbum (ano) e as\n  faixas para “NN - Título”. No Plex, as faixas dos discos (CD1, Disc\n  2) vão para a pasta do álbum com o número do disco antes do número\n  da faixa; outros servidores leem discos em subpastas, então elas\n  ficam. A capa fica como folder.jpg e a descrição em album.nfo.\n\n  Dados de séries do TVmaze (CC BY-SA). https://www.tvmaze.com\n  Dados de anime do AniList. https://anilist.co\n  Dados de filmes, séries e álbuns do Wikidata (CC0).\n  https://www.wikidata.org\n  Dados musicais do MusicBrainz (CC0, gêneros CC BY-NC-SA).\n  https://musicbrainz.org\n  Capas do Cover Art Archive. https://coverartarchive.org\n  Gêneros do MusicBrainz pelo ListenBrainz (CC BY-NC-SA).\n  https://listenbrainz.org\n  Resumos da Wikipédia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "libraries": "Bibliotecas",
-    "shelved": "  Uma biblioteca é uma pasta com uma pasta oculta .twa dentro: a\n  descrição da biblioteca, o histórico de suas mudanças, a lixeira e\n  a memória de correspondências. As configurações não guardam nada\n  de uma biblioteca, então ela viaja com seu disco para outro\n  computador.\n\n  Esquerdo ou Direito → Biblioteca → Nova biblioteca... cria uma na\n  pasta desse painel; Organizar... numa pasta comum abre a mesma\n  janela. Ela pergunta o que a pasta contém e qual programa a\n  reproduz (Jellyfin, Plex, Emby, Kodi ou nenhum): os nomes que o\n  twa dá seguem as regras desse programa, e a janela mostra como vão\n  ficar. Seus arquivos ficam como estão até você organizar.\n\n  Configurações da biblioteca... muda o programa para o qual a\n  biblioteca está disposta, o modo de organizar, o prazo na lixeira\n  e os arquivos NFO só dessa biblioteca. Uma biblioteca nova começa\n  com o que dizem Opções → Bibliotecas; mudar isso lá depois não\n  muda nenhuma biblioteca existente.\n\n  Remover biblioteca... ou a esquece, mantendo o .twa com o\n  histórico e a lixeira, de modo que Nova biblioteca... na mesma\n  pasta os traga de volta, ou exclui de vez a parte da biblioteca em\n  .twa, inclusive os arquivos da lixeira. Seus arquivos de mídia,\n  arquivos NFO e imagens ficam nos dois casos.",
+    "shelved": "  Uma biblioteca é uma pasta com uma pasta oculta .twa dentro: a\n  descrição da biblioteca, o histórico de suas mudanças, a lixeira e\n  a memória de correspondências. As configurações não guardam nada\n  de uma biblioteca, então ela viaja com seu disco para outro\n  computador.\n\n  Esquerdo ou Direito → Biblioteca → Nova biblioteca... cria uma na\n  pasta desse painel; Organizar... numa pasta comum abre a mesma\n  janela. Ela pergunta o que a pasta contém e qual programa a\n  reproduz (Jellyfin, Plex, Emby, Kodi ou nenhum): os nomes que o\n  twa dá seguem as regras desse programa, e a janela mostra como vão\n  ficar. Seus arquivos ficam como estão até você organizar.\n\n  Configurações da biblioteca... muda o programa para o qual a\n  biblioteca está disposta, o modo de organizar, o prazo na lixeira\n  e os arquivos NFO só dessa biblioteca. Uma biblioteca nova começa\n  com o que dizem Opções → Bibliotecas; mudar isso lá depois não\n  muda nenhuma biblioteca existente.\n\n  Remover biblioteca... ou a esquece, mantendo o .twa com o\n  histórico e a lixeira, de modo que Nova biblioteca... na mesma\n  pasta os traga de volta, ou exclui de vez a parte da biblioteca em\n  .twa, inclusive os arquivos da lixeira. Seus arquivos de mídia,\n  arquivos NFO e imagens ficam nos dois casos.\n\n  Na raiz de uma biblioteca, Esquerdo ou Direito → Ordenação...\n  também ordena pelo que as fichas dizem: título, ano, gênero,\n  duração, classificação e estado; valores iguais seguem o título.\n  Filtro... ali consulta também a ficha: quais marcas ficam, os\n  gêneros (qualquer um dos escolhidos), os anos, a duração e a\n  classificação, além dos padrões de nome (vários separados por “;”,\n  um “!” à frente exclui). O painel acompanha cada mudança da\n  janela, e o seu rodapé diz quantas entradas passam e por quê; um\n  clique no rodapé abre a janela de novo. Ctrl+F filtra pelas letras\n  digitadas: Enter mantém o filtro, Esc devolve a lista.",
     "mailbox": "Caixas postais",
     "mailed": "  Uma caixa postal liga duas pastas: aquela em que você está (aqui) e\n  outra (lá). Comando → Caixas postais... mostra as caixas e cria\n  novas.\n\n  De saída leva daqui para lá, de entrada de lá para cá,\n  bidirecional nos dois sentidos. Uma remoção vai para a lixeira do\n  lado que ela alcança, e cada sincronização é uma entrada do\n  histórico — pode ser desfeita. Uma pasta comum guarda histórico e\n  lixeira na própria pasta .twa.\n\n  Quando você entra numa caixa ou coloca algo nela pelo twa, a caixa\n  vê o que espera e pergunta. A janela mostra os dois lados: novos,\n  alterados, removidos, conflitos e arquivos executáveis. Novos e\n  alterados vêm marcados; remoções, conflitos e executáveis você\n  marca. Agora não deixa tudo como está — o título do painel diz\n  quanto espera, e Sincronizar agora na lista pergunta de novo.\n\n  Modos: sozinha leva arquivos novos e alterados sem perguntar (nunca\n  executáveis) e pergunta sobre o resto; perguntar pergunta sempre;\n  manual só conta.\n\n  Uma sincronização espera a sua vez na mesma fila das operações com\n  arquivos e dos planos: a linha de dicas a mostra com uma barra e\n  Cancelar, e o resultado vem numa mensagem, ou no modo sozinha na\n  linha de dicas.\n\n  Uma caixa de mão única para uma biblioteca de filmes coloca pelo\n  plano, como F5 para a biblioteca: reconhecido, com nomes do layout\n  e com NFO.\n",
     "chapter": {
@@ -960,6 +1004,7 @@
     "consoled": "  O programa desenha com os caracteres do terminal: molduras, setas\n  e letras de todos os idiomas. O console antigo do Windows (Windows\n  7, 8 e 8.1, ou o console herdado das configurações) com uma fonte de\n  varredura conhece só parte deles; por isso, enquanto roda,\n  o programa troca a janela para Consolas ou Lucida Console e, ao\n  sair, devolve a fonte anterior. Se a troca não der certo, molduras\n  e algumas letras aparecem como pontos de interrogação — então\n  é preciso escolher uma fonte TrueType na guia Fonte das propriedades\n  da janela.",
     "typing": "Digitar um comando: Enter o executa na pasta do painel, cd muda de pasta",
     "searching": "Busca rápida por nome; de novo para a próxima correspondência",
+    "narrowing": "Filtro rápido por nome; Enter o mantém, Esc devolve a lista",
     "older": "Comando anterior",
     "newer": "Comando seguinte",
     "named": "O nome sob o cursor para a linha de comando",
@@ -1179,6 +1224,7 @@
         "redo": "Refazer",
         "destination": "Ir para",
         "search": "Busca rápida",
+        "narrow": "Filtro rápido",
         "name": "Inserir o nome",
         "path": "Inserir o caminho",
         "older": "Comando anterior",
@@ -3032,13 +3078,13 @@
   },
   "terms": {
     "help": {
-      "panels": "teclas, teclado, atalhos, teclas de função, gerenciador de arquivos, copiar, mover, excluir, renomear, pasta, diretório, selecionar, arquivos",
+      "panels": "teclas, teclado, atalhos, teclas de função, gerenciador de arquivos, copiar, mover, excluir, renomear, pasta, diretório, selecionar, arquivos, filtro, ordenação, filtro rápido",
       "menu": "barra de menus, suspenso, comandos",
       "terminal": "console, shell, linha de comando, prompt de comando, bash, zsh, fish, powershell, cmd, executar, comando, saída",
       "editor": "editar, texto, escrever, bloco de notas, mcedit, bloco, área de transferência, buscar, substituir, salvar, linha",
       "viewer": "ver, pré-visualizar, mostrar, imagem, foto, animação, gif, ler",
       "tree": "árvore, árvore de pastas, pastas, navegação, reler, esquecer",
-      "libraries": "biblioteca, coleção, mídia, filmes, séries, música, jellyfin, plex, emby, kodi, organizar, lixeira",
+      "libraries": "biblioteca, coleção, mídia, filmes, séries, música, jellyfin, plex, emby, kodi, organizar, lixeira, filtro, ordenação, gênero, ano, duração",
       "plan": "arrumar, organizar, reconhecer, correspondência, aprovar, revisar, renomear, fila",
       "candidates": "candidato, buscar, correspondência, título, ano, pôster, tmdb, imdb, link, filme errado",
       "card": "detalhes, descrição, nfo, metadados, pôster, capa, álbum",

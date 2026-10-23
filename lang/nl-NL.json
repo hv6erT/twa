@@ -267,6 +267,13 @@
     "library": {
       "text": "Bibliotheek",
       "key": "k"
+    },
+    "narrowing": "Filter: {}",
+    "sifted": {
+      "count": "{} van {}",
+      "since": "vanaf {}",
+      "until": "tot {}",
+      "minutes": "{} min"
     }
   },
   "legend": {
@@ -436,6 +443,43 @@
     "exact": {
       "text": "Hoofdlettergevoelig",
       "key": "H"
+    },
+    "hint": "‘;’ scheidt patronen, ‘!’ ervoor sluit uit",
+    "card": "Van de kaart",
+    "state": "Staat:",
+    "marks": {
+      "tidy": "in orde",
+      "certain": "naar zijn plek",
+      "proposed": "voorgesteld",
+      "doubtful": "wacht op besluit",
+      "clashing": "doel bezet",
+      "unknown": "onbekend"
+    },
+    "genres": {
+      "text": "Genres:",
+      "any": "alle",
+      "pick": {
+        "text": "Kiezen…",
+        "key": "K"
+      },
+      "title": "Genres",
+      "none": "De kaarten hier noemen geen genre."
+    },
+    "years": "Jaren:",
+    "since": "van",
+    "until": "tot",
+    "minutes": {
+      "text": "Speelduur:",
+      "unit": "min"
+    },
+    "rated": {
+      "text": "Leeftijd:",
+      "any": "alle"
+    },
+    "count": "Passend: {} van {}",
+    "clear": {
+      "text": "Wissen",
+      "key": "W"
     }
   },
   "make": {
@@ -913,7 +957,7 @@
     "sources": "Metadatabronnen",
     "sourced": "  Opruimen vraagt TMDB (The Movie Database) naar items waarvan de\n  naam op schijf niet alles zegt, en stelt de originele titel met\n  het jaar voor. De antwoorden blijven in de map .twa van de\n  bibliotheek, zodat naar dezelfde bestanden maar één keer wordt\n  gevraagd.\n\n  TMDB heeft een sleutel nodig. De sleutel is gratis: maak een\n  account aan op themoviedb.org en vraag een sleutel aan in het\n  API-deel van de accountinstellingen (themoviedb.org/settings/api).\n  Voer de API-sleutel (v3) of het leestoegangstoken in bij Opties →\n  Sleutels. Zonder sleutel kent het plan alleen de namen op schijf.\n\n  Series worden ook aan TVmaze gevraagd, dat geen sleutel nodig\n  heeft — zonder TMDB-sleutel houden films dus hun namen op schijf,\n  terwijl series toch hun jaren en afleveringstitels krijgen.\n  Afleveringstitels op schijf zijn in de oorspronkelijke taal van\n  de serie, net als filmtitels.\n\n  Zonder TMDB-sleutel worden films aan Wikidata gevraagd, dat ook\n  geen sleutel nodig heeft; met een sleutel vult Wikidata aan wat\n  TMDB mist.\n\n  Over anime wordt ook AniList gevraagd, dat geen sleutel nodig heeft.\n\n  IMDb antwoordt uit een lokale database op deze computer: Opties → Metadata → Lokale databases downloadt die (ongeveer 0,7 GB, voor persoonlijk, niet-commercieel gebruik) en vernieuwt die; zonder database vindt IMDb niets. IMDb staat als laatste op de lijst met filmbronnen en wordt dus alleen gevraagd als de bronnen ervoor geen zeker antwoord gaven.\n\n  Welke bronnen worden gevraagd, en in welke volgorde, stel je in\n  bij Opties → Metadata. Antwoorden over één film uit meerdere\n  bronnen worden één kandidaat. Een lege lijst betekent dat het\n  programma niemand iets vraagt.\n\n  Zekere items kunnen zonder het planvenster: Opties → Bibliotheken →\n  Opruimen, of voor één bibliotheek in de instellingen ervan. De\n  rest wacht op de knop Tonen in de melding na het opruimen.\n\n  De albumkaart vraagt MusicBrainz, op titel en artiest of op het\n  nummer uit de tags van de bestanden. Hoezen komen van het Cover Art\n  Archive, genres van MusicBrainz ook via ListenBrainz, en Wikidata\n  en Wikipedia vullen albums en films aan met wat elders ontbreekt.\n  Geen van alle vraagt een sleutel. “Bronnen:” bij een voorstel zegt\n  waar het vandaan komt.\n\n  Opruimen van een muziekbibliotheek vraagt dezelfde bronnen als de\n  albumkaart. Een album komt onder Artiest/Album (jaar), de nummers\n  onder “NN - Titel”. Onder Plex gaan nummers van schijven (CD1, Disc\n  2) naar de albummap, met het schijfnummer voor het tracknummer;\n  andere servers lezen schijven uit submappen, dus die blijven. De\n  hoes komt als folder.jpg, de beschrijving in album.nfo.\n\n  Seriegegevens van TVmaze (CC BY-SA). https://www.tvmaze.com\n  Anime-gegevens van AniList. https://anilist.co\n  Film-, serie- en albumgegevens van Wikidata (CC0).\n  https://www.wikidata.org\n  Muziekgegevens van MusicBrainz (CC0, genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Hoezen van het Cover Art Archive. https://coverartarchive.org\n  Genres van MusicBrainz via ListenBrainz (CC BY-NC-SA).\n  https://listenbrainz.org\n  Samenvattingen van Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "libraries": "Bibliotheken",
-    "shelved": "  Een bibliotheek is een map met een verborgen map .twa erin: de\n  beschrijving van de bibliotheek, de geschiedenis van haar\n  wijzigingen, de prullenbak en het geheugen van overeenkomsten. De\n  instellingen bewaren niets over een bibliotheek, dus reist ze met\n  haar schijf mee naar een andere computer.\n\n  Links of Rechts → Bibliotheek → Nieuwe bibliotheek... maakt er een\n  in de map van dat paneel; Opruimen... in een gewone map opent\n  hetzelfde venster. Het vraagt wat de map bevat en welk programma\n  haar afspeelt (Jellyfin, Plex, Emby, Kodi of geen): de namen die\n  twa geeft volgen de regels van dat programma, en het venster laat\n  zien hoe ze eruit zullen zien. Uw bestanden blijven zoals ze zijn\n  tot u opruimt.\n\n  Bibliotheekinstellingen... wijzigt het programma waarvoor de\n  bibliotheek is ingedeeld, de manier van opruimen, de termijn in de\n  prullenbak en de NFO-bestanden van alleen die bibliotheek. Een\n  nieuwe bibliotheek begint met wat Opties → Bibliotheken zegt; dat\n  later daar wijzigen verandert geen bestaande bibliotheek.\n\n  Bibliotheek verwijderen... vergeet de bibliotheek, waarbij .twa\n  met geschiedenis en prullenbak blijft, zodat Nieuwe bibliotheek...\n  in dezelfde map ze terugbrengt, of wist het deel van de\n  bibliotheek in .twa voorgoed, inclusief de bestanden in haar\n  prullenbak. Uw mediabestanden, NFO-bestanden en afbeeldingen\n  blijven in beide gevallen.",
+    "shelved": "  Een bibliotheek is een map met een verborgen map .twa erin: de\n  beschrijving van de bibliotheek, de geschiedenis van haar\n  wijzigingen, de prullenbak en het geheugen van overeenkomsten. De\n  instellingen bewaren niets over een bibliotheek, dus reist ze met\n  haar schijf mee naar een andere computer.\n\n  Links of Rechts → Bibliotheek → Nieuwe bibliotheek... maakt er een\n  in de map van dat paneel; Opruimen... in een gewone map opent\n  hetzelfde venster. Het vraagt wat de map bevat en welk programma\n  haar afspeelt (Jellyfin, Plex, Emby, Kodi of geen): de namen die\n  twa geeft volgen de regels van dat programma, en het venster laat\n  zien hoe ze eruit zullen zien. Uw bestanden blijven zoals ze zijn\n  tot u opruimt.\n\n  Bibliotheekinstellingen... wijzigt het programma waarvoor de\n  bibliotheek is ingedeeld, de manier van opruimen, de termijn in de\n  prullenbak en de NFO-bestanden van alleen die bibliotheek. Een\n  nieuwe bibliotheek begint met wat Opties → Bibliotheken zegt; dat\n  later daar wijzigen verandert geen bestaande bibliotheek.\n\n  Bibliotheek verwijderen... vergeet de bibliotheek, waarbij .twa\n  met geschiedenis en prullenbak blijft, zodat Nieuwe bibliotheek...\n  in dezelfde map ze terugbrengt, of wist het deel van de\n  bibliotheek in .twa voorgoed, inclusief de bestanden in haar\n  prullenbak. Uw mediabestanden, NFO-bestanden en afbeeldingen\n  blijven in beide gevallen.\n\n  In de hoofdmap van een bibliotheek sorteert Links of Rechts →\n  Sorteervolgorde... ook op wat de kaarten zeggen: titel, jaar,\n  genre, speelduur, leeftijd en staat; gelijke waarden gaan op\n  titel. Filter... vraagt daar ook de kaart: welke tekens blijven,\n  de genres (een van de gekozen), de jaren, de speelduur en de\n  leeftijd, naast de naampatronen (meerdere gescheiden door ‘;’, een\n  ‘!’ ervoor sluit uit). Het paneel volgt elke wijziging in het\n  venster, en de voet zegt hoeveel items doorkomen en waarop; een\n  klik op de voet opent het venster opnieuw. Ctrl+F filtert op de\n  getypte letters: Enter houdt het filter, Esc brengt de lijst\n  terug.",
     "mailbox": "Postvakken",
     "mailed": "  Een postvak verbindt twee mappen: die waarin je staat (hier) en een\n  andere (daar). Opdracht → Postvakken... toont ze en maakt nieuwe.\n\n  Uitgaand brengt van hier naar daar, inkomend van daar naar hier,\n  tweezijdig beide kanten op. Een verwijdering gaat naar de prullenbak\n  van de kant die ze bereikt, en elke synchronisatie is een item in de\n  geschiedenis — ze is ongedaan te maken. Een gewone map houdt\n  geschiedenis en prullenbak in een eigen map .twa.\n\n  Als je een postvak binnengaat of er met twa iets in legt, kijkt het\n  postvak wat er wacht en vraagt het. Het venster toont beide kanten:\n  nieuw, gewijzigd, verwijderd, conflicten en uitvoerbare bestanden.\n  Nieuwe en gewijzigde zijn aangevinkt; verwijderingen, conflicten en\n  uitvoerbare bestanden vink je zelf aan. Niet nu laat alles zoals het\n  is — de paneeltitel zegt hoeveel er wacht, en Nu synchroniseren in\n  de lijst vraagt opnieuw.\n\n  Modi: zelf brengt nieuwe en gewijzigde bestanden zonder te vragen\n  (nooit uitvoerbare) en vraagt naar de rest; vragen vraagt altijd;\n  handmatig telt alleen.\n\n  Een synchronisatie wacht haar beurt in dezelfde wachtrij als de\n  bestandshandelingen en de plannen: de hintregel toont haar met een\n  balk en Annuleren, en het resultaat komt in een melding, of in de\n  modus zelf in de hintregel.\n\n  Een eenzijdig postvak naar een filmbibliotheek legt in via het plan,\n  zoals F5 naar de bibliotheek: herkend, benoemd volgens de indeling,\n  met NFO.\n",
     "chapter": {
@@ -954,6 +998,7 @@
     "consoled": "  Het programma tekent met de tekens van de terminal: kaders, pijlen\n  en letters van alle talen. De oude Windows-console (Windows 7, 8 en\n  8.1, of de verouderde console uit de instellingen) kent met een\n  rasterlettertype maar een deel daarvan, dus zet het programma het\n  venster zolang het draait op Consolas of Lucida Console en geeft bij\n  het afsluiten het oude lettertype terug. Lukt het omzetten niet, dan\n  verschijnen kaders en sommige letters als vraagtekens — dan moet op\n  het tabblad Lettertype van de eigenschappen van het venster een\n  TrueType-lettertype worden gekozen.",
     "typing": "Een opdracht typen: Enter voert hem uit in de map van het paneel, cd wisselt van map",
     "searching": "Snel zoeken op naam; opnieuw voor de volgende overeenkomst",
+    "narrowing": "Snelfilter op naam; Enter houdt hem, Esc brengt de lijst terug",
     "older": "Vorige opdracht",
     "newer": "Volgende opdracht",
     "named": "De naam onder de cursor naar de opdrachtregel",
@@ -1168,6 +1213,7 @@
         "redo": "Opnieuw",
         "destination": "Ga naar",
         "search": "Snel zoeken",
+        "narrow": "Snelfilter",
         "name": "Naam invoegen",
         "path": "Pad invoegen",
         "older": "Vorige opdracht",
@@ -2972,13 +3018,13 @@
   },
   "terms": {
     "help": {
-      "panels": "toetsen, toetsenbord, sneltoetsen, functietoetsen, bestandsbeheer, kopiëren, verplaatsen, verwijderen, hernoemen, map, directory, selecteren, bestanden",
+      "panels": "toetsen, toetsenbord, sneltoetsen, functietoetsen, bestandsbeheer, kopiëren, verplaatsen, verwijderen, hernoemen, map, directory, selecteren, bestanden, filter, sorteren, snelfilter",
       "menu": "menubalk, uitklappen, opdrachten",
       "terminal": "console, shell, opdrachtregel, opdrachtprompt, bash, zsh, fish, powershell, cmd, prompt, uitvoeren, opdracht, uitvoer",
       "editor": "bewerken, tekst, schrijven, kladblok, mcedit, blok, klembord, zoeken, vervangen, opslaan, regel",
       "viewer": "bekijken, voorbeeld, tonen, afbeelding, foto, animatie, gif, lezen",
       "tree": "boom, mappenboom, mappen, navigatie, herlezen, vergeten",
-      "libraries": "bibliotheek, verzameling, media, films, series, muziek, jellyfin, plex, emby, kodi, opruimen, prullenbak",
+      "libraries": "bibliotheek, verzameling, media, films, series, muziek, jellyfin, plex, emby, kodi, opruimen, prullenbak, filter, sorteren, genre, jaar, speelduur",
       "plan": "opruimen, ordenen, herkennen, overeenkomst, goedkeuren, nakijken, hernoemen, wachtrij",
       "candidates": "kandidaat, zoeken, overeenkomst, titel, jaar, poster, tmdb, imdb, link, verkeerde film",
       "card": "details, beschrijving, nfo, metadata, poster, hoes, album",

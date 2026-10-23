@@ -37,6 +37,13 @@ struct Pointed {
     std::vector<shelf::Verdict> verdicts{};
 };
 
+struct Tally {
+    std::size_t shown = 0;
+    std::size_t of = 0;
+
+    friend bool operator==(const Tally&, const Tally&) = default;
+};
+
 class Panel : public Hooked<talcite::ui::Frame> {
 public:
     explicit Panel(std::filesystem::path where = {});
@@ -122,6 +129,12 @@ public:
 
     void filter(Filter given);
 
+    [[nodiscard]] bool filtered() const;
+
+    [[nodiscard]] const Tally& tally() const { return tally_; }
+
+    [[nodiscard]] std::vector<std::string> values_of(Order order) const;
+
     [[nodiscard]] Trail& trail() { return trail_; }
 
     [[nodiscard]] const Trail& trail() const { return trail_; }
@@ -139,6 +152,14 @@ public:
     [[nodiscard]] bool seeking() const { return seeking_; }
 
     void seek();
+
+    [[nodiscard]] bool narrowing() const { return narrowing_; }
+
+    [[nodiscard]] const std::string& narrowed() const { return narrowed_; }
+
+    void narrow();
+
+    void narrow(std::string given);
 
     [[nodiscard]] std::vector<const talcite::fs::Entry*> marked() const;
 
@@ -164,6 +185,8 @@ protected:
     bool handle(talcite::ui::KeyEvent& what) override;
 
     bool handle(talcite::ui::DoubleClickEvent& what) override;
+
+    bool handle(talcite::ui::ClickEvent& what) override;
 
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
 
@@ -213,6 +236,10 @@ private:
 
     [[nodiscard]] const shelf::Item* placed(const std::filesystem::path& where) const;
 
+    [[nodiscard]] Carded carded_of(const talcite::fs::Entry& one) const;
+
+    void narrowed_to(bool keep);
+
     std::filesystem::path where_;
     std::vector<talcite::fs::Entry> whole_;
     std::vector<talcite::fs::Entry> entries_;
@@ -231,6 +258,10 @@ private:
     Trail trail_;
     std::string search_;
     bool seeking_ = false;
+    std::string narrowed_;
+    std::optional<Filter> unnarrowed_;
+    bool narrowing_ = false;
+    Tally tally_;
     std::optional<std::string> tidied_by_;
     std::optional<std::size_t> painted_;
     bool painting_ = false;

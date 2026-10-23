@@ -269,6 +269,13 @@
     "library": {
       "text": "Biblioteca",
       "key": "i"
+    },
+    "narrowing": "Filtro: {}",
+    "sifted": {
+      "count": "{} su {}",
+      "since": "da {}",
+      "until": "fino a {}",
+      "minutes": "{} min"
     }
   },
   "legend": {
@@ -438,6 +445,43 @@
     "exact": {
       "text": "Maiuscole/minuscole",
       "key": "M"
+    },
+    "hint": "«;» separa i modelli, «!» davanti esclude",
+    "card": "Dalla scheda",
+    "state": "Stato:",
+    "marks": {
+      "tidy": "in ordine",
+      "certain": "al suo posto",
+      "proposed": "proposto",
+      "doubtful": "attende una decisione",
+      "clashing": "destinazione occupata",
+      "unknown": "sconosciuto"
+    },
+    "genres": {
+      "text": "Generi:",
+      "any": "qualsiasi",
+      "pick": {
+        "text": "Scegli…",
+        "key": "g"
+      },
+      "title": "Generi",
+      "none": "Le schede qui non indicano generi."
+    },
+    "years": "Anni:",
+    "since": "da",
+    "until": "a",
+    "minutes": {
+      "text": "Durata:",
+      "unit": "min"
+    },
+    "rated": {
+      "text": "Classificazione:",
+      "any": "qualsiasi"
+    },
+    "count": "Corrispondono {} su {}",
+    "clear": {
+      "text": "Pulisci",
+      "key": "P"
     }
   },
   "make": {
@@ -919,7 +963,7 @@
     "sources": "Fonti di metadati",
     "sourced": "  Il riordino chiede a TMDB (The Movie Database) delle voci il cui\n  nome sul disco non dice tutto, e propone il titolo originale con\n  l'anno. Le risposte restano nella cartella .twa della biblioteca,\n  così sugli stessi file si chiede una volta sola.\n\n  TMDB richiede una chiave. La chiave è gratuita: crea un account\n  su themoviedb.org e chiedi una chiave nella parte API delle\n  impostazioni dell'account (themoviedb.org/settings/api). Inserisci\n  la chiave API (v3) o il token di accesso in lettura in Opzioni →\n  Chiavi. Senza chiave il piano conosce solo i nomi sul disco.\n\n  Sulle serie si chiede anche a TVmaze, che non richiede chiavi —\n  quindi senza chiave TMDB i film tengono i nomi sul disco, mentre le\n  serie ricevono comunque gli anni e i titoli degli episodi. I titoli\n  degli episodi sul disco sono nella lingua originale della serie,\n  come i titoli dei film.\n\n  Senza chiave TMDB sui film si chiede a Wikidata, che non richiede\n  chiavi neppure lei; con la chiave Wikidata aggiunge ciò che manca a\n  TMDB.\n\n  Sugli anime si chiede anche ad AniList, che non richiede chiavi.\n\n  IMDb risponde da una base locale su questo computer: Opzioni → Metadati → Basi locali la scarica (circa 0,7 GB, per uso personale e non commerciale) e la aggiorna; senza la base IMDb non trova nulla. IMDb è l'ultima nell'elenco delle fonti dei film, quindi viene interrogata solo se le fonti prima di lei non hanno dato una risposta sicura.\n\n  Quali fonti interrogare, e in che ordine, si imposta in Opzioni →\n  Metadati. Le risposte di più fonti sullo stesso film diventano un\n  solo candidato. Un elenco vuoto vuol dire che il programma non\n  chiede a nessuno.\n\n  Le voci sicure possono andare senza la finestra del piano:\n  Opzioni → Biblioteche → Riordino, oppure per una sola biblioteca nelle\n  sue impostazioni. Il resto aspetta il pulsante Mostra nel messaggio\n  dopo il riordino.\n\n  La scheda di un album interroga MusicBrainz, per titolo e artista o\n  per il numero nei tag dei file. Le copertine vengono dal Cover Art\n  Archive, i generi di MusicBrainz anche tramite ListenBrainz, e\n  Wikidata e Wikipedia completano album e film con ciò che manca\n  altrove. Nessuna richiede una chiave. «Fonti:» accanto a un\n  suggerimento dice da dove viene.\n\n  Il riordino di una biblioteca musicale interroga le stesse fonti\n  della scheda di un album. Un album va sotto Artista/Album (anno), le\n  sue tracce sotto «NN - Titolo». Con Plex le tracce dei dischi (CD1,\n  Disc 2) passano nella cartella dell'album con il numero del disco\n  davanti a quello della traccia; gli altri server leggono i dischi\n  dalle sottocartelle, che quindi restano. La copertina va in\n  folder.jpg, la descrizione in album.nfo.\n\n  Dati delle serie da TVmaze (CC BY-SA). https://www.tvmaze.com\n  Dati sugli anime da AniList. https://anilist.co\n  Dati di film, serie e album da Wikidata (CC0).\n  https://www.wikidata.org\n  Dati musicali da MusicBrainz (CC0, generi CC BY-NC-SA).\n  https://musicbrainz.org\n  Copertine dal Cover Art Archive. https://coverartarchive.org\n  Generi di MusicBrainz tramite ListenBrainz (CC BY-NC-SA).\n  https://listenbrainz.org\n  Sintesi da Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "libraries": "Biblioteche",
-    "shelved": "  Una biblioteca è una cartella con dentro una cartella nascosta\n  .twa: la descrizione della biblioteca, la cronologia delle sue\n  modifiche, il cestino e la memoria delle corrispondenze. Le\n  impostazioni non tengono nulla di una biblioteca, che quindi\n  viaggia con il suo disco verso un altro computer.\n\n  Sinistro o Destro → Biblioteca → Nuova biblioteca... ne crea una\n  nella cartella di quel pannello; Riordina... in una cartella\n  qualsiasi apre la stessa finestra. Chiede cosa contiene la\n  cartella e quale programma la riproduce (Jellyfin, Plex, Emby,\n  Kodi o nessuno): i nomi che dà twa seguono le regole di quel\n  programma, e la finestra mostra come saranno. I tuoi file restano\n  come sono finché non riordini.\n\n  Impostazioni della biblioteca... cambia il programma per cui la\n  biblioteca è disposta, il modo di riordinare, il tempo nel cestino\n  e i file NFO solo di quella biblioteca. Una nuova biblioteca\n  comincia con ciò che dice Opzioni → Biblioteche; cambiarlo lì in\n  seguito non cambia nessuna biblioteca esistente.\n\n  Rimuovi biblioteca... o la dimentica, lasciando .twa con la\n  cronologia e il cestino, così che Nuova biblioteca... nella stessa\n  cartella li riporti, o elimina per sempre la parte della\n  biblioteca in .twa, compresi i file nel suo cestino. I tuoi file\n  multimediali, i file NFO e le immagini restano in entrambi i casi.",
+    "shelved": "  Una biblioteca è una cartella con dentro una cartella nascosta\n  .twa: la descrizione della biblioteca, la cronologia delle sue\n  modifiche, il cestino e la memoria delle corrispondenze. Le\n  impostazioni non tengono nulla di una biblioteca, che quindi\n  viaggia con il suo disco verso un altro computer.\n\n  Sinistro o Destro → Biblioteca → Nuova biblioteca... ne crea una\n  nella cartella di quel pannello; Riordina... in una cartella\n  qualsiasi apre la stessa finestra. Chiede cosa contiene la\n  cartella e quale programma la riproduce (Jellyfin, Plex, Emby,\n  Kodi o nessuno): i nomi che dà twa seguono le regole di quel\n  programma, e la finestra mostra come saranno. I tuoi file restano\n  come sono finché non riordini.\n\n  Impostazioni della biblioteca... cambia il programma per cui la\n  biblioteca è disposta, il modo di riordinare, il tempo nel cestino\n  e i file NFO solo di quella biblioteca. Una nuova biblioteca\n  comincia con ciò che dice Opzioni → Biblioteche; cambiarlo lì in\n  seguito non cambia nessuna biblioteca esistente.\n\n  Rimuovi biblioteca... o la dimentica, lasciando .twa con la\n  cronologia e il cestino, così che Nuova biblioteca... nella stessa\n  cartella li riporti, o elimina per sempre la parte della\n  biblioteca in .twa, compresi i file nel suo cestino. I tuoi file\n  multimediali, i file NFO e le immagini restano in entrambi i casi.\n\n  Nella radice di una biblioteca, Sinistro o Destro → Ordinamento...\n  ordina anche secondo ciò che dicono le schede: titolo, anno,\n  genere, durata, classificazione e stato; i valori uguali vanno per\n  titolo. Filtro... lì interroga anche la scheda: quali segni\n  restano, i generi (uno qualsiasi di quelli scelti), gli anni, la\n  durata e la classificazione, oltre ai modelli del nome (più\n  modelli separati da «;», un «!» davanti esclude). Il pannello\n  segue ogni modifica della finestra, e il suo piede dice quante\n  voci passano e secondo che cosa; un clic sul piede riapre la\n  finestra. Ctrl+F filtra secondo le lettere digitate: Invio\n  mantiene il filtro, Esc ripristina l’elenco.",
     "mailbox": "Caselle",
     "mailed": "  Una casella collega due cartelle: quella in cui ti trovi (qui) e\n  un'altra (là). Comando → Caselle... le mostra e ne crea di nuove.\n\n  In uscita porta da qui a là, in entrata da là a qui, bidirezionale\n  in entrambi i sensi. Una cancellazione va nel cestino del lato che\n  raggiunge, e ogni sincronizzazione è una voce della cronologia: si\n  può annullare. Una cartella normale tiene cronologia e cestino nella\n  propria cartella .twa.\n\n  Quando entri in una casella o ci metti qualcosa con twa, la casella\n  guarda cosa attende e chiede. La finestra mostra entrambi i lati:\n  nuovi, modificati, cancellati, conflitti e file eseguibili. Nuovi e\n  modificati sono spuntati; cancellazioni, conflitti ed eseguibili li\n  spunti tu. Non ora lascia tutto com'è: il titolo del pannello dice\n  quanto attende, e Sincronizza ora nell'elenco chiede di nuovo.\n\n  Modalità: da sola porta i file nuovi e modificati senza chiedere\n  (mai gli eseguibili) e chiede per il resto; chiedi chiede sempre;\n  a mano conta soltanto.\n\n  Una sincronizzazione aspetta il suo turno nella stessa coda delle\n  operazioni sui file e dei piani: la riga dei suggerimenti la\n  mostra con una barra e Annulla, e il risultato arriva in un\n  messaggio, o in modalità da sola nella riga dei suggerimenti.\n\n  Una casella a senso unico verso una biblioteca di film inserisce con\n  il piano, come F5 verso la biblioteca: riconosciuto, con i nomi della\n  disposizione e con NFO.\n",
     "chapter": {
@@ -960,6 +1004,7 @@
     "consoled": "  Il programma disegna con i caratteri del terminale: cornici, frecce\n  e lettere di tutte le lingue. La vecchia console di Windows (Windows\n  7, 8 e 8.1, oppure la console legacy delle impostazioni) con un tipo\n  di carattere raster ne conosce solo una parte, quindi durante\n  l'esecuzione il programma passa la finestra a Consolas o Lucida\n  Console e all'uscita restituisce il carattere precedente. Se il\n  cambio non riesce, cornici e alcune lettere appaiono come punti\n  interrogativi: occorre allora scegliere un carattere TrueType nella\n  scheda Tipo di carattere delle proprietà della finestra.",
     "typing": "Scrivere un comando: Invio lo esegue nella cartella del pannello, cd cambia cartella",
     "searching": "Ricerca rapida per nome; di nuovo per la corrispondenza successiva",
+    "narrowing": "Filtro rapido per nome; Invio lo mantiene, Esc ripristina l’elenco",
     "older": "Comando precedente",
     "newer": "Comando successivo",
     "named": "Il nome sotto il cursore nella riga di comando",
@@ -1179,6 +1224,7 @@
         "redo": "Ripeti",
         "destination": "Vai a",
         "search": "Ricerca rapida",
+        "narrow": "Filtro rapido",
         "name": "Inserire il nome",
         "path": "Inserire il percorso",
         "older": "Comando precedente",
@@ -3032,13 +3078,13 @@
   },
   "terms": {
     "help": {
-      "panels": "tasti, tastiera, scorciatoie, tasti funzione, gestore di file, copiare, spostare, eliminare, rinominare, cartella, directory, selezionare, file",
+      "panels": "tasti, tastiera, scorciatoie, tasti funzione, gestore di file, copiare, spostare, eliminare, rinominare, cartella, directory, selezionare, file, filtro, ordinamento, filtro rapido",
       "menu": "barra dei menu, a tendina, comandi",
       "terminal": "console, shell, riga di comando, prompt dei comandi, bash, zsh, fish, powershell, cmd, eseguire, comando, output",
       "editor": "modificare, testo, scrivere, blocco note, mcedit, blocco, appunti, cercare, sostituire, salvare, riga",
       "viewer": "vedere, anteprima, mostrare, immagine, foto, animazione, gif, leggere",
       "tree": "albero, albero delle cartelle, cartelle, navigazione, rileggi, dimentica",
-      "libraries": "biblioteca, raccolta, media, film, serie, musica, jellyfin, plex, emby, kodi, riordinare, cestino",
+      "libraries": "biblioteca, raccolta, media, film, serie, musica, jellyfin, plex, emby, kodi, riordinare, cestino, filtro, ordinamento, genere, anno, durata",
       "plan": "riordinare, organizzare, riconoscere, corrispondenza, approvare, rivedere, rinominare, coda",
       "candidates": "candidato, cercare, corrispondenza, titolo, anno, locandina, tmdb, imdb, link, film sbagliato",
       "card": "dettagli, descrizione, nfo, metadati, locandina, copertina, album",

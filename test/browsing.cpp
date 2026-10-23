@@ -17,6 +17,7 @@
 #include <iterator>
 #include <optional>
 #include <random>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -39,6 +40,7 @@
 #include "talcite/root.hpp"
 #include "talcite/select.hpp"
 #include "talcite/skin.hpp"
+#include "talcite/tick.hpp"
 
 #include "batch.hpp"
 #include "proving.hpp"
@@ -1066,6 +1068,230 @@ TRIAL("Panel: in a library every column sorts, the items by their values") {
     same(names(*one), (Names{"k", "a", "b"}));
 }
 
+// Equal values of the card go by the title the panel shows, as the eye reads the column, and only
+// then by name: three films of one year stand by their titles, though their folders say otherwise.
+TRIAL("Panel: equal values of the card go by the title") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
+
+    top.children().add(one);
+
+    one->hold(stdfs::path{"/dom"}, {made("a", Kind::folder), made("b", Kind::folder), made("c", Kind::folder)},
+              std::vector<twa::shelf::Item>{filmed("a", "Ziemia", 1995, {"Drama"}, 100, "PG"),
+                                            filmed("b", "Heat", 1995, {"Drama"}, 100, "PG"),
+                                            filmed("c", "Casino", 1995, {"Drama"}, 100, "PG")});
+
+    using Names = std::vector<std::string>;
+
+    for (const twa::ui::Order order : {twa::ui::Order::year, twa::ui::Order::genre, twa::ui::Order::runtime, twa::ui::Order::rated}) {
+        twa::ui::Sort how;
+
+        how.order = order;
+        one->sort(how);
+
+        same(names(*one), (Names{"c", "b", "a"}));
+    }
+}
+
+// In a library the filter asks the card too: the marks of the lens it keeps (an item the lens has
+// not spoken of yet waits outside), any of the genres asked for, the years (a series running into
+// them counts), the running time and the age rating. The tally counts what passes of what the
+// panel would show, and the bottom edge says it with what the filter asks. Outside a library there
+// is no card to ask, and only the name counts.
+TRIAL("Panel: in a library the filter asks the card, and the bottom edge says what passes") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
+
+    top.children().add(one);
+
+    twa::shelf::Item series = filmed("Show", "Show", 1976, {"Crime"}, 50, "PG");
+
+    series.card.identity.years.to = 1987;
+
+    one->hold(stdfs::path{"/dom"},
+              {made("notes.txt", Kind::file), made("Zz", Kind::folder), made("Solaris.mkv", Kind::file), made("heat", Kind::folder),
+               made("Alien (1979)", Kind::folder), made("Show", Kind::folder)},
+              std::vector<twa::shelf::Item>{filmed("Alien (1979)", "Alien", 1979, {"Horror", "Sci-Fi"}, 117, "R"),
+                                            filmed("heat", "Heat", 1995, {"Crime"}, 170, "PG-13"),
+                                            filmed("Solaris.mkv", "Solaris", 1972, {"Drama"}, 167, "PG"),
+                                            filmed("Zz", "Zabriskie Point", std::nullopt, {}, std::nullopt, nullptr), series});
+
+    (void)top.render({{0, 0}, {80, 20}});
+
+    using Names = std::vector<std::string>;
+
+    const auto by = [&one](const twa::ui::Filter& how) {
+        one->filter(how);
+
+        return names(*one);
+    };
+
+    twa::ui::Filter how;
+
+    how.genres = {"Drama", "Crime"};
+
+    same(by(how), (Names{"heat", "Show", "Solaris.mkv"}));
+    same(one->tally(), (twa::ui::Tally{3, 6}));
+    same(one->footer(), std::string{"3 of 6 · Drama, Crime"});
+
+    how = {};
+    how.years = twa::ui::Bounds{1980, 1989};
+
+    same(by(how), (Names{"Show"}));
+
+    how.years = twa::ui::Bounds{std::nullopt, 1980};
+
+    same(by(how), (Names{"Alien (1979)", "Show", "Solaris.mkv"}));
+    same(one->footer(), std::string{"3 of 6 · to 1980"});
+
+    how = {};
+    how.minutes = twa::ui::Bounds{100, 120};
+    how.rated = "R";
+
+    same(by(how), (Names{"Alien (1979)"}));
+    same(one->footer(), std::string{"1 of 6 · 100–120 min · R"});
+
+    // The marks: without the lens nothing has one, so a filter by marks lets nothing through yet.
+    how = {};
+    how.dropped = {twa::ui::Mark::tidy};
+
+    same(by(how), (Names{}));
+
+    one->judged({lensed("Alien (1979)", twa::shelf::Verdict::clashing), lensed("heat", twa::shelf::Verdict::tidy),
+                 lensed("Solaris.mkv", twa::shelf::Verdict::guessed), lensed("notes.txt", twa::shelf::Verdict::unknown)});
+
+    same(names(*one), (Names{"Alien (1979)", "notes.txt", "Solaris.mkv"}));
+    ought(one->footer().find("3 of 6 · ") == 0);
+
+    // A pattern and the card together; on a shelf the pattern takes the items, folders too, though
+    // Files only lets the other folders through.
+    how.pattern = "*.mkv";
+
+    same(by(how), (Names{"Solaris.mkv"}));
+    ought(one->filtered());
+
+    // Elsewhere only the name counts, and Files only lets the folders through.
+    one->hold(stdfs::path{"/inne"}, {made("b.mkv", Kind::file), made("a.txt", Kind::file), made("k", Kind::folder)});
+
+    same(names(*one), (Names{"k", "b.mkv"}));
+    same(one->footer(), std::string{"2 of 3 · *.mkv"});
+
+    how.pattern.clear();
+    one->filter(how);
+
+    same(names(*one), (Names{"k", "a.txt", "b.mkv"}));
+    ought(!one->filtered());
+    same(one->footer(), std::string{});
+}
+
+// Several patterns separated by semicolons let through what any of them matches, and one with an
+// exclamation mark in front leaves out what it matches, also alone; a semicolon in brackets is a
+// character of the name, and spaces around a pattern do not count.
+TRIAL("Panel: several patterns, and an exclamation mark leaves out") {
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("a.mkv", 1), sized("a.sample.mkv", 2), sized("b.mp4", 3), sized("c;d.txt", 4), sized("e.txt", 5)}, "/");
+
+    (void)top.render({{0, 0}, {40, 12}});
+
+    using Names = std::vector<std::string>;
+
+    twa::ui::Filter how;
+
+    how.pattern = "*.mkv; *.mp4 ;!*sample*";
+    one->filter(how);
+    same(names(*one), (Names{"a.mkv", "b.mp4"}));
+
+    how.pattern = "!*.txt";
+    one->filter(how);
+    same(names(*one), (Names{"a.mkv", "a.sample.mkv", "b.mp4"}));
+
+    how.pattern = "c[;]d.*";
+    one->filter(how);
+    same(names(*one), (Names{"c;d.txt"}));
+
+    how.pattern = ";;";
+    one->filter(how);
+    same(names(*one).size(), std::size_t{5});
+}
+
+// The quick filter (Ctrl+F) narrows the list by the letters typed, anywhere in a name, case aside,
+// folders too, and the typed signs stand for themselves; the status line shows the text in the
+// color of a field. Esc brings the filter from before back; Enter keeps the filter, opens nothing,
+// and the screen hears of it to keep it in the state.
+TRIAL("Panel: the quick filter narrows by the letters typed, Enter keeps it, Esc brings the list back") {
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("Heat.1995.mkv", 1), sized("heat.2.mkv", 2), sized("Alien.mkv", 3), sized("a;b[1].txt", 4),
+                                 made("Heathrow", Kind::folder)},
+                           "/");
+
+    (void)top.render({{0, 0}, {60, 12}});
+
+    one->table()->focus();
+
+    int kept = 0;
+
+    const talcite::ui::Hook heard = one->on<twa::ui::FilteredEvent>([&kept](twa::ui::FilteredEvent&) {
+        ++kept;
+
+        return false;
+    });
+
+    using Names = std::vector<std::string>;
+
+    const auto typed = [&top](std::string_view text) {
+        for (const char letter : text) {
+            talcite::ui::KeyEvent key{talcite::ui::Key{static_cast<char32_t>(letter)}};
+
+            ought(top.dispatch(key));
+        }
+    };
+
+    one->narrow();
+    ought(one->narrowing());
+
+    typed("HEA");
+
+    same(names(*one), (Names{"Heathrow", "heat.2.mkv", "Heat.1995.mkv"}));
+    ought(anywhere(top.render({{0, 0}, {60, 12}}), "Filter: HEA"));
+
+    talcite::ui::KeyEvent backspace{talcite::ui::Key{talcite::ui::Code::backspace}};
+
+    ought(top.dispatch(backspace));
+    same(one->narrowed(), std::string{"HE"});
+
+    talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
+
+    ought(top.dispatch(escape));
+    ought(!one->narrowing());
+    same(names(*one).size(), std::size_t{5});
+    same(kept, 0);
+
+    // The signs of a pattern are letters here.
+    one->narrow();
+    typed(";b[");
+
+    same(names(*one), (Names{"a;b[1].txt"}));
+
+    ought(top.dispatch(escape));
+
+    one->narrow();
+    typed("heat.");
+
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(top.dispatch(enter));
+    ought(!one->narrowing());
+    same(one->where(), stdfs::path{"/"});
+    same(names(*one), (Names{"heat.2.mkv", "Heat.1995.mkv"}));
+    same(one->filter().pattern, std::string{"*heat.*"});
+    same(kept, 1);
+    ought(anywhere(top.render({{0, 0}, {60, 12}}), "2 of 5 · *heat.*"));
+}
+
 // Names sort in the alphabet of the program's language: in Polish ą after a, ł after l and ż at
 // the very end; in English ą is a with a mark and ł is l with a stroke. Case-sensitive sorting keeps
 // the bytes, as Midnight Commander does. A change of language sorts again what the panel holds.
@@ -1520,10 +1746,10 @@ TRIAL("Screen: Rescan from the menu and Ctrl+R read the active panel again") {
 
 // The Sort order window: from the Left menu, OK sets the left panel alone and asks for the state to
 // be saved; the default in the settings stays. Esc touches nothing. The Right menu's window sorts
-// the right panel, whichever panel is active.
-// The sort window offers every column: the orders of the disk, then those by the card, each under
-// its name, all on a screen of 24 rows; OK with Year sorts the panel by year.
-TRIAL("Screen: Sort order offers the orders by the card, and Year sorts by year") {
+// the right panel, whichever panel is active. The sort window offers the orders of the disk
+// everywhere, and in a library root those by the card after them, each under its name, all on a
+// screen of 24 rows; OK with Year sorts the panel by year.
+TRIAL("Screen: Sort order offers the orders by the card in a library, and Year sorts by year") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1538,9 +1764,26 @@ TRIAL("Screen: Sort order offers the orders by the card, and Year sorts by year"
 
     if (sort == nullptr) return;
 
+    // Outside a library the card has nothing to sort by.
+    one.left()->hold(stdfs::path{"/dom"}, {made("a", Kind::folder)});
+
     sort->pick();
 
-    const View shown = one.render({{0, 0}, {80, 24}});
+    View shown = one.render({{0, 0}, {80, 24}});
+
+    for (const char* said : {"Name", "Modify time", "Unsorted", "[< OK >]"}) ought(anywhere(shown, said));
+
+    for (const char* said : {"Title", "Year", "Genre", "Running time", "Age rating"}) ought(!anywhere(shown, said));
+
+    talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
+
+    ought(one.dispatch(escape));
+
+    one.left()->hold(stdfs::path{"/dom"}, {made("a", Kind::folder)}, std::vector<twa::shelf::Item>{filmed("a", "Heat", 1995, {}, std::nullopt, nullptr)});
+
+    sort->pick();
+
+    shown = one.render({{0, 0}, {80, 24}});
 
     for (const char* said : {"Name", "Modify time", "Title", "Year", "Genre", "Running time", "Age rating", "State", "Unsorted",
                              "[< OK >]"})
@@ -1749,9 +1992,6 @@ TRIAL("Panel: filter with shell patterns, files only, case, the cursor stays") {
     same(names(*one), (std::vector<std::string>{"x.md"}));
 }
 
-// The Filter window: from the menu, Enter in the field accepts, and the filter applies to the active
-// panel and does not go into the settings.
-
 // A name made on a Mac writes the accent after its letter; ? takes the letter with its accent, as
 // the screen shows one character.
 TRIAL("Panel: a pattern's ? takes a letter with its accent written after it") {
@@ -1768,7 +2008,9 @@ TRIAL("Panel: a pattern's ? takes a letter with its accent written after it") {
 
     same(names(*one), (std::vector<std::string>{"Zoe\xcc\x81.txt"}));
 }
-TRIAL("Screen: Filter from the menu filters the active panel") {
+// The Filter window: from the Left menu, Enter in the field accepts, and the filter applies to the
+// left panel and does not go into the settings.
+TRIAL("Screen: Filter from the menu filters the panel of its side") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1839,6 +2081,186 @@ TRIAL("Screen: Filter from the menu filters the active panel") {
 
     ought(!one.left()->filter().only);
     same(one.left()->filter().pattern, std::string{"*.md"});
+}
+
+namespace {
+
+// The first node of type `T` under the node whose text (a switch's, a button's) holds `said`.
+template <typename T>
+T* labeled(talcite::ui::Node& under, std::string_view said) {
+    if (auto* mine = dynamic_cast<T*>(&under); mine != nullptr && mine->text().find(said) != std::string::npos) return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (T* found = labeled<T>(*under.children()[at], said); found != nullptr) return found;
+
+    return nullptr;
+}
+
+// The fields under the node, in the order of the tree.
+void fielded(talcite::ui::Node& under, std::vector<talcite::ui::Field*>& into) {
+    if (auto* mine = dynamic_cast<talcite::ui::Field*>(&under)) into.push_back(mine);
+
+    for (std::size_t at = 0; at < under.children().many(); ++at) fielded(*under.children()[at], into);
+}
+
+}
+
+// In a library root the Filter window asks the card too: a switch for every mark of the lens, the
+// genres from a window of their own with the genres the cards hold, the years, the running time and
+// the age rating. Every change sifts the panel at once and the window counts what passes; Cancel
+// brings back the filter from before, OK keeps what the window shows, and Clear takes it all off.
+TRIAL("Screen: in a library the Filter window asks the card and sifts as it changes") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    (void)one.render({{0, 0}, {100, 36}});
+
+    one.left()->hold(stdfs::path{"/dom"},
+                     {made("Zz", Kind::folder), made("Solaris.mkv", Kind::file), made("heat", Kind::folder), made("Alien (1979)", Kind::folder)},
+                     std::vector<twa::shelf::Item>{filmed("Alien (1979)", "Alien", 1979, {"Horror", "Sci-Fi"}, 117, "R"),
+                                                   filmed("heat", "Heat", 1995, {"Crime"}, 170, "PG-13"),
+                                                   filmed("Solaris.mkv", "Solaris", 1972, {"Drama"}, 167, "PG"),
+                                                   filmed("Zz", "Zabriskie Point", 1970, {"Drama"}, std::nullopt, nullptr)});
+
+    auto* filter = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().front()->children()[10].get());
+
+    ought(filter != nullptr);
+
+    if (filter == nullptr) return;
+
+    filter->pick();
+
+    talcite::ui::Node* window = one.modals()->current();
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    View shown = one.render({{0, 0}, {100, 36}});
+
+    for (const char* said : {"From the card", "in order", "target taken", "Genres:", "any", "Years:", "Running time:", "Age rating:",
+                             "Matches 4 of 4", "[ Clear ]"})
+        ought(anywhere(shown, said));
+
+    // The years: typed into their fields, the panel follows at once.
+    std::vector<talcite::ui::Field*> fields;
+
+    fielded(*window, fields);
+
+    same(fields.size(), std::size_t{5});
+
+    if (fields.size() != 5) return;
+
+    fields[2]->focus();
+
+    for (const char letter : std::string{"1975"}) {
+        talcite::ui::KeyEvent typed{talcite::ui::Key{static_cast<char32_t>(letter)}};
+
+        ought(one.dispatch(typed));
+    }
+
+    same(one.left()->filter().years, (twa::ui::Bounds{std::nullopt, 1975}));
+    same(names(*one.left()), (std::vector<std::string>{"Zz", "Solaris.mkv"}));
+    ought(anywhere(one.render({{0, 0}, {100, 36}}), "Matches 2 of 4"));
+
+    // The genres: a window with the genres of the cards, the chosen ones ticked.
+    talcite::ui::Button* choose = labeled<talcite::ui::Button>(*window, "Choose");
+
+    ought(choose != nullptr);
+
+    if (choose == nullptr) return;
+
+    choose->pick();
+
+    talcite::ui::Node* genres = one.modals()->current();
+
+    ought(genres != nullptr && genres != window);
+
+    if (genres == nullptr || genres == window) return;
+
+    shown = one.render({{0, 0}, {100, 36}});
+
+    for (const char* said : {"Crime", "Drama", "Horror", "Sci-Fi"}) ought(anywhere(shown, said));
+
+    talcite::ui::Tick* drama = labeled<talcite::ui::Tick>(*genres, "Drama");
+
+    ought(drama != nullptr);
+
+    if (drama != nullptr) drama->pick();
+
+    talcite::ui::Button* ok = labeled<talcite::ui::Button>(*genres, "OK");
+
+    ought(ok != nullptr);
+
+    if (ok != nullptr) ok->pick();
+
+    ought(one.modals()->current() == window);
+    ought(one.left()->filter().genres == std::vector<std::string>{"Drama"});
+    same(names(*one.left()), (std::vector<std::string>{"Zz", "Solaris.mkv"}));
+    ought(anywhere(one.render({{0, 0}, {100, 36}}), "Drama"));
+
+    // A mark switched off: no lens yet, so nothing passes.
+    talcite::ui::Tick* tidy = labeled<talcite::ui::Tick>(*window, "in order");
+
+    ought(tidy != nullptr);
+
+    if (tidy != nullptr) tidy->pick();
+
+    ought(one.left()->filter().dropped == std::set<twa::ui::Mark>{twa::ui::Mark::tidy});
+    same(names(*one.left()), (std::vector<std::string>{}));
+
+    // Cancel: the filter from before.
+    talcite::ui::Button* cancel = labeled<talcite::ui::Button>(*window, "Cancel");
+
+    ought(cancel != nullptr);
+
+    if (cancel != nullptr) cancel->pick();
+
+    ought(one.modals()->current() == nullptr);
+    ought(one.left()->filter() == twa::ui::Filter{});
+    same(names(*one.left()).size(), std::size_t{4});
+
+    // OK keeps what the window shows; Clear takes everything off.
+    filter->pick();
+    window = one.modals()->current();
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    for (const char letter : std::string{"*.mkv"}) {
+        talcite::ui::KeyEvent typed{talcite::ui::Key{static_cast<char32_t>(letter)}};
+
+        ought(one.dispatch(typed));
+    }
+
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(one.dispatch(enter));
+    ought(one.modals()->current() == nullptr);
+    same(one.left()->filter().pattern, std::string{"*.mkv"});
+    ought(anywhere(one.render({{0, 0}, {100, 36}}), "1 of 4 · *.mkv"));
+
+    filter->pick();
+    window = one.modals()->current();
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    talcite::ui::Button* clear = labeled<talcite::ui::Button>(*window, "Clear");
+
+    ought(clear != nullptr);
+
+    if (clear != nullptr) clear->pick();
+
+    ought(one.modals()->current() == nullptr);
+    ought(one.left()->filter().pattern.empty());
+    ought(!one.left()->filtered());
+    same(names(*one.left()).size(), std::size_t{4});
 }
 
 // --- F5–F8 --------------------------------------------------------------------------------------

@@ -18,11 +18,12 @@ namespace stdfs = std::filesystem;
 constexpr const char* named = "state.json";
 
 // State is not settings. Settings say what the user wants; state says what happened: where the
-// panels stood, how each one was sorted, which one was active, where the user went and which
-// network shares were visited. An empty order means a panel that follows the default of the
-// settings. It is a separate file because state changes on every directory change, while the settings file
-// is read and edited by hand; mixing the two would turn that file into a log. An empty path means
-// "This computer".
+// panels stood, how each one was sorted and filtered (the card part of a filter under `card`, the
+// marks it leaves out as words, a bound of zero meaning none), which one was active, where the user
+// went and which network shares were visited. An empty order means a panel that follows the default
+// of the settings. It is a separate file because state changes on every directory change, while the
+// settings file is read and edited by hand; mixing the two would turn that file into a log. An
+// empty path means "This computer".
 constexpr const char* plain_text = R"({
   "left": {
     "where": "",
@@ -30,6 +31,13 @@ constexpr const char* plain_text = R"({
     "filter": "",
     "files": true,
     "exact": false,
+    "card": {
+      "dropped": [],
+      "genres": [],
+      "years": {"from": 0, "upto": 0},
+      "minutes": {"from": 0, "upto": 0},
+      "rated": ""
+    },
     "sort": {
       "order": "",
       "reverse": false,
@@ -43,6 +51,13 @@ constexpr const char* plain_text = R"({
     "filter": "",
     "files": true,
     "exact": false,
+    "card": {
+      "dropped": [],
+      "genres": [],
+      "years": {"from": 0, "upto": 0},
+      "minutes": {"from": 0, "upto": 0},
+      "rated": ""
+    },
     "sort": {
       "order": "",
       "reverse": false,

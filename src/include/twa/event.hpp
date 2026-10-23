@@ -123,6 +123,20 @@ private:
     std::filesystem::path where_;
 };
 
+class FilterEvent : public talcite::ui::Event {};
+
+class FilteredEvent : public talcite::ui::Event {};
+
+class SiftEvent : public talcite::ui::Event {
+public:
+    explicit SiftEvent(Filter filter) : filter_(std::move(filter)) {}
+
+    [[nodiscard]] const Filter& filter() const { return filter_; }
+
+private:
+    Filter filter_;
+};
+
 class SortEvent : public talcite::ui::Event {
 public:
     explicit SortEvent(Sort sort) : sort_(sort) {}

@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -1139,7 +1140,8 @@ TRIAL("Program: last puts everything where it was at exit") {
     ought(awaited(loop, [&one, &base] { return one.left()->where() == base / "b"; }));
 }
 
-// The panel filter comes back with the folder: written at entry, read at a "last" start.
+// The panel filter comes back with the folder, what it asks the card included: written at entry,
+// read at a "last" start.
 TRIAL("Program: last brings the filter back with the folder") {
     talcite::Loop loop;
 
@@ -1152,7 +1154,9 @@ TRIAL("Program: last brings the filter back with the folder") {
     const stdfs::path state = file.parent_path() / "state.json";
 
     stated(file, "{\"left\": {\"where\": " + quoted(base) + ", \"filter\": \"*.mkv\", \"files\": true, "
-                 "\"exact\": false}, \"right\": {\"where\": \"\"}}");
+                 "\"exact\": false, \"card\": {\"dropped\": [\"tidy\", \"nonsense\"], \"genres\": [\"Drama\"], "
+                 "\"years\": {\"from\": 1980, \"upto\": 0}, \"minutes\": {\"from\": 0, \"upto\": 120}, "
+                 "\"rated\": \"PG\"}}, \"right\": {\"where\": \"\"}}");
 
     twa::Settings settings{file};
 
@@ -1167,8 +1171,23 @@ TRIAL("Program: last brings the filter back with the folder") {
     same(one.left()->entries().size(), std::size_t{2});
     same(one.right()->filter().pattern, std::string{});
 
+    // What the filter asks the card comes back too, though outside a library it asks nothing; an
+    // unknown mark is left out, a bound of zero is none.
+    const twa::ui::Filter& back = one.left()->filter();
+
+    ought(back.dropped == std::set<twa::ui::Mark>{twa::ui::Mark::tidy});
+    ought(back.genres == std::vector<std::string>{"Drama"});
+    ought(back.years == (twa::ui::Bounds{1980, std::nullopt}));
+    ought(back.minutes == (twa::ui::Bounds{std::nullopt, 120}));
+    same(back.rated, std::string{"PG"});
+
     // A changed filter goes into the state at the next write.
-    one.left()->filter(twa::ui::Filter{"*.txt", true, true});
+    twa::ui::Filter changed{"*.txt", true, true};
+
+    changed.dropped = {twa::ui::Mark::clashing, twa::ui::Mark::unknown};
+    changed.years = twa::ui::Bounds{std::nullopt, 1999};
+
+    one.left()->filter(changed);
     one.visit(one.left(), base);
 
     std::string written;
@@ -1184,6 +1203,11 @@ TRIAL("Program: last brings the filter back with the folder") {
     same(outcome(loop, read.read()), std::string{});
     same(read.get<std::string>("left", "filter"), std::string{"*.txt"});
     ought(read.get<bool>("left", "exact"));
+    ought(read.get<std::vector<std::string>>("left", "card", "dropped") == (std::vector<std::string>{"clashing", "unknown"}));
+    ought(read.get<std::vector<std::string>>("left", "card", "genres").empty());
+    same(read.get<int>("left", "card", "years", "from"), 0);
+    same(read.get<int>("left", "card", "years", "upto"), 1999);
+    same(read.get<std::string>("left", "card", "rated"), std::string{});
 }
 
 // The commands the command line ran come back from the state, newest first, and a command run now

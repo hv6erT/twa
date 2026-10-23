@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/collate.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/event.hpp"
@@ -74,23 +75,76 @@ private:
     std::unordered_map<std::string, Facet> held_;
 };
 
+// Two bounds as the footer says them, in the unit given (`unit`, years have none): "1980–1989",
+// "from 1980", "to 1989"; "100–120 min", "from 100 min".
+std::string bounded(const Bounds& one, const auto& unit) {
+    const Lang& said = Lang::instance();
+
+    if (one.from && one.upto) return unit(std::to_string(*one.from) + "–" + std::to_string(*one.upto));
+
+    if (one.from) return filled(said.get("panel", "sifted", "since"), {unit(std::to_string(*one.from))});
+
+    return filled(said.get("panel", "sifted", "until"), {unit(std::to_string(*one.upto))});
+}
+
+// What the filter lets through, for the footer: how many of how many, the name patterns, and on a
+// shelf what it asks the card, the marks kept as their glyphs, the genres, the years, the running
+// time and the age rating. Empty without a filter that applies here (`Panel::filtered`).
+std::string summed(const Panel& one) {
+    if (!one.filtered()) return {};
+
+    const Lang& said = Lang::instance();
+    const Filter& how = one.filter();
+
+    std::vector<std::string> parts{filled(said.get("panel", "sifted", "count"), {std::to_string(one.tally().shown), std::to_string(one.tally().of)})};
+
+    if (!how.pattern.empty()) parts.push_back(how.pattern);
+
+    if (one.shelved()) {
+        if (!how.dropped.empty()) {
+            std::string kept;
+
+            for (const auto& [mark, word] : mark_words())
+                if (!how.dropped.contains(mark)) talcite::utf8::encode(one.sign(std::string{"twa.state."} + word), kept);
+
+            parts.push_back(kept);
+        }
+
+        if (!how.genres.empty()) parts.push_back(joined(how.genres));
+
+        const auto plain = [](const std::string& number) { return number; };
+        const auto timed = [&said](const std::string& number) { return filled(said.get("panel", "sifted", "minutes"), {number}); };
+
+        if (how.years.from || how.years.upto) parts.push_back(bounded(how.years, plain));
+        if (how.minutes.from || how.minutes.upto) parts.push_back(bounded(how.minutes, timed));
+        if (!how.rated.empty()) parts.push_back(how.rated);
+    }
+
+    std::string made;
+
+    for (const std::string& part : parts) made += (made.empty() ? "" : " · ") + part;
+
+    return made;
+}
+
 // The bottom edge of the frame, as in Midnight Commander (display_total_marked_size): "1,234 in 3
 // files" in the middle when something is marked, empty when nothing is. Directories count as
-// entries with a size of zero.
+// entries with a size of zero. A filter adds what it lets through (`summed`) after the marks; a
+// click on the edge opens its window (`Panel::handle`).
 void footed(Panel& one, std::size_t many, std::uintmax_t much) {
-    if (many == 0) {
-        one.footer({});
+    std::string said;
 
-        return;
+    if (many > 0) {
+        said = Lang::instance().counted(many, "panel", "marked");
+
+        for (const std::string& with : {cells::grouped(much), std::to_string(many)}) {
+            const std::size_t at = said.find("{}");
+
+            if (at != std::string::npos) said.replace(at, 2, with);
+        }
     }
 
-    std::string said = Lang::instance().counted(many, "panel", "marked");
-
-    for (const std::string& with : {cells::grouped(much), std::to_string(many)}) {
-        const std::size_t at = said.find("{}");
-
-        if (at != std::string::npos) said.replace(at, 2, with);
-    }
+    if (const std::string sifted = summed(one); !sifted.empty()) said += (said.empty() ? "" : " · ") + sifted;
 
     one.footer(said);
 }
@@ -255,6 +309,9 @@ Inked stated(const Panel& one, bool upward) {
     // does (display_mini_info while quick search is active), and in the color of a field, not of the
     // panel.
     if (one.seeking()) return plainly("/" + one.search());
+
+    // The quick filter shows its text the same way, in the color of a field (`Panel::narrow`).
+    if (one.narrowing()) return plainly(filled(Lang::instance().get("panel", "narrowing"), {one.narrowed()}));
 
     // On This computer the status line tells where the place lies: the name in the column is often
     // a word (Downloads), and the user wants to know where Enter leads.
@@ -462,6 +519,9 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
             seeking_ = false;
             status_->role("twa.panel.status");
         }
+
+        // A quick filter ends in another directory as Enter ends it: the filter stays.
+        if (narrowing_) narrowed_to(true);
     }
 
     where_ = std::move(where);
@@ -765,13 +825,42 @@ void Panel::sift_to(const Standing& was, Keep keep) {
     lows_.clear();
 
     // On a shelf with `only` set, only entries with an item stay (by path, as in `item()`); `..`
-    // always stays.
+    // always stays. On a shelf the filter asks the card too (`carded_of`); elsewhere there is no
+    // card to ask, and only the name counts. The tally counts what the filter lets through of what
+    // the panel would show without it.
+    //
+    // A film or a series on a shelf is mostly a folder, and it is what the person looks for, so the
+    // name pattern takes the items whatever Files only says; the folders that are no items pass as
+    // Files only lets them.
     const auto recognized = [this](const Entry& one) { return !only_ || !shelved_ || placed(one.where) != nullptr; };
+    const bool asking = shelved_ && carded(filter_);
 
-    for (std::size_t at = 0; at < whole_.size(); ++at)
-        if ((upward_ && at == 0) ||
-            (passed(whole_[at], filter_) && shown(whole_[at], hidden_) && recognized(whole_[at])))
+    Filter items = filter_;
+
+    items.only = false;
+
+    const auto named = [this, &items](const Entry& one) {
+        return shelved_ && placed(one.where) != nullptr ? passed(one, items) : passed(one, filter_);
+    };
+
+    tally_ = {};
+
+    for (std::size_t at = 0; at < whole_.size(); ++at) {
+        if (upward_ && at == 0) {
             entries_.push_back(whole_[at]);
+
+            continue;
+        }
+
+        if (!shown(whole_[at], hidden_) || !recognized(whole_[at])) continue;
+
+        ++tally_.of;
+
+        if (!named(whole_[at]) || (asking && !passed(carded_of(whole_[at]), filter_))) continue;
+
+        ++tally_.shown;
+        entries_.push_back(whole_[at]);
+    }
 
     rows_.clear();
 
@@ -879,7 +968,8 @@ void Panel::sort(Sort given) {
 // Sorts entries of the directory by the panel's order. An order by the card gets the value of every
 // entry from what the panel shows in that column: the title and the year of the candidate the lens
 // says the item will follow, otherwise those of its card; genre, running time and rating from the
-// card; the state from the lens. An entry without an item has no value and stands after the items.
+// card; the state from the lens. Equal values go by that title. An entry without an item has no
+// value and stands after the items.
 void Panel::ordered(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto) {
     if (!carded(sort_.order)) {
         sorted(from, upto, sort_);
@@ -902,6 +992,8 @@ void Panel::ordered(std::vector<Entry>::iterator from, std::vector<Entry>::itera
         Facet made;
 
         made.item = true;
+
+        if (known != nullptr && !known->title.empty()) made.title = known->title;
 
         switch (sort_.order) {
             case Order::title:
@@ -944,6 +1036,141 @@ void Panel::filter(Filter given) {
     if (whole_.empty()) return;
 
     sift();
+}
+
+// Whether a filter applies here: a name pattern anywhere, and what the filter asks the card only on
+// a shelf, where there are cards (`carded`).
+bool Panel::filtered() const { return !filter_.pattern.empty() || (shelved_ && carded(filter_)); }
+
+// The values the cards of this folder hold for an order by the card that has words (the genres, the
+// age ratings), each once, in the order of the program's language; the filter window offers them.
+// Nothing outside a shelf.
+std::vector<std::string> Panel::values_of(Order order) const {
+    std::vector<std::string> made;
+
+    if (!shelved_) return made;
+
+    for (const shelf::Item& one : items_) {
+        if (order == Order::genre) {
+            if (const auto* genres = one.card.description.get<std::vector<std::string>>(shelf::Trait::genre))
+                made.insert(made.end(), genres->begin(), genres->end());
+        } else if (order == Order::rated) {
+            if (const auto* rated = one.card.description.get<std::string>(shelf::Trait::rated); rated != nullptr && !rated->empty())
+                made.push_back(*rated);
+        }
+    }
+
+    const talcite::Collation by{Lang::instance().code(), talcite::CollationShape{.numeric = true}};
+
+    std::sort(made.begin(), made.end(), [&by](const std::string& one, const std::string& two) { return by.key(one) < by.key(two); });
+
+    made.erase(std::unique(made.begin(), made.end()), made.end());
+
+    return made;
+}
+
+// What the card and the lens say of an entry, for a filter that asks the card: the mark of the lens
+// (`sign_of`), the years and genres, the running time and the age rating, the years from the
+// candidate the lens says the item will follow, otherwise from its card, as the columns show them.
+// An entry without an item says nothing but its mark.
+Carded Panel::carded_of(const Entry& one) const {
+    Carded made;
+
+    const shelf::Item* item = placed(one.where);
+    const shelf::Judgment* lens = judgment(one.where);
+
+    if (lens != nullptr) made.mark = worded_mark(sign_of(lens->verdict));
+
+    const shelf::Identity* known = lens != nullptr && lens->identity ? &*lens->identity : nullptr;
+
+    if (known == nullptr && item != nullptr) known = &item->card.identity;
+
+    if (known != nullptr) made.years = Bounds{known->years.from, known->years.to};
+
+    if (item == nullptr) return made;
+
+    if (const auto* genres = item->card.description.get<std::vector<std::string>>(shelf::Trait::genre)) made.genres = *genres;
+
+    if (const auto* minutes = item->card.description.get<std::chrono::minutes>(shelf::Trait::runtime))
+        made.minutes = static_cast<int>(minutes->count());
+
+    if (const auto* rated = item->card.description.get<std::string>(shelf::Trait::rated)) made.rated = *rated;
+
+    return made;
+}
+
+// The quick filter key (Ctrl+F): the first press starts a filter by the letters typed after it, as
+// the quick search starts (`seek`), which it ends; a press during it ends it and keeps the filter,
+// as Enter does. While it lasts the filter's name pattern is the typed text anywhere in a name,
+// folders included (`narrow(std::string)`); what the filter asks the card stays.
+void Panel::narrow() {
+    if (computer_) return;
+
+    if (narrowing_) {
+        narrowed_to(true);
+
+        return;
+    }
+
+    if (seeking_) search({});
+
+    unnarrowed_ = filter_;
+    narrowed_.clear();
+    narrowing_ = true;
+
+    status_->role("twa.input");
+    told();
+}
+
+// The typed text of the quick filter: the panel shows what has it anywhere in its name, case aside;
+// its signs are taken as they are, not as a pattern (`*`, `?`, `[`, `;` stand in brackets). Without
+// text the filter is the one from before.
+void Panel::narrow(std::string given) {
+    if (!narrowing_ || !unnarrowed_) return;
+
+    narrowed_ = std::move(given);
+
+    Filter made = *unnarrowed_;
+
+    if (!narrowed_.empty()) {
+        std::string pattern = "*";
+
+        for (const char each : narrowed_) {
+            if (each == '*' || each == '?' || each == '[' || each == ';') pattern += std::string{"["} + each + "]";
+            else pattern += each;
+        }
+
+        made.pattern = pattern + "*";
+        made.only = false;
+        made.exact = false;
+    }
+
+    filter(std::move(made));
+    told();
+}
+
+// Ends the quick filter: keeping what it filters (Enter, Ctrl+F again, another directory), and then
+// the screen hears of the change (`FilteredEvent`) to keep it in the state, or bringing back the
+// filter from before it (Esc).
+void Panel::narrowed_to(bool keep) {
+    if (!narrowing_) return;
+
+    narrowing_ = false;
+
+    const std::optional<Filter> before = std::exchange(unnarrowed_, std::nullopt);
+
+    narrowed_.clear();
+    status_->role("twa.panel.status");
+
+    if (!keep && before) filter(*before);
+
+    told();
+
+    if (keep && before && *before != filter_) {
+        FilteredEvent heard;
+
+        (void)trigger(heard);
+    }
 }
 
 // The marked entries in table order; never `..`, even if someone marked it from outside.
@@ -1089,11 +1316,13 @@ void Panel::search(std::string given) {
 }
 
 // The search key (Ctrl+S as in Midnight Commander): the first press starts a search with an empty
-// text, so that the letters that follow go to the search and not to the command line; a press
-// during a search with a text goes to the next entry whose name starts with it, from the top again
-// after the last.
+// text, so that the letters that follow go to the search and not to the command line, and ends a
+// quick filter, keeping it (`narrow`); a press during a search with a text goes to the next entry
+// whose name starts with it, from the top again after the last.
 void Panel::seek() {
     if (!seeking_) {
+        narrowed_to(true);
+
         seeking_ = true;
         status_->role("twa.input");
         told();
@@ -1195,8 +1424,6 @@ talcite::View Panel::paint(talcite::ui::Size given, talcite::ui::Area seen) {
                 heads[at].title = sign + heads[at].title;
             }
 
-            if (laid[at] == cells::Column::name && !filter_.pattern.empty())
-                heads[at].title += " [" + filter_.pattern + "]";
         }
 
         const std::vector<talcite::ui::TableColumn>& now = table_->columns();
@@ -1288,10 +1515,14 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
         else if (urgency(one.verdict) < urgency(found->second.verdict)) found->second = std::move(one);
     }
 
-    // The lens tells titles, years and states, so an order by the card sorts again. Not during a
-    // search: a sift would move the cursor under the search's feet; the next sort catches up.
-    if (carded(sort_.order) && !seeking_ && !whole_.empty()) {
-        ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
+    // The lens tells titles, years and states, so an order by the card sorts again, and a filter
+    // that asks the card sifts again. Not during a search: a sift would move the cursor under the
+    // search's feet; the next sort catches up.
+    const bool resorted = carded(sort_.order);
+
+    if ((resorted || (shelved_ && carded(filter_))) && !seeking_ && !whole_.empty()) {
+        if (resorted) ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
+
         sift();
 
         return;
@@ -1598,6 +1829,41 @@ bool seekable(char32_t one) {
 bool Panel::handle(talcite::ui::KeyEvent& what) {
     const talcite::ui::Mods mods = what.mods();
 
+    // The quick filter takes every printable character (also + - * of marking, which a name may
+    // hold), Backspace, Esc (the filter from before comes back) and Enter (the filter stays, and
+    // Enter opens nothing).
+    if (!mods.ctrl && !mods.alt && narrowing_) {
+        const talcite::ui::Code code = what.key().code();
+
+        if (code == talcite::ui::Code::escape || code == talcite::ui::Code::enter) {
+            narrowed_to(code == talcite::ui::Code::enter);
+
+            return true;
+        }
+
+        if (code == talcite::ui::Code::backspace) {
+            std::string said = narrowed_;
+
+            while (!said.empty() && (static_cast<unsigned char>(said.back()) & 0xc0) == 0x80) said.pop_back();
+
+            if (!said.empty()) said.pop_back();
+
+            narrow(std::move(said));
+
+            return true;
+        }
+
+        if (const char32_t letter = what.key().letter(); letter >= U' ') {
+            std::string said = narrowed_;
+
+            talcite::utf8::encode(letter, said);
+
+            narrow(std::move(said));
+
+            return true;
+        }
+    }
+
     if (!mods.ctrl && !mods.alt) {
         if (what.key().code() == talcite::ui::Code::escape && seeking_) {
             search({});
@@ -1654,12 +1920,30 @@ void Panel::mark_all() {
     if (!computer_ && table_->rows() > 0) spread_marks(0, table_->rows() - 1, true);
 }
 
+// A click on the bottom edge of the frame while a filter applies opens the filter window (the
+// screen opens it for this panel, `FilterEvent`): the footer says what the filter lets through, and
+// the mouse reaches it where it reads it. Elsewhere on the frame a click does nothing.
+bool Panel::handle(talcite::ui::ClickEvent& what) {
+    if (what.button() != talcite::ui::Mouse::left || !filtered() || computer_) return false;
+
+    if (local(what.where()).y != area().size.high - 1) return false;
+
+    FilterEvent asked;
+
+    (void)trigger(asked);
+
+    return true;
+}
+
 // A double click on a row means Enter. The table lets it through only from a data row and makes
 // that row current, and the panel presses Enter the same way as the keyboard does: through the root
 // to the focus, which is this table. Entering a directory, running a file, `..` and a place on This
 // computer then go exactly as after Enter, without a second copy of what Enter means.
 bool Panel::handle(talcite::ui::DoubleClickEvent& what) {
     if (what.button() != talcite::ui::Mouse::left || root() == nullptr) return true;
+
+    // The quick filter keeps its filter first: the Enter is the double click's, not the filter's.
+    narrowed_to(true);
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 

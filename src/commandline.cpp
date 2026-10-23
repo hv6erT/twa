@@ -149,8 +149,8 @@ std::string CommandPrompt::said() const {
 // (the focus moves there, and the key follows it); with an empty line a key of the screen keeps its
 // action, so +, - and * mark, and a space starts nothing. With a line already written, Enter runs it
 // and Backspace, Delete and the left and right arrows edit it, while the up and down arrows still
-// walk the panel. During a quick search the letters belong to the search. Nothing is taken: the key
-// goes on to the focus, wherever it now is.
+// walk the panel. During a quick search or a quick filter the letters belong to it. Nothing is
+// taken: the key goes on to the focus, wherever it now is.
 bool Panels::Commands::typed(Panels& panels, const talcite::ui::KeyEvent& what) {
     if (panels.modals_->current() != nullptr) return false;
 
@@ -158,7 +158,7 @@ bool Panels::Commands::typed(Panels& panels, const talcite::ui::KeyEvent& what) 
     // search takes the letters.
     const bool treed = panels.tree_view_->entered() && !panels.tree_view_->searching();
 
-    if (!treed && (!panels.active_->table()->focused() || panels.active_->seeking())) return false;
+    if (!treed && (!panels.active_->table()->focused() || panels.active_->seeking() || panels.active_->narrowing())) return false;
 
     if (what.mods().ctrl || what.mods().alt) return false;
 

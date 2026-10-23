@@ -267,6 +267,13 @@
     "library": {
       "text": "Library",
       "key": "b"
+    },
+    "narrowing": "Filter: {}",
+    "sifted": {
+      "count": "{} of {}",
+      "since": "from {}",
+      "until": "to {}",
+      "minutes": "{} min"
     }
   },
   "legend": {
@@ -436,6 +443,43 @@
     "exact": {
       "text": "Case sensitive",
       "key": "e"
+    },
+    "hint": "; separates patterns, ! in front leaves out",
+    "card": "From the card",
+    "state": "State:",
+    "marks": {
+      "tidy": "in order",
+      "certain": "to its place",
+      "proposed": "proposed",
+      "doubtful": "waits for a decision",
+      "clashing": "target taken",
+      "unknown": "unknown"
+    },
+    "genres": {
+      "text": "Genres:",
+      "any": "any",
+      "pick": {
+        "text": "Choose…",
+        "key": "h"
+      },
+      "title": "Genres",
+      "none": "The cards here name no genre."
+    },
+    "years": "Years:",
+    "since": "from",
+    "until": "to",
+    "minutes": {
+      "text": "Running time:",
+      "unit": "min"
+    },
+    "rated": {
+      "text": "Age rating:",
+      "any": "any"
+    },
+    "count": "Matches {} of {}",
+    "clear": {
+      "text": "Clear",
+      "key": "l"
     }
   },
   "make": {
@@ -913,7 +957,7 @@
     "sources": "Metadata sources",
     "sourced": "  Tidying up asks TMDB (The Movie Database) about items whose name\n  on disk does not tell everything, and proposes the original title\n  with the year. Answers are kept in the library's .twa folder, so\n  the same files are asked about only once.\n\n  TMDB needs a key. The key is free: create an account\n  on themoviedb.org and request a key in the API part of the account\n  settings (themoviedb.org/settings/api). Enter the API key (v3)\n  or the read access token in Options → Keys. Without a key the plan\n  knows only the names on disk.\n\n  Series are asked about also at TVmaze, which needs no key — so\n  without a TMDB key films keep the names on disk, while series\n  still get their years and episode titles. Episode titles on disk\n  are in the original language of the series, like film titles.\n\n  Without a TMDB key films are asked about at Wikidata, which needs\n  no key either; with a key Wikidata adds what TMDB lacks.\n\n  Anime is asked about also at AniList, which needs no key.\n\n  IMDb answers from a local base on this computer: Options → Metadata → Local bases downloads it (about 0.7 GB, for personal and non-commercial use) and refreshes it; without the base IMDb finds nothing. IMDb stands last on the list of film sources, so it is asked only when the sources before it gave no certain answer.\n\n  Which sources are asked, and in which order, is set in Options →\n  Metadata. Answers of one film from several sources become one\n  candidate. An empty list means the program asks nobody.\n\n  Certain items can go without the plan window: Options → Libraries →\n  Tidying up, or for one library in its settings. The rest waits\n  for the Show button in the message after tidying up.\n\n  An album card asks MusicBrainz, by title and artist or by the\n  number in the file tags. Covers come from the Cover Art Archive,\n  genres from MusicBrainz also through ListenBrainz, and Wikidata and\n  Wikipedia add to albums and films what the others lack. None of\n  them needs a key. “Sources:” next to a suggestion tells where it\n  came from.\n\n  Tidying a music library asks the same sources as an album card. An\n  album goes under Artist/Album (year), its tracks under “NN - Title”.\n  Under Plex, tracks from discs (CD1, Disc 2) move into the album\n  folder with the disc number before the track number; other servers\n  read discs from subfolders, so those stay. The cover goes in as\n  folder.jpg, the description into album.nfo.\n\n  Series data from TVmaze (CC BY-SA). https://www.tvmaze.com\n  Anime data from AniList. https://anilist.co\n  Film, series and album data from Wikidata (CC0).\n  https://www.wikidata.org\n  Music data from MusicBrainz (CC0, genres CC BY-NC-SA).\n  https://musicbrainz.org\n  Covers from the Cover Art Archive. https://coverartarchive.org\n  MusicBrainz genres through ListenBrainz (CC BY-NC-SA).\n  https://listenbrainz.org\n  Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with\n  permission.\n\n  This product uses the TMDB API but is not endorsed or certified\n  by TMDB. https://www.themoviedb.org\n",
     "libraries": "Libraries",
-    "shelved": "  A library is a folder with a hidden .twa folder inside: the\n  description of the library, the history of its changes, the trash\n  and the match memory. Nothing about a library is kept in the\n  settings, so it travels with its disk to another computer.\n\n  Left or Right → Library → New library... makes one in the folder\n  of that panel; Tidy up... in an ordinary folder opens the same\n  window. It asks what the folder holds and which program plays it\n  (Jellyfin, Plex, Emby, Kodi or none): the names twa gives follow\n  that program's rules, and the window shows how they will look.\n  Your files stay as they are until you tidy up.\n\n  Library settings... changes the program the library is laid out\n  for, the tidying mode, the trash period and the NFO files of that\n  library alone. A new library starts with what Options → Libraries\n  says; changing it there later changes no library that exists.\n\n  Remove library... either forgets the library, keeping .twa with\n  its history and trash, so New library... in the same folder brings\n  them back, or deletes the library's part of .twa for good, the\n  files in its trash included. Your media files, NFO files and\n  pictures stay either way.",
+    "shelved": "  A library is a folder with a hidden .twa folder inside: the\n  description of the library, the history of its changes, the trash\n  and the match memory. Nothing about a library is kept in the\n  settings, so it travels with its disk to another computer.\n\n  Left or Right → Library → New library... makes one in the folder\n  of that panel; Tidy up... in an ordinary folder opens the same\n  window. It asks what the folder holds and which program plays it\n  (Jellyfin, Plex, Emby, Kodi or none): the names twa gives follow\n  that program's rules, and the window shows how they will look.\n  Your files stay as they are until you tidy up.\n\n  Library settings... changes the program the library is laid out\n  for, the tidying mode, the trash period and the NFO files of that\n  library alone. A new library starts with what Options → Libraries\n  says; changing it there later changes no library that exists.\n\n  Remove library... either forgets the library, keeping .twa with\n  its history and trash, so New library... in the same folder brings\n  them back, or deletes the library's part of .twa for good, the\n  files in its trash included. Your media files, NFO files and\n  pictures stay either way.\n\n  In a library root Left or Right → Sort order... also sorts by what\n  the cards say: title, year, genre, running time, age rating and\n  state; equal values go by title. Filter... asks the card there\n  too: which marks stay, the genres (any of those chosen), the\n  years, the running time and the age rating, besides the name\n  patterns (several separated by ;, a ! in front leaves out). The\n  panel follows every change in the window, and its footer says how\n  many entries pass and by what; a click on the footer opens the\n  window again. Ctrl+F filters by the letters typed: Enter keeps the\n  filter, Esc brings the list back.",
     "mailbox": "Mailboxes",
     "mailed": "  A mailbox joins two folders: the one where you stand (here) and\n  another one (there). Command → Mailboxes... lists them and makes\n  new ones.\n\n  Outgoing carries from here to there, incoming from there to here,\n  two-way both ways. A removal goes to the bin of the side it\n  reaches, and every sync is an entry in history — it can be undone.\n  A plain folder keeps its history and bin in its own .twa folder.\n\n  When you enter a mailbox, or drop something into it with twa, the\n  mailbox looks at what waits and asks. The window shows both sides:\n  new, changed, removed, conflicts and runnable files. New and\n  changed files are ticked; removals, conflicts and runnable files\n  you tick yourself. Not now leaves everything as it is — the panel\n  title says how much waits, and Sync now in the list asks again.\n\n  Modes: by itself carries new and changed files without asking\n  (never runnable ones) and asks about the rest; ask always asks;\n  manually only counts.\n\n  A sync waits its turn in the queue with the file operations and\n  the plans: the hint line shows it with a bar and Cancel, and the\n  result comes in a message, or by itself in the hint line.\n\n  A one-way mailbox into a film library drops in through the plan,\n  as F5 into the library does: recognized, named by the layout,\n  with NFO.\n",
     "chapter": {
@@ -954,6 +998,7 @@
     "consoled": "  The program draws with the terminal's characters: frames, arrows and\n  the letters of every language. The old Windows console (Windows 7, 8\n  and 8.1, or the legacy console from the settings) with a raster font\n  knows only some of them, so while it runs the program switches the\n  window to Consolas or Lucida Console and gives the old font back on\n  leaving. If the switch fails, frames and some letters come out as\n  question marks — then a TrueType font has to be picked on the Font\n  tab of the window's Properties.",
     "typing": "Type a command: Enter runs it in the panel's folder, cd changes the folder",
     "searching": "Quick search by name; again for the next match",
+    "narrowing": "Quick filter by name; Enter keeps it, Esc brings the list back",
     "older": "Earlier command",
     "newer": "Later command",
     "named": "The name under the cursor into the command line",
@@ -1168,6 +1213,7 @@
         "redo": "Redo",
         "destination": "Go to",
         "search": "Quick search",
+        "narrow": "Quick filter",
         "name": "Insert the name",
         "path": "Insert the path",
         "older": "Earlier command",
@@ -2972,13 +3018,13 @@
   },
   "terms": {
     "help": {
-      "panels": "keys, keyboard, shortcuts, function keys, file manager, copy, move, delete, rename, folder, directory, select, files",
+      "panels": "keys, keyboard, shortcuts, function keys, file manager, copy, move, delete, rename, folder, directory, select, files, filter, sort, quick filter",
       "menu": "menu bar, pull down, commands",
       "terminal": "console, shell, bash, zsh, fish, powershell, cmd, command line, prompt, subshell, run, execute, output",
       "editor": "edit, text, write, notepad, mcedit, block, clipboard, search, replace, save, line",
       "viewer": "view, preview, show, picture, image, photo, animation, gif, read",
       "tree": "tree, directory tree, folders, navigate, rescan, forget, mc tree",
-      "libraries": "library, collection, media, films, movies, music, jellyfin, plex, emby, kodi, organize, trash",
+      "libraries": "library, collection, media, films, movies, music, jellyfin, plex, emby, kodi, organize, trash, filter, sort, genre, year, running time",
       "plan": "tidy, organize, recognize, match, approve, review, rename, queue",
       "candidates": "candidate, search, match, title, year, poster, tmdb, imdb, link, wrong film",
       "card": "details, description, nfo, metadata, poster, cover, album",

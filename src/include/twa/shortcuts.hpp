@@ -48,6 +48,7 @@ enum class Act : std::uint8_t {
     redo,
     destination,
     search,
+    narrow,
     name,
     path,
     older,

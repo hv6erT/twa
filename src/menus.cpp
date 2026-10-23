@@ -26,10 +26,12 @@
 #include "talcite/row.hpp"
 #include "talcite/tick.hpp"
 #include "twa/convention.hpp"
+#include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/places.hpp"
 #include "twa/settings.hpp"
 #include "dialogs.hpp"
+#include "filterdialog.hpp"
 #include "libraries.hpp"
 #include "commandline.hpp"
 #include "subshell.hpp"
@@ -122,13 +124,17 @@ void Panels::Menus::sorting(Panels& panels, const std::shared_ptr<Panel>& panel)
     const auto keys = std::make_shared<talcite::ui::Column>();
     const auto flags = std::make_shared<talcite::ui::Column>();
 
+    // The orders by the card only in a library root, where there are cards to sort by; elsewhere a
+    // panel keeps such an order from the state (it sorts by name there) and the window stands on
+    // Name.
     std::vector<std::string> options;
 
-    for (const auto& [order, name] : order_words()) options.push_back(order_named(order));
+    for (const auto& [order, name] : order_words())
+        if (panel->shelved() || !carded(order)) options.push_back(order_named(order));
 
     const auto choice = std::make_shared<talcite::ui::Choice>(std::move(options));
 
-    choice->value(order_named(now.order));
+    choice->value(order_named(panel->shelved() || !carded(now.order) ? now.order : Order::name));
 
     const auto runnable = ticked(said, "sort", "runnable", now.runnable);
     const auto exact = ticked(said, "sort", "exact", now.exact);
@@ -168,20 +174,45 @@ void Panels::Menus::sorting(Panels& panels, const std::shared_ptr<Panel>& panel)
     panels.modals()->open(made.form);
 }
 
-// Filter...: the filter belongs to one panel, as in Midnight Commander, and does not go into the
-// settings, since it is working state, not a preference. An empty pattern removes it. It is saved in
-// the panels' state together with the folder, so after a restart it comes back where it was; the
-// same notice that a folder change sends asks for the save.
-void Panels::Menus::filtering(Panels& panels) {
-    const std::shared_ptr<Panel> panel = panels.active();
+// Filter...: the filter belongs to one panel, the one of the menu's side (or the panel whose
+// footer was clicked), as in Midnight Commander, and does not go into the settings, since it is
+// working state, not a preference. The window sifts the panel as it changes (`SiftEvent`) and shows
+// the tally after every sift; OK and Clear keep what it shows, Cancel and Esc bring back the filter
+// from before. A kept filter is saved in the panels' state together with the folder, so after a
+// restart it comes back where it was; the same notice that a folder change sends asks for the save.
+void Panels::Menus::filtering(Panels& panels, const std::shared_ptr<Panel>& panel) {
+    Sieving given;
 
-    const auto asked = std::make_shared<Pattern>(Lang::instance().get("filter", "title"), panel->filter());
-    const std::weak_ptr<Pattern> weak = asked;
+    given.given = panel->filter();
+    given.shelved = panel->shelved();
+    given.genres = panel->values_of(Order::genre);
+    given.ratings = panel->values_of(Order::rated);
+    given.tally = panel->tally();
 
-    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, panel, weak](talcite::ui::CloseEvent&) {
-        if (const auto one = weak.lock(); one && one->changed()) {
+    for (std::size_t at = 0; at < given.signs.size(); ++at)
+        talcite::utf8::encode(panel->sign(std::string{"twa.state."} + mark_words()[at].second), given.signs[at]);
+
+    const Filter before = panel->filter();
+
+    const auto asked = std::make_shared<FilterDialog>(std::move(given));
+    const std::weak_ptr<FilterDialog> weak = asked;
+
+    asked->keep(asked->on<SiftEvent>([panel, weak](SiftEvent& what) {
+        panel->filter(what.filter());
+
+        if (const auto one = weak.lock()) one->tallied(panel->tally());
+
+        return true;
+    }));
+
+    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, panel, weak, before](talcite::ui::CloseEvent&) {
+        const auto one = weak.lock();
+
+        if (one && one->answered()) {
             panel->filter(one->value());
             panels.placed();
+        } else {
+            panel->filter(before);
         }
 
         return false;
@@ -399,8 +430,8 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
 
         return true;
     }));
-    panels.menu_hooks_.push_back(put("filter")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        filtering(panels);
+    panels.menu_hooks_.push_back(put("filter")->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
+        filtering(panels, panel);
 
         return true;
     }));
@@ -937,6 +968,13 @@ void Panels::Menus::acted(Panels& one, Act act) {
         case Act::search:
             one.active()->table()->focus();
             one.active()->seek();
+
+            return;
+        // The quick filter starts with its key the same way, and the same key ends it, keeping the
+        // filter.
+        case Act::narrow:
+            one.active()->table()->focus();
+            one.active()->narrow();
 
             return;
         case Act::name: Commands::named(one); return;

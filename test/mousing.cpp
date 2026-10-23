@@ -564,14 +564,19 @@ TRIAL("Mouse: a header click in This computer does not sort") {
     same(settings.get<std::string>("panel", "sort"), std::string{"name"});
 }
 
-// The filter stands in the name header while it is active; an empty pattern removes it.
-TRIAL("Filter: the pattern in the name header") {
+// The filter stands on the bottom edge of the panel while it applies: how many entries of how many
+// pass, and the pattern; the name header stays as it is. A click on that edge opens the filter
+// window of that panel, which sifts the panel as it is typed into and counts what passes; Esc
+// brings the filter from before back. An empty pattern removes the filter, and the edge says
+// nothing.
+TRIAL("Filter: what it lets through on the bottom edge, and a click there opens its window") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-filtr-naglowek");
 
     std::ofstream{base / "a.mkv"} << "x";
     std::ofstream{base / "b.txt"} << "x";
+    std::ofstream{base / "c.mp4"} << "x";
 
     twa::Settings settings;
     twa::ui::Panels one{settings};
@@ -584,13 +589,54 @@ TRIAL("Filter: the pattern in the name header") {
 
     talcite::View shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Name [*.mkv]"));
+    ought(anywhere(shown, "1 of 3 · *.mkv"));
+    ought(!anywhere(shown, "[*.mkv]"));
     ought(!anywhere(shown, "b.txt"));
+
+    int edge = -1;
+
+    for (int y = 0; y < shown.size().high && edge < 0; ++y)
+        if (read(shown, y).find("1 of 3") != std::string::npos) edge = y;
+
+    ought(edge > 0);
+
+    clicked(one, {20, edge});
+    settled(loop);
+
+    shown = one.render({{0, 0}, {80, 24}});
+
+    ought(one.modals()->current() != nullptr);
+    ought(anywhere(shown, "Matches 1 of 3"));
+
+    // Typing sifts the panel at once: a second pattern lets the mp4 through.
+    for (const char letter : std::string{";*.mp4"}) {
+        talcite::ui::KeyEvent typed{talcite::ui::Key{static_cast<char32_t>(letter)}};
+
+        ought(one.dispatch(typed));
+    }
+
+    same(one.left()->filter().pattern, std::string{"*.mkv;*.mp4"});
+    same(one.left()->tally(), (twa::ui::Tally{2, 3}));
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Matches 2 of 3"));
+
+    // Esc: the filter from before.
+    talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
+
+    ought(one.dispatch(escape));
+    ought(one.modals()->current() == nullptr);
+    same(one.left()->filter().pattern, std::string{"*.mkv"});
+    same(one.left()->tally(), (twa::ui::Tally{1, 3}));
 
     one.left()->filter(twa::ui::Filter{});
 
     shown = one.render({{0, 0}, {80, 24}});
 
-    ought(!anywhere(shown, "[*.mkv]"));
+    ought(!anywhere(shown, "of 3"));
     ought(anywhere(shown, "b.txt"));
+
+    // Without a filter a click on the edge opens nothing.
+    clicked(one, {20, edge});
+    settled(loop);
+
+    ought(one.modals()->current() == nullptr);
 }

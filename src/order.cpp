@@ -55,6 +55,7 @@ std::string keyed(const Entry& one, Order order, const talcite::Collation& by) {
 struct Keyed {
     int rank = 0;
     std::string key;
+    std::string title;
     std::string name;
     std::size_t at = 0;
     bool item = false;
@@ -64,9 +65,10 @@ struct Keyed {
 
 // The order by the card: the shelf items first, all of them together whether folder or file, and
 // among them those with a value before those without one, which keep their place at the end in
-// either direction. The value orders them (`Sort::reverse` reverses it), equal values and items
-// without one go by name. The entries that are no items (a stray file in a library root) follow
-// in the order of Midnight Commander, by name.
+// either direction. The value orders them (`Sort::reverse` reverses it); equal values and items
+// without one go by the title the panel shows (`Facet::title`), as the eye reads the column, and
+// only then by name. The entries that are no items (a stray file in a library root) follow in the
+// order of Midnight Commander, by name.
 int faced(const Keyed& one, const Keyed& two, bool reverse, bool texted) {
     if (one.item != two.item) return one.item ? -1 : 1;
 
@@ -84,7 +86,40 @@ int faced(const Keyed& one, const Keyed& two, bool reverse, bool texted) {
         if (told != 0) return reverse ? -told : told;
     }
 
+    if (const int titled = one.title.compare(two.title); titled != 0) return titled;
+
     return one.name.compare(two.name);
+}
+
+// The patterns of a filter: separated by semicolons outside brackets (`[;]` is one character; a
+// bracket never closed stands for itself, as in `matched`), each without the spaces around it, an
+// empty one left out. A pattern that starts with an exclamation
+// mark leaves out what it matches (`Filter::pattern`).
+std::vector<std::string_view> split(std::string_view all) {
+    std::vector<std::string_view> made;
+
+    std::size_t from = 0;
+    bool bracketed = false;
+
+    for (std::size_t at = 0; at <= all.size(); ++at) {
+        if (at < all.size()) {
+            if (all[at] == '[' && !bracketed) bracketed = all.find(']', at + 1) != std::string_view::npos;
+            else if (all[at] == ']') bracketed = false;
+
+            if (all[at] != ';' || bracketed) continue;
+        }
+
+        std::string_view one = all.substr(from, at - from);
+
+        while (!one.empty() && one.front() == ' ') one.remove_prefix(1);
+        while (!one.empty() && one.back() == ' ') one.remove_suffix(1);
+
+        if (!one.empty()) made.push_back(one);
+
+        from = at + 1;
+    }
+
+    return made;
 }
 
 // Compares the key alone: name and extension as text (the extension, and the name when those are
@@ -195,6 +230,8 @@ void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto
 
             one.item = got.item;
 
+            if (got.title.has_value()) one.title = by.key(*got.title);
+
             if (texted && got.text.has_value() && !got.text->empty()) {
                 one.known = true;
                 one.key = by.key(*got.text);
@@ -229,14 +266,103 @@ void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto
 }
 
 // A filter as in MC: an empty pattern lets everything through; folders always pass when the filter
-// applies to files only (`Filter::only`).
+// applies to files only (`Filter::only`). Several patterns separated by semicolons let through what
+// any of them matches, and one with an exclamation mark in front leaves out what it matches
+// (`split`): `*.mkv;*.mp4;!*sample*`. Exclusions alone leave out only what they match.
 bool passed(const Entry& one, const Filter& how) {
     if (how.pattern.empty()) return true;
     if (how.only && one.kind == Kind::folder) return true;
 
     const std::string name = talcite::fs::to_string(one.where.filename());
+    const std::string low = how.exact ? std::string{} : lowered(name);
 
-    return how.exact ? matched(name, how.pattern) : matched(lowered(name), lowered(how.pattern));
+    const auto fits = [&how, &name, &low](std::string_view pattern) {
+        return how.exact ? matched(name, pattern) : matched(low, lowered(std::string{pattern}));
+    };
+
+    bool wanted = false;
+    bool any = false;
+
+    for (const std::string_view each : split(how.pattern)) {
+        if (each.front() == '!') {
+            if (each.size() > 1 && fits(each.substr(1))) return false;
+
+            continue;
+        }
+
+        any = true;
+        wanted = wanted || fits(each);
+    }
+
+    return wanted || !any;
+}
+
+// Whether a filter asks the card of a shelf item, besides the name: the marks it leaves out, the
+// genres, the years, the running time or the age rating.
+bool carded(const Filter& how) {
+    return !how.dropped.empty() || !how.genres.empty() || how.years.from || how.years.upto || how.minutes.from || how.minutes.upto ||
+           !how.rated.empty();
+}
+
+// What the card and the lens say of an entry, against the card part of a filter (`carded`): the
+// mark of the lens must not be one left out (an entry the lens has not spoken of yet waits
+// outside), one of the genres asked for must be among the entry's, its years must reach into the
+// years asked for (a series running 1976–1987 is a film of the eighties too), and the running time
+// and the age rating must be as asked. What the card does not say does not pass what is asked of
+// it.
+bool passed(const Carded& one, const Filter& how) {
+    if (!how.dropped.empty() && (!one.mark || how.dropped.contains(*one.mark))) return false;
+
+    if (!how.genres.empty() && std::none_of(how.genres.begin(), how.genres.end(), [&one](const std::string& wanted) {
+            return std::find(one.genres.begin(), one.genres.end(), wanted) != one.genres.end();
+        }))
+        return false;
+
+    if (how.years.from || how.years.upto) {
+        if (!one.years.from) return false;
+
+        const int last = one.years.upto.value_or(*one.years.from);
+
+        if (how.years.from && last < *how.years.from) return false;
+        if (how.years.upto && *one.years.from > *how.years.upto) return false;
+    }
+
+    if (how.minutes.from || how.minutes.upto) {
+        if (!one.minutes) return false;
+        if (how.minutes.from && *one.minutes < *how.minutes.from) return false;
+        if (how.minutes.upto && *one.minutes > *how.minutes.upto) return false;
+    }
+
+    return how.rated.empty() || one.rated == how.rated;
+}
+
+// The marks of the lens stand in the state as words, the names of their roles in the skin
+// (`twa.state.tidy`), in the order of urgency the panel shows them in.
+const std::array<std::pair<Mark, const char*>, 6>& mark_words() {
+    static constexpr std::array<std::pair<Mark, const char*>, 6> words{{{Mark::tidy, "tidy"},
+                                                                        {Mark::certain, "certain"},
+                                                                        {Mark::proposed, "proposed"},
+                                                                        {Mark::doubtful, "doubtful"},
+                                                                        {Mark::clashing, "clashing"},
+                                                                        {Mark::unknown, "unknown"}}};
+
+    return words;
+}
+
+// The mark named by a word, or nothing for a word that names none.
+std::optional<Mark> worded_mark(std::string_view said) {
+    for (const auto& [mark, name] : mark_words())
+        if (said == name) return mark;
+
+    return std::nullopt;
+}
+
+// The word for a mark.
+const char* mark_word(Mark mark) {
+    for (const auto& [one, name] : mark_words())
+        if (one == mark) return name;
+
+    return "unknown";
 }
 
 
