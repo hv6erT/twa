@@ -23,6 +23,8 @@
 #include "twa/skins.hpp"
 
 #include "approvals.hpp"
+#include "planrows.hpp"
+#include "recorded.hpp"
 #include "review.hpp"
 #include "reviewrows.hpp"
 #include "xml.hpp"
@@ -652,6 +654,57 @@ TRIAL("Review: the pane leaves a new NFO unsaid and names one that gets filled i
     ought(twa::ui::fate_of(review, 1).find("NFO gets filled in: Alien (1979).nfo") != std::string::npos);
     ought(twa::ui::fate_of(review, 2).find("NFO filled in: 1") != std::string::npos);
     ought(twa::ui::fate_of(review, 2).find("new") == std::string::npos);
+
+    // The files under an unfolded item leave the new NFO out as well, when tidying up and dropping
+    // in; a history, which says what was done, keeps it.
+    const auto files = [](const Placement& one, Cause cause, bool written) {
+        std::string made;
+
+        for (const talcite::ui::DiffRow& row : twa::ui::rowed(one, cause, written))
+            made += (row.left ? row.left->text : std::string{}) + " > " + (row.right ? row.right->text : std::string{}) + " | ";
+
+        return made;
+    };
+
+    ought(files(fresh, Cause::tidy, false).find(".nfo") == std::string::npos);
+    ought(files(fresh, Cause::tidy, true).find("Heat (1995).nfo") != std::string::npos);
+    ought(files(kept, Cause::tidy, false).find(".nfo") == std::string::npos);
+
+    Placement brought = item("/pobrane/Heat.1995.mkv", "Heat", 1995, "", Standing::certain);
+
+    brought.to = pathed("Heat (1995)");
+    brought.steps = {Brought{pathed("/pobrane/Heat.1995.mkv"), pathed("Heat (1995)/Heat (1995).mkv")}, Wrote{pathed("Heat (1995)/Heat (1995).nfo"), true}};
+
+    ought(files(brought, Cause::drop, false).find(".nfo") == std::string::npos);
+    ought(files(brought, Cause::drop, true).find("Heat (1995).nfo") != std::string::npos);
+    ought(files(brought, Cause::drop, false).find("Heat (1995).mkv") != std::string::npos);
+
+    Plan dropping = tidying({brought});
+
+    dropping.cause = Cause::drop;
+
+    const Review dropped{dropping};
+
+    same(twa::ui::files_of(dropped, 0).size(), std::size_t{1});
+
+    // The history window says what was done, the new NFO among it: of a tidy-up and of a drop.
+    const auto recorded = [](Cause cause, std::vector<Step> steps) {
+        Entry entry;
+        entry.cause = cause;
+        entry.steps = std::move(steps);
+        entry.starts.push_back(0);
+
+        std::string made;
+
+        for (const talcite::ui::DiffRow& row : twa::ui::Recorded{entry}.files(0)) made += (row.right ? row.right->text : std::string{}) + " | ";
+
+        return made;
+    };
+
+    ought(recorded(Cause::tidy, {Moved{pathed("Heat.1995.mkv"), pathed("Heat (1995)/Heat (1995).mkv")}, Wrote{pathed("Heat (1995)/Heat (1995).nfo"), true}})
+              .find("Heat (1995).nfo") != std::string::npos);
+    ought(recorded(Cause::drop, {Brought{pathed("/pobrane/Heat.1995.mkv"), pathed("Heat (1995)/Heat (1995).mkv")}, Wrote{pathed("Heat (1995)/Heat (1995).nfo"), true}})
+              .find("Heat (1995).nfo") != std::string::npos);
 }
 
 // A folder of the library meets what lies in it and what holds it, whole names compared, and the

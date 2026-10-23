@@ -124,13 +124,13 @@ std::vector<talcite::ui::DiffRow> Recorded::files(std::size_t item) const {
 
     const shelf::Placement made = placement(item);
 
-    if (one.cause == shelf::Cause::drop || one.cause == shelf::Cause::sync) return rowed(made, shelf::Cause::drop);
+    if (one.cause == shelf::Cause::drop || one.cause == shelf::Cause::sync) return rowed(made, shelf::Cause::drop, true);
 
     if (made.from.empty())
         if (const auto* built = std::get_if<shelf::Made>(&one.steps[starts_[item]]))
             return {talcite::ui::DiffRow{std::nullopt, side(built->at / "")}};
 
-    return rowed(made, shelf::Cause::undo);
+    return rowed(made, shelf::Cause::undo, true);
 }
 
 }

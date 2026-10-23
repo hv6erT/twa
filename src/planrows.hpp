@@ -22,7 +22,7 @@ struct EntryLine {
 
 [[nodiscard]] const char* branch(shelf::Cause cause);
 
-[[nodiscard]] std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Cause cause);
+[[nodiscard]] std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Cause cause, bool written);
 
 class Recorded;
 

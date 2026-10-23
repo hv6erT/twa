@@ -1152,8 +1152,8 @@ TRIAL("Plan window: the arrow right unfolds an item's files under it, the arrow 
 
 // Space and Enter on a file act on its item. Space approves it; while the item is computed its
 // files give way to one row, and the cursor, whose file is gone, goes to the item. Computed, the
-// files come back with what approving added, the new NFO. The pane says the guess from the name
-// was approved, not entered by hand.
+// files come back, without the new NFO approving added, which every item going to its place gets.
+// The pane says the guess from the name was approved, not entered by hand.
 TRIAL("Plan window: Space on a file approves its item, whose files give way to one row while it is computed") {
     talcite::Loop loop;
 
@@ -1183,8 +1183,8 @@ TRIAL("Plan window: Space on a file approves its item, whose files give way to o
     seen = stage.seen();
 
     ought(anywhere(seen, "Alien (1979).en.srt"));
-    ought(row(seen, "(new)").find("Alien (1979).nfo") != std::string::npos);
-    ought(anywhere(seen, "→ 4 files · Goes to: " + native("Alien (1979)/")));
+    ought(!anywhere(seen, "Alien (1979).nfo"));
+    ought(anywhere(seen, "→ 3 files · Goes to: " + native("Alien (1979)/")));
     ought(anywhere(seen, "Alien (1979) · recognized from the file name, approved"));
 }
 

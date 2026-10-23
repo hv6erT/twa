@@ -296,9 +296,9 @@ namespace {
 // The rows of a drop: an item is its brought files, each as a row "from -> to". The left side gives
 // the path from the folder the thing lay in (Heat.1995/heat.mkv), and when we do not know the
 // item's origin (as in history), the name alone. A folder brought as a whole stands as the first
-// row "folder -> folder"; subfolders follow from the files. A poster from `incoming` and a new NFO
-// arrive.
-std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one) {
+// row "folder -> folder"; subfolders follow from the files. A poster from `incoming` arrives, and
+// so does a new NFO when its rows are wanted (`written`).
+std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one, bool written) {
     const std::filesystem::path base = one.from.parent_path();
 
     const auto side = [&base](const std::filesystem::path& origin) {
@@ -330,7 +330,7 @@ std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one) {
             made.push_back(gone(thrown->from));
         } else if (const auto* moved = std::get_if<shelf::Moved>(&step)) {
             made.push_back(arrived(moved->to));
-        } else if (const auto* wrote = std::get_if<shelf::Wrote>(&step); wrote != nullptr && wrote->fresh) {
+        } else if (const auto* wrote = std::get_if<shelf::Wrote>(&step); wrote != nullptr && wrote->fresh && written) {
             made.push_back(arrived(wrote->at));
         }
     }
@@ -386,14 +386,16 @@ talcite::ui::TableRow filed(const talcite::ui::DiffRow& row, std::size_t cells) 
 // The left side must show what is there now and the right side what will be there at the end, so
 // paths are put back under the right folder name on each side. A folder that will vanish (an undone
 // creation, a return to the trash) is a row with only the left side, and one taken out of the trash
-// a row with only the right side. An item without a move (unknown) is a single row "stays".
-std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Cause cause) {
+// a row with only the right side. An item without a move (unknown) is a single row "stays". A new
+// NFO twa writes has a row only when `written`: a history says what was done, while the plan window
+// leaves it out, since every item going to its place gets one.
+std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Cause cause, bool written) {
     // A film the library already holds: what was pointed at, beside the copy that stands there.
     if (one.twin)
         return {talcite::ui::DiffRow{talcite::ui::DiffSide{spelled(one.from.filename()), {}, std::nullopt},
                                      talcite::ui::DiffSide{spelled(*one.twin), {}, std::nullopt}}};
 
-    if (cause == shelf::Cause::drop) return brought_rows(one);
+    if (cause == shelf::Cause::drop) return brought_rows(one, written);
 
     std::optional<std::size_t> main;
 
@@ -444,7 +446,7 @@ std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Caus
             made.push_back(paired(spelled(from), spelled(to)));
         } else if (const auto* trashed = std::get_if<shelf::Trashed>(&one.steps[at])) {
             made.push_back(gone(trashed->from));
-        } else if (const auto* wrote = std::get_if<shelf::Wrote>(&one.steps[at]); wrote != nullptr && wrote->fresh) {
+        } else if (const auto* wrote = std::get_if<shelf::Wrote>(&one.steps[at]); wrote != nullptr && wrote->fresh && written) {
             // An NFO being filled in already stands in the rows (it travels with the video or lies in
             // the folder); a new one arrives.
             made.push_back(arrived(wrote->at));

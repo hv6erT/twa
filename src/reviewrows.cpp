@@ -50,6 +50,10 @@ std::string spelled(const std::filesystem::path& one) {
     return talcite::fs::to_string(made);
 }
 
+// The rows of an item's files in the plan window, without a new NFO: every item going to its place
+// gets one, so it says nothing (the history window shows it, `Recorded::files`).
+std::vector<talcite::ui::DiffRow> rows_of(const shelf::Plan& plan, const shelf::Placement& one) { return rowed(one, plan.cause, false); }
+
 // The candidate the plan follows for an item, or null.
 const shelf::Candidate* followed_by(const shelf::Placement& one) {
     if (!one.chosen || *one.chosen >= one.candidates.size()) return nullptr;
@@ -277,7 +281,7 @@ std::string destined(const shelf::Plan& plan, const shelf::Placement& one, const
     std::string made;
 
     if (one.standing != shelf::Standing::clashing && !one.rival && !one.twin)
-        for (const talcite::ui::DiffRow& row : rowed(one, plan.cause))
+        for (const talcite::ui::DiffRow& row : rows_of(plan, one))
             if (row.right.has_value() && !row.right->text.empty()) {
                 if (plan.cause == shelf::Cause::drop || !row.left.has_value() || row.left->text != row.right->text) {
                     made = filled(said.get("plan", "target"), {row.right->text});
@@ -326,7 +330,7 @@ std::string parts_of(const shelf::Plan& plan, const shelf::Placement& one, const
 // Where an item of an undo or redo goes back: the right side of its first row that has one, or
 // nothing for a thing that only goes to the trash.
 std::optional<std::string> gone_back(const shelf::Plan& plan, const shelf::Placement& one) {
-    for (const talcite::ui::DiffRow& row : rowed(one, plan.cause))
+    for (const talcite::ui::DiffRow& row : rows_of(plan, one))
         if (row.right.has_value() && !row.right->text.empty()) return row.right->text;
 
     return std::nullopt;
@@ -521,7 +525,7 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item, const tal
     const shelf::Plan& plan = review.plan();
     const shelf::Placement& one = plan.placements[item];
 
-    const std::vector<talcite::ui::DiffRow> files = rowed(one, plan.cause);
+    const std::vector<talcite::ui::DiffRow> files = rows_of(plan, one);
 
     std::string name = spelled(one.from);
 
@@ -922,7 +926,7 @@ std::string nested(const std::vector<talcite::ui::DiffRow>& rows, std::size_t at
 // The file rows of an item, as its row unfolds them: the rows of its steps (`rowed`), the same the
 // history window unfolds.
 std::vector<talcite::ui::DiffRow> files_of(const Review& review, std::size_t item) {
-    return rowed(review.plan().placements[item], review.plan().cause);
+    return rows_of(review.plan(), review.plan().placements[item]);
 }
 
 // The row of one of an item's files under the item's row: no tick, the sign of its step in the
