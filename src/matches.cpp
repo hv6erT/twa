@@ -125,6 +125,34 @@ std::vector<std::string> ordered(const Search& search) {
     return made;
 }
 
+// Whether a change turns an item with another way to be drawn (`Placement::otherwise`) to that way:
+// a dropped file the series' source does not know, a thing of its own now, turns back to the
+// episode when the change follows the series that way follows; as an episode it turns into a thing
+// of its own when the change follows anything that is no series, or nothing.
+bool turning(const Placement& one, const Change& change) {
+    if (!one.otherwise) return false;
+
+    const Candidate* wanted = change.chosen ? &change.candidates[*change.chosen].candidate : nullptr;
+
+    if (!one.parts.empty()) return wanted == nullptr || wanted->card.identity.kind != Kind::series;
+
+    const Placement& other = *one.otherwise;
+
+    return wanted != nullptr && other.chosen && *other.chosen < other.candidates.size() &&
+           keyed(*wanted) == keyed(other.candidates[*other.chosen].candidate);
+}
+
+// The item drawn the other way (`Placement::otherwise`), with the way it was drawn kept as its
+// other way, so the two may turn back and forth.
+Placement turned(Placement one) {
+    Placement made = *one.otherwise;
+
+    one.otherwise.reset();
+    made.otherwise = std::make_shared<const Placement>(std::move(one));
+
+    return made;
+}
+
 }
 
 // The person's choice: the candidate the item follows, approved (`approval_of`), or "none of them",
@@ -173,7 +201,8 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
 // steps anew (`redrawn`); one approved to stay where it lies has none. A new identity has a new
 // place, so what stood at the old one or came to it with another item says nothing any more. Then
 // the clashes and standings of the plan, asking the disk only about the changed items, and a series
-// that follows a candidate takes the years and episode titles from the source.
+// that follows a candidate takes the years and episode titles from the source. An item with another
+// way to be drawn turns to it first when the change asks for what that way follows (`turning`).
 talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search search, codecs::Json codec) {
     Plan made = co_await talcite::run(talcite::io(), [plan = std::move(plan), changes = std::move(changes)]() mutable -> Plan {
         std::set<std::size_t> fresh;
@@ -185,6 +214,8 @@ talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search sear
                 throw std::out_of_range{"There is no such candidate for the placement."};
 
             Placement& one = plan.placements[change.item];
+
+            if (turning(one, change)) one = turned(std::move(one));
 
             one.candidates = std::move(change.candidates);
             one.chosen = change.chosen;

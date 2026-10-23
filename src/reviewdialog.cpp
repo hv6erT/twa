@@ -14,6 +14,7 @@
 #include <string>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "talcite/box.hpp"
@@ -96,7 +97,7 @@ constexpr std::chrono::milliseconds pacing{100};
 enum class Phase : std::uint8_t { choosing, finished };
 
 // What an offer of the decision window does.
-enum class Offered : std::uint8_t { describe, guessed, leave, bring, again, revoke, apart, collection };
+enum class Offered : std::uint8_t { describe, guessed, framed, leave, bring, again, revoke, apart, collection };
 
 // An offer of the decision window: what it does, and for a collection of films which one, as it
 // stood when the window opened.
@@ -112,6 +113,18 @@ std::string spelled(const std::filesystem::path& one) {
     made.make_preferred();
 
     return talcite::fs::to_string(made);
+}
+
+// Where the video of a file that a drop into a series folder let go would stand as the episode it
+// was dropped as (`Placement::otherwise`), while it is a thing of its own; nothing for anything
+// else.
+std::optional<std::filesystem::path> kept_at(const shelf::Placement& one) {
+    if (!one.otherwise || !one.parts.empty()) return std::nullopt;
+
+    for (const shelf::Step& step : one.otherwise->steps)
+        if (const auto* brought = std::get_if<shelf::Brought>(&step); brought != nullptr && brought->origin == one.from) return brought->at;
+
+    return std::nullopt;
 }
 
 // A button's hotkey from the language file, when it has one.
@@ -1634,7 +1647,12 @@ struct ReviewDialog::Held {
 
         offer(Offered::describe, "describe", said.get("review", "offer", "describe"));
 
-        if (one.recognition) offer(Offered::guessed, "guessed", filled(said.get("review", "offer", "guessed"), {entitled(one.recognition->identity)}));
+        // A file a drop into a series folder let go may still go there, as the episode it was
+        // dropped as; that is the guess about it, not the one its name alone makes.
+        if (const std::optional<std::filesystem::path> there = kept_at(one))
+            offer(Offered::framed, "framed", filled(said.get("review", "offer", "framed"), {spelled(*there)}));
+        else if (one.recognition)
+            offer(Offered::guessed, "guessed", filled(said.get("review", "offer", "guessed"), {entitled(one.recognition->identity)}));
 
         if (plan.cause == shelf::Cause::tidy) offer(Offered::leave, "leave", said.get("review", "offer", "leave"));
 
@@ -1699,8 +1717,10 @@ struct ReviewDialog::Held {
     }
 
     // An offer of the decision window taken: the card form for a description by hand, the guess from
-    // the name, the file left alone, a dropped item brought in as it is, the item asked again, its
-    // approval taken back, or its folder held apart as films, alone or following a collection.
+    // the name, the episode a drop into a series folder made of a file kept there all the same (its
+    // item turns back to it, following the series, `shelf::drawn`), the file left alone, a dropped
+    // item brought in as it is, the item asked again, its approval taken back, or its folder held
+    // apart as films, alone or following a collection.
     void offered(std::size_t item, Way way, std::vector<shelf::Ranked> listed) {
         const shelf::Placement& one = review.plan().placements[item];
 
@@ -1709,6 +1729,17 @@ struct ReviewDialog::Held {
             case Offered::guessed: {
                 Decision made;
                 made.follows = shelf::handmade(one.recognition->identity);
+                made.offered = std::move(listed);
+
+                decided(item, std::move(made));
+
+                return;
+            }
+            case Offered::framed: {
+                const shelf::Placement& other = *one.otherwise;
+
+                Decision made;
+                made.follows = other.candidates[*other.chosen].candidate;
                 made.offered = std::move(listed);
 
                 decided(item, std::move(made));

@@ -18,6 +18,7 @@
 #include "dialogs.hpp"
 #include "meter.hpp"
 #include "planrows.hpp"
+#include "names.hpp"
 #include "serials.hpp"
 
 // The words of the plan window over a review (`Review`): the headings of its sections, the row of
@@ -662,12 +663,22 @@ std::string scored(const std::vector<shelf::Ranked>& heard) {
 
 }
 
-// The third line of the pane: what the sources were asked and what they gave, with how well the
-// candidates fit (`scored`), that the asking is under way, or that it was aborted before this item.
-std::string asked_of(const Review& review, std::size_t item) {
-    const Lang& said = Lang::instance();
+namespace {
 
-    if (!review.choosing()) return " ";
+// For a file that a drop into a series folder let go, while it is a thing of its own
+// (`Placement::otherwise`): that the series' source has no such episode; nothing for anything else.
+std::string unframed_said(const shelf::Placement& one) {
+    if (!one.otherwise || !one.parts.empty() || one.otherwise->parts.empty()) return {};
+
+    const shelf::Identity& episode = one.otherwise->parts.front().identity;
+
+    return filled(Lang::instance().get("review", "pane", "unframed"), {entitled(*episode.parent->parent), shelf::coded(episode)});
+}
+
+// What the sources were asked about the item and what they gave (`asked_of`), without the line's
+// beginning.
+std::string heard_of(const Review& review, std::size_t item) {
+    const Lang& said = Lang::instance();
 
     const std::optional<shelf::Identity>& as = review.asked_as(item);
 
@@ -687,6 +698,22 @@ std::string asked_of(const Review& review, std::size_t item) {
     }
 
     return " ";
+}
+
+}
+
+// The third line of the pane: what the sources were asked and what they gave, with how well the
+// candidates fit (`scored`), that the asking is under way, or that it was aborted before this item;
+// for a file a drop into a series folder let go, first that the series' source lacks the episode.
+std::string asked_of(const Review& review, std::size_t item) {
+    if (!review.choosing()) return " ";
+
+    const std::string lacking = unframed_said(review.plan().placements[item]);
+    const std::string heard = heard_of(review, item);
+
+    if (lacking.empty()) return heard;
+
+    return heard == " " ? lacking : lacking + " " + heard;
 }
 
 namespace {

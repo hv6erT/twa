@@ -27,6 +27,20 @@ struct Folder;
 
 [[nodiscard]] std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bool outside);
 
+struct Frame {
+    std::filesystem::path folder;
+    Identity show;
+    std::optional<Recognition> noted{};
+};
+
+[[nodiscard]] std::optional<Frame> frame_of(const Library& on, const std::filesystem::path& into, const codecs::Xml& codec);
+
+[[nodiscard]] std::optional<Serial> framed(const std::filesystem::path& video, const Frame& frame);
+
+[[nodiscard]] bool framing(const Identity& show, const Frame& frame);
+
+[[nodiscard]] std::vector<Placement> released(const Library& on, Placement& one, const std::map<int, int>& seasons);
+
 struct Laid {
     std::filesystem::path to;
     std::vector<Step> steps;

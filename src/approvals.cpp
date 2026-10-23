@@ -739,7 +739,9 @@ talcite::Promise<void> ledger_kept(const stdfs::path& root, const Ledger& ledger
 // memory when the ledger has no cache, and keeps the caches of both; a look that must not write (the
 // lens) knows only the prints already kept and writes nothing. A drop brings things from outside the
 // library, where the cache of prints does not reach, so their prints are read directly; a drop has
-// no "stays", since it brings a thing or leaves it outside.
+// no "stays", since it brings a thing or leaves it outside. A drop into a series folder brings
+// episodes of that series (`Placement::context`), so their item is known by the print of the
+// series folder and takes the series' approval.
 talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keeping) {
     struct Applied {
         Plan plan;
@@ -764,7 +766,9 @@ talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keepin
             std::optional<std::string> print;
 
             if (dropping) {
-                if (const std::optional<stdfs::path> file = principal(root, one.from)) print = printed(*file);
+                const stdfs::path& known = one.context.empty() ? one.from : one.context;
+
+                if (const std::optional<stdfs::path> file = principal(root, known)) print = printed(*file);
             } else {
                 print = keeping ? prints.of(root, one.from) : prints.known(root, one.from);
             }

@@ -16,8 +16,10 @@
 
 #include "talcite/fs.hpp"
 #include "talcite/json.hpp"
+#include "approvals.hpp"
 #include "den.hpp"
 #include "drafts.hpp"
+#include "guarded.hpp"
 #include "probes.hpp"
 #include "serials.hpp"
 #include "text.hpp"
@@ -519,6 +521,167 @@ talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::
             return kept(root, run->memory, run->codec).recover([](const std::exception&) {});
         })
         .then([run] { return std::move(run->plan); });
+}
+
+namespace {
+
+// Whether an item holds an episode a drop's frame made (`Part::framed`).
+bool frames(const Placement& one) {
+    return std::any_of(one.parts.begin(), one.parts.end(), [](const Part& part) { return part.framed; });
+}
+
+// Whether the counts of the seasons leave out a framed episode of the item: a season they do not
+// have, or a number past its count. Empty counts say nothing either way.
+bool outside(const Placement& one, const std::map<int, int>& sizes) {
+    return std::any_of(one.parts.begin(), one.parts.end(), [&sizes](const Part& part) {
+        if (!part.framed) return false;
+
+        const auto found = sizes.find(*part.identity.parent->number);
+
+        return found == sizes.end() || part.identity.through.value_or(*part.identity.number) > found->second;
+    });
+}
+
+// The counts of the seasons the cache knows of a series: the counts the source gave, and for a
+// season without one the highest number in its list of episodes.
+std::map<int, int> counted_in(const Show& show) {
+    std::map<int, int> made = show.sizes;
+
+    for (const auto& [number, season] : show.seasons)
+        if (!made.contains(number) && !season.episodes.empty()) made[number] = season.episodes.rbegin()->first;
+
+    return made;
+}
+
+// The series of a framed item as its source knows it: the candidate the item follows (the series'
+// approval), and without one the series its tvshow.nfo names by ids, from the first source that
+// knows series and finds them. A refusal is a hitch of the plan, and nothing comes of it.
+talcite::Promise<std::optional<Candidate>> shown(Plan& plan, const Search& search, const Placement& one) {
+    if (const Candidate* show = followed(one)) co_return *show;
+
+    if (!one.recognition || one.recognition->ids.empty()) co_return std::nullopt;
+
+    for (const talcite::Seam<Source>& each : search.sources) {
+        Source& from = each.provider();
+
+        if (!from.suits(Kind::series)) continue;
+
+        try {
+            for (Candidate& got : co_await guarded<std::vector<Candidate>>([&from, &one, &search] {
+                     return from.identified(one.recognition->ids, search.tongue);
+                 }))
+                if (got.card.identity.kind == Kind::series) co_return std::move(got);
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception& why) {
+            hindered(plan, std::string{from.name()}, why);
+        }
+    }
+
+    co_return std::nullopt;
+}
+
+}
+
+// The episodes a drop into a series folder framed that the series' source does not know, let go:
+// the series follows its approval or the ids of its tvshow.nfo (`shown`), and the counts of its
+// seasons, from the episode cache (`counted_in`), or from the source when the cache leaves a framed
+// episode out, say which episodes it has. Each framed episode they leave out becomes an item of its
+// own, recognized by its name alone as anything dropped in is (`alone`), with the item it would be
+// under the series kept beside it (`Placement::otherwise`), so that the person may still put it
+// there. Without the network, without the series' source, or without counts, nothing is let go:
+// nothing then says the source lacks the episode. The cache keeps the counts it got.
+talcite::Promise<Plan> unframed(Plan plan, Search search, codecs::Json codec) {
+    if (search.offline || std::none_of(plan.placements.begin(), plan.placements.end(), [](const Placement& one) { return frames(one); }))
+        co_return std::move(plan);
+
+    const stdfs::path root = plan.library.root;
+
+    Memory memory = co_await talcite::run(talcite::io(), [root, codec] { return recalled(root, codec); });
+
+    struct Counted {
+        std::map<int, int> sizes;
+        Candidate show;
+    };
+
+    bool changed = false;
+    std::map<std::size_t, Counted> counts;
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        if (!frames(plan.placements[at])) continue;
+
+        const std::optional<Candidate> show = co_await shown(plan, search, plan.placements[at]);
+
+        if (!show) continue;
+
+        const std::string key = keyed(*show);
+        const auto known = memory.find(key);
+
+        std::map<int, int> sizes = known != memory.end() ? counted_in(known->second) : std::map<int, int>{};
+
+        if (outside(plan.placements[at], sizes))
+            if (Source* from = source_of(search, *show)) {
+                try {
+                    std::map<int, int> got = co_await guarded<std::map<int, int>>([from, &show] { return from->seasons(*show); });
+
+                    if (!got.empty()) {
+                        memory[key].sizes = got;
+                        sizes = std::move(got);
+                        changed = true;
+                    }
+                } catch (const talcite::Cancelled&) {
+                    throw;
+                } catch (const std::exception& why) {
+                    hindered(plan, std::string{from->name()}, why);
+                }
+            }
+
+        counts.emplace(at, Counted{std::move(sizes), *show});
+    }
+
+    Plan made = co_await talcite::run(talcite::io(), [plan = std::move(plan), counts = std::move(counts), root, changed]() mutable {
+        if (changed) {
+            std::error_code why;
+
+            stdfs::create_directories(den_of(root), why);
+        }
+
+        std::vector<Placement> loose;
+
+        for (auto& [at, counted] : counts)
+            for (Placement& single : released(plan.library, plan.placements[at], counted.sizes)) {
+                // The episode follows the series, so that keeping it there is following that.
+                if (!single.chosen) {
+                    single.candidates = {Ranked{counted.show, 1.0, 1.0}};
+                    single.chosen = 0;
+                    single = redrawn(plan.library, std::move(single));
+                }
+
+                Placement own = alone(plan.library, single.from, {}, plan.readers);
+
+                own.context = single.context;
+                own.print = printed(single.from);
+                own.otherwise = std::make_shared<const Placement>(std::move(single));
+
+                loose.push_back(std::move(own));
+            }
+
+        if (loose.empty()) return std::move(plan);
+
+        for (auto at = counts.rbegin(); at != counts.rend(); ++at)
+            if (plan.placements[at->first].parts.empty())
+                plan.placements.erase(plan.placements.begin() + static_cast<std::ptrdiff_t>(at->first));
+
+        for (Placement& one : loose) plan.placements.push_back(std::move(one));
+
+        settle(plan.library, plan);
+
+        return std::move(plan);
+    });
+
+    if (changed) co_await kept(root, memory, codec).recover([](const std::exception&) {});
+
+    co_return made;
 }
 
 }

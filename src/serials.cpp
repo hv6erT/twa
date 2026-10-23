@@ -861,6 +861,113 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
     return made;
 }
 
+// The series folder a drop goes into, when the folder pointed at (`into`, relative to the root)
+// lies in one: its folder in the root, the series as the library knows it (`serial`) and what its
+// tvshow.nfo says. A drop into the root or into a film's folder has no frame.
+std::optional<Frame> frame_of(const Library& on, const stdfs::path& into, const codecs::Xml& codec) {
+    if (into.empty()) return std::nullopt;
+
+    const stdfs::path folder = *into.begin();
+
+    if (!home_at(on.root / folder, on)) return std::nullopt;
+
+    std::optional<Serial> found = serial(on.root / folder, on, codec);
+
+    if (!found) return std::nullopt;
+
+    return Frame{folder, std::move(found->show), std::move(found->noted)};
+}
+
+// A dropped video with an episode code in its name (S02E05, 2x05) that names no series of its own
+// (the caller asks `serial` first), as an episode of the series its frame is: the season and the
+// number come from the code, the series from the folder the person dropped it into. The part is
+// marked as framed, since only the folder says which series it belongs to. Nothing for a name
+// without a code.
+std::optional<Serial> framed(const stdfs::path& video, const Frame& frame) {
+    const std::optional<Episodic> coded = episodic(text(video.stem()));
+
+    if (!coded) return std::nullopt;
+
+    Identity episode;
+
+    episode.kind = Kind::episode;
+    episode.title = coded->title;
+    episode.number = coded->number;
+    episode.through = coded->through;
+    episode.parent = std::make_shared<const Identity>(season_under(frame.show, coded->season));
+
+    if (!valid(episode)) return std::nullopt;
+
+    Serial made;
+    made.path = video;
+    made.show = frame.show;
+    made.parts.push_back(Part{.from = video, .identity = std::move(episode), .piece = coded->part, .framed = true});
+
+    return made;
+}
+
+// Whether a series is the one the frame holds: the same title key, and the same year when both know
+// it (`akin`).
+bool framing(const Identity& show, const Frame& frame) { return akin(show, frame.show); }
+
+// The framed episodes of an item that the source's counts of the seasons (`seasons`) do not hold:
+// a season it does not have, or a number past the season's count. Each leaves the item as an item
+// of its own, as it would stand under the series, so that the person may still keep it there; the
+// item keeps the rest, starts at its first remaining part when it started at a released one, and
+// gets its place and steps anew. Without counts nothing is released, since nothing then says the
+// source lacks an episode.
+std::vector<Placement> released(const Library& on, Placement& one, const std::map<int, int>& seasons) {
+    std::vector<Placement> made;
+
+    if (seasons.empty()) return made;
+
+    const auto held = [&seasons](const Part& part) {
+        const auto found = seasons.find(season_number(part));
+
+        return found != seasons.end() && part.identity.through.value_or(*part.identity.number) <= found->second;
+    };
+
+    if (std::all_of(one.parts.begin(), one.parts.end(), [&held](const Part& part) { return !part.framed || held(part); })) return made;
+
+    Placement shell = one;
+
+    shell.parts.clear();
+    shell.otherwise.reset();
+
+    std::vector<Part> kept;
+
+    for (Part& part : one.parts) {
+        if (!part.framed || held(part)) {
+            kept.push_back(std::move(part));
+
+            continue;
+        }
+
+        Placement single = shell;
+
+        single.from = part.from;
+        single.parts = {std::move(part)};
+
+        if (single.recognition) single.recognition->held = held_in(single.parts);
+
+        made.push_back(redrawn(on, std::move(single)));
+    }
+
+    const bool started = std::any_of(made.begin(), made.end(), [&one](const Placement& each) { return each.from == one.from; });
+
+    one.parts = std::move(kept);
+
+    if (one.parts.empty()) return made;
+
+    if (started) one.from = one.parts.front().from;
+
+    if (one.recognition) one.recognition->held = held_in(one.parts);
+
+    one = redrawn(on, std::move(one));
+
+    return made;
+}
+
 // Places the episodes numbered across the series (`Part::counted`) by the seasons of the source the
 // item follows (`seasons`, the count of each): the 25th episode of a series of two seasons of
 // thirteen is the twelfth of the second. Without the counts, or for a number past them, an episode

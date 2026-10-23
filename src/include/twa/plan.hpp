@@ -47,6 +47,7 @@ struct Part {
     bool guessed = false;
     std::optional<int> piece{};
     bool told = false;
+    bool framed = false;
 
     friend bool operator==(const Part&, const Part&) = default;
 };
@@ -148,6 +149,8 @@ struct Placement {
     std::optional<Lacking> lacking{};
     std::vector<std::string> sourced{};
     std::vector<Posted> posted{};
+    std::filesystem::path context{};
+    std::shared_ptr<const Placement> otherwise{};
 };
 
 struct Clash {
@@ -309,6 +312,8 @@ struct Change {
 [[nodiscard]] bool approved(const Placement& one);
 
 [[nodiscard]] talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keeping);
+
+[[nodiscard]] talcite::Promise<Plan> unframed(Plan plan, Search search, codecs::Json codec);
 
 [[nodiscard]] talcite::Promise<std::vector<Ranked>> sought(Search search, Identity wanted);
 

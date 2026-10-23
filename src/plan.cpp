@@ -3214,6 +3214,57 @@ void contained(Plan& plan, const std::vector<stdfs::path>& containers) {
             }
 }
 
+// A series item of a drop into the folder of that same series (`Frame`): it is known by the folder
+// in the root (`Placement::context`), by which the approvals of the series find it, and when a
+// framed episode is in it, it is recognized from the folder's name, with what the folder's
+// tvshow.nfo says, its ids included, as a series folder dropped in itself would be.
+void framed_in(Placement& one, const Frame& frame) {
+    one.context = frame.folder;
+
+    if (std::none_of(one.parts.begin(), one.parts.end(), [](const Part& part) { return part.framed; })) return;
+
+    Recognition& known = *one.recognition;
+
+    if (!known.evidence.empty()) known.evidence.front() = Evidence::folder;
+
+    if (!frame.noted || !known.ids.empty()) return;
+
+    known.ids = frame.noted->ids;
+
+    for (const Evidence each : frame.noted->evidence)
+        if ((each == Evidence::nfo || each == Evidence::ids) && std::find(known.evidence.begin(), known.evidence.end(), each) == known.evidence.end())
+            known.evidence.push_back(each);
+}
+
+}
+
+// A thing dropped in that is no series, by itself, with the files pointed at that go along with it
+// (`along`): recognized as if it already lay in the library root, since its name and NFO say the
+// same about it and the depth relative to the real root, outside it, would mean nothing; a folder
+// with discs by its name, as when tidying. It gets its place and steps from the layout.
+Placement alone(const Library& on, const stdfs::path& one, std::vector<stdfs::path> along, const codecs::Readers& readers) {
+    Placement made;
+    made.from = one;
+    made.along = std::move(along);
+
+    std::error_code why;
+
+    const bool disced_folder = !video_of(one) && stdfs::is_directory(one, why) && films_in(listed(one)).empty() && !discs(one).empty();
+
+    if (video_of(one) || disced_folder) {
+        Library beside = on;
+
+        beside.root = one.parent_path();
+
+        const std::optional<Recognition> known = recognition(one, beside, readers, false);
+
+        if (known && known->identity.kind == Kind::movie) made.recognition = known;
+
+        if (const std::vector<Member> found = members_of(one, {}); found.size() == 1 && made.along.empty())
+            made.content = found.front().video;
+    }
+
+    return redrawn(on, std::move(made));
 }
 
 // The drop plan, on the pool: every thing pointed at, with its recognition (a loose film or a
@@ -3346,6 +3397,10 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
                 }
             }
 
+        // The series the drop goes into, when the folder pointed at lies in a series folder: a
+        // video named by an episode code alone is an episode of that series (`framed`).
+        const std::optional<Frame> frame = frame_of(on, made.into, readers.xml);
+
         std::vector<Serial> serials;
 
         for (const stdfs::path& one : sorted) {
@@ -3365,36 +3420,23 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
                 continue;
             }
 
-            Placement placement;
-            placement.from = one;
+            if (std::error_code why; frame && film(one) && stdfs::is_regular_file(one, why))
+                if (std::optional<Serial> found = framed(one, *frame)) {
+                    serials.push_back(std::move(*found));
 
-            if (const auto found = along.find(one); found != along.end()) placement.along = found->second;
+                    continue;
+                }
 
-            // Recognized as if the thing already lay in the library root: its name and NFO say the
-            // same about it, and the depth relative to the real root, outside it, would mean nothing.
-            // A folder with discs is recognized by its name, as when tidying.
-            std::error_code why;
+            const auto found = along.find(one);
 
-            const bool disced_folder = !video_of(one) && stdfs::is_directory(one, why) &&
-                                       films_in(listed(one)).empty() && !discs(one).empty();
-
-            if (video_of(one) || disced_folder) {
-                Library beside = on;
-
-                beside.root = one.parent_path();
-
-                const std::optional<Recognition> known = recognition(one, beside, readers, false);
-
-                if (known && known->identity.kind == Kind::movie) placement.recognition = known;
-
-                if (const std::vector<Member> found = members_of(one, {}); found.size() == 1 && placement.along.empty())
-                    placement.content = found.front().video;
-            }
-
-            made.placements.push_back(redrawn(on, std::move(placement)));
+            made.placements.push_back(alone(on, one, found != along.end() ? found->second : std::vector<stdfs::path>{}, readers));
         }
 
-        for (Placement& one : gathered(std::move(serials), on, true)) made.placements.push_back(redrawn(on, std::move(one)));
+        for (Placement& one : gathered(std::move(serials), on, true)) {
+            if (frame && one.recognition && framing(one.recognition->identity, *frame)) framed_in(one, *frame);
+
+            made.placements.push_back(redrawn(on, std::move(one)));
+        }
 
         contained(made, containers);
 

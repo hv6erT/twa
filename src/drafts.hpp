@@ -40,6 +40,9 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
 
 [[nodiscard]] talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::shared_ptr<Tally> tally = {});
 
+[[nodiscard]] Placement alone(const Library& on, const std::filesystem::path& one, std::vector<std::filesystem::path> along,
+                              const codecs::Readers& readers);
+
 struct Listed {
     std::filesystem::path path;
     std::string low;

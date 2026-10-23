@@ -551,7 +551,8 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
 }
 
 // The drop-in plan on the pool, in the background as a looking of its own kind, with the approvals
-// the library keeps for what comes in (`with_approvals`), and the plan window, which comes by
+// the library keeps for what comes in (`with_approvals`) and, for a drop into a series folder, the
+// episodes its source does not know let go (`unframed`), and the plan window, which comes by
 // itself and asks the sources itself. The plan window has an extra Plain copy button (`offered`): a
 // way out to the ordinary queue at any trouble. While another drop-in is being planned this one is
 // refused, and the hint line says so; whoever asked learns it from the answer (false) and keeps
@@ -565,8 +566,13 @@ bool Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
 
     if (!look_out(Work::drop, on.root, filled(said.get("looking", "drop"), {name}))) return false;
 
+    shelf::Search search = searched(settings_, sources_, on.realm);
+
+    search.meta = readers_.meta;
+
     keep_looking(Work::drop, shelf::dropped(on, these, into, moving, readers_)
                                  .then([json = codecs::json()](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
+                                 .then([json = codecs::json(), search](shelf::Plan made) { return shelf::unframed(std::move(made), search, json); })
                                  .here()
                                  .then([this, title, these](shelf::Plan made) { decided(std::move(made), title, these); })
                                  .recover([this](const std::exception& why) { unbidden(failure(why.what())); }));
@@ -700,7 +706,8 @@ void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::files
 // The plan of a plan window drawn again in the background, after "These are separate films"
 // (`ApartEvent`, with the folder among those held apart, `apart`) or "Check the sources for
 // changes" (`RecheckEvent`, `checking` every film in order): as a tidying up or as the same drop-in
-// (`these`, into the same folder), with the approvals the ledger keeps and what the films in order
+// (`these`, into the same folder, with its framed episodes the source does not know let go,
+// `unframed`), with the approvals the ledger keeps and what the films in order
 // lack or what changed in the sources (`shelf::rechecked`; a plan checked before stays checked);
 // then what the window before decided goes into it, by the paths of the items (`Resumed::changes`,
 // through `shelf::drawn`, which also takes episode titles from the sources), and a new window over
@@ -729,6 +736,9 @@ void Panels::redrawn(const shelf::Plan& plan, std::set<std::filesystem::path> ap
     keep_looking(work,
                  std::move(drawing)
                      .then([json = codecs::json()](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
+                     .then([json = codecs::json(), search, dropping](shelf::Plan made) {
+                         return dropping ? shelf::unframed(std::move(made), search, json) : talcite::ready(std::move(made));
+                     })
                      .then([json = codecs::json(), lacks](shelf::Plan made) { return shelf::lacked(std::move(made), lacks, json); })
                      .then([json = codecs::json(), lacks, search, checking](shelf::Plan made) {
                          return shelf::rechecked(std::move(made), search, rechecks_of(lacks, checking), json);
