@@ -1310,11 +1310,13 @@ TRIAL("Screen: Library settings change the library, Forget and Restore keep its 
 
     pressed(one, *erase);
 
+    // The library leaves the list in the continuation after the erasing, together with the hint;
+    // the panel changes in turns of its own, so each is awaited.
     ought(awaited(loop, [&where] { return !stdfs::exists(where / ".twa"); }));
     ought(stdfs::exists(where / "Alien (1979).mkv"));
-    ought(awaited(loop, [&one] { return one.left()->items().empty(); }));
-    ought(one.libraries().empty());
+    ought(awaited(loop, [&one] { return one.libraries().empty(); }));
     ought(one.hint()->text().find("Library twa-ekran deleted.") != std::string::npos);
+    ought(awaited(loop, [&one] { return one.left()->items().empty(); }));
 }
 
 // Delete with files in the trash waits for the tick that they cannot be brought back, and Cancel
