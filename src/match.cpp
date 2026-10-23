@@ -601,7 +601,9 @@ void completed(Card& into, const Card& from) {
 // name of its source (`pictured`), because only that source can fetch the poster's address.
 // The keys of the absorbed candidates (`also`) stay with the leader, so a user's choice saved under
 // any of them still finds its target. Two entries of one source never merge: the source itself says
-// they are two things (two series "Fargo" from the same year).
+// they are two things (two series "Fargo" from the same year). The same entry twice, by its key (a
+// source answering two readings of one name with it, or the memory and a new answer both holding
+// it), is one: it completes the one already there and nothing more.
 std::vector<Candidate> merged(std::vector<Candidate> theirs, std::span<const std::string> order) {
     const auto rank = [order](const Candidate& one) {
         return static_cast<std::size_t>(std::find(order.begin(), order.end(), one.source) - order.begin());
@@ -613,6 +615,18 @@ std::vector<Candidate> merged(std::vector<Candidate> theirs, std::span<const std
     std::vector<Candidate> made;
 
     for (Candidate& one : theirs) {
+        const std::string key = one.source + ":" + one.id;
+
+        const auto again = std::find_if(made.begin(), made.end(), [&one, &key](const Candidate& each) {
+            return (each.source == one.source && each.id == one.id) || std::find(each.also.begin(), each.also.end(), key) != each.also.end();
+        });
+
+        if (!one.id.empty() && again != made.end()) {
+            completed(again->card, one.card);
+
+            continue;
+        }
+
         // Two entries of one source are two different things to that source; merging happens only
         // between sources.
         const auto twin = std::find_if(made.begin(), made.end(), [&one](const Candidate& each) {

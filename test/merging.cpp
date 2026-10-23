@@ -17,6 +17,7 @@
 #include "talcite/fs.hpp"
 #include "talcite/seam.hpp"
 #include "twa/codecs.hpp"
+#include "twa/inquiry.hpp"
 #include "twa/shelf.hpp"
 
 #include "xml.hpp"
@@ -264,6 +265,55 @@ TRIAL("Merging: two entries of one source stay apart, also through a third") {
     same(led.front().source, std::string{"wikidata"});
     same(led.front().also, std::vector<std::string>{"tvmaze:1"});
     same(led.back().id, std::string{"2"});
+}
+
+// The same entry of one source twice is one candidate, completed from the second: so is an entry
+// a candidate of another source already absorbed. Entries without an id (entered by hand) are each
+// their own.
+TRIAL("Merging: the same entry twice is one candidate") {
+    const std::vector<std::string> order{"tmdb", "wikidata"};
+
+    Candidate later = made("tmdb", "790", "Agatha Christie's Poirot", 1989);
+
+    later.card.description.set(Trait::original, std::string{"Agatha Christie's Poirot"});
+
+    const std::vector<Candidate> twice = merged({made("tmdb", "790", "Agatha Christie's Poirot", 1989), later}, order);
+
+    same(twice.size(), std::size_t{1});
+    ought(twice.front().also.empty());
+    ought(twice.front().card.description.get<std::string>(Trait::original) != nullptr);
+
+    const std::vector<Candidate> absorbed =
+        merged({made("tmdb", "790", "Poirot", 1989), made("wikidata", "Q1", "Poirot", 1989), made("wikidata", "Q1", "Poirot", 1989)}, order);
+
+    same(absorbed.size(), std::size_t{1});
+    same(absorbed.front().also, std::vector<std::string>{"wikidata:Q1"});
+
+    same(merged({made("entered", "", "Poirot", 1989), made("entered", "", "Poirot", 1990)}, order).size(), std::size_t{2});
+}
+
+// A source that finds the same entry under two readings of a name gives it once: the window lists
+// what the source knows, not how many times it was asked.
+TRIAL("Sources: the same entry found under two readings of a name is one candidate") {
+    const auto tmdb = std::make_shared<Named>("tmdb", std::map<std::string, std::vector<Candidate>>{
+                                                          {"Poirot", {made("tmdb", "790", "Agatha Christie's Poirot", 1989)}},
+                                                          {"Hercule Poirot", {made("tmdb", "790", "Agatha Christie's Poirot", 1989)}}});
+
+    Question question;
+    question.from = stdfs::path{"/pobrane/Poirot.mkv"};
+    question.known.identity.kind = Kind::movie;
+    question.known.identity.title = "Poirot";
+    question.known.identity.years.from = 1995;
+
+    Identity other;
+    other.kind = Kind::movie;
+    other.title = "Hercule Poirot";
+    question.known.alternatives.push_back(other);
+
+    const Answer got = inquired(search({tmdb}), question, {}).get();
+
+    same(tmdb->calls.load(), 2);
+    same(got.candidates.size(), std::size_t{1});
 }
 
 // Without merging, the same work from two sources would stand on the list twice with equal scores,
