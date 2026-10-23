@@ -1,6 +1,7 @@
 #include "serials.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstddef>
 #include <iterator>
@@ -23,6 +24,7 @@
 #include "pictures.hpp"
 #include "probes.hpp"
 #include "sequence.hpp"
+#include "titles.hpp"
 #include "twa/convention.hpp"
 #include "unicode.hpp"
 
@@ -190,6 +192,54 @@ std::vector<Held> held_in(const std::vector<Part>& parts) {
     return made;
 }
 
+// The words a number of an episode follows in a name, in the languages of twa, in small letters:
+// "Odcinek 5", "Odc. 5", "E05", "Ep. 5", "Folge 5", "Díl 5", "Серия 5", "에피소드 5".
+// The forms with a sign after the number (第5話, 第5集, 5화) are read apart (`numbered`).
+constexpr auto episode_words = std::to_array<std::string_view>(
+    {"episode", "ep", "e", "odcinek", "odc", "folge", "d\xC3\xADl", "epizoda", "episodio", "cap\xC3\xADtulo", "capitulo", "cap",
+     "\xC3\xA9pisode", "puntata", "epis\xC3\xB3" "dio", "aflevering", "afl", "\xD1\x81\xD0\xB5\xD1\x80\xD0\xB8\xD1\x8F",
+     "\xD1\x81\xD0\xB5\xD1\x80\xD1\x96\xD1\x8F", "\xD1\x8D\xD0\xBF\xD0\xB8\xD0\xB7\xD0\xBE\xD0\xB4",
+     "\xD0\xB5\xD0\xBF\xD1\x96\xD0\xB7\xD0\xBE\xD0\xB4", "\xEC\x97\x90\xED\x94\xBC\xEC\x86\x8C\xEB\x93\x9C",
+     "\xE3\x82\xA8\xE3\x83\x94\xE3\x82\xBD\xE3\x83\xBC\xE3\x83\x89"});
+
+// The words that name a disc a person copied episodes from, as a folder's whole name with its
+// number: "Płyta 1", "Disc 2", "DVD1", "CD 2", "Disque 2", "Диск 1", "ディスク2", "光盘1".
+constexpr auto disc_words = std::to_array<std::string_view>(
+    {"p\xC5\x82yta", "plyta", "disc", "disk", "dvd", "cd", "bd", "disque", "disco", "schijf", "\xD0\xB4\xD0\xB8\xD1\x81\xD0\xBA",
+     "\xE3\x83\x87\xE3\x82\xA3\xE3\x82\xB9\xE3\x82\xAF", "\xEB\x94\x94\xEC\x8A\xA4\xED\x81\xAC", "\xE5\x85\x89\xE7\x9B\x98"});
+
+// Whether the byte separates the words of a name: a blank, a dot, an underscore or a dash.
+bool separating(char sign) { return sign == ' ' || sign == '.' || sign == '_' || sign == '-'; }
+
+// The run of ASCII digits at `at`, its end and value, when it has one to `most` digits.
+std::optional<std::pair<std::size_t, int>> digits_at(std::string_view text, std::size_t at, std::size_t most) {
+    std::size_t end = at;
+
+    while (end < text.size() && std::isdigit(static_cast<unsigned char>(text[end])) != 0) ++end;
+
+    if (end == at || end - at > most) return std::nullopt;
+
+    return std::pair{end, std::stoi(std::string{text.substr(at, end - at)})};
+}
+
+// The text after the leading word, when it starts with it as a whole word: the word, then a dot,
+// separators or a digit.
+std::optional<std::string_view> after_word(std::string_view text, std::string_view word) {
+    if (!text.starts_with(word)) return std::nullopt;
+
+    std::string_view rest = text.substr(word.size());
+
+    if (!rest.empty() && rest.front() == '.') rest.remove_prefix(1);
+
+    const std::size_t was = rest.size();
+
+    while (!rest.empty() && separating(rest.front())) rest.remove_prefix(1);
+
+    if (rest.size() == was && (rest.empty() || std::isdigit(static_cast<unsigned char>(rest.front())) == 0)) return std::nullopt;
+
+    return rest;
+}
+
 // The title key for gathering: letters and digits regardless of case, without the ASCII characters
 // between them, so The.Office.US and The Office (US) are the same series. Beyond ASCII the key
 // ignores case and Unicode normalization form (`unicode::caseless`), so Świat.według.Kiepskich from
@@ -211,6 +261,91 @@ std::string keyed(std::string_view title) {
 bool akin(const Identity& one, const Identity& two) {
     return keyed(one.title) == keyed(two.title) &&
            (!one.years.from || !two.years.from || *one.years.from == *two.years.from);
+}
+
+// The number of an episode from a name without a code, for a drop into a series whose season is
+// known (`Frame::season`): the name may start with the series' title, then a word of an episode
+// (`episode_words`) or 第, then the number of one to three digits, and after it nothing, a
+// separator with anything (a title, which a drop does not keep), a second number of the same file
+// ("05-06"), or the sign 話, 话, 集, 回, 화 or 회. "Odcinek 5", "05", "05 - Kraków", "1670 - 05", "E05"
+// and "第5話" give 5; "Rambo 2" (another title), "Heat 1995" (a year), "720p" (a tag) and "CD1" (a
+// disc) give nothing.
+std::optional<std::pair<int, std::optional<int>>> numbered(std::string_view stem, const Identity& show) {
+    std::string_view rest = stem;
+
+    // The series' title in front, compared as gathering compares titles (`keyed`), ends at a
+    // separator.
+    if (const std::string title = keyed(show.title); !title.empty())
+        for (std::size_t at = 1; at < stem.size(); ++at)
+            if (!std::isalnum(static_cast<unsigned char>(stem[at])) && static_cast<unsigned char>(stem[at]) < 0x80 &&
+                keyed(stem.substr(0, at)) == title) {
+                rest = stem.substr(at);
+
+                break;
+            }
+
+    const std::string low = unicode::caseless(rest);
+
+    std::string_view text = low;
+
+    while (!text.empty() && separating(text.front())) text.remove_prefix(1);
+
+    // The words and signs are compared as the name is, through `unicode::caseless`, which also
+    // brings Hangul to one form.
+    if (const std::string ordinal = unicode::caseless("\xE7\xAC\xAC"); text.starts_with(ordinal)) {
+        text.remove_prefix(ordinal.size());
+    } else {
+        for (const std::string_view word : episode_words)
+            if (const std::optional<std::string_view> after = after_word(text, unicode::caseless(word))) {
+                text = *after;
+
+                break;
+            }
+    }
+
+    const std::optional<std::pair<std::size_t, int>> first = digits_at(text, 0, 3);
+
+    if (!first) return std::nullopt;
+
+    std::optional<int> through;
+    std::string_view tail = text.substr(first->first);
+
+    if (tail.size() > 1 && tail.front() == '-')
+        if (const std::optional<std::pair<std::size_t, int>> second = digits_at(tail, 1, 3); second && second->second > first->second) {
+            const std::string_view beyond = tail.substr(second->first);
+
+            if (beyond.empty() || separating(beyond.front()) || beyond.front() == '(' || beyond.front() == '[') {
+                through = second->second;
+                tail = beyond;
+            }
+        }
+
+    for (const std::string_view sign : {"\xE8\xA9\xB1", "\xE8\xAF\x9D", "\xE9\x9B\x86", "\xE5\x9B\x9E", "\xED\x99\x94", "\xED\x9A\x8C"})
+        if (tail.starts_with(unicode::caseless(sign))) return std::pair{first->second, through};
+
+    if (!tail.empty() && !separating(tail.front()) && tail.front() != '(' && tail.front() != '[') return std::nullopt;
+
+    return std::pair{first->second, through};
+}
+
+// The number of a disc from a folder's whole name: a word of a disc (`disc_words`), separators or
+// none, and a number of one or two digits.
+std::optional<int> disc_named(std::string_view name) {
+    const std::string low = unicode::caseless(name);
+
+    for (const std::string_view word : disc_words) {
+        const std::string mine = unicode::caseless(word);
+
+        if (!std::string_view{low}.starts_with(mine)) continue;
+
+        std::string_view rest = std::string_view{low}.substr(mine.size());
+
+        while (!rest.empty() && separating(rest.front())) rest.remove_prefix(1);
+
+        if (const std::optional<std::pair<std::size_t, int>> found = digits_at(rest, 0, 2); found && found->first == rest.size()) return found->second;
+    }
+
+    return std::nullopt;
 }
 
 // The season number of a part. An episode in a part always has a numbered season: `collected` and
@@ -537,11 +672,27 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
     return made;
 }
 
+// Whether a season folder already holds a video of the episode a part brings: a video whose code
+// names the same season and covers its number, the same part of it or the whole.
+bool held(const Folder& season, const Part& part) {
+    const int number = *part.identity.number;
+
+    return std::any_of(season.all.begin(), season.all.end(), [&part, number](const Listed& one) {
+        if (!one.file || !film(one.path)) return false;
+
+        const std::optional<Episodic> coded = episodic(text(one.path.stem()));
+
+        return coded && coded->season == season_number(part) && coded->number <= number && number <= coded->through.value_or(coded->number) &&
+               (!coded->part || !part.piece || coded->part == part.piece);
+    });
+}
+
 // A series from outside the library: each episode is brought to its place (`Brought`) with its
 // companions; a series folder also brings its own files (tvshow.nfo, posters) and the files of its
 // season folders. Folders missing from the library are created; those that exist take the new
-// files. An episode's occupied target is its clash, while another file already in place simply
-// stays. The videos that stay outside are told (`Laid::strays`).
+// files. An episode's occupied target is its clash, and so is an episode the season already holds
+// under another name ("1670 S02E01 - Al-Inkluziw.mkv" for a dropped 01.mkv), while another file
+// already in place simply stays. The videos that stay outside are told (`Laid::strays`).
 Laid fetched(const Library& on, const Placement& one, const Identity& show) {
     const stdfs::path root = on.root;
 
@@ -581,7 +732,7 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
 
         const auto free = [&](const stdfs::path& at) { return !claimed.contains(at) && !stands(at); };
 
-        bool clear = free(target) && (!stands(season) || stdfs::is_directory(root / season, why));
+        bool clear = free(target) && (!stands(season) || stdfs::is_directory(root / season, why)) && !held(around(root / season), *part);
 
         std::vector<Brought> riding{Brought{part->from, target, false}};
 
@@ -862,8 +1013,10 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
 }
 
 // The series folder a drop goes into, when the folder pointed at (`into`, relative to the root)
-// lies in one: its folder in the root, the series as the library knows it (`serial`) and what its
-// tvshow.nfo says. A drop into the root or into a film's folder has no frame.
+// lies in one: its folder in the root, the series as the library knows it (`serial`), what its
+// tvshow.nfo says, and the season the drop goes into, when it is known: the season folder the
+// drop goes into, or, into the series folder itself, the one season the series has. A drop into
+// the root or into a film's folder has no frame.
 std::optional<Frame> frame_of(const Library& on, const stdfs::path& into, const codecs::Xml& codec) {
     if (into.empty()) return std::nullopt;
 
@@ -875,35 +1028,131 @@ std::optional<Frame> frame_of(const Library& on, const stdfs::path& into, const 
 
     if (!found) return std::nullopt;
 
-    return Frame{folder, std::move(found->show), std::move(found->noted)};
+    Frame made{folder, std::move(found->show), std::move(found->noted)};
+
+    if (auto deeper = std::next(into.begin()); deeper != into.end()) {
+        made.season = season_of(on.root / folder / *deeper);
+    } else {
+        std::set<int> seasons;
+
+        for (const Listed& one : listed(on.root / folder).all)
+            if (one.folder && !unseen(one.path))
+                if (const std::optional<int> season = season_of(one.path)) seasons.insert(*season);
+
+        if (seasons.size() == 1) made.season = *seasons.begin();
+    }
+
+    return made;
 }
 
-// A dropped video with an episode code in its name (S02E05, 2x05) that names no series of its own
-// (the caller asks `serial` first), as an episode of the series its frame is: the season and the
-// number come from the code, the series from the folder the person dropped it into. The part is
-// marked as framed, since only the folder says which series it belongs to. Nothing for a name
-// without a code.
-std::optional<Serial> framed(const stdfs::path& video, const Frame& frame) {
-    const std::optional<Episodic> coded = episodic(text(video.stem()));
-
-    if (!coded) return std::nullopt;
-
+// An episode of the frame's series, framed: in a season, its number and the file's part.
+std::optional<Part> framed_part(const stdfs::path& video, const Frame& frame, int season, int number, std::optional<int> through,
+                                std::optional<int> piece) {
     Identity episode;
 
     episode.kind = Kind::episode;
-    episode.title = coded->title;
-    episode.number = coded->number;
-    episode.through = coded->through;
-    episode.parent = std::make_shared<const Identity>(season_under(frame.show, coded->season));
+    episode.number = number;
+    episode.through = through;
+    episode.parent = std::make_shared<const Identity>(season_under(frame.show, season));
 
     if (!valid(episode)) return std::nullopt;
 
+    return Part{.from = video, .identity = std::move(episode), .piece = piece, .framed = true};
+}
+
+// The episode a video dropped into a series names by itself: by the code in its name (S02E05,
+// 2x05), and without one by a number (`numbered`) under the season given, when there is one. A code
+// that names another series is the caller's to refuse: `serial` takes a loose one first, and
+// `framed_folder` refuses its folder.
+std::optional<Part> episode_named(const stdfs::path& video, const Frame& frame, std::optional<int> season) {
+    const std::string stem = text(video.stem());
+
+    if (const std::optional<Episodic> coded = episodic(stem)) return framed_part(video, frame, coded->season, coded->number, coded->through, coded->part);
+
+    if (!season) return std::nullopt;
+
+    const std::optional<std::pair<int, std::optional<int>>> found = numbered(stem, frame.show);
+
+    if (!found) return std::nullopt;
+
+    return framed_part(video, frame, *season, found->first, found->second, std::nullopt);
+}
+
+// The thing at the path as a series thing of the frame, holding the parts given; nothing without
+// parts.
+std::optional<Serial> framed_thing(const stdfs::path& path, const Frame& frame, std::vector<Part> parts) {
+    if (parts.empty()) return std::nullopt;
+
     Serial made;
-    made.path = video;
+    made.path = path;
     made.show = frame.show;
-    made.parts.push_back(Part{.from = video, .identity = std::move(episode), .piece = coded->part, .framed = true});
+    made.parts = std::move(parts);
 
     return made;
+}
+
+// A dropped video that names no series of its own (the caller asks `serial` first), as an episode
+// of the series its frame is (`episode_named`): by its code, or by its number in the season the
+// drop goes into. The part is marked as framed, since only the folder says which series it belongs
+// to. Nothing for a name that gives no episode.
+std::optional<Serial> framed(const stdfs::path& video, const Frame& frame) {
+    std::optional<Part> part = episode_named(video, frame, frame.season);
+
+    if (!part) return std::nullopt;
+
+    return framed_thing(video, frame, {std::move(*part)});
+}
+
+// A folder dropped into a series, named as a season ("Sezon 2", "Season 02") or as a disc ("Płyta
+// 1", "DVD2"), as that season of the frame's series: the season from its name, a disc's from the
+// season the drop goes into. Each video gives its episode by its code, by its number
+// (`episode_named`), and the rest by their sequence (`sequenced`); the nearer to the file, the
+// stronger, so a code's season wins over the folder's. Nothing for another name, for a disc without
+// a known season, for a folder whose codes name another series, and for one that gives no episode:
+// such a folder goes as before.
+std::optional<Serial> framed_folder(const stdfs::path& folder, const Frame& frame) {
+    const std::string name = text(folder.filename());
+
+    std::optional<int> season = seasoned(name);
+
+    if (!season && disc_named(name)) season = frame.season;
+
+    if (!season) return std::nullopt;
+
+    std::vector<Part> parts;
+    std::vector<stdfs::path> rest;
+
+    for (const Listed& one : listed(folder).all) {
+        if (!one.file || !film(one.path)) continue;
+
+        if (const std::optional<Episodic> coded = episodic(text(one.path.stem())))
+            if (const std::string before = keyed(reading(coded->before).title); !before.empty() && before != keyed(frame.show.title))
+                return std::nullopt;
+
+        if (std::optional<Part> part = episode_named(one.path, frame, season)) parts.push_back(std::move(*part));
+        else rest.push_back(one.path);
+    }
+
+    for (const auto& [video, found] : sequenced(rest, name))
+        if (std::optional<Part> part = framed_part(video, frame, found.season.value_or(*season), found.number, found.through, std::nullopt))
+            parts.push_back(std::move(*part));
+
+    return framed_thing(folder, frame, std::move(parts));
+}
+
+// Loose videos dropped together into a series, that gave no episode one by one: those of one folder
+// whose names make a sequence (`sequenced`) are episodes of the season the drop goes into, or of
+// the one the names give. Nothing without a known season or without a sequence.
+std::optional<Serial> sequence_framed(const std::vector<stdfs::path>& videos, const Frame& frame) {
+    if (!frame.season || videos.empty()) return std::nullopt;
+
+    std::vector<Part> parts;
+
+    for (const auto& [video, found] : sequenced(videos, text(frame.folder)))
+        if (std::optional<Part> part = framed_part(video, frame, found.season.value_or(*frame.season), found.number, found.through, std::nullopt))
+            parts.push_back(std::move(*part));
+
+    return framed_thing(videos.front(), frame, std::move(parts));
 }
 
 // Whether a series is the one the frame holds: the same title key, and the same year when both know

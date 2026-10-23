@@ -35,6 +35,7 @@
 
 #include "approvals.hpp"
 #include "drafts.hpp"
+#include "serials.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 
@@ -534,6 +535,261 @@ TRIAL("Framing: a series named by the id in its tvshow.nfo is asked by that id")
     ought(fourth != nullptr && fourth->otherwise != nullptr && fourth->otherwise->chosen.has_value());
 }
 
+namespace {
+
+// The frame of 1670 with the season given, for the trials that read names alone.
+Frame frame_of_show(std::optional<int> season) {
+    Identity show;
+
+    show.kind = Kind::series;
+    show.title = "1670";
+    show.years.from = 2023;
+
+    return Frame{pathed("1670 (2023)"), show, std::nullopt, season};
+}
+
+// The episode a name gives in the frame, as "season x number[-through]", or "-" for none.
+std::string read_as(const std::string& name, const Frame& frame) {
+    const std::optional<Serial> found = framed(pathed("/pobrane") / pathed(name), frame);
+
+    if (!found || found->parts.size() != 1) return "-";
+
+    const Identity& episode = found->parts.front().identity;
+
+    ought(found->parts.front().framed);
+
+    return std::to_string(*episode.parent->number) + "x" + std::to_string(*episode.number) +
+           (episode.through ? "-" + std::to_string(*episode.through) : std::string{});
+}
+
+// The episodes of a framed thing as "season x number" by file name, sorted.
+std::string episodes_of(const Serial& one) {
+    std::vector<std::string> made;
+
+    for (const Part& part : one.parts) {
+        ought(part.framed);
+
+        made.push_back(slashed(part.from.filename()) + "=" + std::to_string(*part.identity.parent->number) + "x" + std::to_string(*part.identity.number));
+    }
+
+    std::sort(made.begin(), made.end());
+
+    std::string joined;
+
+    for (const std::string& each : made) joined += (joined.empty() ? "" : " ") + each;
+
+    return joined;
+}
+
+}
+
+// In a season the drop goes into, a name without a code gives its episode by its number: alone,
+// after a word of an episode in the languages of twa, before a title, after the series' title, and
+// as 第5話 or 5화; a file of two episodes keeps both. Another title, a year, a tag, a disc, a part
+// of a film, zero and a long number give none, and without a known season nothing but a code does.
+TRIAL("Framing: in a known season a name without a code gives its episode by its number") {
+    const Frame season = frame_of_show(2);
+
+    for (const auto& [name, read] : std::vector<std::pair<std::string, std::string>>{
+             {"Odcinek 5.mkv", "2x5"},
+             {"05.mkv", "2x5"},
+             {"07 - Krak\xC3\xB3w.mkv", "2x7"},
+             {"1670 - 08.mkv", "2x8"},
+             {"1670.09.mkv", "2x9"},
+             {"E10.mkv", "2x10"},
+             {"Ep. 11.mkv", "2x11"},
+             {"Episode 12 (720p).mkv", "2x12"},
+             {"Folge 13.mkv", "2x13"},
+             {"\xD0\xA1\xD0\xB5\xD1\x80\xD0\xB8\xD1\x8F 14.mkv", "2x14"},
+             {"\xE7\xAC\xAC" "15" "\xE8\xA9\xB1.mkv", "2x15"},
+             {"16" "\xED\x99\x94.mkv", "2x16"},
+             {"Odc.17.mkv", "2x17"},
+             {"05-06.mkv", "2x5-6"},
+             {"06-05.mkv", "2x6"},
+             {"\xC3\x89pisode 18.mkv", "2x18"},
+             {"Epilog 3.mkv", "-"},
+             {"S03E04.mkv", "3x4"},
+             {"Rambo 2.mkv", "-"},
+             {"Heat 1995.mkv", "-"},
+             {"720p.mkv", "-"},
+             {"CD1.mkv", "-"},
+             {"cz. 2.mkv", "-"},
+             {"Odcinek 0.mkv", "-"},
+             {"Odcinek 1234.mkv", "-"},
+             {"5x.mkv", "-"},
+             {"1670.mkv", "-"},
+         })
+        same(read_as(name, season), read);
+
+    const Frame unknown = frame_of_show(std::nullopt);
+
+    same(read_as("Odcinek 5.mkv", unknown), std::string{"-"});
+    same(read_as("S03E04.mkv", unknown), std::string{"3x4"});
+}
+
+// A folder dropped into a series named as a season is that season: its videos give their episodes
+// by their codes, which win over the folder's name, by their numbers, and the rest by their
+// sequence. A folder named as a disc takes the season the drop goes into, and without one is none;
+// so is a folder of another name, and one whose codes name another series.
+TRIAL("Framing: a folder named as a season or a disc is a season of the series") {
+    const Ground ground{"twa-ramka-katalogi"};
+
+    put(ground.down, "Sezon 2/Odcinek 5.mkv", "e5");
+    put(ground.down, "Sezon 2/06 - Krak\xC3\xB3w.mkv", "e6");
+    put(ground.down, "Sezon 2/S03E01.mkv", "s3e1");
+    put(ground.down, "Sezon 2/Napisy.txt", "x");
+    put(ground.down, "P\xC5\x82yta 1/Kulisy 1.mkv", "k1");
+    put(ground.down, "P\xC5\x82yta 1/Kulisy 2.mkv", "k2");
+    put(ground.down, "P\xC5\x82yta 1/Kulisy 3.mkv", "k3");
+    put(ground.down, "DVD2/01.mkv", "d1");
+    put(ground.down, "Friends/Odcinek 5.mkv", "f5");
+    put(ground.down, "Season 4/Friends.S01E01.mkv", "f11");
+    put(ground.down, "DVD2 Bonus/01.mkv", "b1");
+
+    for (const char* name : {"Seria 1 - 01.mkv", "Seria 1 - 02.mkv", "Seria 2 - 01.mkv", "Seria 2 - 02.mkv"}) put(ground.down, std::string{"Sezon 5/"} + name, "s");
+
+    const std::optional<Serial> named = framed_folder(ground.down / "Sezon 2", frame_of_show(std::nullopt));
+
+    ought(named.has_value());
+
+    if (named) {
+        same(episodes_of(*named), std::string{"06 - Krak\xC3\xB3w.mkv=2x6 Odcinek 5.mkv=2x5 S03E01.mkv=3x1"});
+        same(named->path, ground.down / "Sezon 2");
+        same(named->show.title, std::string{"1670"});
+    }
+
+    const std::optional<Serial> disc = framed_folder(ground.down / pathed("P\xC5\x82yta 1"), frame_of_show(3));
+
+    ought(disc.has_value());
+
+    if (disc) same(episodes_of(*disc), std::string{"Kulisy 1.mkv=3x1 Kulisy 2.mkv=3x2 Kulisy 3.mkv=3x3"});
+
+    const std::optional<Serial> dvd = framed_folder(ground.down / "DVD2", frame_of_show(2));
+
+    ought(dvd.has_value());
+
+    if (dvd) same(episodes_of(*dvd), std::string{"01.mkv=2x1"});
+
+    ought(!framed_folder(ground.down / "DVD2", frame_of_show(std::nullopt)).has_value());
+    ought(!framed_folder(ground.down / "DVD2 Bonus", frame_of_show(2)).has_value());
+
+    // Names that give their own seasons win over the folder's; so do they among loose files.
+    const std::optional<Serial> mixed = framed_folder(ground.down / "Sezon 5", frame_of_show(std::nullopt));
+
+    ought(mixed.has_value());
+
+    if (mixed) same(episodes_of(*mixed), std::string{"Seria 1 - 01.mkv=1x1 Seria 1 - 02.mkv=1x2 Seria 2 - 01.mkv=2x1 Seria 2 - 02.mkv=2x2"});
+
+    std::vector<stdfs::path> loose;
+
+    for (const char* name : {"Seria 1 - 01.mkv", "Seria 1 - 02.mkv", "Seria 2 - 01.mkv", "Seria 2 - 02.mkv"}) loose.push_back(ground.down / "Sezon 5" / name);
+
+    const std::optional<Serial> sequence = sequence_framed(loose, frame_of_show(5));
+
+    ought(sequence.has_value());
+
+    if (sequence) same(episodes_of(*sequence), std::string{"Seria 1 - 01.mkv=1x1 Seria 1 - 02.mkv=1x2 Seria 2 - 01.mkv=2x1 Seria 2 - 02.mkv=2x2"});
+
+    ought(!sequence_framed(loose, frame_of_show(std::nullopt)).has_value());
+    ought(!framed_folder(ground.down / "Friends", frame_of_show(2)).has_value());
+    ought(!framed_folder(ground.down / "Season 4", frame_of_show(2)).has_value());
+}
+
+// The season a drop goes into: the season folder dropped into, or, into the series folder, the one
+// season the series has; a series of two seasons gives none. Into a season, loose files with
+// numbers and a loose sequence join the series as its episodes, a film's name goes as before, and
+// the names on disk are the codes; a folder named as a season goes into the series as that season,
+// the folder itself staying outside. An episode the season already holds, under whatever name and
+// in a file of several, is a clash; one part of it the season lacks is not.
+TRIAL("Framing: numbered files and season folders dropped into a series join it") {
+    const Ground ground{"twa-ramka-numery"};
+
+    shelved(ground, true);
+
+    const Plan into_season = dropping(ground, {"Odcinek 5.mkv", "06 - Krak\xC3\xB3w.mkv", "Rambo 2.mkv"}, "1670 (2023)/Season 02");
+
+    same(into_season.placements.size(), std::size_t{2});
+
+    const Placement* series = nullptr;
+
+    for (const Placement& one : into_season.placements)
+        if (!one.parts.empty()) series = &one;
+
+    ought(series != nullptr);
+
+    if (series != nullptr) {
+        same(slashed(series->context), std::string{"1670 (2023)"});
+        ought(approved(*series));
+        same(told(series->steps, ground.down), std::string{"@/Odcinek 5.mkv => 1670 (2023)/Season 02/1670 S02E05.mkv"
+                                                           " | @/06 - Krak\xC3\xB3w.mkv => 1670 (2023)/Season 02/1670 S02E06.mkv"});
+    }
+
+    const Placement* rambo = from(into_season, ground, "Rambo 2.mkv");
+
+    ought(rambo != nullptr && rambo->parts.empty());
+
+    // Into the series folder of two seasons, a number names no season: the file goes as before.
+    const Plan into_series = dropping(ground, {"Odcinek 7.mkv"}, "1670 (2023)");
+
+    same(into_series.placements.size(), std::size_t{1});
+    ought(into_series.placements.front().parts.empty());
+
+    // Three names of one sequence, loose, into the season.
+    const Plan sequence = dropping(ground, {"Kulisy 1.mkv", "Kulisy 2.mkv", "Kulisy 3.mkv"}, "1670 (2023)/Season 02");
+
+    same(sequence.placements.size(), std::size_t{1});
+    same(sequence.placements.front().parts.size(), std::size_t{3});
+
+    // A season folder into the series folder.
+    put(ground.down, "Sezon 2/Odcinek 8.mkv", "e8");
+    put(ground.down, "Sezon 2/Odcinek 9.mkv", "e9");
+
+    const Plan folder = with_approvals(dropped(ground.on, {ground.down / "Sezon 2"}, ground.root / "1670 (2023)", false, coded()).get(),
+                                       twa::codecs::json(), true)
+                            .get();
+
+    same(folder.placements.size(), std::size_t{1});
+
+    if (!folder.placements.empty()) {
+        const Placement& one = folder.placements.front();
+
+        same(one.from, ground.down / "Sezon 2");
+        same(told(one.steps, ground.down), std::string{"@/Sezon 2/Odcinek 8.mkv => 1670 (2023)/Season 02/1670 S02E08.mkv"
+                                                       " | @/Sezon 2/Odcinek 9.mkv => 1670 (2023)/Season 02/1670 S02E09.mkv"});
+    }
+
+    // A disc numbered anew: its 01 is the season's first episode, which the season holds already,
+    // and its 05 lies in the season's file of episodes 4 and 5.
+    put(ground.root, "1670 (2023)/Season 02/1670 S02E04-E05.mkv", "s2e45");
+    put(ground.down, "P\xC5\x82yta 2/01.mkv", "d1");
+    put(ground.down, "P\xC5\x82yta 2/02.mkv", "d2");
+    put(ground.down, "P\xC5\x82yta 2/05.mkv", "d5");
+
+    const Plan disc = with_approvals(dropped(ground.on, {ground.down / pathed("P\xC5\x82yta 2")}, ground.root / "1670 (2023)" / "Season 02", false, coded()).get(),
+                                     twa::codecs::json(), true)
+                          .get();
+
+    same(disc.placements.size(), std::size_t{1});
+    ought(std::any_of(disc.clashes.begin(), disc.clashes.end(), [](const Clash& one) { return slashed(one.at) == "1670 (2023)/Season 02/1670 S02E01.mkv"; }));
+    ought(std::any_of(disc.clashes.begin(), disc.clashes.end(), [](const Clash& one) { return slashed(one.at) == "1670 (2023)/Season 02/1670 S02E05.mkv"; }));
+
+    if (!disc.placements.empty()) same(told(disc.placements.front().steps, ground.down), std::string{"@/P\xC5\x82yta 2/02.mkv => 1670 (2023)/Season 02/1670 S02E02.mkv"});
+}
+
+// A series of one season takes a numbered file dropped into its folder into that season.
+TRIAL("Framing: into the folder of a series of one season, a number is an episode of that season") {
+    const Ground ground{"twa-ramka-jeden"};
+
+    put(ground.root, "Dark (2017)/Season 01/Dark S01E01.mkv", "e1");
+    put(ground.root, "Dark (2017)/tvshow.nfo", "<tvshow><title>Dark</title><year>2017</year><uniqueid type=\"tmdb\">70523</uniqueid></tvshow>");
+
+    const Plan made = dropping(ground, {"Odcinek 2.mkv"}, "Dark (2017)");
+
+    same(made.placements.size(), std::size_t{1});
+
+    if (!made.placements.empty()) same(told(made.placements.front().steps, ground.down), std::string{"@/Odcinek 2.mkv => Dark (2017)/Season 01/Dark S01E02.mkv"});
+}
+
 // Two copies of episodes dropped into a season, one with its code glued to the series' name: they
 // make one item of the series, whose row says it holds two files and two episodes of the season and
 // comes unfolded, each file in view with its place; what followed the code ("-copy") is no title,
@@ -712,3 +968,20 @@ TRIAL("Framing: on screen a file the series lacks says so, and Keep the guess pu
     settled(loop);
 }
 
+// An episode in two files: a part the season lacks comes in beside the part it holds, while the
+// whole episode dropped in is held already.
+TRIAL("Framing: a part of an episode the season lacks is no clash, the whole episode is") {
+    const Ground ground{"twa-ramka-czesci"};
+
+    shelved(ground, true);
+    put(ground.root, "1670 (2023)/Season 02/1670 S02E03 - part1.mkv", "a");
+
+    const Plan part = dropping(ground, {"S02E03b.mkv"}, "1670 (2023)/Season 02");
+
+    ought(part.clashes.empty());
+    same(part.placements.size(), std::size_t{1});
+
+    const Plan whole = dropping(ground, {"S02E03.mkv"}, "1670 (2023)/Season 02");
+
+    same(whole.clashes.size(), std::size_t{1});
+}

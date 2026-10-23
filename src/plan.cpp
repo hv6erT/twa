@@ -3352,7 +3352,16 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
             return found->second;
         };
 
-        // A folder of things gives what it holds in its place.
+        // The series the drop goes into, when the folder pointed at lies in a series folder: a
+        // video named by an episode code, or by a number in a known season, is an episode of that
+        // series (`framed`), and so are the videos of a folder named as a season or a disc
+        // (`framed_folder`).
+        const std::optional<Frame> frame = frame_of(on, made.into, readers.xml);
+
+        std::map<stdfs::path, Serial> seasons;
+
+        // A folder of things gives what it holds in its place; a folder that is a season of the
+        // series the drop goes into stays one thing.
         std::vector<stdfs::path> containers;
         std::vector<stdfs::path> sorted;
 
@@ -3360,6 +3369,14 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
             std::vector<stdfs::path> inside;
 
             std::error_code why;
+
+            if (frame && stdfs::is_directory(one, why))
+                if (std::optional<Serial> season = framed_folder(one, *frame)) {
+                    seasons.emplace(one, std::move(*season));
+                    sorted.push_back(one);
+
+                    continue;
+                }
 
             if (stdfs::is_directory(one, why)) sorted_in(one, on, true, 0, apart, inside);
 
@@ -3399,16 +3416,19 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
                 }
             }
 
-        // The series the drop goes into, when the folder pointed at lies in a series folder: a
-        // video named by an episode code alone is an episode of that series (`framed`).
-        const std::optional<Frame> frame = frame_of(on, made.into, readers.xml);
-
         std::vector<Serial> serials;
+        std::vector<stdfs::path> unnamed;
 
         for (const stdfs::path& one : sorted) {
             if (unwanted()) throw talcite::Cancelled{};
 
             if (std::find(riding.begin(), riding.end(), one) != riding.end()) continue;
+
+            if (const auto season = seasons.find(one); season != seasons.end()) {
+                serials.push_back(std::move(season->second));
+
+                continue;
+            }
 
             // A series (a series folder, a season pack or an episode) is recognized just as if it lay
             // in the root, and is assembled into items only together with the rest.
@@ -3422,13 +3442,35 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
                 continue;
             }
 
-            if (std::error_code why; frame && film(one) && stdfs::is_regular_file(one, why))
+            if (std::error_code why; frame && film(one) && stdfs::is_regular_file(one, why)) {
                 if (std::optional<Serial> found = framed(one, *frame)) {
                     serials.push_back(std::move(*found));
 
                     continue;
                 }
 
+                unnamed.push_back(one);
+
+                continue;
+            }
+
+            const auto found = along.find(one);
+
+            made.placements.push_back(alone(on, one, found != along.end() ? found->second : std::vector<stdfs::path>{}, readers));
+        }
+
+        // Loose videos that gave no episode one by one may still make a sequence in the season the
+        // drop goes into (`sequence_framed`); what is left goes by itself.
+        if (frame)
+            if (std::optional<Serial> found = sequence_framed(unnamed, *frame)) {
+                std::erase_if(unnamed, [&found](const stdfs::path& one) {
+                    return std::any_of(found->parts.begin(), found->parts.end(), [&one](const Part& part) { return part.from == one; });
+                });
+
+                serials.push_back(std::move(*found));
+            }
+
+        for (const stdfs::path& one : unnamed) {
             const auto found = along.find(one);
 
             made.placements.push_back(alone(on, one, found != along.end() ? found->second : std::vector<stdfs::path>{}, readers));

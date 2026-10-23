@@ -31,11 +31,16 @@ struct Frame {
     std::filesystem::path folder;
     Identity show;
     std::optional<Recognition> noted{};
+    std::optional<int> season{};
 };
 
 [[nodiscard]] std::optional<Frame> frame_of(const Library& on, const std::filesystem::path& into, const codecs::Xml& codec);
 
 [[nodiscard]] std::optional<Serial> framed(const std::filesystem::path& video, const Frame& frame);
+
+[[nodiscard]] std::optional<Serial> framed_folder(const std::filesystem::path& folder, const Frame& frame);
+
+[[nodiscard]] std::optional<Serial> sequence_framed(const std::vector<std::filesystem::path>& videos, const Frame& frame);
 
 [[nodiscard]] bool framing(const Identity& show, const Frame& frame);
 
