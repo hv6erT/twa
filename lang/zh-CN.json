@@ -1628,6 +1628,7 @@
       "filled": " · 补全 NFO：{}",
       "updated": " · 更新 NFO：{}（{}）",
       "counted": " · 新 NFO：{}，补全：{}",
+      "refilled": " · 补全 NFO：{}",
       "recounted": " · NFO 新建：{}，补全：{}，更新：{}"
     },
     "poster": " · 海报：{}",

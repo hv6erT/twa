@@ -265,8 +265,10 @@ const char* mark_of(const Review& review, std::size_t item) {
 
 // Where an item goes and the NFO it gets, as the pane says it: the first file it moves, in full
 // (a drop brings the thing from outside, so the same name on both sides is still a journey; when
-// tidying it means the item stays), and its NFO new or filled in. A series has as many NFO files as
-// it has episodes, so it counts them. Another version and a copy say their own sentence instead of
+// tidying it means the item stays), and an NFO already there that gets filled in. A new NFO goes
+// unsaid: every item going to its place gets one, and the files under the unfolded item list it. A
+// series has as many NFO files as it has episodes, so it counts them. Another version and a copy
+// say their own sentence instead of
 // the destination; a destination outside the folder the list is narrowed to (`scope`, empty when it
 // is not) says so. The sentences of the NFO start with their separator, made to follow another.
 std::string destined(const shelf::Plan& plan, const shelf::Placement& one, const std::filesystem::path& scope) {
@@ -286,19 +288,16 @@ std::string destined(const shelf::Plan& plan, const shelf::Placement& one, const
                 break;
             }
 
-    std::size_t fresh = 0;
     std::size_t refilled = 0;
 
     for (const shelf::Step& step : one.steps)
-        if (const auto* wrote = std::get_if<shelf::Wrote>(&step)) {
-            if (wrote->fresh) ++fresh;
-            else ++refilled;
+        if (const auto* wrote = std::get_if<shelf::Wrote>(&step); wrote != nullptr && !wrote->fresh) {
+            ++refilled;
 
-            if (!shelf::episodic(one)) made += filled(said.get("plan", "nfo", wrote->fresh ? "fresh" : "filled"), {spelled(wrote->at.filename())});
+            if (!shelf::episodic(one)) made += filled(said.get("plan", "nfo", "filled"), {spelled(wrote->at.filename())});
         }
 
-    if (shelf::episodic(one) && fresh + refilled > 0)
-        made += filled(said.get("plan", "nfo", "counted"), {std::to_string(fresh), std::to_string(refilled)});
+    if (shelf::episodic(one) && refilled > 0) made += filled(said.get("plan", "nfo", "refilled"), {std::to_string(refilled)});
 
     return made;
 }

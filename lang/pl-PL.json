@@ -1662,6 +1662,7 @@
       "filled": " · NFO uzupełni się: {}",
       "updated": " · NFO się odświeży: {} ({})",
       "counted": " · NFO nowe: {}, uzupełniane: {}",
+      "refilled": " · NFO uzupełniane: {}",
       "recounted": " · NFO nowe: {}, uzupełniane: {}, odświeżane: {}"
     },
     "poster": " · plakat: {}",

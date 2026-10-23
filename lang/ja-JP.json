@@ -1628,6 +1628,7 @@
       "filled": " · NFO を補完: {}",
       "updated": " · NFO を更新: {} ({})",
       "counted": " · NFO 新規: {}、補完: {}",
+      "refilled": " · NFO 補完: {}",
       "recounted": " · NFO 新規: {}、補完: {}、更新: {}"
     },
     "poster": " · ポスター: {}",

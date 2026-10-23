@@ -1628,6 +1628,7 @@
       "filled": " · NFO 보충: {}",
       "updated": " · NFO 업데이트: {} ({})",
       "counted": " · NFO 새로: {}, 보충: {}",
+      "refilled": " · NFO 보충: {}",
       "recounted": " · NFO 새로: {}, 보충: {}, 업데이트: {}"
     },
     "poster": " · 포스터: {}",

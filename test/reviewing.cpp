@@ -609,6 +609,51 @@ TRIAL("Review: a dropped item of several files says how many on its row, and the
     ought(!twa::ui::assembled(plan, plan.placements[0]));
 }
 
+// Where an item goes, as the pane says it: a new NFO goes unsaid, since every item going to its
+// place gets one; an NFO already there that gets filled in is named, and a series counts them.
+TRIAL("Review: the pane leaves a new NFO unsaid and names one that gets filled in") {
+    Placement fresh = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain);
+
+    fresh.approval = following(film("Heat", 1995, "949"));
+    fresh.steps.push_back(Wrote{pathed("Heat (1995)/Heat (1995).nfo"), true});
+
+    Placement kept = item("Alien.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::certain);
+
+    kept.approval = following(film("Alien", 1979, "348"));
+    kept.steps.push_back(Wrote{pathed("Alien (1979)/Alien (1979).nfo"), false});
+
+    Identity show;
+    show.kind = Kind::series;
+    show.title = "1670";
+
+    Placement series = item("1670", "1670", 2023, "1670 (2023)", Standing::certain);
+
+    series.recognition->identity = show;
+    series.approval = following(film("Heat", 1995, "949"));
+
+    for (const int number : {1, 2, 3}) {
+        Identity season;
+        season.kind = Kind::season;
+        season.number = 1;
+        season.parent = std::make_shared<const Identity>(show);
+
+        Identity episode;
+        episode.kind = Kind::episode;
+        episode.number = number;
+        episode.parent = std::make_shared<const Identity>(std::move(season));
+
+        series.parts.push_back(Part{.from = pathed("1670/S01E0" + std::to_string(number) + ".mkv"), .identity = std::move(episode)});
+        series.steps.push_back(Wrote{pathed("1670 (2023)/Season 01/1670 S01E0" + std::to_string(number) + ".nfo"), number != 1});
+    }
+
+    const Review review{tidying({fresh, kept, series})};
+
+    ought(twa::ui::fate_of(review, 0).find("NFO") == std::string::npos);
+    ought(twa::ui::fate_of(review, 1).find("NFO gets filled in: Alien (1979).nfo") != std::string::npos);
+    ought(twa::ui::fate_of(review, 2).find("NFO filled in: 1") != std::string::npos);
+    ought(twa::ui::fate_of(review, 2).find("new") == std::string::npos);
+}
+
 // A folder of the library meets what lies in it and what holds it, whole names compared, and the
 // whole library meets everything. Tidying up a folder, only its items count as certain or waiting,
 // and only they go when the certain ones go by themselves, with the clashes at places in it.

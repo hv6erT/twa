@@ -2218,7 +2218,7 @@ TRIAL("Plan: an album shows its artist, the doubts from the tags and its one NFO
 
     ought(anywhere(seen, "Pink Floyd — The Wall (1979) — approved"));
 
-    // An album has one NFO, so the pane gives its name, not a count as for episodes.
-    ought(anywhere(seen, "· new NFO: album.nfo"));
+    // A new NFO goes unsaid, also the album's one.
+    ought(!anywhere(seen, "new NFO"));
     ought(!anywhere(seen, "NFO new:"));
 }

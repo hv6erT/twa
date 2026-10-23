@@ -1549,8 +1549,10 @@ TRIAL("Series: picking a candidate in the window gives the episode titles") {
                      " | nfo Fargo (2008-2013)/tvshow.nfo | nfo Fargo (2008-2013)/Season 01/season.nfo"
                      " | nfo Fargo (2008-2013)/Season 01/Fargo S01E01 - Episode 1x1.nfo"});
 
-    ought(anywhere(stage.seen(), "NFO new: 3, filled in: 0"));
-    ought(!anywhere(stage.seen(), "new NFO: tvshow.nfo"));
+    // Every NFO is new, and a new one goes unsaid.
+    ought(!anywhere(stage.seen(), "NFO new:"));
+    ought(!anywhere(stage.seen(), "new NFO"));
+    ought(!anywhere(stage.seen(), "NFO filled in"));
 }
 
 // The cache keeps the years of a running series for a week, then asks the source again; for a

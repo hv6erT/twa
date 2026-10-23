@@ -1645,6 +1645,7 @@
       "filled": " · NFO gets filled in: {}",
       "updated": " · NFO gets updated: {} ({})",
       "counted": " · NFO new: {}, filled in: {}",
+      "refilled": " · NFO filled in: {}",
       "recounted": " · NFO new: {}, filled in: {}, updated: {}"
     },
     "poster": " · poster: {}",
