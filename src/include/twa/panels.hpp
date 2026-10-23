@@ -293,7 +293,7 @@ private:
 
     void open_tidy();
 
-    void open_tidy(std::filesystem::path where);
+    void open_tidy(std::filesystem::path where, std::filesystem::path asked);
 
     void carry(shelf::Plan plan, std::size_t undecided = 0, std::shared_ptr<ReviewDialog> host = {},
                std::vector<std::filesystem::path> these = {});
@@ -317,14 +317,14 @@ private:
     [[nodiscard]] std::shared_ptr<ReviewDialog> windowed(shelf::Plan plan, std::string title,
                                                          std::vector<std::filesystem::path> these, std::optional<Resumed> resumed = {});
 
-    void redrawn(const shelf::Plan& plan, std::set<std::filesystem::path> apart, bool checking, Resumed resumed, std::string title,
-                 std::vector<std::filesystem::path> these);
+    void redrawn(const shelf::Plan& plan, std::set<std::filesystem::path> apart, std::optional<std::filesystem::path> checking,
+                 Resumed resumed, std::string title, std::vector<std::filesystem::path> these);
 
     void furnished(ReviewDialog& dialog, std::vector<std::filesystem::path> these);
 
     void decided(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these);
 
-    void remainder(std::filesystem::path root);
+    void remainder(std::filesystem::path root, std::filesystem::path scope);
 
     void recognized(shelf::Plan plan, shelf::Identity identity);
 

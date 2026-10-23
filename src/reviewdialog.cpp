@@ -19,6 +19,7 @@
 
 #include "talcite/box.hpp"
 #include "talcite/button.hpp"
+#include "talcite/choice.hpp"
 #include "talcite/column.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
@@ -44,6 +45,7 @@
 #include "dialogs.hpp"
 #include "meter.hpp"
 #include "approvals.hpp"
+#include "pathtree.hpp"
 #include "planrows.hpp"
 #include "review.hpp"
 #include "reviewrows.hpp"
@@ -55,10 +57,12 @@
 //
 // The list is the sections of the review with their headings, each item one row: its tick, its name
 // as it lies now, what it is and how that stands. The sections are fixed when the window opens, so
-// a row never moves under the cursor; the cursor walks the items and passes over the headings. The
-// tidy section is a count, unless "Show the tidy ones" is ticked. Below the list a pane tells about
-// the item under the cursor: what it is and how that is known, what the sources were asked, where
-// it goes, and what Space would do.
+// a row never moves under the cursor; the cursor walks the items and passes over the headings.
+// Tidying up a folder inside the library (`Plan::scope`) lists only the items of that folder, the
+// tidy ones among them, and a choice under the pane widens the list to the whole library, where the
+// tidy section is a count; only what is in view is asked about and carried out. Below the list a
+// pane tells about the item under the cursor: what it is and how that is known, what the sources
+// were asked, where it goes, and why Space does nothing there, when it does not.
 //
 // Space ticks: when tidying, that approves what the row shows; a click on the tick does the same,
 // a click elsewhere only moves the cursor. Enter (or a double click) opens the decision: the
@@ -186,9 +190,7 @@ struct ReviewDialog::Held {
     // The row the cursor stood on, to tell which way it went onto a heading.
     std::optional<std::size_t> last;
 
-    // Whether the tidy section shows its items, and whether the person did anything the window
-    // would lose.
-    bool shown = false;
+    // Whether the person did anything the window would lose.
     bool touched = false;
 
     Phase phase = Phase::choosing;
@@ -199,7 +201,7 @@ struct ReviewDialog::Held {
     std::shared_ptr<talcite::ui::Column> troubles;
     std::shared_ptr<talcite::ui::Column> banner;
     std::shared_ptr<talcite::ui::Column> controls;
-    std::shared_ptr<talcite::ui::Tick> tidies;
+    std::shared_ptr<talcite::ui::Choice> scoping;
     std::shared_ptr<talcite::ui::Tick> rechecking;
     std::shared_ptr<talcite::ui::Button> carry;
     std::shared_ptr<talcite::ui::Button> asker;
@@ -214,11 +216,12 @@ struct ReviewDialog::Held {
     Hooks button_hooks;
     Hooks control_hooks;
 
-    // The asking: its turn, the preparation on the pool, what the memory holds, the questions by
-    // item, the items waiting for a lane, the questions in flight, the sources a key trouble closed,
-    // and the answers heard, for the memory.
+    // The asking: its turn, the preparation on the pool and whether another one waits for it, what
+    // the memory holds, the questions by item, the items waiting for a lane, the questions in
+    // flight, the sources a key trouble closed, and the answers heard, for the memory.
     std::uint64_t turn = 0;
     std::optional<talcite::Promise<void>> preparing;
+    bool more = false;
     std::shared_ptr<const shelf::Remembrance> memory;
     std::map<std::filesystem::path, shelf::Question> questions;
     std::deque<std::size_t> queue;
@@ -322,14 +325,14 @@ struct ReviewDialog::Held {
     }
 
     // The lines of the list: the sections in their order, each with its heading when there is more
-    // than one, the tidy ones as a count unless shown, undoing's tidy ones always (that count is a
-    // heading, so it stands also alone); under an unfolded item its files, or one line
-    // for them while the item is being computed. The items a drop found in a folder of things stand
-    // under that folder's own line, at the place of its first item, and only while it is unfolded.
-    // Each line carries its place in the list with everything unfolded (`ListLine::order`): the
-    // section, the place of the item or folder in it, the item's place in its folder, and the
-    // line's place under its item; so two lists laid at different times can be told apart line by
-    // line (`relined`).
+    // than one, the tidy ones as a count unless the list is narrowed to a folder, undoing's tidy
+    // ones always (that count is a heading, so it stands also alone); under an unfolded item its
+    // files, or one line for them while the item is being computed. The items a drop found in a
+    // folder of things stand under that folder's own line, at the place of its first item, and only
+    // while it is unfolded. Each line carries its place in the list with everything unfolded
+    // (`ListLine::order`): the section, the place of the item or folder in it, the item's place in
+    // its folder, and the line's place under its item; so two lists laid at different times can be
+    // told apart line by line (`relined`).
     void lined() {
         lines.clear();
         rows.clear();
@@ -343,7 +346,7 @@ struct ReviewDialog::Held {
 
             if (these.empty()) continue;
 
-            const bool counted_only = section == Section::tidy && (!review.choosing() || !shown);
+            const bool counted_only = section == Section::tidy && (!review.choosing() || !review.narrowed());
 
             if (filled_sections > 1 || counted_only) lines.push_back(ListLine{.heading = section, .order = {rank, 0, 0, 0}});
 
@@ -396,7 +399,7 @@ struct ReviewDialog::Held {
     // The row of a line: a heading, an item, one of its files, or the line for its files while it is
     // being computed.
     [[nodiscard]] talcite::ui::TableRow row_of(const ListLine& one) const {
-        if (one.heading) return heading_row(review, *one.heading, shown);
+        if (one.heading) return heading_row(review, *one.heading);
 
         if (one.folder) {
             const Section section = review.section(one.item);
@@ -689,8 +692,8 @@ struct ReviewDialog::Held {
     }
 
     // The sources' problems above the list, wrapped, the column giving the list what is left. When
-    // some source lacked a key, or did not accept it, a button asks for the key (`KeylessEvent`): the
-    // plan knows no more than the names on disk without it.
+    // some source lacked a key, or did not accept it, a button asks for the key (`KeylessEvent`):
+    // that source was not asked, while the others were.
     void troubled_by() {
         troubles->children().clear();
 
@@ -764,12 +767,12 @@ struct ReviewDialog::Held {
     // abort, or the asking left items unasked, which it can ask again.
     [[nodiscard]] bool asks() const { return searching() && (busy_asking() || aborted_many() > 0); }
 
-    // How many items the asking left unasked.
+    // How many items in view the asking left unasked.
     [[nodiscard]] std::size_t aborted_many() const {
         std::size_t made = 0;
 
         for (std::size_t at = 0; at < review.plan().placements.size(); ++at)
-            if (review.asking(at) == Asking::aborted) ++made;
+            if (review.within(at) && review.asking(at) == Asking::aborted) ++made;
 
         return made;
     }
@@ -849,33 +852,42 @@ struct ReviewDialog::Held {
                             }));
     }
 
-    // Starts the asking: every item the plan asks about (`shelf::askable`), but none the person
-    // already decided, waits for an answer in a new turn; the preparation on the pool gives the
-    // memory's answers at once and the questions for the rest, which go to the lanes. With nothing
-    // to ask about nothing starts.
+    // Starts the asking in the current turn: every item in view the plan asks about
+    // (`shelf::askable`), but none the person already decided, none answered and none asked
+    // already, waits for an answer; the preparation on the pool gives the memory's answers at once
+    // and the questions for the rest, which go to the lanes. With nothing to ask about nothing
+    // starts. It runs when the window opens, and again when the list widens to the whole library,
+    // for what came into view; one preparation at a time, so one that comes while another runs
+    // waits for it (`more`), and the later ones take the memory the first one read (`memory`).
     void inquire() {
         if (!searching()) return;
 
-        const std::uint64_t now = ++turn;
+        if (preparing) {
+            more = true;
 
-        std::size_t many = 0;
+            return;
+        }
+
+        const std::uint64_t now = turn;
+
+        std::vector<std::size_t> these;
 
         for (const std::size_t item : shelf::askable(review.plan())) {
             const shelf::Placement& one = review.plan().placements[item];
 
-            if (review.decision(item) || review.section(item) != Section::approve || !one.recognition ||
-                review.asking(item) == Asking::answered)
+            if (!review.within(item) || review.decision(item) || review.section(item) != Section::approve || !one.recognition ||
+                review.asking(item) != Asking::none)
                 continue;
 
             review.asked(item, now, one.recognition->identity);
-            ++many;
+            these.push_back(item);
         }
 
-        if (many == 0) return;
+        if (these.empty()) return;
 
-        preparing.emplace(shelf::prepared(review.plan(), *search, codecs::json())
+        preparing.emplace(shelf::prepared(review.plan(), these, *search, codecs::json(), memory)
                               .here()
-                              .then([this, alive = std::weak_ptr<int>{life}, now](shelf::Prepared got) {
+                              .then([this, alive = std::weak_ptr<int>{life}, now, these](shelf::Prepared got) {
                                   if (alive.expired()) return;
 
                                   preparing.reset();
@@ -897,26 +909,38 @@ struct ReviewDialog::Held {
 
                                   // What the preparation did not reach (it stops when cancelled)
                                   // has no question: it is left unasked.
-                                  for (std::size_t at = 0; at < review.plan().placements.size(); ++at)
+                                  for (const std::size_t at : these)
                                       if (review.asking(at) == Asking::waiting && !questions.contains(review.plan().placements[at].from))
                                           (void)review.abandoned(at, now);
 
+                                  prepared_more();
                                   pumped();
                                   refreshed();
                                   redrawn();
                               })
-                              .recover([this, alive = std::weak_ptr<int>{life}, now](const std::exception& why) {
+                              .recover([this, alive = std::weak_ptr<int>{life}, now, these](const std::exception& why) {
                                   if (alive.expired()) return;
 
                                   preparing.reset();
 
-                                  (void)review.aborted(now);
+                                  for (const std::size_t at : these) (void)review.abandoned(at, now);
+
+                                  prepared_more();
                                   refreshed();
                                   noted(why.what());
                                   redrawn();
                               }));
 
         counted();
+    }
+
+    // The preparation that waited for the one just over (`more`), for what came into view
+    // meanwhile.
+    void prepared_more() {
+        if (!more) return;
+
+        more = false;
+        inquire();
     }
 
     // Gives the waiting items to the free lanes, each its own question; an answer of the current
@@ -981,6 +1005,7 @@ struct ReviewDialog::Held {
         flights.clear();
         queue.clear();
         preparing.reset();
+        more = false;
 
         (void)review.aborted(was);
 
@@ -989,15 +1014,15 @@ struct ReviewDialog::Held {
         redrawn();
     }
 
-    // Asks one item again, or every item left unasked: in the current turn, with the question it
-    // had, or a new one from its recognition and the running time the last answer knew.
+    // Asks one item again, or every item in view left unasked: in the current turn, with the
+    // question it had, or a new one from its recognition and the running time the last answer knew.
     void asked_again(std::optional<std::size_t> only) {
         if (!searching()) return;
 
         const std::uint64_t now = turn;
 
         for (std::size_t at = 0; at < review.plan().placements.size(); ++at) {
-            if (only ? at != *only : review.asking(at) != Asking::aborted) continue;
+            if (only ? at != *only : !review.within(at) || review.asking(at) != Asking::aborted) continue;
 
             const shelf::Placement& one = review.plan().placements[at];
 
@@ -1974,39 +1999,79 @@ struct ReviewDialog::Held {
         toggled(item);
     }
 
-    // The controls under the pane: the tidy section shown or not, and, in tidying up with sources
-    // to ask, the check of the sources for changes in every film in order (`rechecked`).
+    // The list narrowed to the folder tidying up was asked for, or widened to the whole library:
+    // the window's title says which, the list is laid anew with the cursor on its item when it
+    // stays in view, the controls follow what the list holds, and what came into view is asked
+    // about.
+    void scoped(bool narrow) {
+        review.narrow(narrow);
+
+        titled();
+        legended();
+        laid(current());
+        controlled();
+        refreshed();
+        inquire();
+    }
+
+    // The window's title for tidying up a folder inside the library: the library with the folder
+    // while the list is narrowed to it, the library alone once widened. Any other window keeps the
+    // title it got.
+    void titled() {
+        const shelf::Plan& plan = review.plan();
+
+        if (plan.scope.empty()) return;
+
+        const std::filesystem::path name = plan.library.root.filename();
+
+        owner.title(filled(Lang::instance().get("plan", "title"), {spelled(review.narrowed() ? name / plan.scope : name)}));
+    }
+
+    // The keys under the pane; with one section in the list there is nothing to leap between, and
+    // + and - take all of it.
+    void legended() {
+        const auto filled_sections = std::count_if(sections.begin(), sections.end(), [this](Section one) { return !review.items(one).empty(); });
+        const std::string keys = std::string{review.choosing() ? "tidy" : "plain"} + (filled_sections > 1 ? "" : "_one");
+
+        legend->text(Lang::instance().get("review", "keys", keys));
+    }
+
+    // The controls under the pane: in tidying up a folder inside the library, which part of it the
+    // list shows (`scoped`); and, in tidying up with sources to ask, the check of the sources for
+    // changes in every film in order (`rechecked`) in what the list shows, ticked and spent once
+    // that was checked (`Plan::checked`, a folder or the whole library holding it).
     void controlled() {
         const Lang& said = Lang::instance();
 
         controls->children().clear();
         control_hooks.clear();
 
-        tidies.reset();
+        scoping.reset();
         rechecking.reset();
 
-        if (review.choosing() && !review.items(Section::tidy).empty()) {
-            tidies = std::make_shared<talcite::ui::Tick>(said.get("review", "shown", "text"), shown);
+        const shelf::Plan& plan = review.plan();
 
-            if (std::size_t at = 0; !said.get("review", "shown", "key").empty())
-                tidies->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("review", "shown", "key"), at)});
+        if (review.choosing() && !plan.scope.empty()) {
+            scoping = std::make_shared<talcite::ui::Choice>(
+                std::vector<std::string>{filled(said.get("review", "scope", "folder"), {spelled(plan.scope.filename())}),
+                                         filled(said.get("review", "scope", "library"), {spelled(plan.library.root.filename())})},
+                review.narrowed() ? 0 : 1);
 
-            control_hooks.push_back(tidies->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-                shown = tidies->ticked();
-                laid(current());
-                refreshed();
+            control_hooks.push_back(scoping->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+                scoped(scoping->which() == std::optional<std::size_t>{0});
 
                 return true;
             }));
 
-            controls->children().add(tidies);
+            controls->children().add(scoping);
         }
 
-        const shelf::Plan& plan = review.plan();
-
         if (searching() && plan.cause == shelf::Cause::tidy && (!review.items(Section::tidy).empty() || !review.items(Section::fill).empty())) {
-            rechecking = std::make_shared<talcite::ui::Tick>(said.get("review", "recheck", "text"), plan.checked);
-            rechecking->enabled(!plan.checked);
+            const std::filesystem::path shown = review.narrowed() ? plan.scope : std::filesystem::path{};
+            const bool checked = plan.checked && shelf::tree::within(shown, *plan.checked);
+
+            rechecking = std::make_shared<talcite::ui::Tick>(said.get("review", "recheck", "text"), checked);
+            rechecking->enabled(!checked);
 
             if (std::size_t at = 0; !said.get("review", "recheck", "key").empty())
                 rechecking->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("review", "recheck", "key"), at)});
@@ -2189,13 +2254,14 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
 
     kept.pane.back()->role("twa.hint");
 
-    // The keys under the pane; with one section in the list there is nothing to leap between, and
-    // + and - take all of it.
-    const auto filled_sections = std::count_if(sections.begin(), sections.end(), [&kept](Section one) { return !kept.review.items(one).empty(); });
-    const std::string keys = std::string{choosing ? "tidy" : "plain"} + (filled_sections > 1 ? "" : "_one");
+    // What the window before held comes first, the breadth of the list with it, so the list, the
+    // title and the keys are laid as they will stand.
+    if (resumed) kept.review.resume(*resumed);
 
-    kept.legend = std::make_shared<talcite::ui::Span>(said.get("review", "keys", keys));
+    kept.legend = std::make_shared<talcite::ui::Span>(std::string{" "});
     kept.legend->role("twa.hint");
+    kept.legended();
+    kept.titled();
 
     kept.troubles = std::make_shared<talcite::ui::Column>();
     kept.banner = std::make_shared<talcite::ui::Column>();
@@ -2281,8 +2347,6 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
 
         return true;
     }));
-
-    if (resumed) kept.review.resume(*resumed);
 
     kept.inquire();
     kept.refreshed();

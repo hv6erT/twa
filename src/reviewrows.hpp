@@ -35,11 +35,11 @@ struct ListLine {
 
 [[nodiscard]] std::string quoted(const shelf::Identity& one, const Lang& said);
 
-[[nodiscard]] std::string headed(const Review& review, Section one, bool shown);
+[[nodiscard]] std::string headed(const Review& review, Section one);
 
 [[nodiscard]] std::string meant(const Review& review, Section one);
 
-[[nodiscard]] talcite::ui::TableRow heading_row(const Review& review, Section one, bool shown);
+[[nodiscard]] talcite::ui::TableRow heading_row(const Review& review, Section one);
 
 [[nodiscard]] talcite::ui::TableRow item_row(const Review& review, std::size_t item, const talcite::ui::Skin& skin, std::size_t beat);
 

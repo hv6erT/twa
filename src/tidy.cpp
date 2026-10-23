@@ -64,15 +64,29 @@ shelf::Lacks lacks_in(shelf::Lacks wanted, const shelf::Library& on) {
 }
 
 // The check of the sources for changes in tidying up (`shelf::rechecked`), as `wanted` says it for
-// the library: every film in order on request (`all`), otherwise only what went stale, with posters
-// when they are wanted.
-shelf::Rechecks rechecks_of(const shelf::Lacks& wanted, bool all) { return shelf::Rechecks{all, wanted.pictures, wanted.recheck}; }
+// the library: on request every film in order in the folder `every` names (empty for the whole
+// library), otherwise only what went stale, with posters when they are wanted.
+shelf::Rechecks rechecks_of(const shelf::Lacks& wanted, const std::optional<std::filesystem::path>& every) {
+    shelf::Rechecks made{every.has_value(), wanted.pictures, wanted.recheck};
+
+    if (every) made.within = *every;
+
+    return made;
+}
 
 // Whether a path lies in a directory or is that directory.
 bool within(const std::filesystem::path& where, const std::filesystem::path& root) {
     const std::filesystem::path relative = where.lexically_normal().lexically_relative(root.lexically_normal());
 
     return !relative.empty() && *relative.begin() != "..";
+}
+
+// The folder of a library tidying up was asked for, as the plan keeps it (`Plan::scope`): from the
+// library's root, which holds it, since the library was looked for from it; empty at the root.
+std::filesystem::path scope_in(const shelf::Library& on, const std::filesystem::path& asked) {
+    const std::filesystem::path made = asked.lexically_normal().lexically_relative(on.root.lexically_normal());
+
+    return made == "." ? std::filesystem::path{} : made;
 }
 
 // The result of looking for an entry to undo or redo. `running` marks an entry that a living owner
@@ -280,16 +294,17 @@ shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam
     return made;
 }
 
-// Tidy up for the active panel: for its library from the root, when the panel knows it already,
-// so the hint line names the library, not the folder the panel stands in.
+// Tidy up for the active panel: for the folder it stands in, looked for from the library's root
+// when the panel knows it already, so the hint line names the library, not the folder.
 void Panels::open_tidy() {
     // On "This computer" there is no library under the panel, and an empty path would look for one
     // from the program's current directory.
     if (active_->computer()) return;
 
     const std::filesystem::path root = library_root();
+    const std::filesystem::path here = active_->where();
 
-    open_tidy(root.empty() ? active_->where() : root);
+    open_tidy(root.empty() ? here : root, here);
 }
 
 // Tidy up for a folder: finds the library and plans on the pool with the approvals the ledger keeps
@@ -299,7 +314,10 @@ void Panels::open_tidy() {
 // gets the New library window, and after Create the tidying up starts in the new library
 // (`founding`), so a library never comes into being without the person creating it; anything else
 // gets a message. A library with a plan's job in the queue takes no second plan (`busy_with`).
-void Panels::open_tidy(std::filesystem::path where) {
+// The plan is of the whole library, but the window starts with the items of the folder asked for
+// (`asked`, `Plan::scope`), when it lies inside the library; at its root, and in a library just
+// created, there is nothing to narrow.
+void Panels::open_tidy(std::filesystem::path where, std::filesystem::path asked) {
     const Lang& said = Lang::instance();
     const codecs::Readers readers = readers_;
     const codecs::Xml xml = readers_.xml;
@@ -316,10 +334,12 @@ void Panels::open_tidy(std::filesystem::path where) {
         Work::library,
         shelf::found(where, json)
             .here()
-            .then([this, where, xml, json, readers, title](std::optional<shelf::Library> on) -> talcite::Promise<void> {
+            .then([this, where, asked, xml, json, readers, title](std::optional<shelf::Library> on) -> talcite::Promise<void> {
                 if (on.has_value()) {
                     // The library is known now from its root, wherever in it the folder lay.
                     lookouts_->library.root = on->root;
+
+                    const std::filesystem::path scope = scope_in(*on, asked);
 
                     if (!shelf::tidies(on->realm)) {
                         unbidden(note(title, Lang::instance().get("plan", "films"), nullptr));
@@ -337,10 +357,14 @@ void Panels::open_tidy(std::filesystem::path where) {
                         .then([json](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
                         .then([json, lacks](shelf::Plan made) { return shelf::lacked(std::move(made), lacks, json); })
                         .then([json, lacks, search](shelf::Plan made) {
-                            return shelf::rechecked(std::move(made), search, rechecks_of(lacks, false), json);
+                            return shelf::rechecked(std::move(made), search, rechecks_of(lacks, std::nullopt), json);
                         })
                         .here()
-                        .then([this](shelf::Plan made) { decided(std::move(made), {}, {}); });
+                        .then([this, scope](shelf::Plan made) {
+                            made.scope = scope;
+
+                            decided(std::move(made), {}, {});
+                        });
                 }
 
                 return talcite::fs::list(where)
@@ -603,8 +627,8 @@ namespace twa::ui {
 // its result (`Carriage`). Tidying up and dropping in get a search from the
 // current settings, with the reader of the films' running times, so the window can ask the sources
 // and its decisions can search. When a source lacks its key, or refuses it, the window asks for it
-// (`KeylessEvent`): it closes, and Options open right on the Keys page; a plan without a key knows
-// no more than the names on the disk anyway, so after entering the key tidying up starts again.
+// (`KeylessEvent`): it closes, and Options open right on the Keys page; that source was not asked,
+// so after entering the key tidying up starts again, and asks it.
 std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these,
                                                std::optional<Resumed> resumed) {
     const bool tidying = plan.cause == shelf::Cause::tidy;
@@ -641,7 +665,10 @@ std::shared_ptr<ReviewDialog> Panels::windowed(shelf::Plan plan, std::string tit
 
         if (!kept) return false;
 
-        redrawn(kept->plan(), kept->plan().apart, true, what.resumed(), title, these);
+        // The check covers the folder the window shows: the one asked for, or the whole library.
+        const std::filesystem::path every = what.resumed().widened ? std::filesystem::path{} : kept->plan().scope;
+
+        redrawn(kept->plan(), kept->plan().apart, every, what.resumed(), title, these);
 
         return true;
     }));
@@ -705,16 +732,17 @@ void Panels::offered(shelf::Plan plan, std::string title, std::vector<std::files
 
 // The plan of a plan window drawn again in the background, after "These are separate films"
 // (`ApartEvent`, with the folder among those held apart, `apart`) or "Check the sources for
-// changes" (`RecheckEvent`, `checking` every film in order): as a tidying up or as the same drop-in
-// (`these`, into the same folder, with its framed episodes the source does not know let go,
-// `unframed`), with the approvals the ledger keeps and what the films in order
-// lack or what changed in the sources (`shelf::rechecked`; a plan checked before stays checked);
-// then what the window before decided goes into it, by the paths of the items (`Resumed::changes`,
-// through `shelf::drawn`, which also takes episode titles from the sources), and a new window over
-// it takes the ticks and answers over. A library with a plan's job in the queue is not planned
-// again meanwhile (`busy_with`).
-void Panels::redrawn(const shelf::Plan& plan, std::set<std::filesystem::path> apart, bool checking, Resumed resumed, std::string title,
-                     std::vector<std::filesystem::path> these) {
+// changes" (`RecheckEvent`, `checking` every film in order in that folder, empty for the whole
+// library): as a tidying up of the same folder (`Plan::scope`) or as the same drop-in (`these`,
+// into the same folder, with its framed episodes the source does not know let go, `unframed`), with
+// the approvals the ledger keeps and what the films in order lack or what changed in the sources
+// (`shelf::rechecked`; a plan checked before stays checked); then what the window before decided
+// goes into it, by the paths of the items (`Resumed::changes`, through `shelf::drawn`, which also
+// takes episode titles from the sources), and a new window over it takes the ticks, the answers and
+// the breadth of the list over. A library with a plan's job in the queue is not planned again
+// meanwhile (`busy_with`).
+void Panels::redrawn(const shelf::Plan& plan, std::set<std::filesystem::path> apart, std::optional<std::filesystem::path> checking,
+                     Resumed resumed, std::string title, std::vector<std::filesystem::path> these) {
     const shelf::Library on = plan.library;
     const bool dropping = plan.cause == shelf::Cause::drop;
     const Work work = dropping ? Work::drop : Work::library;
@@ -735,7 +763,11 @@ void Panels::redrawn(const shelf::Plan& plan, std::set<std::filesystem::path> ap
 
     keep_looking(work,
                  std::move(drawing)
-                     .then([json = codecs::json()](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
+                     .then([json = codecs::json(), scope = plan.scope](shelf::Plan made) {
+                         made.scope = scope;
+
+                         return shelf::with_approvals(std::move(made), json, true);
+                     })
                      .then([json = codecs::json(), search, dropping](shelf::Plan made) {
                          return dropping ? shelf::unframed(std::move(made), search, json) : talcite::ready(std::move(made));
                      })
@@ -772,7 +804,8 @@ void Panels::redrawn(const shelf::Plan& plan, std::set<std::filesystem::path> ap
 // (`Unshown`); "Don't ask again for this library" goes to library.json as `trusted`, by the same
 // road as a write from the library window, and the run waits for the write. Drop-ins, undos and
 // plans without certain items get the plan window. The question comes by itself, as the plan window
-// does (`unbidden`).
+// does (`unbidden`). Of a plan for a folder (`Plan::scope`) only the items of the folder count and
+// go (`shelf::narrowed`); the plan window, when it comes, gets the whole plan.
 void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::filesystem::path> these) {
     const shelf::Tidy way = way_of(settings_, plan.library);
 
@@ -787,7 +820,7 @@ void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::files
     const std::size_t rest = shelf::undecided(plan);
 
     if (plan.library.trusted) {
-        carry(std::move(plan), rest);
+        carry(shelf::narrowed(std::move(plan)), rest);
 
         return;
     }
@@ -811,7 +844,7 @@ void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::files
         }
 
         if (!kept->never()) {
-            carry(*held, rest);
+            carry(shelf::narrowed(*held), rest);
 
             return false;
         }
@@ -825,7 +858,8 @@ void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::files
 
         library_written(written);
 
-        tend(written.view().recover([](const std::exception&) {}).here().then([this, held, rest] { carry(*held, rest); }), {});
+        tend(written.view().recover([](const std::exception&) {}).here().then([this, held, rest] { carry(shelf::narrowed(*held), rest); }),
+             {});
 
         return false;
     }));
@@ -834,9 +868,10 @@ void Panels::decided(shelf::Plan plan, std::string title, std::vector<std::files
 }
 
 // Show after tidying up without the plan: the plan window with what is left, planned again in the
-// background with the approvals the ledger keeps now; the window asks the sources itself, and the
-// match memory answers what it already knows without the network.
-void Panels::remainder(std::filesystem::path root) {
+// background with the approvals the ledger keeps now, for the folder that tidying up was for
+// (`scope`); the window asks the sources itself, and the match memory answers what it already
+// knows without the network.
+void Panels::remainder(std::filesystem::path root, std::filesystem::path scope) {
     const codecs::Json json = codecs::json();
 
     if (busy_with(root)) return;
@@ -860,12 +895,16 @@ void Panels::remainder(std::filesystem::path root) {
                 return shelf::planned(*on, readers_)
                     .then([json](shelf::Plan made) { return shelf::with_approvals(std::move(made), json, true); })
                     .then([json, lacks](shelf::Plan made) { return shelf::lacked(std::move(made), lacks, json); })
-                    .then([json, lacks, search](shelf::Plan made) { return shelf::rechecked(std::move(made), search, rechecks_of(lacks, false), json); })
+                    .then([json, lacks, search](shelf::Plan made) { return shelf::rechecked(std::move(made), search, rechecks_of(lacks, std::nullopt), json); })
                     .then([](shelf::Plan made) { return std::optional{std::move(made)}; });
             })
             .here()
-            .then([this](std::optional<shelf::Plan> made) {
-                if (made.has_value()) offered(std::move(*made), {});
+            .then([this, scope](std::optional<shelf::Plan> made) {
+                if (!made.has_value()) return;
+
+                made->scope = scope;
+
+                offered(std::move(*made), {});
             })
             .recover([this](const std::exception& why) { unbidden(failure(why.what())); }));
 }

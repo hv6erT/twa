@@ -545,6 +545,174 @@ TRIAL("Review: the plan to carry out, with approvals where the person decided") 
                        [](const Step& one) { return std::holds_alternative<Approved>(one); }));
 }
 
+// A folder of the library meets what lies in it and what holds it, whole names compared, and the
+// whole library meets everything. Tidying up a folder, only its items count as certain or waiting,
+// and only they go when the certain ones go by themselves, with the clashes at places in it.
+TRIAL("Plan: a folder meets what lies in it and what holds it; only its items count and go alone") {
+    ought(meets(pathed("Kolekcja/Heat.mkv"), pathed("Kolekcja")));
+    ought(meets(pathed("Seriale"), pathed("Seriale/1670 (2023)/Season 02")));
+    ought(meets(pathed("Kolekcja"), pathed("Kolekcja")));
+    ought(meets(pathed("Heat.mkv"), stdfs::path{}));
+    ought(!meets(pathed("Kolekcja 2/Heat.mkv"), pathed("Kolekcja")));
+    ought(!meets(pathed("Seriale/Friends (1994)"), pathed("Seriale/1670 (2023)")));
+
+    Placement sure = item("Kolekcja/Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain);
+    Placement elsewhere = item("Alien.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::certain);
+    Placement holder = item("Kolekcja", "Kolekcja", std::nullopt, "", Standing::tidy);
+    Placement doubt = item("Kolekcja/Ronin.mkv", "Ronin", 1998, "Ronin (1998)/Ronin (1998).mkv", Standing::doubtful);
+    Placement other = item("Lalka.mkv", "Lalka", 1968, "Lalka (1968)/Lalka (1968).mkv", Standing::unknown);
+
+    Plan plan = tidying({sure, elsewhere, holder, doubt, other});
+
+    plan.clashes = {Clash{pathed("Kolekcja/Ronin (1998)"), {pathed("Kolekcja/Ronin.mkv")}}, Clash{pathed("Lalka (1968)"), {pathed("Lalka.mkv")}}};
+
+    same(certain(plan), std::size_t{2});
+    same(undecided(plan), std::size_t{2});
+
+    plan.scope = pathed("Kolekcja");
+
+    same(certain(plan), std::size_t{1});
+    same(undecided(plan), std::size_t{1});
+
+    const Plan going = narrowed(plan);
+
+    same(going.placements.size(), std::size_t{3});
+    same(going.placements[0].from, pathed("Kolekcja/Heat.1995.mkv"));
+    same(going.placements[1].from, pathed("Kolekcja"));
+    same(going.placements[2].from, pathed("Kolekcja/Ronin.mkv"));
+    same(going.clashes.size(), std::size_t{1});
+    same(going.clashes.front().at, pathed("Kolekcja/Ronin (1998)"));
+    same(going.scope, pathed("Kolekcja"));
+
+    plan.scope.clear();
+
+    same(narrowed(plan).placements.size(), std::size_t{5});
+}
+
+// Tidying up a folder (`Plan::scope`): the review starts narrowed to it. In view is what lies in
+// the folder, what holds it (a series around its season), and another version coming to the same
+// place with one of those, leader or follower, since the two go only together; the rest of the
+// library is out of view, uncounted and not carried out, ticked or not, nor is a tidy item outside
+// taken back. Widened, everything is in view and counts; narrowed again, the same as before. A plan
+// without a folder is never narrowed.
+TRIAL("Review: narrowed to a folder, only what meets it is in view, counted and carried out") {
+    Placement inside = item("Kolekcja/Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain);
+
+    inside.approval = following(film("Heat", 1995, "949"));
+
+    Placement outside = item("Alien.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::certain);
+
+    outside.approval = following(film("Alien", 1979, "348"));
+
+    Placement holder = item("Kolekcja", "Kolekcja", std::nullopt, "", Standing::tidy);
+
+    holder.approval = Approval{Approval::Way::stays};
+
+    Placement away = item("Ran (1985)", "Ran", 1985, "", Standing::tidy);
+
+    away.approval = Approval{Approval::Way::stays};
+
+    Placement waiting = item("Kolekcja/Ronin.mkv", "Ronin", 1998, "Ronin (1998)/Ronin (1998).mkv", Standing::doubtful);
+    Placement elsewhere = item("Lalka.mkv", "Lalka", 1968, "Lalka (1968)/Lalka (1968).mkv", Standing::doubtful);
+
+    // Two versions of Solaris coming to the same place: the leader lies outside, the follower in
+    // the folder.
+    Placement leader = item("Solaris.2160p.mkv", "Solaris", 1972, "Solaris (1972)/Solaris (1972).mkv", Standing::certain);
+
+    leader.approval = following(film("Solaris", 1972, "593"));
+
+    Placement follower = item("Kolekcja/Solaris.720p.mkv", "Solaris", 1972, "Solaris (1972)/Solaris (1972) - 720p.mkv", Standing::certain);
+
+    follower.approval = following(film("Solaris", 1972, "593"));
+    follower.rival = pathed("Solaris (1972)/Solaris (1972).mkv");
+    follower.coming = Coming{leader.from, pathed("Solaris (1972)/Solaris (1972).mkv")};
+
+    // Two versions of Stalker the other way round: the leader in the folder, the follower outside.
+    Placement first = item("Kolekcja/Stalker.2160p.mkv", "Stalker", 1979, "Stalker (1979)/Stalker (1979).mkv", Standing::certain);
+
+    first.approval = following(film("Stalker", 1979, "1398"));
+
+    Placement second = item("Stalker.720p.mkv", "Stalker", 1979, "Stalker (1979)/Stalker (1979) - 720p.mkv", Standing::certain);
+
+    second.approval = following(film("Stalker", 1979, "1398"));
+    second.rival = pathed("Stalker (1979)/Stalker (1979).mkv");
+    second.coming = Coming{first.from, pathed("Stalker (1979)/Stalker (1979).mkv")};
+
+    Plan plan = tidying({inside, outside, holder, away, waiting, elsewhere, leader, follower, first, second});
+
+    plan.scope = pathed("Kolekcja/Heat.1995.mkv").parent_path();
+
+    Review review{plan};
+
+    ought(review.narrowed());
+    ought(review.within(0) && !review.within(1) && review.within(2) && !review.within(3));
+    ought(review.within(4) && !review.within(5) && review.within(6) && review.within(7));
+    ought(review.within(8) && review.within(9));
+    ought(review.items(Section::move) == std::vector<std::size_t>{0, 6, 7, 8, 9});
+    ought(review.items(Section::tidy) == std::vector<std::size_t>{2});
+    ought(review.items(Section::approve) == std::vector<std::size_t>{4});
+    same(review.waiting(), std::size_t{1});
+    same(review.ticked_many(), std::size_t{3});
+
+    // The tidy item in view, unticked, counts as its approval taken back.
+    (void)review.tick(2);
+
+    same(review.ticked_many(), std::size_t{4});
+
+    review.narrow(false);
+
+    ought(!review.narrowed());
+    ought(review.within(1) && review.within(3) && review.within(5));
+    ought(review.items(Section::move) == std::vector<std::size_t>{0, 1, 6, 7, 8, 9});
+    ought(review.items(Section::tidy) == std::vector<std::size_t>{2, 3});
+    same(review.waiting(), std::size_t{2});
+    same(review.ticked_many(), std::size_t{5});
+
+    // Unticked while in view, the tidy item outside is not taken back once out of view again.
+    (void)review.tick(3);
+
+    same(review.ticked_many(), std::size_t{6});
+
+    review.narrow(true);
+
+    ought(review.narrowed());
+    ought(review.items(Section::tidy) == std::vector<std::size_t>{2});
+    same(review.ticked_many(), std::size_t{4});
+
+    const Plan carried = review.chosen(false, std::nullopt);
+
+    std::vector<stdfs::path> went;
+
+    for (const Placement& one : carried.placements) went.push_back(one.from);
+
+    std::sort(went.begin(), went.end());
+
+    ought(went == std::vector<stdfs::path>{pathed("Kolekcja"), pathed("Kolekcja/Heat.1995.mkv"),
+                                           pathed("Kolekcja/Stalker.2160p.mkv"), pathed("Solaris.2160p.mkv")});
+
+    // Widened, the window over the plan drawn anew stays wide; a plan without a folder knows no
+    // narrowing.
+    review.narrow(false);
+
+    ought(review.resumed().widened);
+
+    Review again{plan};
+
+    ought(!again.resumed().widened);
+
+    again.resume(review.resumed());
+
+    ought(!again.narrowed());
+
+    plan.scope.clear();
+
+    Review whole{plan};
+
+    ought(!whole.narrowed());
+    ought(!whole.resumed().widened);
+    same(whole.ticked_many(), std::size_t{4});
+}
+
 // Dropping in works as tidying does: what waits for approval starts unticked and stays outside, and
 // a tick approves what its row shows, so the item goes to its place; taking the tick off takes that
 // approval back. Neither another version of a film the library has without an answer nor a copy of

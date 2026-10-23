@@ -17,6 +17,7 @@
 #include "talcite/fs.hpp"
 
 #include "drafts.hpp"
+#include "pathtree.hpp"
 #include "pictures.hpp"
 #include "probes.hpp"
 #include "serials.hpp"
@@ -173,13 +174,26 @@ std::optional<Lacking> renewal(const Plan& plan, const Placement& was, const Pla
     return made;
 }
 
+// The folder whose films in order were all asked about again after a check (`Plan::checked`): the
+// one asked for on request, or the one checked before when it holds it; without a request what was
+// checked before stays.
+std::optional<stdfs::path> checked_after(const std::optional<stdfs::path>& before, const Rechecks& how) {
+    if (!how.all) return before;
+
+    if (before && tree::within(how.within, *before)) return before;
+
+    return how.within;
+}
+
 // The items to ask about, on the pool: approved, in their places, with NFO files or posters to
-// compare, with nothing already to fill in; all of them on request, otherwise those whose memory
-// went stale, the longest unasked first, as many as fit in `most` requests (the first always).
+// compare, with nothing already to fill in; on request all of them in the folder asked for
+// (`Rechecks::within`), otherwise those whose memory went stale, the longest unasked first, as many
+// as fit in `most` requests (the first always).
 std::vector<Asked> chosen_of(const Plan& plan, const Sourcing& memory, const Rechecks& how, std::chrono::sys_seconds now) {
     struct Stale {
         Asked one;
         std::optional<std::chrono::sys_seconds> checked;
+        bool asked = false;
     };
 
     std::vector<Stale> made;
@@ -196,11 +210,12 @@ std::vector<Asked> chosen_of(const Plan& plan, const Sourcing& memory, const Rec
         if (ids.empty()) continue;
 
         const Sourced* known = memory.find(ids);
+        const bool requested = how.all && meets(one.from, how.within);
 
-        if (!how.all && fresh(known, how.period, now)) continue;
+        if (!requested && fresh(known, how.period, now)) continue;
 
         // A period of zero asks only on request.
-        if (!how.all && how.period.count() == 0) continue;
+        if (!requested && how.period.count() == 0) continue;
 
         Asked asked{at, std::move(ids)};
 
@@ -214,7 +229,7 @@ std::vector<Asked> chosen_of(const Plan& plan, const Sourcing& memory, const Rec
         if (episodic(one))
             for (const Part& part : one.parts) asked.seasons.insert(*part.identity.parent->number);
 
-        made.push_back(Stale{std::move(asked), known != nullptr ? known->checked : std::nullopt});
+        made.push_back(Stale{std::move(asked), known != nullptr ? known->checked : std::nullopt, requested});
     }
 
     std::stable_sort(made.begin(), made.end(), [](const Stale& one, const Stale& two) {
@@ -223,13 +238,20 @@ std::vector<Asked> chosen_of(const Plan& plan, const Sourcing& memory, const Rec
         return two.checked && *one.checked < *two.checked;
     });
 
+    // The requested ones go whatever they cost; the stale ones after them share `most`.
     std::vector<Asked> chosen;
+
+    for (Stale& each : made)
+        if (each.asked) chosen.push_back(std::move(each.one));
+
     std::size_t requests = 0;
 
     for (Stale& each : made) {
+        if (each.asked) continue;
+
         const std::size_t costs = 1 + each.one.seasons.size();
 
-        if (!how.all && requests > 0 && requests + costs > how.most) break;
+        if (requests > 0 && requests + costs > how.most) break;
 
         requests += costs;
 
@@ -292,7 +314,7 @@ talcite::Promise<void> pumped(Search search, std::shared_ptr<Asking> asking) {
 // was. Without sources, or for anything but tidying up, the plan stays.
 talcite::Promise<Plan> rechecked(Plan plan, Search search, Rechecks how, codecs::Json codec) {
     if (plan.cause != Cause::tidy || search.sources.empty() || search.offline) {
-        plan.checked = plan.checked || how.all;
+        plan.checked = checked_after(plan.checked, how);
 
         co_return plan;
     }
@@ -342,7 +364,7 @@ talcite::Promise<Plan> rechecked(Plan plan, Search search, Rechecks how, codecs:
             else memory->checked(ids, now);
         }
 
-        plan.checked = plan.checked || how.all;
+        plan.checked = checked_after(plan.checked, how);
 
         return std::move(plan);
     });

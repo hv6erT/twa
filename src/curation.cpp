@@ -201,7 +201,7 @@ void Panels::founding(std::filesystem::path root, shelf::Inspection guess, bool 
                                                const Lang& said = Lang::instance();
 
                                                if (tidying) {
-                                                   open_tidy(root);
+                                                   open_tidy(root, root);
 
                                                    return;
                                                }

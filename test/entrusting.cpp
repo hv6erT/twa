@@ -342,6 +342,54 @@ TRIAL("Certain items alone: a question the first time, Carry out moves the certa
     settled(loop);
 }
 
+// Tidying up in a folder of the library with consent: only the folder's certain items go, those
+// beside it stay, and the message counts only what waits in the folder; Show gives the plan window
+// of that folder.
+TRIAL("Certain items alone: in a folder only its certain items go, and Show gives the folder's rest") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    settings.set("shelf", "tidy", std::string{"certain"});
+
+    const stdfs::path root = nooked("twa-pewne-katalog");
+    const auto source = solaris();
+
+    approved_film(root, "Alien (1979)", "Alien", "348");
+    approved_film(root, "Kolekcja/Heat (1995)", "Heat", "949");
+    put(root, "Kolekcja/solaris.mkv");
+    put(root, "lalka.mkv");
+
+    founded(Library{root, Layout::jellyfin, Realm::film, false, std::nullopt, true}, twa::codecs::json()).get();
+
+    twa::ui::Panels one{settings, xml(), sourced(source)};
+
+    one.visit(one.left(), root / "Kolekcja");
+
+    ought(turned(loop, *one.left(), root / "Kolekcja"));
+    ought(tidied(loop, one) == Outcome::done);
+    ought(told(loop, one, "Tidied up 1 of 1 item."));
+    ought(told(loop, one, "Waiting for a decision: 1."));
+    same(inside(root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
+    same(inside(root / "Alien (1979).mkv"), std::string{"wideo"});
+
+    ought(clicked(*one.modals()->current(), "Show"));
+
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+
+    const talcite::View plan = one.render({{0, 0}, {140, 30}});
+
+    ought(anywhere(plan, "Tidy up: twa-pewne-katalog" + std::string(1, static_cast<char>(stdfs::path::preferred_separator)) + "Kolekcja"));
+    ought(anywhere(plan, "solaris.mkv"));
+    ought(!anywhere(plan, "lalka.mkv"));
+    ought(anywhere(plan, "Carry out 0 · 1 waiting >"));
+
+    one.modals()->close();
+    settled(loop);
+}
+
 // Alt+T in a folder that is no library opens the New library window; Create founds the library with
 // the tidying mode the options give new libraries, written into its description, and the tidying up
 // goes on in that mode: the question, Carry out without the plan window, and Show gives the rest.

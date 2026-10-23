@@ -180,7 +180,8 @@ struct Plan {
     bool moving = false;
     codecs::Readers readers{};
     std::set<std::filesystem::path> apart{};
-    bool checked = false;
+    std::optional<std::filesystem::path> checked{};
+    std::filesystem::path scope{};
 };
 
 struct Tally {
@@ -270,6 +271,10 @@ void forget(Reckoning& kept, const std::filesystem::path& item);
 
 [[nodiscard]] std::vector<Judgment> judged(const Plan& plan);
 
+[[nodiscard]] bool meets(const std::filesystem::path& one, const std::filesystem::path& other);
+
+[[nodiscard]] Plan narrowed(Plan plan);
+
 [[nodiscard]] std::size_t certain(const Plan& plan);
 
 [[nodiscard]] std::size_t undecided(const Plan& plan);
@@ -351,6 +356,7 @@ struct Rechecks {
     bool pictures = true;
     std::chrono::days period{30};
     std::size_t most = 25;
+    std::filesystem::path within{};
 };
 
 [[nodiscard]] talcite::Promise<Plan> rechecked(Plan plan, Search search, Rechecks how, codecs::Json codec);

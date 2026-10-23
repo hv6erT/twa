@@ -19,6 +19,7 @@
 #include <variant>
 #include <vector>
 
+#include "talcite/choice.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/node.hpp"
@@ -285,6 +286,16 @@ talcite::ui::Tick* ticked_as(talcite::ui::Node& under, const std::string& text) 
 
     for (std::size_t at = 0; at < under.children().many(); ++at)
         if (talcite::ui::Tick* found = ticked_as(*under.children()[at], text); found != nullptr) return found;
+
+    return nullptr;
+}
+
+// The choice of the breadth of the list in a window, or null.
+talcite::ui::Choice* chosen_in(talcite::ui::Node& under) {
+    if (auto* mine = dynamic_cast<talcite::ui::Choice*>(&under); mine != nullptr) return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Choice* found = chosen_in(*under.children()[at]); found != nullptr) return found;
 
     return nullptr;
 }
@@ -728,12 +739,43 @@ TRIAL("Changes in the sources: by itself only what went stale, a few at a time; 
     const Plan all = rechecked(base, searched(source), Rechecks{true, false, std::chrono::days{0}, 2}, json).get();
 
     same(source->details.load(), 8);
-    ought(all.checked);
+    ought(all.checked == std::optional{stdfs::path{}});
 
     const Plan unsourced = rechecked(base, Search{}, Rechecks{true, false, std::chrono::days{30}, 2}, json).get();
 
-    ought(unsourced.checked);
+    ought(unsourced.checked == std::optional{stdfs::path{}});
     same(source->details.load(), 8);
+
+    // On request for one folder only its films are asked about, and the plan says that folder was
+    // checked; a request for the whole library afterwards covers it, and one for a folder after the
+    // whole library leaves the whole library checked.
+    Rechecks alien{true, false, std::chrono::days{0}, 2};
+
+    alien.within = "Alien (1979)";
+
+    const Plan one = rechecked(base, searched(source), alien, json).get();
+
+    same(source->details.load(), 9);
+    ought(one.checked == std::optional{stdfs::path{"Alien (1979)"}});
+
+    const Plan wider = rechecked(one, searched(source), Rechecks{true, false, std::chrono::days{0}, 2}, json).get();
+
+    same(source->details.load(), 13);
+    ought(wider.checked == std::optional{stdfs::path{}});
+
+    const Plan still = rechecked(wider, searched(source), alien, json).get();
+
+    same(source->details.load(), 14);
+    ought(still.checked == std::optional{stdfs::path{}});
+
+    // A folder after another one it does not hold is the one checked now.
+    Rechecks heat = alien;
+
+    heat.within = "Heat (1995)";
+
+    const Plan other = rechecked(one, searched(source), heat, json).get();
+
+    ought(other.checked == std::optional{stdfs::path{"Heat (1995)"}});
 }
 
 // A story and a poster twa once wrote from the source are replaced by what the source has now: the
@@ -824,6 +866,120 @@ TRIAL("Changes in the sources: what twa wrote is replaced, someone's stays, and 
     ought(!stdfs::exists(root / "Heat (1995)" / "poster.png"));
 }
 
+// The check of the sources in a folder: tidying up the folder of a film in order and asking for the
+// check asks only about that film, and the plan says that folder was checked, its window narrowed
+// to it as before, the check ticked. Widened, the check is to be done again, now for the whole
+// library: every film is asked about, and the window over the new plan stays wide.
+TRIAL("Changes in the sources: in a folder the check covers what the list shows, and the window keeps its breadth") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-zmiany-katalog");
+    const twa::codecs::Json json = twa::codecs::json();
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "heat");
+    put(root, "Heat (1995)/Heat (1995).nfo", nfo("Heat", 1995, "949", "Stary opis."));
+    put(root, "Heat (1995)/poster.jpg", "plakat");
+    put(root, "Alien (1979)/Alien (1979).mkv", "alien");
+    put(root, "Alien (1979)/Alien (1979).nfo", nfo("Alien", 1979, "348", "Kosmiczny statek."));
+    put(root, "Alien (1979)/poster.jpg", "plakat");
+
+    founded(film(root), json).get();
+
+    Sourcing memory;
+
+    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
+    memory.checked({"tmdb:949"}, now);
+    memory.checked({"tmdb:348"}, now);
+    memory.kept(root, json).get();
+
+    const auto source = std::make_shared<Told>();
+
+    twa::ui::Panels one{settings, coded(), {talcite::Seam<Source>{source}}};
+
+    one.visit(one.left(), root / "Heat (1995)");
+
+    ought(awaited(loop, [&one, &root] { return one.left()->where() == root / "Heat (1995)" && !one.left()->entries().empty(); }));
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(awaited(loop, [&one] { return planning(one) != nullptr; }));
+
+    const std::string name = "Tidy up: twa-zmiany-katalog";
+    const std::string folder = name + std::string(1, static_cast<char>(stdfs::path::preferred_separator)) + "Heat (1995)";
+
+    // The window goes away once it is closed, and the new one may well take its address.
+    const auto checked_anew = [&loop, &one](twa::ui::ReviewDialog& window) {
+        talcite::ui::Tick* check = ticked_as(window, "Check the sources for changes");
+
+        ought(check != nullptr && !check->ticked() && check->enabled());
+
+        if (check == nullptr) return false;
+
+        const std::weak_ptr<talcite::ui::Node> gone = window.shared_from_this();
+
+        {
+            const auto kept = window.shared_from_this();
+
+            check->pick();
+        }
+
+        return awaited(loop, [&one, &gone] { return gone.expired() && planning(one) != nullptr; });
+    };
+
+    twa::ui::ReviewDialog* first = planning(one);
+
+    if (first == nullptr) return;
+
+    same(source->details.load(), 0);
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), folder));
+    ought(checked_anew(*first));
+
+    twa::ui::ReviewDialog* again = planning(one);
+
+    if (again == nullptr) return;
+
+    same(source->details.load(), 1);
+    ought(again->plan().checked == std::optional{stdfs::path{"Heat (1995)"}});
+    ought(again->plan().scope == stdfs::path{"Heat (1995)"});
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), folder));
+
+    const talcite::ui::Tick* done = ticked_as(*again, "Check the sources for changes");
+
+    ought(done != nullptr && done->ticked() && !done->enabled());
+
+    // Widened: the folder's check does not cover the library, so it is to be done again.
+    talcite::ui::Choice* breadth = chosen_in(*again);
+
+    ought(breadth != nullptr);
+
+    if (breadth == nullptr) return;
+
+    breadth->focus();
+
+    ought(pressed(one, talcite::ui::Code::down));
+
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), name + " "));
+    ought(!anywhere(one.render({{0, 0}, {140, 30}}), folder));
+    ought(checked_anew(*again));
+
+    twa::ui::ReviewDialog* third = planning(one);
+
+    if (third == nullptr) return;
+
+    same(source->details.load(), 3);
+    ought(third->plan().checked == std::optional{stdfs::path{}});
+    ought(!anywhere(one.render({{0, 0}, {140, 30}}), folder));
+
+    const talcite::ui::Tick* whole = ticked_as(*third, "Check the sources for changes");
+
+    ought(whole != nullptr && whole->ticked() && !whole->enabled());
+
+    one.modals()->close();
+}
+
 // The whole way in the panels: tidying up a library whose film was asked about lately asks nothing
 // and shows the check of the sources unticked; ticked, the window closes and comes again over the
 // plan drawn anew, where the source was asked about the film and the story twa wrote stands to be
@@ -892,7 +1048,7 @@ TRIAL("Changes in the sources: in the panels the check comes again with what cha
     if (again == nullptr) return;
 
     same(source->details.load(), 1);
-    ought(again->plan().checked);
+    ought(again->plan().checked == std::optional{stdfs::path{}});
     ought(anywhere(one.render({{0, 0}, {140, 30}}), "Heat (1995) · approved · NFO gets updated"));
     ought(anywhere(one.render({{0, 0}, {140, 30}}), "NFO gets updated: Heat (1995).nfo (Plot)"));
 

@@ -17,6 +17,7 @@
 
 #include "dialogs.hpp"
 #include "meter.hpp"
+#include "pathtree.hpp"
 #include "planrows.hpp"
 #include "names.hpp"
 #include "serials.hpp"
@@ -266,8 +267,9 @@ const char* mark_of(const Review& review, std::size_t item) {
 // (a drop brings the thing from outside, so the same name on both sides is still a journey; when
 // tidying it means the item stays), and its NFO new or filled in. A series has as many NFO files as
 // it has episodes, so it counts them. Another version and a copy say their own sentence instead of
-// the destination. The sentences of the NFO start with their separator, made to follow another.
-std::string destined(const shelf::Plan& plan, const shelf::Placement& one) {
+// the destination; a destination outside the folder the list is narrowed to (`scope`, empty when it
+// is not) says so. The sentences of the NFO start with their separator, made to follow another.
+std::string destined(const shelf::Plan& plan, const shelf::Placement& one, const std::filesystem::path& scope) {
     const Lang& said = Lang::instance();
 
     std::string made;
@@ -275,8 +277,11 @@ std::string destined(const shelf::Plan& plan, const shelf::Placement& one) {
     if (one.standing != shelf::Standing::clashing && !one.rival && !one.twin)
         for (const talcite::ui::DiffRow& row : rowed(one, plan.cause))
             if (row.right.has_value() && !row.right->text.empty()) {
-                if (plan.cause == shelf::Cause::drop || !row.left.has_value() || row.left->text != row.right->text)
+                if (plan.cause == shelf::Cause::drop || !row.left.has_value() || row.left->text != row.right->text) {
                     made = filled(said.get("plan", "target"), {row.right->text});
+
+                    if (!scope.empty() && !shelf::meets(one.to, scope)) made += filled(said.get("plan", "outside"), {spelled(scope.filename())});
+                }
 
                 break;
             }
@@ -436,14 +441,15 @@ std::string quoted(const shelf::Identity& one, const Lang& said) {
 }
 
 // The heading of a section. Choosing: how many items it holds and how many are ticked; the tidy
-// section, hidden, only how many it holds. Undoing and redoing speak as the history does.
-std::string headed(const Review& review, Section one, bool shown) {
+// section only how many it holds, unless the list is narrowed to a folder, where it shows its
+// items. Undoing and redoing speak as the history does.
+std::string headed(const Review& review, Section one) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
     const std::string many = std::to_string(review.items(one).size());
 
     if (review.choosing()) {
-        if (one == Section::tidy && !shown) return filled(said.get("review", "hidden"), {many});
+        if (one == Section::tidy && !review.narrowed()) return filled(said.get("review", "hidden"), {many});
 
         return filled(said.get("review", "section", section_key(review, one)), {many, std::to_string(ticked_in(review, one))});
     }
@@ -483,9 +489,9 @@ std::string meant(const Review& review, Section one) {
 
 // The row of a section's heading: its words from the name column across the rest of the row, so a
 // long heading is not cut at the column, in the role of a heading.
-talcite::ui::TableRow heading_row(const Review& review, Section one, bool shown) {
+talcite::ui::TableRow heading_row(const Review& review, Section one) {
     return {talcite::ui::TableCell{}, talcite::ui::TableCell{}, talcite::ui::TableCell{},
-            talcite::ui::TableCell{headed(review, one, shown), "twa.plan.group", true}};
+            talcite::ui::TableCell{headed(review, one), "twa.plan.group", true}};
 }
 
 // The row of an item: its tick, the meter of how sure twa is of it (`sureness_of`), the mark of how
@@ -506,6 +512,15 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item, const tal
     if (one.twin) name = spelled(one.from.filename());
     else if (!files.empty() && files.front().left.has_value()) name = files.front().left->text;
     else if (plan.cause == shelf::Cause::drop) name = spelled(one.from.filename());
+
+    // In a list narrowed to a folder, an item lying in it goes by its path from there, since the
+    // window's title names the folder; one that is the folder or holds it keeps its path from the
+    // library's root. A folder keeps the separator its row ends with.
+    if (review.narrowed() && one.from != plan.scope && shelf::tree::within(one.from, plan.scope)) {
+        const bool folder = !name.empty() && (name.back() == '/' || name.back() == static_cast<char>(std::filesystem::path::preferred_separator));
+
+        name = spelled(one.from.lexically_relative(plan.scope)) + (folder ? std::string(1, name.back()) : std::string{});
+    }
 
     const std::string mark = mark_of(review, item);
     const std::string role = "twa.state." + mark;
@@ -833,14 +848,16 @@ std::string fate_of(const Review& review, std::size_t item) {
 
     if (!one.contests.empty()) made = met_said(one);
 
-    made += destined(plan, one);
+    made += destined(plan, one, review.narrowed() ? plan.scope : std::filesystem::path{});
 
     if (const std::string separator = " · "; made.starts_with(separator)) made.erase(0, separator.size());
 
     return made.empty() ? said.get("plan", "row", "stays") : made;
 }
 
-// The last line of the pane: what Space would do with the item, or why it does nothing there.
+// The last line of the pane: why Space does nothing on the item, or that it brings the item in as
+// it is. What Space approves the first line of the pane names already, and the keys under the pane
+// say what Space does, so an item Space would approve leaves the line empty.
 std::string hint_of(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
 
@@ -848,11 +865,7 @@ std::string hint_of(const Review& review, std::size_t item) {
 
     if (const Refusal why = review.refusal(item); why != Refusal::none) return refusal_said(why);
 
-    if (review.section(item) != Section::approve || review.plan().placements[item].twin) return " ";
-
     if (const std::optional<Decision>& made = review.decision(item); made && made->brought) return said.get("review", "pane", "lands");
-
-    if (const std::optional<shelf::Identity> shown = review.proposal(item)) return filled(said.get("review", "pane", "space"), {entitled(*shown)});
 
     return " ";
 }

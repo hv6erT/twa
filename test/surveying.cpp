@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -38,6 +39,7 @@
 #include "twa/source.hpp"
 
 #include "approvals.hpp"
+#include "den.hpp"
 #include "dialogs.hpp"
 
 #include "proving.hpp"
@@ -313,10 +315,11 @@ Plan by_hand(std::vector<Placement> items, Cause cause = Cause::tidy) {
 
 }
 
-// The sections of the window with their headings and counts; the tidy ones are only a count until
-// shown. The cursor starts on the first item and walks the items, passing over the headings, both
-// down and up; the pane follows it, and on an item says what it is and how that is known.
-TRIAL("Plan window: sections, a cursor that passes over the headings, the tidy ones shown on request") {
+// The sections of the window with their headings and counts; tidying up the whole library, the tidy
+// ones are only a count, and nothing offers to show them. The cursor starts on the first item and
+// walks the items, passing over the headings, both down and up; the pane follows it, and on an item
+// says what it is and how that is known, its last line empty when Space would approve it.
+TRIAL("Plan window: sections, a cursor that passes over the headings, the tidy ones only a count") {
     talcite::Loop loop;
 
     Placement heat = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::certain);
@@ -335,7 +338,8 @@ TRIAL("Plan window: sections, a cursor that passes over the headings, the tidy o
     ought(anywhere(seen, "Tidy and approved: 1 (hidden)"));
     ought(!anywhere(seen, "Ran (1985)"));
     ought(anywhere(seen, "Heat (1995) · recognized from the file name"));
-    ought(anywhere(seen, "Space approves: Heat (1995)"));
+    ought(!anywhere(seen, "Space approves"));
+    ought(!anywhere(seen, "Show the tidy ones"));
 
     ought(pressed(stage, talcite::ui::Code::down));
     ought(anywhere(stage.seen(), "Alien (1979) — approved"));
@@ -353,27 +357,289 @@ TRIAL("Plan window: sections, a cursor that passes over the headings, the tidy o
     ought(pressed(stage, talcite::ui::Code::home));
     ought(anywhere(stage.seen(), "Heat (1995) · recognized from the file name"));
 
-    talcite::ui::Tick* tidies = found<talcite::ui::Tick>(*stage.window, "Show the tidy ones");
-
-    ought(tidies != nullptr);
-
-    if (tidies != nullptr) tidies->pick();
-
-    seen = stage.seen();
-
-    ought(anywhere(seen, "Tidy and approved (1) · ticked 1"));
-    ought(anywhere(seen, "Ran (1985)"));
-
-    ought(pressed(stage, talcite::ui::Code::end));
-    ought(anywhere(stage.seen(), "Stays where it is and does not come back to the plan."));
-
     // Ctrl with an arrow leaps from section to section.
-    ought(pressed(stage, talcite::ui::Code::up, talcite::ui::Mods{.ctrl = true}));
+    ought(pressed(stage, talcite::ui::Code::down, talcite::ui::Mods{.ctrl = true}));
     ought(anywhere(stage.seen(), "Alien (1979) — approved"));
     ought(pressed(stage, talcite::ui::Code::up, talcite::ui::Mods{.ctrl = true}));
     ought(anywhere(stage.seen(), "Heat (1995) · recognized from the file name"));
-    ought(pressed(stage, talcite::ui::Code::down, talcite::ui::Mods{.ctrl = true}));
-    ought(anywhere(stage.seen(), "Alien (1979) — approved"));
+}
+
+namespace {
+
+// Whether nothing on the screen is asked about or computed any more.
+bool settled_in(const talcite::View& seen) { return !anywhere(seen, "asking the sources") && !anywhere(seen, "computing"); }
+
+}
+
+// Tidying up a folder inside the library: the window's title names the folder, the list holds only
+// what lies in it, by its path from there, and only that is asked about; a film going out of the
+// folder says so. The choice under the pane widens the list to the whole library, with paths from
+// its root, and what came into view is asked about too; narrowed back, what lies outside is neither
+// counted nor carried out, ticked as it is.
+TRIAL("Plan window: tidying up a folder lists its items, widens to the whole library and narrows back") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-okno-planu-katalog");
+
+    put(root, "Heat.1995.mkv", "film");
+    put(root, "Kolekcja/Alien.1979.mkv", "obcy");
+    put(root, "Kolekcja/Ran.1985.mkv", "ran");
+
+    const auto source = std::make_shared<Parking>(std::map<std::string, std::vector<Candidate>>{{"alien", {movie("Alien", 1979, "348")}}});
+
+    Plan plan = drawn_from(root);
+
+    plan.scope = pathed("Kolekcja");
+
+    Stage stage{std::move(plan), searched(source)};
+
+    const std::string name = talcite::fs::to_string(root.filename());
+    const std::string folder = talcite::fs::to_string(pathed(name + "/Kolekcja").make_preferred());
+    const std::string alien = talcite::fs::to_string(pathed("Kolekcja/Alien.1979.mkv").make_preferred());
+
+    ought(awaited(loop, [&source] { return source->waiting().size() == 2; }));
+
+    std::vector<std::string> asked = source->waiting();
+
+    std::sort(asked.begin(), asked.end());
+
+    ought(asked == std::vector<std::string>{"alien", "ran"});
+
+    talcite::View seen = stage.seen();
+
+    ought(anywhere(seen, "Tidy up: " + folder));
+    ought(anywhere(seen, "Alien.1979.mkv"));
+    ought(!anywhere(seen, alien));
+    ought(!anywhere(seen, "Heat.1995.mkv"));
+    ought(anywhere(seen, "This folder: Kolekcja"));
+    ought(anywhere(seen, "Whole library: " + name));
+    ought(anywhere(seen, "Carry out 0 · 2 waiting >"));
+
+    ought(source->released("Alien"));
+    ought(source->released("Ran"));
+    ought(awaited(loop, [&stage, &source] { return source->waiting().empty() && settled_in(stage.seen()); }));
+
+    // Ticked by a click, Alien goes out of the folder, and the pane says so.
+    seen = stage.seen();
+
+    const int row = line_of(seen, "Alien.1979.mkv");
+
+    ought(row > 0);
+
+    tapped(stage, column_of(read(seen, row), "[ ]") + 1, row);
+
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Carry out 1 · 1 waiting >") && !anywhere(stage.seen(), "computing"); }));
+    ought(anywhere(stage.seen(), "Goes to: Alien (1979)"));
+    ought(anywhere(stage.seen(), " — outside Kolekcja"));
+
+    // The whole library: Heat comes into view with paths from the root, and is asked about.
+    seen = stage.seen();
+
+    const int wide = line_of(seen, "Whole library: ");
+
+    ought(wide > 0);
+
+    tapped(stage, column_of(read(seen, wide), "Whole library: ") + 1, wide);
+
+    ought(awaited(loop, [&source] { return source->waiting() == std::vector<std::string>{"heat"}; }));
+
+    seen = stage.seen();
+
+    ought(anywhere(seen, "Tidy up: " + name));
+    ought(!anywhere(seen, folder));
+    ought(anywhere(seen, alien));
+    ought(anywhere(seen, "Heat.1995.mkv"));
+    ought(anywhere(seen, "Carry out 1 · 2 waiting >"));
+    ought(!anywhere(seen, " — outside"));
+
+    ought(source->released("Heat"));
+    ought(awaited(loop, [&stage, &source] { return source->waiting().empty() && settled_in(stage.seen()); }));
+
+    seen = stage.seen();
+
+    const int heat = line_of(seen, "Heat.1995.mkv");
+
+    ought(heat > 0);
+
+    tapped(stage, column_of(read(seen, heat), "[ ]") + 1, heat);
+
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Carry out 2 · 1 waiting >") && !anywhere(stage.seen(), "computing"); }));
+
+    // Narrowed back: Heat, ticked, is out of view, uncounted and not carried out.
+    seen = stage.seen();
+
+    const int narrow = line_of(seen, "This folder: ");
+
+    ought(narrow > 0);
+
+    tapped(stage, column_of(read(seen, narrow), "This folder: ") + 1, narrow);
+
+    seen = stage.seen();
+
+    ought(anywhere(seen, "Tidy up: " + folder));
+    ought(!anywhere(seen, "Heat.1995.mkv"));
+    ought(anywhere(seen, "Carry out 1 · 1 waiting >"));
+
+    clicked(*stage.window, "Carry out 1");
+
+    const std::optional<Plan> chosen = stage.window->chosen();
+
+    ought(chosen.has_value());
+
+    if (!chosen) return;
+
+    same(chosen->placements.size(), std::size_t{1});
+
+    if (!chosen->placements.empty()) same(chosen->placements.front().from, pathed("Kolekcja/Alien.1979.mkv"));
+}
+
+// In a list narrowed to a folder the rows go by their paths from it, a folder keeping its
+// separator, while the item that is the folder keeps its path from the library's root; its tidy
+// items are in view. The pane says when an item goes out of the folder, and only then.
+TRIAL("Plan window: in a folder, rows go by their paths from it and the pane says when an item leaves it") {
+    talcite::Loop loop;
+
+    Placement folded = item("Kolekcja/Heat.1995.1080p", "Heat", 1995, "", Standing::certain);
+
+    folded.to = pathed("Heat (1995)");
+    folded.steps = {Moved{folded.from, folded.to}};
+    folded.approval = approval_of(movie("Heat", 1995, "949"));
+
+    Placement staying = item("Kolekcja/alien.mkv", "Alien", 1979, "Kolekcja/Alien (1979)/Alien (1979).mkv", Standing::certain);
+
+    staying.approval = approval_of(movie("Alien", 1979, "348"));
+
+    Placement holder = item("Kolekcja", "Kolekcja", 2000, "", Standing::tidy);
+
+    holder.approval = approval_of(movie("Kolekcja", 2000, "1"));
+
+    Plan plan = by_hand({folded, staying, holder});
+
+    plan.scope = pathed("Kolekcja");
+
+    Stage stage{std::move(plan)};
+
+    const talcite::View seen = stage.seen();
+    const std::string separator(1, static_cast<char>(stdfs::path::preferred_separator));
+
+    ought(anywhere(seen, "Heat.1995.1080p" + separator));
+    ought(!anywhere(seen, "Kolekcja" + separator + "Heat"));
+    ought(anywhere(seen, "alien.mkv"));
+    ought(!anywhere(seen, "Kolekcja" + separator + "alien.mkv"));
+
+    const int held = line_of(seen, "Kolekcja (2000)");
+
+    ought(held > 0);
+
+    if (held > 0) ought(read(seen, held).find("Kolekcja") < read(seen, held).find("Kolekcja (2000)"));
+
+    // The cursor stands on the folder going to Heat (1995), out of the folder; Alien goes into a
+    // folder of its own inside it.
+    ought(anywhere(seen, " — outside Kolekcja"));
+    ought(pressed(stage, talcite::ui::Code::down));
+    ought(anywhere(stage.seen(), "Goes to: "));
+    ought(!anywhere(stage.seen(), " — outside"));
+}
+
+// Abort and Ask again keep to what the list shows: what the whole library left unasked counts
+// while it is in view, and asking again in the folder asks only about the folder.
+TRIAL("Plan window: in a folder, Abort and Ask again keep to what the list shows") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-okno-planu-przerwa");
+
+    put(root, "Heat.1995.mkv", "film");
+    put(root, "Kolekcja/Alien.1979.mkv", "obcy");
+    put(root, "Kolekcja/Ran.1985.mkv", "ran");
+
+    const auto source = std::make_shared<Parking>(std::map<std::string, std::vector<Candidate>>{});
+
+    Plan plan = drawn_from(root);
+
+    plan.scope = pathed("Kolekcja");
+
+    Stage stage{std::move(plan), searched(source)};
+
+    ought(awaited(loop, [&source] { return source->waiting().size() == 2; }));
+
+    talcite::View seen = stage.seen();
+
+    const int wide = line_of(seen, "Whole library: ");
+
+    ought(wide > 0);
+
+    tapped(stage, column_of(read(seen, wide), "Whole library: ") + 1, wide);
+
+    ought(awaited(loop, [&source] { return source->waiting().size() == 3; }));
+
+    clicked(*stage.window, "Abort");
+
+    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Ask again (3)"); }));
+
+    // What was parked meanwhile is answered into nothing: the window gave that turn up.
+    for (const char* title : {"Alien", "Ran", "Heat"}) (void)source->released(title);
+
+    seen = stage.seen();
+
+    const int narrow = line_of(seen, "This folder: ");
+
+    ought(narrow > 0);
+
+    tapped(stage, column_of(read(seen, narrow), "This folder: ") + 1, narrow);
+
+    ought(anywhere(stage.seen(), "Ask again (2)"));
+
+    clicked(*stage.window, "Ask again (2)");
+
+    ought(awaited(loop, [&source] {
+        std::vector<std::string> asked = source->waiting();
+
+        std::sort(asked.begin(), asked.end());
+
+        return asked == std::vector<std::string>{"alien", "ran"};
+    }));
+}
+
+// Widened at once, while the first preparation is still on its way, the list asks about the whole
+// library once that one is over; the second preparation takes the memory of the first, so every
+// answer of the window goes into the match memory.
+TRIAL("Plan window: widened while the first preparation runs, every item is asked about and remembered") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-okno-planu-od-razu");
+
+    put(root, "Heat.1995.mkv", "film");
+    put(root, "Kolekcja/Alien.1979.mkv", "obcy");
+    put(root, "Kolekcja/Ran.1985.mkv", "ran");
+
+    const auto source = std::make_shared<Parking>(std::map<std::string, std::vector<Candidate>>{{"alien", {movie("Alien", 1979, "348")}}});
+
+    Plan plan = drawn_from(root);
+
+    plan.scope = pathed("Kolekcja");
+
+    Stage stage{std::move(plan), searched(source)};
+
+    const talcite::View seen = stage.seen();
+    const int wide = line_of(seen, "Whole library: ");
+
+    ought(wide > 0);
+
+    tapped(stage, column_of(read(seen, wide), "Whole library: ") + 1, wide);
+
+    ought(awaited(loop, [&source] { return source->waiting().size() == 3; }));
+
+    for (const char* title : {"Alien", "Ran", "Heat"}) ought(source->released(title));
+
+    const stdfs::path memory = twa::shelf::den_of(root) / "matches.json";
+
+    ought(awaited(loop, [&memory] {
+        std::ifstream input{memory, std::ios::binary};
+        const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+
+        return text.find("Alien.1979.mkv") != std::string::npos && text.find("Ran.1985.mkv") != std::string::npos &&
+               text.find("Heat.1995.mkv") != std::string::npos;
+    }));
 }
 
 // An item in order that lacks something stands in its own section, ticked, and says what it gets;
@@ -1036,8 +1302,27 @@ TRIAL("Plan window: the headings, the key line and the buttons fit in 80 columns
               twa::filled(said.get("review", "hidden"), {"1"}), said.get("review", "column"),
               twa::filled(said.get("review", "pane", "asking"), {twa::filled(said.get("review", "quoted", "dated"), {"Heat", "1995"})}),
               said.get("review", "keys", "tidy"), carry, said.get("review", "halt", "text"),
-              said.get("dialog", "cancel", "text"), said.get("review", "shown", "text"), said.get("plan", "confidence", "title")})
+              said.get("dialog", "cancel", "text"), said.get("plan", "confidence", "title")})
             if (!anywhere(shown, each) && !anywhere(ended, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
+
+        // Tidying up a folder: its tidy item in view, the choice of the folder or the whole library
+        // under the pane.
+        {
+            const Placement inner = item("Ran (1985)/Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::doubtful);
+
+            Plan folder = by_hand({inner, alien, ran, gattaca});
+
+            folder.scope = pathed("Ran (1985)");
+
+            Stage narrowed{std::move(folder)};
+
+            const talcite::View one = narrowed.render({{0, 0}, {80, 24}});
+
+            for (const std::string& each : {twa::filled(said.get("review", "section", "tidy"), {"1", "1"}),
+                                            twa::filled(said.get("review", "scope", "folder"), {"Ran (1985)"}),
+                                            twa::filled(said.get("review", "scope", "library"), {"biblioteka"})})
+                if (!anywhere(one, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
+        }
 
         (void)source->released("Heat");
 

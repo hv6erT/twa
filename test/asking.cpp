@@ -531,7 +531,7 @@ TRIAL("Plan: source troubles stand above the list, each with its own sentence") 
 
     const talcite::View seen = stage.seen();
 
-    ought(anywhere(seen, "Without a TMDB key films are known only by their names on disk."));
+    ought(anywhere(seen, "TMDB was not asked: there is no key."));
     ought(anywhere(seen, "Atrapa refused the key."));
     ought(anywhere(seen, "Inna does not answer — the items stay as recognized from disk."));
     ought(anywhere(seen, "TVmaze answered with HTTP error 429 — the items stay as recognized from disk."));
@@ -541,7 +541,7 @@ TRIAL("Plan: source troubles stand above the list, each with its own sentence") 
     ought(anywhere(seen, "Carry out 0"));
 
     // The sentences stand above the list, in the order they came.
-    const std::string first = row(seen, "Without a TMDB key");
+    const std::string first = row(seen, "TMDB was not asked");
     const std::string header = row(seen, "zodiac.mkv");
 
     ought(!first.empty() && !header.empty());
@@ -550,7 +550,7 @@ TRIAL("Plan: source troubles stand above the list, each with its own sentence") 
     int view = -1;
 
     for (int y = 0; y < seen.size().high; ++y) {
-        if (above < 0 && read(seen, y).find("Without a TMDB key") != std::string::npos) above = y;
+        if (above < 0 && read(seen, y).find("TMDB was not asked") != std::string::npos) above = y;
         if (view < 0 && read(seen, y).find("zodiac.mkv") != std::string::npos) view = y;
     }
 
@@ -568,11 +568,11 @@ TRIAL("Plan: source troubles stand above the list, each with its own sentence") 
     for (int y = 0; y < narrow.size().high; ++y)
         if (read(narrow, y).find("disk.") != std::string::npos) ++ends;
 
-    // Four sentences end with "disk.": the missing key, the source that does not answer, the one
-    // that answered with an error, and the refused handshake.
-    same(ends, 4);
-    ought(anywhere(narrow, "║Without a TMDB key"));
-    ought(!anywhere(narrow, "Without a TMDB key films are known only by their names on disk."));
+    // Three sentences end with "disk.": the source that does not answer, the one that answered
+    // with an error, and the refused handshake.
+    same(ends, 3);
+    ought(anywhere(narrow, "║Inna does not answer"));
+    ought(!anywhere(narrow, "Inna does not answer — the items stay as recognized from disk."));
 
     Stage calm{drawn({doubtful("zodiac.mkv", "Zodiac", 2007)})};
 
@@ -909,7 +909,7 @@ TRIAL("Tidy up: a missing key is told with a sentence above the plan") {
     ought(turned(loop, *one.left(), where));
 
     ought(tidied(loop, one).planned);
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Without a TMDB key films are known only by their names on disk."));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "TMDB was not asked: there is no key."));
 
     // "Enter the key..." closes the plan and opens Options right on the Keys page.
     ought(anywhere(one.render({{0, 0}, {140, 30}}), "Enter the key..."));

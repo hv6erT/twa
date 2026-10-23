@@ -1353,7 +1353,7 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
     ought(!listed(plan, "[ ]", "Heat (1995).mkv").empty());
     ought(!anywhere(plan, "lands as it is"));
     ought(anywhere(plan, "stays outside the library"));
-    ought(anywhere(plan, "Space approves: Heat (1995)"));
+    ought(!anywhere(plan, "Space approves"));
     ought(button(*one.modals()->current(), "Plain copy") != nullptr);
 
     // Enter, then Keep the guess: the film goes to its place.
@@ -1983,10 +1983,11 @@ TRIAL("Drop in: the window ticks nothing, and Space approves a row, which then g
     ought(listed(seen, "[ ]", "Zajety").find("the name tells nothing") != std::string::npos);
     ought(anywhere(seen, "Drop in 0"));
 
-    // The pane of the first item: what it is, that it stays outside, and what Space approves.
+    // The pane of the first item: what it is and that it stays outside; what Space approves the
+    // first line says already, so the last one stays empty.
     ought(anywhere(seen, "Alien (1979) · recognized from the file name"));
     ought(anywhere(seen, "stays outside the library"));
-    ought(anywhere(seen, "Space approves: Alien (1979)"));
+    ought(!anywhere(seen, "Space approves"));
 
     ought(pressed(top, U' '));
     ought(awaited(loop, [&top] {

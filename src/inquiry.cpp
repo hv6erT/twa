@@ -758,30 +758,37 @@ std::vector<std::size_t> askable(const Plan& plan) {
     return made;
 }
 
-// Prepares the asking about the items of a plan (`askable`), on the pool: the memory, the file marks
-// and the running times of the films. An item the memory answers well enough, or one no source may
-// be asked about (without the network, or when no source knows its kind), gets its answer at once,
-// from what the memory holds; every other one becomes a question, carrying what the memory already
-// holds and which sources it already heard. A drop-in has no memory: its items lie outside the
-// library, while the memory knows items by their paths in the library. The running time of a film
-// comes from the memory while the file is the same, otherwise from its container; without the
-// network (the lens) the file is not read, since a lens runs at every visit of the library.
-talcite::Promise<Prepared> prepared(Plan plan, Search search, codecs::Json codec) {
-    return talcite::run(talcite::io(), [plan = std::move(plan), search = std::move(search), codec = std::move(codec)](talcite::Work& work) mutable {
-        auto memory = std::make_shared<Remembrance>();
+// Prepares the asking about some items of a plan (`these`, of the `askable` ones), on the pool: the
+// memory, the file marks and the running times of the films. An item the memory answers well
+// enough, or one no source may be asked about (without the network, or when no source knows its
+// kind), gets its answer at once, from what the memory holds; every other one becomes a question,
+// carrying what the memory already holds and which sources it already heard. A drop-in has no
+// memory: its items lie outside the library, while the memory knows items by their paths in the
+// library. The running time of a film comes from the memory while the file is the same, otherwise
+// from its container; without the network (the lens) the file is not read, since a lens runs at
+// every visit of the library. A preparation after another one in the same window (`known`) reads
+// no memory of its own: it takes that one's and adds the marks of its items, so one memory knows
+// every item the window asked about and writes all its answers.
+talcite::Promise<Prepared> prepared(Plan plan, std::vector<std::size_t> these, Search search, codecs::Json codec,
+                                    std::shared_ptr<const Remembrance> known) {
+    return talcite::run(talcite::io(), [plan = std::move(plan), these = std::move(these), search = std::move(search),
+                                        codec = std::move(codec), known = std::move(known)](talcite::Work& work) mutable {
+        auto memory = known ? std::make_shared<Remembrance>(*known) : std::make_shared<Remembrance>();
 
-        memory->root = plan.library.root;
-        memory->codec = codec;
-        memory->order = ordered(search);
-        memory->now = seconds(std::chrono::system_clock::now());
-        memory->remembering = plan.cause != Cause::drop;
-        memory->offline = search.offline;
+        if (!known) {
+            memory->root = plan.library.root;
+            memory->codec = codec;
+            memory->order = ordered(search);
+            memory->now = seconds(std::chrono::system_clock::now());
+            memory->remembering = plan.cause != Cause::drop;
+            memory->offline = search.offline;
 
-        if (memory->remembering) memory->memory = recalled(memory->root, codec);
+            if (memory->remembering) memory->memory = recalled(memory->root, codec);
+        }
 
         Prepared made;
 
-        for (const std::size_t at : askable(plan)) {
+        for (const std::size_t at : these) {
             // A cancelled preparation stops between items: on a network share this part alone can
             // take a while.
             if (work.stop().stopped()) break;
@@ -1109,7 +1116,7 @@ talcite::Promise<Plan> matched(Plan plan, Search search, codecs::Json codec, std
 
     const auto boxed = std::make_shared<std::optional<Prepared>>();
 
-    co_await tally->abortable(prepared(plan, search, codec).then([boxed](Prepared got) { *boxed = std::move(got); }));
+    co_await tally->abortable(prepared(plan, askable(plan), search, codec, nullptr).then([boxed](Prepared got) { *boxed = std::move(got); }));
 
     if (tally->halted.load()) co_return co_await aired(std::move(plan), std::move(search), std::move(codec), std::move(tally));
 

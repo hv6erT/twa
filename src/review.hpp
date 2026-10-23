@@ -48,6 +48,12 @@ public:
 
     [[nodiscard]] const std::vector<std::size_t>& items(Section one) const { return sections_[static_cast<std::size_t>(one)]; }
 
+    [[nodiscard]] bool narrowed() const;
+
+    void narrow(bool on);
+
+    [[nodiscard]] bool within(std::size_t item) const;
+
     [[nodiscard]] std::optional<std::size_t> item_of(const std::filesystem::path& from) const;
 
     [[nodiscard]] std::optional<std::size_t> leader(std::size_t item) const;
@@ -152,6 +158,8 @@ private:
 
     [[nodiscard]] shelf::Change change_of(std::size_t item) const;
 
+    [[nodiscard]] bool scoped(std::size_t item) const;
+
     [[nodiscard]] Decision proposed(std::size_t item) const;
 
     void touched(std::size_t item);
@@ -165,6 +173,8 @@ private:
     shelf::Plan plan_;
     std::vector<Item> items_;
     std::array<std::vector<std::size_t>, sections.size()> sections_;
+    std::array<std::vector<std::size_t>, sections.size()> all_;
+    bool narrowed_ = false;
     std::map<std::filesystem::path, std::size_t> places_;
     std::vector<std::vector<std::size_t>> followers_;
     std::vector<shelf::Hitch> hitches_;

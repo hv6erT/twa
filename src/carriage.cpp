@@ -287,6 +287,7 @@ std::string Panels::Carriage::reported(const std::optional<shelf::Entry>& entry)
 // what came.
 void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
     const std::filesystem::path root = plan_.library.root;
+    const std::filesystem::path scope = plan_.scope;
     const shelf::Cause cause = plan_.cause;
 
     const bool rest = (undecided_ > 0 || unfilled() > 0) && !tally_->halted.load();
@@ -295,7 +296,7 @@ void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
 
     Panels& panels = panels_;
 
-    const auto followed = [&panels, rest, undoable, root, number](auto& window) {
+    const auto followed = [&panels, rest, undoable, root, scope, number](auto& window) {
         const std::weak_ptr<talcite::ui::Node> held = window.shared_from_this();
 
         Hooks heard;
@@ -303,10 +304,10 @@ void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
         if (rest) {
             const auto more = buttoned_as(window, "rest", "show");
 
-            heard.push_back(more->template on<talcite::ui::PickEvent>([&panels, held, root](talcite::ui::PickEvent&) {
+            heard.push_back(more->template on<talcite::ui::PickEvent>([&panels, held, root, scope](talcite::ui::PickEvent&) {
                 if (const auto kept = std::dynamic_pointer_cast<talcite::ui::Modal>(held.lock())) kept->close();
 
-                panels.remainder(root);
+                panels.remainder(root, scope);
 
                 return true;
             }));

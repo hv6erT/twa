@@ -928,7 +928,7 @@ TRIAL("Candidates: a search with another title and year") {
 
     clicked(*refused, "Search");
 
-    ought(shows(loop, other, "Searching the web needs a key"));
+    ought(shows(loop, other, "This source needs a key"));
     ought(metered(other.seen(), "1972") == std::optional{std::pair{3, 5}});
 }
 

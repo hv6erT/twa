@@ -371,6 +371,54 @@ TRIAL("Tidy up: a panel inside the library stays where it stood, following a ren
     one.modals()->close();
 }
 
+// Tidy up in a folder of the library: the plan is of the whole library, but the window, titled with
+// the folder, lists only what lies in it, and carries out only that; the film beside the folder
+// stays as it lay.
+TRIAL("Tidy up: in a folder of the library the window lists that folder, and carries out only it") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path where = library_at("twa-porzadek-katalog");
+
+    stdfs::create_directories(where / "Heat.1995.1080p");
+    stdfs::create_directories(where / "Kolekcja");
+    std::ofstream{where / "Heat.1995.1080p" / "Heat.1995.1080p.mkv"} << "wideo";
+    std::ofstream{where / "Kolekcja" / "Alien.1979.1080p.mkv"} << "obcy";
+    std::ofstream{where / "Kolekcja" / "Ran.1985.1080p.mkv"} << "ran";
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+    one.visit(one.left(), where / "Kolekcja");
+    one.visit(one.right(), where);
+
+    ought(awaited(loop, [&one, &where] { return one.left()->where() == where / "Kolekcja" && !one.left()->entries().empty(); }));
+    ought(turned(loop, *one.right(), where));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(seen, "Tidy up: twa-porzadek-katalog" + std::string(1, static_cast<char>(stdfs::path::preferred_separator)) + "Kolekcja"));
+    ought(anywhere(seen, "Alien.1979.1080p.mkv"));
+    ought(anywhere(seen, "Ran.1985.1080p.mkv"));
+    ought(!anywhere(seen, "Heat.1995.1080p"));
+
+    ought(approved_by(loop, one, U' '));
+    ought(pressed(one, U'o'));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Tidied up 1 of 1 item."); }));
+    ought(stdfs::exists(where / "Alien (1979)" / "Alien (1979).mkv"));
+    ought(stdfs::exists(where / "Heat.1995.1080p" / "Heat.1995.1080p.mkv"));
+    ought(stdfs::exists(where / "Kolekcja" / "Ran.1985.1080p.mkv"));
+
+    one.modals()->close();
+}
+
 // A folder of books does not become a library: a message says that tidying up is for films and
 // music for now, and nothing changes on the disk.
 TRIAL("Tidy up: a folder of books gets a message, not a library") {

@@ -23,6 +23,7 @@ struct Resumed {
     std::vector<std::pair<std::filesystem::path, shelf::Change>> changes;
     std::map<std::filesystem::path, bool> ticks;
     std::set<std::filesystem::path> answered;
+    bool widened = false;
 };
 
 class ApartEvent : public talcite::ui::Event {

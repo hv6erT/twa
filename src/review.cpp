@@ -83,7 +83,7 @@ bool same_work(const shelf::Candidate& listed, const shelf::Candidate& wanted) {
 // what is to fill in;
 // what waits for approval is not, when tidying and when dropping alike (a drop ticks what the
 // sources recognize with high confidence later, `assured`, once nothing is asked about it); when
-// undoing, what is certain.
+// undoing, what is certain. A plan for a folder (`Plan::scope`) starts narrowed to it (`narrow`).
 Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placements.size()) {
     for (std::size_t at = 0; at < items_.size(); ++at) {
         const shelf::Placement& one = plan_.placements[at];
@@ -126,11 +126,12 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
             mine.ticked = true;
         }
 
-        sections_[static_cast<std::size_t>(mine.section)].push_back(at);
+        all_[static_cast<std::size_t>(mine.section)].push_back(at);
         places_.emplace(one.from, at);
     }
 
     rallied();
+    narrow(true);
 
     hitches_ = plan_.hitches;
 }
@@ -138,6 +139,42 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
 // Whether the window chooses at all: tidying and dropping recognize things, undo and redo only go
 // back.
 bool Review::choosing() const { return plan_.cause == shelf::Cause::tidy || plan_.cause == shelf::Cause::drop; }
+
+// Whether the list shows only the items of the folder tidying up was asked for (`Plan::scope`):
+// from the start, until the person widens it to the whole library. Without a folder there is
+// nothing to narrow.
+bool Review::narrowed() const { return narrowed_ && !plan_.scope.empty(); }
+
+// Narrows the list to the folder tidying up was asked for, or widens it to the whole library. The
+// sections keep their order and their items, as they were when the window opened; only which of
+// them are in view changes (`within`), and only here, so no row moves when the plan is computed
+// anew.
+void Review::narrow(bool on) {
+    narrowed_ = on;
+
+    for (std::size_t at = 0; at < sections.size(); ++at) {
+        sections_[at].clear();
+
+        for (const std::size_t item : all_[at])
+            if (within(item)) sections_[at].push_back(item);
+    }
+}
+
+// Whether an item is in view: every item when the list is not narrowed; otherwise one that meets
+// the folder (`scoped`), or comes to the same place with another version that does, as its leader
+// or beside it, since the two go only together. What is out of view is not carried out, nor
+// counted.
+bool Review::within(std::size_t item) const {
+    if (!narrowed() || scoped(item)) return true;
+
+    if (const std::optional<std::size_t> led = leader(item); led && scoped(*led)) return true;
+
+    return std::any_of(followers_[item].begin(), followers_[item].end(), [this](std::size_t at) { return scoped(at); });
+}
+
+// Whether an item meets the folder tidying up was asked for (`shelf::meets`): it lies in it, or
+// holds it, as a series holds its season's folder.
+bool Review::scoped(std::size_t item) const { return shelf::meets(plan_.placements[item].from, plan_.scope); }
 
 // The item at a path of the plan, if there is one.
 std::optional<std::size_t> Review::item_of(const std::filesystem::path& from) const {
@@ -180,24 +217,30 @@ void Review::rallied() {
 
 // How many things the carry-out button carries out: the ticked items, the tidy ones unticked, whose
 // approvals go, and the tidy ones decided anew; none whose plan could not be computed, nor one
-// another version takes the place of (`replaced_by`), since that version carries it out.
+// another version takes the place of (`replaced_by`), since that version carries it out, nor one
+// out of view (`within`).
 std::size_t Review::ticked_many() const {
     std::size_t made = 0;
 
     for (std::size_t at = 0; at < items_.size(); ++at) {
         const Item& one = items_[at];
 
-        if (!unplanned(at) && (one.section == Section::tidy ? !one.ticked || one.decision : one.ticked && !replaced_by(at))) ++made;
+        if (!within(at) || unplanned(at)) continue;
+
+        if (one.section == Section::tidy ? !one.ticked || one.decision : one.ticked && !replaced_by(at)) ++made;
     }
 
     return made;
 }
 
-// How many items still wait for approval: those of the approval section without a tick.
+// How many items in view still wait for approval: those of the approval section without a tick.
 std::size_t Review::waiting() const {
-    return static_cast<std::size_t>(std::count_if(items_.begin(), items_.end(), [](const Item& one) {
-        return one.section == Section::approve && !one.ticked;
-    }));
+    std::size_t made = 0;
+
+    for (std::size_t at = 0; at < items_.size(); ++at)
+        if (within(at) && items_[at].section == Section::approve && !items_[at].ticked) ++made;
+
+    return made;
 }
 
 // Why a tick cannot go on the item just now, or `Refusal::none`. An item whose row is being
@@ -730,7 +773,9 @@ bool Review::settled() const {
 // Another version that comes to the same place with a leader is carried out after it, since its
 // steps meet the leader's files there (`leaders_first`). A leader another version takes the place
 // of (`replaced_by`) is not carried out: that version sends it to the library's trash when tidying,
-// and on a drop it stays outside, as an old version would stay where it was.
+// and on a drop it stays outside, as an old version would stay where it was. What is out of view
+// (`within`) is not carried out at all: the list was narrowed to a folder, and the rest of the
+// library is not what the person chose about.
 shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& search) const {
     shelf::Plan made = plan_;
 
@@ -745,7 +790,7 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
         const Item& mine = items_[at];
         const shelf::Placement& one = plan_.placements[at];
 
-        if (unplanned(at)) continue;
+        if (!within(at) || unplanned(at)) continue;
 
         if (mine.section == Section::fill && !mine.decision) {
             if (!mine.ticked || !one.lacking) continue;
@@ -801,9 +846,12 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
 
 // What the window holds about its items, by their paths, for a window over the plan drawn anew (a
 // folder held apart, `ApartEvent`): what each item the person decided about or answered about, or
-// the sources answered about, follows (`change_of`), every tick, and the items whose answer came.
+// the sources answered about, follows (`change_of`), every tick, the items whose answer came, and
+// whether the person widened the list from the folder to the whole library.
 Resumed Review::resumed() const {
     Resumed made;
+
+    made.widened = !plan_.scope.empty() && !narrowed();
 
     for (std::size_t at = 0; at < items_.size(); ++at) {
         const Item& mine = items_[at];
@@ -823,8 +871,11 @@ Resumed Review::resumed() const {
 // already follows what was decided there (the changes went into it): an item answered there is not
 // asked again, the candidates the plan holds now being its answer, and each item takes the tick it
 // had, as far as a tick can go on it, leaders first (`leaders_first`). An item the window before
-// did not know (a film of a folder held apart) starts as any item does.
+// did not know (a film of a folder held apart) starts as any item does. A list the person widened
+// to the whole library stays wide.
 void Review::resume(const Resumed& had) {
+    if (had.widened) narrow(false);
+
     for (std::size_t at = 0; at < items_.size(); ++at) {
         Item& mine = items_[at];
         const std::filesystem::path& from = plan_.placements[at].from;

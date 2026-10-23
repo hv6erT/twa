@@ -3487,18 +3487,39 @@ void forget(Reckoning& kept, const stdfs::path& item) {
     kept.forgotten.push_back(item);
 }
 
-// Certain by themselves: how many items would be carried out without the plan window. Items in
-// order count nowhere: there is nothing to do with them.
-std::size_t certain(const Plan& plan) {
-    return static_cast<std::size_t>(std::count_if(plan.placements.begin(), plan.placements.end(),
-                                                  [](const Placement& one) { return one.standing == Standing::certain; }));
+// Whether two paths of a library meet: one is the other or lies under it. An item meets the folder
+// tidying up was asked for (`Plan::scope`) when it lies in it or holds it, a series whose season
+// folder it is; an empty path is the whole library, which every path meets.
+bool meets(const stdfs::path& one, const stdfs::path& other) { return tree::within(one, other) || tree::within(other, one); }
+
+// The plan of the folder tidying up was asked for (`Plan::scope`): only the items that meet it, and
+// the clashes at places in it. The plan was computed for the whole library, so what the items do
+// already counts with everything else in it; this is what goes when the certain items go by
+// themselves.
+Plan narrowed(Plan plan) {
+    const stdfs::path& scope = plan.scope;
+
+    std::erase_if(plan.placements, [&scope](const Placement& one) { return !meets(one.from, scope); });
+    std::erase_if(plan.clashes, [&scope](const Clash& one) { return !meets(one.at, scope); });
+
+    return plan;
 }
 
-// How many items wait for the user: to confirm, clashes and unknown, since all three then go to the
-// plan window. Items in order do not count.
+// Certain by themselves: how many items of the folder tidying up was asked for (`Plan::scope`)
+// would be carried out without the plan window. Items in order count nowhere: there is nothing to
+// do with them.
+std::size_t certain(const Plan& plan) {
+    return static_cast<std::size_t>(std::count_if(plan.placements.begin(), plan.placements.end(), [&plan](const Placement& one) {
+        return one.standing == Standing::certain && meets(one.from, plan.scope);
+    }));
+}
+
+// How many items of the folder tidying up was asked for (`Plan::scope`) wait for the user: to
+// confirm, clashes and unknown, since all three then go to the plan window. Items in order do not
+// count.
 std::size_t undecided(const Plan& plan) {
-    return static_cast<std::size_t>(std::count_if(plan.placements.begin(), plan.placements.end(), [](const Placement& one) {
-        return one.standing != Standing::certain && one.standing != Standing::tidy;
+    return static_cast<std::size_t>(std::count_if(plan.placements.begin(), plan.placements.end(), [&plan](const Placement& one) {
+        return one.standing != Standing::certain && one.standing != Standing::tidy && meets(one.from, plan.scope);
     }));
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -51,7 +52,8 @@ struct Prepared {
 
 [[nodiscard]] Question question_of(const Placement& one);
 
-[[nodiscard]] talcite::Promise<Prepared> prepared(Plan plan, Search search, codecs::Json codec);
+[[nodiscard]] talcite::Promise<Prepared> prepared(Plan plan, std::vector<std::size_t> these, Search search, codecs::Json codec,
+                                                 std::shared_ptr<const Remembrance> known);
 
 [[nodiscard]] talcite::Promise<Answer> inquired(Search search, Question question, std::vector<std::string> closed);
 
