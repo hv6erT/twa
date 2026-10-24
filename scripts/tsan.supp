@@ -1,0 +1,9 @@
+# ThreadSanitizer suppressions for scripts/verify.py (tsan), by function name.
+#
+# The one known false alarm (talcite/CLAUDE.md, the end of "Źródła seriali" in twa/CLAUDE.md): a
+# field of an exception handed over by `await` is read, then the last reference to it is released
+# on a pool thread, inside uninstrumented libstdc++ (frames <null>). A forty-line program without
+# talcite reproduces it. A real race next to it still shows, and a freed exception would be caught
+# by AddressSanitizer.
+race:std::__exception_ptr::exception_ptr::_M_release
+race:std::runtime_error::~runtime_error

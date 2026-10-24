@@ -129,6 +129,26 @@ licenses in `share/doc/twa/`. On Windows, `CMakePresets.json` has presets for Vi
 
 `twa-test` takes `--list`, `--file <file>` and `--only <name>`, and ends with `Passed N of M.`
 
+## Checking a change
+
+`scripts/verify.py` builds twa and talcite with their tests and runs both, plainly and under
+sanitizers, on Windows (MSVC, found by itself, no Developer Command Prompt needed), Linux and
+macOS. It needs Python 3.8+ (standard library only), CMake 3.21+ and a compiler; Ninja is used
+when it is there.
+
+```sh
+python scripts/verify.py
+python scripts/verify.py --configs=asan --tests=twa
+```
+
+The configurations are `release`, `asan` (AddressSanitizer, plus UndefinedBehaviorSanitizer on
+GCC and Clang) and `tsan` (ThreadSanitizer, not on Windows); by default every one the host can
+build. Options: `--configs=`, `--steps=configure,build,test`, `--tests=twa,talcite`, `--out=<dir>`
+(default `out/verify`), `--logs=<dir>`, `--jobs=<n>`, `--timeout=<minutes>`, `--fresh`. Each run
+writes `summary.txt` and the whole output of every step into a folder of its own, under `--logs`,
+the folder the `TWA_VERIFY_LOGS` environment variable names, or `out/verify/logs`; the exit code
+is 0 only when every test passed and no sanitizer reported anything.
+
 ## Release builds
 
 `scripts/build.cmake` builds release packages for every system from one host, without virtual
