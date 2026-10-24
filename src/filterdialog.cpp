@@ -11,6 +11,7 @@
 #include "talcite/column.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/field.hpp"
+#include "talcite/float.hpp"
 #include "talcite/line.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/row.hpp"
@@ -319,7 +320,8 @@ FilterDialog::FilterDialog(Sieving given)
     }
 
     // The last row: how many entries pass on the left, OK, Clear and Cancel on the right, in that
-    // order; Enter in a field is OK, Esc is Cancel.
+    // order (a right float takes the room the row does not need); Enter in a field is OK, Esc is
+    // Cancel.
     kept.count = std::make_shared<talcite::ui::Span>(" ");
     kept.counted(kept.sieving.tally);
 
@@ -327,12 +329,20 @@ FilterDialog::FilterDialog(Sieving given)
     const std::shared_ptr<talcite::ui::Button> clear = keyed(said, "filter", "clear");
     const std::shared_ptr<talcite::ui::Button> cancel = keyed(said, "dialog", "cancel");
 
-    const auto last = std::make_shared<talcite::ui::Row>(talcite::ui::RowShape{1, false, true});
+    const auto buttons = std::make_shared<talcite::ui::Row>(1);
+
+    buttons->children().add(ok);
+    buttons->children().add(clear);
+    buttons->children().add(cancel);
+
+    const auto right = std::make_shared<talcite::ui::Right>();
+
+    right->children().add(buttons);
+
+    const auto last = std::make_shared<talcite::ui::Row>(1);
 
     last->children().add(kept.count);
-    last->children().add(ok);
-    last->children().add(clear);
-    last->children().add(cancel);
+    last->children().add(right);
 
     body()->children().add(block({last}, 1));
 

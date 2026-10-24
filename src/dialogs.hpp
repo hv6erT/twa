@@ -95,11 +95,6 @@ struct Okayed {
 [[nodiscard]] std::shared_ptr<talcite::ui::Tick> ticked(const Lang& said, const char* section, const char* key,
                                                         bool on);
 
-class Centered : public talcite::ui::Node {
-protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
-};
-
 class Prompted : public talcite::ui::Node {
 public:
     Prompted(std::shared_ptr<talcite::ui::Field> field, std::string word);

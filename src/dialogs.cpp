@@ -485,27 +485,6 @@ void spare(talcite::ui::Modal& one) {
     one.children().add(box);
 }
 
-// Centers its child horizontally, for a row of buttons in a window that is not a talcite form,
-// just as a talcite form does: the child gets as much width as it wants and stands in the middle
-// of what is left.
-talcite::View Centered::paint(talcite::ui::Size given, talcite::ui::Area seen) {
-    talcite::View made{seen.size};
-
-    made.clear({{0, 0}, seen.size});
-
-    if (children().empty()) return made;
-
-    const talcite::ui::Size wants = children().front()->wants(given);
-    const int wide = std::clamp(wants.wide, 0, given.wide);
-
-    const talcite::ui::Area where{{std::max((given.wide - wide) / 2, 0), 0}, {wide, given.high}};
-    const talcite::ui::Area part = talcite::ui::Area::crossed(seen, where);
-
-    made.draw(children().front()->render(where, part - where.at), part.at - seen.at);
-
-    return made;
-}
-
 // A field with a word inside it while it is empty, such as "Find…": the word says what the field is
 // for, where a label beside it would take a column. It stays while the field has the focus, past
 // the cursor, which waits at the field's first cell, and goes with the first letter typed.

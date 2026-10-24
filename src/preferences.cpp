@@ -19,6 +19,7 @@
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
+#include "talcite/float.hpp"
 #include "talcite/frame.hpp"
 #include "talcite/line.hpp"
 #include "talcite/list.hpp"
@@ -699,7 +700,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     bottom->children().add(ok);
     bottom->children().add(cancel);
 
-    const auto centered = std::make_shared<Centered>();
+    const auto centered = std::make_shared<talcite::ui::Center>();
 
     centered->children().add(bottom);
 
