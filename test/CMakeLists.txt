@@ -27,6 +27,10 @@ target_link_libraries(twa-test PRIVATE twa-core twa-source-tmdb twa-source-tvmaz
 # talcite moves into a third_party directory, this one path changes and nothing else.
 target_compile_definitions(twa-test PRIVATE TWA_TALCITE_DIR="${TALCITE_DIR}")
 
+# The sketching trials compare the files in docs/ui with the interfaces the code builds; the files
+# stay in the sources and never go to the user's computer.
+target_compile_definitions(twa-test PRIVATE TWA_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+
 add_test(NAME twa COMMAND twa-test)
 
 # The daemon test starts the real program `twad` and has to know where it was built.

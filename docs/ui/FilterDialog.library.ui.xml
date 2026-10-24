@@ -1,0 +1,91 @@
+<!-- The Filter window in a library root: the name part, the card part and the last row. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<FilterDialog title="Filter">
+  <Frame title="Filter">
+    <Titled>
+      <Footed>
+        <Column>
+          <Inset>
+            <Column>
+              <Row>
+                <Span>Pattern:       </Span>
+                <Field>*.mkv</Field>
+              </Row>
+              <Row>
+                <Span>               </Span>
+                <Span>; separates patterns, ! in front leaves out</Span>
+              </Row>
+              <Row>
+                <Span>               </Span>
+                <Tick>Files only</Tick>
+                <Span>   </Span>
+                <Tick>Case sensitive</Tick>
+              </Row>
+            </Column>
+          </Inset>
+          <Inset>
+            <Line>From the card</Line>
+          </Inset>
+          <Inset>
+            <Column>
+              <Row>
+                <Span>State:         </Span>
+                <Column>
+                  <Tick>= in order</Tick>
+                  <Tick>+ to its place</Tick>
+                  <Tick>* proposed</Tick>
+                </Column>
+                <Span>   </Span>
+                <Column>
+                  <Tick>? waits for a decision</Tick>
+                  <Tick>! target taken</Tick>
+                  <Tick>. unknown</Tick>
+                </Column>
+              </Row>
+              <Row>
+                <Span>Genres:        </Span>
+                <Span>any               </Span>
+                <Span>   </Span>
+                <Button>Choose…</Button>
+              </Row>
+              <Row>
+                <Span>Years:         </Span>
+                <Span>from </Span>
+                <Field/>
+                <Span>  to </Span>
+                <Field/>
+              </Row>
+              <Row>
+                <Span>Running time:  </Span>
+                <Span>from </Span>
+                <Field/>
+                <Span>  to </Span>
+                <Field/>
+                <Span> min</Span>
+              </Row>
+              <Row>
+                <Span>Age rating:    </Span>
+                <Select/>
+              </Row>
+            </Column>
+          </Inset>
+          <Inset>
+            <Column>
+              <Row>
+                <Span>Matches 2 of 4</Span>
+                <Button>OK</Button>
+                <Button>Clear</Button>
+                <Button>Cancel</Button>
+              </Row>
+            </Column>
+          </Inset>
+        </Column>
+        <Gap/>
+        <Amid>
+          <Row/>
+        </Amid>
+      </Footed>
+    </Titled>
+  </Frame>
+</FilterDialog>

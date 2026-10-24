@@ -1,0 +1,45 @@
+<!-- The Filter window in an ordinary folder: the name part and the last row. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<FilterDialog title="Filter">
+  <Frame title="Filter">
+    <Titled>
+      <Footed>
+        <Column>
+          <Inset>
+            <Column>
+              <Row>
+                <Span>Pattern:  </Span>
+                <Field>*.mkv</Field>
+              </Row>
+              <Row>
+                <Span>          </Span>
+                <Span>; separates patterns, ! in front leaves out</Span>
+              </Row>
+              <Row>
+                <Span>          </Span>
+                <Tick>Files only</Tick>
+                <Span>   </Span>
+                <Tick>Case sensitive</Tick>
+              </Row>
+            </Column>
+          </Inset>
+          <Inset>
+            <Column>
+              <Row>
+                <Span>Matches 2 of 4</Span>
+                <Button>OK</Button>
+                <Button>Clear</Button>
+                <Button>Cancel</Button>
+              </Row>
+            </Column>
+          </Inset>
+        </Column>
+        <Gap/>
+        <Amid>
+          <Row/>
+        </Amid>
+      </Footed>
+    </Titled>
+  </Frame>
+</FilterDialog>

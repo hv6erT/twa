@@ -1,0 +1,157 @@
+#include "sketch.hpp"
+
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <system_error>
+
+#include "talcite/button.hpp"
+#include "talcite/column.hpp"
+#include "talcite/field.hpp"
+#include "talcite/frame.hpp"
+#include "talcite/fs.hpp"
+#include "talcite/row.hpp"
+#include "talcite/span.hpp"
+#include "filterdialog.hpp"
+
+#include "proving.hpp"
+
+// The sketches in docs/ui (`*.ui.xml`) against the interfaces the code builds: every file has an
+// interface that builds it here, every interface here has its file, and the two say the same. A
+// change in an interface without a change in its file stops the trials, and the other way round.
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+// The whole content of a file, or empty when it cannot be read.
+std::string inside(const stdfs::path& where) {
+    std::ifstream input{where, std::ios::binary};
+
+    return {std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+}
+
+// The filter window as the screen opens it: in a library root with the card part, the genres and
+// age ratings of the cards, the glyphs of the marks and a tally; or in an ordinary folder.
+std::shared_ptr<talcite::ui::Node> filter_window(bool shelved) {
+    twa::ui::Sieving given;
+
+    given.shelved = shelved;
+    given.given.pattern = "*.mkv";
+    given.given.only = true;
+    given.genres = {"Crime", "Drama"};
+    given.ratings = {"PG", "R"};
+    given.signs = {"=", "+", "*", "?", "!", "."};
+    given.tally = twa::ui::Tally{2, 4};
+
+    return std::make_shared<twa::ui::FilterDialog>(std::move(given));
+}
+
+// The filter window in a library root.
+std::shared_ptr<talcite::ui::Node> filter_window_library() { return filter_window(true); }
+
+// The filter window in an ordinary folder.
+std::shared_ptr<talcite::ui::Node> filter_window_folder() { return filter_window(false); }
+
+// Every interface that has a sketch, by the name of its file.
+const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
+    static const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()> made{
+        {"FilterDialog.library.ui.xml", filter_window_library},
+        {"FilterDialog.folder.ui.xml", filter_window_folder},
+    };
+
+    return made;
+}
+
+}
+
+// The notation: an element per node named after its class, two spaces deeper per level, the text
+// a node shows as its content, a frame's title as an attribute, the signs of markup as entities,
+// and a node without children and text closed at once.
+TRIAL("Sketch: a tree is written as elements named after its classes") {
+    talcite::ui::Frame framed{"Okno <1>"};
+
+    const auto column = std::make_shared<talcite::ui::Column>();
+    const auto row = std::make_shared<talcite::ui::Row>();
+
+    row->children().add(std::make_shared<talcite::ui::Span>("Matches 4 of 4"));
+    row->children().add(std::make_shared<talcite::ui::Button>("OK & Go"));
+
+    column->children().add(row);
+    column->children().add(std::make_shared<talcite::ui::Field>(10, ""));
+
+    framed.children().add(column);
+
+    same(sketched(framed), std::string{"<Frame title=\"Okno &lt;1&gt;\">\n"
+                                       "  <Column>\n"
+                                       "    <Row>\n"
+                                       "      <Span>Matches 4 of 4</Span>\n"
+                                       "      <Button>OK &amp; Go</Button>\n"
+                                       "    </Row>\n"
+                                       "    <Field/>\n"
+                                       "  </Column>\n"
+                                       "</Frame>\n"});
+}
+
+// A file is compared without its comments, the blanks at the ends of lines and empty lines; the
+// first line that differs is named with both versions.
+TRIAL("Sketch: comments and blank lines do not count, a difference names its line") {
+    const std::string file = "<!-- The window of the filter. -->\n"
+                             "<Row>   \n"
+                             "\n"
+                             "  <Span>a</Span> <!-- the count -->\n"
+                             "</Row>\n";
+
+    ought(!unlike(file, "<Row>\n  <Span>a</Span>\n</Row>\n").has_value());
+
+    const std::optional<std::string> told = unlike(file, "<Row>\n  <Span>b</Span>\n</Row>\n");
+
+    ought(told.has_value());
+
+    if (told) ought(told->find("line 2") != std::string::npos && told->find("<Span>b</Span>") != std::string::npos);
+
+    ought(unlike(file, "<Row>\n  <Span>a</Span>\n</Row>\n<Span/>\n").has_value());
+}
+
+// Every sketch in docs/ui has its interface here and says what the code builds; every interface
+// here has its sketch. When they differ, or the file is missing, what the code builds now goes to a
+// file in the temporary folder, to compare and to take over once the change is meant.
+TRIAL("Sketch: the files in docs/ui say what the interfaces build") {
+    std::set<std::string> files;
+    std::error_code why;
+
+    for (const stdfs::directory_entry& one : stdfs::directory_iterator{sketches(), why}) {
+        const std::string name = talcite::fs::to_string(one.path().filename());
+
+        if (name.ends_with(".ui.xml")) files.insert(name);
+    }
+
+    // Every difference is told and written aside before the trial fails, so one run shows them all.
+    std::size_t differing = 0;
+
+    for (const auto& [name, made] : drawn()) {
+        const std::string actual = sketched(*made());
+        const std::optional<std::string> told =
+            files.contains(name) ? unlike(inside(sketches() / name), actual) : std::optional<std::string>{"there is no such file"};
+
+        if (!told) continue;
+
+        const stdfs::path aside = stdfs::temp_directory_path() / "twa-sketches" / name;
+
+        stdfs::create_directories(aside.parent_path(), why);
+        std::ofstream{aside, std::ios::binary} << actual;
+
+        std::printf("        %s: %s\n        the code builds: %s\n", name.c_str(), told->c_str(), talcite::fs::to_string(aside).c_str());
+
+        ++differing;
+    }
+
+    same(differing, std::size_t{0});
+
+    for (const std::string& name : files) ought(drawn().contains(name));
+}
