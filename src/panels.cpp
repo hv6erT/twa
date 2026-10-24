@@ -48,6 +48,7 @@
 #include "twa/history.hpp"
 #include "twa/librarydialog.hpp"
 #include "twa/places.hpp"
+#include "twa/sharelogin.hpp"
 #include "twa/roster.hpp"
 #include "twa/skins.hpp"
 #include "twa/preferences.hpp"

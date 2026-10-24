@@ -1,0 +1,24 @@
+<!-- The login to a network share that refused a password before: the refusal over the user and
+     the masked password. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<ShareLogin>
+  <Frame title="Network share">
+    <Footed>
+      <Column>
+        <Span>//nas/filmy asks for a login.</Span>
+        <Span>Access denied.</Span>
+        <Span>User:</Span>
+        <Field>guest</Field>
+        <Span>Password:</Span>
+        <Field/>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>OK</Button>
+          <Button>Cancel</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</ShareLogin>

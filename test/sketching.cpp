@@ -39,8 +39,10 @@
 #include "twa/offerdialog.hpp"
 #include "twa/receiveddialog.hpp"
 #include "twa/removaldialog.hpp"
+#include "twa/roster.hpp"
 #include "twa/searchdialog.hpp"
 #include "twa/settings.hpp"
+#include "twa/sharelogin.hpp"
 #include "twa/syncdialog.hpp"
 #include "filterdialog.hpp"
 #include "xml.hpp"
@@ -210,6 +212,16 @@ std::shared_ptr<talcite::ui::Node> card_window() {
                                                  twa::codecs::Xml{talcite::adapters::pugixml::codec()});
 }
 
+// The list of the open screens, two of them, the second one shown.
+std::shared_ptr<talcite::ui::Node> roster_window() {
+    return std::make_shared<twa::ui::Roster>(std::vector<std::string>{"Panels", "Editor: notes.txt"}, 1);
+}
+
+// The login to a network share that refused a password before, on a system that cannot keep it.
+std::shared_ptr<talcite::ui::Node> login_window() {
+    return std::make_shared<twa::ui::ShareLogin>("//nas/filmy", "guest", false, "Access denied.");
+}
+
 // Every interface that has a sketch, by the name of its file.
 const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
     static const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()> made{
@@ -231,8 +243,10 @@ const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
         {"OfferDialog.ui.xml", offer_window},
         {"ReceivedDialog.ui.xml", received_window},
         {"RemovalDialog.ui.xml", removal_window},
+        {"Roster.ui.xml", roster_window},
         {"SearchDialog.find.ui.xml", find_window},
         {"SearchDialog.replace.ui.xml", replace_window},
+        {"ShareLogin.ui.xml", login_window},
         {"SyncDialog.ui.xml", sync_window},
     };
 

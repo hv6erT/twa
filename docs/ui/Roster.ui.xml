@@ -1,0 +1,18 @@
+<!-- The list of the open screens, two of them, the second one shown. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<Roster>
+  <Frame title="Screens">
+    <Footed>
+      <Column>
+        <List>
+          <ListItem>Panels</ListItem>
+          <ListItem>Editor: notes.txt</ListItem>
+        </List>
+      </Column>
+      <Column>
+        <Flow/>
+      </Column>
+    </Footed>
+  </Frame>
+</Roster>

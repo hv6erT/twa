@@ -49,8 +49,9 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   położy na edytorze własnych znaczników.
 - [ ] **Pusty `Span` nie zajmuje wiersza** — wiersze stanu rezerwują go spacją (`<Hint> </Hint>`
   w szkicach).
-- [ ] **`Roster<T>`** — pięć list rekordów demona ma ten sam kształt (`Box{Table}`, dwa `Hint`,
-  przyciski według wiersza).
+- [ ] **Lista rekordów** — pięć list rekordów demona ma ten sam kształt (`Box{Table}`, dwa `Hint`,
+  przyciski według wiersza); jeden klocek. Nazwa `Roster` z przeglądu jest zajęta (okno listy
+  ekranów i udziałów) — np. `Records`.
 - [ ] **`Window::paint`** (talcite) prawdopodobnie powtarza `Node::paint`.
 - [ ] **Próba F5 z oknem sporu** raz nie doczekała okna przy obciążonej maszynie (c323, równolegle
   kompilacja MinGW); sama przechodzi 4/4 — czas oczekiwania `awaited`.
