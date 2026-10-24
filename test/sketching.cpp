@@ -24,9 +24,12 @@
 #include "twa/befrienddialog.hpp"
 #include "twa/boxesdialog.hpp"
 #include "twa/card.hpp"
+#include "twa/carddialog.hpp"
+#include "twa/codecs.hpp"
 #include "twa/foundingdialog.hpp"
 #include "twa/friendsdialog.hpp"
 #include "twa/history.hpp"
+#include "twa/historydialog.hpp"
 #include "twa/identitydialog.hpp"
 #include "twa/invitationsdialog.hpp"
 #include "twa/invitedialog.hpp"
@@ -37,7 +40,10 @@
 #include "twa/receiveddialog.hpp"
 #include "twa/removaldialog.hpp"
 #include "twa/searchdialog.hpp"
+#include "twa/settings.hpp"
+#include "twa/syncdialog.hpp"
 #include "filterdialog.hpp"
+#include "xml.hpp"
 
 #include "proving.hpp"
 
@@ -174,6 +180,36 @@ std::shared_ptr<talcite::ui::Node> mailboxes_window() {
 // The list of shares taken, empty.
 std::shared_ptr<talcite::ui::Node> received_window() { return std::make_shared<twa::ui::ReceivedDialog>(std::vector<twa::ui::Received>{}); }
 
+// The history of a library without entries.
+std::shared_ptr<talcite::ui::Node> history_window() {
+    return std::make_shared<twa::ui::HistoryDialog>(std::vector<twa::shelf::Entry>{}, stdfs::path{"/filmy"});
+}
+
+// The synchronization window of a mailbox with nothing to do.
+std::shared_ptr<talcite::ui::Node> sync_window() {
+    twa::mail::Survey survey;
+
+    survey.box.here = "/filmy";
+    survey.box.there = "/srv/filmy";
+
+    return std::make_shared<twa::ui::SyncDialog>(std::move(survey));
+}
+
+// The card of a film with a title and a year, in a library of films.
+std::shared_ptr<talcite::ui::Node> card_window() {
+    twa::shelf::Item item;
+
+    item.card.identity.title = "Heat";
+    item.card.identity.years = {1995, std::nullopt};
+    item.path = stdfs::path{"/filmy"} / "Heat (1995)";
+    item.content = item.path / "Heat (1995).mkv";
+    item.nfo = item.path / "movie.nfo";
+
+    return std::make_shared<twa::ui::CardDialog>(twa::Settings{}, item,
+                                                 twa::shelf::Library{"/filmy", twa::shelf::Layout::jellyfin, twa::shelf::Realm::film},
+                                                 twa::codecs::Xml{talcite::adapters::pugixml::codec()});
+}
+
 // Every interface that has a sketch, by the name of its file.
 const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
     static const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()> made{
@@ -181,9 +217,11 @@ const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
         {"AcceptDialog.ui.xml", accept_window},
         {"BefriendDialog.ui.xml", befriend_window},
         {"BoxesDialog.ui.xml", boxes_window},
+        {"CardDialog.ui.xml", card_window},
         {"FilterDialog.folder.ui.xml", filter_window_folder},
         {"FoundingDialog.ui.xml", founding_window},
         {"FriendsDialog.ui.xml", friends_window},
+        {"HistoryDialog.ui.xml", history_window},
         {"IdentityDialog.ui.xml", identity_window},
         {"InvitationsDialog.ui.xml", invitations_window},
         {"InviteDialog.ui.xml", invite_window},
@@ -195,6 +233,7 @@ const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
         {"RemovalDialog.ui.xml", removal_window},
         {"SearchDialog.find.ui.xml", find_window},
         {"SearchDialog.replace.ui.xml", replace_window},
+        {"SyncDialog.ui.xml", sync_window},
     };
 
     return made;

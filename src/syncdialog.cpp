@@ -22,6 +22,7 @@
 #include "talcite/span.hpp"
 #include "talcite/time.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
 
@@ -281,8 +282,7 @@ SyncDialog::SyncDialog(mail::Survey survey)
 
     box->children().add(kept.viewer);
 
-    kept.status = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.status->role("twa.hint");
+    kept.status = std::make_shared<Hint>(std::string{" "});
 
     body()->children().add(box);
     body()->children().add(kept.status);

@@ -1,0 +1,145 @@
+<!-- The card of a film with a title and a year: the kind and the name, the page of traits in a
+     grid of labels and values under the separators of its sections, scrolled, and the status
+     line. The trial "Sketch: the files in docs/ui say what the interfaces build"
+     (test/sketching.cpp) checks that the code builds this tree; the texts are the English ones of
+     the trials. -->
+<CardDialog>
+  <Box>
+    <Frame title="Card">
+      <Footed>
+        <Column>
+          <Hint>Movie · Heat (1995)</Hint>
+          <Blank/>
+          <Box>
+            <Scroll>
+              <Grid>
+                <Line>Identity</Line>
+                <GridRow>
+                  <Span>Title</Span>
+                  <Field>Heat</Field>
+                </GridRow>
+                <GridRow>
+                  <Span>Year</Span>
+                  <Field>1995</Field>
+                </GridRow>
+                <GridRow>
+                  <Span>Original title</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <Line>Description</Line>
+                <GridRow>
+                  <Span>Tagline</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <GridRow>
+                  <Span>Outline</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <Span>Plot</Span>
+                <Slot>
+                  <Box>
+                    <Editor/>
+                  </Box>
+                </Slot>
+                <GridRow>
+                  <Span>Rating</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <GridRow>
+                  <Span>Set</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <GridRow>
+                  <Span>Language</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <GridRow>
+                  <Span>Runtime (min)</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <GridRow>
+                  <Span>Premiered</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <GridRow>
+                  <Span>Genres</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <GridRow>
+                  <Span>Tags</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <GridRow>
+                  <Span>Countries</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <GridRow>
+                  <Span>Studios</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <Line>People</Line>
+                <GridRow>
+                  <Span>Directors</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <GridRow>
+                  <Span>Writers</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+                <Span>Cast (Name as Role)</Span>
+                <Slot>
+                  <Box>
+                    <Editor/>
+                  </Box>
+                </Slot>
+                <Line>Identifiers</Line>
+                <GridRow>
+                  <Span>IDs (type=value)</Span>
+                  <Slot>
+                    <Field/>
+                  </Slot>
+                </GridRow>
+              </Grid>
+            </Scroll>
+          </Box>
+          <Blank/>
+          <Hint> </Hint>
+        </Column>
+        <Column>
+          <Flow>
+            <Button>Write</Button>
+            <Button>Cancel</Button>
+          </Flow>
+        </Column>
+      </Footed>
+    </Frame>
+  </Box>
+</CardDialog>

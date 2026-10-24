@@ -1,0 +1,24 @@
+<!-- The synchronization of a mailbox with nothing to do: the differences between the two ends and
+     the status line. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<SyncDialog>
+  <Box>
+    <Frame title="Mailbox: filmy → filmy">
+      <Footed>
+        <Column>
+          <Box>
+            <DiffViewer/>
+          </Box>
+          <Hint> </Hint>
+        </Column>
+        <Column>
+          <Flow>
+            <Button>Sync 0</Button>
+            <Button>Not now</Button>
+          </Flow>
+        </Column>
+      </Footed>
+    </Frame>
+  </Box>
+</SyncDialog>

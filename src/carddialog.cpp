@@ -25,6 +25,7 @@
 #include "talcite/field.hpp"
 #include "talcite/following.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/line.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/promise.hpp"
@@ -38,6 +39,7 @@
 #include "twa/codecs.hpp"
 #include "twa/episodesdialog.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "twa/rewrite.hpp"
 #include "twa/nfo.hpp"
 #include "sheets.hpp"
@@ -439,12 +441,11 @@ Part part_of(Trait trait) {
 
 using Lines = std::vector<std::pair<std::string, std::shared_ptr<talcite::ui::Node>>>;
 
-// The page, built once: the sections in order, each with its rows; the labels are padded with
-// spaces to the widest on the whole page, because a label is part of its row, not a separate
-// column, as in the options. An editor stands below its label, because it wants the full width. A
-// section without any trait gets no separator.
-std::shared_ptr<talcite::ui::Column> paged(const Lines& lines, const std::vector<std::shared_ptr<Slot>>& slots,
-                                           const Lang& said) {
+// The page, built once: the sections in order, each with its rows, in a grid whose first column
+// holds the labels, as wide as the widest on the whole page, so every value starts in one column.
+// An editor stands below its label, over the whole width, because it wants all of it; so does a
+// section's separator. A section without any trait gets no separator.
+std::shared_ptr<talcite::ui::Grid> paged(const Lines& lines, const std::vector<std::shared_ptr<Slot>>& slots, const Lang& said) {
     std::vector<std::pair<std::string, Lines>> sections;
 
     for (const auto& [part, key] : parts) {
@@ -466,13 +467,7 @@ std::shared_ptr<talcite::ui::Column> paged(const Lines& lines, const std::vector
         if (!all.empty()) sections.emplace_back(said.get("card", "section", key), std::move(all));
     }
 
-    int widest = 0;
-
-    for (const auto& [title, all] : sections)
-        for (const auto& [label, node] : all)
-            if (node && !label.empty()) widest = std::max(widest, talcite::measured(label).wide);
-
-    const auto page = std::make_shared<talcite::ui::Column>();
+    const auto page = std::make_shared<talcite::ui::Grid>(1);
 
     for (const auto& [title, all] : sections) {
         page->children().add(std::make_shared<talcite::ui::Line>(title));
@@ -490,16 +485,7 @@ std::shared_ptr<talcite::ui::Column> paged(const Lines& lines, const std::vector
                 continue;
             }
 
-            const auto row = std::make_shared<talcite::ui::Row>(1);
-
-            std::string padded = label;
-
-            padded.append(static_cast<std::size_t>(std::max(0, widest - talcite::measured(label).wide)), ' ');
-
-            row->children().add(std::make_shared<talcite::ui::Span>(padded));
-            row->children().add(node);
-
-            page->children().add(row);
+            page->children().add(ranked({std::make_shared<talcite::ui::Span>(label), node}));
         }
     }
 
@@ -559,10 +545,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
     // past the frame; hence a box that wants "as much as the page wants, but leave two rows": the
     // gap and the status. The form sets the buttons aside itself before it asks the body (talcite's
     // `Form` counts the room from the bottom).
-    const auto heading = std::make_shared<talcite::ui::Span>(
-        said.get("kind", nature.name) + " · " + talcite::fs::to_string(kept_->item.path.filename()));
-
-    heading->role("twa.hint");
+    const auto heading = std::make_shared<Hint>(said.get("kind", nature.name) + " · " + talcite::fs::to_string(kept_->item.path.filename()));
 
     const auto scrolled =
         std::make_shared<talcite::ui::Scroll>(talcite::ui::Axis::vertical, talcite::ui::ScrollShape{true, true});
@@ -591,25 +574,19 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     bounded->children().add(scrolled);
 
-    kept_->status = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept_->status->role("twa.hint");
-
-    kept_->whence = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept_->whence->role("twa.hint");
+    kept_->status = std::make_shared<Hint>(std::string{" "});
+    kept_->whence = std::make_shared<Hint>(std::string{" "});
     kept_->whence->wrapped(true);
 
     body()->children().add(heading);
 
     if (!made_of.empty()) {
-        const auto composed = std::make_shared<talcite::ui::Span>(made_of);
-
-        composed->role("twa.hint");
-        body()->children().add(composed);
+        body()->children().add(std::make_shared<Hint>(made_of));
     }
 
-    body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     body()->children().add(bounded);
-    body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     body()->children().add(kept_->status);
 
     if (kept_->search) body()->children().add(kept_->whence);

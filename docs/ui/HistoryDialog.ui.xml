@@ -1,0 +1,31 @@
+<!-- The history of a library without entries: the list of entries over the list of what an entry
+     changed, in a box as large as the screen allows. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<HistoryDialog>
+  <Box>
+    <Frame title="History: filmy">
+      <Footed>
+        <Column>
+          <Box>
+            <Column>
+              <Box>
+                <Table/>
+              </Box>
+              <Box>
+                <Table/>
+              </Box>
+            </Column>
+          </Box>
+        </Column>
+        <Column>
+          <Flow>
+            <Button>Undo entry</Button>
+            <Button>Return to this state</Button>
+            <Button>Close</Button>
+          </Flow>
+        </Column>
+      </Footed>
+    </Frame>
+  </Box>
+</HistoryDialog>
