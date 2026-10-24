@@ -8,11 +8,13 @@
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/row.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "dialogs.hpp"
 
 // The "Mailbox with a friend" window: our end is the folder in the active panel; the user picks a
@@ -96,23 +98,17 @@ OfferDialog::OfferDialog(std::filesystem::path here, std::vector<std::pair<std::
     kept.name = std::make_shared<talcite::ui::Field>(40, talcite::fs::to_string(here.filename()));
     kept.kin = std::make_shared<talcite::ui::Select>(std::move(names), 0);
     kept.way = std::make_shared<talcite::ui::Select>(std::move(spelled), 0);
-    kept.status = std::make_shared<talcite::ui::Span>(kept.friends.empty() ? said.get("boxes", "no_friend") : std::string{" "});
-    kept.status->role("twa.hint");
+    kept.status = std::make_shared<Hint>(kept.friends.empty() ? said.get("boxes", "no_friend") : std::string{" "});
 
     body()->children().add(std::make_shared<talcite::ui::Span>(filled(said.get("boxes", "here"), {talcite::fs::to_string(here)})));
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("boxes", "name_label")));
     body()->children().add(kept.name);
 
-    const auto rows = std::make_shared<talcite::ui::Row>(2);
-    const auto labels = std::make_shared<talcite::ui::Column>();
-    const auto picks = std::make_shared<talcite::ui::Column>();
+    // The friend and the direction in a grid: labels in one column, the lists in the next.
+    const auto rows = std::make_shared<talcite::ui::Grid>(2);
 
-    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("boxes", "friend_label")));
-    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("boxes", "way_label")));
-    picks->children().add(kept.kin);
-    picks->children().add(kept.way);
-    rows->children().add(labels);
-    rows->children().add(picks);
+    rows->children().add(ranked({std::make_shared<talcite::ui::Span>(said.get("boxes", "friend_label")), kept.kin}));
+    rows->children().add(ranked({std::make_shared<talcite::ui::Span>(said.get("boxes", "way_label")), kept.way}));
 
     body()->children().add(rows);
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("invite", "kinds")));

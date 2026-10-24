@@ -65,7 +65,7 @@
             </Row>
             <Row>
               <Span>Age rating:    </Span>
-              <Select/>
+              <Select>any</Select>
             </Row>
           </Column>
         </Inset>

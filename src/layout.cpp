@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "talcite/skin.hpp"
@@ -11,6 +12,29 @@ namespace twa::ui {
 
 using talcite::ui::Area;
 using talcite::ui::Size;
+
+// A sentence in the hint color: what a window says about its fields, and the status line where it
+// says what is missing. Its own class rather than a span with a role set after it, so a window's
+// sketch (`docs/ui`) says what the line is: `<Hint>`.
+Hint::Hint(std::string text) : talcite::ui::Span(std::move(text)) { role("twa.hint"); }
+
+// A row of a grid with the given cells, in the order of the columns.
+std::shared_ptr<talcite::ui::GridRow> ranked(std::vector<std::shared_ptr<talcite::ui::Node>> cells) {
+    auto made = std::make_shared<talcite::ui::GridRow>();
+
+    for (std::shared_ptr<talcite::ui::Node>& one : cells) made->children().add(std::move(one));
+
+    return made;
+}
+
+// A cell of a grid over the rest of its row, holding `inside`.
+std::shared_ptr<talcite::ui::Across> spanning(std::shared_ptr<talcite::ui::Node> inside) {
+    auto made = std::make_shared<talcite::ui::Across>();
+
+    made->children().add(std::move(inside));
+
+    return made;
+}
 
 // The sentence on the left and, optionally, something at the right end: the hint line keeps the
 // progress of file operations there (`Underway`).

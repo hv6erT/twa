@@ -1,0 +1,39 @@
+<!-- A new mailbox from a folder of films: the two ends, then the kind, the mode and the files in a
+     grid of labels and lists. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<MailboxDialog>
+  <Frame title="New mailbox">
+    <Footed>
+      <Column>
+        <Span>This end (the active panel's folder):</Span>
+        <Span>/filmy</Span>
+        <Span>Other end:</Span>
+        <Field>/srv/filmy</Field>
+        <Blank/>
+        <Grid>
+          <GridRow>
+            <Span>Kind</Span>
+            <Select>outgoing</Select>
+          </GridRow>
+          <GridRow>
+            <Span>Mode</Span>
+            <Select>ask</Select>
+          </GridRow>
+          <GridRow>
+            <Span>Files</Span>
+            <Select>all</Select>
+          </GridRow>
+        </Grid>
+        <Tick>Move instead of copying (one-way only)</Tick>
+        <Hint> </Hint>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>OK</Button>
+          <Button>Cancel</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</MailboxDialog>

@@ -1,5 +1,6 @@
 #include "sketch.hpp"
 
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -9,6 +10,8 @@
 #include <set>
 #include <string>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 #include "talcite/button.hpp"
 #include "talcite/column.hpp"
@@ -17,6 +20,12 @@
 #include "talcite/fs.hpp"
 #include "talcite/row.hpp"
 #include "talcite/span.hpp"
+#include "twa/foundingdialog.hpp"
+#include "twa/history.hpp"
+#include "twa/invitedialog.hpp"
+#include "twa/librarydialog.hpp"
+#include "twa/mailboxdialog.hpp"
+#include "twa/offerdialog.hpp"
 #include "filterdialog.hpp"
 
 #include "proving.hpp"
@@ -58,11 +67,54 @@ std::shared_ptr<talcite::ui::Node> filter_window_library() { return filter_windo
 // The filter window in an ordinary folder.
 std::shared_ptr<talcite::ui::Node> filter_window_folder() { return filter_window(false); }
 
+// The "Mailbox with a friend" window for a folder of films, with one friend.
+std::shared_ptr<talcite::ui::Node> offer_window() {
+    return std::make_shared<twa::ui::OfferDialog>(stdfs::path{"/filmy"}, std::vector<std::pair<std::string, std::string>>{{"nas", "NAS"}});
+}
+
+// The invitation window for one film, at noon of a fixed day.
+std::shared_ptr<talcite::ui::Node> invite_window() {
+    const std::chrono::sys_seconds noon{std::chrono::sys_days{std::chrono::year{2026} / 10 / 7} + std::chrono::hours{12}};
+
+    return std::make_shared<twa::ui::InviteDialog>(std::vector<stdfs::path>{"/filmy/Heat (1995)"}, noon);
+}
+
+// A new mailbox from a folder of films to a folder on the server.
+std::shared_ptr<talcite::ui::Node> mailbox_window() {
+    twa::mail::Mailbox box;
+
+    box.here = "/filmy";
+    box.there = "/srv/filmy";
+
+    return std::make_shared<twa::ui::MailboxDialog>(std::move(box), false);
+}
+
+// The settings of a known library of films, without a history of its own.
+std::shared_ptr<talcite::ui::Node> library_window() {
+    twa::shelf::Library defaults{"/filmy"};
+
+    defaults.tidy = twa::shelf::Tidy::plan;
+    defaults.trash_days = 30;
+
+    return std::make_shared<twa::ui::LibraryDialog>(twa::shelf::Library{"/filmy"}, twa::shelf::Den{}, twa::shelf::Hoard{}, defaults);
+}
+
+// A new library in a folder nothing is known about.
+std::shared_ptr<talcite::ui::Node> founding_window() {
+    return std::make_shared<twa::ui::FoundingDialog>(twa::shelf::Inspection{}, twa::shelf::Den{}, twa::shelf::Hoard{},
+                                                     twa::shelf::Library{"/filmy"});
+}
+
 // Every interface that has a sketch, by the name of its file.
 const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
     static const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()> made{
         {"FilterDialog.library.ui.xml", filter_window_library},
         {"FilterDialog.folder.ui.xml", filter_window_folder},
+        {"FoundingDialog.ui.xml", founding_window},
+        {"InviteDialog.ui.xml", invite_window},
+        {"LibraryDialog.ui.xml", library_window},
+        {"MailboxDialog.ui.xml", mailbox_window},
+        {"OfferDialog.ui.xml", offer_window},
     };
 
     return made;

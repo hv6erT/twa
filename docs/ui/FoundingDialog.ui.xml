@@ -1,0 +1,50 @@
+<!-- The New library window for a folder nothing is known about: the realm and the layout in a
+     grid with where each guess comes from, what the choice means, and the names it would give. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<FoundingDialog>
+  <Frame title="New library">
+    <Footed>
+      <Column>
+        <Box>
+          <Column>
+            <Span>/filmy</Span>
+            <Blank/>
+            <Grid>
+              <GridRow>
+                <Span>What is here</Span>
+                <Select>Films</Select>
+                <Span> </Span>
+              </GridRow>
+              <GridRow>
+                <Span>Played by</Span>
+                <Select>No server</Select>
+                <Span>no NFO files found</Span>
+              </GridRow>
+            </Grid>
+            <Blank/>
+            <Span>Films and series: tidying up names them and looks up their descriptions in the sources. Names without the habits of any server, for a library no media server reads.</Span>
+            <Blank/>
+            <Span>After tidying up the names will look like this:</Span>
+            <Column>
+              <Span>  Heat (1995)/Heat (1995).mkv</Span>
+              <Span>  Breaking Bad (2008)/Season 01/</Span>
+              <Span>    Breaking Bad S01E01 - Pilot.mkv</Span>
+            </Column>
+            <Blank/>
+            <Tick>Write NFO from source descriptions</Tick>
+            <Blank/>
+            <Span>It starts with “Always with the plan” and the trash never emptied; Library settings change both.</Span>
+            <Span>twa keeps a hidden .twa folder here: the description, the history of changes, the trash and the match memory. Your files stay as they are until you tidy up.</Span>
+          </Column>
+        </Box>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>Create</Button>
+          <Button>Cancel</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</FoundingDialog>

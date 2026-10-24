@@ -14,11 +14,13 @@
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/row.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "twa/sizes.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
@@ -111,70 +113,40 @@ LibraryDialog::LibraryDialog(shelf::Library library, shelf::Den den, shelf::Hoar
     const std::string realm = said.get("realm", std::string{shelf::name_of(kept.start.realm)});
     const std::string entries = entries_phrase(said, hoard.entries);
 
-    const auto head = std::make_shared<talcite::ui::Span>(
-        den.created ? filled(said.get("library", "head"), {realm, cells::dated(*den.created), entries})
-                    : filled(said.get("library", "headless"), {realm, entries}));
-
-    head->role("twa.hint");
+    const auto head = std::make_shared<Hint>(den.created ? filled(said.get("library", "head"), {realm, cells::dated(*den.created), entries})
+                                                         : filled(said.get("library", "headless"), {realm, entries}));
 
     body()->children().add(std::make_shared<talcite::ui::Span>(talcite::fs::to_string(kept.start.root)));
     body()->children().add(head);
-    body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
-    const auto rows = std::make_shared<talcite::ui::Row>(2);
-    const auto labels = std::make_shared<talcite::ui::Column>();
-    const auto picks = std::make_shared<talcite::ui::Column>();
-    const auto notes = std::make_shared<talcite::ui::Column>();
-
-    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "layout")));
-    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "tidy")));
-    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "trash")));
-    labels->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
-    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "recheck")));
-
-    picks->children().add(kept.layout);
-    picks->children().add(kept.tidy);
+    // The options in a grid: labels in the first column, the values in the second, what the values
+    // mean in the third, on the rows of the values they speak of. The trash takes two rows, its
+    // period and what lies in it now.
+    const auto rows = std::make_shared<talcite::ui::Grid>(2);
+    const auto label = [&said](const char* key) { return std::make_shared<talcite::ui::Span>(said.get("library", key)); };
+    const auto blank = []() { return std::make_shared<talcite::ui::Blank>(); };
 
     const auto period = std::make_shared<talcite::ui::Row>(1);
 
     period->children().add(kept.trash);
-    period->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "unit")));
-
-    picks->children().add(period);
-
-    const auto trashed = std::make_shared<talcite::ui::Span>(
-        filled(said.get("library", "trashed"), {files_phrase(said, hoard.trashed), sized(hoard.trash_bytes)}));
-
-    trashed->role("twa.hint");
-    picks->children().add(trashed);
+    period->children().add(label("unit"));
 
     const auto again = std::make_shared<talcite::ui::Row>(1);
 
     again->children().add(kept.recheck);
-    again->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "unit")));
+    again->children().add(label("unit"));
 
-    picks->children().add(again);
-
-    const auto hint = std::make_shared<talcite::ui::Span>(said.get("library", "trash_hint"));
-
-    hint->role("twa.hint");
-
-    for (int empty = 0; empty < 2; ++empty) notes->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
-
-    notes->children().add(hint);
-    notes->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
-
-    const auto asking = std::make_shared<talcite::ui::Span>(said.get("library", "recheck_hint"));
-
-    asking->role("twa.hint");
-    notes->children().add(asking);
-
-    rows->children().add(labels);
-    rows->children().add(picks);
-    rows->children().add(notes);
+    rows->children().add(ranked({label("layout"), kept.layout, blank()}));
+    rows->children().add(ranked({label("tidy"), kept.tidy, blank()}));
+    rows->children().add(ranked({label("trash"), period, std::make_shared<Hint>(said.get("library", "trash_hint"))}));
+    rows->children().add(ranked({blank(), std::make_shared<Hint>(filled(said.get("library", "trashed"),
+                                                                        {files_phrase(said, hoard.trashed), sized(hoard.trash_bytes)})),
+                                 blank()}));
+    rows->children().add(ranked({label("recheck"), again, std::make_shared<Hint>(said.get("library", "recheck_hint"))}));
 
     body()->children().add(rows);
-    body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     body()->children().add(kept.described);
     body()->children().add(kept.ask);
 

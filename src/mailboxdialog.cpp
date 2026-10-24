@@ -14,11 +14,13 @@
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/row.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "dialogs.hpp"
 
 // The mailbox window: one end where the user stands, shown and not editable, the other in a field,
@@ -162,28 +164,20 @@ MailboxDialog::MailboxDialog(mail::Mailbox box, bool known)
     kept.there = std::make_shared<talcite::ui::Field>(50, talcite::fs::to_string(kept.box.there));
     kept.moving = ticked(said, "mailbox", "moving", kept.box.moving);
 
-    kept.status = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.status->role("twa.hint");
+    kept.status = std::make_shared<Hint>(std::string{" "});
 
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("mail", "here")));
     body()->children().add(std::make_shared<talcite::ui::Span>(talcite::fs::to_string(kept.box.here)));
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("mail", "there")));
     body()->children().add(kept.there);
-    body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
-    const auto rows = std::make_shared<talcite::ui::Row>(2);
-    const auto labels = std::make_shared<talcite::ui::Column>();
-    const auto picks = std::make_shared<talcite::ui::Column>();
+    // The kind, the mode and the files in a grid: labels in one column, the lists in the next.
+    const auto rows = std::make_shared<talcite::ui::Grid>(2);
 
-    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("mail", "kind")));
-    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("mail", "mode")));
-    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("mail", "files")));
-    picks->children().add(kept.kind);
-    picks->children().add(kept.mode);
-    picks->children().add(kept.media);
-
-    rows->children().add(labels);
-    rows->children().add(picks);
+    rows->children().add(ranked({std::make_shared<talcite::ui::Span>(said.get("mail", "kind")), kept.kind}));
+    rows->children().add(ranked({std::make_shared<talcite::ui::Span>(said.get("mail", "mode")), kept.mode}));
+    rows->children().add(ranked({std::make_shared<talcite::ui::Span>(said.get("mail", "files")), kept.media}));
 
     body()->children().add(rows);
     body()->children().add(kept.moving);

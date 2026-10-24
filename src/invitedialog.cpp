@@ -1,6 +1,7 @@
 #include "twa/invitedialog.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -10,11 +11,13 @@
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/row.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "dialogs.hpp"
 
 // The "Share" window: what is selected in the panel and the limits of the invitation: a name for
@@ -169,8 +172,7 @@ InviteDialog::InviteDialog(std::vector<std::filesystem::path> scope, std::chrono
     kept.persons = std::make_shared<talcite::ui::Field>(12, "1");
     kept.speed = std::make_shared<talcite::ui::Field>(12);
 
-    kept.status = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.status->role("twa.hint");
+    kept.status = std::make_shared<Hint>(std::string{" "});
 
     const std::string what = kept.scope.size() == 1 ? talcite::fs::to_string(kept.scope.front())
                                                     : filled(said.counted(kept.scope.size(), "invite", "items"), {std::to_string(kept.scope.size())});
@@ -189,22 +191,13 @@ InviteDialog::InviteDialog(std::vector<std::filesystem::path> scope, std::chrono
 
     body()->children().add(kinded);
 
-    const auto rows = std::make_shared<talcite::ui::Row>(2);
-    const auto labels = std::make_shared<talcite::ui::Column>();
-    const auto picks = std::make_shared<talcite::ui::Column>();
+    // The limits in a grid: labels in one column, the lists and fields in the next.
+    const auto rows = std::make_shared<talcite::ui::Grid>(2);
+    const std::shared_ptr<talcite::ui::Node> values[] = {kept.valid, kept.files, kept.data, kept.persons, kept.speed, kept.alphabet};
+    const char* const labels[] = {"valid_label", "files", "data", "persons", "speed", "alphabet_label"};
 
-    for (const char* one : {"valid_label", "files", "data", "persons", "speed", "alphabet_label"})
-        labels->children().add(std::make_shared<talcite::ui::Span>(said.get("invite", one)));
-
-    picks->children().add(kept.valid);
-    picks->children().add(kept.files);
-    picks->children().add(kept.data);
-    picks->children().add(kept.persons);
-    picks->children().add(kept.speed);
-    picks->children().add(kept.alphabet);
-
-    rows->children().add(labels);
-    rows->children().add(picks);
+    for (std::size_t at = 0; at < std::size(values); ++at)
+        rows->children().add(ranked({std::make_shared<talcite::ui::Span>(said.get("invite", labels[at])), values[at]}));
 
     body()->children().add(rows);
 

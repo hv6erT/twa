@@ -13,11 +13,13 @@
 #include "talcite/column.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/row.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "twa/sizes.hpp"
 #include "dialogs.hpp"
 #include "shelfwords.hpp"
@@ -229,7 +231,7 @@ FoundingDialog::FoundingDialog(shelf::Inspection guess, shelf::Den den, shelf::H
     const auto whole = std::make_shared<talcite::ui::Column>();
 
     whole->children().add(std::make_shared<talcite::ui::Span>(talcite::fs::to_string(kept.start.root)));
-    whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
     if (kept.restoring)
         whole->children().add(hinted(filled(said.get("library", "forgotten"),
@@ -239,31 +241,21 @@ FoundingDialog::FoundingDialog(shelf::Inspection guess, shelf::Den den, shelf::H
 
     if (guess.below) whole->children().add(hinted(filled(said.get("library", "below"), {talcite::fs::to_string(guess.below->filename())})));
 
-    if (whole->children().many() > 2) whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    if (whole->children().many() > 2) whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
-    const auto rows = std::make_shared<talcite::ui::Row>(2);
-    const auto labels = std::make_shared<talcite::ui::Column>();
-    const auto picks = std::make_shared<talcite::ui::Column>();
-    const auto sources = std::make_shared<talcite::ui::Column>();
+    // The realm and the layout in a grid: labels, the lists, and where each guess comes from.
+    const auto rows = std::make_shared<talcite::ui::Grid>(2);
 
-    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "realm")));
-    labels->children().add(std::make_shared<talcite::ui::Span>(said.get("library", "layout")));
-    picks->children().add(kept.realm);
-    picks->children().add(kept.layout);
-    sources->children().add(kept.realm_source);
-    sources->children().add(kept.layout_source);
-
-    rows->children().add(labels);
-    rows->children().add(picks);
-    rows->children().add(sources);
+    rows->children().add(ranked({std::make_shared<talcite::ui::Span>(said.get("library", "realm")), kept.realm, kept.realm_source}));
+    rows->children().add(ranked({std::make_shared<talcite::ui::Span>(said.get("library", "layout")), kept.layout, kept.layout_source}));
 
     whole->children().add(rows);
-    whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
     kept.about = std::make_shared<talcite::ui::Span>(std::string{" "});
     kept.about->wrapped(true);
     whole->children().add(kept.about);
-    whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
     const auto named = std::make_shared<talcite::ui::Span>(said.get("library", "names"));
 
@@ -272,9 +264,9 @@ FoundingDialog::FoundingDialog(shelf::Inspection guess, shelf::Den den, shelf::H
 
     kept.names = std::make_shared<talcite::ui::Column>();
     whole->children().add(kept.names);
-    whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     whole->children().add(kept.described);
-    whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
     whole->children().add(hinted(filled(said.get("library", kept.restoring ? "returns" : "starts"),
                                         {tidy_name(said, kept.start.tidy.value_or(shelf::Tidy::plan)),

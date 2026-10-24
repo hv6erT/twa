@@ -1,0 +1,40 @@
+<!-- The Mailbox with a friend window for a folder, with one friend: the name, the friend and the
+     direction in a grid, the kinds of files. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<OfferDialog>
+  <Frame title="Mailbox with a friend">
+    <Footed>
+      <Column>
+        <Span>Here: /filmy</Span>
+        <Span>Name:</Span>
+        <Field>filmy</Field>
+        <Grid>
+          <GridRow>
+            <Span>Friend:</Span>
+            <Select>NAS</Select>
+          </GridRow>
+          <GridRow>
+            <Span>Direction:</Span>
+            <Select>to friend</Select>
+          </GridRow>
+        </Grid>
+        <Span>Kinds of files:</Span>
+        <Row>
+          <Tick>Video</Tick>
+          <Tick>Subtitles</Tick>
+          <Tick>Images</Tick>
+          <Tick>Card (NFO)</Tick>
+          <Tick>Other</Tick>
+        </Row>
+        <Hint> </Hint>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>OK</Button>
+          <Button>Cancel</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</OfferDialog>

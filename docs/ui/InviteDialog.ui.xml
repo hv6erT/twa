@@ -1,0 +1,58 @@
+<!-- The Share window for one film: what is shared, a name, the kinds of files, and the limits in a
+     grid of labels and values. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<InviteDialog>
+  <Frame title="Share">
+    <Footed>
+      <Column>
+        <Span>What: /filmy/Heat (1995)</Span>
+        <Span>Name (for you):</Span>
+        <Field>Heat (1995)</Field>
+        <Span>Kinds of files:</Span>
+        <Row>
+          <Tick>Video</Tick>
+          <Tick>Subtitles</Tick>
+          <Tick>Images</Tick>
+          <Tick>Card (NFO)</Tick>
+          <Tick>Other</Tick>
+        </Row>
+        <Grid>
+          <GridRow>
+            <Span>Valid for:</Span>
+            <Select>a week</Select>
+          </GridRow>
+          <GridRow>
+            <Span>Files at most:</Span>
+            <Field/>
+          </GridRow>
+          <GridRow>
+            <Span>Data at most (GB):</Span>
+            <Field/>
+          </GridRow>
+          <GridRow>
+            <Span>Computers at most:</Span>
+            <Field>1</Field>
+          </GridRow>
+          <GridRow>
+            <Span>Speed at most (KB/s):</Span>
+            <Field/>
+          </GridRow>
+          <GridRow>
+            <Span>Code:</Span>
+            <Select>letters and digits</Select>
+          </GridRow>
+        </Grid>
+        <Tick>Lets the taker become a friend</Tick>
+        <Span>An empty field means no limit.</Span>
+        <Hint> </Hint>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>OK</Button>
+          <Button>Cancel</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</InviteDialog>

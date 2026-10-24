@@ -15,11 +15,13 @@
 #endif
 
 #include "talcite/button.hpp"
+#include "talcite/choice.hpp"
 #include "talcite/field.hpp"
 #include "talcite/frame.hpp"
 #include "talcite/line.hpp"
 #include "talcite/listitem.hpp"
 #include "talcite/menuitem.hpp"
+#include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
 
@@ -79,7 +81,8 @@ std::string escaped(std::string_view text) {
     return made;
 }
 
-// What a node shows as its text, for the nodes that show one; nothing for the others.
+// What a node shows as its text, for the nodes that show one; nothing for the others. A list of
+// options (a select, a choice) shows the option chosen.
 std::optional<std::string> texted(const talcite::ui::Node& one) {
     if (const auto* span = dynamic_cast<const talcite::ui::Span*>(&one)) return span->text();
     if (const auto* button = dynamic_cast<const talcite::ui::Button*>(&one)) return button->text();
@@ -88,6 +91,8 @@ std::optional<std::string> texted(const talcite::ui::Node& one) {
     if (const auto* line = dynamic_cast<const talcite::ui::Line*>(&one)) return line->text();
     if (const auto* item = dynamic_cast<const talcite::ui::MenuItem*>(&one)) return item->text();
     if (const auto* listed = dynamic_cast<const talcite::ui::ListItem*>(&one)) return listed->text();
+    if (const auto* select = dynamic_cast<const talcite::ui::Select*>(&one)) return select->value();
+    if (const auto* choice = dynamic_cast<const talcite::ui::Choice*>(&one)) return choice->value();
 
     return std::nullopt;
 }

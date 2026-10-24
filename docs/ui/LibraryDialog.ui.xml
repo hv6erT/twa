@@ -1,0 +1,58 @@
+<!-- The Library settings window of a library without a history: the options in a grid of labels,
+     values and what the values mean, the trash over two rows. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<LibraryDialog>
+  <Frame title="Library settings">
+    <Footed>
+      <Column>
+        <Span>/filmy</Span>
+        <Hint>Films · 0 history entries</Hint>
+        <Blank/>
+        <Grid>
+          <GridRow>
+            <Span>Played by</Span>
+            <Select>Jellyfin</Select>
+            <Blank/>
+          </GridRow>
+          <GridRow>
+            <Span>Tidying up</Span>
+            <Select>Always with the plan</Select>
+            <Blank/>
+          </GridRow>
+          <GridRow>
+            <Span>Keep in trash</Span>
+            <Row>
+              <Field>30</Field>
+              <Span>days</Span>
+            </Row>
+            <Hint>0: never emptied</Hint>
+          </GridRow>
+          <GridRow>
+            <Blank/>
+            <Hint>in the trash now: 0 files (0)</Hint>
+            <Blank/>
+          </GridRow>
+          <GridRow>
+            <Span>Check sources every</Span>
+            <Row>
+              <Field>0</Field>
+              <Span>days</Span>
+            </Row>
+            <Hint>0: only on request</Hint>
+          </GridRow>
+        </Grid>
+        <Blank/>
+        <Tick>Write NFO from source descriptions</Tick>
+        <Tick>Ask before tidying up without the plan</Tick>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>OK</Button>
+          <Button>Remove...</Button>
+          <Button>Cancel</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</LibraryDialog>
