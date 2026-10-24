@@ -10,41 +10,16 @@
 
 #include "talcite/fs.hpp"
 #include "twa/lang.hpp"
+#include "mediawords.hpp"
 #include "tagged.hpp"
 
 namespace twa::ui {
-
-// A running time as the players show it: m:ss, or h:mm:ss from an hour.
-std::string clocked(std::chrono::milliseconds much) {
-    const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(much).count();
-    const long long hours = seconds / 3600;
-    const long long minutes = seconds / 60 % 60;
-    const long long rest = seconds % 60;
-
-    char made[32];
-
-    if (hours > 0) std::snprintf(made, sizeof made, "%lld:%02lld:%02lld", hours, minutes, rest);
-    else std::snprintf(made, sizeof made, "%lld:%02lld", minutes, rest);
-
-    return made;
-}
 
 // A number with its total, as a track or a disc is numbered: 3/12, or 3 alone.
 std::string numbered(const std::optional<int>& one, const std::optional<int>& of) {
     if (!one) return {};
 
     return of ? std::to_string(*one) + "/" + std::to_string(*of) : std::to_string(*one);
-}
-
-// A sampling rate in kilohertz with the language's decimal separator, without a zero after it:
-// 44,1 kHz in Polish, 48 kHz rather than 48.0 kHz.
-std::string rated(std::uint32_t hertz) {
-    std::string made = std::to_string(hertz / 1000);
-
-    if (const std::uint32_t tenth = hertz % 1000 / 100; tenth != 0)
-        made += Lang::instance().get("meta", "decimal") + std::to_string(tenth);
-
-    return made + " kHz";
 }
 
 // What a film is made of, in one read-only line: the cuts by label (the main one in a word from the

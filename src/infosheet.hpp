@@ -76,15 +76,7 @@ void beside(Facts& into, const std::vector<Inked>& left, std::size_t left_wide, 
 
 [[nodiscard]] std::string lasted(std::chrono::milliseconds much);
 
-[[nodiscard]] std::string paced(std::uint64_t bits);
-
-[[nodiscard]] std::string pointed(std::string_view with_point);
-
 [[nodiscard]] std::string ratio_of(std::uint32_t wide, std::uint32_t high);
-
-[[nodiscard]] std::string codec_name(std::string_view codec);
-
-[[nodiscard]] std::string channels_of(std::uint16_t many);
 
 [[nodiscard]] std::string pdf_date(std::string_view said);
 

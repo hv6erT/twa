@@ -11,11 +11,7 @@
 
 namespace twa::ui {
 
-[[nodiscard]] std::string clocked(std::chrono::milliseconds much);
-
 [[nodiscard]] std::string numbered(const std::optional<int>& one, const std::optional<int>& of);
-
-[[nodiscard]] std::string rated(std::uint32_t hertz);
 
 [[nodiscard]] std::string composition(const shelf::Item& item);
 

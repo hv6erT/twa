@@ -30,6 +30,7 @@
 #include "twa/sizes.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
+#include "mediawords.hpp"
 #include "text.hpp"
 #include "unicode.hpp"
 
@@ -230,72 +231,11 @@ private:
     Said said_;
 };
 
-// A codec as people write it: H.264, HEVC, AC-3, TrueHD; one not known in capitals.
-std::string codec_shown(const std::string& codec) {
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 26> known{{
-        {"h264", "H.264"},  {"hevc", "HEVC"},     {"av1", "AV1"},      {"vp9", "VP9"},     {"vp8", "VP8"},   {"mpeg4", "MPEG-4"},
-        {"mpeg2", "MPEG-2"}, {"mpeg1", "MPEG-1"}, {"msmpeg4", "MS MPEG-4"}, {"prores", "ProRes"}, {"mjpeg", "MJPEG"},
-        {"aac", "AAC"},     {"ac3", "AC-3"},      {"eac3", "E-AC-3"},  {"dts", "DTS"},     {"truehd", "TrueHD"}, {"flac", "FLAC"},
-        {"alac", "ALAC"},   {"mp3", "MP3"},       {"mp2", "MP2"},      {"opus", "Opus"},   {"vorbis", "Vorbis"}, {"pcm", "PCM"},
-        {"wavpack", "WavPack"}, {"ape", "APE"},   {"musepack", "Musepack"}}};
-
-    for (const auto& [given, made] : known)
-        if (codec == given) return std::string{made};
-
-    std::string made = codec;
-
-    for (char& one : made)
-        if (one >= 'a' && one <= 'z') one = static_cast<char>(one - 'a' + 'A');
-
-    return made;
-}
-
-// Channels as people name them: mono, stereo, and 5.1, 6.1 and 7.1 for the counts that mean them;
-// any other count only as a count, since the count alone does not tell 3.1 from 4.0.
-std::string channels_shown(std::uint16_t many) {
-    const Lang& said = Lang::instance();
-
-    switch (many) {
-        case 0: return said.get("clash", "none");
-        case 1: return said.get("clash", "mono");
-        case 2: return said.get("clash", "stereo");
-        case 6: return "5.1";
-        case 7: return "6.1";
-        case 8: return "7.1";
-        default: return filled(said.get("clash", "channels"), {std::to_string(many)});
-    }
-}
-
-// A running time: h:mm:ss, or m:ss under an hour.
-std::string length_shown(std::chrono::milliseconds time) {
-    const long long all = time.count() / 1000;
-    char made[32];
-
-    if (all >= 3600) std::snprintf(made, sizeof made, "%lld:%02lld:%02lld", all / 3600, all / 60 % 60, all % 60);
-    else std::snprintf(made, sizeof made, "%lld:%02lld", all / 60, all % 60);
-
-    return made;
-}
-
 // A difference of running times: minutes, or seconds under a minute.
 std::string gap_shown(std::chrono::seconds gap) {
     if (gap.count() >= 60) return std::to_string(gap.count() / 60) + " min";
 
     return std::to_string(gap.count()) + " s";
-}
-
-// Bits a second: Mb/s with one decimal from 10 Mb/s down to 1, kb/s below; the decimal sign from
-// the language.
-std::string pace_shown(std::uint64_t bits) {
-    const std::string point = Lang::instance().get("meta", "decimal");
-
-    if (bits >= 1'000'000) {
-        const std::uint64_t tenths = (bits + 50'000) / 100'000;
-
-        return std::to_string(tenths / 10) + point + std::to_string(tenths % 10) + " Mb/s";
-    }
-
-    return std::to_string((bits + 500) / 1000) + " kb/s";
 }
 
 // A moment as year, month, day, hour and minute, in local time: unambiguous in every language.
@@ -319,7 +259,7 @@ std::string picture_shown(const meta::Stream& one) {
 
     if (one.width && one.height) made = std::to_string(*one.width) + "×" + std::to_string(*one.height) + " ";
 
-    made += codec_shown(one.codec);
+    made += codec_name(one.codec);
 
     if (one.depth && *one.depth > 8) made += " " + filled(Lang::instance().get("clash", "bit"), {std::to_string(*one.depth)});
 
@@ -332,9 +272,9 @@ std::string picture_shown(const meta::Stream& one) {
 
 // A sound track: codec, channels, language.
 std::string voice_shown(const meta::Stream& one) {
-    std::string made = codec_shown(one.codec);
+    std::string made = codec_name(one.codec);
 
-    if (one.channels) made += " " + channels_shown(*one.channels);
+    if (one.channels) made += " " + channels_of(*one.channels);
 
     if (const std::string language = shelf::tongue(one.language); !language.empty()) made += " " + language;
 
@@ -436,13 +376,13 @@ std::vector<Line> lines_of(const Look& mine, const Look& theirs, std::optional<b
     const auto length = [&none](const Look& one) {
         const std::optional<std::chrono::milliseconds> time = shelf::lasting(one);
 
-        return time ? length_shown(*time) : none;
+        return time ? clocked(*time) : none;
     };
 
     const auto pace = [&none](const Look& one) {
         const std::optional<std::uint64_t> bits = shelf::pace_of(one);
 
-        return bits ? pace_shown(*bits) : none;
+        return bits ? paced(*bits) : none;
     };
 
     if (medium == shelf::Medium::video) {
@@ -478,7 +418,7 @@ std::vector<Line> lines_of(const Look& mine, const Look& theirs, std::optional<b
     const meta::Stream& other = *shelf::voices_of(theirs).front();
 
     const auto format = [&said](const meta::Stream& one) {
-        return codec_shown(one.codec) + ", " + said.get("clash", shelf::lossless(one.codec) ? "lossless" : "lossy");
+        return codec_name(one.codec) + ", " + said.get("clash", shelf::lossless(one.codec) ? "lossless" : "lossy");
     };
 
     const auto rate = [&none, &said](const meta::Stream& one) {
@@ -491,7 +431,7 @@ std::vector<Line> lines_of(const Look& mine, const Look& theirs, std::optional<b
     };
 
     const auto depth = [&none](const meta::Stream& one) { return one.depth ? std::to_string(*one.depth) : none; };
-    const auto channels = [&none](const meta::Stream& one) { return one.channels ? channels_shown(*one.channels) : none; };
+    const auto channels = [&none](const meta::Stream& one) { return one.channels ? channels_of(*one.channels) : none; };
 
     const std::string tags = tags_shown(mine);
     const std::string their_tags = tags_shown(theirs);
@@ -556,11 +496,11 @@ std::string ground_said(Ground ground, const Look& winner, const Look& other) {
             return filled(word("depth"), {std::to_string(one.depth.value_or(0)), std::to_string(two.depth.value_or(0))});
         }
         case Ground::pace:
-            return filled(word("pace"), {pace_shown(shelf::pace_of(winner).value_or(0)), pace_shown(shelf::pace_of(other).value_or(0))});
+            return filled(word("pace"), {paced(shelf::pace_of(winner).value_or(0)), paced(shelf::pace_of(other).value_or(0))});
         case Ground::lossless:
             if (picture != nullptr) return word("lossless_sound");
 
-            return filled(word("lossless"), {codec_shown(their_heard.empty() ? std::string{} : their_heard.front()->codec)});
+            return filled(word("lossless"), {codec_name(their_heard.empty() ? std::string{} : their_heard.front()->codec)});
         case Ground::sampling:
             return filled(word("sampling"), {std::to_string(heard.front()->rate.value_or(0) / 1000), std::to_string(their_heard.front()->rate.value_or(0) / 1000)});
         case Ground::channels: {
@@ -572,7 +512,7 @@ std::string ground_said(Ground ground, const Look& winner, const Look& other) {
                 return made;
             };
 
-            return filled(word("channels"), {channels_shown(most(heard)), channels_shown(most(their_heard))});
+            return filled(word("channels"), {channels_of(most(heard)), channels_of(most(their_heard))});
         }
         case Ground::voices: return filled(word("voices"), {extra(tongues(heard), tongues(their_heard))});
         case Ground::subtitles: return filled(word("subtitles"), {extra(shelf::subtitles_of(winner), shelf::subtitles_of(other))});

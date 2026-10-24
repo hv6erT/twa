@@ -31,6 +31,7 @@
 
 #include "census.hpp"
 #include "infosheet.hpp"
+#include "mediawords.hpp"
 #include "prose.hpp"
 #include "tagger.hpp"
 #include "tags.hpp"
@@ -403,6 +404,14 @@ TRIAL("Info: running times, rates, ratios, dates, codecs and proportions in word
     same(twa::ui::codec_name("x-unknown"), std::string{"X-UNKNOWN"});
     same(twa::ui::channels_of(6), std::string{"5.1"});
     same(twa::ui::channels_of(2), std::string{"stereo"});
+
+    // The readers of tags name MPEG-2 and MPEG-1 "mpeg2" and "mpeg1", not as ffmpeg does; Info
+    // looked for ffmpeg's names and showed "MPEG2". One table for every window now (`mediawords`).
+    same(twa::ui::codec_name("mpeg2"), std::string{"MPEG-2"});
+    same(twa::ui::codec_name("mpeg1"), std::string{"MPEG-1"});
+    same(twa::ui::channels_of(7), std::string{"6.1"});
+    same(twa::ui::clocked(std::chrono::milliseconds{9'840'000}), std::string{"2:44:00"});
+    same(twa::ui::clocked(std::chrono::milliseconds{65'000}), std::string{"1:05"});
     same(twa::ui::aspect_of(1920, 1080), std::string{"16:9"});
     same(twa::ui::aspect_of(1920, 800), std::string{"2.39:1"});
     same(twa::ui::aspect_of(1440, 1080), std::string{"4:3"});

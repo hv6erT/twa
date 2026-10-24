@@ -21,6 +21,7 @@
 
 #include "cells.hpp"
 #include "dialogs.hpp"
+#include "mediawords.hpp"
 #include "planrows.hpp"
 #include "sheets.hpp"
 #include "tagged.hpp"
@@ -674,26 +675,6 @@ std::string lasted(std::chrono::milliseconds much) {
     return filled(word("lasting", "seconds"), {std::to_string(seconds)});
 }
 
-// Bits a second, in megabits with one decimal from a megabit, otherwise in kilobits.
-std::string paced(std::uint64_t bits) {
-    if (bits >= 1'000'000) {
-        const std::uint64_t tenths = (bits + 50'000) / 100'000;
-
-        return filled(word("rate", "mega"), {pointed(std::to_string(tenths / 10) + "." + std::to_string(tenths % 10))});
-    }
-
-    return filled(word("rate", "kilo"), {std::to_string((bits + 500) / 1000)});
-}
-
-// A number written with a point, with the language's decimal mark instead.
-std::string pointed(std::string_view with_point) {
-    std::string made{with_point};
-
-    if (const std::size_t at = made.find('.'); at != std::string::npos) made.replace(at, 1, Lang::instance().get("meta", "decimal"));
-
-    return made;
-}
-
 // The proportions of a frame as a ratio to one, with two decimals.
 std::string ratio_of(std::uint32_t wide, std::uint32_t high) {
     if (high == 0) return {};
@@ -703,41 +684,6 @@ std::string ratio_of(std::uint32_t wide, std::uint32_t high) {
     (void)std::snprintf(made, sizeof made, "%.2f:1", static_cast<double>(wide) / static_cast<double>(high));
 
     return pointed(made);
-}
-
-// A codec by the name people know it under, from ffmpeg's short name; an unknown one in capitals.
-std::string codec_name(std::string_view codec) {
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 30> names{{
-        {"hevc", "HEVC"},     {"h264", "H.264"},     {"av1", "AV1"},         {"vp9", "VP9"},     {"vp8", "VP8"},
-        {"mpeg4", "MPEG-4"},  {"mpeg2video", "MPEG-2"}, {"mpeg1video", "MPEG-1"}, {"vc1", "VC-1"}, {"theora", "Theora"},
-        {"aac", "AAC"},       {"ac3", "AC-3"},       {"eac3", "E-AC-3"},     {"dts", "DTS"},     {"truehd", "TrueHD"},
-        {"flac", "FLAC"},     {"opus", "Opus"},      {"vorbis", "Vorbis"},   {"mp3", "MP3"},     {"mp2", "MP2"},
-        {"alac", "ALAC"},     {"wavpack", "WavPack"}, {"ape", "Monkey's Audio"}, {"musepack", "Musepack"}, {"wmav2", "WMA"},
-        {"srt", "SRT"},       {"ass", "ASS"},        {"pgs", "PGS"},         {"vobsub", "VobSub"}, {"webvtt", "WebVTT"}}};
-
-    for (const auto& [short_name, shown] : names)
-        if (codec == short_name) return std::string{shown};
-
-    if (codec.starts_with("pcm")) return "PCM";
-
-    std::string made{codec};
-
-    std::transform(made.begin(), made.end(), made.begin(), [](unsigned char one) { return static_cast<char>(std::toupper(one)); });
-
-    return made;
-}
-
-// The channels as a layout: mono, stereo, 5.1, 7.1, otherwise how many.
-std::string channels_of(std::uint16_t many_channels) {
-    const Lang& said = Lang::instance();
-
-    switch (many_channels) {
-        case 1: return said.get("clash", "mono");
-        case 2: return said.get("clash", "stereo");
-        case 6: return "5.1";
-        case 8: return "7.1";
-        default: return filled(said.get("clash", "channels"), {std::to_string(many_channels)});
-    }
 }
 
 // A date as PDF writes it ("D:20260302141137+01'00'") as people read it: 2026-03-02 14:11:37,
