@@ -556,6 +556,69 @@ TRIAL("NFO: drop takes a trait away, and without a document does nothing") {
     ought(!empty.kind().has_value());
 }
 
+// A title that is only the tags of a release ("720p]", as twa once wrote from a torn name) is no
+// title: it reads as none and is marked, an identity without a title takes it away and leaves the
+// numbers and the rest, and one with a title puts that in its place. A real title stays whatever
+// the identity says, and an episode the document does not hold is not present.
+TRIAL("NFO: a title of release tags is none, and an identity without a title takes it away") {
+    const Spot spot;
+
+    spot.planted("<episodedetails><title>720p]</title><season>1</season><episode>4</episode><plot>P</plot></episodedetails>");
+
+    Nfo one{codec()};
+
+    one.bytes(spot.loaded());
+    one.aim(4);
+
+    same(one.title(), std::string{});
+    ought(one.mistitled());
+    ought(one.present());
+
+    Card untitled = aired();
+
+    untitled.identity.title.clear();
+    untitled.identity.number = 4;
+    untitled.description = Description{};
+
+    one.describe(untitled, Layout::jellyfin);
+    spot.saved(one.bytes());
+
+    const std::string raw = spot.slurped();
+
+    ought(found(raw, "<title>") == std::string::npos);
+    ought(found(raw, "<episode>4</episode>") != std::string::npos);
+    ought(found(raw, "<plot>P</plot>") != std::string::npos);
+    ought(!one.mistitled());
+
+    Nfo named{codec()};
+
+    named.bytes(talcite::bytes("<episodedetails><title>1080p WEB-DL</title><episode>4</episode></episodedetails>"));
+    named.aim(4);
+
+    Card titled = untitled;
+
+    titled.identity.title = "Episode 4";
+
+    named.describe(titled, Layout::jellyfin);
+
+    same(named.title(), std::string{"Episode 4"});
+
+    Nfo kept{codec()};
+
+    kept.bytes(talcite::bytes("<episodedetails><title>Web</title><episode>4</episode></episodedetails>"));
+    kept.aim(4);
+
+    ought(!kept.mistitled());
+
+    kept.describe(untitled, Layout::jellyfin);
+
+    same(kept.title(), std::string{"Web"});
+
+    kept.aim(5);
+
+    ought(!kept.present());
+}
+
 TRIAL("NFO: a trait outside the kind's mask does not go to disk") {
     const Spot spot;
 

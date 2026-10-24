@@ -1434,6 +1434,131 @@ TRIAL("Panel: the quick filter narrows by the letters typed, Enter keeps it, Esc
     ought(anywhere(top.render({{0, 0}, {60, 12}}), "2 of 5 · *heat.*"));
 }
 
+// A quick filter kept with Enter comes back with its text at the next Ctrl+F, so that erasing it
+// and Enter take the name pattern away (Hubert: the text did not go after erasing it and Enter);
+// Esc brings back what was kept, the signs of a pattern come back as typed, and what the filter
+// asks the card stays. A pattern from the Filter window is no text of the quick filter: the field
+// starts empty and, left empty, keeps that pattern.
+TRIAL("Panel: a kept quick filter comes back with its text, and erasing it takes the pattern away") {
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("Heat.1995.mkv", 1), sized("heat.2.mkv", 2), sized("Alien.mkv", 3), sized("a;b[1].txt", 4)}, "/");
+
+    (void)top.render({{0, 0}, {60, 12}});
+
+    one->table()->focus();
+
+    int kept = 0;
+
+    const talcite::ui::Hook heard = one->on<twa::ui::FilteredEvent>([&kept](twa::ui::FilteredEvent&) {
+        ++kept;
+
+        return false;
+    });
+
+    const auto typed = [&top](std::string_view text) {
+        for (const char letter : text) {
+            talcite::ui::KeyEvent key{talcite::ui::Key{static_cast<char32_t>(letter)}};
+
+            ought(top.dispatch(key));
+        }
+    };
+
+    const auto pressed = [&top](talcite::ui::Code code, int times = 1) {
+        for (int at = 0; at < times; ++at) {
+            talcite::ui::KeyEvent key{talcite::ui::Key{code}};
+
+            ought(top.dispatch(key));
+        }
+    };
+
+    twa::ui::Filter how = one->filter();
+
+    how.genres = {"Drama"};
+    one->filter(how);
+
+    one->narrow();
+    typed("heat");
+    pressed(talcite::ui::Code::enter);
+
+    same(one->filter().pattern, std::string{"*heat*"});
+    same(kept, 1);
+
+    one->narrow();
+
+    same(one->narrowed(), std::string{"heat"});
+    ought(anywhere(top.render({{0, 0}, {60, 12}}), "Filter: heat"));
+
+    pressed(talcite::ui::Code::backspace, 4);
+
+    same(one->narrowed(), std::string{});
+    same(names(*one).size(), std::size_t{4});
+
+    pressed(talcite::ui::Code::enter);
+
+    ought(!one->narrowing());
+    same(one->filter().pattern, std::string{});
+    ought(one->filter().genres == std::vector<std::string>{"Drama"});
+    same(names(*one).size(), std::size_t{4});
+    same(kept, 2);
+
+    // Esc brings back the kept filter, not the one being typed.
+    one->narrow();
+    typed("al");
+    pressed(talcite::ui::Code::enter);
+    one->narrow();
+    typed("x");
+
+    same(one->narrowed(), std::string{"alx"});
+
+    pressed(talcite::ui::Code::escape);
+
+    same(one->filter().pattern, std::string{"*al*"});
+    same(names(*one).size(), std::size_t{1});
+
+    // The signs of a pattern come back as they were typed.
+    one->narrow();
+    pressed(talcite::ui::Code::backspace, 2);
+    typed(";b[");
+    pressed(talcite::ui::Code::enter);
+
+    same(one->filter().pattern, std::string{"*[;]b[[]*"});
+
+    one->narrow();
+
+    same(one->narrowed(), std::string{";b["});
+
+    pressed(talcite::ui::Code::escape);
+
+    // A pattern from the Filter window stays when the field is left empty, and typed text stands in
+    // its place only while it is there.
+    how = one->filter();
+    how.pattern = "*.mkv;!h*";
+    one->filter(how);
+
+    one->narrow();
+
+    same(one->narrowed(), std::string{});
+
+    typed("x");
+    pressed(talcite::ui::Code::backspace);
+    pressed(talcite::ui::Code::enter);
+
+    same(one->filter().pattern, std::string{"*.mkv;!h*"});
+    same(names(*one), (std::vector<std::string>{"Alien.mkv"}));
+
+    // A bracket of the window's own, a class of signs, is no sign typed in the quick filter.
+    how = one->filter();
+    how.pattern = "*[h]*";
+    one->filter(how);
+
+    one->narrow();
+
+    same(one->narrowed(), std::string{});
+
+    pressed(talcite::ui::Code::escape);
+}
+
 // Names sort in the alphabet of the program's language: in Polish ą after a, ł after l and ż at
 // the very end; in English ą is a with a mark and ł is l with a stroke. Case-sensitive sorting keeps
 // the bytes, as Midnight Commander does. A change of language sorts again what the panel holds.

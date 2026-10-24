@@ -193,7 +193,11 @@ std::optional<Card> filled(const Card& card, const Nfo& was, const std::vector<T
 
     bool adds = false;
 
-    if (was.title().empty()) {
+    // The identity goes in where the NFO has no title: when the card brings one, when the episode
+    // has no root of its own yet or one without its number, and when the title there is only the
+    // tags of a release, which it takes away (`mistitled`). An episode that no one has named keeps
+    // an NFO without a title; writing its numbers again would add nothing.
+    if (was.title().empty() && (!card.identity.title.empty() || !was.present() || was.unnumbered() || was.mistitled())) {
         made.identity = card.identity;
         adds = true;
     }
@@ -231,11 +235,12 @@ std::optional<Card> filled(const Card& card, const Nfo& was, const std::vector<T
 // traits that stand in it stay, so do the title and the year, and the ids merge with ours; only the
 // fields `replaced`, each card those of its scope (`scope_of`), take the source's newer values,
 // since they stood as twa once wrote them from it (`changed_in`). Only the card window overwrites
-// otherwise, and explicitly. The previous version goes to the entry's `kept/` before the write, and
-// undoing returns to it. The file is written through `Rewrite`, as from the card, so an interrupted
-// write never leaves half a file. An NFO that cannot be read stays untouched and the step is
-// missed; an NFO that would gain nothing needs nothing. Without the XML seam the document cannot be
-// turned into bytes, so the step is missed the same way as with a bad file.
+// otherwise, and explicitly. A title that is only the tags of a release ("720p]") stands for no
+// title and goes (`Nfo::mistitled`). The previous version goes to the entry's `kept/` before the
+// write, and undoing returns to it. The file is written through `Rewrite`, as from the card, so an
+// interrupted write never leaves half a file. An NFO that cannot be read stays untouched and the
+// step is missed; an NFO that would gain nothing needs nothing. Without the XML seam the document
+// cannot be turned into bytes, so the step is missed the same way as with a bad file.
 talcite::Promise<Outcome> wrote(Context on, Wrote step, std::vector<Card> cards, std::map<std::string, std::vector<Trait>> replaced) {
     const stdfs::path where = on.history.root() / step.at;
     const stdfs::path aside = on.history.kept(on.entry, step.at);

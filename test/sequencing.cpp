@@ -136,6 +136,34 @@ TRIAL("Sequence: numbered names make a sequence, the title without separators an
     same(typographic[2]->title, std::string{"Mosty"});
 }
 
+// Tags of a release in brackets after the number ("E04 [720p]", Hubert's „Dlaczego nie Evans”) are
+// no title: the bracket is not a separator to skip, so the tags go with it, and the episode has no
+// title of its own. A title before the brackets stays, and so does one after them.
+TRIAL("Sequence: tags in brackets after the number are no title") {
+    const std::vector<std::optional<Sequenced>> found = read({"E01 [720p]", "E02 [720p]", "E03 [720p]", "E04 [720p]"},
+                                                             "Dlaczego nie Evans (2022, miniserial)");
+
+    for (std::size_t at = 0; at < found.size(); ++at) {
+        ought(found[at].has_value());
+
+        if (!found[at]) continue;
+
+        same(found[at]->number, static_cast<int>(at) + 1);
+        same(found[at]->title, std::string{});
+    }
+
+    const std::vector<std::optional<Sequenced>> titled = read({"01 - Wesele [720p]", "02 - Chrzciny [1080p x264]", "03 - Stypa"});
+
+    same(titled[0]->title, std::string{"Wesele"});
+    same(titled[1]->title, std::string{"Chrzciny"});
+    same(titled[2]->title, std::string{"Stypa"});
+
+    const std::vector<std::optional<Sequenced>> tagged = read({"01 [720p] Wesele", "02 [720p] Chrzciny", "03 [720p] Stypa"});
+
+    same(tagged[0]->title, std::string{"Wesele"});
+    same(tagged[2]->title, std::string{"Stypa"});
+}
+
 // The method needs no words: whatever stands before the number, alike in every name, makes the
 // sequence, in any case and with any marks and separators.
 TRIAL("Sequence: any words before the number, alike in every name") {

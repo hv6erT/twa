@@ -187,7 +187,9 @@ bool quoting(char32_t one) {
 
 // The title from what follows the number: without the separators before it (" - ", " – ", ". ")
 // and the quotation mark that opens it, with the quotation mark that closes it gone too when one
-// opened it; a scene-style rest loses its release tail (`untailed`).
+// opened it; a scene-style rest loses its release tail (`untailed`). A square bracket stops the
+// separators, so that `untailed` gets the whole of what it holds: "E04 [720p]" has no title, not
+// "720p]".
 std::string title_of(std::string_view rest) {
     std::size_t at = 0;
     bool quoted = false;
@@ -196,7 +198,7 @@ std::string title_of(std::string_view rest) {
         std::size_t next = at;
         const char32_t one = talcite::utf8::decode(rest, next);
 
-        if (unicode::lettered(one)) break;
+        if (unicode::lettered(one) || one == U'[') break;
 
         if (quoting(one)) quoted = true;
 

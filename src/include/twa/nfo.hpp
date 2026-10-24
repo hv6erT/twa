@@ -32,6 +32,10 @@ public:
 
     [[nodiscard]] std::string title() const;
 
+    [[nodiscard]] bool mistitled() const;
+
+    [[nodiscard]] bool present() const;
+
     [[nodiscard]] std::optional<int> year() const;
 
     [[nodiscard]] bool unnumbered() const;

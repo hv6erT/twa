@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "text.hpp"
+#include "titles.hpp"
 #include "twa/codecs.hpp"
 
 
@@ -309,7 +310,9 @@ void spread(Node& root, const Rule& rule, Kind kind, const Value& value) {
 // The identity for Kodi: the title, the year, for an episode the numbers and the series, for a
 // season its number (Jellyfin and Emby; Kodi and Plex have no season NFO, so for them a season never
 // gets here), for an album the artist. Our own identity comes from the disk; this is what Kodi
-// wants to read.
+// wants to read. An identity without a title leaves the title that stands, unless that is only the
+// tags of a release (`release_only`), which twa once wrote from a torn name ("720p]"): that one
+// goes, so the player names the episode by its number.
 void identified(Node& root, const Identity& one) {
     const auto put = [&root](std::string_view tag, const std::string& value) {
         Slot slot{root, tag};
@@ -318,6 +321,8 @@ void identified(Node& root, const Identity& one) {
     };
 
     if (!one.title.empty()) put("title", one.title);
+    else if (release_only(texted(root, "title")))
+        std::erase_if(root.children, [](const Node& child) { return child.kind == talcite::xml::Kind::element && child.name == "title"; });
 
     if (one.kind == Kind::movie || one.kind == Kind::series || one.kind == Kind::album)
         if (one.years.from) put("year", std::to_string(*one.years.from));
@@ -472,12 +477,29 @@ std::optional<Kind> Nfo::kind() const {
 // Aims the reading and writing at the root of the episode with this number.
 void Nfo::aim(int episode) { kept_->aimed = episode; }
 
-// The title of the root in question, or empty.
+// The title of the root in question, or empty; also empty when it is only the tags of a release
+// (`release_only`, `mistitled`), since that names nothing.
 std::string Nfo::title() const {
     const Node* root = focused(kept_->document, kept_->aimed);
 
-    return root != nullptr ? texted(*root, "title") : std::string{};
+    std::string made = root != nullptr ? texted(*root, "title") : std::string{};
+
+    if (release_only(made)) made.clear();
+
+    return made;
 }
+
+// Whether the root in question has a title that is only the tags of a release ("720p]"), which
+// `describe` takes away.
+bool Nfo::mistitled() const {
+    const Node* root = focused(kept_->document, kept_->aimed);
+
+    return root != nullptr && release_only(texted(*root, "title"));
+}
+
+// Whether the document has the root in question: for an episode, the root with its number or the
+// single root without one (`focused`).
+bool Nfo::present() const { return focused(kept_->document, kept_->aimed) != nullptr; }
 
 // The year of the root in question as `<year>` gives it, four digits from 1900 to 2099, or nothing.
 // Kodi, tinyMediaManager and other programs often write only the year, without `<premiered>`; twa

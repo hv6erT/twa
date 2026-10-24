@@ -813,8 +813,9 @@ constexpr auto articles = std::to_array<std::string_view>(
     {"the", "a", "an", "der", "die", "das", "le", "la", "les", "el", "los", "las", "il", "lo", "gli", "het"});
 
 // A title as a reading gives it: without the dashes, commas and blanks at its ends, nor a
-// parenthesis left open or closed by a cut ("(Better Call Saul,"), and with an article that a
-// catalogue put behind a comma put back in front: "Matrix, The" is "The Matrix".
+// parenthesis or a square bracket left open or closed by a cut ("(Better Call Saul,", "720p]"), and
+// with an article that a catalogue put behind a comma put back in front: "Matrix, The" is "The
+// Matrix".
 std::string tidied(std::string_view title) {
     const auto loose = [](char sign) { return blank(sign) || sign == '-' || sign == ',' || sign == ':'; };
 
@@ -830,6 +831,16 @@ std::string tidied(std::string_view title) {
         }
 
         if (!title.empty() && title.back() == ')' && title.find('(') == std::string_view::npos) {
+            title.remove_suffix(1);
+            cut = true;
+        }
+
+        if (!title.empty() && title.front() == '[' && title.find(']') == std::string_view::npos) {
+            title.remove_prefix(1);
+            cut = true;
+        }
+
+        if (!title.empty() && title.back() == ']' && title.find('[') == std::string_view::npos) {
             title.remove_suffix(1);
             cut = true;
         }
@@ -1016,27 +1027,54 @@ bool contentless(std::string_view name) {
     });
 }
 
+// Whether a title is only the tags of a release: every word a tag or a dash, and at least one
+// strong tag ("720p", "1080p WEB", "x264 - DTS"), a bracket left by a cut aside (`tidied`:
+// "720p]"). Such a "title" is what is left of a release name whose tags a cut has torn from their
+// brackets, and it names nothing. A weak tag alone may be a title ("Web", "Extended"), and so may a
+// number ("100"), so neither makes a title tags only.
+bool release_only(std::string_view title) {
+    const std::vector<Token> tokens = tokenized(tidied(title));
+
+    return std::any_of(tokens.begin(), tokens.end(), [](const Token& one) { return strong(one); }) &&
+           std::all_of(tokens.begin(), tokens.end(), [](const Token& one) { return one.sense == Sense::tag || one.sense == Sense::dash; });
+}
+
+namespace {
+
+// An episode's title as it is left after a reading (`untailed`, `spaced_title`), or none when it is
+// only the tags of a release (`release_only`).
+std::string unreleased(std::string made) {
+    if (release_only(made)) made.clear();
+
+    return made;
+}
+
+}
+
 // The episode title from what follows the code. A scene-style name (no spaces, with dots or
 // underscores) gets spaces and loses its release tail ("Pilot.720p.HDTV" becomes "Pilot"), as a
 // title without a year loses it (`tail_of`); a tidy name keeps its words, because "Into the Web" is
 // a title, not a tail, and loses only its brackets with marks and tags (`unbracketed`): "Dama w
-// woalce [720p]" is "Dama w woalce". A sequence of names (`sequenced`) takes the title after its
-// number the same way.
+// woalce [720p]" is "Dama w woalce". What is left of either is no title when it is only the tags of
+// a release ("720p]" of a torn "[720p]", `release_only`). A sequence of names (`sequenced`) takes
+// the title after its number the same way.
 std::string untailed(std::string_view given) {
     std::string made = after(given);
 
-    if (made.find(' ') != std::string::npos) return tidied(unbracketed(made));
+    if (made.find(' ') != std::string::npos) return unreleased(tidied(unbracketed(made)));
 
     const std::vector<Token> tokens = tokenized(made);
 
-    return tidied(spoken(tokens, 0, tail_of(tokens, 0, limit_of(tokens, 0))));
+    return unreleased(tidied(spoken(tokens, 0, tail_of(tokens, 0, limit_of(tokens, 0)))));
 }
 
 // The episode title of a name in the spaced form, "Show S01E03 - Title", from what follows its
 // " - ": the words as they stand, dots included ("I.F.T", "...And the Bag's in the River"), since
 // the separators of such a name are spaces; only the brackets with marks and tags go, and the loose
-// signs at its ends, as in a tidy name (`untailed`). This is how a name twa wrote reads back as it
-// was written.
-std::string spaced_title(std::string_view given) { return tidied(unbracketed(trimmed(given))); }
+// signs at its ends, as in a tidy name (`untailed`), and a title that is only the tags of a release
+// (`release_only`) is none. This is how a name twa wrote reads back as it was written, and how a
+// name it once made of a release's tags ("Show S01E04 - 720p]") reads as having no title, so that
+// tidying names it anew.
+std::string spaced_title(std::string_view given) { return unreleased(tidied(unbracketed(trimmed(given)))); }
 
 }

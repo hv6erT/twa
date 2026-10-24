@@ -222,6 +222,38 @@ TRIAL("Titles: the title of an episode loses its release tail") {
     same(untailed(" - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 I, HD]"), std::string{"Samotny Dom"});
 }
 
+// What is left of a release's tags torn from their brackets ("720p]" of "[720p]") is no episode
+// title, in a name with spaces and in one with dots, nor are tags alone in the spaced form twa
+// writes; a weak tag ("Web") and a number ("100") may be titles, and a title with a tag in its
+// words stays whole. A parenthesis or a bracket that a cut left open or closed goes from a title.
+TRIAL("Titles: an episode title that is only the tags of a release is none") {
+    same(untailed(" 720p]"), std::string{});
+    same(untailed("720p]"), std::string{});
+    same(untailed(" [720p]"), std::string{});
+    same(untailed(" - 1080p WEB-DL"), std::string{});
+    same(spaced_title("720p]"), std::string{});
+    same(spaced_title("[720p]"), std::string{});
+    same(spaced_title("1080p WEB-DL x264 - DTS"), std::string{});
+    same(spaced_title("1080p WEB"), std::string{});
+    same(spaced_title("Web"), std::string{"Web"});
+    same(spaced_title("Extended"), std::string{"Extended"});
+    same(spaced_title("100"), std::string{"100"});
+    same(spaced_title("Into the Web"), std::string{"Into the Web"});
+    same(spaced_title("The 1080p Affair"), std::string{"The 1080p Affair"});
+    same(spaced_title("Dama w woalce [720p]"), std::string{"Dama w woalce"});
+    same(spaced_title("Dama w woalce]"), std::string{"Dama w woalce"});
+    same(spaced_title("[Dama w woalce"), std::string{"Dama w woalce"});
+
+    ought(release_only("720p"));
+    ought(release_only("720p]"));
+    ought(release_only("1080p - BluRay"));
+    ought(!release_only(""));
+    ought(!release_only("-"));
+    ought(!release_only("Web"));
+    ought(!release_only("Extended PL"));
+    ought(!release_only("Pilot 720p"));
+}
+
 // A folder may describe the work in parentheses after its title: a range of years with words after
 // it, or another title before the year, which is the next reading.
 TRIAL("Titles: a description in parentheses after the title") {

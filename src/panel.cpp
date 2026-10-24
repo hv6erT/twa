@@ -6,6 +6,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -37,6 +38,51 @@ namespace stdfs = std::filesystem;
 
 using talcite::fs::Entry;
 using talcite::fs::Kind;
+
+// The signs that stand for something in a name pattern (order.hpp): the quick filter writes them
+// in brackets, so that they stand for themselves.
+bool patterned(char sign) { return sign == '*' || sign == '?' || sign == '[' || sign == ';'; }
+
+// The name pattern of the quick filter's text: the text anywhere in a name, its signs of a pattern
+// in brackets ("a;b" is "*a[;]b*").
+std::string phrased(std::string_view text) {
+    std::string made = "*";
+
+    for (const char each : text) {
+        if (patterned(each)) made += std::string{"["} + each + "]";
+        else made += each;
+    }
+
+    return made + "*";
+}
+
+// The quick filter's text a name pattern was made from (`phrased`), or nothing for a pattern of
+// another shape: one written in the Filter window, with signs of its own. "**" is the empty text,
+// which matches every name as no pattern does.
+std::optional<std::string> phrase_of(std::string_view pattern) {
+    if (pattern.size() < 2 || pattern.front() != '*' || pattern.back() != '*') return std::nullopt;
+
+    const std::string_view inner = pattern.substr(1, pattern.size() - 2);
+
+    std::string made;
+
+    for (std::size_t at = 0; at < inner.size(); ++at) {
+        const char each = inner[at];
+
+        if (each == '[') {
+            if (at + 2 >= inner.size() || !patterned(inner[at + 1]) || inner[at + 2] != ']') return std::nullopt;
+
+            made += inner[at + 1];
+            at += 2;
+        } else if (patterned(each)) {
+            return std::nullopt;
+        } else {
+            made += each;
+        }
+    }
+
+    return made;
+}
 
 // How urgent a verdict of the lens is, the most urgent first: collision, waiting for the person
 // (a guess, a choice, a copy, another version, a doubt), unknown, proposed by a source, certain,
@@ -1191,7 +1237,9 @@ Carded Panel::carded_of(const Entry& one) const {
 // The quick filter key (Ctrl+F): the first press starts a filter by the letters typed after it, as
 // the quick search starts (`seek`), which it ends; a press during it ends it and keeps the filter,
 // as Enter does. While it lasts the filter's name pattern is the typed text anywhere in a name,
-// folders included (`narrow(std::string)`); what the filter asks the card stays.
+// folders included (`narrow(std::string)`); what the filter asks the card stays. A quick filter
+// kept from before starts with its text (`phrase_of`), so that it can be shortened, changed or
+// erased; a pattern from the Filter window starts with none.
 void Panel::narrow() {
     if (computer_) return;
 
@@ -1204,7 +1252,7 @@ void Panel::narrow() {
     if (seeking_) search({});
 
     unnarrowed_ = filter_;
-    narrowed_.clear();
+    narrowed_ = phrase_of(filter_.pattern).value_or(std::string{});
     narrowing_ = true;
 
     status_->role("twa.input");
@@ -1212,8 +1260,10 @@ void Panel::narrow() {
 }
 
 // The typed text of the quick filter: the panel shows what has it anywhere in its name, case aside;
-// its signs are taken as they are, not as a pattern (`*`, `?`, `[`, `;` stand in brackets). Without
-// text the filter is the one from before.
+// its signs are taken as they are, not as a pattern (`phrased`: `*`, `?`, `[`, `;` stand in
+// brackets). Without text the filter is the one from before without a name pattern, when that was
+// a quick filter's (`phrase_of`), so that erasing the text and Enter take it away; a pattern from
+// the Filter window stays.
 void Panel::narrow(std::string given) {
     if (!narrowing_ || !unnarrowed_) return;
 
@@ -1221,15 +1271,10 @@ void Panel::narrow(std::string given) {
 
     Filter made = *unnarrowed_;
 
+    if (phrase_of(made.pattern)) made.pattern.clear();
+
     if (!narrowed_.empty()) {
-        std::string pattern = "*";
-
-        for (const char each : narrowed_) {
-            if (each == '*' || each == '?' || each == '[' || each == ';') pattern += std::string{"["} + each + "]";
-            else pattern += each;
-        }
-
-        made.pattern = pattern + "*";
+        made.pattern = phrased(narrowed_);
         made.only = false;
         made.exact = false;
     }

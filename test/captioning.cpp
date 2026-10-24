@@ -685,3 +685,61 @@ TRIAL("Series: an empty title from the source keeps the title from the disk") {
     same(one.title, std::string{"Grilled"});
     same(one.plot, std::string{"Zarys 2x1."});
 }
+
+// An episode the source does not know, which an old reading named after the tags of its release
+// ("S01E04 - 720p]", from "E04 [720p]"; Hubert's „Dlaczego nie Evans”): its name reads as having no
+// title, so tidying names it by its code alone, its NFO with it, and takes the title of tags out of
+// the NFO. An NFO without a title still gets one from the source, and one without the episode or
+// its number gets the numbers. Tidying again finds it all in place and writes nothing: an NFO no
+// one has named is not written anew for its numbers.
+TRIAL("Series: an episode named after the tags of its release is named anew, its NFO without them") {
+    const stdfs::path root = nooked("twa-c317-tagi");
+
+    put(root, "Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E04 - 720p].mkv", "e4");
+    put(root, "Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E04 - 720p].nfo",
+        "<episodedetails><title>720p]</title><season>1</season><episode>4</episode><plot>Czwarty.</plot></episodedetails>");
+    put(root, "Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E02 - Odcinek 1x2.mkv", "e2");
+    put(root, "Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E02 - Odcinek 1x2.nfo",
+        "<episodedetails><season>1</season><episode>2</episode></episodedetails>");
+    put(root, "Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E05.mkv", "e5");
+    put(root, "Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E06.mkv", "e6");
+    put(root, "Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E06.nfo", "<episodedetails><plot>Sz\xC3\xB3sty.</plot></episodedetails>");
+
+    const auto source = std::make_shared<Captioned>();
+
+    const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).get();
+
+    History history = chronicle(root);
+
+    ought(carried(history, ready, {}, coded()).get().value().missed.empty());
+
+    const std::string season = "Breaking Bad (2008-2013)/Season 01/";
+
+    ought(there(root, season + "Breaking Bad S01E04.mkv"));
+    ought(there(root, season + "Breaking Bad S01E04.nfo"));
+    ought(!there(root, season + "Breaking Bad S01E04 - 720p].mkv"));
+    ought(!there(root, season + "Breaking Bad S01E04 - 720p].nfo"));
+
+    const std::string written = inside(root / pathed(season + "Breaking Bad S01E04.nfo"));
+
+    ought(written.find("<title>") == std::string::npos);
+    ought(written.find("<episode>4</episode>") != std::string::npos);
+    ought(written.find("<plot>Czwarty.</plot>") != std::string::npos);
+
+    // An NFO without a title gets the one the source has; an episode no one has named gets an NFO
+    // with its numbers, and so does a hand-written one without them.
+    same(episode_in(root / pathed(season + "Breaking Bad S01E02 - Odcinek 1x2.nfo"), 2).title, std::string{"Odcinek 1x2"});
+    ought(inside(root / pathed(season + "Breaking Bad S01E05.nfo")).find("<episode>5</episode>") != std::string::npos);
+    ought(inside(root / pathed(season + "Breaking Bad S01E06.nfo")).find("<episode>6</episode>") != std::string::npos);
+
+    const Plan again = readied(chose(shelf_of(root)), searched(source), images()).get();
+
+    for (const Step& step : again.placements.front().steps) ought(!std::holds_alternative<Moved>(step));
+
+    const std::optional<Entry> second = carried(history, again, {}, coded()).get();
+
+    if (second)
+        for (const Step& step : second->steps) ought(!std::holds_alternative<Wrote>(step));
+
+    same(inside(root / pathed(season + "Breaking Bad S01E04.nfo")), written);
+}
