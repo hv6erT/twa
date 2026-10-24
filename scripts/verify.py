@@ -64,9 +64,9 @@ def setting(config, msvc):
         return {"type": "Release", "flags": "", "links": "", "env": {}}
 
     if config == "asan" and msvc:
-        # /RTC of a Debug build does not go with /fsanitize=address, so the build has optimisation
-        # and debug information instead.
-        return {"type": "RelWithDebInfo", "flags": "/fsanitize=address /Zi", "links": "/INCREMENTAL:NO", "env": {}}
+        # /RTC and /ZI of a Debug build do not go with /fsanitize=address, so the build has
+        # optimisation and the /Zi debug information of RelWithDebInfo instead.
+        return {"type": "RelWithDebInfo", "flags": "/fsanitize=address", "links": "/INCREMENTAL:NO", "env": {}}
 
     if config == "asan":
         sanitizers = "-fsanitize=address,undefined -fno-omit-frame-pointer"
@@ -141,15 +141,19 @@ def configure_command(cmake, config, folder, msvc, fresh, env):
     if fresh:
         command.append("--fresh")
 
-    # With Ninja (Visual Studio brings it along) MSVC is named outright; the Visual Studio generator,
-    # used without Ninja, picks its compiler by itself and has the build type in `--config`.
+    # With Ninja (Visual Studio brings it along) MSVC is named outright; the Visual Studio
+    # generator, used without Ninja, picks its compiler by itself and has the build type in
+    # `--config`.
     if program("ninja", env):
         command += ["-G", "Ninja"]
 
         if msvc:
             command += ["-DCMAKE_C_COMPILER=cl", "-DCMAKE_CXX_COMPILER=cl"]
 
-    command += ["-DCMAKE_BUILD_TYPE=" + made["type"], "-DTWA_TESTS=ON", "-DTALCITE_TESTS=ON", "-DTALCITE_DEMOS=OFF"]
+    # The checks CMake compiles while configuring use the same build type, not Debug: with Debug,
+    # MSVC refuses /fsanitize=address next to /RTC1 and /ZI and the compiler counts as broken.
+    command += ["-DCMAKE_BUILD_TYPE=" + made["type"], "-DCMAKE_TRY_COMPILE_CONFIGURATION=" + made["type"],
+                "-DTWA_TESTS=ON", "-DTALCITE_TESTS=ON", "-DTALCITE_DEMOS=OFF"]
 
     if made["flags"]:
         command += ["-DCMAKE_C_FLAGS_INIT=" + made["flags"], "-DCMAKE_CXX_FLAGS_INIT=" + made["flags"]]
@@ -256,6 +260,11 @@ def main():
 
         return 2
 
+    # The compiler speaks English, so that the logs read the same everywhere and do not come out in
+    # the console's code page; without the English language pack MSVC keeps its own language.
+    if msvc:
+        env["VSLANG"] = "1033"
+
     cmake = program("cmake", env)
 
     if cmake is None:
@@ -305,6 +314,11 @@ def main():
             elif step == "build":
                 targets = [TESTS[one] for one in tests]
                 command = [cmake, "--build", str(folder), "--config", made["type"], "--parallel", str(options.jobs), "--target"] + targets
+
+                # Ninja goes on after a failed file, so one run shows every file that does not
+                # compile, not only the first.
+                if (folder / "build.ninja").is_file():
+                    command += ["--", "-k", "0"]
                 code = ran(command, logs / (config + "-build.log"), env)
                 healthy = code == 0
                 lines.append("%-8s build      %s  (%s)" % (config, "ok" if healthy else "FAILED", spoken(time.monotonic() - began)))
