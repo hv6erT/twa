@@ -1,0 +1,25 @@
+<!-- The list of mailboxes, empty: the table and the two lines under it with the two ends of the
+     mailbox under the cursor. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<MailboxesDialog>
+  <Frame title="Mailboxes">
+    <Footed>
+      <Column>
+        <Box>
+          <Table/>
+        </Box>
+        <Hint> </Hint>
+        <Hint>No mailboxes yet — New makes one from this panel's folder to the other panel's.</Hint>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>New...</Button>
+          <Button>Change...</Button>
+          <Button>Sync now</Button>
+          <Button>Close</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</MailboxesDialog>

@@ -1,0 +1,26 @@
+<!-- The window to take a share, with one library of films to take it into: the code, the address,
+     the library, whether to befriend, the status line. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<AcceptDialog>
+  <Frame title="Accept invitation">
+    <Footed>
+      <Column>
+        <Span>Code (label-word):</Span>
+        <Field/>
+        <Span>Address (empty: look in this network):</Span>
+        <Field/>
+        <Span>Into library:</Span>
+        <Select>/filmy</Select>
+        <Tick>Also become friends</Tick>
+        <Hint> </Hint>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>OK</Button>
+          <Button>Cancel</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</AcceptDialog>

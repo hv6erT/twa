@@ -1,0 +1,24 @@
+<!-- The window to correct what a film is: its place in the library, title, kind and year. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<IdentityDialog>
+  <Frame title="Recognize as">
+    <Footed>
+      <Column>
+        <Hint>Heat (1995)</Hint>
+        <Span>Title:</Span>
+        <Field>Heat</Field>
+        <Span>Kind:</Span>
+        <Select>Movie</Select>
+        <Span>Year:</Span>
+        <Field>1995</Field>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>OK</Button>
+          <Button>Cancel</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</IdentityDialog>

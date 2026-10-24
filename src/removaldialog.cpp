@@ -10,9 +10,11 @@
 #include "talcite/column.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "twa/sizes.hpp"
 #include "dialogs.hpp"
 #include "shelfwords.hpp"
@@ -35,13 +37,12 @@ namespace {
 // The inside width of the window, which the wrapped sentences fill.
 constexpr int inside = 62;
 
-// A wrapped sentence.
-std::shared_ptr<talcite::ui::Span> sentence(std::string text, const char* role = nullptr) {
-    const auto made = std::make_shared<talcite::ui::Span>(std::move(text));
+// A wrapped sentence, plain or in the hint color.
+template <typename Kind = talcite::ui::Span>
+std::shared_ptr<Kind> sentence(std::string text) {
+    const auto made = std::make_shared<Kind>(std::move(text));
 
     made->wrapped(true);
-
-    if (role != nullptr) made->role(role);
 
     return made;
 }
@@ -60,12 +61,12 @@ RemovalDialog::RemovalDialog(shelf::Library library, shelf::Hoard hoard)
     const auto whole = std::make_shared<talcite::ui::Column>();
 
     whole->children().add(std::make_shared<talcite::ui::Span>(talcite::fs::to_string(library.root)));
-    whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     whole->children().add(sentence(said.get("removal", "forgetting")));
-    whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     whole->children().add(sentence(filled(said.get("removal", "deleting"), {entries_phrase(said, hoard.entries), std::to_string(hoard.kept),
                                                                            files_phrase(said, hoard.trashed), sized(hoard.trash_bytes)})));
-    whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
     std::shared_ptr<talcite::ui::Tick> sure;
 
@@ -73,10 +74,10 @@ RemovalDialog::RemovalDialog(shelf::Library library, shelf::Hoard hoard)
         sure = ticked(said, "removal", "sure", false);
 
         whole->children().add(sure);
-        whole->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+        whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     }
 
-    whole->children().add(sentence(said.get("removal", "stays"), "twa.hint"));
+    whole->children().add(sentence<Hint>(said.get("removal", "stays")));
 
     // The width is fixed, so the sentences wrap within it rather than across the screen.
     const auto box = std::make_shared<talcite::ui::Box>([whole](talcite::ui::Size room) {

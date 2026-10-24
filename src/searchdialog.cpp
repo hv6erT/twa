@@ -8,6 +8,7 @@
 #include "talcite/column.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
 #include "twa/lang.hpp"
@@ -75,7 +76,7 @@ SearchDialog::SearchDialog(Mode mode, Sought given)
         body()->children().add(kept_->with);
     }
 
-    body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     body()->children().add(kept_->cased);
     body()->children().add(kept_->regex);
     body()->children().add(kept_->whole);

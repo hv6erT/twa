@@ -12,6 +12,7 @@
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "twa/receiveddialog.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
@@ -182,10 +183,8 @@ FriendsDialog::FriendsDialog(std::vector<Acquainted> friends, std::chrono::sys_s
 
     box->children().add(kept.table);
 
-    kept.print = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.way = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.print->role("twa.hint");
-    kept.way->role("twa.hint");
+    kept.print = std::make_shared<Hint>(std::string{" "});
+    kept.way = std::make_shared<Hint>(std::string{" "});
 
     body()->children().add(box);
     body()->children().add(kept.print);

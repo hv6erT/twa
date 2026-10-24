@@ -1,0 +1,28 @@
+<!-- The list of invitations given, empty: the table and the two lines under it that speak of the
+     invitation under the cursor. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<InvitationsDialog>
+  <Frame title="Invitations">
+    <Footed>
+      <Column>
+        <Box>
+          <Table/>
+        </Box>
+        <Hint>No invitations yet. Point at something in a panel and use Share...</Hint>
+        <Hint> </Hint>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>Pause</Button>
+          <Button>Resume</Button>
+          <Button>Extend by a week</Button>
+          <Button>Revoke</Button>
+          <Button>Show code</Button>
+          <Button>Forget</Button>
+          <Button>Close</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</InvitationsDialog>

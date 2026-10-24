@@ -16,6 +16,7 @@
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "twa/syncdialog.hpp"
 #include "dialogs.hpp"
 
@@ -108,10 +109,8 @@ MailboxesDialog::MailboxesDialog(std::vector<mail::Mailbox> boxes, std::map<std:
 
     box->children().add(kept.table);
 
-    kept.here = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.there = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.here->role("twa.hint");
-    kept.there->role("twa.hint");
+    kept.here = std::make_shared<Hint>(std::string{" "});
+    kept.there = std::make_shared<Hint>(std::string{" "});
 
     body()->children().add(box);
     body()->children().add(kept.here);

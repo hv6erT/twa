@@ -1,0 +1,25 @@
+<!-- The window to befriend a computer by its code: the code, the address, a name, the status
+     line. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<BefriendDialog>
+  <Frame title="Add a friend">
+    <Footed>
+      <Column>
+        <Span>Code (label-word):</Span>
+        <Field/>
+        <Span>Address (empty: look in this network):</Span>
+        <Field/>
+        <Span>Name (for you):</Span>
+        <Field/>
+        <Hint> </Hint>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>OK</Button>
+          <Button>Cancel</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</BefriendDialog>

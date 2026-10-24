@@ -20,12 +20,23 @@
 #include "talcite/fs.hpp"
 #include "talcite/row.hpp"
 #include "talcite/span.hpp"
+#include "twa/acceptdialog.hpp"
+#include "twa/befrienddialog.hpp"
+#include "twa/boxesdialog.hpp"
+#include "twa/card.hpp"
 #include "twa/foundingdialog.hpp"
+#include "twa/friendsdialog.hpp"
 #include "twa/history.hpp"
+#include "twa/identitydialog.hpp"
+#include "twa/invitationsdialog.hpp"
 #include "twa/invitedialog.hpp"
 #include "twa/librarydialog.hpp"
 #include "twa/mailboxdialog.hpp"
+#include "twa/mailboxesdialog.hpp"
 #include "twa/offerdialog.hpp"
+#include "twa/receiveddialog.hpp"
+#include "twa/removaldialog.hpp"
+#include "twa/searchdialog.hpp"
 #include "filterdialog.hpp"
 
 #include "proving.hpp"
@@ -67,6 +78,9 @@ std::shared_ptr<talcite::ui::Node> filter_window_library() { return filter_windo
 // The filter window in an ordinary folder.
 std::shared_ptr<talcite::ui::Node> filter_window_folder() { return filter_window(false); }
 
+// Noon of a fixed day, for windows that count time.
+std::chrono::sys_seconds noon() { return std::chrono::sys_days{std::chrono::year{2026} / 10 / 7} + std::chrono::hours{12}; }
+
 // The "Mailbox with a friend" window for a folder of films, with one friend.
 std::shared_ptr<talcite::ui::Node> offer_window() {
     return std::make_shared<twa::ui::OfferDialog>(stdfs::path{"/filmy"}, std::vector<std::pair<std::string, std::string>>{{"nas", "NAS"}});
@@ -74,9 +88,7 @@ std::shared_ptr<talcite::ui::Node> offer_window() {
 
 // The invitation window for one film, at noon of a fixed day.
 std::shared_ptr<talcite::ui::Node> invite_window() {
-    const std::chrono::sys_seconds noon{std::chrono::sys_days{std::chrono::year{2026} / 10 / 7} + std::chrono::hours{12}};
-
-    return std::make_shared<twa::ui::InviteDialog>(std::vector<stdfs::path>{"/filmy/Heat (1995)"}, noon);
+    return std::make_shared<twa::ui::InviteDialog>(std::vector<stdfs::path>{"/filmy/Heat (1995)"}, noon());
 }
 
 // A new mailbox from a folder of films to a folder on the server.
@@ -105,16 +117,84 @@ std::shared_ptr<talcite::ui::Node> founding_window() {
                                                      twa::shelf::Library{"/filmy"});
 }
 
+// The window to take a share, with one library of films to take it into.
+std::shared_ptr<talcite::ui::Node> accept_window() { return std::make_shared<twa::ui::AcceptDialog>(std::vector<stdfs::path>{"/filmy"}); }
+
+// The window to befriend a computer by its code.
+std::shared_ptr<talcite::ui::Node> befriend_window() { return std::make_shared<twa::ui::BefriendDialog>(); }
+
+// The window to correct what a film is, for a film with a title and a year.
+std::shared_ptr<talcite::ui::Node> identity_window() {
+    twa::shelf::Identity given;
+
+    given.title = "Heat";
+    given.years.from = 1995;
+
+    return std::make_shared<twa::ui::IdentityDialog>("Heat (1995)", twa::shelf::Realm::film, given);
+}
+
+// The window to remove a library that has something in its trash.
+std::shared_ptr<talcite::ui::Node> removal_window() {
+    twa::shelf::Hoard hoard;
+
+    hoard.entries = 12;
+    hoard.trashed = 3;
+    hoard.trash_bytes = 2048;
+    hoard.kept = 2;
+
+    return std::make_shared<twa::ui::RemovalDialog>(twa::shelf::Library{"/filmy"}, hoard);
+}
+
+// The editor's Find window.
+std::shared_ptr<talcite::ui::Node> find_window() { return std::make_shared<twa::ui::SearchDialog>(twa::ui::SearchDialog::Mode::find); }
+
+// The editor's Replace window.
+std::shared_ptr<talcite::ui::Node> replace_window() {
+    return std::make_shared<twa::ui::SearchDialog>(twa::ui::SearchDialog::Mode::replace);
+}
+
+// The list of mailboxes with friends, empty.
+std::shared_ptr<talcite::ui::Node> boxes_window() { return std::make_shared<twa::ui::BoxesDialog>(std::vector<twa::ui::FriendBox>{}); }
+
+// The list of friends, empty.
+std::shared_ptr<talcite::ui::Node> friends_window() {
+    return std::make_shared<twa::ui::FriendsDialog>(std::vector<twa::ui::Acquainted>{}, noon());
+}
+
+// The list of invitations given, empty.
+std::shared_ptr<talcite::ui::Node> invitations_window() {
+    return std::make_shared<twa::ui::InvitationsDialog>(std::vector<twa::share::Invitation>{}, noon());
+}
+
+// The list of mailboxes, empty.
+std::shared_ptr<talcite::ui::Node> mailboxes_window() {
+    return std::make_shared<twa::ui::MailboxesDialog>(std::vector<twa::mail::Mailbox>{}, std::map<std::string, std::size_t>{});
+}
+
+// The list of shares taken, empty.
+std::shared_ptr<talcite::ui::Node> received_window() { return std::make_shared<twa::ui::ReceivedDialog>(std::vector<twa::ui::Received>{}); }
+
 // Every interface that has a sketch, by the name of its file.
 const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
     static const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()> made{
         {"FilterDialog.library.ui.xml", filter_window_library},
+        {"AcceptDialog.ui.xml", accept_window},
+        {"BefriendDialog.ui.xml", befriend_window},
+        {"BoxesDialog.ui.xml", boxes_window},
         {"FilterDialog.folder.ui.xml", filter_window_folder},
         {"FoundingDialog.ui.xml", founding_window},
+        {"FriendsDialog.ui.xml", friends_window},
+        {"IdentityDialog.ui.xml", identity_window},
+        {"InvitationsDialog.ui.xml", invitations_window},
         {"InviteDialog.ui.xml", invite_window},
         {"LibraryDialog.ui.xml", library_window},
         {"MailboxDialog.ui.xml", mailbox_window},
+        {"MailboxesDialog.ui.xml", mailboxes_window},
         {"OfferDialog.ui.xml", offer_window},
+        {"ReceivedDialog.ui.xml", received_window},
+        {"RemovalDialog.ui.xml", removal_window},
+        {"SearchDialog.find.ui.xml", find_window},
+        {"SearchDialog.replace.ui.xml", replace_window},
     };
 
     return made;

@@ -1,7 +1,7 @@
 <!-- The New library window for a folder nothing is known about: the realm and the layout in a
-     grid with where each guess comes from, what the choice means, and the names it would give. The trial
-     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
-     the code builds this tree; the texts are the English ones of the trials. -->
+     grid with where each guess comes from, what the choice means, and the names it would give.
+     The trial "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp)
+     checks that the code builds this tree; the texts are the English ones of the trials. -->
 <FoundingDialog>
   <Frame title="New library">
     <Footed>

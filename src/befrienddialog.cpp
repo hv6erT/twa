@@ -9,6 +9,7 @@
 #include "talcite/span.hpp"
 #include "twa/fetch.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "dialogs.hpp"
 
 // The Add with a code window: the code from a friend, the friend's addresses (empty means look in
@@ -50,8 +51,7 @@ BefriendDialog::BefriendDialog() : Hooked<talcite::ui::Form>(Lang::instance().ge
     kept.code = std::make_shared<talcite::ui::Field>(30);
     kept.reaches = std::make_shared<talcite::ui::Field>(50);
     kept.name = std::make_shared<talcite::ui::Field>(40);
-    kept.status = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.status->role("twa.hint");
+    kept.status = std::make_shared<Hint>(std::string{" "});
 
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("accept", "code")));
     body()->children().add(kept.code);

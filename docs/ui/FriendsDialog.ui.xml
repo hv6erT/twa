@@ -1,0 +1,29 @@
+<!-- The list of friends, empty: the table and the two lines under it that speak of the friend under
+     the cursor. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<FriendsDialog>
+  <Frame title="Friends">
+    <Footed>
+      <Column>
+        <Box>
+          <Table/>
+        </Box>
+        <Hint>No friends yet. Invite a friend, or add one with a code from them.</Hint>
+        <Hint> </Hint>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>Invite a friend...</Button>
+          <Button>Add with a code...</Button>
+          <Button>Rename...</Button>
+          <Button>My computer</Button>
+          <Button>Call now</Button>
+          <Button>Remove</Button>
+          <Button>Mailboxes...</Button>
+          <Button>Close</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</FriendsDialog>

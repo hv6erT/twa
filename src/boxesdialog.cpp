@@ -13,6 +13,7 @@
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "twa/receiveddialog.hpp"
 #include "dialogs.hpp"
 
@@ -145,10 +146,8 @@ BoxesDialog::BoxesDialog(std::vector<FriendBox> boxes, std::optional<std::string
 
     box->children().add(kept.table);
 
-    kept.where = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.note = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.where->role("twa.hint");
-    kept.note->role("twa.hint");
+    kept.where = std::make_shared<Hint>(std::string{" "});
+    kept.note = std::make_shared<Hint>(std::string{" "});
 
     body()->children().add(box);
     body()->children().add(kept.where);

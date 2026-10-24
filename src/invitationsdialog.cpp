@@ -14,6 +14,7 @@
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "twa/sizes.hpp"
 #include "dialogs.hpp"
 
@@ -145,10 +146,8 @@ InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations,
 
     box->children().add(kept.table);
 
-    kept.scope = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.logged = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.scope->role("twa.hint");
-    kept.logged->role("twa.hint");
+    kept.scope = std::make_shared<Hint>(std::string{" "});
+    kept.logged = std::make_shared<Hint>(std::string{" "});
 
     body()->children().add(box);
     body()->children().add(kept.scope);

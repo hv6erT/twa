@@ -12,6 +12,7 @@
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "dialogs.hpp"
 
 namespace twa::ui {
@@ -54,9 +55,7 @@ IdentityDialog::IdentityDialog(const std::string& name, shelf::Realm realm, cons
 
     // The place of the item in the library (its path from the root) in the hint color, so it is
     // clear which item the window is about.
-    const auto named = std::make_shared<talcite::ui::Span>(name);
-
-    named->role("twa.hint");
+    const auto named = std::make_shared<Hint>(name);
 
     kept_->title = std::make_shared<talcite::ui::Field>(lettering, given.title);
     kept_->year = std::make_shared<talcite::ui::Field>(yearly, given.years.from ? std::to_string(*given.years.from) : std::string{});
@@ -81,8 +80,7 @@ IdentityDialog::IdentityDialog(const std::string& name, shelf::Realm realm, cons
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("identity", "year")));
     body()->children().add(kept_->year);
 
-    kept_->warning = std::make_shared<talcite::ui::Span>(std::string{});
-    kept_->warning->role("twa.hint");
+    kept_->warning = std::make_shared<Hint>(std::string{});
     kept_->warning->wrapped(true);
 
     Okayed buttons = okayed(*this, said);

@@ -1,0 +1,26 @@
+<!-- The list of mailboxes with friends, empty: the table and the two lines under it that speak
+     of the row under the cursor. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<BoxesDialog>
+  <Frame title="Mailboxes with friends">
+    <Footed>
+      <Column>
+        <Box>
+          <Table/>
+        </Box>
+        <Hint>No mailboxes with friends yet. Enter a folder and use New...</Hint>
+        <Hint> </Hint>
+      </Column>
+      <Column>
+        <Flow>
+          <Button>New...</Button>
+          <Button>Accept here</Button>
+          <Button>Sync now</Button>
+          <Button>Close mailbox</Button>
+          <Button>Close</Button>
+        </Flow>
+      </Column>
+    </Footed>
+  </Frame>
+</BoxesDialog>
