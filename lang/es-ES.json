@@ -1004,7 +1004,7 @@
     "consoled": "  El programa dibuja con los caracteres del terminal: marcos, flechas\n  y letras de todos los idiomas. La consola antigua de Windows\n  (Windows 7, 8 y 8.1, o la consola heredada de la configuración) con\n  una fuente de mapa de bits solo conoce parte de ellos, así que\n  mientras se ejecuta el programa cambia la ventana a Consolas\n  o Lucida Console y al salir devuelve la fuente anterior. Si el\n  cambio no se logra, los marcos y algunas letras salen como signos de\n  interrogación; entonces hay que elegir una fuente TrueType en la\n  pestaña Fuente de las propiedades de la ventana.",
     "typing": "Escribir una orden: Intro la ejecuta en la carpeta del panel, cd cambia de carpeta",
     "searching": "Búsqueda rápida por nombre; de nuevo para la siguiente coincidencia",
-    "narrowing": "Filtro rápido por nombre; Intro lo mantiene, Esc devuelve la lista",
+    "narrowing": "Filtro rápido por nombre; Intro lo mantiene, Esc devuelve la lista, Tab pasa a la ventana Filtro",
     "older": "Orden anterior",
     "newer": "Orden siguiente",
     "named": "El nombre bajo el cursor a la línea de órdenes",
@@ -1376,6 +1376,9 @@
       "lend": {
         "on": "en el terminal",
         "off": "en los paneles"
+      },
+      "narrow": {
+        "keys": "Intro mantiene · Esc devuelve · Tab {}"
       }
     },
     "editor": {

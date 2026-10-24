@@ -1004,7 +1004,7 @@
     "consoled": "  Program rysuje znakami terminala: ramkami, strzałkami i literami\n  każdego języka. Stara konsola Windows (Windows 7, 8 i 8.1 albo\n  „starsza konsola” z ustawień) z czcionką rastrową zna tylko część\n  z nich, więc na czas pracy program przełącza okno na Consolas albo\n  Lucida Console, a przy wyjściu oddaje dawną czcionkę. Gdy\n  przełączenie się nie uda, ramki i część liter wyjdą jako znaki\n  zapytania — wtedy we właściwościach okna, na karcie Czcionka, trzeba\n  wybrać czcionkę TrueType.",
     "typing": "Pisanie polecenia: Enter uruchamia je w katalogu panelu, cd zmienia katalog",
     "searching": "Szybkie szukanie po nazwie; ponownie — następne trafienie",
-    "narrowing": "Szybki filtr po nazwie; Enter go zostawia, Esc przywraca listę",
+    "narrowing": "Szybki filtr po nazwie; Enter go zostawia, Esc przywraca listę, Tab przechodzi do okna Filtr",
     "older": "Poprzednie polecenie",
     "newer": "Następne polecenie",
     "named": "Nazwa spod kursora do wiersza poleceń",
@@ -1376,6 +1376,9 @@
       "lend": {
         "on": "u terminala",
         "off": "u paneli"
+      },
+      "narrow": {
+        "keys": "Enter zostawia · Esc przywraca · Tab {}"
       }
     },
     "editor": {

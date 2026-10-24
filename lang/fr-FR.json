@@ -1004,7 +1004,7 @@
     "consoled": "  Le programme dessine avec les caractères du terminal : cadres,\n  flèches et lettres de toutes les langues. L'ancienne console Windows\n  (Windows 7, 8 et 8.1, ou la console héritée des paramètres) avec une\n  police raster n'en connaît qu'une partie ; le programme bascule donc\n  la fenêtre sur Consolas ou Lucida Console le temps de son exécution\n  et rend l'ancienne police en sortant. Si le basculement échoue, les\n  cadres et certaines lettres s'affichent en points d'interrogation —\n  il faut alors choisir une police TrueType dans l'onglet Police des\n  propriétés de la fenêtre.",
     "typing": "Saisir une commande : Entrée l'exécute dans le dossier du panneau, cd change de dossier",
     "searching": "Recherche rapide par nom ; de nouveau pour la correspondance suivante",
-    "narrowing": "Filtre rapide par nom ; Entrée le garde, Échap rend la liste",
+    "narrowing": "Filtre rapide par nom ; Entrée le garde, Échap rend la liste, Tab passe à la fenêtre Filtre",
     "older": "Commande précédente",
     "newer": "Commande suivante",
     "named": "Le nom sous le curseur vers la ligne de commande",
@@ -1376,6 +1376,9 @@
       "lend": {
         "on": "au terminal",
         "off": "aux panneaux"
+      },
+      "narrow": {
+        "keys": "Entrée garde · Échap rend · Tab {}"
       }
     },
     "editor": {

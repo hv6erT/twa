@@ -1004,7 +1004,7 @@
     "consoled": "  Il programma disegna con i caratteri del terminale: cornici, frecce\n  e lettere di tutte le lingue. La vecchia console di Windows (Windows\n  7, 8 e 8.1, oppure la console legacy delle impostazioni) con un tipo\n  di carattere raster ne conosce solo una parte, quindi durante\n  l'esecuzione il programma passa la finestra a Consolas o Lucida\n  Console e all'uscita restituisce il carattere precedente. Se il\n  cambio non riesce, cornici e alcune lettere appaiono come punti\n  interrogativi: occorre allora scegliere un carattere TrueType nella\n  scheda Tipo di carattere delle proprietà della finestra.",
     "typing": "Scrivere un comando: Invio lo esegue nella cartella del pannello, cd cambia cartella",
     "searching": "Ricerca rapida per nome; di nuovo per la corrispondenza successiva",
-    "narrowing": "Filtro rapido per nome; Invio lo mantiene, Esc ripristina l’elenco",
+    "narrowing": "Filtro rapido per nome; Invio lo mantiene, Esc ripristina l’elenco, Tab passa alla finestra Filtro",
     "older": "Comando precedente",
     "newer": "Comando successivo",
     "named": "Il nome sotto il cursore nella riga di comando",
@@ -1376,6 +1376,9 @@
       "lend": {
         "on": "al terminale",
         "off": "ai pannelli"
+      },
+      "narrow": {
+        "keys": "Invio mantiene · Esc ripristina · Tab {}"
       }
     },
     "editor": {

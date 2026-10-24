@@ -296,10 +296,11 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     }));
 
     // A click on the footer of a filtered panel opens the filter window of that panel, as Filter...
-    // in the menu of its side.
+    // in the menu of its side; so does a quick filter going on to the window, with the filter from
+    // before it for Cancel.
     keep(on<FilterEvent>([this](FilterEvent& what) {
         for (const std::shared_ptr<Panel>& one : {left_, right_})
-            if (what.target() == one.get() && modals_->current() == nullptr) Menus::filtering(*this, one);
+            if (what.target() == one.get() && modals_->current() == nullptr) Menus::filtering(*this, one, what.before());
 
         return true;
     }));

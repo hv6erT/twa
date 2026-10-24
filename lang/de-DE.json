@@ -998,7 +998,7 @@
     "consoled": "  Das Programm zeichnet mit den Zeichen des Terminals: Rahmen, Pfeile\n  und Buchstaben aller Sprachen. Die alte Windows-Konsole (Windows 7,\n  8 und 8.1 oder die Legacykonsole aus den Einstellungen) kennt mit\n  einer Rasterschrift nur einen Teil davon, deshalb stellt das\n  Programm das Fenster für seine Laufzeit auf Consolas oder Lucida\n  Console um und gibt beim Beenden die alte Schrift zurück. Gelingt\n  die Umstellung nicht, erscheinen Rahmen und manche Buchstaben als\n  Fragezeichen — dann ist in den Eigenschaften des Fensters auf der\n  Registerkarte „Schriftart“ eine TrueType-Schrift zu wählen.",
     "typing": "Befehl eingeben: Enter führt ihn im Ordner des Bereichs aus, cd wechselt den Ordner",
     "searching": "Schnellsuche nach Namen; erneut für den nächsten Treffer",
-    "narrowing": "Schnellfilter nach Namen; Enter behält ihn, Esc holt die Liste zurück",
+    "narrowing": "Schnellfilter nach Namen; Enter behält ihn, Esc holt die Liste zurück, Tab wechselt ins Filterfenster",
     "older": "Früherer Befehl",
     "newer": "Späterer Befehl",
     "named": "Der Name unter dem Cursor in die Befehlszeile",
@@ -1365,6 +1365,9 @@
       "lend": {
         "on": "beim Terminal",
         "off": "bei den Panels"
+      },
+      "narrow": {
+        "keys": "Enter behält · Esc holt zurück · Tab {}"
       }
     },
     "editor": {

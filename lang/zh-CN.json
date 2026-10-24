@@ -992,7 +992,7 @@
     "consoled": "  本程序用终端的字符绘制界面：边框、箭头和各种语言的文字。旧版 Windows\n  控制台（Windows 7、8 和 8.1，或设置中的旧版控制台）使用点阵字体时只\n  能显示其中一部分，因此程序运行期间会把窗口切换为 Consolas 或 Lucida\n  Console，退出时恢复原来的字体。如果切换失败，边框和部分文字会显示为\n  问号——这时请在窗口属性的“字体”选项卡中选择 TrueType 字体。",
     "typing": "输入命令：Enter 在面板的文件夹中运行，cd 切换文件夹",
     "searching": "按名称快速搜索；再按一次跳到下一个匹配",
-    "narrowing": "按名称快速过滤；Enter 保留，Esc 恢复列表",
+    "narrowing": "按名称快速过滤；Enter 保留，Esc 恢复列表，Tab 打开过滤器窗口",
     "older": "上一条命令",
     "newer": "下一条命令",
     "named": "把光标下的名称放入命令行",
@@ -1354,6 +1354,9 @@
       "lend": {
         "on": "在终端",
         "off": "在面板"
+      },
+      "narrow": {
+        "keys": "Enter 保留 · Esc 恢复 · Tab {}"
       }
     },
     "editor": {

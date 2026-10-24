@@ -39,6 +39,19 @@ namespace stdfs = std::filesystem;
 using talcite::fs::Entry;
 using talcite::fs::Kind;
 
+// A button that does not take the focus: the one at the end of the status line while the quick
+// filter lasts (`Panel::widen`). A click on it must leave the focus in the table, where the typed
+// letters go, and where the focus comes back to after the Filter window; a focused button would
+// keep it, and lose it when it leaves the status line.
+class Aside final : public talcite::ui::Button {
+public:
+    using talcite::ui::Button::Button;
+
+protected:
+    // Never the focus.
+    [[nodiscard]] bool takes_focus() const override { return false; }
+};
+
 // The signs that stand for something in a name pattern (order.hpp): the quick filter writes them
 // in brackets, so that they stand for themselves.
 bool patterned(char sign) { return sign == '*' || sign == '?' || sign == '[' || sign == ';'; }
@@ -423,7 +436,8 @@ Panel::Panel(stdfs::path where)
     : Hooked<talcite::ui::Frame>(talcite::fs::to_string(where)), where_(std::move(where)),
       table_(std::make_shared<talcite::ui::Table>()),
       line_(std::make_shared<talcite::ui::Line>()),
-      status_(std::make_shared<talcite::ui::Span>("")) {
+      status_(std::make_shared<talcite::ui::Span>("")), strip_(std::make_shared<Strip>()),
+      widening_(std::make_shared<Aside>(Lang::instance().get("panel", "filter", "text"))), aside_(std::make_shared<Inset>(1)) {
     role("twa.panel");
     line_->role("twa.panel");
     status_->role("twa.panel.status");
@@ -431,13 +445,22 @@ Panel::Panel(stdfs::path where)
     table_->columns(cells::Rows{cells::picked(columns_)}.headers());
 
     const auto column = std::make_shared<BottomColumn>();
-    const auto strip = std::make_shared<Strip>();
 
-    strip->children().add(status_);
+    strip_->children().add(status_);
 
     column->children().add(table_);
     column->children().add(line_);
-    column->children().add(strip);
+    column->children().add(strip_);
+
+    // Filter... at the end of the status line while the quick filter lasts, a cell off the frame:
+    // the Filter window with what has been typed (`widen`).
+    aside_->children().add(widening_);
+
+    keep(widening_->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        widen();
+
+        return true;
+    }));
 
     children().add(column);
 
@@ -1255,6 +1278,10 @@ void Panel::narrow() {
     narrowed_ = phrase_of(filter_.pattern).value_or(std::string{});
     narrowing_ = true;
 
+    widening_->text(Lang::instance().get("panel", "filter", "text"));
+
+    if (!strip_->children().contains(aside_.get())) strip_->children().add(aside_);
+
     status_->role("twa.input");
     told();
 }
@@ -1295,6 +1322,7 @@ void Panel::narrowed_to(bool keep) {
 
     narrowed_.clear();
     status_->role("twa.panel.status");
+    (void)strip_->children().remove(aside_.get());
 
     if (!keep && before) filter(*before);
 
@@ -1305,6 +1333,28 @@ void Panel::narrowed_to(bool keep) {
 
         (void)trigger(heard);
     }
+}
+
+// From the quick filter to the Filter window (Tab, or Filter... at the end of the status line): the
+// quick filter ends with what it filters, and the screen opens the window of this panel with that
+// filter, its pattern the typed text, and with the filter from before the quick filter as the one
+// Cancel brings back (`FilterEvent`). The quick filter does not announce a change of its own: the
+// window keeps it with OK, or Cancel takes it back, so nothing goes into the state twice.
+void Panel::widen() {
+    if (!narrowing_ || !unnarrowed_) return;
+
+    const Filter before = *std::exchange(unnarrowed_, std::nullopt);
+
+    narrowing_ = false;
+    narrowed_.clear();
+    status_->role("twa.panel.status");
+    (void)strip_->children().remove(aside_.get());
+
+    told();
+
+    FilterEvent asked{before};
+
+    (void)trigger(asked);
 }
 
 // The marked entries in table order; never `..`, even if someone marked it from outside.
@@ -1964,13 +2014,19 @@ bool Panel::handle(talcite::ui::KeyEvent& what) {
     const talcite::ui::Mods mods = what.mods();
 
     // The quick filter takes every printable character (also + - * of marking, which a name may
-    // hold), Backspace, Esc (the filter from before comes back) and Enter (the filter stays, and
-    // Enter opens nothing).
+    // hold), Backspace, Esc (the filter from before comes back), Enter (the filter stays, and
+    // Enter opens nothing) and Tab (on to the Filter window, `widen`).
     if (!mods.ctrl && !mods.alt && narrowing_) {
         const talcite::ui::Code code = what.key().code();
 
         if (code == talcite::ui::Code::escape || code == talcite::ui::Code::enter) {
             narrowed_to(code == talcite::ui::Code::enter);
+
+            return true;
+        }
+
+        if (code == talcite::ui::Code::tab) {
+            widen();
 
             return true;
         }

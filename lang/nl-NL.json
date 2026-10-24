@@ -998,7 +998,7 @@
     "consoled": "  Het programma tekent met de tekens van de terminal: kaders, pijlen\n  en letters van alle talen. De oude Windows-console (Windows 7, 8 en\n  8.1, of de verouderde console uit de instellingen) kent met een\n  rasterlettertype maar een deel daarvan, dus zet het programma het\n  venster zolang het draait op Consolas of Lucida Console en geeft bij\n  het afsluiten het oude lettertype terug. Lukt het omzetten niet, dan\n  verschijnen kaders en sommige letters als vraagtekens — dan moet op\n  het tabblad Lettertype van de eigenschappen van het venster een\n  TrueType-lettertype worden gekozen.",
     "typing": "Een opdracht typen: Enter voert hem uit in de map van het paneel, cd wisselt van map",
     "searching": "Snel zoeken op naam; opnieuw voor de volgende overeenkomst",
-    "narrowing": "Snelfilter op naam; Enter houdt hem, Esc brengt de lijst terug",
+    "narrowing": "Snelfilter op naam; Enter houdt hem, Esc brengt de lijst terug, Tab gaat naar het venster Filter",
     "older": "Vorige opdracht",
     "newer": "Volgende opdracht",
     "named": "De naam onder de cursor naar de opdrachtregel",
@@ -1365,6 +1365,9 @@
       "lend": {
         "on": "bij de terminal",
         "off": "bij de panelen"
+      },
+      "narrow": {
+        "keys": "Enter houdt · Esc terug · Tab {}"
       }
     },
     "editor": {

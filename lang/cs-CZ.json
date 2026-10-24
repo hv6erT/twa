@@ -1004,7 +1004,7 @@
     "consoled": "  Program kreslí znaky terminálu: rámečky, šipky a písmena všech\n  jazyků. Stará konzole Windows (Windows 7, 8 a 8.1 nebo „starší\n  konzole“ z nastavení) s rastrovým písmem zná jen část z nich, a tak\n  program po dobu běhu přepne okno na Consolas nebo Lucida Console\n  a při ukončení vrátí původní písmo. Když se přepnutí nepodaří,\n  rámečky a část písmen se zobrazí jako otazníky — pak je třeba ve\n  vlastnostech okna na kartě Písmo vybrat písmo TrueType.",
     "typing": "Psaní příkazu: Enter jej spustí ve složce panelu, cd mění složku",
     "searching": "Rychlé hledání podle názvu; znovu — další shoda",
-    "narrowing": "Rychlý filtr podle názvu; Enter ho ponechá, Esc vrátí seznam",
+    "narrowing": "Rychlý filtr podle názvu; Enter ho ponechá, Esc vrátí seznam, Tab přejde do okna Filtr",
     "older": "Předchozí příkaz",
     "newer": "Další příkaz",
     "named": "Název pod kurzorem do příkazového řádku",
@@ -1376,6 +1376,9 @@
       "lend": {
         "on": "u terminálu",
         "off": "u panelů"
+      },
+      "narrow": {
+        "keys": "Enter ponechá · Esc vrátí · Tab {}"
       }
     },
     "editor": {

@@ -998,7 +998,7 @@
     "consoled": "  The program draws with the terminal's characters: frames, arrows and\n  the letters of every language. The old Windows console (Windows 7, 8\n  and 8.1, or the legacy console from the settings) with a raster font\n  knows only some of them, so while it runs the program switches the\n  window to Consolas or Lucida Console and gives the old font back on\n  leaving. If the switch fails, frames and some letters come out as\n  question marks — then a TrueType font has to be picked on the Font\n  tab of the window's Properties.",
     "typing": "Type a command: Enter runs it in the panel's folder, cd changes the folder",
     "searching": "Quick search by name; again for the next match",
-    "narrowing": "Quick filter by name; Enter keeps it, Esc brings the list back",
+    "narrowing": "Quick filter by name; Enter keeps it, Esc brings the list back, Tab goes on to the Filter window",
     "older": "Earlier command",
     "newer": "Later command",
     "named": "The name under the cursor into the command line",
@@ -1365,6 +1365,9 @@
       "lend": {
         "on": "with the terminal",
         "off": "with the panels"
+      },
+      "narrow": {
+        "keys": "Enter keeps · Esc brings back · Tab {}"
       }
     },
     "editor": {

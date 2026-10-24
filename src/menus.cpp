@@ -175,12 +175,14 @@ void Panels::Menus::sorting(Panels& panels, const std::shared_ptr<Panel>& panel)
 }
 
 // Filter...: the filter belongs to one panel, the one of the menu's side (or the panel whose
-// footer was clicked), as in Midnight Commander, and does not go into the settings, since it is
-// working state, not a preference. The window sifts the panel as it changes (`SiftEvent`) and shows
-// the tally after every sift; OK and Clear keep what it shows, Cancel and Esc bring back the filter
-// from before. A kept filter is saved in the panels' state together with the folder, so after a
-// restart it comes back where it was; the same notice that a folder change sends asks for the save.
-void Panels::Menus::filtering(Panels& panels, const std::shared_ptr<Panel>& panel) {
+// footer was clicked, or whose quick filter went on to it), as in Midnight Commander, and does not
+// go into the settings, since it is working state, not a preference. The window sifts the panel as
+// it changes (`SiftEvent`) and shows the tally after every sift; OK and Clear keep what it shows,
+// Cancel and Esc bring back the filter from before: the panel's, or the one given (`before`, the
+// filter from before a quick filter that went on to the window, so that Cancel takes back both). A
+// kept filter is saved in the panels' state together with the folder, so after a restart it comes
+// back where it was; the same notice that a folder change sends asks for the save.
+void Panels::Menus::filtering(Panels& panels, const std::shared_ptr<Panel>& panel, const std::optional<Filter>& before_given) {
     Sieving given;
 
     given.given = panel->filter();
@@ -192,7 +194,7 @@ void Panels::Menus::filtering(Panels& panels, const std::shared_ptr<Panel>& pane
     for (std::size_t at = 0; at < given.signs.size(); ++at)
         talcite::utf8::encode(panel->sign(std::string{"twa.state."} + mark_words()[at].second), given.signs[at]);
 
-    const Filter before = panel->filter();
+    const Filter before = before_given.value_or(panel->filter());
 
     const auto asked = std::make_shared<FilterDialog>(std::move(given));
     const std::weak_ptr<FilterDialog> weak = asked;
@@ -1005,6 +1007,17 @@ void Panels::Menus::taught(Panels& one, Act act, std::size_t said) {
         case Act::terminal: on = one.subshell_->whole(); break;
         case Act::lend: on = one.subshell_->holds(); break;
         default: break;
+    }
+
+    // The quick filter has keys of its own while it lasts, and the tip that starts it names them
+    // instead of the key that started it: Enter, Esc, and Tab on to the Filter window.
+    if (act == Act::narrow && one.active()->narrowing()) {
+        const Lang& said = Lang::instance();
+
+        one.tip(filled(said.get("tips", "taught"), {said.get("settings", "shortcuts", "panels", "narrow"),
+                                                      filled(said.get("tips", "panels", "narrow", "keys"), {said.get("panel", "filter", "text")})}));
+
+        return;
     }
 
     one.tip(tip_of(one.shortcuts_, act, on));

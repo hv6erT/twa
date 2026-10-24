@@ -1004,7 +1004,7 @@
     "consoled": "  O programa desenha com os caracteres do terminal: molduras, setas\n  e letras de todos os idiomas. O console antigo do Windows (Windows\n  7, 8 e 8.1, ou o console herdado das configurações) com uma fonte de\n  varredura conhece só parte deles; por isso, enquanto roda,\n  o programa troca a janela para Consolas ou Lucida Console e, ao\n  sair, devolve a fonte anterior. Se a troca não der certo, molduras\n  e algumas letras aparecem como pontos de interrogação — então\n  é preciso escolher uma fonte TrueType na guia Fonte das propriedades\n  da janela.",
     "typing": "Digitar um comando: Enter o executa na pasta do painel, cd muda de pasta",
     "searching": "Busca rápida por nome; de novo para a próxima correspondência",
-    "narrowing": "Filtro rápido por nome; Enter o mantém, Esc devolve a lista",
+    "narrowing": "Filtro rápido por nome; Enter o mantém, Esc devolve a lista, Tab passa para a janela Filtro",
     "older": "Comando anterior",
     "newer": "Comando seguinte",
     "named": "O nome sob o cursor para a linha de comando",
@@ -1376,6 +1376,9 @@
       "lend": {
         "on": "com o terminal",
         "off": "com os painéis"
+      },
+      "narrow": {
+        "keys": "Enter mantém · Esc devolve · Tab {}"
       }
     },
     "editor": {

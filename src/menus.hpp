@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "talcite/menu.hpp"
@@ -31,7 +32,7 @@ struct Panels::Menus {
 
     static void sorting(Panels& panels, const std::shared_ptr<Panel>& panel);
 
-    static void filtering(Panels& panels, const std::shared_ptr<Panel>& panel);
+    static void filtering(Panels& panels, const std::shared_ptr<Panel>& panel, const std::optional<Filter>& before = std::nullopt);
 
     static void selecting(Panels& panels, bool on);
 

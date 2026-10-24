@@ -1559,6 +1559,37 @@ TRIAL("Panel: a kept quick filter comes back with its text, and erasing it takes
     pressed(talcite::ui::Code::escape);
 }
 
+// Filter... at the end of the quick filter's status line speaks the language the program speaks
+// when the quick filter starts, as the menu item of the same name does.
+TRIAL("Panel: Filter... of the quick filter speaks the language of the moment") {
+    talcite::Loop loop;
+
+    const Bundled polish{"pl-PL"};
+
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("a.txt", 1)}, "/");
+
+    (void)top.render({{0, 0}, {60, 12}});
+
+    one->table()->focus();
+    one->narrow();
+
+    ought(anywhere(top.render({{0, 0}, {60, 12}}), "[ Filter... ]"));
+
+    talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
+
+    ought(top.dispatch(escape));
+
+    same(outcome(loop, twa::Lang::instance().read("pl-PL")), std::string{});
+
+    one->narrow();
+
+    ought(anywhere(top.render({{0, 0}, {60, 12}}), "[ Filtr\xE2\x80\xA6 ]"));
+
+    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+}
+
 // Names sort in the alphabet of the program's language: in Polish ą after a, ł after l and ż at
 // the very end; in English ą is a with a mark and ł is l with a stroke. Case-sensitive sorting keeps
 // the bytes, as Midnight Commander does. A change of language sorts again what the panel holds.
@@ -2370,6 +2401,277 @@ void fielded(talcite::ui::Node& under, std::vector<talcite::ui::Field*>& into) {
     for (std::size_t at = 0; at < under.children().many(); ++at) fielded(*under.children()[at], into);
 }
 
+}
+
+// While the quick filter lasts, Filter... stands at the end of the status line. It and Tab go on to
+// the Filter window of that panel with the typed text as its pattern; the quick filter ends, Cancel
+// brings back the filter from before Ctrl+F and OK keeps the window's. The button never takes the
+// focus, so the letters and the focus after the window stay with the table.
+TRIAL("Screen: the quick filter goes on to the Filter window by Tab or by Filter... in its status line") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    one.left()->hold(stdfs::path{"/dom"}, {sized("Heat.1995.mkv", 1), sized("heat.2.mkv", 2), sized("Alien.mkv", 3)});
+    one.left()->table()->focus();
+
+    const auto typed = [&one](std::string_view text) {
+        for (const char letter : text) {
+            talcite::ui::KeyEvent key{talcite::ui::Key{static_cast<char32_t>(letter)}};
+
+            ought(one.dispatch(key));
+        }
+    };
+
+    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter... ]"));
+
+    one.left()->narrow();
+    typed("he");
+
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter... ]"));
+    ought(row(one.render({{0, 0}, {100, 30}}), "Filter: he").find("[ Filter... ]") != std::string::npos);
+
+    talcite::ui::KeyEvent tab{talcite::ui::Key{talcite::ui::Code::tab}};
+
+    ought(one.dispatch(tab));
+    ought(!one.left()->narrowing());
+
+    talcite::ui::Node* window = one.modals()->current();
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    std::vector<talcite::ui::Field*> fields;
+
+    fielded(*window, fields);
+
+    ought(!fields.empty() && fields.front()->text() == "*he*");
+
+    const View shown = one.render({{0, 0}, {100, 30}});
+
+    ought(!anywhere(shown, "[ Filter... ]"));
+    ought(!anywhere(shown, "Filter: he"));
+    ought(anywhere(shown, "Matches 2 of 3"));
+
+    talcite::ui::Button* cancel = labeled<talcite::ui::Button>(*window, "Cancel");
+
+    ought(cancel != nullptr);
+
+    if (cancel == nullptr) return;
+
+    cancel->pick();
+
+    ought(one.modals()->current() == nullptr);
+    same(one.left()->filter().pattern, std::string{});
+    same(one.left()->tally().shown, std::size_t{3});
+    ought(one.left()->table()->focused());
+
+    // The button, as a click presses it: it does not take the focus, and OK keeps the filter.
+    one.left()->narrow();
+    typed("al");
+
+    talcite::ui::Button* button = labeled<talcite::ui::Button>(*one.left(), "Filter...");
+
+    ought(button != nullptr);
+
+    if (button == nullptr) return;
+
+    ought(!button->focusable());
+
+    button->pick();
+
+    window = one.modals()->current();
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    talcite::ui::Button* ok = labeled<talcite::ui::Button>(*window, "OK");
+
+    ought(ok != nullptr);
+
+    if (ok == nullptr) return;
+
+    ok->pick();
+
+    ought(one.modals()->current() == nullptr);
+    same(one.left()->filter().pattern, std::string{"*al*"});
+    same(one.left()->tally().shown, std::size_t{1});
+    ought(one.left()->table()->focused());
+
+    // Enter and Esc end the quick filter, and the button goes with it.
+    for (const talcite::ui::Code ending : {talcite::ui::Code::enter, talcite::ui::Code::escape}) {
+        one.left()->narrow();
+        typed("a");
+
+        ought(anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter... ]"));
+
+        talcite::ui::KeyEvent key{talcite::ui::Key{ending}};
+
+        ought(one.dispatch(key));
+        ought(!anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter... ]"));
+    }
+}
+
+// The screen column of a byte of a row read from the screen, counted in characters (the rows here
+// hold no wide ones).
+int column_at(const std::string& line, std::size_t byte) {
+    int made = 0;
+
+    for (std::size_t at = 0; at < byte && at < line.size(); ++at)
+        if ((static_cast<unsigned char>(line[at]) & 0xC0U) != 0x80U) ++made;
+
+    return made;
+}
+
+// The screen column where a text starts in a row; -1 when it is not there.
+int column_of(const std::string& line, std::string_view said) {
+    const std::size_t at = line.find(said);
+
+    return at == std::string::npos ? -1 : column_at(line, at);
+}
+
+// The screen column of the first character after a text in a row that is not a space; -1 when the
+// text is not there or nothing follows it.
+int after_of(const std::string& line, std::string_view said) {
+    const std::size_t at = line.find(said);
+
+    if (at == std::string::npos) return -1;
+
+    std::size_t next = at + said.size();
+
+    while (next < line.size() && line[next] == ' ') ++next;
+
+    return next < line.size() ? column_at(line, next) : -1;
+}
+
+// The row of the screen holding a text; -1 when none does.
+int line_of(const talcite::View& one, std::string_view said) {
+    for (int y = 0; y < one.size().high; ++y)
+        if (read(one, y).find(said) != std::string::npos) return y;
+
+    return -1;
+}
+
+// The Filter window keeps its labels in one column, two cells off the frame, and every value from
+// one column on, two cells after the widest label; the line of the card part runs from frame to
+// frame; the count stands on the row of the buttons. So in a library and in an ordinary folder.
+TRIAL("Screen: the Filter window keeps its labels and values in two columns, the count beside the buttons") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    (void)one.render({{0, 0}, {100, 36}});
+
+    one.left()->hold(stdfs::path{"/dom"}, {made("Solaris.mkv", Kind::file), made("heat", Kind::folder)},
+                     std::vector<twa::shelf::Item>{filmed("heat", "Heat", 1995, {"Crime"}, 170, "PG-13"),
+                                                   filmed("Solaris.mkv", "Solaris", 1972, {"Drama"}, 167, "PG")});
+
+    twa::ui::Filter how = one.left()->filter();
+
+    how.pattern = "*.mkv";
+    one.left()->filter(how);
+
+    auto* filter = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().front()->children()[10].get());
+
+    ought(filter != nullptr);
+
+    if (filter == nullptr) return;
+
+    filter->pick();
+
+    const View shown = one.render({{0, 0}, {100, 36}});
+
+    const std::string named = row(shown, "Pattern:");
+    const int frame = column_of(named, "\xE2\x95\x91");
+    const int labels = column_of(named, "Pattern:");
+
+    same(labels, frame + 3);
+
+    const int values = labels + static_cast<int>(std::string_view{"Running time:"}.size()) + 2;
+
+    same(after_of(named, "Pattern:"), values);
+
+    for (const char* label : {"State:", "Genres:", "Years:", "Running time:", "Age rating:"}) {
+        const std::string line = row(shown, label);
+
+        same(column_of(line, label), labels);
+        same(after_of(line, label), values);
+    }
+
+    same(column_of(row(shown, "separates patterns"), "; separates"), values);
+    same(column_of(row(shown, "Files only"), "Files only") - 4, values);
+
+    // The second column of marks and the button of the genres stand one under the other.
+    same(column_of(row(shown, "waits for a decision"), "[x] ? waits"), column_of(row(shown, "Choose"), "[ Choose"));
+
+    const std::string ruled = row(shown, "From the card");
+
+    same(column_of(ruled, "\xE2\x94\x80"), frame + 1);
+
+    // The pattern is as wide as the values: here the two columns of marks, wider than the hint.
+    std::vector<talcite::ui::Field*> fields;
+
+    fielded(*one.modals()->current(), fields);
+
+    ought(!fields.empty());
+
+    if (!fields.empty())
+        same(fields.front()->area().size.wide,
+             column_of(row(shown, "waits for a decision"), "[x] ? waits") + static_cast<int>(std::string_view{"[x] ? waits for a decision"}.size()) -
+                 values);
+
+    // An empty row under the title, above the line of the card and above the last row.
+    same(line_of(shown, "Pattern:") - line_of(shown, " Filter "), 2);
+    same(line_of(shown, "From the card") - line_of(shown, "Files only"), 2);
+    same(line_of(shown, "Matches 1 of 2") - line_of(shown, "Age rating:"), 2);
+
+    // The count on the left of the last row, the buttons at its right end, two cells off the frame.
+    const std::string last = row(shown, "Matches 1 of 2");
+
+    same(column_of(last, "Matches"), labels);
+    ought(last.find("[< OK >]") != std::string::npos);
+    same(column_of(last, "[ Cancel ]") + static_cast<int>(std::string_view{"[ Cancel ]"}.size()) + 2,
+         column_at(last, last.rfind("\xE2\x95\x91")));
+
+    // An ordinary folder: one label, so the values start two cells after it.
+    talcite::ui::Node* window = one.modals()->current();
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
+
+    (void)one.dispatch(escape);
+
+    ought(one.modals()->current() == nullptr);
+
+    one.right()->hold(stdfs::path{"/inne"}, {sized("a.txt", 1), sized("b.mkv", 2)});
+
+    auto* other = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().back()->children()[10].get());
+
+    ought(other != nullptr);
+
+    if (other == nullptr) return;
+
+    other->pick();
+
+    const View plain = one.render({{0, 0}, {100, 36}});
+    const std::string pattern = row(plain, "Pattern:");
+
+    same(column_of(pattern, "Pattern:"), column_of(pattern, "\xE2\x95\x91") + 3);
+    same(column_of(row(plain, "Files only"), "Files only") - 4,
+         column_of(pattern, "Pattern:") + static_cast<int>(std::string_view{"Pattern:"}.size()) + 2);
+    ought(!anywhere(plain, "State:"));
+    ought(row(plain, "Matches 2 of 2").find("[< OK >]") != std::string::npos);
 }
 
 // In a library root the Filter window asks the card too: a switch for every mark of the lens, the

@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "talcite/button.hpp"
 #include "talcite/event.hpp"
 #include "talcite/frame.hpp"
 #include "talcite/fs.hpp"
@@ -19,6 +20,7 @@
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
 #include "twa/hooked.hpp"
+#include "twa/layout.hpp"
 #include "twa/order.hpp"
 #include "twa/plan.hpp"
 #include "twa/places.hpp"
@@ -174,6 +176,8 @@ public:
 
     void narrow(std::string given);
 
+    void widen();
+
     [[nodiscard]] std::vector<const talcite::fs::Entry*> marked() const;
 
     [[nodiscard]] std::vector<const talcite::fs::Entry*> targets() const;
@@ -269,6 +273,9 @@ private:
     std::shared_ptr<talcite::ui::Table> table_;
     std::shared_ptr<talcite::ui::Line> line_;
     std::shared_ptr<talcite::ui::Span> status_;
+    std::shared_ptr<Strip> strip_;
+    std::shared_ptr<talcite::ui::Button> widening_;
+    std::shared_ptr<Inset> aside_;
     Sort sort_;
     Filter filter_;
     Trail trail_;

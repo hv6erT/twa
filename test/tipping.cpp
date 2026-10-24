@@ -74,6 +74,29 @@ TRIAL("Tips: a key says it too, and a switch says how it left things") {
     same(one.hint()->text(), std::string{"Hidden files: hidden · Alt+."});
 }
 
+// While the quick filter lasts, the tip that starts it names its own keys: Enter, Esc, and Tab on
+// to the Filter window, with the name the window has in the menus. The key that ends it says what
+// was done, as any other.
+TRIAL("Tips: the quick filter names its keys while it lasts") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    twa::ui::Panels one{settings};
+
+    one.left()->hold("/lewy", {});
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    ought(pressed(one, U'f', talcite::ui::Mods{.ctrl = true}));
+    ought(one.left()->narrowing());
+    same(one.hint()->text(), std::string{"Quick filter · Enter keeps · Esc brings back · Tab Filter..."});
+
+    ought(pressed(one, U'f', talcite::ui::Mods{.ctrl = true}));
+    ought(!one.left()->narrowing());
+    same(one.hint()->text(), std::string{"Quick filter · Ctrl+F"});
+}
+
 // The key is the one the settings give, and an action without a key says only what was done.
 TRIAL("Tips: the key comes from the settings, an action without one says only what was done") {
     talcite::Loop loop;

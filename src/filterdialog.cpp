@@ -19,6 +19,7 @@
 #include "talcite/tick.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "dialogs.hpp"
 #include "text.hpp"
 
@@ -41,6 +42,10 @@ std::string padded(const std::string& text, int wide) {
     return text + std::string(static_cast<std::size_t>(std::max(wide - talcite::width(text), 0)), ' ');
 }
 
+// The cells between two things side by side in a row of the window: the switches, the two columns
+// of marks, the genres and their button.
+constexpr int across = 3;
+
 // A field of digits, for years and minutes.
 std::shared_ptr<talcite::ui::Field> numeric(int wide, const std::optional<int>& given) {
     const auto made = std::make_shared<talcite::ui::Field>(wide, given ? std::to_string(*given) : std::string{});
@@ -57,9 +62,10 @@ std::optional<int> number_in(const talcite::ui::Field& one) {
     return std::stoi(one.text());
 }
 
-// A button with its hot key from `Lang` (section.key.text and section.key.key).
-std::shared_ptr<talcite::ui::Button> keyed(talcite::ui::Buttons& into, const Lang& said, const char* section, const char* key) {
-    const std::shared_ptr<talcite::ui::Button> made = into.add(said.get(section, key, "text"));
+// A button with its hot key from `Lang` (section.key.text and section.key.key). The window's
+// buttons stand in its own last row, beside the count, not in the centered row of the form.
+std::shared_ptr<talcite::ui::Button> keyed(const Lang& said, const char* section, const char* key) {
+    const auto made = std::make_shared<talcite::ui::Button>(said.get(section, key, "text"));
 
     std::size_t at = 0;
 
@@ -81,6 +87,7 @@ struct FilterDialog::Held {
     std::shared_ptr<talcite::ui::Tick> exact;
     std::array<std::shared_ptr<talcite::ui::Tick>, 6> marks{};
     std::vector<std::string> genres;
+    int column = 0;
     std::shared_ptr<talcite::ui::Span> genres_shown;
     std::shared_ptr<talcite::ui::Button> choose;
     std::shared_ptr<talcite::ui::Field> since;
@@ -123,6 +130,10 @@ struct FilterDialog::Held {
         return genres.empty() ? Lang::instance().get("filter", "genres", "any") : joined(genres);
     }
 
+    // The chosen genres as wide as the first column of marks, so that the button after them stands
+    // under the second one; a longer list pushes it to the right.
+    [[nodiscard]] std::string genres_line() const { return padded(genres_said(), column); }
+
     // The tally in words.
     void counted(const Tally& given) const {
         count->text(filled(Lang::instance().get("filter", "count"), {std::to_string(given.shown), std::to_string(given.of)}));
@@ -142,41 +153,40 @@ FilterDialog::FilterDialog(Sieving given)
 
     const Filter& now = kept.sieving.given;
 
-    kept.pattern = std::make_shared<talcite::ui::Field>(50, now.pattern);
+    // Every label stands in one column and every value starts in the next one, two cells after the
+    // widest label, so that the eye goes down one edge; the window counts it from the texts of the
+    // language it speaks.
+    std::vector<std::string> labels{said.get("filter", "pattern")};
+
+    if (kept.sieving.shelved)
+        for (const std::string& one : {said.get("filter", "state"), said.get("filter", "genres", "text"), said.get("filter", "years"),
+                                       said.get("filter", "minutes", "text"), said.get("filter", "rated", "text")})
+            labels.push_back(one);
+
+    int wide = 0;
+
+    for (const std::string& one : labels) wide = std::max(wide, talcite::width(one) + 2);
+
+    const auto label = [&wide](const std::string& text) { return std::make_shared<talcite::ui::Span>(padded(text, wide)); };
+    const auto blank = [](int cells) { return std::make_shared<talcite::ui::Span>(std::string(static_cast<std::size_t>(cells), ' ')); };
+
     kept.only = ticked(said, "filter", "only", now.only);
     kept.exact = ticked(said, "filter", "exact", now.exact);
 
+    const talcite::ui::Size room{1000, 1};
     const auto hint = std::make_shared<talcite::ui::Span>(said.get("filter", "hint"));
 
     hint->role("twa.hint");
 
-    const auto switches = std::make_shared<talcite::ui::Row>(3);
+    // The values are as wide as the widest of them: the hint, the two switches, in a library the
+    // two columns of marks, which the genres and their button follow.
+    int values = std::max(hint->wants(room).wide, kept.only->wants(room).wide + across + kept.exact->wants(room).wide);
 
-    switches->children().add(kept.only);
-    switches->children().add(kept.exact);
-
-    body()->children().add(std::make_shared<talcite::ui::Span>(said.get("filter", "pattern")));
-    body()->children().add(kept.pattern);
-    body()->children().add(hint);
-    body()->children().add(switches);
+    std::vector<std::shared_ptr<talcite::ui::Row>> card;
 
     if (kept.sieving.shelved) {
-        // The labels of the card part stand in one column, as wide as the widest of them.
-        const std::array<std::string, 5> labels{said.get("filter", "state"), said.get("filter", "genres", "text"),
-                                                said.get("filter", "years"), said.get("filter", "minutes", "text"),
-                                                said.get("filter", "rated", "text")};
-
-        int wide = 0;
-
-        for (const std::string& one : labels) wide = std::max(wide, talcite::width(one) + 1);
-
-        const auto label = [&wide](const std::string& text) { return std::make_shared<talcite::ui::Span>(padded(text, wide)); };
-
-        body()->children().add(std::make_shared<talcite::ui::Line>(said.get("filter", "card")));
-
         // The marks of the lens in two columns, the settled ones first, each with its glyph from
         // the skin.
-        const auto states = std::make_shared<talcite::ui::Row>(2);
         const auto first = std::make_shared<talcite::ui::Column>();
         const auto second = std::make_shared<talcite::ui::Column>();
 
@@ -189,14 +199,21 @@ FilterDialog::FilterDialog(Sieving given)
             (at < kept.marks.size() / 2 ? first : second)->children().add(kept.marks[at]);
         }
 
-        states->children().add(label(labels[0]));
+        kept.column = first->wants({1000, 10}).wide;
+        values = std::max(values, kept.column + across + second->wants({1000, 10}).wide);
+
+        const auto states = std::make_shared<talcite::ui::Row>();
+
+        states->children().add(label(labels[1]));
         states->children().add(first);
+        states->children().add(blank(across));
         states->children().add(second);
 
         // The genres chosen in a window of their own (`GenresDialog`), any of them letting an item
-        // through.
+        // through: first what is chosen, as wide as the first column of marks, then the button
+        // under the second one.
         kept.genres = now.genres;
-        kept.genres_shown = std::make_shared<talcite::ui::Span>(kept.genres_said());
+        kept.genres_shown = std::make_shared<talcite::ui::Span>(kept.genres_line());
         kept.choose = std::make_shared<talcite::ui::Button>(said.get("filter", "genres", "pick", "text"));
 
         std::size_t at = 0;
@@ -204,29 +221,31 @@ FilterDialog::FilterDialog(Sieving given)
         if (const std::string& letter = said.get("filter", "genres", "pick", "key"); !letter.empty())
             kept.choose->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
 
-        const auto genres = std::make_shared<talcite::ui::Row>(1);
+        const auto genres = std::make_shared<talcite::ui::Row>();
 
-        genres->children().add(label(labels[1]));
-        genres->children().add(kept.choose);
+        genres->children().add(label(labels[2]));
         genres->children().add(kept.genres_shown);
+        genres->children().add(blank(across));
+        genres->children().add(kept.choose);
 
-        // The years and the running time, each from and to, either one may stay empty.
-        kept.since = numeric(5, now.years.from);
-        kept.until = numeric(5, now.years.upto);
-        kept.shortest = numeric(4, now.minutes.from);
-        kept.longest = numeric(4, now.minutes.upto);
+        // The years and the running time, each from and to, either one may stay empty; the fields
+        // of both rows are as wide, so "to" stands in one column.
+        kept.since = numeric(6, now.years.from);
+        kept.until = numeric(6, now.years.upto);
+        kept.shortest = numeric(6, now.minutes.from);
+        kept.longest = numeric(6, now.minutes.upto);
 
         const auto bounds = [&](const std::string& text, const std::shared_ptr<talcite::ui::Field>& from,
                                 const std::shared_ptr<talcite::ui::Field>& upto, const std::string& unit) {
-            const auto made = std::make_shared<talcite::ui::Row>(1);
+            const auto made = std::make_shared<talcite::ui::Row>();
 
             made->children().add(label(text));
-            made->children().add(std::make_shared<talcite::ui::Span>(said.get("filter", "since")));
+            made->children().add(std::make_shared<talcite::ui::Span>(said.get("filter", "since") + " "));
             made->children().add(from);
-            made->children().add(std::make_shared<talcite::ui::Span>(said.get("filter", "until")));
+            made->children().add(std::make_shared<talcite::ui::Span>("  " + said.get("filter", "until") + " "));
             made->children().add(upto);
 
-            if (!unit.empty()) made->children().add(std::make_shared<talcite::ui::Span>(unit));
+            if (!unit.empty()) made->children().add(std::make_shared<talcite::ui::Span>(" " + unit));
 
             return made;
         };
@@ -247,28 +266,75 @@ FilterDialog::FilterDialog(Sieving given)
 
         kept.rated = std::make_shared<talcite::ui::Select>(std::move(options), which);
 
-        const auto rated = std::make_shared<talcite::ui::Row>(1);
+        const auto rated = std::make_shared<talcite::ui::Row>();
 
-        rated->children().add(label(labels[4]));
+        rated->children().add(label(labels[5]));
         rated->children().add(kept.rated);
 
-        body()->children().add(states);
-        body()->children().add(genres);
-        body()->children().add(bounds(labels[2], kept.since, kept.until, {}));
-        body()->children().add(bounds(labels[3], kept.shortest, kept.longest, said.get("filter", "minutes", "unit")));
-        body()->children().add(rated);
+        card = {states, genres, bounds(labels[3], kept.since, kept.until, {}),
+                bounds(labels[4], kept.shortest, kept.longest, said.get("filter", "minutes", "unit")), rated};
     }
 
+    // The pattern in one row with its label and as wide as the values; the hint and the switches
+    // under it, in the column of the values.
+    kept.pattern = std::make_shared<talcite::ui::Field>(values, now.pattern);
+
+    const auto named = std::make_shared<talcite::ui::Row>();
+    const auto hinted = std::make_shared<talcite::ui::Row>();
+    const auto switches = std::make_shared<talcite::ui::Row>();
+
+    named->children().add(label(labels[0]));
+    named->children().add(kept.pattern);
+    hinted->children().add(blank(wide));
+    hinted->children().add(hint);
+    switches->children().add(blank(wide));
+    switches->children().add(kept.only);
+    switches->children().add(blank(across));
+    switches->children().add(kept.exact);
+
+    // Room around the content: two cells from the side frames and an empty row under the title,
+    // above the card part and above the last row. Only the line of the card part runs from frame
+    // to frame.
+    const auto block = [](std::vector<std::shared_ptr<talcite::ui::Row>> rows, int top) {
+        const auto column = std::make_shared<talcite::ui::Column>();
+
+        for (const std::shared_ptr<talcite::ui::Row>& one : rows) column->children().add(one);
+
+        const auto made = std::make_shared<Inset>(2, top);
+
+        made->children().add(column);
+
+        return made;
+    };
+
+    body()->children().add(block({named, hinted, switches}, 1));
+
+    if (kept.sieving.shelved) {
+        const auto ruled = std::make_shared<Inset>(0, 1);
+
+        ruled->children().add(std::make_shared<talcite::ui::Line>(said.get("filter", "card")));
+
+        body()->children().add(ruled);
+        body()->children().add(block(card, 0));
+    }
+
+    // The last row: how many entries pass on the left, OK, Clear and Cancel on the right, in that
+    // order; Enter in a field is OK, Esc is Cancel.
     kept.count = std::make_shared<talcite::ui::Span>(" ");
-    kept.count->role("twa.hint");
     kept.counted(kept.sieving.tally);
 
-    body()->children().add(kept.count);
+    const std::shared_ptr<talcite::ui::Button> ok = keyed(said, "dialog", "ok");
+    const std::shared_ptr<talcite::ui::Button> clear = keyed(said, "filter", "clear");
+    const std::shared_ptr<talcite::ui::Button> cancel = keyed(said, "dialog", "cancel");
 
-    // OK, Clear and Cancel, in that order; Enter in a field is OK, Esc is Cancel.
-    const std::shared_ptr<talcite::ui::Button> ok = keyed(buttons(), said, "dialog", "ok");
-    const std::shared_ptr<talcite::ui::Button> clear = keyed(buttons(), said, "filter", "clear");
-    const std::shared_ptr<talcite::ui::Button> cancel = keyed(buttons(), said, "dialog", "cancel");
+    const auto last = std::make_shared<talcite::ui::Row>(talcite::ui::RowShape{1, false, true});
+
+    last->children().add(kept.count);
+    last->children().add(ok);
+    last->children().add(clear);
+    last->children().add(cancel);
+
+    body()->children().add(block({last}, 1));
 
     ok->primary(true);
 
@@ -303,7 +369,7 @@ FilterDialog::FilterDialog(Sieving given)
             for (const std::shared_ptr<talcite::ui::Tick>& one : mine.marks) one->ticked(true);
 
             mine.genres.clear();
-            mine.genres_shown->text(mine.genres_said());
+            mine.genres_shown->text(mine.genres_line());
 
             for (const auto& one : {mine.since, mine.until, mine.shortest, mine.longest}) one->text({});
 
@@ -417,7 +483,7 @@ void FilterDialog::chose_genres() {
         if (!kept || alive.expired() || !kept->answered()) return false;
 
         kept_->genres = kept->chosen();
-        kept_->genres_shown->text(kept_->genres_said());
+        kept_->genres_shown->text(kept_->genres_line());
 
         stirred();
 

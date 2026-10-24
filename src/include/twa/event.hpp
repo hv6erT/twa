@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -123,7 +124,17 @@ private:
     std::filesystem::path where_;
 };
 
-class FilterEvent : public talcite::ui::Event {};
+class FilterEvent : public talcite::ui::Event {
+public:
+    FilterEvent() = default;
+
+    explicit FilterEvent(Filter before) : before_(std::move(before)) {}
+
+    [[nodiscard]] const std::optional<Filter>& before() const { return before_; }
+
+private:
+    std::optional<Filter> before_;
+};
 
 class FilteredEvent : public talcite::ui::Event {};
 
