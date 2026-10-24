@@ -16,7 +16,6 @@
 
 #include "talcite/button.hpp"
 #include "talcite/field.hpp"
-#include "talcite/form.hpp"
 #include "talcite/frame.hpp"
 #include "talcite/line.hpp"
 #include "talcite/listitem.hpp"
@@ -25,7 +24,7 @@
 #include "talcite/tick.hpp"
 
 // The sketch of an interface: its tree of nodes written as elements named after their classes,
-// with the text a node shows as the element's content and the title of a frame or a form as its
+// with the text a node shows as the element's content and the title of a frame as its
 // attribute — `<Row><Span>Matches 4 of 4</Span><Button>OK</Button></Row>`. The files in docs/ui
 // (`*.ui.xml`) hold the sketch of each interface, and the sketching trials compare them with the
 // tree the code builds, so the file cannot drift away from the code. Nothing of it goes to the
@@ -93,9 +92,9 @@ std::optional<std::string> texted(const talcite::ui::Node& one) {
     return std::nullopt;
 }
 
-// The title a node carries as an attribute: a frame's and a form's.
+// The title a node carries as an attribute: a frame's. A form's title is the title of its frame,
+// which stands one line lower; written twice it would read as two titles.
 std::optional<std::string> titled(const talcite::ui::Node& one) {
-    if (const auto* form = dynamic_cast<const talcite::ui::Form*>(&one)) return form->title();
     if (const auto* frame = dynamic_cast<const talcite::ui::Frame*>(&one)) return frame->title();
 
     return std::nullopt;

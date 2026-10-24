@@ -64,7 +64,8 @@ std::optional<int> number_in(const talcite::ui::Field& one) {
 }
 
 // A button with its hot key from `Lang` (section.key.text and section.key.key). The window's
-// buttons stand in its own last row, beside the count, not in the centered row of the form.
+// buttons stand in its own last row in the form's footer, beside the count, not in the centered row
+// of the form.
 std::shared_ptr<talcite::ui::Button> keyed(const Lang& said, const char* section, const char* key) {
     const auto made = std::make_shared<talcite::ui::Button>(said.get(section, key, "text"));
 
@@ -293,9 +294,9 @@ FilterDialog::FilterDialog(Sieving given)
     switches->children().add(blank(across));
     switches->children().add(kept.exact);
 
-    // Room around the content: two cells from the side frames and an empty row under the title,
-    // above the card part and above the last row. Only the line of the card part runs from frame
-    // to frame.
+    // Room around the content: two cells from the side frames and an empty row under the title and
+    // above the card part; the form's footer stands an empty row under the content by itself. Only
+    // the line of the card part runs from frame to frame.
     const auto block = [](std::vector<std::shared_ptr<talcite::ui::Row>> rows, int top) {
         const auto column = std::make_shared<talcite::ui::Column>();
 
@@ -319,9 +320,9 @@ FilterDialog::FilterDialog(Sieving given)
         body()->children().add(block(card, 0));
     }
 
-    // The last row: how many entries pass on the left, OK, Clear and Cancel on the right, in that
-    // order (a right float takes the room the row does not need); Enter in a field is OK, Esc is
-    // Cancel.
+    // The last row, in the form's footer, so the content cannot push it out of the window: how many
+    // entries pass on the left, OK, Clear and Cancel on the right, in that order (a right float
+    // takes the room the row does not need); Enter in a field is OK, Esc is Cancel.
     kept.count = std::make_shared<talcite::ui::Span>(" ");
     kept.counted(kept.sieving.tally);
 
@@ -344,7 +345,7 @@ FilterDialog::FilterDialog(Sieving given)
     last->children().add(kept.count);
     last->children().add(right);
 
-    body()->children().add(block({last}, 1));
+    footer()->children().add(block({last}, 0));
 
     ok->primary(true);
 
