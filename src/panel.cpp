@@ -14,6 +14,7 @@
 
 #include "talcite/collate.hpp"
 #include "talcite/encoding.hpp"
+#include "talcite/footed.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/event.hpp"
 #include "talcite/root.hpp"
@@ -421,8 +422,8 @@ std::vector<std::string> Panel::columns() { return cells::names(); }
 // panel does no I/O, so it can be tested without a disk and without an event loop.
 //
 // Inside the frame, as in Midnight Commander, from the bottom: the status line, above it a rule with
-// junctions (the frame draws them over the image), and the table takes the rest. Hence
-// `BottomColumn` and not `Column`, which would give the table everything. The status line has its
+// junctions (the frame draws them over the image), and the table takes the rest. Hence talcite's
+// `Footed` and not `Column`, which would give the table everything. The status line has its
 // own role, `twa.panel.status`, because Midnight Commander paints it with the normal color, not with
 // the frame's.
 //
@@ -437,14 +438,14 @@ Panel::Panel(stdfs::path where)
       table_(std::make_shared<talcite::ui::Table>()),
       line_(std::make_shared<talcite::ui::Line>()),
       status_(std::make_shared<talcite::ui::Span>("")), strip_(std::make_shared<Strip>()),
-      widening_(std::make_shared<Aside>(Lang::instance().get("panel", "filter", "text"))), aside_(std::make_shared<Inset>(1)) {
+      widening_(std::make_shared<Aside>(Lang::instance().get("panel", "filter", "text"))), aside_(std::make_shared<talcite::ui::Inset>(1)) {
     role("twa.panel");
     line_->role("twa.panel");
     status_->role("twa.panel.status");
 
     table_->columns(cells::Rows{cells::picked(columns_)}.headers());
 
-    const auto column = std::make_shared<BottomColumn>();
+    const auto column = std::make_shared<talcite::ui::Footed>();
 
     strip_->children().add(status_);
 

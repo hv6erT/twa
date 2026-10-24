@@ -12,6 +12,7 @@
 #include "talcite/encoding.hpp"
 #include "talcite/field.hpp"
 #include "talcite/float.hpp"
+#include "talcite/inset.hpp"
 #include "talcite/line.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/row.hpp"
@@ -302,7 +303,7 @@ FilterDialog::FilterDialog(Sieving given)
 
         for (const std::shared_ptr<talcite::ui::Row>& one : rows) column->children().add(one);
 
-        const auto made = std::make_shared<Inset>(2, top);
+        const auto made = std::make_shared<talcite::ui::Inset>(2, top);
 
         made->children().add(column);
 
@@ -312,7 +313,7 @@ FilterDialog::FilterDialog(Sieving given)
     body()->children().add(block({named, hinted, switches}, 1));
 
     if (kept.sieving.shelved) {
-        const auto ruled = std::make_shared<Inset>(0, 1);
+        const auto ruled = std::make_shared<talcite::ui::Inset>(0, 1);
 
         ruled->children().add(std::make_shared<talcite::ui::Line>(said.get("filter", "card")));
 

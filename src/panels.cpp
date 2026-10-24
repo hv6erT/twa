@@ -23,6 +23,7 @@
 #include "talcite/column.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
+#include "talcite/footed.hpp"
 #include "talcite/form.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/legenditem.hpp"
@@ -139,7 +140,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     // The boxes of the sides are kept (`sides_`): a box holds the panel or, in Quick view or Info
     // mode, a view in its place, while the panel waits outside the tree with all its state.
     const auto split = std::make_shared<talcite::ui::Row>();
-    const auto column = std::make_shared<BottomColumn>();
+    const auto column = std::make_shared<talcite::ui::Footed>();
 
     sides_[0] = std::make_shared<talcite::ui::Box>([](Size room) { return Size{room.wide / 2, room.high}; });
     sides_[1] = std::make_shared<talcite::ui::Box>();

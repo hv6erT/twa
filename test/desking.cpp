@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "talcite/footed.hpp"
 #include "talcite/root.hpp"
 #include "talcite/span.hpp"
 
@@ -16,8 +17,9 @@ using talcite::View;
 using talcite::ui::Size;
 
 // A node that wants a fixed three rows, however much it is given. Without one there is no way to
-// check that `BottomColumn` clips a wish to what is still left: `Strip` clips itself, so under it
-// removing the clipping in `BottomColumn` would change nothing and go unnoticed.
+// check that the desk (talcite's `Footed`, once twa's BottomColumn) clips a wish to what is still
+// left: `Strip` clips itself, so under it removing the clipping would change nothing and go
+// unnoticed.
 class Tall : public talcite::ui::Node {
 public:
     // Always three rows, at the full width offered.
@@ -38,7 +40,7 @@ std::shared_ptr<twa::ui::Strip> row(std::string what) {
 TRIAL("Desk: the bottom children take their height first, the top one gets the rest") {
     talcite::ui::Root top;
 
-    const auto desk = std::make_shared<twa::ui::BottomColumn>();
+    const auto desk = std::make_shared<talcite::ui::Footed>();
 
     const auto above = row("góra");
     const auto middle = row("stan");
@@ -74,7 +76,7 @@ TRIAL("Desk: the bottom children take their height first, the top one gets the r
 TRIAL("Desk: the bottom children take no more than there is, the top one gets zero rather than less") {
     talcite::ui::Root top;
 
-    const auto desk = std::make_shared<twa::ui::BottomColumn>();
+    const auto desk = std::make_shared<talcite::ui::Footed>();
 
     const auto above = row("góra");
     const auto tall = std::make_shared<Tall>();
@@ -148,7 +150,7 @@ TRIAL("Bar: with a role it fills the whole row, without one it stays transparent
 }
 
 TRIAL("Desk takes any number of children, a bar two") {
-    const auto desk = std::make_shared<twa::ui::BottomColumn>();
+    const auto desk = std::make_shared<talcite::ui::Footed>();
 
     for (int which = 0; which < 5; ++which) desk->children().add(row("wiersz"));
 

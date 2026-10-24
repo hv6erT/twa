@@ -21,6 +21,7 @@
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/image.hpp"
+#include "talcite/inset.hpp"
 #include "talcite/pixels.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/skin.hpp"
@@ -143,38 +144,15 @@ void drawn(talcite::View& made, talcite::ui::Node& one, talcite::ui::Area where,
     made.draw(one.render(where, part - where.at), part.at - seen.at);
 }
 
-// One child with `side` free cells to its left and right: a text that wraps does so before the
-// frame, not at it.
-class Margined final : public talcite::ui::Node {
-public:
-    // The child and the free cells on each side.
-    Margined(std::shared_ptr<talcite::ui::Node> one, int side) : side_(side) { children().add(std::move(one)); }
+// `one` with `side` free cells to its left and right: a text that wraps does so before the frame,
+// not at it.
+std::shared_ptr<talcite::ui::Inset> inset(std::shared_ptr<talcite::ui::Node> one, int side) {
+    auto made = std::make_shared<talcite::ui::Inset>(side);
 
-    // The child is the only one.
-    [[nodiscard]] int capacity() const override { return 1; }
+    made->children().add(std::move(one));
 
-    // What the child wants in the room less the sides, with the sides.
-    [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override {
-        const talcite::ui::Size asked = children().front()->wants({std::max(0, room.wide - 2 * side_), room.high});
-
-        return {std::min(asked.wide + 2 * side_, room.wide), asked.high};
-    }
-
-protected:
-    // The child between the sides.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made{seen.size};
-
-        made.clear({{0, 0}, seen.size});
-
-        drawn(made, *children().front(), {{side_, 0}, {std::max(0, given.wide - 2 * side_), given.high}}, seen);
-
-        return made;
-    }
-
-private:
-    int side_;
-};
+    return made;
+}
 
 // A centered text that wraps when the window is narrower than it, drawn in `role`, with free cells
 // on both sides.
@@ -183,7 +161,7 @@ std::shared_ptr<talcite::ui::Node> flowing(const std::string& text, const char* 
 
     made->wrapped(true);
 
-    return std::make_shared<Margined>(made, texts_side);
+    return inset(made, texts_side);
 }
 
 // The texts of a row of the table from `Lang`: the source's name, what it gives on `page`, its
@@ -673,7 +651,7 @@ About::About(talcite::Seam<talcite::ImageProvider> images)
                              flowing(said.get("about", "what"), nullptr), spanned(" "),
                              flowing(said.get("about", "copyright"), nullptr),
                              flowing(said.get("about", "license"), nullptr),
-                             std::make_shared<Margined>(kept_->reading, texts_side), spanned(" "),
+                             inset(kept_->reading, texts_side), spanned(" "),
                              flowing(said.get("about", "pointer"), "twa.hint")});
 
     // Films and series: the table, then the logo and the two sentences the terms require. Each of

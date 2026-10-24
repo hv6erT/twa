@@ -14,6 +14,7 @@
 
 #include "talcite/collate.hpp"
 #include "talcite/encoding.hpp"
+#include "talcite/footed.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/line.hpp"
 #include "talcite/skin.hpp"
@@ -816,7 +817,7 @@ TreeView::TreeView(std::shared_ptr<const DirectoryTree> tree) : kept_(std::make_
     kept_->status->role("twa.panel.status");
     kept_->status->elide(talcite::ui::Elide::left);
 
-    const auto column = std::make_shared<BottomColumn>();
+    const auto column = std::make_shared<talcite::ui::Footed>();
     const auto strip = std::make_shared<Strip>();
 
     strip->children().add(kept_->status);
