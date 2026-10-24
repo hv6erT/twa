@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -21,6 +22,7 @@
 #include "twa/order.hpp"
 #include "twa/plan.hpp"
 #include "twa/places.hpp"
+#include "twa/recall.hpp"
 #include "twa/shelf.hpp"
 #include "twa/trail.hpp"
 
@@ -61,11 +63,22 @@ public:
     [[nodiscard]] const std::filesystem::path& where() const { return where_; }
 
     void hold(std::filesystem::path where, std::vector<talcite::fs::Entry> given,
-              std::optional<std::vector<shelf::Item>> items = std::nullopt);
+              std::optional<std::vector<shelf::Item>> items = std::nullopt,
+              std::map<std::filesystem::path, shelf::Identity> remembered = {});
 
     void hold(std::vector<Place> given, const std::filesystem::path& focus = {});
 
     void shelve(std::vector<shelf::Item> items);
+
+    void shelved(std::vector<shelf::Item> more);
+
+    [[nodiscard]] std::vector<std::filesystem::path> ahead() const;
+
+    [[nodiscard]] std::size_t high() const;
+
+    [[nodiscard]] std::vector<shelf::Recalled> recalled() const;
+
+    [[nodiscard]] const shelf::Identity* remembered(const std::filesystem::path& where) const;
 
     void shelving(bool given);
 
@@ -238,6 +251,8 @@ private:
 
     [[nodiscard]] Carded carded_of(const talcite::fs::Entry& one) const;
 
+    [[nodiscard]] const shelf::Identity* known(const talcite::fs::Entry& one) const;
+
     void narrowed_to(bool keep);
 
     std::filesystem::path where_;
@@ -249,6 +264,7 @@ private:
     std::unordered_map<std::filesystem::path, std::size_t, Hashed> rows_;
     std::unordered_map<std::filesystem::path, std::size_t, Hashed> queued_;
     std::unordered_map<std::string, shelf::Judgment> judgments_;
+    std::map<std::filesystem::path, shelf::Identity> remembered_;
     std::vector<std::string> lows_;
     std::shared_ptr<talcite::ui::Table> table_;
     std::shared_ptr<talcite::ui::Line> line_;

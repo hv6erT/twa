@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -21,7 +22,10 @@
 #include "talcite/seam.hpp"
 #include "twa/codecs.hpp"
 #include "twa/nfo.hpp"
+#include "twa/listings.hpp"
+#include "twa/recall.hpp"
 #include "clocks.hpp"
+#include "journal.hpp"
 #include "names.hpp"
 #include "pictures.hpp"
 #include "probes.hpp"
@@ -57,24 +61,29 @@ Media mediated(const stdfs::path& one) { return media(one); }
 // (`seriesish`, `holds` twice, and the scan looking for the video in `first`), and on a network
 // share every read is a separate round trip; so all of them take from one listing, read on the
 // first question. Nobody asks a file about its contents, so nothing is read for a file. Names are
-// converted to UTF-8 once, when read, not at every comparison while sorting.
+// converted to UTF-8 once, when read, not at every comparison while sorting, and so are their
+// caseless keys (`unicode::caseless`), by which a file is found in the listing (`spotted`).
 //
 // The caller gives the kind when it knows it; the scan has it from the directory listing. An entry
 // given by path alone asks the disk when first needed, following links, as `is_directory` does.
-// Pictures, tvshow.nfo and NFO files are still checked by asking for a specific name: that is how
-// the file system answers regardless of case where it does not distinguish case.
+// Pictures, tvshow.nfo and NFO files are found in the listing too, by their names without regard to
+// case or Unicode normalization, as the plan finds subtitles and NFOs next to a film: a share
+// answers a question about a name it does not have with a round trip of its own.
 class Visited {
 public:
     struct Seen {
         stdfs::directory_entry entry;
         std::string name;
+        std::string low;
     };
 
-    // An entry whose kind is asked of the disk when first needed.
-    explicit Visited(stdfs::path path) : path_(std::move(path)) {}
+    // An entry whose kind is asked of the disk when first needed; its contents come through the
+    // listings of the visit (`listings`) when there are any.
+    explicit Visited(stdfs::path path, Listings* listings = nullptr) : path_(std::move(path)), listings_(listings) {}
 
     // An entry whose kind the caller already knows.
-    Visited(stdfs::path path, talcite::fs::Kind kind) : path_(std::move(path)), kind_(kind) {}
+    Visited(stdfs::path path, talcite::fs::Kind kind, Listings* listings = nullptr)
+        : path_(std::move(path)), kind_(kind), listings_(listings) {}
 
     // The path of the entry.
     [[nodiscard]] const stdfs::path& path() const { return path_; }
@@ -92,10 +101,11 @@ public:
 
         read_ = true;
 
-        std::error_code why;
+        // The listing is held here: a range over the result of a call would end with the call.
+        const std::shared_ptr<const Listing> entries = entries_of(path_, listings_);
 
-        for (const stdfs::directory_entry& one : stdfs::directory_iterator{path_, why})
-            seen_.push_back(Seen{one, text(one.path().filename())});
+        for (const stdfs::directory_entry& one : *entries)
+            seen_.push_back(Seen{one, text(one.path().filename()), unicode::caseless(text(one.path().filename()))});
 
         return seen_;
     }
@@ -116,9 +126,28 @@ private:
 
     stdfs::path path_;
     mutable std::optional<talcite::fs::Kind> kind_;
+    Listings* listings_ = nullptr;
     mutable bool read_ = false;
     mutable std::vector<Seen> seen_;
 };
+
+// The entry of the directory with this name, found in its listing: the one spelled exactly so, or
+// else, of those with the same caseless key (Poster.JPG for poster.jpg), the first in byte order of
+// the names, so that the answer does not depend on the order the system lists in; null when there
+// is none.
+const Visited::Seen* spotted(const Visited& folder, std::string_view name) {
+    const std::string low = unicode::caseless(name);
+
+    const Visited::Seen* found = nullptr;
+
+    for (const Visited::Seen& one : folder.seen()) {
+        if (one.name == name) return &one;
+
+        if (one.low == low && (found == nullptr || one.name < found->name)) found = &one;
+    }
+
+    return found;
+}
 
 // Whether the directory holds a disc image.
 bool imaged(const Visited& folder) {
@@ -192,7 +221,7 @@ std::vector<stdfs::path> films_of(const Visited& folder) {
 bool seriesish(const Visited& folder) {
     std::error_code why;
 
-    if (stdfs::is_regular_file(folder.path() / "tvshow.nfo", why)) return true;
+    if (const Visited::Seen* told = spotted(folder, "tvshow.nfo"); told != nullptr && told->entry.is_regular_file(why)) return true;
 
     for (const Visited::Seen& one : folder.seen()) {
         if (one.entry.is_directory(why)) {
@@ -826,10 +855,122 @@ std::chrono::sys_seconds dated(const stdfs::directory_entry& one) {
     return clocked(told);
 }
 
+// The listing of the directory being scanned, as the panel read it, for finding a file next to a
+// loose item by its name without asking the disk: sorted by caseless key (`unicode::caseless`), and
+// names of the same key in byte order.
+class Around {
+public:
+    // The listing of `folder`.
+    Around(stdfs::path folder, std::span<const talcite::fs::Entry> listed) : folder_(std::move(folder)) {
+        names_.reserve(listed.size());
+
+        for (const talcite::fs::Entry& one : listed) {
+            std::string name = text(one.where.filename());
+            std::string low = unicode::caseless(name);
+
+            names_.push_back(Name{std::move(low), std::move(name), &one});
+        }
+
+        std::sort(names_.begin(), names_.end(),
+                  [](const Name& left, const Name& right) { return std::tie(left.low, left.name) < std::tie(right.low, right.name); });
+    }
+
+    // The directory listed.
+    [[nodiscard]] const stdfs::path& folder() const { return folder_; }
+
+    // The entry with this name: the one spelled exactly so, or else, of those with the same
+    // caseless key, the first in byte order of the names; null when there is none.
+    [[nodiscard]] const talcite::fs::Entry* spotted(std::string_view name) const {
+        const std::string low = unicode::caseless(name);
+
+        auto at = std::lower_bound(names_.begin(), names_.end(), low, [](const Name& one, const std::string& wanted) { return one.low < wanted; });
+
+        const talcite::fs::Entry* found = nullptr;
+
+        for (; at != names_.end() && at->low == low; ++at) {
+            if (at->name == name) return at->entry;
+
+            if (found == nullptr) found = at->entry;
+        }
+
+        return found;
+    }
+
+private:
+    struct Name {
+        std::string low;
+        std::string name;
+        const talcite::fs::Entry* entry = nullptr;
+    };
+
+    stdfs::path folder_;
+    std::vector<Name> names_;
+};
+
+// A file looked for by its name: its path as the directory spells it, whether it is there, and its
+// listing entry when the directory was read through `std::filesystem` (where the system gives the
+// size and date with the listing, Windows, the entry has them already).
+struct Found {
+    stdfs::path path;
+    bool there = false;
+    std::optional<stdfs::directory_entry> entry;
+};
+
+// Where the scan looks for the files of an item by their names: the item's own directory (`item`,
+// for a directory item) and the directory the item lies in (`around`), each by its listing. A file
+// anywhere else (a disc in a subdirectory) is asked of the disk.
+class Lookup {
+public:
+    // The lookup in the item's directory, when the item is one, and next to the item.
+    Lookup(const Visited* item, const Around* around) : item_(item), around_(around) {}
+
+    // The regular file at `wanted`, or nothing when there is none.
+    [[nodiscard]] std::optional<Found> found(const stdfs::path& wanted) const {
+        std::error_code why;
+
+        const stdfs::path folder = wanted.parent_path();
+        const std::string name = text(wanted.filename());
+
+        if (item_ != nullptr && folder == item_->path()) {
+            const Visited::Seen* one = spotted(*item_, name);
+
+            if (one == nullptr || !one->entry.is_regular_file(why)) return std::nullopt;
+
+            return Found{one->entry.path(), true, one->entry};
+        }
+
+        if (around_ != nullptr && folder == around_->folder()) {
+            const talcite::fs::Entry* one = around_->spotted(name);
+
+            if (one == nullptr || one->kind != talcite::fs::Kind::file) return std::nullopt;
+
+            return Found{one->where, true, std::nullopt};
+        }
+
+        if (!stdfs::is_regular_file(wanted, why)) return std::nullopt;
+
+        return Found{wanted, true, std::nullopt};
+    }
+
+private:
+    const Visited* item_;
+    const Around* around_;
+};
+
+// The first picture with the given stem and a .jpg, .jpeg or .png extension, in that order, as
+// `pictured_at` finds it, but through the lookup; an empty path when there is none.
+stdfs::path pictured_near(const stdfs::path& stem, const Lookup& near) {
+    for (const std::string_view ending : {".jpg", ".jpeg", ".png"})
+        if (const std::optional<Found> one = near.found(stem.parent_path() / talcite::fs::from_string(text(stem.filename()) + std::string{ending})))
+            return one->path;
+
+    return {};
+}
+
 // The pictures next to an item, by the convention: poster and fanart in the item's directory, or
 // next to the file with a suffix; an episode's thumbnail next to the file; a season's poster where
 // the layout puts it; an album's cover as "cover" or "folder".
-void pictured_in(Item& item, const Library& on, bool folder) {
+void pictured_in(Item& item, const Library& on, bool folder, const Lookup& near) {
     const Convention& how = convention(on.layout);
     const stdfs::path& path = item.path;
     const stdfs::path& file = item.content.empty() ? item.path : item.content;
@@ -840,29 +981,29 @@ void pictured_in(Item& item, const Library& on, bool folder) {
         case Kind::movie:
             // In a film directory the pictures lie in the directory itself, also when there is no
             // video and the "file" would be the directory, with `beside` pointing one level up.
-            item.poster = pictured_at(poster_of(on, path, file, folder));
+            item.poster = pictured_near(poster_of(on, path, file, folder), near);
 
-            if (folder) item.fanart = pictured_at(path, "fanart");
-            else item.fanart = pictured_at(beside, stem + "-fanart");
+            if (folder) item.fanart = pictured_near(path / "fanart", near);
+            else item.fanart = pictured_near(beside / talcite::fs::from_string(stem + "-fanart"), near);
 
             return;
         case Kind::series:
-            item.poster = pictured_at(path, "poster");
-            item.fanart = pictured_at(path, "fanart");
+            item.poster = pictured_near(path / "poster", near);
+            item.fanart = pictured_near(path / "fanart", near);
 
             return;
         case Kind::season:
-            item.poster = pictured_at(season_poster_of(how.seasons, beside, path, item.card.identity.number.value_or(0)));
+            item.poster = pictured_near(season_poster_of(how.seasons, beside, path, item.card.identity.number.value_or(0)), near);
 
             return;
         case Kind::episode:
-            item.thumb = pictured_at(beside, stem + std::string{how.thumb});
+            item.thumb = pictured_near(beside / talcite::fs::from_string(stem + std::string{how.thumb}), near);
 
             return;
         case Kind::album:
-            item.poster = pictured_at(path, "cover");
+            item.poster = pictured_near(path / "cover", near);
 
-            if (item.poster.empty()) item.poster = pictured_at(path, "folder");
+            if (item.poster.empty()) item.poster = pictured_near(path / "folder", near);
 
             return;
         default:
@@ -873,12 +1014,11 @@ void pictured_in(Item& item, const Library& on, bool folder) {
 // Where an item's NFO lies: a film in a directory has it under the video's name or as movie.nfo, a
 // series as tvshow.nfo, a season as season.nfo, an album as album.nfo; a file (an episode, a film
 // without a directory) has it next to itself under its own name. The first existing candidate
-// wins; when none exists, the first candidate comes back, as the place where the card window will
-// create the NFO, because the window must not guess paths. A kind without NFO (track, book, cycle)
-// gives an empty path, and so does a season in a layout without season NFOs (Kodi, Plex).
-stdfs::path noted(const Item& item, bool boxed, Layout layout) {
-    std::error_code why;
-
+// wins, as its directory spells it; when none exists, the first candidate comes back as the path
+// alone, as the place where the card window will create the NFO, because the window must not
+// guess paths. A kind without NFO (track, book, cycle) gives an empty path, and so does a season in
+// a layout without season NFOs (Kodi, Plex).
+Found noted(const Item& item, bool boxed, Layout layout, const Lookup& near) {
     if (nature(item.card.identity.kind).root.empty()) return {};
 
     // Only layouts that keep a season's things in its directory have season NFOs.
@@ -903,26 +1043,81 @@ stdfs::path noted(const Item& item, bool boxed, Layout layout) {
     }
 
     for (const stdfs::path& one : these)
-        if (stdfs::is_regular_file(one, why)) return one;
+        if (std::optional<Found> found = near.found(one)) return std::move(*found);
 
-    return these.empty() ? stdfs::path{} : these.front();
+    return these.empty() ? Found{} : Found{these.front(), false, std::nullopt};
 }
 
+// The size and the date of a file, the date in the ticks of the file system's clock, as a note in
+// the memory keeps them (`Noted`); nothing when the disk does not tell.
+std::optional<std::pair<std::uintmax_t, std::int64_t>> stamped(const Found& one) {
+    std::error_code why;
+
+    const stdfs::directory_entry entry = one.entry ? *one.entry : stdfs::directory_entry{one.path, why};
+
+    if (why) return std::nullopt;
+
+    const std::uintmax_t size = entry.file_size(why);
+
+    if (why) return std::nullopt;
+
+    const stdfs::file_time_type written = entry.last_write_time(why);
+
+    if (why) return std::nullopt;
+
+    return std::pair{size, static_cast<std::int64_t>(written.time_since_epoch().count())};
+}
+
+// What the scan knows of NFO files besides the disk: the memory of the library (`kept`) and the
+// root, by which the memory names files; and what it reads or takes from the memory on its way
+// (`used`), under the folder being scanned (`folder`, relative to the root), for the memory to
+// keep.
+struct Notebook {
+    const Recall& kept;
+    const stdfs::path& root;
+    stdfs::path folder;
+    std::map<stdfs::path, Noted> used;
+};
+
+// The bytes of the NFO: from the memory when the file still has the size and date it had when it
+// was read, otherwise from the disk; either way noted as used. Nothing when the file is gone.
+std::optional<talcite::Bytes> noted_bytes(const Found& where, Notebook& book) {
+    const std::optional<std::pair<std::uintmax_t, std::int64_t>> stamp = stamped(where);
+
+    if (!stamp) return std::nullopt;
+
+    const stdfs::path relative = relative_to(book.root, where.path);
+
+    if (relative.empty()) return slurped(where.path);
+
+    const auto [size, written] = *stamp;
+
+    talcite::Bytes bytes;
+
+    if (const Noted* had = noted_in(book.kept, relative, size, written)) bytes = had->bytes;
+    else bytes = slurped(where.path);
+
+    book.used[relative] = Noted{book.folder, size, written, bytes};
+
+    return bytes;
+}
 
 // The description from the NFO is laid over what came from the name: the title, when the NFO has
 // one, and the whole description. The kind stays from the name: the place on the shelf says what a
 // thing is, the NFO only what is known about it. An NFO that cannot be read (not XML, a foreign
 // root, no provider) simply does not count: the scan must not break the panel over one bad file.
-void described(Item& item, const stdfs::path& where,
-               const codecs::Xml& codec) {
-    std::error_code why;
-
-    if (where.empty() || !codec.bound() || !stdfs::is_regular_file(where, why)) return;
+// The bytes come through the memory (`noted_bytes`), and only for an NFO the lookup found.
+void described(Item& item, const Found& where, const codecs::Xml& codec, Notebook& book) {
+    if (!where.there || !codec.bound()) return;
 
     try {
+        const std::optional<talcite::Bytes> bytes = noted_bytes(where, book);
+
+        if (!bytes) return;
+
         Nfo one{codec};
 
-        one.bytes(slurped(where));
+        one.bytes(*bytes);
 
         if (const std::string title = one.title(); !title.empty()) item.card.identity.title = title;
 
@@ -966,11 +1161,12 @@ void told_in(Item& item, const Above& up, const Visited& one) {
 
 }
 
-// Recognizes one path with its own `Above`, for callers outside the scan.
-std::optional<Identity> guessed(const stdfs::path& path, const Library& on) {
+// Recognizes one path with its own `Above`, for callers outside the scan; its contents come
+// through the listings of a visit (`listings`) when there are any.
+std::optional<Identity> guessed(const stdfs::path& path, const Library& on, Listings* listings) {
     const Above up{path.parent_path(), on};
 
-    return recognized(Visited{path}, on, up);
+    return recognized(Visited{path, listings}, on, up);
 }
 
 namespace {
@@ -1135,7 +1331,7 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
 // (`Plan::apart`) is a bag of films, though its names make a sequence.
 std::optional<Recognition> recognition(const stdfs::path& path, const Library& on, const codecs::Readers& readers,
                                        bool bagged) {
-    const Visited one{path};
+    const Visited one{path, readers.listings.get()};
     const Above up{path.parent_path(), on, readers};
 
     std::error_code why;
@@ -1236,7 +1432,8 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
         item.content = video != nullptr ? video->entry.path() : stdfs::path{};
     }
 
-    const stdfs::path where = noted(item, folder, on.layout);
+    const Found nfo = noted(item, folder, on.layout, Lookup{folder ? &one : nullptr, nullptr});
+    const stdfs::path where = nfo.there ? nfo.path : stdfs::path{};
 
     // Without a Kodi NFO, a release's text NFO may still name the film's IMDb id. The release group
     // wrote it, not the person nor their server, so it leads the sources to the film but approves
@@ -1249,7 +1446,7 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
         if (!made.ids.empty()) made.evidence.push_back(Evidence::release);
     };
 
-    made = described_by(std::move(made), where, codec);
+    made = described_by(std::move(made), where, codec, readers.recall.get(), on.root);
 
     unread();
 
@@ -1262,16 +1459,20 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
 // a year the name lacks comes from the premiere date or else from `<year>`, and a title with a
 // year, or database ids, give high certainty, because someone has already checked them; the ids
 // also approve the item. An NFO that is missing or cannot be read (not XML, a foreign root, no
-// provider) changes nothing.
-Recognition described_by(Recognition made, const stdfs::path& where, const codecs::Xml& codec) {
-    std::error_code why;
-
-    if (where.empty() || !codec.bound() || !stdfs::is_regular_file(where, why)) return made;
+// provider) changes nothing. With the library's memory (`kept`, under the library's `root`) an NFO
+// it knows unchanged is not read again (`recalled_bytes`).
+Recognition described_by(Recognition made, const stdfs::path& where, const codecs::Xml& codec, const Recall* kept,
+                         const stdfs::path& root) {
+    if (where.empty() || !codec.bound()) return made;
 
     try {
+        const std::optional<talcite::Bytes> bytes = recalled_bytes(where, root, kept);
+
+        if (!bytes) return made;
+
         Nfo one{codec};
 
-        one.bytes(slurped(where));
+        one.bytes(*bytes);
 
         const Description told = one.description();
         const std::string* original = told.get<std::string>(Trait::original);
@@ -1311,13 +1512,17 @@ Recognition described_by(Recognition made, const stdfs::path& where, const codec
 // more expensive path, chosen deliberately: the panel should show what the NFO says, not what came
 // from the name.
 //
-// The caller gives the listing of the level. The panel already has it from `talcite::fs::list`, so
-// the kind, size and date of a file come from the listing instead of from the disk. Links are
-// skipped, and no guard is needed for that: a link is neither a directory nor a file, so
-// recognition does not take it. The disk is still asked where there is no listing: the contents of
-// an entry's directory (once per directory, `Visited`), pictures and NFOs.
-std::vector<Item> scanned(const stdfs::path& folder, std::span<const talcite::fs::Entry> listed, const Library& on,
-                          const codecs::Readers& readers) {
+// The caller gives the listing of the level (`listed`) and the entries of it to scan (`these`): the
+// panel scans a level in portions, those on the screen first. The panel already has the listing
+// from `talcite::fs::list`, so the kind, size and date of a file come from it instead of from the
+// disk, and so do the pictures and the NFO next to a loose item. Links are skipped, and no guard
+// is needed for that: a link is neither a directory nor a file, so recognition does not take it.
+// The disk is still asked for the contents of an entry's directory, once per directory
+// (`Visited`), in which its pictures and NFO are then found by name; and for the bytes of an NFO,
+// unless the library's memory (`kept`) has them for the same size and date. The NFOs read or taken
+// from the memory come back with the items (`Scanned::notes`), for the memory to keep.
+Scanned scanned(const stdfs::path& folder, std::span<const talcite::fs::Entry> listed, std::span<const talcite::fs::Entry> these,
+                const Library& on, const codecs::Readers& readers, const Recall& kept) {
     struct Named {
         const talcite::fs::Entry* entry = nullptr;
         std::string name;
@@ -1325,22 +1530,25 @@ std::vector<Item> scanned(const stdfs::path& folder, std::span<const talcite::fs
 
     std::vector<Named> inside;
 
-    inside.reserve(listed.size());
+    inside.reserve(these.size());
 
-    for (const talcite::fs::Entry& one : listed) inside.push_back(Named{&one, text(one.where.filename())});
+    for (const talcite::fs::Entry& one : these) inside.push_back(Named{&one, text(one.where.filename())});
 
     std::sort(inside.begin(), inside.end(), [](const Named& left, const Named& right) { return left.name < right.name; });
 
-    std::vector<Item> made;
+    Scanned made;
 
     const Above up{folder, on, readers};
+    const Around around{folder, listed};
+
+    Notebook book{kept, on.root, relative_to(on.root, folder), {}};
 
     // A cancelled visit stops at the next item; its promise is already refused.
     for (const Named& named : inside) {
-        if (unwanted()) return made;
+        if (unwanted()) break;
 
         const talcite::fs::Entry& entry = *named.entry;
-        const Visited one{entry.where, entry.kind};
+        const Visited one{entry.where, entry.kind, readers.listings.get()};
 
         std::optional<Identity> found = recognized(one, on, up);
 
@@ -1380,18 +1588,30 @@ std::vector<Item> scanned(const stdfs::path& folder, std::span<const talcite::fs
                 }
         }
 
-        pictured_in(item, on, boxed);
+        const Lookup near{boxed ? &one : nullptr, &around};
 
-        item.nfo = noted(item, boxed, on.layout);
+        pictured_in(item, on, boxed, near);
 
-        described(item, item.nfo, readers.xml);
+        const Found nfo = noted(item, boxed, on.layout, near);
+
+        item.nfo = nfo.path;
+
+        described(item, nfo, readers.xml, book);
 
         told_in(item, up, one);
 
-        made.push_back(std::move(item));
+        made.items.push_back(std::move(item));
     }
 
+    made.notes = std::move(book.used);
+
     return made;
+}
+
+// The same for the whole listing, without a memory.
+std::vector<Item> scanned(const stdfs::path& folder, std::span<const talcite::fs::Entry> listed, const Library& on,
+                          const codecs::Readers& readers) {
+    return scanned(folder, listed, listed, on, readers, Recall{}).items;
 }
 
 // A scan without a listing from outside reads the level itself, through `std::filesystem`, and

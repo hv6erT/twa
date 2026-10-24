@@ -28,7 +28,8 @@ public:
 
     [[nodiscard]] std::optional<std::string> of(const std::filesystem::path& root, const std::filesystem::path& from);
 
-    [[nodiscard]] std::optional<std::string> known(const std::filesystem::path& root, const std::filesystem::path& from) const;
+    [[nodiscard]] std::optional<std::string> known(const std::filesystem::path& root, const std::filesystem::path& from,
+                                                   Listings* listings = nullptr) const;
 
     [[nodiscard]] bool changed() const { return changed_; }
 

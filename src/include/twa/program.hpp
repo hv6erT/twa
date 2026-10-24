@@ -23,7 +23,7 @@ public:
             talcite::Seam<talcite::ImageProvider> images = {},
             talcite::Seam<talcite::Clipboard> clipboard = talcite::clipboard(),
             std::vector<talcite::Seam<shelf::Source>> sources = {},
-            std::vector<std::filesystem::path> asked = {});
+            std::vector<std::filesystem::path> asked = {}, std::filesystem::path cache = {});
 
     ~Program();
 

@@ -26,6 +26,7 @@
 #include "meter.hpp"
 #include "names.hpp"
 #include "planrows.hpp"
+#include "journal.hpp"
 #include "text.hpp"
 
 namespace twa::ui {
@@ -153,12 +154,11 @@ void footed(Panel& one, std::size_t many, std::uintmax_t much) {
 // filter: going up is not part of the directory's content.
 bool shown(const Entry& one, bool hidden) { return hidden || !one.attributes.hidden; }
 
-// What the shelf item under the cursor is, for the status line: "Movie · 1995", "Series ·
+// What a shelf item is, by its identity, for the status line: "Movie · 1995", "Series ·
 // 2001-2004", "Episode S01E05". The kind comes from `Lang`, the rest from the identity: the number
 // when there is a parent, the years when known, the bare kind when neither is.
-std::string identified(const shelf::Item& one) {
+std::string identified(const shelf::Identity& who) {
     const Lang& said = Lang::instance();
-    const shelf::Identity& who = one.card.identity;
     const std::string kind = said.get("kind", shelf::nature(who.kind).name);
 
     if (who.kind == shelf::Kind::season && who.number == 0) return said.get("shelf", "specials");
@@ -179,18 +179,20 @@ std::string identified(const shelf::Item& one) {
 }
 
 // The lens mark for a row: the item's verdict (`sign_of`), or, while the lens is still computing,
-// "…" for every item whose verdict is not known yet. An entry that is not an item gets no mark.
+// "…" for every item whose verdict is not known yet, and for every row the memory of the library
+// gives an identity until its item comes (`remembered`). An entry that is not an item gets no mark.
 // Whether the entry waits in the queue of file operations goes with it, for every entry.
 cells::Seen seen(const Panel& one, const Entry& entry, const shelf::Item* item) {
     cells::Seen made;
 
     made.judgment = one.judgment(entry.where);
+    made.remembered = item == nullptr ? one.remembered(entry.where) : nullptr;
     made.queued = one.queued(entry.where);
 
     std::string name;
 
     if (made.judgment != nullptr) name = sign_of(made.judgment->verdict);
-    else if (item != nullptr && one.lens_due()) name = "pending";
+    else if ((item != nullptr || made.remembered != nullptr) && one.lens_due()) name = "pending";
 
     if (name.empty()) return made;
 
@@ -331,14 +333,21 @@ Inked stated(const Panel& one, bool upward) {
 
     if (const shelf::Item* item = one.item(); item != nullptr) {
         if (const shelf::Judgment* judgment = one.judgment(); judgment != nullptr)
-            return lensed_line(one, *judgment, identified(*item));
+            return lensed_line(one, *judgment, identified(item->card.identity));
 
-        return plainly(identified(*item));
+        return plainly(identified(item->card.identity));
     }
+
+    // A row whose item has not come yet says what the memory of the library says it is.
+    const shelf::Identity* remembered = one.remembered(held->where);
 
     // An entry without an item but with a lens result: a film the shelf did not recognize by name.
     if (const shelf::Judgment* judgment = one.judgment(); judgment != nullptr)
-        return lensed_line(one, *judgment, (held->kind == Kind::folder ? "/" : "") + talcite::fs::to_string(held->where.filename()));
+        return lensed_line(one, *judgment,
+                           remembered != nullptr ? identified(*remembered)
+                                                 : (held->kind == Kind::folder ? "/" : "") + talcite::fs::to_string(held->where.filename()));
+
+    if (remembered != nullptr) return plainly(identified(*remembered));
 
     return plainly((held->kind == Kind::folder ? "/" : "") + talcite::fs::to_string(held->where.filename()));
 }
@@ -490,7 +499,8 @@ Panel::Panel(stdfs::path where)
 // a shelf", an empty vector means a shelf on which the scan recognized nothing. Without this
 // distinction `only` would have nothing to hide on an empty shelf and would hide everything outside
 // a shelf.
-void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std::vector<shelf::Item>> items) {
+void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std::vector<shelf::Item>> items,
+                 std::map<stdfs::path, shelf::Identity> remembered) {
     const bool elsewhere = where != where_;
 
     // Where the cursor goes: in the same directory it stays on its entry; going up it stands on the
@@ -530,6 +540,7 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     places_.clear();
     shelved_ = items.has_value();
     items_ = items.has_value() ? std::move(*items) : std::vector<shelf::Item>{};
+    remembered_ = shelved_ ? std::move(remembered) : std::map<stdfs::path, shelf::Identity>{};
 
     // The item of an entry is found by path through an index, not by searching all items for every
     // entry: in a library with a thousand films that would cost a million path comparisons per
@@ -590,6 +601,90 @@ void Panel::shelve(std::vector<shelf::Item> items) {
     sift();
 }
 
+// A portion of the shelf items, while the scan goes on: they join the items the panel has,
+// replacing an item of the same path (one from before a refresh), and the rows show them at once.
+// The scan is still pending; its end gives all the items through `shelve`.
+void Panel::shelved(std::vector<shelf::Item> more) {
+    if (!shelved_ || computer_) return;
+
+    for (shelf::Item& one : more) {
+        if (const auto found = placed_.find(one.path); found != placed_.end()) {
+            items_[found->second] = std::move(one);
+
+            continue;
+        }
+
+        placed_.emplace(one.path, items_.size());
+        items_.push_back(std::move(one));
+    }
+
+    if (carded(sort_.order) && !whole_.empty()) ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
+
+    sift();
+}
+
+// The entries of the folder in the order the scan should take them: the rows on the screen, then
+// the rows after them, then the rows before them, nearest first, and last the entries the filter
+// or the hidden files keep off the table. `..` is none of them.
+std::vector<stdfs::path> Panel::ahead() const {
+    std::vector<stdfs::path> made;
+
+    if (computer_) return made;
+
+    made.reserve(whole_.size());
+
+    const std::size_t from = upward_ ? 1 : 0;
+    const std::size_t count = entries_.size();
+    const std::size_t top = std::clamp(table_->first(), from, std::max(count, from));
+
+    for (std::size_t at = top; at < count; ++at) made.push_back(entries_[at].where);
+
+    for (std::size_t at = top; at > from; --at) made.push_back(entries_[at - 1].where);
+
+    for (std::size_t at = from; at < whole_.size(); ++at)
+        if (!rows_.contains(whole_[at].where)) made.push_back(whole_[at].where);
+
+    return made;
+}
+
+// How many rows the table has room for, at least one: what one screen of the folder is.
+std::size_t Panel::high() const {
+    return static_cast<std::size_t>(std::max(table_->area().size.high - (table_->heading() ? 1 : 0), 1));
+}
+
+// What the rows of the folder show, for the memory of the library: each entry that the lens, its
+// item or the memory itself gives an identity, with the stamp of the entry (date and size) by which
+// the memory knows the next time whether it still holds.
+std::vector<shelf::Recalled> Panel::recalled() const {
+    std::vector<shelf::Recalled> made;
+
+    if (!shelved_ || computer_) return made;
+
+    for (std::size_t at = upward_ ? 1 : 0; at < whole_.size(); ++at)
+        if (const shelf::Identity* who = known(whole_[at]); who != nullptr)
+            made.push_back(shelf::Recalled{shelf::spelled(whole_[at].where.filename()), whole_[at].modified, whole_[at].size, *who});
+
+    return made;
+}
+
+// The identity the memory of the library gives the entry at this path until its item comes; null
+// when it gives none.
+const shelf::Identity* Panel::remembered(const stdfs::path& where) const {
+    const auto found = remembered_.find(where.filename());
+
+    return found == remembered_.end() ? nullptr : &found->second;
+}
+
+// The identity a row shows: the lens's candidate, else its item's, else the one the memory of the
+// library gives it; null when there is none.
+const shelf::Identity* Panel::known(const Entry& one) const {
+    if (const shelf::Judgment* lens = judgment(one.where); lens != nullptr && lens->identity) return &*lens->identity;
+
+    if (const shelf::Item* item = placed(one.where); item != nullptr) return &item->card.identity;
+
+    return remembered(one.where);
+}
+
 // Marks the shelf scan of the folder as pending (true) or given up (false); `shelve` clears it too.
 void Panel::shelving(bool given) { shelving_ = given; }
 
@@ -604,6 +699,7 @@ bool Panel::shelving() const { return shelving_; }
 // library.
 void Panel::hold(std::vector<Place> given, const stdfs::path& focus) {
     judgments_.clear();
+    remembered_.clear();
     lens_due_ = false;
     where_.clear();
     computer_ = true;
@@ -832,7 +928,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
     // A film or a series on a shelf is mostly a folder, and it is what the person looks for, so the
     // name pattern takes the items whatever Files only says; the folders that are no items pass as
     // Files only lets them.
-    const auto recognized = [this](const Entry& one) { return !only_ || !shelved_ || placed(one.where) != nullptr; };
+    const auto recognized = [this](const Entry& one) { return !only_ || !shelved_ || placed(one.where) != nullptr || remembered(one.where) != nullptr; };
     const bool asking = shelved_ && carded(filter_);
 
     Filter items = filter_;
@@ -840,7 +936,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
     items.only = false;
 
     const auto named = [this, &items](const Entry& one) {
-        return shelved_ && placed(one.where) != nullptr ? passed(one, items) : passed(one, filter_);
+        return shelved_ && (placed(one.where) != nullptr || remembered(one.where) != nullptr) ? passed(one, items) : passed(one, filter_);
     };
 
     tally_ = {};
@@ -931,7 +1027,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
 
     // The cursor stays in view, and the view does not end in empty rows while rows above it are
     // hidden.
-    const auto high = static_cast<std::size_t>(std::max(table_->area().size.high - (table_->heading() ? 1 : 0), 1));
+    const std::size_t high = this->high();
 
     top = std::min(top, entries_.size() > high ? entries_.size() - high : 0);
     top = std::min(top, at);
@@ -982,12 +1078,9 @@ void Panel::ordered(std::vector<Entry>::iterator from, std::vector<Entry>::itera
     for (auto at = from; at != upto; ++at) {
         const shelf::Item* item = placed(at->where);
         const shelf::Judgment* lens = judgment(at->where);
+        const shelf::Identity* known = this->known(*at);
 
-        if (item == nullptr && lens == nullptr) continue;
-
-        const shelf::Identity* known = lens != nullptr && lens->identity ? &*lens->identity : nullptr;
-
-        if (known == nullptr && item != nullptr) known = &item->card.identity;
+        if (item == nullptr && lens == nullptr && known == nullptr) continue;
 
         Facet made;
 
@@ -1081,11 +1174,7 @@ Carded Panel::carded_of(const Entry& one) const {
 
     if (lens != nullptr) made.mark = worded_mark(sign_of(lens->verdict));
 
-    const shelf::Identity* known = lens != nullptr && lens->identity ? &*lens->identity : nullptr;
-
-    if (known == nullptr && item != nullptr) known = &item->card.identity;
-
-    if (known != nullptr) made.years = Bounds{known->years.from, known->years.to};
+    if (const shelf::Identity* known = this->known(one); known != nullptr) made.years = Bounds{known->years.from, known->years.to};
 
     if (item == nullptr) return made;
 

@@ -1,11 +1,20 @@
 #pragma once
 
+#include <memory>
 #include <utility>
 
 #include "talcite/json.hpp"
 #include "talcite/meta.hpp"
 #include "talcite/seam.hpp"
 #include "talcite/xml.hpp"
+
+namespace twa::shelf {
+
+struct Recall;
+
+class Listings;
+
+}
 
 namespace twa::codecs {
 
@@ -20,6 +29,8 @@ struct Readers {
 
     Xml xml;
     Meta meta;
+    std::shared_ptr<const shelf::Recall> recall{};
+    std::shared_ptr<shelf::Listings> listings{};
 };
 
 [[nodiscard]] Json json();

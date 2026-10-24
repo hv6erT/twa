@@ -19,6 +19,7 @@
 
 #include "talcite/digest.hpp"
 #include "talcite/fs.hpp"
+#include "twa/listings.hpp"
 
 #include "clocks.hpp"
 #include "den.hpp"
@@ -147,28 +148,33 @@ talcite::Bytes glimpsed(const stdfs::path& where, std::uintmax_t at, std::uintma
 }
 #endif
 
-// The first of the paths in byte order of their names, or nothing for none. The order the system
+// The first of the entries in byte order of their names, or nothing for none. The order the system
 // lists a folder in may change; the bytes of the names do not.
-std::optional<stdfs::path> first_of(std::vector<stdfs::path> all) {
+std::optional<stdfs::directory_entry> first_of(std::vector<stdfs::directory_entry> all) {
     if (all.empty()) return std::nullopt;
 
-    return *std::min_element(all.begin(), all.end(), [](const stdfs::path& left, const stdfs::path& right) {
-        return talcite::fs::stored(left.filename()) < talcite::fs::stored(right.filename());
+    return *std::min_element(all.begin(), all.end(), [](const stdfs::directory_entry& left, const stdfs::directory_entry& right) {
+        return talcite::fs::stored(left.path().filename()) < talcite::fs::stored(right.path().filename());
     });
 }
 
 // The principal file inside a folder, searched `left` levels deep: its first film, the film of its
 // first disc, its disc image, its first track, and only then the first such file of its first
-// folder that has one. Hidden files and bonus material never count.
-std::optional<stdfs::path> principal_in(const stdfs::path& folder, int left) {
+// folder that has one. Hidden files and bonus material never count. The file comes as the entry of
+// its folder's listing, which on Windows already knows its size and date; the folders come through
+// the listings of a visit (`listings`) when there are any.
+std::optional<stdfs::directory_entry> principal_in(const stdfs::path& folder, int left, Listings* listings) {
     std::error_code why;
 
-    std::vector<stdfs::path> films;
-    std::vector<stdfs::path> images;
-    std::vector<stdfs::path> tracks;
+    std::vector<stdfs::directory_entry> films;
+    std::vector<stdfs::directory_entry> images;
+    std::vector<stdfs::directory_entry> tracks;
     std::vector<stdfs::path> folders;
 
-    for (const stdfs::directory_entry& one : stdfs::directory_iterator{folder, why}) {
+    // The listing is held here: a range over the result of a call would end with the call.
+    const std::shared_ptr<const Listing> entries = entries_of(folder, listings);
+
+    for (const stdfs::directory_entry& one : *entries) {
         if (unseen(one.path())) continue;
 
         std::error_code each;
@@ -176,19 +182,19 @@ std::optional<stdfs::path> principal_in(const stdfs::path& folder, int left) {
         const bool inner = one.is_directory(each);
         const std::string name = talcite::fs::to_string(one.path().filename());
 
-        if (disc_image(name, inner)) images.push_back(one.path());
+        if (disc_image(name, inner)) images.push_back(one);
         else if (inner && !bonus_folder(name)) folders.push_back(one.path());
-        else if (!inner && one.is_regular_file(each) && media(one.path()) == Media::video && !extra(one.path())) films.push_back(one.path());
-        else if (!inner && one.is_regular_file(each) && media(one.path()) == Media::audio) tracks.push_back(one.path());
+        else if (!inner && one.is_regular_file(each) && media(one.path()) == Media::video && !extra(one.path())) films.push_back(one);
+        else if (!inner && one.is_regular_file(each) && media(one.path()) == Media::audio) tracks.push_back(one);
     }
 
-    if (std::optional<stdfs::path> made = first_of(films)) return made;
+    if (std::optional<stdfs::directory_entry> made = first_of(films)) return made;
 
-    if (const std::vector<Disc> found = discs(folder); !found.empty()) return found.front().video;
+    if (const std::vector<Disc> found = discs(folder); !found.empty()) return stdfs::directory_entry{found.front().video, why};
 
-    if (std::optional<stdfs::path> made = first_of(images)) return made;
+    if (std::optional<stdfs::directory_entry> made = first_of(images)) return made;
 
-    if (std::optional<stdfs::path> made = first_of(tracks)) return made;
+    if (std::optional<stdfs::directory_entry> made = first_of(tracks)) return made;
 
     if (left <= 0) return std::nullopt;
 
@@ -197,7 +203,7 @@ std::optional<stdfs::path> principal_in(const stdfs::path& folder, int left) {
     });
 
     for (const stdfs::path& one : folders)
-        if (std::optional<stdfs::path> made = principal_in(one, left - 1)) return made;
+        if (std::optional<stdfs::directory_entry> made = principal_in(one, left - 1, listings)) return made;
 
     return std::nullopt;
 }
@@ -393,22 +399,36 @@ template <typename Seed> Ledgered folded_from(const stdfs::path& root, const cod
 
 }
 
-// The file that stands for an item at `from` under `root`: the file itself, or in a folder its
-// principal file (`principal_in`); nothing when the folder holds none or the path is gone. The
-// folder itself never stands for the item, since its change time moves with every poster or NFO
-// written into it.
-std::optional<stdfs::path> principal(const stdfs::path& root, const stdfs::path& from) {
+// The file that stands for an item at `from` under `root`, as its entry: the file itself, or in a
+// folder its principal file (`principal_in`); nothing when the folder holds none or the path is
+// gone. The folder itself never stands for the item, since its change time moves with every poster
+// or NFO written into it. The kind of the path is asked once, and a folder comes through the
+// listings of a visit (`listings`) when there are any.
+std::optional<stdfs::directory_entry> principal_entry(const stdfs::path& root, const stdfs::path& from, Listings* listings) {
     const stdfs::path at = root / from;
 
     std::error_code why;
 
-    if (stdfs::is_regular_file(at, why)) return at;
+    const stdfs::directory_entry entry{at, why};
 
-    if (!stdfs::is_directory(at, why)) return std::nullopt;
+    if (why) return std::nullopt;
 
-    if (disc_image(talcite::fs::to_string(at.filename()), true)) return at;
+    if (entry.is_regular_file(why)) return entry;
 
-    return principal_in(at, depth);
+    if (!entry.is_directory(why)) return std::nullopt;
+
+    if (disc_image(talcite::fs::to_string(at.filename()), true)) return entry;
+
+    return principal_in(at, depth, listings);
+}
+
+// The same as a path.
+std::optional<stdfs::path> principal(const stdfs::path& root, const stdfs::path& from) {
+    std::optional<stdfs::directory_entry> found = principal_entry(root, from, nullptr);
+
+    if (!found) return std::nullopt;
+
+    return found->path();
 }
 
 // The print of a file: its size and the SHA-256 of its first and last 64 KiB (of the whole file,
@@ -466,17 +486,18 @@ Prints Prints::recalled(const stdfs::path& root, const codecs::Json& codec) {
 // size and change time, or else read now and kept. Nothing when the item has no principal file or it
 // cannot be read. Reads the disk, so it runs on the pool.
 std::optional<std::string> Prints::of(const stdfs::path& root, const stdfs::path& from) {
-    const std::optional<stdfs::path> file = principal(root, from);
+    const std::optional<stdfs::directory_entry> entry = principal_entry(root, from, nullptr);
 
-    if (!file) return std::nullopt;
+    if (!entry) return std::nullopt;
 
     std::error_code why;
 
-    const std::int64_t size = stdfs::is_regular_file(*file, why) ? static_cast<std::int64_t>(stdfs::file_size(*file, why)) : 0;
-    const stdfs::file_time_type touched = stdfs::last_write_time(*file, why);
+    const std::int64_t size = entry->is_regular_file(why) ? static_cast<std::int64_t>(entry->file_size(why)) : 0;
+    const stdfs::file_time_type touched = entry->last_write_time(why);
 
     if (why) return std::nullopt;
 
+    const stdfs::path* file = &entry->path();
     const std::string key = spelled(file->lexically_relative(root));
     const std::int64_t written = seconds(touched);
 
@@ -496,20 +517,21 @@ std::optional<std::string> Prints::of(const stdfs::path& root, const stdfs::path
 }
 
 // The print of the item at `from` as far as it is kept, without reading the file: nothing for a
-// file not kept yet or changed since. For a look that must not write anything, as the lens.
-std::optional<std::string> Prints::known(const stdfs::path& root, const stdfs::path& from) const {
-    const std::optional<stdfs::path> file = principal(root, from);
+// file not kept yet or changed since. For a look that must not write anything, as the lens; its
+// folders come through the listings of the lens's visit (`listings`) when there are any.
+std::optional<std::string> Prints::known(const stdfs::path& root, const stdfs::path& from, Listings* listings) const {
+    const std::optional<stdfs::directory_entry> entry = principal_entry(root, from, listings);
 
-    if (!file) return std::nullopt;
+    if (!entry) return std::nullopt;
 
     std::error_code why;
 
-    const std::int64_t size = stdfs::is_regular_file(*file, why) ? static_cast<std::int64_t>(stdfs::file_size(*file, why)) : 0;
-    const stdfs::file_time_type touched = stdfs::last_write_time(*file, why);
+    const std::int64_t size = entry->is_regular_file(why) ? static_cast<std::int64_t>(entry->file_size(why)) : 0;
+    const stdfs::file_time_type touched = entry->last_write_time(why);
 
     if (why) return std::nullopt;
 
-    const auto found = marks_.find(spelled(file->lexically_relative(root)));
+    const auto found = marks_.find(spelled(entry->path().lexically_relative(root)));
 
     if (found == marks_.end() || found->second.size != size || found->second.written != seconds(touched)) return std::nullopt;
 
@@ -770,7 +792,7 @@ talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keepin
 
                 if (const std::optional<stdfs::path> file = principal(root, known)) print = printed(*file);
             } else {
-                print = keeping ? prints.of(root, one.from) : prints.known(root, one.from);
+                print = keeping ? prints.of(root, one.from) : prints.known(root, one.from, plan.readers.listings.get());
             }
 
             if (!print) continue;

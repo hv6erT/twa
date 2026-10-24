@@ -14,12 +14,14 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/bytes.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/seam.hpp"
 #include "talcite/xml.hpp"
 
+#include "journal.hpp"
 #include "names.hpp"
 #include "probes.hpp"
 #include "xml.hpp"
@@ -1087,6 +1089,166 @@ TRIAL("Shelf: the scan reads the NFO beside an item and skips a broken one") {
 
     same(plain[1].card.identity.title, std::string{"Heat"});
     ought(!plain[1].card.description.has(Trait::plot));
+}
+
+// A scan with the library's memory: an NFO whose size and date are the same as when it was noted
+// comes from the memory, not from the disk (here the memory says something else than the file, to
+// tell them apart); a changed one is read from the disk. Every NFO the scan used comes back noted,
+// under the folder scanned.
+TRIAL("Shelf: a scan takes an unchanged NFO from the memory and reads a changed one from the disk") {
+    const Tree tree;
+    const Library on = tree.shelf();
+
+    tree.file(pathed("Heat (1995)") / "Heat (1995).mkv", "12345");
+    const stdfs::path nfo = tree.file(pathed("Heat (1995)") / "Heat (1995).nfo", heated);
+    tree.file(pathed("Alien (1979).mkv"), "123");
+
+    const std::vector<talcite::fs::Entry> listed = talcite::fs::list(tree.root).get();
+
+    const Scanned first = scanned(tree.root, listed, listed, on, coded(), Recall{});
+
+    same(first.items.size(), std::size_t{2});
+    same(first.items[1].card.identity.title, std::string{"Gorączka"});
+    same(first.notes.size(), std::size_t{1});
+
+    const stdfs::path relative = relative_to(tree.root, nfo);
+
+    ought(first.notes.contains(relative));
+    same(first.notes.at(relative).folder, relative_to(tree.root, tree.root));
+    same(first.notes.at(relative).size, static_cast<std::uintmax_t>(std::string_view{heated}.size()));
+
+    Recall kept;
+
+    kept.notes = first.notes;
+    kept.notes.at(relative).bytes = talcite::bytes("<movie><title>Z pamięci</title></movie>");
+
+    const Scanned second = scanned(tree.root, listed, listed, on, coded(), kept);
+
+    same(second.items[1].card.identity.title, std::string{"Z pamięci"});
+    same(second.notes.at(relative).bytes, kept.notes.at(relative).bytes);
+
+    tree.file(pathed("Heat (1995)") / "Heat (1995).nfo", "<movie><title>Z dysku</title></movie>");
+
+    const Scanned third = scanned(tree.root, listed, listed, on, coded(), kept);
+
+    same(third.items[1].card.identity.title, std::string{"Z dysku"});
+    same(third.notes.at(relative).bytes, talcite::bytes("<movie><title>Z dysku</title></movie>"));
+}
+
+// The recognition the plan makes reads the NFO through the library's memory, when the readers carry
+// it: an NFO the memory knows unchanged is not read again, a series' tvshow.nfo neither.
+TRIAL("Shelf: a recognition with the memory takes an unchanged NFO from it") {
+    const Tree tree;
+    const Library on = tree.shelf();
+
+    tree.file(pathed("Heat (1995)") / "Heat (1995).mkv", "12345");
+    const stdfs::path nfo = tree.file(pathed("Heat (1995)") / "Heat (1995).nfo", heated);
+
+    twa::codecs::Readers readers{coded()};
+
+    same(recognition(tree.root / pathed("Heat (1995)"), on, readers)->identity.title, std::string{"Gorączka"});
+
+    std::error_code why;
+
+    auto kept = std::make_shared<Recall>();
+
+    kept->notes[relative_to(tree.root, nfo)] =
+        Noted{relative_to(tree.root, tree.root), stdfs::file_size(nfo, why),
+              static_cast<std::int64_t>(stdfs::last_write_time(nfo, why).time_since_epoch().count()),
+              talcite::bytes("<movie><title>Z pamięci</title><year>1995</year></movie>")};
+
+    readers.recall = kept;
+
+    same(recognition(tree.root / pathed("Heat (1995)"), on, readers)->identity.title, std::string{"Z pamięci"});
+}
+
+// On a disk that tells case apart, a picture spelled exactly as asked wins over one that differs
+// only in case, and of those the first in byte order is taken, whatever order the system lists in.
+// A disk that does not tell case apart cannot hold both, and the trial says nothing there.
+TRIAL("Shelf: of pictures that differ only in case the exact name wins, then the first in byte order") {
+    const Tree tree;
+    const Library on = tree.shelf();
+
+    tree.file(pathed("Heat (1995)") / "Heat (1995).mkv", "12345");
+    tree.file(pathed("Heat (1995)") / "Poster.jpg");
+    tree.file(pathed("Heat (1995)") / "poster.jpg");
+    tree.file(pathed("Heat (1995)") / "FANART.jpg");
+    tree.file(pathed("Heat (1995)") / "Fanart.jpg");
+    tree.file(pathed("Rocky (1976).mkv"), "1234");
+    tree.file(pathed("Rocky (1976)-POSTER.jpg"));
+    tree.file(pathed("Rocky (1976)-poster.jpg"));
+
+    std::size_t count = 0;
+
+    for (const auto& one : stdfs::directory_iterator{tree.root / pathed("Heat (1995)")}) {
+        (void)one;
+
+        ++count;
+    }
+
+    if (count < 5) return;
+
+    const std::vector<Item> found = scanned(tree.root, on, coded());
+
+    same(found.size(), std::size_t{2});
+    same(found[0].poster, tree.root / pathed("Heat (1995)") / "poster.jpg");
+    same(found[0].fanart, tree.root / pathed("Heat (1995)") / "FANART.jpg");
+    same(found[1].poster, tree.root / pathed("Rocky (1976)-poster.jpg"));
+}
+
+// A portion of the listing is scanned on its own: only its items come, while the pictures and the
+// NFO of a loose film are still found in the whole listing.
+TRIAL("Shelf: a scan of a portion gives its items and finds what lies beside them in the whole listing") {
+    const Tree tree;
+    const Library on = tree.shelf();
+
+    tree.file(pathed("Heat (1995)") / "Heat (1995).mkv", "12345");
+    tree.file(pathed("Rocky (1976).mkv"), "1234");
+    tree.file(pathed("Rocky (1976)-poster.jpg"));
+    tree.file(pathed("Rocky (1976).nfo"), "<movie><title>Rocky</title></movie>");
+
+    const std::vector<talcite::fs::Entry> listed = talcite::fs::list(tree.root).get();
+
+    std::vector<talcite::fs::Entry> these;
+
+    for (const talcite::fs::Entry& one : listed)
+        if (one.where.filename() == pathed("Rocky (1976).mkv")) these.push_back(one);
+
+    const Scanned got = scanned(tree.root, listed, these, on, coded(), Recall{});
+
+    same(got.items.size(), std::size_t{1});
+    same(got.items[0].poster, tree.root / pathed("Rocky (1976)-poster.jpg"));
+    same(got.items[0].nfo, tree.root / pathed("Rocky (1976).nfo"));
+    same(got.notes.size(), std::size_t{1});
+}
+
+// Pictures and NFOs are found in the listing by name without regard to case, as the plan finds the
+// companions of a film: on a disk that tells case apart, Poster.JPG is the poster all the same, and
+// the path is the one the directory spells.
+TRIAL("Shelf: the scan finds pictures and NFOs whatever the case of their names") {
+    const Tree tree;
+    const Library on = tree.shelf();
+
+    tree.file(pathed("Heat (1995)") / "Heat (1995).mkv", "12345");
+    tree.file(pathed("Heat (1995)") / "Poster.JPG");
+    tree.file(pathed("Heat (1995)") / "FANART.png");
+    tree.file(pathed("Heat (1995)") / "MOVIE.NFO", heated);
+    tree.file(pathed("Alien (1979).mkv"), "123");
+    tree.file(pathed("ALIEN (1979).NFO"), "<movie><title>Obcy</title></movie>");
+    tree.file(pathed("Show (2001)") / "Season 01" / "Show S01E01.mkv", "1");
+    tree.file(pathed("Show (2001)") / "TVShow.nfo", "<tvshow><title>Serial</title></tvshow>");
+
+    const std::vector<Item> found = scanned(tree.root, on, coded());
+
+    same(found.size(), std::size_t{3});
+    same(found[0].card.identity.title, std::string{"Obcy"});
+    same(found[0].nfo, tree.root / pathed("ALIEN (1979).NFO"));
+    same(found[1].poster, tree.root / pathed("Heat (1995)") / "Poster.JPG");
+    same(found[1].fanart, tree.root / pathed("Heat (1995)") / "FANART.png");
+    same(found[1].nfo, tree.root / pathed("Heat (1995)") / "MOVIE.NFO");
+    same(found[1].card.identity.title, std::string{"Gorączka"});
+    same(found[2].card.identity.kind, Kind::series);
+    same(found[2].card.identity.title, std::string{"Serial"});
 }
 
 // Every item knows where its NFO is: the existing one when there is one, and otherwise the first

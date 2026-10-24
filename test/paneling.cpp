@@ -49,6 +49,7 @@
 
 #include <optional>
 
+#include "journal.hpp"
 #include "librarymenu.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
@@ -1076,6 +1077,232 @@ TRIAL("Screen: visit on a shelf gives the panel items, outside a shelf it does n
     ought(one.left()->shelved());
     same(one.left()->items().size(), std::size_t{1});
     same(one.left()->items().front().card.identity.title, std::string{"Heat"});
+}
+
+namespace {
+
+// An XML codec that lets the first `allowed` readings through and holds the rest until it is let
+// through (`open`), so that a trial sees the panel while the shelf scan is still under way.
+class Gated final : public talcite::Codec<talcite::xml::Document> {
+public:
+    std::atomic<bool> open{false};
+    std::atomic<int> allowed{0};
+
+    // The codec's name.
+    [[nodiscard]] std::string_view name() const override { return "gated pugixml"; }
+
+    // Reads as pugixml does, the first `allowed` times at once and afterwards once let through.
+    [[nodiscard]] std::string decode(const talcite::Bytes& given, talcite::xml::Document& into) override {
+        if (allowed.fetch_sub(1) <= 0)
+            while (!open) std::this_thread::sleep_for(std::chrono::milliseconds{1});
+
+        return real_->decode(given, into);
+    }
+
+    // Writes as pugixml does.
+    [[nodiscard]] std::string encode(const talcite::xml::Document& given, talcite::Bytes& into) override {
+        return real_->encode(given, into);
+    }
+
+private:
+    std::shared_ptr<talcite::Codec<talcite::xml::Document>> real_ = talcite::adapters::pugixml::codec();
+};
+
+// Lets the gate through when it goes out of scope, however the trial ends.
+struct Opened {
+    Gated& gate;
+
+    // Opens the gate.
+    ~Opened() { gate.open = true; }
+};
+
+}
+
+// The memory of a library: a visit leaves in it the rows and the NFOs read, in the file under the
+// folder given; the next session shows the titles from it at once, while the scan, held here by the
+// codec, has not brought a single item yet, and the scan then confirms them. Without a folder for
+// the memory nothing is written.
+TRIAL("Screen: the memory of a library gives the titles at once, and the scan confirms them") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nook();
+    const stdfs::path memory = nooked("pamiec");
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "Heat (1995)", why);
+
+    std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv"} << "x";
+    std::ofstream{where / "Heat (1995)" / "Heat (1995).nfo"} << "<movie><title>Gorączka</title><year>1995</year></movie>";
+    std::ofstream{where / "Alien (1979).mkv"} << "x";
+
+    stdfs::create_directories(where / "Show (2001)" / "Season 01", why);
+
+    std::ofstream{where / "Show (2001)" / "Season 01" / "Show S01E01.mkv"} << "x";
+
+    twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
+
+    const stdfs::path file = twa::shelf::recall_file(memory, where);
+
+    {
+        twa::ui::Panels first{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+        first.visit(first.left(), where);
+
+        ought(turned(loop, *first.left(), where));
+        same(first.left()->items().size(), std::size_t{3});
+        ought(!stdfs::exists(file));
+    }
+
+    {
+        twa::ui::Panels first{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+        first.recall_at(memory);
+        first.visit(first.left(), where);
+
+        ought(turned(loop, *first.left(), where));
+        ought(awaited(loop, [&file] { return stdfs::exists(file); }));
+    }
+
+    const twa::shelf::Recall kept = twa::shelf::read_recall(file, twa::codecs::json());
+
+    ought(kept.rows.contains(twa::shelf::relative_to(where, where)));
+    same(kept.notes.size(), std::size_t{1});
+
+    // An entry whose date or size has changed since gets nothing from the memory.
+    stdfs::last_write_time(where / "Show (2001)", stdfs::last_write_time(where / "Show (2001)", why) + std::chrono::hours{1}, why);
+
+    std::ofstream{where / "Alien (1979).mkv", std::ios::app} << "more";
+
+    const auto gate = std::make_shared<Gated>();
+
+    // Should the trial end early, the gate opens on the way out, before the pool is joined.
+    const Opened opened{*gate};
+
+    twa::ui::Panels next{settings, twa::codecs::Xml{gate}};
+
+    next.recall_at(memory);
+    next.visit(next.left(), where);
+
+    ought(awaited(loop, [&next, &where] { return next.left()->where() == where && !next.left()->entries().empty(); }));
+
+    const View held = next.render({{0, 0}, {120, 20}});
+
+    ought(next.left()->shelving());
+    ought(next.left()->items().empty());
+    ought(next.left()->remembered(where / "Heat (1995)") != nullptr);
+    same(next.left()->remembered(where / "Heat (1995)")->title, std::string{"Gorączka"});
+    ought(next.left()->remembered(where / "Show (2001)") == nullptr);
+    ought(next.left()->remembered(where / "Alien (1979).mkv") == nullptr);
+    ought(anywhere(held, "Gorączka"));
+
+    gate->open = true;
+
+    ought(turned(loop, *next.left(), where));
+    same(next.left()->items().size(), std::size_t{3});
+    ought(anywhere(next.render({{0, 0}, {120, 20}}), "Gorączka"));
+
+    // A folder inside keeps its own rows; once it is gone from the library, the next scan of the
+    // folder above takes them out of the memory.
+    const stdfs::path show = twa::shelf::relative_to(where, where / "Show (2001)");
+
+    next.visit(next.left(), where / "Show (2001)");
+
+    ought(turned(loop, *next.left(), where / "Show (2001)"));
+    ought(awaited(loop, [&file, &show] { return twa::shelf::read_recall(file, twa::codecs::json()).rows.contains(show); }));
+
+    stdfs::remove_all(where / "Show (2001)", why);
+
+    next.visit(next.left(), where);
+
+    ought(turned(loop, *next.left(), where));
+    ought(awaited(loop, [&file, &show] { return !twa::shelf::read_recall(file, twa::codecs::json()).rows.contains(show); }));
+}
+
+// An NFO the memory knows with the size and date the file has stands in for the file, in the scan
+// and in the lens alike, so the panel shows what the memory says; Ctrl+R wants what the disk says
+// now, and the memory's NFOs of the folder are not taken.
+TRIAL("Screen: the memory's NFO stands in for an unchanged file, and Ctrl+R reads the disk") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nook();
+    const stdfs::path memory = nooked("pamiec-nfo");
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "Heat (1995)", why);
+
+    std::ofstream{where / "Heat (1995)" / "Heat (1995).mkv"} << "x";
+    std::ofstream{where / "Heat (1995)" / "Heat (1995).nfo"} << "<movie><title>Gorączka</title><year>1995</year></movie>";
+
+    twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
+
+    const stdfs::path nfo = where / "Heat (1995)" / "Heat (1995).nfo";
+
+    twa::shelf::Recall kept;
+
+    kept.notes[twa::shelf::relative_to(where, nfo)] =
+        twa::shelf::Noted{twa::shelf::relative_to(where, where), stdfs::file_size(nfo, why),
+                          static_cast<std::int64_t>(stdfs::last_write_time(nfo, why).time_since_epoch().count()),
+                          talcite::bytes("<movie><title>Z pamięci</title><year>1995</year></movie>")};
+
+    twa::shelf::written_recall(twa::shelf::recall_file(memory, where), std::make_shared<const twa::shelf::Recall>(kept), twa::codecs::json()).get();
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
+
+    one.recall_at(memory);
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+    ought(awaited(loop, [&one] { return !one.left()->lens_due(); }));
+    same(one.left()->items().size(), std::size_t{1});
+    same(one.left()->items().front().card.identity.title, std::string{"Z pamięci"});
+
+    one.rescan(one.left());
+
+    ought(awaited(loop, [&one] { return !one.left()->items().empty() && one.left()->items().front().card.identity.title == "Gorączka"; }));
+    ought(turned(loop, *one.left(), where));
+    ought(awaited(loop, [&one] { return !one.left()->lens_due(); }));
+    ought(anywhere(one.render({{0, 0}, {120, 20}}), "Gorączka"));
+    ought(!anywhere(one.render({{0, 0}, {120, 20}}), "Z pamięci"));
+}
+
+// The first portion of the scan is the whole screen: on a screen of sixty rows forty films come in
+// one portion, so the first items the panel gets are all forty. A portion comes to the panel on a
+// turn of the loop and the next starts only after it, so the first items seen are the first
+// portion.
+TRIAL("Screen: the first portion of the scan is the whole screen") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nook();
+
+    std::error_code why;
+
+    for (int at = 0; at < 40; ++at) {
+        const std::string name = "Film " + std::to_string(10 + at) + " (19" + std::to_string(50 + at) + ")";
+
+        stdfs::create_directories(where / name, why);
+
+        std::ofstream{where / name / (name + ".mkv")} << "x";
+    }
+
+    twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
+
+    twa::ui::Panels one{settings};
+
+    (void)one.render({{0, 0}, {120, 70}});
+
+    one.visit(one.left(), where);
+
+    ought(awaited(loop, [&one] { return !one.left()->items().empty(); }));
+    ought(one.left()->high() > 40);
+    same(one.left()->items().size(), std::size_t{40});
 }
 
 // New library... from the Library submenu: the folder is looked at on the pool, then the New

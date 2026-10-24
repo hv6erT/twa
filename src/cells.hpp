@@ -19,6 +19,7 @@ enum class Column : std::uint8_t { name, size, modified, title, year, genre, run
 
 struct Seen {
     const shelf::Judgment* judgment = nullptr;
+    const shelf::Identity* remembered = nullptr;
     char32_t mark = 0;
     std::string role;
     bool queued = false;

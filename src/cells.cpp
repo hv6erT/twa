@@ -434,9 +434,11 @@ talcite::ui::TableRow Rows::row(const Entry& one, const shelf::Item* item, bool 
             case Column::year:
                 // The lens shows the title of the candidate the item will follow, in the language
                 // from the settings; an item still to decide shows what its card says, and how many
-                // candidates wait is told by the status line, not the cell.
-                if (!up && seen.judgment != nullptr && seen.judgment->identity) {
-                    const shelf::Identity& known = *seen.judgment->identity;
+                // candidates wait is told by the status line, not the cell. A row whose item has
+                // not come yet shows what the memory of the library says (`Seen::remembered`).
+                if (!up && ((seen.judgment != nullptr && seen.judgment->identity) || (item == nullptr && seen.remembered != nullptr))) {
+                    const shelf::Identity& known =
+                        seen.judgment != nullptr && seen.judgment->identity ? *seen.judgment->identity : *seen.remembered;
 
                     if (column == Column::year) {
                         made.push_back(talcite::ui::TableCell{shelf::yeared(known.years, shelf::nature(known.kind).ranged), {}});

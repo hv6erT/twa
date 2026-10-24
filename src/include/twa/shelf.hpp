@@ -15,6 +15,8 @@
 #include "twa/card.hpp"
 #include "twa/codecs.hpp"
 #include "twa/convention.hpp"
+#include "twa/listings.hpp"
+#include "twa/recall.hpp"
 
 namespace twa::shelf {
 
@@ -74,7 +76,7 @@ struct Item {
 
 [[nodiscard]] std::string named(const Identity& one, const Library& on, std::string_view extension);
 
-[[nodiscard]] std::optional<Identity> guessed(const std::filesystem::path& path, const Library& on);
+[[nodiscard]] std::optional<Identity> guessed(const std::filesystem::path& path, const Library& on, Listings* listings = nullptr);
 
 enum class Certainty : std::uint8_t { low, fair, high };
 
@@ -97,7 +99,8 @@ struct Recognition {
     std::vector<Identity> alternatives{};
 };
 
-[[nodiscard]] Recognition described_by(Recognition made, const std::filesystem::path& nfo, const codecs::Xml& codec);
+[[nodiscard]] Recognition described_by(Recognition made, const std::filesystem::path& nfo, const codecs::Xml& codec,
+                                       const Recall* kept = nullptr, const std::filesystem::path& root = {});
 
 [[nodiscard]] std::optional<Recognition> recognition(const std::filesystem::path& path, const Library& on,
                                                      const codecs::Readers& readers);
@@ -122,6 +125,15 @@ struct Inspection {
 [[nodiscard]] std::vector<Item> scanned(const std::filesystem::path& folder,
                                         std::span<const talcite::fs::Entry> listed,
                                         const Library& on, const codecs::Readers& readers);
+
+struct Scanned {
+    std::vector<Item> items;
+    std::map<std::filesystem::path, Noted> notes;
+};
+
+[[nodiscard]] Scanned scanned(const std::filesystem::path& folder, std::span<const talcite::fs::Entry> listed,
+                              std::span<const talcite::fs::Entry> these, const Library& on, const codecs::Readers& readers,
+                              const Recall& kept);
 
 [[nodiscard]] talcite::Promise<std::uintmax_t> weighed(const std::filesystem::path& folder);
 

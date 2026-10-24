@@ -15,6 +15,7 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <random>
 #include <set>
@@ -28,6 +29,7 @@
 #include "talcite/button.hpp"
 #include "talcite/choice.hpp"
 #include "talcite/clock.hpp"
+#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/modal.hpp"
@@ -846,6 +848,146 @@ TRIAL("Panel: columns from the settings, from the card on a shelf, unknown ones 
 
     ought(read(view, 1).find("Year") != std::string::npos);
     ought(read(view, 1).find("Size") == std::string::npos);
+}
+
+// The memory of the library gives a row its title, year and "…" mark at once, before the scan; the
+// status line says what it is, and with only items shown the row stays. The item, when it comes,
+// takes over, and the rows go back to the memory in what `recalled` gives: each entry with an
+// identity, its stamp and the identity it shows.
+TRIAL("Panel: a row shows what the memory of the library says until its item comes") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
+
+    one->columns({"name", "size", "written"}, {"state", "name", "title", "year"});
+
+    top.children().add(one);
+
+    twa::shelf::Identity remembered;
+
+    remembered.kind = twa::shelf::Kind::movie;
+    remembered.title = "Gorączka";
+    remembered.years.from = 1995;
+
+    const std::vector<talcite::fs::Entry> entries{made("Heat (1995)", Kind::folder, 0, dated(2020, 6, 7, 8, 9)),
+                                                  made("notes.txt", Kind::file, 1234)};
+
+    one->hold(stdfs::path{"/dom"}, entries, std::vector<twa::shelf::Item>{},
+              std::map<stdfs::path, twa::shelf::Identity>{{talcite::fs::from_string("Heat (1995)"), remembered}});
+    one->lensed();
+
+    View view = top.render({{0, 0}, {60, 10}});
+
+    ought(read(view, 3).find("Gorączka") != std::string::npos);
+    ought(read(view, 3).find("1995") != std::string::npos);
+    ought(read(view, 3).find(talcite::utf8::encode(one->sign("twa.state.pending"))) != std::string::npos);
+    ought(read(view, 4).find(talcite::utf8::encode(one->sign("twa.state.pending"))) == std::string::npos);
+    ought(one->item() == nullptr);
+    ought(one->remembered(stdfs::path{"/dom"} / "Heat (1995)") != nullptr);
+    ought(one->remembered(stdfs::path{"/dom"} / "notes.txt") == nullptr);
+
+    one->table()->which(1);
+
+    view = top.render({{0, 0}, {60, 10}});
+
+    same(read(view, 8), std::string{"│Movie · 1995                                              │"});
+
+    one->only(true);
+
+    same(one->entries().size(), std::size_t{2});
+
+    one->only(false);
+
+    // Before its item comes, the row goes back to the memory with what the memory gave it.
+    same(one->recalled().size(), std::size_t{1});
+    same(one->recalled()[0].identity.title, std::string{"Gorączka"});
+
+    // An item from before a refresh is replaced by the one the scan brings for the same path.
+    twa::shelf::Item film;
+
+    film.card.identity = remembered;
+    film.card.identity.title = "Stary";
+    film.path = stdfs::path{"/dom"} / "Heat (1995)";
+
+    one->shelved({film});
+
+    film.card.identity.title = "Heat";
+
+    one->shelved({film});
+
+    same(one->items().size(), std::size_t{1});
+
+    view = top.render({{0, 0}, {60, 10}});
+
+    ought(read(view, 3).find("Heat ") != std::string::npos);
+    ought(read(view, 3).find("Gorączka") == std::string::npos);
+
+    const std::vector<twa::shelf::Recalled> rows = one->recalled();
+
+    same(rows.size(), std::size_t{1});
+    same(rows[0].name, std::string{"Heat (1995)"});
+    same(rows[0].modified, dated(2020, 6, 7, 8, 9));
+    same(rows[0].identity.title, std::string{"Heat"});
+}
+
+// The memory's titles sort the rows by title before the items come, as the items' titles do after.
+TRIAL("Panel: an order by title takes the memory's titles while the items are on their way") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
+
+    top.children().add(one);
+
+    twa::shelf::Identity first;
+
+    first.kind = twa::shelf::Kind::movie;
+    first.title = "Zabójczy widok";
+
+    twa::shelf::Identity second = first;
+
+    second.title = "Akademia Pana Kleksa";
+
+    one->hold(stdfs::path{"/dom"}, {made("A View to a Kill (1985)", Kind::folder), made("Kleks (1984)", Kind::folder)},
+              std::vector<twa::shelf::Item>{},
+              std::map<stdfs::path, twa::shelf::Identity>{{talcite::fs::from_string("A View to a Kill (1985)"), first},
+                                                          {talcite::fs::from_string("Kleks (1984)"), second}});
+
+    one->sort(twa::ui::Sort{twa::ui::Order::title});
+
+    same(one->entries()[1].where, stdfs::path{"/dom"} / "Kleks (1984)");
+    same(one->entries()[2].where, stdfs::path{"/dom"} / "A View to a Kill (1985)");
+}
+
+// The scan takes the rows on the screen first, then the rows after them, then the rows before them
+// nearest first, and the entries the table does not show last.
+TRIAL("Panel: ahead gives the rows on the screen first, then after, then before, then the hidden") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
+
+    top.children().add(one);
+
+    std::vector<talcite::fs::Entry> entries;
+
+    for (int at = 0; at < 30; ++at) entries.push_back(made(("e" + std::to_string(10 + at)).c_str(), Kind::folder));
+
+    entries.push_back(made(".ukryty", Kind::folder));
+    entries.back().attributes.hidden = true;
+
+    one->hold(stdfs::path{"/dom"}, entries, std::vector<twa::shelf::Item>{});
+
+    (void)top.render({{0, 0}, {40, 10}});
+
+    one->table()->first(11);
+
+    const std::vector<stdfs::path> order = one->ahead();
+
+    same(order.size(), std::size_t{31});
+    same(order.front(), stdfs::path{"/dom"} / "e20");
+    same(order[19], stdfs::path{"/dom"} / "e39");
+    same(order[20], stdfs::path{"/dom"} / "e19");
+    same(order[29], stdfs::path{"/dom"} / "e10");
+    same(order[30], stdfs::path{"/dom"} / ".ukryty");
 }
 
 // The rule above the status line is part of the frame and follows its role; the status line has its

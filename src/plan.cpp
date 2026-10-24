@@ -117,7 +117,11 @@ bool film(const stdfs::path& one) { return !unseen(one) && media(one) == Media::
 // taken from the read itself, and companion files are found by binary search in the caseless keys
 // of the names (`unicode::caseless`), so that a root with a thousand loose films costs one read, not
 // a thousand reads of a thousand entries. Symbolic links are skipped.
-Folder listed(const stdfs::path& folder) {
+Folder listed(const stdfs::path& folder) { return listed(folder, nullptr); }
+
+// The same through the listings of a visit (`listings`), when there are any: the scan, the drawing
+// and the recognition of one visit read each folder once.
+Folder listed(const stdfs::path& folder, Listings* listings) {
     Folder made;
 
     std::error_code why;
@@ -125,7 +129,10 @@ Folder listed(const stdfs::path& folder) {
     // Each name is spelled once, beside its entry, not at every comparison of the sort.
     std::vector<std::pair<std::string, Listed>> found;
 
-    for (const stdfs::directory_entry& one : stdfs::directory_iterator{folder, why}) {
+    // The listing is held here: a range over the result of a call would end with the call.
+    const std::shared_ptr<const Listing> entries = entries_of(folder, listings);
+
+    for (const stdfs::directory_entry& one : *entries) {
         if (one.is_symlink(why)) continue;
 
         Listed each;
@@ -2734,7 +2741,7 @@ Drawing drawn_folder(const Library& on, const codecs::Readers& readers, const Li
     Drawing made;
 
     if (!apart && serialish(one.path, inner))
-        if (std::optional<Serial> found = serial(one.path, on, readers.xml)) {
+        if (std::optional<Serial> found = serial(one.path, on, readers.xml, readers.recall.get(), readers.listings.get())) {
             made.serials.push_back(std::move(*found));
 
             return made;
@@ -2787,7 +2794,7 @@ Drawing drawn_loose(const Library& on, const codecs::Readers& readers, const Fol
     for (const Listed& one : top.all) {
         if (unseen(one.path) || one.folder || !one.file || !film(one.path)) continue;
 
-        if (std::optional<Serial> found = serial(one.path, on, readers.xml)) {
+        if (std::optional<Serial> found = serial(one.path, on, readers.xml, readers.recall.get(), readers.listings.get())) {
             made.serials.push_back(std::move(*found));
 
             continue;
@@ -3004,7 +3011,7 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept, c
         }
     }
 
-    const Folder top = listed(on.root);
+    const Folder top = listed(on.root, readers.listings.get());
 
     std::vector<Drawing> drawings;
     std::map<stdfs::path, Reckoning::Kept> remembered;
@@ -3040,7 +3047,7 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept, c
 
         if (why || stdfs::file_time_type::clock::now() - before < unsettled) settled = false;
 
-        const Folder inner = listed(one.path);
+        const Folder inner = listed(one.path, readers.listings.get());
 
         // The print before the drawing, so that whatever changes while the entry is drawn shows next time.
         Reckoning::Print print = kept != nullptr ? folder_print(one.path, inner, before, settled) : Reckoning::Print{};
@@ -3436,7 +3443,7 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 
             above.root = one.parent_path();
 
-            if (std::optional<Serial> found = serial(one, above, readers.xml)) {
+            if (std::optional<Serial> found = serial(one, above, readers.xml, readers.recall.get(), readers.listings.get())) {
                 serials.push_back(std::move(*found));
 
                 continue;

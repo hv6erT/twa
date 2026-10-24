@@ -41,6 +41,7 @@
 #include "twa/lang.hpp"
 #include "twa/panel.hpp"
 #include "twa/plan.hpp"
+#include "twa/recall.hpp"
 #include "twa/quickview.hpp"
 #include "twa/reviewdialog.hpp"
 #include "twa/settings.hpp"
@@ -127,6 +128,8 @@ public:
     [[nodiscard]] const DirectoryTree& directories() const { return *tree_; }
 
     void tree_at(std::filesystem::path file);
+
+    void recall_at(std::filesystem::path folder);
 
     [[nodiscard]] talcite::Promise<void> tree_kept();
 
@@ -248,10 +251,22 @@ private:
     void open_help();
     void open_computer(const std::shared_ptr<Panel>& one, std::filesystem::path focus = {});
 
-    void lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on);
+    void lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on, std::shared_ptr<shelf::Listings> listings);
 
     void scan(const std::shared_ptr<Panel>& one, const std::filesystem::path& where, const shelf::Library& on,
-              std::vector<talcite::fs::Entry> listed, std::uint64_t which);
+              std::vector<talcite::fs::Entry> listed, std::uint64_t which, std::shared_ptr<shelf::Listings> listings);
+
+    [[nodiscard]] talcite::Promise<void> scanning(std::shared_ptr<Panel> one, std::filesystem::path where, shelf::Library on,
+                                                  std::shared_ptr<const std::vector<talcite::fs::Entry>> listed, std::uint64_t which,
+                                                  std::shared_ptr<shelf::Listings> listings);
+
+    [[nodiscard]] std::map<std::filesystem::path, shelf::Identity> remembering(const shelf::Library& on, const std::filesystem::path& where,
+                                                                               const std::vector<talcite::fs::Entry>& listed) const;
+
+    void memorize(const shelf::Library& on, const std::filesystem::path& where, std::vector<shelf::Recalled> rows,
+                  const std::map<std::filesystem::path, shelf::Noted>* notes, const std::vector<talcite::fs::Entry>* listed);
+
+    void memorized(const std::filesystem::path& root);
 
     void propose(const std::shared_ptr<Panel>& one);
 
@@ -426,6 +441,10 @@ private:
     std::array<std::optional<talcite::Promise<void>>, 2> proposals_;
     std::map<std::filesystem::path, shelf::Inspection> inspections_;
     std::map<std::filesystem::path, std::shared_ptr<shelf::Reckoning>> reckonings_;
+    std::filesystem::path recall_folder_;
+    std::map<std::filesystem::path, std::shared_ptr<const shelf::Recall>> memories_;
+    std::optional<talcite::Promise<void>> memorizing_;
+    std::set<std::filesystem::path> memories_owed_;
     std::deque<std::filesystem::path> inspected_;
     std::array<std::optional<talcite::Promise<void>>, 2> arrivals_;
     std::array<std::optional<talcite::Promise<void>>, 2> approaches_;

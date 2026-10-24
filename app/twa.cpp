@@ -130,7 +130,8 @@ int main(int count, char** given) {
                              talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()},
                              talcite::clipboard(),
                              std::move(sources),
-                             std::move(asked)};
+                             std::move(asked),
+                             twa::paths::cached()};
 
     term.title("Twilight Archivist");
 

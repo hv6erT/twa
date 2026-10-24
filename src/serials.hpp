@@ -23,7 +23,8 @@ struct Folder;
 
 [[nodiscard]] bool episodic(const Placement& one);
 
-[[nodiscard]] std::optional<Serial> serial(const std::filesystem::path& path, const Library& on, const codecs::Xml& codec);
+[[nodiscard]] std::optional<Serial> serial(const std::filesystem::path& path, const Library& on, const codecs::Xml& codec,
+                                          const Recall* kept = nullptr, Listings* listings = nullptr);
 
 [[nodiscard]] std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bool outside);
 

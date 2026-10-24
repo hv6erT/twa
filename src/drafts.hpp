@@ -59,6 +59,8 @@ struct Folder {
 
 [[nodiscard]] Folder listed(const std::filesystem::path& folder);
 
+[[nodiscard]] Folder listed(const std::filesystem::path& folder, Listings* listings);
+
 [[nodiscard]] std::vector<std::filesystem::path> films_in(const Folder& folder);
 
 [[nodiscard]] std::vector<std::filesystem::path> companions(const std::filesystem::path& video, const Folder& around);

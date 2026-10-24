@@ -130,11 +130,12 @@ std::string filed(const Identity& episode, const Library& on, const Part& part) 
 // (`sequenced`), under the folder's season (`season`: a season folder, a pack), else the one the
 // names give. A season that neither a code nor a folder gave is a guess (`Part::guessed`); names
 // that give no season at all number the episodes across the series (`Part::counted`), and until a
-// source tells the seasons apart (`renumbered`) such an episode stands under the first.
-void collected(const stdfs::path& folder, std::optional<int> season, Serial& into) {
+// source tells the seasons apart (`renumbered`) such an episode stands under the first. The folder
+// comes through the listings of a visit (`listings`) when there are any.
+void collected(const stdfs::path& folder, std::optional<int> season, Serial& into, Listings* listings) {
     std::vector<stdfs::path> videos;
 
-    for (const Listed& one : listed(folder).all)
+    for (const Listed& one : listed(folder, listings).all)
         if (one.file && film(one.path)) videos.push_back(one.path);
 
     const std::map<stdfs::path, Sequenced> sequence = sequenced(videos, text(folder.filename()));
@@ -831,10 +832,13 @@ bool serialish(const stdfs::path& folder, const Folder& inner) {
 // the library the caller gives the root above it. A series folder is also described by its
 // tvshow.nfo, as a film by its NFO (`described_by`): the series is named by it, and what it says
 // stays with the thing (`Serial::noted`), the ids that approve it included. A caller that only asks
-// whether the path is a series thing gives a codec without a provider, and no NFO is read. Nothing
-// when the path is none of these.
-std::optional<Serial> serial(const stdfs::path& path, const Library& on, const codecs::Xml& codec) {
-    const std::optional<Identity> found = guessed(path, on);
+// whether the path is a series thing gives a codec without a provider, and no NFO is read. With the
+// library's memory (`kept`) a tvshow.nfo it knows unchanged is not read again, and the folders come
+// through the listings of a visit (`listings`) when there are any. Nothing when the path is none of
+// these.
+std::optional<Serial> serial(const stdfs::path& path, const Library& on, const codecs::Xml& codec, const Recall* kept,
+                             Listings* listings) {
+    const std::optional<Identity> found = guessed(path, on, listings);
 
     if (!found) return std::nullopt;
 
@@ -846,7 +850,7 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on, const c
             Recognition named;
             named.identity = *found;
 
-            const Recognition told = described_by(named, path / "tvshow.nfo", codec);
+            const Recognition told = described_by(named, path / "tvshow.nfo", codec, kept, on.root);
 
             made.show = told.identity;
             made.home = true;
@@ -855,18 +859,18 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on, const c
                 std::find(told.evidence.begin(), told.evidence.end(), Evidence::ids) != told.evidence.end())
                 made.noted = told;
 
-            collected(path, std::nullopt, made);
+            collected(path, std::nullopt, made, listings);
 
-            for (const Listed& one : listed(path).all)
+            for (const Listed& one : listed(path, listings).all)
                 if (one.folder && !unseen(one.path))
-                    if (const std::optional<int> season = season_of(one.path)) collected(one.path, season, made);
+                    if (const std::optional<int> season = season_of(one.path)) collected(one.path, season, made, listings);
 
             return made;
         }
         case Kind::season:
             made.show = *found->parent;
 
-            collected(path, found->number, made);
+            collected(path, found->number, made, listings);
 
             if (made.parts.empty()) return std::nullopt;
 

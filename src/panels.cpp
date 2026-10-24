@@ -55,6 +55,7 @@
 #include "twa/shelf.hpp"
 #include "twa/sizes.hpp"
 #include "cells.hpp"
+#include "journal.hpp"
 #include "batch.hpp"
 #include "menus.hpp"
 #include "scales.hpp"
@@ -911,9 +912,16 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
     struct Read {
         std::vector<talcite::fs::Entry> entries;
         std::optional<shelf::Library> on;
+        std::shared_ptr<const shelf::Recall> kept;
     };
 
     const codecs::Json json = codecs::json();
+
+    // The memory of a library is read from its file once in a session, on the pool beside the
+    // listing; the roots already remembered are told to the pool, which does not touch `memories_`.
+    std::set<std::filesystem::path> held;
+
+    for (const auto& [root, kept] : memories_) held.insert(root);
 
     // The previous reading of this panel is cancelled: dropping its promise stops its listing on the
     // pool. The number is assigned before that: its `finally` comes once its work has stopped and
@@ -939,8 +947,15 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
     kept.emplace(
         shelf::found(where, json)
-            .then([where](std::optional<shelf::Library> on) {
-                return talcite::fs::list(where).then([on](std::vector<talcite::fs::Entry> made) { return Read{std::move(made), on}; });
+            .then([where, json, held = std::move(held), folder = recall_folder_](std::optional<shelf::Library> on) {
+                return talcite::fs::list(where).then([on, json, held, folder](std::vector<talcite::fs::Entry> made) {
+                    std::shared_ptr<const shelf::Recall> kept;
+
+                    if (on && !held.contains(on->root.lexically_normal()))
+                        kept = std::make_shared<const shelf::Recall>(shelf::read_recall(shelf::recall_file(folder, on->root), json));
+
+                    return Read{std::move(made), on, std::move(kept)};
+                });
             })
             .here()
             .then([this, one, where, side, which](Read made) {
@@ -967,6 +982,11 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
                 if (made.on) known(made.on->root);
 
+                if (made.on && made.kept) memories_.try_emplace(made.on->root.lexically_normal(), std::move(made.kept));
+
+                std::map<std::filesystem::path, shelf::Identity> remembered = made.on ? remembering(*made.on, where, made.entries)
+                                                                                      : std::map<std::filesystem::path, shelf::Identity>{};
+
                 const std::vector<talcite::fs::Entry> listed = made.on ? made.entries : std::vector<talcite::fs::Entry>{};
 
                 // A refresh of the same library folder keeps the items it showed until the new scan
@@ -976,11 +996,14 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
                 learnt(where, made.entries);
 
-                one->hold(where, std::move(made.entries), made.on ? std::optional{std::move(interim)} : std::nullopt);
+                one->hold(where, std::move(made.entries), made.on ? std::optional{std::move(interim)} : std::nullopt, std::move(remembered));
 
-                if (made.on) scan(one, where, *made.on, listed, which);
+                // The scan and the lens of this visit read each folder once, through one store.
+                const auto listings = std::make_shared<shelf::Listings>();
 
-                lens(one, made.on);
+                if (made.on) scan(one, where, *made.on, listed, which, listings);
+
+                lens(one, made.on, listings);
 
                 if (!made.on) propose(one);
 
@@ -1012,39 +1035,219 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
             }));
 }
 
-// The shelf scan of a library folder after its listing is shown: a pool job of its own, so that a
-// new visit, which cancels it, reaches it while it runs. The items go to the panel only when the
-// panel still shows this visit's listing (a newer reading still on its way does not count, since it
-// may fail), and only then are the containers weighed.
+// The shelf scan of a library folder after its listing is shown: a promise of its own, so that a
+// new visit, which cancels it, reaches it while it runs (`scanning`). The items go to the panel
+// only when the panel still shows this visit's listing (a newer reading still on its way does not
+// count, since it may fail), and only after all of them are the containers weighed.
 void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path& where, const shelf::Library& on,
-                  std::vector<talcite::fs::Entry> listed, std::uint64_t which) {
+                  std::vector<talcite::fs::Entry> listed, std::uint64_t which, std::shared_ptr<shelf::Listings> listings) {
     const std::size_t side = one == right_ ? 1 : 0;
-    const codecs::Readers readers = readers_;
 
     one->shelving(true);
 
-    scans_[side].emplace(
-        talcite::run(talcite::io(), [where, on, readers, listed = std::move(listed)]() -> std::vector<shelf::Item> {
-            return shelf::scanned(where, listed, on, readers);
-        })
-            .here()
-            .then([this, one, side, which](std::vector<shelf::Item> items) {
-                if (held_[side] != which) return;
+    scans_[side].emplace(scanning(one, where, on, std::make_shared<const std::vector<talcite::fs::Entry>>(std::move(listed)), which,
+                                  std::move(listings))
+                             .recover([one](const std::exception&) { one->shelving(false); })
+                             .finally([this, alive = std::weak_ptr<int>{life_}, side] {
+                                 if (!alive.expired()) rested(side);
+                             }));
+}
 
-                std::vector<std::filesystem::path> folders;
+// The scan in portions, each a pool job: first the rows on the screen, then the rest in the order
+// the panel gives at the moment the portion starts (`Panel::ahead`), so that whoever scrolls or
+// jumps gets the rows now on the screen next. Each portion goes to the panel at once
+// (`Panel::shelved`); at the end the panel gets all the items in name order (`Panel::shelve`), the
+// containers are weighed, and the memory of the library keeps the rows and the NFOs read
+// (`memorize`). The memory as it was at the visit goes to every portion, which takes from it the
+// NFOs that have not changed; nothing in it changes while the scan runs. The folders of the items
+// come through the listings of the visit (`listings`), which the lens reads through too.
+talcite::Promise<void> Panels::scanning(std::shared_ptr<Panel> one, std::filesystem::path where, shelf::Library on,
+                                        std::shared_ptr<const std::vector<talcite::fs::Entry>> listed, std::uint64_t which,
+                                        std::shared_ptr<shelf::Listings> listings) {
+    // The rows of every portion after the first, and the fewest of the first, which is the whole
+    // screen: on a share, a portion of this size takes a fraction of a second.
+    constexpr std::size_t portion = 24;
 
-                for (const shelf::Item& item : items)
-                    if (!item.size) folders.push_back(item.path);
+    const std::size_t side = one == right_ ? 1 : 0;
 
-                one->shelve(std::move(items));
+    codecs::Readers readers = readers_;
 
-                scales_[side] = std::make_shared<Scales>(one, std::move(folders));
-                scales_[side]->start();
-            })
-            .recover([one](const std::exception&) { one->shelving(false); })
-            .finally([this, alive = std::weak_ptr<int>{life_}, side] {
-                if (!alive.expired()) rested(side);
-            }));
+    readers.listings = std::move(listings);
+
+    const auto remembered = memories_.find(on.root.lexically_normal());
+    const std::shared_ptr<const shelf::Recall> kept =
+        remembered != memories_.end() && remembered->second ? remembered->second : std::make_shared<const shelf::Recall>();
+
+    std::map<std::filesystem::path, std::size_t> left;
+
+    for (std::size_t at = 0; at < listed->size(); ++at) left.emplace((*listed)[at].where, at);
+
+    std::vector<shelf::Item> all;
+    std::map<std::filesystem::path, shelf::Noted> notes;
+
+    std::size_t much = std::max(one->high(), portion);
+
+    while (!left.empty()) {
+        std::vector<talcite::fs::Entry> these;
+
+        for (const std::filesystem::path& next : one->ahead()) {
+            if (these.size() >= much) break;
+
+            if (const auto found = left.find(next); found != left.end()) {
+                these.push_back((*listed)[found->second]);
+                left.erase(found);
+            }
+        }
+
+        // Entries the panel does not hold any more (a refresh changed its listing) go last, in
+        // the listing's order.
+        while (these.size() < much && !left.empty()) {
+            these.push_back((*listed)[left.begin()->second]);
+            left.erase(left.begin());
+        }
+
+        shelf::Scanned got = co_await talcite::run(talcite::io(), [where, on, readers, listed, these = std::move(these), kept] {
+                                        return shelf::scanned(where, *listed, these, on, readers, *kept);
+                                    }).here();
+
+        if (held_[side] != which) co_return;
+
+        for (auto& [at, note] : got.notes) notes.insert_or_assign(at, std::move(note));
+
+        all.insert(all.end(), got.items.begin(), got.items.end());
+
+        one->shelved(std::move(got.items));
+
+        much = portion;
+    }
+
+    std::sort(all.begin(), all.end(), [](const shelf::Item& left, const shelf::Item& right) {
+        return talcite::fs::to_string(left.path.filename()) < talcite::fs::to_string(right.path.filename());
+    });
+
+    std::vector<std::filesystem::path> folders;
+
+    for (const shelf::Item& item : all)
+        if (!item.size) folders.push_back(item.path);
+
+    one->shelve(std::move(all));
+
+    scales_[side] = std::make_shared<Scales>(one, std::move(folders));
+    scales_[side]->start();
+
+    memorize(on, where, one->recalled(), &notes, listed.get());
+}
+
+// Where the memory of the libraries lives on this computer (the program's cache); empty, as in the
+// trials, means no memory: nothing is read and nothing written.
+void Panels::recall_at(std::filesystem::path folder) { recall_folder_ = std::move(folder); }
+
+// What the memory of the library says the rows of this folder are: the identity of every entry
+// whose date and size are the same as when the memory kept it, by name. An entry that has changed
+// since waits for the scan.
+std::map<std::filesystem::path, shelf::Identity> Panels::remembering(const shelf::Library& on, const std::filesystem::path& where,
+                                                                     const std::vector<talcite::fs::Entry>& listed) const {
+    std::map<std::filesystem::path, shelf::Identity> made;
+
+    const auto found = memories_.find(on.root.lexically_normal());
+
+    if (found == memories_.end() || !found->second) return made;
+
+    const auto rows = found->second->rows.find(shelf::relative_to(on.root, where));
+
+    if (rows == found->second->rows.end()) return made;
+
+    std::map<std::filesystem::path, const talcite::fs::Entry*> named;
+
+    for (const talcite::fs::Entry& one : listed) named.emplace(one.where.filename(), &one);
+
+    for (const shelf::Recalled& one : rows->second) {
+        const auto entry = named.find(shelf::unspelled(one.name));
+
+        if (entry != named.end() && entry->second->modified == one.modified && entry->second->size == one.size)
+            made.emplace(entry->first, one.identity);
+    }
+
+    return made;
+}
+
+// The memory of the library takes what a panel now shows in a folder: its rows (`rows`), and, after
+// a scan, the NFOs the scan read or took from the memory (`notes`), which replace those noted
+// before from the same folder. After a scan the listing it scanned (`listed`) also says which
+// entries of the folder are gone: the rows and the NFOs of the folders inside them go from the
+// memory too, so that it does not grow with what was renamed or deleted. A memory that does not
+// change is not written.
+void Panels::memorize(const shelf::Library& on, const std::filesystem::path& where, std::vector<shelf::Recalled> rows,
+                      const std::map<std::filesystem::path, shelf::Noted>* notes, const std::vector<talcite::fs::Entry>* listed) {
+    if (shelf::recall_file(recall_folder_, on.root).empty()) return;
+
+    const std::filesystem::path root = on.root.lexically_normal();
+    const std::filesystem::path folder = shelf::relative_to(on.root, where);
+
+    const auto found = memories_.find(root);
+
+    shelf::Recall made = found != memories_.end() && found->second ? *found->second : shelf::Recall{};
+
+    if (rows.empty()) made.rows.erase(folder);
+    else made.rows[folder] = std::move(rows);
+
+    if (notes != nullptr) {
+        std::erase_if(made.notes, [&folder](const auto& one) { return one.second.folder == folder; });
+
+        for (const auto& [at, one] : *notes) made.notes.insert_or_assign(at, one);
+    }
+
+    if (listed != nullptr) {
+        std::set<std::filesystem::path> present;
+
+        for (const talcite::fs::Entry& one : *listed) present.insert(one.where.filename());
+
+        const std::filesystem::path here = where.lexically_normal();
+
+        // Whether the folder of the memory (relative to the root) lies inside an entry of this
+        // folder that is not there any more.
+        const auto gone = [&on, &here, &present](const std::filesystem::path& kept) {
+            const std::filesystem::path inside = (on.root / kept).lexically_normal().lexically_relative(here);
+
+            return !inside.empty() && *inside.begin() != "." && *inside.begin() != ".." && !present.contains(*inside.begin());
+        };
+
+        std::erase_if(made.rows, [&gone](const auto& one) { return gone(one.first); });
+        std::erase_if(made.notes, [&gone](const auto& one) { return gone(one.second.folder); });
+    }
+
+    if (found != memories_.end() && found->second && *found->second == made) return;
+
+    memories_[root] = std::make_shared<const shelf::Recall>(std::move(made));
+
+    memorized(root);
+}
+
+// Writes the memory of the library with this root. One write at a time: a memory that changes
+// while its file is being written is written again after it, as it is then.
+void Panels::memorized(const std::filesystem::path& root) {
+    if (memorizing_ && !memorizing_->ready()) {
+        memories_owed_.insert(root);
+
+        return;
+    }
+
+    const auto found = memories_.find(root);
+
+    if (found == memories_.end()) return;
+
+    memorizing_.emplace(shelf::written_recall(shelf::recall_file(recall_folder_, root), found->second, codecs::json())
+                            .here()
+                            .recover([](const std::exception&) {})
+                            .finally([this, alive = std::weak_ptr<int>{life_}] {
+                                if (alive.expired() || memories_owed_.empty()) return;
+
+                                const std::filesystem::path next = *memories_owed_.begin();
+
+                                memories_owed_.erase(memories_owed_.begin());
+
+                                tend(talcite::ready().here().then([this, next] { memorized(next); }), {});
+                            }));
 }
 
 // The lens after entering the root of a film library: an offline plan on the pool (the cache
@@ -1055,7 +1258,10 @@ void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path
 // old marks stay. Inside a library there is no lens: the plan speaks of the items of the root, and
 // a row of a subfolder is not an item. The library's reckoning (`reckoning_of`) spares drawing again
 // the entries of the root that have not changed since the last lens; Ctrl+R forgets it (`rescan`).
-void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on) {
+// The rows with the lens's titles go to the memory of the library (`memorize`). The lens reads the
+// folders through the listings of the visit (`listings`), shared with the scan, and the NFOs the
+// memory knows unchanged from the memory.
+void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on, std::shared_ptr<shelf::Listings> listings) {
     const std::size_t side = one == right_ ? 1 : 0;
 
     lenses_[side].reset();
@@ -1066,11 +1272,26 @@ void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::
 
     const std::weak_ptr<Panel> weak = one;
 
-    lenses_[side].emplace(shelf::reckoned(*on, readers_, searched(settings_, sources_, on->realm), codecs::json(), reckoning_of(on->root))
+    // The lens reads the NFOs the memory of the library knows unchanged from the memory.
+    codecs::Readers readers = readers_;
+
+    if (const auto found = memories_.find(on->root.lexically_normal()); found != memories_.end()) readers.recall = found->second;
+
+    readers.listings = std::move(listings);
+
+    lenses_[side].emplace(shelf::reckoned(*on, readers, searched(settings_, sources_, on->realm), codecs::json(), reckoning_of(on->root))
                               .then([](const shelf::Plan& made) { return shelf::judged(made); })
                               .here()
-                              .then([weak](std::vector<shelf::Judgment> made) {
-                                  if (const std::shared_ptr<Panel> held = weak.lock()) held->judged(std::move(made));
+                              .then([this, weak, library = *on](std::vector<shelf::Judgment> made) {
+                                  const std::shared_ptr<Panel> held = weak.lock();
+
+                                  if (!held) return;
+
+                                  held->judged(std::move(made));
+
+                                  // The rows now show the lens's titles, which the memory keeps.
+                                  if (held->where().lexically_normal() == library.root.lexically_normal())
+                                      memorize(library, held->where(), held->recalled(), nullptr, nullptr);
                               })
                               .recover([weak](const std::exception&) {
                                   // A lens that failed says nothing: the panel stays without marks,
@@ -1153,8 +1374,9 @@ void Panels::remember(const std::filesystem::path& where, const shelf::Inspectio
     }
 }
 
-// Ctrl+R: the folder is read again from scratch, its remembered look and the reckoning of the
-// library it lies in included, since whoever refreshes wants what the disk says now.
+// Ctrl+R: the folder is read again from scratch, its remembered look, the reckoning of the library
+// it lies in and the NFOs of the folder in the library's memory included, since whoever refreshes
+// wants what the disk says now.
 void Panels::rescan(const std::shared_ptr<Panel>& one) {
     const std::filesystem::path where = one->where();
 
@@ -1162,7 +1384,20 @@ void Panels::rescan(const std::shared_ptr<Panel>& one) {
 
     const std::optional<shelf::Library>& on = shelves_[one == right_ ? 1 : 0];
 
-    if (on.has_value() && !one->computer() && within(where, on->root)) reckonings_.erase(on->root.lexically_normal());
+    if (on.has_value() && !one->computer() && within(where, on->root)) {
+        reckonings_.erase(on->root.lexically_normal());
+
+        // The NFOs of the folder are read from the disk again, not taken from the memory.
+        if (const auto found = memories_.find(on->root.lexically_normal()); found != memories_.end() && found->second) {
+            shelf::Recall made = *found->second;
+
+            const std::filesystem::path folder = shelf::relative_to(on->root, where);
+
+            std::erase_if(made.notes, [&folder](const auto& each) { return each.second.folder == folder; });
+
+            found->second = std::make_shared<const shelf::Recall>(std::move(made));
+        }
+    }
 
     visit(one, where);
 }

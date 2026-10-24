@@ -1233,6 +1233,7 @@ TRIAL("Loop: the sources do not touch the disk directly, except the listed files
         {"approvals.cpp", "prints, the ledger and its cache read the disk only on the pool; writes go through Rewrite"},
         {"clash.cpp", "comparing the bytes of two files in a clash runs only on the pool and writes nothing"},
         {"shells.cpp", "the startup files of the terminal's shell and the folder its key reads go only on the pool"},
+        {"listings.cpp", "the folders of a visit are read only on the pool, by its shelf scan and its lens, and nothing is written"},
     };
 
     constexpr std::string_view touching[] = {
