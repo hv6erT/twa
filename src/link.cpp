@@ -1,10 +1,12 @@
 #include "twa/link.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <exception>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -23,6 +25,14 @@
 // patience runs out. Two copies of twa waking the daemon at once do no harm: the second copy of
 // the daemon runs into the lock and ends at once.
 //
+// `summoned` also makes sure the daemon speaks this build's talk (`talk_version`): it greets every
+// daemon it reaches, and one of another version, left running by the previous build, is asked to
+// quit, and ours is woken in its place. Before, twa never looked at the version the greeting
+// carried, so after an update the old daemon kept answering the new program, and a request it did
+// not know came back as a refusal with no word of why. The one that quits holds its lock until it
+// has saved and closed everything, and a copy woken meanwhile ends at once; so ours is woken again
+// every `rewaking` until one answers.
+//
 // A request (`asked`) gets its answer by number, so several can be in flight at once. Events
 // (`told`) wait in a queue for whoever asks for them, a thousand at most; older ones are dropped,
 // because only the latest word about the state matters. The end of the conversation rejects
@@ -40,6 +50,10 @@ using talcite::json::Value;
 constexpr std::size_t events_kept = 1000;
 
 constexpr std::chrono::milliseconds knocking{100};
+
+constexpr std::chrono::milliseconds greeting{2000};
+
+constexpr std::chrono::milliseconds rewaking{1000};
 
 constexpr talcite::net::Patience connecting{2000};
 
@@ -213,14 +227,65 @@ talcite::Promise<std::optional<talcite::net::Stream>> knocked(const stdfs::path&
         });
 }
 
-// Knocks every `knocking` until the daemon answers, and fails once `until` has passed.
-talcite::Promise<Link> waited(stdfs::path runtime, codecs::Json json, std::chrono::steady_clock::time_point until) {
-    return Link::reached(runtime, json).then([runtime, json, until](std::optional<Link> got) -> talcite::Promise<Link> {
-        if (got) return talcite::ready(Link(std::move(*got)));
+// The version a daemon names when greeted; zero when it names none, and when no greeting comes
+// within `greeting` (the conversation broke, or the daemon is stuck). Version 1 was the first.
+talcite::Promise<std::int64_t> greeted(const Link& link) {
+    return link.asked("hello").timeout(greeting).outcome().then([](talcite::Outcome<Answer> got) -> std::int64_t {
+        if (!got.ok() || !got.value().ok) return 0;
 
-        if (std::chrono::steady_clock::now() >= until) throw talcite::Trouble{"twad did not answer."};
+        const Value* version = talcite::json::member(*got.value().ok, "version");
+        const std::int64_t* number = version != nullptr ? version->integer() : nullptr;
 
-        return talcite::later(knocking).then([runtime, json, until] { return waited(runtime, json, until); });
+        return number != nullptr ? *number : 0;
+    });
+}
+
+// What the search for a daemon of this build carries from one knock to the next: where to knock,
+// the program to wake, the deadline, and when ours may be woken again.
+struct Seeking {
+    stdfs::path runtime;
+    codecs::Json json;
+    talcite::Command daemon;
+    std::chrono::steady_clock::time_point until;
+    std::chrono::steady_clock::time_point wake{};
+};
+
+talcite::Promise<Link> sought(Seeking how);
+
+// The next knock after nobody (or no daemon of this build) answered: ours is woken when it is time,
+// then a knock after `knocking`. Fails once the deadline has passed, and at once when the program
+// cannot be started.
+talcite::Promise<Link> knocked_again(Seeking how) {
+    const auto now = std::chrono::steady_clock::now();
+
+    if (now >= how.until) throw talcite::Trouble{"twad did not answer."};
+
+    if (now < how.wake) return talcite::later(knocking).then([how] { return sought(how); });
+
+    how.wake = now + rewaking;
+
+    return talcite::Child::detached(how.daemon).then([how](std::int64_t) {
+        return talcite::later(knocking).then([how] { return sought(how); });
+    });
+}
+
+// One knock: a daemon of this build is the link; any other (another version, or one that does not
+// greet) is asked to quit and let go, and the search goes on.
+talcite::Promise<Link> sought(Seeking how) {
+    return Link::reached(how.runtime, how.json).then([how](std::optional<Link> got) -> talcite::Promise<Link> {
+        if (!got) return knocked_again(how);
+
+        Link one = std::move(*got);
+
+        return greeted(one).then([how, one](std::int64_t version) mutable -> talcite::Promise<Link> {
+            if (version == talk_version) return talcite::ready(Link(one));
+
+            return one.asked("quit").timeout(greeting).outcome().then([how, one](const talcite::Outcome<Answer>&) mutable {
+                one.close();
+
+                return knocked_again(how);
+            });
+        });
     });
 }
 
@@ -240,19 +305,11 @@ talcite::Promise<std::optional<Link>> Link::reached(stdfs::path runtime, codecs:
     });
 }
 
-// Connects to the daemon, starting it detached first when it is not running, and waits for it at
-// most `patience`.
+// Connects to a daemon of this build, starting it detached when none is running and putting it in
+// the place of one of another version, and waits for it at most `patience`.
 talcite::Promise<Link> Link::summoned(stdfs::path runtime, codecs::Json json, talcite::Command daemon,
                                       std::chrono::milliseconds patience) {
-    return reached(runtime, json)
-        .then([runtime, json, daemon = std::move(daemon), patience](std::optional<Link> got) -> talcite::Promise<Link> {
-            if (got) return talcite::ready(Link(std::move(*got)));
-
-            const auto until = std::chrono::steady_clock::now() + patience;
-
-            return talcite::Child::detached(daemon).then(
-                [runtime, json, until](std::int64_t) { return waited(runtime, json, until); });
-        });
+    return sought(Seeking{std::move(runtime), std::move(json), std::move(daemon), std::chrono::steady_clock::now() + patience});
 }
 
 // Sends a request with its own number and the fields of `with`; the promise settles when the

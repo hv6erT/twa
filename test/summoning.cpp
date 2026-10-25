@@ -1,5 +1,6 @@
 #include "twa/daemon.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <cstddef>
@@ -18,6 +19,7 @@
 
 #include "talcite/bytes.hpp"
 #include "talcite/child.hpp"
+#include "talcite/claim.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/json.hpp"
 #include "talcite/listener.hpp"
@@ -897,6 +899,141 @@ TRIAL("Daemon: twa wakes the twad program, and refuses when it is missing or sil
     const auto waited_for = std::chrono::steady_clock::now() - started;
 
     ought(waited_for >= 300ms && waited_for < 3s);
+
+    // While nobody answers, the program is woken again at most once a second, not at every knock: a
+    // copy woken while an old daemon still holds the lock ends at once, and more of them would not
+    // help. Each start of this program leaves a line.
+    const stdfs::path woken = root / "woken";
+
+    talcite::Command counted = daemon;
+
+    counted.program = "/bin/sh";
+    counted.arguments = {"-c", "echo . >> \"$0\"", talcite::fs::to_string(woken)};
+
+    threw(Link::summoned(runtime, twa::codecs::json(), counted, 1500ms).timeout(patience).get());
+
+    std::this_thread::sleep_for(200ms);
+
+    std::ifstream lines{woken};
+    const auto starts = std::count(std::istreambuf_iterator<char>{lines}, std::istreambuf_iterator<char>{}, '\n');
+
+    ought(starts >= 1 && starts <= 2);
+}
+
+// A daemon left running by the previous build answers the greeting with another version: twa asks
+// it to quit and wakes the twad program next to it in its place, so the conversation goes on with a
+// daemon that knows this build's requests. The old one is stood in by the trial: a listener at the
+// daemon's address that greets without naming a version, answers the request to quit, and goes.
+// Like the real one, it holds the lock a while after its address is gone (the real one saves and
+// closes); the copy of ours woken meanwhile ends at the lock, so twa has to wake it again.
+TRIAL("Daemon: one of another version is asked to quit, and ours takes its place") {
+    const stdfs::path root = nooked("twa-demon-stary");
+    const stdfs::path xdg = root / "xdg";
+
+    stdfs::create_directories(xdg);
+    stdfs::permissions(xdg, stdfs::perms::owner_all, stdfs::perm_options::replace);
+
+    const stdfs::path runtime = xdg / "twa";
+
+    stdfs::create_directories(runtime);
+
+    std::vector<std::string> heard;
+
+    // The stand-in listens before twa knocks, and answers on its own thread; a wait that runs out
+    // ends the thread rather than the whole program.
+    std::optional<talcite::Claim> lock = talcite::Claim::taken(lock_in(runtime)).get();
+
+    ought(lock.has_value());
+
+    talcite::net::Listener gate{talcite::net::Address::local(talcite::fs::to_string(socket_in(runtime)))};
+
+    std::thread old([&gate, &heard, &lock] {
+        try {
+            Talk talk{gate.accept(patience).get(), twa::codecs::json()};
+
+            for (int each = 0; each < 2; ++each) {
+                const std::optional<Value> question = talk.heard().timeout(patience).get();
+
+                if (!question) break;
+
+                const std::string ask = text(talcite::json::member(*question, "ask"));
+                const Value* number = talcite::json::member(*question, "id");
+
+                heard.push_back(ask);
+
+                talk.said(Value{Object{{"re", number != nullptr ? *number : Value{}}, {"ok", Value{Object{}}}}}).timeout(patience).get();
+            }
+
+            talk.close();
+            gate.close();
+
+            std::this_thread::sleep_for(1500ms);
+        } catch (const std::exception&) {
+        }
+
+        if (lock) lock->release();
+    });
+
+    talcite::Command daemon;
+
+    daemon.program = TWA_DAEMON;
+    daemon.where = root;
+    daemon.environment = {talcite::Variable{"XDG_RUNTIME_DIR", talcite::fs::to_string(xdg)},
+                          talcite::Variable{"XDG_CONFIG_HOME", talcite::fs::to_string(root / "config")}};
+
+    talcite::Outcome<Link> got = Link::summoned(runtime, twa::codecs::json(), daemon, 5s).timeout(10s).outcome().get();
+
+    old.join();
+
+    same(heard, (std::vector<std::string>{"hello", "quit"}));
+    ought(got.ok());
+
+    if (!got.ok()) return;
+
+    const Link link = std::move(got).value();
+    const Answer hello = ask(link, "hello");
+
+    ought(at(hello, "version") != nullptr && *at(hello, "version") == Value{talk_version});
+
+    ought(ask(link, "quit").ok.has_value());
+
+    const auto until = std::chrono::steady_clock::now() + 5s;
+
+    while (stdfs::exists(socket_in(runtime)) && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(20ms);
+
+    // A daemon whose conversation breaks before it greets is let go too, and ours takes its place.
+    talcite::net::Listener cut{talcite::net::Address::local(talcite::fs::to_string(socket_in(runtime)))};
+
+    std::thread breaking([&cut] {
+        try {
+            Talk talk{cut.accept(patience).get(), twa::codecs::json()};
+
+            (void)talk.heard().timeout(patience).get();
+
+            talk.close();
+            cut.close();
+        } catch (const std::exception&) {
+        }
+    });
+
+    talcite::Outcome<Link> again = Link::summoned(runtime, twa::codecs::json(), daemon, 5s).timeout(10s).outcome().get();
+
+    breaking.join();
+
+    ought(again.ok());
+
+    if (!again.ok()) return;
+
+    const Link other = std::move(again).value();
+    const Answer greeting = ask(other, "hello");
+
+    ought(at(greeting, "version") != nullptr && *at(greeting, "version") == Value{talk_version});
+
+    ought(ask(other, "quit").ok.has_value());
+
+    const auto later = std::chrono::steady_clock::now() + 5s;
+
+    while (stdfs::exists(socket_in(runtime)) && std::chrono::steady_clock::now() < later) std::this_thread::sleep_for(20ms);
 }
 
 // Someone else listens at the daemon's address: twa does not talk to it, since invitation codes go to
