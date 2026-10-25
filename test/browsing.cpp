@@ -4968,6 +4968,47 @@ TRIAL("Panel: the wheel and marking end the search") {
     ought(!one->seeking());
 }
 
+// Whether a node with the role `wanted` stands somewhere under `one`.
+bool roled(const talcite::ui::Node& one, const std::string& wanted) {
+    if (one.role() == wanted) return true;
+
+    for (const std::shared_ptr<talcite::ui::Node>& each : one.children())
+        if (roled(*each, wanted)) return true;
+
+    return false;
+}
+
+// The status line is a field the person types into while a quick search or a quick filter lasts,
+// in the color of a field, and the panel's status otherwise; the panel sets the color in one place,
+// with the text.
+TRIAL("Panel: the status line has the color of a field during a search and a quick filter") {
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("a.txt", 1), sized("b.txt", 2)}, "/");
+
+    (void)top.render({{0, 0}, {40, 10}});
+
+    one->table()->focus();
+
+    ought(!roled(*one, "twa.input"));
+
+    one->seek();
+
+    ought(roled(*one, "twa.input"));
+
+    talcite::ui::KeyEvent done{talcite::ui::Key{talcite::ui::Code::escape}};
+
+    ought(top.dispatch(done));
+    ought(!roled(*one, "twa.input"));
+
+    one->narrow();
+
+    ought(roled(*one, "twa.input"));
+
+    ought(top.dispatch(done));
+    ought(!roled(*one, "twa.input"));
+}
+
 TRIAL("Panel: search does not swallow + - and *, because they select") {
     talcite::ui::Root top;
 

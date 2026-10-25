@@ -550,10 +550,7 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
         lens_due_ = false;
         waiting_ = 0;
 
-        if (searching_.active()) {
-            searching_.stop();
-            status_->role("twa.panel.status");
-        }
+        searching_.stop();
 
         // A quick filter ends in another directory as Enter ends it: the filter stays.
         if (narrowing_.active()) narrowed_to(true);
@@ -779,7 +776,6 @@ void Panel::spread(const stdfs::path& focus) {
     if (best.has_value()) table_->which(*best);
 
     searching_.stop();
-    status_->role("twa.panel.status");
     told();
 
     footer({});
@@ -1232,7 +1228,6 @@ void Panel::narrow() {
 
     if (!strip_->children().contains(aside_.get())) strip_->children().add(aside_);
 
-    status_->role("twa.input");
     told();
 }
 
@@ -1255,7 +1250,6 @@ void Panel::narrowed_to(bool keep) {
 
     const std::optional<Filter> before = narrowing_.ended();
 
-    status_->role("twa.panel.status");
     (void)strip_->children().remove(aside_.get());
 
     if (!keep && before) filter(*before);
@@ -1279,7 +1273,6 @@ void Panel::widen() {
 
     const Filter before = *narrowing_.ended();
 
-    status_->role("twa.panel.status");
     (void)strip_->children().remove(aside_.get());
 
     told();
@@ -1407,7 +1400,6 @@ void Panel::search(std::string given) {
     if (const std::optional<std::size_t> to = searching_.typed(std::move(given), lows_, upward_ ? 1 : 0, table_->which()))
         table_->which(*to);
 
-    status_->role(searching_.active() ? "twa.input" : "twa.panel.status");
     told();
 }
 
@@ -1420,7 +1412,6 @@ void Panel::seek() {
         narrowed_to(true);
 
         searching_.start();
-        status_->role("twa.input");
         told();
 
         return;
@@ -1524,12 +1515,15 @@ talcite::View Panel::paint(talcite::ui::Size given, talcite::ui::Area seen) {
 // Renews the status line and announces that the pointed entry may have changed. It is one place,
 // because every change of the status line (a move, new content, a lens result, a search) is exactly
 // a moment when the preview next to the panel should look again. Listeners compare for themselves;
-// the panel does not know who is watching.
+// the panel does not know who is watching. The line's color goes with what it says, so it is set
+// here too, from the mode alone: during a quick search or a quick filter the line is a field the
+// person types into (`twa.input`), otherwise the panel's status.
 void Panel::told() {
     const Inked state = stated(*this, upward_);
 
     status_->text(state.text);
     status_->marks().all(state.marks);
+    status_->role(searching_.active() || narrowing_.active() ? "twa.input" : "twa.panel.status");
 
     PointedEvent what;
 
