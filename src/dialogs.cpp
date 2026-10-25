@@ -7,6 +7,8 @@
 
 #include "talcite/box.hpp"
 #include "talcite/event.hpp"
+#include "talcite/float.hpp"
+#include "talcite/row.hpp"
 #include "twa/help.hpp"
 #include "twa/lang.hpp"
 #include "twa/panels.hpp"
@@ -136,6 +138,71 @@ Okayed okayed(talcite::ui::Form& form, const Lang& said) {
     }));
 
     made.heard.push_back(escapable(form));
+
+    return made;
+}
+
+// The last row of a window that does one thing, in the form's footer, so its content cannot push
+// the row out of the window: on the left the window's `status` (what the deed will be, or what is
+// wrong), on the right the button named after the deed (`act`: Share, Accept, Add, Copy) and the
+// one that leaves (`leave`: Cancel, Close). The deed's button is the primary one and Enter in a
+// field presses it; `leave` and Esc close the window. The caller hangs the deed on `act`, and
+// closes the window when the deed is done. The hooks come back in `heard`, for the form to keep.
+Acted acted(talcite::ui::Form& form, std::shared_ptr<talcite::ui::Button> act, std::shared_ptr<talcite::ui::Button> leave,
+            std::shared_ptr<talcite::ui::Node> status) {
+    Acted made{std::move(act), std::move(leave), {}};
+
+    made.act->primary(true);
+
+    const auto buttons = std::make_shared<talcite::ui::Row>(1);
+
+    buttons->children().add({made.act, made.leave});
+
+    const auto right = std::make_shared<talcite::ui::Right>();
+
+    right->children().add(buttons);
+
+    const auto last = std::make_shared<talcite::ui::Row>(1);
+
+    last->children().add({std::move(status), right});
+    form.footer()->children().add(padded(last, 0));
+
+    made.heard.push_back(form.on<talcite::ui::SubmitEvent>([&deed = *made.act](talcite::ui::SubmitEvent&) {
+        deed.pick();
+
+        return true;
+    }));
+
+    made.heard.push_back(made.leave->on<talcite::ui::PickEvent>([&form](talcite::ui::PickEvent&) {
+        const auto kept = form.shared_from_this();
+
+        form.close();
+
+        return true;
+    }));
+
+    made.heard.push_back(escapable(form));
+
+    return made;
+}
+
+// A button with its hot key from `Lang` (section.key.text and section.key.key), for a row a window
+// builds itself rather than the centered row of the form.
+std::shared_ptr<talcite::ui::Button> keyed(const Lang& said, const char* section, const char* key) {
+    const auto made = std::make_shared<talcite::ui::Button>(said.get(section, key, "text"));
+
+    hotkeyed(made->keys(), said.get(section, key, "key"));
+
+    return made;
+}
+
+// Room around a form's content: two cells from the side frames and `top` empty rows above (one
+// under the title for the content, none for the footer, which the form already sets an empty row
+// under the content).
+std::shared_ptr<talcite::ui::Inset> padded(std::shared_ptr<talcite::ui::Node> inside, int top) {
+    const auto made = std::make_shared<talcite::ui::Inset>(2, top);
+
+    made->children().add(std::move(inside));
 
     return made;
 }

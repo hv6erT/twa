@@ -415,6 +415,20 @@
         "background": "#1e2030"
       }
     },
+    "twa.warning": {
+      "16": {
+        "foreground": "brown",
+        "background": "black"
+      },
+      "256": {
+        "foreground": "color215",
+        "background": "color234"
+      },
+      "rgb": {
+        "foreground": "#f59a4a",
+        "background": "#1e2030"
+      }
+    },
     "twa.clash.bad": {
       "16": {
         "foreground": "red",

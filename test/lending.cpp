@@ -9,22 +9,28 @@
 #include <vector>
 
 #include "talcite/button.hpp"
+#include "talcite/clipboard.hpp"
+#include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
+#include "talcite/seam.hpp"
 #include "talcite/select.hpp"
 #include "talcite/tick.hpp"
 #include "talcite/loop.hpp"
 #include "twa/acceptdialog.hpp"
 #include "twa/befrienddialog.hpp"
 #include "twa/boxesdialog.hpp"
+#include "twa/fetch.hpp"
 #include "twa/offerdialog.hpp"
 #include "twa/friendsdialog.hpp"
 #include "twa/lang.hpp"
 #include "twa/invitationsdialog.hpp"
+#include "twa/keydialog.hpp"
 #include "twa/receiveddialog.hpp"
 
+#include "cells.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 
@@ -360,8 +366,17 @@ TRIAL("Sharing windows: accepting without a film library says how to create one"
 
     if (typed.size() != 2) return;
 
-    typed[0]->text(twa::share::spelled(twa::share::coined(twa::share::Alphabet::mixed, {})));
-    picked(*window, "OK");
+    // A key pasted in is recognized, but the last row keeps saying what is missing.
+    typed[0]->focus();
+
+    talcite::ui::PasteEvent pasted{twa::share::spelled(twa::share::coined(twa::share::Alphabet::mixed, {}))};
+
+    (void)desk.dispatch(pasted);
+
+    ought(desk.says("Make a film library first"));
+    ought(!desk.says("Key recognized."));
+
+    picked(*window, "Accept");
 
     ought(!window->accepted().has_value());
     ought(desk.modals->current() == window.get());
@@ -386,7 +401,13 @@ TRIAL("Sharing windows: accepting hands back the key, the addresses and the chos
     typed[0]->text(twa::share::spelled(key));
     typed[1]->text("203.0.113.7:50000, [2001:db8::7]:50000");
     chosen[0]->which(1);
-    picked(*window, "OK");
+
+    // Enter in a field does the window's deed.
+    typed[1]->focus();
+
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    (void)desk.dispatch(enter);
 
     ought(window->accepted().has_value());
 
@@ -404,7 +425,12 @@ TRIAL("Sharing windows: an invitation has default limits and is named after the 
 
     desk.opened(window);
 
-    ought(desk.says("What: 2 items"));
+    ought(desk.says("Heat (1995), Ronin (1998)"));
+
+    // The last row sums the invitation up before anything is pressed, and the validity says when it
+    // ends.
+    ought(desk.says("1 computer, for a week"));
+    ought(desk.says("until " + twa::ui::cells::moment(noon + 24h * 7)));
 
     const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*window);
 
@@ -415,7 +441,7 @@ TRIAL("Sharing windows: an invitation has default limits and is named after the 
     same(typed[0]->text(), std::string{"Heat (1995) +1"});
     typed[0]->text("");
 
-    picked(*window, "OK");
+    picked(*window, "Share");
 
     ought(window->proposal().has_value());
 
@@ -439,7 +465,7 @@ TRIAL("Sharing windows: an invitation takes the chosen kinds, validity and alpha
 
     desk.opened(window);
 
-    ought(desk.says("What: " + talcite::fs::to_string(stdfs::path{"/filmy"} / "Heat (1995)")));
+    ought(desk.says("Heat (1995)"));
 
     const std::vector<talcite::ui::Tick*> ticks = all<talcite::ui::Tick>(*window);
     const std::vector<talcite::ui::Select*> chosen = all<talcite::ui::Select>(*window);
@@ -452,7 +478,7 @@ TRIAL("Sharing windows: an invitation takes the chosen kinds, validity and alpha
 
     for (std::size_t at = 0; at < 5; ++at) ticks[at]->ticked(false);
 
-    picked(*window, "OK");
+    picked(*window, "Share");
 
     ought(!window->proposal().has_value());
     ought(desk.says("Tick at least one kind of files."));
@@ -462,24 +488,24 @@ TRIAL("Sharing windows: an invitation takes the chosen kinds, validity and alpha
     chosen[0]->which(0);
     chosen[1]->which(2);
     typed[0]->text("Dla Ani");
-    typed[3]->text("1001");
+    typed[1]->text("1001");
 
-    picked(*window, "OK");
+    picked(*window, "Share");
 
     ought(!window->proposal().has_value());
     ought(desk.says("Limits take whole numbers above zero."));
 
-    typed[3]->text("1000");
-    typed[2]->text("dużo");
+    typed[1]->text("1000");
+    typed[3]->text("dużo");
 
-    picked(*window, "OK");
+    picked(*window, "Share");
 
     ought(!window->proposal().has_value());
 
-    typed[2]->text("");
-    typed[1]->text("1000000");
+    typed[3]->text("");
+    typed[2]->text("1000000");
 
-    picked(*window, "OK");
+    picked(*window, "Share");
 
     ought(window->proposal().has_value());
 
@@ -500,33 +526,209 @@ TRIAL("Sharing windows: an invitation takes the chosen kinds, validity and alpha
     other.opened(forever);
 
     all<talcite::ui::Select>(*forever)[0]->which(4);
-    all<talcite::ui::Field>(*forever)[1]->text("1000001");
+    all<talcite::ui::Field>(*forever)[2]->text("1000001");
 
-    picked(*forever, "OK");
+    picked(*forever, "Share");
 
     ought(!forever->proposal().has_value());
 
     // 2⁶⁴ + 1: without a limit on the length, the multiplication would wrap around to one.
-    all<talcite::ui::Field>(*forever)[1]->text("18446744073709551617");
+    all<talcite::ui::Field>(*forever)[2]->text("18446744073709551617");
 
-    picked(*forever, "OK");
+    picked(*forever, "Share");
 
     ought(!forever->proposal().has_value());
 
-    all<talcite::ui::Field>(*forever)[1]->text("");
+    all<talcite::ui::Field>(*forever)[2]->text("");
 
-    picked(*forever, "OK");
+    picked(*forever, "Share");
 
     ought(forever->proposal().has_value());
 
     if (forever->proposal()) ought(!forever->proposal()->limits.until.has_value());
 }
 
-// In every language the sharing windows fit in 80 columns: every button in full (the row wraps to a
-// second line) and every sentence about an empty list. With seven buttons the last ones can slip
-// past the edge, and German and French sentences are the longest.
+// The key window keeps the key covered until Show, and Show turns into Hide. Copy puts a ready
+// message on the clipboard: with the address from the world when the router opened the port, with
+// the key alone otherwise; the last row says it was copied, or what to do without a clipboard.
+TRIAL("Sharing windows: the key window covers the key and copies a ready message") {
+    twa::ui::Invited invited;
+
+    invited.key = "k7m2-a8x3q-7hp2k";
+    invited.scope = {stdfs::path{"/filmy"} / "Heat (1995)", stdfs::path{"/filmy"} / "Ronin (1998)"};
+    invited.limits.until = noon + 24h * 7;
+
+    const auto pocket = std::make_shared<Pocket>();
+
+    Desk desk;
+    const auto window = std::make_shared<twa::ui::KeyDialog>(
+        invited, twa::ui::Reach{{"192.168.1.20:50000"}, {"203.0.113.7:50000"}, true, false, true}, talcite::Seam<talcite::Clipboard>{pocket});
+
+    desk.opened(window);
+
+    ought(!desk.says(invited.key));
+    ought(desk.says("Heat (1995), Ronin (1998)"));
+    ought(desk.says("until " + twa::ui::cells::moment(noon + 24h * 7) + " · 1 computer"));
+    ought(desk.says("192.168.1.20:50000"));
+    ought(!desk.says("The router did not open a port"));
+
+    picked(*window, "Show");
+
+    ought(desk.says(invited.key));
+    ought(desk.says("Hide"));
+
+    picked(*window, "Hide");
+
+    ought(!desk.says(invited.key));
+
+    picked(*window, "Copy");
+
+    same(pocket->kept, std::optional<std::string>{"Invitation to twa: key k7m2-a8x3q-7hp2k, address 203.0.113.7:50000"});
+    ought(desk.says("Copied to the clipboard."));
+    ought(desk.modals->current() == window.get());
+
+    // What was copied is what Accept invitation reads back.
+    const twa::share::Handed read = twa::share::handed(*pocket->kept);
+
+    ought(read.key == twa::share::heard(invited.key));
+    same(read.reaches, std::vector<std::string>{"203.0.113.7:50000"});
+
+    // A closed port: the key alone, and the warning; no clipboard: what to do instead.
+    Desk other;
+    const auto closed = std::make_shared<twa::ui::KeyDialog>(invited, twa::ui::Reach{{}, {"203.0.113.7:50000"}, true, false, false},
+                                                             talcite::Seam<talcite::Clipboard>{});
+
+    other.opened(closed);
+
+    ought(other.says("The router did not open a port"));
+    same(closed->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k"});
+
+    picked(*closed, "Copy");
+
+    ought(other.says("Could not copy"));
+
+    // An invitation without a scope only makes friends; no answer from the daemon, no addresses.
+    invited.scope.clear();
+
+    Desk third;
+    const auto friendly = std::make_shared<twa::ui::KeyDialog>(invited, twa::ui::Reach{}, talcite::Seam<talcite::Clipboard>{});
+
+    third.opened(friendly);
+
+    ought(third.says("a friendship, no files"));
+    ought(third.says("The sharing service gave no addresses."));
+}
+
+// A message pasted from anywhere: the words of the sentence do not matter, punctuation around the
+// key and the addresses goes, an IPv6 host keeps its brackets, repeats count once, and a text
+// without a key gives none.
+TRIAL("Sharing windows: the key and the addresses are read out of a message") {
+    const twa::share::Key key = twa::share::coined(twa::share::Alphabet::letters, {});
+    const std::string spelled = twa::share::spelled(key);
+
+    const twa::share::Handed polish = twa::share::handed("Zaproszenie do twa: klucz „" + spelled + "”, adres 203.0.113.7:50000, [2001:db8::7]:50000; 203.0.113.7:50000.");
+
+    ought(polish.key == std::optional<twa::share::Key>{key});
+    same(polish.reaches, (std::vector<std::string>{"203.0.113.7:50000", "[2001:db8::7]:50000"}));
+
+    const twa::share::Handed japanese = twa::share::handed("twa への招待: キー " + spelled + " アドレス nas.local:50000");
+
+    ought(japanese.key == std::optional<twa::share::Key>{key});
+    same(japanese.reaches, std::vector<std::string>{"nas.local:50000"});
+
+    const twa::share::Handed none = twa::share::handed("twa: key nie-klucz, address 203.0.113.7");
+
+    ought(!none.key.has_value());
+    ought(none.reaches.empty());
+
+    // The first key counts.
+    const twa::share::Key other = twa::share::coined(twa::share::Alphabet::digits, {});
+
+    ought(twa::share::handed(spelled + " " + twa::share::spelled(other)).key == std::optional<twa::share::Key>{key});
+
+    // Brackets around an address go, those of an IPv6 host stay.
+    same(twa::share::handed("(nas.local:50000) <[2001:db8::7]:50000>").reaches,
+         (std::vector<std::string>{"nas.local:50000", "[2001:db8::7]:50000"}));
+
+    // More than two shared items: the first two and how many more.
+    same(twa::ui::cells::items({"/filmy/Heat (1995)", "/filmy/Ronin (1998)", "/filmy/Seriale", "/filmy/Inne"}),
+         std::string{"Heat (1995), Ronin (1998) +2"});
+}
+
+// The last row follows every key: the number of computers as typed (none is any number), a wrong
+// number or no kind of files says so at once, and the validity's hint follows the list. The
+// alphabet list shows an example key of its own.
+TRIAL("Sharing windows: the invitation sums itself up while it is filled in") {
+    Desk desk;
+    const auto window = std::make_shared<twa::ui::InviteDialog>(std::vector<stdfs::path>{stdfs::path{"/filmy"} / "Heat (1995)"}, noon);
+
+    desk.opened(window);
+
+    const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*window);
+    const std::vector<talcite::ui::Select*> chosen = all<talcite::ui::Select>(*window);
+    const std::vector<talcite::ui::Tick*> ticks = all<talcite::ui::Tick>(*window);
+
+    if (typed.size() != 5 || chosen.size() != 2 || ticks.size() != 6) return ::proving::fell(__FILE__, __LINE__, "unexpected window");
+
+    // A key goes to the field with the focus, and the window hears it after the field.
+    const auto pressed = [&desk](talcite::ui::Key one) {
+        talcite::ui::KeyEvent what{one};
+
+        (void)desk.dispatch(what);
+    };
+
+    ought(desk.says("e.g. k7m2-a8x3q-7hp2k"));
+
+    typed[1]->focus();
+    pressed(talcite::ui::Key{talcite::ui::Code::backspace});
+
+    ought(desk.says("any number of computers, for a week"));
+
+    pressed(talcite::ui::Key{U'3'});
+
+    ought(desk.says("3 computers, for a week"));
+
+    pressed(talcite::ui::Key{talcite::ui::Code::backspace});
+    pressed(talcite::ui::Key{U'0'});
+
+    ought(desk.says("Limits take whole numbers above zero."));
+
+    pressed(talcite::ui::Key{talcite::ui::Code::backspace});
+    pressed(talcite::ui::Key{U'3'});
+    chosen[0]->which(4);
+    chosen[1]->which(2);
+    pressed(talcite::ui::Key{talcite::ui::Code::end});
+
+    ought(desk.says("3 computers, with no end"));
+    ought(desk.says("never ends"));
+    ought(desk.says("e.g. 4821-30957-11846-27305"));
+
+    for (std::size_t at = 0; at < 5; ++at) ticks[at]->ticked(false);
+
+    ticks[0]->pick();
+
+    ought(desk.says("3 computers, with no end"));
+
+    ticks[0]->pick();
+
+    ought(desk.says("Tick at least one kind of files."));
+}
+
+// In every language the sharing windows fit in 80 columns: every button and switch in full (the row
+// of buttons wraps to a second line) and every sentence about an empty list. With seven buttons the
+// last ones can slip past the edge, and German and French sentences are the longest. The key
+// window's warnings wrap, so only that they are there counts.
 TRIAL("Sharing windows: they fit in 80 columns in every language") {
     talcite::Loop loop;
+
+    // English comes back however the trial ends, so that a window that does not fit does not leave
+    // its language to the trials after it.
+    struct English {
+        talcite::Loop& loop;
+
+        // Reads English back.
+        ~English() { (void)outcome(loop, twa::Lang::instance().read("en-US")); }
+    } english{loop};
 
     std::vector<std::string> tongues;
     std::error_code why;
@@ -551,6 +753,11 @@ TRIAL("Sharing windows: they fit in 80 columns in every language") {
     boxed.box.course = twa::share::Course::proposed;
     boxed.friend_name = "NAS";
 
+    twa::ui::Invited invited;
+
+    invited.key = "k7m2-a8x3q-7hp2k";
+    invited.limits.until = noon + 24h * 7;
+
     for (const std::string& key : tongues) {
         std::optional<Bundled> tongue;
 
@@ -567,9 +774,16 @@ TRIAL("Sharing windows: they fit in 80 columns in every language") {
              {filled(said.get("friends", "print"), {known.print}), said.get("friends", "bond", "agreed")}},
             {std::make_shared<twa::ui::FriendsDialog>(std::vector<twa::ui::Acquainted>{}, noon), {said.get("friends", "empty")}},
             {std::make_shared<twa::ui::InviteDialog>(std::vector<stdfs::path>{"/filmy/Heat (1995)"}, noon),
-             {said.get("invite", "friendship", "text"), said.get("invite", "empty_is_none")}},
-            {std::make_shared<twa::ui::AcceptDialog>(std::vector<stdfs::path>{"/filmy"}), {said.get("accept", "befriend", "text")}},
-            {std::make_shared<twa::ui::BefriendDialog>(), {said.get("befriend", "name")}},
+             {said.get("invite", "friendship", "text"), said.get("invite", "limits"), said.get("invite", "name_hint")}},
+            {std::make_shared<twa::ui::KeyDialog>(invited, twa::ui::Reach{{"192.168.1.20:50000"}, {"203.0.113.7:50000"}, true, false, false},
+                                                  talcite::Seam<talcite::Clipboard>{}),
+             {said.get("sharing", "hint"), said.get("sharing", "friendship_only"), "203.0.113.7:50000"}},
+            {std::make_shared<twa::ui::KeyDialog>(invited, twa::ui::Reach{{}, {"203.0.113.7:50000"}, true, true, false},
+                                                  talcite::Seam<talcite::Clipboard>{}),
+             {"CGNAT"}},
+            {std::make_shared<twa::ui::AcceptDialog>(std::vector<stdfs::path>{"/filmy"}),
+             {said.get("accept", "befriend", "text"), said.get("accept", "show", "text"), said.get("accept", "key_hint")}},
+            {std::make_shared<twa::ui::BefriendDialog>(), {said.get("befriend", "name"), said.get("befriend", "key_hint")}},
             {std::make_shared<twa::ui::BoxesDialog>(std::vector<twa::ui::FriendBox>{boxed}, std::string{boxed.box.id}),
              {said.get("boxes", "way", "both"), said.get("boxes", "course", "proposed"), said.get("boxes", "nowhere")}},
             {std::make_shared<twa::ui::BoxesDialog>(std::vector<twa::ui::FriendBox>{}), {said.get("boxes", "empty")}},
@@ -587,6 +801,7 @@ TRIAL("Sharing windows: they fit in 80 columns in every language") {
             std::vector<std::string> wanted = texts;
 
             for (talcite::ui::Button* one : all<talcite::ui::Button>(*window)) wanted.push_back(one->text());
+            for (talcite::ui::Tick* one : all<talcite::ui::Tick>(*window)) wanted.push_back(one->text());
 
             for (const std::string& each : wanted)
                 if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, key + ": does not fit: " + each);

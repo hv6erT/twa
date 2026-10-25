@@ -7,6 +7,7 @@
 #include "talcite/button.hpp"
 #include "talcite/event.hpp"
 #include "talcite/form.hpp"
+#include "talcite/inset.hpp"
 #include "talcite/modal.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/tick.hpp"
@@ -48,6 +49,19 @@ struct Okayed {
 };
 
 [[nodiscard]] Okayed okayed(talcite::ui::Form& form, const Lang& said);
+
+struct Acted {
+    std::shared_ptr<talcite::ui::Button> act;
+    std::shared_ptr<talcite::ui::Button> leave;
+    Hooks heard;
+};
+
+[[nodiscard]] Acted acted(talcite::ui::Form& form, std::shared_ptr<talcite::ui::Button> act,
+                          std::shared_ptr<talcite::ui::Button> leave, std::shared_ptr<talcite::ui::Node> status);
+
+[[nodiscard]] std::shared_ptr<talcite::ui::Button> keyed(const Lang& said, const char* section, const char* key);
+
+[[nodiscard]] std::shared_ptr<talcite::ui::Inset> padded(std::shared_ptr<talcite::ui::Node> inside, int top);
 
 [[nodiscard]] Boxed boxed(const Lang& said, const std::string& title);
 

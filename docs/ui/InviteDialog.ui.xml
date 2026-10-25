@@ -1,57 +1,112 @@
-<!-- The Share window for one film: what is shared, a name, the kinds of files, and the limits in a
-     grid of labels and values. The trial
+<!-- The Share window for one film, at noon in UTC: the labels in one column, what is shared, a
+     name, the kinds of files, then under a line with a caption the limits with their units, the
+     friendship switch and the key's alphabet; the last row sums the invitation up beside Share and
+     Cancel. The trial
      "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
      the code builds this tree; the texts are the English ones of the trials. -->
 <InviteDialog>
   <Frame title="Share">
     <Footed>
       <Column>
-        <Span>What: /filmy/Heat (1995)</Span>
-        <Span>Name (for you):</Span>
-        <Field>Heat (1995)</Field>
-        <Span>Kinds of files:</Span>
-        <Row>
-          <Tick>Video</Tick>
-          <Tick>Subtitles</Tick>
-          <Tick>Images</Tick>
-          <Tick>Card (NFO)</Tick>
-          <Tick>Other</Tick>
-        </Row>
-        <Grid>
-          <GridRow>
-            <Span>Valid for:</Span>
-            <Select>a week</Select>
-          </GridRow>
-          <GridRow>
-            <Span>Files at most:</Span>
-            <Digits/>
-          </GridRow>
-          <GridRow>
-            <Span>Data at most (GB):</Span>
-            <Digits/>
-          </GridRow>
-          <GridRow>
-            <Span>Computers at most:</Span>
-            <Digits>1</Digits>
-          </GridRow>
-          <GridRow>
-            <Span>Speed at most (KB/s):</Span>
-            <Digits/>
-          </GridRow>
-          <GridRow>
-            <Span>Key:</Span>
-            <Select>letters and digits</Select>
-          </GridRow>
-        </Grid>
-        <Tick>Lets the taker become a friend</Tick>
-        <Span>An empty field means no limit.</Span>
-        <HintStatus/>
+        <Inset>
+          <Grid>
+            <GridRow>
+              <Span>What:</Span>
+              <Span>Heat (1995)</Span>
+            </GridRow>
+            <GridRow>
+              <Span>Name:</Span>
+              <Field>Heat (1995)</Field>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Hint>for you only — this is how the list of invitations shows it</Hint>
+            </GridRow>
+            <GridRow>
+              <Span>Kinds:</Span>
+              <Grid>
+                <GridRow>
+                  <Tick>Video</Tick>
+                  <Tick>Subtitles</Tick>
+                  <Tick>Images</Tick>
+                </GridRow>
+                <GridRow>
+                  <Tick>Card (NFO)</Tick>
+                  <Tick>Other</Tick>
+                </GridRow>
+              </Grid>
+            </GridRow>
+            <GridRow>
+              <Across>
+                <Blank/>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Across>
+                <Line>Limits (empty — no limit)</Line>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Span>Valid for:</Span>
+              <Row>
+                <Select>a week</Select>
+                <Hint>until October 14, 12:00</Hint>
+              </Row>
+            </GridRow>
+            <GridRow>
+              <Span>Computers:</Span>
+              <Digits>1</Digits>
+            </GridRow>
+            <GridRow>
+              <Span>Files:</Span>
+              <Row>
+                <Digits/>
+                <Blank/>
+                <Span>Data:</Span>
+                <Digits/>
+                <Span>GB</Span>
+              </Row>
+            </GridRow>
+            <GridRow>
+              <Span>Speed:</Span>
+              <Row>
+                <Digits/>
+                <Span>KB/s</Span>
+              </Row>
+            </GridRow>
+            <GridRow>
+              <Across>
+                <Blank/>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Across>
+                <Tick>Lets the taker become a friend</Tick>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Span>Key:</Span>
+              <Row>
+                <Select>letters and digits</Select>
+                <Hint>e.g. k7m2-a8x3q-7hp2k</Hint>
+              </Row>
+            </GridRow>
+          </Grid>
+        </Inset>
       </Column>
       <Column>
-        <Flow>
-          <Button>OK</Button>
-          <Button>Cancel</Button>
-        </Flow>
+        <Flow/>
+        <Inset>
+          <Row>
+            <HintStatus>1 computer, for a week</HintStatus>
+            <Right>
+              <Row>
+                <Button>Share</Button>
+                <Button>Cancel</Button>
+              </Row>
+            </Right>
+          </Row>
+        </Inset>
       </Column>
     </Footed>
   </Frame>

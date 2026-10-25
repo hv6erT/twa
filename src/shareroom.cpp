@@ -15,6 +15,7 @@
 #include "twa/fetch.hpp"
 #include "twa/invitation.hpp"
 #include "twa/invitedialog.hpp"
+#include "twa/keydialog.hpp"
 #include "twa/lang.hpp"
 #include "twa/panel.hpp"
 #include "twa/paths.hpp"
@@ -71,36 +72,24 @@ std::vector<std::string> texts_of(const Value* list) {
     return made;
 }
 
-// The strings joined with ", ".
-std::string joined(const std::vector<std::string>& these) {
-    std::string made;
+// What the daemon knows of the ways in (`where`): the addresses in this network and from the world,
+// whether the router's address is itself public and whether the router opened a port. Without an
+// answer nothing is known.
+Reach reach_from(const Value* where) {
+    Reach made;
 
-    for (const std::string& one : these) made += (made.empty() ? "" : ", ") + one;
+    if (where == nullptr || where->object() == nullptr) return made;
 
-    return made;
-}
-
-// The key and the addresses to give to the recipient, with warnings when the outside world
-// cannot get in here.
-std::string invitation_text(const std::string& key, const Value* where) {
-    const Lang& said = Lang::instance();
-
-    std::string made = filled(said.get("sharing", "code_is"), {key});
-
-    if (where == nullptr) return made + "\n\n" + said.get("sharing", "no_where");
-
-    const std::vector<std::string> near = texts_of(talcite::json::member(*where, "near"));
-    const std::vector<std::string> far = texts_of(talcite::json::member(*where, "far"));
     const Value* shared = talcite::json::member(*where, "shared");
     const Value* door = talcite::json::member(*where, "door");
 
-    made += "\n\n" + filled(said.get("sharing", "near"), {near.empty() ? said.get("sharing", "none") : joined(near)});
-    made += "\n" + filled(said.get("sharing", "far"), {far.empty() ? said.get("sharing", "none") : joined(far)});
+    made.known = true;
+    made.near = texts_of(talcite::json::member(*where, "near"));
+    made.far = texts_of(talcite::json::member(*where, "far"));
+    made.shared = shared != nullptr && shared->boolean() != nullptr && *shared->boolean();
+    made.door = door != nullptr && door->type() != talcite::json::Type::null;
 
-    if (shared != nullptr && shared->boolean() != nullptr && *shared->boolean()) made += "\n\n" + said.get("sharing", "shared");
-    else if (door == nullptr || door->type() == talcite::json::Type::null) made += "\n\n" + said.get("sharing", "no_door");
-
-    return made + "\n\n" + said.get("sharing", "hint");
+    return made;
 }
 
 }
@@ -255,7 +244,7 @@ void Panels::Shareroom::open_share() {
                          .then([this](const share::Answer& got) {
                              if (!got.ok) return troubled(got.error);
 
-                             shown_key(text_of(talcite::json::member(*got.ok, "key")));
+                             shown_key(*got.ok);
                          })
                          .recover([this](const std::exception& why) {
                              troubled(why.what());
@@ -268,14 +257,26 @@ void Panels::Shareroom::open_share() {
     panels_.modals_->open(dialog);
 }
 
-// The key with addresses: right after an invitation is made, and from "Show key" in the list.
-void Panels::Shareroom::shown_key(const std::string& key) {
+// The key window for the daemon's answer to "invite" or "key", which carries the key and its
+// invitation: right after an invitation is made, and from Show key in the list. The addresses come
+// from the daemon first.
+void Panels::Shareroom::shown_key(const Value& reply) {
+    Invited invited;
+
+    invited.key = text_of(talcite::json::member(reply, "key"));
+
+    if (const Value* one = talcite::json::member(reply, "invitation"))
+        if (const std::optional<share::Invitation> made = share::understood(*one)) {
+            invited.scope = made->scope;
+            invited.limits = made->limits;
+        }
+
     panels_.tend(asked("where")
                      .here()
-                     .then([this, key](const share::Answer& got) {
+                     .then([this, invited](const share::Answer& got) {
                          const Value* where = got.ok ? talcite::json::member(*got.ok, "where") : nullptr;
 
-                         noted(*panels_.modals_, Lang::instance().get("sharing", "title"), invitation_text(key, where), "twa.note");
+                         panels_.modals_->open(std::make_shared<KeyDialog>(invited, reach_from(where), panels_.clipboard_));
                      })
                      .recover([this](const std::exception& why) {
                          troubled(why.what());
@@ -324,7 +325,7 @@ void Panels::Shareroom::invitations_done(InvitationsDialog::Answer answer) {
                          .then([this](const share::Answer& got) {
                              if (!got.ok) return troubled(got.error);
 
-                             shown_key(text_of(talcite::json::member(*got.ok, "key")));
+                             shown_key(*got.ok);
                          })
                          .recover([this](const std::exception& why) {
                              troubled(why.what());
@@ -701,7 +702,7 @@ void Panels::Shareroom::invite_friend() {
                      .then([this](const share::Answer& got) {
                          if (!got.ok) return troubled(got.error);
 
-                         shown_key(text_of(talcite::json::member(*got.ok, "key")));
+                         shown_key(*got.ok);
                      })
                      .recover([this](const std::exception& why) {
                          troubled(why.what());

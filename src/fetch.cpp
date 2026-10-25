@@ -1,11 +1,13 @@
 #include "twa/fetch.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <exception>
 #include <map>
 #include <memory>
 #include <set>
+#include <string_view>
 #include <utility>
 
 #include "talcite/address.hpp"
@@ -225,6 +227,79 @@ std::optional<std::vector<std::string>> reaches_of(std::string_view said) {
         if (std::find(made.begin(), made.end(), *reach) == made.end()) made.push_back(*reach);
 
         if (made.size() > most_reaches) return std::nullopt;
+    }
+
+    return made;
+}
+
+// What a message with an invitation holds (the key window's Copy, pasted into Accept or Add a
+// friend): the first word that is a key, and every word that is an address with its port, in order
+// and without repeats. Words are split at spaces, commas and semicolons, and lose the punctuation
+// around them (a full stop at the end of the sentence, quotes, brackets but those of an IPv6 host).
+// The words of the sentence itself mean nothing here, so a message in any language is read the
+// same.
+Handed handed(std::string_view message) {
+    Handed made;
+
+    constexpr std::string_view around = ".:\"'()<>";
+
+    // „ “ ” « » ’ in UTF-8.
+    constexpr std::array<std::string_view, 6> quotes{"\xe2\x80\x9e", "\xe2\x80\x9c", "\xe2\x80\x9d",
+                                                     "\xc2\xab",     "\xc2\xbb",     "\xe2\x80\x99"};
+
+    const auto trimmed = [&](std::string_view& word) {
+        for (const std::string_view one : quotes) {
+            if (word.starts_with(one)) {
+                word.remove_prefix(one.size());
+
+                return true;
+            }
+
+            if (word.ends_with(one)) {
+                word.remove_suffix(one.size());
+
+                return true;
+            }
+        }
+
+        if (!word.empty() && around.find(word.back()) != std::string_view::npos) {
+            word.remove_suffix(1);
+
+            return true;
+        }
+
+        if (!word.empty() && around.find(word.front()) != std::string_view::npos) {
+            word.remove_prefix(1);
+
+            return true;
+        }
+
+        return false;
+    };
+
+    std::size_t at = 0;
+
+    while (at < message.size()) {
+        const std::size_t end = std::min(message.find_first_of(" ,;\t\r\n", at), message.size());
+
+        std::string_view word = message.substr(at, end - at);
+
+        at = end + 1;
+
+        while (trimmed(word)) {
+        }
+
+        if (word.empty()) continue;
+
+        if (!made.key)
+            if (std::optional<Key> key = heard(word)) {
+                made.key = std::move(key);
+
+                continue;
+            }
+
+        if (const std::optional<std::string> reach = reach_of(word))
+            if (std::find(made.reaches.begin(), made.reaches.end(), *reach) == made.reaches.end()) made.reaches.push_back(*reach);
     }
 
     return made;

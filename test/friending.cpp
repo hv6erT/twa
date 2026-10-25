@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "talcite/button.hpp"
+#include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/modals.hpp"
@@ -20,6 +21,7 @@
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
 #include "twa/invitedialog.hpp"
+#include "twa/keydialog.hpp"
 #include "twa/panels.hpp"
 #include "twa/receiveddialog.hpp"
 #include "twa/settings.hpp"
@@ -306,24 +308,24 @@ TRIAL("Friends on screen: the add window checks the key, the address and the nam
     const twa::share::Key key = twa::share::coined(twa::share::Alphabet::mixed, {});
 
     typed[0]->text("nie-kod!");
-    picked(*window, "OK");
+    picked(*window, "Add");
 
     ought(desk.says("This is not a key from an invitation"));
 
     typed[0]->text(twa::share::spelled(key));
     typed[1]->text("203.0.113.7");
-    picked(*window, "OK");
+    picked(*window, "Add");
 
     ought(desk.says("An address goes with its port"));
 
     typed[1]->text("");
-    picked(*window, "OK");
+    picked(*window, "Add");
 
     ought(desk.says("Give the friend a name."));
     ought(!window->asked().has_value());
 
     typed[2]->text("Laptop Ani");
-    picked(*window, "OK");
+    picked(*window, "Add");
 
     ought(window->asked().has_value());
 
@@ -332,6 +334,80 @@ TRIAL("Friends on screen: the add window checks the key, the address and the nam
         same(window->asked()->reaches, std::string{});
         same(window->asked()->name, std::string{"Laptop Ani"});
     }
+}
+
+// The whole message from the giver's key window pasted into the key field: the key stays alone in
+// it, the address goes into the empty address field, a name comes from the key's label, and the
+// last row says what was recognized before anything is pressed. The key is covered until Show the
+// key.
+TRIAL("Friends on screen: a pasted message gives the key, the address and a name") {
+    Desk desk;
+    const auto window = std::make_shared<twa::ui::BefriendDialog>();
+
+    desk.opened(window);
+
+    const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*window);
+    const std::vector<talcite::ui::Tick*> ticks = all<talcite::ui::Tick>(*window);
+
+    same(typed.size(), std::size_t{3});
+    same(ticks.size(), std::size_t{1});
+
+    if (typed.size() != 3 || ticks.size() != 1) return;
+
+    ought(typed[0]->concealed());
+
+    const twa::share::Key key = twa::share::coined(twa::share::Alphabet::mixed, {});
+    const std::string spelled = twa::share::spelled(key);
+
+    typed[0]->focus();
+
+    talcite::ui::PasteEvent pasted{"Invitation to twa: key " + spelled + ", address 203.0.113.7:50000."};
+
+    (void)desk.dispatch(pasted);
+
+    same(typed[0]->text(), spelled);
+    same(typed[1]->text(), std::string{"203.0.113.7:50000"});
+    same(typed[2]->text(), "Friend " + key.label);
+    ought(desk.says("Key and address recognized."));
+    ought(!desk.says(spelled));
+
+    ticks[0]->pick();
+
+    ought(!typed[0]->concealed());
+    ought(desk.says(spelled));
+
+    picked(*window, "Add");
+
+    ought(window->asked().has_value());
+
+    if (window->asked()) {
+        ought(window->asked()->key == key);
+        same(window->asked()->reaches, std::string{"203.0.113.7:50000"});
+        same(window->asked()->name, "Friend " + key.label);
+    }
+
+    // What the user typed stays: an address and a name before the paste.
+    Desk other;
+    const auto again = std::make_shared<twa::ui::BefriendDialog>();
+
+    other.opened(again);
+
+    const std::vector<talcite::ui::Field*> fields = all<talcite::ui::Field>(*again);
+
+    if (fields.size() != 3) return;
+
+    fields[1]->text("nas.local:50000");
+    fields[2]->text("NAS");
+    fields[0]->focus();
+
+    talcite::ui::PasteEvent message{"Invitation to twa: key " + spelled + ", address 203.0.113.7:50000"};
+
+    (void)other.dispatch(message);
+
+    same(fields[0]->text(), spelled);
+    same(fields[1]->text(), std::string{"nas.local:50000"});
+    same(fields[2]->text(), std::string{"NAS"});
+    ought(other.says("Key recognized."));
 }
 
 TRIAL("Friends on screen: friend invitation, the key on the other side, name, my computer, removal") {
@@ -350,7 +426,7 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
 
     picked(*giving.top(), "Invite a friend...");
 
-    ought(awaited(loop, [&giving] { return giving.says("Key: "); }));
+    ought(awaited(loop, [&giving] { return dynamic_cast<twa::ui::KeyDialog*>(giving.top()) != nullptr; }));
 
     // The key of the friend invitation the daemon just made: no scope, friendship only.
     const twa::share::Answer listed = giver.asked("list");
@@ -369,7 +445,12 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     const twa::share::Answer key = giver.asked("key", talcite::json::Object{{"invitation", talcite::json::Value{made->id}}});
     const std::string spelled = key.ok ? text_of(talcite::json::member(*key.ok, "key")) : std::string{};
 
-    ought(giving.says("Key: " + spelled));
+    // Covered until Show.
+    ought(!spelled.empty() && !giving.says(spelled));
+
+    picked(*giving.top(), "Show");
+
+    ought(giving.says(spelled));
 
     giving.panels.modals()->close();
 
@@ -403,7 +484,7 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     typed[0]->text(spelled);
     typed[1]->text(giver.address().spelled());
     typed[2]->text("Kitchen computer");
-    picked(*asking.top(), "OK");
+    picked(*asking.top(), "Add");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr; }));
     ought(awaited(loop, [&asking] { return asking.says("Fingerprint: "); }));
@@ -507,14 +588,14 @@ TRIAL("Friends on screen: accepting an invitation with a friendship request give
     const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*asking.top());
     const std::vector<talcite::ui::Tick*> ticks = all<talcite::ui::Tick>(*asking.top());
 
-    same(ticks.size(), std::size_t{1});
+    same(ticks.size(), std::size_t{2});
 
-    if (typed.size() != 2 || ticks.size() != 1) return;
+    if (typed.size() != 2 || ticks.size() != 2) return;
 
     typed[0]->text(twa::share::spelled(key));
     typed[1]->text(giver.address().spelled());
-    ticks[0]->ticked(true);
-    picked(*asking.top(), "OK");
+    ticks[1]->ticked(true);
+    picked(*asking.top(), "Accept");
 
     ought(awaited(loop, [&asking] { return asking.says("done"); }));
     ought(awaited(loop, [&asker] { return bond_of(asker) == "agreed"; }));
@@ -539,7 +620,7 @@ TRIAL("Friends on screen: the invitation window marks friendship when the user w
 
     ought(!ticks[5]->ticked());
 
-    picked(*window, "OK");
+    picked(*window, "Share");
 
     ought(window->proposal() && !window->proposal()->friendship);
 
@@ -548,7 +629,7 @@ TRIAL("Friends on screen: the invitation window marks friendship when the user w
 
     other.opened(again);
     all<talcite::ui::Tick>(*again)[5]->ticked(true);
-    picked(*again, "OK");
+    picked(*again, "Share");
 
     ought(again->proposal() && again->proposal()->friendship);
 }

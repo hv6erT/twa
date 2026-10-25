@@ -156,6 +156,9 @@ inline constexpr const char* mono = R"json({
     "twa.clash.warning": {
       "bold": true
     },
+    "twa.warning": {
+      "bold": true
+    },
     "twa.clash.whence": {},
     "twa.clash.label": {},
     "twa.clash.value": {},

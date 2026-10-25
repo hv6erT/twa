@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "talcite/encoding.hpp"
 #include "talcite/skin.hpp"
 
 namespace twa::ui {
@@ -21,6 +23,31 @@ Hint::Hint(std::string text) : talcite::ui::Span(std::move(text)) { role("twa.hi
 // cursor holds. It keeps its row while it says nothing (`talcite::ui::Status`), so the window does
 // not jump when the text comes and goes; windows used to hold the row with a space.
 HintStatus::HintStatus(std::string text) : talcite::ui::Status(std::move(text)) { role("twa.hint"); }
+
+// A key in a window, covered until the user asks to see it (the key window's Show): someone looking
+// over the shoulder must not read it off the screen. Covered, each character but the hyphens is the
+// skin's glyph of a concealed field (talcite.input.conceal), so the key keeps its shape and
+// length and nothing jumps when it shows.
+Secret::Secret(std::string text) : talcite::ui::Span(std::move(text)) {}
+
+// The text as a span draws it when shown; otherwise one line of covered characters.
+talcite::View Secret::paint(Size given, Area seen) {
+    if (shown_) return talcite::ui::Span::paint(given, seen);
+
+    talcite::View made{seen.size};
+
+    made.clear({{0, 0}, seen.size});
+
+    const std::string dot = talcite::utf8::encode(skin().glyph("talcite.input.conceal"));
+
+    std::string covered;
+
+    for (const char one : text()) covered += one == '-' ? std::string{"-"} : dot;
+
+    made.put({-seen.at.x, -seen.at.y}, covered, skin().style(role()));
+
+    return made;
+}
 
 // A row of a grid with the given cells, in the order of the columns.
 std::shared_ptr<talcite::ui::GridRow> ranked(std::vector<std::shared_ptr<talcite::ui::Node>> cells) {

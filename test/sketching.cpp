@@ -3,10 +3,13 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <memory>
 #include <set>
 #include <string>
@@ -15,6 +18,7 @@
 #include <vector>
 
 #include "talcite/button.hpp"
+#include "talcite/clipboard.hpp"
 #include "talcite/column.hpp"
 #include "talcite/field.hpp"
 #include "talcite/frame.hpp"
@@ -34,6 +38,7 @@
 #include "twa/identitydialog.hpp"
 #include "twa/invitationsdialog.hpp"
 #include "twa/invitedialog.hpp"
+#include "twa/keydialog.hpp"
 #include "twa/librarydialog.hpp"
 #include "twa/mailboxdialog.hpp"
 #include "twa/mailboxesdialog.hpp"
@@ -87,6 +92,40 @@ std::shared_ptr<talcite::ui::Node> filter_window_library() { return filter_windo
 // The filter window in an ordinary folder.
 std::shared_ptr<talcite::ui::Node> filter_window_folder() { return filter_window(false); }
 
+// The clock's zone set to UTC while a window that names a moment is built, so that its sketch reads
+// the same on every computer; the zone from before comes back afterwards.
+class Utc {
+public:
+    // Remembers the zone and sets UTC.
+    Utc() {
+        if (const char* was = std::getenv("TZ")) was_ = was;
+
+        zoned("UTC0");
+    }
+
+    // Puts the zone from before back.
+    ~Utc() { zoned(was_); }
+
+    Utc(const Utc&) = delete;
+    Utc& operator=(const Utc&) = delete;
+
+private:
+    // Sets the zone, or unsets it for nothing.
+    static void zoned(const std::optional<std::string>& one) {
+#ifdef _WIN32
+        (void)_putenv_s("TZ", one ? one->c_str() : "");
+        _tzset();
+#else
+        if (one) ::setenv("TZ", one->c_str(), 1);
+        else ::unsetenv("TZ");
+
+        ::tzset();
+#endif
+    }
+
+    std::optional<std::string> was_;
+};
+
 // Noon of a fixed day, for windows that count time.
 std::chrono::sys_seconds noon() { return std::chrono::sys_days{std::chrono::year{2026} / 10 / 7} + std::chrono::hours{12}; }
 
@@ -97,7 +136,23 @@ std::shared_ptr<talcite::ui::Node> offer_window() {
 
 // The invitation window for one film, at noon of a fixed day.
 std::shared_ptr<talcite::ui::Node> invite_window() {
+    const Utc utc;
+
     return std::make_shared<twa::ui::InviteDialog>(std::vector<stdfs::path>{"/filmy/Heat (1995)"}, noon());
+}
+
+// The key window of an invitation for one film, a week from noon, with a closed port.
+std::shared_ptr<talcite::ui::Node> key_window() {
+    const Utc utc;
+
+    twa::ui::Invited invited;
+
+    invited.key = "k7m2-a8x3q-7hp2k";
+    invited.scope = {"/filmy/Heat (1995)"};
+    invited.limits.until = noon() + std::chrono::hours{24 * 7};
+
+    return std::make_shared<twa::ui::KeyDialog>(std::move(invited), twa::ui::Reach{{"192.168.1.20:50000"}, {"203.0.113.7:50000"}, true, false, false},
+                                                talcite::Seam<talcite::Clipboard>{});
 }
 
 // A new mailbox from a folder of films to a folder on the server.
@@ -238,6 +293,7 @@ const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
         {"IdentityDialog.ui.xml", identity_window},
         {"InvitationsDialog.ui.xml", invitations_window},
         {"InviteDialog.ui.xml", invite_window},
+        {"KeyDialog.ui.xml", key_window},
         {"LibraryDialog.ui.xml", library_window},
         {"MailboxDialog.ui.xml", mailbox_window},
         {"MailboxesDialog.ui.xml", mailboxes_window},

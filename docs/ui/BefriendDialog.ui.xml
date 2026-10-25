@@ -1,24 +1,58 @@
-<!-- The window to befriend a computer by its key: the key, the address, a name, the status
-     line. The trial
+<!-- The window to befriend a computer by its key: the labels in one column, the key (covered,
+     with its switch and what may be pasted), the address, a name; the last row says what the key
+     field holds, beside Add and Cancel. The trial
      "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
      the code builds this tree; the texts are the English ones of the trials. -->
 <BefriendDialog>
   <Frame title="Add a friend">
     <Footed>
       <Column>
-        <Span>Key (label-word):</Span>
-        <Field/>
-        <Span>Address (empty: look in this network):</Span>
-        <Field/>
-        <Span>Name (for you):</Span>
-        <Field/>
-        <HintStatus/>
+        <Inset>
+          <Grid>
+            <GridRow>
+              <Span>Key:</Span>
+              <Field/>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Tick>Show the key</Tick>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Hint>the key from your friend; paste the whole message</Hint>
+            </GridRow>
+            <GridRow>
+              <Span>Address:</Span>
+              <Field/>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Hint>empty — look in this network</Hint>
+            </GridRow>
+            <GridRow>
+              <Span>Name:</Span>
+              <Field/>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Hint>for you only</Hint>
+            </GridRow>
+          </Grid>
+        </Inset>
       </Column>
       <Column>
-        <Flow>
-          <Button>OK</Button>
-          <Button>Cancel</Button>
-        </Flow>
+        <Flow/>
+        <Inset>
+          <Row>
+            <HintStatus/>
+            <Right>
+              <Row>
+                <Button>Add</Button>
+                <Button>Cancel</Button>
+              </Row>
+            </Right>
+          </Row>
+        </Inset>
       </Column>
     </Footed>
   </Frame>

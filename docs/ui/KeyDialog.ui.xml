@@ -1,0 +1,74 @@
+<!-- The window with the key of an invitation for one film, a week from noon in UTC, with a closed
+     port: the key covered beside Show, what it shares and until when, the addresses, the warning
+     and the hint; Copy and Close in the last row. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<KeyDialog>
+  <Frame title="Invitation ready">
+    <Footed>
+      <Column>
+        <Inset>
+          <Grid>
+            <GridRow>
+              <Span>Key:</Span>
+              <Row>
+                <Secret>k7m2-a8x3q-7hp2k</Secret>
+                <Button>Show</Button>
+              </Row>
+            </GridRow>
+            <GridRow>
+              <Span>Shares:</Span>
+              <Span>Heat (1995)</Span>
+            </GridRow>
+            <GridRow>
+              <Span>Valid:</Span>
+              <Span>until October 14, 12:00 · 1 computer</Span>
+            </GridRow>
+            <GridRow>
+              <Across>
+                <Blank/>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Span>In this network:</Span>
+              <Span>192.168.1.20:50000</Span>
+            </GridRow>
+            <GridRow>
+              <Span>From the world:</Span>
+              <Span>203.0.113.7:50000</Span>
+            </GridRow>
+            <GridRow>
+              <Across>
+                <Span>The router did not open a port — from the world it may not work.</Span>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Across>
+                <Blank/>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Across>
+                <Hint>In the same network the key alone is enough.</Hint>
+              </Across>
+            </GridRow>
+          </Grid>
+        </Inset>
+      </Column>
+      <Column>
+        <Flow/>
+        <Inset>
+          <Row>
+            <HintStatus/>
+            <Right>
+              <Row>
+                <Button>Copy</Button>
+                <Button>Close</Button>
+              </Row>
+            </Right>
+          </Row>
+        </Inset>
+      </Column>
+    </Footed>
+  </Frame>
+</KeyDialog>

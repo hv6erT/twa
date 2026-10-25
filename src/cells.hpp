@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
@@ -61,5 +62,9 @@ private:
 [[nodiscard]] std::string stamped(std::chrono::sys_seconds when, std::chrono::sys_seconds now);
 
 [[nodiscard]] std::string dated(std::chrono::sys_seconds when);
+
+[[nodiscard]] std::string moment(std::chrono::sys_seconds when);
+
+[[nodiscard]] std::string items(const std::vector<std::filesystem::path>& these);
 
 }

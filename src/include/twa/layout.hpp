@@ -22,6 +22,21 @@ public:
     explicit HintStatus(std::string text = {});
 };
 
+class Secret : public talcite::ui::Span {
+public:
+    explicit Secret(std::string text);
+
+    [[nodiscard]] bool shown() const { return shown_; }
+
+    void shown(bool on) { shown_ = on; }
+
+protected:
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+
+private:
+    bool shown_ = false;
+};
+
 [[nodiscard]] std::shared_ptr<talcite::ui::GridRow> ranked(std::vector<std::shared_ptr<talcite::ui::Node>> cells);
 
 [[nodiscard]] std::shared_ptr<talcite::ui::Across> spanning(std::shared_ptr<talcite::ui::Node> inside);

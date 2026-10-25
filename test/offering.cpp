@@ -18,6 +18,7 @@
 #include "twa/history.hpp"
 #include "twa/invitationsdialog.hpp"
 #include "twa/invitedialog.hpp"
+#include "twa/keydialog.hpp"
 #include "twa/porter.hpp"
 #include "twa/reviewdialog.hpp"
 #include "twa/receiveddialog.hpp"
@@ -230,10 +231,10 @@ TRIAL("Sharing on screen: Share from the panel creates an invitation and shows t
     ought(says(one, "Share"));
     ought(says(one, "Heat (1995)"));
 
-    picked(one, "OK");
+    picked(one, "Share");
 
-    ought(soon_says(loop, one, "Key: "));
-    ought(says(one, "Give the key"));
+    ought(showing<twa::ui::KeyDialog>(loop, one));
+    ought(says(one, "In the same network the key alone is enough."));
     ought(says(one, "The router did not open a port"));
 
     // The addresses in this network as the daemon knows them, or "none" when this computer has
@@ -243,7 +244,8 @@ TRIAL("Sharing on screen: Share from the panel creates an invitation and shows t
     const talcite::json::Value* near = place != nullptr ? talcite::json::member(*place, "near") : nullptr;
     const bool none = near == nullptr || near->array() == nullptr || near->array()->empty();
 
-    ought(says(one, none ? std::string{"In this network: none"} : "In this network: " + text_of(&near->array()->front())));
+    ought(says(one, "In this network:"));
+    ought(says(one, none ? std::string{"none"} : text_of(&near->array()->front())));
 
     const twa::share::Answer listed = giving.asked("list");
     const std::vector<twa::share::Invitation> all =
@@ -254,7 +256,12 @@ TRIAL("Sharing on screen: Share from the panel creates an invitation and shows t
     if (all.size() == 1) {
         same(all.front().name, std::string{"Heat (1995)"});
         same(all.front().scope, std::vector<stdfs::path>{film.folder});
-        ought(says(one, all.front().key.label + "-"));
+        // Covered until Show.
+        ought(!says(one, all.front().key.label + "-"));
+
+        picked(one, "Show");
+
+        ought(says(one, twa::share::spelled(all.front().key)));
     }
 }
 
@@ -286,24 +293,24 @@ TRIAL("Sharing on screen: the invitation dialog checks numbers and kinds") {
 
     if (typed.size() != 5) return;
 
-    typed[1]->text("dużo");
-    picked(one, "OK");
+    typed[2]->text("dużo");
+    picked(one, "Share");
 
     ought(dynamic_cast<twa::ui::InviteDialog*>(one.modals()->current()) != nullptr);
     ought(says(one, "Limits take whole numbers above zero."));
 
-    typed[1]->text("0");
-    picked(one, "OK");
+    typed[2]->text("0");
+    picked(one, "Share");
 
     ought(says(one, "Limits take whole numbers above zero."));
 
-    typed[1]->text("3");
-    typed[2]->text("2");
-    typed[3]->text("");
+    typed[2]->text("3");
+    typed[3]->text("2");
+    typed[1]->text("");
     typed[4]->text("500");
-    picked(one, "OK");
+    picked(one, "Share");
 
-    ought(soon_says(loop, one, "Key: "));
+    ought(showing<twa::ui::KeyDialog>(loop, one));
 
     const twa::share::Answer listed = giving.asked("list");
     const std::vector<twa::share::Invitation> all =
@@ -408,7 +415,11 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
 
     picked(one, "Show key");
 
-    ought(soon_says(loop, one, "Key: " + twa::share::spelled(key)));
+    ought(showing<twa::ui::KeyDialog>(loop, one));
+
+    picked(one, "Show");
+
+    ought(says(one, twa::share::spelled(key)));
 
     one.modals()->close();
     commanded(one, U'I');
@@ -500,7 +511,11 @@ TRIAL("Sharing on screen: a key behind CGNAT warns that nobody gets in from outs
 
     picked(one, "Show key");
 
-    ought(soon_says(loop, one, "Key: " + twa::share::spelled(key)));
+    ought(showing<twa::ui::KeyDialog>(loop, one));
+
+    picked(one, "Show");
+
+    ought(says(one, twa::share::spelled(key)));
     ought(says(one, "nobody gets here"));
     ought(!says(one, "did not open a port"));
 }
@@ -621,13 +636,13 @@ TRIAL("Sharing on screen: a received download arrives and goes into the library 
     if (typed.size() != 2) return;
 
     typed[0]->text("to-nie-kod!");
-    picked(one, "OK");
+    picked(one, "Accept");
 
     ought(says(one, "This is not a key from an invitation"));
 
     typed[0]->text(twa::share::spelled(key));
     typed[1]->text("127.0.0.1");
-    picked(one, "OK");
+    picked(one, "Accept");
 
     ought(says(one, "An address goes with its port"));
 
@@ -643,7 +658,7 @@ TRIAL("Sharing on screen: a received download arrives and goes into the library 
     chosen[0]->which(1);
 
     typed[1]->text(giving.address().spelled());
-    picked(one, "OK");
+    picked(one, "Accept");
 
     ought(showing<twa::ui::ReceivedDialog>(loop, one));
     ought(awaited(loop, [&one] { return says(one, "done"); }));

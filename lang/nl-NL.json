@@ -993,7 +993,7 @@
     "moves": "In dat venster: verplaatst het item; Spatie zet het aan of uit",
     "unsift": "“Zoeken” wissen, daarna sluiten",
     "sharing": "Delen",
-    "shared": "  Delen geeft films rechtstreeks aan een andere computer, zonder server ertussen. Opdracht → Delen... maakt een uitnodiging van wat u in het paneel aanwijst: soorten bestanden, hoe lang ze geldt, hoeveel bestanden, hoeveel gegevens, voor hoeveel computers en hoe snel. De uitnodiging heeft een korte sleutel label-woord om voor te lezen; het woord gaat nooit over het netwerk — beide kanten controleren het met een wachtwoorduitwisseling (CPace), dus de sleutel valt niet te raden uit een afgeluisterd gesprek.\n\n  Het venster met de sleutel toont adressen: in dit netwerk is de sleutel alleen genoeg, de andere kant vindt u zelf. Uit de wereld heeft de andere kant het adres nodig; de poort opent de router als hij dat kan. Krijgt de router een adres dat niet openbaar is (CGNAT), dan komt uit de wereld hier niemand — het venster zegt het.\n\n  Opdracht → Uitnodigingen... toont ze allemaal: pauzeren, hervatten, een week verlengen, intrekken (meteen, ook een lopende download), sleutel tonen, vergeten.\n\n  Opdracht → Ontvangen... toont wat u van anderen neemt. Uitnodiging aannemen... neemt de sleutel, het adres (leeg: zoek in dit netwerk) en de filmbibliotheek. Het ophalen gaat op de achtergrond door, ook na het sluiten van twa, en gaat na een pauze verder waar het stond. Naar de bibliotheek zet wat aankwam via het plan neer, zoals F5 naar de bibliotheek: herkend, benoemd volgens de indeling, met NFO.\n\n  Vrienden zijn computers die je langer vertrouwt dan één uitnodiging. Opdracht → Vrienden... → Vriend uitnodigen... geeft een sleutel, zoals bij delen; de andere kant voegt hem toe met Toevoegen met sleutel... — of vinkt Ook vrienden worden aan bij het aannemen van een uitnodiging die dat toestaat. Beide kanten hebben dan hetzelfde gedeelde geheim en zien dezelfde vingerafdruk om hardop te vergelijken. Daarna is geen sleutel meer nodig: Nu roepen vindt de vriend op het laatste adres of in dit netwerk. Mijn computer markeert je tweede computer; Verwijderen wist het gedeelde geheim meteen en zegt het de andere kant.\n\n  Postvakken met vrienden werken als gewone, alleen via het netwerk: Vrienden... → Postvakken... → Nieuw... stelt een vriend een postvak voor, met dit eind in de map van het actieve paneel; de vriend kiest zijn eind met Hier aannemen. Bestanden schrijft altijd de kant waar ze heen gaan: twa kijkt naar het eind van de vriend als je het postvak opent of als de vriend iets nieuws meldt, vraagt zoals altijd en de dienst haalt wat gekozen is — dan gaan de bestanden op hun plek met geschiedenis en ongedaan maken. Op Windows draagt elk bestand uit het netwerk het teken van zijn herkomst.\n\n  Wat via het netwerk binnenkomt, gaat eerst door een zeef: Opties → Delen noemt bestanden die nooit worden aangenomen (standaard programma’s en scripts) en het grootste bestand — zulke bestanden worden niet eens gehaald. Voordat bestanden op hun plek komen, scant de virusscanner van het systeem ze (op Windows de bijlagedienst, die Defender of een andere geregistreerde scanner aanroept; op Linux ClamAV, als die er is) — vanzelf, na vragen of nooit. Een gemeld bestand blijft in de wachtruimte.",
+    "shared": "  Delen geeft films rechtstreeks aan een andere computer, zonder server ertussen. Opdracht → Delen... maakt een uitnodiging van wat u in het paneel aanwijst: soorten bestanden, hoe lang ze geldt, hoeveel bestanden, hoeveel gegevens, voor hoeveel computers en hoe snel. De uitnodiging heeft een korte sleutel label-woord om voor te lezen; het woord gaat nooit over het netwerk — beide kanten controleren het met een wachtwoorduitwisseling (CPace), dus de sleutel valt niet te raden uit een afgeluisterd gesprek.\n\n  Het venster met de sleutel toont adressen: in dit netwerk is de sleutel alleen genoeg, de andere kant vindt u zelf. Uit de wereld heeft de andere kant het adres nodig; de poort opent de router als hij dat kan. Krijgt de router een adres dat niet openbaar is (CGNAT), dan komt uit de wereld hier niemand — het venster zegt het. De sleutel blijft bedekt tot u Tonen kiest, zodat niemand hem over uw schouder leest. Kopiëren zet een kant-en-klaar bericht met de sleutel — en het adres, als men uit de wereld binnen kan — op het klembord; in zijn geheel geplakt in het sleutelveld van Uitnodiging aannemen... of Toevoegen met sleutel... vult het sleutel en adres vanzelf in.\n\n  Opdracht → Uitnodigingen... toont ze allemaal: pauzeren, hervatten, een week verlengen, intrekken (meteen, ook een lopende download), sleutel tonen, vergeten.\n\n  Opdracht → Ontvangen... toont wat u van anderen neemt. Uitnodiging aannemen... neemt de sleutel, het adres (leeg: zoek in dit netwerk) en de filmbibliotheek. Het ophalen gaat op de achtergrond door, ook na het sluiten van twa, en gaat na een pauze verder waar het stond. Naar de bibliotheek zet wat aankwam via het plan neer, zoals F5 naar de bibliotheek: herkend, benoemd volgens de indeling, met NFO.\n\n  Vrienden zijn computers die je langer vertrouwt dan één uitnodiging. Opdracht → Vrienden... → Vriend uitnodigen... geeft een sleutel, zoals bij delen; de andere kant voegt hem toe met Toevoegen met sleutel... — of vinkt Ook vrienden worden aan bij het aannemen van een uitnodiging die dat toestaat. Beide kanten hebben dan hetzelfde gedeelde geheim en zien dezelfde vingerafdruk om hardop te vergelijken. Daarna is geen sleutel meer nodig: Nu roepen vindt de vriend op het laatste adres of in dit netwerk. Mijn computer markeert je tweede computer; Verwijderen wist het gedeelde geheim meteen en zegt het de andere kant.\n\n  Postvakken met vrienden werken als gewone, alleen via het netwerk: Vrienden... → Postvakken... → Nieuw... stelt een vriend een postvak voor, met dit eind in de map van het actieve paneel; de vriend kiest zijn eind met Hier aannemen. Bestanden schrijft altijd de kant waar ze heen gaan: twa kijkt naar het eind van de vriend als je het postvak opent of als de vriend iets nieuws meldt, vraagt zoals altijd en de dienst haalt wat gekozen is — dan gaan de bestanden op hun plek met geschiedenis en ongedaan maken. Op Windows draagt elk bestand uit het netwerk het teken van zijn herkomst.\n\n  Wat via het netwerk binnenkomt, gaat eerst door een zeef: Opties → Delen noemt bestanden die nooit worden aangenomen (standaard programma’s en scripts) en het grootste bestand — zulke bestanden worden niet eens gehaald. Voordat bestanden op hun plek komen, scant de virusscanner van het systeem ze (op Windows de bijlagedienst, die Defender of een andere geregistreerde scanner aanroept; op Linux ClamAV, als die er is) — vanzelf, na vragen of nooit. Een gemeld bestand blijft in de wachtruimte.",
     "console": "De oude Windows-console",
     "consoled": "  Het programma tekent met de tekens van de terminal: kaders, pijlen en letters van alle talen. De oude Windows-console (Windows 7, 8 en 8.1, of de verouderde console uit de instellingen) kent met een rasterlettertype maar een deel daarvan, dus zet het programma het venster zolang het draait op Consolas of Lucida Console en geeft bij het afsluiten het oude lettertype terug. Lukt het omzetten niet, dan verschijnen kaders en sommige letters als vraagtekens — dan moet op het tabblad Lettertype van de eigenschappen van het venster een TrueType-lettertype worden gekozen.",
     "typing": "Een opdracht typen: Enter voert hem uit in de map van het paneel, cd wisselt van map",
@@ -2637,12 +2637,8 @@
   },
   "invite": {
     "title": "Delen",
-    "what": "Wat: {}",
-    "items": {
-      "one": "{} item",
-      "other": "{} items"
-    },
-    "name": "Naam (voor u):",
+    "what": "Wat:",
+    "name": "Naam:",
     "kinds": "Soorten bestanden:",
     "video": {
       "text": "Video",
@@ -2672,23 +2668,47 @@
       "month": "een maand",
       "forever": "altijd"
     },
-    "files": "Hoogstens bestanden:",
-    "data": "Hoogstens gegevens (GB):",
-    "persons": "Hoogstens computers:",
-    "speed": "Hoogstens snelheid (KB/s):",
+    "files": "Bestanden:",
+    "data": "Gegevens:",
+    "persons": "Computers:",
+    "speed": "Snelheid:",
     "alphabet_label": "Sleutel:",
     "alphabet": {
       "mixed": "letters en cijfers",
       "letters": "alleen letters",
       "digits": "alleen cijfers"
     },
-    "empty_is_none": "Een leeg veld betekent geen grens.",
     "no_kind": "Vink ten minste één soort bestanden aan.",
     "numbers": "Grenzen zijn hele getallen groter dan nul.",
     "nothing": "Wijs eerst in het paneel aan wat u wilt delen.",
     "friendship": {
       "text": "De ontvanger mag vriend worden",
       "key": "e"
+    },
+    "name_hint": "alleen voor u — zo staat hij in de lijst met uitnodigingen",
+    "kinds_label": "Soorten:",
+    "limits": "Grenzen (leeg — geen grens)",
+    "until": "tot {}",
+    "endless": "verloopt nooit",
+    "gb": "GB",
+    "kbs": "KB/s",
+    "example": "bijv. {}",
+    "summary": "{}, {}",
+    "computers": {
+      "one": "{} computer",
+      "other": "{} computers"
+    },
+    "any_computers": "willekeurig veel computers",
+    "lasting": {
+      "hour": "voor een uur",
+      "day": "voor een dag",
+      "week": "voor een week",
+      "month": "voor een maand",
+      "forever": "zonder einde"
+    },
+    "share": {
+      "text": "Delen",
+      "key": "n"
     }
   },
   "invitations": {
@@ -2790,29 +2810,63 @@
   },
   "accept": {
     "title": "Uitnodiging aannemen",
-    "code": "Sleutel (label-woord):",
-    "address": "Adres (leeg: zoek in dit netwerk):",
+    "address": "Adres:",
     "library": "Naar bibliotheek:",
     "none": "(geen filmbibliotheek)",
     "no_library": "Maak eerst een filmbibliotheek aan (Links of Rechts → Bibliotheek → Nieuwe bibliotheek...).",
-    "bad_code": "Dit is geen sleutel uit een uitnodiging — die heeft de vorm label-woord.",
     "bad_address": "Een adres gaat met zijn poort, bijv. 203.0.113.7:50000; meerdere — gescheiden door komma's.",
     "befriend": {
       "text": "Ook vrienden worden",
       "key": "k"
-    }
+    },
+    "bad_key": "Dit is geen sleutel uit een uitnodiging — die heeft de vorm label-woord.",
+    "key": "Sleutel:",
+    "key_hint": "plak het hele bericht — het adres vult zich vanzelf in",
+    "address_hint": "leeg — zoek in dit netwerk",
+    "show": {
+      "text": "Sleutel tonen",
+      "key": "t"
+    },
+    "accept": {
+      "text": "Aannemen",
+      "key": "n"
+    },
+    "recognized": "Sleutel herkend.",
+    "recognized_both": "Sleutel en adres herkend."
   },
   "sharing": {
-    "title": "Uitnodiging",
-    "code_is": "Sleutel: {}",
-    "near": "In dit netwerk: {}",
-    "far": "Uit de wereld: {}",
+    "title": "Uitnodiging klaar",
+    "near": "In dit netwerk:",
+    "far": "Uit de wereld:",
     "none": "geen",
-    "shared": "De router kreeg een adres dat zelf niet openbaar is (CGNAT of een tweede router) — uit de wereld komt hier niemand. In dit netwerk is de sleutel alleen genoeg.",
-    "no_door": "De router heeft geen poort geopend — uit de wereld werkt het misschien niet. In dit netwerk is de sleutel alleen genoeg.",
-    "hint": "Geef de sleutel door; in hetzelfde netwerk is het adres niet nodig.",
+    "shared": "De router kreeg een adres dat zelf niet openbaar is (CGNAT of een tweede router) — uit de wereld komt hier niemand.",
+    "no_door": "De router heeft geen poort geopend — uit de wereld werkt het misschien niet.",
+    "hint": "In hetzelfde netwerk is de sleutel alleen genoeg.",
     "no_where": "De deeldienst gaf geen adressen.",
-    "refused": "Delen weigerde: {}"
+    "refused": "Delen weigerde: {}",
+    "key_label": "Sleutel:",
+    "show": {
+      "text": "Tonen",
+      "key": "n"
+    },
+    "hide": {
+      "text": "Verbergen"
+    },
+    "shares": "Deelt:",
+    "friendship_only": "een vriendschap, geen bestanden",
+    "valid": "Geldig:",
+    "copy": {
+      "text": "Kopiëren",
+      "key": "K"
+    },
+    "close": {
+      "text": "Sluiten",
+      "key": "S"
+    },
+    "copied": "Naar het klembord gekopieerd.",
+    "not_copied": "Kopiëren lukt niet — toon de sleutel en lees hem voor.",
+    "message": "Uitnodiging voor twa: sleutel {}, adres {}",
+    "message_near": "Uitnodiging voor twa: sleutel {}"
   },
   "reason": {
     "bad": "een misvormd verzoek",
@@ -2899,8 +2953,15 @@
   },
   "befriend": {
     "title": "Vriend toevoegen",
-    "name": "Naam (voor jou):",
-    "no_name": "Geef de vriend een naam."
+    "name": "Naam:",
+    "no_name": "Geef de vriend een naam.",
+    "key_hint": "de sleutel van je vriend; plak het hele bericht",
+    "name_hint": "alleen voor u",
+    "suggested": "Vriend {}",
+    "add": {
+      "text": "Toevoegen",
+      "key": "v"
+    }
   },
   "boxes": {
     "title": "Postvakken met vrienden",
@@ -3117,5 +3178,22 @@
   "tree": {
     "title": "Boom",
     "search": "Zoeken: {}"
+  },
+  "time": {
+    "dates": {
+      "m1": "{} januari",
+      "m2": "{} februari",
+      "m3": "{} maart",
+      "m4": "{} april",
+      "m5": "{} mei",
+      "m6": "{} juni",
+      "m7": "{} juli",
+      "m8": "{} augustus",
+      "m9": "{} september",
+      "m10": "{} oktober",
+      "m11": "{} november",
+      "m12": "{} december"
+    },
+    "at": "{}, {}"
   }
 }

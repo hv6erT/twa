@@ -517,7 +517,7 @@ private:
         if (ask == "key") {
             if (one->revoked || one->key.word.empty()) return {std::nullopt, "revoked"};
 
-            return {Value{Object{{"key", Value{spelled(one->key)}}}}, {}};
+            return {Value{Object{{"invitation", shown(*one)}, {"key", Value{spelled(one->key)}}}}, {}};
         }
 
         if (ask == "forget") {

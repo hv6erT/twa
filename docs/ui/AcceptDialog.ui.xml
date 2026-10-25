@@ -1,25 +1,58 @@
-<!-- The window to take a share, with one library of films to take it into: the key, the address,
-     the library, whether to befriend, the status line. The trial
-     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
-     the code builds this tree; the texts are the English ones of the trials. -->
+<!-- The window to take a share, with one library of films to take it into: the labels in one
+     column, the key (covered, with its switch and what may be pasted), the address, the library,
+     whether to befriend; the last row says what the key field holds, beside Accept and Cancel. The
+     trial "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks
+     that the code builds this tree; the texts are the English ones of the trials. -->
 <AcceptDialog>
   <Frame title="Accept invitation">
     <Footed>
       <Column>
-        <Span>Key (label-word):</Span>
-        <Field/>
-        <Span>Address (empty: look in this network):</Span>
-        <Field/>
-        <Span>Into library:</Span>
-        <Select>/filmy</Select>
-        <Tick>Also become friends</Tick>
-        <HintStatus/>
+        <Inset>
+          <Grid>
+            <GridRow>
+              <Span>Key:</Span>
+              <Field/>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Tick>Show the key</Tick>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Hint>paste the whole message — the address fills itself in</Hint>
+            </GridRow>
+            <GridRow>
+              <Span>Address:</Span>
+              <Field/>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Hint>empty — look in this network</Hint>
+            </GridRow>
+            <GridRow>
+              <Span>Into library:</Span>
+              <Select>/filmy</Select>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Tick>Also become friends</Tick>
+            </GridRow>
+          </Grid>
+        </Inset>
       </Column>
       <Column>
-        <Flow>
-          <Button>OK</Button>
-          <Button>Cancel</Button>
-        </Flow>
+        <Flow/>
+        <Inset>
+          <Row>
+            <HintStatus/>
+            <Right>
+              <Row>
+                <Button>Accept</Button>
+                <Button>Cancel</Button>
+              </Row>
+            </Right>
+          </Row>
+        </Inset>
       </Column>
     </Footed>
   </Frame>

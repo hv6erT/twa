@@ -2,6 +2,7 @@
 
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
 #include <ctime>
 #include <string_view>
@@ -225,6 +226,40 @@ std::string dated(std::chrono::sys_seconds when) {
 
     std::snprintf(made, sizeof made, "%04d-%02u-%02u", static_cast<int>(day.year()), static_cast<unsigned>(day.month()),
                   static_cast<unsigned>(day.day()));
+
+    return made;
+}
+
+// A moment on the user's local clock in words, "November 1, 12:00": the day of the month as the
+// language writes it (`time.dates`, one pattern a month, with the day in it), then the hour, both
+// joined by `time.at`. Where an invitation ends; it is never more than a month away, so the year
+// is left out.
+std::string moment(std::chrono::sys_seconds when) {
+    const Lang& said = Lang::instance();
+    const std::chrono::sys_seconds local = localized(when);
+    const std::chrono::sys_days midnight = std::chrono::floor<std::chrono::days>(local);
+    const std::chrono::year_month_day day{midnight};
+    const std::chrono::hh_mm_ss clock{local - midnight};
+
+    char hour[8];
+
+    std::snprintf(hour, sizeof hour, "%02d:%02d", static_cast<int>(clock.hours().count()), static_cast<int>(clock.minutes().count()));
+
+    const std::string month = "m" + std::to_string(static_cast<unsigned>(day.month()));
+    const std::string date = filled(said.get("time", "dates", month), {std::to_string(static_cast<unsigned>(day.day()))});
+
+    return filled(said.get("time", "at"), {date, hour});
+}
+
+// Shared files and folders as the sharing windows name them: one or two by name, more as the first
+// two and "+N" for the rest.
+std::string items(const std::vector<std::filesystem::path>& these) {
+    std::string made;
+
+    for (std::size_t at = 0; at < these.size() && at < 2; ++at)
+        made += (at > 0 ? ", " : "") + talcite::fs::to_string(these[at].filename());
+
+    if (these.size() > 2) made += " +" + std::to_string(these.size() - 2);
 
     return made;
 }

@@ -999,7 +999,7 @@
     "moves": "V tom okně: posune položku; mezerník ji zapne nebo vypne",
     "unsift": "Vymazání pole Hledat, potom zavření",
     "sharing": "Sdílení",
-    "shared": "  Sdílení dává filmy jinému počítači přímo, bez serveru mezi nimi. Příkaz → Sdílet... vytvoří pozvánku z toho, co ukazujete v panelu: druhy souborů, jak dlouho platí, kolik souborů, kolik dat, kolika počítačům a jak rychle. Pozvánka má krátký klíč štítek-slovo k nadiktování; slovo nikdy nejde sítí — obě strany ho ověřují výměnou hesla (CPace), takže z odposlechnutého rozhovoru klíč uhodnout nelze.\n\n  Okno s klíčem ukazuje adresy: v této síti stačí samotný klíč, druhá strana vás najde sama. Ze světa druhá strana potřebuje adresu; port otevře router, pokud to umí. Když router dostane adresu, která není veřejná (CGNAT), ze světa se sem nikdo nedostane — okno to řekne.\n\n  Příkaz → Pozvánky... je ukáže všechny: pozastavit, obnovit, prodloužit o týden, odvolat (hned, i běžící stahování), ukázat klíč, zapomenout.\n\n  Příkaz → Přijaté... ukazuje, co berete od jiných. Přijmout pozvánku... vezme klíč, adresu (prázdná — hledat v této síti) a filmovou knihovnu. Stahování běží na pozadí, i po zavření twa, a po přestávce pokračuje tam, kde stálo. Do knihovny vloží, co přišlo, přes plán, jako F5 do knihovny: rozpoznané, pojmenované podle rozvržení, s NFO.\n\n  Přátelé jsou počítače, kterým věříte déle než na jednu pozvánku. Příkaz → Přátelé... → Pozvat přítele... dá klíč jako při sdílení; druhá strana ho přidá přes Přidat klíčem... — nebo zaškrtne Staňme se i přáteli, když přijímá pozvánku, která to dovoluje. Obě strany pak mají stejné společné tajemství a vidí stejný otisk k porovnání nahlas. Od té chvíle klíč není potřeba: Zavolat teď najde přítele na poslední adrese nebo v této síti. Můj počítač označí váš druhý počítač; Odebrat hned smaže společné tajemství a řekne to druhé straně.\n\n  Schránky s přáteli fungují jako běžné, jen přes síť: Přátelé... → Schránky... → Nová... navrhne příteli schránku s tímto koncem ve složce aktivního panelu; přítel si vybere svůj konec přes Přijmout zde. Soubory vždy zapisuje strana, ke které tečou: twa prohlédne konec přítele, když vstoupíte do schránky nebo když přítel dá vědět, že má něco nového, zeptá se jako obvykle a démon stáhne vybrané — pak jdou soubory na místo s historií a vrácením. Ve Windows nese každý soubor ze sítě značku původu.\n\n  Co přichází sítí, jde nejdřív přes síto: Možnosti → Sdílení říká, jaké soubory nikdy nepřijímat (výchozí jsou programy a skripty) a jak velký smí být největší soubor — takové soubory se ani nestahují. Než soubory půjdou na místo, prohledá je antivirus systému (ve Windows služba příloh, která volá Defender nebo jiný registrovaný antivirus; v Linuxu ClamAV, pokud je) — sám, po dotazu, nebo vůbec. Označený soubor zůstane v čekárně.",
+    "shared": "  Sdílení dává filmy jinému počítači přímo, bez serveru mezi nimi. Příkaz → Sdílet... vytvoří pozvánku z toho, co ukazujete v panelu: druhy souborů, jak dlouho platí, kolik souborů, kolik dat, kolika počítačům a jak rychle. Pozvánka má krátký klíč štítek-slovo k nadiktování; slovo nikdy nejde sítí — obě strany ho ověřují výměnou hesla (CPace), takže z odposlechnutého rozhovoru klíč uhodnout nelze.\n\n  Okno s klíčem ukazuje adresy: v této síti stačí samotný klíč, druhá strana vás najde sama. Ze světa druhá strana potřebuje adresu; port otevře router, pokud to umí. Když router dostane adresu, která není veřejná (CGNAT), ze světa se sem nikdo nedostane — okno to řekne. Klíč zůstává zakrytý, dokud nezvolíte Ukázat, aby ho nikdo nepřečetl přes rameno. Kopírovat vloží do schránky hotovou zprávu s klíčem — a s adresou, když se sem dá ze světa; vložená celá do pole klíče v Přijmout pozvánku... nebo Přidat klíčem... sama doplní klíč i adresu.\n\n  Příkaz → Pozvánky... je ukáže všechny: pozastavit, obnovit, prodloužit o týden, odvolat (hned, i běžící stahování), ukázat klíč, zapomenout.\n\n  Příkaz → Přijaté... ukazuje, co berete od jiných. Přijmout pozvánku... vezme klíč, adresu (prázdná — hledat v této síti) a filmovou knihovnu. Stahování běží na pozadí, i po zavření twa, a po přestávce pokračuje tam, kde stálo. Do knihovny vloží, co přišlo, přes plán, jako F5 do knihovny: rozpoznané, pojmenované podle rozvržení, s NFO.\n\n  Přátelé jsou počítače, kterým věříte déle než na jednu pozvánku. Příkaz → Přátelé... → Pozvat přítele... dá klíč jako při sdílení; druhá strana ho přidá přes Přidat klíčem... — nebo zaškrtne Staňme se i přáteli, když přijímá pozvánku, která to dovoluje. Obě strany pak mají stejné společné tajemství a vidí stejný otisk k porovnání nahlas. Od té chvíle klíč není potřeba: Zavolat teď najde přítele na poslední adrese nebo v této síti. Můj počítač označí váš druhý počítač; Odebrat hned smaže společné tajemství a řekne to druhé straně.\n\n  Schránky s přáteli fungují jako běžné, jen přes síť: Přátelé... → Schránky... → Nová... navrhne příteli schránku s tímto koncem ve složce aktivního panelu; přítel si vybere svůj konec přes Přijmout zde. Soubory vždy zapisuje strana, ke které tečou: twa prohlédne konec přítele, když vstoupíte do schránky nebo když přítel dá vědět, že má něco nového, zeptá se jako obvykle a démon stáhne vybrané — pak jdou soubory na místo s historií a vrácením. Ve Windows nese každý soubor ze sítě značku původu.\n\n  Co přichází sítí, jde nejdřív přes síto: Možnosti → Sdílení říká, jaké soubory nikdy nepřijímat (výchozí jsou programy a skripty) a jak velký smí být největší soubor — takové soubory se ani nestahují. Než soubory půjdou na místo, prohledá je antivirus systému (ve Windows služba příloh, která volá Defender nebo jiný registrovaný antivirus; v Linuxu ClamAV, pokud je) — sám, po dotazu, nebo vůbec. Označený soubor zůstane v čekárně.",
     "console": "Stará konzole Windows",
     "consoled": "  Program kreslí znaky terminálu: rámečky, šipky a písmena všech jazyků. Stará konzole Windows (Windows 7, 8 a 8.1 nebo „starší konzole“ z nastavení) s rastrovým písmem zná jen část z nich, a tak program po dobu běhu přepne okno na Consolas nebo Lucida Console a při ukončení vrátí původní písmo. Když se přepnutí nepodaří, rámečky a část písmen se zobrazí jako otazníky — pak je třeba ve vlastnostech okna na kartě Písmo vybrat písmo TrueType.",
     "typing": "Psaní příkazu: Enter jej spustí ve složce panelu, cd mění složku",
@@ -2693,13 +2693,8 @@
   },
   "invite": {
     "title": "Sdílet",
-    "what": "Co: {}",
-    "items": {
-      "one": "{} položka",
-      "few": "{} položky",
-      "other": "{} položek"
-    },
-    "name": "Název (pro vás):",
+    "what": "Co:",
+    "name": "Název:",
     "kinds": "Druhy souborů:",
     "video": {
       "text": "Video",
@@ -2729,23 +2724,48 @@
       "month": "měsíc",
       "forever": "navždy"
     },
-    "files": "Nejvýše souborů:",
-    "data": "Nejvýše dat (GB):",
-    "persons": "Nejvýše počítačů:",
-    "speed": "Nejvýše rychlost (KB/s):",
+    "files": "Souborů:",
+    "data": "Dat:",
+    "persons": "Počítačů:",
+    "speed": "Rychlost:",
     "alphabet_label": "Klíč:",
     "alphabet": {
       "mixed": "písmena a číslice",
       "letters": "jen písmena",
       "digits": "jen číslice"
     },
-    "empty_is_none": "Prázdné pole znamená bez omezení.",
     "no_kind": "Zaškrtněte aspoň jeden druh souborů.",
     "numbers": "Omezení jsou celá čísla větší než nula.",
     "nothing": "Nejprve v panelu ukažte, co sdílet.",
     "friendship": {
       "text": "Příjemce se může stát přítelem",
       "key": "P"
+    },
+    "name_hint": "jen pro vás — tak stojí v seznamu pozvánek",
+    "kinds_label": "Druhy:",
+    "limits": "Meze (prázdné — bez meze)",
+    "until": "do {}",
+    "endless": "nikdy nevyprší",
+    "gb": "GB",
+    "kbs": "KB/s",
+    "example": "např. {}",
+    "summary": "{}, {}",
+    "computers": {
+      "one": "{} počítač",
+      "few": "{} počítače",
+      "other": "{} počítačů"
+    },
+    "any_computers": "libovolně počítačů",
+    "lasting": {
+      "hour": "na hodinu",
+      "day": "na den",
+      "week": "na týden",
+      "month": "na měsíc",
+      "forever": "bez konce"
+    },
+    "share": {
+      "text": "Sdílet",
+      "key": "d"
     }
   },
   "invitations": {
@@ -2848,29 +2868,63 @@
   },
   "accept": {
     "title": "Přijmout pozvánku",
-    "code": "Klíč (štítek-slovo):",
-    "address": "Adresa (prázdná — hledat v této síti):",
+    "address": "Adresa:",
     "library": "Do knihovny:",
     "none": "(žádná filmová knihovna)",
     "no_library": "Nejprve založte filmovou knihovnu (Vlevo nebo Vpravo → Knihovna → Nová knihovna...).",
-    "bad_code": "Toto není klíč z pozvánky — má tvar štítek-slovo.",
     "bad_address": "Adresa se zadává s portem, např. 203.0.113.7:50000; více — oddělené čárkou.",
     "befriend": {
       "text": "Stát se i přáteli",
       "key": "t"
-    }
+    },
+    "bad_key": "Toto není klíč z pozvánky — má tvar štítek-slovo.",
+    "key": "Klíč:",
+    "key_hint": "vložte celou zprávu — adresa se doplní sama",
+    "address_hint": "prázdná — hledat v této síti",
+    "show": {
+      "text": "Ukázat klíč",
+      "key": "U"
+    },
+    "accept": {
+      "text": "Přijmout",
+      "key": "P"
+    },
+    "recognized": "Klíč rozpoznán.",
+    "recognized_both": "Klíč a adresa rozpoznány."
   },
   "sharing": {
-    "title": "Pozvánka",
-    "code_is": "Klíč: {}",
-    "near": "V této síti: {}",
-    "far": "Ze světa: {}",
+    "title": "Pozvánka připravena",
+    "near": "V této síti:",
+    "far": "Ze světa:",
     "none": "žádné",
-    "shared": "Router dostal adresu, která sama není veřejná (CGNAT nebo druhý router) — ze světa se sem nikdo nedostane. V této síti stačí samotný klíč.",
-    "no_door": "Router neotevřel port — ze světa to nemusí fungovat. V této síti stačí samotný klíč.",
-    "hint": "Předejte klíč; ve stejné síti adresa není potřeba.",
+    "shared": "Router dostal adresu, která sama není veřejná (CGNAT nebo druhý router) — ze světa se sem nikdo nedostane.",
+    "no_door": "Router neotevřel port — ze světa to nemusí fungovat.",
+    "hint": "Ve stejné síti stačí samotný klíč.",
     "no_where": "Služba sdílení nepodala adresy.",
-    "refused": "Sdílení odmítlo: {}"
+    "refused": "Sdílení odmítlo: {}",
+    "key_label": "Klíč:",
+    "show": {
+      "text": "Ukázat",
+      "key": "k"
+    },
+    "hide": {
+      "text": "Skrýt"
+    },
+    "shares": "Sdílí:",
+    "friendship_only": "přátelství, bez souborů",
+    "valid": "Platí:",
+    "copy": {
+      "text": "Kopírovat",
+      "key": "p"
+    },
+    "close": {
+      "text": "Zavřít",
+      "key": "Z"
+    },
+    "copied": "Zkopírováno do schránky.",
+    "not_copied": "Kopírování nejde — ukažte klíč a nadiktujte ho.",
+    "message": "Pozvánka do twa: klíč {}, adresa {}",
+    "message_near": "Pozvánka do twa: klíč {}"
   },
   "reason": {
     "bad": "chybná žádost",
@@ -2957,8 +3011,15 @@
   },
   "befriend": {
     "title": "Přidat přítele",
-    "name": "Název (pro vás):",
-    "no_name": "Dejte příteli název."
+    "name": "Název:",
+    "no_name": "Dejte příteli název.",
+    "key_hint": "klíč od přítele; vložte celou zprávu",
+    "name_hint": "jen pro vás",
+    "suggested": "Přítel {}",
+    "add": {
+      "text": "Přidat",
+      "key": "P"
+    }
   },
   "boxes": {
     "title": "Schránky s přáteli",
@@ -3178,5 +3239,22 @@
   "tree": {
     "title": "Strom",
     "search": "Hledat: {}"
+  },
+  "time": {
+    "dates": {
+      "m1": "{}. ledna",
+      "m2": "{}. února",
+      "m3": "{}. března",
+      "m4": "{}. dubna",
+      "m5": "{}. května",
+      "m6": "{}. června",
+      "m7": "{}. července",
+      "m8": "{}. srpna",
+      "m9": "{}. září",
+      "m10": "{}. října",
+      "m11": "{}. listopadu",
+      "m12": "{}. prosince"
+    },
+    "at": "{}, {}"
   }
 }

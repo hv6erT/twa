@@ -44,17 +44,6 @@ namespace {
 // The cells between the two switches in their row.
 constexpr int across = 3;
 
-// A button with its hot key from `Lang` (section.key.text and section.key.key). The window's
-// buttons stand in its own last row in the form's footer, beside the count, not in the centered row
-// of the form.
-std::shared_ptr<talcite::ui::Button> keyed(const Lang& said, const char* section, const char* key) {
-    const auto made = std::make_shared<talcite::ui::Button>(said.get(section, key, "text"));
-
-    hotkeyed(made->keys(), said.get(section, key, "key"));
-
-    return made;
-}
-
 }
 
 // What the window is made of; the card part exists only in a library root (`Sieving::shelved`).
@@ -232,17 +221,7 @@ FilterDialog::FilterDialog(Sieving given)
         grid->children().add(ranked({label(said.get("filter", "rated", "text")), spanning(rated)}));
     }
 
-    // Room around the content: two cells from the side frames and an empty row under the title;
-    // the form's footer stands an empty row under the content by itself.
-    const auto inset = [](std::shared_ptr<talcite::ui::Node> inside, int top) {
-        const auto made = std::make_shared<talcite::ui::Inset>(2, top);
-
-        made->children().add(std::move(inside));
-
-        return made;
-    };
-
-    body()->children().add(inset(grid, 1));
+    body()->children().add(padded(grid, 1));
 
     // The last row, in the form's footer, so the content cannot push it out of the window: how many
     // entries pass on the left, OK, Clear and Cancel on the right, in that order (a right float
@@ -269,7 +248,7 @@ FilterDialog::FilterDialog(Sieving given)
     last->children().add(kept.count);
     last->children().add(right);
 
-    footer()->children().add(inset(last, 0));
+    footer()->children().add(padded(last, 0));
 
     ok->primary(true);
 

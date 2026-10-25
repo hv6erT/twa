@@ -999,7 +999,7 @@
     "moves": "En esa ventana: mueve el elemento; Espacio lo activa o desactiva",
     "unsift": "Vaciar Buscar y luego cerrar",
     "sharing": "Compartir",
-    "shared": "  Compartir da películas a otro equipo directamente, sin un servidor en medio. Órdenes → Compartir... crea una invitación con lo que señala en el panel: tipos de archivos, cuánto tiempo vale, cuántos archivos, cuántos datos, para cuántos equipos y a qué velocidad. La invitación tiene una clave corta etiqueta-palabra para dictar; la palabra nunca viaja por la red — ambos lados la comprueban con un intercambio de contraseña (CPace), así que la clave no se puede adivinar de una conversación escuchada.\n\n  La ventana con la clave muestra direcciones: en esta red basta con la clave, el otro lado le encuentra solo. Desde el mundo el otro lado necesita la dirección; el puerto lo abre el router si sabe. Si el router recibe una dirección que no es pública (CGNAT), desde el mundo nadie llega aquí — la ventana lo dice.\n\n  Órdenes → Invitaciones... las muestra todas: pausar, reanudar, ampliar una semana, revocar (al momento, también una descarga en curso), mostrar la clave, olvidar.\n\n  Órdenes → Recibidas... muestra lo que toma de otros. Aceptar invitación... toma la clave, la dirección (vacía: buscar en esta red) y la biblioteca de películas. La descarga sigue en segundo plano, también tras cerrar twa, y tras una pausa continúa donde se quedó. A la biblioteca deja lo que llegó a través del plan, como F5 a la biblioteca: reconocido, nombrado según el diseño, con NFO.\n\n  Los amigos son ordenadores en los que confías más allá de una invitación. Orden → Amigos... → Invitar a un amigo... da una clave, como al compartir; la otra parte la añade con Añadir con clave... — o marca Hacernos también amigos al aceptar una invitación que lo permite. Las dos partes tienen entonces el mismo secreto compartido y ven la misma huella para compararla en voz alta. Desde entonces no hace falta clave: Llamar ahora encuentra al amigo en la última dirección o en esta red. Mi ordenador marca tu segundo ordenador; Quitar borra el secreto compartido enseguida y se lo dice a la otra parte.\n\n  Los buzones con amigos funcionan como los normales, pero por la red: Amigos... → Buzones... → Nuevo... propone un buzón a un amigo, con este extremo en la carpeta del panel activo; el amigo elige el suyo con Aceptar aquí. Los archivos los escribe siempre el lado hacia el que fluyen: twa mira el extremo del amigo al entrar en el buzón o cuando el amigo avisa de algo nuevo, pregunta como siempre y el servicio trae lo elegido — luego los archivos van a su sitio con historial y deshacer. En Windows cada archivo llegado por la red lleva la marca de su origen.\n\n  Lo que llega por la red pasa primero por un filtro: Opciones → Compartir indica qué archivos no se aceptan nunca (por defecto, programas y scripts) y el tamaño máximo — esos archivos ni se descargan. Antes de ir a su sitio, el antivirus del sistema los analiza (en Windows el servicio de adjuntos, que llama a Defender u otro antivirus registrado; en Linux ClamAV, si está instalado) — solo, tras preguntar o nunca. Un archivo marcado se queda en la sala de espera.",
+    "shared": "  Compartir da películas a otro equipo directamente, sin un servidor en medio. Órdenes → Compartir... crea una invitación con lo que señala en el panel: tipos de archivos, cuánto tiempo vale, cuántos archivos, cuántos datos, para cuántos equipos y a qué velocidad. La invitación tiene una clave corta etiqueta-palabra para dictar; la palabra nunca viaja por la red — ambos lados la comprueban con un intercambio de contraseña (CPace), así que la clave no se puede adivinar de una conversación escuchada.\n\n  La ventana con la clave muestra direcciones: en esta red basta con la clave, el otro lado le encuentra solo. Desde el mundo el otro lado necesita la dirección; el puerto lo abre el router si sabe. Si el router recibe una dirección que no es pública (CGNAT), desde el mundo nadie llega aquí — la ventana lo dice. La clave queda tapada hasta que elija Mostrar, para que nadie la lea por encima del hombro. Copiar pone en el portapapeles un mensaje listo con la clave — y la dirección, cuando se puede entrar desde el mundo —; pegado entero en el campo de la clave de Aceptar invitación... o Añadir con clave..., rellena solo la clave y la dirección.\n\n  Órdenes → Invitaciones... las muestra todas: pausar, reanudar, ampliar una semana, revocar (al momento, también una descarga en curso), mostrar la clave, olvidar.\n\n  Órdenes → Recibidas... muestra lo que toma de otros. Aceptar invitación... toma la clave, la dirección (vacía: buscar en esta red) y la biblioteca de películas. La descarga sigue en segundo plano, también tras cerrar twa, y tras una pausa continúa donde se quedó. A la biblioteca deja lo que llegó a través del plan, como F5 a la biblioteca: reconocido, nombrado según el diseño, con NFO.\n\n  Los amigos son ordenadores en los que confías más allá de una invitación. Orden → Amigos... → Invitar a un amigo... da una clave, como al compartir; la otra parte la añade con Añadir con clave... — o marca Hacernos también amigos al aceptar una invitación que lo permite. Las dos partes tienen entonces el mismo secreto compartido y ven la misma huella para compararla en voz alta. Desde entonces no hace falta clave: Llamar ahora encuentra al amigo en la última dirección o en esta red. Mi ordenador marca tu segundo ordenador; Quitar borra el secreto compartido enseguida y se lo dice a la otra parte.\n\n  Los buzones con amigos funcionan como los normales, pero por la red: Amigos... → Buzones... → Nuevo... propone un buzón a un amigo, con este extremo en la carpeta del panel activo; el amigo elige el suyo con Aceptar aquí. Los archivos los escribe siempre el lado hacia el que fluyen: twa mira el extremo del amigo al entrar en el buzón o cuando el amigo avisa de algo nuevo, pregunta como siempre y el servicio trae lo elegido — luego los archivos van a su sitio con historial y deshacer. En Windows cada archivo llegado por la red lleva la marca de su origen.\n\n  Lo que llega por la red pasa primero por un filtro: Opciones → Compartir indica qué archivos no se aceptan nunca (por defecto, programas y scripts) y el tamaño máximo — esos archivos ni se descargan. Antes de ir a su sitio, el antivirus del sistema los analiza (en Windows el servicio de adjuntos, que llama a Defender u otro antivirus registrado; en Linux ClamAV, si está instalado) — solo, tras preguntar o nunca. Un archivo marcado se queda en la sala de espera.",
     "console": "La consola antigua de Windows",
     "consoled": "  El programa dibuja con los caracteres del terminal: marcos, flechas y letras de todos los idiomas. La consola antigua de Windows (Windows 7, 8 y 8.1, o la consola heredada de la configuración) con una fuente de mapa de bits solo conoce parte de ellos, así que mientras se ejecuta el programa cambia la ventana a Consolas o Lucida Console y al salir devuelve la fuente anterior. Si el cambio no se logra, los marcos y algunas letras salen como signos de interrogación; entonces hay que elegir una fuente TrueType en la pestaña Fuente de las propiedades de la ventana.",
     "typing": "Escribir una orden: Intro la ejecuta en la carpeta del panel, cd cambia de carpeta",
@@ -2693,13 +2693,8 @@
   },
   "invite": {
     "title": "Compartir",
-    "what": "Qué: {}",
-    "items": {
-      "one": "{} elemento",
-      "many": "{} de elementos",
-      "other": "{} elementos"
-    },
-    "name": "Nombre (para usted):",
+    "what": "Qué:",
+    "name": "Nombre:",
     "kinds": "Tipos de archivos:",
     "video": {
       "text": "Vídeo",
@@ -2729,23 +2724,48 @@
       "month": "un mes",
       "forever": "siempre"
     },
-    "files": "Archivos como máximo:",
-    "data": "Datos como máximo (GB):",
-    "persons": "Equipos como máximo:",
-    "speed": "Velocidad como máximo (KB/s):",
+    "files": "Archivos:",
+    "data": "Datos:",
+    "persons": "Equipos:",
+    "speed": "Velocidad:",
     "alphabet_label": "Clave:",
     "alphabet": {
       "mixed": "letras y cifras",
       "letters": "solo letras",
       "digits": "solo cifras"
     },
-    "empty_is_none": "Un campo vacío significa sin límite.",
     "no_kind": "Marque al menos un tipo de archivos.",
     "numbers": "Los límites son números enteros mayores que cero.",
     "nothing": "Primero señale en el panel lo que quiere compartir.",
     "friendship": {
       "text": "Quien la acepte puede hacerse amigo",
       "key": "Q"
+    },
+    "name_hint": "solo para usted — así figura en la lista de invitaciones",
+    "kinds_label": "Tipos:",
+    "limits": "Límites (vacío — sin límite)",
+    "until": "hasta el {}",
+    "endless": "no caduca nunca",
+    "gb": "GB",
+    "kbs": "KB/s",
+    "example": "p. ej. {}",
+    "summary": "{}, {}",
+    "computers": {
+      "one": "{} equipo",
+      "many": "{} de equipos",
+      "other": "{} equipos"
+    },
+    "any_computers": "cualquier número de equipos",
+    "lasting": {
+      "hour": "durante una hora",
+      "day": "durante un día",
+      "week": "durante una semana",
+      "month": "durante un mes",
+      "forever": "sin fin"
+    },
+    "share": {
+      "text": "Compartir",
+      "key": "m"
     }
   },
   "invitations": {
@@ -2848,29 +2868,63 @@
   },
   "accept": {
     "title": "Aceptar invitación",
-    "code": "Clave (etiqueta-palabra):",
-    "address": "Dirección (vacía: buscar en esta red):",
+    "address": "Dirección:",
     "library": "A la biblioteca:",
     "none": "(sin biblioteca de películas)",
     "no_library": "Primero cree una biblioteca de películas (Izquierdo o Derecho → Biblioteca → Nueva biblioteca...).",
-    "bad_code": "Esto no es una clave de invitación — tiene la forma etiqueta-palabra.",
     "bad_address": "La dirección va con su puerto, p. ej. 203.0.113.7:50000; varias — separadas por comas.",
     "befriend": {
       "text": "Hacerse también amigos",
       "key": "H"
-    }
+    },
+    "bad_key": "Esto no es una clave de invitación — tiene la forma etiqueta-palabra.",
+    "key": "Clave:",
+    "key_hint": "pegue el mensaje entero — la dirección se escribe sola",
+    "address_hint": "vacía — buscar en esta red",
+    "show": {
+      "text": "Mostrar la clave",
+      "key": "M"
+    },
+    "accept": {
+      "text": "Aceptar",
+      "key": "A"
+    },
+    "recognized": "Clave reconocida.",
+    "recognized_both": "Clave y dirección reconocidas."
   },
   "sharing": {
-    "title": "Invitación",
-    "code_is": "Clave: {}",
-    "near": "En esta red: {}",
-    "far": "Desde el mundo: {}",
+    "title": "Invitación lista",
+    "near": "En esta red:",
+    "far": "Desde el mundo:",
     "none": "ninguna",
-    "shared": "El router recibió una dirección que no es pública (CGNAT o un segundo router) — desde el mundo nadie llega aquí. En esta red basta con la clave.",
-    "no_door": "El router no abrió un puerto — desde el mundo puede que no funcione. En esta red basta con la clave.",
-    "hint": "Dé la clave; en la misma red no hace falta la dirección.",
+    "shared": "El router recibió una dirección que no es pública (CGNAT o un segundo router) — desde el mundo nadie llega aquí.",
+    "no_door": "El router no abrió un puerto — desde el mundo puede que no funcione.",
+    "hint": "En la misma red basta con la clave.",
     "no_where": "El servicio de compartir no dio direcciones.",
-    "refused": "Compartir se negó: {}"
+    "refused": "Compartir se negó: {}",
+    "key_label": "Clave:",
+    "show": {
+      "text": "Mostrar",
+      "key": "t"
+    },
+    "hide": {
+      "text": "Ocultar"
+    },
+    "shares": "Comparte:",
+    "friendship_only": "una amistad, sin archivos",
+    "valid": "Válida:",
+    "copy": {
+      "text": "Copiar",
+      "key": "C"
+    },
+    "close": {
+      "text": "Cerrar",
+      "key": "e"
+    },
+    "copied": "Copiado al portapapeles.",
+    "not_copied": "No se pudo copiar — muestre la clave y díctela.",
+    "message": "Invitación a twa: clave {}, dirección {}",
+    "message_near": "Invitación a twa: clave {}"
   },
   "reason": {
     "bad": "una petición mal formada",
@@ -2957,8 +3011,15 @@
   },
   "befriend": {
     "title": "Añadir amigo",
-    "name": "Nombre (para ti):",
-    "no_name": "Ponle un nombre al amigo."
+    "name": "Nombre:",
+    "no_name": "Ponle un nombre al amigo.",
+    "key_hint": "la clave de su amigo; pegue el mensaje entero",
+    "name_hint": "solo para usted",
+    "suggested": "Amigo {}",
+    "add": {
+      "text": "Añadir",
+      "key": "A"
+    }
   },
   "boxes": {
     "title": "Buzones con amigos",
@@ -3178,5 +3239,22 @@
   "tree": {
     "title": "Árbol",
     "search": "Buscar: {}"
+  },
+  "time": {
+    "dates": {
+      "m1": "{} de enero",
+      "m2": "{} de febrero",
+      "m3": "{} de marzo",
+      "m4": "{} de abril",
+      "m5": "{} de mayo",
+      "m6": "{} de junio",
+      "m7": "{} de julio",
+      "m8": "{} de agosto",
+      "m9": "{} de septiembre",
+      "m10": "{} de octubre",
+      "m11": "{} de noviembre",
+      "m12": "{} de diciembre"
+    },
+    "at": "{}, {}"
   }
 }

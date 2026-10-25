@@ -52,7 +52,16 @@ struct Fetches {
     friend bool operator==(const Fetches&, const Fetches&) = default;
 };
 
+struct Handed {
+    std::optional<Key> key;
+    std::vector<std::string> reaches;
+
+    friend bool operator==(const Handed&, const Handed&) = default;
+};
+
 [[nodiscard]] std::optional<std::vector<std::string>> reaches_of(std::string_view said);
+
+[[nodiscard]] Handed handed(std::string_view message);
 
 [[nodiscard]] Fetch ordered(Key key, std::vector<std::string> reaches, std::filesystem::path library,
                             std::chrono::sys_seconds now);

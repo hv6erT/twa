@@ -297,6 +297,16 @@
         "background": "#992005"
       }
     },
+    "twa.warning": {
+      "16": {
+        "foreground": "brown",
+        "background": "red"
+      },
+      "rgb": {
+        "foreground": "#f59a4a",
+        "background": "#992005"
+      }
+    },
     "twa.clash.bad": {
       "16": {
         "foreground": "red",

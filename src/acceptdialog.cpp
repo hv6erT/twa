@@ -5,9 +5,8 @@
 
 #include "talcite/column.hpp"
 #include "talcite/event.hpp"
-#include "talcite/field.hpp"
 #include "talcite/fs.hpp"
-#include "talcite/row.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
@@ -15,19 +14,21 @@
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
 #include "dialogs.hpp"
+#include "keying.hpp"
 
-// The Accept invitation window: the key to type in, the addresses (empty means look in this
-// network), the library the files go into, and a request to become friends when the invitation
-// allows it. The window checks the key and the addresses the same way the daemon will (`heard`,
-// `reaches_of`), so a typo keeps the window open with a sentence on what to correct. Without a film
-// library there is nowhere to accept into, and the window says how to create one.
+// The Accept invitation window: the key (covered until Show the key), the addresses (empty means
+// look in this network), the library the files go into, and a request to become friends when the
+// invitation allows it. The whole message from the giver's key window may be pasted into the key
+// field, and the key and the address are picked out of it (`recognized`). The window checks the key
+// and the addresses the same way the daemon will (`heard`, `reaches_of`), so a typo keeps the
+// window open with a sentence on what to correct. Without a film library there is nowhere to accept
+// into, and the window says how to create one.
 namespace twa::ui {
 
 struct AcceptDialog::Held {
     std::vector<std::filesystem::path> libraries;
 
-    std::shared_ptr<talcite::ui::Field> key;
-    std::shared_ptr<talcite::ui::Field> reaches;
+    Keying keyed;
     std::shared_ptr<talcite::ui::Select> library;
     std::shared_ptr<talcite::ui::Tick> befriend;
     std::shared_ptr<talcite::ui::Span> status;
@@ -41,18 +42,25 @@ struct AcceptDialog::Held {
 
         if (libraries.empty()) return {std::nullopt, said.get("accept", "no_library")};
 
-        const std::optional<share::Key> heard = share::heard(key->text());
+        const std::optional<share::Key> heard = share::heard(keyed.key->text());
 
-        if (!heard) return {std::nullopt, said.get("accept", "bad_code")};
+        if (!heard) return {std::nullopt, said.get("accept", "bad_key")};
 
-        if (!share::reaches_of(reaches->text())) return {std::nullopt, said.get("accept", "bad_address")};
+        if (!share::reaches_of(keyed.reaches->text())) return {std::nullopt, said.get("accept", "bad_address")};
 
-        return {Accepted{*heard, reaches->text(), libraries[library->which().value_or(0)], befriend->ticked()}, {}};
+        return {Accepted{*heard, keyed.reaches->text(), libraries[library->which().value_or(0)], befriend->ticked()}, {}};
+    }
+
+    // After a key or a paste: what the key field holds; without a library, that there is none.
+    void stirred() {
+        const std::string told = recognized(keyed);
+
+        status->text(libraries.empty() ? Lang::instance().get("accept", "no_library") : told);
     }
 };
 
-// Builds the window over the known film libraries. OK closes it only when `read` accepts the
-// input; otherwise the reason is shown in the status line.
+// Builds the window over the known film libraries. Accept closes it only when `read` accepts the
+// input; otherwise the reason is shown in the last row.
 AcceptDialog::AcceptDialog(std::vector<std::filesystem::path> libraries)
     : Hooked<talcite::ui::Form>(Lang::instance().get("accept", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -66,33 +74,29 @@ AcceptDialog::AcceptDialog(std::vector<std::filesystem::path> libraries)
 
     if (named.empty()) named.push_back(said.get("accept", "none"));
 
-    kept.key = std::make_shared<talcite::ui::Field>(30);
-    kept.reaches = std::make_shared<talcite::ui::Field>(50);
+    kept.keyed = keying(said);
     kept.library = std::make_shared<talcite::ui::Select>(std::move(named), 0);
-
+    kept.befriend = ticked(said, "accept", "befriend", false);
     kept.status = std::make_shared<HintStatus>(kept.libraries.empty() ? said.get("accept", "no_library") : std::string{});
 
-    body()->children().add(std::make_shared<talcite::ui::Span>(said.get("accept", "code")));
-    body()->children().add(kept.key);
-    body()->children().add(std::make_shared<talcite::ui::Span>(said.get("accept", "address")));
-    body()->children().add(kept.reaches);
-    body()->children().add(std::make_shared<talcite::ui::Span>(said.get("accept", "library")));
-    body()->children().add(kept.library);
+    keep(std::move(kept.keyed.heard));
 
-    kept.befriend = ticked(said, "accept", "befriend", false);
+    const auto rows = std::make_shared<talcite::ui::Grid>(1);
 
-    body()->children().add(kept.befriend);
-    body()->children().add(kept.status);
+    rowed(*rows, kept.keyed, said, "accept");
+
+    rows->children().add({ranked({std::make_shared<talcite::ui::Span>(said.get("accept", "library")), kept.library}),
+                          ranked({std::make_shared<talcite::ui::Blank>(), kept.befriend})});
+
+    body()->children().add(padded(rows, 1));
 
     keep(helpful(*this, "sharing"));
 
-    Okayed buttons = okayed(*this, said);
+    Acted buttons = acted(*this, keyed(said, "accept", "accept"), keyed(said, "dialog", "cancel"), kept.status);
 
     keep(std::move(buttons.heard));
 
-    keep(escapable(*this));
-
-    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+    keep(buttons.act->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
         auto [accepted, why] = kept_->read();
@@ -107,6 +111,19 @@ AcceptDialog::AcceptDialog(std::vector<std::filesystem::path> libraries)
         close();
 
         return true;
+    }));
+
+    // A key or a paste may bring a key, or a whole message with one.
+    keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent&) {
+        kept_->stirred();
+
+        return false;
+    }));
+
+    keep(on<talcite::ui::PasteEvent>([this](talcite::ui::PasteEvent&) {
+        kept_->stirred();
+
+        return false;
     }));
 }
 

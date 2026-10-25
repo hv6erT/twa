@@ -993,7 +993,7 @@
     "moves": "In diesem Fenster: verschiebt den Eintrag; Leertaste schaltet ihn ein oder aus",
     "unsift": "„Suchen“ leeren, dann schließen",
     "sharing": "Freigabe",
-    "shared": "  Die Freigabe gibt Filme direkt an einen anderen Computer, ohne Server dazwischen. Befehl → Freigeben... macht eine Einladung aus dem, worauf Sie im Panel zeigen: Dateiarten, wie lange sie gilt, wie viele Dateien, wie viele Daten, wie vielen Computern und wie schnell. Die Einladung hat einen kurzen Schlüssel Etikett-Wort zum Vorlesen; das Wort geht nie durchs Netz — beide Seiten prüfen es mit einem Passwortaustausch (CPace), daher lässt sich der Schlüssel aus einem belauschten Gespräch nicht erraten.\n\n  Das Fenster mit dem Schlüssel zeigt Adressen: in diesem Netz genügt der Schlüssel allein, die andere Seite findet Sie selbst. Aus der Welt braucht die andere Seite die Adresse; den Port öffnet der Router, wenn er es kann. Bekommt der Router eine Adresse, die nicht öffentlich ist (CGNAT), kommt aus der Welt niemand hierher — das Fenster sagt es.\n\n  Befehl → Einladungen... zeigt sie alle: anhalten, fortsetzen, um eine Woche verlängern, widerrufen (sofort, auch ein laufendes Laden), Schlüssel zeigen, vergessen.\n\n  Befehl → Empfangen... zeigt, was Sie von anderen nehmen. Einladung annehmen... nimmt den Schlüssel, die Adresse (leer: in diesem Netz suchen) und die Filmbibliothek. Das Laden läuft im Hintergrund, auch nach dem Schließen von twa, und setzt nach einer Pause dort fort, wo es stand. In die Bibliothek legt das Angekommene über den Plan ab, wie F5 in die Bibliothek: erkannt, nach dem Layout benannt, mit NFO.\n\n  Freunde sind Computer, denen Sie länger als für eine Einladung vertrauen. Befehl → Freunde... → Freund einladen... gibt einen Schlüssel wie beim Freigeben; die andere Seite fügt ihn mit Mit Schlüssel hinzufügen... hinzu — oder hakt Auch Freunde werden an, wenn sie eine Einladung annimmt, die das erlaubt. Beide Seiten haben dann dasselbe gemeinsame Geheimnis und sehen denselben Fingerabdruck, um ihn laut zu vergleichen. Danach ist kein Schlüssel mehr nötig: Jetzt rufen findet den Freund unter der letzten Adresse oder in diesem Netz. Mein Computer kennzeichnet Ihren zweiten Computer; Entfernen löscht das gemeinsame Geheimnis sofort und sagt es der anderen Seite.\n\n  Postfächer mit Freunden arbeiten wie gewöhnliche, nur über das Netz: Freunde... → Postfächer... → Neu... schlägt einem Freund ein Postfach vor, mit diesem Ende im Ordner des aktiven Panels; der Freund wählt sein Ende mit Hier annehmen. Die Dateien schreibt immer die Seite, zu der sie fließen: twa sieht sich das Ende des Freundes an, wenn Sie das Postfach öffnen oder der Freund Neues meldet, fragt wie gewohnt, und der Dienst holt das Gewählte — dann kommen die Dateien mit Verlauf und Rückgängig an ihren Platz. Unter Windows trägt jede Datei aus dem Netz das Zeichen ihrer Herkunft.\n\n  Was über das Netz kommt, geht zuerst durch ein Sieb: Optionen → Freigabe nennt Dateien, die nie angenommen werden (standardmäßig Programme und Skripte), und die größte Datei — solche Dateien werden gar nicht erst geholt. Bevor Dateien an ihren Platz kommen, prüft sie der Virenschutz des Systems (unter Windows der Anlagendienst, der Defender oder einen anderen registrierten Virenschutz ruft; unter Linux ClamAV, falls vorhanden) — selbst, nach Rückfrage oder nie. Eine gemeldete Datei bleibt im Wartebereich.",
+    "shared": "  Die Freigabe gibt Filme direkt an einen anderen Computer, ohne Server dazwischen. Befehl → Freigeben... macht eine Einladung aus dem, worauf Sie im Panel zeigen: Dateiarten, wie lange sie gilt, wie viele Dateien, wie viele Daten, wie vielen Computern und wie schnell. Die Einladung hat einen kurzen Schlüssel Etikett-Wort zum Vorlesen; das Wort geht nie durchs Netz — beide Seiten prüfen es mit einem Passwortaustausch (CPace), daher lässt sich der Schlüssel aus einem belauschten Gespräch nicht erraten.\n\n  Das Fenster mit dem Schlüssel zeigt Adressen: in diesem Netz genügt der Schlüssel allein, die andere Seite findet Sie selbst. Aus der Welt braucht die andere Seite die Adresse; den Port öffnet der Router, wenn er es kann. Bekommt der Router eine Adresse, die nicht öffentlich ist (CGNAT), kommt aus der Welt niemand hierher — das Fenster sagt es. Der Schlüssel bleibt verdeckt, bis Sie Zeigen wählen, damit ihn niemand über die Schulter liest. Kopieren legt eine fertige Nachricht mit dem Schlüssel — und der Adresse, wenn man aus der Welt hereinkommt — in die Zwischenablage; ganz in das Schlüsselfeld von Einladung annehmen... oder Mit Schlüssel hinzufügen... eingefügt, trägt sie Schlüssel und Adresse selbst ein.\n\n  Befehl → Einladungen... zeigt sie alle: anhalten, fortsetzen, um eine Woche verlängern, widerrufen (sofort, auch ein laufendes Laden), Schlüssel zeigen, vergessen.\n\n  Befehl → Empfangen... zeigt, was Sie von anderen nehmen. Einladung annehmen... nimmt den Schlüssel, die Adresse (leer: in diesem Netz suchen) und die Filmbibliothek. Das Laden läuft im Hintergrund, auch nach dem Schließen von twa, und setzt nach einer Pause dort fort, wo es stand. In die Bibliothek legt das Angekommene über den Plan ab, wie F5 in die Bibliothek: erkannt, nach dem Layout benannt, mit NFO.\n\n  Freunde sind Computer, denen Sie länger als für eine Einladung vertrauen. Befehl → Freunde... → Freund einladen... gibt einen Schlüssel wie beim Freigeben; die andere Seite fügt ihn mit Mit Schlüssel hinzufügen... hinzu — oder hakt Auch Freunde werden an, wenn sie eine Einladung annimmt, die das erlaubt. Beide Seiten haben dann dasselbe gemeinsame Geheimnis und sehen denselben Fingerabdruck, um ihn laut zu vergleichen. Danach ist kein Schlüssel mehr nötig: Jetzt rufen findet den Freund unter der letzten Adresse oder in diesem Netz. Mein Computer kennzeichnet Ihren zweiten Computer; Entfernen löscht das gemeinsame Geheimnis sofort und sagt es der anderen Seite.\n\n  Postfächer mit Freunden arbeiten wie gewöhnliche, nur über das Netz: Freunde... → Postfächer... → Neu... schlägt einem Freund ein Postfach vor, mit diesem Ende im Ordner des aktiven Panels; der Freund wählt sein Ende mit Hier annehmen. Die Dateien schreibt immer die Seite, zu der sie fließen: twa sieht sich das Ende des Freundes an, wenn Sie das Postfach öffnen oder der Freund Neues meldet, fragt wie gewohnt, und der Dienst holt das Gewählte — dann kommen die Dateien mit Verlauf und Rückgängig an ihren Platz. Unter Windows trägt jede Datei aus dem Netz das Zeichen ihrer Herkunft.\n\n  Was über das Netz kommt, geht zuerst durch ein Sieb: Optionen → Freigabe nennt Dateien, die nie angenommen werden (standardmäßig Programme und Skripte), und die größte Datei — solche Dateien werden gar nicht erst geholt. Bevor Dateien an ihren Platz kommen, prüft sie der Virenschutz des Systems (unter Windows der Anlagendienst, der Defender oder einen anderen registrierten Virenschutz ruft; unter Linux ClamAV, falls vorhanden) — selbst, nach Rückfrage oder nie. Eine gemeldete Datei bleibt im Wartebereich.",
     "console": "Die alte Windows-Konsole",
     "consoled": "  Das Programm zeichnet mit den Zeichen des Terminals: Rahmen, Pfeile und Buchstaben aller Sprachen. Die alte Windows-Konsole (Windows 7, 8 und 8.1 oder die Legacykonsole aus den Einstellungen) kennt mit einer Rasterschrift nur einen Teil davon, deshalb stellt das Programm das Fenster für seine Laufzeit auf Consolas oder Lucida Console um und gibt beim Beenden die alte Schrift zurück. Gelingt die Umstellung nicht, erscheinen Rahmen und manche Buchstaben als Fragezeichen — dann ist in den Eigenschaften des Fensters auf der Registerkarte „Schriftart“ eine TrueType-Schrift zu wählen.",
     "typing": "Befehl eingeben: Enter führt ihn im Ordner des Bereichs aus, cd wechselt den Ordner",
@@ -2637,12 +2637,8 @@
   },
   "invite": {
     "title": "Freigeben",
-    "what": "Was: {}",
-    "items": {
-      "one": "{} Eintrag",
-      "other": "{} Einträge"
-    },
-    "name": "Name (für Sie):",
+    "what": "Was:",
+    "name": "Name:",
     "kinds": "Dateiarten:",
     "video": {
       "text": "Video",
@@ -2672,23 +2668,47 @@
       "month": "einen Monat",
       "forever": "immer"
     },
-    "files": "Höchstens Dateien:",
-    "data": "Höchstens Daten (GB):",
-    "persons": "Höchstens Computer:",
-    "speed": "Höchstens Tempo (KB/s):",
+    "files": "Dateien:",
+    "data": "Daten:",
+    "persons": "Computer:",
+    "speed": "Tempo:",
     "alphabet_label": "Schlüssel:",
     "alphabet": {
       "mixed": "Buchstaben und Ziffern",
       "letters": "nur Buchstaben",
       "digits": "nur Ziffern"
     },
-    "empty_is_none": "Ein leeres Feld heißt: keine Grenze.",
     "no_kind": "Wählen Sie mindestens eine Dateiart.",
     "numbers": "Grenzen sind ganze Zahlen größer als null.",
     "nothing": "Zeigen Sie zuerst im Panel auf das, was freigegeben werden soll.",
     "friendship": {
       "text": "Der Empfänger darf Freund werden",
       "key": "e"
+    },
+    "name_hint": "nur für Sie — so steht sie in der Liste der Einladungen",
+    "kinds_label": "Arten:",
+    "limits": "Grenzen (leer — keine Grenze)",
+    "until": "bis {}",
+    "endless": "läuft nie ab",
+    "gb": "GB",
+    "kbs": "KB/s",
+    "example": "z. B. {}",
+    "summary": "{}, {}",
+    "computers": {
+      "one": "{} Computer",
+      "other": "{} Computer"
+    },
+    "any_computers": "beliebig viele Computer",
+    "lasting": {
+      "hour": "für eine Stunde",
+      "day": "für einen Tag",
+      "week": "für eine Woche",
+      "month": "für einen Monat",
+      "forever": "ohne Ende"
+    },
+    "share": {
+      "text": "Freigeben",
+      "key": "F"
     }
   },
   "invitations": {
@@ -2790,29 +2810,63 @@
   },
   "accept": {
     "title": "Einladung annehmen",
-    "code": "Schlüssel (Etikett-Wort):",
-    "address": "Adresse (leer: in diesem Netz suchen):",
+    "address": "Adresse:",
     "library": "In die Bibliothek:",
     "none": "(keine Filmbibliothek)",
     "no_library": "Legen Sie zuerst eine Filmbibliothek an (Links oder Rechts → Bibliothek → Neue Bibliothek...).",
-    "bad_code": "Das ist kein Schlüssel aus einer Einladung — er hat die Form Etikett-Wort.",
     "bad_address": "Eine Adresse steht mit Port, z. B. 203.0.113.7:50000; mehrere — durch Kommas getrennt.",
     "befriend": {
       "text": "Auch Freunde werden",
       "key": "u"
-    }
+    },
+    "bad_key": "Das ist kein Schlüssel aus einer Einladung — er hat die Form Etikett-Wort.",
+    "key": "Schlüssel:",
+    "key_hint": "die ganze Nachricht einfügen — samt Adresse",
+    "address_hint": "leer — in diesem Netz suchen",
+    "show": {
+      "text": "Schlüssel zeigen",
+      "key": "z"
+    },
+    "accept": {
+      "text": "Annehmen",
+      "key": "n"
+    },
+    "recognized": "Schlüssel erkannt.",
+    "recognized_both": "Schlüssel und Adresse erkannt."
   },
   "sharing": {
-    "title": "Einladung",
-    "code_is": "Schlüssel: {}",
-    "near": "In diesem Netz: {}",
-    "far": "Aus der Welt: {}",
+    "title": "Einladung bereit",
+    "near": "In diesem Netz:",
+    "far": "Aus der Welt:",
     "none": "keine",
-    "shared": "Der Router hat eine Adresse bekommen, die selbst nicht öffentlich ist (CGNAT oder ein zweiter Router) — aus der Welt kommt niemand hierher. In diesem Netz genügt der Schlüssel allein.",
-    "no_door": "Der Router hat keinen Port geöffnet — aus der Welt klappt es vielleicht nicht. In diesem Netz genügt der Schlüssel allein.",
-    "hint": "Geben Sie den Schlüssel weiter; im selben Netz braucht es keine Adresse.",
+    "shared": "Der Router hat eine Adresse bekommen, die selbst nicht öffentlich ist (CGNAT oder ein zweiter Router) — aus der Welt kommt niemand hierher.",
+    "no_door": "Der Router hat keinen Port geöffnet — aus der Welt klappt es vielleicht nicht.",
+    "hint": "Im selben Netz genügt der Schlüssel allein.",
     "no_where": "Der Freigabedienst hat keine Adressen genannt.",
-    "refused": "Die Freigabe hat abgelehnt: {}"
+    "refused": "Die Freigabe hat abgelehnt: {}",
+    "key_label": "Schlüssel:",
+    "show": {
+      "text": "Zeigen",
+      "key": "g"
+    },
+    "hide": {
+      "text": "Verbergen"
+    },
+    "shares": "Gibt frei:",
+    "friendship_only": "eine Freundschaft, keine Dateien",
+    "valid": "Gültig:",
+    "copy": {
+      "text": "Kopieren",
+      "key": "K"
+    },
+    "close": {
+      "text": "Schließen",
+      "key": "S"
+    },
+    "copied": "In die Zwischenablage kopiert.",
+    "not_copied": "Kopieren geht nicht — zeigen Sie den Schlüssel und diktieren Sie ihn.",
+    "message": "Einladung zu twa: Schlüssel {}, Adresse {}",
+    "message_near": "Einladung zu twa: Schlüssel {}"
   },
   "reason": {
     "bad": "eine fehlerhafte Anfrage",
@@ -2899,8 +2953,15 @@
   },
   "befriend": {
     "title": "Freund hinzufügen",
-    "name": "Name (für Sie):",
-    "no_name": "Geben Sie dem Freund einen Namen."
+    "name": "Name:",
+    "no_name": "Geben Sie dem Freund einen Namen.",
+    "key_hint": "der Schlüssel vom Freund; die ganze Nachricht einfügen",
+    "name_hint": "nur für Sie",
+    "suggested": "Freund {}",
+    "add": {
+      "text": "Hinzufügen",
+      "key": "H"
+    }
   },
   "boxes": {
     "title": "Postfächer mit Freunden",
@@ -3117,5 +3178,22 @@
   "tree": {
     "title": "Baum",
     "search": "Suche: {}"
+  },
+  "time": {
+    "dates": {
+      "m1": "{}. Januar",
+      "m2": "{}. Februar",
+      "m3": "{}. März",
+      "m4": "{}. April",
+      "m5": "{}. Mai",
+      "m6": "{}. Juni",
+      "m7": "{}. Juli",
+      "m8": "{}. August",
+      "m9": "{}. September",
+      "m10": "{}. Oktober",
+      "m11": "{}. November",
+      "m12": "{}. Dezember"
+    },
+    "at": "{}, {}"
   }
 }
