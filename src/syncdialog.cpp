@@ -238,7 +238,7 @@ struct SyncDialog::Held {
         const std::optional<std::size_t> at = viewer->which();
 
         if (!at || *at >= differences.size() || differences[*at] == heading) {
-            status->text(" ");
+            status->text({});
 
             return;
         }
@@ -282,7 +282,7 @@ SyncDialog::SyncDialog(mail::Survey survey)
 
     box->children().add(kept.viewer);
 
-    kept.status = std::make_shared<Hint>(std::string{" "});
+    kept.status = std::make_shared<HintStatus>();
 
     body()->children().add(box);
     body()->children().add(kept.status);

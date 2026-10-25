@@ -36,7 +36,7 @@ private:
     std::shared_ptr<talcite::ui::Table> table_;
     std::shared_ptr<std::vector<talcite::ui::TableRow>> rows_ = std::make_shared<std::vector<talcite::ui::TableRow>>();
     std::vector<std::string> ids_;
-    std::vector<std::shared_ptr<Hint>> lines_;
+    std::vector<std::shared_ptr<HintStatus>> lines_;
 };
 
 }

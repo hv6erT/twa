@@ -10,8 +10,8 @@
           <Box>
             <Table/>
           </Box>
-          <Hint> </Hint>
-          <Hint>No mailboxes yet — New makes one from this panel's folder to the other panel's.</Hint>
+          <HintStatus/>
+          <HintStatus>No mailboxes yet — New makes one from this panel's folder to the other panel's.</HintStatus>
         </Records>
       </Column>
       <Column>

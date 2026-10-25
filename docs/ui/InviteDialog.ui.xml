@@ -45,7 +45,7 @@
         </Grid>
         <Tick>Lets the taker become a friend</Tick>
         <Span>An empty field means no limit.</Span>
-        <Hint> </Hint>
+        <HintStatus/>
       </Column>
       <Column>
         <Flow>

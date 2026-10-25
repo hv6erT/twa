@@ -887,7 +887,7 @@ TRIAL("Card: describing by hand writes nothing, Use this description answers wit
     Stage bare{placeless, shelved(tree), std::nullopt, {}, describing};
 
     ought(button(*bare.window, "Use this description")->enabled());
-    same(bare.window->status(), std::string{" "});
+    same(bare.window->status(), std::string{});
 
     clicked(*bare.window, "Use this description");
 

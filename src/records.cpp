@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "talcite/box.hpp"
+#include "twa/layout.hpp"
 
 // A list of the daemon's records: friends, invitations, mailboxes with friends, mailboxes, what
 // was received. Each of those windows showed its records the same way, and each built it anew: a
@@ -30,10 +31,10 @@ Records::Records(std::vector<talcite::ui::TableColumn> columns, std::size_t line
     box->children().add(table_);
     children().add(box);
 
-    // A line holds a space while it says nothing, so that it keeps its row and the window does not
-    // jump when the cursor moves to a record with less to say.
+    // A line keeps its row while it says nothing (`HintStatus`), so the window does not jump when
+    // the cursor moves to a record with less to say.
     for (std::size_t at = 0; at < lines; ++at) {
-        lines_.push_back(std::make_shared<Hint>(std::string{" "}));
+        lines_.push_back(std::make_shared<HintStatus>());
         children().add(lines_.back());
     }
 }
@@ -84,10 +85,10 @@ void Records::which(std::size_t at) {
 // list is empty. The table holds as many rows as there are ids, and its cursor stays within them.
 std::optional<std::size_t> Records::which() const { return table_->which(); }
 
-// Sets the text of line `at` under the list; an empty text leaves the line its row (see the
-// constructor). A line beyond those asked for is ignored.
+// Sets the text of line `at` under the list; an empty one keeps its row. A line beyond those asked
+// for is ignored.
 void Records::line(std::size_t at, const std::string& text) {
-    if (at < lines_.size()) lines_[at]->text(text.empty() ? std::string{" "} : text);
+    if (at < lines_.size()) lines_[at]->text(text);
 }
 
 }

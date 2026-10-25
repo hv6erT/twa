@@ -86,7 +86,7 @@
         <Flow/>
         <Inset>
           <Row>
-            <Span>Matches 2 of 4</Span>
+            <Status>Matches 2 of 4</Status>
             <Right>
               <Row>
                 <Button>OK</Button>

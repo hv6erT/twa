@@ -25,8 +25,10 @@
 #include "talcite/row.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
+#include "talcite/status.hpp"
 #include "talcite/tick.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "twa/sizes.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
@@ -899,9 +901,9 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
     room->children().add(kept.low);
     body()->children().add(room);
 
-    kept.about = std::make_shared<talcite::ui::Span>(" ");
+    kept.about = std::make_shared<talcite::ui::Status>();
     kept.about->wrapped(true);
-    kept.check = std::make_shared<talcite::ui::Span>(" ");
+    kept.check = std::make_shared<talcite::ui::Status>();
     kept.incoming = std::make_shared<talcite::ui::Field>(widest, how.proposed);
     kept.present = std::make_shared<talcite::ui::Field>(widest, kept.theirs_original());
 
@@ -930,8 +932,7 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
         body()->children().add(line);
     }
 
-    kept.keys = std::make_shared<talcite::ui::Span>(" ");
-    kept.keys->role("twa.hint");
+    kept.keys = std::make_shared<HintStatus>();
     body()->children().add(kept.keys);
 
     choices();

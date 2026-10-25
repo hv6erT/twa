@@ -27,7 +27,7 @@
           <Tick>Card (NFO)</Tick>
           <Tick>Other</Tick>
         </Row>
-        <Hint> </Hint>
+        <HintStatus/>
       </Column>
       <Column>
         <Flow>

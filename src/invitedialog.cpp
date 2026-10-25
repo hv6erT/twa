@@ -172,7 +172,7 @@ InviteDialog::InviteDialog(std::vector<std::filesystem::path> scope, std::chrono
     kept.persons = std::make_shared<talcite::ui::Field>(12, "1");
     kept.speed = std::make_shared<talcite::ui::Field>(12);
 
-    kept.status = std::make_shared<Hint>(std::string{" "});
+    kept.status = std::make_shared<HintStatus>();
 
     const std::string what = kept.scope.size() == 1 ? talcite::fs::to_string(kept.scope.front())
                                                     : filled(said.counted(kept.scope.size(), "invite", "items"), {std::to_string(kept.scope.size())});

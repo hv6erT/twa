@@ -32,6 +32,7 @@
 #include "talcite/timer.hpp"
 #include "talcite/viewer.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "twa/source.hpp"
 
 #include "dialogs.hpp"
@@ -1308,8 +1309,7 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
     body()->children().add(apart);
     kept.below.push_back(apart);
 
-    kept.status = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.status->role("twa.hint");
+    kept.status = std::make_shared<HintStatus>();
     kept.status->wrapped(true);
     body()->children().add(kept.status);
     kept.below.push_back(kept.status);

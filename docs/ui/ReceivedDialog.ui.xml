@@ -10,8 +10,8 @@
           <Box>
             <Table/>
           </Box>
-          <Hint>Nothing received yet. Accept an invitation...</Hint>
-          <Hint> </Hint>
+          <HintStatus>Nothing received yet. Accept an invitation...</HintStatus>
+          <HintStatus/>
         </Records>
       </Column>
       <Column>

@@ -51,7 +51,7 @@ BefriendDialog::BefriendDialog() : Hooked<talcite::ui::Form>(Lang::instance().ge
     kept.code = std::make_shared<talcite::ui::Field>(30);
     kept.reaches = std::make_shared<talcite::ui::Field>(50);
     kept.name = std::make_shared<talcite::ui::Field>(40);
-    kept.status = std::make_shared<Hint>(std::string{" "});
+    kept.status = std::make_shared<HintStatus>();
 
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("accept", "code")));
     body()->children().add(kept.code);

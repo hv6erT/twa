@@ -98,7 +98,7 @@ OfferDialog::OfferDialog(std::filesystem::path here, std::vector<std::pair<std::
     kept.name = std::make_shared<talcite::ui::Field>(40, talcite::fs::to_string(here.filename()));
     kept.kin = std::make_shared<talcite::ui::Select>(std::move(names), 0);
     kept.way = std::make_shared<talcite::ui::Select>(std::move(spelled), 0);
-    kept.status = std::make_shared<Hint>(kept.friends.empty() ? said.get("boxes", "no_friend") : std::string{" "});
+    kept.status = std::make_shared<HintStatus>(kept.friends.empty() ? said.get("boxes", "no_friend") : std::string{});
 
     body()->children().add(std::make_shared<talcite::ui::Span>(filled(said.get("boxes", "here"), {talcite::fs::to_string(here)})));
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("boxes", "name_label")));

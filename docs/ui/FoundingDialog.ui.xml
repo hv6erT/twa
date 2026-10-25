@@ -23,7 +23,7 @@
               </GridRow>
             </Grid>
             <Blank/>
-            <Span>Films and series: tidying up names them and looks up their descriptions in the sources. Names without the habits of any server, for a library no media server reads.</Span>
+            <Status>Films and series: tidying up names them and looks up their descriptions in the sources. Names without the habits of any server, for a library no media server reads.</Status>
             <Blank/>
             <Span>After tidying up the names will look like this:</Span>
             <Column>

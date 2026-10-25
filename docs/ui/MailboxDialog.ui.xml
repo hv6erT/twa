@@ -26,7 +26,7 @@
           </GridRow>
         </Grid>
         <Tick>Move instead of copying (one-way only)</Tick>
-        <Hint> </Hint>
+        <HintStatus/>
       </Column>
       <Column>
         <Flow>

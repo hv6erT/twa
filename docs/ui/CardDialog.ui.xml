@@ -131,7 +131,7 @@
             </Scroll>
           </Box>
           <Blank/>
-          <Hint> </Hint>
+          <HintStatus/>
         </Column>
         <Column>
           <Flow>

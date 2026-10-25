@@ -10,7 +10,7 @@
           <Box>
             <DiffViewer/>
           </Box>
-          <Hint> </Hint>
+          <HintStatus/>
         </Column>
         <Column>
           <Flow>

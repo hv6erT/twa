@@ -13,10 +13,14 @@ namespace twa::ui {
 using talcite::ui::Area;
 using talcite::ui::Size;
 
-// A sentence in the hint color: what a window says about its fields, and the status line where it
-// says what is missing. Its own class rather than a span with a role set after it, so a window's
-// sketch (`docs/ui`) says what the line is: `<Hint>`.
+// A sentence in the hint color: what a window says about its fields. Its own class rather than a
+// span with a role set after it, so a window's sketch (`docs/ui`) says what the line is: `<Hint>`.
 Hint::Hint(std::string text) : talcite::ui::Span(std::move(text)) { role("twa.hint"); }
+
+// A status line in the hint color: where a window says what is missing or what the row under the
+// cursor holds. It keeps its row while it says nothing (`talcite::ui::Status`), so the window does
+// not jump when the text comes and goes; windows used to hold the row with a space.
+HintStatus::HintStatus(std::string text) : talcite::ui::Status(std::move(text)) { role("twa.hint"); }
 
 // A row of a grid with the given cells, in the order of the columns.
 std::shared_ptr<talcite::ui::GridRow> ranked(std::vector<std::shared_ptr<talcite::ui::Node>> cells) {

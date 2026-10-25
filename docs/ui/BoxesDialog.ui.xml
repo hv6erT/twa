@@ -10,8 +10,8 @@
           <Box>
             <Table/>
           </Box>
-          <Hint>No mailboxes with friends yet. Enter a folder and use New...</Hint>
-          <Hint> </Hint>
+          <HintStatus>No mailboxes with friends yet. Enter a folder and use New...</HintStatus>
+          <HintStatus/>
         </Records>
       </Column>
       <Column>

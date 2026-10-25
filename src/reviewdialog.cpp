@@ -29,6 +29,7 @@
 #include "talcite/row.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
+#include "talcite/status.hpp"
 #include "talcite/table.hpp"
 #include "talcite/tick.hpp"
 #include "twa/candidatesdialog.hpp"
@@ -40,6 +41,7 @@
 #include "twa/event.hpp"
 #include "twa/inquiry.hpp"
 #include "twa/lang.hpp"
+#include "twa/layout.hpp"
 #include "twa/match.hpp"
 
 #include "approvals.hpp"
@@ -681,7 +683,7 @@ struct ReviewDialog::Held {
         pane[2]->elide(filed ? talcite::ui::Elide::left : talcite::ui::Elide::none);
         pane[3]->elide(filed ? talcite::ui::Elide::left : talcite::ui::Elide::none);
 
-        for (std::size_t at = 0; at < pane.size(); ++at) pane[at]->text(lines_of[at].empty() ? std::string{" "} : lines_of[at]);
+        for (std::size_t at = 0; at < pane.size(); ++at) pane[at]->text(lines_of[at]);
 
         if (!sure.text.empty()) pane[1]->marks().all(sure.marks);
     }
@@ -2251,7 +2253,7 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
                          talcite::ui::TableColumn{choosing ? said.get("review", "column") : said.get(branch(cause), "after"), 0,
                                                   talcite::ui::Justify::left, 3}});
 
-    for (int at = 0; at < pane_rows; ++at) kept.pane.push_back(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    for (int at = 0; at < pane_rows; ++at) kept.pane.push_back(std::make_shared<talcite::ui::Status>());
 
     kept.pane.back()->role("twa.hint");
 
@@ -2259,8 +2261,7 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
     // title and the keys are laid as they will stand.
     if (resumed) kept.review.resume(*resumed);
 
-    kept.legend = std::make_shared<talcite::ui::Span>(std::string{" "});
-    kept.legend->role("twa.hint");
+    kept.legend = std::make_shared<HintStatus>();
     kept.legended();
     kept.titled();
 

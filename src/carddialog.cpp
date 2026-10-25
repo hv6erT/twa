@@ -29,18 +29,18 @@
 #include "talcite/modals.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/row.hpp"
+#include "talcite/scroll.hpp"
 #include "talcite/select.hpp"
+#include "talcite/shape.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
-#include "talcite/shape.hpp"
-#include "talcite/scroll.hpp"
 #include "twa/candidatesdialog.hpp"
 #include "twa/codecs.hpp"
 #include "twa/episodesdialog.hpp"
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
-#include "twa/rewrite.hpp"
 #include "twa/nfo.hpp"
+#include "twa/rewrite.hpp"
 #include "dialogs.hpp"
 #include "hotkey.hpp"
 #include "matchwords.hpp"
@@ -577,8 +577,8 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     bounded->children().add(scrolled);
 
-    kept_->status = std::make_shared<Hint>(std::string{" "});
-    kept_->whence = std::make_shared<Hint>(std::string{" "});
+    kept_->status = std::make_shared<HintStatus>();
+    kept_->whence = std::make_shared<HintStatus>();
     kept_->whence->wrapped(true);
 
     body()->children().add(heading);
@@ -665,7 +665,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
                     .then([this, wanted](std::vector<shelf::Ranked> found) {
                         Held& self = *kept_;
 
-                        self.status->text(" ");
+                        self.status->text({});
 
                         talcite::ui::Modals* modals = layered(*this);
 

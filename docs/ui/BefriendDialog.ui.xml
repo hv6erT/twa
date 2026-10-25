@@ -12,7 +12,7 @@
         <Field/>
         <Span>Name (for you):</Span>
         <Field/>
-        <Hint> </Hint>
+        <HintStatus/>
       </Column>
       <Column>
         <Flow>

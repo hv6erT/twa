@@ -19,6 +19,7 @@
 #include "talcite/line.hpp"
 #include "talcite/skin.hpp"
 #include "talcite/span.hpp"
+#include "talcite/status.hpp"
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
 
@@ -207,7 +208,7 @@ public:
             return;
         }
 
-        status_->text(selected_.empty() ? std::string{" "} : talcite::fs::to_string(selected_));
+        status_->text(selected_.empty() ? std::string{} : talcite::fs::to_string(selected_));
     }
 
     // The figure always takes the focus.
@@ -807,7 +808,7 @@ struct TreeView::Held {
 // folder under the cursor or what the search seeks. Its role follows the figure's focus, as a
 // panel's follows its table's.
 TreeView::TreeView(std::shared_ptr<const DirectoryTree> tree) : kept_(std::make_unique<Held>()) {
-    kept_->status = std::make_shared<talcite::ui::Span>(" ");
+    kept_->status = std::make_shared<talcite::ui::Status>();
     kept_->grove = std::make_shared<Grove>(std::move(tree), kept_->status);
     kept_->line = std::make_shared<talcite::ui::Line>();
     kept_->body = kept_->grove;

@@ -40,14 +40,14 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Z przeglądu klas (makieta „Przegląd klas interfejsu”, 24.10)
 
-- [ ] **Decyzje Huberta:** API pionowych floatów (`Float(Axis, Align)`, Top/Bottom/Middle) przed
-  położeniem bez `placement`; pozostałe nazwy z przeglądu.
+- [ ] **Decyzje Huberta:** pozostałe nazwy z przeglądu; błędy Windows.
 - [ ] **`twa::ui::Contents` dwa razy** (infosheet.hpp: struct, contents.hpp: klasa) — zderzą się
   w pierwszej jednostce, która włączy oba nagłówki.
 - [ ] **talcite `Editor::paint` nadpisuje `marks()`** zaznaczeniem i blokiem — nikt z zewnątrz nie
   położy na edytorze własnych znaczników.
-- [ ] **Pusty `Span` nie zajmuje wiersza** — wiersze stanu rezerwują go spacją (`<Hint> </Hint>`
-  w szkicach).
+- [ ] **Spacja jako pusty wiersz odstępu** — `Span(" ")` w kolumnach (kandydaci, okno sporu,
+  picker, opcje, zasoby, O programie) zamiast `Blank{0, 1}`; wiersze stanu mają już `Status`
+  (c341).
 - [ ] **`Window::paint`** (talcite) prawdopodobnie powtarza `Node::paint`.
 - [ ] **Próba F5 z oknem sporu** raz nie doczekała okna przy obciążonej maszynie (c323, równolegle
   kompilacja MinGW); sama przechodzi 4/4 — czas oczekiwania `awaited`.

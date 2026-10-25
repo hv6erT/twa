@@ -11,6 +11,7 @@
 #include "talcite/encoding.hpp"
 #include "talcite/shape.hpp"
 #include "talcite/skin.hpp"
+#include "twa/layout.hpp"
 #include "messages.hpp"
 #include "prompts.hpp"
 
@@ -101,8 +102,7 @@ Contents::Contents(std::string prompt, const std::vector<std::string>& notes, st
     list_ = std::make_shared<talcite::ui::List>(widest, static_cast<int>(rows_.size()));
     find_ = std::make_shared<talcite::ui::Field>(widest);
 
-    note_ = std::make_shared<talcite::ui::Span>(std::string{" "});
-    note_->role("twa.hint");
+    note_ = std::make_shared<HintStatus>();
     note_->elide(talcite::ui::Elide::right);
 
     children().add(std::make_shared<Prompted>(find_, std::move(prompt)));
@@ -152,7 +152,7 @@ std::vector<std::string> Contents::listed() const {
 }
 
 // The word about the search under Find; an empty one leaves the row empty.
-void Contents::note(const std::string& text) { note_->text(text.empty() ? std::string{" "} : text); }
+void Contents::note(const std::string& text) { note_->text(text); }
 
 // Puts the rows into the list: the whole table, or the topics it was narrowed to, each under its
 // own title without the indent of its group.

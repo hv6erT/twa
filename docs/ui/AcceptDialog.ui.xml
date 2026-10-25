@@ -13,7 +13,7 @@
         <Span>Into library:</Span>
         <Select>/filmy</Select>
         <Tick>Also become friends</Tick>
-        <Hint> </Hint>
+        <HintStatus/>
       </Column>
       <Column>
         <Flow>

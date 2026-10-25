@@ -70,7 +70,7 @@ AcceptDialog::AcceptDialog(std::vector<std::filesystem::path> libraries)
     kept.reaches = std::make_shared<talcite::ui::Field>(50);
     kept.library = std::make_shared<talcite::ui::Select>(std::move(named), 0);
 
-    kept.status = std::make_shared<Hint>(kept.libraries.empty() ? said.get("accept", "no_library") : std::string{" "});
+    kept.status = std::make_shared<HintStatus>(kept.libraries.empty() ? said.get("accept", "no_library") : std::string{});
 
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("accept", "code")));
     body()->children().add(kept.code);

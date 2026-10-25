@@ -17,6 +17,7 @@
 #include "talcite/row.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
+#include "talcite/status.hpp"
 #include "talcite/tick.hpp"
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
@@ -253,7 +254,7 @@ FoundingDialog::FoundingDialog(shelf::Inspection guess, shelf::Den den, shelf::H
     whole->children().add(rows);
     whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
-    kept.about = std::make_shared<talcite::ui::Span>(std::string{" "});
+    kept.about = std::make_shared<talcite::ui::Status>();
     kept.about->wrapped(true);
     whole->children().add(kept.about);
     whole->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));

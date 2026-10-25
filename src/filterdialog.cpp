@@ -18,6 +18,7 @@
 #include "talcite/row.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
+#include "talcite/status.hpp"
 #include "talcite/tick.hpp"
 #include "twa/digits.hpp"
 #include "twa/event.hpp"
@@ -246,7 +247,7 @@ FilterDialog::FilterDialog(Sieving given)
     // The last row, in the form's footer, so the content cannot push it out of the window: how many
     // entries pass on the left, OK, Clear and Cancel on the right, in that order (a right float
     // takes the room the row does not need); Enter in a field is OK, Esc is Cancel.
-    kept.count = std::make_shared<talcite::ui::Span>(" ");
+    kept.count = std::make_shared<talcite::ui::Status>();
     kept.counted(kept.sieving.tally);
 
     const std::shared_ptr<talcite::ui::Button> ok = keyed(said, "dialog", "ok");

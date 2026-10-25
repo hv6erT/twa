@@ -164,7 +164,7 @@ MailboxDialog::MailboxDialog(mail::Mailbox box, bool known)
     kept.there = std::make_shared<talcite::ui::Field>(50, talcite::fs::to_string(kept.box.there));
     kept.moving = ticked(said, "mailbox", "moving", kept.box.moving);
 
-    kept.status = std::make_shared<Hint>(std::string{" "});
+    kept.status = std::make_shared<HintStatus>();
 
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("mail", "here")));
     body()->children().add(std::make_shared<talcite::ui::Span>(talcite::fs::to_string(kept.box.here)));
