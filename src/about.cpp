@@ -26,6 +26,8 @@
 #include "talcite/promise.hpp"
 #include "talcite/skin.hpp"
 #include "talcite/span.hpp"
+#include "talcite/tab.hpp"
+#include "talcite/tabs.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/paths.hpp"
@@ -44,9 +46,8 @@ const std::filesystem::path logo_file = std::filesystem::path{"images"} / "tmdb.
 // rows; in a single terminal row the logo is left as a colored stroke.
 constexpr int logo_tall = 3;
 
-// The cells between two columns of the table of sources, and between two labels of the tabs.
+// The cells between two columns of the table of sources.
 constexpr int columns_gap = 2;
-constexpr int labels_gap = 3;
 
 // The cells kept free at both sides of the table and of the texts that wrap, so that nothing
 // touches the frame, and how far the texts of a source stand in under its name when the window is
@@ -325,215 +326,6 @@ private:
     std::shared_ptr<talcite::ui::Span> address_;
 };
 
-// The pages of the tabs. Only the page shown is a child, so only it is drawn and hit by the mouse;
-// the others wait outside the tree. The size is that of the largest page, so the window keeps its
-// size when the tab changes.
-class Leaves final : public talcite::ui::Node {
-public:
-    // The pages, the first one shown.
-    explicit Leaves(std::vector<std::shared_ptr<talcite::ui::Node>> pages) : pages_(std::move(pages)) {
-        children().add(pages_.front());
-    }
-
-    // The page shown is the only child.
-    [[nodiscard]] int capacity() const override { return 1; }
-
-    // How many pages there are.
-    [[nodiscard]] std::size_t many() const { return pages_.size(); }
-
-    // The page shown, counted from zero.
-    [[nodiscard]] std::size_t shown() const { return shown_; }
-
-    // Shows the page `which`, counted from zero.
-    void show(std::size_t which) {
-        if (which == shown_ || which >= pages_.size()) return;
-
-        children().clear();
-
-        shown_ = which;
-
-        children().add(pages_[shown_]);
-    }
-
-    // The width of the widest page and the height of the highest.
-    [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override {
-        talcite::ui::Size made{0, 0};
-
-        for (const std::shared_ptr<talcite::ui::Node>& one : pages_) {
-            const talcite::ui::Size asked = one->wants(room);
-
-            made = {std::max(made.wide, asked.wide), std::max(made.high, asked.high)};
-        }
-
-        return made;
-    }
-
-protected:
-    // The page shown, in all the room, from the top.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made{seen.size};
-
-        made.clear({{0, 0}, seen.size});
-
-        drawn(made, *pages_[shown_], {{0, 0}, given}, seen);
-
-        return made;
-    }
-
-private:
-    std::vector<std::shared_ptr<talcite::ui::Node>> pages_;
-    std::size_t shown_ = 0;
-};
-
-// The tabs above the pages: their names in a row, in the middle, and under them a thin line across
-// the window with a thick stroke under the tab shown. The strip takes no focus: the arrows change
-// the tab whatever has the focus (the window passes them on), and a click on a name shows its page.
-// When the names do not fit side by side, even a cell apart, only the shown one stands, between the
-// arrows of the skin (twa.about.left and twa.about.right), and a click on an arrow turns
-// that way.
-class Strip final : public talcite::ui::Node {
-public:
-    // The names of the tabs, one per page of `leaves`.
-    Strip(std::vector<std::string> names, std::shared_ptr<Leaves> leaves) : names_(std::move(names)), leaves_(std::move(leaves)) {}
-
-    // No children.
-    [[nodiscard]] int capacity() const override { return 0; }
-
-    // The names in one row, and the line under them.
-    [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override {
-        return {std::min(labels_wide(labels_gap), room.wide), std::min(2, room.high)};
-    }
-
-    // Shows the page `by` tabs further, to the right for a positive `by`; past the last it comes
-    // back to the first, and the other way round.
-    void turn(int by) {
-        const int much = static_cast<int>(leaves_->many());
-        const int at = static_cast<int>(leaves_->shown());
-
-        leaves_->show(static_cast<std::size_t>(((at + by) % much + much) % much));
-    }
-
-protected:
-    // A click on a name, or under it, shows its page; in a narrow strip a click left of the shown
-    // name turns left, right of it turns right.
-    bool handle(talcite::ui::ClickEvent& what) override {
-        const int x = local(what.where()).x;
-        const int wide = area().size.wide;
-
-        if (!fitting(wide)) {
-            const auto [from, upto] = lone(wide);
-
-            if (x < from) turn(-1);
-            if (x >= upto) turn(1);
-
-            return true;
-        }
-
-        const int gap = gapped(wide);
-
-        int from = std::max(0, (wide - labels_wide(gap)) / 2);
-
-        for (std::size_t at = 0; at < names_.size(); ++at) {
-            const int label = talcite::measured(names_[at]).wide + 2;
-
-            if (x >= from && x < from + label) {
-                leaves_->show(at);
-
-                return true;
-            }
-
-            from += label + gap;
-        }
-
-        return true;
-    }
-
-    // Each name with a cell on both sides, the one shown in its own role, and the line under them;
-    // in a narrow strip the shown name alone, between the arrows.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made{seen.size};
-
-        made.clear({{0, 0}, seen.size});
-
-        const talcite::ui::Skin& how = skin();
-        const talcite::Style frame = how.style("twa.frame");
-        const talcite::Style current = how.style("twa.about.tab.current");
-        const talcite::Style other = how.style("twa.about.tab");
-        const char32_t thin = how.lines(talcite::ui::Border::thin).across;
-        const char32_t thick = how.lines(talcite::ui::Border::thick).across;
-
-        // The stroke under the label from `from` to `upto`, on the line under the names.
-        const auto stroked = [&](int from, int upto) {
-            if (given.high < 2) return;
-
-            for (int x = 0; x < given.wide; ++x)
-                made.put({x - seen.at.x, 1 - seen.at.y}, x >= from && x < upto ? thick : thin, x >= from && x < upto ? current : frame);
-        };
-
-        if (!fitting(given.wide)) {
-            const auto [from, upto] = lone(given.wide);
-
-            made.put({from - 2 - seen.at.x, -seen.at.y}, how.glyph("twa.about.left"), other);
-            made.put({from - seen.at.x, -seen.at.y}, " " + names_[leaves_->shown()] + " ", current);
-            made.put({upto + 1 - seen.at.x, -seen.at.y}, how.glyph("twa.about.right"), other);
-
-            stroked(from, upto);
-
-            return made;
-        }
-
-        const int gap = gapped(given.wide);
-
-        int from = std::max(0, (given.wide - labels_wide(gap)) / 2);
-
-        for (std::size_t at = 0; at < names_.size(); ++at) {
-            const int label = talcite::measured(names_[at]).wide + 2;
-
-            if (at == leaves_->shown()) stroked(from, from + label);
-
-            made.put({from - seen.at.x, -seen.at.y}, " " + names_[at] + " ", at == leaves_->shown() ? current : other);
-
-            from += label + gap;
-        }
-
-        return made;
-    }
-
-private:
-    // The width of the names with their cells and `gap` cells between them.
-    [[nodiscard]] int labels_wide(int gap) const {
-        int made = 0;
-
-        for (const std::string& one : names_) made += talcite::measured(one).wide + 2;
-
-        return made + gap * static_cast<int>(names_.size() - 1);
-    }
-
-    // Whether the names stand side by side in `wide` cells, a cell apart at least.
-    [[nodiscard]] bool fitting(int wide) const { return labels_wide(1) <= wide; }
-
-    // The gap between the names in `wide` cells: `labels_gap`, or less down to one cell.
-    [[nodiscard]] int gapped(int wide) const {
-        const int much = static_cast<int>(names_.size()) - 1;
-
-        if (much <= 0) return labels_gap;
-
-        return std::clamp((wide - labels_wide(0)) / much, 1, labels_gap);
-    }
-
-    // Where the shown name stands alone in `wide` cells, with its cells: from and up to, the middle
-    // of the strip.
-    [[nodiscard]] std::pair<int, int> lone(int wide) const {
-        const int label = talcite::measured(names_[leaves_->shown()]).wide + 2;
-        const int from = std::max(2, (wide - label) / 2);
-
-        return {from, from + label};
-    }
-
-    std::vector<std::string> names_;
-    std::shared_ptr<Leaves> leaves_;
-};
-
 // The logo or its stand-in. Until the file arrives, and for good when it is missing, cannot be read
 // or is not an image, the caption "TMDB" stands in its place: the attribution is always there, the
 // logo whenever possible. The pool reads the file and also tries to decode its first frame, so that
@@ -610,7 +402,7 @@ std::shared_ptr<talcite::ui::Column> tabled(std::string_view page, const std::ar
 // What the window keeps while it stands: the tabs, the line that tells how to read the license and
 // its button, the license once read, and the reading itself, which goes with the window.
 struct About::Kept {
-    std::shared_ptr<Strip> strip;
+    std::shared_ptr<talcite::ui::Tabs> tabs;
     std::shared_ptr<talcite::ui::Span> reading;
     std::shared_ptr<talcite::ui::Button> license;
     std::optional<talcite::Bytes> text;
@@ -675,15 +467,20 @@ About::About(talcite::Seam<talcite::ImageProvider> images)
 
     played->children().add({apart(), flowing(said.get("about", "covers"), "twa.hint")});
 
-    const auto leaves = std::make_shared<Leaves>(std::vector<std::shared_ptr<talcite::ui::Node>>{program, filmed, played});
+    // The tabs (`talcite::ui::Tabs`, whose strip began in this window): an empty row under the
+    // strip starts each page.
+    kept_->tabs = std::make_shared<talcite::ui::Tabs>();
 
-    kept_->strip = std::make_shared<Strip>(
-        std::vector<std::string>{said.get("about", "tabs", "program"), said.get("about", "tabs", "films"),
-                                 said.get("about", "tabs", "music")},
-        leaves);
+    for (const auto& [name, page] : {std::pair{"program", program}, std::pair{"films", filmed}, std::pair{"music", played}}) {
+        const auto tab = std::make_shared<talcite::ui::Tab>(said.get("about", "tabs", name));
+        const auto spaced = std::make_shared<talcite::ui::Column>();
 
-    body()->children().add(
-        {kept_->strip, apart(), leaves, apart(), flowing(said.get("about", "keys"), "twa.hint")});
+        spaced->children().add({apart(), page});
+        tab->children().add(spaced);
+        kept_->tabs->children().add(tab);
+    }
+
+    body()->children().add({kept_->tabs, apart(), flowing(said.get("about", "keys"), "twa.hint")});
 
     const auto ok = buttoned_as(*this, "dialog", "ok");
 
@@ -715,7 +512,7 @@ About::About(talcite::Seam<talcite::ImageProvider> images)
 
         // A plain arrow changes the tab; with Shift, Ctrl or Alt it is not ours, as in the buttons.
         if ((code == talcite::ui::Code::left || code == talcite::ui::Code::right) && !mods.shift && !mods.ctrl && !mods.alt) {
-            kept_->strip->turn(code == talcite::ui::Code::left ? -1 : 1);
+            kept_->tabs->step(code == talcite::ui::Code::left ? -1 : 1);
 
             return true;
         }

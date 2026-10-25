@@ -215,8 +215,8 @@ inline constexpr const char* mono = R"json({
     "twa.about.name": {
       "bold": true
     },
-    "twa.about.tab": {},
-    "twa.about.tab.current": {
+    "twa.tab": {},
+    "twa.tab.current": {
       "bold": true
     },
     "twa.about.source": {
@@ -447,11 +447,11 @@ inline constexpr const char* mono = R"json({
       "ascii": "+",
       "unicode": "┫"
     },
-    "twa.about.left": {
+    "twa.tab.left": {
       "ascii": "<",
       "unicode": "◀"
     },
-    "twa.about.right": {
+    "twa.tab.right": {
       "ascii": ">",
       "unicode": "▶"
     },

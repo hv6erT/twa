@@ -1288,7 +1288,7 @@
         "bold": true
       }
     },
-    "twa.about.tab": {
+    "twa.tab": {
       "256": {
         "foreground": "rgb000",
         "background": "gray22"
@@ -1298,7 +1298,7 @@
         "background": "white"
       }
     },
-    "twa.about.tab.current": {
+    "twa.tab.current": {
       "256": {
         "foreground": "rgb303",
         "background": "gray22",
@@ -1308,6 +1308,16 @@
         "foreground": "magenta",
         "background": "white",
         "bold": true
+      }
+    },
+    "twa.tab.key": {
+      "256": {
+        "foreground": "rgb303",
+        "background": "gray20"
+      },
+      "16": {
+        "foreground": "magenta",
+        "background": "lightgray"
       }
     },
     "twa.about.source": {
@@ -1410,11 +1420,11 @@
       "ascii": "#",
       "unicode": "╢"
     },
-    "twa.about.left": {
+    "twa.tab.left": {
       "ascii": "<",
       "unicode": "◀"
     },
-    "twa.about.right": {
+    "twa.tab.right": {
       "ascii": ">",
       "unicode": "▶"
     },

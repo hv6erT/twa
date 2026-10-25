@@ -754,8 +754,8 @@ TRIAL("About: a narrow window keeps every text whole, in lines instead of column
 
     // At thirty cells the names of the tabs do not fit side by side: the shown one stands between
     // the arrows, and the arrows turn. The hint of the keys wraps rather than lose its end. The
-    // arrows are glyphs of twa's own (twa.about.left and twa.about.right), so from here the screen
-    // wears the skin underneath every skin of the program.
+    // arrows are the skin's glyphs twa.tab.left and twa.tab.right, so from here the screen wears
+    // the skin underneath every skin of the program.
     stage.skin(twa::skins::read("mono").get());
     stage.unicode(true);
 

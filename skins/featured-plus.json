@@ -632,14 +632,18 @@
       "background": "blue",
       "bold": true
     },
-    "twa.about.tab": {
+    "twa.tab": {
       "foreground": "lightgray",
       "background": "blue"
     },
-    "twa.about.tab.current": {
+    "twa.tab.current": {
       "foreground": "yellow",
       "background": "blue",
       "bold": true
+    },
+    "twa.tab.key": {
+      "foreground": "blue",
+      "background": "lightgray"
     },
     "twa.about.source": {
       "foreground": "lightgray",
@@ -721,11 +725,11 @@
       "ascii": "#",
       "unicode": "╢"
     },
-    "twa.about.left": {
+    "twa.tab.left": {
       "ascii": "<",
       "unicode": "◀"
     },
-    "twa.about.right": {
+    "twa.tab.right": {
       "ascii": ">",
       "unicode": "▶"
     },

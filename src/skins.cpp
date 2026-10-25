@@ -290,30 +290,34 @@ void twinned(std::map<std::string, Value, std::less<>>& into) {
     for (auto& [key, one] : more) into.insert({std::move(key), std::move(one)});
 }
 
-// The key bar's roles under their old name (`twa.legend…`, `talcite.legend…`) read as the new one
-// (`keybar`), so a skin written for an older twa keeps its key bar. As with the talcite aliases, a
-// key written in the new name beats the old one whatever the order in the file (`insert` does not
-// overwrite); the old keys go, since nothing asks for them.
+// The roles under the names of older twa read as the new ones: the key bar's (`twa.legend…`,
+// `talcite.legend…`, now `keybar`) and the About window's strip (twa.about.tab…,
+// twa.about.left and twa.about.right, now the tabs of every window, `twa.tab…`). A skin written
+// for an older twa keeps them. A key written in the new name beats the old one whatever the order
+// in the file (`insert` does not overwrite); the old keys go, since nothing asks for them.
 template <typename Value>
 void renamed(std::map<std::string, Value, std::less<>>& into) {
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 5> names{{
+        {"twa.legend", "twa.keybar"},           {"talcite.legend", "talcite.keybar"},
+        {"twa.about.tab", "twa.tab"},           {"twa.about.left", "twa.tab.left"},
+        {"twa.about.right", "twa.tab.right"},
+    }};
+
     std::vector<std::pair<std::string, Value>> more;
 
     for (auto at = into.begin(); at != into.end();) {
-        std::string_view key = at->first;
-        std::string_view prefix;
+        const std::string_view key = at->first;
+        const auto* found = std::find_if(names.begin(), names.end(), [key](const auto& one) {
+            return key.starts_with(one.first) && (key.size() == one.first.size() || key[one.first.size()] == '.');
+        });
 
-        for (const std::string_view one : {"twa.legend", "talcite.legend"})
-            if (key.starts_with(one) && (key.size() == one.size() || key[one.size()] == '.')) prefix = one;
-
-        if (prefix.empty()) {
+        if (found == names.end()) {
             ++at;
 
             continue;
         }
 
-        const std::string_view owner = prefix.substr(0, prefix.find('.'));
-
-        more.emplace_back(std::string{owner} + ".keybar" + std::string{key.substr(prefix.size())}, std::move(at->second));
+        more.emplace_back(std::string{found->second} + std::string{key.substr(found->first.size())}, std::move(at->second));
         at = into.erase(at);
     }
 

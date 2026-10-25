@@ -451,6 +451,32 @@ TRIAL("Appearance: the key bar's roles under their old name are read as the new 
     same(made.style("twa.keybar.tag").foreground, solid(0, 128, 128));
 }
 
+// The About window's strip was the first tabs, and its roles were its own: twa.about.tab… and the
+// arrows twa.about.left and twa.about.right. A skin of that time still colors the tabs of every
+// window, under twa. and talcite. alike, and the new name wins over the old.
+TRIAL("Appearance: the tabs' roles under the About window's old names are read as the new ones") {
+    fresh();
+
+    planted("dawne", R"({"styles":{"twa.about.tab":{"foreground":"red"},"twa.about.tab.current":{"foreground":"green"},)"
+                     R"("twa.tab.current":{"foreground":"blue"}},)"
+                     R"("glyphs":{"twa.about.left":{"ascii":"{","unicode":"«"},"twa.about.right":"}"}})");
+
+    talcite::ui::Skin made = skins::read("dawne").get();
+
+    made.colors(Colors::rgb);
+    made.unicode(true);
+
+    same(made.style("twa.tab").foreground, solid(128, 0, 0));
+    same(made.style("talcite.tab").foreground, solid(128, 0, 0));
+    same(made.style("talcite.tab.current").foreground, solid(0, 0, 128));
+    same(made.glyph("talcite.tab.left"), U'«');
+    same(made.glyph("twa.tab.right"), U'}');
+
+    made.unicode(false);
+
+    same(made.glyph("talcite.tab.left"), U'{');
+}
+
 // The promise to a terminal without unicode: no glyph of any shipped skin goes beyond ASCII. The
 // promise is checked, not the way to it: a glyph may have its ASCII version in the file or take it
 // from the layer below. talcite's built-in table is no such fallback, because it fills both of its
