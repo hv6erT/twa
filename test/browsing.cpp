@@ -4918,6 +4918,56 @@ TRIAL("Panel: search jumps to the entry, Backspace shortens, Esc and movement en
     same(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzoza.txt"});
 }
 
+// The person's other moves end the search too: the wheel over the table, and marking with Shift or
+// Insert, which the panel carries out on the table itself and says so (`Moved::by_hand`). The
+// search's own jumps do not, which the trial above shows.
+TRIAL("Panel: the wheel and marking end the search") {
+    talcite::ui::Root top;
+
+    std::vector<Entry> many;
+
+    for (int at = 0; at < 30; ++at) {
+        const std::string name = "b" + std::to_string(100 + at) + ".txt";
+
+        many.push_back(sized(name.c_str(), 1));
+    }
+
+    const auto one = shown(top, many, "/");
+
+    (void)top.render({{0, 0}, {40, 10}});
+
+    one->table()->focus();
+
+    const auto begun = [&]() {
+        one->seek();
+
+        talcite::ui::KeyEvent letter{talcite::ui::Key{U'b'}};
+
+        ought(top.dispatch(letter));
+        ought(one->seeking());
+    };
+
+    begun();
+
+    talcite::ui::WheelEvent wheel{{5, 4}, -1};
+
+    ought(top.dispatch(wheel));
+    ought(!one->seeking());
+
+    begun();
+
+    talcite::ui::Mods shifted;
+    shifted.shift = true;
+
+    ought(one->stretched(talcite::ui::KeyEvent{talcite::ui::Key{talcite::ui::Code::down, shifted}}));
+    ought(!one->seeking());
+
+    begun();
+
+    one->flip();
+    ought(!one->seeking());
+}
+
 TRIAL("Panel: search does not swallow + - and *, because they select") {
     talcite::ui::Root top;
 

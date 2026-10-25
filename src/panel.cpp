@@ -546,12 +546,14 @@ Panel::Panel(stdfs::path where)
         return true;
     }));
 
-    // A move in the table ends the search: the arrows reach the table before the panel, so this is
-    // how the panel learns about them. A cursor move made by the search itself lands here too, but
-    // then the search is off for the moment (see `search`), so only a move from elsewhere ends it.
-    keep(table_->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
-        if (!seeking_) told();
-        else search({});
+    // A move the person makes in the table ends the search: the arrows, the wheel and the mouse
+    // reach the table before the panel, so this is how the panel learns about them. The table says
+    // which moves are by hand (`ScrollEvent::by_hand`); the search's own jumps to a match and a
+    // refresh keeping the cursor on its entry are not, and leave the search going. Every other move
+    // only tells what stands under the cursor.
+    keep(table_->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent& what) {
+        if (seeking_ && what.by_hand()) search({});
+        else told();
 
         return false;
     }));
@@ -1103,13 +1105,10 @@ void Panel::sift_to(const Standing& was, Keep keep) {
 
     if (at >= top + high) top = at - high + 1;
 
-    // The moves are the sift's own, not the user's, so a search in progress goes on: a scan or a
-    // refresh arriving meanwhile must not end it.
-    const bool searching = std::exchange(seeking_, false);
-
+    // The moves are the sift's own, not the person's (`ScrollEvent::by_hand` says so), so a search
+    // in progress goes on: a scan or a refresh arriving meanwhile must not end it.
     table_->first(top);
     table_->which(at);
-    seeking_ = searching;
 
     told();
 
@@ -1474,13 +1473,8 @@ void Panel::search(std::string given) {
 
     if (lows_.size() != rows) lows_ = spoken();
 
-    // A move caused by the search itself must not end it, while every other move in the table does,
-    // so the search is off while the cursor is moved. This does not change the outcome (the text is
-    // set below anyway, so the handler would break nothing); it only saves a call to `search` inside
-    // `search`.
-    search_.clear();
-    seeking_ = false;
-
+    // The jump to a match is the search's own move, not the person's, so it does not end the
+    // search (`ScrollEvent::by_hand`).
     const std::size_t first = upward_ ? 1 : 0;
     const std::size_t from = longer && table_->which().has_value() ? std::max(first, *table_->which()) : first;
 
@@ -1529,10 +1523,8 @@ void Panel::seek() {
 
         if (at < first || !lows_[at].starts_with(wanted)) continue;
 
-        // The move is the search's own, so it must not end it.
-        seeking_ = false;
+        // The move is the search's own, not the person's, so it does not end it.
         table_->which(at);
-        seeking_ = true;
 
         break;
     }
@@ -1977,17 +1969,18 @@ bool Panel::stretched(const talcite::ui::KeyEvent& what) {
     if (arrow) {
         toggled(*from);
 
-        table_->step(code == talcite::ui::Code::up ? -1 : 1);
+        table_->step(code == talcite::ui::Code::up ? -1 : 1, talcite::ui::Moved::by_hand);
 
         return true;
     }
 
     const bool on = !table_->chosen().contains(*from);
 
-    if (code == talcite::ui::Code::pageup) table_->page(-1);
-    else if (code == talcite::ui::Code::pagedown) table_->page(1);
-    else if (code == talcite::ui::Code::home) table_->which(0);
-    else table_->end();
+    // The moves are the person's keys, carried out by the panel instead of the table, and say so.
+    if (code == talcite::ui::Code::pageup) table_->page(-1, talcite::ui::Moved::by_hand);
+    else if (code == talcite::ui::Code::pagedown) table_->page(1, talcite::ui::Moved::by_hand);
+    else if (code == talcite::ui::Code::home) table_->which(0, talcite::ui::Moved::by_hand);
+    else table_->end(talcite::ui::Moved::by_hand);
 
     spread_marks(*from, table_->which().value_or(*from), on);
 
@@ -2102,7 +2095,7 @@ void Panel::flip() {
 
     toggled(*which);
 
-    table_->step(1);
+    table_->step(1, talcite::ui::Moved::by_hand);
 }
 
 // Marks every entry, files and folders, except `..`; This computer has nothing to mark.
