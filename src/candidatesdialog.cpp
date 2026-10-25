@@ -144,19 +144,6 @@ struct Fact {
     std::vector<talcite::ui::Mark> marks;
 };
 
-// Adds a button with the text and the hot key of the candidates.KEY entry of the language file.
-std::shared_ptr<talcite::ui::Button> buttoned_as(talcite::ui::Form& form, const Lang& said, const char* key) {
-    const std::shared_ptr<talcite::ui::Button> made = form.buttons().add(said.get("candidates", key, "text"));
-
-    std::size_t at = 0;
-
-    const std::string& letter = said.get("candidates", key, "key");
-
-    if (!letter.empty()) made->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
-
-    return made;
-}
-
 // A thin upright line between the list and the card.
 class Rule final : public talcite::ui::Node {
 public:
@@ -1327,20 +1314,17 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
     body()->children().add(kept.status);
     kept.below.push_back(kept.status);
 
-    kept.pick = buttoned_as(*this, said, "pick");
+    kept.pick = buttoned_as(*this, "candidates", "pick");
 
     std::shared_ptr<talcite::ui::Button> none;
 
-    if (kept.offers.empty()) none = buttoned_as(*this, said, "none");
+    if (kept.offers.empty()) none = buttoned_as(*this, "candidates", "none");
 
     std::shared_ptr<talcite::ui::Button> seek;
 
-    if (searchable) seek = buttoned_as(*this, said, "search");
+    if (searchable) seek = buttoned_as(*this, "candidates", "search");
 
-    const auto cancel = buttons().add(said.get("dialog", "cancel", "text"));
-
-    if (std::size_t at = 0; !said.get("dialog", "cancel", "key").empty())
-        cancel->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("dialog", "cancel", "key"), at)});
+    const auto cancel = buttoned_as(*this, "dialog", "cancel");
 
     kept.pick->primary(true);
 

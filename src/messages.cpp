@@ -6,7 +6,6 @@
 #include <utility>
 #include <vector>
 
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "twa/lang.hpp"
 #include "dialogs.hpp"
@@ -69,23 +68,6 @@ std::shared_ptr<Hooked<talcite::ui::Message>> failed(talcite::ui::Modals& modals
     return one;
 }
 
-// A message button with its label and hot key from the dialog section of `Lang`, by key. It gets no
-// action: whoever placed it registers for its `PickEvent`. For a button from any other section of
-// `Lang`, of a message or of a form, the header offers `buttoned_as`.
-std::shared_ptr<talcite::ui::Button> buttoned(talcite::ui::Message& one, const char* key) {
-    const Lang& told = Lang::instance();
-
-    const std::shared_ptr<talcite::ui::Button> made = one.buttons().add(told.get("dialog", key, "text"));
-
-    std::size_t at = 0;
-
-    const std::string& letter = told.get("dialog", key, "key");
-
-    if (!letter.empty()) made->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
-
-    return made;
-}
-
 // A question with buttons, each with its label and hot key from `Lang` (the dialog section, by
 // key), drawn in the error colors when the question warns (overwrite, removal, unsaved changes).
 // `value()` is the key of the button picked.
@@ -97,7 +79,7 @@ Question::Question(std::string title, std::string said, bool alarming, const std
     if (alarming) role("twa.error");
 
     for (const char* key : keys) {
-        const std::shared_ptr<talcite::ui::Button> made = buttoned(*this, key);
+        const std::shared_ptr<talcite::ui::Button> made = buttoned_as(*this, "dialog", key);
 
         made->primary(buttons().many() == 1);
 

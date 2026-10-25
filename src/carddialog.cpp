@@ -20,7 +20,6 @@
 #include "talcite/bytes.hpp"
 #include "talcite/column.hpp"
 #include "talcite/editor.hpp"
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/following.hpp"
@@ -43,6 +42,7 @@
 #include "twa/rewrite.hpp"
 #include "twa/nfo.hpp"
 #include "dialogs.hpp"
+#include "hotkey.hpp"
 #include "matchwords.hpp"
 #include "pictures.hpp"
 #include "prompts.hpp"
@@ -604,8 +604,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
         kept_->poster = std::make_shared<talcite::ui::Tick>(said.get("card", tick, "text"), true);
         kept_->body = body();
 
-        if (std::size_t at = 0; !said.get("card", tick, "key").empty())
-            kept_->poster->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("card", tick, "key"), at)});
+        hotkeyed(kept_->poster->keys(), said.get("card", tick, "key"));
     }
 
     spare(*this);
@@ -639,11 +638,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
           std::tuple{listed, "card", "episodes"}, std::tuple{cancel, "dialog", "cancel"}}) {
         if (!button) continue;
 
-        std::size_t at = 0;
-
-        const std::string& letter = said.get(branch, key, "key");
-
-        if (!letter.empty()) button->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+        hotkeyed(button->keys(), said.get(branch, key, "key"));
     }
 
     // Search the web: candidates for the title and year from the fields, in the candidates dialog;

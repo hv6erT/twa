@@ -16,7 +16,6 @@
 #include "talcite/box.hpp"
 #include "talcite/button.hpp"
 #include "talcite/column.hpp"
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/float.hpp"
@@ -40,6 +39,7 @@
 #include "twa/shortcuts.hpp"
 #include "contents.hpp"
 #include "dialogs.hpp"
+#include "hotkey.hpp"
 #include "query.hpp"
 #include "sights.hpp"
 #include "stocks.hpp"
@@ -688,11 +688,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     const auto cancel = std::make_shared<talcite::ui::Button>(said.get("dialog", "cancel", "text"));
 
     for (const auto& [button, key] : {std::pair{ok, "ok"}, std::pair{cancel, "cancel"}}) {
-        std::size_t at = 0;
-
-        const std::string& letter = said.get("dialog", key, "key");
-
-        if (!letter.empty()) button->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+        hotkeyed(button->keys(), said.get("dialog", key, "key"));
     }
 
     ok->primary(true);

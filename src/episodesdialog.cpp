@@ -29,6 +29,7 @@
 #include "twa/nfo.hpp"
 #include "twa/rewrite.hpp"
 #include "dialogs.hpp"
+#include "hotkey.hpp"
 #include "messages.hpp"
 #include "text.hpp"
 #include "troubles.hpp"
@@ -398,11 +399,7 @@ EpisodesDialog::EpisodesDialog(shelf::Item series, shelf::Library library, codec
     const auto cancel = buttons().add(said.get("dialog", "cancel", "text"));
 
     for (const auto& [button, branch, key] : {std::tuple{kept.write, "card", "write"}, std::tuple{cancel, "dialog", "cancel"}}) {
-        std::size_t at = 0;
-
-        const std::string& letter = said.get(branch, key, "key");
-
-        if (!letter.empty()) button->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+        hotkeyed(button->keys(), said.get(branch, key, "key"));
     }
 
     kept.write->primary(true);

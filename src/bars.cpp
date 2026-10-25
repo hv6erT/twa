@@ -5,9 +5,9 @@
 #include <string>
 #include <utility>
 
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "twa/lang.hpp"
+#include "hotkey.hpp"
 
 namespace twa::ui {
 
@@ -22,9 +22,7 @@ std::shared_ptr<talcite::ui::MenuItem> itemed(const std::string& said, const std
                                               std::string hint) {
     const auto made = std::make_shared<talcite::ui::MenuItem>(said, std::move(hint));
 
-    std::size_t at = 0;
-
-    if (!key.empty()) made->keys().add(talcite::ui::Key{talcite::utf8::decode(key, at)});
+    hotkeyed(made->keys(), key);
 
     return made;
 }

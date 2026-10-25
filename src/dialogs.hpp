@@ -5,7 +5,6 @@
 #include <string>
 
 #include "talcite/button.hpp"
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/form.hpp"
 #include "talcite/modal.hpp"
@@ -13,6 +12,7 @@
 #include "talcite/tick.hpp"
 #include "twa/hooked.hpp"
 #include "twa/lang.hpp"
+#include "hotkey.hpp"
 
 namespace twa::ui {
 
@@ -30,11 +30,7 @@ std::shared_ptr<talcite::ui::Button> buttoned_as(Window& one, const char* sectio
 
     const std::shared_ptr<talcite::ui::Button> made = one.buttons().add(said.get(section, key, "text"));
 
-    std::size_t at = 0;
-
-    const std::string& letter = said.get(section, key, "key");
-
-    if (!letter.empty()) made->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+    hotkeyed(made->keys(), said.get(section, key, "key"));
 
     return made;
 }

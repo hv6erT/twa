@@ -16,7 +16,6 @@
 #include "talcite/button.hpp"
 #include "talcite/column.hpp"
 #include "talcite/diff.hpp"
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/table.hpp"
@@ -27,6 +26,7 @@
 #include "cells.hpp"
 #include "chronicle.hpp"
 #include "dialogs.hpp"
+#include "hotkey.hpp"
 #include "planrows.hpp"
 #include "recorded.hpp"
 
@@ -310,11 +310,7 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
 
     for (const auto& [button, key] : {std::pair{kept.revert, "revert"}, std::pair{kept.back, "return"},
                                       std::pair{close_button, "close"}}) {
-        std::size_t at = 0;
-
-        const std::string& letter = said.get("history", key, "key");
-
-        if (!letter.empty()) button->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+        hotkeyed(button->keys(), said.get("history", key, "key"));
     }
 
     kept.revert->primary(true);

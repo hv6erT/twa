@@ -18,7 +18,6 @@
 #include "talcite/mark.hpp"
 #include "talcite/bytes.hpp"
 #include "talcite/column.hpp"
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/image.hpp"
 #include "talcite/inset.hpp"
@@ -29,6 +28,7 @@
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/paths.hpp"
+#include "dialogs.hpp"
 
 namespace twa::ui {
 
@@ -681,17 +681,11 @@ About::About(talcite::Seam<talcite::ImageProvider> images)
     body()->children().add(
         {kept_->strip, spanned(" "), leaves, spanned(" "), flowing(said.get("about", "keys"), "twa.hint")});
 
-    const auto ok = buttons().add(said.get("dialog", "ok", "text"));
-
-    if (std::size_t at = 0; !said.get("dialog", "ok", "key").empty())
-        ok->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("dialog", "ok", "key"), at)});
+    const auto ok = buttoned_as(*this, "dialog", "ok");
 
     ok->primary(true);
 
-    kept_->license = buttons().add(said.get("about", "button", "text"));
-
-    if (std::size_t at = 0; !said.get("about", "button", "key").empty())
-        kept_->license->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("about", "button", "key"), at)});
+    kept_->license = buttoned_as(*this, "about", "button");
 
     // The button waits for the text: until it is read, and for good when there is no LICENSE, it
     // does nothing, and then the line under the license on the Program tab gives its address.

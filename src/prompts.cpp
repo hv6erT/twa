@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "talcite/column.hpp"
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/skin.hpp"
@@ -132,20 +131,9 @@ Unshown::Unshown(std::string title, std::size_t many) : Hooked<talcite::ui::Form
 
     // Labels and hot keys come from the alone section; Cancel comes from the shared dialog
     // section. Carry out is the primary button, so Enter presses it.
-    const auto button = [this, &said](const char* section, const char* key) {
-        const auto made = buttons().add(said.get(section, key, "text"));
-
-        std::size_t at = 0;
-
-        if (const std::string& letter = said.get(section, key, "key"); !letter.empty())
-            made->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
-
-        return made;
-    };
-
-    const auto run = button("alone", "run");
-    const auto show = button("alone", "show");
-    const auto cancel = button("dialog", "cancel");
+    const auto run = buttoned_as(*this, "alone", "run");
+    const auto show = buttoned_as(*this, "alone", "show");
+    const auto cancel = buttoned_as(*this, "dialog", "cancel");
 
     run->primary(true);
 

@@ -16,6 +16,7 @@
 #include "talcite/menuseparator.hpp"
 #include "twa/lang.hpp"
 #include "bars.hpp"
+#include "hotkey.hpp"
 #include "tips.hpp"
 
 // One table of editor actions for the menus (in its order), and the keys of the actions from the
@@ -236,9 +237,7 @@ Hooks penned(EditScreen& one) {
 
             const std::string& key = said.get("editmenu", stroke.menu, "key");
 
-            std::size_t at = 0;
-
-            if (!key.empty()) menu->keys().add(Key{talcite::utf8::decode(key, at)});
+            hotkeyed(menu->keys(), key);
         }
 
         if (stroke.item == nullptr) {

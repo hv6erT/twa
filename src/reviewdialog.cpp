@@ -44,6 +44,7 @@
 
 #include "approvals.hpp"
 #include "dialogs.hpp"
+#include "hotkey.hpp"
 #include "messages.hpp"
 #include "meter.hpp"
 #include "pathtree.hpp"
@@ -136,7 +137,7 @@ std::optional<std::filesystem::path> kept_at(const shelf::Placement& one) {
 void lettered(talcite::ui::Button& one, const std::string& letter) {
     one.keys().clear();
 
-    if (std::size_t at = 0; !letter.empty()) one.keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+    hotkeyed(one.keys(), letter);
 }
 
 }
@@ -2074,8 +2075,7 @@ struct ReviewDialog::Held {
             rechecking = std::make_shared<talcite::ui::Tick>(said.get("review", "recheck", "text"), checked);
             rechecking->enabled(!checked);
 
-            if (std::size_t at = 0; !said.get("review", "recheck", "key").empty())
-                rechecking->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("review", "recheck", "key"), at)});
+            hotkeyed(rechecking->keys(), said.get("review", "recheck", "key"));
 
             control_hooks.push_back(rechecking->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
                 rechecked();

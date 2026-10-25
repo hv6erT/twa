@@ -34,6 +34,7 @@
 #include "commandline.hpp"
 #include "dialogs.hpp"
 #include "filterdialog.hpp"
+#include "hotkey.hpp"
 #include "libraries.hpp"
 #include "messages.hpp"
 #include "prompts.hpp"
@@ -496,8 +497,7 @@ void Panels::Menus::library_menu(talcite::ui::Menu& one, Panels& panels, const s
 
     const auto deeper = std::make_shared<talcite::ui::Submenu>(said.get("panel", "library", "text"));
 
-    if (std::size_t at = 0; !said.get("panel", "library", "key").empty())
-        deeper->keys().add(talcite::ui::Key{talcite::utf8::decode(said.get("panel", "library", "key"), at)});
+    hotkeyed(deeper->keys(), said.get("panel", "library", "key"));
 
     one.children().add(deeper);
 
@@ -766,9 +766,7 @@ void Panels::Menus::penned(Panels& panels) {
 
         const std::string& key = said.get("menu", title, "key");
 
-        std::size_t at = 0;
-
-        if (!key.empty()) one->keys().add(talcite::ui::Key{talcite::utf8::decode(key, at)});
+        hotkeyed(one->keys(), key);
 
         if (std::string_view{title} == "left") panel_menu(*one, panels, panels.left());
         if (std::string_view{title} == "right") panel_menu(*one, panels, panels.right());

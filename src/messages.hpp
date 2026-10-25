@@ -24,8 +24,6 @@ std::shared_ptr<Hooked<talcite::ui::Message>> noted(talcite::ui::Modals& modals,
 
 std::shared_ptr<Hooked<talcite::ui::Message>> failed(talcite::ui::Modals& modals, const std::string& said);
 
-[[nodiscard]] std::shared_ptr<talcite::ui::Button> buttoned(talcite::ui::Message& one, const char* key);
-
 class Question : public Hooked<talcite::ui::Message> {
 public:
     Question(std::string title, std::string said, bool alarming, const std::vector<const char*>& keys);

@@ -8,7 +8,6 @@
 #include <string_view>
 
 #include "talcite/button.hpp"
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/message.hpp"
@@ -16,6 +15,7 @@
 #include "talcite/promise.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
+#include "dialogs.hpp"
 #include "messages.hpp"
 
 namespace twa::ui {
@@ -53,13 +53,7 @@ struct Mend::Held {
         one->role("twa.error");
 
         for (const char* key : {"repair", "restore", "skip"}) {
-            const std::shared_ptr<talcite::ui::Button> made = one->buttons().add(said.get("dialog", key, "text"));
-
-            std::size_t at = 0;
-
-            const std::string& letter = said.get("dialog", key, "key");
-
-            if (!letter.empty()) made->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+            const std::shared_ptr<talcite::ui::Button> made = buttoned_as(*one, "dialog", key);
 
             one->keep(made->on<talcite::ui::PickEvent>([this, weak, key](talcite::ui::PickEvent&) {
                 if (const auto kept = weak.lock()) kept->close();

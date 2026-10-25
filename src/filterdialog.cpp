@@ -9,7 +9,6 @@
 
 #include "talcite/button.hpp"
 #include "talcite/column.hpp"
-#include "talcite/encoding.hpp"
 #include "talcite/field.hpp"
 #include "talcite/float.hpp"
 #include "talcite/grid.hpp"
@@ -24,6 +23,7 @@
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
 #include "dialogs.hpp"
+#include "hotkey.hpp"
 #include "text.hpp"
 
 // The filter window, Filter... in the Left and Right menus and a click on the footer of a filtered
@@ -64,10 +64,7 @@ std::optional<int> number_in(const talcite::ui::Field& one) {
 std::shared_ptr<talcite::ui::Button> keyed(const Lang& said, const char* section, const char* key) {
     const auto made = std::make_shared<talcite::ui::Button>(said.get(section, key, "text"));
 
-    std::size_t at = 0;
-
-    if (const std::string& letter = said.get(section, key, "key"); !letter.empty())
-        made->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+    hotkeyed(made->keys(), said.get(section, key, "key"));
 
     return made;
 }
@@ -193,10 +190,7 @@ FilterDialog::FilterDialog(Sieving given)
         kept.genres_shown = std::make_shared<talcite::ui::Span>(kept.genres_said());
         kept.choose = std::make_shared<talcite::ui::Button>(said.get("filter", "genres", "pick", "text"));
 
-        std::size_t at = 0;
-
-        if (const std::string& letter = said.get("filter", "genres", "pick", "key"); !letter.empty())
-            kept.choose->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+        hotkeyed(kept.choose->keys(), said.get("filter", "genres", "pick", "key"));
 
         // The years and the running time, each from and to, either one may stay empty; the fields
         // of both rows are as wide, so "to" stands in one column.

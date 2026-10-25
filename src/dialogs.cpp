@@ -6,11 +6,11 @@
 #include <utility>
 
 #include "talcite/box.hpp"
-#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "twa/help.hpp"
 #include "twa/lang.hpp"
 #include "twa/panels.hpp"
+#include "hotkey.hpp"
 
 // The small dialogs hand over their result like every window of twa: through `value()` and
 // `changed()`, while the caller registers for the window's `CloseEvent`, as with `SearchDialog`,
@@ -116,11 +116,7 @@ Okayed okayed(talcite::ui::Form& form, const Lang& said) {
     made.cancel = form.buttons().add(said.get("dialog", "cancel", "text"));
 
     for (const auto& [button, key] : {std::pair{made.ok, "ok"}, std::pair{made.cancel, "cancel"}}) {
-        std::size_t at = 0;
-
-        const std::string& letter = said.get("dialog", key, "key");
-
-        if (!letter.empty()) button->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+        hotkeyed(button->keys(), said.get("dialog", key, "key"));
     }
 
     made.ok->primary(true);
@@ -166,11 +162,7 @@ Boxed boxed(const Lang& said, const std::string& title) {
 std::shared_ptr<talcite::ui::Tick> ticked(const Lang& said, const char* section, const char* key, bool on) {
     const auto made = std::make_shared<talcite::ui::Tick>(said.get(section, key, "text"), on);
 
-    std::size_t at = 0;
-
-    const std::string& letter = said.get(section, key, "key");
-
-    if (!letter.empty()) made->keys().add(talcite::ui::Key{talcite::utf8::decode(letter, at)});
+    hotkeyed(made->keys(), said.get(section, key, "key"));
 
     return made;
 }
