@@ -1,5 +1,6 @@
 #include "filewindow.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <exception>
 #include <string>
@@ -387,14 +388,15 @@ bool FileWindow::acted(Icon which) {
 // above it. A click raises that window; the first three cells toggle full size, the last three
 // close it. Without a full window we paint nothing and take nothing.
 //
-// The node states its place itself, through `placement`, like everything that stands in one spot
-// over the content in a `Stack`, so the menu bar gets the mouse everywhere except these six cells.
+// The screen stands it in the top right corner with two floats (`Top{Right{icons}}` in the stack
+// over the menu bar), which let the mouse through their empty margins, so the menu bar gets the
+// mouse everywhere except these six cells.
 // MC acts here on the press and on the frame icons on the click; here both places act on the
 // click, and a double click is a second click, just as on the frame.
 WindowIcons::WindowIcons(std::shared_ptr<talcite::ui::Windows> windows) : windows_(std::move(windows)) {}
 
-// The last six cells of the top line.
-talcite::ui::Area WindowIcons::placement(talcite::ui::Size room) const { return {{room.wide - 6, 0}, {6, 1}}; }
+// Six cells of one line, within the room.
+talcite::ui::Size WindowIcons::wants(talcite::ui::Size room) const { return {std::min(6, room.wide), std::min(1, room.high)}; }
 
 // Paints [*][X] in the status bar color when a full window exists, and an empty strip otherwise.
 talcite::View WindowIcons::paint(talcite::ui::Size, talcite::ui::Area seen) {

@@ -91,7 +91,7 @@ class WindowIcons : public talcite::ui::Node {
 public:
     explicit WindowIcons(std::shared_ptr<talcite::ui::Windows> windows);
 
-    [[nodiscard]] talcite::ui::Area placement(talcite::ui::Size room) const override;
+    [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
 protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;

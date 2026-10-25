@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "talcite/event.hpp"
+#include "talcite/float.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/message.hpp"
 #include "talcite/stack.hpp"
@@ -321,7 +322,13 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
 
     held.menubar->content(held.windows);
     held.top->children().add(held.menubar);
-    held.top->children().add(std::make_shared<WindowIcons>(held.windows));
+    // The icons in the top right corner, over the menu bar.
+    const auto right = std::make_shared<talcite::ui::Right>();
+    const auto upper = std::make_shared<talcite::ui::Top>();
+
+    right->children().add(std::make_shared<WindowIcons>(held.windows));
+    upper->children().add(right);
+    held.top->children().add(upper);
     held.legend->content(held.top);
 
     // The curtain window above everything: a message covers the key bar too, as in MC.
