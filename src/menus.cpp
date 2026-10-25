@@ -751,7 +751,7 @@ void Panels::Menus::penned(Panels& panels) {
 
     // A title in the bar gets a hot letter just like a menu item, from `menu.file.text` and
     // `menu.file.key`. talcite already supports this: `Menubar::handle` hands the key to the titles
-    // in its default branch, and `Menu` inherits from `KeyedNode` and catches it itself. The titles
+    // in its default branch, and `Menu` inherits from `KeyedMixin` and catches it itself. The titles
     // only need to be given their keys, so that `marking` has a letter to underline and the letter
     // opens its menu after F9.
     //

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "talcite/enablednode.hpp"
+#include "talcite/enabledmixin.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
 #include "talcite/form.hpp"
@@ -17,7 +17,7 @@
 
 namespace twa::ui {
 
-class Chooser : public talcite::ui::EnabledNode<talcite::ui::Node> {
+class Chooser : public talcite::ui::EnabledMixin<talcite::ui::Node> {
 public:
     Chooser();
 
