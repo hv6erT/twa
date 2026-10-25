@@ -224,13 +224,7 @@ MailboxDialog::MailboxDialog(mail::Mailbox box, bool known)
         return true;
     }));
 
-    keep(cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto held = shared_from_this();
-
-        close();
-
-        return true;
-    }));
+    closes(*cancel);
 }
 
 MailboxDialog::~MailboxDialog() = default;

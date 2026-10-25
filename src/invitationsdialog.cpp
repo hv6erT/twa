@@ -142,13 +142,7 @@ InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations,
         }));
     }
 
-    keep(shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto held = shared_from_this();
-
-        close();
-
-        return true;
-    }));
+    closes(*shut);
 
     keep(escapable(*this));
 }

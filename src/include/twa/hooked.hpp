@@ -3,6 +3,8 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/button.hpp"
+#include "talcite/event.hpp"
 #include "talcite/handler.hpp"
 
 namespace twa::ui {
@@ -26,6 +28,20 @@ public:
     // Keeps all the given hooks for the rest of the node's life.
     void keep(Hooks many) {
         for (talcite::ui::Hook& one : many) heard_.push_back(std::move(one));
+    }
+
+    // Closes the node when `button` is picked: Cancel, Close, Later, the buttons that only leave.
+    // While closing, the node holds itself, because once off the modal stack it could otherwise be
+    // destroyed in the middle of the handler. The button is the node's child, so the handler
+    // cannot outlive the node.
+    void closes(talcite::ui::Button& button) {
+        keep(button.on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+            const auto held = this->shared_from_this();
+
+            this->close();
+
+            return true;
+        }));
     }
 
 private:

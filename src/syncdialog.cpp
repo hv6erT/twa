@@ -329,13 +329,7 @@ SyncDialog::SyncDialog(mail::Survey survey)
         return true;
     }));
 
-    keep(later->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto held = shared_from_this();
-
-        close();
-
-        return true;
-    }));
+    closes(*later);
 
     keep(escapable(*this));
 }

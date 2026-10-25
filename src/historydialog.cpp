@@ -345,13 +345,7 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
         return true;
     }));
 
-    keep(close_button->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto held = shared_from_this();
-
-        close();
-
-        return true;
-    }));
+    closes(*close_button);
 
     keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;

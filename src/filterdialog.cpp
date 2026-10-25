@@ -341,13 +341,7 @@ FilterDialog::FilterDialog(Sieving given)
         return true;
     }));
 
-    keep(cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto held = shared_from_this();
-
-        close();
-
-        return true;
-    }));
+    closes(*cancel);
 
     // Every change sifts the panel: a key or a paste in a field, a switch, a rating.
     keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent&) {

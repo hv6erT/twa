@@ -140,13 +140,7 @@ BoxesDialog::BoxesDialog(std::vector<FriendBox> boxes, std::optional<std::string
         }));
     }
 
-    keep(shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto held = shared_from_this();
-
-        close();
-
-        return true;
-    }));
+    closes(*shut);
 
     keep(escapable(*this));
 }

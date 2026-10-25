@@ -180,13 +180,7 @@ LibraryDialog::LibraryDialog(shelf::Library library, shelf::Den den, shelf::Hoar
         return true;
     }));
 
-    keep(cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto held = shared_from_this();
-
-        close();
-
-        return true;
-    }));
+    closes(*cancel);
 }
 
 LibraryDialog::~LibraryDialog() = default;

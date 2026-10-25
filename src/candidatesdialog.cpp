@@ -1452,13 +1452,7 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
             return false;
         }));
 
-    keep(cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto keeping = shared_from_this();
-
-        close();
-
-        return true;
-    }));
+    closes(*cancel);
 
     keep(escapable(*this));
     keep(helpful(*this, "candidates"));

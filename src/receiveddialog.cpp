@@ -167,13 +167,7 @@ ReceivedDialog::ReceivedDialog(std::vector<Received> received, std::optional<std
         }));
     }
 
-    keep(shut->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto held = shared_from_this();
-
-        close();
-
-        return true;
-    }));
+    closes(*shut);
 
     keep(escapable(*this));
 }

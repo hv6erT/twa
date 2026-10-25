@@ -691,13 +691,7 @@ About::About(talcite::Seam<talcite::ImageProvider> images)
     // does nothing, and then the line under the license on the Program tab gives its address.
     kept_->license->enabled(false);
 
-    keep(ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const auto held = shared_from_this();
-
-        close();
-
-        return true;
-    }));
+    closes(*ok);
 
     // The license goes to the viewer the way the output of a command does: whoever holds the
     // screens shows it, and the window stays on the panels underneath for when the viewer closes.
