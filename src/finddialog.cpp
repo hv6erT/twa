@@ -1,4 +1,4 @@
-#include "twa/searchdialog.hpp"
+#include "twa/finddialog.hpp"
 
 #include <memory>
 #include <string>
@@ -25,7 +25,7 @@ namespace twa::ui {
 //
 // Enter in a field is OK (the default button), Esc is Cancel, as in every window of ours.
 
-struct SearchDialog::Held {
+struct FindDialog::Held {
     Mode mode = Mode::find;
     bool changed = false;
 
@@ -45,7 +45,7 @@ constexpr int lettering = 40;
 }
 
 // Builds the window for finding or for replacing, filled with the last search.
-SearchDialog::SearchDialog(Mode mode, Sought given)
+FindDialog::FindDialog(Mode mode, Sought given)
     : Hooked<talcite::ui::Form>(Lang::instance().get("search", mode == Mode::replace ? "replace" : "title")),
       kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
@@ -100,13 +100,13 @@ SearchDialog::SearchDialog(Mode mode, Sought given)
     // not to click; Enter in either field presses OK, as in every window with a field (`okayed`).
 }
 
-SearchDialog::~SearchDialog() = default;
+FindDialog::~FindDialog() = default;
 
 // Whether the window was opened for finding or for replacing.
-SearchDialog::Mode SearchDialog::mode() const { return kept_->mode; }
+FindDialog::Mode FindDialog::mode() const { return kept_->mode; }
 
 // What the user set in the window; the fields of the other mode stay empty or false.
-Sought SearchDialog::value() const {
+Sought FindDialog::value() const {
     Sought made;
 
     made.what = kept_->what->text();
@@ -121,6 +121,6 @@ Sought SearchDialog::value() const {
 }
 
 // Whether the window was closed with OK.
-bool SearchDialog::changed() const { return kept_->changed; }
+bool FindDialog::changed() const { return kept_->changed; }
 
 }

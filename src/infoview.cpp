@@ -36,7 +36,7 @@ struct InfoState {
     std::string owner;
     std::string group;
     std::optional<talcite::fs::Entry> folder;
-    std::optional<Contents> contents;
+    std::optional<FolderCount> contents;
     std::optional<std::uintmax_t> weight;
     bool weighing = false;
     bool listing = false;
@@ -419,7 +419,7 @@ void InfoView::folder_of(const std::filesystem::path& where, bool weigh) {
     kept.listed.emplace(talcite::fs::list(where)
                             .here()
                             .then([this](std::vector<talcite::fs::Entry> listed) {
-                                Contents made;
+                                FolderCount made;
 
                                 for (const talcite::fs::Entry& each : listed) {
                                     if (each.kind == talcite::fs::Kind::folder) ++made.folders;

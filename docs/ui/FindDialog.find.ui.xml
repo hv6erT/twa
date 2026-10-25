@@ -1,19 +1,17 @@
-<!-- The editor's Replace window: what to find, what to put instead, and how. The trial
+<!-- The editor's Find window: what to find and how. The trial
      "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
      the code builds this tree; the texts are the English ones of the trials. -->
-<SearchDialog>
-  <Frame title="Replace">
+<FindDialog>
+  <Frame title="Search">
     <Footed>
       <Column>
         <Span>Enter search string:</Span>
-        <Field/>
-        <Span>Enter replacement string:</Span>
         <Field/>
         <Blank/>
         <Tick>Case sensitive</Tick>
         <Tick>Regular expression</Tick>
         <Tick>Whole words</Tick>
-        <Tick>Replace all</Tick>
+        <Tick>Backwards</Tick>
       </Column>
       <Column>
         <Flow>
@@ -23,4 +21,4 @@
       </Column>
     </Footed>
   </Frame>
-</SearchDialog>
+</FindDialog>

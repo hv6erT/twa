@@ -735,7 +735,7 @@ void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& o
 // The section of a folder: its name, its size once it is weighed, what it holds once it is read,
 // its time, permissions and owner.
 void folder_facts(Facts& into, const std::filesystem::path& where, const talcite::fs::Entry* one, std::optional<std::uintmax_t> weight,
-                  const std::optional<Contents>& contents, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
+                  const std::optional<FolderCount>& contents, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
                   std::size_t beat) {
     ruled(into, word("section", "folder"), {}, skin);
 

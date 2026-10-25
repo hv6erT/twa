@@ -52,7 +52,7 @@
 #include "twa/roster.hpp"
 #include "twa/skins.hpp"
 #include "twa/preferences.hpp"
-#include "twa/searchdialog.hpp"
+#include "twa/finddialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 #include "twa/sizes.hpp"

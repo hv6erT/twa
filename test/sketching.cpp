@@ -40,7 +40,7 @@
 #include "twa/receiveddialog.hpp"
 #include "twa/removaldialog.hpp"
 #include "twa/roster.hpp"
-#include "twa/searchdialog.hpp"
+#include "twa/finddialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/sharelogin.hpp"
 #include "twa/syncdialog.hpp"
@@ -154,11 +154,11 @@ std::shared_ptr<talcite::ui::Node> removal_window() {
 }
 
 // The editor's Find window.
-std::shared_ptr<talcite::ui::Node> find_window() { return std::make_shared<twa::ui::SearchDialog>(twa::ui::SearchDialog::Mode::find); }
+std::shared_ptr<talcite::ui::Node> find_window() { return std::make_shared<twa::ui::FindDialog>(twa::ui::FindDialog::Mode::find); }
 
 // The editor's Replace window.
 std::shared_ptr<talcite::ui::Node> replace_window() {
-    return std::make_shared<twa::ui::SearchDialog>(twa::ui::SearchDialog::Mode::replace);
+    return std::make_shared<twa::ui::FindDialog>(twa::ui::FindDialog::Mode::replace);
 }
 
 // The list of mailboxes with friends, empty.
@@ -244,8 +244,8 @@ const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
         {"ReceivedDialog.ui.xml", received_window},
         {"RemovalDialog.ui.xml", removal_window},
         {"Roster.ui.xml", roster_window},
-        {"SearchDialog.find.ui.xml", find_window},
-        {"SearchDialog.replace.ui.xml", replace_window},
+        {"FindDialog.find.ui.xml", find_window},
+        {"FindDialog.replace.ui.xml", replace_window},
         {"ShareLogin.ui.xml", login_window},
         {"SyncDialog.ui.xml", sync_window},
     };

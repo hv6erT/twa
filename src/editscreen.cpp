@@ -513,7 +513,7 @@ void EditScreen::leave() { kept_->intended(*kept_->files.back(), Held::Aim::leav
 
 // F7 and F4, Shift+F7 and Alt+L: searching has its own object (`Finder`), and the screen hands it the
 // sheet of the current window.
-void EditScreen::search(SearchDialog::Mode mode) { kept_->finder.search(draft(), mode); }
+void EditScreen::search(FindDialog::Mode mode) { kept_->finder.search(draft(), mode); }
 
 // Repeats the last search on the current window's sheet.
 void EditScreen::repeat() { kept_->finder.repeat(draft()); }

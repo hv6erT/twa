@@ -8,7 +8,7 @@
 #include "twa/preferences.hpp"
 #include "twa/setting.hpp"
 #include "twa/panels.hpp"
-#include "twa/searchdialog.hpp"
+#include "twa/finddialog.hpp"
 #include "talcite/fs.hpp"
 #include "twa/event.hpp"
 

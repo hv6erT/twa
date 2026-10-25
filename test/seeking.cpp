@@ -1,4 +1,4 @@
-#include "twa/searchdialog.hpp"
+#include "twa/finddialog.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -17,7 +17,7 @@
 #include "stage.hpp"
 
 using talcite::View;
-using twa::ui::SearchDialog;
+using twa::ui::FindDialog;
 using twa::ui::Sought;
 
 namespace {
@@ -26,10 +26,10 @@ namespace {
 // focus and there are no keys.
 struct Stage : talcite::ui::Root {
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
-    std::shared_ptr<SearchDialog> window;
+    std::shared_ptr<FindDialog> window;
 
     // Opens a search window in the given mode, with `given` in its fields, on an 80x24 screen.
-    explicit Stage(SearchDialog::Mode mode, Sought given = {}) : window(std::make_shared<SearchDialog>(mode, given)) {
+    explicit Stage(FindDialog::Mode mode, Sought given = {}) : window(std::make_shared<FindDialog>(mode, given)) {
         children().add(modals);
         (void)render({{0, 0}, {80, 24}});
         modals->open(window);
@@ -69,7 +69,7 @@ talcite::ui::Tick* tick(talcite::ui::Node& under, const std::string& text) {
 // "Backwards"; Enter means OK and `changed`, and `value` hands back what was entered. The window
 // does not search: it hands back the intent.
 TRIAL("Search: the F7 window has a field and four switches, Enter confirms, chosen hands back the intent") {
-    Stage stage{SearchDialog::Mode::find};
+    Stage stage{FindDialog::Mode::find};
 
     const View shown = stage.render({{0, 0}, {80, 24}});
 
@@ -81,7 +81,7 @@ TRIAL("Search: the F7 window has a field and four switches, Enter confirms, chos
     ought(anywhere(shown, "Backwards"));
     ought(!anywhere(shown, "Replace all"));
     ought(!anywhere(shown, "replacement"));
-    same(stage.window->mode(), SearchDialog::Mode::find);
+    same(stage.window->mode(), FindDialog::Mode::find);
 
     // The focus is in the field: letters go into the pattern, Polish ones as characters, not byte by
     // byte.
@@ -124,7 +124,7 @@ TRIAL("Search: the F4 window has a replacement field and all, opens with what wa
     was.how.regex = true;
     was.all = true;
 
-    Stage stage{SearchDialog::Mode::replace, was};
+    Stage stage{FindDialog::Mode::replace, was};
 
     const View shown = stage.render({{0, 0}, {80, 24}});
 
@@ -134,7 +134,7 @@ TRIAL("Search: the F4 window has a replacement field and all, opens with what wa
     ought(!anywhere(shown, "Backwards"));
     ought(anywhere(shown, "old"));
     ought(anywhere(shown, "new"));
-    same(stage.window->mode(), SearchDialog::Mode::replace);
+    same(stage.window->mode(), FindDialog::Mode::replace);
 
     const Sought got = stage.window->value();
 

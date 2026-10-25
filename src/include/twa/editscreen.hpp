@@ -11,7 +11,7 @@
 #include "talcite/windows.hpp"
 #include "twa/draft.hpp"
 #include "twa/screen.hpp"
-#include "twa/searchdialog.hpp"
+#include "twa/finddialog.hpp"
 #include "twa/settings.hpp"
 
 namespace twa::ui {
@@ -32,7 +32,7 @@ public:
 
     void leave() override;
 
-    void search(SearchDialog::Mode mode);
+    void search(FindDialog::Mode mode);
 
     void repeat();
 

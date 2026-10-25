@@ -51,11 +51,11 @@ bool Finder::found(Draft& draft, const Sought& how) {
 // search or replacement runs on the page the dialog was opened on. Without "Replace all" a
 // replacement replaces the highlighted text if it is a match and shows the next one; with "Replace
 // all" a message tells the number of replacements.
-void Finder::search(const std::shared_ptr<Draft>& draft, SearchDialog::Mode mode) {
+void Finder::search(const std::shared_ptr<Draft>& draft, FindDialog::Mode mode) {
     if (!held(*draft)) return;
 
-    const auto made = std::make_shared<SearchDialog>(mode, sought_);
-    const std::weak_ptr<SearchDialog> weak = made;
+    const auto made = std::make_shared<FindDialog>(mode, sought_);
+    const std::weak_ptr<FindDialog> weak = made;
     const std::weak_ptr<Draft> aimed = draft;
 
     made->keep(made->on<talcite::ui::CloseEvent>([this, weak, aimed](talcite::ui::CloseEvent&) {
@@ -68,7 +68,7 @@ void Finder::search(const std::shared_ptr<Draft>& draft, SearchDialog::Mode mode
 
         if (sought_.what.empty()) return false;
 
-        if (kept->mode() == SearchDialog::Mode::find) {
+        if (kept->mode() == FindDialog::Mode::find) {
             (void)found(*target, sought_);
 
             return false;
@@ -110,7 +110,7 @@ void Finder::repeat(const std::shared_ptr<Draft>& draft) {
     if (!held(*draft)) return;
 
     if (sought_.what.empty()) {
-        search(draft, SearchDialog::Mode::find);
+        search(draft, FindDialog::Mode::find);
 
         return;
     }

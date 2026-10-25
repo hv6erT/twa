@@ -13,7 +13,7 @@
 #include "hotkey.hpp"
 
 // The small dialogs hand over their result like every window of twa: through `value()` and
-// `changed()`, while the caller registers for the window's `CloseEvent`, as with `SearchDialog`,
+// `changed()`, while the caller registers for the window's `CloseEvent`, as with `FindDialog`,
 // `LibraryDialog` and `CardDialog`. The dialogs take no callback, so anyone can learn how a dialog
 // ended. The window keeps the hooks of all its listeners (`Hooked::keep`), the caller's listener of
 // its closing among them, so each of them goes together with the window.

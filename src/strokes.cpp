@@ -174,9 +174,9 @@ void acted(EditScreen& one, Deed deed) {
         case Deed::clip: (void)page.copy(); return;
         case Deed::cut: (void)page.cut(); return;
         case Deed::paste: (void)page.paste(); return;
-        case Deed::find: one.search(SearchDialog::Mode::find); return;
+        case Deed::find: one.search(FindDialog::Mode::find); return;
         case Deed::again: one.repeat(); return;
-        case Deed::replace: one.search(SearchDialog::Mode::replace); return;
+        case Deed::replace: one.search(FindDialog::Mode::replace); return;
         case Deed::jump: one.jump(); return;
         case Deed::drag: one.move(); return;
         case Deed::resize: one.resize(); return;

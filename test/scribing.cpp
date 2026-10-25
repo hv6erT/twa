@@ -34,7 +34,7 @@
 #include "twa/help.hpp"
 #include "twa/lang.hpp"
 #include "twa/skins.hpp"
-#include "twa/searchdialog.hpp"
+#include "twa/finddialog.hpp"
 #include "twa/settings.hpp"
 
 #include "proving.hpp"
@@ -174,7 +174,7 @@ TRIAL("Editor: edit reads the file in the background, F2 saves and sends SavedEv
 
     // Until the file has arrived, actions on the content do nothing: no search or jump window, and
     // no save starts.
-    one.search(twa::ui::SearchDialog::Mode::find);
+    one.search(twa::ui::FindDialog::Mode::find);
     one.jump();
     one.save();
 
@@ -1051,19 +1051,19 @@ TRIAL("Editor: F7 searches, Shift+F7 repeats, F4 replaces one and all") {
     // Shift+F7 without a last pattern: a window, as with F7, for searching, not replacing.
     ought(pressed(one, talcite::ui::Code::f7, {.shift = true}));
 
-    auto* first = dynamic_cast<twa::ui::SearchDialog*>(one.modals()->current());
+    auto* first = dynamic_cast<twa::ui::FindDialog*>(one.modals()->current());
 
     ought(first != nullptr);
-    ought(first->mode() == twa::ui::SearchDialog::Mode::find);
+    ought(first->mode() == twa::ui::FindDialog::Mode::find);
     ought(pressed(one, talcite::ui::Code::escape));
 
     // F7: the window, the pattern, Enter, and the first hit is selected.
     ought(pressed(one, talcite::ui::Code::f7));
 
-    auto* window = dynamic_cast<twa::ui::SearchDialog*>(one.modals()->current());
+    auto* window = dynamic_cast<twa::ui::FindDialog*>(one.modals()->current());
 
     ought(window != nullptr);
-    ought(window->mode() == twa::ui::SearchDialog::Mode::find);
+    ought(window->mode() == twa::ui::FindDialog::Mode::find);
 
     typed(one, "igla");
 
@@ -1097,10 +1097,10 @@ TRIAL("Editor: F7 searches, Shift+F7 repeats, F4 replaces one and all") {
     ought(page->selection().empty());
     ought(pressed(one, talcite::ui::Code::f4));
 
-    window = dynamic_cast<twa::ui::SearchDialog*>(one.modals()->current());
+    window = dynamic_cast<twa::ui::FindDialog*>(one.modals()->current());
 
     ought(window != nullptr);
-    ought(window->mode() == twa::ui::SearchDialog::Mode::replace);
+    ought(window->mode() == twa::ui::FindDialog::Mode::replace);
 
     // The pattern field holds "igla"; Tab to the replacement field, and we type.
     ought(pressed(one, talcite::ui::Code::tab));
@@ -1116,7 +1116,7 @@ TRIAL("Editor: F7 searches, Shift+F7 repeats, F4 replaces one and all") {
 
     ought(pressed(one, talcite::ui::Code::f4));
 
-    window = dynamic_cast<twa::ui::SearchDialog*>(one.modals()->current());
+    window = dynamic_cast<twa::ui::FindDialog*>(one.modals()->current());
 
     ought(window != nullptr);
 

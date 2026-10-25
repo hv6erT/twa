@@ -37,7 +37,7 @@ struct Written {
     std::vector<talcite::ui::Mark> marks;
 };
 
-struct Contents {
+struct FolderCount {
     std::size_t files = 0;
     std::size_t folders = 0;
 };
@@ -83,7 +83,7 @@ void beside(Facts& into, const std::vector<Inked>& left, std::size_t left_wide, 
 void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin);
 
 void folder_facts(Facts& into, const std::filesystem::path& where, const talcite::fs::Entry* one, std::optional<std::uintmax_t> weight,
-                  const std::optional<Contents>& contents, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
+                  const std::optional<FolderCount>& contents, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
                   std::size_t beat);
 
 void item_facts(Facts& into, const shelf::Item& one, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin);

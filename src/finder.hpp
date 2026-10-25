@@ -4,7 +4,7 @@
 
 #include "talcite/modals.hpp"
 #include "twa/draft.hpp"
-#include "twa/searchdialog.hpp"
+#include "twa/finddialog.hpp"
 
 namespace twa::ui {
 
@@ -12,7 +12,7 @@ class Finder {
 public:
     explicit Finder(std::shared_ptr<talcite::ui::Modals> modals);
 
-    void search(const std::shared_ptr<Draft>& draft, SearchDialog::Mode mode);
+    void search(const std::shared_ptr<Draft>& draft, FindDialog::Mode mode);
 
     void repeat(const std::shared_ptr<Draft>& draft);
 

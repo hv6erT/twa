@@ -18,13 +18,13 @@ struct Sought {
     bool all = false;
 };
 
-class SearchDialog : public Hooked<talcite::ui::Form> {
+class FindDialog : public Hooked<talcite::ui::Form> {
 public:
     enum class Mode : std::uint8_t { find, replace };
 
-    explicit SearchDialog(Mode mode, Sought given = {});
+    explicit FindDialog(Mode mode, Sought given = {});
 
-    ~SearchDialog() override;
+    ~FindDialog() override;
 
     [[nodiscard]] Mode mode() const;
 
