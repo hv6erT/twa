@@ -6,39 +6,44 @@
     <Footed>
       <Column>
         <Inset>
-          <Column>
-            <Row>
-              <Span>Pattern:  </Span>
-              <Field>*.mkv</Field>
-            </Row>
-            <Row>
-              <Span>          </Span>
-              <Span>; separates patterns, ! in front leaves out</Span>
-            </Row>
-            <Row>
-              <Span>          </Span>
-              <Tick>Files only</Tick>
-              <Span>   </Span>
-              <Tick>Case sensitive</Tick>
-            </Row>
-          </Column>
+          <Grid>
+            <GridRow>
+              <Span>Pattern:</Span>
+              <Across>
+                <Field>*.mkv</Field>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Across>
+                <Hint>; separates patterns, ! in front leaves out</Hint>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Across>
+                <Row>
+                  <Tick>Files only</Tick>
+                  <Tick>Case sensitive</Tick>
+                </Row>
+              </Across>
+            </GridRow>
+          </Grid>
         </Inset>
       </Column>
       <Column>
         <Flow/>
         <Inset>
-          <Column>
-            <Row>
-              <Span>Matches 2 of 4</Span>
-              <Right>
-                <Row>
-                  <Button>OK</Button>
-                  <Button>Clear</Button>
-                  <Button>Cancel</Button>
-                </Row>
-              </Right>
-            </Row>
-          </Column>
+          <Row>
+            <Span>Matches 2 of 4</Span>
+            <Right>
+              <Row>
+                <Button>OK</Button>
+                <Button>Clear</Button>
+                <Button>Cancel</Button>
+              </Row>
+            </Right>
+          </Row>
         </Inset>
       </Column>
     </Footed>

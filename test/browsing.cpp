@@ -2559,8 +2559,8 @@ int line_of(const talcite::View& one, std::string_view said) {
 }
 
 // The Filter window keeps its labels in one column, two cells off the frame, and every value from
-// one column on, two cells after the widest label; the line of the card part runs from frame to
-// frame; the count stands on the row of the buttons. So in a library and in an ordinary folder.
+// one column on, two cells after the widest label; the line of the card part stands in the same
+// margins; the count stands on the row of the buttons. So in a library and in an ordinary folder.
 TRIAL("Screen: the Filter window keeps its labels and values in two columns, the count beside the buttons") {
     twa::Settings settings;
 
@@ -2614,7 +2614,7 @@ TRIAL("Screen: the Filter window keeps its labels and values in two columns, the
 
     const std::string ruled = row(shown, "From the card");
 
-    same(column_of(ruled, "\xE2\x94\x80"), frame + 1);
+    same(column_of(ruled, "\xE2\x94\x80"), labels);
 
     // The pattern is as wide as the values: here the two columns of marks, wider than the hint.
     std::vector<talcite::ui::Field*> fields;

@@ -6,85 +6,95 @@
     <Footed>
       <Column>
         <Inset>
-          <Column>
-            <Row>
-              <Span>Pattern:       </Span>
-              <Field>*.mkv</Field>
-            </Row>
-            <Row>
-              <Span>               </Span>
-              <Span>; separates patterns, ! in front leaves out</Span>
-            </Row>
-            <Row>
-              <Span>               </Span>
-              <Tick>Files only</Tick>
-              <Span>   </Span>
-              <Tick>Case sensitive</Tick>
-            </Row>
-          </Column>
-        </Inset>
-        <Inset>
-          <Line>From the card</Line>
-        </Inset>
-        <Inset>
-          <Column>
-            <Row>
-              <Span>State:         </Span>
+          <Grid>
+            <GridRow>
+              <Span>Pattern:</Span>
+              <Across>
+                <Field>*.mkv</Field>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Across>
+                <Hint>; separates patterns, ! in front leaves out</Hint>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Blank/>
+              <Across>
+                <Row>
+                  <Tick>Files only</Tick>
+                  <Tick>Case sensitive</Tick>
+                </Row>
+              </Across>
+            </GridRow>
+            <Blank/>
+            <Line>From the card</Line>
+            <GridRow>
+              <Span>State:</Span>
               <Column>
                 <Tick>= in order</Tick>
                 <Tick>+ to its place</Tick>
                 <Tick>* proposed</Tick>
               </Column>
-              <Span>   </Span>
               <Column>
                 <Tick>? waits for a decision</Tick>
                 <Tick>! target taken</Tick>
                 <Tick>. unknown</Tick>
               </Column>
-            </Row>
-            <Row>
-              <Span>Genres:        </Span>
-              <Span>any               </Span>
-              <Span>   </Span>
+            </GridRow>
+            <GridRow>
+              <Span>Genres:</Span>
+              <Span>any</Span>
               <Button>Choose…</Button>
-            </Row>
-            <Row>
-              <Span>Years:         </Span>
-              <Span>from </Span>
-              <Field/>
-              <Span>  to </Span>
-              <Field/>
-            </Row>
-            <Row>
-              <Span>Running time:  </Span>
-              <Span>from </Span>
-              <Field/>
-              <Span>  to </Span>
-              <Field/>
-              <Span> min</Span>
-            </Row>
-            <Row>
-              <Span>Age rating:    </Span>
-              <Select>any</Select>
-            </Row>
-          </Column>
+            </GridRow>
+            <GridRow>
+              <Span>Years:</Span>
+              <Across>
+                <Row>
+                  <Span>from</Span>
+                  <Field/>
+                  <Span>to</Span>
+                  <Field/>
+                </Row>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Span>Running time:</Span>
+              <Across>
+                <Row>
+                  <Span>from</Span>
+                  <Field/>
+                  <Span>to</Span>
+                  <Field/>
+                  <Span>min</Span>
+                </Row>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Span>Age rating:</Span>
+              <Across>
+                <Left>
+                  <Select>any</Select>
+                </Left>
+              </Across>
+            </GridRow>
+          </Grid>
         </Inset>
       </Column>
       <Column>
         <Flow/>
         <Inset>
-          <Column>
-            <Row>
-              <Span>Matches 2 of 4</Span>
-              <Right>
-                <Row>
-                  <Button>OK</Button>
-                  <Button>Clear</Button>
-                  <Button>Cancel</Button>
-                </Row>
-              </Right>
-            </Row>
-          </Column>
+          <Row>
+            <Span>Matches 2 of 4</Span>
+            <Right>
+              <Row>
+                <Button>OK</Button>
+                <Button>Clear</Button>
+                <Button>Cancel</Button>
+              </Row>
+            </Right>
+          </Row>
         </Inset>
       </Column>
     </Footed>
