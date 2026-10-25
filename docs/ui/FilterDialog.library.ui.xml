@@ -53,9 +53,9 @@
               <Across>
                 <Row>
                   <Span>from</Span>
-                  <Field/>
+                  <Digits/>
                   <Span>to</Span>
-                  <Field/>
+                  <Digits/>
                 </Row>
               </Across>
             </GridRow>
@@ -64,9 +64,9 @@
               <Across>
                 <Row>
                   <Span>from</Span>
-                  <Field/>
+                  <Digits/>
                   <Span>to</Span>
-                  <Field/>
+                  <Digits/>
                   <Span>min</Span>
                 </Row>
               </Across>

@@ -19,6 +19,7 @@
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
+#include "twa/digits.hpp"
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
 #include "twa/sizes.hpp"
@@ -62,8 +63,8 @@ struct LibraryDialog::Held {
 
     std::shared_ptr<talcite::ui::Select> layout;
     std::shared_ptr<talcite::ui::Select> tidy;
-    std::shared_ptr<talcite::ui::Field> trash;
-    std::shared_ptr<talcite::ui::Field> recheck;
+    std::shared_ptr<Digits> trash;
+    std::shared_ptr<Digits> recheck;
     std::shared_ptr<talcite::ui::Tick> described;
     std::shared_ptr<talcite::ui::Tick> ask;
 };
@@ -96,13 +97,11 @@ LibraryDialog::LibraryDialog(shelf::Library library, shelf::Den den, shelf::Hoar
     kept.tidy = std::make_shared<talcite::ui::Select>(std::move(modes), *kept.start.tidy == shelf::Tidy::certain ? 1 : 0);
 
     // The trash period: a number of days, zero for never emptied. Only digits go in.
-    kept.trash = std::make_shared<talcite::ui::Field>(6, std::to_string(*kept.start.trash_days));
-    kept.trash->allows([](char32_t one) { return one >= U'0' && one <= U'9'; });
+    kept.trash = std::make_shared<Digits>(6, kept.start.trash_days);
 
     // How often tidying up asks the sources again about what is in order: a number of days, zero
     // for only on request. Only digits go in.
-    kept.recheck = std::make_shared<talcite::ui::Field>(6, std::to_string(*kept.start.recheck_days));
-    kept.recheck->allows([](char32_t one) { return one >= U'0' && one <= U'9'; });
+    kept.recheck = std::make_shared<Digits>(6, kept.start.recheck_days);
 
     kept.described = std::make_shared<talcite::ui::Tick>(said.get("library", "described"), kept.start.described);
 
@@ -199,11 +198,9 @@ shelf::Library LibraryDialog::value() const {
     made.described = kept.described->ticked();
     made.trusted = !kept.ask->ticked();
 
-    if (const std::string& told = kept.trash->text(); !told.empty())
-        made.trash_days = told.size() > 5 ? shelf::max_trash_days : std::min(std::stoi(told), shelf::max_trash_days);
+    if (const std::optional<int> days = kept.trash->number()) made.trash_days = std::min(*days, shelf::max_trash_days);
 
-    if (const std::string& told = kept.recheck->text(); !told.empty())
-        made.recheck_days = told.size() > 5 ? shelf::max_recheck_days : std::min(std::stoi(told), shelf::max_recheck_days);
+    if (const std::optional<int> days = kept.recheck->number()) made.recheck_days = std::min(*days, shelf::max_recheck_days);
 
     return made;
 }

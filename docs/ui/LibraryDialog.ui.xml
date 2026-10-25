@@ -23,7 +23,7 @@
           <GridRow>
             <Span>Keep in trash</Span>
             <Row>
-              <Field>30</Field>
+              <Digits>30</Digits>
               <Span>days</Span>
             </Row>
             <Hint>0: never emptied</Hint>
@@ -36,7 +36,7 @@
           <GridRow>
             <Span>Check sources every</Span>
             <Row>
-              <Field>0</Field>
+              <Digits>0</Digits>
               <Span>days</Span>
             </Row>
             <Hint>0: only on request</Hint>

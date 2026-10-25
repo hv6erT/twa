@@ -19,6 +19,7 @@
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
+#include "twa/digits.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
@@ -41,22 +42,6 @@ namespace {
 
 // The cells between the two switches in their row.
 constexpr int across = 3;
-
-// A field of digits, for years and minutes.
-std::shared_ptr<talcite::ui::Field> numeric(int wide, const std::optional<int>& given) {
-    const auto made = std::make_shared<talcite::ui::Field>(wide, given ? std::to_string(*given) : std::string{});
-
-    made->allows([](char32_t one) { return one >= U'0' && one <= U'9'; });
-
-    return made;
-}
-
-// The number in a field of digits; nothing when it is empty.
-std::optional<int> number_in(const talcite::ui::Field& one) {
-    if (one.text().empty() || one.text().size() > 6) return std::nullopt;
-
-    return std::stoi(one.text());
-}
 
 // A button with its hot key from `Lang` (section.key.text and section.key.key). The window's
 // buttons stand in its own last row in the form's footer, beside the count, not in the centered row
@@ -83,10 +68,10 @@ struct FilterDialog::Held {
     std::vector<std::string> genres;
     std::shared_ptr<talcite::ui::Span> genres_shown;
     std::shared_ptr<talcite::ui::Button> choose;
-    std::shared_ptr<talcite::ui::Field> since;
-    std::shared_ptr<talcite::ui::Field> until;
-    std::shared_ptr<talcite::ui::Field> shortest;
-    std::shared_ptr<talcite::ui::Field> longest;
+    std::shared_ptr<Digits> since;
+    std::shared_ptr<Digits> until;
+    std::shared_ptr<Digits> shortest;
+    std::shared_ptr<Digits> longest;
     std::shared_ptr<talcite::ui::Select> rated;
     std::vector<std::string> ratings;
     std::shared_ptr<talcite::ui::Span> count;
@@ -108,8 +93,8 @@ struct FilterDialog::Held {
             if (!marks[at]->ticked()) made.dropped.insert(mark_words()[at].first);
 
         made.genres = genres;
-        made.years = Bounds{number_in(*since), number_in(*until)};
-        made.minutes = Bounds{number_in(*shortest), number_in(*longest)};
+        made.years = Bounds{since->number(), until->number()};
+        made.minutes = Bounds{shortest->number(), longest->number()};
 
         const std::size_t which = rated->which().value_or(0);
 
@@ -194,13 +179,12 @@ FilterDialog::FilterDialog(Sieving given)
 
         // The years and the running time, each from and to, either one may stay empty; the fields
         // of both rows are as wide, so "to" stands in one column.
-        kept.since = numeric(6, now.years.from);
-        kept.until = numeric(6, now.years.upto);
-        kept.shortest = numeric(6, now.minutes.from);
-        kept.longest = numeric(6, now.minutes.upto);
+        kept.since = std::make_shared<Digits>(6, now.years.from);
+        kept.until = std::make_shared<Digits>(6, now.years.upto);
+        kept.shortest = std::make_shared<Digits>(6, now.minutes.from);
+        kept.longest = std::make_shared<Digits>(6, now.minutes.upto);
 
-        const auto bounds = [&](const std::shared_ptr<talcite::ui::Field>& from, const std::shared_ptr<talcite::ui::Field>& upto,
-                                const std::string& unit) {
+        const auto bounds = [&](const std::shared_ptr<Digits>& from, const std::shared_ptr<Digits>& upto, const std::string& unit) {
             const auto made = std::make_shared<talcite::ui::Row>(1);
 
             made->children().add(std::make_shared<talcite::ui::Span>(said.get("filter", "since")));
