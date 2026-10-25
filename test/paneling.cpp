@@ -23,8 +23,8 @@
 #include "talcite/button.hpp"
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
-#include "talcite/legenditem.hpp"
-#include "talcite/legend.hpp"
+#include "talcite/keybaritem.hpp"
+#include "talcite/keybar.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/menu.hpp"
 #include "talcite/menuitem.hpp"
@@ -139,14 +139,14 @@ std::vector<T*> all(talcite::ui::Node& under) {
 
 // The text of a key-bar field, or "<none>" when there is no such field.
 std::string labeled(const twa::ui::Panels& one, std::size_t which) {
-    const auto& items = one.legend()->items();
+    const auto& items = one.keybar()->items();
 
     return which < items.size() ? items[which]->text() : std::string{"<none>"};
 }
 
 // Whether the key-bar field exists and is enabled.
 bool abled(const twa::ui::Panels& one, std::size_t which) {
-    const auto& items = one.legend()->items();
+    const auto& items = one.keybar()->items();
 
     return which < items.size() && items[which]->enabled();
 }
@@ -355,11 +355,11 @@ TRIAL("Screen: the F9 field of the key bar takes the bar folded and closes it, l
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    const auto& fields = one.legend()->items();
+    const auto& fields = one.keybar()->items();
 
     ought(fields.size() >= 9);
 
-    const std::shared_ptr<talcite::ui::LegendItem> pull = fields[8];
+    const std::shared_ptr<talcite::ui::KeyBarItem> pull = fields[8];
 
     ought(pull->keys().contains(talcite::ui::Key{talcite::ui::Code::f9}));
 
@@ -1976,7 +1976,7 @@ TRIAL("Screen: OK with another language rebuilds the menu, the key bar and the p
 
     // Rebuilt, not added to: as many menus and fields as at the start.
     same(one.menubar()->menus().size(), std::size_t{5});
-    same(one.legend()->items().size(), std::size_t{10});
+    same(one.keybar()->items().size(), std::size_t{10});
 
     // Without English: `Lang` refuses and keeps the old words, and the screen says so. The file
     // goes away after the window opens, because otherwise English would not be on the list of

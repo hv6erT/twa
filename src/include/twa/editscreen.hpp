@@ -5,7 +5,7 @@
 #include <memory>
 
 #include "talcite/clipboard.hpp"
-#include "talcite/legend.hpp"
+#include "talcite/keybar.hpp"
 #include "talcite/menubar.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/windows.hpp"
@@ -66,7 +66,7 @@ public:
 
     [[nodiscard]] const std::shared_ptr<talcite::ui::Menubar>& menubar() const;
 
-    [[nodiscard]] const std::shared_ptr<talcite::ui::Legend>& legend() const;
+    [[nodiscard]] const std::shared_ptr<talcite::ui::KeyBar>& keybar() const;
 
     [[nodiscard]] const std::shared_ptr<talcite::ui::Modals>& modals() const override;
 

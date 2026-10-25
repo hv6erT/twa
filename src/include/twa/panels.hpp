@@ -20,7 +20,7 @@
 #include "talcite/clipboard.hpp"
 #include "talcite/field.hpp"
 #include "talcite/form.hpp"
-#include "talcite/legend.hpp"
+#include "talcite/keybar.hpp"
 #include "talcite/menubar.hpp"
 #include "talcite/menuitem.hpp"
 #include "talcite/submenu.hpp"
@@ -79,8 +79,8 @@ public:
 
     [[nodiscard]] const std::shared_ptr<talcite::ui::Menubar>& menubar() const { return menubar_; }
 
-    [[nodiscard]] const std::shared_ptr<talcite::ui::Legend>& legend() const {
-        return legend_;
+    [[nodiscard]] const std::shared_ptr<talcite::ui::KeyBar>& keybar() const {
+        return keybar_;
     }
 
     [[nodiscard]] const std::shared_ptr<talcite::ui::Modals>& modals() const { return modals_; }
@@ -407,7 +407,7 @@ private:
     talcite::Seam<talcite::ImageProvider> images_;
     talcite::Seam<talcite::Clipboard> clipboard_;
     std::shared_ptr<talcite::ui::Modals> modals_;
-    std::shared_ptr<talcite::ui::Legend> legend_;
+    std::shared_ptr<talcite::ui::KeyBar> keybar_;
     std::shared_ptr<talcite::ui::Menubar> menubar_;
     std::shared_ptr<Panel> left_;
     std::shared_ptr<Panel> right_;
@@ -516,7 +516,7 @@ private:
     std::array<std::weak_ptr<talcite::ui::Submenu>, 2> shelf_menus_;
     std::array<std::vector<Shelved>, 2> shelved_;
     Hooks menu_hooks_;
-    Hooks legend_hooks_;
+    Hooks keybar_hooks_;
 
     std::shared_ptr<Mailroom> mailroom_;
     std::shared_ptr<Shareroom> shareroom_;

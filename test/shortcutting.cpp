@@ -11,8 +11,8 @@
 #include "talcite/bytes.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
-#include "talcite/legend.hpp"
-#include "talcite/legenditem.hpp"
+#include "talcite/keybar.hpp"
+#include "talcite/keybaritem.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/menu.hpp"
 #include "talcite/menubar.hpp"
@@ -177,8 +177,8 @@ TRIAL("Shortcuts: of two actions with one key the earlier keeps it, and the clas
     ought(prefix.clashes().size() == 1 && prefix.clashes()[0].kept == Act::cut);
 }
 
-// The second key of a chord counts with Ctrl still held, as fingers stay on it; other keys after the
-// prefix do nothing.
+// The second key of a chord counts with Ctrl still held, as fingers stay on it; other keys after
+// the prefix do nothing.
 TRIAL("Shortcuts: after a prefix the key counts with or without Ctrl") {
     const Shortcuts keys = Shortcuts::built();
 
@@ -212,7 +212,7 @@ TRIAL("Screen: the key bar, the menus, help and the keys follow the settings") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    const auto& items = one.legend()->items();
+    const auto& items = one.keybar()->items();
 
     ought(items.size() == 10);
 
@@ -282,14 +282,14 @@ TRIAL("Screen: reading the keys again changes the bar and the keys at once") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    same(one.legend()->items()[9]->text(), std::string{"Quit"});
+    same(one.keybar()->items()[9]->text(), std::string{"Quit"});
 
     settings.set("shortcuts", "panels", "quit", std::string{"Ctrl+Q"});
     settings.set("shortcuts", "panels", "rescan", std::string{"F10"});
 
     one.rekeyed();
 
-    same(one.legend()->items()[9]->text(), std::string{"Rescan"});
+    same(one.keybar()->items()[9]->text(), std::string{"Rescan"});
 
     int ended = 0;
 
@@ -315,7 +315,7 @@ TRIAL("Editor: the keys, the key bar and the menu hints follow the settings") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    const auto& items = one.legend()->items();
+    const auto& items = one.keybar()->items();
 
     ought(items.size() == 10);
 
@@ -375,7 +375,7 @@ TRIAL("Viewer: the keys and the key bar follow the settings") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    const auto& items = one.legend()->items();
+    const auto& items = one.keybar()->items();
 
     ought(items.size() == 10);
 

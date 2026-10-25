@@ -107,7 +107,7 @@ bool Grip::handle(talcite::ui::ClickEvent&) {
 // start a move. The window announces both actions (`FlipEvent`, `ShutEvent`), and the screen
 // performs them.
 //
-// The window holds its layers weakly, because they hold the window (through the legend, the stack
+// The window holds its layers weakly, because they hold the window (through the key bar, the stack
 // and the window container); a strong pointer would close a cycle and no editor screen would ever
 // be freed.
 FileWindow::FileWindow(std::shared_ptr<talcite::ui::Modals> modals, talcite::Seam<talcite::Clipboard> clipboard)

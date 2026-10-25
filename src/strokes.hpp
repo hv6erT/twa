@@ -41,7 +41,7 @@ void did(EditScreen& one, Deed deed);
 
 [[nodiscard]] Hooks penned(EditScreen& one);
 
-[[nodiscard]] Hooks legended(EditScreen& one);
+[[nodiscard]] Hooks labelled(EditScreen& one);
 
 [[nodiscard]] bool struck(EditScreen& one, const Keys<Deed>& keys, const talcite::ui::KeyEvent& what);
 

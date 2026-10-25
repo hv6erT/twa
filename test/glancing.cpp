@@ -15,8 +15,8 @@
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/image.hpp"
-#include "talcite/legend.hpp"
-#include "talcite/legenditem.hpp"
+#include "talcite/keybar.hpp"
+#include "talcite/keybaritem.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/time.hpp"
 #include "talcite/picture.hpp"
@@ -64,7 +64,8 @@ bool viewed(talcite::Loop& loop, ViewScreen& one) {
         (void)one.render({{0, 0}, {80, 24}});
 
         if (!one.preview()->awaiting()) {
-            // A picture: frames arrive from the pool after the first painting; the widget decodes it.
+            // A picture: frames arrive from the pool after the first painting; the widget decodes
+            // it.
             if (one.preview()->format() != talcite::Format::none) {
                 if (!one.preview()->image()->busy() && one.preview()->image()->frames() > 0) return true;
             } else if (one.preview()->viewer()->lines().has_value()) {
@@ -80,14 +81,14 @@ bool viewed(talcite::Loop& loop, ViewScreen& one) {
 
 // The label of the key bar item `which`, or a placeholder when there is no such item.
 std::string labeled(const ViewScreen& one, std::size_t which) {
-    const auto& items = one.legend()->items();
+    const auto& items = one.keybar()->items();
 
     return which < items.size() ? items[which]->text() : std::string{"<none>"};
 }
 
 // Whether the key bar item `which` exists and is enabled.
 bool abled(const ViewScreen& one, std::size_t which) {
-    const auto& items = one.legend()->items();
+    const auto& items = one.keybar()->items();
 
     return which < items.size() && items[which]->enabled();
 }
@@ -108,7 +109,8 @@ struct Heard {
 };
 
 // A decoder that waits for permission: between the header and the pixels there is then a moment in
-// which the frame should show the dimensions; a real decoder on one pixel would be too fast to catch.
+// which the frame should show the dimensions; a real decoder on one pixel would be too fast to
+// catch.
 class Slow : public talcite::ImageProvider {
 public:
     std::atomic<bool> released{false};
@@ -145,8 +147,8 @@ void pictured(const stdfs::path& where) {
     out.write(reinterpret_cast<const char*>(png), sizeof png);
 }
 
-// Writes only a PNG header with the given dimensions (big-endian bytes), for the test decoder, which
-// takes no pixels from the file.
+// Writes only a PNG header with the given dimensions (big-endian bytes), for the test decoder,
+// which takes no pixels from the file.
 void headed(const stdfs::path& where, unsigned char wide_high, unsigned char wide_low, unsigned char high_high,
             unsigned char high_low) {
     std::ofstream out{where, std::ios::binary};
@@ -303,14 +305,15 @@ TRIAL("Preview: show displays bytes under a title, without reading the disk") {
 
     same(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"again"});
 
-    // The title is text, not a path: a slash in a command name does not cut it to the last component.
+    // The title is text, not a path: a slash in a command name does not cut it to the last
+    // component.
     one.show("Run tests/unit", other);
 
     same(one.preview()->title(), std::string{"Run tests/unit"});
     ought(read(one.render({{0, 0}, {80, 24}}), 0).starts_with("Run tests/unit"));
 
-    // Leaving releases the content together with the title, as an empty page has nothing to be named
-    // after.
+    // Leaving releases the content together with the title, as an empty page has nothing to be
+    // named after.
     ought(pressed(one, talcite::ui::Code::f10));
     same(heard.done, 1);
     ought(one.preview()->title().empty());
@@ -359,9 +362,9 @@ TRIAL("Preview: a file that cannot be opened gives a message, then DoneEvent") {
 }
 
 // A late answer about a file nobody is viewing any more does not arrive at all: the promise in the
-// preview is replaced, and the chain's observers in talcite are weak. A bad file followed at once by
-// a good one gives neither a message nor leaving; a good one followed at once by command output keeps
-// the text bar, which the late file does not reset.
+// preview is replaced, and the chain's observers in talcite are weak. A bad file followed at once
+// by a good one gives neither a message nor leaving; a good one followed at once by command output
+// keeps the text bar, which the late file does not reset.
 TRIAL("Preview: the next file cuts off the answer for the previous one") {
     talcite::Loop loop;
 
@@ -410,9 +413,9 @@ TRIAL("Preview: leaving during a read reports no error") {
 // The `view` chain turn by turn. `Loop::turn` takes a snapshot of the queue, so every hop onto the
 // loop is a separate turn, and a frame painted right after it shows the state between hops, with no
 // slow disk needed. After the first hop (the header) the frame shows the file's length; after the
-// second (fulfillment) the frame goes away and the lines are in the same frame, from the header that
-// went with the source as its first window. Without the head this frame would be empty, because
-// window zero would come back from the pool one turn later.
+// second (fulfillment) the frame goes away and the lines are in the same frame, from the header
+// that went with the source as its first window. Without the head this frame would be empty,
+// because window zero would come back from the pool one turn later.
 TRIAL("Preview: text shows its length in the frame after the header, lines in the frame where it goes") {
     talcite::Loop loop;
 
@@ -499,7 +502,8 @@ TRIAL("Preview: a picture by the file header, and text without the image seam") 
     ought(awaited(loop, [&] { return anywhere(one.render({{0, 0}, {80, 24}}), "to nie obraz"); }));
 
     // A file larger than the picture limit (32 MB) with a PNG header is text, though the seam is
-    // there: nobody reads the whole of it into memory. The file is sparse, so it takes no disk space.
+    // there: nobody reads the whole of it into memory. The file is sparse, so it takes no disk
+    // space.
     pictured(where / "wielki.png");
     stdfs::resize_file(where / "wielki.png", (32u << 20) + 1);
 
@@ -567,7 +571,8 @@ TRIAL("Preview: dimensions in the frame before the pixels arrive; the bar follow
 
     shown = one.render({{0, 0}, {80, 24}});
 
-    // The dimensions stay in the status line (from the header), and leave the frame together with it.
+    // The dimensions stay in the status line (from the header), and leave the frame together with
+    // it.
     ought(!one.preview()->awaiting());
     ought(anywhere(shown, "zdjecie.png   PNG 640x352"));
 
@@ -588,7 +593,7 @@ TRIAL("Preview: dimensions in the frame before the pixels arrive; the bar follow
     same(labeled(one, 4), std::string{"Prev"});
     ought(abled(one, 4));
 
-    one.legend()->items()[5]->pick();
+    one.keybar()->items()[5]->pick();
 
     same(one.preview()->image()->still(), std::size_t{0});
     ought(one.preview()->image()->play());
@@ -624,9 +629,9 @@ TRIAL("Preview: the bar at an animation, F2 switches its label with the state, F
 
     const auto slow = std::make_shared<Slow>();
 
-    // Frames of an hour each: `still()` on a playing animation computes the frame from the clock, and
-    // the test must not depend on how long loading took. With short frames, a slow machine would let
-    // F6 find another frame than the first.
+    // Frames of an hour each: `still()` on a playing animation computes the frame from the clock,
+    // and the test must not depend on how long loading took. With short frames, a slow machine
+    // would let F6 find another frame than the first.
     slow->frames = 3;
     slow->after = std::chrono::hours{1};
     slow->released.store(true);
@@ -648,33 +653,33 @@ TRIAL("Preview: the bar at an animation, F2 switches its label with the state, F
     ought(!one.preview()->image()->play());
     same(labeled(one, 1), std::string{"Play"});
 
-    one.legend()->items()[1]->pick();
+    one.keybar()->items()[1]->pick();
 
     ought(one.preview()->image()->play());
     same(labeled(one, 1), std::string{"Pause"});
 
-    one.legend()->items()[5]->pick();
+    one.keybar()->items()[5]->pick();
 
     ought(!one.preview()->image()->play());
     same(one.preview()->image()->still(), std::size_t{1});
     same(labeled(one, 1), std::string{"Play"});
 
-    one.legend()->items()[5]->pick();
+    one.keybar()->items()[5]->pick();
 
     same(one.preview()->image()->still(), std::size_t{2});
 
-    one.legend()->items()[4]->pick();
+    one.keybar()->items()[4]->pick();
 
     same(one.preview()->image()->still(), std::size_t{1});
 
-    one.legend()->items()[6]->pick();
+    one.keybar()->items()[6]->pick();
 
     same(one.preview()->image()->still(), std::size_t{0});
 
     // F3 and F10 from the bar at a picture leave.
     Heard heard{one};
 
-    one.legend()->items()[9]->pick();
+    one.keybar()->items()[9]->pick();
 
     same(heard.done, 1);
     same(talcite::fs::to_string(one.preview()->where()), std::string{""});
@@ -702,12 +707,12 @@ TRIAL("Preview: the status line says what an action did and under which key") {
     ought(viewed(loop, one));
     ought(one.preview()->image()->play());
 
-    one.legend()->items()[1]->pick();
+    one.keybar()->items()[1]->pick();
 
     ought(!one.preview()->image()->play());
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Pause or play: animation paused · F2"));
 
-    one.legend()->items()[4]->pick();
+    one.keybar()->items()[4]->pick();
 
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Previous frame · F5"));
 }

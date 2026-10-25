@@ -33,17 +33,18 @@ namespace twa::ui {
 // happened (`DoneEvent` after the last window, `SavedEvent` after a save), and only `Term` knows
 // which screen is visible.
 //
-// Every file has its own window (`talcite::ui::Windows`), as in mcedit. A window is full by default,
-// and then its frame has no border: only the text and the status line show, exactly as with a single
-// file. Fullscreen in the menu takes the window out of full size, and it gets a frame with the file
-// name and a place offset in steps, so that two windows do not land exactly on top of each other.
+// Every file has its own window (`talcite::ui::Windows`), as in mcedit. A window is full by
+// default, and then its frame has no border: only the text and the status line show, exactly as
+// with a single file. Fullscreen in the menu takes the window out of full size, and it gets a frame
+// with the file name and a place offset in steps, so that two windows do not land exactly on top of
+// each other.
 //
-// The layout is fixed from the start: curtains → legend → stack, and in the stack the menu bar
+// The layout is fixed from the start: curtains → key bar → stack, and in the stack the menu bar
 // (→ windows → frame → sheet) with the full-window icons above it.
 //
-// The editor's files: the file window with its trim (`filewindow.cpp`), searching (`finder.cpp`) and
-// one table of actions from which the menus, the bar and the keys are built (`strokes.cpp`). The
-// parts talk through events rather than calling functions handed to them: a window announces
+// The editor's files: the file window with its trim (`filewindow.cpp`), searching (`finder.cpp`)
+// and one table of actions from which the menus, the bar and the keys are built (`strokes.cpp`).
+// The parts talk through events rather than calling functions handed to them: a window announces
 // `FlipEvent`, `ShutEvent`, `LostEvent`, `SavedEvent` and `UnsavedEvent`, and the screen subscribes
 // to them in its constructor. The screen in turn announces `DoneEvent` when it has left and
 // `StayEvent` when it was meant to leave but stays.
@@ -61,7 +62,7 @@ void tuned(talcite::ui::Editor& page, const Settings& mine) {
 
 }
 
-// The editor screen: curtains, legend, menu bar and windows, one per file (`FileWindow`).
+// The editor screen: curtains, key bar, menu bar and windows, one per file (`FileWindow`).
 struct EditScreen::Held {
     // What should happen to a window after consent, and after the save when the answer was "Yes".
     // One aim at a time, because the question is modal. An aim instead of a function handed over:
@@ -77,7 +78,7 @@ struct EditScreen::Held {
     talcite::Seam<talcite::Clipboard> clipboard;
 
     std::shared_ptr<talcite::ui::Modals> modals = std::make_shared<talcite::ui::Modals>();
-    std::shared_ptr<talcite::ui::Legend> legend = std::make_shared<talcite::ui::Legend>();
+    std::shared_ptr<talcite::ui::KeyBar> keybar = std::make_shared<talcite::ui::KeyBar>();
     std::shared_ptr<talcite::ui::Menubar> menubar = std::make_shared<talcite::ui::Menubar>();
     std::shared_ptr<talcite::ui::Windows> windows = std::make_shared<talcite::ui::Windows>();
     std::shared_ptr<talcite::ui::Stack> top = std::make_shared<talcite::ui::Stack>();
@@ -99,7 +100,7 @@ struct EditScreen::Held {
     // The hooks of the items of the menu bar and of the fields of the key bar, until they are built
     // again (`tune`).
     Hooks menu_hooks;
-    Hooks legend_hooks;
+    Hooks keybar_hooks;
 
     // Keeps the owning screen, the settings and the shared clipboard, and reads the keys.
     Held(EditScreen& given, const Settings& read, talcite::Seam<talcite::Clipboard> kept)
@@ -138,8 +139,8 @@ struct EditScreen::Held {
     }
 
     // Arrow-key mode on the current window. A full window has nothing to move, as in mcedit, where
-    // full size turns the mode off. The window knows about the mode from its start until the curtain
-    // closes, however it got there, and computes the color of its frame from that.
+    // full size turns the mode off. The window knows about the mode from its start until the
+    // curtain closes, however it got there, and computes the color of its frame from that.
     void gripped(Grip::How how) {
         const std::optional<std::size_t> at = which(current());
 
@@ -184,8 +185,8 @@ struct EditScreen::Held {
     }
 
     // Removes a window: the window from its container and the entry from the list. The last one is
-    // never removed this way, since a screen without a window would have nothing to show, so closing
-    // the last one means the screen leaves.
+    // never removed this way, since a screen without a window would have nothing to show, so
+    // closing the last one means the screen leaves.
     void dropped(FileWindow& one) {
         const std::optional<std::size_t> at = which(one);
 
@@ -198,10 +199,11 @@ struct EditScreen::Held {
     }
 
     // An aim for a window: without unsaved changes it goes ahead at once, with them through a
-    // question. An aim already under way (a question open, or a save after "Yes" in progress) does not
-    // give way to another: F10 meanwhile does nothing, and the first one ends with `DoneEvent` or
-    // `StayEvent`. A window that is saving without any aim cannot be closed or left now: the screen
-    // stays and says so (`StayEvent`), so that whoever waits for it to leave does not wait forever.
+    // question. An aim already under way (a question open, or a save after "Yes" in progress) does
+    // not give way to another: F10 meanwhile does nothing, and the first one ends with `DoneEvent`
+    // or `StayEvent`. A window that is saving without any aim cannot be closed or left now: the
+    // screen stays and says so (`StayEvent`), so that whoever waits for it to leave does not wait
+    // forever.
     void intended(FileWindow& one, Aim wanted) {
         if (aim != Aim::none && !aimed.expired()) return;
 
@@ -231,9 +233,10 @@ struct EditScreen::Held {
 
     // The question about unsaved changes, as in MC, and the only one where "no" means "leave and
     // lose them" while Esc means "stay". What comes next is decided when the question window closes
-    // (`Question` carries the button's key): one place for all three buttons and for Esc. The answer
-    // concerns the window that was asked about (`aimed`), not the one that is current when it comes:
-    // the question does not hold the screen in place, because F4 in the panels raises another window.
+    // (`Question` carries the button's key): one place for all three buttons and for Esc. The
+    // answer concerns the window that was asked about (`aimed`), not the one that is current when
+    // it comes: the question does not hold the screen in place, because F4 in the panels raises
+    // another window.
     void asked() {
         const Lang& said = Lang::instance();
 
@@ -274,8 +277,8 @@ struct EditScreen::Held {
     }
 
     // Consent was given (or there was nothing to ask): closing removes the window, and the last one
-    // ends the screen; leaving removes the windows one by one, from the last opened, and each one asks
-    // about its own changes.
+    // ends the screen; leaving removes the windows one by one, from the last opened, and each one
+    // asks about its own changes.
     void proceeded(FileWindow& one, Aim wanted) {
         aimed.reset();
         aim = Aim::none;
@@ -303,8 +306,8 @@ struct EditScreen::Held {
 
     // The screen leaves, always from its last window: reading is cut off (as in the preview; a file
     // that arrives after leaving must not come back onto the sheet), the sheet is emptied, and
-    // `DoneEvent` goes out. The screen does not take itself off the screen list, because it does not
-    // know that it stands on one.
+    // `DoneEvent` goes out. The screen does not take itself off the screen list, because it does
+    // not know that it stands on one.
     void finished() {
         files.front()->unread();
         files.front()->draft()->clear();
@@ -329,16 +332,16 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
     right->children().add(std::make_shared<WindowIcons>(held.windows));
     upper->children().add(right);
     held.top->children().add(upper);
-    held.legend->content(held.top);
+    held.keybar->content(held.top);
 
     // The curtain window above everything: a message covers the key bar too, as in MC.
-    held.modals->content(held.legend);
+    held.modals->content(held.keybar);
 
     children().add(held.modals);
 
-    // The screen subscribes to what its parts announce. Icons and double-clicks act on the window they
-    // have just raised, that is on the current one; the same goes for the frame and the menu bar
-    // (`WindowIcons`).
+    // The screen subscribes to what its parts announce. Icons and double-clicks act on the window
+    // they have just raised, that is on the current one; the same goes for the frame and the menu
+    // bar (`WindowIcons`).
     keep(on<FlipEvent>([this](FlipEvent&) {
         fullscreen();
 
@@ -390,7 +393,7 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
     (void)held.opened();
 
     held.menu_hooks = penned(*this);
-    held.legend_hooks = legended(*this);
+    held.keybar_hooks = labelled(*this);
 
     held.menubar->dropdown(settings.get<bool>("appearance", "dropdown"));
 }
@@ -413,7 +416,7 @@ const std::shared_ptr<talcite::ui::Windows>& EditScreen::windows() const { retur
 const std::shared_ptr<talcite::ui::Menubar>& EditScreen::menubar() const { return kept_->menubar; }
 
 // The key bar around the screen.
-const std::shared_ptr<talcite::ui::Legend>& EditScreen::legend() const { return kept_->legend; }
+const std::shared_ptr<talcite::ui::KeyBar>& EditScreen::keybar() const { return kept_->keybar; }
 
 // The curtains of this screen, where questions and dialogs open.
 const std::shared_ptr<talcite::ui::Modals>& EditScreen::modals() const { return kept_->modals; }
@@ -437,7 +440,7 @@ void EditScreen::tune(const talcite::ui::Skin& worn) {
 
     kept_->menubar->clear();
     kept_->menu_hooks = penned(*this);
-    kept_->legend_hooks = legended(*this);
+    kept_->keybar_hooks = labelled(*this);
 
     kept_->menubar->dropdown(kept_->settings.get<bool>("appearance", "dropdown"));
 
@@ -457,8 +460,8 @@ void EditScreen::tune(const talcite::ui::Skin& worn) {
 // that is already current needs no second raise.
 //
 // A file that cannot be opened: the window goes away, and when it was the only one the screen
-// leaves, because an empty editor has nothing to show. That happens only while the sheet still waits
-// for this very file: the promise in the window is the only guard against late answers, and
+// leaves, because an empty editor has nothing to show. That happens only while the sheet still
+// waits for this very file: the promise in the window is the only guard against late answers, and
 // replacing it cuts the chain.
 void EditScreen::edit(std::filesystem::path where) {
     Held& held = *kept_;
@@ -481,8 +484,8 @@ void EditScreen::edit(std::filesystem::path where) {
 }
 
 // File → Open...: a window with a single path, like Go to line with a single number. An empty text
-// does not get through (`Prompt`), and a file that cannot be opened reports the same as with F4 from
-// the panels.
+// does not get through (`Prompt`), and a file that cannot be opened reports the same as with F4
+// from the panels.
 void EditScreen::open() {
     const Lang& said = Lang::instance();
 
@@ -511,8 +514,8 @@ void EditScreen::close() { kept_->intended(kept_->current(), Held::Aim::close); 
 // left, `StayEvent` when any question was answered with Cancel or a save failed.
 void EditScreen::leave() { kept_->intended(*kept_->files.back(), Held::Aim::leave); }
 
-// F7 and F4, Shift+F7 and Alt+L: searching has its own object (`Finder`), and the screen hands it the
-// sheet of the current window.
+// F7 and F4, Shift+F7 and Alt+L: searching has its own object (`Finder`), and the screen hands it
+// the sheet of the current window.
 void EditScreen::search(FindDialog::Mode mode) { kept_->finder.search(draft(), mode); }
 
 // Repeats the last search on the current window's sheet.

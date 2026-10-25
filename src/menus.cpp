@@ -43,8 +43,8 @@
 
 // The menu bar, the key bar and the small operation windows of the panels screen. All of them are
 // static members of `Panels::Menus`, a private nested class of the screen: the builders and windows
-// keep no state (whatever must be remembered, the screen or the window remembers), and nesting gives
-// them access to the private operations of the screen (`quit`, `view`, `edit`, `open_help`,
+// keep no state (whatever must be remembered, the screen or the window remembers), and nesting
+// gives them access to the private operations of the screen (`quit`, `view`, `edit`, `open_help`,
 // `open_card`, `open_options`, `tend`), which nothing outside the screen should call.
 namespace twa::ui {
 
@@ -85,10 +85,10 @@ std::string phrased(const char* what, const std::vector<const talcite::fs::Entry
 
 }
 
-// The default sort order from the settings: `panel.sort` as a word, with three flags beside it. Each
-// panel keeps an order of its own in the state, as each panel of Midnight Commander keeps its own in
-// panels.ini; the default is where a panel starts without one, and it applies to both panels when
-// Options changes it.
+// The default sort order from the settings: `panel.sort` as a word, with three flags beside it.
+// Each panel keeps an order of its own in the state, as each panel of Midnight Commander keeps its
+// own in panels.ini; the default is where a panel starts without one, and it applies to both panels
+// when Options changes it.
 Sort settled(const Settings& settings) {
     Sort made;
 
@@ -359,8 +359,8 @@ void Panels::Menus::options_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(made);
 
-    // About... stands here because the bar follows Midnight Commander and has no help menu; the list
-    // of keys is F1.
+    // About... stands here because the bar follows Midnight Commander and has no help menu; the
+    // list of keys is F1.
     const std::shared_ptr<talcite::ui::MenuItem> about =
         itemed(said.get("options", "about", "text"), said.get("options", "about", "key"));
 
@@ -618,9 +618,9 @@ void Panels::Menus::making(Panels& panels, const std::filesystem::path& base) {
 
         if (named.empty()) return false;
 
-        // The field gives UTF-8, while a path built from a std::string under MSVC reads the bytes as
-        // ANSI; without `from_string` a folder typed with non-ASCII letters would get a different
-        // name than the one typed.
+        // The field gives UTF-8, while a path built from a std::string under MSVC reads the bytes
+        // as ANSI; without `from_string` a folder typed with non-ASCII letters would get a
+        // different name than the one typed.
         const std::filesystem::path where = base / talcite::fs::from_string(named);
 
         panels.tend(talcite::fs::make_folder(where).here().recover(blamed(panels, "make", where)), where.parent_path());
@@ -672,11 +672,11 @@ void Panels::Menus::erasing(Panels& panels, const std::vector<const talcite::fs:
 // F5 and F6: Copy file "name" to: (or Copy 3 files to:) and a field with the folder of the other
 // panel, as in Midnight Commander. A target that is a folder means "under its own name", and with
 // several entries it must be one; otherwise it is the new path of a single entry. A relative target
-// counts from the folder of the entries, the active panel, as in F7 and in Midnight Commander: a bare
-// name under F6 renames in place, and the program's own working folder plays no part. A target in a
-// film library may turn the copy into a drop with a plan; the screen decides that (`delivered`).
-// When the other panel stands in a library, the window says beforehand that the plan comes first,
-// so that Enter does not surprise.
+// counts from the folder of the entries, the active panel, as in F7 and in Midnight Commander: a
+// bare name under F6 renames in place, and the program's own working folder plays no part. A target
+// in a film library may turn the copy into a drop with a plan; the screen decides that
+// (`delivered`). When the other panel stands in a library, the window says beforehand that the plan
+// comes first, so that Enter does not surprise.
 void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
     const std::shared_ptr<Panel>& other =
         panels.active() == panels.left() ? panels.right() : panels.left();
@@ -753,13 +753,13 @@ void Panels::Menus::penned(Panels& panels) {
 
     // A title in the bar gets a hot letter just like a menu item, from `menu.file.text` and
     // `menu.file.key`. talcite already supports this: `Menubar::handle` hands the key to the titles
-    // in its default branch, and `Menu` inherits from `KeyedMixin` and catches it itself. The titles
-    // only need to be given their keys, so that `marking` has a letter to underline and the letter
-    // opens its menu after F9.
+    // in its default branch, and `Menu` inherits from `KeyedMixin` and catches it itself. The
+    // titles only need to be given their keys, so that `marking` has a letter to underline and the
+    // letter opens its menu after F9.
     //
-    // The letter works only while the bar is active, that is after F9; that is how talcite works and
-    // how Midnight Commander behaves. If it worked all the time, F typed over a panel would open the
-    // File menu.
+    // The letter works only while the bar is active, that is after F9; that is how talcite works
+    // and how Midnight Commander behaves. If it worked all the time, F typed over a panel would
+    // open the File menu.
     for (const char* title : {"left", "file", "command", "options", "right"}) {
         const std::shared_ptr<talcite::ui::Menu> one =
             panels.menubar()->add(said.get("menu", title, "text"));
@@ -776,17 +776,17 @@ void Panels::Menus::penned(Panels& panels) {
     }
 }
 
-// The key bar of the panels, with the Midnight Commander labels from `Lang`. Field N holds the action
-// whose keys in the settings include FN (`barred`), so the bar follows the settings: copy
+// The key bar of the panels, with the Midnight Commander labels from `Lang`. Field N holds the
+// action whose keys in the settings include FN (`barred`), so the bar follows the settings: copy
 // moved to F2 stands at 2, and a field whose key has no action stays empty in its place, since a
 // key's number must stand where people look for it. It is built when the screen is born and after
 // OK in the options (`rekeyed`); the viewer and the editor are separate screens with bars of their
 // own. The screen keeps the hooks of the fields until the next build.
-void Panels::Menus::legended(Panels& one) {
-    talcite::ui::Legend& legend = *one.legend();
+void Panels::Menus::labelled(Panels& one) {
+    talcite::ui::KeyBar& bar = *one.keybar();
 
-    legend.clear();
-    one.legend_hooks_.clear();
+    bar.clear();
+    one.keybar_hooks_.clear();
 
     const TreeView* tree = one.tree_focused();
 
@@ -798,7 +798,7 @@ void Panels::Menus::legended(Panels& one) {
         if (const std::optional<Twig> twig = tree != nullptr ? one.twigs_.barred(number) : std::nullopt) {
             const std::string label = *twig == Twig::navigate ? (tree->dynamic() ? "static" : "dynamic") : std::string{Twigs::label(*twig)};
 
-            one.legend_hooks_.push_back(lively(legend, "legend", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *twig](talcite::ui::PickEvent&) {
+            one.keybar_hooks_.push_back(lively(bar, "legend", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *twig](talcite::ui::PickEvent&) {
                 if (TreeView* now = one.tree_focused()) now->acted(done);
 
                 return true;
@@ -810,14 +810,14 @@ void Panels::Menus::legended(Panels& one) {
         const std::optional<Act> act = one.shortcuts().barred(number);
 
         if (!act.has_value()) {
-            blank(legend, code);
+            blank(bar, code);
 
             continue;
         }
 
         const std::string label{Shortcuts::name(*act)};
 
-        one.legend_hooks_.push_back(lively(legend, "legend", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
+        one.keybar_hooks_.push_back(lively(bar, "legend", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
             did(one, done);
 
             return true;
@@ -826,13 +826,13 @@ void Panels::Menus::legended(Panels& one) {
 }
 
 // The key bar tells the truth about the active panel. This computer has no files, so the fields of
-// actions on files have nothing to work on (`Panels::reachable`): they go dim and come back when the
-// active panel stands in a folder again. Called after every change of the active panel and after
-// every visit.
+// actions on files have nothing to work on (`Panels::reachable`): they go dim and come back when
+// the active panel stands in a folder again. Called after every change of the active panel and
+// after every visit.
 //
 // The File menu follows the same truth: its actions on files, and the selections, go dim on This
-// computer. Not by `reachable`, which also asks for the focus in the table: while a menu is open the
-// focus is in the menu, and the item must still work.
+// computer. Not by `reachable`, which also asks for the focus in the table: while a menu is open
+// the focus is in the menu, and the item must still work.
 void Panels::Menus::governed(Panels& one) {
     for (const std::weak_ptr<talcite::ui::MenuItem>& item : one.filed_)
         if (const auto held = item.lock()) held->enabled(!one.active()->computer());
@@ -856,7 +856,7 @@ void Panels::Menus::governed(Panels& one) {
 
     const bool treed = one.tree_focused() != nullptr;
 
-    for (const std::shared_ptr<talcite::ui::LegendItem>& item : one.legend()->items()) {
+    for (const std::shared_ptr<talcite::ui::KeyBarItem>& item : one.keybar()->items()) {
         if (item->keys().empty()) continue;
 
         const int number = static_cast<int>(item->keys().front().code()) - static_cast<int>(talcite::ui::Code::f1) + 1;
@@ -891,8 +891,8 @@ void Panels::Menus::acted(Panels& one, Act act) {
         case Act::move: carrying(one, Batch::Action::move); return;
         case Act::mkdir: making(one); return;
         case Act::erase: erasing(one); return;
-        // The same as the menu bar's own key: it toggles the bar. Focusing a menu instead would open
-        // Left, while the key takes the bar folded.
+        // The same as the menu bar's own key: it toggles the bar. Focusing a menu instead would
+        // open Left, while the key takes the bar folded.
         case Act::pull:
             if (one.menubar()->current() == nullptr) one.menubar()->enter();
             else one.menubar()->leave();
@@ -942,8 +942,8 @@ void Panels::Menus::acted(Panels& one, Act act) {
 
             return;
         }
-        // This computer in the left or the right panel, like the drive choice in Far; the panel also
-        // gets the focus.
+        // This computer in the left or the right panel, like the drive choice in Far; the panel
+        // also gets the focus.
         case Act::left:
         case Act::right: {
             const std::shared_ptr<Panel> side = act == Act::left ? one.left() : one.right();
@@ -1023,9 +1023,9 @@ void Panels::Menus::taught(Panels& one, Act act, std::size_t said) {
     one.tip(tip_of(one.shortcuts_, act, on));
 }
 
-// The File menu as in Midnight Commander (create_file_menu in filemanager.c): the same operations as
-// the key bar, plus selecting by groups. It adds no operation of its own; each one works under its
-// key, and the menu is a second entry point.
+// The File menu as in Midnight Commander (create_file_menu in filemanager.c): the same operations
+// as the key bar, plus selecting by groups. It adds no operation of its own; each one works under
+// its key, and the menu is a second entry point.
 //
 // The hint column carries the first key that does the same without the menu, from the settings
 // (`Shortcuts`), so it changes together with the key.

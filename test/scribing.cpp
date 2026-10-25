@@ -18,8 +18,8 @@
 #include "talcite/editor.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
-#include "talcite/legend.hpp"
-#include "talcite/legenditem.hpp"
+#include "talcite/keybar.hpp"
+#include "talcite/keybaritem.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/menu.hpp"
 #include "talcite/menuitem.hpp"
@@ -198,9 +198,9 @@ TRIAL("Editor: edit reads the file in the background, F2 saves and sends SavedEv
     typed(one, "X");
     ought(one.draft()->editor()->dirty());
 
-    // F2 saves through the pool: meanwhile the editor is busy and dirty, and the status row speaks of
-    // saving; the journal is cleaned once the save is fulfilled, when the file is on disk. Then, and
-    // only then, the screen sends `SavedEvent` with the path.
+    // F2 saves through the pool: meanwhile the editor is busy and dirty, and the status row speaks
+    // of saving; the journal is cleaned once the save is fulfilled, when the file is on disk. Then,
+    // and only then, the screen sends `SavedEvent` with the path.
     ought(pressed(one, talcite::ui::Code::f2));
 
     ought(one.draft()->editor()->busy());
@@ -565,8 +565,8 @@ TRIAL("Editor: Close closes the window, and the last one closes the screen") {
 }
 
 // F10 closes all windows one after another, and each asks about its own unsaved changes. Cancel
-// breaks off leaving, and the screen says so (`StayEvent`); every attempt to leave ends with exactly
-// one of the two events, which is what quitting the program relies on.
+// breaks off leaving, and the screen says so (`StayEvent`); every attempt to leave ends with
+// exactly one of the two events, which is what quitting the program relies on.
 TRIAL("Editor: F10 closes the windows one by one, each with its own question") {
     twa::Settings settings;
 
@@ -617,9 +617,9 @@ TRIAL("Editor: F10 closes the windows one by one, each with its own question") {
 
 #ifndef _WIN32
 
-// The editor saves through `Rewrite`: a script keeps its `+x`, a symbolic link stays a link, someone
-// else's file name.new is left untouched, and a hard link depends on `editor.save`. Writing a file
-// alongside and renaming it straight onto the path would lose all four.
+// The editor saves through `Rewrite`: a script keeps its `+x`, a symbolic link stays a link,
+// someone else's file name.new is left untouched, and a hard link depends on `editor.save`. Writing
+// a file alongside and renaming it straight onto the path would lose all four.
 TRIAL("Editor: saving keeps rights, links and a foreign file alongside, and editor.save sets the method") {
     twa::Settings settings;
 
@@ -1028,10 +1028,10 @@ TRIAL("Editor: F3, F5, F6, F8 are the mcedit block, Esc clears it") {
 }
 
 // Search and replace from the key bar: F7 opens the window, Enter searches from the cursor and
-// selects the hit, Shift+F7 repeats without the window, and the end of the document says "not found"
-// in a message window. F4 replaces: without "all", the first hit from the cursor (or whatever is
-// highlighted), then it shows the next one; with "all", every hit, and it says how many. The window
-// remembers the last pattern.
+// selects the hit, Shift+F7 repeats without the window, and the end of the document says "not
+// found" in a message window. F4 replaces: without "all", the first hit from the cursor (or
+// whatever is highlighted), then it shows the next one; with "all", every hit, and it says how
+// many. The window remembers the last pattern.
 TRIAL("Editor: F7 searches, Shift+F7 repeats, F4 replaces one and all") {
     twa::Settings settings;
 
@@ -1335,7 +1335,7 @@ TRIAL("Editor: menus, F9, title letters, items call the same actions as keys; F1
     ought(one.modals()->current() == nullptr);
 
     // The F1 and F9 fields in the key bar work.
-    const auto& items = one.legend()->items();
+    const auto& items = one.keybar()->items();
 
     ought(items.size() > 8 && items[0]->enabled() && items[8]->enabled());
 
@@ -1376,8 +1376,8 @@ TRIAL("Editor: the draft sits in a full window") {
     ought(window != nullptr);
     ought(window->full());
 
-    // Window, then frame, then draft. A full window draws no frame: the borders are off, so only the
-    // text and the status row show, as with a single file.
+    // Window, then frame, then draft. A full window draws no frame: the borders are off, so only
+    // the text and the status row show, as with a single file.
     ought(window->children().many() == 1);
 
     auto* framed = dynamic_cast<talcite::ui::Frame*>(window->children()[0].get());
@@ -1746,8 +1746,8 @@ TRIAL("Editor: a click on a lower window's frame switches the frames without twa
 
     pair(loop, one);
 
-    // The left edge of the first window: the second stands two columns further, so it does not cover
-    // it.
+    // The left edge of the first window: the second stands two columns further, so it does not
+    // cover it.
     talcite::ui::ClickEvent what{{0, 5}, talcite::ui::Mouse::left};
 
     (void)one.dispatch(what);
@@ -1785,7 +1785,7 @@ TRIAL("Editor: a closed window dies together with its draft") {
     ought(gone.expired());
 }
 
-// The screen dies together with its windows. The curtains hold the window (through the legend, the
+// The screen dies together with its windows. The curtains hold the window (through the key bar, the
 // stack and the window container), so the window must not hold the curtains strongly; such a cycle
 // would keep every editor screen alive.
 TRIAL("Editor: the screen dies together with its windows") {
@@ -1929,8 +1929,8 @@ TRIAL("Editor: the clipboard keys follow the settings, and a key taken away does
     same(page->text(), std::string{"ababc"});
 }
 
-// An editor outside the screen (the plot and the cast in the card) gets the same clipboard keys from
-// the settings through `clipping`; other keys stay with the editor.
+// An editor outside the screen (the plot and the cast in the card) gets the same clipboard keys
+// from the settings through `clipping`; other keys stay with the editor.
 TRIAL("Editor: an editor outside the screen takes the clipboard keys of the settings") {
     twa::Settings settings;
 
@@ -2161,8 +2161,8 @@ TRIAL("Editor: dragging by the edge moves the window in the mode's color") {
 }
 
 // The colors of the icons and the marker on a skin whose frame roles differ: the icons take the
-// color of their window's frame, the marker the mode's color, and while dragging there is no marker,
-// because the whole frame has that color and the corner is an ordinary corner.
+// color of their window's frame, the marker the mode's color, and while dragging there is no
+// marker, because the whole frame has that color and the corner is an ordinary corner.
 TRIAL("Editor: icons in the frame's color, the marker in the mode's color and not while dragging") {
     twa::Settings settings;
 
@@ -2395,7 +2395,7 @@ TRIAL("Editor: tune builds the menus and the key bar from the current language")
     EditScreen one{settings};
 
     const std::size_t menus = one.menubar()->menus().size();
-    const std::size_t fields = one.legend()->items().size();
+    const std::size_t fields = one.keybar()->items().size();
 
     ought(!anywhere(one.render({{0, 0}, {80, 24}}), "Plik"));
 
@@ -2408,7 +2408,7 @@ TRIAL("Editor: tune builds the menus and the key bar from the current language")
     ought(anywhere(shown, "Plik"));
     ought(anywhere(shown, "Wyjdź"));
     same(one.menubar()->menus().size(), menus);
-    same(one.legend()->items().size(), fields);
+    same(one.keybar()->items().size(), fields);
 
     // Menu items still work after the rebuild: F10 from the bar ends the screen as before.
     int done = 0;
@@ -2419,7 +2419,7 @@ TRIAL("Editor: tune builds the menus and the key bar from the current language")
         return true;
     });
 
-    one.legend()->items().back()->pick();
+    one.keybar()->items().back()->pick();
 
     same(done, 1);
 

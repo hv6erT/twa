@@ -26,7 +26,7 @@
 #include "talcite/footed.hpp"
 #include "talcite/form.hpp"
 #include "talcite/fs.hpp"
-#include "talcite/legenditem.hpp"
+#include "talcite/keybaritem.hpp"
 #include "talcite/list.hpp"
 #include "talcite/listitem.hpp"
 #include "talcite/menu.hpp"
@@ -112,7 +112,7 @@ using talcite::ui::Size;
 
 // A screen as in Midnight Commander: the menu bar at the top, two panels, the hint line, the
 // command line and the key bar at the bottom. MC's layout.c computes the panels' height as
-// lines - menubar - message - command - keybar, and this is the same split. The legend is the
+// lines - menubar - message - command - keybar, and this is the same split. The key bar is the
 // outer window and the menu bar sits inside it, so a dropped-down menu gets the rows down to the
 // last but one and cannot paint over the key bar. The texts of the menu and the bar come from
 // `Lang`; there are no literals here. The clipboard for files is the program's, the one its
@@ -122,7 +122,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     : settings_(settings), readers_(std::move(readers)), sources_(std::move(sources)), images_(std::move(images)),
       clipboard_(std::move(clipboard)),
       modals_(std::make_shared<talcite::ui::Modals>()),
-      legend_(std::make_shared<talcite::ui::Legend>()),
+      keybar_(std::make_shared<talcite::ui::KeyBar>()),
       menubar_(std::make_shared<talcite::ui::Menubar>()),
       left_(std::make_shared<Panel>()),
       right_(std::make_shared<Panel>()), active_(left_),
@@ -159,9 +159,9 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     hint_->role("twa.hint");
     hint_->elide(talcite::ui::Elide::right);
 
-    // The command line: the prompt with the active panel's folder, and the field, which takes what is
-    // typed over the panels (`Commands`).
-    // The field stands in a box that takes the rest of the row, one row high.
+    // The command line: the prompt with the active panel's folder, and the field, which takes what
+    // is typed over the panels (`Commands`). The field stands in a box that takes the rest of the
+    // row, one row high.
     const auto line = std::make_shared<talcite::ui::Row>();
     const auto rest = std::make_shared<talcite::ui::Box>([](Size room) { return Size{room.wide, std::min(room.high, 1)}; });
 
@@ -200,10 +200,10 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     column->children().add(line);
 
     menubar_->content(column);
-    legend_->content(menubar_);
+    keybar_->content(menubar_);
 
     // The modal layer is above everything: an error message covers the key bar too, as in MC.
-    modals_->content(legend_);
+    modals_->content(keybar_);
 
     children().add(modals_);
 
@@ -356,14 +356,14 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     }));
 
     keep(tree_view_->body()->on<talcite::ui::FocusEvent>([this](talcite::ui::FocusEvent&) {
-        Menus::legended(*this);
+        Menus::labelled(*this);
         Menus::governed(*this);
 
         return false;
     }));
 
     keep(tree_view_->body()->on<talcite::ui::UnfocusEvent>([this](talcite::ui::UnfocusEvent&) {
-        Menus::legended(*this);
+        Menus::labelled(*this);
         Menus::governed(*this);
 
         return false;
@@ -473,8 +473,8 @@ void Panels::unbidden(const std::shared_ptr<talcite::ui::Modal>& one) {
     guards_.push_back(std::move(made));
 }
 
-// Lifts the guards whose moment has passed: the dimmed buttons come back and the focus returns where
-// it was. A guard whose window has closed meanwhile simply goes.
+// Lifts the guards whose moment has passed: the dimmed buttons come back and the focus returns
+// where it was. A guard whose window has closed meanwhile simply goes.
 void Panels::lifted(std::chrono::steady_clock::time_point now) {
     std::erase_if(guards_, [now](Guard& one) {
         if (one.window.expired()) return true;
@@ -498,8 +498,8 @@ bool Panels::withheld() {
     return withholding();
 }
 
-// Whether the window on top is guarded and its moment has not passed yet. It does not lift anything,
-// so it can be asked from anywhere.
+// Whether the window on top is guarded and its moment has not passed yet. It does not lift
+// anything, so it can be asked from anywhere.
 bool Panels::withholding() const {
     const talcite::ui::Modal* top = modals_->current();
 
@@ -516,12 +516,12 @@ bool Panels::withholding() const {
     return false;
 }
 
-// Before drawing: guards whose moment has passed are lifted, and the window on top starts its moment
-// with the first frame that shows it. The tree is settled before the drawing begins. A started guard
-// makes an appointment with the screen's schedule for the end of its moment (`lifting`), so the next
-// frame comes then and the dimmed buttons light up without waiting for a key. The screen stands on
-// the real clock, the one `steady_clock` measures the moment with, so the appointment never comes
-// before the moment ends.
+// Before drawing: guards whose moment has passed are lifted, and the window on top starts its
+// moment with the first frame that shows it. The tree is settled before the drawing begins. A
+// started guard makes an appointment with the screen's schedule for the end of its moment
+// (`lifting`), so the next frame comes then and the dimmed buttons light up without waiting for a
+// key. The screen stands on the real clock, the one `steady_clock` measures the moment with, so the
+// appointment never comes before the moment ends.
 talcite::View Panels::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     const auto now = std::chrono::steady_clock::now();
 
@@ -844,8 +844,8 @@ void Panels::relist(const std::shared_ptr<Panel>& one) {
 
                                   mailroom_->looked(where, Mailroom::Why::refresh);
                               })
-                              // A folder that cannot be listed says nothing here: the full reading it
-                              // is owed comes after the shelf work and tells it once.
+                              // A folder that cannot be listed says nothing here: the full reading
+                              // it is owed comes after the shelf work and tells it once.
                               .recover([](const std::exception&) {})
                               .finally([this, alive = std::weak_ptr<int>{life_}, side, which] {
                                   if (!alive.expired()) visited(side, which);
@@ -858,8 +858,8 @@ bool Panels::shelf_busy(std::size_t side) const {
 }
 
 // The end of a shelf scan or a lens: a full reading owed meanwhile goes once neither runs and no
-// reading does (a reading still running sends it at its end). The check goes on the next turn of the
-// loop, since this is called from the end of the very promise whose being over it asks about.
+// reading does (a reading still running sends it at its end). The check goes on the next turn of
+// the loop, since this is called from the end of the very promise whose being over it asks about.
 void Panels::rested(std::size_t side) {
     if (!owed_[side] && !again_[side]) return;
 
@@ -927,13 +927,12 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
     for (const auto& [root, kept] : memories_) held.insert(root);
 
-    // The previous reading of this panel is cancelled: dropping its promise stops its listing on the
-    // pool. The number is assigned before that: its `finally` comes once its work has stopped and
-    // must see that it is not the newest. A reading of the folder shown is everything a refresh asks
-    // for; an entry elsewhere settles what this folder is owed only once it succeeds, since after a
-    // failure or Esc the panel stays here.
-    // A refresh of the folder shown that this entry cancels is still owed to that folder, should the
-    // entry fail.
+    // The previous reading of this panel is cancelled: dropping its promise stops its listing on
+    // the pool. The number is assigned before that: its `finally` comes once its work has stopped
+    // and must see that it is not the newest. A reading of the folder shown is everything a refresh
+    // asks for; an entry elsewhere settles what this folder is owed only once it succeeds, since
+    // after a failure or Esc the panel stays here. A refresh of the folder shown that this entry
+    // cancels is still owed to that folder, should the entry fail.
     if (begun_[side] != ended_[side] && reading_[side] == one->where() && !one->computer() && where != one->where())
         again_[side] = true;
 
@@ -968,9 +967,9 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
                 const bool arrived = one->computer() || one->where() != where;
 
                 // The work of the folder the panel showed until now ends here, now that the new one
-                // takes its place, and after an entry elsewhere so does what that folder was owed. A
-                // refresh keeps the requests made while it ran: it may have read the folder before
-                // the change they announce.
+                // takes its place, and after an entry elsewhere so does what that folder was owed.
+                // A refresh keeps the requests made while it ran: it may have read the folder
+                // before the change they announce.
                 held_[side] = which;
 
                 scans_[side].reset();
@@ -1260,11 +1259,11 @@ void Panels::memorized(const std::filesystem::path& root) {
 // that may be asked. The next entry of this panel breaks off the computation, like a folder
 // reading; a refresh (Ctrl+R, watching, the end of tidying up) computes again, and until then the
 // old marks stay. Inside a library there is no lens: the plan speaks of the items of the root, and
-// a row of a subfolder is not an item. The library's reckoning (`reckoning_of`) spares drawing again
-// the entries of the root that have not changed since the last lens; Ctrl+R forgets it (`rescan`).
-// The rows with the lens's titles go to the memory of the library (`memorize`). The lens reads the
-// folders through the listings of the visit (`listings`), shared with the scan, and the NFOs the
-// memory knows unchanged from the memory.
+// a row of a subfolder is not an item. The library's reckoning (`reckoning_of`) spares drawing
+// again the entries of the root that have not changed since the last lens; Ctrl+R forgets it
+// (`rescan`). The rows with the lens's titles go to the memory of the library (`memorize`). The
+// lens reads the folders through the listings of the visit (`listings`), shared with the scan, and
+// the NFOs the memory knows unchanged from the memory.
 void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on, std::shared_ptr<shelf::Listings> listings) {
     const std::size_t side = one == right_ ? 1 : 0;
 
@@ -1892,8 +1891,8 @@ void Panels::open_card() {
     const std::weak_ptr<CardDialog> weak = made;
 
     // The card may have rewritten the item's NFO in place, which the lens's reckoning would not
-    // notice, and so may the window of episodes it opens, whose saving the card does not count as its
-    // change; so the item is forgotten either way.
+    // notice, and so may the window of episodes it opens, whose saving the card does not count as
+    // its change; so the item is forgotten either way.
     made->keep(made->on<talcite::ui::CloseEvent>([this, weak, root = on->root, path = item->path](talcite::ui::CloseEvent&) {
         shelf::forget(*reckoning_of(root), path);
 
@@ -2170,8 +2169,8 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
     // The command line's Esc and the keys that walk the panel while the line has the focus.
     if (Commands::steered(*this, what)) return true;
 
-    // Esc abandons the wait for a remembered place (`arrive`) and a reading still running: the panel
-    // stays where it was, and a panel that has not been anywhere yet goes to "This computer".
+    // Esc abandons the wait for a remembered place (`arrive`) and a reading still running: the
+    // panel stays where it was, and a panel that has not been anywhere yet goes to "This computer".
     if (what.key() == talcite::ui::Code::escape && !what.mods().alt && !what.mods().ctrl) {
         const std::size_t side = active_ == right_ ? 1 : 0;
 
@@ -2182,8 +2181,8 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
 
             expected_[side] = false;
 
-            // The abandoned reading ends here for the panel, not when its listing finally gives up on
-            // the pool: a refresh asked for meanwhile goes at once.
+            // The abandoned reading ends here for the panel, not when its listing finally gives up
+            // on the pool: a refresh asked for meanwhile goes at once.
             visited(side, begun_[side]);
 
             if (!active_->computer() && active_->where().empty()) open_computer(active_, {});
@@ -2223,9 +2222,9 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
 }
 
 // Whether the action can run now. Those that work on the entries of a panel need the focus in its
-// table: the command line keeps its characters (+, - and * are typed there) and its keys. Those that
-// work on files have nothing to work on in This computer, which is why the key bar dims them there
-// (`Menus::governed`).
+// table: the command line keeps its characters (+, - and * are typed there) and its keys. Those
+// that work on files have nothing to work on in This computer, which is why the key bar dims them
+// there (`Menus::governed`).
 bool Panels::reachable(Act act) const {
     // The directory tree has keys of its own for its folders; the panel's actions on files would
     // reach the panel beside it unseen.
@@ -2293,7 +2292,7 @@ void Panels::rebuilt() {
     menu_hooks_.clear();
 
     Menus::penned(*this);
-    Menus::legended(*this);
+    Menus::labelled(*this);
     Menus::governed(*this);
 
     for (const std::shared_ptr<Panel>& one : {left_, right_}) one->tidied_by(shortcuts_.shown(Act::tidy));

@@ -38,9 +38,9 @@ std::shared_ptr<talcite::ui::MenuItem> itemed(const std::string& said, const std
 // `PickEvent` nobody catches would lose in the root. Its place in the bar stays, as in MC, where
 // help has fields 4-9 empty rather than shifted, because a key's number must stand where people
 // look for it.
-std::shared_ptr<talcite::ui::LegendItem> tagged(talcite::ui::Legend& legend, const char* section,
+std::shared_ptr<talcite::ui::KeyBarItem> tagged(talcite::ui::KeyBar& bar, const char* section,
                                                 talcite::ui::Code key, const char* text) {
-    const auto made = legend.add(talcite::ui::Key{key}, Lang::instance().get(section, text));
+    const auto made = bar.add(talcite::ui::Key{key}, Lang::instance().get(section, text));
 
     made->enabled(false);
 
@@ -48,9 +48,9 @@ std::shared_ptr<talcite::ui::LegendItem> tagged(talcite::ui::Legend& legend, con
 }
 
 // Adds an enabled key-bar field; the caller attaches its action with `on<PickEvent>`.
-std::shared_ptr<talcite::ui::LegendItem> lively(talcite::ui::Legend& legend, const char* section,
+std::shared_ptr<talcite::ui::KeyBarItem> lively(talcite::ui::KeyBar& bar, const char* section,
                                                 talcite::ui::Code key, const char* text) {
-    const auto made = tagged(legend, section, key, text);
+    const auto made = tagged(bar, section, key, text);
 
     made->enabled(true);
 
@@ -59,8 +59,8 @@ std::shared_ptr<talcite::ui::LegendItem> lively(talcite::ui::Legend& legend, con
 
 // Adds a field with no text and no action: the place stays so that the numbers stand where people
 // look for them, like F6 in MC's viewer or fields 4-9 in its help.
-void blank(talcite::ui::Legend& legend, talcite::ui::Code key) {
-    (void)legend.add(talcite::ui::Key{key}, "")->enabled(false);
+void blank(talcite::ui::KeyBar& bar, talcite::ui::Code key) {
+    (void)bar.add(talcite::ui::Key{key}, "")->enabled(false);
 }
 
 }

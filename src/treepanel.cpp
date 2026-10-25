@@ -186,7 +186,7 @@ void Panels::treed(const TreeEvent& what) {
 
             settings_.set("panel", "tree", std::string{dynamic ? "dynamic" : "static"});
             Menus::stored(*this);
-            Menus::legended(*this);
+            Menus::labelled(*this);
             Menus::governed(*this);
 
             return;
@@ -239,14 +239,14 @@ void Panels::open_tree() {
 
     // The key bar speaks of the tree while it has the focus, and of the panels again after.
     window->keep(view->body()->on<talcite::ui::FocusEvent>([this](talcite::ui::FocusEvent&) {
-        Menus::legended(*this);
+        Menus::labelled(*this);
         Menus::governed(*this);
 
         return false;
     }));
 
     window->keep(view->body()->on<talcite::ui::UnfocusEvent>([this](talcite::ui::UnfocusEvent&) {
-        Menus::legended(*this);
+        Menus::labelled(*this);
         Menus::governed(*this);
 
         return false;

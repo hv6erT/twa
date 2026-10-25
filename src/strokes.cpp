@@ -8,8 +8,8 @@
 
 #include "talcite/editor.hpp"
 #include "talcite/encoding.hpp"
-#include "talcite/legend.hpp"
-#include "talcite/legenditem.hpp"
+#include "talcite/keybar.hpp"
+#include "talcite/keybaritem.hpp"
 #include "talcite/menu.hpp"
 #include "talcite/menubar.hpp"
 #include "talcite/menuitem.hpp"
@@ -25,12 +25,12 @@
 // works.
 //
 // An action is a name (`Deed`), not a function: the menu, the bar and the key say the same name,
-// and one place does it (`did`). The bar handles the bar's keys (`Legend` binds them itself); one
+// and one place does it (`did`). The bar handles the bar's keys (`KeyBar` binds them itself); one
 // handler on top of the screen takes the rest (`struck`), and a chord of two steps waits in
-// `EditScreen::foresee` (`chorded`). The clipboard keys are ordinary actions too: the talcite editor
-// binds no key to its methods (`copy`, `cut`, `paste`), so Ctrl+Ins, Shift+Del and Shift+Ins are
-// only the defaults in the settings, and a key taken away there stops working. The plot and the cast
-// in the card are editors outside this screen; `clipping` gives them the same clipboard keys.
+// `EditScreen::foresee` (`chorded`). The clipboard keys are ordinary actions too: the talcite
+// editor binds no key to its methods (`copy`, `cut`, `paste`), so Ctrl+Ins, Shift+Del and Shift+Ins
+// are only the defaults in the settings, and a key taken away there stops working. The plot and the
+// cast in the card are editors outside this screen; `clipping` gives them the same clipboard keys.
 namespace twa::ui {
 
 namespace {
@@ -268,18 +268,18 @@ Hooks penned(EditScreen& one) {
     return heard;
 }
 
-// The editor's key bar: Midnight Commander's labels from `Lang`. Field N holds the action whose keys
-// in the settings include FN, as on the panels' bar, and a field without one stays empty in its
-// place. By default the block works as in mcedit: F3 starts and ends it (`Editor::block`), F5
+// The editor's key bar: Midnight Commander's labels from `Lang`. Field N holds the action whose
+// keys in the settings include FN, as on the panels' bar, and a field without one stays empty in
+// its place. By default the block works as in mcedit: F3 starts and ends it (`Editor::block`), F5
 // inserts the block at the cursor, F6 moves it, F8 deletes it; an action without a block does
 // nothing, as in mcedit. F7 and F4 open the search and replace window, F1 is help, F9 the menu bar,
 // F10 ends the screen. The menu bar answers its own key the same way. The hooks of the fields come
 // back for the screen to keep as long as the bar stands.
-Hooks legended(EditScreen& one) {
+Hooks labelled(EditScreen& one) {
     const Keys<Deed> keys = Keys<Deed>::read(one.settings());
-    talcite::ui::Legend& legend = *one.legend();
+    talcite::ui::KeyBar& bar = *one.keybar();
 
-    legend.clear();
+    bar.clear();
 
     Hooks heard;
 
@@ -288,14 +288,14 @@ Hooks legended(EditScreen& one) {
         const std::optional<Deed> deed = keys.barred(number);
 
         if (!deed.has_value()) {
-            blank(legend, code);
+            blank(bar, code);
 
             continue;
         }
 
         const std::string label{Keys<Deed>::label(*deed)};
 
-        heard.push_back(lively(legend, "edit", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *deed](talcite::ui::PickEvent&) {
+        heard.push_back(lively(bar, "edit", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *deed](talcite::ui::PickEvent&) {
             did(one, done);
 
             return true;
@@ -327,9 +327,9 @@ bool struck(EditScreen& one, const Keys<Deed>& keys, const talcite::ui::KeyEvent
 }
 
 // A chord of two steps, before the focus sees the key: a key that starts one waits (`waiting`), and
-// the next key belongs to the chord, not to the text, which would take a letter. The chord lasts one
-// key: its second key does the action, any other key just abandons it. With a window open there is
-// no chord: the window has its own keys. True when the key was the chord's.
+// the next key belongs to the chord, not to the text, which would take a letter. The chord lasts
+// one key: its second key does the action, any other key just abandons it. With a window open there
+// is no chord: the window has its own keys. True when the key was the chord's.
 bool chorded(EditScreen& one, const Keys<Deed>& keys, const talcite::ui::KeyEvent& what,
              std::optional<talcite::ui::Key>& waiting) {
     if (waiting.has_value()) {
@@ -351,10 +351,10 @@ bool chorded(EditScreen& one, const Keys<Deed>& keys, const talcite::ui::KeyEven
 
 
 // The clipboard keys from the settings (shortcuts.editor) on an editor outside the editor screen,
-// such as the plot and the cast in the card: the same keys as on the screen, so a key changed in the
-// options works the same way there. A two-step chord has no place here: the card waits for no second
-// key. The key is taken even when there is nothing to copy or paste, as on the screen. Whoever holds
-// the editor keeps the hook.
+// such as the plot and the cast in the card: the same keys as on the screen, so a key changed in
+// the options works the same way there. A two-step chord has no place here: the card waits for no
+// second key. The key is taken even when there is nothing to copy or paste, as on the screen.
+// Whoever holds the editor keeps the hook.
 talcite::ui::Hook clipping(const std::shared_ptr<talcite::ui::Editor>& editor, const Keys<Deed>& keys) {
     const std::weak_ptr<talcite::ui::Editor> weak = editor;
 

@@ -58,8 +58,9 @@ using talcite::ui::Code;
 // has only help and leaving so far.
 enum class Shown : std::uint8_t { frame, image, text };
 
-// A field of MC's text bar for an action that does not exist yet: the label stands dead in its place
-// (UnWrap, Hex, Goto, Search, Raw, Format), unless the settings put a working action on that key.
+// A field of MC's text bar for an action that does not exist yet: the label stands dead in its
+// place (UnWrap, Hex, Goto, Search, Raw, Format), unless the settings put a working action on that
+// key.
 struct Dead {
     Code key;
     const char* text;
@@ -145,7 +146,7 @@ void relabeled(ViewScreen& one) {
 
     const Lang& said = Lang::instance();
     const Keys<Sight> keys = sights(one);
-    const std::vector<std::shared_ptr<talcite::ui::LegendItem>>& items = one.legend()->items();
+    const std::vector<std::shared_ptr<talcite::ui::KeyBarItem>>& items = one.keybar()->items();
 
     for (int number = 1; number <= 10 && static_cast<std::size_t>(number) <= items.size(); ++number)
         if (keys.barred(number) == std::optional<Sight>{Sight::pause})
@@ -160,9 +161,9 @@ void relabeled(ViewScreen& one) {
 Hooks laid(ViewScreen& one) {
     const Keys<Sight> keys = sights(one);
     const Shown state = shown(one);
-    talcite::ui::Legend& legend = *one.legend();
+    talcite::ui::KeyBar& bar = *one.keybar();
 
-    legend.clear();
+    bar.clear();
 
     Hooks heard;
 
@@ -172,7 +173,7 @@ Hooks laid(ViewScreen& one) {
         if (const std::optional<Sight> act = keys.barred(number); act.has_value() && fits(*act, state)) {
             const std::string label{Keys<Sight>::label(*act)};
 
-            heard.push_back(lively(legend, "preview", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
+            heard.push_back(lively(bar, "preview", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
                 did(one, done);
 
                 return true;
@@ -183,8 +184,8 @@ Hooks laid(ViewScreen& one) {
 
         const auto dead = std::find_if(unfinished.begin(), unfinished.end(), [code](const Dead& one) { return one.key == code; });
 
-        if (state == Shown::text && dead != unfinished.end()) (void)tagged(legend, "preview", code, dead->text);
-        else blank(legend, code);
+        if (state == Shown::text && dead != unfinished.end()) (void)tagged(bar, "preview", code, dead->text);
+        else blank(bar, code);
     }
 
     relabeled(one);
@@ -194,48 +195,48 @@ Hooks laid(ViewScreen& one) {
 
 }
 
-// The layout is fixed from the start: overlays, then the legend, then the slate. Only the key bar is
-// swapped.
+// The layout is fixed from the start: overlays, then the key bar, then the slate. Only the key bar
+// is swapped.
 ViewScreen::ViewScreen(talcite::Seam<talcite::ImageProvider> images)
     : images_(std::move(images)), modals_(std::make_shared<talcite::ui::Modals>()),
-      legend_(std::make_shared<talcite::ui::Legend>()), preview_(std::make_shared<Preview>()) {
-    legend_->content(preview_);
+      keybar_(std::make_shared<talcite::ui::KeyBar>()), preview_(std::make_shared<Preview>()) {
+    keybar_->content(preview_);
 
     // The overlays are above everything: a message covers the key bar too, as in MC.
-    modals_->content(legend_);
+    modals_->content(keybar_);
 
     children().add(modals_);
 
-    legend_hooks_ = laid(*this);
+    keybar_hooks_ = laid(*this);
 }
 
 // The skin from the program, the same one the panels wear, at the start and whenever the panels
 // report confirmed options (`PreferencesEvent`); also the key bar from the current `Lang` and the
-// keys in the settings, since both may have changed, laid out for the content (`laid`). The viewer's
-// own settings (in MC: wrapping, hex) will come here.
+// keys in the settings, since both may have changed, laid out for the content (`laid`). The
+// viewer's own settings (in MC: wrapping, hex) will come here.
 void ViewScreen::tune(const talcite::ui::Skin& worn) {
     skin(worn);
 
-    legend_hooks_ = laid(*this);
+    keybar_hooks_ = laid(*this);
 }
 
 // F3 on a file, as in MC: the whole screen under the key bar. Only one thing happens synchronously:
-// the foretelling. The rest runs on the pool, because `talcite::fs` is asynchronous throughout and a
-// network file must not stall the main thread: `fs::open`, the size, the header window. The header
-// comes back to the loop as a second foretelling, the same one but better informed: the frame gets
-// the length, and for an image the dimensions, before the content arrives.
+// the foretelling. The rest runs on the pool, because `talcite::fs` is asynchronous throughout and
+// a network file must not stall the main thread: `fs::open`, the size, the header window. The
+// header comes back to the loop as a second foretelling, the same one but better informed: the
+// frame gets the length, and for an image the dimensions, before the content arrives.
 //
 // Whether it is an image is decided here, once, from the header (`guessed`) and not from the name,
 // because the seam is here: an image, with the seam bound and no larger than `pictured` (a limit on
-// the file's bytes; talcite's `ceiling` limits the pixels), is read whole on the pool and goes to the
-// preview as a source (`figured`: the bytes and the seam in a closure, decoding on the widget's
+// the file's bytes; talcite's `ceiling` limits the pixels), is read whole on the pool and goes to
+// the preview as a source (`figured`: the bytes and the seam in a closure, decoding on the widget's
 // order). Everything else is text: a `Feed` over `File::read`, so text windows also go through the
 // pool, and the header goes with the source as the first window, so the first text frame has lines
 // right away.
 //
 // The same file as the one shown: nothing, F3 on it only has to return to this screen. Another file
-// replaces it without asking; the viewer has nothing to lose. A file that cannot be opened: the slate
-// stays empty, a message shows, and once it is closed the screen leaves (`DoneEvent`), unless
+// replaces it without asking; the viewer has nothing to lose. A file that cannot be opened: the
+// slate stays empty, a message shows, and once it is closed the screen leaves (`DoneEvent`), unless
 // another file has come in the meantime.
 //
 // The promise in `viewing_` is the only guard against late answers. Whoever replaces it (the next
@@ -250,14 +251,14 @@ void ViewScreen::view(std::filesystem::path where) {
     viewing_.reset();
 
     preview_->await(where);
-    legend_hooks_ = laid(*this);
+    keybar_hooks_ = laid(*this);
     preview_->focus();
 
     const talcite::Seam<talcite::ImageProvider> images = images_;
 
-    // The hops: the pool (opening, size, a 64 KB header window), the loop (foretelling with the header
-    // and the decision whether it is an image), the pool again (reading the whole image; a promise
-    // returned from `then` runs where it settles), the loop (fulfillment).
+    // The hops: the pool (opening, size, a 64 KB header window), the loop (foretelling with the
+    // header and the decision whether it is an image), the pool again (reading the whole image; a
+    // promise returned from `then` runs where it settles), the loop (fulfillment).
     viewing_.emplace(
         headed(where)
             .here()
@@ -271,11 +272,11 @@ void ViewScreen::view(std::filesystem::path where) {
                 if (made.figure.has_value()) preview_->show(where, std::move(*made.figure));
                 else preview_->show(where, std::move(made.feed), std::move(made.head));
 
-                legend_hooks_ = laid(*this);
+                keybar_hooks_ = laid(*this);
             })
             .recover([this, where](const std::exception&) {
                 preview_->clear();
-                legend_hooks_ = laid(*this);
+                keybar_hooks_ = laid(*this);
 
                 const auto told = failed(*modals_, filled(Lang::instance().get("error", "open"), {talcite::fs::to_string(where)}));
 
@@ -302,7 +303,7 @@ void ViewScreen::show(std::string title, talcite::Bytes what) {
     preview_->announce(title);
     preview_->show(talcite::fs::from_string(title), std::move(what));
 
-    legend_hooks_ = laid(*this);
+    keybar_hooks_ = laid(*this);
     preview_->focus();
 }
 
@@ -312,23 +313,23 @@ void ViewScreen::show(std::string title, talcite::Bytes what) {
 void ViewScreen::leave() {
     viewing_.reset();
     preview_->clear();
-    legend_hooks_ = laid(*this);
+    keybar_hooks_ = laid(*this);
 
     DoneEvent what;
 
     (void)trigger(what);
 }
 
-// Help under F1: a window in this screen's overlays, a new one on every opening, as with the panels,
-// at the viewer's chapter, naming the keys from the settings the program gave.
+// Help under F1: a window in this screen's overlays, a new one on every opening, as with the
+// panels, at the viewer's chapter, naming the keys from the settings the program gave.
 void ViewScreen::open_help() {
     modals_->open(settings_ != nullptr ? std::make_shared<Help>("viewer", *settings_) : std::make_shared<Help>("viewer"));
 }
 
 // A key with an image may have paused or resumed the animation, so the F2 label follows the state.
-// This is done here and not in an `on<>` handler: the slate takes Space with a handler, and a handler
-// that takes a key closes the way for the handlers above; the root's `handle` still gets the key,
-// because no widget took it.
+// This is done here and not in an `on<>` handler: the slate takes Space with a handler, and a
+// handler that takes a key closes the way for the handlers above; the root's `handle` still gets
+// the key, because no widget took it.
 //
 // A key nobody below took may be one the settings bind to an action that means something now; a key
 // the viewer sends the slate itself (`did`) is not looked up again.

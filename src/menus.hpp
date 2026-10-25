@@ -18,7 +18,7 @@ namespace twa::ui {
 struct Panels::Menus {
     static void penned(Panels& panels);
 
-    static void legended(Panels& one);
+    static void labelled(Panels& one);
 
     static void governed(Panels& one);
 

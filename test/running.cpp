@@ -19,8 +19,8 @@
 #include "talcite/image.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/fs.hpp"
-#include "talcite/legend.hpp"
-#include "talcite/legenditem.hpp"
+#include "talcite/keybar.hpp"
+#include "talcite/keybaritem.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/root.hpp"
 #include "talcite/menu.hpp"
@@ -588,8 +588,8 @@ TRIAL("Program: the skin from the settings on the panels, color depth and pictur
 
         (void)begun(loop, term, program);
 
-        // `Term::reconfigure` defers the wish to the loop, so the color depth arrives one turn later;
-        // in the program this happens before the panels' first frame.
+        // `Term::reconfigure` defers the wish to the loop, so the color depth arrives one turn
+        // later; in the program this happens before the panels' first frame.
         ought(awaited(loop, [&term] { return term.colors() == talcite::Colors::mono; }));
         ought(term.blocks() == talcite::ui::Blocks::sextants);
 
@@ -643,8 +643,8 @@ TRIAL("Program: the skin from the settings on the panels, color depth and pictur
         settled(loop);
     }
 
-    // A terminal that introduces itself as kitty: the probe says "graphics", so it shows whether the
-    // wish turned graphics off. Pixels, the default, do not; sextants and blocks do.
+    // A terminal that introduces itself as kitty: the probe says "graphics", so it shows whether
+    // the wish turned graphics off. Pixels, the default, do not; sextants and blocks do.
 
     const auto graphed = [&loop, &settings](const char* said, talcite::Graphics wanted, talcite::ui::Blocks grain) {
         settings.set("appearance", "pictures", said);
@@ -784,8 +784,8 @@ TRIAL("Program: Alt+` shows the screen list and a choice switches") {
         return !scribe->draft()->awaiting();
     }));
 
-    // The window is on the editor's modal stack, because the editor stands on the terminal; the rows
-    // say what is what.
+    // The window is on the editor's modal stack, because the editor stands on the terminal; the
+    // rows say what is what.
     ought(pressed(*scribe, U'`', talcite::ui::Mods{.alt = true}));
 
     auto* window = dynamic_cast<twa::ui::Roster*>(scribe->modals()->current());
@@ -886,9 +886,9 @@ TRIAL("Program: OK in the options tunes the editor standing on the list") {
 
     ought(window != nullptr);
 
-    // A new skin, wrapping and language: the editor gets everything though it is off screen, the same
-    // skin the panels put on after the options and the menu in the language the panels have already
-    // read, so it is tuned only once both have arrived.
+    // A new skin, wrapping and language: the editor gets everything though it is off screen, the
+    // same skin the panels put on after the options and the menu in the language the panels have
+    // already read, so it is tuned only once both have arrived.
     settings.set("editor", "wrap", true);
     settings.set("appearance", "skin", "proba-opcje");
     settings.set("appearance", "language", "xx-PL");
@@ -1372,7 +1372,7 @@ namespace {
 // screen's root, that is, how many fields nobody took. `enabled` counts the fields pressed, so the
 // trial cannot pass on an empty bar. The root listens only while the fields are pressed: the hook
 // goes at the end of the call.
-std::size_t unclaimed(talcite::ui::Root& top, const talcite::ui::Legend& legend, std::size_t& enabled) {
+std::size_t unclaimed(talcite::ui::Root& top, const talcite::ui::KeyBar& legend, std::size_t& enabled) {
     std::size_t reached = 0;
 
     const talcite::ui::Hook hook = top.on<talcite::ui::PickEvent>([&reached](talcite::ui::PickEvent&) {
@@ -1381,9 +1381,9 @@ std::size_t unclaimed(talcite::ui::Root& top, const talcite::ui::Legend& legend,
         return true;
     });
 
-    const std::vector<std::shared_ptr<talcite::ui::LegendItem>> items = legend.items();
+    const std::vector<std::shared_ptr<talcite::ui::KeyBarItem>> items = legend.items();
 
-    for (const std::shared_ptr<talcite::ui::LegendItem>& item : items) {
+    for (const std::shared_ptr<talcite::ui::KeyBarItem>& item : items) {
         if (!item->enabled()) continue;
 
         ++enabled;
@@ -1396,7 +1396,7 @@ std::size_t unclaimed(talcite::ui::Root& top, const talcite::ui::Legend& legend,
 
 }
 
-// An enabled key bar field without an action lights up as active, while its key does nothing.
+// An enabled key bar item without an action lights up as active, while its key does nothing.
 // `lively` enables a field and the caller hangs the action on it separately, so this trial guards
 // the pair: in every bar of every screen someone takes every enabled field, and no `PickEvent`
 // reaches the root.
@@ -1411,7 +1411,7 @@ TRIAL("Bar: someone takes every enabled field on every screen") {
 
     (void)panels.render({{0, 0}, {80, 24}});
 
-    same(unclaimed(panels, *panels.legend(), enabled), std::size_t{0});
+    same(unclaimed(panels, *panels.keybar(), enabled), std::size_t{0});
     same(enabled, std::size_t{10});
 
     twa::ui::EditScreen scribe{settings};
@@ -1420,14 +1420,14 @@ TRIAL("Bar: someone takes every enabled field on every screen") {
 
     enabled = 0;
 
-    same(unclaimed(scribe, *scribe.legend(), enabled), std::size_t{0});
+    same(unclaimed(scribe, *scribe.keybar(), enabled), std::size_t{0});
     same(enabled, std::size_t{10});
 
     twa::ui::ViewScreen framed{{}};
 
     enabled = 0;
 
-    same(unclaimed(framed, *framed.legend(), enabled), std::size_t{0});
+    same(unclaimed(framed, *framed.keybar(), enabled), std::size_t{0});
     same(enabled, std::size_t{3});
 
     twa::ui::ViewScreen text{{}};
@@ -1436,7 +1436,7 @@ TRIAL("Bar: someone takes every enabled field on every screen") {
 
     enabled = 0;
 
-    same(unclaimed(text, *text.legend(), enabled), std::size_t{0});
+    same(unclaimed(text, *text.keybar(), enabled), std::size_t{0});
     same(enabled, std::size_t{3});
 
     settled(loop);

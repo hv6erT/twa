@@ -6,7 +6,7 @@
 
 #include "talcite/bytes.hpp"
 #include "talcite/event.hpp"
-#include "talcite/legend.hpp"
+#include "talcite/keybar.hpp"
 #include "talcite/picture.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/seam.hpp"
@@ -38,7 +38,7 @@ public:
 
     [[nodiscard]] const std::shared_ptr<Preview>& preview() const { return preview_; }
 
-    [[nodiscard]] const std::shared_ptr<talcite::ui::Legend>& legend() const { return legend_; }
+    [[nodiscard]] const std::shared_ptr<talcite::ui::KeyBar>& keybar() const { return keybar_; }
 
     [[nodiscard]] const std::shared_ptr<talcite::ui::Modals>& modals() const override { return modals_; }
 
@@ -52,9 +52,9 @@ private:
     const Settings* settings_ = nullptr;
     std::optional<talcite::ui::Key> waiting_;
     std::shared_ptr<talcite::ui::Modals> modals_;
-    std::shared_ptr<talcite::ui::Legend> legend_;
+    std::shared_ptr<talcite::ui::KeyBar> keybar_;
     std::shared_ptr<Preview> preview_;
-    Hooks legend_hooks_;
+    Hooks keybar_hooks_;
     std::optional<talcite::Promise<void>> viewing_;
 };
 

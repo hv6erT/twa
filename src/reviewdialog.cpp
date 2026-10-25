@@ -167,8 +167,8 @@ struct ReviewDialog::Held {
 
     ReviewDialog& owner;
 
-    // The settings outlive the window, as the program's do; the card for a description by hand reads
-    // its keys from them, and Carry out reads whether posters and covers are fetched
+    // The settings outlive the window, as the program's do; the card for a description by hand
+    // reads its keys from them, and Carry out reads whether posters and covers are fetched
     // (metadata.pictures).
     const Store& settings;
 
@@ -215,8 +215,8 @@ struct ReviewDialog::Held {
     // until the cursor moves.
     std::optional<std::string> note;
 
-    // The hooks of the buttons of the current phase, and of the controls under the list; the buttons
-    // and their hooks go together when the phase changes.
+    // The hooks of the buttons of the current phase, and of the controls under the list; the
+    // buttons and their hooks go together when the phase changes.
     Hooks button_hooks;
     Hooks control_hooks;
 
@@ -400,8 +400,8 @@ struct ReviewDialog::Held {
         }
     }
 
-    // The row of a line: a heading, an item, one of its files, or the line for its files while it is
-    // being computed.
+    // The row of a line: a heading, an item, one of its files, or the line for its files while it
+    // is being computed.
     [[nodiscard]] talcite::ui::TableRow row_of(const ListLine& one) const {
         if (one.heading) return heading_row(review, *one.heading);
 
@@ -609,8 +609,8 @@ struct ReviewDialog::Held {
     }
 
     // The cursor moved: onto a heading it goes on to the nearest item in the direction it came from
-    // (from above, the next one; from below, the previous one), and when there is none that way, the
-    // other way. Then the pane follows it.
+    // (from above, the next one; from below, the previous one), and when there is none that way,
+    // the other way. Then the pane follows it.
     void stepped() {
         const std::optional<std::size_t> at = table->which();
 
@@ -819,8 +819,9 @@ struct ReviewDialog::Held {
         }));
     }
 
-    // Has the pool compute what changed, one computation at a time; the result is taken only when it
-    // is the one awaited. A Carry out that waited goes on once the plan shows everything decided.
+    // Has the pool compute what changed, one computation at a time; the result is taken only when
+    // it is the one awaited. A Carry out that waited goes on once the plan shows everything
+    // decided.
     void redrawn() {
         if (drawing) return;
 
@@ -1047,9 +1048,9 @@ struct ReviewDialog::Held {
         refreshed();
     }
 
-    // Writes the answers heard into the match memory, one writing at a time; answers heard meanwhile
-    // go in a writing after it. Without the memory read by the preparation there is nothing to
-    // write into. A failed writing spoils nothing: the next run asks the network.
+    // Writes the answers heard into the match memory, one writing at a time; answers heard
+    // meanwhile go in a writing after it. Without the memory read by the preparation there is
+    // nothing to write into. A failed writing spoils nothing: the next run asks the network.
     void remembered() {
         if (!memory || heard.empty()) return;
 
@@ -1085,7 +1086,8 @@ struct ReviewDialog::Held {
         refreshed();
     }
 
-    // A dropped item brought in as it is, unapproved: the review takes it, or the pane says why not.
+    // A dropped item brought in as it is, unapproved: the review takes it, or the pane says why
+    // not.
     void landed(std::size_t item) {
         if (const Refusal why = review.brought(item); why != Refusal::none) {
             noted(refusal_said(why));
@@ -1651,8 +1653,8 @@ struct ReviewDialog::Held {
     }
 
     // The candidates window for an item: the candidates it offers now, with the search for another
-    // title, and the window's own offers under them. A pick is the person's decision with the list it
-    // was taken from; an offer does what it says.
+    // title, and the window's own offers under them. A pick is the person's decision with the list
+    // it was taken from; an offer does what it says.
     void chose(std::size_t item) {
         const Lang& said = Lang::instance();
         const shelf::Plan& plan = review.plan();
@@ -1745,11 +1747,11 @@ struct ReviewDialog::Held {
         if (talcite::ui::Modals* modals = layered(owner)) modals->open(window);
     }
 
-    // An offer of the decision window taken: the card form for a description by hand, the guess from
-    // the name, the episode a drop into a series folder made of a file kept there all the same (its
-    // item turns back to it, following the series, `shelf::drawn`), the file left alone, a dropped
-    // item brought in as it is, the item asked again, its approval taken back, or its folder held
-    // apart as films, alone or following a collection.
+    // An offer of the decision window taken: the card form for a description by hand, the guess
+    // from the name, the episode a drop into a series folder made of a file kept there all the same
+    // (its item turns back to it, following the series, `shelf::drawn`), the file left alone, a
+    // dropped item brought in as it is, the item asked again, its approval taken back, or its
+    // folder held apart as films, alone or following a collection.
     void offered(std::size_t item, Way way, std::vector<shelf::Ranked> listed) {
         const shelf::Placement& one = review.plan().placements[item];
 
@@ -2011,7 +2013,7 @@ struct ReviewDialog::Held {
         review.narrow(narrow);
 
         titled();
-        legended();
+        labelled();
         laid(current());
         controlled();
         refreshed();
@@ -2033,7 +2035,7 @@ struct ReviewDialog::Held {
 
     // The keys under the pane; with one section in the list there is nothing to leap between, and
     // + and - take all of it.
-    void legended() {
+    void labelled() {
         const auto filled_sections = std::count_if(sections.begin(), sections.end(), [this](Section one) { return !review.items(one).empty(); });
         const std::string keys = std::string{review.choosing() ? "tidy" : "plain"} + (filled_sections > 1 ? "" : "_one");
 
@@ -2262,7 +2264,7 @@ ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optiona
     if (resumed) kept.review.resume(*resumed);
 
     kept.legend = std::make_shared<HintStatus>();
-    kept.legended();
+    kept.labelled();
     kept.titled();
 
     kept.troubles = std::make_shared<talcite::ui::Column>();

@@ -17,8 +17,8 @@
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/historyfield.hpp"
-#include "talcite/legend.hpp"
-#include "talcite/legenditem.hpp"
+#include "talcite/keybar.hpp"
+#include "talcite/keybaritem.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/menu.hpp"
 #include "talcite/menubar.hpp"
@@ -358,7 +358,8 @@ TRIAL("Places: the details of a volume, whether a library is reachable and what 
 
 #ifdef _WIN32
 
-// A letter that does not exist is unreachable; that is what a disconnected network drive looks like.
+// A letter that does not exist is unreachable; that is what a disconnected network drive looks
+// like.
 TRIAL("Places: a volume the system knows nothing about is unreachable") {
     talcite::Loop loop;
 
@@ -519,8 +520,8 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
     ought(one->place() != nullptr && before != nullptr && one->place()->where == before->where);
     ought(anywhere(top.render({{0, 0}, {40, 10}}), "Free"));
 
-    // A folder takes This computer off the panel, and the trail remembers This computer as a stop on
-    // the way.
+    // A folder takes This computer off the panel, and the trail remembers This computer as a stop
+    // on the way.
     one->hold(stdfs::path{"/dom"}, {});
 
     ought(!one->computer());
@@ -542,11 +543,10 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
 
 // The same path can be a volume and a library at once; the volume's details do not take the
 // library's row. The volume name: a /dev/... device says nothing and is not shown, a label is, a
-// network drive shows its share, and a trailing slash on the root is dropped. A volume that does not
-// answer has the color of a broken link.
-// A library whose root no longer holds one (erased, or forgotten, perhaps on another computer)
-// leaves This computer when its details say so; the cursor stays on its place, or goes to the place
-// the library lay in when it stood on the library.
+// network drive shows its share, and a trailing slash on the root is dropped. A volume that does
+// not answer has the color of a broken link. A library whose root no longer holds one (erased, or
+// forgotten, perhaps on another computer) leaves This computer when its details say so; the cursor
+// stays on its place, or goes to the place the library lay in when it stood on the library.
 TRIAL("Panel: a vacant library leaves This computer, and the cursor goes to where it lay") {
     talcite::ui::Root top;
 
@@ -697,7 +697,7 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
     ought(one.left()->place() != nullptr && one.left()->place()->group == Place::Group::volume);
     ought(one.left()->place() != nullptr && twa::within(root, one.left()->place()->where));
 
-    const auto& items = one.legend()->items();
+    const auto& items = one.keybar()->items();
 
     ought(items.size() == 10);
 
@@ -757,7 +757,8 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
     ought(placed > before);
 }
 
-// Alt+F1 and Alt+F2 open This computer in their panel, with the focus; a refresh leaves it in place.
+// Alt+F1 and Alt+F2 open This computer in their panel, with the focus; a refresh leaves it in
+// place.
 TRIAL("Screen: Alt+F1 and Alt+F2 open This computer in their panel") {
     talcite::Loop loop;
 
@@ -808,8 +809,8 @@ TRIAL("Screen: arrive at a vanished folder leads to an ancestor and says why") {
     ought(one.hint()->text().find("nie ma") != std::string::npos);
     ought(one.hint()->text().find("unreachable") != std::string::npos);
 
-    // An entry in the other panel does not touch the sentence, which is about the left one; the next
-    // entry in the left panel removes it.
+    // An entry in the other panel does not touch the sentence, which is about the left one; the
+    // next entry in the left panel removes it.
     one.visit(one.right(), base);
 
     ought(stood(loop, *one.right(), base));
@@ -997,8 +998,8 @@ TRIAL("Screen: Ctrl+G goes to the typed path and remembers it") {
         same(one.went().back(), base / "podkatalog");
     }
 
-    // The field's history is the past entries; the same place a second time is not repeated but moves
-    // to the top.
+    // The field's history is the past entries; the same place a second time is not repeated but
+    // moves to the top.
     ought(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
 
     std::vector<talcite::ui::HistoryField*> fields;
@@ -1568,7 +1569,8 @@ TRIAL("Program: the language auto speaks the system language") {
 
         same(twa::Lang::instance().code(), std::string{"pl-PL"});
 
-        // Back to English while the terminal is alive, since the loop still turns with its work then.
+        // Back to English while the terminal is alive, since the loop still turns with its work
+        // then.
         same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
     }
 }
