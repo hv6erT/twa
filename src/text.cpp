@@ -18,6 +18,16 @@ std::string lowered(std::string said) {
     return said;
 }
 
+// The text without its last character, as Backspace leaves it in a typed text: the whole UTF-8
+// character, not its last byte. An empty text stays empty.
+std::string backspaced(std::string said) {
+    while (!said.empty() && (static_cast<unsigned char>(said.back()) & 0xc0) == 0x80) said.pop_back();
+
+    if (!said.empty()) said.pop_back();
+
+    return said;
+}
+
 // Strips spaces, tabs and line ends from both sides; everything in the middle stays.
 std::string trimmed(std::string_view given) {
     const std::size_t from = given.find_first_not_of(" \t\r\n");

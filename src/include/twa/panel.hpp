@@ -25,6 +25,7 @@
 #include "twa/order.hpp"
 #include "twa/plan.hpp"
 #include "twa/places.hpp"
+#include "twa/quicksearch.hpp"
 #include "twa/recall.hpp"
 #include "twa/shelf.hpp"
 #include "twa/trail.hpp"
@@ -161,11 +162,11 @@ public:
 
     void hidden(bool given);
 
-    [[nodiscard]] const std::string& search() const { return search_; }
+    [[nodiscard]] const std::string& search() const { return quick_.text(); }
 
     void search(std::string given);
 
-    [[nodiscard]] bool seeking() const { return seeking_; }
+    [[nodiscard]] bool seeking() const { return quick_.active(); }
 
     void seek();
 
@@ -280,8 +281,7 @@ private:
     Sort sort_;
     Filter filter_;
     Trail trail_;
-    std::string search_;
-    bool seeking_ = false;
+    QuickSearch quick_;
     std::string narrowed_;
     std::optional<Filter> unnarrowed_;
     bool narrowing_ = false;

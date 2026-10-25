@@ -10,6 +10,8 @@ namespace twa {
 
 [[nodiscard]] std::string lowered(std::string said);
 
+[[nodiscard]] std::string backspaced(std::string said);
+
 [[nodiscard]] std::string trimmed(std::string_view given);
 
 [[nodiscard]] std::vector<std::string> split(std::string_view given, char by);

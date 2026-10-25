@@ -552,7 +552,7 @@ Panel::Panel(stdfs::path where)
     // refresh keeping the cursor on its entry are not, and leave the search going. Every other move
     // only tells what stands under the cursor.
     keep(table_->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent& what) {
-        if (seeking_ && what.by_hand()) search({});
+        if (quick_.active() && what.by_hand()) search({});
         else told();
 
         return false;
@@ -595,9 +595,8 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
         lens_due_ = false;
         waiting_ = 0;
 
-        if (seeking_) {
-            search_.clear();
-            seeking_ = false;
+        if (quick_.active()) {
+            quick_.stop();
             status_->role("twa.panel.status");
         }
 
@@ -824,8 +823,7 @@ void Panel::spread(const stdfs::path& focus) {
 
     if (best.has_value()) table_->which(*best);
 
-    search_.clear();
-    seeking_ = false;
+    quick_.stop();
     status_->role("twa.panel.status");
     told();
 
@@ -1271,7 +1269,7 @@ void Panel::narrow() {
         return;
     }
 
-    if (seeking_) search({});
+    if (quick_.active()) search({});
 
     unnarrowed_ = filter_;
     narrowed_ = phrase_of(filter_.pattern).value_or(std::string{});
@@ -1462,34 +1460,19 @@ void Panel::only(bool given) {
 // Quick search: the cursor jumps to the first entry whose name starts with the typed text, ignoring
 // case, because that is how Midnight Commander searches and how people search. No match leaves the
 // cursor where it was; an empty text ends the search and the status line returns to the current
-// entry. The lowercase names are computed once per sift, at the first search. A text that only grew
-// by a character searches from the current match: whatever matches the longer text also matches
-// the shorter one, and the first such entry is where the cursor stands.
+// entry. Where the cursor goes is the search's answer (`QuickSearch::typed`); the panel gives it
+// the lowercase names, computed once per sift at the first search, and moves the cursor. The jump
+// is the search's own move, not the person's, so it does not end the search
+// (`ScrollEvent::by_hand`).
 void Panel::search(std::string given) {
-    const std::string wanted = lowered(given);
-    const bool longer = !search_.empty() && given.size() > search_.size() && given.starts_with(search_);
-
     const std::size_t rows = computer_ ? places_.size() : entries_.size();
 
     if (lows_.size() != rows) lows_ = spoken();
 
-    // The jump to a match is the search's own move, not the person's, so it does not end the
-    // search (`ScrollEvent::by_hand`).
-    const std::size_t first = upward_ ? 1 : 0;
-    const std::size_t from = longer && table_->which().has_value() ? std::max(first, *table_->which()) : first;
+    if (const std::optional<std::size_t> to = quick_.typed(std::move(given), lows_, upward_ ? 1 : 0, table_->which()))
+        table_->which(*to);
 
-    if (!wanted.empty())
-        for (std::size_t at = from; at < lows_.size(); ++at)
-            if (lows_[at].starts_with(wanted)) {
-                table_->which(at);
-
-                break;
-            }
-
-    search_ = std::move(given);
-    seeking_ = !search_.empty();
-
-    status_->role(seeking_ ? "twa.input" : "twa.panel.status");
+    status_->role(quick_.active() ? "twa.input" : "twa.panel.status");
     told();
 }
 
@@ -1498,36 +1481,24 @@ void Panel::search(std::string given) {
 // quick filter, keeping it (`narrow`); a press during a search with a text goes to the next entry
 // whose name starts with it, from the top again after the last.
 void Panel::seek() {
-    if (!seeking_) {
+    if (!quick_.active()) {
         narrowed_to(true);
 
-        seeking_ = true;
+        quick_.start();
         status_->role("twa.input");
         told();
 
         return;
     }
 
-    if (search_.empty()) return;
+    if (quick_.text().empty()) return;
 
-    const std::string wanted = lowered(search_);
     const std::size_t rows = computer_ ? places_.size() : entries_.size();
 
     if (lows_.size() != rows) lows_ = spoken();
 
-    const std::size_t first = upward_ ? 1 : 0;
-    const std::size_t from = table_->which().value_or(first);
-
-    for (std::size_t step = 1; step <= lows_.size(); ++step) {
-        const std::size_t at = (from + step) % lows_.size();
-
-        if (at < first || !lows_[at].starts_with(wanted)) continue;
-
-        // The move is the search's own, not the person's, so it does not end it.
-        table_->which(at);
-
-        break;
-    }
+    // The move is the search's own, not the person's, so it does not end it.
+    if (const std::optional<std::size_t> to = quick_.next(lows_, upward_ ? 1 : 0, table_->which())) table_->which(*to);
 
     told();
 }
@@ -1696,7 +1667,7 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
     // search's feet; the next sort catches up.
     const bool resorted = carded(sort_.order);
 
-    if ((resorted || (shelved_ && carded(filter_))) && !seeking_ && !whole_.empty()) {
+    if ((resorted || (shelved_ && carded(filter_))) && !quick_.active() && !whole_.empty()) {
         if (resorted) ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
 
         sift();
@@ -1706,7 +1677,7 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
 
     table_->refresh();
 
-    if (!seeking_) told();
+    if (!quick_.active()) told();
 }
 
 // The lens result for an entry of the current directory, or null.
@@ -2025,13 +1996,7 @@ bool Panel::handle(talcite::ui::KeyEvent& what) {
         }
 
         if (code == talcite::ui::Code::backspace) {
-            std::string said = narrowed_;
-
-            while (!said.empty() && (static_cast<unsigned char>(said.back()) & 0xc0) == 0x80) said.pop_back();
-
-            if (!said.empty()) said.pop_back();
-
-            narrow(std::move(said));
+            narrow(backspaced(narrowed_));
 
             return true;
         }
@@ -2048,27 +2013,20 @@ bool Panel::handle(talcite::ui::KeyEvent& what) {
     }
 
     if (!mods.ctrl && !mods.alt) {
-        if (what.key().code() == talcite::ui::Code::escape && seeking_) {
+        if (what.key().code() == talcite::ui::Code::escape && quick_.active()) {
             search({});
 
             return true;
         }
 
-        if (what.key().code() == talcite::ui::Code::backspace && seeking_) {
-            std::string said = search_;
-
-            while (!said.empty() && (static_cast<unsigned char>(said.back()) & 0xc0) == 0x80)
-                said.pop_back();
-
-            if (!said.empty()) said.pop_back();
-
-            search(std::move(said));
+        if (what.key().code() == talcite::ui::Code::backspace && quick_.active()) {
+            search(backspaced(quick_.text()));
 
             return true;
         }
 
-        if (const char32_t letter = what.key().letter(); seeking_ && letter != 0 && seekable(letter)) {
-            std::string said = search_;
+        if (const char32_t letter = what.key().letter(); quick_.active() && letter != 0 && seekable(letter)) {
+            std::string said = quick_.text();
 
             talcite::utf8::encode(letter, said);
 
