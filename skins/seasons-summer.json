@@ -1005,7 +1005,7 @@
         "under": true
       }
     },
-    "twa.legend.tag": {
+    "twa.keybar.tag": {
       "rgb": {
         "foreground": "#000000",
         "background": "#f864f6"
@@ -1015,7 +1015,7 @@
         "background": "brightmagenta"
       }
     },
-    "twa.legend.text": {
+    "twa.keybar.text": {
       "rgb": {
         "foreground": "#000000",
         "background": "#f4ff83"
@@ -1025,7 +1025,7 @@
         "background": "white"
       }
     },
-    "twa.legend.disabled": {
+    "twa.keybar.disabled": {
       "rgb": {
         "foreground": "#777777"
       },

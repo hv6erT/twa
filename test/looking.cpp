@@ -121,7 +121,7 @@ TRIAL("Appearance: the built-in skin reads without a file, draws without colors 
     made.colors(Colors::rgb);
 
     ought(made.style("talcite.normal").background.transparent);
-    ought(made.style("talcite.legend.tag").reverse);
+    ought(made.style("talcite.keybar.tag").reverse);
 }
 
 // The built-in skin without the disk: `plain` reads nothing, so a file with the built-in name does
@@ -377,8 +377,8 @@ TRIAL("Appearance: mono lies under every skin, not talcite's built-in one") {
 
     made.colors(Colors::rgb);
 
-    ought(made.style("talcite.legend.tag").reverse);
-    ought(!made.style("talcite.legend.text").reverse);
+    ought(made.style("talcite.keybar.tag").reverse);
+    ought(!made.style("talcite.keybar.text").reverse);
 
     // Also on a terminal without colors, and this is no repetition: `Shades::fitted` steps down from
     // the requested level, so reading at `rgb` never touches the `mono` level. Without these lines
@@ -386,7 +386,7 @@ TRIAL("Appearance: mono lies under every skin, not talcite's built-in one") {
     // exactly the terminal this whole layer exists for.
     made.colors(Colors::mono);
 
-    ought(made.style("talcite.legend.tag").reverse);
+    ought(made.style("talcite.keybar.tag").reverse);
     ought(made.style("talcite.table.focus").reverse);
     ought(made.style("talcite.hint").faint);
 
@@ -428,6 +428,27 @@ TRIAL("Appearance: a talcite. key written directly beats the one derived from tw
 
     same(made.style("talcite.frame").foreground, solid(128, 0, 0));
     same(made.style("twa.frame").foreground, solid(0, 0, 128));
+}
+
+// A skin written for an older twa names the key bar's roles `legend`: they are read as `keybar`,
+// under twa. and talcite. alike, while a role written in the new name beats the old one, in either
+// order in the file.
+TRIAL("Appearance: the key bar's roles under their old name are read as the new one") {
+    fresh();
+
+    planted("dawny", R"({"styles":{"twa.legend.text":{"foreground":"red"},"talcite.legend.tag":{"foreground":"green"},)"
+                     R"("twa.legend.disabled":{"foreground":"blue"},"twa.keybar.disabled":{"foreground":"brown"},)"
+                     R"("twa.keybar.tag":{"foreground":"cyan"},"twa.legend.tag":{"foreground":"magenta"}}})");
+
+    talcite::ui::Skin made = skins::read("dawny").get();
+
+    made.colors(Colors::rgb);
+
+    same(made.style("twa.keybar.text").foreground, solid(128, 0, 0));
+    same(made.style("talcite.keybar.text").foreground, solid(128, 0, 0));
+    same(made.style("talcite.keybar.tag").foreground, solid(0, 128, 0));
+    same(made.style("twa.keybar.disabled").foreground, solid(128, 128, 0));
+    same(made.style("twa.keybar.tag").foreground, solid(0, 128, 128));
 }
 
 // The promise to a terminal without unicode: no glyph of any shipped skin goes beyond ASCII. The
@@ -502,9 +523,9 @@ TRIAL("Appearance: shipped skins dim menu items and key-bar fields with a visibl
 
             const Style menu = made.style("talcite.menu");
             const Style dimmed = made.style("talcite.menu.disabled");
-            const Style gone = made.style("talcite.legend.disabled");
-            const Style tag = Style::merge(made.style("talcite.legend.tag"), gone);
-            const Style text = Style::merge(made.style("talcite.legend.text"), gone);
+            const Style gone = made.style("talcite.keybar.disabled");
+            const Style tag = Style::merge(made.style("talcite.keybar.tag"), gone);
+            const Style text = Style::merge(made.style("talcite.keybar.text"), gone);
 
             const std::string where = name + " at level " + std::to_string(static_cast<int>(level));
 
@@ -525,7 +546,7 @@ TRIAL("Appearance: shipped skins dim menu items and key-bar fields with a visibl
     talcite::ui::Skin plain = skins::read("mono").get();
 
     ought(plain.style("talcite.menu.disabled").faint);
-    ought(plain.style("talcite.legend.disabled").faint);
+    ought(plain.style("talcite.keybar.disabled").faint);
 }
 
 // A text field must not look like the text around it. In every shipped skin it stands out from the

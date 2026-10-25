@@ -278,7 +278,7 @@
       "minutes": "{} min"
     }
   },
-  "legend": {
+  "keybar": {
     "help": "Ayuda",
     "menu": "Menú",
     "view": "Ver",

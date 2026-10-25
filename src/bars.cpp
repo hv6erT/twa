@@ -33,7 +33,7 @@ std::shared_ptr<talcite::ui::MenuItem> itemed(const std::string& said, const std
 // screen and checks that someone takes it. One pair serves three bars (panels, viewer, editor),
 // which differ only in their `Lang` section.
 //
-// A disabled field is drawn dimmed (the talcite.legend.disabled role in the library's built-in
+// A disabled field is drawn dimmed (the talcite.keybar.disabled role in the library's built-in
 // skin) and answers neither its key nor a click, so the bar never promises an action that a
 // `PickEvent` nobody catches would lose in the root. Its place in the bar stays, as in MC, where
 // help has fields 4-9 empty rather than shifted, because a key's number must stand where people

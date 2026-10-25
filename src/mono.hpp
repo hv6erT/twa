@@ -242,11 +242,11 @@ inline constexpr const char* mono = R"json({
     "twa.menu.disabled": {
       "faint": true
     },
-    "twa.legend.tag": {
+    "twa.keybar.tag": {
       "reverse": true
     },
-    "twa.legend.text": {},
-    "twa.legend.disabled": {
+    "twa.keybar.text": {},
+    "twa.keybar.disabled": {
       "faint": true
     },
     "twa.message.title": {

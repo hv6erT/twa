@@ -1535,7 +1535,7 @@
         "background": "blue"
       }
     },
-    "twa.legend.tag": {
+    "twa.keybar.tag": {
       "rgb": {
         "foreground": "#1e2030",
         "background": "#f0b45e"
@@ -1549,7 +1549,7 @@
         "background": "yellow"
       }
     },
-    "twa.legend.text": {
+    "twa.keybar.text": {
       "rgb": {
         "foreground": "#ffffff",
         "background": "#3b4066"
@@ -1563,7 +1563,7 @@
         "background": "blue"
       }
     },
-    "twa.legend.disabled": {
+    "twa.keybar.disabled": {
       "rgb": {
         "foreground": "#6f7599"
       },

@@ -802,7 +802,7 @@
         "background": "color239"
       }
     },
-    "twa.legend.tag": {
+    "twa.keybar.tag": {
       "16": {
         "foreground": "color15",
         "background": "color3"
@@ -813,7 +813,7 @@
         "bold": true
       }
     },
-    "twa.legend.text": {
+    "twa.keybar.text": {
       "16": {
         "foreground": "color7",
         "background": "color0"
@@ -823,7 +823,7 @@
         "background": "color236"
       }
     },
-    "twa.legend.disabled": {
+    "twa.keybar.disabled": {
       "16": {
         "foreground": "color8"
       },

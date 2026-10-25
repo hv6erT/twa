@@ -1041,7 +1041,7 @@
         "under": true
       }
     },
-    "twa.legend.tag": {
+    "twa.keybar.tag": {
       "256": {
         "foreground": "black",
         "background": "rgb554",
@@ -1053,7 +1053,7 @@
         "italic": true
       }
     },
-    "twa.legend.text": {
+    "twa.keybar.text": {
       "256": {
         "foreground": "black",
         "background": "rgb452",
@@ -1065,7 +1065,7 @@
         "italic": true
       }
     },
-    "twa.legend.disabled": {
+    "twa.keybar.disabled": {
       "256": {
         "foreground": "gray"
       },

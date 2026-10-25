@@ -274,7 +274,7 @@
       "minutes": "{}分"
     }
   },
-  "legend": {
+  "keybar": {
     "help": "ヘルプ",
     "menu": "ユーザ",
     "view": "表示",

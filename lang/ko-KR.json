@@ -274,7 +274,7 @@
       "minutes": "{}분"
     }
   },
-  "legend": {
+  "keybar": {
     "help": "도움말",
     "menu": "메뉴",
     "view": "보기",

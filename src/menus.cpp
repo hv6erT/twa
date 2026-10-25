@@ -798,7 +798,7 @@ void Panels::Menus::labelled(Panels& one) {
         if (const std::optional<Twig> twig = tree != nullptr ? one.twigs_.barred(number) : std::nullopt) {
             const std::string label = *twig == Twig::navigate ? (tree->dynamic() ? "static" : "dynamic") : std::string{Twigs::label(*twig)};
 
-            one.keybar_hooks_.push_back(lively(bar, "legend", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *twig](talcite::ui::PickEvent&) {
+            one.keybar_hooks_.push_back(lively(bar, "keybar", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *twig](talcite::ui::PickEvent&) {
                 if (TreeView* now = one.tree_focused()) now->acted(done);
 
                 return true;
@@ -817,7 +817,7 @@ void Panels::Menus::labelled(Panels& one) {
 
         const std::string label{Shortcuts::name(*act)};
 
-        one.keybar_hooks_.push_back(lively(bar, "legend", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
+        one.keybar_hooks_.push_back(lively(bar, "keybar", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *act](talcite::ui::PickEvent&) {
             did(one, done);
 
             return true;

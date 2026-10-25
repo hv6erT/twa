@@ -114,7 +114,7 @@ Board<Act> board(Act) {
 
 // The directory tree's actions in the order of the settings (shortcuts.tree), as in Midnight
 // Commander's tree: Rescan, Forget, the static or dynamic navigation, the operations on the folder
-// under the cursor, and the search. The labels of the key bar are the names under `legend`, but for
+// under the cursor, and the search. The labels of the key bar are the names under `keybar`, but for
 // the navigation, whose label says the mode the key switches to.
 Board<Twig> board(Twig) {
     static constexpr std::array<Bound<Twig>, 8> made{{

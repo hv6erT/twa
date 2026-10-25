@@ -274,7 +274,7 @@
       "minutes": "{}分钟"
     }
   },
-  "legend": {
+  "keybar": {
     "help": "帮助",
     "menu": "菜单",
     "view": "查看",

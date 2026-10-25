@@ -1919,7 +1919,7 @@ TRIAL("Screen: OK with another language rebuilds the menu, the key bar and the p
 
     stdfs::create_directories(twa::Lang::where(), why);
     std::ofstream{twa::Lang::where() / "xx-PL.json", std::ios::binary}
-        << R"({"menu":{"left":{"text":"Lewy"}},"legend":{"quit":"Wyjdź"},"panel":{"name":"Nazwa","updir":"W-GÓRĘ"}})";
+        << R"({"menu":{"left":{"text":"Lewy"}},"keybar":{"quit":"Wyjdź"},"panel":{"name":"Nazwa","updir":"W-GÓRĘ"}})";
 
     const stdfs::path where = nook();
 

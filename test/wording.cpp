@@ -151,7 +151,7 @@ TRIAL("Language: English from the start") {
 
     same(one.code(), std::string{"en-US"});
     same(one.get("menu", "file", "text"), std::string{"File"});
-    same(one.get("legend", "quit"), std::string{"Quit"});
+    same(one.get("keybar", "quit"), std::string{"Quit"});
 }
 
 TRIAL("Language: a file overlays key by key, the rest stays in English") {
@@ -164,6 +164,39 @@ TRIAL("Language: a file overlays key by key, the rest stays in English") {
     same(one.code(), std::string{"pl-PL"});
     same(one.get("menu", "file", "text"), std::string{"Plik"});
     same(one.get("menu", "left", "text"), std::string{"Left"});
+}
+
+// A translation written for an older twa has the key bar's labels under `legend`: they are read as
+// `keybar`, a section under the new name beats the old one, and English, laid as text, reads the
+// old name too.
+TRIAL("Language: the key bar's section under its old name is read as the new one") {
+    Lang& one = fresh();
+
+    planted("pl-PL", R"({"legend":{"quit":"Wyjdź"}})");
+
+    ought(spoken(one, "pl-PL"));
+    same(one.get("keybar", "quit"), std::string{"Wyjdź"});
+
+    planted("pl-PL", R"({"keybar":{"quit":"Nowe"},"legend":{"quit":"Stare"}})");
+
+    ought(spoken(one, "pl-PL"));
+    same(one.get("keybar", "quit"), std::string{"Nowe"});
+
+    std::ifstream input{root() / "lang" / "en-US.json", std::ios::binary};
+    std::string english{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+
+    const std::size_t at = english.find("\"keybar\": {");
+
+    ought(at != std::string::npos);
+
+    if (at == std::string::npos) return;
+
+    english.replace(at, std::string_view{"\"keybar\""}.size(), "\"legend\"");
+
+    planted("en-US", english);
+
+    ought(spoken(one, "en-US"));
+    same(one.get("keybar", "quit"), std::string{"Quit"});
 }
 
 TRIAL("Language: plain is always English") {

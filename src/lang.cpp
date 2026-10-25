@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -32,6 +33,27 @@ constexpr const char* ending = ".json";
 // The language file relative to the program folder. `paths::fetched` looks for it first in the
 // user's folder, then next to the program.
 stdfs::path filed(std::string_view code) { return stdfs::path{"lang"} / (std::string{code} + ending); }
+
+// A language document with its sections under the names the program asks for: `legend`, the
+// key bar's labels under their old name, is `keybar`. So a translation written for an older twa (in
+// the user's folder) keeps its key bar; a section already under the new name beats the old one,
+// which then goes.
+void current(talcite::json::Value& document) {
+    talcite::json::Object* members = document.object();
+
+    if (members == nullptr) return;
+
+    const auto named = [members](std::string_view name) {
+        return std::find_if(members->begin(), members->end(), [name](const talcite::json::Member& one) { return one.name == name; });
+    };
+
+    const auto old = named("legend");
+
+    if (old == members->end()) return;
+
+    if (named("keybar") != members->end()) members->erase(old);
+    else old->name = "keybar";
+}
 
 }
 
@@ -175,8 +197,22 @@ talcite::Promise<void> Lang::read(std::string code) {
     const auto found = std::make_shared<Found>();
     const codecs::Json codec = codecs::json();
 
-    talcite::Promise<void> english =
-        paths::fetched(filed(base)).then([found](std::optional<talcite::Bytes> got) { found->base = std::move(got); });
+    // English goes in as text (`lay`), with the old section names under the new ones (`current`),
+    // so the pool decodes it and writes it out again. Bytes it cannot decode stay as they are, and
+    // `lay` then says what is wrong with them.
+    talcite::Promise<void> english = paths::fetched(filed(base)).then([found, codec](std::optional<talcite::Bytes> got) {
+        if (!got) return;
+
+        try {
+            talcite::json::Value made = codec.decoded(*got);
+
+            current(made);
+
+            found->base = codec.encoded(made);
+        } catch (const std::exception&) {
+            found->base = std::move(got);
+        }
+    });
 
     // The pool decodes the chosen language. A file that is missing, cannot be read or is not an
     // object leaves English alone, silently, because `code()` reveals it anyway.
@@ -186,6 +222,8 @@ talcite::Promise<void> Lang::read(std::string code) {
                            if (!got) return;
 
                            talcite::json::Value made = codec.decoded(*got);
+
+                           current(made);
 
                            if (made.object() != nullptr) found->chosen = std::move(made);
                        });

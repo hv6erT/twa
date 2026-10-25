@@ -514,15 +514,15 @@
       "foreground": "yellow",
       "background": "cyan"
     },
-    "twa.legend.tag": {
+    "twa.keybar.tag": {
       "foreground": "white",
       "background": "black"
     },
-    "twa.legend.text": {
+    "twa.keybar.text": {
       "foreground": "black",
       "background": "cyan"
     },
-    "twa.legend.disabled": {
+    "twa.keybar.disabled": {
       "foreground": "gray"
     },
     "twa.viewer": {

@@ -487,15 +487,15 @@
       "foreground": "brightred",
       "background": "black"
     },
-    "twa.legend.tag": {
+    "twa.keybar.tag": {
       "foreground": "lightgray",
       "background": "black"
     },
-    "twa.legend.text": {
+    "twa.keybar.text": {
       "foreground": "white",
       "background": "blue"
     },
-    "twa.legend.disabled": {
+    "twa.keybar.disabled": {
       "foreground": "gray"
     },
     "twa.viewer": {

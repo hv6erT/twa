@@ -290,6 +290,36 @@ void twinned(std::map<std::string, Value, std::less<>>& into) {
     for (auto& [key, one] : more) into.insert({std::move(key), std::move(one)});
 }
 
+// The key bar's roles under their old name (`twa.legend…`, `talcite.legend…`) read as the new one
+// (`keybar`), so a skin written for an older twa keeps its key bar. As with the talcite aliases, a
+// key written in the new name beats the old one whatever the order in the file (`insert` does not
+// overwrite); the old keys go, since nothing asks for them.
+template <typename Value>
+void renamed(std::map<std::string, Value, std::less<>>& into) {
+    std::vector<std::pair<std::string, Value>> more;
+
+    for (auto at = into.begin(); at != into.end();) {
+        std::string_view key = at->first;
+        std::string_view prefix;
+
+        for (const std::string_view one : {"twa.legend", "talcite.legend"})
+            if (key.starts_with(one) && (key.size() == one.size() || key[one.size()] == '.')) prefix = one;
+
+        if (prefix.empty()) {
+            ++at;
+
+            continue;
+        }
+
+        const std::string_view owner = prefix.substr(0, prefix.find('.'));
+
+        more.emplace_back(std::string{owner} + ".keybar" + std::string{key.substr(prefix.size())}, std::move(at->second));
+        at = into.erase(at);
+    }
+
+    for (auto& [key, one] : more) into.insert({std::move(key), std::move(one)});
+}
+
 // The assembled maps before they are packed into a `Skin`, because `Skin` does not expose its maps
 // and the layers have to be joined while they are still at hand.
 struct Made {
@@ -297,8 +327,8 @@ struct Made {
     Glyphs glyphs;
 };
 
-// The styles and glyphs of a skin document, with the talcite aliases added. Roles that cannot be
-// read are left out.
+// The styles and glyphs of a skin document, with the roles of older names under their new ones and
+// the talcite aliases added. Roles that cannot be read are left out.
 Made gathered(const Value& doc) {
     Made made;
 
@@ -314,6 +344,8 @@ Made gathered(const Value& doc) {
             if (const std::optional<Signs> got = glyphed(one))
                 made.glyphs.insert_or_assign(key, *got);
 
+    renamed(made.styles);
+    renamed(made.glyphs);
     twinned(made.styles);
     twinned(made.glyphs);
 
@@ -380,8 +412,8 @@ const Made& plain_made() {
 // something to fill from.
 //
 // The fallback is `mono` and not talcite's built-in table, which is not merely poorer but wrong for
-// us: for the key bar the two say the opposite. talcite reverses the text (`twa.legend.text`),
-// `mono` reverses the number (`twa.legend.tag`), and `mono` is right, because that is what Midnight
+// us: for the key bar the two say the opposite. talcite reverses the text (`twa.keybar.text`),
+// `mono` reverses the number (`twa.keybar.tag`), and `mono` is right, because that is what Midnight
 // Commander does. Likewise `twa.menu.key`: talcite underlines, `mono` makes it bold. `mono` is our
 // own fallback, tuned to our roles; the other is the library's general guess.
 Skin built(const Value& doc) {
