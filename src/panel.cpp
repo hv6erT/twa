@@ -8,7 +8,6 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -477,7 +476,7 @@ Panel::Panel(stdfs::path where)
             toggled(*at);
 
             painted_ = at;
-            painting_ = table_->chosen().contains(*at);
+            painting_ = *at < entries_.size() && marks_.holds(entries_[*at].where);
 
             return true;
         }
@@ -596,10 +595,10 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     // filter reaches the whole without reading the disk. `..` is not filtered.
     whole_ = std::move(given);
 
-    // Marks survive a refresh of the same directory, by name, but not a change of directory, as in
-    // Midnight Commander. Kept by name, a mark would land on an entry of the same name elsewhere
-    // (every film folder has its poster.jpg), and F8 would delete what nobody marked.
-    if (elsewhere) table_->chosen().clear();
+    // Marks survive a refresh of the same directory, but not a change of directory, as in Midnight
+    // Commander. Carried over, a mark would land on an entry of the same name elsewhere (every film
+    // folder has its poster.jpg), and F8 would delete what nobody marked.
+    if (elsewhere) marks_.clear();
 
     sift_to(was, elsewhere ? Keep::nothing : Keep::view);
 }
@@ -927,16 +926,11 @@ std::string Panel::pointed_name() const {
 // new order or filter (`Keep::offset`) keeps the cursor at the same height in the view. Entering a
 // directory (`Keep::nothing`) starts at the top.
 void Panel::sift_to(const Standing& was, Keep keep) {
-    // The marks and the cursor survive the sift by name, as they survive a refresh in Midnight
-    // Commander (panel_set_current_by_name): after the replacement row numbers mean something else,
-    // names mean the same. They are collected before the table forgets them, since `Table::source`
-    // clears `chosen()` and puts the cursor at zero. A name is as good as a path, because everything
-    // here lies in one directory.
-    std::unordered_set<std::string> kept;
-
-    for (const Entry* each : marked()) kept.insert(talcite::fs::to_string(each->where.filename()));
-
-
+    // The cursor survives the sift by name, as in a refresh in Midnight Commander
+    // (panel_set_current_by_name): after the replacement row numbers mean something else, names
+    // mean the same. The marks are kept by path (`Marks`), so the table, which `Table::source`
+    // leaves without marks, gets them back from there, also those of entries the filter hid before
+    // and lets through now.
     entries_.clear();
     lows_.clear();
 
@@ -1006,8 +1000,10 @@ void Panel::sift_to(const Standing& was, Keep keep) {
         },
         entries_.size());
 
+    marks_.sifted(whole_, entries_);
+
     for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at)
-        if (kept.contains(talcite::fs::to_string(entries_[at].where.filename()))) table_->chosen().add(at);
+        if (marks_.holds(entries_[at].where)) table_->chosen().add(at);
 
     std::unordered_map<std::string, std::size_t> found;
 
@@ -1033,7 +1029,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
 
     if (entries_.empty()) {
         told();
-        recounted();
+        counted();
 
         return;
     }
@@ -1061,7 +1057,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
 
     told();
 
-    recounted();
+    counted();
 }
 
 
@@ -1282,12 +1278,13 @@ void Panel::widen() {
     (void)trigger(asked);
 }
 
-// The marked entries in table order; never `..`, even if someone marked it from outside.
+// The marked entries the panel shows, in table order; never `..`. A mark the filter hides is not
+// among them, as in Midnight Commander: what the person does not see, nothing acts on.
 std::vector<const Entry*> Panel::marked() const {
     std::vector<const Entry*> made;
 
-    for (const std::size_t at : table_->chosen().all())
-        if (at < entries_.size() && !(upward_ && at == 0)) made.push_back(&entries_[at]);
+    for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at)
+        if (marks_.holds(entries_[at].where)) made.push_back(&entries_[at]);
 
     return made;
 }
@@ -1303,13 +1300,12 @@ void Panel::mark(const Filter& how, bool on) {
 
         if (!passed(one, how)) continue;
 
-        if (on) table_->chosen().add(at);
-        else table_->chosen().remove(at);
+        marked_at(at, on);
     }
 
     table_->refresh();
 
-    recounted();
+    counted();
 }
 
 // Showing or hiding hidden files sifts the whole content without the disk, like the filter and by
@@ -1429,16 +1425,13 @@ void Panel::seek() {
     told();
 }
 
-// The * of Midnight Commander: inverts the marks of all entries except `..`.
+// The * of Midnight Commander: inverts the marks of all shown entries except `..`.
 void Panel::invert() {
-    for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at) {
-        if (table_->chosen().contains(at)) table_->chosen().remove(at);
-        else table_->chosen().add(at);
-    }
+    for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at) marked_at(at, !marks_.holds(entries_[at].where));
 
     table_->refresh();
 
-    recounted();
+    counted();
 }
 
 // The entry under the cursor, or null (also on This computer, which has no entries).
@@ -1697,8 +1690,8 @@ void Panel::pick() {
 }
 
 // Toggles the mark of one row. `..` is never marked, and This computer has nothing to mark. The
-// total of the footer moves by this one entry, so holding Insert down a long directory costs a row
-// per row, not all the marks per row.
+// count and total of the footer move by this one entry (`Marks::set`), so holding Insert down a
+// long directory costs a row per row.
 //
 // An entry waiting in the queue of file operations is not toggled but taken out of the queue: its
 // mark goes, if it had one, and the panel says so (`WithdrawEvent`) to the screen, which holds the
@@ -1706,74 +1699,40 @@ void Panel::pick() {
 void Panel::toggled(std::size_t at) {
     if (computer_ || (upward_ && at == 0) || at >= entries_.size()) return;
 
-    if (queued(entries_[at].where)) {
-        if (table_->chosen().contains(at)) {
-            table_->chosen().remove(at);
+    const bool waits = queued(entries_[at].where);
 
-            marked_bytes_ -= entries_[at].size;
-            --marked_many_;
-        }
+    marked_at(at, !waits && !marks_.holds(entries_[at].where));
 
-        totaled();
+    counted();
 
-        WithdrawEvent told{entries_[at].where};
+    if (!waits) return;
 
-        (void)trigger(told);
+    WithdrawEvent told{entries_[at].where};
 
-        return;
-    }
-
-    if (table_->chosen().contains(at)) {
-        table_->chosen().remove(at);
-
-        marked_bytes_ -= entries_[at].size;
-        --marked_many_;
-    } else {
-        table_->chosen().add(at);
-
-        marked_bytes_ += entries_[at].size;
-        ++marked_many_;
-    }
-
-    totaled();
+    (void)trigger(told);
 }
 
-// Takes the mark off the entry at `where`, when the panel shows it marked: a file operation is done
-// with it. An entry the panel does not show, or shows unmarked, is left as it is.
+// Takes the mark off the entry at `where`: a file operation is done with it. A mark the filter
+// hides goes too, and an unmarked entry is left as it is.
 void Panel::unmark(const stdfs::path& where) {
-    const auto found = rows_.find(where);
+    marks_.take(where);
 
-    if (found == rows_.end() || !table_->chosen().contains(found->second)) return;
+    if (const auto found = rows_.find(where); found != rows_.end()) table_->chosen().remove(found->second);
 
-    table_->chosen().remove(found->second);
-
-    marked_bytes_ -= entries_[found->second].size;
-    --marked_many_;
-
-    totaled();
+    counted();
 }
 
-// Counts the entry at `where` in or out of the queue of file operations (`on`). The screen counts
-// every job the entry waits in, since one entry may wait twice (copied to two places), and it stops
-// waiting when the last of them takes it. The panel keeps the count whatever folder it shows, so
-// coming back to the folder finds the entries still dimmed; the rows in view are read again when
-// the panel shows the entry.
+// Counts the entry at `where` in or out of the queue of file operations (`on`); the marks keep the
+// count whatever folder the panel shows (`Marks::waiting`), so coming back to the folder finds the
+// entries still dimmed. The rows in view are read again when the panel shows the entry.
 void Panel::queued(const stdfs::path& where, bool on) {
-    if (on) {
-        ++queued_[where];
-    } else {
-        const auto found = queued_.find(where);
-
-        if (found == queued_.end()) return;
-
-        if (--found->second == 0) queued_.erase(found);
-    }
+    marks_.waiting(where, on);
 
     if (rows_.contains(where)) table_->refresh();
 }
 
 // Whether the entry at `where` waits in the queue of file operations.
-bool Panel::queued(const stdfs::path& where) const { return queued_.contains(where); }
+bool Panel::queued(const stdfs::path& where) const { return marks_.waits(where); }
 
 // Sets the mark of every row from `from` to `to` (in either order) to `on`, `..` aside.
 void Panel::spread_marks(std::size_t from, std::size_t to, bool on) {
@@ -1782,53 +1741,23 @@ void Panel::spread_marks(std::size_t from, std::size_t to, bool on) {
     const std::size_t low = std::min(from, to);
     const std::size_t high = std::max(from, to);
 
-    for (std::size_t at = low; at <= high && at < entries_.size(); ++at) {
-        if ((upward_ && at == 0) || table_->chosen().contains(at) == on) continue;
+    for (std::size_t at = low; at <= high && at < entries_.size(); ++at)
+        if (!(upward_ && at == 0)) marked_at(at, on);
 
-        if (on) {
-            table_->chosen().add(at);
-
-            marked_bytes_ += entries_[at].size;
-            ++marked_many_;
-        } else {
-            table_->chosen().remove(at);
-
-            marked_bytes_ -= entries_[at].size;
-            --marked_many_;
-        }
-    }
-
-    totaled();
+    counted();
 }
 
-// Counts the marks and their sizes anew, for the changes that touch many rows at once (a pattern,
-// an inversion, a sift), and puts them in the footer.
-void Panel::recounted() {
-    marked_bytes_ = 0;
-    marked_many_ = 0;
+// Marks the shown row `at` (`on`) or takes its mark off, in the marks and in the table that shows
+// them. The caller keeps `..` out and puts the count in the footer once it is done.
+void Panel::marked_at(std::size_t at, bool on) {
+    if (on) table_->chosen().add(at);
+    else table_->chosen().remove(at);
 
-    for (const Entry* each : marked()) {
-        marked_bytes_ += each->size;
-        ++marked_many_;
-    }
-
-    footed(*this, marked_many_, marked_bytes_);
+    marks_.set(entries_[at], on);
 }
 
-// Puts the count and the total of the marks in the footer. They are kept by the changes of the
-// marks; a mark changed from outside the panel, directly in the table, makes the count disagree
-// with the table's, and then everything is counted anew.
-void Panel::totaled() {
-    const std::size_t many = table_->chosen().many() - (upward_ && table_->chosen().contains(0) ? 1 : 0);
-
-    if (many != marked_many_) {
-        recounted();
-
-        return;
-    }
-
-    footed(*this, marked_many_, marked_bytes_);
-}
+// Puts the count and the total of the shown marks in the footer.
+void Panel::counted() { footed(*this, marks_.many(), marks_.bytes()); }
 
 // The row of the table under a screen cell, or nothing on the heading and below the last row. The
 // same count as the table's own: the rows start at `first`, under the heading.
@@ -1874,7 +1803,7 @@ bool Panel::stretched(const talcite::ui::KeyEvent& what) {
         return true;
     }
 
-    const bool on = !table_->chosen().contains(*from);
+    const bool on = *from >= entries_.size() || !marks_.holds(entries_[*from].where);
 
     // The moves are the person's keys, carried out by the panel instead of the table, and say so.
     if (code == talcite::ui::Code::pageup) table_->page(-1, talcite::ui::Moved::by_hand);

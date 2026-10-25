@@ -3050,7 +3050,8 @@ TRIAL("Screen: one selected folder is a folder in the F8, F5 and F6 questions") 
     (void)one.render({{0, 0}, {80, 24}});
 
     // Rows: `..`, podkatalog, plik.txt. The folder is selected and the cursor is on the file.
-    one.left()->table()->chosen().add(1);
+    one.left()->table()->which(1);
+    one.left()->flip();
     one.left()->table()->which(2);
 
     pressed(one, talcite::ui::Code::f8);
@@ -3562,11 +3563,14 @@ TRIAL("Panel: targets are the selected entries, or else the current one, never .
     same(one->targets().size(), std::size_t{1});
     same(talcite::fs::to_string(one->targets().front()->where.filename()), std::string{"a.txt"});
 
-    // The selected entries win over the current one; `..` selected directly in the table does not
-    // count.
+    // The selected entries win over the current one. A row chosen directly in the table is no mark,
+    // `..` least of all: the panel keeps the marks, and the table only shows them.
+    one->table()->which(1);
+    one->flip();
+    one->table()->which(3);
+    one->flip();
     one->table()->chosen().add(0);
-    one->table()->chosen().add(1);
-    one->table()->chosen().add(3);
+    one->table()->chosen().add(2);
 
     const std::vector<const Entry*> marked = one->targets();
 
@@ -3650,6 +3654,84 @@ TRIAL("Panel: flipping toggles the selection and moves down, .. is never selecte
 
     // It is drawn in the bottom edge.
     ought(read(top.render({{0, 0}, {40, 10}}), 9).find("2,000 in 2 files") != std::string::npos);
+}
+
+// A mark stays on its entry while a filter hides it, as in Midnight Commander: the footer counts
+// and the actions take only the marks in view, and the hidden one comes back with its entry. A new
+// order moves the marks with their entries; a refresh that no longer finds an entry drops its mark.
+TRIAL("Panel: a mark the filter hides stays on its entry and comes back with it") {
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("a.txt", 100), sized("b.mkv", 2000), sized("c.txt", 30)});
+
+    (void)top.render({{0, 0}, {40, 10}});
+
+    // Rows: `..`, a.txt, b.mkv, c.txt.
+    one->table()->which(1);
+    one->flip();
+    one->flip();
+
+    same(one->footer(), std::string{"2,100 in 2 files"});
+
+    one->filter(twa::ui::Filter{"*.txt"});
+
+    // Rows: `..`, a.txt, c.txt.
+    same(one->entries().size(), std::size_t{3});
+    same(one->marked().size(), std::size_t{1});
+    same(one->targets().size(), std::size_t{1});
+    ought(one->footer().starts_with("100 in 1 file"));
+    ought(one->table()->chosen().contains(1) && !one->table()->chosen().contains(2));
+
+    // Marking what is in view leaves the hidden mark alone.
+    one->invert();
+
+    same(one->marked().size(), std::size_t{1});
+    same(talcite::fs::to_string(one->marked().front()->where.filename()), std::string{"c.txt"});
+
+    one->filter(twa::ui::Filter{});
+
+    same(one->marked().size(), std::size_t{2});
+    same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.mkv"});
+    same(talcite::fs::to_string(one->marked()[1]->where.filename()), std::string{"c.txt"});
+    same(one->footer(), std::string{"2,030 in 2 files"});
+    ought(one->table()->chosen().contains(2) && one->table()->chosen().contains(3));
+
+    // A new order: the rows change places, the marks go with their entries.
+    one->sort(twa::ui::Sort{twa::ui::Order::size, false});
+
+    same(one->marked().size(), std::size_t{2});
+
+    for (std::size_t at = 1; at < one->entries().size(); ++at)
+        same(one->table()->chosen().contains(at), one->entries()[at].where.filename() != stdfs::path{"a.txt"});
+
+    // The same folder read again without b.mkv: its mark goes, and it does not come back with a new
+    // b.mkv.
+    one->hold(stdfs::path{"/dom"}, {sized("a.txt", 100), sized("c.txt", 30)});
+
+    same(one->marked().size(), std::size_t{1});
+    same(one->footer(), std::string{"30 in 1 file"});
+
+    one->hold(stdfs::path{"/dom"}, {sized("a.txt", 100), sized("b.mkv", 5), sized("c.txt", 30)});
+
+    same(one->marked().size(), std::size_t{1});
+
+    // A file operation done with an entry takes its mark off, in the table too.
+    one->unmark(stdfs::path{"/dom"} / "c.txt");
+
+    ought(one->marked().empty());
+    ought(one->table()->chosen().empty());
+    same(one->footer(), std::string{""});
+
+    one->table()->which(1);
+    one->flip();
+
+    // Another folder takes every mark with it, also hidden ones.
+    one->filter(twa::ui::Filter{"*.mkv"});
+    one->hold(stdfs::path{"/inne"}, {sized("a.txt", 1)});
+    one->filter(twa::ui::Filter{});
+    one->hold(stdfs::path{"/dom"}, {sized("a.txt", 100), sized("b.mkv", 5), sized("c.txt", 30)});
+
+    ought(one->marked().empty());
 }
 
 // Marking with the keyboard beyond Insert, as in Midnight Commander: Shift with an arrow toggles

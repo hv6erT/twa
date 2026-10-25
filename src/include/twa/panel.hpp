@@ -22,6 +22,7 @@
 #include "talcite/table.hpp"
 #include "twa/hooked.hpp"
 #include "twa/layout.hpp"
+#include "twa/marks.hpp"
 #include "twa/order.hpp"
 #include "twa/plan.hpp"
 #include "twa/places.hpp"
@@ -215,9 +216,9 @@ private:
 
     void spread_marks(std::size_t from, std::size_t to, bool on);
 
-    void recounted();
+    void marked_at(std::size_t at, bool on);
 
-    void totaled();
+    void counted();
 
     [[nodiscard]] std::optional<std::size_t> row_at(talcite::ui::Spot where) const;
 
@@ -269,7 +270,6 @@ private:
     std::vector<Place> places_;
     std::unordered_map<std::filesystem::path, std::size_t, Hashed> placed_;
     std::unordered_map<std::filesystem::path, std::size_t, Hashed> rows_;
-    std::unordered_map<std::filesystem::path, std::size_t, Hashed> queued_;
     std::unordered_map<std::string, shelf::Judgment> judgments_;
     std::map<std::filesystem::path, shelf::Identity> remembered_;
     std::vector<std::string> lows_;
@@ -284,6 +284,7 @@ private:
     Trail trail_;
     QuickSearch searching_;
     QuickFilter narrowing_;
+    Marks marks_;
     Tally tally_;
     std::optional<std::string> tidied_by_;
     std::optional<std::size_t> painted_;
@@ -298,8 +299,6 @@ private:
     bool computer_ = false;
     bool lens_due_ = false;
     std::size_t waiting_ = 0;
-    std::uintmax_t marked_bytes_ = 0;
-    std::size_t marked_many_ = 0;
 };
 
 }
