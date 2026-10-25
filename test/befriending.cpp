@@ -561,9 +561,13 @@ TRIAL("Friends: a request without the other side waits and keeps the daemon up w
     // Only a friend with an agreement can be called.
     same(asker.asked("call", Object{{"friend", Value{nobody}}}).error, std::string{"unknown"});
 
-    // After a trouble the retry waits, it does not spin: a side that accepts and hangs up at once sees
-    // a few attempts in a second and a half with a 300 ms pause, not dozens.
+    // After a trouble the retry waits, it does not spin: a side that accepts and hangs up at once
+    // sees a few attempts in a second and a half with a 300 ms pause, not dozens. A daemon of its
+    // own counts them: the daemon talks to friends one at a time, and the request above to a closed
+    // port takes about two seconds an attempt on Windows (a refused connection to this computer is
+    // retried by the system before it gives up), so the asker would have no time left for this one.
     {
+        const Giving knocker = both(nooked("twa-znajomi-czeka-drzwi"));
         talcite::net::Listener gate{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
         std::atomic<int> knocks{0};
         std::atomic<bool> going{true};
@@ -580,7 +584,7 @@ TRIAL("Friends: a request without the other side waits and keeps the daemon up w
             }
         }};
 
-        static_cast<void>(befriended(asker, coined(Alphabet::mixed, {}), gate.mine().spelled(), "Zamknięte drzwi"));
+        static_cast<void>(befriended(knocker, coined(Alphabet::mixed, {}), gate.mine().spelled(), "Zamknięte drzwi"));
 
         std::this_thread::sleep_for(1500ms);
 

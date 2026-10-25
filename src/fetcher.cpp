@@ -33,9 +33,9 @@
 //    writing past the end would leave a hole of zeros in the middle of a film. A file changed at
 //    the source (`changed`) means a new talk and a new forest, and that file from zero; at most
 //    three times, then a trouble and a pause.
-// 5. Done: the empty files from the forest go to disk, each file's modification time is set to the
-//    source's (so comparing a mailbox sees the same on both sides), on Windows each file gets the
-//    mark of coming from the internet, the fetch is finished and the key's word wiped.
+// 5. Done: the empty files from the forest go to disk, on Windows each file gets the mark of coming
+//    from the internet, then each file's modification time is set to the source's (so comparing a
+//    mailbox sees the same on both sides), the fetch is finished and the key's word wiped.
 //
 // A fetch from a friend's mailbox goes the same way, except that the talk agrees on the shared
 // secret and the forest is the mailbox's.
@@ -460,9 +460,11 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         return one == nullptr || one->box.empty() ? std::nullopt : std::optional<std::string>{one->box};
     }
 
-    // The modification time as at the source and the mark of coming from the internet, file by
+    // The mark of coming from the internet and the modification time as at the source, file by
     // file; the same for an invitation and a friend's mailbox, since both came from another
-    // computer.
+    // computer. The mark goes first: on NTFS writing a file's alternate stream (the mark is the
+    // stream Zone.Identifier) sets the file's own modification time to now, so a time set before it
+    // was lost, and a mailbox compared afterwards saw every file as changed on this side.
     void stamped(std::uint64_t which, std::size_t at) {
         Fetch* one = alive(which);
 
@@ -474,8 +476,8 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         const std::chrono::sys_seconds when = one->files[at].shared.changed;
         const std::weak_ptr<Held> weak = weak_from_this();
 
-        step(talcite::fs::modified(where, when)
-                 .then([where] { return zoned(where); })
+        step(zoned(where)
+                 .then([where, when] { return talcite::fs::modified(where, when); })
                  .on(loop)
                  .then([weak, which, at] {
                      if (const std::shared_ptr<Held> self = weak.lock()) self->stamped(which, at + 1);

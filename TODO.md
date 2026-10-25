@@ -3,16 +3,24 @@
 Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione, schodzi z listy
 (ślad zostaje w historii zmian i w CLAUDE.md).
 
-## Windows (MSVC) — po poprawkach c347, do potwierdzenia przebiegiem `scripts/verify.py`
+## Windows (MSVC) — przebieg 25.10 i poprawki c356, do potwierdzenia następnym `scripts/verify.py`
 
-- [ ] **X25519 w CNG** — kolejność bajtów poprawiona według obserwacji z cudzego projektu;
-  rozstrzygną wektory RFC w `talcite-adapters-test` (verify.py uruchamia go od c347). Jeśli padną,
-  kolejność jest odwrotna i trzeba ją odwrócić w `cng/cipher.cpp`.
-- [ ] **Zawieszenie prób twa** — nie odtworzone tutaj; od c347 log kończy się na ostatniej próbie
-  przed zawieszeniem (wyjście opróżniane po każdej).
-- [ ] **Zatwierdzenie „solaris (1972)”** (approving.cpp) — poprawka prawdopodobna (`stamped`), nie
-  pewna.
+- [ ] **Zawieszenie prób twa** — nadal nie znalezione: przebieg 25.10 urwał się w logu po „Clash: a
+  bitrate counts”, ale runner twa (inaczej niż talcite od c347) nie opróżniał wyjścia, więc
+  zawieszona próba leży gdzieś w ostatnich ~40 (koniec weighing.cpp, wording.cpp). Od c356 obie
+  biblioteki prób mają strażnika: próba dłuższa niż 300 s kończy program z „HUNG <nazwa>”, a
+  verify.py wpisuje ją do summary.txt i idzie dalej — następny przebieg ją nazwie.
+- [ ] **X25519 w CNG** — nadal nierozstrzygnięte: przez zawieszenie twa `talcite-adapters-test` nie
+  ruszył. Jeśli wektory RFC padną, kolejność bajtów jest odwrotna (`cng/cipher.cpp`).
+- [ ] **Zatwierdzenie „solaris (1972)” po wrzuceniu** (approving.cpp:722) — nadal pada na Windows
+  (część „po porządkowaniu” przechodzi); przyczyna niejasna, tu nie do odtworzenia.
+- [ ] **„Proposal: the sentence follows the active panel across Tab”** (lensing.cpp) — zdanie nie
+  przyszło na Windows; c356 dodał sprawdzenie, który panel jest czynny, żeby rozdzielić dwie możliwe
+  przyczyny.
 - [ ] **Próby talcite i ASan pod MSVC** — jeszcze nie przebiegły.
+- [x] c356: czas pliku ze skrzynki (znak pochodzenia ustawiał czas na „teraz” — teraz idzie przed
+  czasem źródła), szkic Founding (separator), pukania w befriending (własny demon), skan w próbach
+  ekranu (wyłączony, gdzie próba nie jest o skanie).
 
 ## Do sprawdzenia na żywo (Hubert)
 

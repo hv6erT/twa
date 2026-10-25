@@ -572,6 +572,11 @@ TRIAL("Sharing on screen: a received download arrives and goes into the library 
     const auto [id, key] = giving.invited(proposed_for(film));
     Desk desk{"twa-ekran-przyjete-biurko"};
     const stdfs::path first = desk.library();
+
+    // The way into the library, not the scan: the system's own antivirus (on Windows the attachment
+    // service and Defender) answers at its own pace and by its own judgement, which a trial cannot
+    // set. The scan has trials of its own, with a scanner the trial controls.
+    desk.settings.set("share", "scan", std::string{"off"});
     const stdfs::path library = desk.root / "Inne filmy";
     const stdfs::path series = desk.root / "Muzyka";
 

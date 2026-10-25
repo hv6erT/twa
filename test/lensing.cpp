@@ -772,6 +772,11 @@ TRIAL("Proposal: the sentence follows the active panel across Tab") {
 
     ought(turned(loop, *one.right(), plain));
     ought(turned(loop, *one.left(), films));
+
+    // The left panel stays the active one while both enter their folders. (On Windows the sentence
+    // once did not come here, unlike in the trial above; this line tells the two possible causes
+    // apart: another active panel, or no sentence at all.)
+    ought(one.active() == one.left());
     ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
     same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
 

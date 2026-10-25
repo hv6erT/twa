@@ -1,5 +1,6 @@
 #include "sketch.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -303,6 +304,19 @@ TRIAL("Sketch: comments and blank lines do not count, a difference names its lin
     ought(unlike(file, "<Row>\n  <Span>a</Span>\n</Row>\n<Span/>\n").has_value());
 }
 
+namespace {
+
+// What the code builds, as the sketches write it on every system: a window shows paths with the
+// system's own separator (Founding shows "Heat (1995)\\Heat (1995).mkv" on Windows), and a sketch
+// is one file for all systems, written with "/".
+std::string portable(std::string made) {
+    if constexpr (stdfs::path::preferred_separator != '/') std::replace(made.begin(), made.end(), '\\', '/');
+
+    return made;
+}
+
+}
+
 // Every sketch in docs/ui has its interface here and says what the code builds; every interface
 // here has its sketch. When they differ, or the file is missing, what the code builds now goes to a
 // file in the temporary folder, to compare and to take over once the change is meant.
@@ -320,7 +334,7 @@ TRIAL("Sketch: the files in docs/ui say what the interfaces build") {
     std::size_t differing = 0;
 
     for (const auto& [name, made] : drawn()) {
-        const std::string actual = sketched(*made());
+        const std::string actual = portable(sketched(*made()));
         const std::optional<std::string> told =
             files.contains(name) ? unlike(inside(sketches() / name), actual) : std::optional<std::string>{"there is no such file"};
 

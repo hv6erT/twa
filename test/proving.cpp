@@ -10,11 +10,15 @@
 #include "talcite/fs.hpp"
 
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <mutex>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -60,6 +64,89 @@ void fell(std::string_view file, int line, const std::string& said) {
 namespace {
 
 using proving::Trial;
+
+// The path the test program was started with, made absolute while the working directory is still
+// the one it was started in, so that a trial that starts the program again finds it wherever the
+// trials before it went. A bare name was found through PATH and stays as it is.
+std::string started(const std::string& said) {
+    if (said.find_first_of("/\\") == std::string::npos) return said;
+
+    std::error_code why;
+    const std::filesystem::path made = std::filesystem::absolute(talcite::fs::from_string(said), why);
+
+    return why ? said : talcite::fs::to_string(made);
+}
+
+// How long one trial may run before the watch calls it hung: `TWA_TRIAL_LIMIT` in seconds, five
+// minutes without it. The slowest honest trial takes a few seconds, a few tens under a sanitizer,
+// so five minutes leaves a wide margin; the trial of the watch itself sets one second.
+std::chrono::seconds longest() {
+    const char* given = std::getenv("TWA_TRIAL_LIMIT");
+    const int seconds = given != nullptr ? std::atoi(given) : 0;
+
+    return std::chrono::seconds{seconds > 0 ? seconds : 300};
+}
+
+// A watch over the trial that is running. A trial that hangs (a deadlock, a wait without a
+// deadline) would otherwise hold the run until the outer timeout of the verify script, two hours,
+// and the log would not say which trial it was; on Windows the log even ended several trials
+// earlier, with the rest still in the buffer. The watch names the trial, flushes, and ends the
+// program at once (`_Exit`): an orderly exit would wait for the hung work.
+class Watch {
+public:
+    // Starts the watching thread; a trial may run for `limit`.
+    explicit Watch(std::chrono::seconds limit) : limit_(limit), thread_([this] { watched(); }) {}
+
+    Watch(const Watch&) = delete;
+    Watch& operator=(const Watch&) = delete;
+
+    // Stops the watching thread.
+    ~Watch() {
+        {
+            const std::lock_guard<std::mutex> lock{guard_};
+
+            done_ = true;
+        }
+
+        wake_.notify_all();
+        thread_.join();
+    }
+
+    // The trial `named` starts now; the time between two trials counts to the next one, and it is
+    // only the printing of a verdict.
+    void begun(std::string_view named) {
+        const std::lock_guard<std::mutex> lock{guard_};
+
+        named_ = std::string{named};
+        since_ = std::chrono::steady_clock::now();
+    }
+
+private:
+    // Looks once a second whether the running trial has run longer than the limit.
+    void watched() {
+        std::unique_lock<std::mutex> lock{guard_};
+
+        while (!done_) {
+            wake_.wait_for(lock, std::chrono::seconds{1});
+
+            if (!named_.empty() && std::chrono::steady_clock::now() - since_ > limit_) {
+                std::fflush(stdout);
+                std::fprintf(stdout, "  HUNG  %s\n        still running after %d s\n", named_.c_str(),
+                             static_cast<int>(limit_.count()));
+                std::fflush(stdout);
+                std::_Exit(3);
+            }
+        }
+    }
+
+    std::chrono::seconds limit_;
+    std::mutex guard_;
+    std::condition_variable wake_;
+    std::string named_;
+    std::chrono::steady_clock::time_point since_{};
+    bool done_ = false;
+    std::thread thread_;
+};
 
 // The file name without its folders, for listing and choosing trials by file.
 [[nodiscard]] std::string_view bared(std::string_view file) {
@@ -271,7 +358,7 @@ int main(int count, char** given) {
 
     const std::vector<std::string> words = worded(count, given);
 
-    if (!words.empty()) proving::called = words[0];
+    if (!words.empty()) proving::called = started(words[0]);
 
     if (words.size() > 1 && words[1] == "--pretending")
         return pretending(std::vector<std::string>{words.begin() + 2, words.end()});
@@ -305,11 +392,15 @@ int main(int count, char** given) {
     std::size_t passed = 0;
     std::size_t ran = 0;
 
+    Watch watch{longest()};
+
     for (const Trial& one : held) {
         if (!only.empty() && one.named != only) continue;
         if (!chosen.empty() && bared(one.file) != chosen) continue;
 
         ++ran;
+
+        watch.begun(one.named);
 
         try {
             one.run();
@@ -320,6 +411,11 @@ int main(int count, char** given) {
         } catch (const std::exception& why) {
             std::cout << "  FAIL  " << one.named << "\n        threw: " << why.what() << "\n";
         }
+
+        // Each verdict goes out at once: written to a file, the output would otherwise wait in a
+        // buffer, and a run that hangs or is stopped would end several trials before the one that
+        // hung.
+        std::cout.flush();
     }
 
     std::cout << "\nPassed " << passed << " of " << ran << ".\n";

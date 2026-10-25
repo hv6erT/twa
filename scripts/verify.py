@@ -202,14 +202,15 @@ def ran(command, log, env, cwd=None, timeout=None):
 
 
 # What a test program's output says: the line "Passed X of Y.", the names of the trials that
-# failed, and how many sanitizer reports there are.
+# failed, the trial the program's watch found hung, and how many sanitizer reports there are.
 def tested(log):
     text = log.read_text(encoding="utf-8", errors="replace")
 
     passed = re.findall(r"Passed (\d+) of (\d+)\.", text)
     failed = [line.strip()[len("FAIL"):].strip() for line in text.splitlines() if line.strip().startswith("FAIL ")]
+    hung = [line.strip()[len("HUNG"):].strip() for line in text.splitlines() if line.strip().startswith("HUNG ")]
 
-    return {"passed": passed[-1] if passed else None, "failed": failed, "reports": len(REPORTS.findall(text))}
+    return {"passed": passed[-1] if passed else None, "failed": failed, "hung": hung, "reports": len(REPORTS.findall(text))}
 
 
 # The configurations this host can build: every one except ThreadSanitizer on Windows.
@@ -351,8 +352,12 @@ def main():
                     told = tested(log)
                     passed = code == 0 and told["passed"] is not None and not told["failed"] and told["reports"] == 0
 
+                    # A trial that runs too long is named by the program's own watch, which then ends
+                    # the program; the run goes on with the next program.
                     if code is None:
                         verdict = "TIMED OUT after " + spoken(options.timeout * 60)
+                    elif told["hung"]:
+                        verdict = "HUNG in " + told["hung"][0]
                     elif told["passed"] is None:
                         verdict = "CRASHED (exit code " + str(code) + ")"
                     else:

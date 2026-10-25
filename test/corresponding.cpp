@@ -200,8 +200,12 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
 
     giving.panels.modals()->close();
 
-    // The taking side: the proposal is accepted here.
+    // The taking side: the proposal is accepted here. The scan is off until the part about it,
+    // which brings a scanner the trial controls: the system's own antivirus (on Windows the
+    // attachment service and Defender) answers at its own pace and by its own judgement.
     Screen taking{"twa-skrzynki-ekran-bierze-biurko"};
+
+    taking.settings.set("share", "scan", std::string{"off"});
 
     taking.panels.sharing_at(taker.runtime(), std::nullopt);
     taking.panels.visit(taking.panels.left(), taken);
