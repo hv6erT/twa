@@ -209,7 +209,8 @@ std::optional<stdfs::directory_entry> principal_in(const stdfs::path& folder, in
 }
 
 // The print of a folder that stands for a film as a whole (a disc image as VIDEO_TS or BDMV): the
-// SHA-256 of the names and sizes of what lies in it, in byte order of the names.
+// SHA-256 of the names and sizes of what lies in it, in byte order of the names. The sizes are
+// asked of the files, not of the listing, for the reason given at `stamped`.
 std::optional<std::string> folder_print(const stdfs::path& where) {
     std::error_code why;
 
@@ -218,7 +219,7 @@ std::optional<std::string> folder_print(const stdfs::path& where) {
     for (const stdfs::directory_entry& one : stdfs::directory_iterator{where, why}) {
         std::error_code each;
 
-        const std::uintmax_t size = one.is_regular_file(each) ? one.file_size(each) : 0;
+        const std::uintmax_t size = one.is_regular_file(each) ? stdfs::file_size(one.path(), each) : 0;
 
         listed.emplace_back(talcite::fs::stored(one.path().filename()), each ? 0 : size);
     }
@@ -397,6 +398,32 @@ template <typename Seed> Ledgered folded_from(const stdfs::path& root, const cod
     return made;
 }
 
+// The size and change time of a principal file, as a print is kept under them.
+struct Stamp {
+    std::int64_t size = 0;
+    stdfs::file_time_type touched;
+};
+
+// The size and change time of an item's principal file (a disc image folder has no size), asked of
+// the file itself, whichever way the entry came. An entry from a listing holds them too, but on
+// Windows those are the copy in the parent folder's index, which NTFS brings up to date lazily, so
+// a file just written or moved could show one time in the listing and another to its own question,
+// and a print kept the one way would not be found the other.
+std::optional<Stamp> stamped(const stdfs::directory_entry& entry) {
+    std::error_code why;
+
+    const bool file = stdfs::is_regular_file(entry.path(), why);
+    const std::int64_t size = file ? static_cast<std::int64_t>(stdfs::file_size(entry.path(), why)) : 0;
+
+    if (why) return std::nullopt;
+
+    const stdfs::file_time_type touched = stdfs::last_write_time(entry.path(), why);
+
+    if (why) return std::nullopt;
+
+    return Stamp{size, touched};
+}
+
 }
 
 // The file that stands for an item at `from` under `root`, as its entry: the file itself, or in a
@@ -490,12 +517,11 @@ std::optional<std::string> Prints::of(const stdfs::path& root, const stdfs::path
 
     if (!entry) return std::nullopt;
 
-    std::error_code why;
+    const std::optional<Stamp> stamp = stamped(*entry);
 
-    const std::int64_t size = entry->is_regular_file(why) ? static_cast<std::int64_t>(entry->file_size(why)) : 0;
-    const stdfs::file_time_type touched = entry->last_write_time(why);
+    if (!stamp) return std::nullopt;
 
-    if (why) return std::nullopt;
+    const auto [size, touched] = *stamp;
 
     const stdfs::path* file = &entry->path();
     const std::string key = spelled(file->lexically_relative(root));
@@ -524,12 +550,11 @@ std::optional<std::string> Prints::known(const stdfs::path& root, const stdfs::p
 
     if (!entry) return std::nullopt;
 
-    std::error_code why;
+    const std::optional<Stamp> stamp = stamped(*entry);
 
-    const std::int64_t size = entry->is_regular_file(why) ? static_cast<std::int64_t>(entry->file_size(why)) : 0;
-    const stdfs::file_time_type touched = entry->last_write_time(why);
+    if (!stamp) return std::nullopt;
 
-    if (why) return std::nullopt;
+    const auto [size, touched] = *stamp;
 
     const auto found = marks_.find(spelled(entry->path().lexically_relative(root)));
 

@@ -226,9 +226,9 @@ TRIAL("Approval: the principal file of an item") {
 
 // The prints of the items are kept under the path of the principal file with its size and change
 // time, and a file that changed neither is not read again: here its bytes changed behind twa's back
-// while its size and time stayed, and the kept print still answers. A changed time reads it anew.
-// What nobody asked about drops out when the prints are written; a look that must not write (the
-// lens) takes only what is kept.
+// while its size and time stayed, and the kept print still answers. A changed time or size reads it
+// anew. What nobody asked about drops out when the prints are written; a look that must not write
+// (the lens) takes only what is kept.
 TRIAL("Approval: prints are kept by size and change time, and only the asked ones are written") {
     const stdfs::path root = nooked("twa-odciski");
     const twa::codecs::Json codec = twa::codecs::json();
@@ -270,11 +270,20 @@ TRIAL("Approval: prints are kept by size and change time, and only the asked one
     ought(second != first);
     ought(again.changed());
 
+    // So does a changed size with the same time.
+    put(root, "Heat (1995)/Heat (1995).mkv", "film, inna wersja");
+    touched(heat, 1'000'005);
+
+    const std::optional<std::string> third = again.of(root, pathed("Heat (1995)"));
+
+    ought(third.has_value());
+    ought(third != second);
+
     again.kept(root, codec, Prints::Keeping::asked).get();
 
     const Prints last = Prints::recalled(root, codec);
 
-    same(last.known(root, pathed("Heat (1995)")), second);
+    same(last.known(root, pathed("Heat (1995)")), third);
     ought(!last.known(root, pathed("Alien.1979.mkv")).has_value());
 }
 

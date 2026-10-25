@@ -265,7 +265,7 @@ Film filmed(const std::string& name) {
     std::error_code why;
 
     stdfs::create_directory_symlink(root / "tajne", folder / "obce", why);
-    stdfs::create_symlink(root / "tajne" / "Sekret.mkv", folder / "Skrót.mkv", why);
+    stdfs::create_symlink(root / "tajne" / "Sekret.mkv", folder / talcite::fs::from_string("Skrót.mkv"), why);
 #endif
 
     return made;

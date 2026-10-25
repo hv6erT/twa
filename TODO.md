@@ -3,23 +3,16 @@
 Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione, schodzi z listy
 (ślad zostaje w historii zmian i w CLAUDE.md).
 
-## Windows (MSVC) — z drugiego przebiegu `scripts/verify.py`, 24.10
+## Windows (MSVC) — po poprawkach c347, do potwierdzenia przebiegiem `scripts/verify.py`
 
-- [ ] **X25519 niedostępny.** „Cannot take the X25519 key.” — padają znajomi (befriending), skrzynki
-  (boxing, corresponding), pobieranie (fetching) i udostępnianie (sharing). Najpewniej w tej
-  kompilacji nie ma działającego szwu szyfrowania; te funkcje mogą nie działać w programie na Windows.
-- [ ] **Próby twa wiszą albo padają** po „Sharing: the receiver gets the forest and files byte for
-  byte…” — log urwany w pół wiersza, bez `summary.txt`.
-- [ ] **F7 z nazwą kończącą się spacjami** („trzeci  ”) — browsing.cpp:2654; Windows obcina końcowe
-  spacje.
-- [ ] **Blokady wpisów zostają** — `.twa/locks/00000001` po odzyskaniu porzuconego wpisu
-  (chronicling.cpp:1079, 1127).
-- [ ] **F1 w oknie sporu** nie otwiera pomocy na rozdziale sporu (browsing.cpp:4326).
-- [ ] **Zatwierdzenie po wykonaniu** — odcisk „solaris (1972)” nie stoi na nowym miejscu
-  (approving.cpp:713).
+- [ ] **X25519 w CNG** — kolejność bajtów poprawiona według obserwacji z cudzego projektu;
+  rozstrzygną wektory RFC w `talcite-adapters-test` (verify.py uruchamia go od c347). Jeśli padną,
+  kolejność jest odwrotna i trzeba ją odwrócić w `cng/cipher.cpp`.
+- [ ] **Zawieszenie prób twa** — nie odtworzone tutaj; od c347 log kończy się na ostatniej próbie
+  przed zawieszeniem (wyjście opróżniane po każdej).
+- [ ] **Zatwierdzenie „solaris (1972)”** (approving.cpp) — poprawka prawdopodobna (`stamped`), nie
+  pewna.
 - [ ] **Próby talcite i ASan pod MSVC** — jeszcze nie przebiegły.
-- [ ] **verify.py:** `CMAKE_TRY_COMPILE_CONFIGURATION` daje ostrzeżenie „not used” przy folderze już
-  skonfigurowanym (nieszkodliwe).
 
 ## Do sprawdzenia na żywo (Hubert)
 
@@ -40,7 +33,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Z przeglądu klas (makieta „Przegląd klas interfejsu”, 24.10)
 
-- [ ] **Decyzje Huberta:** pozostałe nazwy z przeglądu; błędy Windows.
 - [ ] **`twa::ui::Contents` dwa razy** (infosheet.hpp: struct, contents.hpp: klasa) — zderzą się
   w pierwszej jednostce, która włączy oba nagłówki.
 - [ ] **talcite `Editor::paint` nadpisuje `marks()`** zaznaczeniem i blokiem — nikt z zewnątrz nie

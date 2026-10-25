@@ -547,8 +547,10 @@ std::string spelled(const stdfs::path& relative) {
     return made;
 }
 
-// The path back from its spelling in the history; the reverse of `spelled`.
-stdfs::path unspelled(const std::string& said) { return talcite::fs::restored(said); }
+// The path back from its spelling in the history; the reverse of `spelled`, so on Windows with
+// the system's backslashes again: the path is shown to the person (a return stopped at a changed
+// file names it) and compared as text, as every other path of the program.
+stdfs::path unspelled(const std::string& said) { return talcite::fs::restored(said).make_preferred(); }
 
 // The path relative to the root, as long as it lies under the root; otherwise empty, since the
 // history records nothing outside the library.

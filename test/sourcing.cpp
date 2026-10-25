@@ -1374,7 +1374,7 @@ TRIAL("Seams: fetcher adds a User-Agent and leaves the request's own alone") {
 // loop, so a question from another thread comes back too: the vault moves it to its loop.
 TRIAL("Seams: the vault keeps keys in the settings and works on the loop") {
     const stdfs::path root = nooked("twa-sejf");
-    const stdfs::path where = root / "głębiej" / "settings.json";
+    const stdfs::path where = root / talcite::fs::from_string("głębiej") / "settings.json";
 
     talcite::Loop loop;
     twa::Settings settings{where};

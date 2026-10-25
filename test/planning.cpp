@@ -1481,8 +1481,8 @@ TRIAL("Plan: a work's part after the year in a folder's name stays in the title"
         same(one->certainty, sure);
     }
 
-    same(at(made, "Nazwa filmu (2010) CZęść 1")->to, stdfs::path{"Nazwa filmu CZęść 1 (2010)"});
-    same(at(made, "Nazwa filmu (2010) CZęść 2")->to, stdfs::path{"Nazwa filmu CZęść 2 (2010)"});
+    same(at(made, "Nazwa filmu (2010) CZęść 1")->to, talcite::fs::from_string("Nazwa filmu CZęść 1 (2010)"));
+    same(at(made, "Nazwa filmu (2010) CZęść 2")->to, talcite::fs::from_string("Nazwa filmu CZęść 2 (2010)"));
 }
 
 // Siblings make a part. "…Part 2 (2011)" is a title; `cd1` and `cd3` without `cd2` are not parts but
@@ -2360,7 +2360,7 @@ TRIAL("Plan: a series with seasons named Sezon 1, Sezon 2 is one series in every
         put(down, "Mój serial/Sezon 1/S01E01 - Początek.mkv");
         put(down, "Mój serial/Sezon 2/S02E01 - Powrót.mkv");
 
-        const Plan drop = dropped(film(shelf, layout), {down / "Mój serial"}, shelf, false, coded()).get();
+        const Plan drop = dropped(film(shelf, layout), {down / talcite::fs::from_string("Mój serial")}, shelf, false, coded()).get();
 
         same(drop.placements.size(), std::size_t{1});
         ought(drop.placements.front().recognition && drop.placements.front().recognition->identity.kind == Kind::series);

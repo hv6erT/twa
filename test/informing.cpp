@@ -544,7 +544,7 @@ TRIAL("Info: a piece of music shows its tags and its album") {
     put(folder / "01 - Jeden.mp3", id3("Nagrania", "Czesław Niemen", "1/3", "Jednego serca"));
     put(folder / "02 - Dwa.mp3", id3("Nagrania", "Czesław Niemen", "2/3", "Dziwny jest ten świat"));
     put(folder / "03 - Trzy.mp3", id3("Nagrania", "Czesław Niemen", "3/3", "Sen o Warszawie"));
-    put(folder / "okładka.jpg", "jpeg");
+    put(folder / talcite::fs::from_string("okładka.jpg"), "jpeg");
 
     Shown shown{loop, faked()};
 

@@ -1,5 +1,6 @@
 #include "twa/about.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -45,6 +46,29 @@
 // site address.
 
 namespace {
+
+// The text in one rectangle of the view as running text: the rows one after another, every run of
+// spaces as one space, and without the frame and scroll bar characters (U+2500 to U+259F), so a
+// sentence the help wrapped reads whole whatever the width.
+std::string flowed(const talcite::View& one, talcite::ui::Area where) {
+    std::string made;
+
+    for (int y = where.at.y; y < where.at.y + where.size.high; ++y) {
+        for (int x = where.at.x; x < where.at.x + where.size.wide; ++x) {
+            const char32_t letter = one.at({x, y}).letter;
+
+            if (letter == 0 || (letter >= U'\u2500' && letter <= U'\u259F')) continue;
+
+            if (letter == U' ' && (made.empty() || made.back() == ' ')) continue;
+
+            made += talcite::spelled(letter);
+        }
+
+        if (!made.empty() && made.back() != ' ') made += ' ';
+    }
+
+    return made;
+}
 
 // A real image provider, so the logo can be decoded.
 talcite::Seam<talcite::ImageProvider> images() {
@@ -782,54 +806,57 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
 
     help->show("sources");
 
-    // Page by page to the end of the chapter, where a page down changes nothing any more.
-    std::vector<std::string> said;
-    std::vector<std::string> last;
+    // The help wraps paragraphs at the width it has, so a sentence may break anywhere; read as
+    // running text, a screen tall enough for the whole chapter holds every sentence whole. The
+    // viewer knows its rectangle within the window; on the screen it begins where the chapter's
+    // heading stands, and the window keeps that place on a lower screen too.
+    const talcite::View tall = one.render({{0, 0}, {132, 300}});
+    const std::optional<talcite::ui::Spot> heading = spotted(tall, "Metadata sources");
+
+    ought(heading.has_value());
+
+    if (!heading) return;
+
+    const talcite::ui::Spot shift{heading->x - help->viewer()->area().at.x, heading->y - help->viewer()->area().at.y};
+    const auto guide = [&help, shift] {
+        talcite::ui::Area made = help->viewer()->area();
+
+        made.at = {made.at.x + shift.x, made.at.y + shift.y};
+
+        return made;
+    };
+
+    const std::string whole = flowed(tall, guide());
+
+    const auto at = [&whole](const std::string& text) { return whole.find(text) != std::string::npos; };
+
+    ought(at("Metadata sources"));
+    ought(at("themoviedb.org/settings/api"));
+    ought(at("Options → Keys"));
+    ought(at("An album card asks MusicBrainz"));
+    ought(at("Tidying a music library asks the same sources as an album card."));
+    ought(at("folder.jpg, the description into album.nfo."));
+    ought(at("https://musicbrainz.org"));
+    ought(at("Covers from the Cover Art Archive. https://coverartarchive.org"));
+    ought(at("MusicBrainz genres through ListenBrainz (CC BY-NC-SA). https://listenbrainz.org"));
+    ought(at("Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org"));
+
+    // On an ordinary screen, page by page to the end of the chapter, where a page down changes
+    // nothing any more: the last page shows the sentence TMDB requires whole.
+    std::string last;
 
     for (int page = 0; page < 100; ++page) {
         const talcite::View seen = one.render({{0, 0}, {132, 50}});
+        std::string text = flowed(seen, guide());
 
-        std::vector<std::string> lines;
+        if (text == last) break;
 
-        for (int y = 0; y < seen.size().high; ++y) lines.push_back(read(seen, y));
-
-        if (lines == last) break;
-
-        said.insert(said.end(), lines.begin(), lines.end());
-        last = std::move(lines);
+        last = std::move(text);
 
         ought(pressed(one, talcite::ui::Code::pagedown));
     }
 
-    const auto at = [&said](const std::string& text) {
-        for (std::size_t line = 0; line < said.size(); ++line)
-            if (said[line].find(text) != std::string::npos) return static_cast<int>(line);
-
-        return -1;
-    };
-
-    ought(at("Metadata sources") >= 0);
-    ought(at("themoviedb.org/settings/api") >= 0);
-    ought(at("Options → Keys") >= 0);
-    ought(at("This product uses the TMDB API but is not endorsed or certified") >= 0);
-    ought(at("An album card asks MusicBrainz") >= 0);
-    ought(at("Tidying a music library asks the same sources as an album card.") >= 0);
-    ought(at("folder.jpg, the description into album.nfo.") >= 0);
-    ought(at("https://musicbrainz.org") >= 0);
-    ought(at("Covers from the Cover Art Archive. https://coverartarchive.org") >= 0);
-    ought(at("MusicBrainz genres through ListenBrainz (CC BY-NC-SA).") >= 0);
-    ought(at("https://listenbrainz.org") >= 0);
-    ought(at("Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org") >= 0);
-    // The TMDB sentence on two rows, one below the other, both together on some page. Pages
-    // overlap, so the first occurrences may lie on different pages.
-    bool joined = false;
-
-    for (std::size_t line = 0; line + 1 < said.size(); ++line)
-        if (said[line].find("This product uses the TMDB API") != std::string::npos &&
-            said[line + 1].find("by TMDB. https://www.themoviedb.org") != std::string::npos)
-            joined = true;
-
-    ought(joined);
+    ought(last.find("This product uses the TMDB API but is not endorsed or certified by TMDB. https://www.themoviedb.org") != std::string::npos);
 
     const std::vector<std::string> all = twa::ui::chapters();
 

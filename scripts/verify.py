@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Builds twa and talcite with their tests and runs them, plainly and under sanitizers.
+"""Builds twa, talcite and talcite-adapters with their tests and runs them, plainly and under
+sanitizers.
 
     python scripts/verify.py [options]
 
@@ -14,7 +15,9 @@ build folder, built anew only as far as something changed:
 Options:
     --configs=release,asan,tsan   which configurations (default: every one this host can build)
     --steps=configure,build,test  which steps, in this order (default: all of them)
-    --tests=twa,talcite           which test programs (default: both)
+    --tests=twa,talcite,adapters  which test programs (default: all three); adapters are the
+                                  adapters twa builds on this system (CNG and Schannel on
+                                  Windows, libcrypto elsewhere), with their own vectors
     --out=<dir>                   where the build folders go (default: out/verify next to the sources)
     --logs=<dir>                  where the reports go (default: the TWA_VERIFY_LOGS environment
                                   variable when it is set, otherwise out/verify/logs)
@@ -50,7 +53,7 @@ SUPPRESSIONS = SOURCE / "scripts" / "tsan.supp"
 
 CONFIGS = ("release", "asan", "tsan")
 STEPS = ("configure", "build", "test")
-TESTS = {"twa": "twa-test", "talcite": "talcite-test"}
+TESTS = {"twa": "twa-test", "talcite": "talcite-test", "adapters": "talcite-adapters-test"}
 
 # What a sanitizer writes when it finds something; a report counts even when the test passes.
 REPORTS = re.compile(r"ERROR: AddressSanitizer|WARNING: ThreadSanitizer|runtime error:|SUMMARY: UndefinedBehaviorSanitizer")
@@ -150,10 +153,15 @@ def configure_command(cmake, config, folder, msvc, fresh, env):
         if msvc:
             command += ["-DCMAKE_C_COMPILER=cl", "-DCMAKE_CXX_COMPILER=cl"]
 
+    command += ["-DCMAKE_BUILD_TYPE=" + made["type"], "-DTWA_TESTS=ON", "-DTALCITE_TESTS=ON", "-DADAPTERS_TESTS=ON",
+                "-DTALCITE_DEMOS=OFF"]
+
     # The checks CMake compiles while configuring use the same build type, not Debug: with Debug,
-    # MSVC refuses /fsanitize=address next to /RTC1 and /ZI and the compiler counts as broken.
-    command += ["-DCMAKE_BUILD_TYPE=" + made["type"], "-DCMAKE_TRY_COMPILE_CONFIGURATION=" + made["type"],
-                "-DTWA_TESTS=ON", "-DTALCITE_TESTS=ON", "-DTALCITE_DEMOS=OFF"]
+    # MSVC refuses /fsanitize=address next to /RTC1 and /ZI and the compiler counts as broken. The
+    # checks run only when a folder is configured for the first time, and CMake warns about a
+    # variable nothing used, so a folder configured before does not get it again; its cache keeps it.
+    if fresh or not (folder / "CMakeCache.txt").is_file():
+        command.append("-DCMAKE_TRY_COMPILE_CONFIGURATION=" + made["type"])
 
     if made["flags"]:
         command += ["-DCMAKE_C_FLAGS_INIT=" + made["flags"], "-DCMAKE_CXX_FLAGS_INIT=" + made["flags"]]
@@ -291,7 +299,7 @@ def main():
     setarch = program("setarch", env) if platform.system() == "Linux" else None
     unrandom = [setarch, platform.machine(), "-R"] if setarch else []
 
-    lines = ["twa and talcite: " + str(SOURCE) + "  (" + platform.system() + ", " + ("MSVC" if msvc else "GCC/Clang") + ")", ""]
+    lines = ["twa, talcite and talcite-adapters: " + str(SOURCE) + "  (" + platform.system() + ", " + ("MSVC" if msvc else "GCC/Clang") + ")", ""]
     good = True
 
     for config in configs:

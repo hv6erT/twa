@@ -1060,7 +1060,8 @@ talcite::Promise<Address> History::Writing::added(std::size_t placement, Step in
 // the execution ended: one that ran to its end or was aborted knows what it did not reach, while one
 // cut off in the middle of a step asks the disk about the placements that started. An entry in which
 // no placement started goes away whole, with its journal and lock: an execution that did nothing
-// leaves no entry, and then there is nothing to return.
+// leaves no entry, and then there is nothing to return. The lock file goes while the lock is still
+// held, and only then is the lock given back, so nobody takes a lock whose file is about to vanish.
 talcite::Promise<std::optional<Entry>> History::Writing::closed(Ended how) {
     const Writer held = held_;
 
@@ -1086,9 +1087,9 @@ talcite::Promise<std::optional<Entry>> History::Writing::closed(Ended how) {
         co_await talcite::fs::erase(entry_file(root, number));
         co_await shed(journal_file(root, number));
 
-        held->lock.release();
-
         co_await shed(lock_file(root, number));
+
+        held->lock.release();
 
         co_return std::nullopt;
     }
@@ -1102,9 +1103,9 @@ talcite::Promise<std::optional<Entry>> History::Writing::closed(Ended how) {
 
     co_await put(entry_file(root, number), closed_bytes(held->codec, made));
 
-    held->lock.release();
-
     co_await shed(lock_file(root, number));
+
+    held->lock.release();
 
     co_return made;
 }

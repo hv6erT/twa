@@ -1,6 +1,7 @@
 #include "twa/panel.hpp"
 #include "talcite/fs.hpp"
 #include "twa/event.hpp"
+#include "twa/help.hpp"
 #include "twa/history.hpp"
 #include "twa/lang.hpp"
 #include "twa/panels.hpp"
@@ -51,6 +52,17 @@
 namespace {
 
 namespace stdfs = std::filesystem;
+
+// Whether a folder holds an entry spelled exactly so. Asking the disk for the path is not enough on
+// Windows, which cuts spaces off the end of a path it is given: there "trzeci  " finds "trzeci".
+bool spelled_in(const stdfs::path& folder, const stdfs::path& name) {
+    std::error_code why;
+
+    for (const stdfs::directory_entry& one : stdfs::directory_iterator{folder, why})
+        if (one.path().filename() == name) return true;
+
+    return false;
+}
 
 using talcite::View;
 using talcite::fs::Entry;
@@ -1779,8 +1791,8 @@ TRIAL("Screen: Enter on a link to a folder enters it, on a link to a file stays 
 
     const stdfs::path where = nook();
 
-    if (!symlinked(where / "skrót", where / "podkatalog", true)) return;
-    if (!symlinked(where / "zakładka", where / "plik.txt")) return;
+    if (!symlinked(where / talcite::fs::from_string("skrót"), where / "podkatalog", true)) return;
+    if (!symlinked(where / talcite::fs::from_string("zakładka"), where / "plik.txt")) return;
 
     one.visit(one.left(), where);
 
@@ -1801,7 +1813,7 @@ TRIAL("Screen: Enter on a link to a folder enters it, on a link to a file stays 
     one.left()->table()->which(3);
 
     ought(one.dispatch(enter));
-    ought(turned(loop, *one.left(), where / "skrót"));
+    ought(turned(loop, *one.left(), where / talcite::fs::from_string("skrót")));
 
     same(one.left()->entries().size(), std::size_t{2});
     same(talcite::fs::to_string(one.left()->entries()[1].where.filename()), std::string{"wewnatrz.md"});
@@ -2953,8 +2965,8 @@ TRIAL("Screen: F7 makes a folder and the panel sees it") {
     pressed(one, talcite::ui::Code::enter);
 
     ought(awaited(loop, [&where] { return stdfs::is_directory(where / "trzeci" / "czwarty"); }));
-    ought(!stdfs::exists(where / "trzeci  "));
-    ought(!stdfs::exists(where / "trzeci" / "czwarty "));
+    ought(spelled_in(where, "trzeci") && !spelled_in(where, "trzeci  "));
+    ought(spelled_in(where / "trzeci", "czwarty") && !spelled_in(where / "trzeci", "czwarty "));
 
     pressed(one, talcite::ui::Code::f7);
     typed(one, "   ");
@@ -4623,9 +4635,14 @@ TRIAL("Screen: F1 in the clash window opens the help at the chapter of the clash
     pressed(one, talcite::ui::Code::f1);
 
     const View seen = one.render({{0, 0}, {80, 24}});
+    const auto* help = dynamic_cast<twa::ui::Help*>(one.modals()->current());
 
+    // How the descriptions wrap depends on the width beside the table of contents, which is wider
+    // on Windows, with the chapter on the old console; so only the start of a description is looked
+    // for.
+    ought(help != nullptr && help->shown() == "clash");
     ought(anywhere(seen, "Name clash"));
-    ought(anywhere(seen, "Press the button under the cursor"));
+    ought(anywhere(seen, "Press the button"));
 
     pressed(one, talcite::ui::Code::escape);
     pressed(one, talcite::ui::Code::escape);

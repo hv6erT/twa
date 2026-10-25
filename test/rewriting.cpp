@@ -208,7 +208,7 @@ TRIAL("Rewrite: a hard link is broken by safe, while auto and direct write in pl
 TRIAL("Rewrite: a symbolic link stays, the contents go to its target") {
     const stdfs::path where = nook();
     const stdfs::path real = where / "cel.txt";
-    const stdfs::path link = where / "skrót.txt";
+    const stdfs::path link = where / talcite::fs::from_string("skrót.txt");
 
     planted(real, "stare");
     stdfs::create_symlink(real, link);

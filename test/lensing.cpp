@@ -991,8 +991,8 @@ TRIAL("Lens: the reckoning gives the plan the disk gives, whatever changes") {
     put(root, "Copy/Gattaca.1997.mkv", bytes);
     changed();
 
-    ought(shown(reckoned(film(root), xml(), search(source), twa::codecs::json(), kept).get()).find("Gattaca (1997)/Gattaca (1997).mkv") !=
-          std::string::npos);
+    ought(shown(reckoned(film(root), xml(), search(source), twa::codecs::json(), kept).get())
+              .find(talcite::fs::to_string(stdfs::path{"Gattaca (1997)"} / "Gattaca (1997).mkv")) != std::string::npos);
 
     stdfs::remove_all(root / "Copy", why);
     stdfs::remove_all(root / "Ronin.1998", why);

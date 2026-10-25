@@ -659,11 +659,11 @@ TRIAL("Editor: saving keeps rights, links and a foreign file alongside, and edit
     same(inside(where / "skrypt.sh.new"), std::string{"cudzy"});
 
     // A symbolic link.
-    stdfs::create_symlink(where / "plik.txt", where / "skrót.txt");
+    stdfs::create_symlink(where / "plik.txt", where / talcite::fs::from_string("skrót.txt"));
 
-    ought(saved(loop, where / "skrót.txt", "S"));
+    ought(saved(loop, where / talcite::fs::from_string("skrót.txt"), "S"));
 
-    ought(stdfs::is_symlink(where / "skrót.txt"));
+    ought(stdfs::is_symlink(where / talcite::fs::from_string("skrót.txt")));
     same(inside(where / "plik.txt"), std::string{"Sabc"});
 
     // A hard link: by default (`auto`) both names see the save; with `safe` the other one keeps the

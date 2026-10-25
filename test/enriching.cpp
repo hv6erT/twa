@@ -18,6 +18,7 @@
 
 #include "talcite/button.hpp"
 #include "talcite/event.hpp"
+#include "talcite/fs.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
@@ -1335,7 +1336,7 @@ TRIAL("Card: a picture from a file lands next to a loose film and in an album's 
     album.card.identity.kind = Kind::album;
     album.card.identity.title = "Nagrania";
     album.card.identity.by = "Czesław Niemen";
-    album.path = tree.root / "Czesław Niemen" / "Nagrania";
+    album.path = tree.root / talcite::fs::from_string("Czesław Niemen") / "Nagrania";
     album.nfo = album.path / "album.nfo";
 
     std::error_code why;
@@ -1807,7 +1808,7 @@ TRIAL("Card: the buttons fit in 80 columns in every language") {
     album.card.identity.kind = Kind::album;
     album.card.identity.title = "Nagrania";
     album.card.identity.by = "Czesław Niemen";
-    album.path = tree.root / "Czesław Niemen" / "Nagrania";
+    album.path = tree.root / talcite::fs::from_string("Czesław Niemen") / "Nagrania";
     album.nfo = album.path / "album.nfo";
 
     stdfs::create_directories(album.path, why);
