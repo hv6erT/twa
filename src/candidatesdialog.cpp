@@ -1252,7 +1252,7 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
         row->children().add(kept.year);
 
         body()->children().add(row);
-        body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+        body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     }
 
     kept.table = std::make_shared<Listing>();
@@ -1292,7 +1292,7 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
     const auto card = std::make_shared<Card>(kept);
 
     card->children().add(top);
-    card->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    card->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     card->children().add(kept.story);
 
     const auto sides = std::make_shared<talcite::ui::Row>(1);
@@ -1304,7 +1304,7 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
     both->children().add(sides);
     body()->children().add(both);
 
-    const auto apart = std::make_shared<talcite::ui::Span>(std::string{" "});
+    const auto apart = std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1});
 
     body()->children().add(apart);
     kept.below.push_back(apart);

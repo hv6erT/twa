@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "talcite/box.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/root.hpp"
 #include "talcite/row.hpp"
 #include "twa/lang.hpp"
@@ -82,7 +83,7 @@ Stocks::Stocks(std::vector<Stocked> stocked, std::shared_ptr<const Restocks> res
     : restocks_(std::move(restocks)), rows_(std::make_shared<talcite::ui::Column>()) {
     const Lang& said = Lang::instance();
 
-    rows_->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    rows_->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     rows_->children().add(std::make_shared<Heading>(said.get("settings", "metadata", "stocks")));
 
     for (Stocked& one : stocked) {

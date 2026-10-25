@@ -11,6 +11,7 @@
 #include "talcite/column.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/skin.hpp"
 #include "talcite/span.hpp"
 #include "twa/lang.hpp"
@@ -126,7 +127,7 @@ Unshown::Unshown(std::string title, std::size_t many) : Hooked<talcite::ui::Form
     never_ = ticked(said, "alone", "never", false);
 
     body()->children().add(std::make_shared<talcite::ui::Span>(filled(said.get("alone", "ask"), {std::to_string(many)})));
-    body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     body()->children().add(never_);
 
     // Labels and hot keys come from the alone section; Cancel comes from the shared dialog

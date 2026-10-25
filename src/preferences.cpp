@@ -20,15 +20,16 @@
 #include "talcite/field.hpp"
 #include "talcite/float.hpp"
 #include "talcite/frame.hpp"
+#include "talcite/fs.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/line.hpp"
 #include "talcite/list.hpp"
 #include "talcite/listitem.hpp"
 #include "talcite/row.hpp"
-#include "talcite/span.hpp"
+#include "talcite/scroll.hpp"
 #include "talcite/shape.hpp"
 #include "talcite/skin.hpp"
-#include "talcite/scroll.hpp"
-#include "talcite/fs.hpp"
+#include "talcite/span.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/order.hpp"
@@ -643,7 +644,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
     kept_->scrolled = scrolled;
 
     right->children().add(titled);
-    right->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    right->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     right->children().add(scrolled);
 
     // The right part takes all the remaining width: the bar, when there is one, stands by the
@@ -1086,7 +1087,7 @@ void Preferences::paged() {
     // A group opens with an empty row, but not at the top of the page.
     const auto opened = [this](std::shared_ptr<talcite::ui::Node> node) {
         if (dynamic_cast<const Heading*>(node.get()) != nullptr && kept_->page->children().many() > 0)
-            kept_->page->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+            kept_->page->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
         kept_->page->children().add(std::move(node));
     };

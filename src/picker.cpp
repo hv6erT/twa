@@ -11,6 +11,7 @@
 #include "talcite/column.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/listitem.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/row.hpp"
@@ -204,7 +205,7 @@ Picker::Picker(std::string title, std::vector<Pick> picks, bool open)
         row->children().add(std::make_shared<talcite::ui::Span>(said.get("picker", "add")));
         row->children().add(adding_);
 
-        body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+        body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
         body()->children().add(row);
 
         // Enter in the field adds what was typed and stays there for the next one, also when only
@@ -220,7 +221,7 @@ Picker::Picker(std::string title, std::vector<Pick> picks, bool open)
         }));
     }
 
-    body()->children().add(std::make_shared<talcite::ui::Span>(std::string{" "}));
+    body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     body()->children().add(hint);
 
     keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {

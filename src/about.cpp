@@ -14,13 +14,14 @@
 
 #include "talcite/box.hpp"
 #include "talcite/button.hpp"
-#include "talcite/following.hpp"
-#include "talcite/mark.hpp"
 #include "talcite/bytes.hpp"
 #include "talcite/column.hpp"
 #include "talcite/event.hpp"
+#include "talcite/following.hpp"
+#include "talcite/grid.hpp"
 #include "talcite/image.hpp"
 #include "talcite/inset.hpp"
+#include "talcite/mark.hpp"
 #include "talcite/pixels.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/skin.hpp"
@@ -639,6 +640,9 @@ About::About(talcite::Seam<talcite::ImageProvider> images)
     for (const Credited& one : films) widened(ruling, worded("films", one));
     for (const Credited& one : music) widened(ruling, worded("music", one));
 
+    // An empty row between parts.
+    const auto apart = [] { return std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}); };
+
     // Program: the name stands out, the version and the hints are dimmed.
     const auto program = std::make_shared<talcite::ui::Column>();
 
@@ -646,12 +650,12 @@ About::About(talcite::Seam<talcite::ImageProvider> images)
 
     kept_->reading->wrapped(true);
 
-    program->children().add({spanned(" "), centered(said.get("about", "name"), "twa.about.name"),
-                             centered(filled(said.get("about", "version"), {TWA_VERSION}), "twa.hint"), spanned(" "),
-                             flowing(said.get("about", "what"), nullptr), spanned(" "),
+    program->children().add({apart(), centered(said.get("about", "name"), "twa.about.name"),
+                             centered(filled(said.get("about", "version"), {TWA_VERSION}), "twa.hint"), apart(),
+                             flowing(said.get("about", "what"), nullptr), apart(),
                              flowing(said.get("about", "copyright"), nullptr),
                              flowing(said.get("about", "license"), nullptr),
-                             inset(kept_->reading, texts_side), spanned(" "),
+                             inset(kept_->reading, texts_side), apart(),
                              flowing(said.get("about", "pointer"), "twa.hint")});
 
     // Films and series: the table, then the logo and the two sentences the terms require. Each of
@@ -664,12 +668,12 @@ About::About(talcite::Seam<talcite::ImageProvider> images)
     notice->wrapped(true);
     imdb->wrapped(true);
 
-    filmed->children().add({spanned(" "), std::make_shared<Logo>(std::move(images)), notice, imdb});
+    filmed->children().add({apart(), std::make_shared<Logo>(std::move(images)), notice, imdb});
 
     // Music: the table, and why the covers stay in the user's own library.
     const auto played = tabled("music", music, ruling, titles);
 
-    played->children().add({spanned(" "), flowing(said.get("about", "covers"), "twa.hint")});
+    played->children().add({apart(), flowing(said.get("about", "covers"), "twa.hint")});
 
     const auto leaves = std::make_shared<Leaves>(std::vector<std::shared_ptr<talcite::ui::Node>>{program, filmed, played});
 
@@ -679,7 +683,7 @@ About::About(talcite::Seam<talcite::ImageProvider> images)
         leaves);
 
     body()->children().add(
-        {kept_->strip, spanned(" "), leaves, spanned(" "), flowing(said.get("about", "keys"), "twa.hint")});
+        {kept_->strip, apart(), leaves, apart(), flowing(said.get("about", "keys"), "twa.hint")});
 
     const auto ok = buttoned_as(*this, "dialog", "ok");
 

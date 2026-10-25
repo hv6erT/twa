@@ -891,7 +891,7 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
     body()->children().add(std::make_shared<Ledger>(said.get("clash", "incoming"), filled(said.get("clash", "from"), {how.source}),
                                                     said.get("clash", coming ? "coming" : "present"), where,
                                                     lines_of(kept.mine, kept.theirs, same, how.kinds), std::move(verdict)));
-    body()->children().add(std::make_shared<talcite::ui::Span>(" "));
+    body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
     // The lower part: one height for both steps.
     kept.low = std::make_shared<talcite::ui::Column>();

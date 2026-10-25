@@ -45,9 +45,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   w pierwszej jednostce, która włączy oba nagłówki.
 - [ ] **talcite `Editor::paint` nadpisuje `marks()`** zaznaczeniem i blokiem — nikt z zewnątrz nie
   położy na edytorze własnych znaczników.
-- [ ] **Spacja jako pusty wiersz odstępu** — `Span(" ")` w kolumnach (kandydaci, okno sporu,
-  picker, opcje, zasoby, O programie) zamiast `Blank{0, 1}`; wiersze stanu mają już `Status`
-  (c341).
 - [ ] **`Window::paint`** (talcite) prawdopodobnie powtarza `Node::paint`.
 - [ ] **Próba F5 z oknem sporu** raz nie doczekała okna przy obciążonej maszynie (c323, równolegle
   kompilacja MinGW); sama przechodzi 4/4 — czas oczekiwania `awaited`.
