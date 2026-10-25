@@ -1,6 +1,5 @@
 #include "twa/mailboxesdialog.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -8,15 +7,11 @@
 #include <utility>
 #include <vector>
 
-#include "talcite/box.hpp"
 #include "talcite/button.hpp"
-#include "talcite/column.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
-#include "talcite/span.hpp"
-#include "talcite/table.hpp"
 #include "twa/lang.hpp"
-#include "twa/layout.hpp"
+#include "twa/records.hpp"
 #include "twa/syncdialog.hpp"
 #include "dialogs.hpp"
 
@@ -31,30 +26,21 @@ namespace twa::ui {
 struct MailboxesDialog::Held {
     std::vector<mail::Mailbox> boxes;
 
-    std::shared_ptr<talcite::ui::Table> table;
-    std::shared_ptr<talcite::ui::Span> here;
-    std::shared_ptr<talcite::ui::Span> there;
+    std::shared_ptr<Records> records;
     std::shared_ptr<talcite::ui::Button> edit;
     std::shared_ptr<talcite::ui::Button> sync;
 
     std::optional<Answer> answer;
 
-    // The index of the mailbox under the cursor, or nothing for an empty list.
-    [[nodiscard]] std::optional<std::size_t> current() const {
-        const std::optional<std::size_t> at = table->which();
-
-        return at && *at < boxes.size() ? at : std::nullopt;
-    }
-
     // Shows both ends of the mailbox under the cursor and enables Change... and Sync now only when
     // there is one.
     void followed() {
         const Lang& said = Lang::instance();
-        const std::optional<std::size_t> at = current();
+        const std::optional<std::size_t> at = records->which();
 
-        here->text(at ? filled(said.get("mail", "here_is"), {talcite::fs::to_string(boxes[*at].here)}) : std::string{" "});
-        there->text(at ? filled(said.get("mail", "there_is"), {talcite::fs::to_string(boxes[*at].there)})
-                       : said.get("mail", "empty"));
+        records->line(0, at ? filled(said.get("mail", "here_is"), {talcite::fs::to_string(boxes[*at].here)}) : std::string{});
+        records->line(1, at ? filled(said.get("mail", "there_is"), {talcite::fs::to_string(boxes[*at].there)})
+                            : said.get("mail", "empty"));
 
         edit->enabled(at.has_value());
         sync->enabled(at.has_value());
@@ -71,50 +57,30 @@ MailboxesDialog::MailboxesDialog(std::vector<mail::Mailbox> boxes, std::map<std:
 
     kept.boxes = std::move(boxes);
 
-    const auto rows = std::make_shared<std::vector<talcite::ui::TableRow>>();
+    kept.records = std::make_shared<Records>(
+        std::vector<talcite::ui::TableColumn>{talcite::ui::TableColumn{said.get("mail", "box"), 0, talcite::ui::Justify::left},
+                                              talcite::ui::TableColumn{said.get("mail", "kind"), 12, talcite::ui::Justify::left},
+                                              talcite::ui::TableColumn{said.get("mail", "mode"), 10, talcite::ui::Justify::left},
+                                              talcite::ui::TableColumn{said.get("mail", "count"), 7, talcite::ui::Justify::right}},
+        2);
+
+    std::vector<Record> listed;
 
     for (const mail::Mailbox& one : kept.boxes) {
         const auto much = waiting.find(one.name);
 
-        rows->push_back(talcite::ui::TableRow{
-            talcite::ui::TableCell{addressed(one), {}},
-            talcite::ui::TableCell{said.get("mail", std::string{mail::word(one.kind)}), {}},
-            talcite::ui::TableCell{said.get("mail", std::string{mail::word(one.mode)}), {}},
-            talcite::ui::TableCell{much == waiting.end() ? std::string{"?"} : std::to_string(much->second), {}}});
+        listed.push_back({one.name,
+                          talcite::ui::TableRow{talcite::ui::TableCell{addressed(one), {}},
+                                                talcite::ui::TableCell{said.get("mail", std::string{mail::word(one.kind)}), {}},
+                                                talcite::ui::TableCell{said.get("mail", std::string{mail::word(one.mode)}), {}},
+                                                talcite::ui::TableCell{much == waiting.end() ? std::string{"?"} : std::to_string(much->second), {}}}});
     }
 
-    kept.table = std::make_shared<talcite::ui::Table>(talcite::ui::TableShape{true, true});
-    kept.table->columns({talcite::ui::TableColumn{said.get("mail", "box"), 0, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("mail", "kind"), 12, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("mail", "mode"), 10, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("mail", "count"), 7, talcite::ui::Justify::right}});
+    kept.records->listed(std::move(listed));
 
-    const std::shared_ptr<const std::vector<talcite::ui::TableRow>> all = rows;
+    if (cursor) kept.records->which(*cursor);
 
-    kept.table->source(
-        [all](std::size_t from, std::size_t most) {
-            std::vector<talcite::ui::TableRow> made;
-
-            for (std::size_t at = from; at < all->size() && made.size() < most; ++at) made.push_back((*all)[at]);
-
-            return made;
-        },
-        all->size());
-
-    if (cursor && *cursor < kept.boxes.size()) kept.table->which(*cursor);
-
-    const auto box = std::make_shared<talcite::ui::Box>([all](talcite::ui::Size room) {
-        return talcite::ui::Size{room.wide, std::clamp(static_cast<int>(all->size()) + 1, 4, std::max(room.high, 4))};
-    });
-
-    box->children().add(kept.table);
-
-    kept.here = std::make_shared<Hint>(std::string{" "});
-    kept.there = std::make_shared<Hint>(std::string{" "});
-
-    body()->children().add(box);
-    body()->children().add(kept.here);
-    body()->children().add(kept.there);
+    body()->children().add(kept.records);
 
     keep(helpful(*this, "mail"));
 
@@ -129,7 +95,7 @@ MailboxesDialog::MailboxesDialog(std::vector<mail::Mailbox> boxes, std::map<std:
 
     kept.followed();
 
-    keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.records->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->followed();
 
         return false;
@@ -140,7 +106,7 @@ MailboxesDialog::MailboxesDialog(std::vector<mail::Mailbox> boxes, std::map<std:
         keep(button->on<talcite::ui::PickEvent>([this, act](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
 
-            kept_->answer = Answer{act, kept_->current().value_or(0)};
+            kept_->answer = Answer{act, kept_->records->which().value_or(0)};
             close();
 
             return true;

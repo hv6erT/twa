@@ -1,21 +1,16 @@
 #include "twa/receiveddialog.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <set>
 #include <string_view>
 #include <string>
 #include <utility>
 
-#include "talcite/box.hpp"
 #include "talcite/button.hpp"
-#include "talcite/column.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
-#include "talcite/span.hpp"
-#include "talcite/table.hpp"
 #include "twa/lang.hpp"
-#include "twa/layout.hpp"
+#include "twa/records.hpp"
 #include "twa/sizes.hpp"
 #include "dialogs.hpp"
 
@@ -69,60 +64,41 @@ std::string reason_of(const std::string& code) {
 struct ReceivedDialog::Held {
     std::vector<Received> received;
 
-    std::shared_ptr<talcite::ui::Table> table;
-    std::shared_ptr<std::vector<talcite::ui::TableRow>> rows = std::make_shared<std::vector<talcite::ui::TableRow>>();
-    std::shared_ptr<talcite::ui::Span> where;
-    std::shared_ptr<talcite::ui::Span> note;
+    std::shared_ptr<Records> records;
     std::vector<std::pair<std::shared_ptr<talcite::ui::Button>, Answer::Act>> acts;
 
     std::optional<Answer> answer;
 
-    // The row under the cursor, if it stands on a received fetch.
-    [[nodiscard]] std::optional<std::size_t> current() const {
-        const std::optional<std::size_t> at = table->which();
-
-        return at && *at < received.size() ? at : std::nullopt;
-    }
-
-    // Rebuilds the table rows from `received`.
+    // Lists the fetches, one row each, keeping the cursor on the same fetch.
     void listed() {
-        rows->clear();
+        std::vector<Record> made;
 
         for (const Received& one : received) {
             const std::string why = !one.fetch.refusal.empty() ? one.fetch.refusal : one.fetch.trouble;
 
-            rows->push_back(talcite::ui::TableRow{talcite::ui::TableCell{one.fetch.code.label, {}},
+            made.push_back({one.fetch.id,
+                            talcite::ui::TableRow{talcite::ui::TableCell{one.fetch.code.label, {}},
                                                   talcite::ui::TableCell{staged(one), {}},
                                                   talcite::ui::TableCell{progress_of(one.fetch), {}},
-                                                  talcite::ui::TableCell{reason_of(why), {}}});
+                                                  talcite::ui::TableCell{reason_of(why), {}}}});
         }
 
-        const std::shared_ptr<const std::vector<talcite::ui::TableRow>> all = rows;
-
-        table->source(
-            [all](std::size_t from, std::size_t most) {
-                std::vector<talcite::ui::TableRow> made;
-
-                for (std::size_t at = from; at < all->size() && made.size() < most; ++at) made.push_back((*all)[at]);
-
-                return made;
-            },
-            all->size());
+        records->listed(std::move(made));
     }
 
     // Brings the lines under the table and the buttons up to date with the current row: where the
     // fetch goes, where it comes from, and which actions its stage allows.
     void followed() {
         const Lang& said = Lang::instance();
-        const std::optional<std::size_t> at = current();
+        const std::optional<std::size_t> at = records->which();
 
-        where->text(at ? filled(said.get("received", "into"), {talcite::fs::to_string(received[*at].fetch.library)})
-                       : said.get("received", "empty"));
+        records->line(0, at ? filled(said.get("received", "into"), {talcite::fs::to_string(received[*at].fetch.library)})
+                            : said.get("received", "empty"));
 
         const std::string reaches = at && !received[*at].fetch.reaches.empty() ? received[*at].fetch.reaches.front() : std::string{};
 
-        note->text(at ? (reaches.empty() ? said.get("received", "nearby") : filled(said.get("received", "from"), {reaches}))
-                      : std::string{" "});
+        records->line(1, at ? (reaches.empty() ? said.get("received", "nearby") : filled(said.get("received", "from"), {reaches}))
+                            : std::string{});
 
         const share::Stage stage = at ? share::stage(received[*at].fetch) : share::Stage::cancelled;
 
@@ -149,35 +125,18 @@ ReceivedDialog::ReceivedDialog(std::vector<Received> received, std::optional<std
 
     kept.received = std::move(received);
 
-    kept.table = std::make_shared<talcite::ui::Table>(talcite::ui::TableShape{true, true});
-    kept.table->columns({talcite::ui::TableColumn{said.get("received", "label"), 6, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("received", "stage_column"), 14, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("received", "progress"), 16, talcite::ui::Justify::right},
-                         talcite::ui::TableColumn{said.get("received", "why"), 0, talcite::ui::Justify::left}});
+    kept.records = std::make_shared<Records>(
+        std::vector<talcite::ui::TableColumn>{talcite::ui::TableColumn{said.get("received", "label"), 6, talcite::ui::Justify::left},
+                                              talcite::ui::TableColumn{said.get("received", "stage_column"), 14, talcite::ui::Justify::left},
+                                              talcite::ui::TableColumn{said.get("received", "progress"), 16, talcite::ui::Justify::right},
+                                              talcite::ui::TableColumn{said.get("received", "why"), 0, talcite::ui::Justify::left}},
+        2);
 
     kept.listed();
 
-    if (cursor) {
-        const auto found = std::find_if(kept.received.begin(), kept.received.end(),
-                                        [&cursor](const Received& one) { return one.fetch.id == *cursor; });
+    if (cursor) kept.records->seek(*cursor);
 
-        if (found != kept.received.end()) kept.table->which(static_cast<std::size_t>(found - kept.received.begin()));
-    }
-
-    const std::shared_ptr<const std::vector<talcite::ui::TableRow>> all = kept.rows;
-
-    const auto box = std::make_shared<talcite::ui::Box>([all](talcite::ui::Size room) {
-        return talcite::ui::Size{room.wide, std::clamp(static_cast<int>(all->size()) + 1, 4, std::max(room.high, 4))};
-    });
-
-    box->children().add(kept.table);
-
-    kept.where = std::make_shared<Hint>(std::string{" "});
-    kept.note = std::make_shared<Hint>(std::string{" "});
-
-    body()->children().add(box);
-    body()->children().add(kept.where);
-    body()->children().add(kept.note);
+    body()->children().add(kept.records);
 
     keep(helpful(*this, "sharing"));
 
@@ -190,7 +149,7 @@ ReceivedDialog::ReceivedDialog(std::vector<Received> received, std::optional<std
 
     kept.followed();
 
-    keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.records->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->followed();
 
         return false;
@@ -199,7 +158,7 @@ ReceivedDialog::ReceivedDialog(std::vector<Received> received, std::optional<std
     for (const auto& [button, act] : kept.acts) {
         keep(button->on<talcite::ui::PickEvent>([this, act = act](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
-            const std::optional<std::size_t> at = kept_->current();
+            const std::optional<std::size_t> at = kept_->records->which();
 
             kept_->answer = Answer{act, at ? kept_->received[*at].fetch.id : std::string{}};
             close();
@@ -223,20 +182,9 @@ ReceivedDialog::~ReceivedDialog() = default;
 
 // Replaces the list with fresh fetches from the daemon, keeping the cursor on the same fetch.
 void ReceivedDialog::refreshed(std::vector<Received> received) {
-    Held& kept = *kept_;
-
-    const std::optional<std::size_t> at = kept.current();
-    const std::string id = at ? kept.received[*at].fetch.id : std::string{};
-
-    kept.received = std::move(received);
-    kept.listed();
-
-    const auto found =
-        std::find_if(kept.received.begin(), kept.received.end(), [&id](const Received& one) { return one.fetch.id == id; });
-
-    if (found != kept.received.end()) kept.table->which(static_cast<std::size_t>(found - kept.received.begin()));
-
-    kept.followed();
+    kept_->received = std::move(received);
+    kept_->listed();
+    kept_->followed();
 }
 
 // The button chosen and the fetch it applies to; empty when the dialog was closed without one.

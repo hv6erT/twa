@@ -1,20 +1,15 @@
 #include "twa/invitationsdialog.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <filesystem>
 #include <string>
 #include <utility>
 
-#include "talcite/box.hpp"
 #include "talcite/button.hpp"
-#include "talcite/column.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
-#include "talcite/span.hpp"
-#include "talcite/table.hpp"
 #include "twa/lang.hpp"
-#include "twa/layout.hpp"
+#include "twa/records.hpp"
 #include "twa/sizes.hpp"
 #include "dialogs.hpp"
 
@@ -30,49 +25,29 @@ struct InvitationsDialog::Held {
     std::vector<share::Invitation> invitations;
     std::chrono::sys_seconds now{};
 
-    std::shared_ptr<talcite::ui::Table> table;
-    std::shared_ptr<std::vector<talcite::ui::TableRow>> rows = std::make_shared<std::vector<talcite::ui::TableRow>>();
-    std::shared_ptr<talcite::ui::Span> scope;
-    std::shared_ptr<talcite::ui::Span> logged;
+    std::shared_ptr<Records> records;
     std::vector<std::pair<std::shared_ptr<talcite::ui::Button>, Answer::Act>> acts;
 
     std::optional<Answer> answer;
 
-    // The index of the invitation under the cursor, or nothing when the list is empty.
-    [[nodiscard]] std::optional<std::size_t> current() const {
-        const std::optional<std::size_t> at = table->which();
-
-        return at && *at < invitations.size() ? at : std::nullopt;
-    }
-
-    // Rebuilds the table rows from the invitations, with each state as of `now`.
+    // Lists the invitations, one row each with its state as of `now`, keeping the cursor on the
+    // same invitation.
     void listed() {
         const Lang& said = Lang::instance();
 
-        rows->clear();
+        std::vector<Record> made;
 
         for (const share::Invitation& one : invitations) {
             const std::string used = filled(said.counted(one.use.files, "invitations", "used"),
                                             {std::to_string(one.use.files), spoken(one.use.bytes)});
 
-            rows->push_back(talcite::ui::TableRow{
-                talcite::ui::TableCell{one.name, {}},
-                talcite::ui::TableCell{one.code.label, {}},
-                talcite::ui::TableCell{said.get("invitations", "state", std::string{share::named(share::state(one, now))}), {}},
-                talcite::ui::TableCell{used, {}}});
+            made.push_back({one.id,
+                            talcite::ui::TableRow{talcite::ui::TableCell{one.name, {}}, talcite::ui::TableCell{one.code.label, {}},
+                                                  talcite::ui::TableCell{said.get("invitations", "state", std::string{share::named(share::state(one, now))}), {}},
+                                                  talcite::ui::TableCell{used, {}}}});
         }
 
-        const std::shared_ptr<const std::vector<talcite::ui::TableRow>> all = rows;
-
-        table->source(
-            [all](std::size_t from, std::size_t most) {
-                std::vector<talcite::ui::TableRow> made;
-
-                for (std::size_t at = from; at < all->size() && made.size() < most; ++at) made.push_back((*all)[at]);
-
-                return made;
-            },
-            all->size());
+        records->listed(std::move(made));
     }
 
     // Follows the cursor: shows the scope and the last log entry of the current invitation, and
@@ -80,11 +55,11 @@ struct InvitationsDialog::Held {
     // nothing but Forget for a revoked one).
     void followed() {
         const Lang& said = Lang::instance();
-        const std::optional<std::size_t> at = current();
+        const std::optional<std::size_t> at = records->which();
 
         if (!at) {
-            scope->text(said.get("invitations", "empty"));
-            logged->text(" ");
+            records->line(0, said.get("invitations", "empty"));
+            records->line(1, {});
         } else {
             const share::Invitation& one = invitations[*at];
 
@@ -92,9 +67,9 @@ struct InvitationsDialog::Held {
 
             for (const std::filesystem::path& each : one.scope) what += (what.empty() ? "" : ", ") + talcite::fs::to_string(each.filename());
 
-            scope->text(filled(said.get("invitations", "scope"), {what}));
-            logged->text(one.log.empty() ? std::string{" "}
-                                         : filled(said.get("invitations", "last"), {one.log.back().who, one.log.back().what}));
+            records->line(0, filled(said.get("invitations", "scope"), {what}));
+            records->line(1, one.log.empty() ? std::string{}
+                                             : filled(said.get("invitations", "last"), {one.log.back().who, one.log.back().what}));
         }
 
         const share::State state = at ? share::state(invitations[*at], now) : share::State::revoked;
@@ -123,35 +98,18 @@ InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations,
     kept.invitations = std::move(invitations);
     kept.now = now;
 
-    kept.table = std::make_shared<talcite::ui::Table>(talcite::ui::TableShape{true, true});
-    kept.table->columns({talcite::ui::TableColumn{said.get("invitations", "name"), 0, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("invitations", "label"), 6, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("invitations", "state_column"), 12, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("invitations", "used_column"), 16, talcite::ui::Justify::right}});
+    kept.records = std::make_shared<Records>(
+        std::vector<talcite::ui::TableColumn>{talcite::ui::TableColumn{said.get("invitations", "name"), 0, talcite::ui::Justify::left},
+                                              talcite::ui::TableColumn{said.get("invitations", "label"), 6, talcite::ui::Justify::left},
+                                              talcite::ui::TableColumn{said.get("invitations", "state_column"), 12, talcite::ui::Justify::left},
+                                              talcite::ui::TableColumn{said.get("invitations", "used_column"), 16, talcite::ui::Justify::right}},
+        2);
 
     kept.listed();
 
-    if (cursor) {
-        const auto found = std::find_if(kept.invitations.begin(), kept.invitations.end(),
-                                        [&cursor](const share::Invitation& one) { return one.id == *cursor; });
+    if (cursor) kept.records->seek(*cursor);
 
-        if (found != kept.invitations.end()) kept.table->which(static_cast<std::size_t>(found - kept.invitations.begin()));
-    }
-
-    const std::shared_ptr<const std::vector<talcite::ui::TableRow>> all = kept.rows;
-
-    const auto box = std::make_shared<talcite::ui::Box>([all](talcite::ui::Size room) {
-        return talcite::ui::Size{room.wide, std::clamp(static_cast<int>(all->size()) + 1, 4, std::max(room.high, 4))};
-    });
-
-    box->children().add(kept.table);
-
-    kept.scope = std::make_shared<Hint>(std::string{" "});
-    kept.logged = std::make_shared<Hint>(std::string{" "});
-
-    body()->children().add(box);
-    body()->children().add(kept.scope);
-    body()->children().add(kept.logged);
+    body()->children().add(kept.records);
 
     keep(helpful(*this, "sharing"));
 
@@ -164,7 +122,7 @@ InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations,
 
     kept.followed();
 
-    keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.records->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->followed();
 
         return false;
@@ -173,7 +131,7 @@ InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations,
     for (const auto& [button, act] : kept.acts) {
         keep(button->on<talcite::ui::PickEvent>([this, act = act](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
-            const std::optional<std::size_t> at = kept_->current();
+            const std::optional<std::size_t> at = kept_->records->which();
 
             if (!at) return true;
 
@@ -200,21 +158,10 @@ InvitationsDialog::~InvitationsDialog() = default;
 // Replaces the list with a fresh one in the open dialog; the cursor stays on the same invitation
 // when it is still listed.
 void InvitationsDialog::refreshed(std::vector<share::Invitation> invitations, std::chrono::sys_seconds now) {
-    Held& kept = *kept_;
-
-    const std::optional<std::size_t> at = kept.current();
-    const std::string id = at ? kept.invitations[*at].id : std::string{};
-
-    kept.invitations = std::move(invitations);
-    kept.now = now;
-    kept.listed();
-
-    const auto found = std::find_if(kept.invitations.begin(), kept.invitations.end(),
-                                    [&id](const share::Invitation& one) { return one.id == id; });
-
-    if (found != kept.invitations.end()) kept.table->which(static_cast<std::size_t>(found - kept.invitations.begin()));
-
-    kept.followed();
+    kept_->invitations = std::move(invitations);
+    kept_->now = now;
+    kept_->listed();
+    kept_->followed();
 }
 
 // The chosen action and the invitation it concerns; nothing when the dialog was closed without one.

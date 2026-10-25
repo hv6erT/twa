@@ -6,11 +6,13 @@
   <Frame title="Received">
     <Footed>
       <Column>
-        <Box>
-          <Table/>
-        </Box>
-        <Hint>Nothing received yet. Accept an invitation...</Hint>
-        <Hint> </Hint>
+        <Records>
+          <Box>
+            <Table/>
+          </Box>
+          <Hint>Nothing received yet. Accept an invitation...</Hint>
+          <Hint> </Hint>
+        </Records>
       </Column>
       <Column>
         <Flow>

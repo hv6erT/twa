@@ -6,11 +6,13 @@
   <Frame title="Mailboxes with friends">
     <Footed>
       <Column>
-        <Box>
-          <Table/>
-        </Box>
-        <Hint>No mailboxes with friends yet. Enter a folder and use New...</Hint>
-        <Hint> </Hint>
+        <Records>
+          <Box>
+            <Table/>
+          </Box>
+          <Hint>No mailboxes with friends yet. Enter a folder and use New...</Hint>
+          <Hint> </Hint>
+        </Records>
       </Column>
       <Column>
         <Flow>

@@ -6,11 +6,13 @@
   <Frame title="Friends">
     <Footed>
       <Column>
-        <Box>
-          <Table/>
-        </Box>
-        <Hint>No friends yet. Invite a friend, or add one with a code from them.</Hint>
-        <Hint> </Hint>
+        <Records>
+          <Box>
+            <Table/>
+          </Box>
+          <Hint>No friends yet. Invite a friend, or add one with a code from them.</Hint>
+          <Hint> </Hint>
+        </Records>
       </Column>
       <Column>
         <Flow>

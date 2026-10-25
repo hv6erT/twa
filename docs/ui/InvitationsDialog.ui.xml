@@ -6,11 +6,13 @@
   <Frame title="Invitations">
     <Footed>
       <Column>
-        <Box>
-          <Table/>
-        </Box>
-        <Hint>No invitations yet. Point at something in a panel and use Share...</Hint>
-        <Hint> </Hint>
+        <Records>
+          <Box>
+            <Table/>
+          </Box>
+          <Hint>No invitations yet. Point at something in a panel and use Share...</Hint>
+          <Hint> </Hint>
+        </Records>
       </Column>
       <Column>
         <Flow>

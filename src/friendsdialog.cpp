@@ -1,19 +1,14 @@
 #include "twa/friendsdialog.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <string>
 #include <utility>
 
-#include "talcite/box.hpp"
 #include "talcite/button.hpp"
-#include "talcite/column.hpp"
 #include "talcite/event.hpp"
-#include "talcite/span.hpp"
-#include "talcite/table.hpp"
 #include "twa/lang.hpp"
-#include "twa/layout.hpp"
 #include "twa/receiveddialog.hpp"
+#include "twa/records.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
 
@@ -74,47 +69,27 @@ struct FriendsDialog::Held {
     std::vector<Acquainted> friends;
     std::chrono::sys_seconds now{};
 
-    std::shared_ptr<talcite::ui::Table> table;
-    std::shared_ptr<std::vector<talcite::ui::TableRow>> rows = std::make_shared<std::vector<talcite::ui::TableRow>>();
-    std::shared_ptr<talcite::ui::Span> print;
-    std::shared_ptr<talcite::ui::Span> way;
+    std::shared_ptr<Records> records;
     std::vector<std::pair<std::shared_ptr<talcite::ui::Button>, Answer::Act>> acts;
 
     std::optional<Answer> answer;
 
-    // The index of the friend under the cursor, or nothing when the list is empty.
-    [[nodiscard]] std::optional<std::size_t> current() const {
-        const std::optional<std::size_t> at = table->which();
-
-        return at && *at < friends.size() ? at : std::nullopt;
-    }
-
-    // Rebuilds the table rows from the friends.
+    // Lists the friends, one row each, keeping the cursor on the same friend.
     void listed() {
         const Lang& said = Lang::instance();
 
-        rows->clear();
+        std::vector<Record> made;
 
         for (const Acquainted& one : friends) {
             const std::string name = one.known.mine ? filled(said.get("friends", "mine_mark"), {one.known.name}) : one.known.name;
 
-            rows->push_back(talcite::ui::TableRow{
-                talcite::ui::TableCell{name, {}},
-                talcite::ui::TableCell{said.get("friends", "bond", std::string{share::named(one.bond)}), {}},
-                talcite::ui::TableCell{one.known.seen ? cells::stamped(*one.known.seen, now) : std::string{"—"}, {}}});
+            made.push_back({one.known.id,
+                            talcite::ui::TableRow{talcite::ui::TableCell{name, {}},
+                                                  talcite::ui::TableCell{said.get("friends", "bond", std::string{share::named(one.bond)}), {}},
+                                                  talcite::ui::TableCell{one.known.seen ? cells::stamped(*one.known.seen, now) : std::string{"—"}, {}}}});
         }
 
-        const std::shared_ptr<const std::vector<talcite::ui::TableRow>> all = rows;
-
-        table->source(
-            [all](std::size_t from, std::size_t most) {
-                std::vector<talcite::ui::TableRow> made;
-
-                for (std::size_t at = from; at < all->size() && made.size() < most; ++at) made.push_back((*all)[at]);
-
-                return made;
-            },
-            all->size());
+        records->listed(std::move(made));
     }
 
     // Updates the two lines below the list for the friend under the cursor and enables the buttons
@@ -122,21 +97,21 @@ struct FriendsDialog::Held {
     // Mailboxes always.
     void followed() {
         const Lang& said = Lang::instance();
-        const std::optional<std::size_t> at = current();
+        const std::optional<std::size_t> at = records->which();
 
         if (!at) {
-            print->text(said.get("friends", "empty"));
-            way->text(" ");
+            records->line(0, said.get("friends", "empty"));
+            records->line(1, {});
         } else {
             const Acquainted& one = friends[*at];
 
-            if (one.bond == share::Bond::agreed) print->text(filled(said.get("friends", "print"), {one.print}));
-            else if (one.bond == share::Bond::refused) print->text(filled(said.get("friends", "refused"), {reason_of(one.known.refusal)}));
-            else print->text(filled(said.get("friends", "asking"), {one.known.code.label}));
+            if (one.bond == share::Bond::agreed) records->line(0, filled(said.get("friends", "print"), {one.print}));
+            else if (one.bond == share::Bond::refused) records->line(0, filled(said.get("friends", "refused"), {reason_of(one.known.refusal)}));
+            else records->line(0, filled(said.get("friends", "asking"), {one.known.code.label}));
 
-            if (!one.known.trouble.empty()) way->text(filled(said.get("friends", "trouble"), {reason_of(one.known.trouble)}));
-            else if (!one.known.reaches.empty()) way->text(filled(said.get("friends", "reaches"), {joined(one.known.reaches)}));
-            else way->text(said.get("friends", "nearby"));
+            if (!one.known.trouble.empty()) records->line(1, filled(said.get("friends", "trouble"), {reason_of(one.known.trouble)}));
+            else if (!one.known.reaches.empty()) records->line(1, filled(said.get("friends", "reaches"), {joined(one.known.reaches)}));
+            else records->line(1, said.get("friends", "nearby"));
         }
 
         const share::Bond bond = at ? friends[*at].bond : share::Bond::refused;
@@ -161,34 +136,17 @@ FriendsDialog::FriendsDialog(std::vector<Acquainted> friends, std::chrono::sys_s
     kept.friends = std::move(friends);
     kept.now = now;
 
-    kept.table = std::make_shared<talcite::ui::Table>(talcite::ui::TableShape{true, true});
-    kept.table->columns({talcite::ui::TableColumn{said.get("friends", "name"), 0, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("friends", "bond_column"), 16, talcite::ui::Justify::left},
-                         talcite::ui::TableColumn{said.get("friends", "seen_column"), 16, talcite::ui::Justify::right}});
+    kept.records = std::make_shared<Records>(
+        std::vector<talcite::ui::TableColumn>{talcite::ui::TableColumn{said.get("friends", "name"), 0, talcite::ui::Justify::left},
+                                              talcite::ui::TableColumn{said.get("friends", "bond_column"), 16, talcite::ui::Justify::left},
+                                              talcite::ui::TableColumn{said.get("friends", "seen_column"), 16, talcite::ui::Justify::right}},
+        2);
 
     kept.listed();
 
-    if (cursor) {
-        const auto found = std::find_if(kept.friends.begin(), kept.friends.end(),
-                                        [&cursor](const Acquainted& one) { return one.known.id == *cursor; });
+    if (cursor) kept.records->seek(*cursor);
 
-        if (found != kept.friends.end()) kept.table->which(static_cast<std::size_t>(found - kept.friends.begin()));
-    }
-
-    const std::shared_ptr<const std::vector<talcite::ui::TableRow>> all = kept.rows;
-
-    const auto box = std::make_shared<talcite::ui::Box>([all](talcite::ui::Size room) {
-        return talcite::ui::Size{room.wide, std::clamp(static_cast<int>(all->size()) + 1, 4, std::max(room.high, 4))};
-    });
-
-    box->children().add(kept.table);
-
-    kept.print = std::make_shared<Hint>(std::string{" "});
-    kept.way = std::make_shared<Hint>(std::string{" "});
-
-    body()->children().add(box);
-    body()->children().add(kept.print);
-    body()->children().add(kept.way);
+    body()->children().add(kept.records);
 
     keep(helpful(*this, "sharing"));
 
@@ -202,7 +160,7 @@ FriendsDialog::FriendsDialog(std::vector<Acquainted> friends, std::chrono::sys_s
 
     kept.followed();
 
-    keep(kept.table->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
+    keep(kept.records->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent&) {
         kept_->followed();
 
         return false;
@@ -211,7 +169,7 @@ FriendsDialog::FriendsDialog(std::vector<Acquainted> friends, std::chrono::sys_s
     for (const auto& [button, act] : kept.acts) {
         keep(button->on<talcite::ui::PickEvent>([this, act = act](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
-            const std::optional<std::size_t> at = kept_->current();
+            const std::optional<std::size_t> at = kept_->records->which();
 
             kept_->answer = Answer{act, at ? kept_->friends[*at].known.id : std::string{}};
             close();
@@ -235,21 +193,10 @@ FriendsDialog::~FriendsDialog() = default;
 
 // Replaces the list with a fresh one from the daemon, keeping the cursor on the same friend.
 void FriendsDialog::refreshed(std::vector<Acquainted> friends, std::chrono::sys_seconds now) {
-    Held& kept = *kept_;
-
-    const std::optional<std::size_t> at = kept.current();
-    const std::string id = at ? kept.friends[*at].known.id : std::string{};
-
-    kept.friends = std::move(friends);
-    kept.now = now;
-    kept.listed();
-
-    const auto found =
-        std::find_if(kept.friends.begin(), kept.friends.end(), [&id](const Acquainted& one) { return one.known.id == id; });
-
-    if (found != kept.friends.end()) kept.table->which(static_cast<std::size_t>(found - kept.friends.begin()));
-
-    kept.followed();
+    kept_->friends = std::move(friends);
+    kept_->now = now;
+    kept_->listed();
+    kept_->followed();
 }
 
 // The button chosen and the friend it applies to, or nothing when the window was just closed.
