@@ -110,7 +110,7 @@ std::vector<Friend> stored_agreed(const stdfs::path& state) {
     static_cast<void>(eventually([&made, &state] {
         made = recalled_friends(state, twa::codecs::json()).get();
 
-        return made.size() == 1 && made.front().key.size() == friend_key_size && made.front().code.word.empty();
+        return made.size() == 1 && made.front().secret.size() == friend_secret_size && made.front().key.word.empty();
     }));
 
     return made;
@@ -155,9 +155,9 @@ private:
     std::string person_ = "komputer-proby";
 };
 
-// Asks the daemon to befriend the owner of the code; the new friend's id, or the refusal code.
-std::string befriended(const Giving& asker, const Code& code, const std::string& reaches, const std::string& name) {
-    const Answer made = asker.asked("befriend", Object{{"code", Value{spelled(code)}}, {"reaches", Value{reaches}}, {"name", Value{name}}});
+// Asks the daemon to befriend the owner of the key; the new friend's id, or the refusal code.
+std::string befriended(const Giving& asker, const Key& key, const std::string& reaches, const std::string& name) {
+    const Answer made = asker.asked("befriend", Object{{"key", Value{spelled(key)}}, {"reaches", Value{reaches}}, {"name", Value{name}}});
     const Value* one = made.ok ? talcite::json::member(*made.ok, "friend") : nullptr;
 
     return one != nullptr ? text_of(talcite::json::member(*one, "id")) : "refused: " + made.error;
@@ -174,18 +174,18 @@ TRIAL("Friends: the key from both halves is the same on both sides, a fingerprin
     ought(!decent_friend_id("ABCDEF0123456789abcdef0123456789"));
     ought(!decent_friend_id(id.substr(1)));
 
-    const talcite::Bytes key = friend_key(id, calling, answering);
+    const talcite::Bytes key = friend_secret(id, calling, answering);
 
-    same(key.size(), friend_key_size);
-    ought(key == friend_key(id, calling, answering));
-    ought(key != friend_key(id, answering, calling));
-    ought(key != friend_key(friend_id(), calling, answering));
+    same(key.size(), friend_secret_size);
+    ought(key == friend_secret(id, calling, answering));
+    ought(key != friend_secret(id, answering, calling));
+    ought(key != friend_secret(friend_id(), calling, answering));
 
     const std::string print = fingerprint(key);
 
     same(print.size(), std::size_t{19});
     same(print, fingerprint(key));
-    ought(print != fingerprint(friend_key(id, calling, talcite::random(32))));
+    ought(print != fingerprint(friend_secret(id, calling, talcite::random(32))));
 
     for (std::size_t at = 0; at < print.size(); ++at) {
         if (at % 5 == 4) {
@@ -200,7 +200,7 @@ TRIAL("Friends: the key from both halves is the same on both sides, a fingerprin
     // Pinned vectors, computed independently (Python, hashlib): the same friendship in another version
     // of the program must give the same key and the same fingerprint.
     const talcite::Bytes pinned =
-        friend_key("0123456789abcdef0123456789abcdef", talcite::Bytes(32, std::byte{0}), talcite::Bytes(32, std::byte{1}));
+        friend_secret("0123456789abcdef0123456789abcdef", talcite::Bytes(32, std::byte{0}), talcite::Bytes(32, std::byte{1}));
 
     same(hex_of(pinned), std::string{"db2ec55697245fe18a2c88b3f18bce1642aa225b0aad14ca483397cae5a917b4"});
     same(fingerprint(pinned), std::string{"FQ89-232M-8NYL-F4CT"});
@@ -212,7 +212,7 @@ TRIAL("Friends: the key from both halves is the same on both sides, a fingerprin
 
     Friend half;
 
-    half.key = talcite::random(16);
+    half.secret = talcite::random(16);
 
     ought(bond(half) == Bond::asking);
 }
@@ -245,9 +245,9 @@ TRIAL("Friends: saving keeps the key and the word apart, and without secrets a r
     agreed.person = "0123456789abcdef";
     agreed.made = noon;
     agreed.seen = noon + 1h;
-    agreed.key = talcite::random(32);
+    agreed.secret = talcite::random(32);
 
-    Friend asking = asked_for(Code{"ab12", "slowo1234"}, {"10.0.0.2:5000"}, "NAS", noon);
+    Friend asking = asked_for(Key{"ab12", "slowo1234"}, {"10.0.0.2:5000"}, "NAS", noon);
 
     asking.trouble = "unreachable";
 
@@ -268,8 +268,8 @@ TRIAL("Friends: saving keeps the key and the word apart, and without secrets a r
     }();
 
     ought(plain.find("slowo1234") == std::string::npos);
-    ought(plain.find(talcite::base64(agreed.key)) == std::string::npos);
-    ought(plain.find(fingerprint(agreed.key)) == std::string::npos);
+    ought(plain.find(talcite::base64(agreed.secret)) == std::string::npos);
+    ought(plain.find(fingerprint(agreed.secret)) == std::string::npos);
 
 #ifndef _WIN32
     const stdfs::perms rights = stdfs::status(folder / "friend-secrets.json").permissions();
@@ -306,7 +306,7 @@ TRIAL("Friends: saving keeps the key and the word apart, and without secrets a r
 
     if (shortened.size() == 1) {
         same(shortened.front().name.size(), std::size_t{200});
-        ought(shortened.front().key.empty());
+        ought(shortened.front().secret.empty());
     }
 
     // A list in another version of the format is not our list, even if its entry is fine.
@@ -331,7 +331,7 @@ TRIAL("Friends: addresses and beacon, a temporary refusal is a trouble, nobody g
 
     if (!giver.beacon()) return;
 
-    const auto [invitation, code] = giver.invited(proposed_for(film));
+    const auto [invitation, key] = giver.invited(proposed_for(film));
 
     Taking how{agreed(), ciphers()};
 
@@ -341,8 +341,8 @@ TRIAL("Friends: addresses and beacon, a temporary refusal is a trouble, nobody g
 
     const std::string dead = talcite::net::Address::loopback(talcite::net::Family::four, 9).spelled();
 
-    const std::vector<talcite::net::Address> only = whereabouts({dead}, code.label, false, how, twa::codecs::json()).get();
-    const std::vector<talcite::net::Address> also = whereabouts({dead, dead}, code.label, true, how, twa::codecs::json()).get();
+    const std::vector<talcite::net::Address> only = whereabouts({dead}, key.label, false, how, twa::codecs::json()).get();
+    const std::vector<talcite::net::Address> also = whereabouts({dead, dead}, key.label, true, how, twa::codecs::json()).get();
 
     same(only.size(), std::size_t{1});
     same(also.size(), std::size_t{2});
@@ -352,7 +352,7 @@ TRIAL("Friends: addresses and beacon, a temporary refusal is a trouble, nobody g
     ought(giver.asked("pause", Object{{"invitation", Value{invitation}}}).ok.has_value());
 
     try {
-        static_cast<void>(visited({giver.address()}, code, "komputer-ani", how, twa::codecs::json()).get());
+        static_cast<void>(visited({giver.address()}, key, "komputer-ani", how, twa::codecs::json()).get());
         ought(false);
     } catch (const Refused&) {
         ought(false);
@@ -361,7 +361,7 @@ TRIAL("Friends: addresses and beacon, a temporary refusal is a trouble, nobody g
     }
 
     try {
-        static_cast<void>(visited({}, code, "komputer-ani", how, twa::codecs::json()).get());
+        static_cast<void>(visited({}, key, "komputer-ani", how, twa::codecs::json()).get());
         ought(false);
     } catch (const Refused&) {
         ought(false);
@@ -371,13 +371,13 @@ TRIAL("Friends: addresses and beacon, a temporary refusal is a trouble, nobody g
 
     // Revoked: a lasting refusal.
     ought(giver.asked("revoke", Object{{"invitation", Value{invitation}}}).ok.has_value());
-    same(refusal(visited({giver.address()}, code, "komputer-ani", how, twa::codecs::json())), std::string{"revoked"});
+    same(refusal(visited({giver.address()}, key, "komputer-ani", how, twa::codecs::json())), std::string{"revoked"});
 
     // Several lasting refusals: the first one counts; at the first address was someone who does not
     // know the invitation.
     const Giving stranger{nooked("twa-znajomi-trafianie-obcy")};
 
-    same(refusal(visited({stranger.address(), giver.address()}, code, "komputer-ani", how, twa::codecs::json())), std::string{"unknown"});
+    same(refusal(visited({stranger.address(), giver.address()}, key, "komputer-ani", how, twa::codecs::json())), std::string{"unknown"});
 }
 
 TRIAL("Friends: a request on an invitation that allows it gives both sides the same fingerprint") {
@@ -385,9 +385,9 @@ TRIAL("Friends: a request on an invitation that allows it gives both sides the s
     const stdfs::path asking = nooked("twa-znajomi-prosba-prosi");
     const Giving giver = both(nooked("twa-znajomi-prosba-daje"));
     const Giving asker = both(asking);
-    const auto [invitation, code] = giver.invited(friendly(film));
+    const auto [invitation, key] = giver.invited(friendly(film));
 
-    const std::string id = befriended(asker, code, giver.address().spelled(), "Kitchen computer");
+    const std::string id = befriended(asker, key, giver.address().spelled(), "Kitchen computer");
 
     ought(decent_friend_id(id));
     ought(eventually([&asker] { return field(only_friend(asker), "bond") == "agreed"; }));
@@ -424,22 +424,22 @@ TRIAL("Friends: a request on an invitation that allows it gives both sides the s
 
     const std::vector<Friend> stored = stored_agreed(asking / "stan");
 
-    ought(stored.size() == 1 && stored.front().code.word.empty() && stored.front().key.size() == friend_key_size);
+    ought(stored.size() == 1 && stored.front().key.word.empty() && stored.front().secret.size() == friend_secret_size);
 }
 
 TRIAL("Friends: an invitation without friendship refuses, and the request stays with the reason") {
     const Film film = filmed("twa-znajomi-bez");
     const Giving giver = both(nooked("twa-znajomi-bez-daje"));
     const Giving asker = both(nooked("twa-znajomi-bez-prosi"));
-    const auto [invitation, code] = giver.invited(proposed_for(film));
+    const auto [invitation, key] = giver.invited(proposed_for(film));
 
-    static_cast<void>(befriended(asker, code, giver.address().spelled(), "Ktoś"));
+    static_cast<void>(befriended(asker, key, giver.address().spelled(), "Ktoś"));
 
     ought(eventually([&asker] { return field(only_friend(asker), "bond") == "refused"; }));
     same(field(only_friend(asker), "refusal"), std::string{"no-friendship"});
     ought(friends_of(giver).empty());
 
-    // A wrong code is a lasting refusal too, and there is still no friend on the other side.
+    // A wrong key is a lasting refusal too, and there is still no friend on the other side.
     const Giving other = both(nooked("twa-znajomi-bez-inny"));
     const auto [second, right] = giver.invited(friendly(film));
 
@@ -447,7 +447,7 @@ TRIAL("Friends: an invitation without friendship refuses, and the request stays 
 
     std::rotate(wrong.begin(), wrong.begin() + 1, wrong.end());
 
-    static_cast<void>(befriended(other, Code{right.label, wrong}, giver.address().spelled(), "Zgadujący"));
+    static_cast<void>(befriended(other, Key{right.label, wrong}, giver.address().spelled(), "Zgadujący"));
 
     ought(eventually([&other] { return field(only_friend(other), "bond") == "refused"; }));
     same(field(only_friend(other), "refusal"), std::string{"denied"});
@@ -457,8 +457,8 @@ TRIAL("Friends: an invitation without friendship refuses, and the request stays 
 TRIAL("Friends: a call either way refreshes the addresses and the last talk") {
     const Giving giver = both(nooked("twa-znajomi-wolanie-daje"));
     const Giving asker = both(nooked("twa-znajomi-wolanie-prosi"));
-    const auto [invitation, code] = giver.invited(friends_only());
-    const std::string id = befriended(asker, code, giver.address().spelled(), "Druga strona");
+    const auto [invitation, key] = giver.invited(friends_only());
+    const std::string id = befriended(asker, key, giver.address().spelled(), "Druga strona");
 
     ought(eventually([&giver] { return field(only_friend(giver), "bond") == "agreed"; }));
     ought(eventually([&asker] { return field(only_friend(asker), "bond") == "agreed"; }));
@@ -506,8 +506,8 @@ TRIAL("Friends: a call either way refreshes the addresses and the last talk") {
 TRIAL("Friends: a wrong key is refused, and a strange friendship mark is unknown") {
     const Giving giver = both(nooked("twa-znajomi-klucz-daje"));
     const Giving asker = both(nooked("twa-znajomi-klucz-prosi"));
-    const auto [invitation, code] = giver.invited(friends_only());
-    const std::string id = befriended(asker, code, giver.address().spelled(), "Druga strona");
+    const auto [invitation, key] = giver.invited(friends_only());
+    const std::string id = befriended(asker, key, giver.address().spelled(), "Druga strona");
 
     ought(eventually([&asker] { return field(only_friend(asker), "bond") == "agreed"; }));
 
@@ -523,8 +523,8 @@ TRIAL("Friends: removal erases our side at once, and the other side learns of it
     const stdfs::path leaving = nooked("twa-znajomi-koniec-prosi");
     const Giving giver = both(nooked("twa-znajomi-koniec-daje"));
     const Giving asker = both(leaving);
-    const auto [invitation, code] = giver.invited(friends_only());
-    const std::string id = befriended(asker, code, giver.address().spelled(), "Druga strona");
+    const auto [invitation, key] = giver.invited(friends_only());
+    const std::string id = befriended(asker, key, giver.address().spelled(), "Druga strona");
 
     ought(eventually([&giver] { return field(only_friend(giver), "bond") == "agreed"; }));
     ought(eventually([&asker] { return field(only_friend(asker), "bond") == "agreed"; }));
@@ -606,13 +606,13 @@ TRIAL("Friends: a request without the other side waits and keeps the daemon up w
         });
     }));
 
-    same(asker.asked("befriend", Object{{"code", Value{"nie-kod"}}, {"reaches", Value{""}}, {"name", Value{"x"}}}).error, std::string{"bad"});
-    same(asker.asked("befriend", Object{{"code", Value{spelled(coined(Alphabet::mixed, {}))}}, {"reaches", Value{""}}, {"name", Value{""}}}).error,
+    same(asker.asked("befriend", Object{{"key", Value{"nie-kod"}}, {"reaches", Value{""}}, {"name", Value{"x"}}}).error, std::string{"bad"});
+    same(asker.asked("befriend", Object{{"key", Value{spelled(coined(Alphabet::mixed, {}))}}, {"reaches", Value{""}}, {"name", Value{""}}}).error,
          std::string{"bad"});
 
     const Giving giver_only{nooked("twa-znajomi-czeka-sam")};
 
-    same(giver_only.asked("befriend", Object{{"code", Value{spelled(coined(Alphabet::mixed, {}))}}, {"reaches", Value{""}}, {"name", Value{"x"}}}).error,
+    same(giver_only.asked("befriend", Object{{"key", Value{spelled(coined(Alphabet::mixed, {}))}}, {"reaches", Value{""}}, {"name", Value{"x"}}}).error,
          std::string{"not-taking"});
 }
 
@@ -625,8 +625,8 @@ TRIAL("Friends: a call also seeks with the beacon, one at a time, and a refusal 
 
     if (!giver.beacon()) return;
 
-    const auto [invitation, code] = giver.invited(friends_only());
-    const std::string id = befriended(asker, code, giver.address().spelled(), "Druga strona");
+    const auto [invitation, key] = giver.invited(friends_only());
+    const std::string id = befriended(asker, key, giver.address().spelled(), "Druga strona");
 
     ought(eventually([&giver] { return field(only_friend(giver), "bond") == "agreed"; }));
     ought(eventually([&asker] { return field(only_friend(asker), "bond") == "agreed"; }));
@@ -651,7 +651,7 @@ TRIAL("Friends: a call also seeks with the beacon, one at a time, and a refusal 
     ought(whereabouts({}, friend_label(waiting), false, how, twa::codecs::json()).get().empty());
 
     // The mark of a waiting request does not open a friend's talk; there is no key yet.
-    same(refusal(Visit::called(giver.address(), Kin{waiting, talcite::random(friend_key_size)}, "obcy-komputer", ciphers(),
+    same(refusal(Visit::called(giver.address(), Kin{waiting, talcite::random(friend_secret_size)}, "obcy-komputer", ciphers(),
                                twa::codecs::json())),
          std::string{"unknown"});
 
@@ -686,7 +686,7 @@ TRIAL("Friends: a call also seeks with the beacon, one at a time, and a refusal 
 
     Friend forged = stored.front();
 
-    forged.key = talcite::random(friend_key_size);
+    forged.secret = talcite::random(friend_secret_size);
     forged.reaches = {giver.address().spelled()};
     kith.all = {forgotten, forged};
 
@@ -705,19 +705,19 @@ TRIAL("Friends: a call also seeks with the beacon, one at a time, and a refusal 
 
 TRIAL("Friends: a malformed request, a short key half, a mark already taken and a greeting with two marks") {
     const Giving giver = both(nooked("twa-znajomi-krzywe-daje"));
-    const auto [invitation, code] = giver.invited(friends_only());
+    const auto [invitation, key] = giver.invited(friends_only());
     const std::string id = friend_id();
     const std::string misunderstood = "The other side did not understand: bad.";
 
-    Visit visit = giver.visit(code).timeout(patience).get();
+    Visit visit = giver.visit(key).timeout(patience).get();
 
-    same(failure(visit.befriend(id, talcite::random(friend_key_size / 2), Bearings{})), misunderstood);
+    same(failure(visit.befriend(id, talcite::random(friend_secret_size / 2), Bearings{})), misunderstood);
     ought(friends_of(giver).empty());
 
-    const Befriended got = visit.befriend(id, talcite::random(friend_key_size), Bearings{}).timeout(patience).get();
+    const Befriended got = visit.befriend(id, talcite::random(friend_secret_size), Bearings{}).timeout(patience).get();
 
-    same(got.half.size(), friend_key_size);
-    same(failure(visit.befriend(id, talcite::random(friend_key_size), Bearings{})), misunderstood);
+    same(got.half.size(), friend_secret_size);
+    same(failure(visit.befriend(id, talcite::random(friend_secret_size), Bearings{})), misunderstood);
     same(friends_of(giver).size(), std::size_t{1});
 
     visit.close();
@@ -729,7 +729,7 @@ TRIAL("Friends: a malformed request, a short key half, a mark already taken and 
 
     greet(stream, json,
           Value{Object{{"versions", Value{talcite::json::Array{Value{wire_version}, Value{wire_version}}}},
-                       {"label", Value{code.label}},
+                       {"label", Value{key.label}},
                        {"friend", Value{id}},
                        {"person", Value{"komputer-ani"}}}},
           patience)

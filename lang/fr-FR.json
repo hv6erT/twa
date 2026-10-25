@@ -999,7 +999,7 @@
     "moves": "Dans cette fenêtre : déplace l’élément ; Espace l’active ou le désactive",
     "unsift": "Vider Chercher, puis fermer",
     "sharing": "Partage",
-    "shared": "  Le partage donne des films à un autre ordinateur directement, sans serveur entre les deux. Commande → Partager... crée une invitation avec ce que vous désignez dans le panneau : types de fichiers, durée de validité, combien de fichiers, combien de données, pour combien d'ordinateurs et à quelle vitesse. L'invitation a un code court étiquette-mot à dicter ; le mot ne passe jamais par le réseau — les deux côtés le vérifient par un échange de mot de passe (CPace), donc le code ne se devine pas d'une conversation écoutée.\n\n  La fenêtre du code montre des adresses : dans ce réseau, le code seul suffit, l'autre côté vous trouve tout seul. Depuis le monde, l'autre côté a besoin de l'adresse ; le port est ouvert par le routeur s'il sait le faire. Si le routeur reçoit une adresse qui n'est pas publique (CGNAT), personne n'arrive ici depuis le monde — la fenêtre le dit.\n\n  Commande → Invitations... les montre toutes : suspendre, reprendre, prolonger d'une semaine, révoquer (tout de suite, même un téléchargement en cours), afficher le code, oublier.\n\n  Commande → Reçues... montre ce que vous prenez chez les autres. Accepter une invitation... prend le code, l'adresse (vide : chercher dans ce réseau) et la bibliothèque de films. Le téléchargement continue en arrière-plan, même après la fermeture de twa, et reprend après une pause là où il s'était arrêté. Dans la bibliothèque dépose ce qui est arrivé via le plan, comme F5 vers la bibliothèque : reconnu, nommé selon la disposition, avec NFO.\n\n  Les amis sont des ordinateurs auxquels vous faites confiance au-delà d’une invitation. Commande → Amis... → Inviter un ami... donne un code, comme le partage ; l’autre côté l’ajoute avec Ajouter avec un code... — ou coche Devenir aussi amis en acceptant une invitation qui le permet. Les deux côtés ont alors la même longue clé et voient la même empreinte, à comparer à voix haute. Ensuite plus besoin de code : Appeler trouve l’ami à la dernière adresse connue ou dans ce réseau. Mon ordinateur marque votre second ordinateur ; Retirer efface la clé aussitôt et prévient l’autre côté.\n\n  Les boîtes avec des amis marchent comme les boîtes ordinaires, à travers le réseau : Amis... → Boîtes... → Nouvelle... propose une boîte à un ami, avec ce bout dans le dossier du panneau actif ; l’ami choisit le sien avec Accepter ici. Les fichiers sont toujours écrits par le côté vers lequel ils vont : twa regarde le bout de l’ami quand vous entrez dans la boîte ou quand l’ami signale du nouveau, demande comme d’habitude, et le service récupère ce qui a été choisi — puis les fichiers vont à leur place avec historique et annulation. Sous Windows chaque fichier venu du réseau porte la marque de son origine.\n\n  Ce qui arrive par le réseau passe d’abord par un tamis : Options → Partage indique les fichiers jamais acceptés (programmes et scripts par défaut) et le plus gros fichier — ces fichiers ne sont même pas téléchargés. Avant que les fichiers aillent en place, l’antivirus du système les analyse (sous Windows le service des pièces jointes, qui appelle Defender ou un autre antivirus enregistré ; sous Linux ClamAV, s’il est là) — tout seul, après question ou jamais. Un fichier signalé reste dans la salle d’attente.",
+    "shared": "  Le partage donne des films à un autre ordinateur directement, sans serveur entre les deux. Commande → Partager... crée une invitation avec ce que vous désignez dans le panneau : types de fichiers, durée de validité, combien de fichiers, combien de données, pour combien d'ordinateurs et à quelle vitesse. L'invitation a une clé courte étiquette-mot à dicter ; le mot ne passe jamais par le réseau — les deux côtés le vérifient par un échange de mot de passe (CPace), donc la clé ne se devine pas d'une conversation écoutée.\n\n  La fenêtre de la clé montre des adresses : dans ce réseau, la clé seule suffit, l'autre côté vous trouve tout seul. Depuis le monde, l'autre côté a besoin de l'adresse ; le port est ouvert par le routeur s'il sait le faire. Si le routeur reçoit une adresse qui n'est pas publique (CGNAT), personne n'arrive ici depuis le monde — la fenêtre le dit.\n\n  Commande → Invitations... les montre toutes : suspendre, reprendre, prolonger d'une semaine, révoquer (tout de suite, même un téléchargement en cours), afficher la clé, oublier.\n\n  Commande → Reçues... montre ce que vous prenez chez les autres. Accepter une invitation... prend la clé, l'adresse (vide : chercher dans ce réseau) et la bibliothèque de films. Le téléchargement continue en arrière-plan, même après la fermeture de twa, et reprend après une pause là où il s'était arrêté. Dans la bibliothèque dépose ce qui est arrivé via le plan, comme F5 vers la bibliothèque : reconnu, nommé selon la disposition, avec NFO.\n\n  Les amis sont des ordinateurs auxquels vous faites confiance au-delà d’une invitation. Commande → Amis... → Inviter un ami... donne une clé, comme le partage ; l’autre côté l’ajoute avec Ajouter avec une clé... — ou coche Devenir aussi amis en acceptant une invitation qui le permet. Les deux côtés ont alors le même secret partagé et voient la même empreinte, à comparer à voix haute. Ensuite plus besoin de clé : Appeler trouve l’ami à la dernière adresse connue ou dans ce réseau. Mon ordinateur marque votre second ordinateur ; Retirer efface le secret partagé aussitôt et prévient l’autre côté.\n\n  Les boîtes avec des amis marchent comme les boîtes ordinaires, à travers le réseau : Amis... → Boîtes... → Nouvelle... propose une boîte à un ami, avec ce bout dans le dossier du panneau actif ; l’ami choisit le sien avec Accepter ici. Les fichiers sont toujours écrits par le côté vers lequel ils vont : twa regarde le bout de l’ami quand vous entrez dans la boîte ou quand l’ami signale du nouveau, demande comme d’habitude, et le service récupère ce qui a été choisi — puis les fichiers vont à leur place avec historique et annulation. Sous Windows chaque fichier venu du réseau porte la marque de son origine.\n\n  Ce qui arrive par le réseau passe d’abord par un tamis : Options → Partage indique les fichiers jamais acceptés (programmes et scripts par défaut) et le plus gros fichier — ces fichiers ne sont même pas téléchargés. Avant que les fichiers aillent en place, l’antivirus du système les analyse (sous Windows le service des pièces jointes, qui appelle Defender ou un autre antivirus enregistré ; sous Linux ClamAV, s’il est là) — tout seul, après question ou jamais. Un fichier signalé reste dans la salle d’attente.",
     "console": "L'ancienne console Windows",
     "consoled": "  Le programme dessine avec les caractères du terminal : cadres, flèches et lettres de toutes les langues. L'ancienne console Windows (Windows 7, 8 et 8.1, ou la console héritée des paramètres) avec une police raster n'en connaît qu'une partie ; le programme bascule donc la fenêtre sur Consolas ou Lucida Console le temps de son exécution et rend l'ancienne police en sortant. Si le basculement échoue, les cadres et certaines lettres s'affichent en points d'interrogation — il faut alors choisir une police TrueType dans l'onglet Police des propriétés de la fenêtre.",
     "typing": "Saisir une commande : Entrée l'exécute dans le dossier du panneau, cd change de dossier",
@@ -2733,7 +2733,7 @@
     "data": "Données au plus (Go) :",
     "persons": "Ordinateurs au plus :",
     "speed": "Vitesse au plus (Ko/s) :",
-    "alphabet_label": "Code :",
+    "alphabet_label": "Clé :",
     "alphabet": {
       "mixed": "lettres et chiffres",
       "letters": "lettres seules",
@@ -2751,7 +2751,7 @@
   "invitations": {
     "title": "Invitations",
     "name": "Nom",
-    "label": "Code",
+    "label": "Clé",
     "state_column": "État",
     "used_column": "Pris",
     "used": {
@@ -2787,7 +2787,7 @@
       "key": "v"
     },
     "code": {
-      "text": "Afficher le code",
+      "text": "Afficher la clé",
       "key": "f"
     },
     "forget": {
@@ -2801,7 +2801,7 @@
   },
   "received": {
     "title": "Reçues",
-    "label": "Code",
+    "label": "Clé",
     "stage_column": "Étape",
     "progress": "Progression",
     "why": "Notes",
@@ -2848,12 +2848,12 @@
   },
   "accept": {
     "title": "Accepter une invitation",
-    "code": "Code (étiquette-mot) :",
+    "code": "Clé (étiquette-mot) :",
     "address": "Adresse (vide : chercher dans ce réseau) :",
     "library": "Dans la bibliothèque :",
     "none": "(aucune bibliothèque de films)",
     "no_library": "Créez d'abord une bibliothèque de films (Gauche ou Droite → Bibliothèque → Nouvelle bibliothèque...).",
-    "bad_code": "Ce n'est pas un code d'invitation — il a la forme étiquette-mot.",
+    "bad_code": "Ce n'est pas une clé d'invitation — elle a la forme étiquette-mot.",
     "bad_address": "Une adresse va avec son port, par ex. 203.0.113.7:50000 ; plusieurs — séparées par des virgules.",
     "befriend": {
       "text": "Devenir aussi amis",
@@ -2862,13 +2862,13 @@
   },
   "sharing": {
     "title": "Invitation",
-    "code_is": "Code : {}",
+    "code_is": "Clé : {}",
     "near": "Dans ce réseau : {}",
     "far": "Depuis le monde : {}",
     "none": "aucune",
-    "shared": "Le routeur a reçu une adresse qui n'est pas publique (CGNAT ou un second routeur) — depuis le monde, personne n'arrive ici. Dans ce réseau, le code seul suffit.",
-    "no_door": "Le routeur n'a pas ouvert de port — depuis le monde, cela peut ne pas marcher. Dans ce réseau, le code seul suffit.",
-    "hint": "Donnez le code ; dans le même réseau, l'adresse n'est pas nécessaire.",
+    "shared": "Le routeur a reçu une adresse qui n'est pas publique (CGNAT ou un second routeur) — depuis le monde, personne n'arrive ici. Dans ce réseau, la clé seule suffit.",
+    "no_door": "Le routeur n'a pas ouvert de port — depuis le monde, cela peut ne pas marcher. Dans ce réseau, la clé seule suffit.",
+    "hint": "Donnez la clé ; dans le même réseau, l'adresse n'est pas nécessaire.",
     "no_where": "Le service de partage n'a pas donné d'adresses.",
     "refused": "Le partage a refusé : {}"
   },
@@ -2878,9 +2878,9 @@
     "revoked": "l'invitation a été révoquée",
     "expired": "l'invitation a expiré",
     "exhausted": "l'invitation est épuisée",
-    "denied": "code erroné",
+    "denied": "clé erronée",
     "version": "une autre version de twa",
-    "forgotten": "le code est perdu",
+    "forgotten": "la clé est perdue",
     "paused": "suspendue par celui qui partage",
     "stalled": "trop d'essais — une courte pause",
     "crowded": "trop d'ordinateurs",
@@ -2897,7 +2897,7 @@
     "no-library": "ce dossier n'est plus une bibliothèque",
     "no-friendship": "l’invitation n’offre pas l’amitié",
     "unknown-friend": "l’autre côté ne connaît plus cet ordinateur",
-    "wrong-key": "les clés ne correspondent pas"
+    "wrong-key": "les secrets partagés ne correspondent pas"
   },
   "friends": {
     "title": "Amis",
@@ -2905,7 +2905,7 @@
     "bond_column": "État",
     "seen_column": "Dernier échange",
     "mine_mark": "{} · mon ordinateur",
-    "empty": "Pas encore d’amis. Invitez un ami ou ajoutez-le avec un code de sa part.",
+    "empty": "Pas encore d’amis. Invitez un ami ou ajoutez-le avec une clé de sa part.",
     "print": "Empreinte : {} — à comparer à voix haute avec l’ami.",
     "refused": "Refusé : {}",
     "trouble": "Dernier souci : {}",
@@ -2915,8 +2915,8 @@
     "invitation_name": "Amitié",
     "rename_title": "Renommer l’ami",
     "remove_title": "Retirer l’ami",
-    "remove_asked": "Retirer {} ? La clé est effacée et l’autre côté est prévenu.",
-    "asking": "Demande avec le code {}…",
+    "remove_asked": "Retirer {} ? Le secret partagé est effacé et l’autre côté est prévenu.",
+    "asking": "Demande avec la clé {}…",
     "bond": {
       "asking": "demande",
       "agreed": "amis",
@@ -2927,7 +2927,7 @@
       "key": "I"
     },
     "add": {
-      "text": "Ajouter avec un code...",
+      "text": "Ajouter avec une clé...",
       "key": "A"
     },
     "rename": {
@@ -3103,7 +3103,7 @@
       "clash": "conflit, écraser, remplacer, doublon, même nom, existe, garder les deux, ignorer, version",
       "options": "réglages, préférences, configuration, paramètres, raccourcis, touches",
       "mail": "boîte aux lettres, synchroniser, miroir, sauvegarde, bidirectionnelle, sortante, entrante",
-      "sharing": "partager, envoyer, transférer, invitation, code, ami, télécharger, réseau",
+      "sharing": "partager, envoyer, transférer, invitation, clé, code, ami, télécharger, réseau",
       "sources": "tmdb, tvmaze, imdb, wikidata, anilist, musicbrainz, clé api, jeton, internet, en ligne",
       "console": "windows 7, police raster, points d'interrogation, police, consolas, conhost, caractères illisibles"
     },

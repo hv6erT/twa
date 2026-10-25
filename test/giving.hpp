@@ -76,7 +76,7 @@ public:
 
     [[nodiscard]] twa::share::Answer asked(std::string what, talcite::json::Object with = {}) const;
 
-    [[nodiscard]] std::pair<std::string, twa::share::Code> invited(const twa::share::Proposal& wanted) const;
+    [[nodiscard]] std::pair<std::string, twa::share::Key> invited(const twa::share::Proposal& wanted) const;
 
     [[nodiscard]] std::optional<twa::share::Invitation> invitation(const std::string& id) const;
 
@@ -86,7 +86,7 @@ public:
 
     [[nodiscard]] std::optional<std::uint16_t> beacon() const { return beacon_; }
 
-    [[nodiscard]] talcite::Promise<twa::share::Visit> visit(twa::share::Code code, std::string person = "komputer-ani") const;
+    [[nodiscard]] talcite::Promise<twa::share::Visit> visit(twa::share::Key key, std::string person = "komputer-ani") const;
 
     [[nodiscard]] const twa::share::Link& link() const { return standing_.link(); }
 
@@ -104,7 +104,7 @@ public:
 
     [[nodiscard]] twa::share::Answer asked(std::string what, talcite::json::Object with = {}) const;
 
-    [[nodiscard]] std::string fetched(const twa::share::Code& code, const std::string& reaches,
+    [[nodiscard]] std::string fetched(const twa::share::Key& key, const std::string& reaches,
                                       const std::filesystem::path& library) const;
 
     [[nodiscard]] std::optional<talcite::json::Value> fetch(const std::string& id) const;

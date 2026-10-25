@@ -10,14 +10,14 @@
           <Box>
             <Table/>
           </Box>
-          <HintStatus>No friends yet. Invite a friend, or add one with a code from them.</HintStatus>
+          <HintStatus>No friends yet. Invite a friend, or add one with a key from them.</HintStatus>
           <HintStatus/>
         </Records>
       </Column>
       <Column>
         <Flow>
           <Button>Invite a friend...</Button>
-          <Button>Add with a code...</Button>
+          <Button>Add with a key...</Button>
           <Button>Rename...</Button>
           <Button>My computer</Button>
           <Button>Call now</Button>

@@ -45,7 +45,7 @@ private:
 
     void heard(const talcite::json::Value& event);
 
-    void shown_code(const std::string& code);
+    void shown_key(const std::string& key);
 
     void invitations_done(InvitationsDialog::Answer answer);
 

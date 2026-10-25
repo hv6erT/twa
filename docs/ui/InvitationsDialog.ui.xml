@@ -20,7 +20,7 @@
           <Button>Resume</Button>
           <Button>Extend by a week</Button>
           <Button>Revoke</Button>
-          <Button>Show code</Button>
+          <Button>Show key</Button>
           <Button>Forget</Button>
           <Button>Close</Button>
         </Flow>

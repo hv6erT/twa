@@ -96,9 +96,9 @@ struct Pair {
         friendly.name = "Znajomość";
         friendly.friendship = true;
 
-        const auto [invitation, code] = giver.invited(friendly);
+        const auto [invitation, key] = giver.invited(friendly);
 
-        static_cast<void>(taker.asked("befriend", Object{{"code", Value{spelled(code)}},
+        static_cast<void>(taker.asked("befriend", Object{{"key", Value{spelled(key)}},
                                                         {"reaches", Value{giver.address().spelled()}},
                                                         {"name", Value{"Daje"}}}));
 
@@ -112,11 +112,11 @@ struct Pair {
     }
 };
 
-// The friendship key as the daemon with this state directory knows it, for talking as a friend
+// The shared secret as the daemon with this state directory knows it, for talking as a friend
 // directly.
 std::optional<Kin> kin_in(const stdfs::path& state) {
     for (const Friend& one : recalled_friends(state, twa::codecs::json()).get())
-        if (bond(one) == Bond::agreed) return Kin{one.id, one.key};
+        if (bond(one) == Bond::agreed) return Kin{one.id, one.secret};
 
     return std::nullopt;
 }
@@ -354,9 +354,9 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
             friendly.name = "Druga znajomość";
             friendly.friendship = true;
 
-            const auto [invitation, code] = pair.giver.invited(friendly);
+            const auto [invitation, key] = pair.giver.invited(friendly);
 
-            static_cast<void>(other.asked("befriend", Object{{"code", Value{spelled(code)}},
+            static_cast<void>(other.asked("befriend", Object{{"key", Value{spelled(key)}},
                                                             {"reaches", Value{pair.giver.address().spelled()}},
                                                             {"name", Value{"Daje"}}}));
 
@@ -554,9 +554,9 @@ TRIAL("Mailboxes with friends: a stranger friend gets no forest, and an ended fr
         friendly.name = "Druga znajomość";
         friendly.friendship = true;
 
-        const auto [invitation, code] = pair.giver.invited(friendly);
+        const auto [invitation, key] = pair.giver.invited(friendly);
 
-        static_cast<void>(other.asked("befriend", Object{{"code", Value{spelled(code)}},
+        static_cast<void>(other.asked("befriend", Object{{"key", Value{spelled(key)}},
                                                         {"reaches", Value{pair.giver.address().spelled()}},
                                                         {"name", Value{"Daje"}}}));
 
@@ -605,9 +605,9 @@ TRIAL("Mailboxes with friends: a survey that failed leaves a trouble, and the ne
         friendly.name = "Znajomość";
         friendly.friendship = true;
 
-        const auto [invitation, code] = giver->invited(friendly);
+        const auto [invitation, key] = giver->invited(friendly);
 
-        static_cast<void>(taker.asked("befriend", Object{{"code", Value{spelled(code)}},
+        static_cast<void>(taker.asked("befriend", Object{{"key", Value{spelled(key)}},
                                                         {"reaches", Value{giver->address().spelled()}},
                                                         {"name", Value{"Daje"}}}));
     }

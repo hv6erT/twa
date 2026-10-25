@@ -1,4 +1,4 @@
-<!-- The window to take a share, with one library of films to take it into: the code, the address,
+<!-- The window to take a share, with one library of films to take it into: the key, the address,
      the library, whether to befriend, the status line. The trial
      "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
      the code builds this tree; the texts are the English ones of the trials. -->
@@ -6,7 +6,7 @@
   <Frame title="Accept invitation">
     <Footed>
       <Column>
-        <Span>Code (label-word):</Span>
+        <Span>Key (label-word):</Span>
         <Field/>
         <Span>Address (empty: look in this network):</Span>
         <Field/>

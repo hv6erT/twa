@@ -27,7 +27,7 @@ struct Wanted {
 
 struct Fetch {
     std::string id;
-    Code code;
+    Key key;
     std::vector<std::string> reaches;
     std::filesystem::path library;
     std::chrono::sys_seconds made{};
@@ -54,7 +54,7 @@ struct Fetches {
 
 [[nodiscard]] std::optional<std::vector<std::string>> reaches_of(std::string_view said);
 
-[[nodiscard]] Fetch ordered(Code code, std::vector<std::string> reaches, std::filesystem::path library,
+[[nodiscard]] Fetch ordered(Key key, std::vector<std::string> reaches, std::filesystem::path library,
                             std::chrono::sys_seconds now);
 
 [[nodiscard]] Fetch pulled(std::string kin, std::string box, std::vector<std::string> reaches, std::filesystem::path here,

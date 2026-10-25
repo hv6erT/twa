@@ -108,7 +108,7 @@ TRIAL("Sieve: from the settings in gigabytes, through the talk and back, malform
 TRIAL("Sieve: the recipient's daemon does not fetch what the sieve stops, and takes a new sieve from the talk") {
     const Film film = filmed("twa-sito-pobieranie");
     const Giving giving{film.root};
-    const auto [invitation, code] = giving.invited(proposed_for(film));
+    const auto [invitation, key] = giving.invited(proposed_for(film));
 
     const stdfs::path library = nooked("twa-sito-pobieranie-u-biorcy") / "Filmy";
     const Taker taker{nooked("twa-sito-pobieranie-biorca"), std::nullopt};
@@ -117,7 +117,7 @@ TRIAL("Sieve: the recipient's daemon does not fetch what the sieve stops, and ta
 
     ought(taker.asked("sieve", *told.object()).ok.has_value());
 
-    const std::string id = taker.fetched(code, giving.address().spelled(), library);
+    const std::string id = taker.fetched(key, giving.address().spelled(), library);
 
     ought(taker.reached(id, "done"));
 

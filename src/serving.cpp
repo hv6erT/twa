@@ -25,7 +25,7 @@
 
 // The sharing server in the daemon. It listens on a TCP port and serves takers: a plain-text
 // greeting (version, label, computer id), a check of the invitation and of the person, a key
-// agreement on the code word, and then requests over the encrypted channel: the forest (`open`)
+// agreement on the key's word, and then requests over the encrypted channel: the forest (`open`)
 // and pieces of files (`read`).
 //
 // Every step runs on the daemon's loop. The socket and the disk finish on the pool, while only the
@@ -46,11 +46,11 @@
 // The invitation's speed limit (bytes per second) is a pause after each packet, within one session.
 //
 // Friends. In a conversation on an invitation that allows it, the taker can ask for friendship
-// (`befriend`): each side contributes half of the friendship key, and the sharer saves the friend
+// (`befriend`): each side contributes half of the shared secret, and the sharer saves the friend
 // under the invitation's name. The friend then comes with only the friendship id in the greeting
-// and agrees the key the long-key way (`keyed`); over the channel it says where to find it
+// and agrees the session key from the secret (`keyed`); over the channel it says where to find it
 // (`ping`) or ends the friendship (`unfriend`). A failed key agreement with a friend only ends the
-// conversation: a long key cannot be guessed, so there is nothing to count.
+// conversation: a long secret cannot be guessed, so there is nothing to count.
 //
 // Mailboxes with a friend go over the same conversation: a proposal (`box`), agreement
 // (box-agreed), closing (box-closed), the "I have something new" message (`news`), and, for the
@@ -455,7 +455,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
     // Checks the greeting: the protocol version range, either a label or a friend id (exactly one),
     // a decent computer id, and the state of the invitation. Then the key agreement on the
-    // invitation's code word starts; a friend goes to `kindred`.
+    // invitation key's word starts; a friend goes to `kindred`.
     void introduced(int number, const Value& hello) {
         const std::shared_ptr<Visitor> one = visitor(number);
 
@@ -500,7 +500,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
             return;
         }
 
-        if (invitation->code.word.empty() || !how.agreements) {
+        if (invitation->key.word.empty() || !how.agreements) {
             refused(number, "revoked");
 
             return;
@@ -509,11 +509,11 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         one->id = invitation->id;
         one->person = person;
 
-        shaken(number, how.agreements->made(talcite::net::Side::answering, invitation->code.word, context_of(label)));
+        shaken(number, how.agreements->made(talcite::net::Side::answering, invitation->key.word, context_of(label)));
     }
 
-    // A friend with a friendship key. An unknown friend, or one without an agreed key, is refused like
-    // an unknown invitation.
+    // A friend with a shared secret. An unknown friend, or one without an agreed secret, is refused
+    // like an unknown invitation.
     void kindred(int number, const std::string& id, const std::string& person) {
         const std::shared_ptr<Visitor> one = visitor(number);
         Friend* known = keeper.kin(id);
@@ -529,7 +529,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         one->kin = id;
         one->person = person;
 
-        shaken(number, talcite::net::keyed(talcite::net::Side::answering, known->key, context_of(friend_label(id)), how.cipher));
+        shaken(number, talcite::net::keyed(talcite::net::Side::answering, known->secret, context_of(friend_label(id)), how.cipher));
     }
 
     // The version in plain text, then the key agreement and the channel. A failed agreement counts
@@ -669,17 +669,17 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
     }
 
     // A request for friendship: only on an invitation that allows it, with a new friendship id and a
-    // full half of the key. The friend gets the invitation's name; the user can rename it later.
+    // full half of the secret. The friend gets the invitation's name; the user can rename it later.
     talcite::Promise<void> befriend(const Visitor& one, Invitation& invitation, Value echo, const Value& head) {
         if (!invitation.friendship) return replied(one, Object{{"n", echo}, {"refused", Value{"no-friendship"}}});
 
         const std::string id = text_of(talcite::json::member(head, "id"));
         const std::optional<talcite::Bytes> half = talcite::unbase64(text_of(talcite::json::member(head, "half")));
 
-        if (!decent_friend_id(id) || !half || half->size() != friend_key_size || keeper.kin(id) != nullptr)
+        if (!decent_friend_id(id) || !half || half->size() != friend_secret_size || keeper.kin(id) != nullptr)
             return replied(one, Object{{"n", echo}, {"error", Value{"bad"}}});
 
-        const talcite::Bytes mine = talcite::random(friend_key_size);
+        const talcite::Bytes mine = talcite::random(friend_secret_size);
 
         Friend made;
 
@@ -688,7 +688,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         made.person = one.person;
         made.made = now();
         made.seen = made.made;
-        made.key = friend_key(id, *half, mine);
+        made.secret = friend_secret(id, *half, mine);
         made.reaches = remembered({}, told_by(one.stream.peer(), head));
 
         noted(invitation, now(), one.person, "befriended");

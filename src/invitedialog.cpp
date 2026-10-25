@@ -23,7 +23,7 @@
 
 // The "Share" window: what is selected in the panel and the limits of the invitation: a name for
 // oneself, the kinds of files, validity, at most how many files, how much data, how many computers
-// and what speed, the alphabet of the code, and whether the taker may also become a friend. An
+// and what speed, the alphabet of the key, and whether the taker may also become a friend. An
 // empty number field means no limit; a number out of range puts a sentence under the fields and
 // the window stays open. OK hands back the request (`proposal`); the daemon creates the invitation,
 // not the window.

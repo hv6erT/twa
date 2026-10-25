@@ -55,11 +55,11 @@ talcite::Promise<Addresses> resolved(std::shared_ptr<const std::vector<std::stri
     });
 }
 
-// Opens one talk at `where`, introducing ourselves with the knock: an invitation code or a
-// friendship key.
+// Opens one talk at `where`, introducing ourselves with the knock: an invitation key or a
+// shared secret.
 talcite::Promise<Visit> knocked(talcite::net::Address where, const Knock& knock, const std::string& person, const Taking& how,
                                 const codecs::Json& json) {
-    if (const Code* code = std::get_if<Code>(&knock)) return Visit::made(std::move(where), *code, person, how.agreements, how.cipher, json);
+    if (const Key* key = std::get_if<Key>(&knock)) return Visit::made(std::move(where), *key, person, how.agreements, how.cipher, json);
 
     return Visit::called(std::move(where), std::get<Kin>(knock), person, how.cipher, json);
 }

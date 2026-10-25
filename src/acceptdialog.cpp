@@ -16,9 +16,9 @@
 #include "twa/layout.hpp"
 #include "dialogs.hpp"
 
-// The Accept invitation window: the code to type in, the addresses (empty means look in this
+// The Accept invitation window: the key to type in, the addresses (empty means look in this
 // network), the library the files go into, and a request to become friends when the invitation
-// allows it. The window checks the code and the addresses the same way the daemon will (`heard`,
+// allows it. The window checks the key and the addresses the same way the daemon will (`heard`,
 // `reaches_of`), so a typo keeps the window open with a sentence on what to correct. Without a film
 // library there is nowhere to accept into, and the window says how to create one.
 namespace twa::ui {
@@ -26,7 +26,7 @@ namespace twa::ui {
 struct AcceptDialog::Held {
     std::vector<std::filesystem::path> libraries;
 
-    std::shared_ptr<talcite::ui::Field> code;
+    std::shared_ptr<talcite::ui::Field> key;
     std::shared_ptr<talcite::ui::Field> reaches;
     std::shared_ptr<talcite::ui::Select> library;
     std::shared_ptr<talcite::ui::Tick> befriend;
@@ -41,7 +41,7 @@ struct AcceptDialog::Held {
 
         if (libraries.empty()) return {std::nullopt, said.get("accept", "no_library")};
 
-        const std::optional<share::Code> heard = share::heard(code->text());
+        const std::optional<share::Key> heard = share::heard(key->text());
 
         if (!heard) return {std::nullopt, said.get("accept", "bad_code")};
 
@@ -66,14 +66,14 @@ AcceptDialog::AcceptDialog(std::vector<std::filesystem::path> libraries)
 
     if (named.empty()) named.push_back(said.get("accept", "none"));
 
-    kept.code = std::make_shared<talcite::ui::Field>(30);
+    kept.key = std::make_shared<talcite::ui::Field>(30);
     kept.reaches = std::make_shared<talcite::ui::Field>(50);
     kept.library = std::make_shared<talcite::ui::Select>(std::move(named), 0);
 
     kept.status = std::make_shared<HintStatus>(kept.libraries.empty() ? said.get("accept", "no_library") : std::string{});
 
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("accept", "code")));
-    body()->children().add(kept.code);
+    body()->children().add(kept.key);
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("accept", "address")));
     body()->children().add(kept.reaches);
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("accept", "library")));

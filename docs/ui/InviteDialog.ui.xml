@@ -39,7 +39,7 @@
             <Digits/>
           </GridRow>
           <GridRow>
-            <Span>Code:</Span>
+            <Span>Key:</Span>
             <Select>letters and digits</Select>
           </GridRow>
         </Grid>

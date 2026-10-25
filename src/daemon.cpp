@@ -146,10 +146,10 @@ public:
     // A part changed something it keeps: save everything.
     void stored() override { saved(); }
 
-    // The invitation whose code carries the given label, or null.
+    // The invitation whose key carries the given label, or null.
     [[nodiscard]] Invitation* labelled(const std::string& label) override {
         const auto found = std::find_if(invitations_.begin(), invitations_.end(),
-                                        [&label](const Invitation& one) { return one.code.label == label; });
+                                        [&label](const Invitation& one) { return one.key.label == label; });
 
         return found == invitations_.end() ? nullptr : &*found;
     }
@@ -474,7 +474,7 @@ private:
 
             const Invitation& made = invitations_.back();
 
-            Value reply{Object{{"invitation", shown(made)}, {"code", Value{spelled(made.code)}}}};
+            Value reply{Object{{"invitation", shown(made)}, {"key", Value{spelled(made.key)}}}};
 
             changed();
 
@@ -509,15 +509,15 @@ private:
 
         Invitation* one = invitation(asked);
 
-        if (ask != "code" && ask != "pause" && ask != "resume" && ask != "revoke" && ask != "extend" && ask != "forget")
+        if (ask != "key" && ask != "pause" && ask != "resume" && ask != "revoke" && ask != "extend" && ask != "forget")
             return {std::nullopt, "unknown-ask"};
 
         if (one == nullptr) return {std::nullopt, "unknown"};
 
-        if (ask == "code") {
-            if (one->revoked || one->code.word.empty()) return {std::nullopt, "revoked"};
+        if (ask == "key") {
+            if (one->revoked || one->key.word.empty()) return {std::nullopt, "revoked"};
 
-            return {Value{Object{{"code", Value{spelled(one->code)}}}}, {}};
+            return {Value{Object{{"key", Value{spelled(one->key)}}}}, {}};
         }
 
         if (ask == "forget") {
@@ -540,8 +540,8 @@ private:
         // Revoking wipes the word: a revoked invitation opens nothing, even if someone flips the flag.
         if (ask == "revoke") {
             one->revoked = true;
-            one->code.word.assign(one->code.word.size(), '\0');
-            one->code.word.clear();
+            one->key.word.assign(one->key.word.size(), '\0');
+            one->key.word.clear();
         }
 
         if (ask == "extend") {
@@ -781,7 +781,7 @@ private:
             if (!others.contains(file.shared.shown)) erasing_.push_back(talcite::fs::erase(folder / file.shared.shown));
     }
 
-    // Fetches: a new job (the code to dictate, addresses as typed in the window, empty meaning the
+    // Fetches: a new job (the key to dictate, addresses as typed in the window, empty meaning the
     // beacon, and the library), the list, pause, resume (also after a refusal, as long as the word is
     // kept), cancel (the word is wiped) and forget (what already arrived goes too, from
     // `.twa/fetched`).
@@ -818,13 +818,13 @@ private:
         }
 
         if (ask == "fetch") {
-            const std::optional<Code> code = heard(text_of(talcite::json::member(asked, "code")));
+            const std::optional<Key> key = heard(text_of(talcite::json::member(asked, "key")));
             const std::optional<std::vector<std::string>> reaches = reaches_of(text_of(talcite::json::member(asked, "reaches")));
             const stdfs::path library = talcite::fs::from_string(text_of(talcite::json::member(asked, "library")));
 
-            if (!code || !reaches || library.empty() || !library.is_absolute()) return {std::nullopt, "bad"};
+            if (!key || !reaches || library.empty() || !library.is_absolute()) return {std::nullopt, "bad"};
 
-            fetches_.all.push_back(ordered(*code, *reaches, library, now()));
+            fetches_.all.push_back(ordered(*key, *reaches, library, now()));
 
             Value reply{Object{{"fetch", shown(fetches_.all.back())}}};
 
@@ -857,7 +857,7 @@ private:
         if (ask == "pause-fetch") one->paused = true;
 
         if (ask == "resume-fetch") {
-            if (one->code.word.empty()) return {std::nullopt, "forgotten"};
+            if (one->key.word.empty()) return {std::nullopt, "forgotten"};
 
             one->paused = false;
             one->refusal.clear();
@@ -866,8 +866,8 @@ private:
 
         if (ask == "cancel-fetch") {
             one->cancelled = true;
-            one->code.word.assign(one->code.word.size(), '\0');
-            one->code.word.clear();
+            one->key.word.assign(one->key.word.size(), '\0');
+            one->key.word.clear();
         }
 
         Value reply{Object{{"fetch", shown(*one)}}};
@@ -945,7 +945,7 @@ private:
         const std::chrono::sys_seconds moment = now();
 
         for (const Invitation& one : invitations_)
-            if (state(one, moment) == State::active) labels.insert(one.code.label);
+            if (state(one, moment) == State::active) labels.insert(one.key.label);
 
         labels.merge(friendships_.labels());
 

@@ -14,14 +14,14 @@
 // this computer's mark and addresses) comes through `Herald`. The questions twa asks:
 //
 // - `friends`: the list, each friend with a bond (`asking`, `agreed`, `refused`) and a fingerprint
-//   when there is a key;
-// - `befriend`: a friendship request with an invitation code, addresses as in a download (empty
+//   when there is a shared secret;
+// - `befriend`: a friendship request with an invitation key, addresses as in a download (empty
 //   means the same network) and the name the friend will have here; `Circle` delivers the request
 //   as soon as it can;
 // - `friend`: a new name, or the mark "this is my computer";
 // - `call`: call now, to learn where the friend is and whether they still know us;
-// - `unfriend`: remove at once, key included; the goodbye to the other side goes in the background,
-//   on a copy.
+// - `unfriend`: remove at once, shared secret included; the goodbye to the other side goes in the
+//   background, on a copy.
 //
 // Every change saves the whole daemon state and sends the event `friends` to everyone connected.
 namespace twa::share {
@@ -61,8 +61,9 @@ Value shown(const Friend& one) {
 
     made.object()->push_back(Member{"bond", Value{std::string{named(bond(one))}}});
 
-    // The fingerprint shows when there is a key; the key itself never leaves the daemon.
-    if (bond(one) == Bond::agreed) made.object()->push_back(Member{"print", Value{fingerprint(one.key)}});
+    // The fingerprint shows when there is a shared secret; the secret itself never leaves the
+    // daemon.
+    if (bond(one) == Bond::agreed) made.object()->push_back(Member{"print", Value{fingerprint(one.secret)}});
 
     return made;
 }
@@ -104,7 +105,7 @@ void Friendships::unfriended(const std::string& id) {
 
     if (one == nullptr) return;
 
-    wiped(one->key);
+    wiped(one->secret);
     std::erase_if(friends_, [&id](const Friend& each) { return each.id == id; });
     friended();
     herald_.parted(id);
@@ -182,13 +183,13 @@ std::optional<Handled> Friendships::handled(const std::string& ask, const Value&
     if (ask == "befriend") {
         if (!circle_) return Handled{std::nullopt, "not-taking"};
 
-        const std::optional<Code> code = heard(text_of(talcite::json::member(asked, "code")));
+        const std::optional<Key> key = heard(text_of(talcite::json::member(asked, "key")));
         const std::optional<std::vector<std::string>> reaches = reaches_of(text_of(talcite::json::member(asked, "reaches")));
         const std::string name = text_of(talcite::json::member(asked, "name"));
 
-        if (!code || !reaches || name.empty() || name.size() > longest_name) return Handled{std::nullopt, "bad"};
+        if (!key || !reaches || name.empty() || name.size() > longest_name) return Handled{std::nullopt, "bad"};
 
-        friends_.push_back(asked_for(*code, *reaches, name, now()));
+        friends_.push_back(asked_for(*key, *reaches, name, now()));
 
         Value reply{Object{{"friend", shown(friends_.back())}}};
 
@@ -207,8 +208,8 @@ std::optional<Handled> Friendships::handled(const std::string& ask, const Value&
         Friend gone = *one;
         const std::string id = one->id;
 
-        wiped(one->key);
-        wiped(one->code.word);
+        wiped(one->secret);
+        wiped(one->key.word);
         std::erase_if(friends_, [&id](const Friend& each) { return each.id == id; });
         friended();
         herald_.parted(id);

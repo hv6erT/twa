@@ -999,7 +999,7 @@
     "moves": "W tym oknie: przesuwa pozycję; Spacja ją włącza i wyłącza",
     "unsift": "Wyczyszczenie pola Szukaj, potem zamknięcie",
     "sharing": "Udostępnianie",
-    "shared": "  Udostępnianie daje filmy innemu komputerowi wprost, bez serwera pośrodku. Polecenia → Udostępnij... robi zaproszenie z tego, co wskazane w panelu: rodzaje plików, jak długo ważne, ile plików, ile danych, ilu komputerom i jak szybko. Zaproszenie ma krótki kod etykieta-słowo do podyktowania; słowo nigdy nie idzie siecią — obie strony sprawdzają je wymianą hasła (CPace), więc z podsłuchanej rozmowy kodu nie da się zgadnąć.\n\n  Okno z kodem pokazuje adresy: w tej sieci wystarczy sam kod, druga strona znajdzie cię sama. Ze świata druga strona potrzebuje adresu; port otwiera router, jeśli umie. Gdy router dostaje adres, który nie jest publiczny (CGNAT), ze świata nikt tu nie wejdzie — okno to powie.\n\n  Polecenia → Zaproszenia... pokazuje je wszystkie: wstrzymaj, wznów, przedłuż o tydzień, odwołaj (od razu, także trwające pobieranie), pokaż kod, zapomnij.\n\n  Polecenia → Przyjęte... pokazuje to, co bierzesz od innych. Przyjmij zaproszenie... bierze kod, adres (puste — szukaj w tej sieci) i bibliotekę filmów. Pobieranie idzie w tle, także po zamknięciu twa, i wraca po przerwie od miejsca, w którym stanęło. Do biblioteki wrzuca to, co przyszło, przez plan, jak F5 do biblioteki: rozpoznane, nazwane według układu, z NFO.\n\n  Znajomi to komputery, którym ufasz dłużej niż na jedno zaproszenie. Polecenia → Znajomi... → Zaproś znajomego... daje kod, jak przy udostępnianiu; druga strona dodaje go przez Dodaj z kodem... — albo zaznacza Zostańmy też znajomymi, przyjmując zaproszenie, które na to pozwala. Obie strony mają wtedy ten sam długi klucz i widzą ten sam odcisk do porównania na głos. Od tej chwili kod nie jest potrzebny: Zawołaj teraz znajduje znajomego pod ostatnim adresem albo w tej sieci. Mój komputer oznacza twój drugi komputer; Usuń od razu wymazuje klucz i mówi o tym drugiej stronie.\n\n  Skrzynki ze znajomymi działają jak zwykłe, tylko przez sieć: Znajomi... → Skrzynki... → Nowa... proponuje skrzynkę znajomemu, z tym końcem w katalogu czynnego panelu; znajomy wybiera swój koniec przez Przyjmij tutaj. Pliki zapisuje zawsze strona, do której płyną: twa przegląda koniec znajomego, gdy wejdziesz do skrzynki albo gdy znajomy da znać, że ma coś nowego, pyta jak zwykle, a demon pobiera to, co wybrano — potem pliki idą na miejsce z historią i cofaniem. Na Windows każdy plik, który przyszedł przez sieć, nosi znak pochodzenia.\n\n  To, co przychodzi przez sieć, idzie najpierw przez sito: Opcje → Udostępnianie mówią, jakich plików nigdy nie przyjmować (domyślnie programy i skrypty), i jaki może być największy plik — takie pliki nawet się nie pobierają. Zanim pliki trafią na miejsce, skanuje je program antywirusowy systemu (na Windows usługa załączników, która woła Defendera albo inny zarejestrowany program; na Linuksie ClamAV, jeśli jest) — sam, po pytaniu albo wcale. Plik zgłoszony zostaje w poczekalni.",
+    "shared": "  Udostępnianie daje filmy innemu komputerowi wprost, bez serwera pośrodku. Polecenia → Udostępnij... robi zaproszenie z tego, co wskazane w panelu: rodzaje plików, jak długo ważne, ile plików, ile danych, ilu komputerom i jak szybko. Zaproszenie ma krótki klucz etykieta-słowo do podyktowania; słowo nigdy nie idzie siecią — obie strony sprawdzają je wymianą hasła (CPace), więc z podsłuchanej rozmowy klucza nie da się zgadnąć.\n\n  Okno z kluczem pokazuje adresy: w tej sieci wystarczy sam klucz, druga strona znajdzie cię sama. Ze świata druga strona potrzebuje adresu; port otwiera router, jeśli umie. Gdy router dostaje adres, który nie jest publiczny (CGNAT), ze świata nikt tu nie wejdzie — okno to powie.\n\n  Polecenia → Zaproszenia... pokazuje je wszystkie: wstrzymaj, wznów, przedłuż o tydzień, odwołaj (od razu, także trwające pobieranie), pokaż klucz, zapomnij.\n\n  Polecenia → Przyjęte... pokazuje to, co bierzesz od innych. Przyjmij zaproszenie... bierze klucz, adres (puste — szukaj w tej sieci) i bibliotekę filmów. Pobieranie idzie w tle, także po zamknięciu twa, i wraca po przerwie od miejsca, w którym stanęło. Do biblioteki wrzuca to, co przyszło, przez plan, jak F5 do biblioteki: rozpoznane, nazwane według układu, z NFO.\n\n  Znajomi to komputery, którym ufasz dłużej niż na jedno zaproszenie. Polecenia → Znajomi... → Zaproś znajomego... daje klucz, jak przy udostępnianiu; druga strona dodaje go przez Dodaj z kluczem... — albo zaznacza Zostańmy też znajomymi, przyjmując zaproszenie, które na to pozwala. Obie strony mają wtedy ten sam wspólny sekret i widzą ten sam odcisk do porównania na głos. Od tej chwili klucz nie jest potrzebny: Zawołaj teraz znajduje znajomego pod ostatnim adresem albo w tej sieci. Mój komputer oznacza twój drugi komputer; Usuń od razu wymazuje wspólny sekret i mówi o tym drugiej stronie.\n\n  Skrzynki ze znajomymi działają jak zwykłe, tylko przez sieć: Znajomi... → Skrzynki... → Nowa... proponuje skrzynkę znajomemu, z tym końcem w katalogu czynnego panelu; znajomy wybiera swój koniec przez Przyjmij tutaj. Pliki zapisuje zawsze strona, do której płyną: twa przegląda koniec znajomego, gdy wejdziesz do skrzynki albo gdy znajomy da znać, że ma coś nowego, pyta jak zwykle, a demon pobiera to, co wybrano — potem pliki idą na miejsce z historią i cofaniem. Na Windows każdy plik, który przyszedł przez sieć, nosi znak pochodzenia.\n\n  To, co przychodzi przez sieć, idzie najpierw przez sito: Opcje → Udostępnianie mówią, jakich plików nigdy nie przyjmować (domyślnie programy i skrypty), i jaki może być największy plik — takie pliki nawet się nie pobierają. Zanim pliki trafią na miejsce, skanuje je program antywirusowy systemu (na Windows usługa załączników, która woła Defendera albo inny zarejestrowany program; na Linuksie ClamAV, jeśli jest) — sam, po pytaniu albo wcale. Plik zgłoszony zostaje w poczekalni.",
     "console": "Stara konsola Windows",
     "consoled": "  Program rysuje znakami terminala: ramkami, strzałkami i literami każdego języka. Stara konsola Windows (Windows 7, 8 i 8.1 albo „starsza konsola” z ustawień) z czcionką rastrową zna tylko część z nich, więc na czas pracy program przełącza okno na Consolas albo Lucida Console, a przy wyjściu oddaje dawną czcionkę. Gdy przełączenie się nie uda, ramki i część liter wyjdą jako znaki zapytania — wtedy we właściwościach okna, na karcie Czcionka, trzeba wybrać czcionkę TrueType.",
     "typing": "Pisanie polecenia: Enter uruchamia je w katalogu panelu, cd zmienia katalog",
@@ -2733,7 +2733,7 @@
     "data": "Najwyżej danych (GB):",
     "persons": "Najwyżej komputerów:",
     "speed": "Najwyżej prędkość (KB/s):",
-    "alphabet_label": "Kod:",
+    "alphabet_label": "Klucz:",
     "alphabet": {
       "mixed": "litery i cyfry",
       "letters": "same litery",
@@ -2751,7 +2751,7 @@
   "invitations": {
     "title": "Zaproszenia",
     "name": "Nazwa",
-    "label": "Kod",
+    "label": "Klucz",
     "state_column": "Stan",
     "used_column": "Wzięto",
     "used": {
@@ -2787,7 +2787,7 @@
       "key": "O"
     },
     "code": {
-      "text": "Pokaż kod",
+      "text": "Pokaż klucz",
       "key": "k"
     },
     "forget": {
@@ -2801,7 +2801,7 @@
   },
   "received": {
     "title": "Przyjęte",
-    "label": "Kod",
+    "label": "Klucz",
     "stage_column": "Etap",
     "progress": "Postęp",
     "why": "Uwagi",
@@ -2848,12 +2848,12 @@
   },
   "accept": {
     "title": "Przyjmij zaproszenie",
-    "code": "Kod (etykieta-słowo):",
+    "code": "Klucz (etykieta-słowo):",
     "address": "Adres (puste — szukaj w tej sieci):",
     "library": "Do biblioteki:",
     "none": "(brak biblioteki filmów)",
     "no_library": "Najpierw załóż bibliotekę filmów (Lewy albo Prawy → Biblioteka → Nowa biblioteka...).",
-    "bad_code": "To nie jest kod z zaproszenia — ma postać etykieta-słowo.",
+    "bad_code": "To nie jest klucz z zaproszenia — ma postać etykieta-słowo.",
     "bad_address": "Adres podaje się z portem, np. 203.0.113.7:50000; kilka — po przecinku.",
     "befriend": {
       "text": "Zawrzyj też znajomość",
@@ -2862,13 +2862,13 @@
   },
   "sharing": {
     "title": "Zaproszenie",
-    "code_is": "Kod: {}",
+    "code_is": "Klucz: {}",
     "near": "W tej sieci: {}",
     "far": "Ze świata: {}",
     "none": "brak",
-    "shared": "Router dostał adres, który sam nie jest publiczny (CGNAT albo drugi router) — ze świata nikt tu nie wejdzie. W tej sieci wystarczy sam kod.",
-    "no_door": "Router nie otworzył portu — ze świata może nie zadziałać. W tej sieci wystarczy sam kod.",
-    "hint": "Podaj kod; w tej samej sieci adres nie jest potrzebny.",
+    "shared": "Router dostał adres, który sam nie jest publiczny (CGNAT albo drugi router) — ze świata nikt tu nie wejdzie. W tej sieci wystarczy sam klucz.",
+    "no_door": "Router nie otworzył portu — ze świata może nie zadziałać. W tej sieci wystarczy sam klucz.",
+    "hint": "Podaj klucz; w tej samej sieci adres nie jest potrzebny.",
     "no_where": "Usługa udostępniania nie podała adresów.",
     "refused": "Udostępnianie odmówiło: {}"
   },
@@ -2878,9 +2878,9 @@
     "revoked": "zaproszenie odwołane",
     "expired": "zaproszenie wygasło",
     "exhausted": "zaproszenie wyczerpane",
-    "denied": "zły kod",
+    "denied": "zły klucz",
     "version": "inna wersja twa",
-    "forgotten": "kod przepadł",
+    "forgotten": "klucz przepadł",
     "paused": "wstrzymane u udostępniającego",
     "stalled": "za dużo prób — chwila przerwy",
     "crowded": "za dużo komputerów",
@@ -2897,7 +2897,7 @@
     "no-library": "ten katalog nie jest już biblioteką",
     "no-friendship": "zaproszenie nie pozwala na znajomość",
     "unknown-friend": "druga strona nie zna już tego komputera",
-    "wrong-key": "klucze się nie zgadzają"
+    "wrong-key": "wspólne sekrety się nie zgadzają"
   },
   "friends": {
     "title": "Znajomi",
@@ -2905,7 +2905,7 @@
     "bond_column": "Stan",
     "seen_column": "Ostatnia rozmowa",
     "mine_mark": "{} · mój komputer",
-    "empty": "Nie ma jeszcze znajomych. Zaproś znajomego albo dodaj go kodem od niego.",
+    "empty": "Nie ma jeszcze znajomych. Zaproś znajomego albo dodaj go kluczem od niego.",
     "print": "Odcisk: {} — do porównania na głos ze znajomym.",
     "refused": "Odmowa: {}",
     "trouble": "Ostatni kłopot: {}",
@@ -2915,8 +2915,8 @@
     "invitation_name": "Znajomość",
     "rename_title": "Nowa nazwa znajomego",
     "remove_title": "Usuń znajomego",
-    "remove_asked": "Usunąć {}? Klucz znika, a druga strona dostaje wiadomość.",
-    "asking": "Prośba z kodem {}…",
+    "remove_asked": "Usunąć {}? Wspólny sekret znika, a druga strona dostaje wiadomość.",
+    "asking": "Prośba z kluczem {}…",
     "bond": {
       "asking": "prośba",
       "agreed": "znajomi",
@@ -2927,7 +2927,7 @@
       "key": "Z"
     },
     "add": {
-      "text": "Dodaj z kodem...",
+      "text": "Dodaj z kluczem...",
       "key": "D"
     },
     "rename": {
@@ -3103,7 +3103,7 @@
       "clash": "konflikt, nadpisanie, zastąpienie, duplikat, ta sama nazwa, istnieje, zachowaj oba, pomiń, wersja",
       "options": "ustawienia, preferencje, konfiguracja, skróty, klawisze",
       "mail": "skrzynka, synchronizacja, lustro, kopia zapasowa, dwukierunkowa, wychodząca, przychodząca",
-      "sharing": "udostępnij, wyślij, przesyłanie, zaproszenie, kod, znajomy, pobieranie, sieć",
+      "sharing": "udostępnij, wyślij, przesyłanie, zaproszenie, klucz, kod, znajomy, pobieranie, sieć",
       "sources": "tmdb, tvmaze, imdb, wikidata, anilist, musicbrainz, klucz api, token, internet, online",
       "console": "windows 7, czcionka rastrowa, znaki zapytania, czcionka, consolas, conhost, krzaki"
     },

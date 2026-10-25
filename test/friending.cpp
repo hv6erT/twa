@@ -34,7 +34,7 @@
 #include "xml.hpp"
 
 // Friends on screen: the friends window on its own and with real daemons on the loopback (inviting
-// a friend, adding with a code, renaming, "My computer", removing), and the request for friendship
+// a friend, adding with a key, renaming, "My computer", removing), and the request for friendship
 // when accepting an invitation.
 
 namespace {
@@ -190,7 +190,7 @@ TRIAL("Friends on screen: the window offers actions that fit the bond and tells 
     nas.known.mine = true;
     nas.known.seen = noon - 1h;
     nas.known.reaches = {"192.168.1.20:50000", "203.0.113.7:50000"};
-    asking.known.code.label = "ab12";
+    asking.known.key.label = "ab12";
     asking.known.trouble = "unreachable";
     refused.known.refusal = "no-friendship";
 
@@ -224,7 +224,7 @@ TRIAL("Friends on screen: the window offers actions that fit the bond and tells 
 
         desk.opened(window);
 
-        ought(desk.says("Asking with the code ab12"));
+        ought(desk.says("Asking with the key ab12"));
         ought(desk.says("Last trouble: cannot connect"));
         ought(!on(*window, "Call now"));
         ought(!on(*window, "My computer"));
@@ -233,7 +233,7 @@ TRIAL("Friends on screen: the window offers actions that fit the bond and tells 
         // A refresh in a different order: the cursor stays on the same person.
         window->refreshed({refused, asking}, noon);
 
-        ought(desk.says("Asking with the code ab12"));
+        ought(desk.says("Asking with the key ab12"));
 
         picked(*window, "Remove");
 
@@ -258,11 +258,11 @@ TRIAL("Friends on screen: the window offers actions that fit the bond and tells 
 
         ought(desk.says("No friends yet"));
         ought(on(*window, "Invite a friend..."));
-        ought(on(*window, "Add with a code..."));
+        ought(on(*window, "Add with a key..."));
 
         for (const char* each : {"Rename...", "My computer", "Call now", "Remove"}) ought(!on(*window, each));
 
-        picked(*window, "Add with a code...");
+        picked(*window, "Add with a key...");
 
         ought(window->answer() && window->answer()->act == FriendsDialog::Answer::Act::add && window->answer()->id.empty());
     }
@@ -291,7 +291,7 @@ TRIAL("Friends on screen: the list from the daemon drops an entry without a know
     ought(twa::ui::acquainted_of(nullptr).empty());
 }
 
-TRIAL("Friends on screen: the add window checks the code, the address and the name") {
+TRIAL("Friends on screen: the add window checks the key, the address and the name") {
     Desk desk;
     const auto window = std::make_shared<twa::ui::BefriendDialog>();
 
@@ -303,14 +303,14 @@ TRIAL("Friends on screen: the add window checks the code, the address and the na
 
     if (typed.size() != 3) return;
 
-    const twa::share::Code code = twa::share::coined(twa::share::Alphabet::mixed, {});
+    const twa::share::Key key = twa::share::coined(twa::share::Alphabet::mixed, {});
 
     typed[0]->text("nie-kod!");
     picked(*window, "OK");
 
-    ought(desk.says("This is not a code from an invitation"));
+    ought(desk.says("This is not a key from an invitation"));
 
-    typed[0]->text(twa::share::spelled(code));
+    typed[0]->text(twa::share::spelled(key));
     typed[1]->text("203.0.113.7");
     picked(*window, "OK");
 
@@ -328,13 +328,13 @@ TRIAL("Friends on screen: the add window checks the code, the address and the na
     ought(window->asked().has_value());
 
     if (window->asked()) {
-        ought(window->asked()->code == code);
+        ought(window->asked()->key == key);
         same(window->asked()->reaches, std::string{});
         same(window->asked()->name, std::string{"Laptop Ani"});
     }
 }
 
-TRIAL("Friends on screen: friend invitation, the code on the other side, name, my computer, removal") {
+TRIAL("Friends on screen: friend invitation, the key on the other side, name, my computer, removal") {
     talcite::Loop loop;
 
     const Giving giver = both(nooked("twa-znajomi-ekran-daje"));
@@ -350,9 +350,9 @@ TRIAL("Friends on screen: friend invitation, the code on the other side, name, m
 
     picked(*giving.top(), "Invite a friend...");
 
-    ought(awaited(loop, [&giving] { return giving.says("Code: "); }));
+    ought(awaited(loop, [&giving] { return giving.says("Key: "); }));
 
-    // The code of the friend invitation the daemon just made: no scope, friendship only.
+    // The key of the friend invitation the daemon just made: no scope, friendship only.
     const twa::share::Answer listed = giver.asked("list");
     const talcite::json::Value* list = listed.ok ? talcite::json::member(*listed.ok, "invitations") : nullptr;
 
@@ -366,14 +366,14 @@ TRIAL("Friends on screen: friend invitation, the code on the other side, name, m
 
     if (!made) return;
 
-    const twa::share::Answer code = giver.asked("code", talcite::json::Object{{"invitation", talcite::json::Value{made->id}}});
-    const std::string spelled = code.ok ? text_of(talcite::json::member(*code.ok, "code")) : std::string{};
+    const twa::share::Answer key = giver.asked("key", talcite::json::Object{{"invitation", talcite::json::Value{made->id}}});
+    const std::string spelled = key.ok ? text_of(talcite::json::member(*key.ok, "key")) : std::string{};
 
-    ought(giving.says("Code: " + spelled));
+    ought(giving.says("Key: " + spelled));
 
     giving.panels.modals()->close();
 
-    // The other side adds the friend with the code, through the window.
+    // The other side adds the friend with the key, through the window.
     Screen asking{"twa-znajomi-ekran-prosi-biurko"};
 
     asking.panels.sharing_at(asker.runtime(), std::nullopt);
@@ -382,7 +382,7 @@ TRIAL("Friends on screen: friend invitation, the code on the other side, name, m
     ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr; }));
 
     // Cancelled adding goes back to the list.
-    picked(*asking.top(), "Add with a code...");
+    picked(*asking.top(), "Add with a key...");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::BefriendDialog*>(asking.top()) != nullptr; }));
 
@@ -390,7 +390,7 @@ TRIAL("Friends on screen: friend invitation, the code on the other side, name, m
 
     ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr; }));
 
-    picked(*asking.top(), "Add with a code...");
+    picked(*asking.top(), "Add with a key...");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::BefriendDialog*>(asking.top()) != nullptr; }));
 
@@ -483,7 +483,7 @@ TRIAL("Friends on screen: accepting an invitation with a friendship request give
 
     friendly.friendship = true;
 
-    const auto [id, code] = giver.invited(friendly);
+    const auto [id, key] = giver.invited(friendly);
     const Giving asker = both(nooked("twa-znajomi-ekran-przyjecie-prosi"));
 
     Screen asking{"twa-znajomi-ekran-przyjecie-biurko"};
@@ -511,7 +511,7 @@ TRIAL("Friends on screen: accepting an invitation with a friendship request give
 
     if (typed.size() != 2 || ticks.size() != 1) return;
 
-    typed[0]->text(twa::share::spelled(code));
+    typed[0]->text(twa::share::spelled(key));
     typed[1]->text(giver.address().spelled());
     ticks[0]->ticked(true);
     picked(*asking.top(), "OK");
@@ -522,7 +522,7 @@ TRIAL("Friends on screen: accepting an invitation with a friendship request give
 
     const std::vector<talcite::json::Value> mine = friends_of(asker);
 
-    ought(!mine.empty() && text_of(talcite::json::member(mine.front(), "name")) == "Friend " + code.label);
+    ought(!mine.empty() && text_of(talcite::json::member(mine.front(), "name")) == "Friend " + key.label);
 }
 
 TRIAL("Friends on screen: the invitation window marks friendship when the user wants it") {

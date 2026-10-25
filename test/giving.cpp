@@ -157,16 +157,16 @@ Giving::Giving(const stdfs::path& root, Arranged arranged)
 // Asks the sharing daemon one question.
 Answer Giving::asked(std::string what, Object with) const { return standing_.asked(std::move(what), std::move(with)); }
 
-// A new invitation: its id and the code to give the receiving side.
-std::pair<std::string, Code> Giving::invited(const Proposal& wanted) const {
+// A new invitation: its id and the key to give the receiving side.
+std::pair<std::string, Key> Giving::invited(const Proposal& wanted) const {
     const Answer made = asked("invite", Object{{"proposal", described(wanted)}});
 
     const Value* invitation = made.ok ? talcite::json::member(*made.ok, "invitation") : nullptr;
-    const std::optional<Code> code = made.ok ? heard(text_of(talcite::json::member(*made.ok, "code"))) : std::nullopt;
+    const std::optional<Key> key = made.ok ? heard(text_of(talcite::json::member(*made.ok, "key"))) : std::nullopt;
 
-    if (invitation == nullptr || !code) throw std::runtime_error("the daemon did not invite");
+    if (invitation == nullptr || !key) throw std::runtime_error("the daemon did not invite");
 
-    return {text_of(talcite::json::member(*invitation, "id")), *code};
+    return {text_of(talcite::json::member(*invitation, "id")), *key};
 }
 
 // The invitation with this id as the daemon lists it, or nothing.
@@ -190,9 +190,9 @@ std::string Giving::state(const std::string& what, const std::string& id) const 
     return invitation != nullptr ? text_of(talcite::json::member(*invitation, "state")) : done.error;
 }
 
-// A visit to this daemon with the code, as the given person.
-talcite::Promise<Visit> Giving::visit(Code code, std::string person) const {
-    return Visit::made(where_, std::move(code), std::move(person), agreed(), ciphers(), twa::codecs::json());
+// A visit to this daemon with the key, as the given person.
+talcite::Promise<Visit> Giving::visit(Key key, std::string person) const {
+    return Visit::made(where_, std::move(key), std::move(person), agreed(), ciphers(), twa::codecs::json());
 }
 
 // A daemon that downloads, the receiving side, without a server.
@@ -203,8 +203,8 @@ Taker::Taker(const stdfs::path& root, std::optional<std::uint16_t> beacon, std::
 Answer Taker::asked(std::string what, Object with) const { return standing_.asked(std::move(what), std::move(with)); }
 
 // A new order: its id, or the daemon's refusal prefixed with "refused: ".
-std::string Taker::fetched(const Code& code, const std::string& reaches, const stdfs::path& library) const {
-    const Answer made = asked("fetch", Object{{"code", Value{spelled(code)}},
+std::string Taker::fetched(const Key& key, const std::string& reaches, const stdfs::path& library) const {
+    const Answer made = asked("fetch", Object{{"key", Value{spelled(key)}},
                                               {"reaches", Value{reaches}},
                                               {"library", Value{talcite::fs::stored(library)}}});
 

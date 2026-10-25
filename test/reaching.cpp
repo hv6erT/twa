@@ -231,12 +231,12 @@ TRIAL("Presence: the beacon answers with the server port only to the label of an
     const std::vector<talcite::net::Address> to{talcite::net::Address::loopback(talcite::net::Family::four, beacon)};
     const twa::codecs::Json json = twa::codecs::json();
 
-    const auto [id, code] = giving.invited(proposed_for(film));
+    const auto [id, key] = giving.invited(proposed_for(film));
 
     std::vector<talcite::net::Address> found;
 
     ought(soon([&] {
-        found = nearby(code.label, beacon, json, talcite::net::Patience{300}, to).get();
+        found = nearby(key.label, beacon, json, talcite::net::Patience{300}, to).get();
 
         return !found.empty();
     }));
@@ -247,7 +247,7 @@ TRIAL("Presence: the beacon answers with the server port only to the label of an
     ought(nearby("zzzz", beacon, json, talcite::net::Patience{300}, to).get().empty());
 
     // A query sent twice to the same address: two answers, one address.
-    same(nearby(code.label, beacon, json, talcite::net::Patience{300}, {to.front(), to.front()}).get().size(),
+    same(nearby(key.label, beacon, json, talcite::net::Patience{300}, {to.front(), to.front()}).get().size(),
          std::size_t{1});
 
     // A beacon that answers with junk: the answer is dropped instead of becoming an address.
@@ -264,11 +264,11 @@ TRIAL("Presence: the beacon answers with the server port only to the label of an
 
     same(giving.state("pause", id), std::string{"paused"});
 
-    ought(soon([&] { return nearby(code.label, beacon, json, talcite::net::Patience{300}, to).get().empty(); }));
+    ought(soon([&] { return nearby(key.label, beacon, json, talcite::net::Patience{300}, to).get().empty(); }));
 
     same(giving.state("resume", id), std::string{"active"});
 
-    ought(soon([&] { return !nearby(code.label, beacon, json, talcite::net::Patience{300}, to).get().empty(); }));
+    ought(soon([&] { return !nearby(key.label, beacon, json, talcite::net::Patience{300}, to).get().empty(); }));
 }
 
 // A beacon's answer holds the version and the port; anything else is dropped.
@@ -305,7 +305,7 @@ TRIAL("Presence: the router port is opened, renewed and taken down") {
         ought(where(giving).type() != talcite::json::Type::null);
         ought(talcite::json::member(where(giving), "door")->type() == talcite::json::Type::null);
 
-        const auto [id, code] = giving.invited(proposed_for(film));
+        const auto [id, key] = giving.invited(proposed_for(film));
 
         // A change of addresses reaches the callers as an event: first the invitations, then the
         // router port.
@@ -365,7 +365,7 @@ TRIAL("Presence: a router refusal is a trouble and a new attempt after a pause")
 
     const Giving giving{film.root, Arranged{0, std::nullopt, doorman, 200ms}};
 
-    const auto [id, code] = giving.invited(proposed_for(film));
+    const auto [id, key] = giving.invited(proposed_for(film));
 
     // Events keep flowing by themselves (another refusal after each pause), so we wait for the first
     // one with a trouble.
@@ -400,7 +400,7 @@ TRIAL("Presence: a non-public address from the router is a shared address") {
 
     const Giving giving{film.root, Arranged{0, std::nullopt, doorman}};
 
-    const auto [id, code] = giving.invited(proposed_for(film));
+    const auto [id, key] = giving.invited(proposed_for(film));
 
     ought(soon([&] {
         const Value seen = where(giving);

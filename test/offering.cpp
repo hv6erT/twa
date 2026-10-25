@@ -206,7 +206,7 @@ void commanded(twa::ui::Panels& one, char32_t letter) {
 
 }
 
-TRIAL("Sharing on screen: Share from the panel creates an invitation and shows the code with addresses") {
+TRIAL("Sharing on screen: Share from the panel creates an invitation and shows the key with addresses") {
     talcite::Loop loop;
 
     const Film film = filmed("twa-ekran-udostepnij");
@@ -232,8 +232,8 @@ TRIAL("Sharing on screen: Share from the panel creates an invitation and shows t
 
     picked(one, "OK");
 
-    ought(soon_says(loop, one, "Code: "));
-    ought(says(one, "Give the code"));
+    ought(soon_says(loop, one, "Key: "));
+    ought(says(one, "Give the key"));
     ought(says(one, "The router did not open a port"));
 
     // The addresses in this network as the daemon knows them, or "none" when this computer has
@@ -254,7 +254,7 @@ TRIAL("Sharing on screen: Share from the panel creates an invitation and shows t
     if (all.size() == 1) {
         same(all.front().name, std::string{"Heat (1995)"});
         same(all.front().scope, std::vector<stdfs::path>{film.folder});
-        ought(says(one, all.front().code.label + "-"));
+        ought(says(one, all.front().key.label + "-"));
     }
 }
 
@@ -303,7 +303,7 @@ TRIAL("Sharing on screen: the invitation dialog checks numbers and kinds") {
     typed[4]->text("500");
     picked(one, "OK");
 
-    ought(soon_says(loop, one, "Code: "));
+    ought(soon_says(loop, one, "Key: "));
 
     const twa::share::Answer listed = giving.asked("list");
     const std::vector<twa::share::Invitation> all =
@@ -368,7 +368,7 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
 
     const Film film = filmed("twa-ekran-wykaz");
     const Giving giving{film.root};
-    const auto [id, code] = giving.invited(proposed_for(film));
+    const auto [id, key] = giving.invited(proposed_for(film));
     Desk desk{"twa-ekran-wykaz-biurko"};
 
     twa::ui::Panels one{desk.settings, coded()};
@@ -381,7 +381,7 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
 
     ought(showing<twa::ui::InvitationsDialog>(loop, one));
     ought(says(one, "Dla Ani"));
-    ought(says(one, code.label));
+    ought(says(one, key.label));
     ought(says(one, "active"));
 
     // A change from outside the dialog (another copy of twa, an expiry) reaches the open dialog as
@@ -406,9 +406,9 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
 
     ought(showing<twa::ui::InvitationsDialog>(loop, one));
 
-    picked(one, "Show code");
+    picked(one, "Show key");
 
-    ought(soon_says(loop, one, "Code: " + twa::share::spelled(code)));
+    ought(soon_says(loop, one, "Key: " + twa::share::spelled(key)));
 
     one.modals()->close();
     commanded(one, U'I');
@@ -451,11 +451,11 @@ TRIAL("Sharing on screen: an empty download does not go into the library") {
     written(folder / "notatka.txt", "nie do udostępnienia");
 
     const Giving giving{root};
-    const auto [id, code] = giving.invited(twa::share::Proposal{"Puste", {folder}, twa::share::usual_media(), {}, twa::share::Alphabet::mixed});
+    const auto [id, key] = giving.invited(twa::share::Proposal{"Puste", {folder}, twa::share::usual_media(), {}, twa::share::Alphabet::mixed});
     Desk desk{"twa-ekran-puste-biurko"};
     const stdfs::path library = desk.library();
     const Taker taker{nooked("twa-ekran-puste-biorca"), std::nullopt};
-    const std::string fetch = taker.fetched(code, giving.address().spelled(), library);
+    const std::string fetch = taker.fetched(key, giving.address().spelled(), library);
 
     ought(awaited(loop, [&taker, &fetch] { return taker.stage(fetch) == "done"; }));
 
@@ -476,14 +476,14 @@ TRIAL("Sharing on screen: an empty download does not go into the library") {
     ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) == nullptr);
 }
 
-// The router got an address that is not public itself (CGNAT): the code dialog says plainly that
+// The router got an address that is not public itself (CGNAT): the key window says plainly that
 // nobody gets here from outside, and the warning about a closed port is gone.
-TRIAL("Sharing on screen: a code behind CGNAT warns that nobody gets in from outside") {
+TRIAL("Sharing on screen: a key behind CGNAT warns that nobody gets in from outside") {
     talcite::Loop loop;
 
     const Film film = filmed("twa-ekran-cgnat");
     const Giving giving{film.root, Arranged{0, std::nullopt, std::make_shared<Doorman>(talcite::net::Address{"100.64.0.9", 50000})}};
-    const auto [id, code] = giving.invited(proposed_for(film));
+    const auto [id, key] = giving.invited(proposed_for(film));
     Desk desk{"twa-ekran-cgnat-biurko"};
 
     ought(opened_door(giving));
@@ -498,9 +498,9 @@ TRIAL("Sharing on screen: a code behind CGNAT warns that nobody gets in from out
 
     ought(showing<twa::ui::InvitationsDialog>(loop, one));
 
-    picked(one, "Show code");
+    picked(one, "Show key");
 
-    ought(soon_says(loop, one, "Code: " + twa::share::spelled(code)));
+    ought(soon_says(loop, one, "Key: " + twa::share::spelled(key)));
     ought(says(one, "nobody gets here"));
     ought(!says(one, "did not open a port"));
 }
@@ -515,11 +515,11 @@ TRIAL("Sharing on screen: a running download shows among the received and can be
     slow.speed = 64 * 1024;
 
     const Giving giving{film.root};
-    const auto [id, code] = giving.invited(proposed_for(film, slow));
+    const auto [id, key] = giving.invited(proposed_for(film, slow));
     Desk desk{"twa-ekran-trwa-biurko"};
     const stdfs::path library = desk.library();
     const Taker taker{nooked("twa-ekran-trwa-biorca"), std::nullopt};
-    const std::string fetch = taker.fetched(code, giving.address().spelled(), library);
+    const std::string fetch = taker.fetched(key, giving.address().spelled(), library);
 
     ought(awaited(loop, [&taker, &fetch] {
         const std::optional<talcite::json::Value> one = taker.fetch(fetch);
@@ -569,7 +569,7 @@ TRIAL("Sharing on screen: a received download arrives and goes into the library 
 
     const Film film = filmed("twa-ekran-przyjete");
     const Giving giving{film.root};
-    const auto [id, code] = giving.invited(proposed_for(film));
+    const auto [id, key] = giving.invited(proposed_for(film));
     Desk desk{"twa-ekran-przyjete-biurko"};
     const stdfs::path first = desk.library();
     const stdfs::path library = desk.root / "Inne filmy";
@@ -618,9 +618,9 @@ TRIAL("Sharing on screen: a received download arrives and goes into the library 
     typed[0]->text("to-nie-kod!");
     picked(one, "OK");
 
-    ought(says(one, "This is not a code from an invitation"));
+    ought(says(one, "This is not a key from an invitation"));
 
-    typed[0]->text(twa::share::spelled(code));
+    typed[0]->text(twa::share::spelled(key));
     typed[1]->text("127.0.0.1");
     picked(one, "OK");
 
@@ -642,7 +642,7 @@ TRIAL("Sharing on screen: a received download arrives and goes into the library 
 
     ought(showing<twa::ui::ReceivedDialog>(loop, one));
     ought(awaited(loop, [&one] { return says(one, "done"); }));
-    ought(says(one, code.label));
+    ought(says(one, key.label));
     ought(says(one, "100%"));
 
     picked(one, "Into the library");
@@ -661,10 +661,10 @@ TRIAL("Sharing on screen: a download with a file the antivirus flagged as danger
     written(film.folder / "Heat.srt", "ZARAZA");
 
     const Giving giving{film.root};
-    const auto [id, code] = giving.invited(proposed_for(film));
+    const auto [id, key] = giving.invited(proposed_for(film));
     Desk desk{"twa-ekran-zaraza-biurko"};
     const Taker taker{nooked("twa-ekran-zaraza-biorca"), std::nullopt};
-    const std::string fetch = taker.fetched(code, giving.address().spelled(), desk.library());
+    const std::string fetch = taker.fetched(key, giving.address().spelled(), desk.library());
 
     ought(taker.reached(fetch, "done"));
 

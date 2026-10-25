@@ -999,7 +999,7 @@
     "moves": "Nessa janela: move o item; Espaço o liga ou desliga",
     "unsift": "Limpar Procurar e depois fechar",
     "sharing": "Compartilhamento",
-    "shared": "  O compartilhamento dá filmes a outro computador diretamente, sem servidor no meio. Comando → Compartilhar... cria um convite com o que você aponta no painel: tipos de arquivos, por quanto tempo vale, quantos arquivos, quantos dados, para quantos computadores e com que velocidade. O convite tem um código curto rótulo-palavra para ditar; a palavra nunca passa pela rede — os dois lados a conferem com uma troca de senha (CPace), então o código não se adivinha de uma conversa escutada.\n\n  A janela do código mostra endereços: nesta rede basta o código, o outro lado encontra você sozinho. Do mundo o outro lado precisa do endereço; a porta o roteador abre, se souber. Se o roteador recebe um endereço que não é público (CGNAT), do mundo ninguém chega aqui — a janela diz isso.\n\n  Comando → Convites... mostra todos: pausar, retomar, estender uma semana, revogar (na hora, também um download em andamento), mostrar o código, esquecer.\n\n  Comando → Recebidos... mostra o que você pega dos outros. Aceitar convite... pega o código, o endereço (vazio: procurar nesta rede) e a biblioteca de filmes. O download segue em segundo plano, também depois de fechar o twa, e depois de uma pausa continua de onde parou. Para a biblioteca coloca o que chegou pelo plano, como F5 para a biblioteca: reconhecido, nomeado pelo layout, com NFO.\n\n  Amigos são computadores em que você confia além de um convite. Comando → Amigos... → Convidar amigo... dá um código, como no compartilhamento; o outro lado adiciona com Adicionar com código... — ou marca Virar amigos também ao aceitar um convite que permite isso. Os dois lados ficam com a mesma chave longa e veem a mesma impressão para comparar em voz alta. Daí em diante não precisa de código: Chamar agora acha o amigo no último endereço ou nesta rede. Meu computador marca o seu segundo computador; Remover apaga a chave na hora e avisa o outro lado.\n\n  Caixas com amigos funcionam como as comuns, pela rede: Amigos... → Caixas... → Nova... propõe uma caixa a um amigo, com esta ponta na pasta do painel ativo; o amigo escolhe a dele com Aceitar aqui. Os arquivos são sempre gravados pelo lado para onde vão: o twa olha a ponta do amigo quando você entra na caixa ou quando o amigo avisa que tem algo novo, pergunta como sempre e o serviço busca o escolhido — depois os arquivos vão para o lugar com histórico e desfazer. No Windows cada arquivo vindo da rede leva a marca da sua origem.\n\n  O que chega pela rede passa antes por uma peneira: Opções → Compartilhar diz quais arquivos nunca aceitar (por padrão programas e scripts) e o maior arquivo — esses arquivos nem são baixados. Antes de irem para o lugar, o antivírus do sistema verifica os arquivos (no Windows o serviço de anexos, que chama o Defender ou outro antivírus registrado; no Linux o ClamAV, se houver) — sozinho, depois de perguntar ou nunca. Um arquivo apontado fica na sala de espera.",
+    "shared": "  O compartilhamento dá filmes a outro computador diretamente, sem servidor no meio. Comando → Compartilhar... cria um convite com o que você aponta no painel: tipos de arquivos, por quanto tempo vale, quantos arquivos, quantos dados, para quantos computadores e com que velocidade. O convite tem uma chave curta rótulo-palavra para ditar; a palavra nunca passa pela rede — os dois lados a conferem com uma troca de senha (CPace), então a chave não se adivinha de uma conversa escutada.\n\n  A janela da chave mostra endereços: nesta rede basta a chave, o outro lado encontra você sozinho. Do mundo o outro lado precisa do endereço; a porta o roteador abre, se souber. Se o roteador recebe um endereço que não é público (CGNAT), do mundo ninguém chega aqui — a janela diz isso.\n\n  Comando → Convites... mostra todos: pausar, retomar, estender uma semana, revogar (na hora, também um download em andamento), mostrar a chave, esquecer.\n\n  Comando → Recebidos... mostra o que você pega dos outros. Aceitar convite... pega a chave, o endereço (vazio: procurar nesta rede) e a biblioteca de filmes. O download segue em segundo plano, também depois de fechar o twa, e depois de uma pausa continua de onde parou. Para a biblioteca coloca o que chegou pelo plano, como F5 para a biblioteca: reconhecido, nomeado pelo layout, com NFO.\n\n  Amigos são computadores em que você confia além de um convite. Comando → Amigos... → Convidar amigo... dá uma chave, como no compartilhamento; o outro lado adiciona com Adicionar com chave... — ou marca Virar amigos também ao aceitar um convite que permite isso. Os dois lados ficam com o mesmo segredo compartilhado e veem a mesma impressão para comparar em voz alta. Daí em diante não precisa de chave: Chamar agora acha o amigo no último endereço ou nesta rede. Meu computador marca o seu segundo computador; Remover apaga o segredo compartilhado na hora e avisa o outro lado.\n\n  Caixas com amigos funcionam como as comuns, pela rede: Amigos... → Caixas... → Nova... propõe uma caixa a um amigo, com esta ponta na pasta do painel ativo; o amigo escolhe a dele com Aceitar aqui. Os arquivos são sempre gravados pelo lado para onde vão: o twa olha a ponta do amigo quando você entra na caixa ou quando o amigo avisa que tem algo novo, pergunta como sempre e o serviço busca o escolhido — depois os arquivos vão para o lugar com histórico e desfazer. No Windows cada arquivo vindo da rede leva a marca da sua origem.\n\n  O que chega pela rede passa antes por uma peneira: Opções → Compartilhar diz quais arquivos nunca aceitar (por padrão programas e scripts) e o maior arquivo — esses arquivos nem são baixados. Antes de irem para o lugar, o antivírus do sistema verifica os arquivos (no Windows o serviço de anexos, que chama o Defender ou outro antivírus registrado; no Linux o ClamAV, se houver) — sozinho, depois de perguntar ou nunca. Um arquivo apontado fica na sala de espera.",
     "console": "O console antigo do Windows",
     "consoled": "  O programa desenha com os caracteres do terminal: molduras, setas e letras de todos os idiomas. O console antigo do Windows (Windows 7, 8 e 8.1, ou o console herdado das configurações) com uma fonte de varredura conhece só parte deles; por isso, enquanto roda, o programa troca a janela para Consolas ou Lucida Console e, ao sair, devolve a fonte anterior. Se a troca não der certo, molduras e algumas letras aparecem como pontos de interrogação — então é preciso escolher uma fonte TrueType na guia Fonte das propriedades da janela.",
     "typing": "Digitar um comando: Enter o executa na pasta do painel, cd muda de pasta",
@@ -2733,7 +2733,7 @@
     "data": "No máximo dados (GB):",
     "persons": "No máximo computadores:",
     "speed": "No máximo velocidade (KB/s):",
-    "alphabet_label": "Código:",
+    "alphabet_label": "Chave:",
     "alphabet": {
       "mixed": "letras e algarismos",
       "letters": "só letras",
@@ -2751,7 +2751,7 @@
   "invitations": {
     "title": "Convites",
     "name": "Nome",
-    "label": "Código",
+    "label": "Chave",
     "state_column": "Estado",
     "used_column": "Levado",
     "used": {
@@ -2787,7 +2787,7 @@
       "key": "v"
     },
     "code": {
-      "text": "Mostrar código",
+      "text": "Mostrar chave",
       "key": "M"
     },
     "forget": {
@@ -2801,7 +2801,7 @@
   },
   "received": {
     "title": "Recebidos",
-    "label": "Código",
+    "label": "Chave",
     "stage_column": "Etapa",
     "progress": "Progresso",
     "why": "Notas",
@@ -2848,12 +2848,12 @@
   },
   "accept": {
     "title": "Aceitar convite",
-    "code": "Código (rótulo-palavra):",
+    "code": "Chave (rótulo-palavra):",
     "address": "Endereço (vazio: procurar nesta rede):",
     "library": "Para a biblioteca:",
     "none": "(nenhuma biblioteca de filmes)",
     "no_library": "Crie primeiro uma biblioteca de filmes (Esquerdo ou Direito → Biblioteca → Nova biblioteca...).",
-    "bad_code": "Isto não é um código de convite — ele tem a forma rótulo-palavra.",
+    "bad_code": "Isto não é uma chave de convite — ela tem a forma rótulo-palavra.",
     "bad_address": "O endereço vai com a porta, p. ex. 203.0.113.7:50000; vários — separados por vírgulas.",
     "befriend": {
       "text": "Virar amigos também",
@@ -2862,13 +2862,13 @@
   },
   "sharing": {
     "title": "Convite",
-    "code_is": "Código: {}",
+    "code_is": "Chave: {}",
     "near": "Nesta rede: {}",
     "far": "Do mundo: {}",
     "none": "nenhum",
-    "shared": "O roteador recebeu um endereço que não é público (CGNAT ou um segundo roteador) — do mundo ninguém chega aqui. Nesta rede basta o código.",
-    "no_door": "O roteador não abriu uma porta — do mundo pode não funcionar. Nesta rede basta o código.",
-    "hint": "Passe o código; na mesma rede o endereço não é necessário.",
+    "shared": "O roteador recebeu um endereço que não é público (CGNAT ou um segundo roteador) — do mundo ninguém chega aqui. Nesta rede basta a chave.",
+    "no_door": "O roteador não abriu uma porta — do mundo pode não funcionar. Nesta rede basta a chave.",
+    "hint": "Passe a chave; na mesma rede o endereço não é necessário.",
     "no_where": "O serviço de compartilhamento não deu endereços.",
     "refused": "O compartilhamento recusou: {}"
   },
@@ -2878,9 +2878,9 @@
     "revoked": "o convite foi revogado",
     "expired": "o convite expirou",
     "exhausted": "o convite está esgotado",
-    "denied": "código errado",
+    "denied": "chave errada",
     "version": "outra versão do twa",
-    "forgotten": "o código se perdeu",
+    "forgotten": "a chave se perdeu",
     "paused": "pausado por quem compartilha",
     "stalled": "tentativas demais — uma pausa curta",
     "crowded": "computadores demais",
@@ -2897,7 +2897,7 @@
     "no-library": "esta pasta não é mais uma biblioteca",
     "no-friendship": "o convite não oferece amizade",
     "unknown-friend": "o outro lado não conhece mais este computador",
-    "wrong-key": "as chaves não conferem"
+    "wrong-key": "os segredos compartilhados não conferem"
   },
   "friends": {
     "title": "Amigos",
@@ -2905,7 +2905,7 @@
     "bond_column": "Estado",
     "seen_column": "Última conversa",
     "mine_mark": "{} · meu computador",
-    "empty": "Ainda não há amigos. Convide um amigo ou adicione com um código dele.",
+    "empty": "Ainda não há amigos. Convide um amigo ou adicione com uma chave dele.",
     "print": "Impressão: {} — para comparar em voz alta com o amigo.",
     "refused": "Recusado: {}",
     "trouble": "Último problema: {}",
@@ -2915,8 +2915,8 @@
     "invitation_name": "Amizade",
     "rename_title": "Renomear amigo",
     "remove_title": "Remover amigo",
-    "remove_asked": "Remover {}? A chave é apagada e o outro lado fica sabendo.",
-    "asking": "Pedindo com o código {}…",
+    "remove_asked": "Remover {}? O segredo compartilhado é apagado e o outro lado fica sabendo.",
+    "asking": "Pedindo com a chave {}…",
     "bond": {
       "asking": "pedindo",
       "agreed": "amigos",
@@ -2927,7 +2927,7 @@
       "key": "C"
     },
     "add": {
-      "text": "Adicionar com código...",
+      "text": "Adicionar com chave...",
       "key": "A"
     },
     "rename": {
@@ -3103,7 +3103,7 @@
       "clash": "conflito, sobrescrever, substituir, duplicado, mesmo nome, existe, manter ambos, pular, versão",
       "options": "configurações, preferências, configuração, atalhos, teclas",
       "mail": "caixa postal, sincronizar, espelho, backup, bidirecional, saída, entrada",
-      "sharing": "compartilhar, enviar, transferir, convite, código, amigo, baixar, rede",
+      "sharing": "compartilhar, enviar, transferir, convite, chave, código, amigo, baixar, rede",
       "sources": "tmdb, tvmaze, imdb, wikidata, anilist, musicbrainz, chave api, token, internet, online",
       "console": "windows 7, fonte raster, pontos de interrogação, fonte, consolas, conhost, caracteres quebrados"
     },

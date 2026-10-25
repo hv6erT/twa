@@ -155,9 +155,9 @@ TRIAL("Sharing: the receiver gets the forest and files byte for byte, the invita
     const Film film = filmed("twa-dzielenie-calosc");
     const Giving giving{film.root};
 
-    const auto [id, code] = giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 2, std::nullopt}));
+    const auto [id, key] = giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 2, std::nullopt}));
 
-    const Visit visit = giving.visit(code).timeout(patience).get();
+    const Visit visit = giving.visit(key).timeout(patience).get();
 
     const std::vector<Shared> forest = visit.opened().timeout(patience).get();
 
@@ -197,19 +197,19 @@ TRIAL("Sharing: the receiver gets the forest and files byte for byte, the invita
           stdfs::path{after->log.front().what} == stdfs::path{"Heat (1995)"} / "Heat.mkv");
 
     // A second person fits within the limit of two, a third does not.
-    const Visit second = giving.visit(code, "komputer-bartka").timeout(patience).get();
+    const Visit second = giving.visit(key, "komputer-bartka").timeout(patience).get();
 
     same(second.opened().timeout(patience).get().size(), std::size_t{2});
-    same(refusal(giving.visit(code, "komputer-celiny")), std::string{"crowded"});
+    same(refusal(giving.visit(key, "komputer-celiny")), std::string{"crowded"});
 }
 
 TRIAL("Sharing: a wrong word is refused, and five tries stall the label") {
     const Film film = filmed("twa-dzielenie-slowo");
     const Giving giving{film.root};
 
-    const auto [id, code] = giving.invited(proposed_for(film));
+    const auto [id, key] = giving.invited(proposed_for(film));
 
-    Code wrong = code;
+    Key wrong = key;
 
     wrong.word = wrong.word == "2222222222" ? "3333333333" : "2222222222";
 
@@ -228,10 +228,10 @@ TRIAL("Sharing: a wrong word is refused, and five tries stall the label") {
     ought(after && after->use.failures == 5);
     ought(after && !after->log.empty() && after->log.back().what == "failed handshake");
 
-    same(refusal(giving.visit(code)), std::string{"stalled"});
+    same(refusal(giving.visit(key)), std::string{"stalled"});
 
-    same(refusal(giving.visit(Code{"zzzz", code.word})), std::string{"unknown"});
-    same(refusal(giving.visit(code, "zły znak!")), std::string{"bad"});
+    same(refusal(giving.visit(Key{"zzzz", key.word})), std::string{"unknown"});
+    same(refusal(giving.visit(key, "zły znak!")), std::string{"bad"});
 }
 
 #ifndef _WIN32
@@ -246,9 +246,9 @@ TRIAL("Sharing: a name no Windows could keep goes spelled") {
 
     const Giving giving{film.root};
 
-    const auto [id, code] = giving.invited(proposed_for(film));
+    const auto [id, key] = giving.invited(proposed_for(film));
 
-    const Visit visit = giving.visit(code).timeout(patience).get();
+    const Visit visit = giving.visit(key).timeout(patience).get();
     const std::vector<Shared> forest = visit.opened().timeout(patience).get();
 
     std::set<std::string> names;
@@ -268,7 +268,7 @@ TRIAL("Sharing: a guest gone before the key agreement is not a wrong word") {
     const Film film = filmed("twa-dzielenie-rozlaczony");
     const Giving giving{film.root};
 
-    const auto [id, code] = giving.invited(proposed_for(film));
+    const auto [id, key] = giving.invited(proposed_for(film));
 
     const twa::codecs::Json json = twa::codecs::json();
 
@@ -277,7 +277,7 @@ TRIAL("Sharing: a guest gone before the key agreement is not a wrong word") {
 
         greet(stream, json,
               Value{Object{{"versions", Value{Array{Value{wire_version}, Value{wire_version}}}},
-                           {"label", Value{code.label}},
+                           {"label", Value{key.label}},
                            {"person", Value{"komputer-ani"}}}},
               patience)
             .get();
@@ -293,7 +293,7 @@ TRIAL("Sharing: a guest gone before the key agreement is not a wrong word") {
 
     ought(after && after->use.failures == 0);
 
-    const Visit visit = giving.visit(code).timeout(patience).get();
+    const Visit visit = giving.visit(key).timeout(patience).get();
 
     ought(!visit.opened().timeout(patience).get().empty());
 }
@@ -364,15 +364,15 @@ TRIAL("Sharing: pausing, a changed file and revoking act at once, during a sessi
     const Film film = filmed("twa-dzielenie-wtrakcie");
     const Giving giving{film.root};
 
-    const auto [id, code] = giving.invited(proposed_for(film));
+    const auto [id, key] = giving.invited(proposed_for(film));
 
-    const Visit visit = giving.visit(code).timeout(patience).get();
+    const Visit visit = giving.visit(key).timeout(patience).get();
 
     same(visit.opened().timeout(patience).get().size(), std::size_t{2});
 
     same(giving.state("pause", id), std::string{"paused"});
     same(refusal(visit.read(0, 0, 10)), std::string{"paused"});
-    same(refusal(giving.visit(code)), std::string{"paused"});
+    same(refusal(giving.visit(key)), std::string{"paused"});
 
     same(giving.state("resume", id), std::string{"active"});
     same(text(visit.read(0, 0, 10).timeout(patience).get()), film.video.substr(0, 10));
@@ -384,7 +384,7 @@ TRIAL("Sharing: pausing, a changed file and revoking act at once, during a sessi
 
     same(giving.state("revoke", id), std::string{"revoked"});
     same(refusal(visit.read(0, 0, 10)), std::string{"revoked"});
-    same(refusal(giving.visit(code)), std::string{"revoked"});
+    same(refusal(giving.visit(key)), std::string{"revoked"});
 }
 
 TRIAL("Sharing: the file limit, the kinds from the invitation and the speed") {
@@ -395,9 +395,9 @@ TRIAL("Sharing: the file limit, the kinds from the invitation and the speed") {
 
     only_video.media = {twa::shelf::Media::video, twa::shelf::Media::subtitle};
 
-    const auto [id, code] = giving.invited(only_video);
+    const auto [id, key] = giving.invited(only_video);
 
-    const Visit visit = giving.visit(code).timeout(patience).get();
+    const Visit visit = giving.visit(key).timeout(patience).get();
 
     same(visit.opened().timeout(patience).get().size(), std::size_t{2});
     same(text(visit.read(0, 0, 10).timeout(patience).get()), film.video.substr(0, 10));
@@ -409,14 +409,14 @@ TRIAL("Sharing: the file limit, the kinds from the invitation and the speed") {
     // A started file can be finished in the next session, though the invitation is already used up;
     // a used-up invitation does not let a new person in at all.
     {
-        const Visit again = giving.visit(code).timeout(patience).get();
+        const Visit again = giving.visit(key).timeout(patience).get();
 
         same(again.opened().timeout(patience).get().size(), std::size_t{2});
         same(text(again.read(0, 20, 10).timeout(patience).get()), film.video.substr(20, 10));
         same(refusal(again.read(1, 0, 10)), std::string{"exhausted"});
     }
 
-    same(refusal(giving.visit(code, "komputer-bartka")), std::string{"exhausted"});
+    same(refusal(giving.visit(key, "komputer-bartka")), std::string{"exhausted"});
 
     // Subtitles only: a forest without video.
     Proposal subtitles = proposed_for(film);
@@ -450,10 +450,10 @@ namespace {
 // out in advance, including some a real sharer would never send.
 //
 // The agreement of the faked ends comes straight from talcite, not through `paced`: the password is
-// the code's word, the context the talk's version and the label. This way the trial sees what really
+// the key's word, the context the talk's version and the label. This way the trial sees what really
 // goes into CPace on the receiving and on the sharing side.
-std::shared_ptr<talcite::net::Handshake> spoken(talcite::net::Side side, const Code& code) {
-    return talcite::net::cpace(side, talcite::bytes(code.word), "twa share 1 " + code.label, ciphers());
+std::shared_ptr<talcite::net::Handshake> spoken(talcite::net::Side side, const Key& key) {
+    return talcite::net::cpace(side, talcite::bytes(key.word), "twa share 1 " + key.label, ciphers());
 }
 struct Script {
     Value forest;
@@ -464,7 +464,7 @@ struct Script {
 // Plays the faked sharer on one connection: answers the forest request with the script's forest,
 // then the read with the script's replies, numbered as asked (or wrongly, with `echo_wrong`). Ends
 // quietly on any error.
-std::string faked(const talcite::net::Listener& gate, const Code& code, Script script) {
+std::string faked(const talcite::net::Listener& gate, const Key& key, Script script) {
     const twa::codecs::Json json = twa::codecs::json();
 
     try {
@@ -475,7 +475,7 @@ std::string faked(const talcite::net::Listener& gate, const Code& code, Script s
         greet(stream, json, Value{Object{{"version", Value{wire_version}}}}, patience).get();
 
         const talcite::net::Channel channel =
-            talcite::net::Channel::opened(stream, spoken(talcite::net::Side::answering, code),
+            talcite::net::Channel::opened(stream, spoken(talcite::net::Side::answering, key),
                                           ciphers(), patience)
                 .get();
 
@@ -516,10 +516,10 @@ Object packet(std::int64_t index, std::int64_t at, const talcite::Bytes& body) {
 // A sharer faked for a friendship request: it answers with a key half of the given length. The
 // result is the length of the half the receiver accepted, or its refusal.
 std::string halved(std::size_t much) {
-    const Code code{"abcd", "abcdefghjk"};
+    const Key key{"abcd", "abcdefghjk"};
     const talcite::net::Listener gate{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
 
-    auto giving = std::async(std::launch::async, [&gate, code, much] {
+    auto giving = std::async(std::launch::async, [&gate, key, much] {
         const twa::codecs::Json json = twa::codecs::json();
 
         try {
@@ -530,7 +530,7 @@ std::string halved(std::size_t much) {
             greet(stream, json, Value{Object{{"version", Value{wire_version}}}}, patience).get();
 
             const talcite::net::Channel channel =
-                talcite::net::Channel::opened(stream, spoken(talcite::net::Side::answering, code), ciphers(), patience).get();
+                talcite::net::Channel::opened(stream, spoken(talcite::net::Side::answering, key), ciphers(), patience).get();
 
             const Envelope asked = unenveloped(json, channel.receive(patience).get());
 
@@ -547,11 +547,11 @@ std::string halved(std::size_t much) {
     std::string made;
 
     try {
-        const Visit visit = Visit::made(gate.mine(), code, "komputer-ani", agreed(), ciphers(), twa::codecs::json())
+        const Visit visit = Visit::made(gate.mine(), key, "komputer-ani", agreed(), ciphers(), twa::codecs::json())
                                 .timeout(patience)
                                 .get();
 
-        made = std::to_string(visit.befriend(friend_id(), talcite::random(friend_key_size), Bearings{}).timeout(patience).get().half.size());
+        made = std::to_string(visit.befriend(friend_id(), talcite::random(friend_secret_size), Bearings{}).timeout(patience).get().half.size());
     } catch (const std::exception& why) {
         made = std::string{"refused: "} + why.what();
     }
@@ -564,15 +564,15 @@ std::string halved(std::size_t much) {
 // The receiver against the faked sharer: the forest accepted, the chunk rejected (or accepted when
 // everything is right). Gives the chunk's text or the refusal.
 std::string taken(Script script) {
-    const Code code{"abcd", "abcdefghjk"};
+    const Key key{"abcd", "abcdefghjk"};
     const talcite::net::Listener gate{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
 
-    auto giving = std::async(std::launch::async, [&gate, code, script] { return faked(gate, code, script); });
+    auto giving = std::async(std::launch::async, [&gate, key, script] { return faked(gate, key, script); });
 
     std::string made;
 
     try {
-        const Visit visit = Visit::made(gate.mine(), code, "komputer-ani", agreed(), ciphers(), twa::codecs::json())
+        const Visit visit = Visit::made(gate.mine(), key, "komputer-ani", agreed(), ciphers(), twa::codecs::json())
                                 .timeout(patience)
                                 .get();
 
@@ -593,7 +593,7 @@ std::string taken(Script script) {
 // A sharer that answers the greeting and then hangs up before the key agreement has refused
 // nothing: the receiver gets a trouble to try again, not the lasting `denied` of a wrong word.
 TRIAL("Sharing: a conversation cut before the key agreement is a trouble, not denied") {
-    const Code code{"abcd", "abcdefghjk"};
+    const Key key{"abcd", "abcdefghjk"};
     const talcite::net::Listener gate{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
     const twa::codecs::Json json = twa::codecs::json();
 
@@ -614,7 +614,7 @@ TRIAL("Sharing: a conversation cut before the key agreement is a trouble, not de
     bool troubled = false;
 
     try {
-        static_cast<void>(Visit::made(gate.mine(), code, "komputer-ani", agreed(), ciphers(), json).timeout(patience).get());
+        static_cast<void>(Visit::made(gate.mine(), key, "komputer-ani", agreed(), ciphers(), json).timeout(patience).get());
     } catch (const Refused&) {
         refused = true;
     } catch (const std::exception&) {
@@ -632,10 +632,10 @@ TRIAL("Sharing: a conversation cut before the key agreement is a trouble, not de
 TRIAL("Sharing: a file changed during a chunk is refused at the chunk's end") {
     const Film film = filmed("twa-dzielenie-zmiana-w-trakcie");
     const Giving giving{film.root};
-    const auto [id, code] =
+    const auto [id, key] =
         giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 4u << 20}));
 
-    const Visit visit = giving.visit(code).timeout(patience).get();
+    const Visit visit = giving.visit(key).timeout(patience).get();
 
     same(visit.opened().timeout(patience).get().size(), std::size_t{2});
 
@@ -696,9 +696,9 @@ TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch bo
 
     ought(greedy.read(16, patience).get().empty());
 
-    const auto [id, code] = giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 2u << 20}));
+    const auto [id, key] = giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 2u << 20}));
 
-    const Visit visit = giving.visit(code).timeout(patience).get();
+    const Visit visit = giving.visit(key).timeout(patience).get();
 
     // A receiver that does not check its own questions: a chunk outside the file, a file outside the
     // forest, a chunk before the forest and an unknown question; the sharer refuses each, and the
@@ -710,7 +710,7 @@ TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch bo
 
         greet(stream, json,
               Value{Object{{"versions", Value{Array{Value{wire_version}, Value{wire_version}}}},
-                           {"label", Value{code.label}},
+                           {"label", Value{key.label}},
                            {"person", Value{"komputer-ani"}}}},
               patience)
             .get();
@@ -718,7 +718,7 @@ TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch bo
         ought(talcite::json::member(greeted(stream, json, patience).get(), "version") != nullptr);
 
         const talcite::net::Channel channel =
-            talcite::net::Channel::opened(stream, spoken(talcite::net::Side::calling, code),
+            talcite::net::Channel::opened(stream, spoken(talcite::net::Side::calling, key),
                                           ciphers(), patience)
                 .get();
 
@@ -761,6 +761,6 @@ TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch bo
 }
 
 TRIAL("Sharing: against a faked sharer the receiver takes only a full half of the friendship key") {
-    same(halved(friend_key_size), std::to_string(friend_key_size));
-    same(halved(friend_key_size / 2), std::string{"refused: The other half of the key is missing."});
+    same(halved(friend_secret_size), std::to_string(friend_secret_size));
+    same(halved(friend_secret_size / 2), std::string{"refused: The other half of the key is missing."});
 }

@@ -120,7 +120,7 @@ TRIAL("Downloads: addresses from the dialog, split by commas and spaces, with a 
 }
 
 TRIAL("Downloads: the stage from facts, strongest first, and lasting refusals") {
-    Fetch one = ordered(Code{"k7mx", "abcdefghjk"}, {}, nooked("twa-pobieranie-stan"), std::chrono::sys_seconds{});
+    Fetch one = ordered(Key{"k7mx", "abcdefghjk"}, {}, nooked("twa-pobieranie-stan"), std::chrono::sys_seconds{});
 
     same(std::string{named(stage(one))}, std::string{"waiting"});
 
@@ -143,7 +143,7 @@ TRIAL("Downloads: the stage from facts, strongest first, and lasting refusals") 
 }
 
 TRIAL("Downloads: a new forest keeps what was verified for the same file, whatever its number") {
-    Fetch one = ordered(Code{"k7mx", "abcdefghjk"}, {}, nooked("twa-pobieranie-las"), std::chrono::sys_seconds{});
+    Fetch one = ordered(Key{"k7mx", "abcdefghjk"}, {}, nooked("twa-pobieranie-las"), std::chrono::sys_seconds{});
 
     relisted(one, {shared(0, "Heat (1995)/Heat.mkv", 100), shared(1, "Heat (1995)/Heat.srt", 10)});
 
@@ -176,7 +176,7 @@ TRIAL("Downloads: a new forest keeps what was verified for the same file, whatev
 
     finished(one);
 
-    ought(one.done && one.code.word.empty() && one.trouble.empty());
+    ought(one.done && one.key.word.empty() && one.trouble.empty());
     same(fetching_in(one), one.library / ".twa" / "fetched" / one.id);
 }
 
@@ -191,13 +191,13 @@ TRIAL("Downloads: record and back, the word apart, no word means a refusal, the 
 
     Fetches these{empty.person, {}};
 
-    Fetch one = ordered(Code{"k7mx", "abcdefghjk"}, {"203.0.113.7:50000"}, root / "biblioteka", std::chrono::sys_seconds{std::chrono::seconds{1'700'000'000}});
+    Fetch one = ordered(Key{"k7mx", "abcdefghjk"}, {"203.0.113.7:50000"}, root / "biblioteka", std::chrono::sys_seconds{std::chrono::seconds{1'700'000'000}});
 
     relisted(one, {shared(0, "Heat (1995)/Heat.mkv", 100)});
     one.files[0].verified = 42;
     one.trouble = "paused";
 
-    Fetch two = ordered(Code{"p3qr", "mnpqrstuvw"}, {}, root / "biblioteka", std::chrono::sys_seconds{});
+    Fetch two = ordered(Key{"p3qr", "mnpqrstuvw"}, {}, root / "biblioteka", std::chrono::sys_seconds{});
 
     finished(two);
 
@@ -253,7 +253,7 @@ TRIAL("Downloads: record and back, the word apart, no word means a refusal, the 
 // verified sizes different from the count of files, more verified than the size; the entry drops
 // out entirely.
 TRIAL("Downloads: a record entry with a single flaw drops out entirely") {
-    Fetch one = ordered(Code{"k7mx", "abcdefghjk"}, {"203.0.113.7:50000"}, nooked("twa-pobieranie-wady"), std::chrono::sys_seconds{});
+    Fetch one = ordered(Key{"k7mx", "abcdefghjk"}, {"203.0.113.7:50000"}, nooked("twa-pobieranie-wady"), std::chrono::sys_seconds{});
 
     relisted(one, {shared(0, "Heat (1995)/Heat.mkv", 100), shared(1, "Heat (1995)/Heat.srt", 10)});
     one.files[0].verified = 50;
@@ -263,7 +263,7 @@ TRIAL("Downloads: a record entry with a single flaw drops out entirely") {
     ought(fetch_of(good) == std::optional<Fetch>{[&] {
               Fetch made = one;
 
-              made.code.word.clear();
+              made.key.word.clear();
 
               return made;
           }()});
@@ -301,7 +301,7 @@ TRIAL("Downloads: the whole invitation arrives byte for byte, and the word goes 
     written(film.folder / "Heat.en.srt", "");
 
     const Giving giving{film.root};
-    const auto [invitation, code] = giving.invited(proposed_for(film));
+    const auto [invitation, key] = giving.invited(proposed_for(film));
 
     const stdfs::path library = nooked("twa-pobieranie-cale-u-biorcy") / "Filmy";
     const stdfs::path taker_root = nooked("twa-pobieranie-cale-biorca");
@@ -311,7 +311,7 @@ TRIAL("Downloads: the whole invitation arrives byte for byte, and the word goes 
     {
         const Taker taker{taker_root, std::nullopt};
 
-        id = taker.fetched(code, giving.address().spelled(), library);
+        id = taker.fetched(key, giving.address().spelled(), library);
 
         ought(taker.reached(id, "done"));
 
@@ -341,12 +341,12 @@ TRIAL("Downloads: the whole invitation arrives byte for byte, and the word goes 
 TRIAL("Downloads: without an address, the beacon in this network") {
     const Film film = filmed("twa-pobieranie-majak");
     const Giving giving{film.root, Arranged{0, std::uint16_t{0}, nullptr}};
-    const auto [invitation, code] = giving.invited(proposed_for(film));
+    const auto [invitation, key] = giving.invited(proposed_for(film));
 
     const stdfs::path library = nooked("twa-pobieranie-majak-u-biorcy") / "Filmy";
     const Taker taker{nooked("twa-pobieranie-majak-biorca"), giving.beacon()};
 
-    const std::string id = taker.fetched(code, "", library);
+    const std::string id = taker.fetched(key, "", library);
 
     ought(taker.reached(id, "done"));
     same(inside(fetched_into(library, id) / "Heat.srt"), film.subtitles);
@@ -355,9 +355,9 @@ TRIAL("Downloads: without an address, the beacon in this network") {
 TRIAL("Downloads: a wrong word is a lasting refusal, and resuming tries again") {
     const Film film = filmed("twa-pobieranie-slowo");
     const Giving giving{film.root};
-    const auto [invitation, code] = giving.invited(proposed_for(film));
+    const auto [invitation, key] = giving.invited(proposed_for(film));
 
-    Code wrong = code;
+    Key wrong = key;
 
     wrong.word = wrong.word == "2222222222" ? "3333333333" : "2222222222";
 
@@ -377,14 +377,14 @@ TRIAL("Downloads: a wrong word is a lasting refusal, and resuming tries again") 
 TRIAL("Downloads: paused at the sharer's is a trouble, and after resuming it arrives") {
     const Film film = filmed("twa-pobieranie-wstrzymane");
     const Giving giving{film.root};
-    const auto [invitation, code] = giving.invited(proposed_for(film));
+    const auto [invitation, key] = giving.invited(proposed_for(film));
 
     same(giving.state("pause", invitation), std::string{"paused"});
 
     // A long pause after a trouble: without the user asking there will be no new attempt.
     const Taker taker{nooked("twa-pobieranie-wstrzymane-biorca"), std::nullopt, std::chrono::milliseconds{60'000}};
     const stdfs::path library = nooked("twa-pobieranie-wstrzymane-u-biorcy");
-    const std::string id = taker.fetched(code, giving.address().spelled(), library);
+    const std::string id = taker.fetched(key, giving.address().spelled(), library);
 
     bool troubled = false;
 
@@ -417,7 +417,7 @@ TRIAL("Downloads: resuming after the daemon's end from the first unverified byte
     written(film.folder / "Heat.mkv", big);
 
     const Giving giving{film.root};
-    const auto [invitation, code] =
+    const auto [invitation, key] =
         giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 8u << 20}));
 
     const stdfs::path library = nooked("twa-pobieranie-wznowienie-u-biorcy");
@@ -429,7 +429,7 @@ TRIAL("Downloads: resuming after the daemon's end from the first unverified byte
     {
         const Taker taker{taker_root, std::nullopt};
 
-        id = taker.fetched(code, giving.address().spelled(), library);
+        id = taker.fetched(key, giving.address().spelled(), library);
 
         for (int each = 0; each < 500 && before == 0; ++each) {
             before = number_of(taker.fetch(id), "fetched");
@@ -463,7 +463,7 @@ TRIAL("Downloads: a file deleted at the taker's between starts arrives from zero
     written(film.folder / "Heat.mkv", big);
 
     const Giving giving{film.root};
-    const auto [invitation, code] =
+    const auto [invitation, key] =
         giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 8u << 20}));
 
     const stdfs::path library = nooked("twa-pobieranie-ruszony-u-biorcy");
@@ -474,7 +474,7 @@ TRIAL("Downloads: a file deleted at the taker's between starts arrives from zero
     {
         const Taker taker{taker_root, std::nullopt};
 
-        id = taker.fetched(code, giving.address().spelled(), library);
+        id = taker.fetched(key, giving.address().spelled(), library);
 
         for (int each = 0; each < 500 && number_of(taker.fetch(id), "fetched") == 0; ++each) std::this_thread::sleep_for(10ms);
     }
@@ -501,12 +501,12 @@ TRIAL("Downloads: a file changed at the source arrives in its new form") {
     written(film.folder / "Heat.mkv", big);
 
     const Giving giving{film.root};
-    const auto [invitation, code] =
+    const auto [invitation, key] =
         giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 8u << 20}));
 
     const stdfs::path library = nooked("twa-pobieranie-zmiana-u-biorcy");
     const Taker taker{nooked("twa-pobieranie-zmiana-biorca"), std::nullopt, std::chrono::milliseconds{60'000}};
-    const std::string id = taker.fetched(code, giving.address().spelled(), library);
+    const std::string id = taker.fetched(key, giving.address().spelled(), library);
 
     for (int each = 0; each < 1000 && number_of(taker.fetch(id), "fetched") < (16u << 20); ++each)
         std::this_thread::sleep_for(10ms);
@@ -528,13 +528,13 @@ TRIAL("Downloads: revoked at the sharer's is a lasting refusal, without the earl
     written(film.folder / "Heat.mkv", ladder(16u << 20));
 
     const Giving giving{film.root};
-    const auto [invitation, code] =
+    const auto [invitation, key] =
         giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 4u << 20}));
 
     same(giving.state("pause", invitation), std::string{"paused"});
 
     const Taker taker{nooked("twa-pobieranie-odwolane-biorca"), std::nullopt, std::chrono::milliseconds{60'000}};
-    const std::string id = taker.fetched(code, giving.address().spelled(), nooked("twa-pobieranie-odwolane-u-biorcy"));
+    const std::string id = taker.fetched(key, giving.address().spelled(), nooked("twa-pobieranie-odwolane-u-biorcy"));
 
     for (int each = 0; each < 200 && text_of(talcite::json::member(*taker.fetch(id), "trouble")) != "paused"; ++each)
         std::this_thread::sleep_for(20ms);
@@ -561,7 +561,7 @@ TRIAL("Downloads: a file changing all the time ends in a trouble") {
     written(film.folder / "Heat.mkv", ladder(8u << 20));
 
     const Giving giving{film.root};
-    const auto [invitation, code] =
+    const auto [invitation, key] =
         giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 4u << 20}));
 
     std::atomic<bool> going{true};
@@ -581,7 +581,7 @@ TRIAL("Downloads: a file changing all the time ends in a trouble") {
     }};
 
     const Taker taker{nooked("twa-pobieranie-bez-konca-biorca"), std::nullopt, std::chrono::milliseconds{60'000}};
-    const std::string id = taker.fetched(code, giving.address().spelled(), nooked("twa-pobieranie-bez-konca-u-biorcy"));
+    const std::string id = taker.fetched(key, giving.address().spelled(), nooked("twa-pobieranie-bez-konca-u-biorcy"));
 
     bool troubled = false;
 
@@ -607,12 +607,12 @@ TRIAL("Downloads: a file empty when listed and written meanwhile does not arrive
     written(film.folder / "Heat.en.srt", "");
 
     const Giving giving{film.root};
-    const auto [invitation, code] =
+    const auto [invitation, key] =
         giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 4u << 20}));
 
     const stdfs::path library = nooked("twa-pobieranie-pusty-zapisany-u-biorcy");
     const Taker taker{nooked("twa-pobieranie-pusty-zapisany-biorca"), std::nullopt, std::chrono::milliseconds{60'000}};
-    const std::string id = taker.fetched(code, giving.address().spelled(), library);
+    const std::string id = taker.fetched(key, giving.address().spelled(), library);
 
     std::this_thread::sleep_for(300ms);
 
@@ -629,13 +629,13 @@ TRIAL("Downloads: pause, stop and forget") {
     written(film.folder / "Heat.mkv", ladder(16u << 20));
 
     const Giving giving{film.root};
-    const auto [invitation, code] =
+    const auto [invitation, key] =
         giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 4u << 20}));
 
     const stdfs::path library = nooked("twa-pobieranie-odwolanie-u-biorcy");
     const stdfs::path taker_root = nooked("twa-pobieranie-odwolanie-biorca");
     const Taker taker{taker_root, std::nullopt};
-    const std::string id = taker.fetched(code, giving.address().spelled(), library);
+    const std::string id = taker.fetched(key, giving.address().spelled(), library);
 
     for (int each = 0; each < 500 && number_of(taker.fetch(id), "fetched") == 0; ++each) std::this_thread::sleep_for(10ms);
 
@@ -692,11 +692,11 @@ TRIAL("Downloads: progress flows in events along the way") {
     written(film.folder / "Heat.mkv", ladder(32u << 20));
 
     const Giving giving{film.root};
-    const auto [invitation, code] =
+    const auto [invitation, key] =
         giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 16u << 20}));
 
     const Taker taker{nooked("twa-pobieranie-postep-biorca"), std::nullopt};
-    const std::string id = taker.fetched(code, giving.address().spelled(), nooked("twa-pobieranie-postep-u-biorcy"));
+    const std::string id = taker.fetched(key, giving.address().spelled(), nooked("twa-pobieranie-postep-u-biorcy"));
 
     std::vector<std::uint64_t> seen;
 
@@ -724,7 +724,7 @@ TRIAL("Downloads: without the word resuming is a refusal") {
 
     Fetches these = recalled_fetches(root / "stan", json).get();
 
-    these.all.push_back(ordered(Code{"k7mx", "abcdefghjk"}, {"203.0.113.7:50000"}, root / "biblioteka", std::chrono::sys_seconds{}));
+    these.all.push_back(ordered(Key{"k7mx", "abcdefghjk"}, {"203.0.113.7:50000"}, root / "biblioteka", std::chrono::sys_seconds{}));
     these.all.back().paused = true;
 
     kept_fetches(root / "stan", json, these).get();
@@ -760,7 +760,7 @@ TRIAL("Downloads: a waiting fetch keeps the daemon alive") {
 
     if (!link) return;
 
-    const Answer made = link->asked("fetch", Object{{"code", Value{"k7mx-23456-789ab"}},
+    const Answer made = link->asked("fetch", Object{{"key", Value{"k7mx-23456-789ab"}},
                                                     {"reaches", Value{"127.0.0.1:9"}},
                                                     {"library", Value{talcite::fs::stored(root / "biblioteka")}}})
                             .timeout(patience)
@@ -790,9 +790,9 @@ TRIAL("Downloads: a malformed fetch is refused, and a daemon without fetching do
     const Taker taker{nooked("twa-pobieranie-ksztalt-biorca"), std::nullopt};
     const stdfs::path library = nooked("twa-pobieranie-ksztalt-u-biorcy");
 
-    same(taker.fetched(Code{"k7mx", "x"}, "", library), std::string{"refused: bad"});
-    same(taker.fetched(Code{"k7mx", "23456789ab"}, "203.0.113.7", library), std::string{"refused: bad"});
-    same(taker.fetched(Code{"k7mx", "23456789ab"}, "", stdfs::path{"wzgledna"}), std::string{"refused: bad"});
+    same(taker.fetched(Key{"k7mx", "x"}, "", library), std::string{"refused: bad"});
+    same(taker.fetched(Key{"k7mx", "23456789ab"}, "203.0.113.7", library), std::string{"refused: bad"});
+    same(taker.fetched(Key{"k7mx", "23456789ab"}, "", stdfs::path{"wzgledna"}), std::string{"refused: bad"});
     same(taker.asked("fetch-nonsense").error, std::string{"unknown-ask"});
 
     const Film film = filmed("twa-pobieranie-ksztalt");

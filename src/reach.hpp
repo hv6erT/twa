@@ -13,7 +13,7 @@
 
 namespace twa::share {
 
-using Knock = std::variant<Code, Kin>;
+using Knock = std::variant<Key, Kin>;
 
 struct Reached {
     Visit visit;

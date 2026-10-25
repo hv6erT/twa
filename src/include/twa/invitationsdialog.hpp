@@ -16,9 +16,9 @@ namespace twa::ui {
 class InvitationsDialog : public Hooked<talcite::ui::Form> {
 public:
     struct Answer {
-        enum class Act : std::uint8_t { pause, resume, extend, revoke, code, forget };
+        enum class Act : std::uint8_t { pause, resume, extend, revoke, key, forget };
 
-        Act act = Act::code;
+        Act act = Act::key;
         std::string id;
     };
 

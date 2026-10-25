@@ -11,7 +11,7 @@
 namespace twa::ui {
 
 struct Asked {
-    share::Code code;
+    share::Key key;
     std::string reaches;
     std::string name;
 };

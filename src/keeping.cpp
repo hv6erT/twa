@@ -53,8 +53,8 @@ talcite::Promise<talcite::Bytes> read_or_empty(stdfs::path where) {
     });
 }
 
-// The code-word file: each word in base64, encrypted with the account key when the system has one;
-// `shielded` records whether it was, so that reading knows what to undo.
+// The file of the keys' words: each word in base64, encrypted with the account key when the system
+// has one; `shielded` records whether it was, so that reading knows what to undo.
 talcite::Bytes hidden(const codecs::Json& json, std::int64_t version, const std::map<std::string, std::string>& words) {
     const bool shielding = talcite::shielding();
 

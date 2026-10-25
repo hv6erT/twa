@@ -100,7 +100,7 @@ void picked(talcite::ui::Node& window, const std::string& text) {
     button(window, text).pick();
 }
 
-// An invitation for one film, made a day before noon, with the given id and code label.
+// An invitation for one film, made a day before noon, with the given id and key label.
 twa::share::Invitation invitation(std::string id, std::string label) {
     twa::share::Invitation made;
 
@@ -109,17 +109,17 @@ twa::share::Invitation invitation(std::string id, std::string label) {
     made.scope = {stdfs::path{"/filmy"} / "Heat (1995)"};
     made.media = twa::share::usual_media();
     made.made = noon - 24h;
-    made.code = twa::share::Code{std::move(label), "slowo"};
+    made.key = twa::share::Key{std::move(label), "slowo"};
 
     return made;
 }
 
-// A received invitation into /filmy, made at noon, with the given id and code label.
+// A received invitation into /filmy, made at noon, with the given id and key label.
 twa::ui::Received received(std::string id, std::string label) {
     twa::ui::Received made;
 
     made.fetch.id = std::move(id);
-    made.fetch.code = twa::share::Code{std::move(label), "slowo"};
+    made.fetch.key = twa::share::Key{std::move(label), "slowo"};
     made.fetch.library = "/filmy";
     made.fetch.made = noon;
 
@@ -142,7 +142,7 @@ TRIAL("Sharing windows: the invitation list offers only the actions that fit the
 
     struct Expected {
         std::string id;
-        bool pause, resume, extend, revoke, code;
+        bool pause, resume, extend, revoke, key;
         std::string state;
     };
 
@@ -159,7 +159,7 @@ TRIAL("Sharing windows: the invitation list offers only the actions that fit the
         same(on(*window, "Resume"), one.resume);
         same(on(*window, "Extend by a week"), one.extend);
         same(on(*window, "Revoke"), one.revoke);
-        same(on(*window, "Show code"), one.code);
+        same(on(*window, "Show key"), one.key);
         ought(on(*window, "Forget"));
         ought(desk.says(one.state));
     }
@@ -173,7 +173,7 @@ TRIAL("Sharing windows: an empty invitation list says how to start and hands bac
 
     ought(desk.says("No invitations yet"));
 
-    for (const char* each : {"Pause", "Resume", "Extend by a week", "Revoke", "Show code", "Forget"}) ought(!on(*window, each));
+    for (const char* each : {"Pause", "Resume", "Extend by a week", "Revoke", "Show key", "Forget"}) ought(!on(*window, each));
 
     picked(*window, "Close");
 
@@ -367,7 +367,7 @@ TRIAL("Sharing windows: accepting without a film library says how to create one"
     ought(desk.modals->current() == window.get());
 }
 
-TRIAL("Sharing windows: accepting hands back the code, the addresses and the chosen library") {
+TRIAL("Sharing windows: accepting hands back the key, the addresses and the chosen library") {
     Desk desk;
     const auto window = std::make_shared<twa::ui::AcceptDialog>(std::vector<stdfs::path>{"/filmy", "/seriale"});
 
@@ -381,9 +381,9 @@ TRIAL("Sharing windows: accepting hands back the code, the addresses and the cho
 
     if (typed.size() != 2 || chosen.size() != 1) return;
 
-    const twa::share::Code code = twa::share::coined(twa::share::Alphabet::mixed, {});
+    const twa::share::Key key = twa::share::coined(twa::share::Alphabet::mixed, {});
 
-    typed[0]->text(twa::share::spelled(code));
+    typed[0]->text(twa::share::spelled(key));
     typed[1]->text("203.0.113.7:50000, [2001:db8::7]:50000");
     chosen[0]->which(1);
     picked(*window, "OK");
@@ -391,7 +391,7 @@ TRIAL("Sharing windows: accepting hands back the code, the addresses and the cho
     ought(window->accepted().has_value());
 
     if (window->accepted()) {
-        ought(window->accepted()->code == code);
+        ought(window->accepted()->key == key);
         same(window->accepted()->reaches, std::string{"203.0.113.7:50000, [2001:db8::7]:50000"});
         same(window->accepted()->library, stdfs::path{"/seriale"});
     }
@@ -551,12 +551,12 @@ TRIAL("Sharing windows: they fit in 80 columns in every language") {
     boxed.box.course = twa::share::Course::proposed;
     boxed.friend_name = "NAS";
 
-    for (const std::string& code : tongues) {
+    for (const std::string& key : tongues) {
         std::optional<Bundled> tongue;
 
-        if (code != "en-US") tongue.emplace(code);
+        if (key != "en-US") tongue.emplace(key);
 
-        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+        same(outcome(loop, twa::Lang::instance().read(key)), std::string{});
 
         const twa::Lang& said = twa::Lang::instance();
 
@@ -589,7 +589,7 @@ TRIAL("Sharing windows: they fit in 80 columns in every language") {
             for (talcite::ui::Button* one : all<talcite::ui::Button>(*window)) wanted.push_back(one->text());
 
             for (const std::string& each : wanted)
-                if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
+                if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, key + ": does not fit: " + each);
         }
     }
 

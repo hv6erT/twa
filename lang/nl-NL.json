@@ -993,7 +993,7 @@
     "moves": "In dat venster: verplaatst het item; Spatie zet het aan of uit",
     "unsift": "“Zoeken” wissen, daarna sluiten",
     "sharing": "Delen",
-    "shared": "  Delen geeft films rechtstreeks aan een andere computer, zonder server ertussen. Opdracht → Delen... maakt een uitnodiging van wat u in het paneel aanwijst: soorten bestanden, hoe lang ze geldt, hoeveel bestanden, hoeveel gegevens, voor hoeveel computers en hoe snel. De uitnodiging heeft een korte code label-woord om voor te lezen; het woord gaat nooit over het netwerk — beide kanten controleren het met een wachtwoorduitwisseling (CPace), dus de code valt niet te raden uit een afgeluisterd gesprek.\n\n  Het venster met de code toont adressen: in dit netwerk is de code alleen genoeg, de andere kant vindt u zelf. Uit de wereld heeft de andere kant het adres nodig; de poort opent de router als hij dat kan. Krijgt de router een adres dat niet openbaar is (CGNAT), dan komt uit de wereld hier niemand — het venster zegt het.\n\n  Opdracht → Uitnodigingen... toont ze allemaal: pauzeren, hervatten, een week verlengen, intrekken (meteen, ook een lopende download), code tonen, vergeten.\n\n  Opdracht → Ontvangen... toont wat u van anderen neemt. Uitnodiging aannemen... neemt de code, het adres (leeg: zoek in dit netwerk) en de filmbibliotheek. Het ophalen gaat op de achtergrond door, ook na het sluiten van twa, en gaat na een pauze verder waar het stond. Naar de bibliotheek zet wat aankwam via het plan neer, zoals F5 naar de bibliotheek: herkend, benoemd volgens de indeling, met NFO.\n\n  Vrienden zijn computers die je langer vertrouwt dan één uitnodiging. Opdracht → Vrienden... → Vriend uitnodigen... geeft een code, zoals bij delen; de andere kant voegt hem toe met Toevoegen met code... — of vinkt Ook vrienden worden aan bij het aannemen van een uitnodiging die dat toestaat. Beide kanten hebben dan dezelfde lange sleutel en zien dezelfde vingerafdruk om hardop te vergelijken. Daarna is geen code meer nodig: Nu roepen vindt de vriend op het laatste adres of in dit netwerk. Mijn computer markeert je tweede computer; Verwijderen wist de sleutel meteen en zegt het de andere kant.\n\n  Postvakken met vrienden werken als gewone, alleen via het netwerk: Vrienden... → Postvakken... → Nieuw... stelt een vriend een postvak voor, met dit eind in de map van het actieve paneel; de vriend kiest zijn eind met Hier aannemen. Bestanden schrijft altijd de kant waar ze heen gaan: twa kijkt naar het eind van de vriend als je het postvak opent of als de vriend iets nieuws meldt, vraagt zoals altijd en de dienst haalt wat gekozen is — dan gaan de bestanden op hun plek met geschiedenis en ongedaan maken. Op Windows draagt elk bestand uit het netwerk het teken van zijn herkomst.\n\n  Wat via het netwerk binnenkomt, gaat eerst door een zeef: Opties → Delen noemt bestanden die nooit worden aangenomen (standaard programma’s en scripts) en het grootste bestand — zulke bestanden worden niet eens gehaald. Voordat bestanden op hun plek komen, scant de virusscanner van het systeem ze (op Windows de bijlagedienst, die Defender of een andere geregistreerde scanner aanroept; op Linux ClamAV, als die er is) — vanzelf, na vragen of nooit. Een gemeld bestand blijft in de wachtruimte.",
+    "shared": "  Delen geeft films rechtstreeks aan een andere computer, zonder server ertussen. Opdracht → Delen... maakt een uitnodiging van wat u in het paneel aanwijst: soorten bestanden, hoe lang ze geldt, hoeveel bestanden, hoeveel gegevens, voor hoeveel computers en hoe snel. De uitnodiging heeft een korte sleutel label-woord om voor te lezen; het woord gaat nooit over het netwerk — beide kanten controleren het met een wachtwoorduitwisseling (CPace), dus de sleutel valt niet te raden uit een afgeluisterd gesprek.\n\n  Het venster met de sleutel toont adressen: in dit netwerk is de sleutel alleen genoeg, de andere kant vindt u zelf. Uit de wereld heeft de andere kant het adres nodig; de poort opent de router als hij dat kan. Krijgt de router een adres dat niet openbaar is (CGNAT), dan komt uit de wereld hier niemand — het venster zegt het.\n\n  Opdracht → Uitnodigingen... toont ze allemaal: pauzeren, hervatten, een week verlengen, intrekken (meteen, ook een lopende download), sleutel tonen, vergeten.\n\n  Opdracht → Ontvangen... toont wat u van anderen neemt. Uitnodiging aannemen... neemt de sleutel, het adres (leeg: zoek in dit netwerk) en de filmbibliotheek. Het ophalen gaat op de achtergrond door, ook na het sluiten van twa, en gaat na een pauze verder waar het stond. Naar de bibliotheek zet wat aankwam via het plan neer, zoals F5 naar de bibliotheek: herkend, benoemd volgens de indeling, met NFO.\n\n  Vrienden zijn computers die je langer vertrouwt dan één uitnodiging. Opdracht → Vrienden... → Vriend uitnodigen... geeft een sleutel, zoals bij delen; de andere kant voegt hem toe met Toevoegen met sleutel... — of vinkt Ook vrienden worden aan bij het aannemen van een uitnodiging die dat toestaat. Beide kanten hebben dan hetzelfde gedeelde geheim en zien dezelfde vingerafdruk om hardop te vergelijken. Daarna is geen sleutel meer nodig: Nu roepen vindt de vriend op het laatste adres of in dit netwerk. Mijn computer markeert je tweede computer; Verwijderen wist het gedeelde geheim meteen en zegt het de andere kant.\n\n  Postvakken met vrienden werken als gewone, alleen via het netwerk: Vrienden... → Postvakken... → Nieuw... stelt een vriend een postvak voor, met dit eind in de map van het actieve paneel; de vriend kiest zijn eind met Hier aannemen. Bestanden schrijft altijd de kant waar ze heen gaan: twa kijkt naar het eind van de vriend als je het postvak opent of als de vriend iets nieuws meldt, vraagt zoals altijd en de dienst haalt wat gekozen is — dan gaan de bestanden op hun plek met geschiedenis en ongedaan maken. Op Windows draagt elk bestand uit het netwerk het teken van zijn herkomst.\n\n  Wat via het netwerk binnenkomt, gaat eerst door een zeef: Opties → Delen noemt bestanden die nooit worden aangenomen (standaard programma’s en scripts) en het grootste bestand — zulke bestanden worden niet eens gehaald. Voordat bestanden op hun plek komen, scant de virusscanner van het systeem ze (op Windows de bijlagedienst, die Defender of een andere geregistreerde scanner aanroept; op Linux ClamAV, als die er is) — vanzelf, na vragen of nooit. Een gemeld bestand blijft in de wachtruimte.",
     "console": "De oude Windows-console",
     "consoled": "  Het programma tekent met de tekens van de terminal: kaders, pijlen en letters van alle talen. De oude Windows-console (Windows 7, 8 en 8.1, of de verouderde console uit de instellingen) kent met een rasterlettertype maar een deel daarvan, dus zet het programma het venster zolang het draait op Consolas of Lucida Console en geeft bij het afsluiten het oude lettertype terug. Lukt het omzetten niet, dan verschijnen kaders en sommige letters als vraagtekens — dan moet op het tabblad Lettertype van de eigenschappen van het venster een TrueType-lettertype worden gekozen.",
     "typing": "Een opdracht typen: Enter voert hem uit in de map van het paneel, cd wisselt van map",
@@ -2676,7 +2676,7 @@
     "data": "Hoogstens gegevens (GB):",
     "persons": "Hoogstens computers:",
     "speed": "Hoogstens snelheid (KB/s):",
-    "alphabet_label": "Code:",
+    "alphabet_label": "Sleutel:",
     "alphabet": {
       "mixed": "letters en cijfers",
       "letters": "alleen letters",
@@ -2694,7 +2694,7 @@
   "invitations": {
     "title": "Uitnodigingen",
     "name": "Naam",
-    "label": "Code",
+    "label": "Sleutel",
     "state_column": "Staat",
     "used_column": "Genomen",
     "used": {
@@ -2729,8 +2729,8 @@
       "key": "I"
     },
     "code": {
-      "text": "Code tonen",
-      "key": "C"
+      "text": "Sleutel tonen",
+      "key": "t"
     },
     "forget": {
       "text": "Vergeten",
@@ -2743,7 +2743,7 @@
   },
   "received": {
     "title": "Ontvangen",
-    "label": "Code",
+    "label": "Sleutel",
     "stage_column": "Fase",
     "progress": "Voortgang",
     "why": "Opmerkingen",
@@ -2790,12 +2790,12 @@
   },
   "accept": {
     "title": "Uitnodiging aannemen",
-    "code": "Code (label-woord):",
+    "code": "Sleutel (label-woord):",
     "address": "Adres (leeg: zoek in dit netwerk):",
     "library": "Naar bibliotheek:",
     "none": "(geen filmbibliotheek)",
     "no_library": "Maak eerst een filmbibliotheek aan (Links of Rechts → Bibliotheek → Nieuwe bibliotheek...).",
-    "bad_code": "Dit is geen code uit een uitnodiging — die heeft de vorm label-woord.",
+    "bad_code": "Dit is geen sleutel uit een uitnodiging — die heeft de vorm label-woord.",
     "bad_address": "Een adres gaat met zijn poort, bijv. 203.0.113.7:50000; meerdere — gescheiden door komma's.",
     "befriend": {
       "text": "Ook vrienden worden",
@@ -2804,13 +2804,13 @@
   },
   "sharing": {
     "title": "Uitnodiging",
-    "code_is": "Code: {}",
+    "code_is": "Sleutel: {}",
     "near": "In dit netwerk: {}",
     "far": "Uit de wereld: {}",
     "none": "geen",
-    "shared": "De router kreeg een adres dat zelf niet openbaar is (CGNAT of een tweede router) — uit de wereld komt hier niemand. In dit netwerk is de code alleen genoeg.",
-    "no_door": "De router heeft geen poort geopend — uit de wereld werkt het misschien niet. In dit netwerk is de code alleen genoeg.",
-    "hint": "Geef de code door; in hetzelfde netwerk is het adres niet nodig.",
+    "shared": "De router kreeg een adres dat zelf niet openbaar is (CGNAT of een tweede router) — uit de wereld komt hier niemand. In dit netwerk is de sleutel alleen genoeg.",
+    "no_door": "De router heeft geen poort geopend — uit de wereld werkt het misschien niet. In dit netwerk is de sleutel alleen genoeg.",
+    "hint": "Geef de sleutel door; in hetzelfde netwerk is het adres niet nodig.",
     "no_where": "De deeldienst gaf geen adressen.",
     "refused": "Delen weigerde: {}"
   },
@@ -2820,9 +2820,9 @@
     "revoked": "de uitnodiging is ingetrokken",
     "expired": "de uitnodiging is verlopen",
     "exhausted": "de uitnodiging is opgebruikt",
-    "denied": "verkeerde code",
+    "denied": "verkeerde sleutel",
     "version": "een andere twa-versie",
-    "forgotten": "de code is verloren",
+    "forgotten": "de sleutel is verloren",
     "paused": "gepauzeerd door wie deelt",
     "stalled": "te veel pogingen — even pauze",
     "crowded": "te veel computers",
@@ -2839,7 +2839,7 @@
     "no-library": "deze map is geen bibliotheek meer",
     "no-friendship": "de uitnodiging biedt geen vriendschap",
     "unknown-friend": "de andere kant kent deze computer niet meer",
-    "wrong-key": "de sleutels komen niet overeen"
+    "wrong-key": "de gedeelde geheimen komen niet overeen"
   },
   "friends": {
     "title": "Vrienden",
@@ -2847,7 +2847,7 @@
     "bond_column": "Stand",
     "seen_column": "Laatst gesproken",
     "mine_mark": "{} · mijn computer",
-    "empty": "Nog geen vrienden. Nodig een vriend uit of voeg er een toe met zijn code.",
+    "empty": "Nog geen vrienden. Nodig een vriend uit of voeg er een toe met zijn sleutel.",
     "print": "Vingerafdruk: {} — hardop vergelijken met de vriend.",
     "refused": "Geweigerd: {}",
     "trouble": "Laatste probleem: {}",
@@ -2857,8 +2857,8 @@
     "invitation_name": "Vriendschap",
     "rename_title": "Vriend hernoemen",
     "remove_title": "Vriend verwijderen",
-    "remove_asked": "{} verwijderen? De sleutel verdwijnt en de andere kant hoort het.",
-    "asking": "Verzoek met de code {}…",
+    "remove_asked": "{} verwijderen? Het gedeelde geheim verdwijnt en de andere kant hoort het.",
+    "asking": "Verzoek met de sleutel {}…",
     "bond": {
       "asking": "verzoek",
       "agreed": "vrienden",
@@ -2869,7 +2869,7 @@
       "key": "V"
     },
     "add": {
-      "text": "Toevoegen met code...",
+      "text": "Toevoegen met sleutel...",
       "key": "T"
     },
     "rename": {
@@ -3042,7 +3042,7 @@
       "clash": "conflict, overschrijven, vervangen, dubbel, zelfde naam, bestaat, beide houden, overslaan, versie",
       "options": "instellingen, voorkeuren, configuratie, sneltoetsen, toetsen",
       "mail": "postvak, synchroniseren, spiegel, back-up, tweerichtings, uitgaand, inkomend",
-      "sharing": "delen, versturen, overdragen, uitnodiging, code, vriend, downloaden, netwerk",
+      "sharing": "delen, versturen, overdragen, uitnodiging, sleutel, code, vriend, downloaden, netwerk",
       "sources": "tmdb, tvmaze, imdb, wikidata, anilist, musicbrainz, api-sleutel, token, internet, online",
       "console": "windows 7, rasterlettertype, vraagtekens, lettertype, consolas, conhost, kapotte tekens"
     },

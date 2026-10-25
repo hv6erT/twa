@@ -14,7 +14,7 @@
 
 #include "keeping.hpp"
 
-// An invitation, the network-free core. A scope (items, folders or files), a code of the form
+// An invitation, the network-free core. A scope (items, folders or files), a key of the form
 // label-word, validity and limits: time, files, data, persons, speed. The label is public and picks
 // the invitation among the active ones; the word has 48 bits and is the secret checked by the key
 // agreement (PAKE), so it never goes over the network. There are three alphabets to choose from:
@@ -254,11 +254,11 @@ std::vector<shelf::Media> usual_media() {
     return {shelf::Media::video, shelf::Media::subtitle, shelf::Media::image, shelf::Media::nfo};
 }
 
-// A new random code in the alphabet, with a label that is not among the `taken` ones.
-Code coined(Alphabet alphabet, const std::set<std::string>& taken) {
+// A new random key in the alphabet, with a label that is not among the `taken` ones.
+Key coined(Alphabet alphabet, const std::set<std::string>& taken) {
     const std::string_view from = symbols(alphabet);
 
-    Code made;
+    Key made;
 
     do {
         made.label = drawn(from, label_length);
@@ -269,18 +269,18 @@ Code coined(Alphabet alphabet, const std::set<std::string>& taken) {
     return made;
 }
 
-// The code for showing and dictating: the label, then the word in groups of five.
-std::string spelled(const Code& code) {
-    std::string made = code.label;
+// The key for showing and dictating: the label, then the word in groups of five.
+std::string spelled(const Key& key) {
+    std::string made = key.label;
 
-    for (std::size_t at = 0; at < code.word.size(); at += 5) made += "-" + code.word.substr(at, 5);
+    for (std::size_t at = 0; at < key.word.size(); at += 5) made += "-" + key.word.substr(at, 5);
 
     return made;
 }
 
-// A code as someone typed it: case and spaces do not matter, and hyphens only separate the label
+// A key as someone typed it: case and spaces do not matter, and hyphens only separate the label
 // from the rest. The lengths and the characters must fit one of the alphabets.
-std::optional<Code> heard(std::string_view said) {
+std::optional<Key> heard(std::string_view said) {
     std::string clean;
 
     for (const char one : said) {
@@ -293,7 +293,7 @@ std::optional<Code> heard(std::string_view said) {
 
     if (cut == std::string::npos) return std::nullopt;
 
-    Code made;
+    Key made;
 
     made.label = clean.substr(0, cut);
 
@@ -315,12 +315,12 @@ std::optional<Code> heard(std::string_view said) {
     return std::nullopt;
 }
 
-// A new invitation from a request: a random id and a code whose label differs from those of the
+// A new invitation from a request: a random id and a key whose label differs from those of the
 // `others`.
 Invitation fresh(Proposal proposal, const std::vector<Invitation>& others, std::chrono::sys_seconds now) {
     std::set<std::string> taken;
 
-    for (const Invitation& one : others) taken.insert(one.code.label);
+    for (const Invitation& one : others) taken.insert(one.key.label);
 
     Invitation made;
 
@@ -332,7 +332,7 @@ Invitation fresh(Proposal proposal, const std::vector<Invitation>& others, std::
     made.limits = proposal.limits;
     made.alphabet = proposal.alphabet;
     made.friendship = proposal.friendship;
-    made.code = coined(proposal.alphabet, taken);
+    made.key = coined(proposal.alphabet, taken);
 
     return made;
 }
@@ -475,7 +475,7 @@ Value described(const Invitation& one) {
                         {"paused", Value{one.paused}},
                         {"revoked", Value{one.revoked}},
                         {"alphabet", Value{std::string{named(alphabets, one.alphabet)}}},
-                        {"label", Value{one.code.label}},
+                        {"label", Value{one.key.label}},
                         {"log", Value{std::move(log)}},
                         {"friendship", Value{one.friendship}}}};
 }
@@ -487,11 +487,11 @@ std::optional<Invitation> understood(const Value& one) {
     Invitation made;
 
     made.id = text_of(talcite::json::member(one, "id"));
-    made.code.label = text_of(talcite::json::member(one, "label"));
+    made.key.label = text_of(talcite::json::member(one, "label"));
 
     const std::optional<Alphabet> alphabet = parsed(alphabets, text_of(talcite::json::member(one, "alphabet")));
 
-    if (made.id.empty() || made.code.label.empty() || !alphabet) return std::nullopt;
+    if (made.id.empty() || made.key.label.empty() || !alphabet) return std::nullopt;
 
     made.alphabet = *alphabet;
     made.name = text_of(talcite::json::member(one, "name"));
@@ -545,7 +545,7 @@ std::optional<Invitation> understood(const Value& one) {
     return made;
 }
 
-// A request for an invitation: what twa asks for before the daemon assigns an id and a code.
+// A request for an invitation: what twa asks for before the daemon assigns an id and a key.
 Value described(const Proposal& one) {
     return Value{Object{{"name", Value{one.name}},
                         {"scope", Value{scope_of(one.scope)}},
@@ -640,9 +640,9 @@ talcite::Promise<std::vector<Invitation>> recalled(stdfs::path folder, codecs::J
 
                 if (!one) continue;
 
-                if (const auto word = words.find(one->id); word != words.end()) one->code.word = word->second;
+                if (const auto word = words.find(one->id); word != words.end()) one->key.word = word->second;
 
-                if (one->code.word.empty()) one->revoked = true;
+                if (one->key.word.empty()) one->revoked = true;
 
                 made.push_back(std::move(*one));
             }
@@ -663,7 +663,7 @@ talcite::Promise<void> kept(stdfs::path folder, codecs::Json json, std::vector<I
 
         for (const Invitation& one : these) {
             list.push_back(described(one));
-            words.emplace(one.id, one.code.word);
+            words.emplace(one.id, one.key.word);
         }
 
         open = encoded(json, Value{Object{{"version", Value{version}}, {"invitations", Value{std::move(list)}}}});

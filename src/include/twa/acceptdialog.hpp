@@ -13,7 +13,7 @@
 namespace twa::ui {
 
 struct Accepted {
-    share::Code code;
+    share::Key key;
     std::string reaches;
     std::filesystem::path library;
     bool befriend = false;

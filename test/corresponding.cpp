@@ -154,9 +154,9 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
         friendly.name = "Znajomość";
         friendly.friendship = true;
 
-        const auto [invitation, code] = giver.invited(friendly);
+        const auto [invitation, key] = giver.invited(friendly);
 
-        static_cast<void>(taker.asked("befriend", Object{{"code", Value{twa::share::spelled(code)}},
+        static_cast<void>(taker.asked("befriend", Object{{"key", Value{twa::share::spelled(key)}},
                                                          {"reaches", Value{giver.address().spelled()}},
                                                          {"name", Value{"Komputer Ani"}}}));
 

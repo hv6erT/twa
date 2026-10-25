@@ -22,11 +22,11 @@ enum class State : std::uint8_t { active, paused, revoked, expired, exhausted, s
 
 enum class Verdict : std::uint8_t { granted, paused, revoked, expired, exhausted, stalled, crowded };
 
-struct Code {
+struct Key {
     std::string label;
     std::string word;
 
-    friend bool operator==(const Code&, const Code&) = default;
+    friend bool operator==(const Key&, const Key&) = default;
 };
 
 struct Limits {
@@ -87,7 +87,7 @@ struct Invitation {
     bool paused = false;
     bool revoked = false;
     Alphabet alphabet = Alphabet::mixed;
-    Code code;
+    Key key;
     std::vector<Note> log;
     bool friendship = false;
 
@@ -100,11 +100,11 @@ struct Invitation {
 
 [[nodiscard]] std::vector<shelf::Media> media_from(std::string_view media);
 
-[[nodiscard]] Code coined(Alphabet alphabet, const std::set<std::string>& taken);
+[[nodiscard]] Key coined(Alphabet alphabet, const std::set<std::string>& taken);
 
-[[nodiscard]] std::string spelled(const Code& code);
+[[nodiscard]] std::string spelled(const Key& key);
 
-[[nodiscard]] std::optional<Code> heard(std::string_view said);
+[[nodiscard]] std::optional<Key> heard(std::string_view said);
 
 [[nodiscard]] Invitation fresh(Proposal proposal, const std::vector<Invitation>& others, std::chrono::sys_seconds now);
 

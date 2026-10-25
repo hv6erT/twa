@@ -13,9 +13,9 @@
 #include "twa/sizes.hpp"
 #include "dialogs.hpp"
 
-// The list of invitations: each on one line (name, code label, state, how much was taken), and under
+// The list of invitations: each on one line (name, key label, state, how much was taken), and under
 // the list the scope and the log of the item under the cursor. The buttons act on that item: Pause,
-// Resume, Extend by a week, Revoke (at once, including a download in progress), Show code, Forget.
+// Resume, Extend by a week, Revoke (at once, including a download in progress), Show key, Forget.
 // The dialog only returns the answer (`answer`); the action and the new list belong to the screen.
 // An event from the daemon refreshes the list in an open dialog (`refreshed`), and the cursor stays
 // on its item.
@@ -42,7 +42,7 @@ struct InvitationsDialog::Held {
                                             {std::to_string(one.use.files), spoken(one.use.bytes)});
 
             made.push_back({one.id,
-                            talcite::ui::TableRow{talcite::ui::TableCell{one.name, {}}, talcite::ui::TableCell{one.code.label, {}},
+                            talcite::ui::TableRow{talcite::ui::TableCell{one.name, {}}, talcite::ui::TableCell{one.key.label, {}},
                                                   talcite::ui::TableCell{said.get("invitations", "state", std::string{share::named(share::state(one, now))}), {}},
                                                   talcite::ui::TableCell{used, {}}}});
         }
@@ -79,7 +79,7 @@ struct InvitationsDialog::Held {
 
             if (act == Answer::Act::pause) fits = fits && state == share::State::active;
             if (act == Answer::Act::resume) fits = fits && state == share::State::paused;
-            if (act == Answer::Act::extend || act == Answer::Act::revoke || act == Answer::Act::code)
+            if (act == Answer::Act::extend || act == Answer::Act::revoke || act == Answer::Act::key)
                 fits = fits && state != share::State::revoked;
 
             button->enabled(fits);
@@ -115,7 +115,7 @@ InvitationsDialog::InvitationsDialog(std::vector<share::Invitation> invitations,
 
     for (const auto& [key, act] : {std::pair{"pause", Answer::Act::pause}, std::pair{"resume", Answer::Act::resume},
                                    std::pair{"extend", Answer::Act::extend}, std::pair{"revoke", Answer::Act::revoke},
-                                   std::pair{"code", Answer::Act::code}, std::pair{"forget", Answer::Act::forget}})
+                                   std::pair{"code", Answer::Act::key}, std::pair{"forget", Answer::Act::forget}})
         kept.acts.emplace_back(buttoned_as(*this, "invitations", key), act);
 
     const auto shut = buttoned_as(*this, "invitations", "leave");

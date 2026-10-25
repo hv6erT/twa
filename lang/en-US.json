@@ -993,7 +993,7 @@
     "moves": "In that window: moves the name; Space turns it on or off",
     "unsift": "Clear Find, then close",
     "sharing": "Sharing",
-    "shared": "  Sharing gives films to another computer directly, with no server in between. Command → Share... makes an invitation from what you point at in the panel: kinds of files, how long it is valid, how many files, how much data, how many computers and how fast. The invitation has a short code, label-word, to read out; the word never travels over the network — both sides check it with a password exchange (CPace), so a code cannot be guessed from an overheard conversation.\n\n  The window with the code shows addresses: in this network the code alone is enough, the other side finds you itself. From the world the other side needs the address; the router opens the port by itself if it can. When the router gets an address that is not public (CGNAT), nobody reaches you from the world, and the window says so.\n\n  Command → Invitations... lists them: pause, resume, extend by a week, revoke (at once, also a running download), show the code, forget.\n\n  Command → Received... lists what you take from others. Accept invitation... takes the code, the address (empty: look in this network) and the film library. Downloading goes on in the background, also after twa is closed, and resumes after a break. Into the library drops what came through the plan, as F5 into the library does: recognized, named by the layout, with NFO.\n\n  Friends are computers you trust for longer than one invitation. Command → Friends... → Invite a friend... gives a code, as sharing does; the other side adds it with Add with a code... — or ticks Also become friends when accepting an invitation that lets the taker become a friend. Both sides then hold the same long key and see the same fingerprint, to compare aloud. From then on no code is needed: Call now finds the friend at the last known address or in this network. My computer marks your own second computer; Remove erases the key at once and tells the other side.\n\n  Mailboxes with friends work like ordinary ones, across the network: Friends... → Mailboxes... → New... proposes one to a friend with this end in the folder of the active panel; the friend picks their end with Accept here. The side the files flow to always writes them itself: twa looks at the friend’s end when you enter the mailbox or when the friend says it has something new, asks as usual, and the daemon fetches what you chose — then the files go into place with history and undo. On Windows each file that came over the network carries the mark of its origin.\n\n  What comes over the network goes through a sieve first: Options → Sharing names files that are never accepted (programs and scripts by default) and the largest file — such files are not even downloaded. Before files go into place, the system’s antivirus scans them (on Windows the attachment service, which calls Defender or another registered antivirus; on Linux ClamAV, if installed) — by itself, after asking, or never. A flagged file stays in the waiting room.",
+    "shared": "  Sharing gives films to another computer directly, with no server in between. Command → Share... makes an invitation from what you point at in the panel: kinds of files, how long it is valid, how many files, how much data, how many computers and how fast. The invitation has a short key, label-word, to read out; the word never travels over the network — both sides check it with a password exchange (CPace), so a key cannot be guessed from an overheard conversation.\n\n  The window with the key shows addresses: in this network the key alone is enough, the other side finds you itself. From the world the other side needs the address; the router opens the port by itself if it can. When the router gets an address that is not public (CGNAT), nobody reaches you from the world, and the window says so.\n\n  Command → Invitations... lists them: pause, resume, extend by a week, revoke (at once, also a running download), show the key, forget.\n\n  Command → Received... lists what you take from others. Accept invitation... takes the key, the address (empty: look in this network) and the film library. Downloading goes on in the background, also after twa is closed, and resumes after a break. Into the library drops what came through the plan, as F5 into the library does: recognized, named by the layout, with NFO.\n\n  Friends are computers you trust for longer than one invitation. Command → Friends... → Invite a friend... gives a key, as sharing does; the other side adds it with Add with a key... — or ticks Also become friends when accepting an invitation that lets the taker become a friend. Both sides then hold the same shared secret and see the same fingerprint, to compare aloud. From then on no key is needed: Call now finds the friend at the last known address or in this network. My computer marks your own second computer; Remove erases the shared secret at once and tells the other side.\n\n  Mailboxes with friends work like ordinary ones, across the network: Friends... → Mailboxes... → New... proposes one to a friend with this end in the folder of the active panel; the friend picks their end with Accept here. The side the files flow to always writes them itself: twa looks at the friend’s end when you enter the mailbox or when the friend says it has something new, asks as usual, and the daemon fetches what you chose — then the files go into place with history and undo. On Windows each file that came over the network carries the mark of its origin.\n\n  What comes over the network goes through a sieve first: Options → Sharing names files that are never accepted (programs and scripts by default) and the largest file — such files are not even downloaded. Before files go into place, the system’s antivirus scans them (on Windows the attachment service, which calls Defender or another registered antivirus; on Linux ClamAV, if installed) — by itself, after asking, or never. A flagged file stays in the waiting room.",
     "console": "The old Windows console",
     "consoled": "  The program draws with the terminal's characters: frames, arrows and the letters of every language. The old Windows console (Windows 7, 8 and 8.1, or the legacy console from the settings) with a raster font knows only some of them, so while it runs the program switches the window to Consolas or Lucida Console and gives the old font back on leaving. If the switch fails, frames and some letters come out as question marks — then a TrueType font has to be picked on the Font tab of the window's Properties.",
     "typing": "Type a command: Enter runs it in the panel's folder, cd changes the folder",
@@ -2676,7 +2676,7 @@
     "data": "Data at most (GB):",
     "persons": "Computers at most:",
     "speed": "Speed at most (KB/s):",
-    "alphabet_label": "Code:",
+    "alphabet_label": "Key:",
     "alphabet": {
       "mixed": "letters and digits",
       "letters": "letters only",
@@ -2694,7 +2694,7 @@
   "invitations": {
     "title": "Invitations",
     "name": "Name",
-    "label": "Code",
+    "label": "Key",
     "state_column": "State",
     "used_column": "Taken",
     "used": {
@@ -2729,7 +2729,7 @@
       "key": "v"
     },
     "code": {
-      "text": "Show code",
+      "text": "Show key",
       "key": "S"
     },
     "forget": {
@@ -2743,7 +2743,7 @@
   },
   "received": {
     "title": "Received",
-    "label": "Code",
+    "label": "Key",
     "stage_column": "Stage",
     "progress": "Progress",
     "why": "Notes",
@@ -2790,12 +2790,12 @@
   },
   "accept": {
     "title": "Accept invitation",
-    "code": "Code (label-word):",
+    "code": "Key (label-word):",
     "address": "Address (empty: look in this network):",
     "library": "Into library:",
     "none": "(no film library)",
     "no_library": "Make a film library first (Left or Right → Library → New library...).",
-    "bad_code": "This is not a code from an invitation — it looks like label-word.",
+    "bad_code": "This is not a key from an invitation — it looks like label-word.",
     "bad_address": "An address goes with its port, e.g. 203.0.113.7:50000; several — separated by commas.",
     "befriend": {
       "text": "Also become friends",
@@ -2804,13 +2804,13 @@
   },
   "sharing": {
     "title": "Invitation",
-    "code_is": "Code: {}",
+    "code_is": "Key: {}",
     "near": "In this network: {}",
     "far": "From the world: {}",
     "none": "none",
-    "shared": "The router gave an address that is not public itself (CGNAT or a second router) — nobody gets here from the world. In this network the code alone is enough.",
-    "no_door": "The router did not open a port — from the world it may not work. In this network the code alone is enough.",
-    "hint": "Give the code; in the same network the address is not needed.",
+    "shared": "The router gave an address that is not public itself (CGNAT or a second router) — nobody gets here from the world. In this network the key alone is enough.",
+    "no_door": "The router did not open a port — from the world it may not work. In this network the key alone is enough.",
+    "hint": "Give the key; in the same network the address is not needed.",
     "no_where": "The sharing service gave no addresses.",
     "refused": "Sharing refused: {}"
   },
@@ -2820,9 +2820,9 @@
     "revoked": "the invitation was revoked",
     "expired": "the invitation expired",
     "exhausted": "the invitation is used up",
-    "denied": "wrong code",
+    "denied": "wrong key",
     "version": "a different twa version",
-    "forgotten": "the code was lost",
+    "forgotten": "the key was lost",
     "paused": "paused by the sharer",
     "stalled": "too many attempts — a short break",
     "crowded": "too many computers",
@@ -2839,7 +2839,7 @@
     "no-library": "this folder is no longer a library",
     "no-friendship": "the invitation does not offer friendship",
     "unknown-friend": "the other side no longer knows this computer",
-    "wrong-key": "the keys do not match"
+    "wrong-key": "the shared secrets do not match"
   },
   "friends": {
     "title": "Friends",
@@ -2847,7 +2847,7 @@
     "bond_column": "State",
     "seen_column": "Last talk",
     "mine_mark": "{} · my computer",
-    "empty": "No friends yet. Invite a friend, or add one with a code from them.",
+    "empty": "No friends yet. Invite a friend, or add one with a key from them.",
     "print": "Fingerprint: {} — to compare aloud with the friend.",
     "refused": "Refused: {}",
     "trouble": "Last trouble: {}",
@@ -2857,8 +2857,8 @@
     "invitation_name": "Friendship",
     "rename_title": "Rename friend",
     "remove_title": "Remove friend",
-    "remove_asked": "Remove {}? The key is erased and the other side is told.",
-    "asking": "Asking with the code {}…",
+    "remove_asked": "Remove {}? The shared secret is erased and the other side is told.",
+    "asking": "Asking with the key {}…",
     "bond": {
       "asking": "asking",
       "agreed": "friends",
@@ -2869,7 +2869,7 @@
       "key": "I"
     },
     "add": {
-      "text": "Add with a code...",
+      "text": "Add with a key...",
       "key": "A"
     },
     "rename": {
@@ -3042,7 +3042,7 @@
       "clash": "conflict, overwrite, replace, duplicate, same name, exists, keep both, skip, version",
       "options": "settings, preferences, configuration, setup, shortcuts, keys",
       "mail": "mailbox, sync, synchronize, mirror, backup, two-way, outgoing, incoming",
-      "sharing": "share, send, transfer, invite, invitation, code, friend, download, network, peer",
+      "sharing": "share, send, transfer, invite, invitation, key, code, friend, download, network, peer",
       "sources": "tmdb, tvmaze, imdb, wikidata, anilist, musicbrainz, api key, token, internet, online, credits",
       "console": "windows 7, raster font, question marks, font, consolas, conhost, garbled characters"
     },

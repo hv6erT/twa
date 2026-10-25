@@ -13,11 +13,12 @@
 #include "dialogs.hpp"
 
 // The friends window: one row per friend with the name (marked "my computer" where it applies), the
-// state and the last talk, and below the list the key's fingerprint for comparing aloud plus what is
-// known about the way to the friend: the addresses or the last trouble. Buttons: Invite a friend (a
-// code to pass on), Add with a code (from a friend), Rename, My computer, Call now, Remove, and
-// Mailboxes shared with friends. The window only gives back an answer; the action belongs to the
-// screen, and an event from the daemon refreshes the list with the cursor on the same friend.
+// state and the last talk, and below the list the shared secret's fingerprint for comparing aloud
+// plus what is known about the way to the friend: the addresses or the last trouble. Buttons:
+// Invite a friend (a key to pass on), Add with a key (from a friend), Rename, My computer, Call
+// now, Remove, and Mailboxes shared with friends. The window only gives back an answer; the action
+// belongs to the screen, and an event from the daemon refreshes the list with the cursor on the
+// same friend.
 namespace twa::ui {
 
 namespace {
@@ -107,7 +108,7 @@ struct FriendsDialog::Held {
 
             if (one.bond == share::Bond::agreed) records->line(0, filled(said.get("friends", "print"), {one.print}));
             else if (one.bond == share::Bond::refused) records->line(0, filled(said.get("friends", "refused"), {reason_of(one.known.refusal)}));
-            else records->line(0, filled(said.get("friends", "asking"), {one.known.code.label}));
+            else records->line(0, filled(said.get("friends", "asking"), {one.known.key.label}));
 
             if (!one.known.trouble.empty()) records->line(1, filled(said.get("friends", "trouble"), {reason_of(one.known.trouble)}));
             else if (!one.known.reaches.empty()) records->line(1, filled(said.get("friends", "reaches"), {joined(one.known.reaches)}));

@@ -14,7 +14,7 @@
 #include "twa/sizes.hpp"
 #include "dialogs.hpp"
 
-// Accepted invitations: the daemon's fetches, each with the label of its code, its stage ("fetching"
+// Accepted invitations: the daemon's fetches, each with the label of its key, its stage ("fetching"
 // while that very fetch is running), its progress and the reason when something is stuck. Buttons:
 // accept a new invitation, pause, resume (also after a refusal, which retries at once), stop,
 // forget (together with what has arrived) and "Into the library", which drops a finished fetch in
@@ -77,7 +77,7 @@ struct ReceivedDialog::Held {
             const std::string why = !one.fetch.refusal.empty() ? one.fetch.refusal : one.fetch.trouble;
 
             made.push_back({one.fetch.id,
-                            talcite::ui::TableRow{talcite::ui::TableCell{one.fetch.code.label, {}},
+                            talcite::ui::TableRow{talcite::ui::TableCell{one.fetch.key.label, {}},
                                                   talcite::ui::TableCell{staged(one), {}},
                                                   talcite::ui::TableCell{progress_of(one.fetch), {}},
                                                   talcite::ui::TableCell{reason_of(why), {}}}});

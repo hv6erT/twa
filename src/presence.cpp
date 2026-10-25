@@ -14,7 +14,7 @@
 // three more things are needed, and all three live here:
 //
 // - A beacon on the local network. It answers a question about the label of an active invitation
-//   with the server's port (`beacon_tag`, `beaconed`), so on the same network the code alone is
+//   with the server's port (`beacon_tag`, `beaconed`), so on the same network the key alone is
 //   enough. A beacon port already taken (another user of this computer runs their own daemon) is a
 //   trouble to show, not the end of the daemon.
 // - A port on the router (`Porter`) while some invitation is active: opened for two hours, renewed

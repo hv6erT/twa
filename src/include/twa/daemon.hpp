@@ -19,7 +19,7 @@
 
 namespace twa::share {
 
-inline constexpr std::int64_t talk_version = 1;
+inline constexpr std::int64_t talk_version = 2;
 
 struct Place {
     std::filesystem::path state;

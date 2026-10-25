@@ -66,7 +66,7 @@ Invitation plain(Limits limits = {}) {
     made.media = usual_media();
     made.made = at(1000);
     made.limits = limits;
-    made.code = Code{"abcd", "abcdefghjk"};
+    made.key = Key{"abcd", "abcdefghjk"};
 
     return made;
 }
@@ -75,10 +75,10 @@ Invitation plain(Limits limits = {}) {
 
 // --- Codes ---------------------------------------------------------------------------------------
 
-TRIAL("Invitation: a code from each alphabet has its own length and only its own characters") {
-    const Code mixed = coined(Alphabet::mixed, {});
-    const Code letters = coined(Alphabet::letters, {});
-    const Code digits = coined(Alphabet::digits, {});
+TRIAL("Invitation: a key from each alphabet has its own length and only its own characters") {
+    const Key mixed = coined(Alphabet::mixed, {});
+    const Key letters = coined(Alphabet::letters, {});
+    const Key digits = coined(Alphabet::digits, {});
 
     same(mixed.label.size(), std::size_t{4});
     same(mixed.word.size(), std::size_t{10});
@@ -92,7 +92,7 @@ TRIAL("Invitation: a code from each alphabet has its own length and only its own
     same(digits.word.size(), std::size_t{15});
     ought(within(digits.label + digits.word, "0123456789"));
 
-    // Two codes in a row have two different words; with 48 bits a repeat would be a miracle.
+    // Two keys in a row have two different words; with 48 bits a repeat would be a miracle.
     ought(coined(Alphabet::mixed, {}).word != coined(Alphabet::mixed, {}).word);
 }
 
@@ -128,8 +128,8 @@ TRIAL("Invitation: characters are drawn evenly from the whole alphabet") {
     ought(share > 0.595 && share < 0.6047);
 }
 
-TRIAL("Invitation: a code spelled out for dictation and back") {
-    const Code one{"k7mx", "ab3cd4ef5g"};
+TRIAL("Invitation: a key spelled out for dictation and back") {
+    const Key one{"k7mx", "ab3cd4ef5g"};
 
     same(spelled(one), std::string{"k7mx-ab3cd-4ef5g"});
     ought(heard(spelled(one)) == one);
@@ -138,18 +138,18 @@ TRIAL("Invitation: a code spelled out for dictation and back") {
     ought(heard(" K7MX - AB3 CD-4EF\t5G ") == one);
     ought(heard("k7mx-ab3cd4ef5g") == one);
 
-    const Code digits{"0815", "123450987654321"};
+    const Key digits{"0815", "123450987654321"};
 
     same(spelled(digits), std::string{"0815-12345-09876-54321"});
     ought(heard(spelled(digits)) == digits);
 
-    const Code letters{"abcd", "efghjkmnpqr"};
+    const Key letters{"abcd", "efghjkmnpqr"};
 
     same(spelled(letters), std::string{"abcd-efghj-kmnpq-r"});
     ought(heard(spelled(letters)) == letters);
 }
 
-TRIAL("Invitation: a code from another world is not a code") {
+TRIAL("Invitation: a key from another world is not a key") {
     ought(!heard(""));
     ought(!heard("k7mxab3cd4ef5g"));          // no dash
     ought(!heard("k7m-ab3cd-4ef5g"));         // label too short
@@ -176,7 +176,7 @@ TRIAL("Invitation: a new one has an id, its own label and the usual kinds") {
     std::set<std::string> ids;
 
     for (const Invitation& one : others) {
-        labels.insert(one.code.label);
+        labels.insert(one.key.label);
         ids.insert(one.id);
 
         same(one.id.size(), std::size_t{16});
@@ -198,7 +198,7 @@ TRIAL("Invitation: a new one has an id, its own label and the usual kinds") {
     ought(one.made == at(77));
     ought(one.limits == limits);
     ought(one.alphabet == Alphabet::letters);
-    same(one.code.word.size(), std::size_t{11});
+    same(one.key.word.size(), std::size_t{11});
     ought(!one.paused && !one.revoked && one.log.empty() && one.use == Use{});
 }
 
@@ -446,7 +446,7 @@ TRIAL("Invitation: to disk and back, with the words apart and for the owner only
     first.use = Use{4, 4096, {"anna", "bartek"}, 2, at(8000), {Begun{"anna", "Heat (1995)/Heat.mkv"}}};
     first.paused = true;
     first.alphabet = Alphabet::mixed;
-    first.code = Code{"k7mx", "ab3cd4ef5g"};
+    first.key = Key{"k7mx", "ab3cd4ef5g"};
     first.log = {Note{at(8001), "anna", "Heat.mkv"}, Note{at(8002), "bartek", "Heat.srt"}};
 
     Invitation second = fresh(Proposal{"Bez granic",
@@ -468,8 +468,8 @@ TRIAL("Invitation: to disk and back, with the words apart and for the owner only
     // The word does not get into the invitations file.
     const std::string open = inside(root / "share" / "invitations.json");
 
-    ought(open.find(first.code.word) == std::string::npos);
-    ought(open.find(second.code.word) == std::string::npos);
+    ought(open.find(first.key.word) == std::string::npos);
+    ought(open.find(second.key.word) == std::string::npos);
     ought(open.find("\"k7mx\"") != std::string::npos);
 
 #ifndef _WIN32
@@ -500,15 +500,15 @@ TRIAL("Invitation: without its word it comes back revoked, and a damaged file me
     std::vector<Invitation> back = recalled(folder, twa::codecs::json()).get();
 
     same(back.size(), std::size_t{1});
-    ought(!back.empty() && back.front().revoked && back.front().code.word.empty() &&
-          back.front().code.label == one.code.label);
+    ought(!back.empty() && back.front().revoked && back.front().key.word.empty() &&
+          back.front().key.label == one.key.label);
 
     // A damaged secrets file.
     written(folder / "secrets.json", "{ zepsute");
 
     back = recalled(folder, twa::codecs::json()).get();
 
-    ought(back.size() == 1 && back.front().revoked && back.front().code.word.empty());
+    ought(back.size() == 1 && back.front().revoked && back.front().key.word.empty());
 
     // A word not in base64, and the word of another invitation.
     written(folder / "secrets.json", "{\"version\": 1, \"shielded\": false, \"words\": {\"" + one.id + "\": \"!!\"}}");
@@ -528,7 +528,7 @@ TRIAL("Invitation: without its word it comes back revoked, and a damaged file me
 
     back = recalled(folder, twa::codecs::json()).get();
 
-    ought(back.size() == 1 && !back.front().revoked && back.front().code.word == "abc");
+    ought(back.size() == 1 && !back.front().revoked && back.front().key.word == "abc");
 
     // An entry without an id, without a label or with an unknown alphabet drops out; the rest stays.
     written(folder / "invitations.json",
@@ -540,7 +540,7 @@ TRIAL("Invitation: without its word it comes back revoked, and a damaged file me
     back = recalled(folder, twa::codecs::json()).get();
 
     same(back.size(), std::size_t{1});
-    ought(back.size() == 1 && back.front().code.label == "dddd" && back.front().alphabet == Alphabet::letters &&
+    ought(back.size() == 1 && back.front().key.label == "dddd" && back.front().alphabet == Alphabet::letters &&
           back.front().media == std::vector<twa::shelf::Media>{twa::shelf::Media::video, twa::shelf::Media::book});
 
     // Another version and a damaged invitations file give nothing.

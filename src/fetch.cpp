@@ -17,7 +17,7 @@
 #include "keeping.hpp"
 
 // A download from an invitation: the receiving side, the core without the network. An order
-// remembers the code (label and word), the addresses the user gave (empty means look for the other
+// remembers the key (label and word), the addresses the user gave (empty means look for the other
 // side with a beacon in this network), the library it is meant for, and the forest from the sharing
 // side, file by file with how many bytes have been verified so far; a resume starts from there, also
 // after the computer restarts.
@@ -28,12 +28,12 @@
 // with its own layout and its own NFO, once the user confirms it.
 //
 // The stage comes from facts, as in an invitation: cancelled by the user, done, refused for good (a
-// wrong code; an invitation revoked, expired, used up or unknown), paused, waiting. A passing
+// wrong key; an invitation revoked, expired, used up or unknown), paused, waiting. A passing
 // refusal (paused on the sharing side, too many tries, too many people, a broken network) stays as
 // a trouble and does not change the stage; the daemon tries again.
 //
-// From a friend's box (`pulled`): the same download, only with the friendship key (`kin`) instead
-// of a code, the box's forest (`box`) instead of the invitation's, and only the chosen files from
+// From a friend's box (`pulled`): the same download, only with the shared secret (`kin`) instead
+// of a key, the box's forest (`box`) instead of the invitation's, and only the chosen files from
 // it (`only`). There is no word, so nothing to forget.
 //
 // The word lives only as long as it is needed: a finished order zeroes it, and the record keeps the
@@ -230,12 +230,12 @@ std::optional<std::vector<std::string>> reaches_of(std::string_view said) {
     return made;
 }
 
-// A new order for a download from an invitation code, with a fresh random id.
-Fetch ordered(Code code, std::vector<std::string> reaches, stdfs::path library, std::chrono::sys_seconds now) {
+// A new order for a download from an invitation key, with a fresh random id.
+Fetch ordered(Key key, std::vector<std::string> reaches, stdfs::path library, std::chrono::sys_seconds now) {
     Fetch made;
 
     made.id = hex_of(talcite::random(8));
-    made.code = std::move(code);
+    made.key = std::move(key);
     made.reaches = std::move(reaches);
     made.library = std::move(library);
     made.made = now;
@@ -360,7 +360,7 @@ void finished(Fetch& one) {
     one.done = true;
     one.trouble.clear();
 
-    wiped(one.code.word);
+    wiped(one.key.word);
 }
 
 // An order as JSON for the record, without the word.
@@ -370,7 +370,7 @@ Value described(const Fetch& one) {
     for (const std::string& each : one.reaches) reaches.push_back(Value{each});
 
     return Value{Object{{"id", Value{one.id}},
-                        {"label", Value{one.code.label}},
+                        {"label", Value{one.key.label}},
                         {"reaches", Value{std::move(reaches)}},
                         {"library", Value{talcite::fs::stored(one.library)}},
                         {"made", Value{static_cast<std::int64_t>(one.made.time_since_epoch().count())}},
@@ -392,7 +392,7 @@ std::optional<Fetch> fetch_of(const Value& one) {
     Fetch made;
 
     made.id = text_of(talcite::json::member(one, "id"));
-    made.code.label = text_of(talcite::json::member(one, "label"));
+    made.key.label = text_of(talcite::json::member(one, "label"));
 
     const std::string library = text_of(talcite::json::member(one, "library"));
     const Value* reaches = talcite::json::member(one, "reaches");
@@ -402,10 +402,10 @@ std::optional<Fetch> fetch_of(const Value& one) {
     made.kin = text_of(talcite::json::member(one, "friend"));
     made.box = text_of(talcite::json::member(one, "box"));
 
-    // An order from a code has a label; one from a box has a friend and a box.
+    // An order from a key has a label; one from a box has a friend and a box.
     const bool coded = made.kin.empty() && made.box.empty();
 
-    if (made.id.empty() || (coded ? made.code.label.empty() : made.kin.empty() || made.box.empty()) || library.empty() ||
+    if (made.id.empty() || (coded ? made.key.label.empty() : made.kin.empty() || made.box.empty()) || library.empty() ||
         reaches == nullptr || reaches->array() == nullptr || !when || !files)
         return std::nullopt;
 
@@ -435,7 +435,7 @@ std::optional<Fetch> fetch_of(const Value& one) {
 }
 
 // The orders from disk. This computer's mark (for the sharing side it is the "person") is made on
-// the first read and stays forever. An order from a code without its word that is neither done nor
+// the first read and stays forever. An order from a key without its word that is neither done nor
 // cancelled has no way to finish, so it comes back with the refusal `forgotten`. A record of another
 // version reads as no orders.
 talcite::Promise<Fetches> recalled_fetches(stdfs::path folder, codecs::Json json) {
@@ -480,9 +480,9 @@ talcite::Promise<Fetches> recalled_fetches(stdfs::path folder, codecs::Json json
 
                 if (!one) continue;
 
-                if (const auto word = words.find(one->id); word != words.end()) one->code.word = word->second;
+                if (const auto word = words.find(one->id); word != words.end()) one->key.word = word->second;
 
-                if (one->kin.empty() && one->code.word.empty() && !one->done && !one->cancelled && one->refusal.empty())
+                if (one->kin.empty() && one->key.word.empty() && !one->done && !one->cancelled && one->refusal.empty())
                     one->refusal = "forgotten";
 
                 made.all.push_back(std::move(*one));
@@ -505,7 +505,7 @@ talcite::Promise<void> kept_fetches(stdfs::path folder, codecs::Json json, Fetch
         for (const Fetch& one : these.all) {
             list.push_back(described(one));
 
-            if (!one.code.word.empty()) words.emplace(one.id, one.code.word);
+            if (!one.key.word.empty()) words.emplace(one.id, one.key.word);
         }
 
         open = encoded(json, Value{Object{{"version", Value{version}},

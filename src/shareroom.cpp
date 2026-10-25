@@ -39,7 +39,7 @@
 //
 // Friends take the same route: a list from the daemon, a window, an action and the list again. An
 // invitation to become friends is an ordinary invitation without a scope that allows the
-// friendship; adding with a code is a daemon request made with a code from the friend.
+// friendship; adding with a key is a daemon request made with a key from the friend.
 namespace twa::ui {
 
 namespace {
@@ -80,12 +80,12 @@ std::string joined(const std::vector<std::string>& these) {
     return made;
 }
 
-// The code and the addresses to give to the recipient, with warnings when the outside world
+// The key and the addresses to give to the recipient, with warnings when the outside world
 // cannot get in here.
-std::string invitation_text(const std::string& code, const Value* where) {
+std::string invitation_text(const std::string& key, const Value* where) {
     const Lang& said = Lang::instance();
 
-    std::string made = filled(said.get("sharing", "code_is"), {code});
+    std::string made = filled(said.get("sharing", "code_is"), {key});
 
     if (where == nullptr) return made + "\n\n" + said.get("sharing", "no_where");
 
@@ -255,7 +255,7 @@ void Panels::Shareroom::open_share() {
                          .then([this](const share::Answer& got) {
                              if (!got.ok) return troubled(got.error);
 
-                             shown_code(text_of(talcite::json::member(*got.ok, "code")));
+                             shown_key(text_of(talcite::json::member(*got.ok, "key")));
                          })
                          .recover([this](const std::exception& why) {
                              troubled(why.what());
@@ -268,14 +268,14 @@ void Panels::Shareroom::open_share() {
     panels_.modals_->open(dialog);
 }
 
-// The code with addresses: right after an invitation is made, and from "Show code" in the list.
-void Panels::Shareroom::shown_code(const std::string& code) {
+// The key with addresses: right after an invitation is made, and from "Show key" in the list.
+void Panels::Shareroom::shown_key(const std::string& key) {
     panels_.tend(asked("where")
                      .here()
-                     .then([this, code](const share::Answer& got) {
+                     .then([this, key](const share::Answer& got) {
                          const Value* where = got.ok ? talcite::json::member(*got.ok, "where") : nullptr;
 
-                         noted(*panels_.modals_, Lang::instance().get("sharing", "title"), invitation_text(code, where), "twa.note");
+                         noted(*panels_.modals_, Lang::instance().get("sharing", "title"), invitation_text(key, where), "twa.note");
                      })
                      .recover([this](const std::exception& why) {
                          troubled(why.what());
@@ -311,20 +311,20 @@ void Panels::Shareroom::open_invitations(std::optional<std::string> cursor) {
                  {});
 }
 
-// Carries out the action chosen in the invitations window: shows the code, or asks the daemon to
+// Carries out the action chosen in the invitations window: shows the key, or asks the daemon to
 // pause, resume, revoke, forget or extend (by a week from now) and opens the list again.
 void Panels::Shareroom::invitations_done(InvitationsDialog::Answer answer) {
     using Act = InvitationsDialog::Answer::Act;
 
     const std::string id = answer.id;
 
-    if (answer.act == Act::code) {
-        panels_.tend(asked("code", Object{{"invitation", Value{id}}})
+    if (answer.act == Act::key) {
+        panels_.tend(asked("key", Object{{"invitation", Value{id}}})
                          .here()
                          .then([this](const share::Answer& got) {
                              if (!got.ok) return troubled(got.error);
 
-                             shown_code(text_of(talcite::json::member(*got.ok, "code")));
+                             shown_key(text_of(talcite::json::member(*got.ok, "key")));
                          })
                          .recover([this](const std::exception& why) {
                              troubled(why.what());
@@ -440,7 +440,7 @@ void Panels::Shareroom::accept() {
     panels_.tend(std::move(gathered).here().then([this](std::vector<stdfs::path> roots) { accepting(std::move(roots)); }), {});
 }
 
-// The window of "Accept invitation...", with the film libraries a fetch may go into, and the code
+// The window of "Accept invitation...", with the film libraries a fetch may go into, and the key
 // and addresses from the user.
 void Panels::Shareroom::accepting(std::vector<stdfs::path> roots) {
     const auto dialog = std::make_shared<AcceptDialog>(std::move(roots));
@@ -454,20 +454,20 @@ void Panels::Shareroom::accepting(std::vector<stdfs::path> roots) {
         const Accepted wanted = *kept->accepted();
         const bool befriending = wanted.befriend;
 
-        // The friend's starting name is the code's label; the user can change it in the friends
+        // The friend's starting name is the key's label; the user can change it in the friends
         // window. The request goes through whatever happens to the fetch, so the screen holds it on
         // its own; its answer is reported only once the fetch has been taken.
         const talcite::SharedPromise<share::Answer> friend_asked =
-            (befriending ? asked("befriend", Object{{"code", Value{share::spelled(wanted.code)}},
+            (befriending ? asked("befriend", Object{{"key", Value{share::spelled(wanted.key)}},
                                                     {"reaches", Value{wanted.reaches}},
                                                     {"name", Value{filled(Lang::instance().get("friends", "default_name"),
-                                                                          {wanted.code.label})}}})
+                                                                          {wanted.key.label})}}})
                          : talcite::ready(share::Answer{}))
                 .share();
 
         panels_.tend(friend_asked.view().then([](const share::Answer&) {}).recover([](const std::exception&) {}), {});
 
-        panels_.tend(asked("fetch", Object{{"code", Value{share::spelled(wanted.code)}},
+        panels_.tend(asked("fetch", Object{{"key", Value{share::spelled(wanted.key)}},
                                            {"reaches", Value{wanted.reaches}},
                                            {"library", Value{talcite::fs::stored(wanted.library)}}})
                          .here()
@@ -688,7 +688,7 @@ void Panels::Shareroom::friends_done(FriendsDialog::Answer answer) {
 }
 
 // "Invite a friend...": an invitation without a scope that allows becoming friends, for a week and
-// for one computer, and the window with the code, as when sharing.
+// for one computer, and the window with the key, as when sharing.
 void Panels::Shareroom::invite_friend() {
     share::Proposal wanted;
 
@@ -701,7 +701,7 @@ void Panels::Shareroom::invite_friend() {
                      .then([this](const share::Answer& got) {
                          if (!got.ok) return troubled(got.error);
 
-                         shown_code(text_of(talcite::json::member(*got.ok, "code")));
+                         shown_key(text_of(talcite::json::member(*got.ok, "key")));
                      })
                      .recover([this](const std::exception& why) {
                          troubled(why.what());
@@ -709,7 +709,7 @@ void Panels::Shareroom::invite_friend() {
                  {});
 }
 
-// "Add with a code...": the code from the friend, addresses and a name; the daemon carries the
+// "Add with a key...": the key from the friend, addresses and a name; the daemon carries the
 // request. Cancelling goes back to the list.
 void Panels::Shareroom::befriend() {
     const auto dialog = std::make_shared<BefriendDialog>();
@@ -728,7 +728,7 @@ void Panels::Shareroom::befriend() {
 
         const Asked wanted = *kept->asked();
 
-        tended(asked("befriend", Object{{"code", Value{share::spelled(wanted.code)}},
+        tended(asked("befriend", Object{{"key", Value{share::spelled(wanted.key)}},
                                         {"reaches", Value{wanted.reaches}},
                                         {"name", Value{wanted.name}}}),
                std::nullopt);

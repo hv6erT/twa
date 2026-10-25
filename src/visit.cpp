@@ -213,18 +213,19 @@ struct Visit::Held {
     }
 };
 
-// Opens a visit on an invitation: greets with the code's label and agrees on a key from its word.
-talcite::Promise<Visit> Visit::made(talcite::net::Address where, Code code, std::string person,
+// Opens a visit on an invitation: greets with the key's label and agrees on a session key from its
+// word.
+talcite::Promise<Visit> Visit::made(talcite::net::Address where, Key key, std::string person,
                                     std::shared_ptr<const Agreements> agreements,
                                     talcite::Seam<talcite::CipherProvider> cipher, codecs::Json json) {
     if (!agreements) return talcite::failed<Visit>(std::make_exception_ptr(talcite::Rejected{"A visit needs a way to agree on a key."}));
 
     Value hello{Object{{"versions", Value{Array{Value{wire_version}, Value{wire_version}}}},
-                       {"label", Value{code.label}},
+                       {"label", Value{key.label}},
                        {"person", Value{std::move(person)}}}};
 
     return joined(std::move(where), std::move(hello),
-                  agreements->made(talcite::net::Side::calling, code.word, context_of(code.label)), cipher, json)
+                  agreements->made(talcite::net::Side::calling, key.word, context_of(key.label)), cipher, json)
         .then([json](talcite::net::Channel channel) { return Visit{std::make_shared<Held>(std::move(channel), json)}; });
 }
 
@@ -236,7 +237,7 @@ talcite::Promise<Visit> Visit::called(talcite::net::Address where, Kin kin, std:
                        {"person", Value{std::move(person)}}}};
 
     std::shared_ptr<talcite::net::Handshake> shaking =
-        talcite::net::keyed(talcite::net::Side::calling, std::move(kin.key), context_of(friend_label(kin.id)), cipher);
+        talcite::net::keyed(talcite::net::Side::calling, std::move(kin.secret), context_of(friend_label(kin.id)), cipher);
 
     return joined(std::move(where), std::move(hello), std::move(shaking), cipher, json)
         .then([json](talcite::net::Channel channel) { return Visit{std::make_shared<Held>(std::move(channel), json)}; });
@@ -317,7 +318,7 @@ talcite::Promise<Befriended> Visit::befriend(std::string id, talcite::Bytes half
         .then([](const Value& head) {
             std::optional<talcite::Bytes> half = talcite::unbase64(text_of(talcite::json::member(head, "half")));
 
-            if (!half || half->size() != friend_key_size) throw talcite::Trouble{"The other half of the key is missing."};
+            if (!half || half->size() != friend_secret_size) throw talcite::Trouble{"The other half of the key is missing."};
 
             return Befriended{std::move(*half), texts_of(talcite::json::member(head, "reaches"))};
         });

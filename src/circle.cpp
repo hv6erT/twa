@@ -16,7 +16,7 @@
 
 // Conversations with friends, from our side. There are three kinds, one at a time, in order:
 //
-// - a request for friendship: the code of the invitation that allows it, our half of the key and
+// - a request for friendship: the key of the invitation that allows it, our half of the secret and
 //   our addresses; the other side's half and its addresses come back. A trouble (network, paused)
 //   is retried after `Pace::retry` while the word is still there; a lasting refusal stays in the
 //   friend with its reason, and the word is erased;
@@ -120,8 +120,8 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
     // `close` does so on purpose.
     void step(talcite::Promise<void> one) { working.emplace(std::move(one)); }
 
-    // The request for friendship: finds the friend, sends our half of the key and our addresses,
-    // and on success derives the shared key and erases the invitation word. A lasting refusal is
+    // The request for friendship: finds the friend, sends our half of the secret and our addresses,
+    // and on success derives the shared secret and erases the invitation word. A lasting refusal is
     // kept with its reason; any other failure is retried later.
     void asked() {
         Friend* one = kith.kin(current->id);
@@ -129,18 +129,18 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
         if (one == nullptr || bond(*one) != Bond::asking) return finished();
 
         const std::string id = one->id;
-        const Code code = one->code;
+        const Key key = one->key;
         const std::vector<std::string> before = one->reaches;
         const std::string person = kith.person();
         const Bearings ours = kith.bearings();
-        const talcite::Bytes mine = talcite::random(friend_key_size);
+        const talcite::Bytes mine = talcite::random(friend_secret_size);
         const Taking kept = how;
         const codecs::Json coder = json;
         const std::weak_ptr<Held> weak = weak_from_this();
 
-        step(whereabouts(before, code.label, false, kept, coder)
-                 .then([code, person, kept, coder](std::vector<talcite::net::Address> found) {
-                     return visited(std::move(found), code, person, kept, coder);
+        step(whereabouts(before, key.label, false, kept, coder)
+                 .then([key, person, kept, coder](std::vector<talcite::net::Address> found) {
+                     return visited(std::move(found), key, person, kept, coder);
                  })
                  .then([id, mine, ours](Reached reached) {
                      return reached.visit.befriend(id, mine, ours).then([reached](Befriended got) mutable {
@@ -160,9 +160,9 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
 
                          told.insert(told.end(), got.second.reaches.begin(), got.second.reaches.end());
 
-                         one->key = friend_key(id, mine, got.second.half);
-                         one->code.word.assign(one->code.word.size(), '\0');
-                         one->code.word.clear();
+                         one->secret = friend_secret(id, mine, got.second.half);
+                         one->key.word.assign(one->key.word.size(), '\0');
+                         one->key.word.clear();
                          one->reaches = remembered(one->reaches, told);
                          one->seen = now();
                          one->trouble.clear();
@@ -182,8 +182,8 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
 
                          if (dynamic_cast<const Refused*>(&why) != nullptr && lasting(reason)) {
                              one->refusal = reason;
-                             one->code.word.assign(one->code.word.size(), '\0');
-                             one->code.word.clear();
+                             one->key.word.assign(one->key.word.size(), '\0');
+                             one->key.word.clear();
                          } else {
                              one->trouble = reason;
                              self->next_try[id] = Clock::now() + self->pace.retry;
@@ -204,7 +204,7 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
         if (one == nullptr || bond(*one) != Bond::agreed) return finished();
 
         const std::string id = one->id;
-        const Kin knock{id, one->key};
+        const Kin knock{id, one->secret};
         const std::string person = kith.person();
         const Bearings ours = kith.bearings();
         const Taking kept = how;
@@ -261,7 +261,7 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
         if (!current->gone || bond(*current->gone) != Bond::agreed) return finished();
 
         const Friend& gone = *current->gone;
-        const Kin knock{gone.id, gone.key};
+        const Kin knock{gone.id, gone.secret};
         const std::string person = kith.person();
         const Taking kept = how;
         const codecs::Json coder = json;
@@ -296,7 +296,7 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
     bool closed = false;
 };
 
-// Our side of the conversations with friends: a request for friendship on an invitation code, a
+// Our side of the conversations with friends: a request for friendship on an invitation key, a
 // call to a friend (ping: where are you, do you still know us) and a farewell on removal. One
 // conversation at a time.
 Circle::Circle(Kith& kith, Taking how, codecs::Json json, Pace pace, talcite::Loop& loop)
@@ -322,7 +322,7 @@ void Circle::farewell(Friend gone) {
 // The forest of a mailbox at a friend's, asked for by twa. This and `told` run beside the queue,
 // each on its own connection.
 talcite::Promise<std::vector<Shared>> Circle::surveyed(Friend known, std::string box) {
-    const Kin knock{known.id, known.key};
+    const Kin knock{known.id, known.secret};
     const std::string person = held_->kith.person();
     const Taking kept = held_->how;
     const codecs::Json coder = held_->json;
@@ -343,7 +343,7 @@ talcite::Promise<std::vector<Shared>> Circle::surveyed(Friend known, std::string
 // Sends a friend a message about a mailbox (a proposal, consent, closing, "I have something new"),
 // beside the queue and on its own connection.
 talcite::Promise<void> Circle::told(Friend known, talcite::json::Object head) {
-    const Kin knock{known.id, known.key};
+    const Kin knock{known.id, known.secret};
     const std::string person = held_->kith.person();
     const Taking kept = held_->how;
     const codecs::Json coder = held_->json;

@@ -23,7 +23,7 @@
 //
 // 1. Where: the addresses the user gave, each resolved (a name can have several addresses); with no
 //    addresses, the beacon in this network (`nearby`).
-// 2. Talk: the addresses in turn, until one accepts. A lasting refusal (a wrong code, a cancelled
+// 2. Talk: the addresses in turn, until one accepts. A lasting refusal (a wrong key, a cancelled
 //    invitation, ...) ends the fetch only when all of them refused: another computer at one of the
 //    addresses may not have known the label, while the sharing one is at the next.
 // 3. The forest from the sharing side, matched against what is already verified (`relisted`), and
@@ -35,10 +35,10 @@
 //    three times, then a trouble and a pause.
 // 5. Done: the empty files from the forest go to disk, each file's modification time is set to the
 //    source's (so comparing a mailbox sees the same on both sides), on Windows each file gets the
-//    mark of coming from the internet, the fetch is finished and the code word wiped.
+//    mark of coming from the internet, the fetch is finished and the key's word wiped.
 //
-// A fetch from a friend's mailbox goes the same way, except that the talk agrees on the friendship
-// key and the forest is the mailbox's.
+// A fetch from a friend's mailbox goes the same way, except that the talk agrees on the shared
+// secret and the forest is the mailbox's.
 //
 // A trouble (the network, a refusal for the moment, no space) is recorded in the fetch and comes
 // back after `Pace::retry`. Pausing, cancelling or forgetting a fetch interrupts the talk at once:
@@ -130,7 +130,7 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
 
         if (one->reaches.empty()) {
             const std::weak_ptr<Held> weak = weak_from_this();
-            const std::string label = one->kin.empty() ? one->code.label : friend_label(one->kin);
+            const std::string label = one->kin.empty() ? one->key.label : friend_label(one->kin);
 
             step(nearby(label, how.beacon, json, how.seeking, how.beacon_to)
                      .on(loop)
@@ -196,17 +196,17 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         const auto shared_refusals = std::make_shared<std::vector<std::string>>(std::move(refusals));
         const std::weak_ptr<Held> weak = weak_from_this();
 
-        // From a mailbox: the friendship key instead of the code; a friend who is gone cannot be
+        // From a mailbox: the shared secret instead of the key; a friend who is gone cannot be
         // called.
         talcite::Promise<Visit> knocking = [&]() {
-            if (one->kin.empty()) return Visit::made((*shared_candidates)[at], one->code, holder.person(), how.agreements, how.cipher, json);
+            if (one->kin.empty()) return Visit::made((*shared_candidates)[at], one->key, holder.person(), how.agreements, how.cipher, json);
 
             const Friend* known = holder.kin(one->kin);
 
             if (known == nullptr || bond(*known) != Bond::agreed)
                 return talcite::failed<Visit>(std::make_exception_ptr(Refused{"unknown-friend"}));
 
-            return Visit::called((*shared_candidates)[at], Kin{known->id, known->key}, holder.person(), how.cipher, json);
+            return Visit::called((*shared_candidates)[at], Kin{known->id, known->secret}, holder.person(), how.cipher, json);
         }();
 
         step(std::move(knocking)

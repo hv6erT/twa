@@ -423,7 +423,7 @@ TRIAL("Daemon: greeting, a second copy stops at the lock, ending on request") {
     ought(two.over(5s));
 }
 
-TRIAL("Daemon: an invitation through the talk — code, state, an event for the other client, and the record") {
+TRIAL("Daemon: an invitation through the talk — key, state, an event for the other client, and the record") {
     const stdfs::path root = nooked("twa-demon-zaproszenia");
     const Place place = placed(root);
 
@@ -441,21 +441,21 @@ TRIAL("Daemon: an invitation through the talk — code, state, an event for the 
 
         ought(made.ok.has_value());
 
-        const std::optional<Code> code = heard(text(at(made, "code")));
+        const std::optional<Key> key = heard(text(at(made, "key")));
 
-        ought(code.has_value() && code->word.size() == 15);
+        ought(key.has_value() && key->word.size() == 15);
 
         const std::optional<Invitation> invitation =
             at(made, "invitation") != nullptr ? understood(*at(made, "invitation")) : std::nullopt;
 
         ought(invitation.has_value());
 
-        if (!invitation || !code) return;
+        if (!invitation || !key) return;
 
         same(invitation->name, std::string{"Dla Ani"});
         ought(invitation->scope == std::vector<stdfs::path>{root / "filmy"});
-        ought(invitation->code.label == code->label);
-        ought(invitation->code.word.empty());
+        ought(invitation->key.label == key->label);
+        ought(invitation->key.word.empty());
         same(state_of(made), std::string{"active"});
 
         // Both get the event, including the one who made the change.
@@ -476,7 +476,7 @@ TRIAL("Daemon: an invitation through the talk — code, state, an event for the 
         ought(list != nullptr && list->array() != nullptr && !list->array()->empty() &&
               text(talcite::json::member(list->array()->front(), "state")) == "active");
 
-        same(text(at(ask(other, "code", about(invitation->id)), "code")), spelled(*code));
+        same(text(at(ask(other, "key", about(invitation->id)), "key")), spelled(*key));
 
         same(state_of(ask(mine, "pause", about(invitation->id))), std::string{"paused"});
         same(state_of(ask(mine, "resume", about(invitation->id))), std::string{"active"});
@@ -503,7 +503,7 @@ TRIAL("Daemon: an invitation through the talk — code, state, an event for the 
         same(state_of(ask(mine, "revoke", about(invitation->id))), std::string{"revoked"});
 
         // A revoked invitation stays revoked and no longer shows its word.
-        same(ask(mine, "code", about(invitation->id)).error, std::string{"revoked"});
+        same(ask(mine, "key", about(invitation->id)).error, std::string{"revoked"});
         same(ask(mine, "resume", about(invitation->id)).error, std::string{"revoked"});
         same(ask(mine, "extend", endless).error, std::string{"revoked"});
 
@@ -515,7 +515,7 @@ TRIAL("Daemon: an invitation through the talk — code, state, an event for the 
     const std::vector<Invitation> kept_ones = recalled(place.state, twa::codecs::json()).get();
 
     same(kept_ones.size(), std::size_t{1});
-    ought(!kept_ones.empty() && kept_ones.front().revoked && kept_ones.front().code.word.empty());
+    ought(!kept_ones.empty() && kept_ones.front().revoked && kept_ones.front().key.word.empty());
 
     // The next daemon reads the record; a forgotten invitation leaves the list and the disk.
     {
@@ -555,7 +555,7 @@ TRIAL("Daemon: a question outside the protocol is refused, and the talk goes on"
     same(ask(link, "invite").error, std::string{"bad"});
     same(ask(link, "invite", Object{{"proposal", Value{Object{{"name", Value{"bez zakresu"}}}}}}).error, std::string{"bad"});
     same(ask(link, "pause", about("nie-ma-takiego")).error, std::string{"unknown"});
-    same(ask(link, "code").error, std::string{"unknown"});
+    same(ask(link, "key").error, std::string{"unknown"});
 
     // Without a question, and not an object: a refusal with the number that came, or without one.
     std::optional<talcite::net::Stream> raw;
@@ -1036,9 +1036,9 @@ TRIAL("Daemon: one of another version is asked to quit, and ours takes its place
     while (stdfs::exists(socket_in(runtime)) && std::chrono::steady_clock::now() < later) std::this_thread::sleep_for(20ms);
 }
 
-// Someone else listens at the daemon's address: twa does not talk to it, since invitation codes go to
-// the daemon. Only the administrator can become someone else, so without those rights the trial is
-// skipped.
+// Someone else listens at the daemon's address: twa does not talk to it, since invitation keys go
+// to the daemon. Only the administrator can become someone else, so without those rights the trial
+// is skipped.
 TRIAL("Talk with the daemon: someone else at the daemon's address — twa does not connect") {
     if (::geteuid() != 0) {
         std::cout << "        without administrator rights one cannot become another user, trial skipped\n";

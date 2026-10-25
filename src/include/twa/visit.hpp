@@ -37,7 +37,7 @@ private:
 
 struct Kin {
     std::string id;
-    talcite::Bytes key;
+    talcite::Bytes secret;
 };
 
 struct Bearings {
@@ -56,7 +56,7 @@ public:
 
     Visit() = default;
 
-    [[nodiscard]] static talcite::Promise<Visit> made(talcite::net::Address where, Code code, std::string person,
+    [[nodiscard]] static talcite::Promise<Visit> made(talcite::net::Address where, Key key, std::string person,
                                                        std::shared_ptr<const Agreements> agreements,
                                                        talcite::Seam<talcite::CipherProvider> cipher, codecs::Json json);
 

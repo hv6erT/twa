@@ -999,7 +999,7 @@
     "moves": "In quella finestra: sposta la voce; Spazio la attiva o disattiva",
     "unsift": "Svuota Trova, poi chiudi",
     "sharing": "Condivisione",
-    "shared": "  La condivisione dà film a un altro computer direttamente, senza un server in mezzo. Comando → Condividi... crea un invito da ciò che indichi nel pannello: tipi di file, per quanto vale, quanti file, quanti dati, per quanti computer e a quale velocità. L'invito ha un codice breve etichetta-parola da dettare; la parola non viaggia mai in rete — entrambe le parti la verificano con uno scambio di password (CPace), quindi il codice non si indovina da una conversazione ascoltata.\n\n  La finestra del codice mostra gli indirizzi: in questa rete basta il codice, l'altra parte ti trova da sola. Dal mondo l'altra parte ha bisogno dell'indirizzo; la porta la apre il router, se sa farlo. Se il router riceve un indirizzo che non è pubblico (CGNAT), dal mondo nessuno arriva qui — la finestra lo dice.\n\n  Comando → Inviti... li mostra tutti: sospendi, riprendi, proroga di una settimana, revoca (subito, anche un download in corso), mostra il codice, dimentica.\n\n  Comando → Ricevuti... mostra ciò che prendi dagli altri. Accetta invito... prende il codice, l'indirizzo (vuoto: cerca in questa rete) e la biblioteca di film. Il download prosegue in background, anche dopo la chiusura di twa, e dopo una pausa riprende da dove si era fermato. In biblioteca deposita ciò che è arrivato tramite il piano, come F5 verso la biblioteca: riconosciuto, nominato secondo lo schema, con NFO.\n\n  Gli amici sono computer di cui ti fidi oltre un singolo invito. Comando → Amici... → Invita un amico... dà un codice, come la condivisione; l’altra parte lo aggiunge con Aggiungi con codice... — oppure spunta Diventare anche amici accettando un invito che lo consente. Le due parti hanno allora la stessa chiave lunga e vedono la stessa impronta da confrontare a voce. Da quel momento il codice non serve: Chiama ora trova l’amico all’ultimo indirizzo o in questa rete. Il mio computer segna il tuo secondo computer; Rimuovi cancella subito la chiave e lo dice all’altra parte.\n\n  Le caselle con amici funzionano come quelle normali, attraverso la rete: Amici... → Caselle... → Nuova... propone una casella a un amico, con questo capo nella cartella del pannello attivo; l’amico sceglie il suo con Accetta qui. I file li scrive sempre il lato verso cui vanno: twa guarda il capo dell’amico quando entri nella casella o quando l’amico avvisa di novità, chiede come al solito e il servizio prende quanto scelto — poi i file vanno al loro posto con cronologia e annullamento. Su Windows ogni file arrivato dalla rete porta il segno della sua origine.\n\n  Ciò che arriva dalla rete passa prima da un setaccio: Opzioni → Condivisione indica i file da non accettare mai (di base programmi e script) e il file più grande — quei file non vengono neppure scaricati. Prima che i file vadano al loro posto, li analizza l’antivirus di sistema (su Windows il servizio allegati, che chiama Defender o un altro antivirus registrato; su Linux ClamAV, se c’è) — da solo, dopo aver chiesto o mai. Un file segnalato resta nella sala d’attesa.",
+    "shared": "  La condivisione dà film a un altro computer direttamente, senza un server in mezzo. Comando → Condividi... crea un invito da ciò che indichi nel pannello: tipi di file, per quanto vale, quanti file, quanti dati, per quanti computer e a quale velocità. L'invito ha una chiave breve etichetta-parola da dettare; la parola non viaggia mai in rete — entrambe le parti la verificano con uno scambio di password (CPace), quindi la chiave non si indovina da una conversazione ascoltata.\n\n  La finestra della chiave mostra gli indirizzi: in questa rete basta la chiave, l'altra parte ti trova da sola. Dal mondo l'altra parte ha bisogno dell'indirizzo; la porta la apre il router, se sa farlo. Se il router riceve un indirizzo che non è pubblico (CGNAT), dal mondo nessuno arriva qui — la finestra lo dice.\n\n  Comando → Inviti... li mostra tutti: sospendi, riprendi, proroga di una settimana, revoca (subito, anche un download in corso), mostra la chiave, dimentica.\n\n  Comando → Ricevuti... mostra ciò che prendi dagli altri. Accetta invito... prende la chiave, l'indirizzo (vuoto: cerca in questa rete) e la biblioteca di film. Il download prosegue in background, anche dopo la chiusura di twa, e dopo una pausa riprende da dove si era fermato. In biblioteca deposita ciò che è arrivato tramite il piano, come F5 verso la biblioteca: riconosciuto, nominato secondo lo schema, con NFO.\n\n  Gli amici sono computer di cui ti fidi oltre un singolo invito. Comando → Amici... → Invita un amico... dà una chiave, come la condivisione; l’altra parte la aggiunge con Aggiungi con chiave... — oppure spunta Diventare anche amici accettando un invito che lo consente. Le due parti hanno allora lo stesso segreto condiviso e vedono la stessa impronta da confrontare a voce. Da quel momento la chiave non serve: Chiama ora trova l’amico all’ultimo indirizzo o in questa rete. Il mio computer segna il tuo secondo computer; Rimuovi cancella subito il segreto condiviso e lo dice all’altra parte.\n\n  Le caselle con amici funzionano come quelle normali, attraverso la rete: Amici... → Caselle... → Nuova... propone una casella a un amico, con questo capo nella cartella del pannello attivo; l’amico sceglie il suo con Accetta qui. I file li scrive sempre il lato verso cui vanno: twa guarda il capo dell’amico quando entri nella casella o quando l’amico avvisa di novità, chiede come al solito e il servizio prende quanto scelto — poi i file vanno al loro posto con cronologia e annullamento. Su Windows ogni file arrivato dalla rete porta il segno della sua origine.\n\n  Ciò che arriva dalla rete passa prima da un setaccio: Opzioni → Condivisione indica i file da non accettare mai (di base programmi e script) e il file più grande — quei file non vengono neppure scaricati. Prima che i file vadano al loro posto, li analizza l’antivirus di sistema (su Windows il servizio allegati, che chiama Defender o un altro antivirus registrato; su Linux ClamAV, se c’è) — da solo, dopo aver chiesto o mai. Un file segnalato resta nella sala d’attesa.",
     "console": "La vecchia console di Windows",
     "consoled": "  Il programma disegna con i caratteri del terminale: cornici, frecce e lettere di tutte le lingue. La vecchia console di Windows (Windows 7, 8 e 8.1, oppure la console legacy delle impostazioni) con un tipo di carattere raster ne conosce solo una parte, quindi durante l'esecuzione il programma passa la finestra a Consolas o Lucida Console e all'uscita restituisce il carattere precedente. Se il cambio non riesce, cornici e alcune lettere appaiono come punti interrogativi: occorre allora scegliere un carattere TrueType nella scheda Tipo di carattere delle proprietà della finestra.",
     "typing": "Scrivere un comando: Invio lo esegue nella cartella del pannello, cd cambia cartella",
@@ -2733,7 +2733,7 @@
     "data": "Dati al massimo (GB):",
     "persons": "Computer al massimo:",
     "speed": "Velocità al massimo (KB/s):",
-    "alphabet_label": "Codice:",
+    "alphabet_label": "Chiave:",
     "alphabet": {
       "mixed": "lettere e cifre",
       "letters": "solo lettere",
@@ -2751,7 +2751,7 @@
   "invitations": {
     "title": "Inviti",
     "name": "Nome",
-    "label": "Codice",
+    "label": "Chiave",
     "state_column": "Stato",
     "used_column": "Preso",
     "used": {
@@ -2787,7 +2787,7 @@
       "key": "v"
     },
     "code": {
-      "text": "Mostra codice",
+      "text": "Mostra chiave",
       "key": "M"
     },
     "forget": {
@@ -2801,7 +2801,7 @@
   },
   "received": {
     "title": "Ricevuti",
-    "label": "Codice",
+    "label": "Chiave",
     "stage_column": "Fase",
     "progress": "Avanzamento",
     "why": "Note",
@@ -2848,12 +2848,12 @@
   },
   "accept": {
     "title": "Accetta invito",
-    "code": "Codice (etichetta-parola):",
+    "code": "Chiave (etichetta-parola):",
     "address": "Indirizzo (vuoto: cerca in questa rete):",
     "library": "Nella biblioteca:",
     "none": "(nessuna biblioteca di film)",
     "no_library": "Crea prima una biblioteca di film (Sinistro o Destro → Biblioteca → Nuova biblioteca...).",
-    "bad_code": "Questo non è un codice d'invito — ha la forma etichetta-parola.",
+    "bad_code": "Questa non è una chiave d'invito — ha la forma etichetta-parola.",
     "bad_address": "L'indirizzo va con la porta, ad es. 203.0.113.7:50000; più indirizzi — separati da virgole.",
     "befriend": {
       "text": "Diventare anche amici",
@@ -2862,13 +2862,13 @@
   },
   "sharing": {
     "title": "Invito",
-    "code_is": "Codice: {}",
+    "code_is": "Chiave: {}",
     "near": "In questa rete: {}",
     "far": "Dal mondo: {}",
     "none": "nessuno",
-    "shared": "Il router ha ricevuto un indirizzo che non è pubblico (CGNAT o un secondo router) — dal mondo nessuno arriva qui. In questa rete basta il codice.",
-    "no_door": "Il router non ha aperto una porta — dal mondo potrebbe non funzionare. In questa rete basta il codice.",
-    "hint": "Dai il codice; nella stessa rete l'indirizzo non serve.",
+    "shared": "Il router ha ricevuto un indirizzo che non è pubblico (CGNAT o un secondo router) — dal mondo nessuno arriva qui. In questa rete basta la chiave.",
+    "no_door": "Il router non ha aperto una porta — dal mondo potrebbe non funzionare. In questa rete basta la chiave.",
+    "hint": "Dai la chiave; nella stessa rete l'indirizzo non serve.",
     "no_where": "Il servizio di condivisione non ha dato indirizzi.",
     "refused": "La condivisione ha rifiutato: {}"
   },
@@ -2878,9 +2878,9 @@
     "revoked": "l'invito è stato revocato",
     "expired": "l'invito è scaduto",
     "exhausted": "l'invito è esaurito",
-    "denied": "codice sbagliato",
+    "denied": "chiave sbagliata",
     "version": "un'altra versione di twa",
-    "forgotten": "il codice è andato perso",
+    "forgotten": "la chiave è andata persa",
     "paused": "sospeso da chi condivide",
     "stalled": "troppi tentativi — una breve pausa",
     "crowded": "troppi computer",
@@ -2897,7 +2897,7 @@
     "no-library": "questa cartella non è più una biblioteca",
     "no-friendship": "l’invito non offre l’amicizia",
     "unknown-friend": "l’altra parte non conosce più questo computer",
-    "wrong-key": "le chiavi non corrispondono"
+    "wrong-key": "i segreti condivisi non corrispondono"
   },
   "friends": {
     "title": "Amici",
@@ -2905,7 +2905,7 @@
     "bond_column": "Stato",
     "seen_column": "Ultimo contatto",
     "mine_mark": "{} · il mio computer",
-    "empty": "Ancora nessun amico. Invita un amico o aggiungilo con un suo codice.",
+    "empty": "Ancora nessun amico. Invita un amico o aggiungilo con una sua chiave.",
     "print": "Impronta: {} — da confrontare a voce con l'amico.",
     "refused": "Rifiutato: {}",
     "trouble": "Ultimo problema: {}",
@@ -2915,8 +2915,8 @@
     "invitation_name": "Amicizia",
     "rename_title": "Rinomina amico",
     "remove_title": "Rimuovi amico",
-    "remove_asked": "Rimuovere {}? La chiave viene cancellata e l’altra parte lo saprà.",
-    "asking": "Richiesta con il codice {}…",
+    "remove_asked": "Rimuovere {}? Il segreto condiviso viene cancellato e l’altra parte lo saprà.",
+    "asking": "Richiesta con la chiave {}…",
     "bond": {
       "asking": "richiesta",
       "agreed": "amici",
@@ -2927,7 +2927,7 @@
       "key": "I"
     },
     "add": {
-      "text": "Aggiungi con codice...",
+      "text": "Aggiungi con chiave...",
       "key": "A"
     },
     "rename": {
@@ -3103,7 +3103,7 @@
       "clash": "conflitto, sovrascrivere, sostituire, duplicato, stesso nome, esiste, tenere entrambi, saltare, versione",
       "options": "impostazioni, preferenze, configurazione, scorciatoie, tasti",
       "mail": "casella, sincronizzare, specchio, backup, bidirezionale, in uscita, in entrata",
-      "sharing": "condividere, inviare, trasferire, invito, codice, amico, scaricare, rete",
+      "sharing": "condividere, inviare, trasferire, invito, chiave, codice, amico, scaricare, rete",
       "sources": "tmdb, tvmaze, imdb, wikidata, anilist, musicbrainz, chiave api, token, internet, online",
       "console": "windows 7, carattere raster, punti interrogativi, carattere, consolas, conhost, caratteri illeggibili"
     },

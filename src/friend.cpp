@@ -17,22 +17,23 @@
 
 // Friends (the core, without the network). One becomes a friend through an invitation that allows
 // it, with the consent of both sides: the sharing side agreed by marking it in the invitation, the
-// receiving side by asking. In the exchange over the invitation code (CPace) each side contributes 32
-// random bytes, and the friendship key is a hash of both halves and the friendship's id
-// (`friend_key`). From then on the two talk over the long-key path (`keyed`), with no code and no
-// expiry.
+// receiving side by asking. In the exchange over the invitation key (CPace) each side contributes
+// 32 random bytes, and the shared secret is a hash of both halves and the friendship's id
+// (`friend_secret`). From then on the two talk over the path keyed by the secret (`keyed`), with no
+// invitation key and no expiry.
 //
-// The state follows from the facts: a request on its way (`asking`: the code is still there and the
-// daemon retries after trouble), consent (`agreed`: there is a key), or a permanent refusal
-// (`refused`: with a reason to show).
+// The state follows from the facts: a request on its way (`asking`: the key is still there and the
+// daemon retries after trouble), consent (`agreed`: there is a shared secret), or a permanent
+// refusal (`refused`: with a reason to show).
 //
-// The fingerprint, for comparing aloud: ten bytes of a hash of the key, written as sixteen characters
-// without the letters that are easily confused. Both sides compute it from the same key, so the same
-// fingerprint on both sides means it is the same friendship.
+// The fingerprint, for comparing aloud: ten bytes of a hash of the shared secret, written as
+// sixteen characters without the letters that are easily confused. Both sides compute it from the
+// same secret, so the same fingerprint on both sides means it is the same friendship.
 //
-// Storage works like downloads: the list in the clear, the keys and words separately, readable by the
-// owner only, and on Windows encrypted with the account's key. A friend without a key (the secrets
-// file was lost) comes back as the refusal "forgotten", to be removed and invited again.
+// Storage works like downloads: the list in the clear, the secrets and words separately, readable
+// by the owner only, and on Windows encrypted with the account's key. A friend without a secret
+// (the secrets file was lost) comes back as the refusal "forgotten", to be removed and invited
+// again.
 namespace twa::share {
 
 namespace {
@@ -90,19 +91,19 @@ std::optional<std::string> reach_of(const std::string& one) {
     return parsed->front();
 }
 
-// The name under which the friend's key is kept among the secrets.
+// The name under which the friend's shared secret is kept among the secrets.
 std::string secret_of(const std::string& id) { return id + "/key"; }
 
-// The name under which the friend's code word is kept among the secrets.
+// The name under which the word of the friend's key is kept among the secrets.
 std::string word_of(const std::string& id) { return id + "/word"; }
 
 }
 
-// The state of a friendship, derived from the facts: a refusal wins, then a full-size key.
+// The state of a friendship, derived from the facts: a refusal wins, then a full-size secret.
 Bond bond(const Friend& one) {
     if (!one.refusal.empty()) return Bond::refused;
 
-    if (one.key.size() == friend_key_size) return Bond::agreed;
+    if (one.secret.size() == friend_secret_size) return Bond::agreed;
 
     return Bond::asking;
 }
@@ -131,9 +132,9 @@ bool decent_friend_id(std::string_view id) {
 // from invitation labels, because those contain no hyphen.
 std::string friend_label(const std::string& id) { return "friend-" + id; }
 
-// The friendship key: SHA-256 of a fixed tag followed by the id and both sides' random halves, each
+// The shared secret: SHA-256 of a fixed tag followed by the id and both sides' random halves, each
 // framed with its length.
-talcite::Bytes friend_key(const std::string& id, const talcite::Bytes& calling, const talcite::Bytes& answering) {
+talcite::Bytes friend_secret(const std::string& id, const talcite::Bytes& calling, const talcite::Bytes& answering) {
     talcite::Bytes all = talcite::bytes("twa friend key 1");
 
     framed(all, talcite::bytes(id));
@@ -143,7 +144,7 @@ talcite::Bytes friend_key(const std::string& id, const talcite::Bytes& calling, 
     return talcite::summed(talcite::Sum::sha256, all);
 }
 
-// The fingerprint of a friendship key, for comparing aloud: sixteen characters from `print_symbols`
+// The fingerprint of a shared secret, for comparing aloud: sixteen characters from `print_symbols`
 // in four groups of four separated by hyphens.
 std::string fingerprint(const talcite::Bytes& key) {
     talcite::Bytes all = talcite::bytes("twa friend print 1");
@@ -193,20 +194,21 @@ std::vector<std::string> remembered(const std::vector<std::string>& before, cons
 }
 
 // A new friend in the asking state, made when the user asks for a friendship with an invitation's
-// code at the given addresses.
-Friend asked_for(Code code, std::vector<std::string> reaches, std::string name, std::chrono::sys_seconds now) {
+// key at the given addresses.
+Friend asked_for(Key key, std::vector<std::string> reaches, std::string name, std::chrono::sys_seconds now) {
     Friend made;
 
     made.id = friend_id();
     made.name = std::move(name);
-    made.code = std::move(code);
+    made.key = std::move(key);
     made.reaches = std::move(reaches);
     made.made = now;
 
     return made;
 }
 
-// A friend as a JSON object for the list, without the key and the code word, which are kept apart.
+// A friend as a JSON object for the list, without the secret and the key's word, which are kept
+// apart.
 Value described(const Friend& one) {
     Array reaches;
 
@@ -215,7 +217,7 @@ Value described(const Friend& one) {
     Object made{{"id", Value{one.id}},
                 {"name", Value{one.name}},
                 {"mine", Value{one.mine}},
-                {"label", Value{one.code.label}},
+                {"label", Value{one.key.label}},
                 {"reaches", Value{std::move(reaches)}},
                 {"person", Value{one.person}},
                 {"made", seconds_of(one.made)},
@@ -227,8 +229,8 @@ Value described(const Friend& one) {
     return Value{std::move(made)};
 }
 
-// A friend read from storage or from the other side, without the key and the word. An entry without
-// a proper id gives nothing; overlong names are cut short.
+// A friend read from storage or from the other side, without the secret and the word. An entry
+// without a proper id gives nothing; overlong names are cut short.
 std::optional<Friend> friend_of(const Value& one) {
     Friend made;
 
@@ -238,7 +240,7 @@ std::optional<Friend> friend_of(const Value& one) {
 
     made.name = text_of(talcite::json::member(one, "name")).substr(0, longest_name);
     made.mine = flag_of(talcite::json::member(one, "mine"));
-    made.code.label = text_of(talcite::json::member(one, "label"));
+    made.key.label = text_of(talcite::json::member(one, "label"));
     made.person = text_of(talcite::json::member(one, "person")).substr(0, longest_person);
     made.made = moment(talcite::json::member(one, "made")).value_or(std::chrono::sys_seconds{});
     made.seen = moment(talcite::json::member(one, "seen"));
@@ -294,14 +296,14 @@ talcite::Promise<std::vector<Friend>> recalled_friends(stdfs::path folder, codec
                     continue;
 
                 if (const auto key = kept.find(secret_of(one->id)); key != kept.end())
-                    if (std::optional<talcite::Bytes> bytes = talcite::unbase64(key->second); bytes && bytes->size() == friend_key_size)
-                        one->key = std::move(*bytes);
+                    if (std::optional<talcite::Bytes> bytes = talcite::unbase64(key->second); bytes && bytes->size() == friend_secret_size)
+                        one->secret = std::move(*bytes);
 
-                if (const auto word = kept.find(word_of(one->id)); word != kept.end()) one->code.word = word->second;
+                if (const auto word = kept.find(word_of(one->id)); word != kept.end()) one->key.word = word->second;
 
-                // Without a key and without a word there is neither a friendship nor a request, only
-                // an entry to remove.
-                if (bond(*one) == Bond::asking && one->code.word.empty()) one->refusal = "forgotten";
+                // Without a secret and without a word there is neither a friendship nor a request,
+                // only an entry to remove.
+                if (bond(*one) == Bond::asking && one->key.word.empty()) one->refusal = "forgotten";
 
                 made.push_back(std::move(*one));
             }
@@ -323,9 +325,9 @@ talcite::Promise<void> kept_friends(stdfs::path folder, codecs::Json json, std::
         for (const Friend& one : these) {
             list.push_back(described(one));
 
-            if (one.key.size() == friend_key_size) secrets.emplace(secret_of(one.id), talcite::base64(one.key));
+            if (one.secret.size() == friend_secret_size) secrets.emplace(secret_of(one.id), talcite::base64(one.secret));
 
-            if (!one.code.word.empty()) secrets.emplace(word_of(one.id), one.code.word);
+            if (!one.key.word.empty()) secrets.emplace(word_of(one.id), one.key.word);
         }
 
         open = encoded(json, Value{Object{{"version", Value{version}}, {"friends", Value{std::move(list)}}}});
