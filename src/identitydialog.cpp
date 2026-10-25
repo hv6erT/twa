@@ -11,6 +11,7 @@
 #include "talcite/field.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
+#include "twa/digits.hpp"
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
 #include "dialogs.hpp"
@@ -25,8 +26,9 @@ namespace twa::ui {
 // It hands back what was entered (`value`) and the screen makes of it a candidate by hand and plans
 // the item with it, as the plan window does with the card.
 //
-// OK takes the entry only with a title and with a year that is a number or nothing; otherwise a
-// sentence under the fields says what is wrong and the window stays. Enter in a field is OK, Esc is
+// OK takes the entry only with a title; otherwise a sentence under the fields says what is wrong
+// and the window stays. The year field takes only digits (`Digits`), so the year is a number or
+// nothing. Enter in a field is OK, Esc is
 // Cancel, as in every window of ours.
 
 struct IdentityDialog::Held {
@@ -36,7 +38,7 @@ struct IdentityDialog::Held {
     std::shared_ptr<talcite::ui::Field> title;
     std::shared_ptr<talcite::ui::Field> artist;
     std::shared_ptr<talcite::ui::Select> kind;
-    std::shared_ptr<talcite::ui::Field> year;
+    std::shared_ptr<Digits> year;
     std::shared_ptr<talcite::ui::Span> warning;
 };
 
@@ -59,7 +61,7 @@ IdentityDialog::IdentityDialog(const std::string& name, shelf::Realm realm, cons
     const auto named = std::make_shared<Hint>(name);
 
     kept_->title = std::make_shared<talcite::ui::Field>(lettering, given.title);
-    kept_->year = std::make_shared<talcite::ui::Field>(yearly, given.years.from ? std::to_string(*given.years.from) : std::string{});
+    kept_->year = std::make_shared<Digits>(yearly, given.years.from);
 
     body()->children().add(named);
     body()->children().add(std::make_shared<talcite::ui::Span>(said.get("identity", "title")));
@@ -92,13 +94,8 @@ IdentityDialog::IdentityDialog(const std::string& name, shelf::Realm realm, cons
         const auto kept = shared_from_this();
         const Lang& said = Lang::instance();
 
-        std::string wrong;
-
-        if (kept_->title->text().empty()) wrong = said.get("plan", "entering", "untitled");
-        else if (!years_in(kept_->year->text())) wrong = said.get("candidates", "badyear");
-
-        if (!wrong.empty()) {
-            kept_->warning->text(wrong);
+        if (kept_->title->text().empty()) {
+            kept_->warning->text(said.get("plan", "entering", "untitled"));
 
             if (!body()->children().contains(kept_->warning.get())) body()->children().add(kept_->warning);
 
@@ -118,7 +115,7 @@ IdentityDialog::IdentityDialog(const std::string& name, shelf::Realm realm, cons
 IdentityDialog::~IdentityDialog() = default;
 
 // What was entered: the kind from the realm and the choice, the title, the artist of an album, and
-// the year. Meaningful after OK (`changed`), which has checked the year.
+// the year. Meaningful after OK (`changed`), which has checked the title.
 shelf::Identity IdentityDialog::value() const {
     shelf::Identity made;
 
@@ -131,7 +128,7 @@ shelf::Identity IdentityDialog::value() const {
         made.kind = kept_->kind->which() == std::optional<std::size_t>{1} ? shelf::Kind::series : shelf::Kind::movie;
     }
 
-    if (const std::optional<shelf::Years> years = years_in(kept_->year->text())) made.years = *years;
+    made.years.from = kept_->year->number();
 
     return made;
 }

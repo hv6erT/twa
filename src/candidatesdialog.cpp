@@ -1,7 +1,6 @@
 #include "twa/candidatesdialog.hpp"
 
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <exception>
@@ -31,6 +30,7 @@
 #include "talcite/table.hpp"
 #include "talcite/timer.hpp"
 #include "talcite/viewer.hpp"
+#include "twa/digits.hpp"
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
 #include "twa/source.hpp"
@@ -496,7 +496,7 @@ struct CandidatesDialog::Held final : Carding {
     bool pointed = false;
 
     std::shared_ptr<talcite::ui::Field> title;
-    std::shared_ptr<talcite::ui::Field> year;
+    std::shared_ptr<Digits> year;
     std::shared_ptr<Listing> table;
     std::shared_ptr<Placard> placard;
     std::shared_ptr<talcite::ui::Column> facts;
@@ -1108,10 +1108,8 @@ struct CandidatesDialog::Held final : Carding {
     }
 
     // A search: a link shows what it points at; anything else is a title, with the year from its
-    // field and the kind (and the performer) from what was searched for at the start. A year that
-    // is not a number stops the search with a sentence; an empty one means no year. A new search
-    // ends the one before it, also when it stops at the year; one that was cancelled ends with
-    // nothing said.
+    // field (empty: no year) and the kind (and the performer) from what was searched for at the
+    // start. A new search ends the one before it; one that was cancelled ends with nothing said.
     void sought() {
         const Lang& said = Lang::instance();
         const std::string text = title->text();
@@ -1171,20 +1169,7 @@ struct CandidatesDialog::Held final : Carding {
         asking.by = wanted.by;
         asking.title = text;
 
-        if (const std::string& typed = year->text(); !typed.empty()) {
-            int number = 0;
-
-            const auto [end, why] = std::from_chars(typed.data(), typed.data() + typed.size(), number);
-
-            if (why != std::errc{} || end != typed.data() + typed.size()) {
-                message = said.get("candidates", "badyear");
-                hinted();
-
-                return;
-            }
-
-            asking.years.from = number;
-        }
+        asking.years.from = year->number();
 
         hinted();
 
@@ -1233,7 +1218,7 @@ CandidatesDialog::CandidatesDialog(shelf::Identity wanted, std::vector<shelf::Ra
     // The search field takes what the row leaves after the year.
     if (searchable) {
         kept.title = std::make_shared<talcite::ui::Field>(1, wanted.title);
-        kept.year = std::make_shared<talcite::ui::Field>(yearly, wanted.years.from ? std::to_string(*wanted.years.from) : std::string{});
+        kept.year = std::make_shared<Digits>(yearly, wanted.years.from);
 
         const auto label = std::make_shared<talcite::ui::Span>(said.get("candidates", "year"));
         const int beside = talcite::measured(said.get("candidates", "year")).wide + yearly + 2;

@@ -1,14 +1,11 @@
 #include "matchwords.hpp"
 
-#include <charconv>
 #include <string>
-#include <system_error>
 
 #include "text.hpp"
 
 // Words of the windows that suggest and match a card (the candidates, the card, the identity
-// window, the info sheet): where a suggestion came from, the key of a confidence level, the years
-// a year field gives.
+// window, the info sheet): where a suggestion came from and the key of a confidence level.
 namespace twa::ui {
 
 // The "Sources:" line next to a suggestion, in the candidates window and in the card: every source
@@ -40,24 +37,6 @@ const char* confident(shelf::Confidence level) {
     }
 
     return "minimal";
-}
-
-// The years a year field gives: none for an empty field, the year for a number, and nothing at all
-// for text that is not a number, which the window refuses with a sentence.
-std::optional<shelf::Years> years_in(std::string_view text) {
-    shelf::Years made;
-
-    if (text.empty()) return made;
-
-    int number = 0;
-
-    const auto [end, why] = std::from_chars(text.data(), text.data() + text.size(), number);
-
-    if (why != std::errc{} || end != text.data() + text.size()) return std::nullopt;
-
-    made.from = number;
-
-    return made;
 }
 
 }

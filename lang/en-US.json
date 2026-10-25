@@ -2181,7 +2181,6 @@
     "searching": "Searching...",
     "widening": "Asking every source...",
     "empty": "No candidates for this title.",
-    "badyear": "The year is a number, for example 1995.",
     "directed": "Directed by {}",
     "minutes": "{} min",
     "episodes": {

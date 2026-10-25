@@ -860,8 +860,8 @@ TRIAL("Candidates: offers under their own heading, the card says what they do, E
 
 // A search with another title: title and year from the fields above the list, Enter in a field
 // searches, and the list is built anew, ranked against what the person is looking for; a pick
-// carries the new list. A year that is not a number gets a sentence, and so does a trouble with the
-// source.
+// carries the new list. A letter does not go into the year; a trouble with the source gets a
+// sentence.
 TRIAL("Candidates: a search with another title and year") {
     talcite::Loop loop;
 
@@ -887,17 +887,7 @@ TRIAL("Candidates: a search with another title and year") {
 
     ought(pressed(stage, talcite::ui::Code::tab));
 
-    typed(stage, "19x9");
-
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(anywhere(stage.seen(), "The year is a number, for example 1995."));
-    ought(source->asked().empty());
-
-    ought(pressed(stage, talcite::ui::Code::backspace));
-    ought(pressed(stage, talcite::ui::Code::backspace));
-    ought(pressed(stage, talcite::ui::Code::backspace));
-
-    typed(stage, "979");
+    typed(stage, "19x79");
 
     ought(pressed(stage, talcite::ui::Code::enter));
     ought(shows(loop, stage, "1398"));
@@ -1262,8 +1252,8 @@ TRIAL("Links: an IMDb title page in any language or the number, nothing on anoth
     ought(!followed(search, "https://www.imdb.com/title/nm0000001/", Kind::movie).get().has_value());
 }
 
-// A new search ends the one before it: a link still on its way when a search stops at a bad year
-// never fills the list. A candidate whose details were refused (nobody on the list knows it),
+// A new search ends the one before it: a link still on its way when a search by title starts never
+// fills the list. A candidate whose details were refused (nobody on the list knows it),
 // brought again by a link, shows its details without the old refusal.
 TRIAL("Candidates: a new search ends the one before, a link to a refused candidate drops the refusal") {
     talcite::Loop loop;
@@ -1301,10 +1291,10 @@ TRIAL("Candidates: a new search ends the one before, a link to a refused candida
 
     for (int one = 0; one < 10; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
 
-    typed(stage, "20x");
+    typed(stage, "2002");
 
     ought(pressed(stage, talcite::ui::Code::enter));
-    ought(anywhere(stage.seen(), "The year is a number, for example 1995."));
+    ought(shows(loop, stage, "No candidates for this title."));
 
     source->holding = false;
     source->released();
@@ -1313,7 +1303,7 @@ TRIAL("Candidates: a new search ends the one before, a link to a refused candida
 
     ought(!anywhere(stage.seen(), "FROM THE LINK"));
     ought(!anywhere(stage.seen(), "Wskazany 949"));
-    ought(anywhere(stage.seen(), "The year is a number, for example 1995."));
+    ought(anywhere(stage.seen(), "No candidates for this title."));
 
     ought(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
 
@@ -1359,8 +1349,8 @@ void recognize_picked(twa::ui::Panels& one) {
 }
 
 // Library → Recognize as... in the panels says what the item under the cursor is: a small window
-// asks for the title, the kind and the year, refuses an empty title and a year that is not a
-// number, and the plan window then holds that one item following the entry, decided and ticked,
+// asks for the title, the kind and the year, refuses an empty title and lets only digits into the
+// year, and the plan window then holds that one item following the entry, decided and ticked,
 // with the rest of the library left alone. Carry out takes it to its place with an NFO of what was
 // entered, and the ledger keeps the approval.
 TRIAL("Recognize as: the item under the cursor follows what was entered, alone in its plan") {
@@ -1408,19 +1398,13 @@ TRIAL("Recognize as: the item under the cursor follows what was entered, alone i
 
     typed(one, "Wesele");
 
-    // Tab goes to the kind, which stays a film, and on to the year, which must be a number.
+    // Tab goes to the kind, which stays a film, and on to the year, which takes only digits.
     ought(pressed(one, talcite::ui::Code::tab));
     ought(pressed(one, talcite::ui::Code::tab));
-
-    typed(one, "dwa");
-
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr);
-    ought(anywhere(one.render({{0, 0}, {120, 30}}), "The year is a number, for example 1995."));
 
     for (int at = 0; at < 6; ++at) (void)pressed(one, talcite::ui::Code::backspace);
 
-    typed(one, "2004");
+    typed(one, "dwa 2004");
 
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));

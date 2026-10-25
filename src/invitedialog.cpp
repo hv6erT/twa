@@ -16,6 +16,7 @@
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
+#include "twa/digits.hpp"
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
 #include "dialogs.hpp"
@@ -167,10 +168,10 @@ InviteDialog::InviteDialog(std::vector<std::filesystem::path> scope, std::chrono
     kept.valid = std::make_shared<talcite::ui::Select>(std::move(lastings), 2);
     kept.alphabet = std::make_shared<talcite::ui::Select>(std::move(spelled), 0);
 
-    kept.files = std::make_shared<talcite::ui::Field>(12);
-    kept.data = std::make_shared<talcite::ui::Field>(12);
-    kept.persons = std::make_shared<talcite::ui::Field>(12, "1");
-    kept.speed = std::make_shared<talcite::ui::Field>(12);
+    kept.files = std::make_shared<Digits>(12, std::nullopt);
+    kept.data = std::make_shared<Digits>(12, std::nullopt);
+    kept.persons = std::make_shared<Digits>(12, 1);
+    kept.speed = std::make_shared<Digits>(12, std::nullopt);
 
     kept.status = std::make_shared<HintStatus>();
 

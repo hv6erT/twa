@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -20,6 +19,7 @@
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
 #include "talcite/view.hpp"
+#include "twa/digits.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/settings.hpp"
@@ -166,6 +166,7 @@ struct Setting<T>::Held {
     std::shared_ptr<talcite::ui::Span> title;
     std::shared_ptr<talcite::ui::Tick> tick;
     std::shared_ptr<talcite::ui::Field> field;
+    std::shared_ptr<Digits> digits;
     std::shared_ptr<talcite::ui::Select> select;
     std::shared_ptr<Chooser> chooser;
     std::shared_ptr<talcite::ui::Span> measure;
@@ -212,26 +213,18 @@ struct Setting<T>::Held {
         return made;
     }
 
-    // The value now in the control. A number field that is empty, holds only "-" or does not parse
-    // gives the last known value, and a valid number is clamped to the range. A selection gives the
+    // The value now in the control. A number field that is empty, holds only "-" or a minus out of
+    // place gives the last known value, and a number is clamped to the range. A selection gives the
     // value behind the chosen label.
     [[nodiscard]] T read() const {
         if constexpr (std::is_same_v<T, bool>) {
             return tick->ticked();
         } else if constexpr (std::is_same_v<T, int>) {
-            const std::string& text = field->text();
+            const std::optional<int> typed = digits->number();
 
-            if (text.empty() || text == "-") return last;
+            if (!typed) return last;
 
-            try {
-                int made = std::stoi(text);
-
-                if (range.has_value()) made = std::clamp(made, range->first, range->second);
-
-                return made;
-            } catch (const std::exception&) {
-                return last;
-            }
+            return range.has_value() ? std::clamp(*typed, range->first, range->second) : *typed;
         } else if constexpr (std::is_same_v<T, Words>) {
             Words made = picked;
 
@@ -314,6 +307,7 @@ void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
     row = std::make_shared<talcite::ui::Row>();
     tick.reset();
     field.reset();
+    digits.reset();
     select.reset();
     chooser.reset();
 
@@ -340,14 +334,8 @@ void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
         tick = std::make_shared<talcite::ui::Tick>(std::string{});
         control->children().add(tick);
     } else if constexpr (std::is_same_v<T, int>) {
-        field = std::make_shared<talcite::ui::Field>(numbers_wide);
-        field->justify(talcite::ui::Justify::right);
-
-        const bool negative = range.has_value() && range->first < 0;
-
-        field->allows([negative](char32_t one) {
-            return (one >= U'0' && one <= U'9') || (negative && one == U'-');
-        });
+        digits = std::make_shared<Digits>(numbers_wide, std::nullopt, range.has_value() && range->first < 0);
+        field = digits;
 
         if (!measure) measure = std::make_shared<talcite::ui::Span>(std::string{});
 

@@ -11,7 +11,7 @@
         <Span>Kind:</Span>
         <Select>Movie</Select>
         <Span>Year:</Span>
-        <Field>1995</Field>
+        <Digits>1995</Digits>
       </Column>
       <Column>
         <Flow>

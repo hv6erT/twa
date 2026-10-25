@@ -24,19 +24,19 @@
           </GridRow>
           <GridRow>
             <Span>Files at most:</Span>
-            <Field/>
+            <Digits/>
           </GridRow>
           <GridRow>
             <Span>Data at most (GB):</Span>
-            <Field/>
+            <Digits/>
           </GridRow>
           <GridRow>
             <Span>Computers at most:</Span>
-            <Field>1</Field>
+            <Digits>1</Digits>
           </GridRow>
           <GridRow>
             <Span>Speed at most (KB/s):</Span>
-            <Field/>
+            <Digits/>
           </GridRow>
           <GridRow>
             <Span>Code:</Span>

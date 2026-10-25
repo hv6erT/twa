@@ -266,6 +266,42 @@ TRIAL("Setting: a number keeps to its range, and a letter does not enter the fie
     same(port->fallback(), std::string{"9418"});
 }
 
+// A range below zero lets a minus in front of the digits. A field that holds no number (empty, a
+// minus alone, a minus out of place) gives the last number it held, so a value half typed never
+// becomes zero.
+TRIAL("Setting: a range below zero takes a minus, and half a number keeps the last value") {
+    twa::Settings settings;
+
+    Sheet top;
+
+    const auto shift = std::make_shared<Setting<int>>(settings, "Shift", std::vector<std::string>{"panel", "guard"});
+
+    shift->range(-500, 500);
+
+    top.children().add(shift);
+    (void)top.render({{0, 0}, {60, 1}});
+
+    shift->value(7);
+
+    shift->focus();
+    pressed(top, talcite::ui::Code::end);
+    pressed(top, talcite::ui::Code::backspace);
+
+    same(shift->value(), 7);
+
+    typed(top, "-");
+
+    same(shift->value(), 7);
+
+    typed(top, "120");
+
+    same(shift->value(), -120);
+
+    typed(top, "-");
+
+    same(shift->value(), -120);
+}
+
 // --- Word list -----------------------------------------------------------------------------------
 
 // A word list shows its words, as many as fit and the count of the rest, and is chosen in a window

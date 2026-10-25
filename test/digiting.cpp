@@ -53,3 +53,51 @@ TRIAL("Digits: only digits go in") {
     same(one->text(), std::string{"19"});
     same(one->number(), (std::optional<int>{19}));
 }
+
+// A number that may be negative takes a minus in front; a minus alone is no number yet, and one
+// anywhere else reads as nothing. Beyond an `int` it reads as the smallest one.
+TRIAL("Digits: a negative number takes a minus in front") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Digits>(6, std::nullopt, true);
+
+    top.children().add(one);
+
+    one->focus();
+
+    typed(top, "-");
+    same(one->number(), (std::optional<int>{}));
+
+    typed(top, "12");
+    same(one->text(), std::string{"-12"});
+    same(one->number(), (std::optional<int>{-12}));
+
+    one->text("-2147483648");
+    same(one->number(), (std::optional<int>{std::numeric_limits<int>::min()}));
+
+    one->text("-99999999999");
+    same(one->number(), (std::optional<int>{std::numeric_limits<int>::min()}));
+
+    one->text("1-2");
+    same(one->number(), (std::optional<int>{}));
+
+    one->text("--5");
+    same(one->number(), (std::optional<int>{}));
+
+    const twa::ui::Digits shown{6, -7, true};
+
+    same(shown.text(), std::string{"-7"});
+    same(shown.number(), (std::optional<int>{-7}));
+}
+
+// The digits stand at the right edge of the field, as numbers stand in a column; the last cell is
+// the caret's, where the next digit goes.
+TRIAL("Digits: the digits stand at the right edge") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Digits>(6, 42);
+
+    top.children().add(one);
+
+    same(read(top.render({{0, 0}, {6, 1}}), 0), std::string{"   42"});
+}
