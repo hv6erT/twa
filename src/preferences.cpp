@@ -38,13 +38,13 @@
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 #include "twa/shortcuts.hpp"
-#include "sights.hpp"
-#include "strokes.hpp"
-#include "dialogs.hpp"
-#include "stocks.hpp"
-#include "text.hpp"
 #include "contents.hpp"
+#include "dialogs.hpp"
 #include "query.hpp"
+#include "sights.hpp"
+#include "stocks.hpp"
+#include "strokes.hpp"
+#include "text.hpp"
 
 namespace twa::ui {
 

@@ -6,7 +6,7 @@
 #include "talcite/encoding.hpp"
 #include "twa/lang.hpp"
 
-#include "dialogs.hpp"
+#include "matchwords.hpp"
 
 // The meter of confidence: one element for every window that says how sure twa is of what a thing
 // is, the plan window's rows and pane, the candidates of the decision window and the lens line of

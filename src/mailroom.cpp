@@ -23,11 +23,12 @@
 #include "twa/mailboxesdialog.hpp"
 #include "twa/syncdialog.hpp"
 
+#include "delivery.hpp"
 #include "dialogs.hpp"
-#include "postroom.hpp"
 #include "libraries.hpp"
 #include "menus.hpp"
-#include "delivery.hpp"
+#include "messages.hpp"
+#include "postroom.hpp"
 
 // Mailboxes on screen: when to survey a mailbox, whom to ask and what to show. Like `Batch`, this
 // is a class nested in `Panels`, because it drives the screen's windows and its drop-in to the

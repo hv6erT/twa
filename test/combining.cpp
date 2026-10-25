@@ -32,7 +32,7 @@
 #include "twa/settings.hpp"
 #include "twa/source.hpp"
 
-#include "dialogs.hpp"
+#include "matchwords.hpp"
 #include "kit/kit.hpp"
 #include "pictures.hpp"
 #include "searches.hpp"

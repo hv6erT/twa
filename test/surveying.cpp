@@ -40,7 +40,7 @@
 
 #include "approvals.hpp"
 #include "den.hpp"
-#include "dialogs.hpp"
+#include "messages.hpp"
 
 #include "proving.hpp"
 #include "stage.hpp"

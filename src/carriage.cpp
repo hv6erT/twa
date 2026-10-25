@@ -26,6 +26,7 @@
 #include "den.hpp"
 #include "dialogs.hpp"
 #include "libraries.hpp"
+#include "messages.hpp"
 #include "planrows.hpp"
 #include "searches.hpp"
 

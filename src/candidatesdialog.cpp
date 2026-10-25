@@ -35,9 +35,11 @@
 #include "twa/source.hpp"
 
 #include "dialogs.hpp"
-#include "pictures.hpp"
+#include "matchwords.hpp"
 #include "meter.hpp"
+#include "pictures.hpp"
 #include "reviewrows.hpp"
+#include "troubles.hpp"
 
 // The window for choosing a candidate, of the plan and of the card. At the top the search field,
 // which takes a title or a link; below it, side by side, the list and the card of what stands under

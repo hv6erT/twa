@@ -24,11 +24,10 @@
 #include "twa/lang.hpp"
 #include "twa/shortcuts.hpp"
 #include "cells.hpp"
-#include "dialogs.hpp"
+#include "journal.hpp"
 #include "meter.hpp"
 #include "names.hpp"
 #include "planrows.hpp"
-#include "journal.hpp"
 #include "text.hpp"
 
 namespace twa::ui {

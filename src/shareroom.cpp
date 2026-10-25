@@ -18,8 +18,10 @@
 #include "twa/lang.hpp"
 #include "twa/panel.hpp"
 #include "twa/paths.hpp"
-#include "dialogs.hpp"
 #include "libraries.hpp"
+#include "messages.hpp"
+#include "prompts.hpp"
+#include "troubles.hpp"
 
 // Sharing on screen: the sharing windows and the conversation with the twad daemon. Like
 // `Mailroom`, this is a class nested in `Panels`, because it drives the screen's windows and the

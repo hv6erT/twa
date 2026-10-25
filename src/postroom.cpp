@@ -15,11 +15,12 @@
 #include "twa/offerdialog.hpp"
 #include "twa/syncdialog.hpp"
 #include "twa/wire.hpp"
-#include "dialogs.hpp"
+#include "delivery.hpp"
 #include "libraries.hpp"
+#include "messages.hpp"
 #include "shareroom.hpp"
 #include "sweep.hpp"
-#include "delivery.hpp"
+#include "troubles.hpp"
 
 // Mailboxes with friends on screen. Everything the daemon knows about them comes back here as
 // the list of boxes and as the "boxes" event; the screen runs the dialogs and the delivery.

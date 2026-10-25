@@ -18,11 +18,12 @@
 #include "twa/lang.hpp"
 #include "twa/roster.hpp"
 #include "twa/settings.hpp"
-#include "finder.hpp"
-#include "filewindow.hpp"
-#include "strokes.hpp"
-#include "dialogs.hpp"
 #include "caret.hpp"
+#include "filewindow.hpp"
+#include "finder.hpp"
+#include "messages.hpp"
+#include "prompts.hpp"
+#include "strokes.hpp"
 
 namespace twa::ui {
 

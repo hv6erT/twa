@@ -18,8 +18,8 @@
 #include "twa/help.hpp"
 #include "twa/lang.hpp"
 #include "bars.hpp"
-#include "dialogs.hpp"
 #include "loading.hpp"
+#include "messages.hpp"
 #include "sights.hpp"
 #include "tips.hpp"
 

@@ -16,7 +16,7 @@
 #include "talcite/promise.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
-#include "dialogs.hpp"
+#include "messages.hpp"
 
 namespace twa::ui {
 

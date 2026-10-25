@@ -11,7 +11,8 @@
 #include "talcite/encoding.hpp"
 #include "talcite/shape.hpp"
 #include "talcite/skin.hpp"
-#include "dialogs.hpp"
+#include "messages.hpp"
+#include "prompts.hpp"
 
 // The table of contents of a window with many pages, the same in the options and in the help: Find
 // at the top, a row under it for a word about the search, and the list of topics, those of a group

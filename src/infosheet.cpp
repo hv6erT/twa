@@ -20,7 +20,7 @@
 #include "twa/sizes.hpp"
 
 #include "cells.hpp"
-#include "dialogs.hpp"
+#include "matchwords.hpp"
 #include "mediawords.hpp"
 #include "planrows.hpp"
 #include "sheets.hpp"

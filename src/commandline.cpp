@@ -16,8 +16,8 @@
 #include "twa/event.hpp"
 #include "twa/handbook.hpp"
 #include "twa/lang.hpp"
-#include "dialogs.hpp"
 #include "menus.hpp"
+#include "messages.hpp"
 #include "shell.hpp"
 #include "subshell.hpp"
 

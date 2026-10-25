@@ -42,11 +42,14 @@
 #include "twa/layout.hpp"
 #include "twa/rewrite.hpp"
 #include "twa/nfo.hpp"
-#include "sheets.hpp"
 #include "dialogs.hpp"
+#include "matchwords.hpp"
 #include "pictures.hpp"
+#include "prompts.hpp"
+#include "sheets.hpp"
 #include "strokes.hpp"
 #include "text.hpp"
+#include "troubles.hpp"
 
 namespace twa::ui {
 

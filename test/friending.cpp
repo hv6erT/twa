@@ -28,6 +28,7 @@
 #include "cells.hpp"
 #include "dialogs.hpp"
 #include "giving.hpp"
+#include "prompts.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 #include "xml.hpp"

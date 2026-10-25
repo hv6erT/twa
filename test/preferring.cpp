@@ -29,8 +29,8 @@
 #include "twa/settings.hpp"
 #include "twa/shortcuts.hpp"
 
-#include "dialogs.hpp"
 #include "picker.hpp"
+#include "prompts.hpp"
 #include "sights.hpp"
 #include "strokes.hpp"
 #include "text.hpp"

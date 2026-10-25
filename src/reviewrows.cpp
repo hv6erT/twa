@@ -17,9 +17,9 @@
 
 #include "dialogs.hpp"
 #include "meter.hpp"
+#include "names.hpp"
 #include "pathtree.hpp"
 #include "planrows.hpp"
-#include "names.hpp"
 #include "serials.hpp"
 
 // The words of the plan window over a review (`Review`): the headings of its sections, the row of

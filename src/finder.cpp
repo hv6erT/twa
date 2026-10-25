@@ -10,7 +10,8 @@
 #include "talcite/event.hpp"
 #include "twa/lang.hpp"
 #include "filewindow.hpp"
-#include "dialogs.hpp"
+#include "messages.hpp"
+#include "prompts.hpp"
 
 // Search, replace, repeat and go-to-line on an editor page. There is one pattern per screen, not
 // per window, the same as in mcedit. The editor a search dialog works on is held weakly: a file

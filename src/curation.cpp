@@ -15,8 +15,8 @@
 #include "twa/librarydialog.hpp"
 #include "twa/places.hpp"
 #include "twa/removaldialog.hpp"
-#include "dialogs.hpp"
 #include "libraries.hpp"
+#include "messages.hpp"
 #include "twa/shortcuts.hpp"
 
 // The life of a library on the screen: founding it (`open_founding`, `founding`), its settings

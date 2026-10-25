@@ -23,9 +23,11 @@
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/paths.hpp"
-#include "dialogs.hpp"
-#include "shell.hpp"
 #include "bars.hpp"
+#include "dialogs.hpp"
+#include "messages.hpp"
+#include "prompts.hpp"
+#include "shell.hpp"
 
 
 // F2: the user menu. The file is read every time: people edit it by hand and should see the change

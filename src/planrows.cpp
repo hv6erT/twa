@@ -13,9 +13,9 @@
 #include "twa/match.hpp"
 
 #include "den.hpp"
-#include "dialogs.hpp"
 #include "recorded.hpp"
 #include "serials.hpp"
+#include "troubles.hpp"
 
 // The words about plan items shared by the plan window (reviewrows.cpp), the history window and the
 // panel's lens: the rows of an item's files, what an item carries along and where it lands, how a

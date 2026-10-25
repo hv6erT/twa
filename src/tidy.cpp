@@ -26,16 +26,18 @@
 #include "twa/identitydialog.hpp"
 #include "twa/reviewdialog.hpp"
 
+#include "approvals.hpp"
 #include "batch.hpp"
 #include "carriage.hpp"
 #include "chronicle.hpp"
 #include "den.hpp"
-#include "approvals.hpp"
 #include "dialogs.hpp"
 #include "libraries.hpp"
 #include "looking.hpp"
 #include "menus.hpp"
+#include "messages.hpp"
 #include "planrows.hpp"
+#include "prompts.hpp"
 #include "searches.hpp"
 
 // Tidy up: the library under the active panel, or, when there is none and the directory looks like

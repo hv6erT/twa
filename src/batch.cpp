@@ -29,7 +29,8 @@
 #include "twa/shelf.hpp"
 #include "twa/sizes.hpp"
 #include "cells.hpp"
-#include "dialogs.hpp"
+#include "messages.hpp"
+#include "troubles.hpp"
 
 // Operations on files. Like Midnight Commander, a job does not do everything at once and does not
 // give up at the first obstacle: it asks and waits for the answer. The answer comes from the

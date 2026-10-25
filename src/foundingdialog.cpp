@@ -23,6 +23,7 @@
 #include "twa/sizes.hpp"
 #include "dialogs.hpp"
 #include "shelfwords.hpp"
+#include "troubles.hpp"
 
 // The New library window: the one moment a folder becomes a library. It asks what someone who does
 // it for the first time can answer: what the folder holds ("What is here") and which program plays

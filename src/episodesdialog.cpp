@@ -29,7 +29,9 @@
 #include "twa/nfo.hpp"
 #include "twa/rewrite.hpp"
 #include "dialogs.hpp"
+#include "messages.hpp"
 #include "text.hpp"
+#include "troubles.hpp"
 
 namespace twa::ui {
 

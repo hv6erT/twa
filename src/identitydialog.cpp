@@ -14,6 +14,7 @@
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
 #include "dialogs.hpp"
+#include "matchwords.hpp"
 
 namespace twa::ui {
 

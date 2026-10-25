@@ -31,6 +31,7 @@
 #include "cells.hpp"
 #include "dialogs.hpp"
 #include "mediawords.hpp"
+#include "messages.hpp"
 #include "text.hpp"
 #include "unicode.hpp"
 

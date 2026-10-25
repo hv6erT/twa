@@ -42,9 +42,10 @@
 #include "twa/lang.hpp"
 #include "twa/match.hpp"
 
-#include "dialogs.hpp"
-#include "meter.hpp"
 #include "approvals.hpp"
+#include "dialogs.hpp"
+#include "messages.hpp"
+#include "meter.hpp"
 #include "pathtree.hpp"
 #include "planrows.hpp"
 #include "review.hpp"

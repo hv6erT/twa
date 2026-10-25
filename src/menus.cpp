@@ -30,13 +30,15 @@
 #include "twa/lang.hpp"
 #include "twa/places.hpp"
 #include "twa/settings.hpp"
+#include "bars.hpp"
+#include "commandline.hpp"
 #include "dialogs.hpp"
 #include "filterdialog.hpp"
 #include "libraries.hpp"
-#include "commandline.hpp"
+#include "messages.hpp"
+#include "prompts.hpp"
 #include "subshell.hpp"
 #include "tips.hpp"
-#include "bars.hpp"
 
 // The menu bar, the key bar and the small operation windows of the panels screen. All of them are
 // static members of `Panels::Menus`, a private nested class of the screen: the builders and windows
