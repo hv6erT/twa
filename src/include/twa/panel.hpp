@@ -25,6 +25,7 @@
 #include "twa/order.hpp"
 #include "twa/plan.hpp"
 #include "twa/places.hpp"
+#include "twa/quickfilter.hpp"
 #include "twa/quicksearch.hpp"
 #include "twa/recall.hpp"
 #include "twa/shelf.hpp"
@@ -162,17 +163,17 @@ public:
 
     void hidden(bool given);
 
-    [[nodiscard]] const std::string& search() const { return quick_.text(); }
+    [[nodiscard]] const std::string& search() const { return searching_.text(); }
 
     void search(std::string given);
 
-    [[nodiscard]] bool seeking() const { return quick_.active(); }
+    [[nodiscard]] bool seeking() const { return searching_.active(); }
 
     void seek();
 
-    [[nodiscard]] bool narrowing() const { return narrowing_; }
+    [[nodiscard]] bool narrowing() const { return narrowing_.active(); }
 
-    [[nodiscard]] const std::string& narrowed() const { return narrowed_; }
+    [[nodiscard]] const std::string& narrowed() const { return narrowing_.text(); }
 
     void narrow();
 
@@ -281,10 +282,8 @@ private:
     Sort sort_;
     Filter filter_;
     Trail trail_;
-    QuickSearch quick_;
-    std::string narrowed_;
-    std::optional<Filter> unnarrowed_;
-    bool narrowing_ = false;
+    QuickSearch searching_;
+    QuickFilter narrowing_;
     Tally tally_;
     std::optional<std::string> tidied_by_;
     std::optional<std::size_t> painted_;

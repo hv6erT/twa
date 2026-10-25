@@ -52,51 +52,6 @@ protected:
     [[nodiscard]] bool takes_focus() const override { return false; }
 };
 
-// The signs that stand for something in a name pattern (order.hpp): the quick filter writes them
-// in brackets, so that they stand for themselves.
-bool patterned(char sign) { return sign == '*' || sign == '?' || sign == '[' || sign == ';'; }
-
-// The name pattern of the quick filter's text: the text anywhere in a name, its signs of a pattern
-// in brackets ("a;b" is "*a[;]b*").
-std::string phrased(std::string_view text) {
-    std::string made = "*";
-
-    for (const char each : text) {
-        if (patterned(each)) made += std::string{"["} + each + "]";
-        else made += each;
-    }
-
-    return made + "*";
-}
-
-// The quick filter's text a name pattern was made from (`phrased`), or nothing for a pattern of
-// another shape: one written in the Filter window, with signs of its own. "**" is the empty text,
-// which matches every name as no pattern does.
-std::optional<std::string> phrase_of(std::string_view pattern) {
-    if (pattern.size() < 2 || pattern.front() != '*' || pattern.back() != '*') return std::nullopt;
-
-    const std::string_view inner = pattern.substr(1, pattern.size() - 2);
-
-    std::string made;
-
-    for (std::size_t at = 0; at < inner.size(); ++at) {
-        const char each = inner[at];
-
-        if (each == '[') {
-            if (at + 2 >= inner.size() || !patterned(inner[at + 1]) || inner[at + 2] != ']') return std::nullopt;
-
-            made += inner[at + 1];
-            at += 2;
-        } else if (patterned(each)) {
-            return std::nullopt;
-        } else {
-            made += each;
-        }
-    }
-
-    return made;
-}
-
 // How urgent a verdict of the lens is, the most urgent first: collision, waiting for the person
 // (a guess, a choice, a copy, another version, a doubt), unknown, proposed by a source, certain,
 // tidy. A row with several items takes the most urgent one, and the order by state follows it.
@@ -552,7 +507,7 @@ Panel::Panel(stdfs::path where)
     // refresh keeping the cursor on its entry are not, and leave the search going. Every other move
     // only tells what stands under the cursor.
     keep(table_->on<talcite::ui::ScrollEvent>([this](talcite::ui::ScrollEvent& what) {
-        if (quick_.active() && what.by_hand()) search({});
+        if (searching_.active() && what.by_hand()) search({});
         else told();
 
         return false;
@@ -595,13 +550,13 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
         lens_due_ = false;
         waiting_ = 0;
 
-        if (quick_.active()) {
-            quick_.stop();
+        if (searching_.active()) {
+            searching_.stop();
             status_->role("twa.panel.status");
         }
 
         // A quick filter ends in another directory as Enter ends it: the filter stays.
-        if (narrowing_) narrowed_to(true);
+        if (narrowing_.active()) narrowed_to(true);
     }
 
     where_ = std::move(where);
@@ -823,7 +778,7 @@ void Panel::spread(const stdfs::path& focus) {
 
     if (best.has_value()) table_->which(*best);
 
-    quick_.stop();
+    searching_.stop();
     status_->role("twa.panel.status");
     told();
 
@@ -1263,17 +1218,15 @@ Carded Panel::carded_of(const Entry& one) const {
 void Panel::narrow() {
     if (computer_) return;
 
-    if (narrowing_) {
+    if (narrowing_.active()) {
         narrowed_to(true);
 
         return;
     }
 
-    if (quick_.active()) search({});
+    if (searching_.active()) search({});
 
-    unnarrowed_ = filter_;
-    narrowed_ = phrase_of(filter_.pattern).value_or(std::string{});
-    narrowing_ = true;
+    narrowing_.start(filter_);
 
     widening_->text(Lang::instance().get("panel", "filter", "text"));
 
@@ -1283,27 +1236,14 @@ void Panel::narrow() {
     told();
 }
 
-// The typed text of the quick filter: the panel shows what has it anywhere in its name, case aside;
-// its signs are taken as they are, not as a pattern (`phrased`: `*`, `?`, `[`, `;` stand in
-// brackets). Without text the filter is the one from before without a name pattern, when that was
-// a quick filter's (`phrase_of`), so that erasing the text and Enter take it away; a pattern from
-// the Filter window stays.
+// The typed text of the quick filter: the panel shows what has it anywhere in its name, case aside,
+// with the filter the quick filter answers (`QuickFilter::typed`).
 void Panel::narrow(std::string given) {
-    if (!narrowing_ || !unnarrowed_) return;
+    const std::optional<Filter> made = narrowing_.typed(std::move(given));
 
-    narrowed_ = std::move(given);
+    if (!made) return;
 
-    Filter made = *unnarrowed_;
-
-    if (phrase_of(made.pattern)) made.pattern.clear();
-
-    if (!narrowed_.empty()) {
-        made.pattern = phrased(narrowed_);
-        made.only = false;
-        made.exact = false;
-    }
-
-    filter(std::move(made));
+    filter(*made);
     told();
 }
 
@@ -1311,13 +1251,10 @@ void Panel::narrow(std::string given) {
 // the screen hears of the change (`FilteredEvent`) to keep it in the state, or bringing back the
 // filter from before it (Esc).
 void Panel::narrowed_to(bool keep) {
-    if (!narrowing_) return;
+    if (!narrowing_.active()) return;
 
-    narrowing_ = false;
+    const std::optional<Filter> before = narrowing_.ended();
 
-    const std::optional<Filter> before = std::exchange(unnarrowed_, std::nullopt);
-
-    narrowed_.clear();
     status_->role("twa.panel.status");
     (void)strip_->children().remove(aside_.get());
 
@@ -1338,12 +1275,10 @@ void Panel::narrowed_to(bool keep) {
 // Cancel brings back (`FilterEvent`). The quick filter does not announce a change of its own: the
 // window keeps it with OK, or Cancel takes it back, so nothing goes into the state twice.
 void Panel::widen() {
-    if (!narrowing_ || !unnarrowed_) return;
+    if (!narrowing_.active()) return;
 
-    const Filter before = *std::exchange(unnarrowed_, std::nullopt);
+    const Filter before = *narrowing_.ended();
 
-    narrowing_ = false;
-    narrowed_.clear();
     status_->role("twa.panel.status");
     (void)strip_->children().remove(aside_.get());
 
@@ -1469,10 +1404,10 @@ void Panel::search(std::string given) {
 
     if (lows_.size() != rows) lows_ = spoken();
 
-    if (const std::optional<std::size_t> to = quick_.typed(std::move(given), lows_, upward_ ? 1 : 0, table_->which()))
+    if (const std::optional<std::size_t> to = searching_.typed(std::move(given), lows_, upward_ ? 1 : 0, table_->which()))
         table_->which(*to);
 
-    status_->role(quick_.active() ? "twa.input" : "twa.panel.status");
+    status_->role(searching_.active() ? "twa.input" : "twa.panel.status");
     told();
 }
 
@@ -1481,24 +1416,24 @@ void Panel::search(std::string given) {
 // quick filter, keeping it (`narrow`); a press during a search with a text goes to the next entry
 // whose name starts with it, from the top again after the last.
 void Panel::seek() {
-    if (!quick_.active()) {
+    if (!searching_.active()) {
         narrowed_to(true);
 
-        quick_.start();
+        searching_.start();
         status_->role("twa.input");
         told();
 
         return;
     }
 
-    if (quick_.text().empty()) return;
+    if (searching_.text().empty()) return;
 
     const std::size_t rows = computer_ ? places_.size() : entries_.size();
 
     if (lows_.size() != rows) lows_ = spoken();
 
     // The move is the search's own, not the person's, so it does not end it.
-    if (const std::optional<std::size_t> to = quick_.next(lows_, upward_ ? 1 : 0, table_->which())) table_->which(*to);
+    if (const std::optional<std::size_t> to = searching_.next(lows_, upward_ ? 1 : 0, table_->which())) table_->which(*to);
 
     told();
 }
@@ -1667,7 +1602,7 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
     // search's feet; the next sort catches up.
     const bool resorted = carded(sort_.order);
 
-    if ((resorted || (shelved_ && carded(filter_))) && !quick_.active() && !whole_.empty()) {
+    if ((resorted || (shelved_ && carded(filter_))) && !searching_.active() && !whole_.empty()) {
         if (resorted) ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
 
         sift();
@@ -1677,7 +1612,7 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
 
     table_->refresh();
 
-    if (!quick_.active()) told();
+    if (!searching_.active()) told();
 }
 
 // The lens result for an entry of the current directory, or null.
@@ -1980,7 +1915,7 @@ bool Panel::handle(talcite::ui::KeyEvent& what) {
     // The quick filter takes every printable character (also + - * of marking, which a name may
     // hold), Backspace, Esc (the filter from before comes back), Enter (the filter stays, and
     // Enter opens nothing) and Tab (on to the Filter window, `widen`).
-    if (!mods.ctrl && !mods.alt && narrowing_) {
+    if (!mods.ctrl && !mods.alt && narrowing_.active()) {
         const talcite::ui::Code code = what.key().code();
 
         if (code == talcite::ui::Code::escape || code == talcite::ui::Code::enter) {
@@ -1996,13 +1931,13 @@ bool Panel::handle(talcite::ui::KeyEvent& what) {
         }
 
         if (code == talcite::ui::Code::backspace) {
-            narrow(backspaced(narrowed_));
+            narrow(backspaced(narrowing_.text()));
 
             return true;
         }
 
         if (const char32_t letter = what.key().letter(); letter >= U' ') {
-            std::string said = narrowed_;
+            std::string said = narrowing_.text();
 
             talcite::utf8::encode(letter, said);
 
@@ -2013,20 +1948,20 @@ bool Panel::handle(talcite::ui::KeyEvent& what) {
     }
 
     if (!mods.ctrl && !mods.alt) {
-        if (what.key().code() == talcite::ui::Code::escape && quick_.active()) {
+        if (what.key().code() == talcite::ui::Code::escape && searching_.active()) {
             search({});
 
             return true;
         }
 
-        if (what.key().code() == talcite::ui::Code::backspace && quick_.active()) {
-            search(backspaced(quick_.text()));
+        if (what.key().code() == talcite::ui::Code::backspace && searching_.active()) {
+            search(backspaced(searching_.text()));
 
             return true;
         }
 
-        if (const char32_t letter = what.key().letter(); quick_.active() && letter != 0 && seekable(letter)) {
-            std::string said = quick_.text();
+        if (const char32_t letter = what.key().letter(); searching_.active() && letter != 0 && seekable(letter)) {
+            std::string said = searching_.text();
 
             talcite::utf8::encode(letter, said);
 
