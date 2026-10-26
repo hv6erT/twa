@@ -283,6 +283,7 @@
     "delete": "Lösch",
     "pull": "Leiste",
     "quit": "Ende",
+    "close": "Zu",
     "mark": "Mark",
     "all": "MarkAl",
     "select": "AuswGr",
@@ -3182,7 +3183,8 @@
   },
   "tree": {
     "title": "Baum",
-    "search": "Suche: {}"
+    "search": "Suche: {}",
+    "close": "Schließen"
   },
   "time": {
     "dates": {

@@ -285,6 +285,7 @@
     "delete": "Smazat",
     "pull": "Lišta",
     "quit": "Konec",
+    "close": "Zavři",
     "mark": "Označ",
     "all": "OznVše",
     "select": "OznSk",
@@ -3243,7 +3244,8 @@
   },
   "tree": {
     "title": "Strom",
-    "search": "Hledat: {}"
+    "search": "Hledat: {}",
+    "close": "Zavřít"
   },
   "time": {
     "dates": {

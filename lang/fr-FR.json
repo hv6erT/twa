@@ -285,6 +285,7 @@
     "delete": "Suppr",
     "pull": "Barre",
     "quit": "Quitter",
+    "close": "Fermer",
     "mark": "Marq",
     "all": "MarqTt",
     "select": "SélGr",
@@ -3243,7 +3244,8 @@
   },
   "tree": {
     "title": "Arborescence",
-    "search": "Chercher : {}"
+    "search": "Chercher : {}",
+    "close": "Fermer"
   },
   "time": {
     "dates": {

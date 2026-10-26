@@ -285,6 +285,7 @@
     "delete": "Usuń",
     "pull": "MenuGł",
     "quit": "Koniec",
+    "close": "Zamkn",
     "mark": "Zazn",
     "all": "ZaznWs",
     "select": "ZaznGr",
@@ -3243,7 +3244,8 @@
   },
   "tree": {
     "title": "Drzewo",
-    "search": "Szukaj: {}"
+    "search": "Szukaj: {}",
+    "close": "Zamknij"
   },
   "time": {
     "dates": {

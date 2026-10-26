@@ -49,6 +49,7 @@
 #include "twa/shortcuts.hpp"
 #include "twa/source.hpp"
 #include "twa/stocks.hpp"
+#include "twa/treedialog.hpp"
 #include "twa/treeview.hpp"
 
 namespace twa::ui {
@@ -432,7 +433,7 @@ private:
     std::shared_ptr<InfoView> info_;
     std::shared_ptr<DirectoryTree> tree_;
     std::shared_ptr<TreeView> tree_view_;
-    std::weak_ptr<TreeView> tree_window_;
+    std::weak_ptr<TreeDialog> tree_window_;
     std::filesystem::path tree_file_;
     std::optional<talcite::Promise<void>> tree_recalling_;
     std::uint64_t tree_written_ = 0;

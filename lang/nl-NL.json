@@ -283,6 +283,7 @@
     "delete": "Wissen",
     "pull": "Balk",
     "quit": "Afsltn",
+    "close": "Sluit",
     "mark": "Markr",
     "all": "MrkAl",
     "select": "SelGr",
@@ -3182,7 +3183,8 @@
   },
   "tree": {
     "title": "Boom",
-    "search": "Zoeken: {}"
+    "search": "Zoeken: {}",
+    "close": "Sluiten"
   },
   "time": {
     "dates": {

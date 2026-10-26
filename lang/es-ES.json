@@ -285,6 +285,7 @@
     "delete": "Borrar",
     "pull": "Barra",
     "quit": "Salir",
+    "close": "Cerrar",
     "mark": "Marcar",
     "all": "MarcTd",
     "select": "SelGr",
@@ -3243,7 +3244,8 @@
   },
   "tree": {
     "title": "Árbol",
-    "search": "Buscar: {}"
+    "search": "Buscar: {}",
+    "close": "Cerrar"
   },
   "time": {
     "dates": {

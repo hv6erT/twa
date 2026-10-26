@@ -793,6 +793,18 @@ void Panels::Menus::labelled(Panels& one) {
     for (int number = 1; number <= 10; ++number) {
         const auto code = static_cast<talcite::ui::Code>(static_cast<int>(talcite::ui::Code::f1) + number - 1);
 
+        // In the tree's own window F10 closes the window (`TreeDialog`), and its field says so and
+        // does the same.
+        if (const auto window = one.tree_window_.lock(); tree != nullptr && window && tree == window->view().get() && code == talcite::ui::Code::f10) {
+            one.keybar_hooks_.push_back(lively(bar, "keybar", code, "close")->on<talcite::ui::PickEvent>([&one](talcite::ui::PickEvent&) {
+                if (const auto now = one.tree_window_.lock()) now->close();
+
+                return true;
+            }));
+
+            continue;
+        }
+
         // While a directory tree has the focus its keys take their numbers, as in Midnight
         // Commander's tree; the navigation's field names the mode it switches to.
         if (const std::optional<Twig> twig = tree != nullptr ? one.twigs_.barred(number) : std::nullopt) {
@@ -926,7 +938,7 @@ void Panels::Menus::acted(Panels& one, Act act) {
 
             one.tree_view_->hidden(wanted);
 
-            if (const auto window = one.tree_window_.lock()) window->hidden(wanted);
+            if (const auto window = one.tree_window_.lock()) window->view()->hidden(wanted);
 
             return;
         }

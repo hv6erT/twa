@@ -78,5 +78,11 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Drobne
 
+- [ ] **Przedłużenie liczone od chwili listy, nie od teraz** (invitationspage.cpp: `ExtendDialog`
+  dostaje `seen.now`): okno udostępniania otwarte dłużej przedłuża o tyle mniej, a próba
+  offering.cpp „the invitation list pauses, resumes and revokes” raz padła pod obciążeniem (dolna
+  granica `asked_at + 24h` liczona po otwarciu okna). Do decyzji: zegar przy otwarciu okna i
+  granica w próbie sprzed otwarcia.
+
 - [ ] MSVC C4033: korutyna `failing` w talcite `test/promise.cpp` kończy się bez `co_return` (zawsze
   rzuca; ostrzeżenie zostaje).

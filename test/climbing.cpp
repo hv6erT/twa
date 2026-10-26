@@ -8,8 +8,11 @@
 #include <string>
 #include <vector>
 
+#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
+#include "talcite/keybar.hpp"
+#include "talcite/keybaritem.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/menu.hpp"
 #include "talcite/menubar.hpp"
@@ -810,6 +813,110 @@ TRIAL("Tree: Command > Directory tree opens a window, Enter sends the active pan
     ought(pressed(one, talcite::ui::Code::f10));
     ought(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) == nullptr);
     same(one.left()->where(), base / "inny");
+}
+
+// The window says how to leave it: a Close button at the right end of its status line and field 10
+// of the key bar, both closing it as F10 and Esc do. Once it is gone the key bar speaks of the
+// panels again, however the window was closed: F6 renames the file under the cursor, as before the
+// tree, and does not stay the tree's own move of folders.
+TRIAL("Tree: the window closes with its button and field 10, and the key bar is the panels' again") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path base = laid("twa-drzewo-zamknij");
+
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), base);
+
+    ought(stood(loop, *one.left(), base));
+
+    talcite::ui::MenuItem* item = tree_item(one);
+
+    ought(item != nullptr);
+
+    if (item == nullptr) return;
+
+    const auto bar = [&one] { return read(one.render({{0, 0}, {80, 24}}), 23); };
+    const auto pointed = [&one](const char* name) {
+        for (std::size_t at = 0; at < one.left()->entries().size(); ++at)
+            if (one.left()->entries()[at].where.filename() == name) one.left()->table()->which(at);
+    };
+    const auto renaming = [&one, &pointed] {
+        pointed("plik.txt");
+
+        const bool asked = pressed(one, talcite::ui::Code::f6) && one.modals()->current() != nullptr;
+
+        if (one.modals()->current() != nullptr) one.modals()->close();
+
+        return asked;
+    };
+
+    const std::string before = bar();
+
+    ought(renaming());
+
+    // The button, clicked.
+    item->pick();
+
+    ought(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) != nullptr);
+    ought(bar().find("10Close") != std::string::npos);
+
+    const talcite::View seen = one.render({{0, 0}, {80, 24}});
+
+    int row = -1;
+    int column = -1;
+
+    for (int y = 0; y < 24 && row < 0; ++y)
+        if (const std::size_t at = read(seen, y).find("[ Close ]"); at != std::string::npos) {
+            row = y;
+            column = talcite::width(read(seen, y).substr(0, at)) + 2;
+        }
+
+    ought(row >= 0);
+
+    talcite::ui::ClickEvent click{{column, row}, talcite::ui::Mouse::left};
+
+    (void)one.dispatch(click);
+
+    ought(one.modals()->current() == nullptr);
+    same(bar(), before);
+    ought(renaming());
+
+    // Field 10 of the key bar.
+    item->pick();
+
+    ought(one.modals()->current() != nullptr);
+
+    one.keybar()->items()[9]->pick();
+
+    ought(one.modals()->current() == nullptr);
+    same(bar(), before);
+    ought(renaming());
+
+    // F10, and Esc.
+    for (const talcite::ui::Code key : {talcite::ui::Code::f10, talcite::ui::Code::escape}) {
+        item->pick();
+
+        ought(one.modals()->current() != nullptr);
+        ought(pressed(one, key));
+        ought(one.modals()->current() == nullptr);
+        same(bar(), before);
+        ought(renaming());
+    }
+
+    // Esc during a search ends the search first; the next one closes the window.
+    item->pick();
+
+    if (auto* window = dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current())) window->view()->acted(twa::ui::Twig::search);
+
+    ought(pressed(one, U'k'));
+    ought(one.modals()->current() != nullptr);
+    ought(pressed(one, talcite::ui::Code::escape));
+    ought(one.modals()->current() != nullptr);
+    ought(pressed(one, talcite::ui::Code::escape));
+    ought(one.modals()->current() == nullptr);
 }
 
 // The tree is kept in its file a moment after a change, and the next screen finds it there.

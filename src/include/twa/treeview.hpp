@@ -81,6 +81,8 @@ public:
 
     [[nodiscard]] const std::shared_ptr<talcite::ui::Node>& body() const;
 
+    void aside(std::shared_ptr<talcite::ui::Node> one);
+
 private:
     struct Held;
 

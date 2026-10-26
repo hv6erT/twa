@@ -799,6 +799,7 @@ private:
 
 struct TreeView::Held {
     std::shared_ptr<talcite::ui::Span> status;
+    std::shared_ptr<Strip> strip;
     std::shared_ptr<Grove> grove;
     std::shared_ptr<talcite::ui::Line> line;
     std::shared_ptr<talcite::ui::Node> body;
@@ -822,6 +823,8 @@ TreeView::TreeView(std::shared_ptr<const DirectoryTree> tree) : kept_(std::make_
     const auto strip = std::make_shared<Strip>();
 
     strip->children().add(kept_->status);
+
+    kept_->strip = strip;
 
     column->children().add(kept_->grove);
     column->children().add(kept_->line);
@@ -900,5 +903,9 @@ std::vector<std::filesystem::path> TreeView::shown() { return kept_->grove->show
 
 // The figure, which takes the focus.
 const std::shared_ptr<talcite::ui::Node>& TreeView::body() const { return kept_->body; }
+
+// A node at the right end of the status line, such as the window's Close button, with the width it
+// asks for (`Strip`); the folder under the cursor gives way to it when the line is narrow.
+void TreeView::aside(std::shared_ptr<talcite::ui::Node> one) { kept_->strip->children().add(std::move(one)); }
 
 }

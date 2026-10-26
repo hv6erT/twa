@@ -182,7 +182,7 @@ void Panels::treed(const TreeEvent& what) {
 
             tree_view_->dynamic(dynamic);
 
-            if (const auto window = tree_window_.lock()) window->dynamic(dynamic);
+            if (const auto window = tree_window_.lock()) window->view()->dynamic(dynamic);
 
             settings_.set("panel", "tree", std::string{dynamic ? "dynamic" : "static"});
             Menus::stored(*this);
@@ -252,7 +252,7 @@ void Panels::open_tree() {
         return false;
     }));
 
-    tree_window_ = view;
+    tree_window_ = window;
 
     modals_->open(window);
 
@@ -263,7 +263,7 @@ void Panels::open_tree() {
 TreeView* Panels::tree_focused() const {
     if (tree_view_->entered()) return tree_view_.get();
 
-    if (const auto window = tree_window_.lock(); window && window->entered()) return window.get();
+    if (const auto window = tree_window_.lock(); window && window->view()->entered()) return window->view().get();
 
     return nullptr;
 }

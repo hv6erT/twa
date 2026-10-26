@@ -285,6 +285,7 @@
     "delete": "Elimin",
     "pull": "Barra",
     "quit": "Esci",
+    "close": "Chiudi",
     "mark": "Segna",
     "all": "SegTut",
     "select": "SelGr",
@@ -3243,7 +3244,8 @@
   },
   "tree": {
     "title": "Albero",
-    "search": "Cerca: {}"
+    "search": "Cerca: {}",
+    "close": "Chiudi"
   },
   "time": {
     "dates": {

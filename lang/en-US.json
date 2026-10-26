@@ -283,6 +283,7 @@
     "delete": "Delete",
     "pull": "PullDn",
     "quit": "Quit",
+    "close": "Close",
     "mark": "Mark",
     "all": "MarkAl",
     "select": "Select",
@@ -3182,7 +3183,8 @@
   },
   "tree": {
     "title": "Tree",
-    "search": "Search: {}"
+    "search": "Search: {}",
+    "close": "Close"
   },
   "time": {
     "dates": {

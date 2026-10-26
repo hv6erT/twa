@@ -2386,7 +2386,7 @@ void Panels::rekeyed() {
 
     tree_view_->keys(twigs_);
 
-    if (const auto window = tree_window_.lock()) window->keys(twigs_);
+    if (const auto window = tree_window_.lock()) window->view()->keys(twigs_);
 
     rebuilt();
 }
