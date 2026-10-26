@@ -13,7 +13,7 @@
 
 namespace twa::shelf {
 
-[[nodiscard]] Placement redrawn(const Library& on, Placement given);
+[[nodiscard]] Placement redrawn(const Library& on, Placement given, Listings* listings = nullptr);
 
 [[nodiscard]] std::optional<Identity> identity_of(const Placement& one);
 

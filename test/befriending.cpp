@@ -234,6 +234,32 @@ TRIAL("Friends: addresses, fresh ones first, no repeats or malformed ones, at mo
     same(kept.front(), std::string{"10.0.0.1:5000"});
 }
 
+TRIAL("Friends: what the other side says of its addresses, without ones inside our own computer") {
+    using talcite::net::Address;
+
+    same(span_of(Address{"127.0.0.1", 1}), Span::none);
+    same(span_of(Address{"169.254.3.4", 1}), Span::none);
+    same(span_of(Address{"::1", 1}), Span::none);
+    same(span_of(Address{"fe80::1", 1}), Span::none);
+    same(span_of(Address{"::ffff:127.0.0.1", 1}), Span::none);
+    same(span_of(Address{"192.168.1.9", 1}), Span::near);
+    same(span_of(Address{"fd00::5", 1}), Span::near);
+    same(span_of(Address{"203.0.113.7", 1}), Span::far);
+    same(span_of(Address{"::ffff:203.0.113.7", 1}), Span::far);
+
+    const std::vector<std::string> said{"127.0.0.1:22", "[::1]:22", "169.254.1.1:80", "LocalHost:22", "a.localhost:22",
+                                        "192.168.1.9:5000", "Dom.Example.org:5000", "nic"};
+
+    // Met from afar: only the addresses that reach somewhere, in their single form.
+    same(heeded(Address{"203.0.113.7", 40000}, said), (std::vector<std::string>{"192.168.1.9:5000", "dom.example.org:5000"}));
+
+    // Met on this very computer: its own loopback addresses are true, malformed ones still go.
+    same(heeded(Address{"127.0.0.1", 40000}, said).size(), said.size() - 1);
+
+    // Nobody met: nothing inside the computer.
+    same(heeded(Address{}, said).size(), std::size_t{2});
+}
+
 TRIAL("Friends: saving keeps the key and the word apart, and without secrets a request comes back forgotten") {
     const stdfs::path folder = nooked("twa-znajomi-zapis");
     const twa::codecs::Json json = twa::codecs::json();
@@ -456,6 +482,38 @@ TRIAL("Friends: an invitation without friendship refuses, and the request stays 
     ought(friends_of(giver).empty());
 }
 
+TRIAL("Friends: one person befriends once on an invitation, a second request is refused") {
+    const Film film = filmed("twa-znajomi-raz");
+    const stdfs::path giving = nooked("twa-znajomi-raz-daje");
+    const Giving giver = both(giving);
+    const Giving asker = both(nooked("twa-znajomi-raz-prosi"));
+    const auto [invitation, key] = giver.invited(friendly(film));
+
+    static_cast<void>(befriended(asker, key, giver.address().spelled(), "Pierwszy"));
+
+    ought(eventually([&giver] { return field(only_friend(giver), "bond") == "agreed"; }));
+
+    // The record keeps who became a friend, so that a restart does not open the door again.
+    ought(eventually([&giving] {
+        const std::vector<Invitation> kept = recalled(giving / "stan", twa::codecs::json()).get();
+
+        return kept.size() == 1 && kept.front().use.befriended.size() == 1;
+    }));
+
+    static_cast<void>(befriended(asker, key, giver.address().spelled(), "Drugi"));
+
+    const auto refused = [&asker] {
+        const std::vector<Value> all = friends_of(asker);
+
+        return std::any_of(all.begin(), all.end(), [](const Value& one) {
+            return text_of(talcite::json::member(one, "refusal")) == "no-friendship";
+        });
+    };
+
+    ought(eventually(refused));
+    same(friends_of(giver).size(), std::size_t{1});
+}
+
 TRIAL("Friends: a call either way refreshes the addresses and the last talk") {
     const Giving giver = both(nooked("twa-znajomi-wolanie-daje"));
     const Giving asker = both(nooked("twa-znajomi-wolanie-prosi"));
@@ -548,6 +606,20 @@ TRIAL("Friends: removal erases our side at once, and the other side learns of it
 
     ought(kept && kept->find(id) == std::string::npos);
     same(asker.asked("unfriend", Object{{"friend", Value{id}}}).error, std::string{"unknown"});
+}
+
+TRIAL("Friends: a request nobody answers for `Pace::forsaken` ends refused as unreachable") {
+    Arranged arranged{0, std::nullopt, nullptr, 300ms, true};
+
+    arranged.forsaken = 0ms;
+
+    const Giving asker{nooked("twa-znajomi-porzucone"), arranged};
+    const auto spare = talcite::net::Address::loopback(talcite::net::Family::four, 9);
+
+    static_cast<void>(befriended(asker, coined(Alphabet::mixed, {}), spare.spelled(), "Dawno"));
+
+    ought(eventually([&asker] { return field(only_friend(asker), "bond") == "refused"; }));
+    same(field(only_friend(asker), "refusal"), std::string{"unreachable"});
 }
 
 TRIAL("Friends: a request without the other side waits and keeps the daemon up while the word is kept") {

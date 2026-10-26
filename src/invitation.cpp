@@ -55,6 +55,9 @@ constexpr std::uint32_t failures_allowed = 5;
 
 constexpr std::size_t log_kept = 500;
 
+// Lines of the log in one answer to twa (`logged`).
+constexpr std::size_t log_page = 100;
+
 constexpr std::string_view mixed_symbols = "23456789abcdefghjkmnpqrstuvwxyz";
 constexpr std::string_view letter_symbols = "abcdefghjkmnpqrstuvwxyz";
 constexpr std::string_view digit_symbols = "0123456789";
@@ -379,15 +382,21 @@ void charged(Invitation& one, std::string_view person, std::uint64_t files, std:
 void started(Invitation& one, std::string_view person, const stdfs::path& file) {
     charged(one, person, 1, 0);
 
-    one.use.begun.push_back(Begun{std::string{person}, talcite::fs::stored(file)});
+    one.use.begun.insert(Begun{std::string{person}, talcite::fs::stored(file)});
 }
 
-// Whether this person has already started this file.
+// Whether this person has already started this file; a lookup, since every packet asks.
 bool resumed(const Invitation& one, std::string_view person, const stdfs::path& file) {
-    const std::string what = talcite::fs::stored(file);
+    return one.use.begun.contains(Begun{std::string{person}, talcite::fs::stored(file)});
+}
 
-    return std::any_of(one.use.begun.begin(), one.use.begun.end(),
-                       [&](const Begun& each) { return each.who == person && each.what == what; });
+// An invitation that has ended for good (revoked or expired) forgets which files were begun: nobody
+// may finish them any more, and the record would only grow with every save and every event. An
+// exhausted one keeps them, since its takers may still finish what they started.
+void closed_out(Invitation& one, std::chrono::sys_seconds now) {
+    const State now_in = state(one, now);
+
+    if (now_in == State::revoked || now_in == State::expired) one.use.begun.clear();
 }
 
 // Admission with the right to finish: an exhausted invitation admits no new files, but a person who
@@ -399,9 +408,9 @@ Verdict continued(const Invitation& one, std::string_view person, std::chrono::s
 
     if (verdict != Verdict::exhausted) return verdict;
 
-    const bool going = file != nullptr ? resumed(one, person, *file)
-                                       : std::any_of(one.use.begun.begin(), one.use.begun.end(),
-                                                     [&person](const Begun& each) { return each.who == person; });
+    // The files a person began stand together in the set, from the first one with that name on.
+    const auto first = one.use.begun.lower_bound(Begun{std::string{person}, {}});
+    const bool going = file != nullptr ? resumed(one, person, *file) : first != one.use.begun.end() && first->who == person;
 
     return going ? Verdict::granted : verdict;
 }
@@ -422,26 +431,41 @@ void noted(Invitation& one, std::chrono::sys_seconds when, std::string who, std:
     if (one.log.size() > log_kept) one.log.erase(one.log.begin(), one.log.begin() + static_cast<std::ptrdiff_t>(one.log.size() - log_kept));
 }
 
-// An invitation for storage and for talking to twa: everything except the word.
-Value described(const Invitation& one) {
+namespace {
+
+// A line of the log as JSON: when, who and what.
+Value described(const Note& one) { return Value{Array{seconds_of(one.when), Value{one.who}, Value{one.what}}}; }
+
+// An invitation as JSON without the word: whole for storage; for the talk (`whole` false) with only
+// the newest line of the log (`logged` gives the rest), and without the records of begun files and
+// of who became a friend, which only the server needs.
+Value written(const Invitation& one, bool whole) {
     Array persons;
 
     for (const std::string& each : one.use.persons) persons.push_back(Value{each});
 
     Array log;
 
-    for (const Note& each : one.log) log.push_back(Value{Array{seconds_of(each.when), Value{each.who}, Value{each.what}}});
+    for (auto at = whole || one.log.empty() ? one.log.begin() : one.log.end() - 1; at != one.log.end(); ++at) log.push_back(described(*at));
 
     Object use{{"files", number(one.use.files)}, {"bytes", number(one.use.bytes)}, {"persons", Value{std::move(persons)}},
                {"failures", number(one.use.failures)}};
 
     if (one.use.failed) use.push_back(Member{"failed", seconds_of(*one.use.failed)});
 
-    Array begun;
+    if (whole) {
+        Array begun;
 
-    for (const Begun& each : one.use.begun) begun.push_back(Value{Array{Value{each.who}, Value{each.what}}});
+        for (const Begun& each : one.use.begun) begun.push_back(Value{Array{Value{each.who}, Value{each.what}}});
 
-    use.push_back(Member{"begun", Value{std::move(begun)}});
+        use.push_back(Member{"begun", Value{std::move(begun)}});
+
+        Array befriended;
+
+        for (const std::string& each : one.use.befriended) befriended.push_back(Value{each});
+
+        if (!befriended.empty()) use.push_back(Member{"befriended", Value{std::move(befriended)}});
+    }
 
     return Value{Object{{"id", Value{one.id}},
                         {"name", Value{one.name}},
@@ -456,6 +480,25 @@ Value described(const Invitation& one) {
                         {"label", Value{one.key.label}},
                         {"log", Value{std::move(log)}},
                         {"friendship", Value{one.friendship}}}};
+}
+
+}
+
+// An invitation for storage: everything except the word.
+Value described(const Invitation& one) { return written(one, true); }
+
+// An invitation for the talk with twa: what the screen shows, small enough for a frame however long
+// the invitation has been in use.
+Value summarized(const Invitation& one) { return written(one, false); }
+
+// A page of the invitation's log, oldest first, from line `from` on, with how many lines there are
+// in all: at most `log_page` lines, so that a page fits into a frame even with long file names.
+Value logged(const Invitation& one, std::size_t from) {
+    Array page;
+
+    for (std::size_t at = from; at < one.log.size() && page.size() < log_page; ++at) page.push_back(described(one.log[at]));
+
+    return Value{Object{{"log", Value{std::move(page)}}, {"logged", number(one.log.size())}}};
 }
 
 // An invitation from storage or from a conversation, without the word. An entry without an id,
@@ -496,8 +539,12 @@ std::optional<Invitation> understood(const Value& one) {
 
                 Begun one_begun{text_of(&pair->front()), text_of(&pair->back())};
 
-                if (!one_begun.who.empty() && !one_begun.what.empty()) made.use.begun.push_back(std::move(one_begun));
+                if (!one_begun.who.empty() && !one_begun.what.empty()) made.use.begun.insert(std::move(one_begun));
             }
+
+        if (const Value* befriended = talcite::json::member(*use, "befriended"); befriended != nullptr && befriended->array() != nullptr)
+            for (const Value& each : *befriended->array())
+                if (each.string() != nullptr && !each.string()->empty()) made.use.befriended.insert(*each.string());
     }
 
     const Value* paused = talcite::json::member(one, "paused");

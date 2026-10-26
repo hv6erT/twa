@@ -248,6 +248,16 @@ talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search sear
     co_return co_await aired(std::move(made), std::move(search), std::move(codec));
 }
 
+// The same from a plan that the window still shows: it is shared, not copied, and the copy the
+// computation changes is made on the pool, so a click in a plan of thousands of items does not copy
+// them all on the loop's thread.
+talcite::Promise<Plan> drawn(std::shared_ptr<const Plan> shown, std::vector<Change> changes, Search search, codecs::Json codec) {
+    return talcite::run(talcite::io(), [shown = std::move(shown)]() -> Plan { return *shown; })
+        .then([changes = std::move(changes), search = std::move(search), codec = std::move(codec)](Plan plan) mutable {
+            return drawn(std::move(plan), std::move(changes), std::move(search), std::move(codec));
+        });
+}
+
 // The person's answer about a version (`Placement::rival`): beside the old file, or in its place;
 // beside it under the name the person gave the new one (`versioned`, the proposal when empty), the
 // old one under a new name too when given (`displaced`). The item gets its steps from the layout

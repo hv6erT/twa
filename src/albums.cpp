@@ -48,13 +48,14 @@ bool sound(const Listed& one) { return one.file && media(one.path) == Media::aud
 // Whether the entry is a disc subfolder, such as CD1 or `Disc 2`.
 bool disc(const Listed& one) { return one.folder && disc_of(text(one.path.filename())).has_value(); }
 
-// An album: audio in the folder itself or in one of its disc subfolders.
-bool sounding(const Folder& folder) {
+// An album: audio in the folder itself or in one of its disc subfolders. The folders are read
+// through the listings of the plan (`listings`), so each is read once however often it is asked.
+bool sounding(const Folder& folder, Listings* listings) {
     for (const Listed& one : folder.all) {
         if (sound(one)) return true;
 
         if (disc(one)) {
-            const Folder inner = listed(one.path);
+            const Folder inner = listed(one.path, listings);
 
             if (std::any_of(inner.all.begin(), inner.all.end(), sound)) return true;
         }
@@ -64,9 +65,9 @@ bool sounding(const Folder& folder) {
 }
 
 // An artist folder with a loose track: it has audio, but albums stand under it, so it is not an album.
-bool holding(const Folder& folder) {
-    return std::any_of(folder.all.begin(), folder.all.end(), [](const Listed& one) {
-        return one.folder && !disc(one) && !unseen(one.path) && sounding(listed(one.path));
+bool holding(const Folder& folder, Listings* listings) {
+    return std::any_of(folder.all.begin(), folder.all.end(), [listings](const Listed& one) {
+        return one.folder && !disc(one) && !unseen(one.path) && sounding(listed(one.path, listings), listings);
     });
 }
 
@@ -99,7 +100,7 @@ std::vector<Part> parts_of(const stdfs::path& folder, const stdfs::path& base, c
 
     scan(folder);
 
-    for (const Listed& one : listed(folder).all)
+    for (const Listed& one : listed(folder, readers.listings.get()).all)
         if (disc(one)) scan(one.path);
 
     return made;
@@ -184,13 +185,13 @@ std::vector<Ride> settled(std::vector<Ride> rides, const std::set<std::string>& 
 // under Plex, the disc folders left empty. The disk supplies only the listings, that is what stands
 // there and what accompanies the tracks; the names come from the parts, so the item can be laid out
 // again without reading tags (after a candidate is picked, after a drop in "as it is").
-std::vector<Step> inside(const stdfs::path& folder, const Placement& one, const Library& on) {
+std::vector<Step> inside(const stdfs::path& folder, const Placement& one, const Library& on, Listings* seen) {
     std::map<stdfs::path, Folder> listings;
 
-    const auto around = [&listings](const stdfs::path& at) -> const Folder& {
+    const auto around = [&listings, seen](const stdfs::path& at) -> const Folder& {
         auto found = listings.find(at);
 
-        if (found == listings.end()) found = listings.emplace(at, listed(at)).first;
+        if (found == listings.end()) found = listings.emplace(at, listed(at, seen)).first;
 
         return found->second;
     };
@@ -353,13 +354,14 @@ void unknown(const stdfs::path& path, const Library& on, std::vector<Placement>&
 
 // The place from the layout and the steps of an album item under the identity `album`, built from
 // the parts the item already carries. The listing of the root comes from the caller, because the
-// plan of a whole shelf reads it once rather than once per album.
-Placement laid(const Library& on, Placement given, const Identity& album, const Folder& top) {
+// plan of a whole shelf reads it once rather than once per album; the album's own folders come
+// through the listings of the plan (`listings`), when there are any.
+Placement laid(const Library& on, Placement given, const Identity& album, const Folder& top, Listings* listings) {
     given.to = housed(placed(album, on), top);
 
     const bool outside = given.from.is_absolute();
     const stdfs::path folder = outside ? given.from : on.root / given.from;
-    const std::vector<Step> inner = inside(folder, given, on);
+    const std::vector<Step> inner = inside(folder, given, on, listings);
 
     if (outside) brought(on, given, folder, inner);
     else seated(on, given, inner);
@@ -397,7 +399,7 @@ void album(const stdfs::path& folder, const Library& on, const codecs::Readers& 
 
     const Identity identity = one->recognition->identity;
 
-    into.push_back(laid(on, std::move(*one), identity, top));
+    into.push_back(laid(on, std::move(*one), identity, top, readers.listings.get()));
 }
 
 // Where a track sits on its album: the disc (the first when nothing says which) and the number;
@@ -410,8 +412,8 @@ std::optional<std::pair<int, int>> seat_of(const Identity& track) {
 
 // The companions of a track (an `.lrc`, a description), without other tracks and videos of the same
 // stem.
-std::vector<stdfs::path> riders_of(const stdfs::path& track) {
-    std::vector<stdfs::path> made = companions(track, listed(track.parent_path()));
+std::vector<stdfs::path> riders_of(const stdfs::path& track, Listings* listings) {
+    std::vector<stdfs::path> made = companions(track, listed(track.parent_path(), listings));
 
     std::erase_if(made, [](const stdfs::path& one) { return media(one) == Media::audio || media(one) == Media::video; });
 
@@ -421,14 +423,14 @@ std::vector<stdfs::path> riders_of(const stdfs::path& track) {
 // The name a file coming in keeps beside the one there: the layout's when it is free (FLAC beside
 // MP3), otherwise as Explorer names it, " (2)" and up, past the names in the folder and those the
 // item itself brings there.
-stdfs::path beside(const stdfs::path& root, const stdfs::path& at, const std::vector<Step>& steps) {
+stdfs::path beside(const stdfs::path& root, const stdfs::path& at, const std::vector<Step>& steps, Listings* listings) {
     std::error_code why;
 
     if (!stdfs::exists(root / at, why)) return at;
 
     std::vector<std::string> taken;
 
-    for (const Listed& one : listed(root / at.parent_path()).all) taken.push_back(text(one.path.filename()));
+    for (const Listed& one : listed(root / at.parent_path(), listings).all) taken.push_back(text(one.path.filename()));
 
     for (const Step& step : steps)
         if (const auto* brought = std::get_if<Brought>(&step); brought != nullptr && brought->at.parent_path() == at.parent_path())
@@ -440,11 +442,20 @@ stdfs::path beside(const stdfs::path& root, const stdfs::path& at, const std::ve
 }
 
 // The plan of a music shelf: an album in the root or under an artist folder is an item, a loose
-// track is an unknown item.
-std::vector<Placement> albums(const Library& on, const codecs::Readers& readers) {
+// track is an unknown item. Every folder is read once for the whole plan, through the listings of
+// the visit or, without a visit, of this plan alone: an album folder is asked whether it sounds,
+// whether it holds albums, for its discs, its tracks and its companions, and each asks the same
+// listing.
+std::vector<Placement> albums(const Library& on, const codecs::Readers& given) {
+    codecs::Readers readers = given;
+
+    if (!readers.listings) readers.listings = std::make_shared<Listings>();
+
+    Listings* const seen = readers.listings.get();
+
     std::vector<Placement> made;
 
-    const Folder top = listed(on.root);
+    const Folder top = listed(on.root, seen);
 
     for (const Listed& one : top.all) {
         if (unseen(one.path)) continue;
@@ -453,9 +464,9 @@ std::vector<Placement> albums(const Library& on, const codecs::Readers& readers)
 
         if (!one.folder) continue;
 
-        const Folder inner = listed(one.path);
+        const Folder inner = listed(one.path, seen);
 
-        if (sounding(inner) && !holding(inner)) {
+        if (sounding(inner, seen) && !holding(inner, seen)) {
             album(one.path, on, readers, top, made);
 
             continue;
@@ -466,7 +477,7 @@ std::vector<Placement> albums(const Library& on, const codecs::Readers& readers)
 
             if (sound(each)) unknown(each.path, on, made);
 
-            if (each.folder && sounding(listed(each.path))) album(each.path, on, readers, top, made);
+            if (each.folder && sounding(listed(each.path, seen), seen)) album(each.path, on, readers, top, made);
         }
     }
 
@@ -478,7 +489,7 @@ std::vector<Placement> albums(const Library& on, const codecs::Readers& readers)
 std::optional<Placement> dropped_album(const stdfs::path& folder, const Library& on, const codecs::Readers& readers) {
     // A file, or a folder without audio, is not an album; recognition would not take it. Neither is
     // an artist folder with a loose track, although it has audio.
-    if (holding(listed(folder))) return std::nullopt;
+    if (holding(listed(folder, readers.listings.get()), readers.listings.get())) return std::nullopt;
 
     Library beside = on;
 
@@ -489,8 +500,8 @@ std::optional<Placement> dropped_album(const stdfs::path& folder, const Library&
 
 // The album under the identity `album`: the place from the layout and the steps for the tracks the
 // item carries, moves within the shelf and brought files from outside it.
-Placement arranged(const Library& on, Placement given, const Identity& album) {
-    return laid(on, std::move(given), album, listed(on.root));
+Placement arranged(const Library& on, Placement given, const Identity& album, Listings* listings) {
+    return laid(on, std::move(given), album, listed(on.root, listings), listings);
 }
 
 // An album dropped in where the library already holds one at its place: the two merge, as folders
@@ -538,7 +549,7 @@ void met(const Library& on, const codecs::Readers& readers, Placement& one) {
     std::map<stdfs::path, stdfs::path> ridden;
 
     for (const auto& [track, identity] : coming)
-        for (const stdfs::path& rider : riders_of(track)) ridden.emplace(rider, track);
+        for (const stdfs::path& rider : riders_of(track, readers.listings.get())) ridden.emplace(rider, track);
 
     // What every brought file meets: nothing, the same bytes, or a clash, by the index of its step.
     std::vector<bool> there(one.steps.size(), false);
@@ -576,7 +587,7 @@ void met(const Library& on, const codecs::Readers& readers, Placement& one) {
                 continue;
             }
 
-            made.suggested = beside(root, brought->at, one.steps);
+            made.suggested = beside(root, brought->at, one.steps, readers.listings.get());
             clashed.emplace(brought->origin, one.contests.size());
             one.contests.push_back(std::move(made));
         }
@@ -641,7 +652,7 @@ void met(const Library& on, const codecs::Readers& readers, Placement& one) {
                 // the new track brings its own under that name.
                 const std::string stem = text(contest.at.stem());
                 const std::vector<stdfs::path> riders =
-                    media(contest.present) == Media::audio ? riders_of(root / contest.present) : std::vector<stdfs::path>{};
+                    media(contest.present) == Media::audio ? riders_of(root / contest.present, readers.listings.get()) : std::vector<stdfs::path>{};
 
                 for (const stdfs::path& rider : riders) {
                     const stdfs::path from = rider.lexically_relative(root);

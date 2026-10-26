@@ -2646,6 +2646,80 @@ TRIAL("Screen: refreshes during a shelf scan read the listing and leave the scan
     same(one.left()->items().size(), std::size_t{1});
 }
 
+// A job that has ended earns a folder its owed full reading at once, even while the next job is
+// still at work (here it waits on a question): a chain of jobs does not leave the scan of a library
+// folder waiting for the end of the whole queue (`Panels::hauling`).
+TRIAL("Screen: a job ended gives a folder the full reading while the next job runs") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-ekran-skan-po-zadaniu");
+    const stdfs::path into = nooked("twa-ekran-skan-po-zadaniu-cel");
+
+    artisted(root);
+
+    std::ofstream{root / "Artysta" / "a.txt"} << "nowy a";
+    std::ofstream{root / "Artysta" / "b.txt"} << "nowy b";
+    std::ofstream{into / "a.txt"} << "stary a";
+    std::ofstream{into / "b.txt"} << "stary b";
+
+    const auto held = std::make_shared<Counted>();
+
+    held->released.store(true);
+
+    twa::ui::Panels one{settings, twa::codecs::Readers{{}, twa::codecs::Meta{held}}};
+
+    one.visit(one.right(), into);
+    one.visit(one.left(), root / "Artysta");
+
+    ought(awaited(loop, [&one] { return !one.left()->shelving() && one.left()->items().size() == 1 && !one.right()->entries().empty(); }));
+
+    const auto pointed = [&one](const char* name) {
+        for (std::size_t at = 0; at < one.left()->entries().size(); ++at)
+            if (one.left()->entries()[at].where.filename() == name) one.left()->table()->which(at);
+    };
+
+    // Two jobs out of the library, both asking about the file they would replace.
+    pointed("a.txt");
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+    pointed("b.txt");
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr && !one.left()->shelving(); }));
+
+    // While the first job waits, a new album comes and the library folder is refreshed: in the
+    // middle of a job that reads the listing alone, and the full reading is owed.
+    std::error_code why;
+
+    stdfs::create_directories(root / "Artysta" / "Nowy (2001)", why);
+    std::ofstream{root / "Artysta" / "Nowy (2001)" / "01 - Dwa.mp3"} << "x";
+
+    one.revisit(root / "Artysta");
+
+    ought(awaited(loop, [&one, &root] {
+        for (const talcite::fs::Entry& each : one.left()->entries())
+            if (each.where == root / "Artysta" / "Nowy (2001)") return true;
+
+        return false;
+    }));
+    same(one.left()->items().size(), std::size_t{1});
+
+    // The first job ends; the second asks at once, and the folder gets its full reading meanwhile.
+    pressed(one, U'S');
+
+    ought(awaited(loop, [&one] { return one.left()->items().size() == 2; }));
+    ought(one.modals()->current() != nullptr && one.hauling());
+
+    pressed(one, U'S');
+
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+}
+
 // Leaving a library folder for "This computer" stops its shelf scan, as entering another folder
 // does.
 TRIAL("Screen: This computer stops the shelf scan of the folder left") {

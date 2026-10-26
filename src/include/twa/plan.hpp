@@ -314,6 +314,9 @@ struct Change {
 
 [[nodiscard]] talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search search, codecs::Json codec);
 
+[[nodiscard]] talcite::Promise<Plan> drawn(std::shared_ptr<const Plan> plan, std::vector<Change> changes, Search search,
+                                           codecs::Json codec);
+
 [[nodiscard]] bool approved(const Placement& one);
 
 [[nodiscard]] talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keeping);

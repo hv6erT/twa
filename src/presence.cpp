@@ -8,6 +8,7 @@
 #include "talcite/beacon.hpp"
 #include "talcite/patience.hpp"
 #include "talcite/promise.hpp"
+#include "twa/friend.hpp"
 #include "twa/wire.hpp"
 
 // The daemon's presence on the network. The server only listens; for the receiving side to find it,
@@ -42,42 +43,6 @@ constexpr std::chrono::seconds door_lasting{7200};
 constexpr std::chrono::seconds rescanning{60};
 
 constexpr std::chrono::milliseconds closing{3000};
-
-// Byte `index` of the address, as a number.
-unsigned at(const talcite::net::Address& one, std::size_t index) {
-    return std::to_integer<unsigned>(one.bytes()[index]);
-}
-
-enum class Reach : std::uint8_t { none, near, far };
-
-// How far an address reaches. IPv4: private networks and carrier-grade shared addresses
-// (100.64.0.0/10, also used by overlay networks such as Tailscale) are near; link-local, loopback
-// and zero reach nowhere; the rest is far, reachable from the world. IPv6: unique local addresses
-// (fc00::/7) are near; global ones (2000::/3) are far; the rest, including link-local addresses,
-// which are useless without the link's scope number on the other side, reach nowhere.
-Reach reach_of(const talcite::net::Address& one) {
-    if (one.family() == talcite::net::Family::four) {
-        const unsigned a = at(one, 0);
-        const unsigned b = at(one, 1);
-
-        if (a == 0 || a == 127 || (a == 169 && b == 254) || a >= 224) return Reach::none;
-
-        if (a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 100 && b >= 64 && b <= 127))
-            return Reach::near;
-
-        return Reach::far;
-    }
-
-    if (one.family() == talcite::net::Family::six) {
-        const unsigned a = at(one, 0);
-
-        if ((a & 0xfe) == 0xfc) return Reach::near;
-
-        if ((a & 0xe0) == 0x20) return Reach::far;
-    }
-
-    return Reach::none;
-}
 
 // Appends the address to `into` unless it is already there.
 void kept_once(std::vector<talcite::net::Address>& into, const talcite::net::Address& one) {
@@ -119,15 +84,15 @@ Reachable reachable(const std::vector<talcite::net::Address>& mine, std::uint16_
 
         one.port(port);
 
-        const Reach reach = reach_of(one);
+        const Span reach = span_of(one);
 
-        if (reach == Reach::near) kept_once(made.near, one);
+        if (reach == Span::near) kept_once(made.near, one);
 
-        if (reach == Reach::far) kept_once(made.far, one);
+        if (reach == Span::far) kept_once(made.far, one);
     }
 
     if (door && door->outside.held()) {
-        if (reach_of(door->outside) == Reach::far) kept_once(made.far, door->outside);
+        if (span_of(door->outside) == Span::far) kept_once(made.far, door->outside);
         else made.shared = true;
     }
 

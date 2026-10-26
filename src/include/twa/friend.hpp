@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "talcite/address.hpp"
 #include "talcite/bytes.hpp"
 #include "talcite/json.hpp"
 #include "talcite/promise.hpp"
@@ -17,6 +18,8 @@
 namespace twa::share {
 
 enum class Bond : std::uint8_t { asking, agreed, refused };
+
+enum class Span : std::uint8_t { none, near, far };
 
 struct Friend {
     std::string id;
@@ -51,6 +54,10 @@ inline constexpr std::size_t most_friend_reaches = 8;
 [[nodiscard]] talcite::Bytes friend_secret(const std::string& id, const talcite::Bytes& calling, const talcite::Bytes& answering);
 
 [[nodiscard]] std::string fingerprint(const talcite::Bytes& key);
+
+[[nodiscard]] Span span_of(const talcite::net::Address& given);
+
+[[nodiscard]] std::vector<std::string> heeded(const talcite::net::Address& met, const std::vector<std::string>& said);
 
 [[nodiscard]] std::vector<std::string> remembered(const std::vector<std::string>& before, const std::vector<std::string>& told);
 

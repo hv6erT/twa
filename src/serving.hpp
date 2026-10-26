@@ -54,6 +54,8 @@ public:
 
     [[nodiscard]] virtual Box* box(const std::string& id) = 0;
 
+    [[nodiscard]] virtual std::size_t boxes_of(const std::string& kin) = 0;
+
     virtual void suggested(Box made) = 0;
 
     virtual void boxed() = 0;

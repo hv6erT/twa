@@ -293,6 +293,47 @@ TRIAL("Downloads: a record entry with a single flaw drops out entirely") {
     }));
 }
 
+// What the talk shows of an order: no forest, but what the screen says of it, read back the same.
+TRIAL("Downloads: a glance without the forest, with bytes, whole files and the names at the top") {
+    Fetch one = ordered(Key{"k7mx", "abcdefghjk"}, {"203.0.113.7:50000"}, nooked("twa-pobieranie-rzut"), std::chrono::sys_seconds{});
+
+    relisted(one, {shared(0, "Heat (1995)/Heat.mkv", 100), shared(1, "Heat (1995)/Heat.srt", 10), shared(2, "Ronin (1998).mkv", 30)});
+    one.files[0].verified = 50;
+    one.files[1].verified = 10;
+
+    const Glance seen = glance(one, true);
+
+    same(seen.fetched, std::uint64_t{60});
+    same(seen.wanted, std::uint64_t{140});
+    same(seen.files, std::size_t{3});
+    same(seen.got, std::size_t{1});
+    same(seen.top, std::string{"Heat (1995)"});
+    same(seen.tops, std::size_t{2});
+    ought(seen.running);
+    ought(seen.fetch.files.empty() && seen.fetch.key.word.empty() && seen.fetch.key.label == "k7mx");
+
+    const Value told = described(seen);
+
+    ought(talcite::json::member(told, "files") == nullptr && talcite::json::member(told, "only") == nullptr);
+    same(text_of(talcite::json::member(told, "stage")), std::string{"waiting"});
+    ought(glance_of(told) == std::optional<Glance>{seen});
+
+    // A glance is no record: without its forest it does not pass for one.
+    ought(!fetch_of(told));
+}
+
+// A sharer gone for good: after `Pace::forsaken` without an answer the fetch ends with the lasting
+// refusal "unreachable" instead of trying every few minutes forever.
+TRIAL("Downloads: a sharer silent for `Pace::forsaken` makes the fetch unreachable") {
+    const stdfs::path root = nooked("twa-pobieranie-porzucone");
+    const Taker taker{root / "biorca", std::nullopt, 300ms, 0ms};
+    const std::string id = taker.fetched(Key{"k7mx", "abcdefghjk"}, talcite::net::Address::loopback(talcite::net::Family::four, 9).spelled(),
+                                         nooked("twa-pobieranie-porzucone-biblioteka"));
+
+    ought(taker.reached(id, "failed"));
+    same(text_of(talcite::json::member(*taker.fetch(id), "refusal")), std::string{"unreachable"});
+}
+
 // --- Two daemons ------------------------------------------------------------------------------------
 
 TRIAL("Downloads: the whole invitation arrives byte for byte, and the word goes away") {
@@ -685,7 +726,8 @@ TRIAL("Downloads: pause, stop and forget") {
     same(taker.asked("pause-fetch", Object{{"fetch", Value{id}}}).error, std::string{"unknown"});
 }
 
-// Progress comes in events along the way, not only at the end.
+// Progress comes in events along the way, not only at the end: light ones of the running fetch
+// alone, not the whole list.
 TRIAL("Downloads: progress flows in events along the way") {
     const Film film = filmed("twa-pobieranie-postep");
 
@@ -703,13 +745,12 @@ TRIAL("Downloads: progress flows in events along the way") {
     for (int each = 0; each < 100 && seen.size() < 3; ++each) {
         const Value one = taker.link().told().timeout(patience).get();
 
-        if (text_of(talcite::json::member(one, "event")) != "fetches") continue;
+        if (text_of(talcite::json::member(one, "event")) != "progress") continue;
 
-        const Value* list = talcite::json::member(one, "fetches");
+        same(text_of(talcite::json::member(one, "fetch")), id);
+        ought(talcite::json::member(one, "fetches") == nullptr);
 
-        if (list == nullptr || list->array() == nullptr || list->array()->empty()) continue;
-
-        const std::uint64_t now = number_of(list->array()->front(), "fetched");
+        const std::uint64_t now = number_of(one, "fetched");
 
         if (now > 0 && now < (32u << 20) && (seen.empty() || now > seen.back())) seen.push_back(now);
     }

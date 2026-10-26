@@ -84,6 +84,6 @@ private:
 
 [[nodiscard]] std::vector<share::Invitation> invitations_of(const talcite::json::Value* list);
 
-[[nodiscard]] std::vector<Received> received_of(const talcite::json::Value* list);
+[[nodiscard]] std::vector<share::Glance> received_of(const talcite::json::Value* list);
 
 }

@@ -302,6 +302,49 @@ TRIAL("Talk: messages go in order, an end after a frame is nothing, a cut frame 
     threw(listener.heard().timeout(patience).get());
 }
 
+TRIAL("Talk: a message too long goes as its stand-in, and of a kind only the newest waits") {
+    Pair both = paired("zastepstwo");
+
+    const Talk server{both.server, twa::codecs::json()};
+    const Talk client{both.client, twa::codecs::json()};
+
+    const auto heard_text = [&server] {
+        const std::optional<Value> got = server.heard().timeout(patience).get();
+
+        return got && got->string() != nullptr ? *got->string() : std::string{"?"};
+    };
+
+    // Too long for a frame: the stand-in goes; what fits goes itself.
+    client.said(Value{std::string(widest_frame, 'x')}, Value{"za-duzo"}).timeout(patience).get();
+
+    same(heard_text(), std::string{"za-duzo"});
+
+    client.said(Value{"krotko"}, Value{"za-duzo"}).timeout(patience).get();
+
+    same(heard_text(), std::string{"krotko"});
+
+    // Nobody reads, so the big frames stay in the queue. A newer message of the same kind takes the
+    // place of the waiting one and goes after what was said in between; the older one's promise is
+    // kept when the newer goes out.
+    const std::string big(widest_frame - 16, 'y');
+
+    for (int each = 0; each < 4; ++each) static_cast<void>(client.said(Value{big}));
+
+    talcite::Promise<void> first = client.said(Value{"stan-1"}, Value{"za-duzo"}, "stan");
+
+    static_cast<void>(client.said(Value{"pomiedzy"}, Value{"za-duzo"}));
+
+    talcite::Promise<void> second = client.said(Value{"stan-2"}, Value{"za-duzo"}, "stan");
+
+    for (int each = 0; each < 4; ++each) same(heard_text().size(), big.size());
+
+    same(heard_text(), std::string{"pomiedzy"});
+    same(heard_text(), std::string{"stan-2"});
+
+    std::move(first).timeout(patience).get();
+    std::move(second).timeout(patience).get();
+}
+
 // A daemon stood in by the trial: a listener in place of the socket and answers by hand, so we see
 // what `Link` does with an answer without a result and with a flood of events the real daemon would
 // not send.
@@ -499,6 +542,22 @@ TRIAL("Daemon: an invitation through the talk — key, state, an event for the o
 
         same(ask(mine, "extend", wrong).error, std::string{"bad"});
         same(ask(mine, "extend", about(invitation->id)).error, std::string{"bad"});
+
+        // The log a page at a time; a negative start is malformed, an unknown invitation unknown.
+        const Answer page = ask(mine, "invitation-log", about(invitation->id));
+        const Value* lines = at(page, "log");
+
+        ought(lines != nullptr && lines->array() != nullptr && lines->array()->empty());
+        const Value* logged = at(page, "logged");
+
+        ought(logged != nullptr && logged->integer() != nullptr && *logged->integer() == 0);
+
+        Object before = about(invitation->id);
+
+        before.push_back(Member{"from", Value{std::int64_t{-1}}});
+
+        same(ask(mine, "invitation-log", before).error, std::string{"bad"});
+        same(ask(mine, "invitation-log", about("nieznane")).error, std::string{"unknown"});
 
         same(state_of(ask(mine, "revoke", about(invitation->id))), std::string{"revoked"});
 

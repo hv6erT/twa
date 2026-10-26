@@ -157,8 +157,9 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
 
                      if (Friend* one = self->kith.kin(id); one != nullptr && bond(*one) == Bond::asking) {
                          std::vector<std::string> told{got.first.spelled()};
+                         const std::vector<std::string> taken = heeded(got.first, got.second.reaches);
 
-                         told.insert(told.end(), got.second.reaches.begin(), got.second.reaches.end());
+                         told.insert(told.end(), taken.begin(), taken.end());
 
                          one->secret = friend_secret(id, mine, got.second.half);
                          one->key.word.assign(one->key.word.size(), '\0');
@@ -180,8 +181,13 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
                      if (Friend* one = self->kith.kin(id); one != nullptr && bond(*one) == Bond::asking) {
                          const std::string reason = reason_of(why);
 
-                         if (dynamic_cast<const Refused*>(&why) != nullptr && lasting(reason)) {
-                             one->refusal = reason;
+                         // A request nobody has answered for `Pace::forsaken` since it was made
+                         // ends as a lasting refusal, as one the other side gave would.
+                         const bool told = dynamic_cast<const Refused*>(&why) != nullptr && lasting(reason);
+                         const bool forsaken = now() - one->made >= self->pace.forsaken;
+
+                         if (told || forsaken) {
+                             one->refusal = told ? reason : std::string{"unreachable"};
                              one->key.word.assign(one->key.word.size(), '\0');
                              one->key.word.clear();
                          } else {
@@ -220,8 +226,9 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
                          reached.visit.close();
 
                          std::vector<std::string> told{reached.where.spelled()};
+                         const std::vector<std::string> taken = heeded(reached.where, theirs);
 
-                         told.insert(told.end(), theirs.begin(), theirs.end());
+                         told.insert(told.end(), taken.begin(), taken.end());
 
                          return told;
                      });

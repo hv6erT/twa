@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <utility>
 
@@ -78,6 +80,11 @@ Reach reach_from(const Value* where) {
     return made;
 }
 
+// A whole non-negative number from an event, or zero.
+std::uint64_t counted(const Value* one) {
+    return one != nullptr && one->integer() != nullptr && *one->integer() > 0 ? static_cast<std::uint64_t>(*one->integer()) : 0;
+}
+
 }
 
 // The invitations from the daemon's JSON list; entries that cannot be understood are skipped.
@@ -92,23 +99,20 @@ std::vector<share::Invitation> invitations_of(const Value* list) {
     return made;
 }
 
-// The fetches from the daemon's JSON list for the received window, each with whether it is
-// running now.
-std::vector<Received> received_of(const Value* list) {
-    std::vector<Received> made;
+// The fetches from the daemon's JSON list (glances, `share::glance_of`) for the received window.
+std::vector<share::Glance> received_of(const Value* list) {
+    std::vector<share::Glance> made;
 
     if (list == nullptr || list->array() == nullptr) return made;
 
     for (const Value& one : *list->array()) {
-        std::optional<share::Fetch> each = share::fetch_of(one);
+        std::optional<share::Glance> each = share::glance_of(one);
 
         // Fetches from friends' mailboxes belong to the mailboxes window, not to the list of
         // accepted invitations.
-        if (!each || !each->box.empty()) continue;
+        if (!each || !each->fetch.box.empty()) continue;
 
-        const Value* running = talcite::json::member(one, "running");
-
-        made.push_back(Received{std::move(*each), running != nullptr && running->boolean() != nullptr && *running->boolean()});
+        made.push_back(std::move(*each));
     }
 
     return made;
@@ -190,7 +194,8 @@ void Panels::Shareroom::listened() {
 }
 
 // Passes one daemon event on: the part of the picture it brings changes, the sharing window shows
-// it, and the friends' mailboxes hear it too.
+// it, and the friends' mailboxes hear it too. Progress alone changes the bytes and whole files of
+// one fetch.
 void Panels::Shareroom::heard(const Value& event) {
     const std::string kind = text_of(talcite::json::member(event, "event"));
 
@@ -198,7 +203,17 @@ void Panels::Shareroom::heard(const Value& event) {
     if (kind == "fetches") seen_.received = received_of(talcite::json::member(event, "fetches"));
     if (kind == "friends") seen_.friends = acquainted_of(talcite::json::member(event, "friends"));
 
-    if (kind == "invitations" || kind == "fetches" || kind == "friends") {
+    if (kind == "progress") {
+        const std::string id = text_of(talcite::json::member(event, "fetch"));
+        const auto found = std::find_if(seen_.received.begin(), seen_.received.end(), [&id](const share::Glance& one) { return one.fetch.id == id; });
+
+        if (found == seen_.received.end()) return;
+
+        found->fetched = counted(talcite::json::member(event, "fetched"));
+        found->got = static_cast<std::size_t>(counted(talcite::json::member(event, "got")));
+    }
+
+    if (kind == "invitations" || kind == "fetches" || kind == "friends" || kind == "progress") {
         seen_.now = now();
 
         if (const auto open = sharing_.lock()) open->refreshed(seen_);
@@ -595,9 +610,9 @@ void Panels::Shareroom::accepting(std::vector<stdfs::path> roots) {
 void Panels::Shareroom::place(const std::string& id) {
     panels_.tend(asked("fetches")
                      .then([id](const share::Answer& got) {
-                         const std::vector<Received> all = received_of(got.ok ? talcite::json::member(*got.ok, "fetches") : nullptr);
+                         const std::vector<share::Glance> all = received_of(got.ok ? talcite::json::member(*got.ok, "fetches") : nullptr);
 
-                         const auto found = std::find_if(all.begin(), all.end(), [&id](const Received& one) { return one.fetch.id == id; });
+                         const auto found = std::find_if(all.begin(), all.end(), [&id](const share::Glance& one) { return one.fetch.id == id; });
 
                          if (found == all.end()) throw talcite::Trouble{"unknown"};
 

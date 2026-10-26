@@ -25,10 +25,10 @@ namespace twa::ui {
 // Whether the entry at `where` is marked, shown or not.
 bool Marks::holds(const std::filesystem::path& where) const { return marked_.contains(where); }
 
-// The folder was sifted: `whole` is everything it holds now, `shown` what passes the filter. The
-// marks of entries that are gone go too, and the count and total are those of the shown marks
-// again, with the sizes the entries have now.
-void Marks::sifted(const std::vector<talcite::fs::Entry>& whole, const std::vector<talcite::fs::Entry>& shown) {
+// The folder was sifted: `whole` is everything it holds now, `shown` the places in it of what
+// passes the filter. The marks of entries that are gone go too, and the count and total are those
+// of the shown marks again, with the sizes the entries have now.
+void Marks::sifted(const std::vector<talcite::fs::Entry>& whole, const std::vector<std::size_t>& shown) {
     std::unordered_set<std::filesystem::path, PathHash> there;
 
     for (const talcite::fs::Entry& one : whole) there.insert(one.where);
@@ -40,7 +40,8 @@ void Marks::sifted(const std::vector<talcite::fs::Entry>& whole, const std::vect
     many_ = 0;
     bytes_ = 0;
 
-    for (const talcite::fs::Entry& one : shown) {
+    for (const std::size_t at : shown) {
+        const talcite::fs::Entry& one = whole[at];
         const auto found = marked_.find(one.where);
 
         if (found == marked_.end()) continue;

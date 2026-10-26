@@ -256,8 +256,11 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
 
                      if (one == nullptr) return;
 
-                     // The sieve comes before everything: a file stopped by the user's rule never
+                     // The sharer has answered: the time since which it is silent starts anew. The
+                     // sieve comes before everything: a file stopped by the user's rule never
                      // reaches the disk.
+                     one->met = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
                      relisted(*one, sifted(forest, self->how.sieve));
                      self->holder.touched(true);
                      self->spaced(which);
@@ -507,13 +510,24 @@ struct Fetcher::Held : std::enable_shared_from_this<Held> {
         troubled(which, refusal != nullptr ? refusal->reason() : std::string{why.what()});
     }
 
-    // Records a trouble in the current fetch and schedules the next try after `Pace::retry`.
+    // Records a trouble in the current fetch and schedules the next try after `Pace::retry`. A
+    // sharer that has not answered for `Pace::forsaken` (since the last forest it gave, or since
+    // the order) is gone for good: the fetch ends with the lasting refusal "unreachable", and the
+    // daemon may go idle again.
     void troubled(std::uint64_t which, const std::string& what) {
         if (!current || generation != which) return;
 
         if (Fetch* one = holder.fetch(*current)) {
-            one->trouble = what;
-            next_try[one->id] = Clock::now() + pace.retry;
+            const std::chrono::sys_seconds moment = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
+            if (moment - one->met.value_or(one->made) >= pace.forsaken) {
+                one->refusal = "unreachable";
+                one->trouble.clear();
+                next_try.erase(one->id);
+            } else {
+                one->trouble = what;
+                next_try[one->id] = Clock::now() + pace.retry;
+            }
         }
 
         stopped();

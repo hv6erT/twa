@@ -1,6 +1,7 @@
 #include "twa/friend.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <exception>
 #include <map>
 #include <memory>
@@ -92,6 +93,25 @@ std::string secret_of(const std::string& id) { return id + "/key"; }
 
 // The name under which the word of the friend's key is kept among the secrets.
 std::string word_of(const std::string& id) { return id + "/word"; }
+
+// Byte `index` of the address, as a number.
+unsigned at(const talcite::net::Address& one, std::size_t index) {
+    return std::to_integer<unsigned>(one.bytes()[index]);
+}
+
+// How far the host of an address in its single form (`reach_of`) reaches: a numeric one by
+// `span_of`, the name `localhost` and names under it nowhere, other names far.
+Span span_of_spelled(const std::string& one) {
+    const std::string host = one.substr(0, one.rfind(':'));
+
+    if (host == "localhost" || host.ends_with(".localhost")) return Span::none;
+
+    try {
+        return span_of(talcite::net::Address{host, 1});
+    } catch (const std::exception&) {
+        return Span::far;
+    }
+}
 
 }
 
@@ -185,6 +205,56 @@ std::vector<std::string> remembered(const std::vector<std::string>& before, cons
 
             made.push_back(*one);
         }
+
+    return made;
+}
+
+// How far an address reaches. IPv4: private networks and carrier-grade shared addresses
+// (100.64.0.0/10, also used by overlay networks such as Tailscale) are near; link-local, loopback
+// and zero reach nowhere; the rest is far, reachable from the world. IPv6: unique local addresses
+// (fc00::/7) are near; global ones (2000::/3) are far; the rest, including link-local addresses,
+// which are useless without the link's scope number on the other side, reach nowhere. An IPv4
+// address mapped into IPv6 counts as IPv4.
+Span span_of(const talcite::net::Address& given) {
+    const talcite::net::Address one = given.unmapped();
+
+    if (one.family() == talcite::net::Family::four) {
+        const unsigned a = at(one, 0);
+        const unsigned b = at(one, 1);
+
+        if (a == 0 || a == 127 || (a == 169 && b == 254) || a >= 224) return Span::none;
+
+        if (a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 100 && b >= 64 && b <= 127))
+            return Span::near;
+
+        return Span::far;
+    }
+
+    if (one.family() == talcite::net::Family::six) {
+        const unsigned a = at(one, 0);
+
+        if ((a & 0xfe) == 0xfc) return Span::near;
+
+        if ((a & 0xe0) == 0x20) return Span::far;
+    }
+
+    return Span::none;
+}
+
+// What the other side says about its own addresses, as far as we take it: malformed ones are
+// dropped, and so are those that reach nowhere (loopback, link-local, `localhost`) unless the
+// address we really met it at reaches nowhere too, that is it runs on this very computer. Without
+// that, a friend could make our daemon call ports inside our own computer.
+std::vector<std::string> heeded(const talcite::net::Address& met, const std::vector<std::string>& said) {
+    const bool beside = met.held() && span_of(met) == Span::none;
+
+    std::vector<std::string> made;
+
+    for (const std::string& each : said) {
+        const std::optional<std::string> one = reach_of(each);
+
+        if (one && (beside || span_of_spelled(*one) != Span::none)) made.push_back(*one);
+    }
 
     return made;
 }

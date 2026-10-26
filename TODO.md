@@ -69,10 +69,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Z polowania (c362)
 
-- [ ] **Decyzje Huberta** — lista w rozmowie 26.10 (odpytywanie, porcje SMB, woluminy, inotify,
-  sortowanie listingu, przesiew w skanie, odświeżenia w czasie kolejki, `entries_` jako indeksy,
-  albumy, kopia planu, rozmiary wideo, ramka 1 MiB i postęp, ponawianie, `begun`, limity, adresy od
-  przyjaciół, pauza widoku, wyścig pauzy, nagłówek detail/promise.hpp, długie nazwy przy rename).
 - [ ] Bez decyzji, następna runda: okno planu — pamięć wierszy (reviewrows, 10×/s), `chosen()` bez
   kopii pozycji, `homed` — pamięć korzenia, NFO luźnych filmów, `forget-fetch` po zamknięciu
   pliku, fetcher przez reach.cpp, `within` (mailroom, postroom), `wiped`/`now`/`reason_of`,

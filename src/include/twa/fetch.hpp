@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -31,6 +32,7 @@ struct Fetch {
     std::vector<std::string> reaches;
     std::filesystem::path library;
     std::chrono::sys_seconds made{};
+    std::optional<std::chrono::sys_seconds> met{};
     std::vector<Wanted> files;
     bool listed = false;
     bool paused = false;
@@ -43,6 +45,19 @@ struct Fetch {
     std::vector<std::filesystem::path> only;
 
     friend bool operator==(const Fetch&, const Fetch&) = default;
+};
+
+struct Glance {
+    Fetch fetch;
+    bool running = false;
+    std::uint64_t fetched = 0;
+    std::uint64_t wanted = 0;
+    std::size_t files = 0;
+    std::size_t got = 0;
+    std::string top;
+    std::size_t tops = 0;
+
+    friend bool operator==(const Glance&, const Glance&) = default;
 };
 
 struct Fetches {
@@ -88,6 +103,12 @@ void finished(Fetch& one);
 [[nodiscard]] talcite::json::Value described(const Fetch& one);
 
 [[nodiscard]] std::optional<Fetch> fetch_of(const talcite::json::Value& one);
+
+[[nodiscard]] Glance glance(const Fetch& one, bool running);
+
+[[nodiscard]] talcite::json::Value described(const Glance& one);
+
+[[nodiscard]] std::optional<Glance> glance_of(const talcite::json::Value& one);
 
 [[nodiscard]] talcite::Promise<Fetches> recalled_fetches(std::filesystem::path folder, codecs::Json json);
 

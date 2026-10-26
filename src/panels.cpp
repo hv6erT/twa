@@ -672,6 +672,10 @@ bool Panels::hauling() const { return queue_->busy(); }
 // The queue started or ended a job: the File menu's Stop item is live only while something runs.
 void Panels::hauled() {
     if (const auto item = halting_.lock()) item->enabled(queue_->busy());
+
+    // A job has ended, or the queue stopped: the full reading each panel is owed may go now
+    // (`hauling`).
+    for (std::size_t side = 0; side < 2; ++side) rested(side);
 }
 
 // An entry joins the queue of file operations or leaves it (`on`): both panels count it, whatever
@@ -849,21 +853,64 @@ void Panels::visited(std::size_t side, std::uint64_t which) {
 }
 
 // What a panel with no reading running is owed: with refresh requests and the shelf work of its
-// folder still running, a reading of the listing alone, which leaves the full one owed; otherwise,
-// with requests or with the full reading owed once the shelf work is over, the full reading.
+// folder still running, or the queue at work in the middle of a job (`hauling`), a reading of the
+// listing alone, at most twice a second (`relist_paced`), which leaves the full one owed;
+// otherwise, with requests or with the full reading owed once the shelf work and the job are over,
+// the full reading. So a copy of a thousand files reads the folders it fills twice a second and
+// fully once at the end of the job, instead of fully after every file, and the scan and the lens of
+// a library are not drawn anew after each film.
 void Panels::refresh_owed(std::size_t side) {
     const std::shared_ptr<Panel>& one = side == 1 ? right_ : left_;
 
-    if (again_[side] && shelf_busy(side)) {
+    const bool waiting = shelf_busy(side) || hauling(side);
+
+    if (again_[side] && waiting) {
         again_[side] = false;
         owed_[side] = true;
 
-        relist(one);
+        relist_paced(side);
 
         return;
     }
 
-    if (again_[side] || (owed_[side] && !shelf_busy(side))) visit(one, one->where());
+    if (again_[side] || (owed_[side] && !waiting)) visit(one, one->where());
+}
+
+// Whether the queue is in the middle of a job that the panel's last full reading has not seen the
+// end of: a job that ended since (the count of finished jobs) has earned the panel one full
+// reading.
+bool Panels::hauling(std::size_t side) const { return queue_->busy() && queue_->finished() == hauled_[side]; }
+
+// A reading of the listing alone, but not sooner than half a second after the last one: a later
+// request in that time waits for the end of the half second, and the requests that came meanwhile
+// go as one. When the shelf work and the job are over by then, the full reading the panel is owed
+// goes instead, from `rested`, so the wait asks for nothing more.
+void Panels::relist_paced(std::size_t side) {
+    constexpr std::chrono::milliseconds pace{500};
+
+    const auto now = std::chrono::steady_clock::now();
+    const auto since = now - relisted_[side];
+
+    if (since >= pace) {
+        relisted_[side] = now;
+        relisting_[side].reset();
+
+        relist(side == 1 ? right_ : left_);
+
+        return;
+    }
+
+    if (relisting_[side]) return;
+
+    relisting_[side] = talcite::later(std::chrono::ceil<std::chrono::milliseconds>(pace - since))
+                           .here()
+                           .then([this, alive = std::weak_ptr<int>{life_}, side] {
+                               if (alive.expired() || (!shelf_busy(side) && !hauling(side))) return;
+
+                               again_[side] = true;
+
+                               if (begun_[side] == ended_[side]) refresh_owed(side);
+                           });
 }
 
 // A refresh during the shelf work of a library folder: the listing is read again and shown with the
@@ -1003,6 +1050,8 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
         again_[side] = false;
         owed_[side] = false;
     }
+
+    hauled_[side] = queue_->finished();
 
     kept.reset();
     proposals_[side].reset();
@@ -1152,13 +1201,11 @@ talcite::Promise<void> Panels::scanning(std::shared_ptr<Panel> one, std::filesys
     while (!left.empty()) {
         std::vector<talcite::fs::Entry> these;
 
-        for (const std::filesystem::path& next : one->ahead()) {
-            if (these.size() >= much) break;
+        for (const std::filesystem::path& next : one->ahead(left, much)) {
+            const auto found = left.find(next);
 
-            if (const auto found = left.find(next); found != left.end()) {
-                these.push_back((*listed)[found->second]);
-                left.erase(found);
-            }
+            these.push_back((*listed)[found->second]);
+            left.erase(found);
         }
 
         // Entries the panel does not hold any more (a refresh changed its listing) go last, in
@@ -1380,13 +1427,17 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
 
     const std::string how = settings_.get<std::string>("shelf", "recognize");
 
-    if (how == "menu" || one->computer() || !shelf::promising(one->entries())) return;
+    if (how == "menu" || one->computer()) return;
+
+    const std::vector<talcite::fs::Entry> shown = one->entries();
+
+    if (!shelf::promising(shown)) return;
 
     const std::filesystem::path where = one->where();
 
     std::size_t positions = 0;
 
-    for (const talcite::fs::Entry& each : one->entries()) {
+    for (const talcite::fs::Entry& each : shown) {
         const std::string name = talcite::fs::to_string(each.where.filename());
 
         if (name.empty() || name.front() == '.' || each.where == above(where)) continue;

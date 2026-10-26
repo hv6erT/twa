@@ -1,9 +1,7 @@
 #include "twa/receivedpage.hpp"
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -38,7 +36,7 @@ constexpr int progress_wide = 20;
 constexpr int bar_wide = 15;
 
 // The stage column of a fetch: "fetching" while it runs, otherwise the name of its stage.
-std::string staged(const Received& one) {
+std::string staged(const share::Glance& one) {
     const Lang& said = Lang::instance();
 
     if (one.running) return said.get("received", "stage", "running");
@@ -48,30 +46,20 @@ std::string staged(const Received& one) {
 
 // What a fetch brings: before the giver listed the files, the label of its key; then the first
 // thing at the top of what is shared, and how many more there are.
-std::string brought(const share::Fetch& one) {
-    if (!one.listed) return filled(Lang::instance().get("received", "key_label"), {one.key.label});
+std::string brought(const share::Glance& one) {
+    if (!one.fetch.listed) return filled(Lang::instance().get("received", "key_label"), {one.fetch.key.label});
 
-    std::vector<std::string> tops;
+    if (one.tops == 0 || one.top.empty()) return {};
 
-    for (const share::Wanted& each : one.files) {
-        const std::filesystem::path shown = each.shared.shown;
-        const std::string top = shown.empty() ? std::string{} : talcite::fs::to_string(*shown.begin());
-
-        if (!top.empty() && std::find(tops.begin(), tops.end(), top) == tops.end()) tops.push_back(top);
-    }
-
-    if (tops.empty()) return {};
-
-    return tops.size() == 1 ? tops.front() : tops.front() + " +" + std::to_string(tops.size() - 1);
+    return one.tops == 1 ? one.top : one.top + " +" + std::to_string(one.tops - 1);
 }
 
 // The progress column: a bar of the skin's gauge glyphs and the percentage, or nothing while the
 // files are not known.
-std::string progress_of(const share::Fetch& one, std::pair<char32_t, char32_t> glyphs) {
-    if (!one.listed) return {};
+std::string progress_of(const share::Glance& one, std::pair<char32_t, char32_t> glyphs) {
+    if (!one.fetch.listed) return {};
 
-    const std::uint64_t wanted = share::wanted_bytes(one);
-    const std::uint64_t part = wanted == 0 ? 100 : share::fetched_bytes(one) * 100 / wanted;
+    const std::uint64_t part = one.wanted == 0 ? 100 : one.fetched * 100 / one.wanted;
     const int full = static_cast<int>(part * bar_wide / 100);
 
     std::string made;
@@ -103,20 +91,20 @@ struct ReceivedPage::Held {
     std::shared_ptr<talcite::ui::Button> forget;
 
     // The fetch under the cursor, or nothing in an empty list.
-    [[nodiscard]] const share::Fetch* current() const {
+    [[nodiscard]] const share::Glance* current() const {
         const std::optional<std::size_t> at = records->which();
 
-        return at ? &seen.received[*at].fetch : nullptr;
+        return at ? &seen.received[*at] : nullptr;
     }
 
     // Lists the fetches, one row each, keeping the cursor on the same fetch.
     void listed() {
         std::vector<Record> made;
 
-        for (const Received& one : seen.received) {
+        for (const share::Glance& one : seen.received) {
             made.push_back({one.fetch.id,
-                            talcite::ui::TableRow{talcite::ui::TableCell{brought(one.fetch), {}}, talcite::ui::TableCell{staged(one), {}},
-                                                  talcite::ui::TableCell{progress_of(one.fetch, glyphs), {}}}});
+                            talcite::ui::TableRow{talcite::ui::TableCell{brought(one), {}}, talcite::ui::TableCell{staged(one), {}},
+                                                  talcite::ui::TableCell{progress_of(one, glyphs), {}}}});
         }
 
         records->listed(std::move(made));
@@ -126,7 +114,8 @@ struct ReceivedPage::Held {
     // stopped, the switch as its stage is, and only the deeds that fit.
     void followed() {
         const Lang& said = Lang::instance();
-        const share::Fetch* one = current();
+        const share::Glance* glanced = current();
+        const share::Fetch* one = glanced != nullptr ? &glanced->fetch : nullptr;
 
         if (one == nullptr) {
             records->line(0, said.get("received", "empty"));
@@ -141,11 +130,8 @@ struct ReceivedPage::Held {
             if (!why.empty()) {
                 records->line(1, reason_of(why));
             } else if (one->listed) {
-                const auto got = static_cast<std::size_t>(
-                    std::count_if(one->files.begin(), one->files.end(), [](const share::Wanted& each) { return each.verified >= each.shared.size; }));
-
-                records->line(1, filled(said.get("received", "files_line"), {std::to_string(got), std::to_string(one->files.size()),
-                                                                            spoken(share::fetched_bytes(*one)), spoken(share::wanted_bytes(*one))}));
+                records->line(1, filled(said.get("received", "files_line"), {std::to_string(glanced->got), std::to_string(glanced->files),
+                                                                            spoken(glanced->fetched), spoken(glanced->wanted)}));
             } else {
                 records->line(1, {});
             }
@@ -209,11 +195,11 @@ ReceivedPage::ReceivedPage(const Seen& seen) : kept_(std::make_unique<Held>()) {
 
     // The deed on the current fetch, said to whoever listens above.
     const auto said_to = [this](Answer::Act act) {
-        const share::Fetch* one = kept_->current();
+        const share::Glance* one = kept_->current();
 
         if (one == nullptr) return;
 
-        (void)trigger(FetchEvent{Answer{act, one->id}});
+        (void)trigger(FetchEvent{Answer{act, one->fetch.id}});
     };
 
     keep(kept.place->on<talcite::ui::PickEvent>([said_to](talcite::ui::PickEvent&) {
@@ -238,13 +224,13 @@ ReceivedPage::ReceivedPage(const Seen& seen) : kept_(std::make_unique<Held>()) {
 
     // Stopping cannot be undone, so it asks first, with Cancel as the answer of Enter.
     keep(kept.cancel->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        const share::Fetch* one = kept_->current();
+        const share::Glance* one = kept_->current();
         talcite::ui::Modals* modals = layered(*this);
 
         if (one == nullptr || modals == nullptr) return true;
 
         const Lang& words = Lang::instance();
-        const Answer wanted{Answer::Act::cancel, one->id};
+        const Answer wanted{Answer::Act::cancel, one->fetch.id};
         const auto asking = confirmed(*modals, words.get("stopping", "title"), filled(words.get("stopping", "asked"), {brought(*one)}), "stopping",
                                       "stop");
         const std::weak_ptr<Confirm> weak = asking;

@@ -78,6 +78,9 @@ using talcite::json::Member;
 using talcite::json::Object;
 using talcite::json::Value;
 
+// The reply that goes instead of one too long for a frame.
+Value too_big(const Value& id) { return Value{Object{{"re", id}, {"error", Value{"too-big"}}}}; }
+
 // The current time, to the second, as invitations and fetches record it.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
 
@@ -97,6 +100,12 @@ public:
 
     // The box with the given id, or null; the box part keeps them.
     [[nodiscard]] Box* box(const std::string& id) override { return boxes_.box(id); }
+
+    // How many boxes the friend `kin` has with us, whoever proposed them.
+    [[nodiscard]] std::size_t boxes_of(const std::string& kin) override {
+        return static_cast<std::size_t>(
+            std::count_if(boxes_.all().begin(), boxes_.all().end(), [&kin](const Box& one) { return one.kin == kin; }));
+    }
 
     // A friend proposed a new box: it is added, saved and announced.
     void suggested(Box made) override { boxes_.proposed(std::move(made)); }
@@ -424,7 +433,7 @@ private:
 
     // An invitation as the talk shows it: its description plus its current state.
     [[nodiscard]] Value shown(const Invitation& one) const {
-        Value made = described(one);
+        Value made = summarized(one);
 
         made.object()->push_back(Member{"state", Value{std::string{named(state(one, now()))}}});
 
@@ -507,10 +516,20 @@ private:
 
         Invitation* one = invitation(asked);
 
-        if (ask != "key" && ask != "pause" && ask != "resume" && ask != "revoke" && ask != "extend" && ask != "forget")
+        if (ask != "key" && ask != "pause" && ask != "resume" && ask != "revoke" && ask != "extend" && ask != "forget" &&
+            ask != "invitation-log")
             return {std::nullopt, "unknown-ask"};
 
         if (one == nullptr) return {std::nullopt, "unknown"};
+
+        // The log a page at a time: the summaries carry only its newest line.
+        if (ask == "invitation-log") {
+            const Value* from = talcite::json::member(asked, "from");
+
+            if (from != nullptr && (from->integer() == nullptr || *from->integer() < 0)) return {std::nullopt, "bad"};
+
+            return {logged(*one, from != nullptr ? static_cast<std::size_t>(*from->integer()) : 0), {}};
+        }
 
         if (ask == "key") {
             if (one->revoked || one->key.word.empty()) return {std::nullopt, "revoked"};
@@ -586,7 +605,7 @@ private:
             else reply.push_back(Member{"error", Value{error}});
         }
 
-        talcite::Promise<void> sent = found->second->talk.said(Value{std::move(reply)});
+        talcite::Promise<void> sent = found->second->talk.said(Value{std::move(reply)}, too_big(id != nullptr ? *id : Value{}));
 
         // A request to quit: first the reply goes out on the wire, then the end; otherwise the asker
         // would not know whether the daemon heard it. The talk's queue sends every other reply by
@@ -639,7 +658,7 @@ private:
         if (got.first) reply.push_back(Member{"ok", *got.first});
         else reply.push_back(Member{"error", Value{got.second}});
 
-        static_cast<void>(found->second->talk.said(Value{std::move(reply)}));
+        static_cast<void>(found->second->talk.said(Value{std::move(reply)}, too_big(id)));
     }
 
     // The invitations changed: save, and send an event to everyone.
@@ -650,7 +669,8 @@ private:
     }
 
     // Saves invitations, fetches, friends and boxes, one save at a time; a change made during a save
-    // is saved right after it. A failed save goes out as a `trouble` event.
+    // is saved right after it. A failed save goes out as a `trouble` event. An invitation ended for
+    // good drops its record of begun files first (`closed_out`).
     void saved() {
         if (saving_) {
             dirty_ = true;
@@ -661,6 +681,9 @@ private:
         dirty_ = false;
 
         const std::weak_ptr<Daemon> weak = weak_from_this();
+        const std::chrono::sys_seconds moment = now();
+
+        for (Invitation& one : invitations_) closed_out(one, moment);
 
         talcite::Promise<void> next = kept(place_.state, json_, invitations_)
                                           .then([state = place_.state, json = json_, fetches = fetches_] {
@@ -727,18 +750,8 @@ private:
         enrolling_.emplace(std::move(next));
     }
 
-    // A fetch as the talk shows it: its description plus stage, whether it runs now, and bytes
-    // fetched and wanted.
-    [[nodiscard]] Value shown(const Fetch& one) const {
-        Value made = described(one);
-
-        made.object()->push_back(Member{"stage", Value{std::string{named(stage(one))}}});
-        made.object()->push_back(Member{"running", Value{fetcher_ && fetcher_->running() == one.id}});
-        made.object()->push_back(Member{"fetched", Value{static_cast<std::int64_t>(fetched_bytes(one))}});
-        made.object()->push_back(Member{"wanted", Value{static_cast<std::int64_t>(wanted_bytes(one))}});
-
-        return made;
-    }
+    // A fetch as the talk shows it: its glance (without the forest), with whether it runs now.
+    [[nodiscard]] Value shown(const Fetch& one) const { return described(glance(one, fetcher_ && fetcher_->running() == one.id)); }
 
     // All fetches as the talk shows them.
     [[nodiscard]] Value fetch_listing() const {
@@ -890,6 +903,21 @@ private:
     // Sends the fetches to everyone.
     void announced() { told(Value{Object{{"event", Value{"fetches"}}, {"fetches", fetch_listing()}}}); }
 
+    // Progress alone: bytes fetched and files whole of the fetch that runs, not the whole list.
+    void progressing() {
+        const std::optional<std::string> running = fetcher_ ? fetcher_->running() : std::nullopt;
+        const Fetch* one = running ? fetch(*running) : nullptr;
+
+        if (one == nullptr) return;
+
+        const auto got = std::count_if(one->files.begin(), one->files.end(), [](const Wanted& each) { return each.verified >= each.shared.size; });
+
+        told(Value{Object{{"event", Value{"progress"}},
+                          {"fetch", Value{one->id}},
+                          {"fetched", Value{static_cast<std::int64_t>(fetched_bytes(*one))}},
+                          {"got", Value{static_cast<std::int64_t>(got)}}}});
+    }
+
     // Fetching on every turn: the next job when nothing is running, progress announced when enough
     // time has passed and saved when more has.
     void taken() {
@@ -904,7 +932,7 @@ private:
             unsaved_ = true;
             progress_told_ = moment;
 
-            announced();
+            progressing();
         }
 
         if (unsaved_ && moment - progress_saved_ >= progress_saving) {
@@ -957,9 +985,17 @@ private:
                 told(Value{Object{{"event", Value{"trouble"}}, {"what", Value{why}}}});
     }
 
-    // Sends an event to every caller.
+    // Sends an event to every caller. An event that tells a whole state (every kind but a trouble;
+    // progress for each fetch apart) replaces the same one still waiting for a caller who does not
+    // read (`Talk::said`); one too long for a frame goes out as a trouble.
     void told(const Value& event) override {
-        for (const auto& [number, one] : callers_) static_cast<void>(one->talk.said(event));
+        const std::string kind = text_of(talcite::json::member(event, "event"));
+        const std::string replacing = kind == "trouble"    ? std::string{}
+                                      : kind == "progress" ? kind + ":" + text_of(talcite::json::member(event, "fetch"))
+                                                           : kind;
+        const Value instead{Object{{"event", Value{"trouble"}}, {"what", Value{"The list of " + kind + " is too long to send."}}}};
+
+        for (const auto& [number, one] : callers_) static_cast<void>(one->talk.said(event, instead, replacing));
     }
 
     // The start-at-login entry is now as wanted, or counts as such after a problem.

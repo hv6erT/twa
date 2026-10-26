@@ -132,8 +132,8 @@ twa::share::Invitation invitation(std::string id) {
 }
 
 // A download into /filmy, made at noon, with the given id.
-twa::ui::Received received(std::string id) {
-    twa::ui::Received made;
+twa::share::Glance received(std::string id) {
+    twa::share::Glance made;
 
     made.fetch.id = std::move(id);
     made.fetch.key = twa::share::Key{"ka12", "slowo"};
@@ -159,7 +159,7 @@ twa::ui::Acquainted acquainted(std::string id, std::string name, twa::share::Bon
 }
 
 // The picture at noon.
-twa::ui::Seen seen(std::vector<twa::share::Invitation> invitations, std::vector<twa::ui::Received> fetches = {},
+twa::ui::Seen seen(std::vector<twa::share::Invitation> invitations, std::vector<twa::share::Glance> fetches = {},
                    std::vector<twa::ui::Acquainted> friends = {}) {
     return twa::ui::Seen{std::move(invitations), std::move(fetches), std::move(friends), noon};
 }
@@ -442,17 +442,20 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
 // A download shows its stage, a bar with the percentage, where it goes and from where, and how far
 // it got or why it stopped in words for a person.
 TRIAL("Sharing window: a download shows its stage, its progress and a readable reason") {
-    twa::ui::Received waiting = received("czeka");
-    twa::ui::Received half = received("pol");
-    twa::ui::Received refused = received("odmowa");
-    twa::ui::Received odd = received("dziwne");
-    twa::ui::Received nothing = received("puste");
+    twa::share::Glance waiting = received("czeka");
+    twa::share::Glance refused = received("odmowa");
+    twa::share::Glance odd = received("dziwne");
+    twa::share::Glance nothing = received("puste");
 
-    half.running = true;
-    half.fetch.listed = true;
-    half.fetch.files = {twa::share::Wanted{twa::share::Shared{0, "Heat (1995)/Heat (1995).mkv", 1000, noon, twa::shelf::Media::video}, 500},
-                        twa::share::Wanted{twa::share::Shared{1, "Ronin (1998).mkv", 1000, noon, twa::shelf::Media::video}, 0}};
-    half.fetch.reaches = {"203.0.113.7:50000"};
+    // The daemon's glance of a fetch halfway through one of its two files.
+    twa::share::Fetch halfway = received("pol").fetch;
+
+    halfway.listed = true;
+    halfway.files = {twa::share::Wanted{twa::share::Shared{0, "Heat (1995)/Heat (1995).mkv", 1000, noon, twa::shelf::Media::video}, 500},
+                     twa::share::Wanted{twa::share::Shared{1, "Ronin (1998).mkv", 1000, noon, twa::shelf::Media::video}, 0}};
+    halfway.reaches = {"203.0.113.7:50000"};
+
+    const twa::share::Glance half = twa::share::glance(halfway, true);
     refused.fetch.refusal = "revoked";
     odd.fetch.listed = true;
     odd.fetch.trouble = "Connection reset by peer";
@@ -492,12 +495,12 @@ TRIAL("Sharing window: a download shows its stage, its progress and a readable r
 // one goes on by the same switch, as does one refused for a reason that may pass; a done one goes
 // into the library, and what ended leaves the list.
 TRIAL("Sharing window: a download offers only the deeds that fit its stage") {
-    twa::ui::Received waiting = received("czeka");
-    twa::ui::Received paused = received("wstrzymane");
-    twa::ui::Received done = received("gotowe");
-    twa::ui::Received refused = received("odmowa");
-    twa::ui::Received passing = received("chwilowa");
-    twa::ui::Received cancelled = received("odwolane");
+    twa::share::Glance waiting = received("czeka");
+    twa::share::Glance paused = received("wstrzymane");
+    twa::share::Glance done = received("gotowe");
+    twa::share::Glance refused = received("odmowa");
+    twa::share::Glance passing = received("chwilowa");
+    twa::share::Glance cancelled = received("odwolane");
 
     paused.fetch.paused = true;
     done.fetch.done = true;
@@ -532,8 +535,8 @@ TRIAL("Sharing window: a download offers only the deeds that fit its stage") {
 // The deeds on a download said upwards: the switch, Stop after its question, Remove from list,
 // Into the library, and Accept invitation from the last row. The Received tab counts what is done.
 TRIAL("Sharing window: the deeds on a download are said upwards, and the tab counts what is done") {
-    twa::ui::Received waiting = received("czeka");
-    twa::ui::Received done = received("gotowe");
+    twa::share::Glance waiting = received("czeka");
+    twa::share::Glance done = received("gotowe");
 
     done.fetch.done = true;
 

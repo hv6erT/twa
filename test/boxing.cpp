@@ -645,3 +645,22 @@ TRIAL("Mailboxes with friends: a survey that failed leaves a trouble, and the ne
     ought(eventually([&taker, &theirs] { return taker.asked("survey-box", Object{{"box", Value{theirs->id}}}).ok.has_value(); }));
     ought(only_box(taker) && only_box(taker)->trouble.empty());
 }
+
+TRIAL("Mailboxes with friends: a friend proposes at most sixteen mailboxes, past that we refuse") {
+    const Pair pair{"twa-skrzynki-tlok"};
+    const stdfs::path given = filled_with("twa-skrzynki-tlok-tu");
+
+    const auto offer = [&pair, &given](int which) {
+        return pair.giver.asked("offer-box", Object{{"friend", Value{pair.kin}},
+                                                    {"name", Value{"Skrzynka " + std::to_string(which)}},
+                                                    {"here", Value{talcite::fs::stored(given)}},
+                                                    {"kind", Value{"sending"}},
+                                                    {"media", Value{media_of(usual_media())}}});
+    };
+
+    for (int which = 0; which < 16; ++which) ought(offer(which).ok.has_value());
+
+    same(offer(16).error, std::string{"crowded"});
+    same(listed(pair.taker, "boxes", "boxes").size(), std::size_t{16});
+    same(listed(pair.giver, "boxes", "boxes").size(), std::size_t{16});
+}

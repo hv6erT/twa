@@ -476,7 +476,7 @@ Panel::Panel(stdfs::path where)
             toggled(*at);
 
             painted_ = at;
-            painting_ = *at < entries_.size() && marks_.holds(entries_[*at].where);
+            painting_ = *at < shown_.size() && marks_.holds(entry(*at).where);
 
             return true;
         }
@@ -519,11 +519,11 @@ Panel::Panel(stdfs::path where)
 // new directory while the table still holds the old content and `upward_` computed for the previous
 // directory: an invariant held by the order of calls instead of by construction.
 //
-// The entries are sorted, with `..` first. The row source reads `entries_` on every paint, so
-// replacing the vector replaces the whole content. The items are an `optional`: nothing means "not
-// a shelf", an empty vector means a shelf on which the scan recognized nothing. Without this
-// distinction `only` would have nothing to hide on an empty shelf and would hide everything outside
-// a shelf.
+// The entries are sorted, with `..` first. The row source reads the rows that pass the sift
+// (`shown_`, places in `whole_`) on every paint, so replacing the entries replaces the whole
+// content. The items are an `optional`: nothing means "not a shelf", an empty vector means a shelf
+// on which the scan recognized nothing. Without this distinction `only` would have nothing to hide
+// on an empty shelf and would hide everything outside a shelf.
 void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std::vector<shelf::Item>> items,
                  std::map<stdfs::path, shelf::Identity> remembered) {
     const bool elsewhere = where != where_;
@@ -617,15 +617,23 @@ void Panel::shelve(std::vector<shelf::Item> items) {
     for (std::size_t at = 0; at < items_.size(); ++at) placed_.emplace(items_[at].path, at);
 
     // The cards have come: an order by the card can only now be kept.
-    if (carded(sort_.order) && !whole_.empty()) ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
-
-    sift();
+    if (carded(sort_.order) && !whole_.empty()) resorted();
+    else sift();
 }
 
 // A portion of the shelf items, while the scan goes on: they join the items the panel has,
-// replacing an item of the same path (one from before a refresh), and the rows show them at once.
-// The scan is still pending; its end gives all the items through `shelve`.
+// replacing an item of the same path (one from before a refresh), and the rows show them on the
+// next paint, since a row looks its item up itself. The scan is still pending; its end gives all
+// the items through `shelve`.
+//
+// Only an order by the card, Files only and a filter by the card change which rows stand where;
+// then the folder is sifted anew, but at most every quarter of a second (`resifting`), so a scan
+// of ten thousand entries in portions of two dozen does not sift ten thousand entries four
+// hundred times. Such a view rearranges itself in steps while the scan goes on; the sift of the
+// last portion comes with the end of the scan.
 void Panel::shelved(std::vector<shelf::Item> more) {
+    constexpr std::chrono::milliseconds resifting{250};
+
     if (!shelved_ || computer_) return;
 
     for (shelf::Item& one : more) {
@@ -639,31 +647,50 @@ void Panel::shelved(std::vector<shelf::Item> more) {
         items_.push_back(std::move(one));
     }
 
-    if (carded(sort_.order) && !whole_.empty()) ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
+    table_->refresh();
 
-    sift();
+    if (!carded(sort_.order) && !only_ && !carded(filter_)) return;
+
+    const auto now = std::chrono::steady_clock::now();
+
+    if (now - resifted_ < resifting) return;
+
+    resifted_ = now;
+
+    if (carded(sort_.order) && !whole_.empty()) resorted();
+    else sift();
 }
 
-// The entries of the folder in the order the scan should take them: the rows on the screen, then
-// the rows after them, then the rows before them, nearest first, and last the entries the filter
-// or the hidden files keep off the table. `..` is none of them.
-std::vector<stdfs::path> Panel::ahead() const {
+// The next at most `most` entries the scan should take of those still `pending`, in the order of
+// the panel: the rows on the screen, then the rows after them, then the rows before them, nearest
+// first, and last the entries the filter or the hidden files keep off the table. `..` is none of
+// them. The walk stops as soon as it has enough, so a portion costs its rows, not the folder.
+std::vector<stdfs::path> Panel::ahead(const std::map<stdfs::path, std::size_t>& pending, std::size_t most) const {
     std::vector<stdfs::path> made;
 
     if (computer_) return made;
 
-    made.reserve(whole_.size());
+    // Takes the entry when it is pending; whether there is room for more.
+    const auto taken = [&made, &pending, most](const stdfs::path& one) {
+        if (pending.contains(one)) made.push_back(one);
+
+        return made.size() < most;
+    };
+
+    if (most == 0) return made;
 
     const std::size_t from = upward_ ? 1 : 0;
-    const std::size_t count = entries_.size();
+    const std::size_t count = shown_.size();
     const std::size_t top = std::clamp(table_->first(), from, std::max(count, from));
 
-    for (std::size_t at = top; at < count; ++at) made.push_back(entries_[at].where);
+    for (std::size_t at = top; at < count; ++at)
+        if (!taken(entry(at).where)) return made;
 
-    for (std::size_t at = top; at > from; --at) made.push_back(entries_[at - 1].where);
+    for (std::size_t at = top; at > from; --at)
+        if (!taken(entry(at - 1).where)) return made;
 
     for (std::size_t at = from; at < whole_.size(); ++at)
-        if (!rows_.contains(whole_[at].where)) made.push_back(whole_[at].where);
+        if (!rows_.contains(whole_[at].where) && !taken(whole_[at].where)) return made;
 
     return made;
 }
@@ -706,6 +733,18 @@ const shelf::Identity* Panel::known(const Entry& one) const {
     return remembered(one.where);
 }
 
+// The entries the table shows, `..` first when there is one: a copy, for whoever looks at all of
+// them at once; a row alone is `entry`.
+std::vector<Entry> Panel::entries() const {
+    std::vector<Entry> made;
+
+    made.reserve(shown_.size());
+
+    for (const std::size_t at : shown_) made.push_back(whole_[at]);
+
+    return made;
+}
+
 // Marks the shelf scan of the folder as pending (true) or given up (false); `shelve` clears it too.
 void Panel::shelving(bool given) { shelving_ = given; }
 
@@ -730,7 +769,7 @@ void Panel::hold(std::vector<Place> given, const stdfs::path& focus) {
     items_.clear();
     placed_.clear();
     whole_.clear();
-    entries_.clear();
+    shown_.clear();
     rows_.clear();
     lows_.clear();
     places_ = std::move(given);
@@ -870,7 +909,7 @@ std::vector<std::string> Panel::spoken() const {
         return made;
     }
 
-    for (const Entry& one : entries_) made.push_back(lowered(talcite::fs::to_string(one.where.filename())));
+    for (const std::size_t one : shown_) made.push_back(lowered(talcite::fs::to_string(whole_[one].where.filename())));
 
     return made;
 }
@@ -882,6 +921,16 @@ std::vector<std::string> Panel::spoken() const {
 // A new order or filter keeps the cursor on its entry and at the same height in the view.
 void Panel::sift() { sift_to(standing(), Keep::offset); }
 
+// The folder in its order anew and sifted: where the panel stands is taken before the entries move,
+// since the rows name the entries by their places in the folder (`shown_`).
+void Panel::resorted() {
+    const Standing was = standing();
+
+    ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
+
+    sift_to(was, Keep::offset);
+}
+
 // Where the panel stands now, for a sift to come back to: the entry under the cursor, the first
 // visible row (or that the view starts at the top), how far below it the cursor stands, and the
 // names after and before the cursor, nearest first, for when its own entry is gone.
@@ -892,18 +941,18 @@ Panel::Standing Panel::standing() const {
 
     const std::optional<std::size_t> at = table_->which();
 
-    if (!at || entries_.empty()) return made;
+    if (!at || shown_.empty()) return made;
 
-    const std::size_t top = std::min(table_->first(), entries_.size() - 1);
+    const std::size_t top = std::min(table_->first(), shown_.size() - 1);
     const std::size_t from = upward_ ? 1 : 0;
 
     made.upmost = top == 0;
-    made.top = made.upmost ? std::string{} : talcite::fs::to_string(entries_[top].where.filename());
+    made.top = made.upmost ? std::string{} : talcite::fs::to_string(entry(top).where.filename());
     made.offset = *at >= top ? *at - top : 0;
 
-    for (std::size_t one = *at + 1; one < entries_.size(); ++one) made.after.push_back(talcite::fs::to_string(entries_[one].where.filename()));
+    for (std::size_t one = *at + 1; one < shown_.size(); ++one) made.after.push_back(talcite::fs::to_string(entry(one).where.filename()));
 
-    for (std::size_t one = *at; one > from; --one) made.before.push_back(talcite::fs::to_string(entries_[one - 1].where.filename()));
+    for (std::size_t one = *at; one > from; --one) made.before.push_back(talcite::fs::to_string(entry(one - 1).where.filename()));
 
     return made;
 }
@@ -931,7 +980,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
     // mean the same. The marks are kept by path (`Marks`), so the table, which `Table::source`
     // leaves without marks, gets them back from there, also those of entries the filter hid before
     // and lets through now.
-    entries_.clear();
+    shown_.clear();
     lows_.clear();
 
     // On a shelf with `only` set, only entries with an item stay (by path, as in `item()`); `..`
@@ -960,7 +1009,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
 
     for (std::size_t at = 0; at < whole_.size(); ++at) {
         if (upward_ && at == 0) {
-            entries_.push_back(whole_[at]);
+            shown_.push_back(at);
 
             continue;
         }
@@ -972,45 +1021,43 @@ void Panel::sift_to(const Standing& was, Keep keep) {
         if (!named(whole_[at]) || (asking && !passed(carded_of(whole_[at]), filter_))) continue;
 
         ++tally_.shown;
-        entries_.push_back(whole_[at]);
+        shown_.push_back(at);
     }
 
     rows_.clear();
 
-    for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at) rows_.emplace(entries_[at].where, at);
+    for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at) rows_.emplace(entry(at).where, at);
 
     // The columns are computed on every sift, because the directory may have become a shelf or
-    // stopped being one; an entry's item is matched once, by path, so a row does not look it up on
-    // every paint.
+    // stopped being one. A row looks its item up when it is painted, a hash by path for each row on
+    // the screen, so an item a scan brings shows on the next paint without a sift (`shelved`).
     const auto rows = std::make_shared<const cells::Rows>(cells::picked(shelved_ ? shelf_columns_ : columns_));
-    const auto linked = std::make_shared<std::vector<const shelf::Item*>>(entries_.size(), nullptr);
-
-    for (std::size_t at = 0; at < entries_.size(); ++at) (*linked)[at] = placed(entries_[at].where);
 
     table_->columns(rows->headers());
 
     table_->source(
-        [this, rows, linked](std::size_t which, std::size_t most) {
+        [this, rows](std::size_t which, std::size_t most) {
             std::vector<talcite::ui::TableRow> made;
 
-            for (std::size_t at = which; at < entries_.size() && made.size() < most; ++at) {
-                const shelf::Item* item = at < linked->size() ? (*linked)[at] : nullptr;
+            for (std::size_t at = which; at < shown_.size() && made.size() < most; ++at) {
+                const Entry& one = entry(at);
+                const shelf::Item* item = placed(one.where);
 
-                made.push_back(rows->row(entries_[at], item, upward_ && at == 0, seen(*this, entries_[at], item)));
+                made.push_back(rows->row(one, item, upward_ && at == 0, seen(*this, one, item)));
             }
 
             return made;
         },
-        entries_.size());
+        shown_.size());
 
-    marks_.sifted(whole_, entries_);
+    marks_.sifted(whole_, shown_);
 
-    for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at)
-        if (marks_.holds(entries_[at].where)) table_->chosen().add(at);
+    for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at)
+        if (marks_.holds(entry(at).where)) table_->chosen().add(at);
 
     std::unordered_map<std::string, std::size_t> found;
 
-    for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at) found.emplace(talcite::fs::to_string(entries_[at].where.filename()), at);
+    for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at) found.emplace(talcite::fs::to_string(entry(at).where.filename()), at);
 
     // Where a name stands now, if it is still there.
     const auto spot = [&found](const std::string& name) -> std::optional<std::size_t> {
@@ -1030,7 +1077,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
         }
     }
 
-    if (entries_.empty()) {
+    if (shown_.empty()) {
         told();
         counted();
 
@@ -1048,7 +1095,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
     // hidden.
     const std::size_t high = this->high();
 
-    top = std::min(top, entries_.size() > high ? entries_.size() - high : 0);
+    top = std::min(top, shown_.size() > high ? shown_.size() - high : 0);
     top = std::min(top, at);
 
     if (at >= top + high) top = at - high + 1;
@@ -1072,9 +1119,7 @@ void Panel::sort(Sort given) {
 
     if (whole_.empty()) return;
 
-    ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
-
-    sift();
+    resorted();
 }
 
 // Sorts entries of the directory by the panel's order. An order by the card gets the value of every
@@ -1286,8 +1331,8 @@ void Panel::widen() {
 std::vector<const Entry*> Panel::marked() const {
     std::vector<const Entry*> made;
 
-    for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at)
-        if (marks_.holds(entries_[at].where)) made.push_back(&entries_[at]);
+    for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at)
+        if (marks_.holds(entry(at).where)) made.push_back(&entry(at));
 
     return made;
 }
@@ -1297,8 +1342,8 @@ std::vector<const Entry*> Panel::marked() const {
 void Panel::mark(const Filter& how, bool on) {
     const Patterns patterns{how};
 
-    for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at) {
-        const Entry& one = entries_[at];
+    for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at) {
+        const Entry& one = entry(at);
 
         // With `only` the filter always lets directories through; marking must skip them then.
         if (how.only && one.kind == Kind::folder) continue;
@@ -1357,9 +1402,7 @@ void Panel::reword() {
         return;
     }
 
-    ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
-
-    sift();
+    resorted();
 }
 
 // The key of Tidy up, which the status line names in the lens sentences; the screen gives it from
@@ -1394,7 +1437,7 @@ void Panel::only(bool given) {
 // is the search's own move, not the person's, so it does not end the search
 // (`ScrollEvent::by_hand`).
 void Panel::search(std::string given) {
-    const std::size_t rows = computer_ ? places_.size() : entries_.size();
+    const std::size_t rows = computer_ ? places_.size() : shown_.size();
 
     if (lows_.size() != rows) lows_ = spoken();
 
@@ -1420,7 +1463,7 @@ void Panel::seek() {
 
     if (searching_.text().empty()) return;
 
-    const std::size_t rows = computer_ ? places_.size() : entries_.size();
+    const std::size_t rows = computer_ ? places_.size() : shown_.size();
 
     if (lows_.size() != rows) lows_ = spoken();
 
@@ -1432,7 +1475,7 @@ void Panel::seek() {
 
 // The * of Midnight Commander: inverts the marks of all shown entries except `..`.
 void Panel::invert() {
-    for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at) marked_at(at, !marks_.holds(entries_[at].where));
+    for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at) marked_at(at, !marks_.holds(entry(at).where));
 
     table_->refresh();
 
@@ -1443,7 +1486,7 @@ void Panel::invert() {
 const Entry* Panel::current() const {
     const std::optional<std::size_t> which = table_->which();
 
-    return which && *which < entries_.size() ? &entries_[*which] : nullptr;
+    return which && *which < shown_.size() ? &entry(*which) : nullptr;
 }
 
 // What stands under the cursor, in one piece, for Quick view and Info, which take the other
@@ -1593,12 +1636,11 @@ void Panel::judged(std::vector<shelf::Judgment> given) {
     // The lens tells titles, years and states, so an order by the card sorts again, and a filter
     // that asks the card sifts again. Not during a search: a sift would move the cursor under the
     // search's feet; the next sort catches up.
-    const bool resorted = carded(sort_.order);
+    const bool reordered = carded(sort_.order);
 
-    if ((resorted || (shelved_ && carded(filter_))) && !searching_.active() && !whole_.empty()) {
-        if (resorted) ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
-
-        sift();
+    if ((reordered || (shelved_ && carded(filter_))) && !searching_.active() && !whole_.empty()) {
+        if (reordered) resorted();
+        else sift();
 
         return;
     }
@@ -1651,10 +1693,10 @@ void Panel::weighed(const stdfs::path& item, std::uintmax_t size) {
     items_[found->second].size = size;
 
     const std::size_t top = table_->first();
-    const std::size_t end = std::min(entries_.size(), top + table_->shown());
+    const std::size_t end = std::min(shown_.size(), top + table_->shown());
 
     for (std::size_t at = top; at < end; ++at)
-        if (entries_[at].where == item) {
+        if (entry(at).where == item) {
             table_->refresh();
 
             break;
@@ -1704,19 +1746,19 @@ void Panel::pick() {
 // queue. An entry under way is not toggled at all: its job is on its way and takes nothing back.
 // The ones done are no longer busy, so they toggle as any other.
 void Panel::toggled(std::size_t at) {
-    if (computer_ || (upward_ && at == 0) || at >= entries_.size()) return;
+    if (computer_ || (upward_ && at == 0) || at >= shown_.size()) return;
 
-    const bool waits = queued(entries_[at].where);
+    const bool waits = queued(entry(at).where);
 
-    if (!waits && busy(entries_[at].where)) return;
+    if (!waits && busy(entry(at).where)) return;
 
-    marked_at(at, !waits && !marks_.holds(entries_[at].where));
+    marked_at(at, !waits && !marks_.holds(entry(at).where));
 
     counted();
 
     if (!waits) return;
 
-    WithdrawEvent told{entries_[at].where};
+    WithdrawEvent told{entry(at).where};
 
     (void)trigger(told);
 }
@@ -1761,7 +1803,7 @@ void Panel::spread_marks(std::size_t from, std::size_t to, bool on) {
     const std::size_t low = std::min(from, to);
     const std::size_t high = std::max(from, to);
 
-    for (std::size_t at = low; at <= high && at < entries_.size(); ++at)
+    for (std::size_t at = low; at <= high && at < shown_.size(); ++at)
         if (!(upward_ && at == 0)) marked_at(at, on);
 
     counted();
@@ -1773,7 +1815,7 @@ void Panel::marked_at(std::size_t at, bool on) {
     if (on) table_->chosen().add(at);
     else table_->chosen().remove(at);
 
-    marks_.set(entries_[at], on);
+    marks_.set(entry(at), on);
 }
 
 // Puts the count and the total of the shown marks in the footer.
@@ -1823,7 +1865,7 @@ bool Panel::stretched(const talcite::ui::KeyEvent& what) {
         return true;
     }
 
-    const bool on = *from >= entries_.size() || !marks_.holds(entries_[*from].where);
+    const bool on = *from >= shown_.size() || !marks_.holds(entry(*from).where);
 
     // The moves are the person's keys, carried out by the panel instead of the table, and say so.
     if (code == talcite::ui::Code::pageup) table_->page(-1, talcite::ui::Moved::by_hand);

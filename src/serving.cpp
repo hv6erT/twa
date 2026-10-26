@@ -77,6 +77,9 @@ constexpr talcite::net::Patience sending_patience{60'000};
 
 constexpr std::size_t most_visitors = 16;
 
+// Mailboxes one friend may hold with us; past it a proposal is refused as "crowded".
+constexpr std::size_t boxes_most = 16;
+
 // Connections still before their key agreement: at most this many in all and from one address, so
 // that strangers who connect and say nothing cannot take the places of guests.
 constexpr std::size_t most_strangers = 16;
@@ -200,7 +203,7 @@ talcite::Promise<std::vector<Placed>> gathered(std::vector<stdfs::path> scope, s
 }
 
 // Where to find a friend: the address it really came from, with the port of its server (the port
-// it calls from is ephemeral), followed by what it says about its own addresses.
+// it calls from is ephemeral), followed by what it says about its own addresses (`heeded`).
 std::vector<std::string> told_by(const talcite::net::Address& peer, const Value& head) {
     std::vector<std::string> made;
 
@@ -213,7 +216,7 @@ std::vector<std::string> told_by(const talcite::net::Address& peer, const Value&
         made.push_back(there.spelled());
     }
 
-    for (std::string& one : texts_of(talcite::json::member(head, "reaches"))) made.push_back(std::move(one));
+    for (std::string& one : heeded(peer, texts_of(talcite::json::member(head, "reaches")))) made.push_back(std::move(one));
 
     return made;
 }
@@ -638,8 +641,10 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         return replied(*one, Object{{"n", echo}, {"error", Value{"unknown-ask"}}});
     }
 
-    // A request for friendship: only on an invitation that allows it, with a new friendship id and a
-    // full half of the secret. The friend gets the invitation's name; the user can rename it later.
+    // A request for friendship: only on an invitation that allows it, once for each person who took
+    // it (a holder of the key does not make friend after friend under new ids), with a new
+    // friendship id and a full half of the secret. The friend gets the invitation's name; the user
+    // can rename it later.
     talcite::Promise<void> befriend(const Visitor& one, Invitation& invitation, Value echo, const Value& head) {
         if (!invitation.friendship) return replied(one, Object{{"n", echo}, {"refused", Value{"no-friendship"}}});
 
@@ -648,6 +653,9 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
         if (!decent_friend_id(id) || !half || half->size() != friend_secret_size || keeper.kin(id) != nullptr)
             return replied(one, Object{{"n", echo}, {"error", Value{"bad"}}});
+
+        if (invitation.use.befriended.contains(one.person))
+            return replied(one, Object{{"n", echo}, {"refused", Value{"no-friendship"}}});
 
         const talcite::Bytes mine = talcite::random(friend_secret_size);
 
@@ -661,6 +669,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         made.secret = friend_secret(id, *half, mine);
         made.reaches = remembered({}, told_by(one.stream.peer(), head));
 
+        invitation.use.befriended.insert(one.person);
         noted(invitation, now(), one.person, "befriended");
         keeper.invitation_touched(true);
         keeper.befriended(std::move(made));
@@ -721,9 +730,12 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
     }
 
     // A friend's mailbox requests: a proposal of a new mailbox (stored mirrored, as seen from our
-    // side), agreement to one we offered, closing, and news of new files.
+    // side), agreement to one we offered, closing, and news of new files. A friend has at most
+    // `boxes_most` boxes with us: each proposal is saved and announced, and they would not end.
     talcite::Promise<void> box_asked(const Visitor& one, Value echo, const std::string& ask, const Value& head) {
         const std::string id = text_of(talcite::json::member(head, "id"));
+
+        if (ask == "box" && keeper.boxes_of(one.kin) >= boxes_most) return replied(one, Object{{"n", echo}, {"refused", Value{"crowded"}}});
 
         if (ask == "box") {
             const std::optional<mail::Kind> kind = mail::kind_named(text_of(talcite::json::member(head, "kind")));

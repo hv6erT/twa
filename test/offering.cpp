@@ -662,6 +662,56 @@ TRIAL("Sharing on screen: a running download shows among the received and can be
     ought(soon_says(loop, one, "Nothing received yet"));
 }
 
+// Progress alone comes in light events (`progress`), not the whole list, and the row follows them:
+// its share grows while the download runs.
+TRIAL("Sharing on screen: the row of a running download follows its progress") {
+    talcite::Loop loop;
+
+    const Film film = filmed("twa-ekran-postep");
+
+    written(film.folder / "Heat.mkv", ladder(32u << 20));
+
+    twa::share::Limits steady;
+
+    steady.speed = 8u << 20;
+
+    const Giving giving{film.root};
+    const auto [id, key] = giving.invited(proposed_for(film, steady));
+    Desk desk{"twa-ekran-postep-biurko"};
+    const Taker taker{nooked("twa-ekran-postep-biorca"), std::nullopt};
+    const std::string fetch = taker.fetched(key, giving.address().spelled(), desk.library());
+
+    twa::ui::Panels one{desk.settings, coded()};
+
+    one.libraries(desk.known);
+
+    one.sharing_at(taker.runtime(), std::nullopt);
+
+    ought(shared(loop, one, U'r'));
+    ought(soon_says(loop, one, "fetching"));
+
+    const auto share_shown = [&one] {
+        const std::string all = screen(one);
+        const std::size_t end = all.find('%');
+
+        if (end == std::string::npos) return -1;
+
+        std::size_t from = end;
+
+        while (from > 0 && all[from - 1] >= '0' && all[from - 1] <= '9') --from;
+
+        return from < end ? std::stoi(all.substr(from, end - from)) : -1;
+    };
+
+    // A file's end is a change of state and brings the whole list; a share between them, well
+    // before the video ends, comes only from progress.
+    ought(awaited(loop, [&share_shown] {
+        const int now = share_shown();
+
+        return now >= 1 && now <= 90;
+    }));
+}
+
 // From the other side: accepting an invitation from the dialog, the progress in the list, and
 // dropping the result into the library.
 TRIAL("Sharing on screen: a received download arrives and goes into the library through the plan") {

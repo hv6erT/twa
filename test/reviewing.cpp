@@ -143,7 +143,7 @@ void echoed(Review& review) {
 
     if (!wanted) return;
 
-    Plan made = wanted->plan;
+    Plan made = *wanted->plan;
 
     for (const Change& one : wanted->changes) {
         Placement& at = made.placements[one.item];
@@ -387,8 +387,8 @@ TRIAL("Review: one computation at a time, only its own result, changes meanwhile
 
     (void)review.tick(1);
 
-    ought(!review.drawn(first->token + 1, first->plan));
-    ought(review.drawn(first->token, first->plan));
+    ought(!review.drawn(first->token + 1, *first->plan));
+    ought(review.drawn(first->token, *first->plan));
     ought(!review.pending(0));
     ought(review.pending(1));
 
@@ -930,7 +930,7 @@ TRIAL("Review: dropping in, Space approves what the row shows, and as it is come
 
     ought(wanted.has_value() && wanted->changes.size() == 1 && wanted->changes.front().brought && !wanted->changes.front().approval);
 
-    if (wanted) ought(review.drawn(wanted->token, wanted->plan));
+    if (wanted) ought(review.drawn(wanted->token, *wanted->plan));
 
     // Its tick goes and comes back as for any decision of the window.
     same(review.tick(0), Refusal::none);
@@ -971,7 +971,7 @@ TRIAL("Review: dropping in, Space approves what the row shows, and as it is come
     ought(wanted.has_value());
 
     if (wanted) {
-        Plan made = wanted->plan;
+        Plan made = *wanted->plan;
 
         made.placements[3].standing = Standing::clashing;
 
@@ -1070,7 +1070,7 @@ TRIAL("Review: dropping in, what is recognized with high confidence is ticked, n
     ought(wanted.has_value());
 
     if (wanted) {
-        Plan made = wanted->plan;
+        Plan made = *wanted->plan;
 
         for (const Change& one : wanted->changes) {
             made.placements[one.item].candidates = one.candidates;
@@ -1128,7 +1128,7 @@ TRIAL("Review: dropping in, what is recognized with high confidence is ticked, n
     ought(later.has_value());
 
     if (later) {
-        Plan made = later->plan;
+        Plan made = *later->plan;
 
         for (const Change& one : later->changes) {
             made.placements[one.item].candidates = one.candidates;
@@ -1468,7 +1468,7 @@ TRIAL("Review: a clash is never ticked, and a question given up leaves its item 
 
     if (!wanted) return;
 
-    Plan made = wanted->plan;
+    Plan made = *wanted->plan;
 
     made.placements[1].standing = Standing::clashing;
 

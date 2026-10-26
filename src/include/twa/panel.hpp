@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <chrono>
 #include <map>
 #include <memory>
 #include <optional>
@@ -79,7 +80,8 @@ public:
 
     void shelved(std::vector<shelf::Item> more);
 
-    [[nodiscard]] std::vector<std::filesystem::path> ahead() const;
+    [[nodiscard]] std::vector<std::filesystem::path> ahead(const std::map<std::filesystem::path, std::size_t>& pending,
+                                                         std::size_t most) const;
 
     [[nodiscard]] std::size_t high() const;
 
@@ -107,7 +109,9 @@ public:
 
     void waiting(std::size_t much);
 
-    [[nodiscard]] const std::vector<talcite::fs::Entry>& entries() const { return entries_; }
+    [[nodiscard]] std::vector<talcite::fs::Entry> entries() const;
+
+    [[nodiscard]] const talcite::fs::Entry& entry(std::size_t at) const { return whole_[shown_[at]]; }
 
     [[nodiscard]] const talcite::fs::Entry* current() const;
 
@@ -242,6 +246,8 @@ private:
 
     void sift();
 
+    void resorted();
+
     [[nodiscard]] Standing standing() const;
 
     void sift_to(const Standing& was, Keep keep);
@@ -268,7 +274,8 @@ private:
 
     std::filesystem::path where_;
     std::vector<talcite::fs::Entry> whole_;
-    std::vector<talcite::fs::Entry> entries_;
+    std::vector<std::size_t> shown_;
+    std::chrono::steady_clock::time_point resifted_{};
     std::vector<shelf::Item> items_;
     std::vector<Place> places_;
     std::unordered_map<std::filesystem::path, std::size_t, PathHash> placed_;

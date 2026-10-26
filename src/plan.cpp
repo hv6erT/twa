@@ -75,12 +75,17 @@ struct Reckoning {
         Recognition known;
     };
 
+    struct Sized {
+        stdfs::path at;
+        std::uintmax_t size = 0;
+    };
+
     struct Drawing {
         std::vector<Placement> placements;
         std::vector<Pending> pending;
         std::optional<Folder> around;
         std::vector<Serial> serials;
-        std::map<stdfs::path, std::vector<stdfs::path>> filmed;
+        std::map<stdfs::path, std::vector<Sized>> filmed;
     };
 
     struct Kept {
@@ -1114,8 +1119,10 @@ void twinned(const Library& on, Plan& plan) {
 // path. The others get it as their `twin` and, as their only steps, their videos into the library's
 // trash; `settle` makes them items to confirm, so nothing goes without the person's tick, and the
 // trash can be undone. Companions (subtitles, posters) stay where they are: one of them may be the
-// only copy. `videos` gives each item's videos by its source; a series is not among them.
-void duplicated(const Library& on, Plan& plan, const std::map<stdfs::path, std::vector<stdfs::path>>& videos) {
+// only copy. `videos` gives each item's videos by its source, with the sizes the drawing found
+// (a drawing kept from an earlier plan keeps them, so an unchanged library is not asked again); a
+// series is not among them. A size gone stale can only hide a copy: equal bytes are always read.
+void duplicated(const Library& on, Plan& plan, const std::map<stdfs::path, std::vector<Reckoning::Sized>>& videos) {
     struct Video {
         std::size_t item = 0;
         stdfs::path at;
@@ -1129,14 +1136,10 @@ void duplicated(const Library& on, Plan& plan, const std::map<stdfs::path, std::
 
         if (found == videos.end() || found->second.empty()) continue;
 
-        for (const stdfs::path& one : found->second) {
-            std::error_code why;
+        for (const Reckoning::Sized& one : found->second) {
+            if (one.size < smallest_film) continue;
 
-            const std::uintmax_t size = stdfs::file_size(one, why);
-
-            if (why || size < smallest_film) continue;
-
-            sized[size].push_back(Video{at, one});
+            sized[one.size].push_back(Video{at, one.at});
             ++counts[at];
         }
     }
@@ -1193,7 +1196,7 @@ void duplicated(const Library& on, Plan& plan, const std::map<stdfs::path, std::
         one.to = one.from;
         one.steps.clear();
 
-        for (const stdfs::path& video : videos.at(one.from)) one.steps.push_back(Trashed{video.lexically_relative(on.root)});
+        for (const Reckoning::Sized& video : videos.at(one.from)) one.steps.push_back(Trashed{video.at.lexically_relative(on.root)});
     }
 }
 
@@ -2425,8 +2428,9 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
 
 // The item's place and steps anew, for the identity the plan follows now: the chosen candidate's or
 // the recognition's. The disk tells whether the source is a whole folder or a loose film, and gives
-// the listing for the companions. An item without any identity has nowhere to go.
-Placement redrawn(const Library& on, Placement given) {
+// the listing for the companions; an album reads its folders through `listings`, when the caller
+// has them. An item without any identity has nowhere to go.
+Placement redrawn(const Library& on, Placement given, Listings* listings) {
     const stdfs::path root = on.root;
 
     const bool candidate = given.chosen && *given.chosen < given.candidates.size();
@@ -2452,7 +2456,7 @@ Placement redrawn(const Library& on, Placement given) {
     // An album goes to its new place with the same track names, and following a candidate it adds
     // album.nfo in the album folder; one that already stands is filled in, like a film's NFO.
     if (identity->kind == Kind::album) {
-        Placement made = arranged(on, std::move(given), *identity);
+        Placement made = arranged(on, std::move(given), *identity, listings);
 
         if (noting) {
             const Folder around = listed(root / made.from);
@@ -2695,15 +2699,25 @@ namespace {
 // root are drawn together, as one entry, since versions and parts of a loose film lie side by side.
 using Drawing = Reckoning::Drawing;
 
-// The videos of a film, as the members give them; a loose file without members is its own video.
-std::vector<stdfs::path> videos_of(const stdfs::path& video, const std::vector<Member>& members) {
-    std::vector<stdfs::path> made;
+// The videos of a film with their sizes, as the members give them; a loose file without members is
+// its own video. The sizes stay with the drawing, for the copies of the library (`duplicated`).
+std::vector<Reckoning::Sized> videos_of(const stdfs::path& video, const std::vector<Member>& members) {
+    std::vector<Reckoning::Sized> made;
 
-    for (const Member& member : members) made.push_back(member.video);
+    // The size of a video as the disk tells it now; nothing known is no size.
+    const auto sized = [](const stdfs::path& one) {
+        std::error_code why;
+
+        const std::uintmax_t size = stdfs::file_size(one, why);
+
+        return Reckoning::Sized{one, why ? 0 : size};
+    };
+
+    for (const Member& member : members) made.push_back(sized(member.video));
 
     std::error_code why;
 
-    if (made.empty() && stdfs::is_regular_file(video, why)) made.push_back(video);
+    if (made.empty() && stdfs::is_regular_file(video, why)) made.push_back(sized(video));
 
     return made;
 }
@@ -2835,7 +2849,7 @@ Plan assembled(const Library& on, const codecs::Readers& readers, std::vector<Dr
     made.library = on;
     made.readers = readers;
 
-    std::map<stdfs::path, std::vector<stdfs::path>> filmed;
+    std::map<stdfs::path, std::vector<Reckoning::Sized>> filmed;
     std::vector<Serial> serials;
 
     for (Drawing& one : drawings) {

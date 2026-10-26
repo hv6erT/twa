@@ -81,12 +81,12 @@ bool same_work(const shelf::Candidate& listed, const shelf::Candidate& wanted) {
 // what waits for approval is not, when tidying and when dropping alike (a drop ticks what the
 // sources recognize with high confidence later, `assured`, once nothing is asked about it); when
 // undoing, what is certain. A plan for a folder (`Plan::scope`) starts narrowed to it (`narrow`).
-Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placements.size()) {
+Review::Review(shelf::Plan plan) : plan_(std::make_shared<const shelf::Plan>(std::move(plan))), items_(plan_->placements.size()) {
     for (std::size_t at = 0; at < items_.size(); ++at) {
-        const shelf::Placement& one = plan_.placements[at];
+        const shelf::Placement& one = plan_->placements[at];
         Item& mine = items_[at];
 
-        mine.section = sectioned(plan_, one);
+        mine.section = sectioned(*plan_, one);
         mine.had = one.candidates;
         mine.followed = one.chosen;
         mine.before = one.approval;
@@ -115,7 +115,7 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
 
         // So does a dropped item the window was told to bring in as it is (a window over a plan
         // drawn anew, `resume`).
-        if (one.brought && plan_.cause == shelf::Cause::drop && mine.section == Section::approve && !mine.decision) {
+        if (one.brought && plan_->cause == shelf::Cause::drop && mine.section == Section::approve && !mine.decision) {
             Decision made;
             made.brought = true;
 
@@ -130,17 +130,17 @@ Review::Review(shelf::Plan plan) : plan_(std::move(plan)), items_(plan_.placemen
     rallied();
     narrow(true);
 
-    hitches_ = plan_.hitches;
+    hitches_ = plan_->hitches;
 }
 
 // Whether the window chooses at all: tidying and dropping recognize things, undo and redo only go
 // back.
-bool Review::choosing() const { return plan_.cause == shelf::Cause::tidy || plan_.cause == shelf::Cause::drop; }
+bool Review::choosing() const { return plan_->cause == shelf::Cause::tidy || plan_->cause == shelf::Cause::drop; }
 
 // Whether the list shows only the items of the folder tidying up was asked for (`Plan::scope`):
 // from the start, until the person widens it to the whole library. Without a folder there is
 // nothing to narrow.
-bool Review::narrowed() const { return narrowed_ && !plan_.scope.empty(); }
+bool Review::narrowed() const { return narrowed_ && !plan_->scope.empty(); }
 
 // Narrows the list to the folder tidying up was asked for, or widens it to the whole library. The
 // sections keep their order and their items, as they were when the window opened; only which of
@@ -171,7 +171,7 @@ bool Review::within(std::size_t item) const {
 
 // Whether an item meets the folder tidying up was asked for (`shelf::meets`): it lies in it, or
 // holds it, as a series holds its season's folder.
-bool Review::scoped(std::size_t item) const { return shelf::meets(plan_.placements[item].from, plan_.scope); }
+bool Review::scoped(std::size_t item) const { return shelf::meets(plan_->placements[item].from, plan_->scope); }
 
 // The item at a path of the plan, if there is one.
 std::optional<std::size_t> Review::item_of(const std::filesystem::path& from) const {
@@ -184,14 +184,14 @@ std::optional<std::size_t> Review::item_of(const std::filesystem::path& from) co
 // (`Placement::coming`): the leader, which goes there first. Beside it the item goes only with it,
 // in its place without it (`replaced_by`).
 std::optional<std::size_t> Review::leader(std::size_t item) const {
-    const std::optional<shelf::Coming>& coming = plan_.placements[item].coming;
+    const std::optional<shelf::Coming>& coming = plan_->placements[item].coming;
 
-    return coming && plan_.placements[item].rival ? item_of(coming->item) : std::nullopt;
+    return coming && plan_->placements[item].rival ? item_of(coming->item) : std::nullopt;
 }
 
 // Whether the item comes beside a leader (`leader`), so that it goes only with it.
 bool Review::follows(std::size_t item) const {
-    return leader(item) && plan_.placements[item].rivalry == shelf::Rivalry::version;
+    return leader(item) && plan_->placements[item].rivalry == shelf::Rivalry::version;
 }
 
 // The ticked item that takes the place of a leader, as its answer says (`Rivalry::replace`), if
@@ -199,7 +199,7 @@ bool Review::follows(std::size_t item) const {
 // when tidying, as a step of that item, and stays outside on a drop.
 std::optional<std::size_t> Review::replaced_by(std::size_t item) const {
     for (const std::size_t at : followers_[item])
-        if (items_[at].ticked && !unplanned(at) && plan_.placements[at].rivalry == shelf::Rivalry::replace) return at;
+        if (items_[at].ticked && !unplanned(at) && plan_->placements[at].rivalry == shelf::Rivalry::replace) return at;
 
     return std::nullopt;
 }
@@ -250,7 +250,7 @@ std::size_t Review::waiting() const {
 // it at its place, which approving says. Another version that comes to the same place with a better
 // one (`leader`) beside it goes only with it (`follows`): the leader's tick first.
 Refusal Review::refusal(std::size_t item) const {
-    const shelf::Placement& one = plan_.placements[item];
+    const shelf::Placement& one = plan_->placements[item];
     const Item& mine = items_[item];
 
     if (pending(item)) return Refusal::busy;
@@ -261,7 +261,7 @@ Refusal Review::refusal(std::size_t item) const {
 
     if (mine.section == Section::tidy || mine.section == Section::fill) return Refusal::none;
 
-    if (one.twin) return plan_.cause == shelf::Cause::tidy ? Refusal::none : Refusal::nothing;
+    if (one.twin) return plan_->cause == shelf::Cause::tidy ? Refusal::none : Refusal::nothing;
 
     if (!proposal(item) && !(mine.decision && mine.decision->brought)) return Refusal::nothing;
 
@@ -271,7 +271,7 @@ Refusal Review::refusal(std::size_t item) const {
 
     if (follows(item) && !items_[*leader(item)].ticked) return Refusal::leader;
 
-    if (plan_.cause == shelf::Cause::drop && one.steps.empty() && !one.present) return Refusal::nothing;
+    if (plan_->cause == shelf::Cause::drop && one.steps.empty() && !one.present) return Refusal::nothing;
 
     return Refusal::none;
 }
@@ -302,7 +302,7 @@ Refusal Review::toggled(std::size_t item) {
             if (items_[at].ticked && follows(at)) (void)toggled(at);
     }
 
-    const bool approving = choosing() && mine.section == Section::approve && !plan_.placements[item].twin;
+    const bool approving = choosing() && mine.section == Section::approve && !plan_->placements[item].twin;
 
     if (!approving) {
         mine.ticked = !mine.ticked;
@@ -342,7 +342,7 @@ Refusal Review::toggled(std::size_t item) {
 // tick could go on (no clash). An item ticked so and then unticked by the person stays unticked.
 // Tidying ticks nothing by itself. How many items were ticked.
 std::size_t Review::assured() {
-    if (plan_.cause != shelf::Cause::drop) return 0;
+    if (plan_->cause != shelf::Cause::drop) return 0;
 
     std::size_t made = 0;
 
@@ -352,7 +352,7 @@ std::size_t Review::assured() {
         if (mine.section != Section::approve || mine.spoken || mine.ticked || mine.decision || mine.asking == Asking::waiting)
             continue;
 
-        if (shelf::verdict(plan_.placements[at]) != shelf::Verdict::proposed || refusal(at) != Refusal::none) continue;
+        if (shelf::verdict(plan_->placements[at]) != shelf::Verdict::proposed || refusal(at) != Refusal::none) continue;
 
         (void)toggled(at);
 
@@ -377,7 +377,7 @@ std::size_t Review::tick_all(Section one, bool on) {
 // candidate that decides, or the recognition), also for an item brought in as it is; nothing for an
 // item nothing is known about, and for one that stays as it lies.
 std::optional<shelf::Identity> Review::proposal(std::size_t item) const {
-    const shelf::Placement& one = plan_.placements[item];
+    const shelf::Placement& one = plan_->placements[item];
     const Item& mine = items_[item];
 
     if (mine.decision && !mine.decision->brought) {
@@ -487,7 +487,7 @@ void Review::ruled(std::size_t item, std::vector<shelf::Ruling> given) {
 // film, or about every clash of an album. An item with nothing there needs no answer.
 bool Review::resolved(std::size_t item) const {
     const Item& mine = items_[item];
-    const shelf::Placement& one = plan_.placements[item];
+    const shelf::Placement& one = plan_->placements[item];
 
     if (one.rival) return mine.rivalry.has_value();
 
@@ -505,7 +505,7 @@ bool Review::resolved(std::size_t item) const {
 Refusal Review::brought(std::size_t item) {
     Item& mine = items_[item];
 
-    if (plan_.cause != shelf::Cause::drop || mine.section != Section::approve || plan_.placements[item].twin) return Refusal::nothing;
+    if (plan_->cause != shelf::Cause::drop || mine.section != Section::approve || plan_->placements[item].twin) return Refusal::nothing;
 
     if (pending(item)) return Refusal::busy;
 
@@ -562,7 +562,7 @@ const std::vector<shelf::Ranked>& Review::offered(std::size_t item) const {
 const std::vector<shelf::Collection>& Review::collections(std::size_t item) const {
     const Item& mine = items_[item];
 
-    return mine.told ? *mine.told : plan_.placements[item].collections;
+    return mine.told ? *mine.told : plan_->placements[item].collections;
 }
 
 // The item is being asked about, in a turn, as what.
@@ -636,7 +636,8 @@ std::vector<std::size_t> Review::aborted(std::uint64_t turn) {
     return made;
 }
 
-// What the pool should compute: the plan in hand and every item changed since, as what it follows
+// What the pool should compute: the plan in hand, shared and not copied (it changes only by being
+// replaced, `drawn`), and every item changed since, as what it follows
 // now. Nothing while a computation is on its way, or when nothing changed.
 std::optional<Redraw> Review::redraw() {
     if (flying_) return std::nullopt;
@@ -671,17 +672,17 @@ bool Review::drawn(std::uint64_t token, shelf::Plan made) {
     // What each item faced before: an answer is about that version and no other.
     std::vector<std::pair<std::optional<std::filesystem::path>, std::optional<std::filesystem::path>>> faced;
 
-    for (const shelf::Placement& one : plan_.placements)
+    for (const shelf::Placement& one : plan_->placements)
         faced.emplace_back(one.rival, one.coming ? std::optional{one.coming->item} : std::nullopt);
 
     made.hitches = hitches_;
-    plan_ = std::move(made);
+    plan_ = std::make_shared<const shelf::Plan>(std::move(made));
 
     rallied();
 
     for (std::size_t at = 0; at < items_.size() && at < faced.size(); ++at) {
         Item& one = items_[at];
-        const shelf::Placement& now = plan_.placements[at];
+        const shelf::Placement& now = plan_->placements[at];
 
         const auto coming = now.coming ? std::optional{now.coming->item} : std::nullopt;
 
@@ -705,7 +706,7 @@ bool Review::drawn(std::uint64_t token, shelf::Plan made) {
 
         // A clash cannot be carried out: an item whose place another one now takes loses its tick. Nor
         // can another version without an answer, which would otherwise go beside the old one unasked.
-        const shelf::Placement& now = plan_.placements[at];
+        const shelf::Placement& now = plan_->placements[at];
 
         if (one.section != Section::tidy && (now.standing == shelf::Standing::clashing || (shelf::disputed(now) && !resolved(at)))) one.ticked = false;
     }
@@ -774,7 +775,7 @@ bool Review::settled() const {
 // (`within`) is not carried out at all: the list was narrowed to a folder, and the rest of the
 // library is not what the person chose about.
 shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& search) const {
-    shelf::Plan made = plan_;
+    shelf::Plan made = *plan_;
 
     made.placements.clear();
     made.clashes.clear();
@@ -785,7 +786,7 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
 
     for (const std::size_t at : leaders_first(all)) {
         const Item& mine = items_[at];
-        const shelf::Placement& one = plan_.placements[at];
+        const shelf::Placement& one = plan_->placements[at];
 
         if (!within(at) || unplanned(at)) continue;
 
@@ -848,11 +849,11 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
 Resumed Review::resumed() const {
     Resumed made;
 
-    made.widened = !plan_.scope.empty() && !narrowed();
+    made.widened = !plan_->scope.empty() && !narrowed();
 
     for (std::size_t at = 0; at < items_.size(); ++at) {
         const Item& mine = items_[at];
-        const std::filesystem::path& from = plan_.placements[at].from;
+        const std::filesystem::path& from = plan_->placements[at].from;
 
         if (mine.decision || mine.heard || mine.rivalry || !mine.rulings.empty()) made.changes.emplace_back(from, change_of(at));
 
@@ -875,7 +876,7 @@ void Review::resume(const Resumed& had) {
 
     for (std::size_t at = 0; at < items_.size(); ++at) {
         Item& mine = items_[at];
-        const std::filesystem::path& from = plan_.placements[at].from;
+        const std::filesystem::path& from = plan_->placements[at].from;
 
         if (had.answered.contains(from)) {
             mine.asking = Asking::answered;
@@ -888,7 +889,7 @@ void Review::resume(const Resumed& had) {
     for (std::size_t at = 0; at < all.size(); ++at) all[at] = at;
 
     for (const std::size_t at : leaders_first(all))
-        if (const auto found = had.ticks.find(plan_.placements[at].from); found != had.ticks.end() && found->second != items_[at].ticked)
+        if (const auto found = had.ticks.find(plan_->placements[at].from); found != had.ticks.end() && found->second != items_[at].ticked)
             (void)tick(at);
 }
 
@@ -899,7 +900,7 @@ void Review::resume(const Resumed& had) {
 // about another version.
 shelf::Change Review::change_of(std::size_t item) const {
     const Item& mine = items_[item];
-    const shelf::Placement& one = plan_.placements[item];
+    const shelf::Placement& one = plan_->placements[item];
 
     shelf::Change made;
     made.item = item;
@@ -957,7 +958,7 @@ shelf::Change Review::change_of(std::size_t item) const {
 // decides, or, without one, the guess from the name, as a candidate made by hand. The item must have
 // a proposal (`refusal` says so).
 Decision Review::proposed(std::size_t item) const {
-    const shelf::Placement& one = plan_.placements[item];
+    const shelf::Placement& one = plan_->placements[item];
 
     Decision made;
 

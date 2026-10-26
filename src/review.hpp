@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -32,7 +33,7 @@ struct Decision {
 
 struct Redraw {
     std::uint64_t token = 0;
-    shelf::Plan plan;
+    std::shared_ptr<const shelf::Plan> plan;
     std::vector<shelf::Change> changes;
 };
 
@@ -40,7 +41,7 @@ class Review {
 public:
     explicit Review(shelf::Plan plan);
 
-    [[nodiscard]] const shelf::Plan& plan() const { return plan_; }
+    [[nodiscard]] const shelf::Plan& plan() const { return *plan_; }
 
     [[nodiscard]] bool choosing() const;
 
@@ -170,7 +171,7 @@ private:
 
     Refusal toggled(std::size_t item);
 
-    shelf::Plan plan_;
+    std::shared_ptr<const shelf::Plan> plan_;
     std::vector<Item> items_;
     std::array<std::vector<std::size_t>, sections.size()> sections_;
     std::array<std::vector<std::size_t>, sections.size()> all_;

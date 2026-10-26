@@ -1,6 +1,8 @@
 #pragma once
 
 #include <chrono>
+#include <compare>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -43,7 +45,7 @@ struct Begun {
     std::string who;
     std::string what;
 
-    friend bool operator==(const Begun&, const Begun&) = default;
+    friend auto operator<=>(const Begun&, const Begun&) = default;
 };
 
 struct Use {
@@ -52,7 +54,8 @@ struct Use {
     std::vector<std::string> persons;
     std::uint32_t failures = 0;
     std::optional<std::chrono::sys_seconds> failed;
-    std::vector<Begun> begun;
+    std::set<Begun> begun;
+    std::set<std::string> befriended;
 
     friend bool operator==(const Use&, const Use&) = default;
 };
@@ -120,6 +123,8 @@ void started(Invitation& one, std::string_view person, const std::filesystem::pa
 
 [[nodiscard]] bool resumed(const Invitation& one, std::string_view person, const std::filesystem::path& file);
 
+void closed_out(Invitation& one, std::chrono::sys_seconds now);
+
 [[nodiscard]] Verdict continued(const Invitation& one, std::string_view person, std::chrono::sys_seconds now,
                                 const std::filesystem::path* file);
 
@@ -128,6 +133,10 @@ void failed(Invitation& one, std::chrono::sys_seconds now);
 void noted(Invitation& one, std::chrono::sys_seconds when, std::string who, std::string what);
 
 [[nodiscard]] talcite::json::Value described(const Invitation& one);
+
+[[nodiscard]] talcite::json::Value summarized(const Invitation& one);
+
+[[nodiscard]] talcite::json::Value logged(const Invitation& one, std::size_t from);
 
 [[nodiscard]] std::optional<Invitation> understood(const talcite::json::Value& one);
 

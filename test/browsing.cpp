@@ -942,6 +942,55 @@ TRIAL("Panel: a row shows what the memory of the library says until its item com
     same(rows[0].identity.title, std::string{"Heat"});
 }
 
+// Under Files only, a portion of the scan shows its rows at once, and the next portions within a
+// quarter of a second, not with every portion: the sift is paced (`Panel::shelved`), and the end of
+// the scan (`shelve`) sifts whatever came last.
+TRIAL("Panel: portions of the scan under Files only show in paced steps") {
+    talcite::ui::Root top;
+
+    const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
+
+    one->columns({"name", "size", "written"}, {"state", "name", "title", "year"});
+
+    top.children().add(one);
+
+    const std::vector<Entry> entries{made("Alien (1979)", Kind::folder), made("Brazil (1985)", Kind::folder),
+                                     made("Casablanca (1942)", Kind::folder)};
+
+    one->hold(stdfs::path{"/dom"}, entries, std::vector<twa::shelf::Item>{}, {});
+    one->only(true);
+
+    const std::size_t bare = one->entries().size();
+
+    const auto item = [](const char* name) {
+        twa::shelf::Item made;
+
+        made.card.identity.kind = twa::shelf::Kind::movie;
+        made.card.identity.title = name;
+        made.path = stdfs::path{"/dom"} / talcite::fs::from_string(name);
+
+        return made;
+    };
+
+    one->shelved({item("Alien (1979)")});
+
+    same(one->entries().size(), bare + 1);
+
+    one->shelved({item("Brazil (1985)")});
+
+    same(one->entries().size(), bare + 1);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds{300});
+
+    one->shelved({item("Casablanca (1942)")});
+
+    same(one->entries().size(), bare + 3);
+
+    one->shelve({item("Alien (1979)"), item("Brazil (1985)")});
+
+    same(one->entries().size(), bare + 2);
+}
+
 // The memory's titles sort the rows by title before the items come, as the items' titles do after.
 TRIAL("Panel: an order by title takes the memory's titles while the items are on their way") {
     talcite::ui::Root top;
@@ -971,7 +1020,8 @@ TRIAL("Panel: an order by title takes the memory's titles while the items are on
 }
 
 // The scan takes the rows on the screen first, then the rows after them, then the rows before them
-// nearest first, and the entries the table does not show last.
+// nearest first, and the entries the table does not show last; of the entries still pending, and
+// no more than it asks for.
 TRIAL("Panel: ahead gives the rows on the screen first, then after, then before, then the hidden") {
     talcite::ui::Root top;
 
@@ -992,7 +1042,11 @@ TRIAL("Panel: ahead gives the rows on the screen first, then after, then before,
 
     one->table()->first(11);
 
-    const std::vector<stdfs::path> order = one->ahead();
+    std::map<stdfs::path, std::size_t> pending;
+
+    for (std::size_t at = 0; at < entries.size(); ++at) pending.emplace(entries[at].where, at);
+
+    const std::vector<stdfs::path> order = one->ahead(pending, 100);
 
     same(order.size(), std::size_t{31});
     same(order.front(), stdfs::path{"/dom"} / "e20");
@@ -1000,6 +1054,14 @@ TRIAL("Panel: ahead gives the rows on the screen first, then after, then before,
     same(order[20], stdfs::path{"/dom"} / "e19");
     same(order[29], stdfs::path{"/dom"} / "e10");
     same(order[30], stdfs::path{"/dom"} / ".ukryty");
+
+    for (int at = 20; at < 25; ++at) pending.erase(stdfs::path{"/dom"} / ("e" + std::to_string(at)));
+
+    const std::vector<stdfs::path> next = one->ahead(pending, 3);
+
+    same(next.size(), std::size_t{3});
+    same(next.front(), stdfs::path{"/dom"} / "e25");
+    same(next.back(), stdfs::path{"/dom"} / "e27");
 }
 
 // The rule above the status line is part of the frame and follows its role; the status line has its

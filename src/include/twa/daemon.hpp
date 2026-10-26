@@ -19,7 +19,7 @@
 
 namespace twa::share {
 
-inline constexpr std::int64_t talk_version = 2;
+inline constexpr std::int64_t talk_version = 3;
 
 struct Place {
     std::filesystem::path state;
@@ -32,6 +32,7 @@ struct Pace {
     std::chrono::milliseconds idle{60'000};
     std::chrono::milliseconds tick{1'000};
     std::chrono::milliseconds retry{300'000};
+    std::chrono::milliseconds forsaken{7LL * 24 * 3'600'000};
 };
 
 struct Serving {

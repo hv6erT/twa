@@ -19,7 +19,7 @@ public:
 
     [[nodiscard]] std::uintmax_t bytes() const { return bytes_; }
 
-    void sifted(const std::vector<talcite::fs::Entry>& whole, const std::vector<talcite::fs::Entry>& shown);
+    void sifted(const std::vector<talcite::fs::Entry>& whole, const std::vector<std::size_t>& shown);
 
     void set(const talcite::fs::Entry& one, bool on);
 

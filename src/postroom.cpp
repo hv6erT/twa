@@ -159,9 +159,10 @@ void Panels::Postroom::heard(const Value& event) {
     if (list == nullptr || list->array() == nullptr) return;
 
     for (const Value& each : *list->array()) {
-        const std::optional<share::Fetch> one = share::fetch_of(each);
+        const std::optional<share::Glance> glanced = share::glance_of(each);
+        const share::Fetch* one = glanced ? &glanced->fetch : nullptr;
 
-        if (!one || one->id != pending_->fetch) continue;
+        if (one == nullptr || one->id != pending_->fetch) continue;
 
         const share::Stage stage = share::stage(*one);
 

@@ -46,12 +46,13 @@ struct Arranged {
     std::shared_ptr<twa::share::Porter> porter{};
     std::chrono::milliseconds retry{300'000};
     bool taking = false;
+    std::chrono::milliseconds forsaken{twa::share::Pace{}.forsaken};
 };
 
 class Standing {
 public:
     Standing(twa::share::Place place, std::optional<twa::share::Serving> serving, std::optional<twa::share::Taking> taking,
-             std::chrono::milliseconds retry);
+             twa::share::Pace pace);
 
     Standing(const Standing&) = delete;
     Standing& operator=(const Standing&) = delete;
@@ -100,7 +101,8 @@ private:
 
 class Taker {
 public:
-    Taker(const std::filesystem::path& root, std::optional<std::uint16_t> beacon, std::chrono::milliseconds retry = std::chrono::milliseconds{300});
+    Taker(const std::filesystem::path& root, std::optional<std::uint16_t> beacon, std::chrono::milliseconds retry = std::chrono::milliseconds{300},
+          std::chrono::milliseconds forsaken = twa::share::Pace{}.forsaken);
 
     [[nodiscard]] twa::share::Answer asked(std::string what, talcite::json::Object with = {}) const;
 

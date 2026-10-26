@@ -11,11 +11,6 @@
 
 namespace twa::ui {
 
-struct Received {
-    share::Fetch fetch;
-    bool running = false;
-};
-
 struct Acquainted {
     share::Friend known;
     share::Bond bond = share::Bond::asking;
@@ -24,7 +19,7 @@ struct Acquainted {
 
 struct Seen {
     std::vector<share::Invitation> invitations;
-    std::vector<Received> received;
+    std::vector<share::Glance> received;
     std::vector<Acquainted> friends;
     std::chrono::sys_seconds now{};
 };

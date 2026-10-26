@@ -203,6 +203,8 @@ public:
 
     [[nodiscard]] bool busy() const { return running_ != nullptr; }
 
+    [[nodiscard]] std::uint64_t finished() const { return finished_; }
+
     [[nodiscard]] std::size_t waiting() const { return waiting_.size(); }
 
     [[nodiscard]] bool holds(const std::filesystem::path& where) const;
@@ -225,6 +227,7 @@ private:
 
     Panels& panels_;
     bool resting_ = false;
+    std::uint64_t finished_ = 0;
     std::shared_ptr<Job> running_;
     std::deque<std::shared_ptr<Job>> waiting_;
     std::shared_ptr<Meter> meter_ = std::make_shared<Meter>();

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 #include "talcite/bytes.hpp"
@@ -30,6 +31,8 @@ public:
     [[nodiscard]] bool held() const { return held_ != nullptr; }
 
     [[nodiscard]] talcite::Promise<void> said(talcite::json::Value what) const;
+
+    [[nodiscard]] talcite::Promise<void> said(talcite::json::Value what, const talcite::json::Value& instead, std::string kind = {}) const;
 
     [[nodiscard]] talcite::Promise<std::optional<talcite::json::Value>> heard() const;
 

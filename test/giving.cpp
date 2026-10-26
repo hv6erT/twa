@@ -1,5 +1,6 @@
 #include "giving.hpp"
 
+#include <cstdint>
 #include <fstream>
 #include <stdexcept>
 #include <system_error>
@@ -77,11 +78,9 @@ std::string text_of(const Value* one) { return one != nullptr && one->string() !
 
 // Starts a daemon on its own thread with what the trial gives it, and waits until it answers on
 // its link; throws when it does not come up within `patience`.
-Standing::Standing(Place place, std::optional<Serving> serving, std::optional<Taking> taking, std::chrono::milliseconds retry)
+Standing::Standing(Place place, std::optional<Serving> serving, std::optional<Taking> taking, Pace pace)
     : runtime_(place.runtime),
-      ended_(std::async(std::launch::async, [place, serving, taking, retry] {
-          return served(place, twa::codecs::json(), Pace{60'000ms, 20ms, retry}, serving, taking);
-      })) {
+      ended_(std::async(std::launch::async, [place, serving, taking, pace] { return served(place, twa::codecs::json(), pace, serving, taking); })) {
     const auto until = std::chrono::steady_clock::now() + patience;
 
     while (!link_ && std::chrono::steady_clock::now() < until) {
@@ -142,7 +141,7 @@ Serving serving_for(const Arranged& arranged) {
 // as twad runs in the program, which friends need.
 Giving::Giving(const stdfs::path& root, Arranged arranged)
     : standing_{Place{root / "stan", root / "ulotny", std::nullopt}, serving_for(arranged),
-                arranged.taking ? std::optional{taking_for(std::nullopt)} : std::nullopt, arranged.retry} {
+                arranged.taking ? std::optional{taking_for(std::nullopt)} : std::nullopt, Pace{60'000ms, 20ms, arranged.retry, arranged.forsaken}} {
     const Answer hello = asked("hello");
     const Value* port = hello.ok ? talcite::json::member(*hello.ok, "port") : nullptr;
     const Value* beacon = hello.ok ? talcite::json::member(*hello.ok, "beacon") : nullptr;
@@ -169,15 +168,34 @@ std::pair<std::string, Key> Giving::invited(const Proposal& wanted) const {
     return {text_of(talcite::json::member(*invitation, "id")), *key};
 }
 
-// The invitation with this id as the daemon lists it, or nothing.
+// The invitation with this id as the daemon lists it, with its whole log asked for page by page
+// (the list carries only the newest line), or nothing.
 std::optional<Invitation> Giving::invitation(const std::string& id) const {
     const Answer listed = asked("list");
     const Value* list = listed.ok ? talcite::json::member(*listed.ok, "invitations") : nullptr;
 
     if (list == nullptr || list->array() == nullptr) return std::nullopt;
 
-    for (const Value& each : *list->array())
-        if (text_of(talcite::json::member(each, "id")) == id) return understood(each);
+    for (const Value& each : *list->array()) {
+        if (text_of(talcite::json::member(each, "id")) != id) continue;
+
+        talcite::json::Array log;
+
+        for (;;) {
+            const Answer page = asked("invitation-log", Object{{"invitation", Value{id}}, {"from", Value{static_cast<std::int64_t>(log.size())}}});
+            const Value* lines = page.ok ? talcite::json::member(*page.ok, "log") : nullptr;
+
+            if (lines == nullptr || lines->array() == nullptr || lines->array()->empty()) break;
+
+            log.insert(log.end(), lines->array()->begin(), lines->array()->end());
+        }
+
+        Value whole = each;
+
+        *talcite::json::member(whole, "log") = Value{std::move(log)};
+
+        return understood(whole);
+    }
 
     return std::nullopt;
 }
@@ -196,8 +214,8 @@ talcite::Promise<Visit> Giving::visit(Key key, std::string person) const {
 }
 
 // A daemon that downloads, the receiving side, without a server.
-Taker::Taker(const stdfs::path& root, std::optional<std::uint16_t> beacon, std::chrono::milliseconds retry)
-    : standing_{Place{root / "stan", root / "ulotny", std::nullopt}, std::nullopt, taking_for(beacon), retry} {}
+Taker::Taker(const stdfs::path& root, std::optional<std::uint16_t> beacon, std::chrono::milliseconds retry, std::chrono::milliseconds forsaken)
+    : standing_{Place{root / "stan", root / "ulotny", std::nullopt}, std::nullopt, taking_for(beacon), Pace{60'000ms, 20ms, retry, forsaken}} {}
 
 // Asks the downloading daemon one question.
 Answer Taker::asked(std::string what, Object with) const { return standing_.asked(std::move(what), std::move(with)); }

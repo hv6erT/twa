@@ -391,6 +391,10 @@ private:
 
     void refresh_owed(std::size_t side);
 
+    void relist_paced(std::size_t side);
+
+    [[nodiscard]] bool hauling(std::size_t side) const;
+
     void owe(std::size_t side);
 
     void listen(std::size_t side);
@@ -479,6 +483,9 @@ private:
     std::array<std::uint64_t, 2> held_{};
     std::array<bool, 2> again_{};
     std::array<bool, 2> owed_{};
+    std::array<std::uint64_t, 2> hauled_{};
+    std::array<std::chrono::steady_clock::time_point, 2> relisted_{};
+    std::array<std::optional<talcite::Promise<void>>, 2> relisting_;
     std::array<std::filesystem::path, 2> reading_;
     std::array<std::optional<talcite::Promise<void>>, 2> hearings_;
     std::array<std::filesystem::path, 2> heeded_;

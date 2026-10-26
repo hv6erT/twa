@@ -975,6 +975,7 @@ void Panels::Queue::add(std::shared_ptr<Job> one) {
 // thing it does, and it is still held by the continuation that called it.
 void Panels::Queue::ended() {
     running_.reset();
+    ++finished_;
 
     next();
 

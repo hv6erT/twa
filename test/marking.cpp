@@ -65,30 +65,30 @@ TRIAL("Marks: a sift keeps hidden marks out of the count and drops those of entr
     one.set(b, true);
     one.set(c, true);
 
-    one.sifted({a, b, c}, {a, c});
+    one.sifted({a, b, c}, {0, 2});
 
     ought(one.holds(b.where));
     same(one.many(), std::size_t{2});
     same(one.bytes(), std::uintmax_t{130});
 
-    one.sifted({a, b, c}, {a, entry("b.mkv", 5), c});
+    one.sifted({a, entry("b.mkv", 5), c}, {0, 1, 2});
 
     same(one.many(), std::size_t{3});
     same(one.bytes(), std::uintmax_t{135});
 
-    one.sifted({a, c}, {a, c});
+    one.sifted({a, c}, {0, 1});
 
     ought(!one.holds(b.where));
     same(one.many(), std::size_t{2});
 
-    one.sifted({a, c}, {a});
+    one.sifted({a, c}, {0});
     one.take(c.where);
 
     ought(!one.holds(c.where));
     same(one.many(), std::size_t{1});
     same(one.bytes(), std::uintmax_t{100});
 
-    one.sifted({a, c}, {a, c});
+    one.sifted({a, c}, {0, 1});
 
     same(one.many(), std::size_t{1});
 }

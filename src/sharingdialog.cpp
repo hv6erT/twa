@@ -37,7 +37,7 @@ constexpr std::array<const char*, 3> named{"invitations", "received", "friends"}
 std::size_t waiting_of(const Seen& seen) {
     std::size_t made = 0;
 
-    for (const Received& one : seen.received)
+    for (const share::Glance& one : seen.received)
         if (share::stage(one.fetch) == share::Stage::done) ++made;
 
     return made;

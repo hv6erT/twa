@@ -443,7 +443,7 @@ TRIAL("Invitation: to disk and back, with the words apart and for the owner only
     first.scope = {stdfs::path{std::string{"/filmy/Am\xE9lie"}}, "/seriale"};
 #endif
     first.media = {twa::shelf::Media::video, twa::shelf::Media::audio, twa::shelf::Media::book};
-    first.use = Use{4, 4096, {"anna", "bartek"}, 2, at(8000), {Begun{"anna", "Heat (1995)/Heat.mkv"}}};
+    first.use = Use{4, 4096, {"anna", "bartek"}, 2, at(8000), {Begun{"anna", "Heat (1995)/Heat.mkv"}}, {"anna"}};
     first.paused = true;
     first.alphabet = Alphabet::mixed;
     first.key = Key{"k7mx", "ab3cd4ef5g"};
@@ -482,6 +482,91 @@ TRIAL("Invitation: to disk and back, with the words apart and for the owner only
     kept(root / "share", twa::codecs::json(), {}).get();
 
     ought(recalled(root / "share", twa::codecs::json()).get().empty());
+}
+
+TRIAL("Invitation: begun files are kept while it may serve, and forgotten once it ended for good") {
+    Limits limits;
+
+    limits.files = 1;
+    limits.until = at(5000);
+
+    Invitation one = plain(limits);
+
+    started(one, "anna", "Heat (1995)/Heat.mkv");
+    started(one, "bartek", "Heat (1995)/Heat.srt");
+
+    ought(resumed(one, "anna", "Heat (1995)/Heat.mkv"));
+    ought(!resumed(one, "anna", "Heat (1995)/Heat.srt"));
+
+    // Used up, the files begun may still be finished.
+    closed_out(one, at(2000));
+
+    same(one.use.begun.size(), std::size_t{2});
+
+    // Expired: nobody finishes anything any more.
+    closed_out(one, at(6000));
+
+    ought(one.use.begun.empty());
+
+    Invitation revoked = plain();
+
+    started(revoked, "anna", "Heat (1995)/Heat.mkv");
+    revoked.revoked = true;
+    closed_out(revoked, at(2000));
+
+    ought(revoked.use.begun.empty());
+}
+
+TRIAL("Invitation: for twa a summary with the newest line of the log, the log itself page by page") {
+    using talcite::json::Value;
+
+    Invitation one = plain();
+
+    one.use.begun = {Begun{"anna", "Heat (1995)/Heat.mkv"}};
+    one.use.befriended = {"anna"};
+
+    for (int each = 0; each < 250; ++each) noted(one, at(8000 + each), "anna", "plik " + std::to_string(each));
+
+    const Value brief = summarized(one);
+    const std::optional<Invitation> back = understood(brief);
+
+    ought(back && back->log.size() == 1 && back->log.front() == one.log.back());
+    ought(back && back->use.begun.empty() && back->use.befriended.empty());
+    ought(back && back->use.persons == one.use.persons && back->name == one.name);
+
+    const auto lines_of = [&one](std::size_t from) {
+        const Value page = logged(one, from);
+        const Value* lines = talcite::json::member(page, "log");
+        const Value* all = talcite::json::member(page, "logged");
+
+        ought(all != nullptr && all->integer() != nullptr && *all->integer() == 250);
+
+        return lines != nullptr && lines->array() != nullptr ? lines->array()->size() : std::size_t{9999};
+    };
+
+    same(lines_of(0), std::size_t{100});
+    same(lines_of(200), std::size_t{50});
+    same(lines_of(250), std::size_t{0});
+    same(lines_of(1000), std::size_t{0});
+
+    // The pages put together are the whole log, in order.
+    Value whole = brief;
+    talcite::json::Array log;
+
+    for (std::size_t from = 0; from < one.log.size(); from += 100) {
+        const Value page = logged(one, from);
+
+        for (const Value& line : *talcite::json::member(page, "log")->array()) log.push_back(line);
+    }
+
+    *talcite::json::member(whole, "log") = Value{std::move(log)};
+
+    const std::optional<Invitation> joined = understood(whole);
+
+    ought(joined && joined->log == one.log);
+
+    // Without a log there is nothing to show of it.
+    ought(understood(summarized(plain())) && understood(summarized(plain()))->log.empty());
 }
 
 TRIAL("Invitation: without its word it comes back revoked, and a damaged file means no invitations") {

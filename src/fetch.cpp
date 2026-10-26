@@ -427,32 +427,38 @@ void finished(Fetch& one) {
     wiped(one.key.word);
 }
 
-// An order as JSON for the record, without the word.
-Value described(const Fetch& one) {
+namespace {
+
+// An order without its forest and its chosen files (`files`, `only`) and without the word: the
+// fields that are the same in the record and in the talk's glance. The last time the sharer
+// answered goes only when there was one.
+Object headed(const Fetch& one) {
     Array reaches;
 
     for (const std::string& each : one.reaches) reaches.push_back(Value{each});
 
-    return Value{Object{{"id", Value{one.id}},
-                        {"label", Value{one.key.label}},
-                        {"reaches", Value{std::move(reaches)}},
-                        {"library", Value{talcite::fs::stored(one.library)}},
-                        {"made", Value{static_cast<std::int64_t>(one.made.time_since_epoch().count())}},
-                        {"files", described_files(one.files)},
-                        {"listed", Value{one.listed}},
-                        {"paused", Value{one.paused}},
-                        {"cancelled", Value{one.cancelled}},
-                        {"done", Value{one.done}},
-                        {"refusal", Value{one.refusal}},
-                        {"trouble", Value{one.trouble}},
-                        {"friend", Value{one.kin}},
-                        {"box", Value{one.box}},
-                        {"only", only_of(one.only)}}};
+    Object made{{"id", Value{one.id}},
+                {"label", Value{one.key.label}},
+                {"reaches", Value{std::move(reaches)}},
+                {"library", Value{talcite::fs::stored(one.library)}},
+                {"made", Value{static_cast<std::int64_t>(one.made.time_since_epoch().count())}},
+                {"listed", Value{one.listed}},
+                {"paused", Value{one.paused}},
+                {"cancelled", Value{one.cancelled}},
+                {"done", Value{one.done}},
+                {"refusal", Value{one.refusal}},
+                {"trouble", Value{one.trouble}},
+                {"friend", Value{one.kin}},
+                {"box", Value{one.box}}};
+
+    if (one.met) made.push_back(Member{"met", Value{static_cast<std::int64_t>(one.met->time_since_epoch().count())}});
+
+    return made;
 }
 
-// An order read from the record, without the word. Without an id, a label (or, from a box, a
-// friend and a box) or a library, or with a malformed forest or addresses, it is dropped whole.
-std::optional<Fetch> fetch_of(const Value& one) {
+// The fields of `headed` read back into an order without files. Without an id, a label (or, from a
+// box, a friend and a box) or a library, or with malformed addresses, there is no order.
+std::optional<Fetch> headed_of(const Value& one) {
     Fetch made;
 
     made.id = text_of(talcite::json::member(one, "id"));
@@ -461,7 +467,6 @@ std::optional<Fetch> fetch_of(const Value& one) {
     const std::string library = text_of(talcite::json::member(one, "library"));
     const Value* reaches = talcite::json::member(one, "reaches");
     const std::optional<std::uint64_t> when = whole(talcite::json::member(one, "made"));
-    const std::optional<std::vector<Wanted>> files = files_of(talcite::json::member(one, "files"));
 
     made.kin = text_of(talcite::json::member(one, "friend"));
     made.box = text_of(talcite::json::member(one, "box"));
@@ -470,12 +475,8 @@ std::optional<Fetch> fetch_of(const Value& one) {
     const bool coded = made.kin.empty() && made.box.empty();
 
     if (made.id.empty() || (coded ? made.key.label.empty() : made.kin.empty() || made.box.empty()) || library.empty() ||
-        reaches == nullptr || reaches->array() == nullptr || !when || !files)
+        reaches == nullptr || reaches->array() == nullptr || !when)
         return std::nullopt;
-
-    if (const Value* only = talcite::json::member(one, "only"); only != nullptr && only->array() != nullptr)
-        for (const Value& each : *only->array())
-            if (each.string() != nullptr) made.only.push_back(talcite::fs::restored(*each.string()));
 
     for (const Value& each : *reaches->array()) {
         const std::optional<std::string> reach = reach_of(text_of(&each));
@@ -487,13 +488,130 @@ std::optional<Fetch> fetch_of(const Value& one) {
 
     made.library = talcite::fs::from_string(library);
     made.made = std::chrono::sys_seconds{std::chrono::seconds{static_cast<std::int64_t>(*when)}};
-    made.files = *files;
+
+    if (const std::optional<std::uint64_t> met = whole(talcite::json::member(one, "met")))
+        made.met = std::chrono::sys_seconds{std::chrono::seconds{static_cast<std::int64_t>(*met)}};
+
     made.listed = flag_of(talcite::json::member(one, "listed"));
     made.paused = flag_of(talcite::json::member(one, "paused"));
     made.cancelled = flag_of(talcite::json::member(one, "cancelled"));
     made.done = flag_of(talcite::json::member(one, "done"));
     made.refusal = text_of(talcite::json::member(one, "refusal"));
     made.trouble = text_of(talcite::json::member(one, "trouble"));
+
+    return made;
+}
+
+// A whole non-negative number of the glance, or zero.
+std::uint64_t counted_of(const Value& one, const char* name) { return whole(talcite::json::member(one, name)).value_or(0); }
+
+}
+
+// An order as JSON for the record, without the word.
+Value described(const Fetch& one) {
+    Object made = headed(one);
+
+    made.push_back(Member{"files", described_files(one.files)});
+    made.push_back(Member{"only", only_of(one.only)});
+
+    return Value{std::move(made)};
+}
+
+// An order read from the record, without the word. Without the fields of `headed_of`, or with a
+// malformed forest, it is dropped whole.
+std::optional<Fetch> fetch_of(const Value& one) {
+    std::optional<Fetch> made = headed_of(one);
+    const std::optional<std::vector<Wanted>> files = files_of(talcite::json::member(one, "files"));
+
+    if (!made || !files) return std::nullopt;
+
+    if (const Value* only = talcite::json::member(one, "only"); only != nullptr && only->array() != nullptr)
+        for (const Value& each : *only->array())
+            if (each.string() != nullptr) made->only.push_back(talcite::fs::restored(*each.string()));
+
+    made->files = *files;
+
+    return made;
+}
+
+// An order as the talk shows it: without the forest, which may hold tens of thousands of files and
+// would not fit into a frame, but with what the screen says of it: whether it runs now, bytes
+// fetched and wanted, files whole and in all, and the first name at the top of what is shared with
+// the number of such names.
+Glance glance(const Fetch& one, bool running) {
+    Glance made;
+
+    made.fetch.id = one.id;
+    made.fetch.key.label = one.key.label;
+    made.fetch.reaches = one.reaches;
+    made.fetch.library = one.library;
+    made.fetch.made = one.made;
+    made.fetch.met = one.met;
+    made.fetch.listed = one.listed;
+    made.fetch.paused = one.paused;
+    made.fetch.cancelled = one.cancelled;
+    made.fetch.done = one.done;
+    made.fetch.refusal = one.refusal;
+    made.fetch.trouble = one.trouble;
+    made.fetch.kin = one.kin;
+    made.fetch.box = one.box;
+    made.running = running;
+    made.files = one.files.size();
+
+    std::set<std::string> tops;
+
+    for (const Wanted& each : one.files) {
+        made.fetched += each.verified;
+        made.wanted += each.shared.size;
+
+        if (each.verified >= each.shared.size) ++made.got;
+
+        if (each.shared.shown.empty()) continue;
+
+        std::string top = talcite::fs::to_string(*each.shared.shown.begin());
+
+        if (made.top.empty()) made.top = top;
+
+        tops.insert(std::move(top));
+    }
+
+    made.tops = tops.size();
+
+    return made;
+}
+
+// A glance for the talk, with the stage spelled out.
+Value described(const Glance& one) {
+    Object made = headed(one.fetch);
+
+    made.push_back(Member{"stage", Value{std::string{named(stage(one.fetch))}}});
+    made.push_back(Member{"running", Value{one.running}});
+    made.push_back(Member{"fetched", Value{static_cast<std::int64_t>(one.fetched)}});
+    made.push_back(Member{"wanted", Value{static_cast<std::int64_t>(one.wanted)}});
+    made.push_back(Member{"count", Value{static_cast<std::int64_t>(one.files)}});
+    made.push_back(Member{"got", Value{static_cast<std::int64_t>(one.got)}});
+    made.push_back(Member{"top", Value{one.top}});
+    made.push_back(Member{"tops", Value{static_cast<std::int64_t>(one.tops)}});
+
+    return Value{std::move(made)};
+}
+
+// A glance from the talk; without the fields of an order there is none.
+std::optional<Glance> glance_of(const Value& one) {
+    std::optional<Fetch> fetch = headed_of(one);
+
+    if (!fetch) return std::nullopt;
+
+    Glance made;
+
+    made.fetch = std::move(*fetch);
+    made.running = flag_of(talcite::json::member(one, "running"));
+    made.fetched = counted_of(one, "fetched");
+    made.wanted = counted_of(one, "wanted");
+    made.files = static_cast<std::size_t>(counted_of(one, "count"));
+    made.got = static_cast<std::size_t>(counted_of(one, "got"));
+    made.top = text_of(talcite::json::member(one, "top"));
+    made.tops = static_cast<std::size_t>(counted_of(one, "tops"));
 
     return made;
 }

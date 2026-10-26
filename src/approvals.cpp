@@ -780,6 +780,11 @@ talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keepin
 
         std::set<std::size_t> changed;
 
+        // The folders the items are read from here (an approved album redrawn reads the library's
+        // root and its tracks) are read once for all of them, through the listings of the visit or
+        // of this pass alone.
+        const std::shared_ptr<Listings> seen = plan.readers.listings ? plan.readers.listings : std::make_shared<Listings>();
+
         for (std::size_t at = 0; at < plan.placements.size(); ++at) {
             Placement& one = plan.placements[at];
 
@@ -792,9 +797,7 @@ talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keepin
 
                 if (const std::optional<stdfs::path> file = principal(root, known)) print = printed(*file);
             } else {
-                Listings* listings = plan.readers.listings.get();
-
-                print = keeping ? prints.of(root, one.from, listings) : prints.known(root, one.from, listings);
+                print = keeping ? prints.of(root, one.from, seen.get()) : prints.known(root, one.from, seen.get());
             }
 
             if (!print) continue;
@@ -827,7 +830,7 @@ talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keepin
                 if (there == one.candidates.end()) one.candidates.push_back(Ranked{wanted, 1.0, 1.0});
 
                 one.chosen = index;
-                one = redrawn(plan.library, std::move(one));
+                one = redrawn(plan.library, std::move(one), seen.get());
                 one.rival.reset();
                 one.coming.reset();
                 one.contests.clear();

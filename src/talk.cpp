@@ -1,9 +1,11 @@
 #include "twa/talk.hpp"
 
+#include <algorithm>
 #include <deque>
 #include <exception>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "talcite/trouble.hpp"
@@ -30,10 +32,14 @@ namespace {
 
 constexpr std::size_t reading = 64 * 1024;
 
-// A frame waiting in the queue, with the settle of the promise that tells when it went out.
+// A frame waiting in the queue, with the settle of the promise that tells when it went out. A frame
+// of a kind (`said` with a kind) also carries the settles of the older frames of that kind it
+// replaced, since their news goes out with it.
 struct Out {
     talcite::Bytes bytes;
     talcite::Settle<void> sent;
+    std::string kind;
+    std::vector<talcite::Settle<void>> replaced;
 };
 
 // A promise rejected at once with the given reason.
@@ -85,7 +91,48 @@ struct Talk::Held {
 
         closing.close();
 
-        for (Out& each : left) (void)each.sent.fail(why);
+        for (Out& each : left) {
+            (void)each.sent.fail(why);
+
+            for (talcite::Settle<void>& older : each.replaced) (void)older.fail(why);
+        }
+    }
+
+    // Puts a frame into the queue and starts writing when nothing is being written. A frame of a
+    // kind takes out a frame of the same kind still waiting (not the one being written) and goes
+    // to the end of the queue, after everything said before it.
+    static talcite::Promise<void> queued(const std::shared_ptr<Held>& self, talcite::Bytes body, std::string kind) {
+        auto [made, settle] = talcite::promised<void>();
+
+        bool start = false;
+
+        {
+            const std::lock_guard<std::mutex> kept{self->guard};
+
+            if (self->broken) return refused("The talk is broken.");
+
+            Out out{std::move(body), std::move(settle), std::move(kind), {}};
+
+            if (!out.kind.empty()) {
+                const auto first = self->queue.begin() + (self->writing && !self->queue.empty() ? 1 : 0);
+                const auto older = std::find_if(first, self->queue.end(), [&out](const Out& each) { return each.kind == out.kind; });
+
+                if (older != self->queue.end()) {
+                    out.replaced = std::move(older->replaced);
+                    out.replaced.push_back(std::move(older->sent));
+                    self->queue.erase(older);
+                }
+            }
+
+            self->queue.push_back(std::move(out));
+
+            start = !self->writing;
+            self->writing = true;
+        }
+
+        if (start) pumped(self);
+
+        return std::move(made);
     }
 
     // Writes the next frame from the queue; an empty queue ends writing until `said` wakes it.
@@ -113,18 +160,22 @@ struct Talk::Held {
 
                                               if (!held) return;
 
-                                              std::optional<talcite::Settle<void>> done;
+                                              std::optional<Out> done;
 
                                               {
                                                   const std::lock_guard<std::mutex> kept{held->guard};
 
                                                   if (!held->queue.empty()) {
-                                                      done.emplace(std::move(held->queue.front().sent));
+                                                      done.emplace(std::move(held->queue.front()));
                                                       held->queue.pop_front();
                                                   }
                                               }
 
-                                              if (done) (void)done->value();
+                                              if (done) {
+                                                  (void)done->sent.value();
+
+                                                  for (talcite::Settle<void>& older : done->replaced) (void)older.value();
+                                              }
 
                                               held->flights.closed(mine);
                                               pumped(held);
@@ -203,7 +254,7 @@ Talk::Talk(talcite::net::Stream stream, codecs::Json json)
     : held_(std::make_shared<Held>(std::move(stream), std::move(json))) {}
 
 // Sends one message. The frame joins the queue at once; the promise tells when it went out, and is
-// rejected when the talk is closed or broken.
+// rejected when the talk is closed or broken, or when the message does not fit into a frame.
 talcite::Promise<void> Talk::said(talcite::json::Value what) const {
     if (!held_) return refused("The talk is closed.");
 
@@ -215,24 +266,27 @@ talcite::Promise<void> Talk::said(talcite::json::Value what) const {
         return talcite::failed<void>(std::current_exception());
     }
 
-    auto [made, settle] = talcite::promised<void>();
+    return Held::queued(held_, std::move(body), {});
+}
 
-    bool start = false;
+// Sends one message, or `instead` when the message does not fit into a frame (a list grown too
+// long), so that the other side hears at least that. With a kind, the message replaces one of the
+// same kind still waiting in the queue: of a state told again and again only the newest goes out,
+// and a peer that does not read does not make the queue grow without end.
+talcite::Promise<void> Talk::said(talcite::json::Value what, const talcite::json::Value& instead, std::string kind) const {
+    if (!held_) return refused("The talk is closed.");
 
-    {
-        const std::lock_guard<std::mutex> kept{held_->guard};
+    talcite::Bytes body;
 
-        if (held_->broken) return refused("The talk is broken.");
+    try {
+        talcite::Bytes encoded = held_->json.encoded(what);
 
-        held_->queue.push_back(Out{std::move(body), std::move(settle)});
-
-        start = !held_->writing;
-        held_->writing = true;
+        body = framed(encoded.size() <= widest_frame ? encoded : held_->json.encoded(instead));
+    } catch (...) {
+        return talcite::failed<void>(std::current_exception());
     }
 
-    if (start) Held::pumped(held_);
-
-    return std::move(made);
+    return Held::queued(held_, std::move(body), std::move(kind));
 }
 
 // Reads the next message. Nothing means the peer ended the talk after a full frame.
