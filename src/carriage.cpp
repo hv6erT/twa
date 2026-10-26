@@ -148,14 +148,18 @@ std::string Panels::Carriage::titled() const {
 
 // The job's turn has come: the meter counts the plan's items by its tally, under the word of the
 // plan's kind and, while descriptions and posters come first, under theirs (with music the picture
-// is a cover, not a poster). What the person pointed at waits no longer: the plan takes it all at
-// once. A drop-in first checks that the library has room for what it brings, with shelf.least_room
-// megabytes left free (`shelf::roomed`), now, not when it was chosen, since the copies before it in
-// the queue have taken their room meanwhile: a disk filled to the last byte breaks the copy of a
-// film halfway and leaves the system without room. Without room the result says how much is
-// missing, and nothing starts.
+// is a cover, not a poster). What the person pointed at waits no longer but is under way, dimmed
+// until the job ends: the plan takes it all at once. A drop-in first checks that the library has
+// room for what it brings, with shelf.least_room megabytes left free (`shelf::roomed`), now, not
+// when it was chosen, since the copies before it in the queue have taken their room meanwhile: a
+// disk filled to the last byte breaks the copy of a film halfway and leaves the system without
+// room. Without room the result says how much is missing, and nothing starts.
 void Panels::Carriage::begin(std::shared_ptr<Meter> meter) {
     released();
+
+    underway_ = true;
+
+    for (const std::filesystem::path& one : these_) panels_.underway(one, true);
 
     meter->tally = tally_;
     meter->word = worded(plan_.cause);
@@ -202,7 +206,7 @@ void Panels::Carriage::carrying() {
         readying() ? shelf::readied(plan_, searched(panels_.settings_, panels_.sources_, plan_.library.realm), panels_.images_, tally_)
                    : talcite::ready(plan_);
 
-    panels_.tend(std::move(prepared)
+    panels_.tend(paced(std::move(prepared)
                      .then([over = prepared_, ready = ready_, root = plan_.library.root, json, tally = tally_,
                             xml = panels_.readers_.xml, keep = trash_period(panels_.settings_)](shelf::Plan made) {
                          over->store(true);
@@ -213,7 +217,7 @@ void Panels::Carriage::carrying() {
                      })
                      .here()
                      .then([self](const std::optional<shelf::Entry>& entry) { self->ended(entry); })
-                     .recover([self](const std::exception& why) { self->told(why.what(), true); }),
+                     .recover([self](const std::exception& why) { self->told(why.what(), true); })),
                  {});
 }
 
@@ -355,6 +359,8 @@ void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
 
     unmarked(entry);
 
+    done_with();
+
     host_.reset();
 
     panels_.queue_->ended();
@@ -396,9 +402,26 @@ void Panels::Carriage::told(const std::string& text, bool failing) {
         panels_.unbidden(failing ? failure(text) : note(titled(), text, nullptr));
     }
 
+    done_with();
+
     host_.reset();
 
     panels_.queue_->ended();
+}
+
+// A drop-in brings what the person pointed at into the library while it is in the queue; with F6 it
+// also takes it away from here.
+bool Panels::Carriage::brings(const std::filesystem::path& one) const {
+    return plan_.cause == shelf::Cause::drop && std::find(these_.begin(), these_.end(), one) != these_.end();
+}
+
+// A drop-in with F6 takes what it brings away from here.
+bool Panels::Carriage::takes(const std::filesystem::path& one) const { return plan_.moving && brings(one); }
+
+// What the person pointed at is under way no longer: the job is over, with or without a run.
+void Panels::Carriage::done_with() {
+    if (std::exchange(underway_, false))
+        for (const std::filesystem::path& one : these_) panels_.underway(one, false);
 }
 
 // Cancel beside the bar, or Stop: the run stops after the current item, and in the stage of
@@ -499,10 +522,10 @@ void Panels::Return::begin(std::shared_ptr<Meter> meter) {
 
     const auto self = shared_from_this();
 
-    panels_.tend(walked(walk_).here().then([self] { self->ended(); }).recover([self](const std::exception& why) {
+    panels_.tend(paced(walked(walk_).here().then([self] { self->ended(); }).recover([self](const std::exception& why) {
         self->panels_.unbidden(failure(why.what()));
         self->panels_.queue_->ended();
-    }),
+    })),
                  {});
 }
 

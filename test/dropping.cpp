@@ -1795,6 +1795,298 @@ TRIAL("Queue: a plan carried out while a copy runs waits behind it, and goes aft
     settled(loop, 60);
 }
 
+// The person comes first: while a plan the person asked for is counted, the queue rests, and a
+// copy that starts meanwhile rests at its first place of rest (after at most one piece of the file:
+// its work starts at once); the hint line says the queue waits for the plan. The reader holds the
+// plan, so the copy stands still for as long as the trial needs, however fast the disk is; when
+// the plan window comes, the copy goes on and ends.
+TRIAL("Queue: a copy rests while a plan the person asked for is counted, and goes on when its window comes") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-kolejka-ustep"};
+    const stdfs::path aside = nooked("twa-kolejka-ustep-cel");
+
+    put(ground.down, "Heat (1995).mkv", "wideo");
+    put(ground.down, "Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
+    put(ground.down, "zwykly.bin", std::string(64 << 20, 'x'));
+
+    const std::string library = talcite::fs::to_string(ground.root.filename());
+
+    const auto reader = std::make_shared<Holding>();
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{reader}};
+
+    const Freed<Holding> freed{reader};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    // The left panel: `..`, Heat (1995).mkv, Heat (1995).nfo, zwykly.bin.
+    one.left()->table()->which(1);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &library, &reader] {
+        return reader->reached() && anywhere(one.render({{0, 0}, {120, 30}}), "Planning the drop into " + library + "…");
+    }));
+
+    // A plain copy elsewhere while the plan is counted.
+    one.visit(one.right(), aside);
+
+    ought(awaited(loop, [&one, &aside] { return one.right()->where() == aside; }));
+
+    one.left()->table()->which(3);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] {
+        const talcite::View now = one.render({{0, 0}, {160, 30}});
+
+        return anywhere(now, "Copying 1/1") && anywhere(now, "waits for the plan");
+    }));
+
+    settled(loop, 30);
+
+    // What a copy writes stands under its name as it grows, so its size tells how far it got.
+    const auto copied = [&aside] {
+        std::error_code why;
+        const std::uintmax_t size = stdfs::file_size(aside / "zwykly.bin", why);
+
+        return why ? std::uintmax_t{0} : size;
+    };
+
+    const std::uintmax_t rested = copied();
+
+    settled(loop, 30);
+
+    ought(rested < std::uintmax_t{64 << 20});
+    same(copied(), rested);
+    ought(one.hauling());
+
+    reader->let_go();
+
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    same(stdfs::file_size(aside / "zwykly.bin"), std::uintmax_t{64 << 20});
+    ought(!anywhere(one.render({{0, 0}, {160, 30}}), "waits for the plan"));
+
+    // Done with, the copied entry is the queue's no longer: Insert marks it again.
+    one.modals()->close();
+    one.left()->table()->which(3);
+
+    ought(pressed(one, talcite::ui::Code::insert));
+
+    same(one.left()->marked().size(), std::size_t{1});
+
+    one.modals()->close();
+
+    settled(loop, 60);
+}
+
+// Cancel stops a copy that rests: the copy is let go of, talcite removes what it wrote, and it does
+// not go on when the plan window comes.
+TRIAL("Queue: Cancel stops a copy that rests, and it does not go on when the plan comes") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-kolejka-ustep-stop"};
+    const stdfs::path aside = nooked("twa-kolejka-ustep-stop-cel");
+
+    put(ground.down, "Heat (1995).mkv", "wideo");
+    put(ground.down, "Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
+    put(ground.down, "zwykly.bin", std::string(64 << 20, 'x'));
+
+    const auto reader = std::make_shared<Holding>();
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{reader}};
+
+    const Freed<Holding> freed{reader};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    one.left()->table()->which(1);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&reader] { return reader->reached(); }));
+
+    one.visit(one.right(), aside);
+
+    ought(awaited(loop, [&one, &aside] { return one.right()->where() == aside; }));
+
+    one.left()->table()->which(3);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {160, 30}}), "waits for the plan"); }));
+
+    // The copy began last, so the key of Cancel stops it.
+    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    ought(pressed(one, U'c'));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    reader->let_go();
+
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    settled(loop, 60);
+
+    ought(!stdfs::exists(aside / "zwykly.bin"));
+
+    one.modals()->close();
+
+    settled(loop, 60);
+}
+
+// What the queue still has is not taken again. An entry a job moves away (F6 under way) is not
+// deleted by F8 nor toggled by Insert, and the hint line says it is in the queue already; a film
+// another drop-in brings into the library (F5, waiting behind the move) is not planned again, so a
+// second drop of it alone says the same, and one together with another film plans only the other.
+// The move stands still asking for the descriptions of both files of its clash, which the reader
+// holds, so all of this happens while it runs.
+TRIAL("Drop in: what the queue moves away or already brings in is not taken again") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-kolejka-raz"};
+    const stdfs::path aside = nooked("twa-kolejka-raz-cel");
+
+    put(ground.down, "Heat (1995).mkv", "wideo");
+    put(ground.down, "Ronin (1998).mkv", "wideo");
+    put(ground.down, "x.mkv", "nowy");
+    put(aside, "x.mkv", "stary");
+
+    const auto reader = std::make_shared<Described>();
+
+    twa::ui::Panels one{settings, twa::codecs::Readers{coded(), twa::codecs::Meta{reader}}};
+
+    const Freed<Described> freed{reader};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), aside);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &aside] { return one.right()->where() == aside; }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    // The left panel: `..`, Heat (1995).mkv, Ronin (1998).mkv, x.mkv. The move of x.mkv runs into
+    // its clash and stands still.
+    one.left()->table()->which(3);
+
+    ought(pressed(one, talcite::ui::Code::f6));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&reader] { return reader->reached(); }));
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "Moving 1/1"));
+
+    ought(pressed(one, talcite::ui::Code::f8));
+    ought(one.modals()->current() == nullptr);
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "These are in the queue already."));
+    ought(pressed(one, talcite::ui::Code::insert));
+    ought(one.left()->marked().empty());
+
+    // Ronin into the library with F5, approved and carried out: it waits behind the move.
+    one.visit(one.right(), ground.root);
+
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    one.left()->table()->which(2);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return !anywhere(one.render({{0, 0}, {120, 30}}), "computing"); }));
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::View now = one.render({{0, 0}, {120, 30}});
+
+        return anywhere(now, "Drop in 1") && !anywhere(now, "computing");
+    }));
+    ought(pressed(one, U'd'));
+    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "+1 waiting"));
+
+    // A drop with F5 only copies Ronin, so F8 may still wait behind it; No leaves it.
+    one.left()->table()->which(2);
+
+    ought(pressed(one, talcite::ui::Code::f8));
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "Delete file"));
+    ought(pressed(one, U'N'));
+    ought(one.modals()->current() == nullptr);
+
+    // Of x.mkv, which goes away, and Heat, F8 asks only about Heat.
+    one.left()->mark(twa::ui::Filter{"x.mkv", false}, true);
+    one.left()->mark(twa::ui::Filter{"Heat*", false}, true);
+
+    ought(pressed(one, talcite::ui::Code::f8));
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "\"Heat (1995).mkv\"?"));
+    ought(pressed(one, U'N'));
+
+    one.left()->mark(twa::ui::Filter{"*", false}, false);
+
+    // Ronin alone again: nothing to plan.
+    one.left()->table()->which(2);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "These are in the queue already."); }));
+
+    settled(loop, 30);
+
+    ought(one.modals()->current() == nullptr);
+
+    // Ronin and Heat: only Heat is planned.
+    one.left()->mark(twa::ui::Filter{"*(19*", false}, true);
+
+    same(one.left()->marked().size(), std::size_t{2});
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    const auto* window = dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current());
+
+    ought(window != nullptr && window->plan().placements.size() == 1);
+    ought(window != nullptr && window->plan().placements.front().from.filename() == "Heat (1995).mkv");
+
+    one.modals()->close();
+
+    // The move goes on to its clash window; Skip ends it, and Ronin comes, once.
+    reader->let_go();
+
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "already has a file named"); }));
+    ought(pressed(one, U'S'));
+    ought(awaited(loop, [&ground] { return stdfs::exists(ground.root / "Ronin (1998)" / "Ronin (1998).mkv"); }));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    ought(!stdfs::exists(ground.root / "Heat (1995)"));
+
+    one.modals()->close();
+
+    settled(loop, 60);
+}
+
 // The setting "Plain copy" and the button of that name in the drop-in window lead to the plain copy
 // queue: the file lands under its own name where it was pointed.
 TRIAL("Drop in: the copy setting and the Plain copy button make a plain copy") {

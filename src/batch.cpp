@@ -214,6 +214,38 @@ std::vector<Weight> summed(const std::vector<Weight>& each) {
 // library names its root (`library`), so the library takes no second plan meanwhile.
 Panels::Job::~Job() = default;
 
+// Whether the job will take the entry `one` away from where it lies (moving or deleting it) and has
+// not done so yet; a job that only copies, or has nothing of the entry, does not.
+bool Panels::Job::takes(const std::filesystem::path&) const { return false; }
+
+// Whether the job brings the entry `one` into a library with a plan and has not ended.
+bool Panels::Job::brings(const std::filesystem::path&) const { return false; }
+
+// The work of the job now, held so the queue can make it rest: the job hands what it runs through
+// here and runs the view it gets. A job told to rest before its work began (`rested`) has the work
+// rest from its start.
+talcite::Promise<void> Panels::Job::paced(talcite::Promise<void> work) {
+    running_ = std::move(work).share();
+    pause_ = resting_ ? running_->pause() : talcite::Pause{};
+
+    return running_->view();
+}
+
+// The queue yields to the person (`on`) or goes on: the job's work rests at its places of rest (a
+// copy between its pieces) or goes on from there; work the job starts later follows.
+void Panels::Job::rested(bool on) {
+    resting_ = on;
+    pause_ = on && running_ ? running_->pause() : talcite::Pause{};
+}
+
+// The job lets go of its work, so the one who runs the view is its only holder and letting go of
+// the view cancels it. The queue does it as the screen goes: the work's own continuations may hold
+// the job, and the job its work.
+void Panels::Job::unpaced() {
+    pause_ = talcite::Pause{};
+    running_.reset();
+}
+
 // The meter of no job: what the last one wrote goes, so the next one starts from nothing and the
 // hint line shows nothing while the queue is idle. How many jobs wait and when the running one
 // began are the queue's, and stay.
@@ -383,6 +415,11 @@ void Panels::Batch::withdrawn(const std::filesystem::path& one) {
     panels_.queued(one, false);
 }
 
+// Moving and deleting take the job's entries away until the job ends.
+bool Panels::Batch::takes(const std::filesystem::path& one) const {
+    return action_ != Action::copy && std::find(these_.begin(), these_.end(), one) != these_.end();
+}
+
 // The entries the job has not started stop waiting: the job ended before them, or it was dropped
 // from the queue before its turn.
 void Panels::Batch::released() {
@@ -391,10 +428,15 @@ void Panels::Batch::released() {
     begun_ = these_.size();
 }
 
-// The entry the job worked on is done with: it loses its mark in the panel the job came from,
-// unless something of it was skipped or failed, so the mark stays on what was not done.
+// The entry the job worked on is done with: it is no longer under way, and it loses its mark in
+// the panel the job came from, unless something of it was skipped or failed, so the mark stays on
+// what was not done.
 void Panels::Batch::settled() {
-    if (!spoiled_ && *settling_ < these_.size()) panel_->unmark(these_[*settling_]);
+    if (*settling_ < these_.size()) {
+        panels_.underway(these_[*settling_], false);
+
+        if (!spoiled_) panel_->unmark(these_[*settling_]);
+    }
 
     settling_.reset();
 }
@@ -443,13 +485,14 @@ void Panels::Batch::step() {
 
     const Task task = current_;
 
-    // A new entry starts: it no longer waits, so the panels show it as usual.
+    // A new entry starts: it no longer waits but is under way, dimmed until it is done.
     if (!settling_) {
         settling_ = task.top;
         spoiled_ = false;
         begun_ = task.top + 1;
 
         panels_.queued(these_[task.top], false);
+        panels_.underway(these_[task.top], true);
     }
 
     meter_->at = task.top;
@@ -790,7 +833,7 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
     // The meter reads the progress of the chain, which follows the operation's own. It lets go of the
     // chain when the operation settles: an ended chain would count as a whole entry on top of the
     // ones behind it, and the job and the chain would hold each other.
-    meter_->now = std::move(what)
+    meter_->now = paced(std::move(what))
                       .here()
                       .then([self] {
                           if (self->over_) return;
@@ -869,6 +912,13 @@ void Panels::Batch::finish() {
 
     over_ = true;
 
+    // An entry cut short is no longer under way; its mark stays, as on what was not done.
+    if (settling_) {
+        if (*settling_ < these_.size()) panels_.underway(these_[*settling_], false);
+
+        settling_.reset();
+    }
+
     released();
 
     weighing_.reset();
@@ -890,6 +940,25 @@ void Panels::Batch::finish() {
 
 // An empty queue over the screen's jobs.
 Panels::Queue::Queue(Panels& panels) : panels_(panels) {}
+
+// The screen goes: the jobs let go of their work, so the screen's own hold on it is the last and
+// its going cancels the work.
+Panels::Queue::~Queue() {
+    if (running_) running_->unpaced();
+
+    for (const std::shared_ptr<Job>& one : waiting_) one->unpaced();
+}
+
+// The queue yields to the person (`on`), or goes on: the running job rests, and a job that starts
+// meanwhile rests from its start (`Job::rested`). The hint line says the queue waits for the plan.
+void Panels::Queue::rested(bool on) {
+    if (resting_ == on) return;
+
+    resting_ = on;
+    meter_->resting = on;
+
+    if (running_) running_->rested(on);
+}
 
 // A job joins the queue and starts at once when nothing runs. Its entries wait from now on, dimmed
 // in the panels, until the job takes each of them.
@@ -953,6 +1022,20 @@ void Panels::Queue::withdrawn(const std::filesystem::path& one) {
     if (running_) meter_->waiting = waiting_.size();
 }
 
+// Whether a job running or waiting will take the entry `one` away from here (`Job::takes`).
+bool Panels::Queue::takes(const std::filesystem::path& one) const {
+    const auto on = [&one](const std::shared_ptr<Job>& each) { return each->takes(one); };
+
+    return (running_ && on(running_)) || std::any_of(waiting_.begin(), waiting_.end(), on);
+}
+
+// Whether a job running or waiting brings the entry `one` into a library (`Job::brings`).
+bool Panels::Queue::brings(const std::filesystem::path& one) const {
+    const auto on = [&one](const std::shared_ptr<Job>& each) { return each->brings(one); };
+
+    return (running_ && on(running_)) || std::any_of(waiting_.begin(), waiting_.end(), on);
+}
+
 // Whether a job running or waiting works on the library `where` lies in (`library`).
 bool Panels::Queue::holds(const std::filesystem::path& where) const {
     const auto on = [&where](const std::shared_ptr<Job>& one) { return within(where, one->library()); };
@@ -983,6 +1066,7 @@ void Panels::Queue::next() {
 
     const std::shared_ptr<Job> one = running_;
 
+    one->rested(resting_);
     one->begin(meter_);
 }
 
@@ -1128,6 +1212,8 @@ std::string Underway::said(bool weighed) const {
     }
 
     if (meter.waiting > 0) made += " · " + filled(words.get("queue", "waiting"), {std::to_string(meter.waiting)});
+
+    if (meter.resting) made += " · " + words.get("queue", "resting");
 
     return made;
 }

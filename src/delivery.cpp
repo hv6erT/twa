@@ -30,16 +30,16 @@ void Panels::Delivery::begin(std::shared_ptr<Meter> meter) {
 
     const auto self = shared_from_this();
 
-    panels_.tend(mail::delivered(std::move(post_), std::move(survey_), std::move(choices_), tally_, std::move(remote_))
-                     .here()
-                     .then([self](const mail::Delivery& made) {
-                         self->arrived(made);
-                         self->panels_.queue_->ended();
-                     })
-                     .recover([self](const std::exception& why) {
-                         self->broken(why.what());
-                         self->panels_.queue_->ended();
-                     }),
+    panels_.tend(paced(mail::delivered(std::move(post_), std::move(survey_), std::move(choices_), tally_, std::move(remote_))
+                           .here()
+                           .then([self](const mail::Delivery& made) {
+                               self->arrived(made);
+                               self->panels_.queue_->ended();
+                           })
+                           .recover([self](const std::exception& why) {
+                               self->broken(why.what());
+                               self->panels_.queue_->ended();
+                           })),
                  {});
 }
 

@@ -30,6 +30,10 @@ public:
 
     [[nodiscard]] bool waits(const std::filesystem::path& where) const;
 
+    void underway(const std::filesystem::path& where, bool on);
+
+    [[nodiscard]] bool busy(const std::filesystem::path& where) const;
+
 private:
     struct Hashed {
         std::size_t operator()(const std::filesystem::path& one) const { return std::filesystem::hash_value(one); }
@@ -40,8 +44,13 @@ private:
         bool shown = false;
     };
 
+    using Counts = std::unordered_map<std::filesystem::path, std::size_t, Hashed>;
+
+    static void counted(Counts& among, const std::filesystem::path& where, bool on);
+
     std::unordered_map<std::filesystem::path, Mark, Hashed> marked_;
-    std::unordered_map<std::filesystem::path, std::size_t, Hashed> waiting_;
+    Counts waiting_;
+    Counts underway_;
     std::size_t many_ = 0;
     std::uintmax_t bytes_ = 0;
 };

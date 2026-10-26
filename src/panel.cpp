@@ -200,7 +200,7 @@ cells::Seen seen(const Panel& one, const Entry& entry, const shelf::Item* item) 
 
     made.judgment = one.judgment(entry.where);
     made.remembered = item == nullptr ? one.remembered(entry.where) : nullptr;
-    made.queued = one.queued(entry.where);
+    made.queued = one.busy(entry.where);
 
     std::string name;
 
@@ -1526,7 +1526,8 @@ void Panel::told() {
 // The entries an action works on, as in Midnight Commander: the marked ones, or without marks the
 // one under the cursor. Never `..`: the marked entries never contain it (`marked`), and the cursor
 // on it gives nothing. This knowledge lives here, because only the panel knows whether the first
-// row is `..` (`upward_`).
+// row is `..` (`upward_`). What the queue will take away from here is the screen's to leave out
+// (`Panels::targets`), since only the screen holds the queue.
 std::vector<const Entry*> Panel::targets() const {
     std::vector<const Entry*> made = marked();
 
@@ -1695,11 +1696,14 @@ void Panel::pick() {
 //
 // An entry waiting in the queue of file operations is not toggled but taken out of the queue: its
 // mark goes, if it had one, and the panel says so (`WithdrawEvent`) to the screen, which holds the
-// queue. The entry under way and the ones done are not waiting, so they toggle as any other.
+// queue. An entry under way is not toggled at all: its job is on its way and takes nothing back.
+// The ones done are no longer busy, so they toggle as any other.
 void Panel::toggled(std::size_t at) {
     if (computer_ || (upward_ && at == 0) || at >= entries_.size()) return;
 
     const bool waits = queued(entries_[at].where);
+
+    if (!waits && busy(entries_[at].where)) return;
 
     marked_at(at, !waits && !marks_.holds(entries_[at].where));
 
@@ -1733,6 +1737,17 @@ void Panel::queued(const stdfs::path& where, bool on) {
 
 // Whether the entry at `where` waits in the queue of file operations.
 bool Panel::queued(const stdfs::path& where) const { return marks_.waits(where); }
+
+// Counts the entry at `where` in or out of a job that has taken it and works on it (`on`); it stays
+// dimmed meanwhile, as one that waits.
+void Panel::underway(const stdfs::path& where, bool on) {
+    marks_.underway(where, on);
+
+    if (rows_.contains(where)) table_->refresh();
+}
+
+// Whether the queue still has the entry at `where`: waiting for its turn, or under way.
+bool Panel::busy(const stdfs::path& where) const { return marks_.busy(where); }
 
 // Sets the mark of every row from `from` to `to` (in either order) to `on`, `..` aside.
 void Panel::spread_marks(std::size_t from, std::size_t to, bool on) {

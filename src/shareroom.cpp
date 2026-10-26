@@ -444,9 +444,12 @@ void Panels::Shareroom::troubled(const std::string& why) {
 }
 
 // "Share...": what is pointed at in the active panel (selected, or under the cursor). "This
-// computer" has no entries, only places, so nothing can be pointed at there.
+// computer" has no entries, only places, so nothing can be pointed at there. What the queue still
+// has is not shared: it may be gone from here a moment later.
 void Panels::Shareroom::open_share() {
-    const std::vector<const talcite::fs::Entry*> targets = panels_.active_->targets();
+    if (panels_.held_back()) return;
+
+    const std::vector<const talcite::fs::Entry*> targets = panels_.targets();
 
     if (targets.empty()) {
         failed(*panels_.modals_, Lang::instance().get("invite", "nothing"));

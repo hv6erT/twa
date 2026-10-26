@@ -617,6 +617,8 @@ bool Panels::look_out(Work which, std::filesystem::path root, std::string said) 
     one.said = std::move(said);
     one.since = std::chrono::steady_clock::now();
 
+    yielded();
+
     return true;
 }
 
@@ -628,7 +630,11 @@ void Panels::keep_looking(Work which, talcite::Promise<void> work) {
 
     slot.reset();
 
-    slot.emplace(std::move(work).then([this, which] { lookouts_->of(which).active = false; }));
+    slot.emplace(std::move(work).then([this, which] {
+        lookouts_->of(which).active = false;
+
+        yielded();
+    }));
 }
 
 // Cancel of a looking: its work is let go, so nothing comes of it, and the looking is free.
@@ -638,6 +644,8 @@ void Panels::stop_looking(Work which) {
     (which == Work::drop ? dropping_ : tidying_).reset();
 
     lookouts_->of(which).active = false;
+
+    yielded();
 }
 
 // Whether the program's own work holds the library at `root` now: a looking through it for a plan,
@@ -671,6 +679,46 @@ void Panels::queued(const std::filesystem::path& where, bool on) {
     left_->queued(where, on);
     right_->queued(where, on);
 }
+
+// A job has taken an entry and works on it, or is done with it (`on`): both panels count it, so it
+// stays dimmed in either until the job is done.
+void Panels::underway(const std::filesystem::path& where, bool on) {
+    left_->underway(where, on);
+    right_->underway(where, on);
+}
+
+// What a new action of the active panel works on (`Panel::targets`), without what the queue will
+// take away from here (`Queue::takes`: moved or deleted by a job that waits or runs), so a second
+// F6 does not move again what is on its way. What the queue only copies stays, so "copy, then
+// delete the source" can wait in the queue in that order.
+std::vector<const talcite::fs::Entry*> Panels::targets() const {
+    std::vector<const talcite::fs::Entry*> made = active_->targets();
+
+    std::erase_if(made, [this](const talcite::fs::Entry* one) { return queue_->takes(one->where); });
+
+    return made;
+}
+
+// Whether the active panel gives an action nothing only because the queue takes all of it away
+// (`targets`); the hint line says so, and the action does not start.
+bool Panels::held_back() {
+    if (active_->computer()) return false;
+
+    const std::vector<const talcite::fs::Entry*> chosen = active_->targets();
+
+    if (chosen.empty() || !std::all_of(chosen.begin(), chosen.end(), [this](const talcite::fs::Entry* one) { return queue_->takes(one->where); }))
+        return false;
+
+    tell(active_ == right_ ? 1 : 0, Lang::instance().get("queue", "held"));
+
+    return true;
+}
+
+// The person comes first: while a plan the person asked for is being counted (a looking,
+// `Lookout`), the queue rests (`Queue::rested`), so its copying does not hold the disk and the
+// network the plan reads; it goes on when the plan window comes or the looking ends in any other
+// way.
+void Panels::yielded() { queue_->rested(lookouts_->library.active || lookouts_->drop.active); }
 
 // F3 on a file: the viewer is a separate screen the panels do not know, so we say what the user
 // wants to view, and whoever holds the screens creates and shows the viewer.

@@ -194,6 +194,10 @@ public:
 
     [[nodiscard]] bool queued(const std::filesystem::path& where) const;
 
+    void underway(const std::filesystem::path& where, bool on);
+
+    [[nodiscard]] bool busy(const std::filesystem::path& where) const;
+
     void invert();
 
     void flip();

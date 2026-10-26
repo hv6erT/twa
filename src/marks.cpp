@@ -14,7 +14,9 @@
 //
 // Waiting in the queue outlives the folder: an entry waits until the last job holding it takes it,
 // whatever folder the panel shows meanwhile, so coming back finds it still dimmed. One entry may
-// wait in several jobs (copied to two places), so the jobs are counted.
+// wait in several jobs (copied to two places), so the jobs are counted. An entry a job has taken
+// and still works on is under way, counted the same way; it is busy, as one that waits, until the
+// job is done with it, and no new action takes a busy entry.
 //
 // The block holds no table: the panel marks the rows of its table from it after every sift, and
 // tells it every change of a mark it makes itself.
@@ -86,22 +88,32 @@ void Marks::clear() {
     bytes_ = 0;
 }
 
-// Counts the entry at `where` in (`on`) or out of one more job of the queue.
-void Marks::waiting(const std::filesystem::path& where, bool on) {
+// Counts the entry at `where` in (`on`) or out of one more job in `among`.
+void Marks::counted(Counts& among, const std::filesystem::path& where, bool on) {
     if (on) {
-        ++waiting_[where];
+        ++among[where];
 
         return;
     }
 
-    const auto found = waiting_.find(where);
+    const auto found = among.find(where);
 
-    if (found == waiting_.end()) return;
+    if (found == among.end()) return;
 
-    if (--found->second == 0) waiting_.erase(found);
+    if (--found->second == 0) among.erase(found);
 }
+
+// Counts the entry at `where` in (`on`) or out of one more job of the queue that waits for its
+// turn.
+void Marks::waiting(const std::filesystem::path& where, bool on) { counted(waiting_, where, on); }
 
 // Whether the entry at `where` waits in some job of the queue.
 bool Marks::waits(const std::filesystem::path& where) const { return waiting_.contains(where); }
+
+// Counts the entry at `where` in (`on`) or out of one more job that has taken it and works on it.
+void Marks::underway(const std::filesystem::path& where, bool on) { counted(underway_, where, on); }
+
+// Whether a job of the queue waits with the entry at `where` or works on it.
+bool Marks::busy(const std::filesystem::path& where) const { return waiting_.contains(where) || underway_.contains(where); }
 
 }

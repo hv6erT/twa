@@ -35,6 +35,10 @@ public:
 
     [[nodiscard]] std::filesystem::path library() const override { return plan_.library.root; }
 
+    [[nodiscard]] bool takes(const std::filesystem::path& one) const override;
+
+    [[nodiscard]] bool brings(const std::filesystem::path& one) const override;
+
 private:
     [[nodiscard]] bool readying() const;
 
@@ -52,6 +56,8 @@ private:
 
     void told(const std::string& text, bool failing);
 
+    void done_with();
+
     Panels& panels_;
     shelf::Plan plan_;
     std::size_t undecided_ = 0;
@@ -61,6 +67,7 @@ private:
     std::shared_ptr<std::atomic<bool>> prepared_ = std::make_shared<std::atomic<bool>>(false);
     std::shared_ptr<shelf::Plan> ready_ = std::make_shared<shelf::Plan>();
     bool waiting_ = true;
+    bool underway_ = false;
 };
 
 class Panels::Return : public Panels::Job, public std::enable_shared_from_this<Panels::Return> {

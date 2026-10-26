@@ -534,9 +534,9 @@ void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
 
 // F5 and F6 into a library. When the `shelf.drop` setting says "put in place", the target is a
 // directory in a film library, and no source lies in that library, a drop-in with a plan takes the
-// place of copying. In every other case, and at any obstacle in recognizing the target, the
-// ordinary queue. The pool tells whether the target is a directory and whether it lies in a
-// library.
+// place of copying, without what another drop-in in the queue already brings in (`Queue::brings`).
+// In every other case, and at any obstacle in recognizing the target, the ordinary queue. The pool
+// tells whether the target is a directory and whether it lies in a library.
 void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving) {
     const Batch::Action action = moving ? Batch::Action::move : Batch::Action::copy;
     const std::shared_ptr<Panel> from = active_;
@@ -568,7 +568,19 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
                      return;
                  }
 
-                 (void)open_drop(*on, these, to, moving);
+                 // What another drop-in already brings in is not planned again: it would show as
+                 // still to come, beside the same thing on its way.
+                 std::vector<std::filesystem::path> fresh = these;
+
+                 std::erase_if(fresh, [this](const std::filesystem::path& one) { return queue_->brings(one); });
+
+                 if (fresh.empty()) {
+                     tell(from == right_ ? 1 : 0, Lang::instance().get("queue", "held"));
+
+                     return;
+                 }
+
+                 (void)open_drop(*on, std::move(fresh), to, moving);
              })
              .recover([this, these, to, action, from](const std::exception&) {
                  Batch::start(*this, action, these, to, from);

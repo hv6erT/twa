@@ -218,6 +218,14 @@ private:
 
     void queued(const std::filesystem::path& where, bool on);
 
+    void underway(const std::filesystem::path& where, bool on);
+
+    [[nodiscard]] std::vector<const talcite::fs::Entry*> targets() const;
+
+    [[nodiscard]] bool held_back();
+
+    void yielded();
+
     void looked();
 
     void learnt(const std::filesystem::path& where, const std::vector<talcite::fs::Entry>& entries);

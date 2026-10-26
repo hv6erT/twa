@@ -17,19 +17,19 @@ namespace twa::ui {
 // as copied or cut, to be pasted here, in the other panel or in a graphical file manager. The hint
 // line says how it went: on the system clipboard, kept for pasting within twa only (over ssh, for
 // example, where the system clipboard is not the user's), or refused. The places of This computer
-// are not files and go nowhere.
+// are not files and go nowhere, nor does what the queue takes away from here (`targets`).
 void Panels::clip(talcite::Handing how) {
-    if (active_->computer()) return;
+    if (active_->computer() || held_back()) return;
 
-    const std::vector<const talcite::fs::Entry*> targets = active_->targets();
+    const std::vector<const talcite::fs::Entry*> chosen = targets();
 
-    if (targets.empty()) return;
+    if (chosen.empty()) return;
 
     talcite::Files what;
 
     what.how = how;
 
-    for (const talcite::fs::Entry* each : targets) what.paths.push_back(each->where);
+    for (const talcite::fs::Entry* each : chosen) what.paths.push_back(each->where);
 
     const Lang& said = Lang::instance();
     const std::string count = std::to_string(what.paths.size());

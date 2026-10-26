@@ -54,6 +54,22 @@ public:
     virtual void released() = 0;
 
     [[nodiscard]] virtual std::filesystem::path library() const = 0;
+
+    [[nodiscard]] virtual bool takes(const std::filesystem::path& one) const;
+
+    [[nodiscard]] virtual bool brings(const std::filesystem::path& one) const;
+
+    void rested(bool on);
+
+    void unpaced();
+
+protected:
+    [[nodiscard]] talcite::Promise<void> paced(talcite::Promise<void> work);
+
+private:
+    std::optional<talcite::SharedPromise<void>> running_;
+    talcite::Pause pause_;
+    bool resting_ = false;
 };
 
 class Panels::Batch : public Panels::Job, public std::enable_shared_from_this<Panels::Batch> {
@@ -79,6 +95,8 @@ public:
     void released() override;
 
     [[nodiscard]] std::filesystem::path library() const override { return {}; }
+
+    [[nodiscard]] bool takes(const std::filesystem::path& one) const override;
 
 private:
     enum class Told : std::uint8_t { ask, always, never };
@@ -160,6 +178,7 @@ struct Meter {
     std::size_t many = 0;
     std::vector<Weight> sums;
     std::size_t waiting = 0;
+    bool resting = false;
     std::chrono::steady_clock::time_point since;
 
     [[nodiscard]] bool running() const { return doing.has_value() || tally != nullptr; }
@@ -187,12 +206,24 @@ public:
 
     [[nodiscard]] bool holds(const std::filesystem::path& where) const;
 
+    [[nodiscard]] bool takes(const std::filesystem::path& one) const;
+
+    [[nodiscard]] bool brings(const std::filesystem::path& one) const;
+
     [[nodiscard]] const std::shared_ptr<Meter>& meter() const { return meter_; }
+
+    void rested(bool on);
+
+    ~Queue();
+
+    Queue(const Queue&) = delete;
+    Queue& operator=(const Queue&) = delete;
 
 private:
     void next();
 
     Panels& panels_;
+    bool resting_ = false;
     std::shared_ptr<Job> running_;
     std::deque<std::shared_ptr<Job>> waiting_;
     std::shared_ptr<Meter> meter_ = std::make_shared<Meter>();

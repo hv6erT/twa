@@ -627,9 +627,12 @@ void Panels::Menus::making(Panels& panels, const std::filesystem::path& base) {
 
 // F8: the question as in Midnight Commander (Delete file or Delete directory with the name, or
 // Delete 3 files?), then the erasing queue. In a library the question can be switched off
-// (shelf.confirm_erase in the options, on by default); outside a library it is always asked.
+// (shelf.confirm_erase in the options, on by default); outside a library it is always asked. What
+// the queue still has is not erased (`held_back`).
 void Panels::Menus::erasing(Panels& panels) {
-    erasing(panels, panels.active()->targets(), !panels.active()->shelved() || panels.settings_.get<bool>("shelf", "confirm_erase"));
+    if (panels.held_back()) return;
+
+    erasing(panels, panels.targets(), !panels.active()->shelved() || panels.settings_.get<bool>("shelf", "confirm_erase"));
 }
 
 // The same for given entries, asking first when `asking`: F8 of the directory tree always asks
@@ -670,12 +673,15 @@ void Panels::Menus::erasing(Panels& panels, const std::vector<const talcite::fs:
 // bare name under F6 renames in place, and the program's own working folder plays no part. A target
 // in a film library may turn the copy into a drop with a plan; the screen decides that
 // (`delivered`). When the other panel stands in a library, the window says beforehand that the plan
-// comes first, so that Enter does not surprise.
+// comes first, so that Enter does not surprise. What the queue still has is not carried again
+// (`held_back`): marks on it alone give a word in the hint line instead of a window.
 void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
+    if (panels.held_back()) return;
+
     const std::shared_ptr<Panel>& other =
         panels.active() == panels.left() ? panels.right() : panels.left();
 
-    carrying(panels, action, panels.active()->targets(), panels.active()->where(), other->where());
+    carrying(panels, action, panels.targets(), panels.active()->where(), other->where());
 }
 
 // The same for given entries lying in `here`, the field starting with `to`: F5 and F6 of the

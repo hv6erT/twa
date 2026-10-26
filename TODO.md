@@ -57,6 +57,16 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **Pobłażliwość `gathered()` dla „friends"** — demon zawsze ma znajomych, więc gałąź pustej
   części nie ma próby (dla „fetches" ma: demon bez pobierania).
 
+## Z pierwszeństwa człowieka (c360)
+
+- [ ] **Pauza w `CopyFileExW`** (talcite copy.cpp, wywołanie zwrotne) sprawdzona tylko kompilacją
+  MinGW; próba pausing.cpp „a copy of a large file rests between its pieces” na Windows (verify.py)
+  powie, czy system nie zrywa kopii długo stojącej w wywołaniu zwrotnym.
+- [ ] **`~Queue` → `unpaced`** bez próby: zniknięcie ekranu w trakcie wrzucenia ma anulować pracę
+  (cykl zadanie ↔ wspólny węzeł w Carriage/Return/Delivery).
+- [ ] **Próba „Screen: a change made outside twa shows by itself”** raz nie doczekała zmiany przy
+  pełnym przebiegu pod obciążeniem (sama 3/3).
+
 ## Drobne
 
 - [ ] MSVC C4033: korutyna `failing` w talcite `test/promise.cpp` kończy się bez `co_return` (zawsze
