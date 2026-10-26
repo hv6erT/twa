@@ -73,6 +73,21 @@ private:
     std::filesystem::path file_;
 };
 
+class Utc {
+public:
+    Utc();
+
+    ~Utc();
+
+    Utc(const Utc&) = delete;
+    Utc& operator=(const Utc&) = delete;
+
+private:
+    static void zoned(const std::optional<std::string>& one);
+
+    std::optional<std::string> was_;
+};
+
 [[nodiscard]] bool awaited(talcite::Loop& loop, const std::function<bool()>& until);
 
 void settled(talcite::Loop& loop, int turns = 20);

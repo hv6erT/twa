@@ -24,11 +24,9 @@
 #include "twa/boxesdialog.hpp"
 #include "twa/fetch.hpp"
 #include "twa/offerdialog.hpp"
-#include "twa/friendsdialog.hpp"
 #include "twa/lang.hpp"
-#include "twa/invitationsdialog.hpp"
 #include "twa/keydialog.hpp"
-#include "twa/receiveddialog.hpp"
+#include "twa/sharingdialog.hpp"
 
 #include "cells.hpp"
 #include "proving.hpp"
@@ -44,9 +42,8 @@ namespace stdfs = std::filesystem;
 
 using namespace std::chrono_literals;
 
-using twa::ui::InvitationsDialog;
-using twa::ui::ReceivedDialog;
 using twa::filled;
+using twa::ui::SharingDialog;
 
 const std::chrono::sys_seconds noon{std::chrono::sys_days{std::chrono::year{2026} / 10 / 7} + 12h};
 
@@ -106,249 +103,6 @@ void picked(talcite::ui::Node& window, const std::string& text) {
     button(window, text).pick();
 }
 
-// An invitation for one film, made a day before noon, with the given id and key label.
-twa::share::Invitation invitation(std::string id, std::string label) {
-    twa::share::Invitation made;
-
-    made.id = std::move(id);
-    made.name = "Dla " + made.id;
-    made.scope = {stdfs::path{"/filmy"} / "Heat (1995)"};
-    made.media = twa::share::usual_media();
-    made.made = noon - 24h;
-    made.key = twa::share::Key{std::move(label), "slowo"};
-
-    return made;
-}
-
-// A received invitation into /filmy, made at noon, with the given id and key label.
-twa::ui::Received received(std::string id, std::string label) {
-    twa::ui::Received made;
-
-    made.fetch.id = std::move(id);
-    made.fetch.key = twa::share::Key{std::move(label), "slowo"};
-    made.fetch.library = "/filmy";
-    made.fetch.made = noon;
-
-    return made;
-}
-
-}
-
-TRIAL("Sharing windows: the invitation list offers only the actions that fit the state") {
-    twa::share::Invitation active = invitation("czynne", "ka");
-    twa::share::Invitation paused = invitation("wstrzymane", "kb");
-    twa::share::Invitation revoked = invitation("odwolane", "kc");
-    twa::share::Invitation expired = invitation("wygasle", "kd");
-
-    paused.paused = true;
-    revoked.revoked = true;
-    expired.limits.until = noon - 1h;
-
-    const std::vector<twa::share::Invitation> four{active, paused, revoked, expired};
-
-    struct Expected {
-        std::string id;
-        bool pause, resume, extend, revoke, key;
-        std::string state;
-    };
-
-    for (const Expected& one : {Expected{"czynne", true, false, true, true, true, "active"},
-                                Expected{"wstrzymane", false, true, true, true, true, "paused"},
-                                Expected{"odwolane", false, false, false, false, false, "revoked"},
-                                Expected{"wygasle", false, false, true, true, true, "expired"}}) {
-        Desk desk;
-        const auto window = std::make_shared<InvitationsDialog>(four, noon, one.id);
-
-        desk.opened(window);
-
-        same(on(*window, "Pause"), one.pause);
-        same(on(*window, "Resume"), one.resume);
-        same(on(*window, "Extend by a week"), one.extend);
-        same(on(*window, "Revoke"), one.revoke);
-        same(on(*window, "Show key"), one.key);
-        ought(on(*window, "Forget"));
-        ought(desk.says(one.state));
-    }
-}
-
-TRIAL("Sharing windows: an empty invitation list says how to start and hands back nothing") {
-    Desk desk;
-    const auto window = std::make_shared<InvitationsDialog>(std::vector<twa::share::Invitation>{}, noon);
-
-    desk.opened(window);
-
-    ought(desk.says("No invitations yet"));
-
-    for (const char* each : {"Pause", "Resume", "Extend by a week", "Revoke", "Show key", "Forget"}) ought(!on(*window, each));
-
-    picked(*window, "Close");
-
-    ought(!window->answer().has_value());
-}
-
-TRIAL("Sharing windows: a refreshed invitation list keeps the cursor on the same item") {
-    twa::share::Invitation first = invitation("pierwsze", "ka");
-    twa::share::Invitation second = invitation("drugie", "kb");
-
-    second.log.push_back(twa::share::Note{noon - 1h, "Ania", "Heat (1995).mkv"});
-    second.use.files = 2;
-
-    Desk desk;
-    const auto window = std::make_shared<InvitationsDialog>(std::vector{first, second}, noon, std::string{"drugie"});
-
-    desk.opened(window);
-
-    ought(desk.says("Shares: Heat (1995)"));
-    ought(desk.says("Last: Ania — Heat (1995).mkv"));
-    ought(desk.says("2 files"));
-
-    second.paused = true;
-    window->refreshed({invitation("trzecie", "kc"), second, first}, noon);
-
-    ought(desk.says("paused"));
-    ought(!on(*window, "Pause"));
-
-    picked(*window, "Resume");
-
-    ought(window->answer().has_value());
-
-    if (window->answer()) {
-        ought(window->answer()->act == InvitationsDialog::Answer::Act::resume);
-        same(window->answer()->id, std::string{"drugie"});
-    }
-
-    // When the cursor is moved by an arrow key, the buttons and the description follow it.
-    Desk moving;
-    const auto moved = std::make_shared<InvitationsDialog>(std::vector{first, second}, noon);
-
-    moving.opened(moved);
-
-    ought(on(*moved, "Pause"));
-    ought(pressed(moving, talcite::ui::Code::down));
-    ought(!on(*moved, "Pause"));
-    ought(on(*moved, "Resume"));
-    ought(moving.says("Last: Ania"));
-
-    // A list that became empty under an open window: nothing under the cursor, nothing to press.
-    Desk other;
-    const auto emptied = std::make_shared<InvitationsDialog>(std::vector{first, second}, noon, std::string{"drugie"});
-
-    other.opened(emptied);
-    emptied->refreshed({}, noon);
-
-    ought(other.says("No invitations yet"));
-    ought(!on(*emptied, "Forget"));
-}
-
-TRIAL("Sharing windows: received shows the stage, the progress and a readable reason") {
-    twa::ui::Received waiting = received("czeka", "ka");
-    twa::ui::Received half = received("pol", "kb");
-    twa::ui::Received refused = received("odmowa", "kc");
-    twa::ui::Received odd = received("dziwne", "kd");
-
-    half.running = true;
-    half.fetch.listed = true;
-    half.fetch.files = {twa::share::Wanted{twa::share::Shared{0, "Heat (1995).mkv", 1000, noon, twa::shelf::Media::video}, 500}};
-    half.fetch.reaches = {"203.0.113.7:50000"};
-    refused.fetch.refusal = "revoked";
-    odd.fetch.listed = true;
-    odd.fetch.trouble = "Connection reset by peer";
-
-    Desk desk;
-    const auto window = std::make_shared<ReceivedDialog>(std::vector{waiting, half, refused, odd}, std::string{"pol"});
-
-    desk.opened(window);
-
-    ought(desk.says("waiting"));
-    ought(desk.says("fetching"));
-    ought(desk.says("refused"));
-    ought(desk.says("—"));
-    ought(desk.says("50% · "));
-    ought(desk.says("100%"));
-    ought(desk.says("the invitation was revoked"));
-    ought(desk.says("Connection reset by peer"));
-    ought(desk.says("Into: /filmy"));
-    ought(desk.says("From: 203.0.113.7:50000"));
-
-    same(twa::ui::reason_of("no-space"), std::string{"not enough disk space"});
-    same(twa::ui::reason_of("coś innego"), std::string{"coś innego"});
-    same(twa::ui::reason_of(""), std::string{});
-}
-
-TRIAL("Sharing windows: received offers only the actions that fit the stage") {
-    twa::ui::Received waiting = received("czeka", "ka");
-    twa::ui::Received paused = received("wstrzymane", "kb");
-    twa::ui::Received done = received("gotowe", "kc");
-    twa::ui::Received refused = received("odmowa", "kd");
-    twa::ui::Received cancelled = received("odwolane", "ke");
-
-    paused.fetch.paused = true;
-    done.fetch.done = true;
-    refused.fetch.refusal = "denied";
-    cancelled.fetch.cancelled = true;
-
-    const std::vector five{waiting, paused, done, refused, cancelled};
-
-    struct Expected {
-        std::string id;
-        bool pause, resume, cancel, place;
-    };
-
-    for (const Expected& one : {Expected{"czeka", true, true, true, false}, Expected{"wstrzymane", false, true, true, false},
-                                Expected{"gotowe", false, false, false, true}, Expected{"odmowa", false, true, true, false},
-                                Expected{"odwolane", false, false, false, false}}) {
-        Desk desk;
-        const auto window = std::make_shared<ReceivedDialog>(five, one.id);
-
-        desk.opened(window);
-
-        ought(on(*window, "Accept invitation..."));
-        same(on(*window, "Pause"), one.pause);
-        same(on(*window, "Resume"), one.resume);
-        same(on(*window, "Stop"), one.cancel);
-        same(on(*window, "Into the library"), one.place);
-        ought(on(*window, "Forget"));
-    }
-
-    Desk desk;
-    const auto window = std::make_shared<ReceivedDialog>(five, std::string{"odwolane"});
-
-    desk.opened(window);
-
-    paused.fetch.paused = false;
-    window->refreshed({paused, cancelled});
-
-    ought(on(*window, "Forget"));
-    ought(!on(*window, "Stop"));
-
-    picked(*window, "Forget");
-
-    ought(window->answer().has_value());
-
-    if (window->answer()) {
-        ought(window->answer()->act == ReceivedDialog::Answer::Act::forget);
-        same(window->answer()->id, std::string{"odwolane"});
-    }
-}
-
-TRIAL("Sharing windows: an empty received list offers only accepting a new one") {
-    Desk desk;
-    const auto window = std::make_shared<ReceivedDialog>(std::vector<twa::ui::Received>{});
-
-    desk.opened(window);
-
-    ought(desk.says("Nothing received yet"));
-
-    for (const char* each : {"Pause", "Resume", "Stop", "Forget", "Into the library"}) ought(!on(*window, each));
-
-    picked(*window, "Accept invitation...");
-
-    ought(window->answer().has_value());
-
-    if (window->answer()) {
-        ought(window->answer()->act == ReceivedDialog::Answer::Act::accept);
-        ought(window->answer()->id.empty());
-    }
 }
 
 TRIAL("Sharing windows: accepting without a film library says how to create one") {
@@ -758,6 +512,14 @@ TRIAL("Sharing windows: they fit in 80 columns in every language") {
     invited.key = "k7m2-a8x3q-7hp2k";
     invited.limits.until = noon + 24h * 7;
 
+    twa::share::Invitation busy;
+
+    busy.id = "czynne";
+    busy.name = "Dla Ani";
+    busy.scope = {"/filmy/Heat (1995)"};
+    busy.limits.until = noon + 24h * 6;
+    busy.key = twa::share::Key{"ka12", "slowo"};
+
     for (const std::string& key : tongues) {
         std::optional<Bundled> tongue;
 
@@ -768,11 +530,16 @@ TRIAL("Sharing windows: they fit in 80 columns in every language") {
         const twa::Lang& said = twa::Lang::instance();
 
         const std::vector<std::pair<std::shared_ptr<talcite::ui::Form>, std::vector<std::string>>> windows{
-            {std::make_shared<InvitationsDialog>(std::vector<twa::share::Invitation>{}, noon), {said.get("invitations", "empty")}},
-            {std::make_shared<ReceivedDialog>(std::vector<twa::ui::Received>{}), {said.get("received", "empty")}},
-            {std::make_shared<twa::ui::FriendsDialog>(std::vector<twa::ui::Acquainted>{known}, noon, std::string{"nas"}),
+            {std::make_shared<SharingDialog>(twa::ui::Seen{{}, {}, {}, noon}, SharingDialog::Page::invitations, "Heat (1995)"),
+             {said.get("invitations", "empty"), said.get("invitations", "empty_more"), said.get("hub", "friends", "text")}},
+            {std::make_shared<SharingDialog>(twa::ui::Seen{{busy}, {}, {}, noon}, SharingDialog::Page::invitations, ""),
+             {said.get("invitations", "paused", "text"), said.get("invitations", "state", "active")}},
+            {std::make_shared<SharingDialog>(twa::ui::Seen{{}, {}, {}, noon}, SharingDialog::Page::received, ""),
+             {said.get("received", "empty"), said.get("received", "empty_more")}},
+            {std::make_shared<SharingDialog>(twa::ui::Seen{{}, {}, {known}, noon}, SharingDialog::Page::friends, ""),
              {filled(said.get("friends", "print"), {known.print}), said.get("friends", "bond", "agreed")}},
-            {std::make_shared<twa::ui::FriendsDialog>(std::vector<twa::ui::Acquainted>{}, noon), {said.get("friends", "empty")}},
+            {std::make_shared<SharingDialog>(twa::ui::Seen{{}, {}, {}, noon}, SharingDialog::Page::friends, ""),
+             {said.get("friends", "empty"), said.get("friends", "empty_more")}},
             {std::make_shared<twa::ui::InviteDialog>(std::vector<stdfs::path>{"/filmy/Heat (1995)"}, noon),
              {said.get("invite", "friendship", "text"), said.get("invite", "limits"), said.get("invite", "name_hint")}},
             {std::make_shared<twa::ui::KeyDialog>(invited, twa::ui::Reach{{"192.168.1.20:50000"}, {"203.0.113.7:50000"}, true, false, false},

@@ -49,6 +49,14 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **Próba F5 z oknem sporu** raz nie doczekała okna przy obciążonej maszynie (c323, równolegle
   kompilacja MinGW); sama przechodzi 4/4 — czas oczekiwania `awaited`.
 
+## Z okna „Udostępnianie" (c359)
+
+- [ ] **`Shareroom::linking_` bez próby rozstrzygającej** — dwa `linked()` naraz bez połączenia
+  dawały dwa połączenia; dziś pokrywa to tylko statystycznie próba przyjęcia z przyjaźnią
+  (friending.cpp). Potrzebny szew w łączeniu, który pozwoli próbie przytrzymać pierwsze.
+- [ ] **Pobłażliwość `gathered()` dla „friends"** — demon zawsze ma znajomych, więc gałąź pustej
+  części nie ma próby (dla „fetches" ma: demon bez pobierania).
+
 ## Drobne
 
 - [ ] MSVC C4033: korutyna `failing` w talcite `test/promise.cpp` kończy się bez `co_return` (zawsze

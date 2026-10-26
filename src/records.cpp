@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "talcite/box.hpp"
+#include "talcite/encoding.hpp"
 #include "twa/layout.hpp"
 
 // A list of the daemon's records: friends, invitations, mailboxes with friends, mailboxes, what
@@ -15,10 +16,12 @@
 // buttons fit the record stays with the window: only it knows what its records are.
 namespace twa::ui {
 
-// A list with the given columns and `lines` lines under it, empty until `listed`.
+// A list with the given columns and `lines` lines under it, empty until `listed`. The width of a
+// column that has one is its least: a longer heading or cell widens it (`listed`), so a word of
+// another language is not cut; the columns without a width share what is left.
 Records::Records(std::vector<talcite::ui::TableColumn> columns, std::size_t lines)
-    : table_(std::make_shared<talcite::ui::Table>(talcite::ui::TableShape{true, true})) {
-    table_->columns(std::move(columns));
+    : columns_(std::move(columns)), table_(std::make_shared<talcite::ui::Table>(talcite::ui::TableShape{true, true})) {
+    table_->columns(columns_);
 
     const std::shared_ptr<const std::vector<talcite::ui::TableRow>> all = rows_;
 
@@ -52,6 +55,21 @@ void Records::listed(std::vector<Record> given) {
         ids_.push_back(std::move(one.id));
         rows_->push_back(std::move(one.row));
     }
+
+    std::vector<talcite::ui::TableColumn> fitted = columns_;
+
+    for (std::size_t column = 0; column < fitted.size(); ++column) {
+        talcite::ui::TableColumn& one = fitted[column];
+
+        if (one.wide <= 0) continue;
+
+        one.wide = std::max(one.wide, talcite::width(one.title));
+
+        for (const talcite::ui::TableRow& row : *rows_)
+            if (column < row.size() && !row[column].spans) one.wide = std::max(one.wide, talcite::width(row[column].text));
+    }
+
+    table_->columns(std::move(fitted));
 
     const std::shared_ptr<const std::vector<talcite::ui::TableRow>> all = rows_;
 

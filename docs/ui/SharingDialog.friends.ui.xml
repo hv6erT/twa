@@ -1,0 +1,56 @@
+<!-- The sharing window with nothing in it yet, on its Friends page: the list with its two lines,
+     the This is my computer switch and the deeds on the row; the last row has Invite a friend and
+     Add with a key, the status and Close. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<SharingDialog>
+  <Frame title="Sharing">
+    <Footed>
+      <Column>
+        <Inset>
+          <Tabs>
+            <Tab>Invitations</Tab>
+            <Tab>Received</Tab>
+            <Tab>Friends
+              <Column>
+                <Blank/>
+                <FriendsPage>
+                  <Records>
+                    <Box>
+                      <Table/>
+                    </Box>
+                    <HintStatus>No friends yet: Invite a friend... gives a key to pass on,</HintStatus>
+                    <HintStatus>and Add with a key... takes the key a friend gave you.</HintStatus>
+                  </Records>
+                  <Tick>This is my computer</Tick>
+                  <Blank/>
+                  <Row>
+                    <Button>Call now</Button>
+                    <Button>Mailboxes...</Button>
+                    <Button>Rename...</Button>
+                    <Button>Remove...</Button>
+                  </Row>
+                </FriendsPage>
+              </Column>
+            </Tab>
+          </Tabs>
+        </Inset>
+      </Column>
+      <Column>
+        <Flow/>
+        <Inset>
+          <Row>
+            <Row>
+              <Button>Invite a friend...</Button>
+              <Button>Add with a key...</Button>
+            </Row>
+            <HintStatus/>
+            <Right>
+              <Button>Close</Button>
+            </Right>
+          </Row>
+        </Inset>
+      </Column>
+    </Footed>
+  </Frame>
+</SharingDialog>

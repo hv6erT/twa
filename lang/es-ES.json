@@ -44,17 +44,13 @@
       "text": "Compartir...",
       "key": "C"
     },
-    "invitations": {
-      "text": "Invitaciones...",
-      "key": "I"
-    },
-    "received": {
-      "text": "Recibidas...",
-      "key": "e"
-    },
-    "friends": {
-      "text": "Amigos...",
+    "accept": {
+      "text": "Aceptar invitación...",
       "key": "A"
+    },
+    "sharing": {
+      "text": "Uso compartido...",
+      "key": "o"
     },
     "screens": {
       "text": "Lista de pantallas",
@@ -999,7 +995,7 @@
     "moves": "En esa ventana: mueve el elemento; Espacio lo activa o desactiva",
     "unsift": "Vaciar Buscar y luego cerrar",
     "sharing": "Compartir",
-    "shared": "  Compartir da películas a otro equipo directamente, sin un servidor en medio. Órdenes → Compartir... crea una invitación con lo que señala en el panel: tipos de archivos, cuánto tiempo vale, cuántos archivos, cuántos datos, para cuántos equipos y a qué velocidad. La invitación tiene una clave corta etiqueta-palabra para dictar; la palabra nunca viaja por la red — ambos lados la comprueban con un intercambio de contraseña (CPace), así que la clave no se puede adivinar de una conversación escuchada.\n\n  La ventana con la clave muestra direcciones: en esta red basta con la clave, el otro lado le encuentra solo. Desde el mundo el otro lado necesita la dirección; el puerto lo abre el router si sabe. Si el router recibe una dirección que no es pública (CGNAT), desde el mundo nadie llega aquí — la ventana lo dice. La clave queda tapada hasta que elija Mostrar, para que nadie la lea por encima del hombro. Copiar pone en el portapapeles un mensaje listo con la clave — y la dirección, cuando se puede entrar desde el mundo —; pegado entero en el campo de la clave de Aceptar invitación... o Añadir con clave..., rellena solo la clave y la dirección.\n\n  Órdenes → Invitaciones... las muestra todas: pausar, reanudar, ampliar una semana, revocar (al momento, también una descarga en curso), mostrar la clave, olvidar.\n\n  Órdenes → Recibidas... muestra lo que toma de otros. Aceptar invitación... toma la clave, la dirección (vacía: buscar en esta red) y la biblioteca de películas. La descarga sigue en segundo plano, también tras cerrar twa, y tras una pausa continúa donde se quedó. A la biblioteca deja lo que llegó a través del plan, como F5 a la biblioteca: reconocido, nombrado según el diseño, con NFO.\n\n  Los amigos son ordenadores en los que confías más allá de una invitación. Orden → Amigos... → Invitar a un amigo... da una clave, como al compartir; la otra parte la añade con Añadir con clave... — o marca Hacernos también amigos al aceptar una invitación que lo permite. Las dos partes tienen entonces el mismo secreto compartido y ven la misma huella para compararla en voz alta. Desde entonces no hace falta clave: Llamar ahora encuentra al amigo en la última dirección o en esta red. Mi ordenador marca tu segundo ordenador; Quitar borra el secreto compartido enseguida y se lo dice a la otra parte.\n\n  Los buzones con amigos funcionan como los normales, pero por la red: Amigos... → Buzones... → Nuevo... propone un buzón a un amigo, con este extremo en la carpeta del panel activo; el amigo elige el suyo con Aceptar aquí. Los archivos los escribe siempre el lado hacia el que fluyen: twa mira el extremo del amigo al entrar en el buzón o cuando el amigo avisa de algo nuevo, pregunta como siempre y el servicio trae lo elegido — luego los archivos van a su sitio con historial y deshacer. En Windows cada archivo llegado por la red lleva la marca de su origen.\n\n  Lo que llega por la red pasa primero por un filtro: Opciones → Compartir indica qué archivos no se aceptan nunca (por defecto, programas y scripts) y el tamaño máximo — esos archivos ni se descargan. Antes de ir a su sitio, el antivirus del sistema los analiza (en Windows el servicio de adjuntos, que llama a Defender u otro antivirus registrado; en Linux ClamAV, si está instalado) — solo, tras preguntar o nunca. Un archivo marcado se queda en la sala de espera.",
+    "shared": "  Compartir da películas a otro equipo directamente, sin un servidor en medio. Órdenes → Compartir... crea una invitación con lo que señala en el panel: tipos de archivos, cuánto tiempo vale, cuántos archivos, cuántos datos, para cuántos equipos y a qué velocidad. La invitación tiene una clave corta etiqueta-palabra para dictar; la palabra nunca viaja por la red — ambos lados la comprueban con un intercambio de contraseña (CPace), así que la clave no se puede adivinar de una conversación escuchada.\n\n  La ventana con la clave muestra direcciones: en esta red basta con la clave, el otro lado le encuentra solo. Desde el mundo el otro lado necesita la dirección; el puerto lo abre el router si sabe. Si el router recibe una dirección que no es pública (CGNAT), desde el mundo nadie llega aquí — la ventana lo dice. La clave queda tapada hasta que elija Mostrar, para que nadie la lea por encima del hombro. Copiar pone en el portapapeles un mensaje listo con la clave — y la dirección, cuando se puede entrar desde el mundo —; pegado entero en el campo de la clave de Aceptar invitación... o Añadir con clave..., rellena solo la clave y la dirección.\n\n  Orden → Uso compartido... reúne todo en una ventana con tres pestañas. Invitaciones es lo que compartes: el interruptor En pausa detiene una invitación un tiempo, Prolongar... le da otro plazo desde ahora, Revocar... la termina al instante —también una descarga en curso— tras una pregunta, Mostrar la clave abre otra vez la ventana de la clave y Quitar retira una que terminó. La ventana sigue abierta tras cada acción y dice en su última fila qué pasó.\n\n  Recibidas es lo que tomas de otros. Aceptar invitación... (también en el menú Orden) toma la clave, la dirección (vacía: buscar en esta red) y la biblioteca de películas. La descarga sigue en segundo plano, también tras cerrar twa, y continúa tras un corte; la pestaña cuenta lo terminado. A la biblioteca coloca lo llegado mediante el plan, como F5 a la biblioteca: reconocido, nombrado según el diseño, con NFO.\n\n  Los amigos son ordenadores en los que confías más allá de una invitación. Orden → Uso compartido... → Amigos → Invitar a un amigo... da una clave, como al compartir; la otra parte la añade con Añadir con clave... — o marca Hacernos también amigos al aceptar una invitación que lo permite. Las dos partes tienen entonces el mismo secreto compartido y ven la misma huella para compararla en voz alta. Desde entonces no hace falta clave: Llamar ahora encuentra al amigo en la última dirección o en esta red. Es mi equipo marca tu segundo ordenador; Quitar... borra el secreto compartido enseguida y se lo dice a la otra parte.\n\n  Los buzones con amigos funcionan como los normales, pero por la red: Amigos → Buzones... → Nuevo... propone un buzón a un amigo, con este extremo en la carpeta del panel activo; el amigo elige el suyo con Aceptar aquí. Los archivos los escribe siempre el lado hacia el que fluyen: twa mira el extremo del amigo al entrar en el buzón o cuando el amigo avisa de algo nuevo, pregunta como siempre y el servicio trae lo elegido — luego los archivos van a su sitio con historial y deshacer. En Windows cada archivo llegado por la red lleva la marca de su origen.\n\n  Lo que llega por la red pasa primero por un filtro: Opciones → Compartir indica qué archivos no se aceptan nunca (por defecto, programas y scripts) y el tamaño máximo — esos archivos ni se descargan. Antes de ir a su sitio, el antivirus del sistema los analiza (en Windows el servicio de adjuntos, que llama a Defender u otro antivirus registrado; en Linux ClamAV, si está instalado) — solo, tras preguntar o nunca. Un archivo marcado se queda en la sala de espera.",
     "console": "La consola antigua de Windows",
     "consoled": "  El programa dibuja con los caracteres del terminal: marcos, flechas y letras de todos los idiomas. La consola antigua de Windows (Windows 7, 8 y 8.1, o la consola heredada de la configuración) con una fuente de mapa de bits solo conoce parte de ellos, así que mientras se ejecuta el programa cambia la ventana a Consolas o Lucida Console y al salir devuelve la fuente anterior. Si el cambio no se logra, los marcos y algunas letras salen como signos de interrogación; entonces hay que elegir una fuente TrueType en la pestaña Fuente de las propiedades de la ventana.",
     "typing": "Escribir una orden: Intro la ejecuta en la carpeta del panel, cd cambia de carpeta",
@@ -2769,9 +2765,7 @@
     }
   },
   "invitations": {
-    "title": "Invitaciones",
     "name": "Nombre",
-    "label": "Clave",
     "state_column": "Estado",
     "used_column": "Tomado",
     "used": {
@@ -2787,44 +2781,49 @@
       "exhausted": "agotada",
       "stalled": "en pausa tras intentos"
     },
-    "scope": "Comparte: {}",
-    "last": "Última: {} — {}",
-    "empty": "Aún no hay invitaciones. Señale algo en un panel y elija Compartir...",
-    "pause": {
-      "text": "Pausar",
-      "key": "P"
-    },
-    "resume": {
-      "text": "Reanudar",
-      "key": "R"
-    },
+    "last": "Último: {} — {} — {}",
+    "empty": "Aún no compartes nada: señale en un panel una película o carpeta,",
     "extend": {
-      "text": "Ampliar una semana",
-      "key": "m"
-    },
-    "revoke": {
-      "text": "Revocar",
-      "key": "v"
-    },
-    "code": {
-      "text": "Mostrar clave",
+      "text": "Prolongar...",
       "key": "o"
     },
-    "forget": {
-      "text": "Olvidar",
-      "key": "l"
+    "revoke": {
+      "text": "Revocar...",
+      "key": "v"
     },
-    "leave": {
-      "text": "Cerrar",
-      "key": "e"
+    "forget": {
+      "text": "Quitar",
+      "key": "Q"
+    },
+    "valid_column": "Vale",
+    "empty_more": "luego Compartir...; el otro lado escribe la clave al aceptar.",
+    "computers": "equipos: {}",
+    "computers_of": "equipos: {} de {}",
+    "key_label": "clave {}",
+    "paused": {
+      "text": "En pausa",
+      "key": "p"
+    },
+    "key": {
+      "text": "Mostrar la clave",
+      "key": "M"
+    },
+    "share": {
+      "text": "Compartir...",
+      "key": "C"
+    },
+    "share_named": "Compartir «{}»...",
+    "told": {
+      "paused": "«{}» en pausa.",
+      "resumed": "«{}» reanudada.",
+      "extended": "«{}» prolongada.",
+      "revoked": "«{}» revocada.",
+      "forgotten": "«{}» quitada de la lista."
     }
   },
   "received": {
-    "title": "Recibidas",
-    "label": "Clave",
     "stage_column": "Etapa",
     "progress": "Progreso",
-    "why": "Notas",
     "stage": {
       "waiting": "esperando",
       "running": "descargando",
@@ -2833,37 +2832,39 @@
       "failed": "rechazada",
       "cancelled": "cancelada"
     },
-    "into": "En: {}",
-    "nearby": "Buscada en esta red",
-    "empty": "Aún no se ha recibido nada. Aceptar invitación...",
-    "from": "Desde: {}",
+    "into": "A la biblioteca {}",
+    "nearby": "buscada en esta red",
+    "empty": "Aún no se ha recibido nada: Aceptar invitación... toma una clave,",
+    "from": "desde {}",
     "accept": {
       "text": "Aceptar invitación...",
-      "key": "A"
-    },
-    "pause": {
-      "text": "Pausar",
-      "key": "P"
-    },
-    "resume": {
-      "text": "Reanudar",
-      "key": "R"
+      "key": "c"
     },
     "cancel": {
-      "text": "Detener",
+      "text": "Detener...",
       "key": "D"
     },
     "forget": {
-      "text": "Olvidar",
-      "key": "l"
+      "text": "Quitar",
+      "key": "Q"
     },
     "place": {
       "text": "A la biblioteca",
       "key": "b"
     },
-    "leave": {
-      "text": "Cerrar",
-      "key": "e"
+    "what_column": "Qué",
+    "files_line": "{} de {} archivos · {} de {}",
+    "empty_more": "y lo que llega espera aquí hasta ir A la biblioteca.",
+    "key_label": "clave {}",
+    "paused": {
+      "text": "En pausa",
+      "key": "p"
+    },
+    "told": {
+      "paused": "En pausa.",
+      "resumed": "Sigue.",
+      "cancelled": "Detenida.",
+      "forgotten": "Quitada de la lista."
     }
   },
   "accept": {
@@ -2954,12 +2955,11 @@
     "wrong-key": "los secretos compartidos no coinciden"
   },
   "friends": {
-    "title": "Amigos",
     "name": "Nombre",
     "bond_column": "Estado",
-    "seen_column": "Última charla",
+    "seen_column": "Último contacto",
     "mine_mark": "{} · mi ordenador",
-    "empty": "Aún no hay amigos. Invita a un amigo o añádelo con una clave suya.",
+    "empty": "Aún no hay amigos: Invitar a un amigo... da una clave para pasar,",
     "print": "Huella: {} — para comparar en voz alta con el amigo.",
     "refused": "Rechazado: {}",
     "trouble": "Último problema: {}",
@@ -2968,45 +2968,48 @@
     "default_name": "Amigo {}",
     "invitation_name": "Amistad",
     "rename_title": "Renombrar amigo",
-    "remove_title": "Quitar amigo",
-    "remove_asked": "¿Quitar {}? El secreto compartido se borra y la otra parte se entera.",
     "asking": "Pidiendo con la clave {}…",
     "bond": {
-      "asking": "pidiendo",
+      "asking": "esperando permiso",
       "agreed": "amigos",
       "refused": "rechazado"
     },
     "invite": {
       "text": "Invitar a un amigo...",
-      "key": "I"
+      "key": "t"
     },
     "add": {
       "text": "Añadir con clave...",
-      "key": "A"
+      "key": "d"
     },
     "rename": {
       "text": "Renombrar...",
-      "key": "R"
+      "key": "n"
     },
     "mine": {
-      "text": "Mi ordenador",
-      "key": "M"
+      "text": "Es mi equipo",
+      "key": "q"
     },
     "call": {
       "text": "Llamar ahora",
       "key": "L"
     },
     "remove": {
-      "text": "Quitar",
+      "text": "Quitar...",
       "key": "Q"
-    },
-    "leave": {
-      "text": "Cerrar",
-      "key": "C"
     },
     "boxes": {
       "text": "Buzones...",
       "key": "B"
+    },
+    "empty_more": "y Añadir con clave... toma la clave que le dio un amigo.",
+    "told": {
+      "called": "Llamando a {}.",
+      "mine": "{} queda marcado como mi equipo.",
+      "not_mine": "{} ya no está marcado como mi equipo.",
+      "renamed": "Nuevo nombre: {}.",
+      "removed": "{} quitado.",
+      "added": "Pedida la amistad a {}."
     }
   },
   "befriend": {
@@ -3255,6 +3258,103 @@
       "m11": "{} de noviembre",
       "m12": "{} de diciembre"
     },
-    "at": "{}, {}"
+    "at": "{}, {}",
+    "ago": {
+      "now": "ahora mismo",
+      "minutes": {
+        "one": "hace {} minuto",
+        "other": "hace {} minutos",
+        "many": "hace {} minutos"
+      },
+      "hours": {
+        "one": "hace {} hora",
+        "other": "hace {} horas",
+        "many": "hace {} horas"
+      },
+      "today": "hoy {}",
+      "yesterday": "ayer {}",
+      "days": {
+        "one": "hace {} día",
+        "other": "hace {} días",
+        "many": "hace {} días"
+      }
+    },
+    "left": {
+      "minutes": {
+        "one": "{} minuto más",
+        "other": "{} minutos más",
+        "many": "{} minutos más"
+      },
+      "hours": {
+        "one": "{} hora más",
+        "other": "{} horas más",
+        "many": "{} horas más"
+      },
+      "days": {
+        "one": "{} día más",
+        "other": "{} días más",
+        "many": "{} días más"
+      }
+    }
+  },
+  "hub": {
+    "title": "Uso compartido",
+    "invitations": {
+      "text": "Invitaciones",
+      "key": "I"
+    },
+    "received": {
+      "text": "Recibidas",
+      "key": "R"
+    },
+    "friends": {
+      "text": "Amigos",
+      "key": "A"
+    },
+    "close": {
+      "text": "Cerrar",
+      "key": "e"
+    },
+    "counted": "{} ({})",
+    "items": {
+      "one": "{} elemento",
+      "many": "{} de elementos",
+      "other": "{} elementos"
+    }
+  },
+  "revoking": {
+    "title": "¿Revocar la invitación?",
+    "asked": "«{}» deja de funcionar al instante y una descarga en curso se corta. No se puede deshacer; solo se puede compartir de nuevo.",
+    "revoke": {
+      "text": "Revocar",
+      "key": "R"
+    }
+  },
+  "extending": {
+    "title": "Prolongar la invitación",
+    "label": "Válida desde ahora durante:",
+    "extend": {
+      "text": "Prolongar",
+      "key": "P"
+    },
+    "never_ends": "«{}» no caduca nunca.",
+    "expired_at": "«{}» caducó {}.",
+    "works": "«{}» vale {}."
+  },
+  "stopping": {
+    "title": "¿Detener la descarga?",
+    "asked": "«{}» se detiene para siempre; para volver a traerla hay que aceptar de nuevo la invitación.",
+    "stop": {
+      "text": "Detener",
+      "key": "D"
+    }
+  },
+  "unfriending": {
+    "title": "¿Quitar al amigo?",
+    "remove": {
+      "text": "Quitar",
+      "key": "Q"
+    },
+    "asked": "¿Quitar {}? El secreto compartido se borra y la otra parte se entera."
   }
 }

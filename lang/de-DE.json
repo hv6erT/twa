@@ -44,17 +44,13 @@
       "text": "Freigeben...",
       "key": "F"
     },
-    "invitations": {
-      "text": "Einladungen...",
+    "accept": {
+      "text": "Einladung annehmen...",
       "key": "E"
     },
-    "received": {
-      "text": "Empfangen...",
-      "key": "m"
-    },
-    "friends": {
-      "text": "Freunde...",
-      "key": "u"
+    "sharing": {
+      "text": "Freigaben...",
+      "key": "r"
     },
     "screens": {
       "text": "Bildschirmliste",
@@ -993,7 +989,7 @@
     "moves": "In diesem Fenster: verschiebt den Eintrag; Leertaste schaltet ihn ein oder aus",
     "unsift": "„Suchen“ leeren, dann schließen",
     "sharing": "Freigabe",
-    "shared": "  Die Freigabe gibt Filme direkt an einen anderen Computer, ohne Server dazwischen. Befehl → Freigeben... macht eine Einladung aus dem, worauf Sie im Panel zeigen: Dateiarten, wie lange sie gilt, wie viele Dateien, wie viele Daten, wie vielen Computern und wie schnell. Die Einladung hat einen kurzen Schlüssel Etikett-Wort zum Vorlesen; das Wort geht nie durchs Netz — beide Seiten prüfen es mit einem Passwortaustausch (CPace), daher lässt sich der Schlüssel aus einem belauschten Gespräch nicht erraten.\n\n  Das Fenster mit dem Schlüssel zeigt Adressen: in diesem Netz genügt der Schlüssel allein, die andere Seite findet Sie selbst. Aus der Welt braucht die andere Seite die Adresse; den Port öffnet der Router, wenn er es kann. Bekommt der Router eine Adresse, die nicht öffentlich ist (CGNAT), kommt aus der Welt niemand hierher — das Fenster sagt es. Der Schlüssel bleibt verdeckt, bis Sie Zeigen wählen, damit ihn niemand über die Schulter liest. Kopieren legt eine fertige Nachricht mit dem Schlüssel — und der Adresse, wenn man aus der Welt hereinkommt — in die Zwischenablage; ganz in das Schlüsselfeld von Einladung annehmen... oder Mit Schlüssel hinzufügen... eingefügt, trägt sie Schlüssel und Adresse selbst ein.\n\n  Befehl → Einladungen... zeigt sie alle: anhalten, fortsetzen, um eine Woche verlängern, widerrufen (sofort, auch ein laufendes Laden), Schlüssel zeigen, vergessen.\n\n  Befehl → Empfangen... zeigt, was Sie von anderen nehmen. Einladung annehmen... nimmt den Schlüssel, die Adresse (leer: in diesem Netz suchen) und die Filmbibliothek. Das Laden läuft im Hintergrund, auch nach dem Schließen von twa, und setzt nach einer Pause dort fort, wo es stand. In die Bibliothek legt das Angekommene über den Plan ab, wie F5 in die Bibliothek: erkannt, nach dem Layout benannt, mit NFO.\n\n  Freunde sind Computer, denen Sie länger als für eine Einladung vertrauen. Befehl → Freunde... → Freund einladen... gibt einen Schlüssel wie beim Freigeben; die andere Seite fügt ihn mit Mit Schlüssel hinzufügen... hinzu — oder hakt Auch Freunde werden an, wenn sie eine Einladung annimmt, die das erlaubt. Beide Seiten haben dann dasselbe gemeinsame Geheimnis und sehen denselben Fingerabdruck, um ihn laut zu vergleichen. Danach ist kein Schlüssel mehr nötig: Jetzt rufen findet den Freund unter der letzten Adresse oder in diesem Netz. Mein Computer kennzeichnet Ihren zweiten Computer; Entfernen löscht das gemeinsame Geheimnis sofort und sagt es der anderen Seite.\n\n  Postfächer mit Freunden arbeiten wie gewöhnliche, nur über das Netz: Freunde... → Postfächer... → Neu... schlägt einem Freund ein Postfach vor, mit diesem Ende im Ordner des aktiven Panels; der Freund wählt sein Ende mit Hier annehmen. Die Dateien schreibt immer die Seite, zu der sie fließen: twa sieht sich das Ende des Freundes an, wenn Sie das Postfach öffnen oder der Freund Neues meldet, fragt wie gewohnt, und der Dienst holt das Gewählte — dann kommen die Dateien mit Verlauf und Rückgängig an ihren Platz. Unter Windows trägt jede Datei aus dem Netz das Zeichen ihrer Herkunft.\n\n  Was über das Netz kommt, geht zuerst durch ein Sieb: Optionen → Freigabe nennt Dateien, die nie angenommen werden (standardmäßig Programme und Skripte), und die größte Datei — solche Dateien werden gar nicht erst geholt. Bevor Dateien an ihren Platz kommen, prüft sie der Virenschutz des Systems (unter Windows der Anlagendienst, der Defender oder einen anderen registrierten Virenschutz ruft; unter Linux ClamAV, falls vorhanden) — selbst, nach Rückfrage oder nie. Eine gemeldete Datei bleibt im Wartebereich.",
+    "shared": "  Die Freigabe gibt Filme direkt an einen anderen Computer, ohne Server dazwischen. Befehl → Freigeben... macht eine Einladung aus dem, worauf Sie im Panel zeigen: Dateiarten, wie lange sie gilt, wie viele Dateien, wie viele Daten, wie vielen Computern und wie schnell. Die Einladung hat einen kurzen Schlüssel Etikett-Wort zum Vorlesen; das Wort geht nie durchs Netz — beide Seiten prüfen es mit einem Passwortaustausch (CPace), daher lässt sich der Schlüssel aus einem belauschten Gespräch nicht erraten.\n\n  Das Fenster mit dem Schlüssel zeigt Adressen: in diesem Netz genügt der Schlüssel allein, die andere Seite findet Sie selbst. Aus der Welt braucht die andere Seite die Adresse; den Port öffnet der Router, wenn er es kann. Bekommt der Router eine Adresse, die nicht öffentlich ist (CGNAT), kommt aus der Welt niemand hierher — das Fenster sagt es. Der Schlüssel bleibt verdeckt, bis Sie Zeigen wählen, damit ihn niemand über die Schulter liest. Kopieren legt eine fertige Nachricht mit dem Schlüssel — und der Adresse, wenn man aus der Welt hereinkommt — in die Zwischenablage; ganz in das Schlüsselfeld von Einladung annehmen... oder Mit Schlüssel hinzufügen... eingefügt, trägt sie Schlüssel und Adresse selbst ein.\n\n  Befehl → Freigaben... fasst alles in einem Fenster mit drei Reitern zusammen. Einladungen ist, was Sie freigeben: der Schalter Angehalten hält eine Einladung eine Weile an, Verlängern... gibt ihr eine neue Frist ab jetzt, Widerrufen... beendet sie nach einer Rückfrage sofort — auch einen laufenden Download —, Schlüssel zeigen öffnet das Schlüsselfenster wieder, und Entfernen räumt eine beendete weg. Das Fenster bleibt nach jedem Schritt offen und sagt in der letzten Zeile, was geschehen ist.\n\n  Empfangen ist, was Sie von anderen nehmen. Einladung annehmen... (auch im Menü Befehl) nimmt den Schlüssel, die Adresse (leer: in diesem Netz suchen) und die Filmbibliothek. Der Download läuft im Hintergrund, auch nach dem Schließen von twa, und setzt nach einer Pause fort; der Reiter zählt, was fertig ist. In die Bibliothek legt das Angekommene über den Plan ab, wie F5 in die Bibliothek: erkannt, nach dem Layout benannt, mit NFO.\n\n  Freunde sind Computer, denen Sie länger als für eine Einladung vertrauen. Befehl → Freigaben... → Freunde → Freund einladen... gibt einen Schlüssel wie beim Freigeben; die andere Seite fügt ihn mit Schlüssel eingeben... hinzu — oder hakt Auch Freunde werden an, wenn sie eine Einladung annimmt, die das erlaubt. Beide Seiten haben dann dasselbe gemeinsame Geheimnis und sehen denselben Fingerabdruck, um ihn laut zu vergleichen. Danach ist kein Schlüssel mehr nötig: Jetzt rufen findet den Freund unter der letzten Adresse oder in diesem Netz. Das ist mein Computer kennzeichnet Ihren zweiten Computer; Entfernen... löscht das gemeinsame Geheimnis sofort und sagt es der anderen Seite.\n\n  Postfächer mit Freunden arbeiten wie gewöhnliche, nur über das Netz: Freunde → Postfächer... → Neu... schlägt einem Freund ein Postfach vor, mit diesem Ende im Ordner des aktiven Panels; der Freund wählt sein Ende mit Hier annehmen. Die Dateien schreibt immer die Seite, zu der sie fließen: twa sieht sich das Ende des Freundes an, wenn Sie das Postfach öffnen oder der Freund Neues meldet, fragt wie gewohnt, und der Dienst holt das Gewählte — dann kommen die Dateien mit Verlauf und Rückgängig an ihren Platz. Unter Windows trägt jede Datei aus dem Netz das Zeichen ihrer Herkunft.\n\n  Was über das Netz kommt, geht zuerst durch ein Sieb: Optionen → Freigabe nennt Dateien, die nie angenommen werden (standardmäßig Programme und Skripte), und die größte Datei — solche Dateien werden gar nicht erst geholt. Bevor Dateien an ihren Platz kommen, prüft sie der Virenschutz des Systems (unter Windows der Anlagendienst, der Defender oder einen anderen registrierten Virenschutz ruft; unter Linux ClamAV, falls vorhanden) — selbst, nach Rückfrage oder nie. Eine gemeldete Datei bleibt im Wartebereich.",
     "console": "Die alte Windows-Konsole",
     "consoled": "  Das Programm zeichnet mit den Zeichen des Terminals: Rahmen, Pfeile und Buchstaben aller Sprachen. Die alte Windows-Konsole (Windows 7, 8 und 8.1 oder die Legacykonsole aus den Einstellungen) kennt mit einer Rasterschrift nur einen Teil davon, deshalb stellt das Programm das Fenster für seine Laufzeit auf Consolas oder Lucida Console um und gibt beim Beenden die alte Schrift zurück. Gelingt die Umstellung nicht, erscheinen Rahmen und manche Buchstaben als Fragezeichen — dann ist in den Eigenschaften des Fensters auf der Registerkarte „Schriftart“ eine TrueType-Schrift zu wählen.",
     "typing": "Befehl eingeben: Enter führt ihn im Ordner des Bereichs aus, cd wechselt den Ordner",
@@ -2712,11 +2708,9 @@
     }
   },
   "invitations": {
-    "title": "Einladungen",
     "name": "Name",
-    "label": "Schlüssel",
     "state_column": "Zustand",
-    "used_column": "Genommen",
+    "used_column": "Geholt",
     "used": {
       "one": "{} Datei · {}",
       "other": "{} Dateien · {}"
@@ -2729,44 +2723,49 @@
       "exhausted": "aufgebraucht",
       "stalled": "angehalten nach Versuchen"
     },
-    "scope": "Gibt frei: {}",
-    "last": "Zuletzt: {} — {}",
-    "empty": "Noch keine Einladungen. Im Panel auf etwas zeigen, dann Freigeben...",
-    "pause": {
-      "text": "Anhalten",
-      "key": "h"
-    },
-    "resume": {
-      "text": "Fortsetzen",
-      "key": "F"
-    },
+    "last": "Zuletzt: {} — {} — {}",
+    "empty": "Noch nichts freigegeben: im Panel einen Film oder Ordner zeigen,",
     "extend": {
-      "text": "Um eine Woche verlängern",
-      "key": "W"
+      "text": "Verlängern...",
+      "key": "V"
     },
     "revoke": {
-      "text": "Widerrufen",
-      "key": "d"
+      "text": "Widerrufen...",
+      "key": "W"
     },
-    "code": {
+    "forget": {
+      "text": "Entfernen",
+      "key": "n"
+    },
+    "valid_column": "Gültig",
+    "empty_more": "dann Freigeben...; die Gegenseite tippt den Schlüssel ein.",
+    "computers": "Computer: {}",
+    "computers_of": "Computer: {} von {}",
+    "key_label": "Schlüssel {}",
+    "paused": {
+      "text": "Angehalten",
+      "key": "A"
+    },
+    "key": {
       "text": "Schlüssel zeigen",
       "key": "z"
     },
-    "forget": {
-      "text": "Vergessen",
-      "key": "V"
+    "share": {
+      "text": "Freigeben...",
+      "key": "F"
     },
-    "leave": {
-      "text": "Schließen",
-      "key": "S"
+    "share_named": "„{}” freigeben...",
+    "told": {
+      "paused": "„{}” angehalten.",
+      "resumed": "„{}” fortgesetzt.",
+      "extended": "„{}” verlängert.",
+      "revoked": "„{}” widerrufen.",
+      "forgotten": "„{}” aus der Liste entfernt."
     }
   },
   "received": {
-    "title": "Empfangen",
-    "label": "Schlüssel",
     "stage_column": "Stufe",
     "progress": "Fortschritt",
-    "why": "Hinweise",
     "stage": {
       "waiting": "wartet",
       "running": "lädt",
@@ -2775,37 +2774,39 @@
       "failed": "abgelehnt",
       "cancelled": "abgebrochen"
     },
-    "into": "Nach: {}",
-    "nearby": "In diesem Netz gesucht",
-    "empty": "Noch nichts empfangen. Einladung annehmen...",
-    "from": "Von: {}",
+    "into": "In die Bibliothek {}",
+    "nearby": "in diesem Netz gesucht",
+    "empty": "Noch nichts empfangen: Einladung annehmen... nimmt einen Schlüssel,",
+    "from": "von {}",
     "accept": {
       "text": "Einladung annehmen...",
-      "key": "E"
-    },
-    "pause": {
-      "text": "Anhalten",
-      "key": "h"
-    },
-    "resume": {
-      "text": "Fortsetzen",
-      "key": "F"
+      "key": "n"
     },
     "cancel": {
-      "text": "Stoppen",
-      "key": "t"
+      "text": "Stoppen...",
+      "key": "p"
     },
     "forget": {
-      "text": "Vergessen",
-      "key": "V"
+      "text": "Aus der Liste",
+      "key": "L"
     },
     "place": {
       "text": "In die Bibliothek",
       "key": "B"
     },
-    "leave": {
-      "text": "Schließen",
-      "key": "S"
+    "what_column": "Was",
+    "files_line": "{} von {} Dateien · {} von {}",
+    "empty_more": "was ankommt, wartet hier, bis es In die Bibliothek geht.",
+    "key_label": "Schlüssel {}",
+    "paused": {
+      "text": "Angehalten",
+      "key": "A"
+    },
+    "told": {
+      "paused": "Angehalten.",
+      "resumed": "Geht weiter.",
+      "cancelled": "Gestoppt.",
+      "forgotten": "Aus der Liste entfernt."
     }
   },
   "accept": {
@@ -2896,12 +2897,11 @@
     "wrong-key": "die gemeinsamen Geheimnisse passen nicht"
   },
   "friends": {
-    "title": "Freunde",
     "name": "Name",
     "bond_column": "Stand",
     "seen_column": "Zuletzt",
     "mine_mark": "{} · mein Computer",
-    "empty": "Noch keine Freunde: einen einladen oder mit seinem Schlüssel hinzufügen.",
+    "empty": "Noch keine Freunde: Freund einladen... gibt einen Schlüssel weiter,",
     "print": "Fingerabdruck: {} — laut mit dem Freund vergleichen.",
     "refused": "Abgelehnt: {}",
     "trouble": "Letztes Problem: {}",
@@ -2910,11 +2910,9 @@
     "default_name": "Freund {}",
     "invitation_name": "Freundschaft",
     "rename_title": "Freund umbenennen",
-    "remove_title": "Freund entfernen",
-    "remove_asked": "{} entfernen? Das gemeinsame Geheimnis wird gelöscht, die andere Seite erfährt es.",
     "asking": "Anfrage mit dem Schlüssel {}…",
     "bond": {
-      "asking": "Anfrage",
+      "asking": "wartet auf Zustimmung",
       "agreed": "befreundet",
       "refused": "abgelehnt"
     },
@@ -2923,32 +2921,37 @@
       "key": "F"
     },
     "add": {
-      "text": "Mit Schlüssel hinzufügen...",
-      "key": "M"
+      "text": "Schlüssel eingeben...",
+      "key": "h"
     },
     "rename": {
       "text": "Umbenennen...",
-      "key": "U"
+      "key": "b"
     },
     "mine": {
-      "text": "Mein Computer",
-      "key": "e"
+      "text": "Das ist mein Computer",
+      "key": "C"
     },
     "call": {
       "text": "Jetzt rufen",
       "key": "J"
     },
     "remove": {
-      "text": "Entfernen",
-      "key": "n"
-    },
-    "leave": {
-      "text": "Schließen",
-      "key": "S"
+      "text": "Entfernen...",
+      "key": "t"
     },
     "boxes": {
       "text": "Postfächer...",
       "key": "P"
+    },
+    "empty_more": "Schlüssel eingeben... nimmt den Schlüssel eines Freundes.",
+    "told": {
+      "called": "{} wird gerufen.",
+      "mine": "{} ist jetzt als mein Computer markiert.",
+      "not_mine": "{} ist nicht mehr als mein Computer markiert.",
+      "renamed": "Neuer Name: {}.",
+      "removed": "{} entfernt.",
+      "added": "{} um Freundschaft gebeten."
     }
   },
   "befriend": {
@@ -3194,6 +3197,96 @@
       "m11": "{}. November",
       "m12": "{}. Dezember"
     },
-    "at": "{}, {}"
+    "at": "{}, {}",
+    "ago": {
+      "now": "gerade eben",
+      "minutes": {
+        "one": "vor {} Minute",
+        "other": "vor {} Minuten"
+      },
+      "hours": {
+        "one": "vor {} Stunde",
+        "other": "vor {} Stunden"
+      },
+      "today": "heute {}",
+      "yesterday": "gestern {}",
+      "days": {
+        "one": "vor {} Tag",
+        "other": "vor {} Tagen"
+      }
+    },
+    "left": {
+      "minutes": {
+        "one": "noch {} Minute",
+        "other": "noch {} Minuten"
+      },
+      "hours": {
+        "one": "noch {} Stunde",
+        "other": "noch {} Stunden"
+      },
+      "days": {
+        "one": "noch {} Tag",
+        "other": "noch {} Tage"
+      }
+    }
+  },
+  "hub": {
+    "title": "Freigaben",
+    "invitations": {
+      "text": "Einladungen",
+      "key": "E"
+    },
+    "received": {
+      "text": "Empfangen",
+      "key": "m"
+    },
+    "friends": {
+      "text": "Freunde",
+      "key": "u"
+    },
+    "close": {
+      "text": "Schließen",
+      "key": "S"
+    },
+    "counted": "{} ({})",
+    "items": {
+      "one": "{} Eintrag",
+      "other": "{} Einträge"
+    }
+  },
+  "revoking": {
+    "title": "Einladung widerrufen?",
+    "asked": "„{}” hört sofort auf zu gelten, und ein laufender Download bricht ab. Das lässt sich nicht rückgängig machen; man kann nur neu freigeben.",
+    "revoke": {
+      "text": "Widerrufen",
+      "key": "W"
+    }
+  },
+  "extending": {
+    "title": "Einladung verlängern",
+    "label": "Ab jetzt gültig für:",
+    "extend": {
+      "text": "Verlängern",
+      "key": "V"
+    },
+    "never_ends": "„{}” läuft nie ab.",
+    "expired_at": "„{}” ist {} abgelaufen.",
+    "works": "„{}” gilt {}."
+  },
+  "stopping": {
+    "title": "Download stoppen?",
+    "asked": "„{}” stoppt endgültig; um es wieder zu holen, muss die Einladung neu angenommen werden.",
+    "stop": {
+      "text": "Stoppen",
+      "key": "S"
+    }
+  },
+  "unfriending": {
+    "title": "Freund entfernen?",
+    "remove": {
+      "text": "Entfernen",
+      "key": "E"
+    },
+    "asked": "{} entfernen? Das gemeinsame Geheimnis wird gelöscht, die andere Seite erfährt es."
   }
 }

@@ -1,0 +1,55 @@
+<!-- The sharing window with nothing in it yet, on its Invitations page, with a film pointed at in
+     the panel: the tabs, the list with its two lines, the Paused switch and the deeds on the row;
+     the last row has Share for what is pointed at, the status and Close. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<SharingDialog>
+  <Frame title="Sharing">
+    <Footed>
+      <Column>
+        <Inset>
+          <Tabs>
+            <Tab>Invitations
+              <Column>
+                <Blank/>
+                <InvitationsPage>
+                  <Records>
+                    <Box>
+                      <Table/>
+                    </Box>
+                    <HintStatus>Nothing shared yet: point at a film or a folder in a panel,</HintStatus>
+                    <HintStatus>then Share...; the other side types the key into Accept invitation...</HintStatus>
+                  </Records>
+                  <Tick>Paused</Tick>
+                  <Blank/>
+                  <Row>
+                    <Button>Show key</Button>
+                    <Button>Extend...</Button>
+                    <Button>Revoke...</Button>
+                    <Button>Remove from list</Button>
+                  </Row>
+                </InvitationsPage>
+              </Column>
+            </Tab>
+            <Tab>Received</Tab>
+            <Tab>Friends</Tab>
+          </Tabs>
+        </Inset>
+      </Column>
+      <Column>
+        <Flow/>
+        <Inset>
+          <Row>
+            <Row>
+              <Button>Share „Heat (1995)”...</Button>
+            </Row>
+            <HintStatus/>
+            <Right>
+              <Button>Close</Button>
+            </Right>
+          </Row>
+        </Inset>
+      </Column>
+    </Footed>
+  </Frame>
+</SharingDialog>

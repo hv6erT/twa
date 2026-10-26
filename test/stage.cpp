@@ -5,6 +5,8 @@
 #include <cctype>
 #include <chrono>
 #include <cstddef>
+#include <cstdlib>
+#include <ctime>
 #include <exception>
 #include <fstream>
 #include <iterator>
@@ -311,6 +313,30 @@ void shipped(std::string_view skin) {
     std::filesystem::create_directories(twa::skins::where(), why);
     std::filesystem::copy_file(root / "skins" / file, twa::skins::where() / file,
                                std::filesystem::copy_options::overwrite_existing, why);
+}
+
+// The clock's zone set to UTC while a window or a text that names a moment is made, so that it
+// reads the same on every computer; the zone from before comes back afterwards.
+Utc::Utc() {
+    if (const char* was = std::getenv("TZ")) was_ = was;
+
+    zoned("UTC0");
+}
+
+// Puts the zone from before back.
+Utc::~Utc() { zoned(was_); }
+
+// Sets the zone, or unsets it for nothing.
+void Utc::zoned(const std::optional<std::string>& one) {
+#ifdef _WIN32
+    (void)_putenv_s("TZ", one ? one->c_str() : "");
+    _tzset();
+#else
+    if (one) ::setenv("TZ", one->c_str(), 1);
+    else ::unsetenv("TZ");
+
+    ::tzset();
+#endif
 }
 
 // A shipped language placed in the user's languages folder for the duration of a trial, as

@@ -16,11 +16,11 @@
 #include "talcite/modals.hpp"
 #include "twa/box.hpp"
 #include "twa/codecs.hpp"
-#include "twa/friendsdialog.hpp"
 #include "twa/invitation.hpp"
 #include "twa/offerdialog.hpp"
 #include "twa/panels.hpp"
 #include "twa/settings.hpp"
+#include "twa/sharingdialog.hpp"
 #include "twa/syncdialog.hpp"
 
 #include "giving.hpp"
@@ -114,11 +114,14 @@ struct Screen {
         return awaited(loop, [this] { return dynamic_cast<T*>(top()) != nullptr; });
     }
 
-    // Opens the mailboxes window: Command, Friends..., then Mailboxes....
+    // Opens the mailboxes window: Command, Sharing..., the Friends tab, then Mailboxes....
     void boxes(talcite::Loop& loop) {
-        commanded(U'F');
+        commanded(U'h');
 
-        ought(showing<twa::ui::FriendsDialog>(loop));
+        ought(showing<twa::ui::SharingDialog>(loop));
+
+        (void)panels.render({{0, 0}, {120, 34}});
+        ought(pressed(panels, U'f'));
 
         picked(top(), "Mailboxes...");
 

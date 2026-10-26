@@ -1,5 +1,6 @@
 #include "cells.hpp"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
@@ -230,6 +231,21 @@ std::string dated(std::chrono::sys_seconds when) {
     return made;
 }
 
+namespace {
+
+// The hour of a moment on the user's local clock, "21:14".
+std::string hour_of(std::chrono::sys_seconds local) {
+    const std::chrono::hh_mm_ss clock{local - std::chrono::floor<std::chrono::days>(local)};
+
+    char made[8];
+
+    std::snprintf(made, sizeof made, "%02d:%02d", static_cast<int>(clock.hours().count()), static_cast<int>(clock.minutes().count()));
+
+    return made;
+}
+
+}
+
 // A moment on the user's local clock in words, "November 1, 12:00": the day of the month as the
 // language writes it (`time.dates`, one pattern a month, with the day in it), then the hour, both
 // joined by `time.at`. Where an invitation ends; it is never more than a month away, so the year
@@ -239,16 +255,70 @@ std::string moment(std::chrono::sys_seconds when) {
     const std::chrono::sys_seconds local = localized(when);
     const std::chrono::sys_days midnight = std::chrono::floor<std::chrono::days>(local);
     const std::chrono::year_month_day day{midnight};
-    const std::chrono::hh_mm_ss clock{local - midnight};
-
-    char hour[8];
-
-    std::snprintf(hour, sizeof hour, "%02d:%02d", static_cast<int>(clock.hours().count()), static_cast<int>(clock.minutes().count()));
-
+    const std::string hour = hour_of(local);
     const std::string month = "m" + std::to_string(static_cast<unsigned>(day.month()));
     const std::string date = filled(said.get("time", "dates", month), {std::to_string(static_cast<unsigned>(day.day()))});
 
     return filled(said.get("time", "at"), {date, hour});
+}
+
+// How long ago something happened, as a person says it: just now, minutes or a few hours ago, today
+// or yesterday with the hour, then days ago. Where the sharing window says when a friend last
+// talked or what the last entry of an invitation's log was. A moment ahead of `now` (another
+// computer's clock) counts as just now.
+std::string ago(std::chrono::sys_seconds when, std::chrono::sys_seconds now) {
+    const Lang& said = Lang::instance();
+    const auto past = now - when;
+
+    if (past < std::chrono::minutes{1}) return said.get("time", "ago", "now");
+
+    if (past < std::chrono::hours{1}) {
+        const auto much = static_cast<std::uint64_t>(std::chrono::floor<std::chrono::minutes>(past).count());
+
+        return filled(said.counted(much, "time", "ago", "minutes"), {std::to_string(much)});
+    }
+
+    if (past < std::chrono::hours{6}) {
+        const auto much = static_cast<std::uint64_t>(std::chrono::floor<std::chrono::hours>(past).count());
+
+        return filled(said.counted(much, "time", "ago", "hours"), {std::to_string(much)});
+    }
+
+    const std::chrono::sys_seconds local = localized(when);
+    const auto day = std::chrono::floor<std::chrono::days>(local);
+    const auto today = std::chrono::floor<std::chrono::days>(localized(now));
+
+    if (day == today) return filled(said.get("time", "ago", "today"), {hour_of(local)});
+
+    if (day + std::chrono::days{1} == today) return filled(said.get("time", "ago", "yesterday"), {hour_of(local)});
+
+    const auto much = static_cast<std::uint64_t>((today - day).count());
+
+    return filled(said.counted(much, "time", "ago", "days"), {std::to_string(much)});
+}
+
+// How long something still lasts: minutes within the hour, hours within two days, then whole days
+// ("6 more days" for a week less a day). Where the sharing window says how long an invitation
+// still works; the caller says what an end already passed means.
+std::string left(std::chrono::sys_seconds until, std::chrono::sys_seconds now) {
+    const Lang& said = Lang::instance();
+    const auto rest = until - now;
+
+    if (rest < std::chrono::hours{1}) {
+        const auto much = static_cast<std::uint64_t>(std::max<std::int64_t>(1, std::chrono::ceil<std::chrono::minutes>(rest).count()));
+
+        return filled(said.counted(much, "time", "left", "minutes"), {std::to_string(much)});
+    }
+
+    if (rest < std::chrono::hours{48}) {
+        const auto much = static_cast<std::uint64_t>(std::chrono::floor<std::chrono::hours>(rest).count());
+
+        return filled(said.counted(much, "time", "left", "hours"), {std::to_string(much)});
+    }
+
+    const auto much = static_cast<std::uint64_t>(std::chrono::floor<std::chrono::days>(rest).count());
+
+    return filled(said.counted(much, "time", "left", "days"), {std::to_string(much)});
 }
 
 // Shared files and folders as the sharing windows name them: one or two by name, more as the first

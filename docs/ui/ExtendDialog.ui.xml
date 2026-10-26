@@ -1,0 +1,47 @@
+<!-- Extending an invitation that expired an hour before noon in UTC: what its validity is, and the
+     period from now with the moment it then ends; Extend and Cancel in the last row. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<ExtendDialog>
+  <Frame title="Extend the invitation">
+    <Footed>
+      <Column>
+        <Inset>
+          <Grid>
+            <GridRow>
+              <Across>
+                <Span>„Weekend” expired 1 hour ago.</Span>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Across>
+                <Blank/>
+              </Across>
+            </GridRow>
+            <GridRow>
+              <Span>Valid from now for:</Span>
+              <Row>
+                <Select>a week</Select>
+                <Hint>until October 14, 12:00</Hint>
+              </Row>
+            </GridRow>
+          </Grid>
+        </Inset>
+      </Column>
+      <Column>
+        <Flow/>
+        <Inset>
+          <Row>
+            <HintStatus/>
+            <Right>
+              <Row>
+                <Button>Extend</Button>
+                <Button>Cancel</Button>
+              </Row>
+            </Right>
+          </Row>
+        </Inset>
+      </Column>
+    </Footed>
+  </Frame>
+</ExtendDialog>

@@ -33,6 +33,7 @@ public:
     void line(std::size_t at, const std::string& text);
 
 private:
+    std::vector<talcite::ui::TableColumn> columns_;
     std::shared_ptr<talcite::ui::Table> table_;
     std::shared_ptr<std::vector<talcite::ui::TableRow>> rows_ = std::make_shared<std::vector<talcite::ui::TableRow>>();
     std::vector<std::string> ids_;

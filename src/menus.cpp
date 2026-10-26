@@ -290,8 +290,8 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
         return true;
     }));
 
-    // Sharing: an invitation from what the panel points at, the list of invitations, what was
-    // received from others, and friends.
+    // Sharing: an invitation from what the panel points at, accepting one from someone else, and
+    // the window with everything shared, received and the friends.
     const auto shared = [&one, &said](const char* key) {
         const std::shared_ptr<talcite::ui::MenuItem> item =
             itemed(said.get("command", key, "text"), said.get("command", key, "key"), "");
@@ -307,20 +307,14 @@ void Panels::Menus::command_menu(talcite::ui::Menu& one, Panels& panels) {
         return true;
     }));
 
-    panels.menu_hooks_.push_back(shared("invitations")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.shareroom_->open_invitations();
+    panels.menu_hooks_.push_back(shared("accept")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+        panels.shareroom_->accept();
 
         return true;
     }));
 
-    panels.menu_hooks_.push_back(shared("received")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.shareroom_->open_received();
-
-        return true;
-    }));
-
-    panels.menu_hooks_.push_back(shared("friends")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
-        panels.shareroom_->open_friends();
+    panels.menu_hooks_.push_back(shared("sharing")->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+        panels.shareroom_->open_sharing();
 
         return true;
     }));

@@ -489,11 +489,11 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         }
     }
 
-    // `Command` has eight items: User menu (a second way to F2), Directory tree, Mailboxes...,
-    // Share..., Invitations..., Received..., Friends... and Screen list (Alt and the backquote),
+    // `Command` has seven items: User menu (a second way to F2), Directory tree, Mailboxes...,
+    // Share..., Accept invitation..., Sharing... and Screen list (Alt and the backquote),
     // because only these have something to do: swapping panels, finding a file and comparing
     // folders do not exist yet, and the commands of a library live in the Library submenu.
-    same(menus[2]->children().many(), std::size_t{8});
+    same(menus[2]->children().many(), std::size_t{7});
 
     const auto* user = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[0].get());
 
@@ -514,8 +514,8 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
     same(mailed->text(), std::string{"Mailboxes..."});
     ought(mailed->keys().contains(talcite::ui::Key{U'M'}));
 
-    for (const auto& [at, text, key] : {std::tuple{3, "Share...", U'a'}, std::tuple{4, "Invitations...", U'I'},
-                                         std::tuple{5, "Received...", U'e'}, std::tuple{6, "Friends...", U'F'}}) {
+    for (const auto& [at, text, key] : {std::tuple{3, "Share...", U'a'}, std::tuple{4, "Accept invitation...", U'c'},
+                                         std::tuple{5, "Sharing...", U'h'}}) {
         const auto* shared = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[static_cast<std::size_t>(at)].get());
 
         ought(shared != nullptr);
@@ -526,7 +526,7 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         ought(shared->keys().contains(talcite::ui::Key{key}));
     }
 
-    const auto* listed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[7].get());
+    const auto* listed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[6].get());
 
     ought(listed != nullptr);
     same(listed->text(), std::string{"Screen list"});

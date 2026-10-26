@@ -23,6 +23,7 @@
 #include "talcite/menuitem.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
+#include "talcite/tab.hpp"
 #include "talcite/tick.hpp"
 
 // The sketch of an interface: its tree of nodes written as elements named after their classes,
@@ -89,6 +90,7 @@ std::optional<std::string> texted(const talcite::ui::Node& one) {
     if (const auto* tick = dynamic_cast<const talcite::ui::Tick*>(&one)) return tick->text();
     if (const auto* field = dynamic_cast<const talcite::ui::Field*>(&one)) return field->text();
     if (const auto* line = dynamic_cast<const talcite::ui::Line*>(&one)) return line->text();
+    if (const auto* tab = dynamic_cast<const talcite::ui::Tab*>(&one)) return tab->text();
     if (const auto* item = dynamic_cast<const talcite::ui::MenuItem*>(&one)) return item->text();
     if (const auto* listed = dynamic_cast<const talcite::ui::ListItem*>(&one)) return listed->text();
     if (const auto* select = dynamic_cast<const talcite::ui::Select*>(&one)) return select->value();

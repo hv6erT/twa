@@ -44,17 +44,13 @@
       "text": "Condividi...",
       "key": "o"
     },
-    "invitations": {
-      "text": "Inviti...",
+    "accept": {
+      "text": "Accetta invito...",
+      "key": "c"
+    },
+    "sharing": {
+      "text": "Condivisioni...",
       "key": "n"
-    },
-    "received": {
-      "text": "Ricevuti...",
-      "key": "v"
-    },
-    "friends": {
-      "text": "Amici...",
-      "key": "m"
     },
     "screens": {
       "text": "Elenco delle schermate",
@@ -999,7 +995,7 @@
     "moves": "In quella finestra: sposta la voce; Spazio la attiva o disattiva",
     "unsift": "Svuota Trova, poi chiudi",
     "sharing": "Condivisione",
-    "shared": "  La condivisione dà film a un altro computer direttamente, senza un server in mezzo. Comando → Condividi... crea un invito da ciò che indichi nel pannello: tipi di file, per quanto vale, quanti file, quanti dati, per quanti computer e a quale velocità. L'invito ha una chiave breve etichetta-parola da dettare; la parola non viaggia mai in rete — entrambe le parti la verificano con uno scambio di password (CPace), quindi la chiave non si indovina da una conversazione ascoltata.\n\n  La finestra della chiave mostra gli indirizzi: in questa rete basta la chiave, l'altra parte ti trova da sola. Dal mondo l'altra parte ha bisogno dell'indirizzo; la porta la apre il router, se sa farlo. Se il router riceve un indirizzo che non è pubblico (CGNAT), dal mondo nessuno arriva qui — la finestra lo dice. La chiave resta coperta finché non scegli Mostra, perché nessuno la legga da sopra la spalla. Copia mette negli appunti un messaggio pronto con la chiave — e l'indirizzo, quando dal mondo si può entrare; incollato intero nel campo della chiave di Accetta invito... o Aggiungi con chiave..., compila da sé chiave e indirizzo.\n\n  Comando → Inviti... li mostra tutti: sospendi, riprendi, proroga di una settimana, revoca (subito, anche un download in corso), mostra la chiave, dimentica.\n\n  Comando → Ricevuti... mostra ciò che prendi dagli altri. Accetta invito... prende la chiave, l'indirizzo (vuoto: cerca in questa rete) e la biblioteca di film. Il download prosegue in background, anche dopo la chiusura di twa, e dopo una pausa riprende da dove si era fermato. In biblioteca deposita ciò che è arrivato tramite il piano, come F5 verso la biblioteca: riconosciuto, nominato secondo lo schema, con NFO.\n\n  Gli amici sono computer di cui ti fidi oltre un singolo invito. Comando → Amici... → Invita un amico... dà una chiave, come la condivisione; l’altra parte la aggiunge con Aggiungi con chiave... — oppure spunta Diventare anche amici accettando un invito che lo consente. Le due parti hanno allora lo stesso segreto condiviso e vedono la stessa impronta da confrontare a voce. Da quel momento la chiave non serve: Chiama ora trova l’amico all’ultimo indirizzo o in questa rete. Il mio computer segna il tuo secondo computer; Rimuovi cancella subito il segreto condiviso e lo dice all’altra parte.\n\n  Le caselle con amici funzionano come quelle normali, attraverso la rete: Amici... → Caselle... → Nuova... propone una casella a un amico, con questo capo nella cartella del pannello attivo; l’amico sceglie il suo con Accetta qui. I file li scrive sempre il lato verso cui vanno: twa guarda il capo dell’amico quando entri nella casella o quando l’amico avvisa di novità, chiede come al solito e il servizio prende quanto scelto — poi i file vanno al loro posto con cronologia e annullamento. Su Windows ogni file arrivato dalla rete porta il segno della sua origine.\n\n  Ciò che arriva dalla rete passa prima da un setaccio: Opzioni → Condivisione indica i file da non accettare mai (di base programmi e script) e il file più grande — quei file non vengono neppure scaricati. Prima che i file vadano al loro posto, li analizza l’antivirus di sistema (su Windows il servizio allegati, che chiama Defender o un altro antivirus registrato; su Linux ClamAV, se c’è) — da solo, dopo aver chiesto o mai. Un file segnalato resta nella sala d’attesa.",
+    "shared": "  La condivisione dà film a un altro computer direttamente, senza un server in mezzo. Comando → Condividi... crea un invito da ciò che indichi nel pannello: tipi di file, per quanto vale, quanti file, quanti dati, per quanti computer e a quale velocità. L'invito ha una chiave breve etichetta-parola da dettare; la parola non viaggia mai in rete — entrambe le parti la verificano con uno scambio di password (CPace), quindi la chiave non si indovina da una conversazione ascoltata.\n\n  La finestra della chiave mostra gli indirizzi: in questa rete basta la chiave, l'altra parte ti trova da sola. Dal mondo l'altra parte ha bisogno dell'indirizzo; la porta la apre il router, se sa farlo. Se il router riceve un indirizzo che non è pubblico (CGNAT), dal mondo nessuno arriva qui — la finestra lo dice. La chiave resta coperta finché non scegli Mostra, perché nessuno la legga da sopra la spalla. Copia mette negli appunti un messaggio pronto con la chiave — e l'indirizzo, quando dal mondo si può entrare; incollato intero nel campo della chiave di Accetta invito... o Aggiungi con chiave..., compila da sé chiave e indirizzo.\n\n  Comando → Condivisioni... raccoglie tutto in una finestra con tre schede. Inviti è ciò che condividi: l’interruttore In pausa ferma un invito per un po’, Proroga... gli dà un nuovo periodo da ora, Revoca... lo chiude subito — anche un download in corso — dopo una domanda, Mostra la chiave riapre la finestra della chiave e Togli toglie quello finito. La finestra resta aperta dopo ogni azione e dice nell’ultima riga che cosa è successo.\n\n  Ricevuti è ciò che prendi dagli altri. Accetta invito... (anche nel menu Comando) prende la chiave, l’indirizzo (vuoto: cerca in questa rete) e la biblioteca di film. Il download continua in background, anche dopo la chiusura di twa, e riprende dopo un’interruzione; la scheda conta ciò che è pronto. Nella biblioteca mette ciò che è arrivato attraverso il piano, come F5 verso la biblioteca: riconosciuto, nominato secondo la disposizione, con NFO.\n\n  Gli amici sono computer di cui ti fidi oltre un singolo invito. Comando → Condivisioni... → Amici → Invita un amico... dà una chiave, come la condivisione; l’altra parte la aggiunge con Aggiungi con chiave... — oppure spunta Diventare anche amici accettando un invito che lo consente. Le due parti hanno allora lo stesso segreto condiviso e vedono la stessa impronta da confrontare a voce. Da quel momento la chiave non serve: Chiama ora trova l’amico all’ultimo indirizzo o in questa rete. È il mio computer segna il tuo secondo computer; Togli... cancella subito il segreto condiviso e lo dice all’altra parte.\n\n  Le caselle con amici funzionano come quelle normali, attraverso la rete: Amici → Caselle... → Nuova... propone una casella a un amico, con questo capo nella cartella del pannello attivo; l’amico sceglie il suo con Accetta qui. I file li scrive sempre il lato verso cui vanno: twa guarda il capo dell’amico quando entri nella casella o quando l’amico avvisa di novità, chiede come al solito e il servizio prende quanto scelto — poi i file vanno al loro posto con cronologia e annullamento. Su Windows ogni file arrivato dalla rete porta il segno della sua origine.\n\n  Ciò che arriva dalla rete passa prima da un setaccio: Opzioni → Condivisione indica i file da non accettare mai (di base programmi e script) e il file più grande — quei file non vengono neppure scaricati. Prima che i file vadano al loro posto, li analizza l’antivirus di sistema (su Windows il servizio allegati, che chiama Defender o un altro antivirus registrato; su Linux ClamAV, se c’è) — da solo, dopo aver chiesto o mai. Un file segnalato resta nella sala d’attesa.",
     "console": "La vecchia console di Windows",
     "consoled": "  Il programma disegna con i caratteri del terminale: cornici, frecce e lettere di tutte le lingue. La vecchia console di Windows (Windows 7, 8 e 8.1, oppure la console legacy delle impostazioni) con un tipo di carattere raster ne conosce solo una parte, quindi durante l'esecuzione il programma passa la finestra a Consolas o Lucida Console e all'uscita restituisce il carattere precedente. Se il cambio non riesce, cornici e alcune lettere appaiono come punti interrogativi: occorre allora scegliere un carattere TrueType nella scheda Tipo di carattere delle proprietà della finestra.",
     "typing": "Scrivere un comando: Invio lo esegue nella cartella del pannello, cd cambia cartella",
@@ -2769,9 +2765,7 @@
     }
   },
   "invitations": {
-    "title": "Inviti",
     "name": "Nome",
-    "label": "Chiave",
     "state_column": "Stato",
     "used_column": "Preso",
     "used": {
@@ -2787,44 +2781,49 @@
       "exhausted": "esaurito",
       "stalled": "sospeso dopo i tentativi"
     },
-    "scope": "Condivide: {}",
-    "last": "Ultimo: {} — {}",
-    "empty": "Ancora nessun invito. Indica qualcosa in un pannello e scegli Condividi...",
-    "pause": {
-      "text": "Sospendi",
-      "key": "S"
-    },
-    "resume": {
-      "text": "Riprendi",
-      "key": "R"
-    },
+    "last": "Ultimo: {} — {} — {}",
+    "empty": "Ancora niente condiviso: indica in un pannello un film o una cartella,",
     "extend": {
-      "text": "Proroga di una settimana",
-      "key": "P"
+      "text": "Proroga...",
+      "key": "o"
     },
     "revoke": {
-      "text": "Revoca",
+      "text": "Revoca...",
       "key": "v"
     },
-    "code": {
-      "text": "Mostra chiave",
+    "forget": {
+      "text": "Togli",
+      "key": "T"
+    },
+    "valid_column": "Valido",
+    "empty_more": "poi Condividi...; l’altra parte scrive la chiave in Accetta invito...",
+    "computers": "computer: {}",
+    "computers_of": "computer: {} su {}",
+    "key_label": "chiave {}",
+    "paused": {
+      "text": "In pausa",
+      "key": "p"
+    },
+    "key": {
+      "text": "Mostra la chiave",
       "key": "M"
     },
-    "forget": {
-      "text": "Dimentica",
-      "key": "D"
+    "share": {
+      "text": "Condividi...",
+      "key": "d"
     },
-    "leave": {
-      "text": "Chiudi",
-      "key": "C"
+    "share_named": "Condividi «{}»...",
+    "told": {
+      "paused": "«{}» in pausa.",
+      "resumed": "«{}» ripreso.",
+      "extended": "«{}» prorogato.",
+      "revoked": "«{}» revocato.",
+      "forgotten": "«{}» tolto dall’elenco."
     }
   },
   "received": {
-    "title": "Ricevuti",
-    "label": "Chiave",
     "stage_column": "Fase",
     "progress": "Avanzamento",
-    "why": "Note",
     "stage": {
       "waiting": "in attesa",
       "running": "in download",
@@ -2833,37 +2832,39 @@
       "failed": "rifiutato",
       "cancelled": "annullato"
     },
-    "into": "In: {}",
-    "nearby": "Cercato in questa rete",
-    "empty": "Ancora niente ricevuto. Accetta invito...",
-    "from": "Da: {}",
+    "into": "Nella biblioteca {}",
+    "nearby": "cercato in questa rete",
+    "empty": "Ancora niente ricevuto: Accetta invito... prende una chiave,",
+    "from": "da {}",
     "accept": {
       "text": "Accetta invito...",
-      "key": "c"
-    },
-    "pause": {
-      "text": "Sospendi",
-      "key": "S"
-    },
-    "resume": {
-      "text": "Riprendi",
-      "key": "R"
+      "key": "e"
     },
     "cancel": {
-      "text": "Ferma",
+      "text": "Ferma...",
       "key": "F"
     },
     "forget": {
-      "text": "Dimentica",
-      "key": "D"
+      "text": "Togli",
+      "key": "T"
     },
     "place": {
-      "text": "In biblioteca",
+      "text": "Nella biblioteca",
       "key": "b"
     },
-    "leave": {
-      "text": "Chiudi",
-      "key": "C"
+    "what_column": "Cosa",
+    "files_line": "{} di {} file · {} di {}",
+    "empty_more": "e quel che arriva aspetta qui finché va Nella biblioteca.",
+    "key_label": "chiave {}",
+    "paused": {
+      "text": "In pausa",
+      "key": "p"
+    },
+    "told": {
+      "paused": "In pausa.",
+      "resumed": "Riprende.",
+      "cancelled": "Fermato.",
+      "forgotten": "Tolto dall’elenco."
     }
   },
   "accept": {
@@ -2954,12 +2955,11 @@
     "wrong-key": "i segreti condivisi non corrispondono"
   },
   "friends": {
-    "title": "Amici",
     "name": "Nome",
     "bond_column": "Stato",
     "seen_column": "Ultimo contatto",
     "mine_mark": "{} · il mio computer",
-    "empty": "Ancora nessun amico. Invita un amico o aggiungilo con una sua chiave.",
+    "empty": "Ancora nessun amico: Invita un amico... dà una chiave da passare,",
     "print": "Impronta: {} — da confrontare a voce con l'amico.",
     "refused": "Rifiutato: {}",
     "trouble": "Ultimo problema: {}",
@@ -2968,45 +2968,48 @@
     "default_name": "Amico {}",
     "invitation_name": "Amicizia",
     "rename_title": "Rinomina amico",
-    "remove_title": "Rimuovi amico",
-    "remove_asked": "Rimuovere {}? Il segreto condiviso viene cancellato e l’altra parte lo saprà.",
     "asking": "Richiesta con la chiave {}…",
     "bond": {
-      "asking": "richiesta",
+      "asking": "attende il consenso",
       "agreed": "amici",
       "refused": "rifiutato"
     },
     "invite": {
       "text": "Invita un amico...",
-      "key": "I"
+      "key": "v"
     },
     "add": {
       "text": "Aggiungi con chiave...",
-      "key": "A"
+      "key": "g"
     },
     "rename": {
       "text": "Rinomina...",
-      "key": "R"
+      "key": "n"
     },
     "mine": {
-      "text": "Il mio computer",
-      "key": "l"
+      "text": "È il mio computer",
+      "key": "m"
     },
     "call": {
       "text": "Chiama ora",
-      "key": "C"
+      "key": "h"
     },
     "remove": {
-      "text": "Rimuovi",
-      "key": "m"
-    },
-    "leave": {
-      "text": "Chiudi",
-      "key": "h"
+      "text": "Togli...",
+      "key": "T"
     },
     "boxes": {
       "text": "Caselle...",
       "key": "s"
+    },
+    "empty_more": "e Aggiungi con chiave... prende la chiave data da un amico.",
+    "told": {
+      "called": "Chiamo {}.",
+      "mine": "{} ora è il mio computer.",
+      "not_mine": "{} non è più il mio computer.",
+      "renamed": "Nuovo nome: {}.",
+      "removed": "{} tolto.",
+      "added": "Amicizia chiesta a {}."
     }
   },
   "befriend": {
@@ -3255,6 +3258,103 @@
       "m11": "{} novembre",
       "m12": "{} dicembre"
     },
-    "at": "{}, {}"
+    "at": "{}, {}",
+    "ago": {
+      "now": "proprio ora",
+      "minutes": {
+        "one": "{} minuto fa",
+        "many": "{} minuti fa",
+        "other": "{} minuti fa"
+      },
+      "hours": {
+        "one": "{} ora fa",
+        "many": "{} ore fa",
+        "other": "{} ore fa"
+      },
+      "today": "oggi {}",
+      "yesterday": "ieri {}",
+      "days": {
+        "one": "{} giorno fa",
+        "many": "{} giorni fa",
+        "other": "{} giorni fa"
+      }
+    },
+    "left": {
+      "minutes": {
+        "one": "ancora {} minuto",
+        "many": "ancora {} minuti",
+        "other": "ancora {} minuti"
+      },
+      "hours": {
+        "one": "ancora {} ora",
+        "many": "ancora {} ore",
+        "other": "ancora {} ore"
+      },
+      "days": {
+        "one": "ancora {} giorno",
+        "many": "ancora {} giorni",
+        "other": "ancora {} giorni"
+      }
+    }
+  },
+  "hub": {
+    "title": "Condivisioni",
+    "invitations": {
+      "text": "Inviti",
+      "key": "I"
+    },
+    "received": {
+      "text": "Ricevuti",
+      "key": "R"
+    },
+    "friends": {
+      "text": "Amici",
+      "key": "A"
+    },
+    "close": {
+      "text": "Chiudi",
+      "key": "C"
+    },
+    "counted": "{} ({})",
+    "items": {
+      "one": "{} elemento",
+      "many": "{} di elementi",
+      "other": "{} elementi"
+    }
+  },
+  "revoking": {
+    "title": "Revocare l’invito?",
+    "asked": "«{}» smette subito di valere e un download in corso si interrompe. Non si può annullare; si può solo condividere di nuovo.",
+    "revoke": {
+      "text": "Revoca",
+      "key": "R"
+    }
+  },
+  "extending": {
+    "title": "Proroga l’invito",
+    "label": "Valido da ora per:",
+    "extend": {
+      "text": "Proroga",
+      "key": "P"
+    },
+    "never_ends": "«{}» non scade mai.",
+    "expired_at": "«{}» è scaduto {}.",
+    "works": "«{}» vale {}."
+  },
+  "stopping": {
+    "title": "Fermare il download?",
+    "asked": "«{}» si ferma per sempre; per riprenderlo bisogna accettare di nuovo l’invito.",
+    "stop": {
+      "text": "Ferma",
+      "key": "F"
+    }
+  },
+  "unfriending": {
+    "title": "Togliere l’amico?",
+    "remove": {
+      "text": "Togli",
+      "key": "T"
+    },
+    "asked": "Rimuovere {}? Il segreto condiviso viene cancellato e l’altra parte lo saprà."
   }
 }

@@ -1,4 +1,4 @@
-#include "twa/friendsdialog.hpp"
+#include "twa/sharingdialog.hpp"
 
 #include <chrono>
 #include <filesystem>
@@ -23,7 +23,6 @@
 #include "twa/invitedialog.hpp"
 #include "twa/keydialog.hpp"
 #include "twa/panels.hpp"
-#include "twa/receiveddialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 
@@ -47,7 +46,8 @@ using namespace sharing;
 using namespace std::chrono_literals;
 
 using twa::ui::Acquainted;
-using twa::ui::FriendsDialog;
+using twa::ui::FriendsPage;
+using twa::ui::SharingDialog;
 
 const std::chrono::sys_seconds noon{std::chrono::sys_days{std::chrono::year{2026} / 10 / 8} + 12h};
 
@@ -158,9 +158,27 @@ struct Screen {
         ought(pressed(panels, letter));
     }
 
+    // Shows a tab of the sharing window by its letter.
+    void tabbed(char32_t letter) {
+        (void)panels.render({{0, 0}, {120, 34}});
+        ought(pressed(panels, letter));
+        (void)panels.render({{0, 0}, {120, 34}});
+    }
+
     // The window on top of the panels, or null.
     [[nodiscard]] talcite::ui::Node* top() { return panels.modals()->current(); }
+
+    // Whether the sharing window is on top.
+    [[nodiscard]] bool sharing() { return dynamic_cast<SharingDialog*>(top()) != nullptr; }
 };
+
+// Picks the switch with the given label, as a click does.
+void switched(talcite::ui::Node& window, const std::string& text) {
+    for (talcite::ui::Tick* one : all<talcite::ui::Tick>(window))
+        if (one->text() == text) return one->pick();
+
+    ::proving::fell(__FILE__, __LINE__, "no switch " + text);
+}
 
 // A daemon that both shares and fetches.
 Giving both(const stdfs::path& root) { return Giving{root, Arranged{0, std::nullopt, nullptr, 300ms, true}}; }
@@ -184,7 +202,7 @@ std::string bond_of(const Giving& one) {
 
 }
 
-TRIAL("Friends on screen: the window offers actions that fit the bond and tells what is known") {
+TRIAL("Friends on screen: the friends page offers deeds that fit the bond and tells what is known") {
     Acquainted nas = acquainted("nas", "NAS", twa::share::Bond::agreed);
     Acquainted asking = acquainted("prosba", "Ania", twa::share::Bond::asking);
     Acquainted refused = acquainted("odmowa", "Obcy", twa::share::Bond::refused);
@@ -196,78 +214,38 @@ TRIAL("Friends on screen: the window offers actions that fit the bond and tells 
     asking.known.trouble = "unreachable";
     refused.known.refusal = "no-friendship";
 
-    const std::vector three{nas, asking, refused};
+    const twa::ui::Seen three{{}, {}, {nas, asking, refused}, noon};
 
-    {
-        Desk desk;
-        const auto window = std::make_shared<FriendsDialog>(three, noon, std::string{"nas"});
+    Desk desk;
+    const auto window = std::make_shared<SharingDialog>(three, SharingDialog::Page::friends, "");
 
-        desk.opened(window);
+    desk.opened(window);
 
-        ought(desk.says("NAS · my computer"));
-        ought(desk.says(twa::ui::cells::stamped(noon - 1h, noon)));
-        ought(desk.says("Fingerprint: ABCD-EFGH-JKLM-NPQR"));
-        ought(desk.says("Addresses: 192.168.1.20:50000, 203.0.113.7:50000"));
-        ought(desk.says("asking"));
-        ought(desk.says("refused"));
-        ought(on(*window, "Call now"));
-        ought(on(*window, "My computer"));
-        ought(on(*window, "Rename..."));
-        ought(on(*window, "Remove"));
+    ought(desk.says("NAS · my computer"));
+    ought(desk.says("1 hour ago"));
+    ought(desk.says("Fingerprint: ABCD-EFGH-JKLM-NPQR"));
+    ought(desk.says("Addresses: 192.168.1.20:50000, 203.0.113.7:50000"));
+    ought(desk.says("waiting for consent"));
+    ought(desk.says("refused"));
+    ought(on(*window, "Call now"));
+    ought(on(*window, "Rename..."));
+    ought(on(*window, "Remove..."));
 
-        picked(*window, "Call now");
+    window->sought(SharingDialog::Page::friends, "prosba");
 
-        ought(window->answer() && window->answer()->act == FriendsDialog::Answer::Act::call && window->answer()->id == "nas");
-    }
+    ought(desk.says("Asking with the key ab12"));
+    ought(desk.says("Last trouble: cannot connect"));
+    ought(!on(*window, "Call now"));
 
-    {
-        Desk desk;
-        const auto window = std::make_shared<FriendsDialog>(three, noon, std::string{"prosba"});
+    // A refresh in a different order: the cursor stays on the same person.
+    window->refreshed(twa::ui::Seen{{}, {}, {refused, asking}, noon});
 
-        desk.opened(window);
+    ought(desk.says("Asking with the key ab12"));
 
-        ought(desk.says("Asking with the key ab12"));
-        ought(desk.says("Last trouble: cannot connect"));
-        ought(!on(*window, "Call now"));
-        ought(!on(*window, "My computer"));
-        ought(on(*window, "Remove"));
+    window->sought(SharingDialog::Page::friends, "odmowa");
 
-        // A refresh in a different order: the cursor stays on the same person.
-        window->refreshed({refused, asking}, noon);
-
-        ought(desk.says("Asking with the key ab12"));
-
-        picked(*window, "Remove");
-
-        ought(window->answer() && window->answer()->act == FriendsDialog::Answer::Act::remove && window->answer()->id == "prosba");
-    }
-
-    {
-        Desk desk;
-        const auto window = std::make_shared<FriendsDialog>(three, noon, std::string{"odmowa"});
-
-        desk.opened(window);
-
-        ought(desk.says("Refused: the invitation does not offer friendship"));
-        ought(desk.says("Looked for in this network"));
-    }
-
-    {
-        Desk desk;
-        const auto window = std::make_shared<FriendsDialog>(std::vector<Acquainted>{}, noon);
-
-        desk.opened(window);
-
-        ought(desk.says("No friends yet"));
-        ought(on(*window, "Invite a friend..."));
-        ought(on(*window, "Add with a key..."));
-
-        for (const char* each : {"Rename...", "My computer", "Call now", "Remove"}) ought(!on(*window, each));
-
-        picked(*window, "Add with a key...");
-
-        ought(window->answer() && window->answer()->act == FriendsDialog::Answer::Act::add && window->answer()->id.empty());
-    }
+    ought(desk.says("Refused: the invitation does not offer friendship"));
+    ought(desk.says("Looked for in this network"));
 }
 
 TRIAL("Friends on screen: the list from the daemon drops an entry without a known bond") {
@@ -419,9 +397,12 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     Screen giving{"twa-znajomi-ekran-daje-biurko"};
 
     giving.panels.sharing_at(giver.runtime(), std::nullopt);
-    giving.commanded(U'F');
+    giving.commanded(U'h');
 
-    ought(awaited(loop, [&giving] { return dynamic_cast<FriendsDialog*>(giving.top()) != nullptr; }));
+    ought(awaited(loop, [&giving] { return giving.sharing(); }));
+
+    giving.tabbed(U'f');
+
     ought(giving.says("No friends yet"));
 
     picked(*giving.top(), "Invite a friend...");
@@ -458,18 +439,20 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     Screen asking{"twa-znajomi-ekran-prosi-biurko"};
 
     asking.panels.sharing_at(asker.runtime(), std::nullopt);
-    asking.commanded(U'F');
+    asking.commanded(U'h');
 
-    ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr; }));
+    ought(awaited(loop, [&asking] { return asking.sharing(); }));
 
-    // Cancelled adding goes back to the list.
+    asking.tabbed(U'f');
+
+    // Cancelled adding leaves the sharing window as it was.
     picked(*asking.top(), "Add with a key...");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::BefriendDialog*>(asking.top()) != nullptr; }));
 
     picked(*asking.top(), "Cancel");
 
-    ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr; }));
+    ought(asking.sharing());
 
     picked(*asking.top(), "Add with a key...");
 
@@ -486,7 +469,7 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     typed[2]->text("Kitchen computer");
     picked(*asking.top(), "Add");
 
-    ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr; }));
+    ought(awaited(loop, [&asking] { return asking.sharing(); }));
     ought(awaited(loop, [&asking] { return asking.says("Fingerprint: "); }));
     ought(asking.says("Kitchen computer"));
     ought(bond_of(giver) == "agreed");
@@ -507,7 +490,7 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     picked(*asking.top(), "OK");
     settled(loop);
 
-    ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr; }));
+    ought(asking.sharing());
     ought(asking.says("Kitchen computer"));
 
     // A new name through the window with one field.
@@ -524,32 +507,35 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
         picked(*asking.top(), "OK");
     }
 
-    ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr && asking.says("Mój NAS"); }));
+    ought(awaited(loop, [&asking] { return asking.sharing() && asking.says("Mój NAS"); }));
+    ought(awaited(loop, [&asking] { return asking.says("Renamed to Mój NAS."); }));
 
-    picked(*asking.top(), "My computer");
+    switched(*asking.top(), "This is my computer");
 
     ought(awaited(loop, [&asking] { return asking.says("Mój NAS · my computer"); }));
+    ought(awaited(loop, [&asking] { return asking.says("Mój NAS is marked as my computer."); }));
 
-    picked(*asking.top(), "My computer");
+    switched(*asking.top(), "This is my computer");
 
-    ought(awaited(loop, [&asking] { return asking.says("Mój NAS") && !asking.says("my computer"); }));
+    ought(awaited(loop, [&asking] { return asking.says("Mój NAS") && !asking.says("Mój NAS · my computer"); }));
+    ought(awaited(loop, [&asking] { return asking.says("Mój NAS is no longer marked as my computer."); }));
 
-    // Removing asks first: "No" keeps the friend, "Yes" removes it on both sides.
-    picked(*asking.top(), "Remove");
+    // Removing asks first: Cancel keeps the friend, Remove removes it on both sides.
+    picked(*asking.top(), "Remove...");
 
     ought(awaited(loop, [&asking] { return asking.says("Remove Mój NAS?"); }));
 
-    picked(*asking.top(), "No");
+    picked(*asking.top(), "Cancel");
     settled(loop);
 
-    ought(awaited(loop, [&asking] { return dynamic_cast<FriendsDialog*>(asking.top()) != nullptr && asking.says("Mój NAS"); }));
+    ought(asking.sharing() && asking.says("Mój NAS"));
     same(friends_of(giver).size(), std::size_t{1});
 
-    picked(*asking.top(), "Remove");
+    picked(*asking.top(), "Remove...");
 
     ought(awaited(loop, [&asking] { return asking.says("Remove Mój NAS?"); }));
 
-    picked(*asking.top(), "Yes");
+    picked(*asking.top(), "Remove");
 
     ought(awaited(loop, [&asking] { return asking.says("No friends yet"); }));
     ought(awaited(loop, [&giver] { return friends_of(giver).empty(); }));
@@ -577,11 +563,7 @@ TRIAL("Friends on screen: accepting an invitation with a friendship request give
     twa::shelf::founded(twa::shelf::Library{library}, twa::codecs::json()).get();
     asking.panels.libraries({library});
     asking.panels.sharing_at(asker.runtime(), std::nullopt);
-    asking.commanded(U'e');
-
-    ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::ReceivedDialog*>(asking.top()) != nullptr; }));
-
-    picked(*asking.top(), "Accept invitation...");
+    asking.commanded(U'c');
 
     ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::AcceptDialog*>(asking.top()) != nullptr; }));
 

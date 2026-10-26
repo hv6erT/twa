@@ -44,17 +44,13 @@
       "text": "Partager...",
       "key": "P"
     },
-    "invitations": {
-      "text": "Invitations...",
-      "key": "I"
+    "accept": {
+      "text": "Accepter une invitation...",
+      "key": "c"
     },
-    "received": {
-      "text": "Reçues...",
-      "key": "e"
-    },
-    "friends": {
-      "text": "Amis...",
-      "key": "m"
+    "sharing": {
+      "text": "Partages...",
+      "key": "g"
     },
     "screens": {
       "text": "Liste des écrans",
@@ -999,7 +995,7 @@
     "moves": "Dans cette fenêtre : déplace l’élément ; Espace l’active ou le désactive",
     "unsift": "Vider Chercher, puis fermer",
     "sharing": "Partage",
-    "shared": "  Le partage donne des films à un autre ordinateur directement, sans serveur entre les deux. Commande → Partager... crée une invitation avec ce que vous désignez dans le panneau : types de fichiers, durée de validité, combien de fichiers, combien de données, pour combien d'ordinateurs et à quelle vitesse. L'invitation a une clé courte étiquette-mot à dicter ; le mot ne passe jamais par le réseau — les deux côtés le vérifient par un échange de mot de passe (CPace), donc la clé ne se devine pas d'une conversation écoutée.\n\n  La fenêtre de la clé montre des adresses : dans ce réseau, la clé seule suffit, l'autre côté vous trouve tout seul. Depuis le monde, l'autre côté a besoin de l'adresse ; le port est ouvert par le routeur s'il sait le faire. Si le routeur reçoit une adresse qui n'est pas publique (CGNAT), personne n'arrive ici depuis le monde — la fenêtre le dit. La clé reste masquée jusqu'à Afficher, pour que personne ne la lise par-dessus votre épaule. Copier met dans le presse-papiers un message prêt avec la clé — et l'adresse, quand on peut entrer depuis le monde ; collé en entier dans le champ de la clé de Accepter une invitation... ou Ajouter avec une clé..., il remplit seul la clé et l'adresse.\n\n  Commande → Invitations... les montre toutes : suspendre, reprendre, prolonger d'une semaine, révoquer (tout de suite, même un téléchargement en cours), afficher la clé, oublier.\n\n  Commande → Reçues... montre ce que vous prenez chez les autres. Accepter une invitation... prend la clé, l'adresse (vide : chercher dans ce réseau) et la bibliothèque de films. Le téléchargement continue en arrière-plan, même après la fermeture de twa, et reprend après une pause là où il s'était arrêté. Dans la bibliothèque dépose ce qui est arrivé via le plan, comme F5 vers la bibliothèque : reconnu, nommé selon la disposition, avec NFO.\n\n  Les amis sont des ordinateurs auxquels vous faites confiance au-delà d’une invitation. Commande → Amis... → Inviter un ami... donne une clé, comme le partage ; l’autre côté l’ajoute avec Ajouter avec une clé... — ou coche Devenir aussi amis en acceptant une invitation qui le permet. Les deux côtés ont alors le même secret partagé et voient la même empreinte, à comparer à voix haute. Ensuite plus besoin de clé : Appeler trouve l’ami à la dernière adresse connue ou dans ce réseau. Mon ordinateur marque votre second ordinateur ; Retirer efface le secret partagé aussitôt et prévient l’autre côté.\n\n  Les boîtes avec des amis marchent comme les boîtes ordinaires, à travers le réseau : Amis... → Boîtes... → Nouvelle... propose une boîte à un ami, avec ce bout dans le dossier du panneau actif ; l’ami choisit le sien avec Accepter ici. Les fichiers sont toujours écrits par le côté vers lequel ils vont : twa regarde le bout de l’ami quand vous entrez dans la boîte ou quand l’ami signale du nouveau, demande comme d’habitude, et le service récupère ce qui a été choisi — puis les fichiers vont à leur place avec historique et annulation. Sous Windows chaque fichier venu du réseau porte la marque de son origine.\n\n  Ce qui arrive par le réseau passe d’abord par un tamis : Options → Partage indique les fichiers jamais acceptés (programmes et scripts par défaut) et le plus gros fichier — ces fichiers ne sont même pas téléchargés. Avant que les fichiers aillent en place, l’antivirus du système les analyse (sous Windows le service des pièces jointes, qui appelle Defender ou un autre antivirus enregistré ; sous Linux ClamAV, s’il est là) — tout seul, après question ou jamais. Un fichier signalé reste dans la salle d’attente.",
+    "shared": "  Le partage donne des films à un autre ordinateur directement, sans serveur entre les deux. Commande → Partager... crée une invitation avec ce que vous désignez dans le panneau : types de fichiers, durée de validité, combien de fichiers, combien de données, pour combien d'ordinateurs et à quelle vitesse. L'invitation a une clé courte étiquette-mot à dicter ; le mot ne passe jamais par le réseau — les deux côtés le vérifient par un échange de mot de passe (CPace), donc la clé ne se devine pas d'une conversation écoutée.\n\n  La fenêtre de la clé montre des adresses : dans ce réseau, la clé seule suffit, l'autre côté vous trouve tout seul. Depuis le monde, l'autre côté a besoin de l'adresse ; le port est ouvert par le routeur s'il sait le faire. Si le routeur reçoit une adresse qui n'est pas publique (CGNAT), personne n'arrive ici depuis le monde — la fenêtre le dit. La clé reste masquée jusqu'à Afficher, pour que personne ne la lise par-dessus votre épaule. Copier met dans le presse-papiers un message prêt avec la clé — et l'adresse, quand on peut entrer depuis le monde ; collé en entier dans le champ de la clé de Accepter une invitation... ou Ajouter avec une clé..., il remplit seul la clé et l'adresse.\n\n  Commande → Partages... rassemble tout dans une fenêtre à trois onglets. Invitations, c’est ce que vous partagez : l’interrupteur En pause suspend une invitation un temps, Prolonger... lui donne une nouvelle durée à partir de maintenant, Révoquer... la termine aussitôt — y compris un téléchargement en cours — après une question, Afficher la clé rouvre la fenêtre de la clé, et Retirer ôte celle qui a pris fin. La fenêtre reste ouverte après chaque action et dit dans sa dernière ligne ce qui s’est passé.\n\n  Reçues, c’est ce que vous prenez aux autres. Accepter une invitation... (aussi dans le menu Commande) prend la clé, l’adresse (vide : chercher dans ce réseau) et la bibliothèque de films. Le téléchargement continue en arrière-plan, même après la fermeture de twa, et reprend après une coupure ; l’onglet compte ce qui est terminé. Dans la bibliothèque place ce qui est arrivé par le plan, comme F5 vers la bibliothèque : reconnu, nommé selon la disposition, avec NFO.\n\n  Les amis sont des ordinateurs auxquels vous faites confiance au-delà d’une invitation. Commande → Partages... → Amis → Inviter un ami... donne une clé, comme le partage ; l’autre côté l’ajoute avec Ajouter avec une clé... — ou coche Devenir aussi amis en acceptant une invitation qui le permet. Les deux côtés ont alors le même secret partagé et voient la même empreinte, à comparer à voix haute. Ensuite plus besoin de clé : Appeler trouve l’ami à la dernière adresse connue ou dans ce réseau. C’est mon ordinateur marque votre second ordinateur ; Retirer... efface le secret partagé aussitôt et prévient l’autre côté.\n\n  Les boîtes avec des amis marchent comme les boîtes ordinaires, à travers le réseau : Amis → Boîtes... → Nouvelle... propose une boîte à un ami, avec ce bout dans le dossier du panneau actif ; l’ami choisit le sien avec Accepter ici. Les fichiers sont toujours écrits par le côté vers lequel ils vont : twa regarde le bout de l’ami quand vous entrez dans la boîte ou quand l’ami signale du nouveau, demande comme d’habitude, et le service récupère ce qui a été choisi — puis les fichiers vont à leur place avec historique et annulation. Sous Windows chaque fichier venu du réseau porte la marque de son origine.\n\n  Ce qui arrive par le réseau passe d’abord par un tamis : Options → Partage indique les fichiers jamais acceptés (programmes et scripts par défaut) et le plus gros fichier — ces fichiers ne sont même pas téléchargés. Avant que les fichiers aillent en place, l’antivirus du système les analyse (sous Windows le service des pièces jointes, qui appelle Defender ou un autre antivirus enregistré ; sous Linux ClamAV, s’il est là) — tout seul, après question ou jamais. Un fichier signalé reste dans la salle d’attente.",
     "console": "L'ancienne console Windows",
     "consoled": "  Le programme dessine avec les caractères du terminal : cadres, flèches et lettres de toutes les langues. L'ancienne console Windows (Windows 7, 8 et 8.1, ou la console héritée des paramètres) avec une police raster n'en connaît qu'une partie ; le programme bascule donc la fenêtre sur Consolas ou Lucida Console le temps de son exécution et rend l'ancienne police en sortant. Si le basculement échoue, les cadres et certaines lettres s'affichent en points d'interrogation — il faut alors choisir une police TrueType dans l'onglet Police des propriétés de la fenêtre.",
     "typing": "Saisir une commande : Entrée l'exécute dans le dossier du panneau, cd change de dossier",
@@ -2769,9 +2765,7 @@
     }
   },
   "invitations": {
-    "title": "Invitations",
     "name": "Nom",
-    "label": "Clé",
     "state_column": "État",
     "used_column": "Pris",
     "used": {
@@ -2787,44 +2781,49 @@
       "exhausted": "épuisée",
       "stalled": "suspendue après des essais"
     },
-    "scope": "Partage : {}",
-    "last": "Dernier : {} — {}",
-    "empty": "Aucune invitation. Désignez quelque chose dans un panneau, puis Partager...",
-    "pause": {
-      "text": "Suspendre",
-      "key": "S"
-    },
-    "resume": {
-      "text": "Reprendre",
-      "key": "R"
-    },
+    "last": "Dernier : {} — {} — {}",
+    "empty": "Rien de partagé : montrez un film ou un dossier dans un panneau,",
     "extend": {
-      "text": "Prolonger d'une semaine",
+      "text": "Prolonger...",
       "key": "P"
     },
     "revoke": {
-      "text": "Révoquer",
+      "text": "Révoquer...",
       "key": "v"
     },
-    "code": {
-      "text": "Afficher la clé",
-      "key": "f"
-    },
     "forget": {
-      "text": "Oublier",
-      "key": "b"
+      "text": "Retirer",
+      "key": "t"
     },
-    "leave": {
-      "text": "Fermer",
-      "key": "m"
+    "valid_column": "Valable",
+    "empty_more": "puis Partager... ; l’autre côté tape la clé en acceptant.",
+    "computers": "ordinateurs : {}",
+    "computers_of": "ordinateurs : {} sur {}",
+    "key_label": "clé {}",
+    "paused": {
+      "text": "En pause",
+      "key": "E"
+    },
+    "key": {
+      "text": "Afficher la clé",
+      "key": "h"
+    },
+    "share": {
+      "text": "Partager...",
+      "key": "a"
+    },
+    "share_named": "Partager « {} »...",
+    "told": {
+      "paused": "« {} » en pause.",
+      "resumed": "« {} » reprise.",
+      "extended": "« {} » prolongée.",
+      "revoked": "« {} » révoquée.",
+      "forgotten": "« {} » retirée de la liste."
     }
   },
   "received": {
-    "title": "Reçues",
-    "label": "Clé",
     "stage_column": "Étape",
     "progress": "Progression",
-    "why": "Notes",
     "stage": {
       "waiting": "en attente",
       "running": "téléchargement",
@@ -2833,37 +2832,39 @@
       "failed": "refusée",
       "cancelled": "annulée"
     },
-    "into": "Vers : {}",
-    "nearby": "Cherchée dans ce réseau",
-    "empty": "Rien de reçu pour l'instant. Accepter une invitation...",
-    "from": "Depuis : {}",
+    "into": "Dans la bibliothèque {}",
+    "nearby": "cherché dans ce réseau",
+    "empty": "Rien reçu encore : Accepter une invitation... prend une clé,",
+    "from": "depuis {}",
     "accept": {
       "text": "Accepter une invitation...",
       "key": "c"
     },
-    "pause": {
-      "text": "Suspendre",
-      "key": "S"
-    },
-    "resume": {
-      "text": "Reprendre",
-      "key": "R"
-    },
     "cancel": {
-      "text": "Arrêter",
-      "key": "t"
+      "text": "Arrêter...",
+      "key": "A"
     },
     "forget": {
-      "text": "Oublier",
-      "key": "b"
+      "text": "Retirer",
+      "key": "t"
     },
     "place": {
       "text": "Dans la bibliothèque",
-      "key": "D"
+      "key": "b"
     },
-    "leave": {
-      "text": "Fermer",
-      "key": "m"
+    "what_column": "Quoi",
+    "files_line": "{} fichiers sur {} · {} sur {}",
+    "empty_more": "et ce qui arrive attend ici jusqu’à aller Dans la bibliothèque.",
+    "key_label": "clé {}",
+    "paused": {
+      "text": "En pause",
+      "key": "E"
+    },
+    "told": {
+      "paused": "En pause.",
+      "resumed": "Ça reprend.",
+      "cancelled": "Arrêté.",
+      "forgotten": "Retiré de la liste."
     }
   },
   "accept": {
@@ -2954,12 +2955,11 @@
     "wrong-key": "les secrets partagés ne correspondent pas"
   },
   "friends": {
-    "title": "Amis",
     "name": "Nom",
     "bond_column": "État",
-    "seen_column": "Dernier échange",
+    "seen_column": "Dernier contact",
     "mine_mark": "{} · mon ordinateur",
-    "empty": "Pas encore d’amis. Invitez un ami ou ajoutez-le avec une clé de sa part.",
+    "empty": "Pas encore d’amis : Inviter un ami... donne une clé à transmettre,",
     "print": "Empreinte : {} — à comparer à voix haute avec l’ami.",
     "refused": "Refusé : {}",
     "trouble": "Dernier souci : {}",
@@ -2968,45 +2968,48 @@
     "default_name": "Ami {}",
     "invitation_name": "Amitié",
     "rename_title": "Renommer l’ami",
-    "remove_title": "Retirer l’ami",
-    "remove_asked": "Retirer {} ? Le secret partagé est effacé et l’autre côté est prévenu.",
     "asking": "Demande avec la clé {}…",
     "bond": {
-      "asking": "demande",
+      "asking": "attend l’accord",
       "agreed": "amis",
       "refused": "refusé"
     },
     "invite": {
       "text": "Inviter un ami...",
-      "key": "I"
+      "key": "v"
     },
     "add": {
       "text": "Ajouter avec une clé...",
-      "key": "A"
+      "key": "j"
     },
     "rename": {
       "text": "Renommer...",
-      "key": "R"
+      "key": "n"
     },
     "mine": {
-      "text": "Mon ordinateur",
-      "key": "M"
+      "text": "C’est mon ordinateur",
+      "key": "o"
     },
     "call": {
       "text": "Appeler",
-      "key": "p"
+      "key": "A"
     },
     "remove": {
-      "text": "Retirer",
-      "key": "e"
-    },
-    "leave": {
-      "text": "Fermer",
-      "key": "F"
+      "text": "Retirer...",
+      "key": "t"
     },
     "boxes": {
-      "text": "Boîtes...",
+      "text": "Boîtes aux lettres...",
       "key": "B"
+    },
+    "empty_more": "et Ajouter avec une clé... prend la clé qu’un ami vous a donnée.",
+    "told": {
+      "called": "Appel de {}.",
+      "mine": "{} est marqué comme mon ordinateur.",
+      "not_mine": "{} n’est plus marqué comme mon ordinateur.",
+      "renamed": "Nouveau nom : {}.",
+      "removed": "{} retiré.",
+      "added": "Amitié demandée à {}."
     }
   },
   "befriend": {
@@ -3255,6 +3258,103 @@
       "m11": "{} novembre",
       "m12": "{} décembre"
     },
-    "at": "{}, {}"
+    "at": "{}, {}",
+    "ago": {
+      "now": "à l’instant",
+      "minutes": {
+        "one": "il y a {} minute",
+        "many": "il y a {} minutes",
+        "other": "il y a {} minutes"
+      },
+      "hours": {
+        "one": "il y a {} heure",
+        "many": "il y a {} heures",
+        "other": "il y a {} heures"
+      },
+      "today": "aujourd’hui {}",
+      "yesterday": "hier {}",
+      "days": {
+        "one": "il y a {} jour",
+        "many": "il y a {} jours",
+        "other": "il y a {} jours"
+      }
+    },
+    "left": {
+      "minutes": {
+        "one": "encore {} minute",
+        "many": "encore {} minutes",
+        "other": "encore {} minutes"
+      },
+      "hours": {
+        "one": "encore {} heure",
+        "many": "encore {} heures",
+        "other": "encore {} heures"
+      },
+      "days": {
+        "one": "encore {} jour",
+        "many": "encore {} jours",
+        "other": "encore {} jours"
+      }
+    }
+  },
+  "hub": {
+    "title": "Partages",
+    "invitations": {
+      "text": "Invitations",
+      "key": "I"
+    },
+    "received": {
+      "text": "Reçues",
+      "key": "R"
+    },
+    "friends": {
+      "text": "Amis",
+      "key": "m"
+    },
+    "close": {
+      "text": "Fermer",
+      "key": "F"
+    },
+    "counted": "{} ({})",
+    "items": {
+      "one": "{} élément",
+      "many": "{} d’éléments",
+      "other": "{} éléments"
+    }
+  },
+  "revoking": {
+    "title": "Révoquer l’invitation ?",
+    "asked": "« {} » cesse de marcher tout de suite, et un téléchargement en cours s’interrompt. C’est sans retour ; on ne peut que partager à nouveau.",
+    "revoke": {
+      "text": "Révoquer",
+      "key": "R"
+    }
+  },
+  "extending": {
+    "title": "Prolonger l’invitation",
+    "label": "Valable dès maintenant pour :",
+    "extend": {
+      "text": "Prolonger",
+      "key": "P"
+    },
+    "never_ends": "« {} » n’expire jamais.",
+    "expired_at": "« {} » a expiré {}.",
+    "works": "« {} » vaut {}."
+  },
+  "stopping": {
+    "title": "Arrêter le téléchargement ?",
+    "asked": "« {} » s’arrête pour de bon ; pour le reprendre, il faut accepter l’invitation à nouveau.",
+    "stop": {
+      "text": "Arrêter",
+      "key": "r"
+    }
+  },
+  "unfriending": {
+    "title": "Retirer l’ami ?",
+    "remove": {
+      "text": "Retirer",
+      "key": "R"
+    },
+    "asked": "Retirer {} ? Le secret partagé est effacé et l’autre côté est prévenu."
   }
 }

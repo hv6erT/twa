@@ -138,13 +138,18 @@ void Panels::Shareroom::at(stdfs::path runtime, std::optional<talcite::Command> 
     daemon_ = std::move(daemon);
     placed_ = true;
     link_.reset();
+    linking_.reset();
 }
 
 // The connection to the daemon: the one held, or a new one. Without `at` the daemon is woken from
 // the user's runtime folder; when `at` gave no command, only a running daemon is reached, and its
-// absence is an error. A new connection starts listening for events.
+// absence is an error. A new connection starts listening for events. Requests made while the
+// connection is being made wait for that one (`linking_`): two would wake or reach the daemon
+// twice, and the first link would be dropped with a request under way on it.
 talcite::Promise<share::Link> Panels::Shareroom::linked() {
     if (link_ && link_->held()) return talcite::ready(share::Link(*link_));
+
+    if (linking_ && !linking_->ready()) return linking_->view();
 
     const bool placed = placed_;
     const std::optional<stdfs::path> runtime = runtime_;
@@ -154,23 +159,26 @@ talcite::Promise<share::Link> Panels::Shareroom::linked() {
         placed ? talcite::ready(stdfs::path(*runtime))
                : talcite::fs::runtime().then([](const stdfs::path& one) { return one / "twa"; });
 
-    return std::move(where)
-        .then([daemon](const stdfs::path& one) -> talcite::Promise<share::Link> {
-            if (daemon) return share::Link::summoned(one, codecs::json(), *daemon, patience);
+    linking_ = std::move(where)
+                   .then([daemon](const stdfs::path& one) -> talcite::Promise<share::Link> {
+                       if (daemon) return share::Link::summoned(one, codecs::json(), *daemon, patience);
 
-            return share::Link::reached(one, codecs::json()).then([](std::optional<share::Link> got) {
-                if (!got) throw talcite::Trouble{"The sharing service is not running."};
+                       return share::Link::reached(one, codecs::json()).then([](std::optional<share::Link> got) {
+                           if (!got) throw talcite::Trouble{"The sharing service is not running."};
 
-                return *got;
-            });
-        })
-        .here()
-        .then([this](share::Link got) {
-            link_ = got;
-            listened();
+                           return *got;
+                       });
+                   })
+                   .here()
+                   .then([this](share::Link got) {
+                       link_ = got;
+                       listened();
 
-            return got;
-        });
+                       return got;
+                   })
+                   .share();
+
+    return linking_->view();
 }
 
 // Sends one request to the daemon, connecting first when needed; the answer must come within
@@ -195,20 +203,239 @@ void Panels::Shareroom::listened() {
                            .recover([this](const std::exception&) { link_.reset(); }));
 }
 
-// Passes one daemon event on to the open window it concerns, and to the friends' mailboxes screen.
+// Passes one daemon event on: the part of the picture it brings changes, the sharing window shows
+// it, and the friends' mailboxes hear it too.
 void Panels::Shareroom::heard(const Value& event) {
     const std::string kind = text_of(talcite::json::member(event, "event"));
 
-    if (kind == "invitations")
-        if (const auto open = invitations_.lock()) open->refreshed(invitations_of(talcite::json::member(event, "invitations")), now());
+    if (kind == "invitations") seen_.invitations = invitations_of(talcite::json::member(event, "invitations"));
+    if (kind == "fetches") seen_.received = received_of(talcite::json::member(event, "fetches"));
+    if (kind == "friends") seen_.friends = acquainted_of(talcite::json::member(event, "friends"));
 
-    if (kind == "fetches")
-        if (const auto open = received_.lock()) open->refreshed(received_of(talcite::json::member(event, "fetches")));
+    if (kind == "invitations" || kind == "fetches" || kind == "friends") {
+        seen_.now = now();
 
-    if (kind == "friends")
-        if (const auto open = friends_.lock()) open->refreshed(acquainted_of(talcite::json::member(event, "friends")), now());
+        if (const auto open = sharing_.lock()) open->refreshed(seen_);
+    }
 
     panels_.postroom_->heard(event);
+}
+
+// The whole picture from the daemon: invitations, fetches and friends, asked one after another. A
+// daemon that does not do a part (one that only shares has no fetches) gives an empty one; only a
+// daemon that cannot be reached fails the whole.
+talcite::Promise<Seen> Panels::Shareroom::gathered() {
+    const auto made = std::make_shared<Seen>();
+
+    return asked("list")
+        .then([this, made](const share::Answer& got) {
+            if (got.ok) made->invitations = invitations_of(talcite::json::member(*got.ok, "invitations"));
+
+            return asked("fetches");
+        })
+        .then([this, made](const share::Answer& got) {
+            if (got.ok) made->received = received_of(talcite::json::member(*got.ok, "fetches"));
+
+            return asked("friends");
+        })
+        .then([made](const share::Answer& got) {
+            if (got.ok) made->friends = acquainted_of(talcite::json::member(*got.ok, "friends"));
+
+            made->now = now();
+
+            return *made;
+        });
+}
+
+// The sharing window on the page `page`: the picture from the daemon first. When the window is
+// open already, only the page changes; while it is being opened (the picture is on its way), it
+// opens on the page asked last, and only once.
+void Panels::Shareroom::open_sharing(SharingDialog::Page page) {
+    // A window closed a moment ago may still be held by the delivery that closed it; only one in
+    // the tree counts as open.
+    if (const auto open = sharing_.lock(); open && open->root() != nullptr) return open->shown(page);
+
+    const bool under_way = opening_.has_value();
+
+    opening_ = page;
+
+    if (under_way) return;
+
+    panels_.tend(gathered()
+                     .here()
+                     .then([this](const Seen& got) {
+                         const SharingDialog::Page page = opening_.value_or(SharingDialog::Page::invitations);
+
+                         opening_.reset();
+                         seen_ = got;
+
+                         const std::vector<const talcite::fs::Entry*> targets = panels_.active_->targets();
+                         const std::string pointed = targets.size() == 1 ? talcite::fs::to_string(targets.front()->where.filename())
+                                                     : targets.empty()   ? std::string{}
+                                                                         : filled(Lang::instance().counted(targets.size(), "hub", "items"),
+                                                                                  {std::to_string(targets.size())});
+
+                         const auto dialog = std::make_shared<SharingDialog>(seen_, page, pointed);
+
+                         dialog->keep(dialog->on<InvitationEvent>([this](InvitationEvent& what) {
+                             invitation_done(what.answer());
+
+                             return true;
+                         }));
+
+                         dialog->keep(dialog->on<FetchEvent>([this](FetchEvent& what) {
+                             fetch_done(what.answer());
+
+                             return true;
+                         }));
+
+                         dialog->keep(dialog->on<FriendEvent>([this](FriendEvent& what) {
+                             friend_done(what.answer());
+
+                             return true;
+                         }));
+
+                         sharing_ = dialog;
+                         panels_.modals_->open(dialog);
+                     })
+                     .recover([this](const std::exception& why) {
+                         opening_.reset();
+                         troubled(why.what());
+                     }),
+                 {});
+}
+
+// The picture again, into the open sharing window.
+void Panels::Shareroom::refreshed() {
+    panels_.tend(gathered()
+                     .here()
+                     .then([this](const Seen& got) {
+                         seen_ = got;
+
+                         if (const auto open = sharing_.lock()) open->refreshed(seen_);
+                     })
+                     .recover([this](const std::exception& why) {
+                         troubled(why.what());
+                     }),
+                 {});
+}
+
+// A deed asked of the daemon from the sharing window: on success the window says `told`, on a
+// refusal the reason comes as a message; either way the window is refreshed.
+void Panels::Shareroom::settled(talcite::Promise<share::Answer> asking, std::string told) {
+    panels_.tend(std::move(asking)
+                     .here()
+                     .then([this, told](const share::Answer& got) {
+                         if (!got.ok) troubled(got.error);
+                         else if (const auto open = sharing_.lock()) open->told(told);
+
+                         refreshed();
+                     })
+                     .recover([this](const std::exception& why) {
+                         troubled(why.what());
+                     }),
+                 {});
+}
+
+// A deed on an invitation: Share opens the Share window; Show key the key window; the others go
+// to the daemon (extending to the end chosen, or to none).
+void Panels::Shareroom::invitation_done(InvitationsPage::Answer answer) {
+    using Act = InvitationsPage::Answer::Act;
+
+    const Lang& said = Lang::instance();
+
+    if (answer.act == Act::share) return open_share();
+
+    if (answer.act == Act::key) {
+        panels_.tend(asked("key", Object{{"invitation", Value{answer.id}}})
+                         .here()
+                         .then([this](const share::Answer& got) {
+                             if (!got.ok) return troubled(got.error);
+
+                             shown_key(*got.ok);
+                         })
+                         .recover([this](const std::exception& why) {
+                             troubled(why.what());
+                         }),
+                     {});
+
+        return;
+    }
+
+    Object with{{"invitation", Value{answer.id}}};
+
+    std::string ask = "pause";
+    std::string told = "paused";
+
+    // The daemon's request and the word for what it did, by the deed.
+    const auto deed = [&ask, &told](const char* asking, const char* telling) {
+        ask = asking;
+        told = telling;
+    };
+
+    if (answer.act == Act::resume) deed("resume", "resumed");
+    if (answer.act == Act::revoke) deed("revoke", "revoked");
+    if (answer.act == Act::forget) deed("forget", "forgotten");
+
+    if (answer.act == Act::extend) {
+        deed("extend", "extended");
+        with.push_back(talcite::json::Member{"until", answer.until ? Value{static_cast<std::int64_t>(answer.until->time_since_epoch().count())} : Value{}});
+    }
+
+    settled(asked(ask, std::move(with)), filled(said.get("invitations", "told", told), {answer.name}));
+}
+
+// A deed on a download: Accept invitation opens its window, Into the library drops what came in
+// through the plan, the others go to the daemon.
+void Panels::Shareroom::fetch_done(ReceivedPage::Answer answer) {
+    using Act = ReceivedPage::Answer::Act;
+
+    if (answer.act == Act::accept) return accept();
+
+    if (answer.act == Act::place) return place(answer.id);
+
+    std::string ask = "pause-fetch";
+    std::string told = "paused";
+
+    // The daemon's request and the word for what it did, by the deed.
+    const auto deed = [&ask, &told](const char* asking, const char* telling) {
+        ask = asking;
+        told = telling;
+    };
+
+    if (answer.act == Act::resume) deed("resume-fetch", "resumed");
+    if (answer.act == Act::cancel) deed("cancel-fetch", "cancelled");
+    if (answer.act == Act::forget) deed("forget-fetch", "forgotten");
+
+    settled(asked(ask, Object{{"fetch", Value{answer.id}}}), Lang::instance().get("received", "told", told));
+}
+
+// A deed on a friend: inviting and adding open their windows, Mailboxes the friends' mailboxes;
+// calling, marking as one's own computer (as the switch now shows), renaming and removing go to the
+// daemon.
+void Panels::Shareroom::friend_done(FriendsPage::Answer answer) {
+    using Act = FriendsPage::Answer::Act;
+
+    const Lang& said = Lang::instance();
+
+    if (answer.act == Act::invite) return invite_friend();
+
+    if (answer.act == Act::add) return befriend();
+
+    if (answer.act == Act::boxes) return panels_.postroom_->open_list();
+
+    if (answer.act == Act::call)
+        return settled(asked("call", Object{{"friend", Value{answer.id}}}), filled(said.get("friends", "told", "called"), {answer.name}));
+
+    if (answer.act == Act::mine)
+        return settled(asked("friend", Object{{"friend", Value{answer.id}}, {"mine", Value{answer.mine}}}),
+                       filled(said.get("friends", "told", answer.mine ? "mine" : "not_mine"), {answer.name}));
+
+    if (answer.act == Act::rename)
+        return settled(asked("friend", Object{{"friend", Value{answer.id}}, {"name", Value{answer.name}}}),
+                       filled(said.get("friends", "told", "renamed"), {answer.name}));
+
+    settled(asked("unfriend", Object{{"friend", Value{answer.id}}}), filled(said.get("friends", "told", "removed"), {answer.name}));
 }
 
 // Shows the daemon's refusal as a message with the reason in plain words.
@@ -245,6 +472,7 @@ void Panels::Shareroom::open_share() {
                              if (!got.ok) return troubled(got.error);
 
                              shown_key(*got.ok);
+                             refreshed();
                          })
                          .recover([this](const std::exception& why) {
                              troubled(why.what());
@@ -277,142 +505,6 @@ void Panels::Shareroom::shown_key(const Value& reply) {
                          const Value* where = got.ok ? talcite::json::member(*got.ok, "where") : nullptr;
 
                          panels_.modals_->open(std::make_shared<KeyDialog>(invited, reach_from(where), panels_.clipboard_));
-                     })
-                     .recover([this](const std::exception& why) {
-                         troubled(why.what());
-                     }),
-                 {});
-}
-
-// The list of invitations from the daemon, with the cursor on `cursor` when given.
-void Panels::Shareroom::open_invitations(std::optional<std::string> cursor) {
-    panels_.tend(asked("list")
-                     .here()
-                     .then([this, cursor](const share::Answer& got) {
-                         if (!got.ok) return troubled(got.error);
-
-                         const auto dialog = std::make_shared<InvitationsDialog>(
-                             invitations_of(talcite::json::member(*got.ok, "invitations")), now(), cursor);
-                         const std::weak_ptr<InvitationsDialog> weak = dialog;
-
-                         dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
-                             const auto kept = weak.lock();
-
-                             if (kept && kept->answer()) invitations_done(*kept->answer());
-
-                             return false;
-                         }));
-
-                         invitations_ = dialog;
-                         panels_.modals_->open(dialog);
-                     })
-                     .recover([this](const std::exception& why) {
-                         troubled(why.what());
-                     }),
-                 {});
-}
-
-// Carries out the action chosen in the invitations window: shows the key, or asks the daemon to
-// pause, resume, revoke, forget or extend (by a week from now) and opens the list again.
-void Panels::Shareroom::invitations_done(InvitationsDialog::Answer answer) {
-    using Act = InvitationsDialog::Answer::Act;
-
-    const std::string id = answer.id;
-
-    if (answer.act == Act::key) {
-        panels_.tend(asked("key", Object{{"invitation", Value{id}}})
-                         .here()
-                         .then([this](const share::Answer& got) {
-                             if (!got.ok) return troubled(got.error);
-
-                             shown_key(*got.ok);
-                         })
-                         .recover([this](const std::exception& why) {
-                             troubled(why.what());
-                         }),
-                     {});
-
-        return;
-    }
-
-    Object with{{"invitation", Value{id}}};
-
-    std::string ask = "pause";
-
-    if (answer.act == Act::resume) ask = "resume";
-    if (answer.act == Act::revoke) ask = "revoke";
-    if (answer.act == Act::forget) ask = "forget";
-
-    if (answer.act == Act::extend) {
-        ask = "extend";
-        with.push_back(talcite::json::Member{"until", Value{static_cast<std::int64_t>((now() + week).time_since_epoch().count())}});
-    }
-
-    panels_.tend(asked(ask, std::move(with))
-                     .here()
-                     .then([this, id](const share::Answer& got) {
-                         if (!got.ok) troubled(got.error);
-
-                         open_invitations(id);
-                     })
-                     .recover([this](const std::exception& why) {
-                         troubled(why.what());
-                     }),
-                 {});
-}
-
-// The list of fetches from accepted invitations, with the cursor on `cursor` when given.
-void Panels::Shareroom::open_received(std::optional<std::string> cursor) {
-    panels_.tend(asked("fetches")
-                     .here()
-                     .then([this, cursor](const share::Answer& got) {
-                         if (!got.ok) return troubled(got.error);
-
-                         const auto dialog =
-                             std::make_shared<ReceivedDialog>(received_of(talcite::json::member(*got.ok, "fetches")), cursor);
-                         const std::weak_ptr<ReceivedDialog> weak = dialog;
-
-                         dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
-                             const auto kept = weak.lock();
-
-                             if (kept && kept->answer()) received_done(*kept->answer());
-
-                             return false;
-                         }));
-
-                         received_ = dialog;
-                         panels_.modals_->open(dialog);
-                     })
-                     .recover([this](const std::exception& why) {
-                         troubled(why.what());
-                     }),
-                 {});
-}
-
-// Carries out the action chosen in the received window: accept a new invitation, put a fetch
-// into the library, or ask the daemon to pause, resume, cancel or forget it and open the list
-// again.
-void Panels::Shareroom::received_done(ReceivedDialog::Answer answer) {
-    using Act = ReceivedDialog::Answer::Act;
-
-    if (answer.act == Act::accept) return accept();
-
-    if (answer.act == Act::place) return place(answer.id);
-
-    std::string ask = "pause-fetch";
-
-    if (answer.act == Act::resume) ask = "resume-fetch";
-    if (answer.act == Act::cancel) ask = "cancel-fetch";
-    if (answer.act == Act::forget) ask = "forget-fetch";
-
-    const std::string id = answer.id;
-
-    panels_.tend(asked(ask, Object{{"fetch", Value{id}}})
-                     .here()
-                     .then([this, id](const share::Answer& got) {
-                         if (!got.ok) troubled(got.error);
-
-                         open_received(id);
                      })
                      .recover([this](const std::exception& why) {
                          troubled(why.what());
@@ -486,7 +578,16 @@ void Panels::Shareroom::accepting(std::vector<stdfs::path> roots) {
                                                   .recover([this](const std::exception& why) { troubled(why.what()); }),
                                               {});
 
-                             open_received(fetch != nullptr ? text_of(talcite::json::member(*fetch, "id")) : std::string{});
+                             // The new download in the sharing window, which opens on Received
+                             // when it was not open.
+                             const std::string id = fetch != nullptr ? text_of(talcite::json::member(*fetch, "id")) : std::string{};
+
+                             if (const auto open = sharing_.lock(); open && open->root() != nullptr) {
+                                 open->sought(SharingDialog::Page::received, id);
+                                 refreshed();
+                             } else {
+                                 open_sharing(SharingDialog::Page::received);
+                             }
                          })
                          .recover([this](const std::exception& why) {
                              troubled(why.what());
@@ -620,74 +721,6 @@ void Panels::Shareroom::sieved(share::Sieve sieve) {
     panels_.tend(link_->asked("sieve", fields != nullptr ? *fields : Object{}).timeout(patience).then([](const share::Answer&) {}).recover([](const std::exception&) {}), {});
 }
 
-// Friends: the list from the daemon and the window; the chosen action comes back here
-// (`friends_done`).
-void Panels::Shareroom::open_friends(std::optional<std::string> cursor) {
-    panels_.tend(asked("friends")
-                     .here()
-                     .then([this, cursor](const share::Answer& got) {
-                         if (!got.ok) return troubled(got.error);
-
-                         known_ = acquainted_of(talcite::json::member(*got.ok, "friends"));
-
-                         const auto dialog = std::make_shared<FriendsDialog>(known_, now(), cursor);
-                         const std::weak_ptr<FriendsDialog> weak = dialog;
-
-                         dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
-                             const auto kept = weak.lock();
-
-                             if (kept && kept->answer()) friends_done(*kept->answer());
-
-                             return false;
-                         }));
-
-                         friends_ = dialog;
-                         panels_.modals_->open(dialog);
-                     })
-                     .recover([this](const std::exception& why) {
-                         troubled(why.what());
-                     }),
-                 {});
-}
-
-// A request to the daemon, then the friends list again with the cursor on the same item.
-void Panels::Shareroom::tended(talcite::Promise<share::Answer> asking, std::optional<std::string> reopen) {
-    panels_.tend(std::move(asking)
-                     .here()
-                     .then([this, reopen](const share::Answer& got) {
-                         if (!got.ok) troubled(got.error);
-
-                         open_friends(reopen);
-                     })
-                     .recover([this](const std::exception& why) {
-                         troubled(why.what());
-                     }),
-                 {});
-}
-
-// Carries out the action chosen in the friends window. The one left over, "My computer", toggles
-// whether this friend is another computer of the same person.
-void Panels::Shareroom::friends_done(FriendsDialog::Answer answer) {
-    using Act = FriendsDialog::Answer::Act;
-
-    if (answer.act == Act::invite) return invite_friend();
-
-    if (answer.act == Act::boxes) return panels_.postroom_->open_list();
-
-    if (answer.act == Act::add) return befriend();
-
-    if (answer.act == Act::rename) return renamed(answer.id);
-
-    if (answer.act == Act::remove) return removed(answer.id);
-
-    if (answer.act == Act::call) return tended(asked("call", Object{{"friend", Value{answer.id}}}), answer.id);
-
-    const auto found = std::find_if(known_.begin(), known_.end(), [&answer](const Acquainted& one) { return one.known.id == answer.id; });
-    const bool mine = found != known_.end() && found->known.mine;
-
-    tended(asked("friend", Object{{"friend", Value{answer.id}}, {"mine", Value{!mine}}}), answer.id);
-}
-
 // "Invite a friend...": an invitation without a scope that allows becoming friends, for a week and
 // for one computer, and the window with the key, as when sharing.
 void Panels::Shareroom::invite_friend() {
@@ -703,6 +736,7 @@ void Panels::Shareroom::invite_friend() {
                          if (!got.ok) return troubled(got.error);
 
                          shown_key(*got.ok);
+                         refreshed();
                      })
                      .recover([this](const std::exception& why) {
                          troubled(why.what());
@@ -711,7 +745,7 @@ void Panels::Shareroom::invite_friend() {
 }
 
 // "Add with a key...": the key from the friend, addresses and a name; the daemon carries the
-// request. Cancelling goes back to the list.
+// request.
 void Panels::Shareroom::befriend() {
     const auto dialog = std::make_shared<BefriendDialog>();
     const std::weak_ptr<BefriendDialog> weak = dialog;
@@ -719,83 +753,19 @@ void Panels::Shareroom::befriend() {
     dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
-        if (!kept) return false;
-
-        if (!kept->asked()) {
-            open_friends();
-
-            return false;
-        }
+        if (!kept || !kept->asked()) return false;
 
         const Asked wanted = *kept->asked();
 
-        tended(asked("befriend", Object{{"key", Value{share::spelled(wanted.key)}},
-                                        {"reaches", Value{wanted.reaches}},
-                                        {"name", Value{wanted.name}}}),
-               std::nullopt);
+        settled(asked("befriend", Object{{"key", Value{share::spelled(wanted.key)}},
+                                         {"reaches", Value{wanted.reaches}},
+                                         {"name", Value{wanted.name}}}),
+                filled(Lang::instance().get("friends", "told", "added"), {wanted.name}));
 
         return false;
     }));
 
     panels_.modals_->open(dialog);
-}
-
-// Asks for a new name for a friend and sends it to the daemon.
-void Panels::Shareroom::renamed(const std::string& id) {
-    const auto found = std::find_if(known_.begin(), known_.end(), [&id](const Acquainted& one) { return one.known.id == id; });
-    const Lang& said = Lang::instance();
-    const auto dialog = std::make_shared<Prompt>(said.get("friends", "rename_title"), said.get("befriend", "name"),
-                                                 found != known_.end() ? found->known.name : std::string{});
-    const std::weak_ptr<Prompt> weak = dialog;
-
-    dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, weak, id](talcite::ui::CloseEvent&) {
-        const auto kept = weak.lock();
-
-        if (!kept) return false;
-
-        // Without a new name (an empty one counts as none), back to the list, on the same person.
-        if (!kept->changed()) {
-            open_friends(id);
-
-            return false;
-        }
-
-        tended(asked("friend", Object{{"friend", Value{id}}, {"name", Value{kept->value()}}}), id);
-
-        return false;
-    }));
-
-    panels_.modals_->open(dialog);
-}
-
-// Removing asks once: the key goes away and the other side gets a farewell; "No" goes back to the
-// list.
-void Panels::Shareroom::removed(const std::string& id) {
-    const auto found = std::find_if(known_.begin(), known_.end(), [&id](const Acquainted& one) { return one.known.id == id; });
-    const Lang& said = Lang::instance();
-    const auto question =
-        std::make_shared<Question>(said.get("friends", "remove_title"),
-                                   filled(said.get("friends", "remove_asked"), {found != known_.end() ? found->known.name : id}), true,
-                                   std::vector<const char*>{"yes", "no"});
-    const std::weak_ptr<Question> weak = question;
-
-    question->keep(question->on<talcite::ui::CloseEvent>([this, weak, id](talcite::ui::CloseEvent&) {
-        const auto kept = weak.lock();
-
-        if (!kept) return false;
-
-        if (kept->value() != "yes") {
-            open_friends(id);
-
-            return false;
-        }
-
-        tended(asked("unfriend", Object{{"friend", Value{id}}}), std::nullopt);
-
-        return false;
-    }));
-
-    panels_.modals_->open(question);
 }
 
 }

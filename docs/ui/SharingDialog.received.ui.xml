@@ -1,0 +1,54 @@
+<!-- The sharing window with nothing in it yet, on its Received page: the list with its two lines,
+     the Paused switch and the deeds on the row; the last row has Accept invitation, the status and
+     Close. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<SharingDialog>
+  <Frame title="Sharing">
+    <Footed>
+      <Column>
+        <Inset>
+          <Tabs>
+            <Tab>Invitations</Tab>
+            <Tab>Received
+              <Column>
+                <Blank/>
+                <ReceivedPage>
+                  <Records>
+                    <Box>
+                      <Table/>
+                    </Box>
+                    <HintStatus>Nothing received yet: Accept invitation... takes a key from someone,</HintStatus>
+                    <HintStatus>and what comes in waits here until it goes Into the library.</HintStatus>
+                  </Records>
+                  <Tick>Paused</Tick>
+                  <Blank/>
+                  <Row>
+                    <Button>Into the library</Button>
+                    <Button>Stop...</Button>
+                    <Button>Remove from list</Button>
+                  </Row>
+                </ReceivedPage>
+              </Column>
+            </Tab>
+            <Tab>Friends</Tab>
+          </Tabs>
+        </Inset>
+      </Column>
+      <Column>
+        <Flow/>
+        <Inset>
+          <Row>
+            <Row>
+              <Button>Accept invitation...</Button>
+            </Row>
+            <HintStatus/>
+            <Right>
+              <Button>Close</Button>
+            </Right>
+          </Row>
+        </Inset>
+      </Column>
+    </Footed>
+  </Frame>
+</SharingDialog>

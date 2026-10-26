@@ -44,17 +44,13 @@
       "text": "Compartilhar...",
       "key": "C"
     },
-    "invitations": {
-      "text": "Convites...",
-      "key": "v"
-    },
-    "received": {
-      "text": "Recebidos...",
-      "key": "e"
-    },
-    "friends": {
-      "text": "Amigos...",
+    "accept": {
+      "text": "Aceitar convite...",
       "key": "A"
+    },
+    "sharing": {
+      "text": "Compartilhamentos...",
+      "key": "h"
     },
     "screens": {
       "text": "Lista de telas",
@@ -999,7 +995,7 @@
     "moves": "Nessa janela: move o item; Espaço o liga ou desliga",
     "unsift": "Limpar Procurar e depois fechar",
     "sharing": "Compartilhamento",
-    "shared": "  O compartilhamento dá filmes a outro computador diretamente, sem servidor no meio. Comando → Compartilhar... cria um convite com o que você aponta no painel: tipos de arquivos, por quanto tempo vale, quantos arquivos, quantos dados, para quantos computadores e com que velocidade. O convite tem uma chave curta rótulo-palavra para ditar; a palavra nunca passa pela rede — os dois lados a conferem com uma troca de senha (CPace), então a chave não se adivinha de uma conversa escutada.\n\n  A janela da chave mostra endereços: nesta rede basta a chave, o outro lado encontra você sozinho. Do mundo o outro lado precisa do endereço; a porta o roteador abre, se souber. Se o roteador recebe um endereço que não é público (CGNAT), do mundo ninguém chega aqui — a janela diz isso. A chave fica coberta até você escolher Mostrar, para que ninguém a leia por cima do ombro. Copiar põe na área de transferência uma mensagem pronta com a chave — e o endereço, quando dá para entrar do mundo; colada inteira no campo da chave de Aceitar convite... ou Adicionar com chave..., ela preenche sozinha a chave e o endereço.\n\n  Comando → Convites... mostra todos: pausar, retomar, estender uma semana, revogar (na hora, também um download em andamento), mostrar a chave, esquecer.\n\n  Comando → Recebidos... mostra o que você pega dos outros. Aceitar convite... pega a chave, o endereço (vazio: procurar nesta rede) e a biblioteca de filmes. O download segue em segundo plano, também depois de fechar o twa, e depois de uma pausa continua de onde parou. Para a biblioteca coloca o que chegou pelo plano, como F5 para a biblioteca: reconhecido, nomeado pelo layout, com NFO.\n\n  Amigos são computadores em que você confia além de um convite. Comando → Amigos... → Convidar amigo... dá uma chave, como no compartilhamento; o outro lado adiciona com Adicionar com chave... — ou marca Virar amigos também ao aceitar um convite que permite isso. Os dois lados ficam com o mesmo segredo compartilhado e veem a mesma impressão para comparar em voz alta. Daí em diante não precisa de chave: Chamar agora acha o amigo no último endereço ou nesta rede. Meu computador marca o seu segundo computador; Remover apaga o segredo compartilhado na hora e avisa o outro lado.\n\n  Caixas com amigos funcionam como as comuns, pela rede: Amigos... → Caixas... → Nova... propõe uma caixa a um amigo, com esta ponta na pasta do painel ativo; o amigo escolhe a dele com Aceitar aqui. Os arquivos são sempre gravados pelo lado para onde vão: o twa olha a ponta do amigo quando você entra na caixa ou quando o amigo avisa que tem algo novo, pergunta como sempre e o serviço busca o escolhido — depois os arquivos vão para o lugar com histórico e desfazer. No Windows cada arquivo vindo da rede leva a marca da sua origem.\n\n  O que chega pela rede passa antes por uma peneira: Opções → Compartilhar diz quais arquivos nunca aceitar (por padrão programas e scripts) e o maior arquivo — esses arquivos nem são baixados. Antes de irem para o lugar, o antivírus do sistema verifica os arquivos (no Windows o serviço de anexos, que chama o Defender ou outro antivírus registrado; no Linux o ClamAV, se houver) — sozinho, depois de perguntar ou nunca. Um arquivo apontado fica na sala de espera.",
+    "shared": "  O compartilhamento dá filmes a outro computador diretamente, sem servidor no meio. Comando → Compartilhar... cria um convite com o que você aponta no painel: tipos de arquivos, por quanto tempo vale, quantos arquivos, quantos dados, para quantos computadores e com que velocidade. O convite tem uma chave curta rótulo-palavra para ditar; a palavra nunca passa pela rede — os dois lados a conferem com uma troca de senha (CPace), então a chave não se adivinha de uma conversa escutada.\n\n  A janela da chave mostra endereços: nesta rede basta a chave, o outro lado encontra você sozinho. Do mundo o outro lado precisa do endereço; a porta o roteador abre, se souber. Se o roteador recebe um endereço que não é público (CGNAT), do mundo ninguém chega aqui — a janela diz isso. A chave fica coberta até você escolher Mostrar, para que ninguém a leia por cima do ombro. Copiar põe na área de transferência uma mensagem pronta com a chave — e o endereço, quando dá para entrar do mundo; colada inteira no campo da chave de Aceitar convite... ou Adicionar com chave..., ela preenche sozinha a chave e o endereço.\n\n  Comando → Compartilhamentos... reúne tudo numa janela com três abas. Convites é o que você compartilha: o interruptor Em pausa para um convite por um tempo, Prorrogar... lhe dá um novo prazo a partir de agora, Revogar... encerra-o na hora — inclusive um download em andamento — depois de uma pergunta, Mostrar a chave abre de novo a janela da chave e Tirar da lista limpa um que terminou. A janela fica aberta depois de cada ação e diz na última linha o que aconteceu.\n\n  Recebidos é o que você pega de outros. Aceitar convite... (também no menu Comando) recebe a chave, o endereço (vazio: procurar nesta rede) e a biblioteca de filmes. O download continua em segundo plano, mesmo depois de fechar o twa, e retoma após uma pausa; a aba conta o que está pronto. Para a biblioteca coloca o que chegou pelo plano, como F5 para a biblioteca: reconhecido, nomeado pelo layout, com NFO.\n\n  Amigos são computadores em que você confia além de um convite. Comando → Compartilhamentos... → Amigos → Convidar um amigo... dá uma chave, como no compartilhamento; o outro lado adiciona com Adicionar com chave... — ou marca Virar amigos também ao aceitar um convite que permite isso. Os dois lados ficam com o mesmo segredo compartilhado e veem a mesma impressão para comparar em voz alta. Daí em diante não precisa de chave: Chamar agora acha o amigo no último endereço ou nesta rede. É meu computador marca o seu segundo computador; Tirar... apaga o segredo compartilhado na hora e avisa o outro lado.\n\n  Caixas com amigos funcionam como as comuns, pela rede: Amigos → Caixas... → Nova... propõe uma caixa a um amigo, com esta ponta na pasta do painel ativo; o amigo escolhe a dele com Aceitar aqui. Os arquivos são sempre gravados pelo lado para onde vão: o twa olha a ponta do amigo quando você entra na caixa ou quando o amigo avisa que tem algo novo, pergunta como sempre e o serviço busca o escolhido — depois os arquivos vão para o lugar com histórico e desfazer. No Windows cada arquivo vindo da rede leva a marca da sua origem.\n\n  O que chega pela rede passa antes por uma peneira: Opções → Compartilhar diz quais arquivos nunca aceitar (por padrão programas e scripts) e o maior arquivo — esses arquivos nem são baixados. Antes de irem para o lugar, o antivírus do sistema verifica os arquivos (no Windows o serviço de anexos, que chama o Defender ou outro antivírus registrado; no Linux o ClamAV, se houver) — sozinho, depois de perguntar ou nunca. Um arquivo apontado fica na sala de espera.",
     "console": "O console antigo do Windows",
     "consoled": "  O programa desenha com os caracteres do terminal: molduras, setas e letras de todos os idiomas. O console antigo do Windows (Windows 7, 8 e 8.1, ou o console herdado das configurações) com uma fonte de varredura conhece só parte deles; por isso, enquanto roda, o programa troca a janela para Consolas ou Lucida Console e, ao sair, devolve a fonte anterior. Se a troca não der certo, molduras e algumas letras aparecem como pontos de interrogação — então é preciso escolher uma fonte TrueType na guia Fonte das propriedades da janela.",
     "typing": "Digitar um comando: Enter o executa na pasta do painel, cd muda de pasta",
@@ -2769,9 +2765,7 @@
     }
   },
   "invitations": {
-    "title": "Convites",
     "name": "Nome",
-    "label": "Chave",
     "state_column": "Estado",
     "used_column": "Levado",
     "used": {
@@ -2787,44 +2781,49 @@
       "exhausted": "esgotado",
       "stalled": "pausado após tentativas"
     },
-    "scope": "Compartilha: {}",
-    "last": "Último: {} — {}",
-    "empty": "Ainda não há convites. Aponte algo num painel e escolha Compartilhar...",
-    "pause": {
-      "text": "Pausar",
+    "last": "Último: {} — {} — {}",
+    "empty": "Nada compartilhado ainda: aponte num painel um filme ou uma pasta,",
+    "extend": {
+      "text": "Prorrogar...",
       "key": "P"
     },
-    "resume": {
-      "text": "Retomar",
-      "key": "R"
-    },
-    "extend": {
-      "text": "Estender uma semana",
-      "key": "E"
-    },
     "revoke": {
-      "text": "Revogar",
-      "key": "v"
-    },
-    "code": {
-      "text": "Mostrar chave",
-      "key": "M"
+      "text": "Revogar...",
+      "key": "g"
     },
     "forget": {
-      "text": "Esquecer",
-      "key": "q"
+      "text": "Tirar da lista",
+      "key": "T"
     },
-    "leave": {
-      "text": "Fechar",
-      "key": "h"
+    "valid_column": "Vale",
+    "empty_more": "depois Compartilhar...; o outro lado digita a chave ao aceitar.",
+    "computers": "computadores: {}",
+    "computers_of": "computadores: {} de {}",
+    "key_label": "chave {}",
+    "paused": {
+      "text": "Em pausa",
+      "key": "E"
+    },
+    "key": {
+      "text": "Mostrar a chave",
+      "key": "M"
+    },
+    "share": {
+      "text": "Compartilhar...",
+      "key": "C"
+    },
+    "share_named": "Compartilhar “{}”...",
+    "told": {
+      "paused": "“{}” em pausa.",
+      "resumed": "“{}” retomado.",
+      "extended": "“{}” prorrogado.",
+      "revoked": "“{}” revogado.",
+      "forgotten": "“{}” tirado da lista."
     }
   },
   "received": {
-    "title": "Recebidos",
-    "label": "Chave",
     "stage_column": "Etapa",
     "progress": "Progresso",
-    "why": "Notas",
     "stage": {
       "waiting": "aguardando",
       "running": "baixando",
@@ -2833,37 +2832,39 @@
       "failed": "recusado",
       "cancelled": "cancelado"
     },
-    "into": "Para: {}",
-    "nearby": "Procurado nesta rede",
-    "empty": "Nada recebido ainda. Aceitar convite...",
-    "from": "De: {}",
+    "into": "Para a biblioteca {}",
+    "nearby": "procurado nesta rede",
+    "empty": "Nada recebido ainda: Aceitar convite... recebe uma chave,",
+    "from": "de {}",
     "accept": {
       "text": "Aceitar convite...",
-      "key": "A"
-    },
-    "pause": {
-      "text": "Pausar",
-      "key": "P"
-    },
-    "resume": {
-      "text": "Retomar",
-      "key": "R"
+      "key": "c"
     },
     "cancel": {
-      "text": "Interromper",
-      "key": "n"
+      "text": "Parar...",
+      "key": "P"
     },
     "forget": {
-      "text": "Esquecer",
-      "key": "q"
+      "text": "Tirar da lista",
+      "key": "T"
     },
     "place": {
       "text": "Para a biblioteca",
       "key": "b"
     },
-    "leave": {
-      "text": "Fechar",
-      "key": "h"
+    "what_column": "O quê",
+    "files_line": "{} de {} arquivos · {} de {}",
+    "empty_more": "e o que chega espera aqui até ir Para a biblioteca.",
+    "key_label": "chave {}",
+    "paused": {
+      "text": "Em pausa",
+      "key": "E"
+    },
+    "told": {
+      "paused": "Em pausa.",
+      "resumed": "Continua.",
+      "cancelled": "Parado.",
+      "forgotten": "Tirado da lista."
     }
   },
   "accept": {
@@ -2954,12 +2955,11 @@
     "wrong-key": "os segredos compartilhados não conferem"
   },
   "friends": {
-    "title": "Amigos",
     "name": "Nome",
     "bond_column": "Estado",
-    "seen_column": "Última conversa",
+    "seen_column": "Último contato",
     "mine_mark": "{} · meu computador",
-    "empty": "Ainda não há amigos. Convide um amigo ou adicione com uma chave dele.",
+    "empty": "Ainda sem amigos: Convidar um amigo... dá uma chave para passar,",
     "print": "Impressão: {} — para comparar em voz alta com o amigo.",
     "refused": "Recusado: {}",
     "trouble": "Último problema: {}",
@@ -2968,45 +2968,48 @@
     "default_name": "Amigo {}",
     "invitation_name": "Amizade",
     "rename_title": "Renomear amigo",
-    "remove_title": "Remover amigo",
-    "remove_asked": "Remover {}? O segredo compartilhado é apagado e o outro lado fica sabendo.",
     "asking": "Pedindo com a chave {}…",
     "bond": {
-      "asking": "pedindo",
+      "asking": "aguardando aceite",
       "agreed": "amigos",
       "refused": "recusado"
     },
     "invite": {
-      "text": "Convidar amigo...",
-      "key": "C"
+      "text": "Convidar um amigo...",
+      "key": "d"
     },
     "add": {
       "text": "Adicionar com chave...",
-      "key": "A"
+      "key": "i"
     },
     "rename": {
       "text": "Renomear...",
-      "key": "R"
+      "key": "n"
     },
     "mine": {
-      "text": "Meu computador",
-      "key": "M"
+      "text": "É meu computador",
+      "key": "m"
     },
     "call": {
       "text": "Chamar agora",
       "key": "h"
     },
     "remove": {
-      "text": "Remover",
-      "key": "e"
-    },
-    "leave": {
-      "text": "Fechar",
-      "key": "F"
+      "text": "Tirar...",
+      "key": "T"
     },
     "boxes": {
-      "text": "Caixas...",
-      "key": "i"
+      "text": "Caixas postais...",
+      "key": "x"
+    },
+    "empty_more": "e Adicionar com chave... recebe a chave de um amigo.",
+    "told": {
+      "called": "Chamando {}.",
+      "mine": "{} marcado como meu computador.",
+      "not_mine": "{} não está mais marcado como meu computador.",
+      "renamed": "Novo nome: {}.",
+      "removed": "{} tirado.",
+      "added": "Amizade pedida a {}."
     }
   },
   "befriend": {
@@ -3255,6 +3258,103 @@
       "m11": "{} de novembro",
       "m12": "{} de dezembro"
     },
-    "at": "{}, {}"
+    "at": "{}, {}",
+    "ago": {
+      "now": "agora há pouco",
+      "minutes": {
+        "one": "há {} minuto",
+        "many": "há {} minutos",
+        "other": "há {} minutos"
+      },
+      "hours": {
+        "one": "há {} hora",
+        "many": "há {} horas",
+        "other": "há {} horas"
+      },
+      "today": "hoje {}",
+      "yesterday": "ontem {}",
+      "days": {
+        "one": "há {} dia",
+        "many": "há {} dias",
+        "other": "há {} dias"
+      }
+    },
+    "left": {
+      "minutes": {
+        "one": "mais {} minuto",
+        "many": "mais {} minutos",
+        "other": "mais {} minutos"
+      },
+      "hours": {
+        "one": "mais {} hora",
+        "many": "mais {} horas",
+        "other": "mais {} horas"
+      },
+      "days": {
+        "one": "mais {} dia",
+        "many": "mais {} dias",
+        "other": "mais {} dias"
+      }
+    }
+  },
+  "hub": {
+    "title": "Compartilhamentos",
+    "invitations": {
+      "text": "Convites",
+      "key": "v"
+    },
+    "received": {
+      "text": "Recebidos",
+      "key": "R"
+    },
+    "friends": {
+      "text": "Amigos",
+      "key": "A"
+    },
+    "close": {
+      "text": "Fechar",
+      "key": "F"
+    },
+    "counted": "{} ({})",
+    "items": {
+      "one": "{} item",
+      "many": "{} de itens",
+      "other": "{} itens"
+    }
+  },
+  "revoking": {
+    "title": "Revogar o convite?",
+    "asked": "“{}” deixa de valer na hora, e um download em andamento é cortado. Não dá para desfazer; só compartilhar de novo.",
+    "revoke": {
+      "text": "Revogar",
+      "key": "R"
+    }
+  },
+  "extending": {
+    "title": "Prorrogar o convite",
+    "label": "Vale a partir de agora por:",
+    "extend": {
+      "text": "Prorrogar",
+      "key": "P"
+    },
+    "never_ends": "“{}” nunca expira.",
+    "expired_at": "“{}” expirou {}.",
+    "works": "“{}” vale {}."
+  },
+  "stopping": {
+    "title": "Parar o download?",
+    "asked": "“{}” para de vez; para baixar de novo, é preciso aceitar o convite outra vez.",
+    "stop": {
+      "text": "Parar",
+      "key": "P"
+    }
+  },
+  "unfriending": {
+    "title": "Tirar o amigo?",
+    "remove": {
+      "text": "Tirar",
+      "key": "T"
+    },
+    "asked": "Remover {}? O segredo compartilhado é apagado e o outro lado fica sabendo."
   }
 }

@@ -13,19 +13,21 @@
 #include "talcite/loop.hpp"
 #include "talcite/message.hpp"
 #include "talcite/select.hpp"
+#include "talcite/tick.hpp"
 #include "twa/acceptdialog.hpp"
 #include "twa/codecs.hpp"
+#include "twa/extenddialog.hpp"
 #include "twa/history.hpp"
-#include "twa/invitationsdialog.hpp"
 #include "twa/invitedialog.hpp"
 #include "twa/keydialog.hpp"
 #include "twa/porter.hpp"
 #include "twa/reviewdialog.hpp"
-#include "twa/receiveddialog.hpp"
+#include "twa/sharingdialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 
 #include "giving.hpp"
+#include "messages.hpp"
 #include "proving.hpp"
 #include "scanner.hpp"
 #include "stage.hpp"
@@ -205,6 +207,40 @@ void commanded(twa::ui::Panels& one, char32_t letter) {
     ought(pressed(one, letter));
 }
 
+// Opens the sharing window from the Command menu and shows the tab with the given letter.
+bool shared(talcite::Loop& loop, twa::ui::Panels& one, char32_t tab) {
+    commanded(one, U'h');
+
+    if (!showing<twa::ui::SharingDialog>(loop, one)) return false;
+
+    (void)one.render({{0, 0}, {120, 34}});
+
+    const bool made = pressed(one, tab);
+
+    (void)one.render({{0, 0}, {120, 34}});
+
+    return made;
+}
+
+// Picks the switch with the given label in the topmost dialog, as a click does.
+void switched(twa::ui::Panels& one, const std::string& text) {
+    const std::shared_ptr<talcite::ui::Node> window = one.modals()->current()->shared_from_this();
+
+    std::vector<talcite::ui::Node*> stack{window.get()};
+
+    while (!stack.empty()) {
+        talcite::ui::Node* at = stack.back();
+
+        stack.pop_back();
+
+        if (auto* tick = dynamic_cast<talcite::ui::Tick*>(at); tick != nullptr && tick->text() == text) return tick->pick();
+
+        for (std::size_t each = 0; each < at->children().many(); ++each) stack.push_back(at->children()[each].get());
+    }
+
+    ::proving::fell(__FILE__, __LINE__, "no switch " + text);
+}
+
 }
 
 TRIAL("Sharing on screen: Share from the panel creates an invitation and shows the key with addresses") {
@@ -365,7 +401,16 @@ TRIAL("Sharing on screen: without a selection and without a daemon, a message in
 
     one.modals()->close();
 
-    commanded(one, U'I');
+    commanded(one, U'h');
+
+    ought(soon_says(loop, one, "Sharing refused"));
+
+    // A failed opening leaves nothing under way: the next one asks again and says so again.
+    one.modals()->close();
+
+    ought(!says(one, "Sharing refused"));
+
+    commanded(one, U'h');
 
     ought(soon_says(loop, one, "Sharing refused"));
 }
@@ -384,9 +429,23 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
 
     one.sharing_at(giving.runtime(), std::nullopt);
 
-    commanded(one, U'I');
+    // Asked twice before the picture came, the window opens once, on the page asked last.
+    commanded(one, U'h');
+    commanded(one, U'h');
 
-    ought(showing<twa::ui::InvitationsDialog>(loop, one));
+    ought(showing<twa::ui::SharingDialog>(loop, one));
+
+    settled(loop);
+
+    const auto* hub = dynamic_cast<twa::ui::SharingDialog*>(one.modals()->current());
+
+    ought(hub != nullptr);
+
+    one.modals()->close();
+
+    ought(one.modals()->current() == nullptr);
+
+    ought(shared(loop, one, U'i'));
     ought(says(one, "Dla Ani"));
     ought(says(one, key.label));
     ought(says(one, "active"));
@@ -401,17 +460,42 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
     ought(giving.asked("extend", talcite::json::Object{{"invitation", talcite::json::Value{id}}, {"until", talcite::json::Value{}}}).ok.has_value());
     ought(soon_says(loop, one, "active"));
 
-    picked(one, "Pause");
+    switched(one, "Paused");
 
     ought(awaited(loop, [&giving, id = id] { return giving.invitation(id) && giving.invitation(id)->paused; }));
-    ought(showing<twa::ui::InvitationsDialog>(loop, one));
+    ought(soon_says(loop, one, "Paused „Dla Ani”."));
+    ought(one.modals()->current() == open);
     ought(soon_says(loop, one, "paused"));
 
-    picked(one, "Resume");
+    switched(one, "Paused");
 
     ought(awaited(loop, [&giving, id = id] { return giving.invitation(id) && !giving.invitation(id)->paused; }));
+    ought(one.modals()->current() == open);
 
-    ought(showing<twa::ui::InvitationsDialog>(loop, one));
+    // Extended by a day from now: the daemon gets that end.
+    picked(one, "Extend...");
+
+    ought(showing<twa::ui::ExtendDialog>(loop, one));
+
+    std::vector<talcite::ui::Select*> lasting;
+
+    gathered_selects(*one.modals()->current(), lasting);
+
+    ought(lasting.size() == 1);
+
+    if (lasting.size() == 1) lasting.front()->which(1);
+
+    const auto asked_at = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
+    picked(one, "Extend");
+
+    ought(awaited(loop, [&giving, id = id, asked_at] {
+        const std::optional<twa::share::Invitation> now = giving.invitation(id);
+
+        return now && now->limits.until && *now->limits.until >= asked_at + 24h && *now->limits.until <= asked_at + 24h + 1min;
+    }));
+    ought(soon_says(loop, one, "Extended „Dla Ani”."));
+    ought(one.modals()->current() == open);
 
     picked(one, "Show key");
 
@@ -422,9 +506,12 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
     ought(says(one, twa::share::spelled(key)));
 
     one.modals()->close();
-    commanded(one, U'I');
 
-    ought(showing<twa::ui::InvitationsDialog>(loop, one));
+    ought(one.modals()->current() == open);
+
+    picked(one, "Revoke...");
+
+    ought(showing<twa::ui::Confirm>(loop, one));
 
     picked(one, "Revoke");
 
@@ -432,7 +519,9 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
     ought(soon_says(loop, one, "revoked"));
 
     // Another daemon (another runtime directory): from now on the screen talks to it, not to the
-    // old one.
+    // old one. The window closed is still held here, as a delivery may hold it; it is not open.
+    const std::shared_ptr<talcite::ui::Node> held = one.modals()->current()->shared_from_this();
+
     one.modals()->close();
 
     const Film other = filmed("twa-ekran-wykaz-drugi");
@@ -444,9 +533,8 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
 
     one.sharing_at(second.runtime(), std::nullopt);
 
-    commanded(one, U'I');
-
-    ought(showing<twa::ui::InvitationsDialog>(loop, one));
+    ought(shared(loop, one, U'i'));
+    ought(one.modals()->current() != held.get());
     ought(soon_says(loop, one, "Dla Basi"));
     ought(!says(one, "Dla Ani"));
 }
@@ -476,9 +564,7 @@ TRIAL("Sharing on screen: an empty download does not go into the library") {
 
     one.sharing_at(taker.runtime(), std::nullopt);
 
-    commanded(one, U'e');
-
-    ought(showing<twa::ui::ReceivedDialog>(loop, one));
+    ought(shared(loop, one, U'r'));
     ought(soon_says(loop, one, "done"));
 
     picked(one, "Into the library");
@@ -505,9 +591,7 @@ TRIAL("Sharing on screen: a key behind CGNAT warns that nobody gets in from outs
 
     one.sharing_at(giving.runtime(), std::nullopt);
 
-    commanded(one, U'I');
-
-    ought(showing<twa::ui::InvitationsDialog>(loop, one));
+    ought(shared(loop, one, U'i'));
 
     picked(one, "Show key");
 
@@ -549,29 +633,30 @@ TRIAL("Sharing on screen: a running download shows among the received and can be
 
     one.sharing_at(taker.runtime(), std::nullopt);
 
-    commanded(one, U'e');
-
-    ought(showing<twa::ui::ReceivedDialog>(loop, one));
+    ought(shared(loop, one, U'r'));
     ought(soon_says(loop, one, "fetching"));
 
-    picked(one, "Pause");
+    switched(one, "Paused");
 
     ought(awaited(loop, [&taker, &fetch] { return taker.stage(fetch) == "paused"; }));
-    ought(showing<twa::ui::ReceivedDialog>(loop, one));
     ought(soon_says(loop, one, "paused"));
 
-    picked(one, "Resume");
+    switched(one, "Paused");
 
     ought(awaited(loop, [&taker, &fetch] { return taker.stage(fetch) == "waiting"; }));
-    ought(showing<twa::ui::ReceivedDialog>(loop, one));
+
+    // Stopping asks first.
+    picked(one, "Stop...");
+
+    ought(showing<twa::ui::Confirm>(loop, one));
 
     picked(one, "Stop");
 
     ought(awaited(loop, [&taker, &fetch] { return taker.stage(fetch) == "cancelled"; }));
     ought(soon_says(loop, one, "cancelled"));
-    ought(showing<twa::ui::ReceivedDialog>(loop, one));
+    ought(showing<twa::ui::SharingDialog>(loop, one));
 
-    picked(one, "Forget");
+    picked(one, "Remove from list");
 
     ought(awaited(loop, [&taker, &fetch] { return !taker.fetch(fetch).has_value(); }));
     ought(soon_says(loop, one, "Nothing received yet"));
@@ -620,9 +705,7 @@ TRIAL("Sharing on screen: a received download arrives and goes into the library 
 
     one.sharing_at(taker.runtime(), std::nullopt);
 
-    commanded(one, U'e');
-
-    ought(showing<twa::ui::ReceivedDialog>(loop, one));
+    ought(shared(loop, one, U'r'));
     ought(says(one, "Nothing received yet"));
 
     picked(one, "Accept invitation...");
@@ -660,9 +743,9 @@ TRIAL("Sharing on screen: a received download arrives and goes into the library 
     typed[1]->text(giving.address().spelled());
     picked(one, "Accept");
 
-    ought(showing<twa::ui::ReceivedDialog>(loop, one));
+    ought(showing<twa::ui::SharingDialog>(loop, one));
     ought(awaited(loop, [&one] { return says(one, "done"); }));
-    ought(says(one, key.label));
+    ought(says(one, "Heat (1995)"));
     ought(says(one, "100%"));
 
     picked(one, "Into the library");
@@ -696,9 +779,7 @@ TRIAL("Sharing on screen: a download with a file the antivirus flagged as danger
 
     one.sharing_at(taker.runtime(), std::nullopt);
 
-    commanded(one, U'e');
-
-    ought(showing<twa::ui::ReceivedDialog>(loop, one));
+    ought(shared(loop, one, U'r'));
     ought(awaited(loop, [&one] { return says(one, "done"); }));
 
     picked(one, "Into the library");
@@ -720,9 +801,10 @@ TRIAL("Sharing on screen: a download with a file the antivirus flagged as danger
     // without a scanner.
     desk.settings.set("share", "scan", std::string{"off"});
 
-    commanded(one, U'e');
+    // The sharing window is still open under the message; it opens again from the menu.
+    one.modals()->close();
 
-    ought(showing<twa::ui::ReceivedDialog>(loop, one));
+    ought(shared(loop, one, U'r'));
     ought(awaited(loop, [&one] { return says(one, "done"); }));
 
     picked(one, "Into the library");

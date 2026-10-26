@@ -37,4 +37,20 @@ private:
     bool changed_ = false;
 };
 
+class Confirm : public Hooked<talcite::ui::Message> {
+public:
+    Confirm(std::string title, std::string said, const char* section, const char* key);
+
+    [[nodiscard]] bool agreed() const { return agreed_; }
+
+    void cautious();
+
+private:
+    std::shared_ptr<talcite::ui::Button> cancel_;
+    bool agreed_ = false;
+};
+
+std::shared_ptr<Confirm> confirmed(talcite::ui::Modals& modals, std::string title, std::string said, const char* section,
+                                   const char* key);
+
 }

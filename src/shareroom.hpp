@@ -9,11 +9,10 @@
 #include "talcite/child.hpp"
 #include "talcite/json.hpp"
 #include "talcite/promise.hpp"
-#include "twa/friendsdialog.hpp"
-#include "twa/invitationsdialog.hpp"
 #include "twa/link.hpp"
 #include "twa/panels.hpp"
-#include "twa/receiveddialog.hpp"
+#include "twa/sharing.hpp"
+#include "twa/sharingdialog.hpp"
 #include "twa/sieve.hpp"
 
 namespace twa::ui {
@@ -26,11 +25,9 @@ public:
 
     void open_share();
 
-    void open_invitations(std::optional<std::string> cursor = {});
+    void accept();
 
-    void open_received(std::optional<std::string> cursor = {});
-
-    void open_friends(std::optional<std::string> cursor = {});
+    void open_sharing(SharingDialog::Page page = SharingDialog::Page::invitations);
 
     void autostart(bool on);
 
@@ -45,27 +42,25 @@ private:
 
     void heard(const talcite::json::Value& event);
 
+    [[nodiscard]] talcite::Promise<Seen> gathered();
+
+    void refreshed();
+
+    void settled(talcite::Promise<share::Answer> asking, std::string told);
+
     void shown_key(const talcite::json::Value& reply);
 
-    void invitations_done(InvitationsDialog::Answer answer);
+    void invitation_done(InvitationsPage::Answer answer);
 
-    void received_done(ReceivedDialog::Answer answer);
+    void fetch_done(ReceivedPage::Answer answer);
 
-    void accept();
+    void friend_done(FriendsPage::Answer answer);
 
     void accepting(std::vector<std::filesystem::path> roots);
-
-    void friends_done(FriendsDialog::Answer answer);
 
     void befriend();
 
     void invite_friend();
-
-    void renamed(const std::string& id);
-
-    void removed(const std::string& id);
-
-    void tended(talcite::Promise<share::Answer> asking, std::optional<std::string> reopen);
 
     void place(const std::string& id);
 
@@ -80,11 +75,11 @@ private:
     std::optional<talcite::Command> daemon_;
     bool placed_ = false;
     std::optional<share::Link> link_;
+    std::optional<talcite::SharedPromise<share::Link>> linking_;
     std::optional<talcite::Promise<void>> listening_;
-    std::weak_ptr<InvitationsDialog> invitations_;
-    std::weak_ptr<ReceivedDialog> received_;
-    std::weak_ptr<FriendsDialog> friends_;
-    std::vector<Acquainted> known_;
+    std::weak_ptr<SharingDialog> sharing_;
+    std::optional<SharingDialog::Page> opening_;
+    Seen seen_;
 };
 
 [[nodiscard]] std::vector<share::Invitation> invitations_of(const talcite::json::Value* list);

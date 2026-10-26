@@ -44,17 +44,13 @@
       "text": "Sdílet...",
       "key": "d"
     },
-    "invitations": {
-      "text": "Pozvánky...",
+    "accept": {
+      "text": "Přijmout pozvánku...",
       "key": "P"
     },
-    "received": {
-      "text": "Přijaté...",
-      "key": "j"
-    },
-    "friends": {
-      "text": "Přátelé...",
-      "key": "ř"
+    "sharing": {
+      "text": "Sdílení...",
+      "key": "l"
     },
     "screens": {
       "text": "Seznam obrazovek",
@@ -999,7 +995,7 @@
     "moves": "V tom okně: posune položku; mezerník ji zapne nebo vypne",
     "unsift": "Vymazání pole Hledat, potom zavření",
     "sharing": "Sdílení",
-    "shared": "  Sdílení dává filmy jinému počítači přímo, bez serveru mezi nimi. Příkaz → Sdílet... vytvoří pozvánku z toho, co ukazujete v panelu: druhy souborů, jak dlouho platí, kolik souborů, kolik dat, kolika počítačům a jak rychle. Pozvánka má krátký klíč štítek-slovo k nadiktování; slovo nikdy nejde sítí — obě strany ho ověřují výměnou hesla (CPace), takže z odposlechnutého rozhovoru klíč uhodnout nelze.\n\n  Okno s klíčem ukazuje adresy: v této síti stačí samotný klíč, druhá strana vás najde sama. Ze světa druhá strana potřebuje adresu; port otevře router, pokud to umí. Když router dostane adresu, která není veřejná (CGNAT), ze světa se sem nikdo nedostane — okno to řekne. Klíč zůstává zakrytý, dokud nezvolíte Ukázat, aby ho nikdo nepřečetl přes rameno. Kopírovat vloží do schránky hotovou zprávu s klíčem — a s adresou, když se sem dá ze světa; vložená celá do pole klíče v Přijmout pozvánku... nebo Přidat klíčem... sama doplní klíč i adresu.\n\n  Příkaz → Pozvánky... je ukáže všechny: pozastavit, obnovit, prodloužit o týden, odvolat (hned, i běžící stahování), ukázat klíč, zapomenout.\n\n  Příkaz → Přijaté... ukazuje, co berete od jiných. Přijmout pozvánku... vezme klíč, adresu (prázdná — hledat v této síti) a filmovou knihovnu. Stahování běží na pozadí, i po zavření twa, a po přestávce pokračuje tam, kde stálo. Do knihovny vloží, co přišlo, přes plán, jako F5 do knihovny: rozpoznané, pojmenované podle rozvržení, s NFO.\n\n  Přátelé jsou počítače, kterým věříte déle než na jednu pozvánku. Příkaz → Přátelé... → Pozvat přítele... dá klíč jako při sdílení; druhá strana ho přidá přes Přidat klíčem... — nebo zaškrtne Staňme se i přáteli, když přijímá pozvánku, která to dovoluje. Obě strany pak mají stejné společné tajemství a vidí stejný otisk k porovnání nahlas. Od té chvíle klíč není potřeba: Zavolat teď najde přítele na poslední adrese nebo v této síti. Můj počítač označí váš druhý počítač; Odebrat hned smaže společné tajemství a řekne to druhé straně.\n\n  Schránky s přáteli fungují jako běžné, jen přes síť: Přátelé... → Schránky... → Nová... navrhne příteli schránku s tímto koncem ve složce aktivního panelu; přítel si vybere svůj konec přes Přijmout zde. Soubory vždy zapisuje strana, ke které tečou: twa prohlédne konec přítele, když vstoupíte do schránky nebo když přítel dá vědět, že má něco nového, zeptá se jako obvykle a démon stáhne vybrané — pak jdou soubory na místo s historií a vrácením. Ve Windows nese každý soubor ze sítě značku původu.\n\n  Co přichází sítí, jde nejdřív přes síto: Možnosti → Sdílení říká, jaké soubory nikdy nepřijímat (výchozí jsou programy a skripty) a jak velký smí být největší soubor — takové soubory se ani nestahují. Než soubory půjdou na místo, prohledá je antivirus systému (ve Windows služba příloh, která volá Defender nebo jiný registrovaný antivirus; v Linuxu ClamAV, pokud je) — sám, po dotazu, nebo vůbec. Označený soubor zůstane v čekárně.",
+    "shared": "  Sdílení dává filmy jinému počítači přímo, bez serveru mezi nimi. Příkaz → Sdílet... vytvoří pozvánku z toho, co ukazujete v panelu: druhy souborů, jak dlouho platí, kolik souborů, kolik dat, kolika počítačům a jak rychle. Pozvánka má krátký klíč štítek-slovo k nadiktování; slovo nikdy nejde sítí — obě strany ho ověřují výměnou hesla (CPace), takže z odposlechnutého rozhovoru klíč uhodnout nelze.\n\n  Okno s klíčem ukazuje adresy: v této síti stačí samotný klíč, druhá strana vás najde sama. Ze světa druhá strana potřebuje adresu; port otevře router, pokud to umí. Když router dostane adresu, která není veřejná (CGNAT), ze světa se sem nikdo nedostane — okno to řekne. Klíč zůstává zakrytý, dokud nezvolíte Ukázat, aby ho nikdo nepřečetl přes rameno. Kopírovat vloží do schránky hotovou zprávu s klíčem — a s adresou, když se sem dá ze světa; vložená celá do pole klíče v Přijmout pozvánku... nebo Přidat klíčem... sama doplní klíč i adresu.\n\n  Příkaz → Sdílení... soustředí vše do jednoho okna se třemi kartami. Pozvánky jsou to, co sdílíte: přepínač Pozastaveno pozvánku na čas zastaví, Prodloužit... jí dá nové období od teď, Odvolat... ji po dotazu hned ukončí — i probíhající stahování —, Ukázat klíč znovu otevře okno s klíčem a Odebrat uklidí skončenou. Okno po každém kroku zůstává otevřené a v posledním řádku řekne, co se stalo.\n\n  Přijaté jsou to, co berete od jiných. Přijmout pozvánku... (i v nabídce Příkaz) vezme klíč, adresu (prázdná — hledat v této síti) a filmovou knihovnu. Stahování běží na pozadí, i po zavření twa, a po přerušení pokračuje; karta počítá, co je hotové. Do knihovny vloží, co přišlo, přes plán jako F5 do knihovny: rozpoznané, pojmenované podle rozvržení, s NFO.\n\n  Přátelé jsou počítače, kterým věříte déle než na jednu pozvánku. Příkaz → Sdílení... → Přátelé → Pozvat přítele... dá klíč jako při sdílení; druhá strana ho přidá přes Přidat s klíčem... — nebo zaškrtne Staňme se i přáteli, když přijímá pozvánku, která to dovoluje. Obě strany pak mají stejné společné tajemství a vidí stejný otisk k porovnání nahlas. Od té chvíle klíč není potřeba: Zavolat najde přítele na poslední adrese nebo v této síti. To je můj počítač označí váš druhý počítač; Odebrat... hned smaže společné tajemství a řekne to druhé straně.\n\n  Schránky s přáteli fungují jako běžné, jen přes síť: Přátelé → Schránky... → Nová... navrhne příteli schránku s tímto koncem ve složce aktivního panelu; přítel si vybere svůj konec přes Přijmout zde. Soubory vždy zapisuje strana, ke které tečou: twa prohlédne konec přítele, když vstoupíte do schránky nebo když přítel dá vědět, že má něco nového, zeptá se jako obvykle a démon stáhne vybrané — pak jdou soubory na místo s historií a vrácením. Ve Windows nese každý soubor ze sítě značku původu.\n\n  Co přichází sítí, jde nejdřív přes síto: Možnosti → Sdílení říká, jaké soubory nikdy nepřijímat (výchozí jsou programy a skripty) a jak velký smí být největší soubor — takové soubory se ani nestahují. Než soubory půjdou na místo, prohledá je antivirus systému (ve Windows služba příloh, která volá Defender nebo jiný registrovaný antivirus; v Linuxu ClamAV, pokud je) — sám, po dotazu, nebo vůbec. Označený soubor zůstane v čekárně.",
     "console": "Stará konzole Windows",
     "consoled": "  Program kreslí znaky terminálu: rámečky, šipky a písmena všech jazyků. Stará konzole Windows (Windows 7, 8 a 8.1 nebo „starší konzole“ z nastavení) s rastrovým písmem zná jen část z nich, a tak program po dobu běhu přepne okno na Consolas nebo Lucida Console a při ukončení vrátí původní písmo. Když se přepnutí nepodaří, rámečky a část písmen se zobrazí jako otazníky — pak je třeba ve vlastnostech okna na kartě Písmo vybrat písmo TrueType.",
     "typing": "Psaní příkazu: Enter jej spustí ve složce panelu, cd mění složku",
@@ -2769,9 +2765,7 @@
     }
   },
   "invitations": {
-    "title": "Pozvánky",
     "name": "Název",
-    "label": "Klíč",
     "state_column": "Stav",
     "used_column": "Vzato",
     "used": {
@@ -2787,44 +2781,49 @@
       "exhausted": "vyčerpaná",
       "stalled": "pozastavená po pokusech"
     },
-    "scope": "Sdílí: {}",
-    "last": "Naposledy: {} — {}",
-    "empty": "Zatím žádné pozvánky. Ukažte něco v panelu a zvolte Sdílet...",
-    "pause": {
-      "text": "Pozastavit",
-      "key": "P"
-    },
-    "resume": {
-      "text": "Obnovit",
-      "key": "n"
-    },
+    "last": "Naposledy: {} — {} — {}",
+    "empty": "Zatím nic nesdílíte: v panelu ukažte na film nebo složku,",
     "extend": {
-      "text": "Prodloužit o týden",
-      "key": "r"
-    },
-    "revoke": {
-      "text": "Odvolat",
+      "text": "Prodloužit...",
       "key": "d"
     },
-    "code": {
+    "revoke": {
+      "text": "Odvolat...",
+      "key": "O"
+    },
+    "forget": {
+      "text": "Odebrat",
+      "key": "b"
+    },
+    "valid_column": "Platí",
+    "empty_more": "pak Sdílet...; druhá strana zadá klíč v Přijmout pozvánku...",
+    "computers": "počítače: {}",
+    "computers_of": "počítače: {} z {}",
+    "key_label": "klíč {}",
+    "paused": {
+      "text": "Pozastaveno",
+      "key": "a"
+    },
+    "key": {
       "text": "Ukázat klíč",
       "key": "U"
     },
-    "forget": {
-      "text": "Zapomenout",
-      "key": "Z"
+    "share": {
+      "text": "Sdílet...",
+      "key": "S"
     },
-    "leave": {
-      "text": "Zavřít",
-      "key": "v"
+    "share_named": "Sdílet „{}”...",
+    "told": {
+      "paused": "„{}” pozastaveno.",
+      "resumed": "„{}” obnoveno.",
+      "extended": "„{}” prodlouženo.",
+      "revoked": "„{}” odvoláno.",
+      "forgotten": "„{}” odebráno ze seznamu."
     }
   },
   "received": {
-    "title": "Přijaté",
-    "label": "Klíč",
     "stage_column": "Fáze",
     "progress": "Průběh",
-    "why": "Poznámky",
     "stage": {
       "waiting": "čeká",
       "running": "stahuje",
@@ -2833,37 +2832,39 @@
       "failed": "odmítnuto",
       "cancelled": "zrušeno"
     },
-    "into": "Do: {}",
-    "nearby": "Hledáno v této síti",
-    "empty": "Zatím nic přijato. Přijmout pozvánku...",
-    "from": "Z: {}",
+    "into": "Do knihovny {}",
+    "nearby": "hledáno v této síti",
+    "empty": "Zatím nic nepřijato: Přijmout pozvánku... vezme klíč od někoho,",
+    "from": "z {}",
     "accept": {
       "text": "Přijmout pozvánku...",
-      "key": "P"
-    },
-    "pause": {
-      "text": "Pozastavit",
-      "key": "o"
-    },
-    "resume": {
-      "text": "Obnovit",
-      "key": "n"
+      "key": "m"
     },
     "cancel": {
-      "text": "Zastavit",
-      "key": "Z"
+      "text": "Zastavit...",
+      "key": "v"
     },
     "forget": {
-      "text": "Zapomenout",
-      "key": "m"
+      "text": "Odebrat ze seznamu",
+      "key": "b"
     },
     "place": {
       "text": "Do knihovny",
       "key": "k"
     },
-    "leave": {
-      "text": "Zavřít",
-      "key": "v"
+    "what_column": "Co",
+    "files_line": "{} z {} souborů · {} z {}",
+    "empty_more": "a co dorazí, čeká tady, dokud nepůjde Do knihovny.",
+    "key_label": "klíč {}",
+    "paused": {
+      "text": "Pozastaveno",
+      "key": "a"
+    },
+    "told": {
+      "paused": "Pozastaveno.",
+      "resumed": "Pokračuje.",
+      "cancelled": "Zastaveno.",
+      "forgotten": "Odebráno ze seznamu."
     }
   },
   "accept": {
@@ -2954,12 +2955,11 @@
     "wrong-key": "společná tajemství nesouhlasí"
   },
   "friends": {
-    "title": "Přátelé",
     "name": "Název",
     "bond_column": "Stav",
     "seen_column": "Naposledy",
     "mine_mark": "{} · můj počítač",
-    "empty": "Zatím žádní přátelé. Pozvěte přítele, nebo ho přidejte klíčem od něj.",
+    "empty": "Zatím žádní přátelé: Pozvat přítele... dá klíč k předání,",
     "print": "Otisk: {} — k porovnání nahlas s přítelem.",
     "refused": "Odmítnuto: {}",
     "trouble": "Poslední potíž: {}",
@@ -2968,45 +2968,48 @@
     "default_name": "Přítel {}",
     "invitation_name": "Přátelství",
     "rename_title": "Přejmenovat přítele",
-    "remove_title": "Odebrat přítele",
-    "remove_asked": "Odebrat {}? Společné tajemství zmizí a druhá strana se to dozví.",
     "asking": "Žádost s klíčem {}…",
     "bond": {
-      "asking": "žádost",
+      "asking": "čeká na souhlas",
       "agreed": "přátelé",
       "refused": "odmítnuto"
     },
     "invite": {
       "text": "Pozvat přítele...",
-      "key": "P"
+      "key": "v"
     },
     "add": {
-      "text": "Přidat klíčem...",
-      "key": "ř"
+      "text": "Přidat s klíčem...",
+      "key": "d"
     },
     "rename": {
       "text": "Přejmenovat...",
-      "key": "e"
+      "key": "j"
     },
     "mine": {
-      "text": "Můj počítač",
-      "key": "M"
+      "text": "To je můj počítač",
+      "key": "e"
     },
     "call": {
-      "text": "Zavolat teď",
-      "key": "Z"
+      "text": "Zavolat",
+      "key": "l"
     },
     "remove": {
-      "text": "Odebrat",
+      "text": "Odebrat...",
       "key": "O"
-    },
-    "leave": {
-      "text": "Zavřít",
-      "key": "a"
     },
     "boxes": {
       "text": "Schránky...",
       "key": "S"
+    },
+    "empty_more": "a Přidat s klíčem... vezme klíč od přítele.",
+    "told": {
+      "called": "Volám: {}.",
+      "mine": "{} je teď můj počítač.",
+      "not_mine": "{} už není můj počítač.",
+      "renamed": "Nový název: {}.",
+      "removed": "Odebráno: {}.",
+      "added": "Žádost o přátelství: {}."
     }
   },
   "befriend": {
@@ -3255,6 +3258,103 @@
       "m11": "{}. listopadu",
       "m12": "{}. prosince"
     },
-    "at": "{}, {}"
+    "at": "{}, {}",
+    "ago": {
+      "now": "právě teď",
+      "minutes": {
+        "one": "před {} minutou",
+        "few": "před {} minutami",
+        "other": "před {} minutami"
+      },
+      "hours": {
+        "one": "před {} hodinou",
+        "few": "před {} hodinami",
+        "other": "před {} hodinami"
+      },
+      "today": "dnes {}",
+      "yesterday": "včera {}",
+      "days": {
+        "one": "před {} dnem",
+        "few": "před {} dny",
+        "other": "před {} dny"
+      }
+    },
+    "left": {
+      "minutes": {
+        "one": "ještě {} minutu",
+        "few": "ještě {} minuty",
+        "other": "ještě {} minut"
+      },
+      "hours": {
+        "one": "ještě {} hodinu",
+        "few": "ještě {} hodiny",
+        "other": "ještě {} hodin"
+      },
+      "days": {
+        "one": "ještě {} den",
+        "few": "ještě {} dny",
+        "other": "ještě {} dní"
+      }
+    }
+  },
+  "hub": {
+    "title": "Sdílení",
+    "invitations": {
+      "text": "Pozvánky",
+      "key": "P"
+    },
+    "received": {
+      "text": "Přijaté",
+      "key": "j"
+    },
+    "friends": {
+      "text": "Přátelé",
+      "key": "t"
+    },
+    "close": {
+      "text": "Zavřít",
+      "key": "Z"
+    },
+    "counted": "{} ({})",
+    "items": {
+      "one": "{} položka",
+      "few": "{} položky",
+      "other": "{} položek"
+    }
+  },
+  "revoking": {
+    "title": "Odvolat pozvánku?",
+    "asked": "„{}” přestane hned platit a probíhající stahování se přeruší. Vrátit to nejde; lze jen sdílet znovu.",
+    "revoke": {
+      "text": "Odvolat",
+      "key": "O"
+    }
+  },
+  "extending": {
+    "title": "Prodloužit pozvánku",
+    "label": "Platí od teď na:",
+    "extend": {
+      "text": "Prodloužit",
+      "key": "P"
+    },
+    "never_ends": "„{}” nikdy nevyprší.",
+    "expired_at": "„{}” vypršela {}.",
+    "works": "„{}” platí {}."
+  },
+  "stopping": {
+    "title": "Zastavit stahování?",
+    "asked": "„{}” se zastaví natrvalo; pro nové stažení je třeba přijmout pozvánku znovu.",
+    "stop": {
+      "text": "Zastavit",
+      "key": "Z"
+    }
+  },
+  "unfriending": {
+    "title": "Odebrat přítele?",
+    "remove": {
+      "text": "Odebrat",
+      "key": "O"
+    },
+    "asked": "Odebrat {}? Společné tajemství zmizí a druhá strana se to dozví."
   }
 }

@@ -98,4 +98,44 @@ Question::Question(std::string title, std::string said, bool alarming, const std
     keep(escapable(*this));
 }
 
+// A question before what cannot be undone (revoking an invitation, stopping a download, removing a
+// friend): the deed's button from `Lang` (section.key) and Cancel, which is the primary one and
+// takes the focus (`cautious`), so Enter and Esc both leave everything as it was. `agreed()` says
+// whether the deed was chosen.
+Confirm::Confirm(std::string title, std::string said, const char* section, const char* key)
+    : Hooked<talcite::ui::Message>(std::move(title), std::move(said), unboxed) {
+    const std::shared_ptr<talcite::ui::Button> deed = buttoned_as(*this, section, key);
+
+    cancel_ = buttoned_as(*this, "dialog", "cancel");
+    cancel_->primary(true);
+
+    keep(deed->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        const auto kept = shared_from_this();
+
+        agreed_ = true;
+
+        close();
+
+        return true;
+    }));
+
+    closes(*cancel_);
+
+    keep(escapable(*this));
+}
+
+// Puts the focus on Cancel, once the question stands on the stack.
+void Confirm::cautious() { cancel_->focus(); }
+
+// A question before a deed (`Confirm`), opened on the modal stack with the focus on Cancel.
+std::shared_ptr<Confirm> confirmed(talcite::ui::Modals& modals, std::string title, std::string said, const char* section,
+                                   const char* key) {
+    const auto one = std::make_shared<Confirm>(std::move(title), std::move(said), section, key);
+
+    modals.open(one);
+    one->cautious();
+
+    return one;
+}
+
 }

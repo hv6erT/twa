@@ -8,7 +8,7 @@
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "twa/lang.hpp"
-#include "twa/receiveddialog.hpp"
+#include "twa/sharing.hpp"
 #include "twa/records.hpp"
 #include "dialogs.hpp"
 

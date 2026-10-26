@@ -23,6 +23,7 @@
 #include "twa/layout.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
+#include "periods.hpp"
 
 // The "Share" window: what is pointed at in the panel and the invitation's limits, with the labels
 // in one column (`Grid`). A name for oneself, the kinds of files, then under a line with a caption
@@ -35,17 +36,6 @@
 namespace twa::ui {
 
 namespace {
-
-struct Valid {
-    const char* key;
-    std::optional<std::chrono::seconds> lasting;
-};
-
-constexpr std::array<Valid, 5> valids{{{"hour", std::chrono::hours{1}},
-                                       {"day", std::chrono::hours{24}},
-                                       {"week", std::chrono::hours{24 * 7}},
-                                       {"month", std::chrono::hours{24 * 30}},
-                                       {"forever", std::nullopt}}};
 
 constexpr std::array<const char*, 3> alphabets{"mixed", "letters", "digits"};
 
@@ -146,7 +136,7 @@ struct InviteDialog::Held {
 
         if (!most_files || !most_data || !most_persons || !most_speed) return {std::nullopt, said.get("invite", "numbers")};
 
-        const Valid& lasting = valids[valid->which().value_or(2)];
+        const Period& lasting = periods[valid->which().value_or(usual_period)];
 
         if (lasting.lasting) one.limits.until = now + *lasting.lasting;
 
@@ -164,8 +154,7 @@ struct InviteDialog::Held {
     // the last row what the invitation gives ("1 computer, for a week") or what is wrong with it.
     void stirred() {
         const Lang& said = Lang::instance();
-        const std::size_t which = valid->which().value_or(2);
-        const Valid& lasting = valids[which];
+        const Period& lasting = periods[valid->which().value_or(usual_period)];
 
         until->text(lasting.lasting ? filled(said.get("invite", "until"), {cells::moment(now + *lasting.lasting)})
                                     : said.get("invite", "endless"));
@@ -202,10 +191,10 @@ InviteDialog::InviteDialog(std::vector<std::filesystem::path> scope, std::chrono
     std::vector<std::string> lastings;
     std::vector<std::string> spelled;
 
-    for (const Valid& one : valids) lastings.push_back(said.get("invite", "valid", one.key));
+    for (const Period& one : periods) lastings.push_back(said.get("invite", "valid", one.key));
     for (const char* one : alphabets) spelled.push_back(said.get("invite", "alphabet", one));
 
-    kept.valid = std::make_shared<talcite::ui::Select>(std::move(lastings), 2);
+    kept.valid = std::make_shared<talcite::ui::Select>(std::move(lastings), usual_period);
     kept.alphabet = std::make_shared<talcite::ui::Select>(std::move(spelled), 0);
     kept.until = std::make_shared<Hint>(std::string{});
     kept.example = std::make_shared<Hint>(std::string{});

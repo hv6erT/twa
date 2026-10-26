@@ -44,17 +44,13 @@
       "text": "Udostępnij...",
       "key": "d"
     },
-    "invitations": {
-      "text": "Zaproszenia...",
-      "key": "Z"
+    "accept": {
+      "text": "Przyjmij zaproszenie...",
+      "key": "P"
     },
-    "received": {
-      "text": "Przyjęte...",
-      "key": "r"
-    },
-    "friends": {
-      "text": "Znajomi...",
-      "key": "n"
+    "sharing": {
+      "text": "Udostępnianie...",
+      "key": "U"
     },
     "screens": {
       "text": "Lista ekranów",
@@ -999,7 +995,7 @@
     "moves": "W tym oknie: przesuwa pozycję; Spacja ją włącza i wyłącza",
     "unsift": "Wyczyszczenie pola Szukaj, potem zamknięcie",
     "sharing": "Udostępnianie",
-    "shared": "  Udostępnianie daje filmy innemu komputerowi wprost, bez serwera pośrodku. Polecenia → Udostępnij... robi zaproszenie z tego, co wskazane w panelu: rodzaje plików, jak długo ważne, ile plików, ile danych, ilu komputerom i jak szybko. Zaproszenie ma krótki klucz etykieta-słowo do podyktowania; słowo nigdy nie idzie siecią — obie strony sprawdzają je wymianą hasła (CPace), więc z podsłuchanej rozmowy klucza nie da się zgadnąć.\n\n  Okno z kluczem pokazuje adresy: w tej sieci wystarczy sam klucz, druga strona znajdzie cię sama. Ze świata druga strona potrzebuje adresu; port otwiera router, jeśli umie. Gdy router dostaje adres, który nie jest publiczny (CGNAT), ze świata nikt tu nie wejdzie — okno to powie. Klucz jest zakryty, dopóki nie wybierzesz Pokaż, żeby nikt nie przeczytał go zza ramienia. Kopiuj kładzie do schowka gotową wiadomość z kluczem — i z adresem, gdy świat może tu wejść; wklejona w całości w pole klucza okna Przyjmij zaproszenie... albo Dodaj z kluczem... sama wpisuje klucz i adres.\n\n  Polecenia → Zaproszenia... pokazuje je wszystkie: wstrzymaj, wznów, przedłuż o tydzień, odwołaj (od razu, także trwające pobieranie), pokaż klucz, zapomnij.\n\n  Polecenia → Przyjęte... pokazuje to, co bierzesz od innych. Przyjmij zaproszenie... bierze klucz, adres (puste — szukaj w tej sieci) i bibliotekę filmów. Pobieranie idzie w tle, także po zamknięciu twa, i wraca po przerwie od miejsca, w którym stanęło. Do biblioteki wrzuca to, co przyszło, przez plan, jak F5 do biblioteki: rozpoznane, nazwane według układu, z NFO.\n\n  Znajomi to komputery, którym ufasz dłużej niż na jedno zaproszenie. Polecenia → Znajomi... → Zaproś znajomego... daje klucz, jak przy udostępnianiu; druga strona dodaje go przez Dodaj z kluczem... — albo zaznacza Zostańmy też znajomymi, przyjmując zaproszenie, które na to pozwala. Obie strony mają wtedy ten sam wspólny sekret i widzą ten sam odcisk do porównania na głos. Od tej chwili klucz nie jest potrzebny: Zawołaj teraz znajduje znajomego pod ostatnim adresem albo w tej sieci. Mój komputer oznacza twój drugi komputer; Usuń od razu wymazuje wspólny sekret i mówi o tym drugiej stronie.\n\n  Skrzynki ze znajomymi działają jak zwykłe, tylko przez sieć: Znajomi... → Skrzynki... → Nowa... proponuje skrzynkę znajomemu, z tym końcem w katalogu czynnego panelu; znajomy wybiera swój koniec przez Przyjmij tutaj. Pliki zapisuje zawsze strona, do której płyną: twa przegląda koniec znajomego, gdy wejdziesz do skrzynki albo gdy znajomy da znać, że ma coś nowego, pyta jak zwykle, a demon pobiera to, co wybrano — potem pliki idą na miejsce z historią i cofaniem. Na Windows każdy plik, który przyszedł przez sieć, nosi znak pochodzenia.\n\n  To, co przychodzi przez sieć, idzie najpierw przez sito: Opcje → Udostępnianie mówią, jakich plików nigdy nie przyjmować (domyślnie programy i skrypty), i jaki może być największy plik — takie pliki nawet się nie pobierają. Zanim pliki trafią na miejsce, skanuje je program antywirusowy systemu (na Windows usługa załączników, która woła Defendera albo inny zarejestrowany program; na Linuksie ClamAV, jeśli jest) — sam, po pytaniu albo wcale. Plik zgłoszony zostaje w poczekalni.",
+    "shared": "  Udostępnianie daje filmy innemu komputerowi wprost, bez serwera pośrodku. Polecenia → Udostępnij... robi zaproszenie z tego, co wskazane w panelu: rodzaje plików, jak długo ważne, ile plików, ile danych, ilu komputerom i jak szybko. Zaproszenie ma krótki klucz etykieta-słowo do podyktowania; słowo nigdy nie idzie siecią — obie strony sprawdzają je wymianą hasła (CPace), więc z podsłuchanej rozmowy klucza nie da się zgadnąć.\n\n  Okno z kluczem pokazuje adresy: w tej sieci wystarczy sam klucz, druga strona znajdzie cię sama. Ze świata druga strona potrzebuje adresu; port otwiera router, jeśli umie. Gdy router dostaje adres, który nie jest publiczny (CGNAT), ze świata nikt tu nie wejdzie — okno to powie. Klucz jest zakryty, dopóki nie wybierzesz Pokaż, żeby nikt nie przeczytał go zza ramienia. Kopiuj kładzie do schowka gotową wiadomość z kluczem — i z adresem, gdy świat może tu wejść; wklejona w całości w pole klucza okna Przyjmij zaproszenie... albo Dodaj z kluczem... sama wpisuje klucz i adres.\n\n  Polecenia → Udostępnianie... zbiera wszystko w jednym oknie z trzema zakładkami. Zaproszenia to to, co udostępniasz: przełącznik Wstrzymane zatrzymuje zaproszenie na jakiś czas, Przedłuż... daje mu nowy okres od teraz, Odwołaj... kończy je od razu — także trwające pobieranie — po pytaniu, Pokaż klucz otwiera znowu okno klucza, a Usuń z listy sprząta zakończone. Okno zostaje otwarte po każdym działaniu i mówi w ostatnim wierszu, co się stało.\n\n  Przyjęte to to, co bierzesz od innych. Przyjmij zaproszenie... (także w menu Polecenia) bierze klucz, adres (puste — szukaj w tej sieci) i bibliotekę filmów. Pobieranie trwa w tle, także po zamknięciu twa, i wznawia się po przerwie; zakładka liczy to, co gotowe. Do biblioteki wkłada to, co przyszło, przez plan, jak F5 do biblioteki: rozpoznane, nazwane według układu, z NFO.\n\n  Znajomi to komputery, którym ufasz dłużej niż na jedno zaproszenie. Polecenia → Udostępnianie... → Znajomi → Zaproś znajomego... daje klucz, jak przy udostępnianiu; druga strona dodaje go przez Dodaj z kluczem... — albo zaznacza Zostańmy też znajomymi, przyjmując zaproszenie, które na to pozwala. Obie strony mają wtedy ten sam wspólny sekret i widzą ten sam odcisk do porównania na głos. Od tej chwili klucz nie jest potrzebny: Zawołaj znajduje znajomego pod ostatnim adresem albo w tej sieci. To mój komputer oznacza twój drugi komputer; Usuń... od razu wymazuje wspólny sekret i mówi o tym drugiej stronie.\n\n  Skrzynki ze znajomymi działają jak zwykłe, tylko przez sieć: Znajomi → Skrzynki... → Nowa... proponuje skrzynkę znajomemu, z tym końcem w katalogu czynnego panelu; znajomy wybiera swój koniec przez Przyjmij tutaj. Pliki zapisuje zawsze strona, do której płyną: twa przegląda koniec znajomego, gdy wejdziesz do skrzynki albo gdy znajomy da znać, że ma coś nowego, pyta jak zwykle, a demon pobiera to, co wybrano — potem pliki idą na miejsce z historią i cofaniem. Na Windows każdy plik, który przyszedł przez sieć, nosi znak pochodzenia.\n\n  To, co przychodzi przez sieć, idzie najpierw przez sito: Opcje → Udostępnianie mówią, jakich plików nigdy nie przyjmować (domyślnie programy i skrypty), i jaki może być największy plik — takie pliki nawet się nie pobierają. Zanim pliki trafią na miejsce, skanuje je program antywirusowy systemu (na Windows usługa załączników, która woła Defendera albo inny zarejestrowany program; na Linuksie ClamAV, jeśli jest) — sam, po pytaniu albo wcale. Plik zgłoszony zostaje w poczekalni.",
     "console": "Stara konsola Windows",
     "consoled": "  Program rysuje znakami terminala: ramkami, strzałkami i literami każdego języka. Stara konsola Windows (Windows 7, 8 i 8.1 albo „starsza konsola” z ustawień) z czcionką rastrową zna tylko część z nich, więc na czas pracy program przełącza okno na Consolas albo Lucida Console, a przy wyjściu oddaje dawną czcionkę. Gdy przełączenie się nie uda, ramki i część liter wyjdą jako znaki zapytania — wtedy we właściwościach okna, na karcie Czcionka, trzeba wybrać czcionkę TrueType.",
     "typing": "Pisanie polecenia: Enter uruchamia je w katalogu panelu, cd zmienia katalog",
@@ -2769,9 +2765,7 @@
     }
   },
   "invitations": {
-    "title": "Zaproszenia",
     "name": "Nazwa",
-    "label": "Klucz",
     "state_column": "Stan",
     "used_column": "Wzięto",
     "used": {
@@ -2787,44 +2781,49 @@
       "exhausted": "wyczerpane",
       "stalled": "wstrzymane po próbach"
     },
-    "scope": "Udostępnia: {}",
-    "last": "Ostatnio: {} — {}",
-    "empty": "Brak zaproszeń. Wskaż coś w panelu i wybierz Udostępnij...",
-    "pause": {
-      "text": "Wstrzymaj",
-      "key": "W"
-    },
-    "resume": {
-      "text": "Wznów",
-      "key": "n"
-    },
+    "last": "Ostatnio: {} — {} — {}",
+    "empty": "Nic jeszcze nie udostępniasz: wskaż w panelu film albo katalog,",
     "extend": {
-      "text": "Przedłuż o tydzień",
+      "text": "Przedłuż...",
       "key": "P"
     },
     "revoke": {
-      "text": "Odwołaj",
+      "text": "Odwołaj...",
       "key": "O"
     },
-    "code": {
+    "forget": {
+      "text": "Usuń z listy",
+      "key": "U"
+    },
+    "valid_column": "Ważne",
+    "empty_more": "potem Udostępnij... i podaj klucz drugiej stronie.",
+    "computers": "komputery: {}",
+    "computers_of": "komputery: {} z {}",
+    "key_label": "klucz {}",
+    "paused": {
+      "text": "Wstrzymane",
+      "key": "W"
+    },
+    "key": {
       "text": "Pokaż klucz",
       "key": "k"
     },
-    "forget": {
-      "text": "Zapomnij",
-      "key": "Z"
+    "share": {
+      "text": "Udostępnij...",
+      "key": "d"
     },
-    "leave": {
-      "text": "Zamknij",
-      "key": "m"
+    "share_named": "Udostępnij „{}”...",
+    "told": {
+      "paused": "Wstrzymano „{}”.",
+      "resumed": "Wznowiono „{}”.",
+      "extended": "Przedłużono „{}”.",
+      "revoked": "Odwołano „{}”.",
+      "forgotten": "Usunięto „{}” z listy."
     }
   },
   "received": {
-    "title": "Przyjęte",
-    "label": "Klucz",
     "stage_column": "Etap",
     "progress": "Postęp",
-    "why": "Uwagi",
     "stage": {
       "waiting": "czeka",
       "running": "pobiera",
@@ -2833,37 +2832,39 @@
       "failed": "odmowa",
       "cancelled": "odwołane"
     },
-    "into": "Do: {}",
-    "from": "Z: {}",
-    "nearby": "Szukane w tej sieci",
-    "empty": "Nic jeszcze nie przyjęto. Przyjmij zaproszenie...",
+    "into": "Do biblioteki {}",
+    "from": "z {}",
+    "nearby": "szukane w tej sieci",
+    "empty": "Nic jeszcze nie przyjęto: Przyjmij zaproszenie... bierze klucz od kogoś,",
     "accept": {
       "text": "Przyjmij zaproszenie...",
-      "key": "P"
-    },
-    "pause": {
-      "text": "Wstrzymaj",
-      "key": "W"
-    },
-    "resume": {
-      "text": "Wznów",
-      "key": "n"
+      "key": "i"
     },
     "cancel": {
-      "text": "Odwołaj",
-      "key": "O"
+      "text": "Przerwij...",
+      "key": "r"
     },
     "forget": {
-      "text": "Zapomnij",
-      "key": "Z"
+      "text": "Usuń z listy",
+      "key": "U"
     },
     "place": {
       "text": "Do biblioteki",
       "key": "b"
     },
-    "leave": {
-      "text": "Zamknij",
-      "key": "m"
+    "what_column": "Co",
+    "files_line": "{} z {} plików · {} z {}",
+    "empty_more": "a to, co przyjdzie, czeka tu, aż pójdzie Do biblioteki.",
+    "key_label": "klucz {}",
+    "paused": {
+      "text": "Wstrzymane",
+      "key": "W"
+    },
+    "told": {
+      "paused": "Wstrzymano.",
+      "resumed": "Wznowiono.",
+      "cancelled": "Przerwano.",
+      "forgotten": "Usunięto z listy."
     }
   },
   "accept": {
@@ -2954,12 +2955,11 @@
     "wrong-key": "wspólne sekrety się nie zgadzają"
   },
   "friends": {
-    "title": "Znajomi",
     "name": "Nazwa",
     "bond_column": "Stan",
-    "seen_column": "Ostatnia rozmowa",
+    "seen_column": "Ostatnio",
     "mine_mark": "{} · mój komputer",
-    "empty": "Nie ma jeszcze znajomych. Zaproś znajomego albo dodaj go kluczem od niego.",
+    "empty": "Brak znajomych: Zaproś znajomego... daje klucz do przekazania,",
     "print": "Odcisk: {} — do porównania na głos ze znajomym.",
     "refused": "Odmowa: {}",
     "trouble": "Ostatni kłopot: {}",
@@ -2968,17 +2968,15 @@
     "default_name": "Znajomy {}",
     "invitation_name": "Znajomość",
     "rename_title": "Nowa nazwa znajomego",
-    "remove_title": "Usuń znajomego",
-    "remove_asked": "Usunąć {}? Wspólny sekret znika, a druga strona dostaje wiadomość.",
     "asking": "Prośba z kluczem {}…",
     "bond": {
-      "asking": "prośba",
+      "asking": "czeka na zgodę",
       "agreed": "znajomi",
       "refused": "odmowa"
     },
     "invite": {
       "text": "Zaproś znajomego...",
-      "key": "Z"
+      "key": "p"
     },
     "add": {
       "text": "Dodaj z kluczem...",
@@ -2986,27 +2984,32 @@
     },
     "rename": {
       "text": "Zmień nazwę...",
-      "key": "m"
+      "key": "e"
     },
     "mine": {
-      "text": "Mój komputer",
-      "key": "ó"
+      "text": "To mój komputer",
+      "key": "T"
     },
     "call": {
-      "text": "Zawołaj teraz",
+      "text": "Zawołaj",
       "key": "a"
     },
     "remove": {
-      "text": "Usuń",
+      "text": "Usuń...",
       "key": "U"
-    },
-    "leave": {
-      "text": "Zamknij",
-      "key": "k"
     },
     "boxes": {
       "text": "Skrzynki...",
       "key": "S"
+    },
+    "empty_more": "a Dodaj z kluczem... przyjmuje klucz od znajomego.",
+    "told": {
+      "called": "Wołam: {}.",
+      "mine": "{} to teraz mój komputer.",
+      "not_mine": "{} to już nie mój komputer.",
+      "renamed": "Nowa nazwa: {}.",
+      "removed": "Usunięto: {}.",
+      "added": "Poproszono o znajomość: {}."
     }
   },
   "befriend": {
@@ -3255,6 +3258,103 @@
       "m11": "{} listopada",
       "m12": "{} grudnia"
     },
-    "at": "{}, {}"
+    "at": "{}, {}",
+    "ago": {
+      "now": "przed chwilą",
+      "minutes": {
+        "one": "{} minutę temu",
+        "few": "{} minuty temu",
+        "many": "{} minut temu"
+      },
+      "hours": {
+        "one": "{} godzinę temu",
+        "few": "{} godziny temu",
+        "many": "{} godzin temu"
+      },
+      "today": "dziś {}",
+      "yesterday": "wczoraj {}",
+      "days": {
+        "one": "{} dzień temu",
+        "few": "{} dni temu",
+        "many": "{} dni temu"
+      }
+    },
+    "left": {
+      "minutes": {
+        "one": "jeszcze {} minutę",
+        "few": "jeszcze {} minuty",
+        "many": "jeszcze {} minut"
+      },
+      "hours": {
+        "one": "jeszcze {} godzinę",
+        "few": "jeszcze {} godziny",
+        "many": "jeszcze {} godzin"
+      },
+      "days": {
+        "one": "jeszcze {} dzień",
+        "few": "jeszcze {} dni",
+        "many": "jeszcze {} dni"
+      }
+    }
+  },
+  "hub": {
+    "title": "Udostępnianie",
+    "invitations": {
+      "text": "Zaproszenia",
+      "key": "Z"
+    },
+    "received": {
+      "text": "Przyjęte",
+      "key": "y"
+    },
+    "friends": {
+      "text": "Znajomi",
+      "key": "j"
+    },
+    "close": {
+      "text": "Zamknij",
+      "key": "m"
+    },
+    "counted": "{} ({})",
+    "items": {
+      "one": "{} pozycja",
+      "few": "{} pozycje",
+      "many": "{} pozycji"
+    }
+  },
+  "revoking": {
+    "title": "Odwołać zaproszenie?",
+    "asked": "„{}” przestanie działać od razu, a trwające pobieranie zostanie przerwane. Tego nie da się cofnąć; można tylko udostępnić od nowa.",
+    "revoke": {
+      "text": "Odwołaj",
+      "key": "O"
+    }
+  },
+  "extending": {
+    "title": "Przedłuż zaproszenie",
+    "label": "Ważne od teraz przez:",
+    "extend": {
+      "text": "Przedłuż",
+      "key": "P"
+    },
+    "never_ends": "„{}” nigdy nie wygasa.",
+    "expired_at": "„{}” wygasło {}.",
+    "works": "„{}” działa {}."
+  },
+  "stopping": {
+    "title": "Przerwać pobieranie?",
+    "asked": "„{}” zostanie przerwane na dobre; żeby pobrać je znowu, trzeba przyjąć zaproszenie od nowa.",
+    "stop": {
+      "text": "Przerwij",
+      "key": "P"
+    }
+  },
+  "unfriending": {
+    "title": "Usunąć znajomego?",
+    "remove": {
+      "text": "Usuń",
+      "key": "U"
+    },
+    "asked": "Usunąć {}? Wspólny sekret znika, a druga strona dostaje wiadomość."
   }
 }

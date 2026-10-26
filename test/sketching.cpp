@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <cstdlib>
-#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -31,29 +29,29 @@
 #include "twa/card.hpp"
 #include "twa/carddialog.hpp"
 #include "twa/codecs.hpp"
+#include "twa/extenddialog.hpp"
 #include "twa/foundingdialog.hpp"
-#include "twa/friendsdialog.hpp"
 #include "twa/history.hpp"
 #include "twa/historydialog.hpp"
 #include "twa/identitydialog.hpp"
-#include "twa/invitationsdialog.hpp"
 #include "twa/invitedialog.hpp"
 #include "twa/keydialog.hpp"
 #include "twa/librarydialog.hpp"
 #include "twa/mailboxdialog.hpp"
 #include "twa/mailboxesdialog.hpp"
 #include "twa/offerdialog.hpp"
-#include "twa/receiveddialog.hpp"
 #include "twa/removaldialog.hpp"
 #include "twa/roster.hpp"
 #include "twa/finddialog.hpp"
 #include "twa/settings.hpp"
+#include "twa/sharingdialog.hpp"
 #include "twa/sharelogin.hpp"
 #include "twa/syncdialog.hpp"
 #include "filterdialog.hpp"
 #include "xml.hpp"
 
 #include "proving.hpp"
+#include "stage.hpp"
 
 // The sketches in docs/ui (`*.ui.xml`) against the interfaces the code builds: every file has an
 // interface that builds it here, every interface here has its file, and the two say the same. A
@@ -91,40 +89,6 @@ std::shared_ptr<talcite::ui::Node> filter_window_library() { return filter_windo
 
 // The filter window in an ordinary folder.
 std::shared_ptr<talcite::ui::Node> filter_window_folder() { return filter_window(false); }
-
-// The clock's zone set to UTC while a window that names a moment is built, so that its sketch reads
-// the same on every computer; the zone from before comes back afterwards.
-class Utc {
-public:
-    // Remembers the zone and sets UTC.
-    Utc() {
-        if (const char* was = std::getenv("TZ")) was_ = was;
-
-        zoned("UTC0");
-    }
-
-    // Puts the zone from before back.
-    ~Utc() { zoned(was_); }
-
-    Utc(const Utc&) = delete;
-    Utc& operator=(const Utc&) = delete;
-
-private:
-    // Sets the zone, or unsets it for nothing.
-    static void zoned(const std::optional<std::string>& one) {
-#ifdef _WIN32
-        (void)_putenv_s("TZ", one ? one->c_str() : "");
-        _tzset();
-#else
-        if (one) ::setenv("TZ", one->c_str(), 1);
-        else ::unsetenv("TZ");
-
-        ::tzset();
-#endif
-    }
-
-    std::optional<std::string> was_;
-};
 
 // Noon of a fixed day, for windows that count time.
 std::chrono::sys_seconds noon() { return std::chrono::sys_days{std::chrono::year{2026} / 10 / 7} + std::chrono::hours{12}; }
@@ -220,14 +184,26 @@ std::shared_ptr<talcite::ui::Node> replace_window() {
 // The list of mailboxes with friends, empty.
 std::shared_ptr<talcite::ui::Node> boxes_window() { return std::make_shared<twa::ui::BoxesDialog>(std::vector<twa::ui::FriendBox>{}); }
 
-// The list of friends, empty.
-std::shared_ptr<talcite::ui::Node> friends_window() {
-    return std::make_shared<twa::ui::FriendsDialog>(std::vector<twa::ui::Acquainted>{}, noon());
+// The sharing window with nothing in it yet, on the given page, with a film pointed at in the
+// panel.
+std::shared_ptr<talcite::ui::Node> sharing_window(twa::ui::SharingDialog::Page page) {
+    return std::make_shared<twa::ui::SharingDialog>(twa::ui::Seen{{}, {}, {}, noon()}, page, "Heat (1995)");
 }
 
-// The list of invitations given, empty.
-std::shared_ptr<talcite::ui::Node> invitations_window() {
-    return std::make_shared<twa::ui::InvitationsDialog>(std::vector<twa::share::Invitation>{}, noon());
+// The sharing window on its Invitations page.
+std::shared_ptr<talcite::ui::Node> invitations_window() { return sharing_window(twa::ui::SharingDialog::Page::invitations); }
+
+// The sharing window on its Received page.
+std::shared_ptr<talcite::ui::Node> received_window() { return sharing_window(twa::ui::SharingDialog::Page::received); }
+
+// The sharing window on its Friends page.
+std::shared_ptr<talcite::ui::Node> friends_window() { return sharing_window(twa::ui::SharingDialog::Page::friends); }
+
+// Extending an invitation that expired an hour before noon in UTC.
+std::shared_ptr<talcite::ui::Node> extend_window() {
+    const Utc utc;
+
+    return std::make_shared<twa::ui::ExtendDialog>("Weekend", noon() - std::chrono::hours{1}, noon());
 }
 
 // The list of mailboxes, empty.
@@ -235,8 +211,6 @@ std::shared_ptr<talcite::ui::Node> mailboxes_window() {
     return std::make_shared<twa::ui::MailboxesDialog>(std::vector<twa::mail::Mailbox>{}, std::map<std::string, std::size_t>{});
 }
 
-// The list of shares taken, empty.
-std::shared_ptr<talcite::ui::Node> received_window() { return std::make_shared<twa::ui::ReceivedDialog>(std::vector<twa::ui::Received>{}); }
 
 // The history of a library without entries.
 std::shared_ptr<talcite::ui::Node> history_window() {
@@ -288,22 +262,23 @@ const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
         {"CardDialog.ui.xml", card_window},
         {"FilterDialog.folder.ui.xml", filter_window_folder},
         {"FoundingDialog.ui.xml", founding_window},
-        {"FriendsDialog.ui.xml", friends_window},
+        {"ExtendDialog.ui.xml", extend_window},
         {"HistoryDialog.ui.xml", history_window},
         {"IdentityDialog.ui.xml", identity_window},
-        {"InvitationsDialog.ui.xml", invitations_window},
         {"InviteDialog.ui.xml", invite_window},
         {"KeyDialog.ui.xml", key_window},
         {"LibraryDialog.ui.xml", library_window},
         {"MailboxDialog.ui.xml", mailbox_window},
         {"MailboxesDialog.ui.xml", mailboxes_window},
         {"OfferDialog.ui.xml", offer_window},
-        {"ReceivedDialog.ui.xml", received_window},
         {"RemovalDialog.ui.xml", removal_window},
         {"Roster.ui.xml", roster_window},
         {"FindDialog.find.ui.xml", find_window},
         {"FindDialog.replace.ui.xml", replace_window},
         {"ShareLogin.ui.xml", login_window},
+        {"SharingDialog.friends.ui.xml", friends_window},
+        {"SharingDialog.invitations.ui.xml", invitations_window},
+        {"SharingDialog.received.ui.xml", received_window},
         {"SyncDialog.ui.xml", sync_window},
     };
 

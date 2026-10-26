@@ -44,17 +44,13 @@
       "text": "Delen...",
       "key": "D"
     },
-    "invitations": {
-      "text": "Uitnodigingen...",
+    "accept": {
+      "text": "Uitnodiging aannemen...",
       "key": "U"
     },
-    "received": {
-      "text": "Ontvangen...",
-      "key": "t"
-    },
-    "friends": {
-      "text": "Vrienden...",
-      "key": "r"
+    "sharing": {
+      "text": "Gedeeld...",
+      "key": "e"
     },
     "screens": {
       "text": "Schermlijst",
@@ -993,7 +989,7 @@
     "moves": "In dat venster: verplaatst het item; Spatie zet het aan of uit",
     "unsift": "“Zoeken” wissen, daarna sluiten",
     "sharing": "Delen",
-    "shared": "  Delen geeft films rechtstreeks aan een andere computer, zonder server ertussen. Opdracht → Delen... maakt een uitnodiging van wat u in het paneel aanwijst: soorten bestanden, hoe lang ze geldt, hoeveel bestanden, hoeveel gegevens, voor hoeveel computers en hoe snel. De uitnodiging heeft een korte sleutel label-woord om voor te lezen; het woord gaat nooit over het netwerk — beide kanten controleren het met een wachtwoorduitwisseling (CPace), dus de sleutel valt niet te raden uit een afgeluisterd gesprek.\n\n  Het venster met de sleutel toont adressen: in dit netwerk is de sleutel alleen genoeg, de andere kant vindt u zelf. Uit de wereld heeft de andere kant het adres nodig; de poort opent de router als hij dat kan. Krijgt de router een adres dat niet openbaar is (CGNAT), dan komt uit de wereld hier niemand — het venster zegt het. De sleutel blijft bedekt tot u Tonen kiest, zodat niemand hem over uw schouder leest. Kopiëren zet een kant-en-klaar bericht met de sleutel — en het adres, als men uit de wereld binnen kan — op het klembord; in zijn geheel geplakt in het sleutelveld van Uitnodiging aannemen... of Toevoegen met sleutel... vult het sleutel en adres vanzelf in.\n\n  Opdracht → Uitnodigingen... toont ze allemaal: pauzeren, hervatten, een week verlengen, intrekken (meteen, ook een lopende download), sleutel tonen, vergeten.\n\n  Opdracht → Ontvangen... toont wat u van anderen neemt. Uitnodiging aannemen... neemt de sleutel, het adres (leeg: zoek in dit netwerk) en de filmbibliotheek. Het ophalen gaat op de achtergrond door, ook na het sluiten van twa, en gaat na een pauze verder waar het stond. Naar de bibliotheek zet wat aankwam via het plan neer, zoals F5 naar de bibliotheek: herkend, benoemd volgens de indeling, met NFO.\n\n  Vrienden zijn computers die je langer vertrouwt dan één uitnodiging. Opdracht → Vrienden... → Vriend uitnodigen... geeft een sleutel, zoals bij delen; de andere kant voegt hem toe met Toevoegen met sleutel... — of vinkt Ook vrienden worden aan bij het aannemen van een uitnodiging die dat toestaat. Beide kanten hebben dan hetzelfde gedeelde geheim en zien dezelfde vingerafdruk om hardop te vergelijken. Daarna is geen sleutel meer nodig: Nu roepen vindt de vriend op het laatste adres of in dit netwerk. Mijn computer markeert je tweede computer; Verwijderen wist het gedeelde geheim meteen en zegt het de andere kant.\n\n  Postvakken met vrienden werken als gewone, alleen via het netwerk: Vrienden... → Postvakken... → Nieuw... stelt een vriend een postvak voor, met dit eind in de map van het actieve paneel; de vriend kiest zijn eind met Hier aannemen. Bestanden schrijft altijd de kant waar ze heen gaan: twa kijkt naar het eind van de vriend als je het postvak opent of als de vriend iets nieuws meldt, vraagt zoals altijd en de dienst haalt wat gekozen is — dan gaan de bestanden op hun plek met geschiedenis en ongedaan maken. Op Windows draagt elk bestand uit het netwerk het teken van zijn herkomst.\n\n  Wat via het netwerk binnenkomt, gaat eerst door een zeef: Opties → Delen noemt bestanden die nooit worden aangenomen (standaard programma’s en scripts) en het grootste bestand — zulke bestanden worden niet eens gehaald. Voordat bestanden op hun plek komen, scant de virusscanner van het systeem ze (op Windows de bijlagedienst, die Defender of een andere geregistreerde scanner aanroept; op Linux ClamAV, als die er is) — vanzelf, na vragen of nooit. Een gemeld bestand blijft in de wachtruimte.",
+    "shared": "  Delen geeft films rechtstreeks aan een andere computer, zonder server ertussen. Opdracht → Delen... maakt een uitnodiging van wat u in het paneel aanwijst: soorten bestanden, hoe lang ze geldt, hoeveel bestanden, hoeveel gegevens, voor hoeveel computers en hoe snel. De uitnodiging heeft een korte sleutel label-woord om voor te lezen; het woord gaat nooit over het netwerk — beide kanten controleren het met een wachtwoorduitwisseling (CPace), dus de sleutel valt niet te raden uit een afgeluisterd gesprek.\n\n  Het venster met de sleutel toont adressen: in dit netwerk is de sleutel alleen genoeg, de andere kant vindt u zelf. Uit de wereld heeft de andere kant het adres nodig; de poort opent de router als hij dat kan. Krijgt de router een adres dat niet openbaar is (CGNAT), dan komt uit de wereld hier niemand — het venster zegt het. De sleutel blijft bedekt tot u Tonen kiest, zodat niemand hem over uw schouder leest. Kopiëren zet een kant-en-klaar bericht met de sleutel — en het adres, als men uit de wereld binnen kan — op het klembord; in zijn geheel geplakt in het sleutelveld van Uitnodiging aannemen... of Toevoegen met sleutel... vult het sleutel en adres vanzelf in.\n\n  Opdracht → Gedeeld... brengt alles samen in één venster met drie tabbladen. Uitnodigingen is wat u deelt: de schakelaar Gepauzeerd zet een uitnodiging even stil, Verlengen... geeft haar een nieuwe termijn vanaf nu, Intrekken... beëindigt haar na een vraag meteen — ook een lopende download —, Sleutel tonen opent het sleutelvenster opnieuw, en Uit de lijst ruimt een afgelopen uitnodiging op. Het venster blijft na elke stap open en zegt in de laatste regel wat er gebeurde.\n\n  Ontvangen is wat u van anderen neemt. Uitnodiging aannemen... (ook in het menu Opdracht) neemt de sleutel, het adres (leeg: zoek in dit netwerk) en de filmbibliotheek. Het ophalen gaat op de achtergrond door, ook na het sluiten van twa, en hervat na een onderbreking; het tabblad telt wat klaar is. Naar bibliotheek zet het aangekomene via het plan op zijn plaats, zoals F5 naar de bibliotheek: herkend, genoemd volgens de indeling, met NFO.\n\n  Vrienden zijn computers die je langer vertrouwt dan één uitnodiging. Opdracht → Gedeeld... → Vrienden → Vriend uitnodigen... geeft een sleutel, zoals bij delen; de andere kant voegt hem toe met Toevoegen met sleutel... — of vinkt Ook vrienden worden aan bij het aannemen van een uitnodiging die dat toestaat. Beide kanten hebben dan hetzelfde gedeelde geheim en zien dezelfde vingerafdruk om hardop te vergelijken. Daarna is geen sleutel meer nodig: Nu roepen vindt de vriend op het laatste adres of in dit netwerk. Dit is mijn computer markeert je tweede computer; Verwijderen... wist het gedeelde geheim meteen en zegt het de andere kant.\n\n  Postvakken met vrienden werken als gewone, alleen via het netwerk: Vrienden → Postvakken... → Nieuw... stelt een vriend een postvak voor, met dit eind in de map van het actieve paneel; de vriend kiest zijn eind met Hier aannemen. Bestanden schrijft altijd de kant waar ze heen gaan: twa kijkt naar het eind van de vriend als je het postvak opent of als de vriend iets nieuws meldt, vraagt zoals altijd en de dienst haalt wat gekozen is — dan gaan de bestanden op hun plek met geschiedenis en ongedaan maken. Op Windows draagt elk bestand uit het netwerk het teken van zijn herkomst.\n\n  Wat via het netwerk binnenkomt, gaat eerst door een zeef: Opties → Delen noemt bestanden die nooit worden aangenomen (standaard programma’s en scripts) en het grootste bestand — zulke bestanden worden niet eens gehaald. Voordat bestanden op hun plek komen, scant de virusscanner van het systeem ze (op Windows de bijlagedienst, die Defender of een andere geregistreerde scanner aanroept; op Linux ClamAV, als die er is) — vanzelf, na vragen of nooit. Een gemeld bestand blijft in de wachtruimte.",
     "console": "De oude Windows-console",
     "consoled": "  Het programma tekent met de tekens van de terminal: kaders, pijlen en letters van alle talen. De oude Windows-console (Windows 7, 8 en 8.1, of de verouderde console uit de instellingen) kent met een rasterlettertype maar een deel daarvan, dus zet het programma het venster zolang het draait op Consolas of Lucida Console en geeft bij het afsluiten het oude lettertype terug. Lukt het omzetten niet, dan verschijnen kaders en sommige letters als vraagtekens — dan moet op het tabblad Lettertype van de eigenschappen van het venster een TrueType-lettertype worden gekozen.",
     "typing": "Een opdracht typen: Enter voert hem uit in de map van het paneel, cd wisselt van map",
@@ -2712,11 +2708,9 @@
     }
   },
   "invitations": {
-    "title": "Uitnodigingen",
     "name": "Naam",
-    "label": "Sleutel",
-    "state_column": "Staat",
-    "used_column": "Genomen",
+    "state_column": "Toestand",
+    "used_column": "Gehaald",
     "used": {
       "one": "{} bestand · {}",
       "other": "{} bestanden · {}"
@@ -2729,44 +2723,49 @@
       "exhausted": "opgebruikt",
       "stalled": "gepauzeerd na pogingen"
     },
-    "scope": "Deelt: {}",
-    "last": "Laatst: {} — {}",
-    "empty": "Nog geen uitnodigingen. Wijs iets aan in een paneel en kies Delen...",
-    "pause": {
-      "text": "Pauzeren",
-      "key": "P"
-    },
-    "resume": {
-      "text": "Hervatten",
-      "key": "H"
-    },
+    "last": "Laatst: {} — {} — {}",
+    "empty": "Nog niets gedeeld: wijs in een paneel een film of map aan,",
     "extend": {
-      "text": "Een week verlengen",
-      "key": "w"
+      "text": "Verlengen...",
+      "key": "l"
     },
     "revoke": {
-      "text": "Intrekken",
+      "text": "Intrekken...",
       "key": "I"
     },
-    "code": {
+    "forget": {
+      "text": "Uit de lijst",
+      "key": "d"
+    },
+    "valid_column": "Geldig",
+    "empty_more": "dan Delen...; de andere kant typt de sleutel in bij het aannemen.",
+    "computers": "computers: {}",
+    "computers_of": "computers: {} van {}",
+    "key_label": "sleutel {}",
+    "paused": {
+      "text": "Gepauzeerd",
+      "key": "G"
+    },
+    "key": {
       "text": "Sleutel tonen",
       "key": "t"
     },
-    "forget": {
-      "text": "Vergeten",
-      "key": "V"
+    "share": {
+      "text": "Delen...",
+      "key": "e"
     },
-    "leave": {
-      "text": "Sluiten",
-      "key": "S"
+    "share_named": "„{}” delen...",
+    "told": {
+      "paused": "„{}” gepauzeerd.",
+      "resumed": "„{}” hervat.",
+      "extended": "„{}” verlengd.",
+      "revoked": "„{}” ingetrokken.",
+      "forgotten": "„{}” uit de lijst gehaald."
     }
   },
   "received": {
-    "title": "Ontvangen",
-    "label": "Sleutel",
     "stage_column": "Fase",
     "progress": "Voortgang",
-    "why": "Opmerkingen",
     "stage": {
       "waiting": "wacht",
       "running": "haalt op",
@@ -2775,37 +2774,39 @@
       "failed": "geweigerd",
       "cancelled": "geannuleerd"
     },
-    "into": "Naar: {}",
-    "nearby": "Gezocht in dit netwerk",
-    "empty": "Nog niets ontvangen. Uitnodiging aannemen...",
-    "from": "Van: {}",
+    "into": "Naar bibliotheek {}",
+    "nearby": "gezocht in dit netwerk",
+    "empty": "Nog niets ontvangen: Uitnodiging aannemen... neemt een sleutel aan,",
+    "from": "van {}",
     "accept": {
       "text": "Uitnodiging aannemen...",
-      "key": "U"
-    },
-    "pause": {
-      "text": "Pauzeren",
-      "key": "P"
-    },
-    "resume": {
-      "text": "Hervatten",
-      "key": "H"
+      "key": "a"
     },
     "cancel": {
-      "text": "Stoppen",
-      "key": "t"
+      "text": "Stoppen...",
+      "key": "p"
     },
     "forget": {
-      "text": "Vergeten",
-      "key": "V"
+      "text": "Uit de lijst",
+      "key": "d"
     },
     "place": {
-      "text": "Naar de bibliotheek",
-      "key": "b"
+      "text": "Naar bibliotheek",
+      "key": "N"
     },
-    "leave": {
-      "text": "Sluiten",
-      "key": "S"
+    "what_column": "Wat",
+    "files_line": "{} van {} bestanden · {} van {}",
+    "empty_more": "en wat binnenkomt wacht hier tot het Naar bibliotheek gaat.",
+    "key_label": "sleutel {}",
+    "paused": {
+      "text": "Gepauzeerd",
+      "key": "G"
+    },
+    "told": {
+      "paused": "Gepauzeerd.",
+      "resumed": "Gaat verder.",
+      "cancelled": "Gestopt.",
+      "forgotten": "Uit de lijst gehaald."
     }
   },
   "accept": {
@@ -2896,12 +2897,11 @@
     "wrong-key": "de gedeelde geheimen komen niet overeen"
   },
   "friends": {
-    "title": "Vrienden",
     "name": "Naam",
     "bond_column": "Stand",
     "seen_column": "Laatst gesproken",
     "mine_mark": "{} · mijn computer",
-    "empty": "Nog geen vrienden. Nodig een vriend uit of voeg er een toe met zijn sleutel.",
+    "empty": "Nog geen vrienden: Vriend uitnodigen... maakt een sleutel aan,",
     "print": "Vingerafdruk: {} — hardop vergelijken met de vriend.",
     "refused": "Geweigerd: {}",
     "trouble": "Laatste probleem: {}",
@@ -2910,17 +2910,15 @@
     "default_name": "Vriend {}",
     "invitation_name": "Vriendschap",
     "rename_title": "Vriend hernoemen",
-    "remove_title": "Vriend verwijderen",
-    "remove_asked": "{} verwijderen? Het gedeelde geheim verdwijnt en de andere kant hoort het.",
     "asking": "Verzoek met de sleutel {}…",
     "bond": {
-      "asking": "verzoek",
+      "asking": "wacht op toestemming",
       "agreed": "vrienden",
       "refused": "geweigerd"
     },
     "invite": {
       "text": "Vriend uitnodigen...",
-      "key": "V"
+      "key": "r"
     },
     "add": {
       "text": "Toevoegen met sleutel...",
@@ -2931,24 +2929,29 @@
       "key": "H"
     },
     "mine": {
-      "text": "Mijn computer",
-      "key": "M"
+      "text": "Dit is mijn computer",
+      "key": "m"
     },
     "call": {
       "text": "Nu roepen",
       "key": "N"
     },
     "remove": {
-      "text": "Verwijderen",
-      "key": "e"
-    },
-    "leave": {
-      "text": "Sluiten",
-      "key": "S"
+      "text": "Verwijderen...",
+      "key": "w"
     },
     "boxes": {
       "text": "Postvakken...",
       "key": "P"
+    },
+    "empty_more": "en Toevoegen met sleutel... neemt de sleutel van een vriend.",
+    "told": {
+      "called": "{} wordt geroepen.",
+      "mine": "{} is nu gemarkeerd als mijn computer.",
+      "not_mine": "{} is niet meer gemarkeerd als mijn computer.",
+      "renamed": "Nieuwe naam: {}.",
+      "removed": "{} verwijderd.",
+      "added": "{} om vriendschap gevraagd."
     }
   },
   "befriend": {
@@ -3194,6 +3197,96 @@
       "m11": "{} november",
       "m12": "{} december"
     },
-    "at": "{}, {}"
+    "at": "{}, {}",
+    "ago": {
+      "now": "zojuist",
+      "minutes": {
+        "one": "{} minuut geleden",
+        "other": "{} minuten geleden"
+      },
+      "hours": {
+        "one": "{} uur geleden",
+        "other": "{} uur geleden"
+      },
+      "today": "vandaag {}",
+      "yesterday": "gisteren {}",
+      "days": {
+        "one": "{} dag geleden",
+        "other": "{} dagen geleden"
+      }
+    },
+    "left": {
+      "minutes": {
+        "one": "nog {} minuut",
+        "other": "nog {} minuten"
+      },
+      "hours": {
+        "one": "nog {} uur",
+        "other": "nog {} uur"
+      },
+      "days": {
+        "one": "nog {} dag",
+        "other": "nog {} dagen"
+      }
+    }
+  },
+  "hub": {
+    "title": "Gedeeld",
+    "invitations": {
+      "text": "Uitnodigingen",
+      "key": "U"
+    },
+    "received": {
+      "text": "Ontvangen",
+      "key": "O"
+    },
+    "friends": {
+      "text": "Vrienden",
+      "key": "V"
+    },
+    "close": {
+      "text": "Sluiten",
+      "key": "S"
+    },
+    "counted": "{} ({})",
+    "items": {
+      "one": "{} item",
+      "other": "{} items"
+    }
+  },
+  "revoking": {
+    "title": "Uitnodiging intrekken?",
+    "asked": "„{}” werkt meteen niet meer, en een lopende download breekt af. Dit is niet terug te draaien; je kunt alleen opnieuw delen.",
+    "revoke": {
+      "text": "Intrekken",
+      "key": "I"
+    }
+  },
+  "extending": {
+    "title": "Uitnodiging verlengen",
+    "label": "Vanaf nu geldig voor:",
+    "extend": {
+      "text": "Verlengen",
+      "key": "V"
+    },
+    "never_ends": "„{}” verloopt nooit.",
+    "expired_at": "„{}” is {} verlopen.",
+    "works": "„{}” geldt {}."
+  },
+  "stopping": {
+    "title": "Download stoppen?",
+    "asked": "„{}” stopt voorgoed; om het weer op te halen moet de uitnodiging opnieuw worden aangenomen.",
+    "stop": {
+      "text": "Stoppen",
+      "key": "S"
+    }
+  },
+  "unfriending": {
+    "title": "Vriend verwijderen?",
+    "remove": {
+      "text": "Verwijderen",
+      "key": "V"
+    },
+    "asked": "{} verwijderen? Het gedeelde geheim verdwijnt en de andere kant hoort het."
   }
 }
