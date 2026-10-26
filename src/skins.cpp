@@ -307,7 +307,7 @@ void renamed(std::map<std::string, Value, std::less<>>& into) {
 
     for (auto at = into.begin(); at != into.end();) {
         const std::string_view key = at->first;
-        const auto* found = std::find_if(names.begin(), names.end(), [key](const auto& one) {
+        const auto found = std::find_if(names.begin(), names.end(), [key](const auto& one) {
             return key.starts_with(one.first) && (key.size() == one.first.size() || key[one.first.size()] == '.');
         });
 
