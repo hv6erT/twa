@@ -32,6 +32,7 @@ struct Findings {
     std::vector<Clash> own;
     bool blocked = false;
     std::vector<bool> stands;
+    std::optional<std::filesystem::path> video{};
 };
 
 void settle(const Library& on, Plan& plan, const std::optional<std::set<std::size_t>>& fresh = std::nullopt);
@@ -72,6 +73,6 @@ struct Folder {
                                            const std::filesystem::path& rival);
 
 [[nodiscard]] bool occupied(const std::filesystem::path& root, const std::filesystem::path& from,
-                            const std::filesystem::path& to);
+                            const std::filesystem::path& to, Listings* listings = nullptr);
 
 }

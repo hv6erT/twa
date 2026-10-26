@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "talcite/fs.hpp"
+#include "twa/pathhash.hpp"
 
 namespace twa::ui {
 
@@ -35,20 +36,16 @@ public:
     [[nodiscard]] bool busy(const std::filesystem::path& where) const;
 
 private:
-    struct Hashed {
-        std::size_t operator()(const std::filesystem::path& one) const { return std::filesystem::hash_value(one); }
-    };
-
     struct Mark {
         std::uintmax_t size = 0;
         bool shown = false;
     };
 
-    using Counts = std::unordered_map<std::filesystem::path, std::size_t, Hashed>;
+    using Counts = std::unordered_map<std::filesystem::path, std::size_t, PathHash>;
 
     static void counted(Counts& among, const std::filesystem::path& where, bool on);
 
-    std::unordered_map<std::filesystem::path, Mark, Hashed> marked_;
+    std::unordered_map<std::filesystem::path, Mark, PathHash> marked_;
     Counts waiting_;
     Counts underway_;
     std::size_t many_ = 0;

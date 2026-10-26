@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <initializer_list>
 #include <iterator>
 #include <map>
 #include <memory>
@@ -44,9 +45,6 @@ namespace twa::shelf {
 namespace {
 
 namespace stdfs = std::filesystem;
-
-// The path as UTF-8 text.
-std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
 }
 
@@ -243,8 +241,10 @@ stdfs::path renamed(const stdfs::path& companion, const stdfs::path& video, cons
 // the file system (equivalent), not by the text: on Windows "heat (1995)" and "Heat (1995)" are one
 // folder, and a change of case alone is not a clash. Equivalent is not enough, though: a hard link
 // (as Radarr makes them) under the target's exact name is the same file but an entry of its own,
-// which the move would meet, so it is a clash, as the move itself decides.
-bool occupied(const stdfs::path& root, const stdfs::path& from, const stdfs::path& to) {
+// which the move would meet, so it is a clash, as the move itself decides. The exact name is looked
+// for in the folder's listing, through the listings of the visit (`listings`) when there are any: a
+// film renamed only in case in the root would otherwise read the whole root.
+bool occupied(const stdfs::path& root, const stdfs::path& from, const stdfs::path& to, Listings* listings) {
     std::error_code why;
 
     const stdfs::path there = root / to;
@@ -255,10 +255,10 @@ bool occupied(const stdfs::path& root, const stdfs::path& from, const stdfs::pat
 
     if ((root / from).lexically_normal() == there.lexically_normal()) return false;
 
-    for (const stdfs::directory_entry& one : stdfs::directory_iterator{there.parent_path(), why})
-        if (one.path().filename() == there.filename()) return true;
+    const std::shared_ptr<const Listing> entries = entries_of(there.parent_path(), listings);
 
-    return false;
+    return std::any_of(entries->begin(), entries->end(),
+                       [&there](const stdfs::directory_entry& one) { return one.path().filename() == there.filename(); });
 }
 
 namespace {
@@ -754,9 +754,9 @@ Standing standing_of(const Recognition& known) {
 // not. A folder that stays checks the renames inside it. A loose film that creates a folder has
 // nothing to collide with; one that does not create it lands in a folder that already exists, and
 // that is a clash, unless it is its own folder, in which case only the file names count.
-bool taken(const stdfs::path& root, const Placement& placement, bool boxed) {
+bool taken(const stdfs::path& root, const Placement& placement, bool boxed, Listings* listings) {
     if (boxed && placement.from != placement.to) {
-        if (occupied(root, placement.from, placement.to)) return true;
+        if (occupied(root, placement.from, placement.to, listings)) return true;
 
         for (const Step& step : placement.steps) {
             const Moved* moved = std::get_if<Moved>(&step);
@@ -768,7 +768,7 @@ bool taken(const stdfs::path& root, const Placement& placement, bool boxed) {
 
             if (from.empty() || to.empty() || *from.begin() == ".." || *to.begin() == "..") continue;
 
-            if (occupied(root, placement.from / from, placement.from / to)) return true;
+            if (occupied(root, placement.from / from, placement.from / to, listings)) return true;
         }
 
         return false;
@@ -782,7 +782,7 @@ bool taken(const stdfs::path& root, const Placement& placement, bool boxed) {
     }
 
     for (const Step& step : placement.steps)
-        if (const Moved* moved = std::get_if<Moved>(&step); moved != nullptr && occupied(root, moved->from, moved->to))
+        if (const Moved* moved = std::get_if<Moved>(&step); moved != nullptr && occupied(root, moved->from, moved->to, listings))
             return true;
 
     return false;
@@ -1141,8 +1141,10 @@ void duplicated(const Library& on, Plan& plan, const std::map<stdfs::path, std::
         }
     }
 
-    // For each pair of items, how many videos of the first have their copy in the second.
-    std::map<std::pair<std::size_t, std::size_t>, std::size_t> copied;
+    // For each pair of items, which videos of the first have their copy in the second: a set, so
+    // two copies of one video in the second item count once, and a version the second lacks is
+    // missed.
+    std::map<std::pair<std::size_t, std::size_t>, std::set<stdfs::path>> copied;
     std::map<std::pair<std::size_t, std::size_t>, stdfs::path> first;
 
     for (const auto& [size, all] : sized) {
@@ -1157,7 +1159,7 @@ void duplicated(const Library& on, Plan& plan, const std::map<stdfs::path, std::
                 for (const auto& [mine, theirs] : {std::pair{one, two}, std::pair{two, one}}) {
                     const std::pair key{all[mine].item, all[theirs].item};
 
-                    ++copied[key];
+                    copied[key].insert(all[mine].at);
 
                     if (!first.contains(key)) first[key] = all[theirs].at.lexically_relative(on.root);
                 }
@@ -1178,10 +1180,10 @@ void duplicated(const Library& on, Plan& plan, const std::map<stdfs::path, std::
 
     std::vector<bool> going(plan.placements.size(), false);
 
-    for (const auto& [key, many] : copied) {
+    for (const auto& [key, matched] : copied) {
         const auto [item, other] = key;
 
-        if (many < counts[item] || going[item] || going[other] || !kept_before(other, item)) continue;
+        if (matched.size() < counts[item] || going[item] || going[other] || !kept_before(other, item)) continue;
 
         going[item] = true;
 
@@ -1441,7 +1443,8 @@ void faced(const Library& on, Placement& one) {
     one.steps = std::move(made);
 }
 
-std::set<std::size_t> arrived_together(const Library& on, Plan& plan, const std::vector<bool>& taking, bool dropping);
+std::set<std::size_t> arrived_together(const Library& on, Plan& plan, const std::vector<bool>& taking, bool dropping,
+                                       std::vector<std::optional<stdfs::path>>& videos);
 
 bool beside(const Placement& one, const Placement& other);
 
@@ -1527,7 +1530,9 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
     for (std::size_t at = 0; at < plan.placements.size(); ++at)
         taking[at] = wanted[at] == Standing::certain || (wanted[at] == Standing::doubtful && !plan.placements[at].brought);
 
-    const std::set<std::size_t> anew = arrived_together(plan.library, plan, taking, true);
+    std::vector<std::optional<stdfs::path>> videos(plan.placements.size());
+
+    const std::set<std::size_t> anew = arrived_together(plan.library, plan, taking, true, videos);
 
     for (const std::size_t at : anew) {
         const Placement& one = plan.placements[at];
@@ -1744,7 +1749,7 @@ void hosted(const Library& on, Placement& one) {
 
 // Whether an item with a rival (`hosted`) lands on something: any of its targets stands, unless the
 // item sends it to the trash or moves it away (the old version renamed) first.
-bool crowding(const stdfs::path& root, const Placement& one) {
+bool crowding(const stdfs::path& root, const Placement& one, Listings* listings) {
     std::vector<stdfs::path> cleared;
 
     for (const Step& step : one.steps) {
@@ -1754,7 +1759,7 @@ bool crowding(const stdfs::path& root, const Placement& one) {
 
         if (moved == nullptr) continue;
 
-        if (std::find(cleared.begin(), cleared.end(), moved->to) == cleared.end() && occupied(root, moved->from, moved->to)) return true;
+        if (std::find(cleared.begin(), cleared.end(), moved->to) == cleared.end() && occupied(root, moved->from, moved->to, listings)) return true;
 
         // What moved away leaves its place free for the steps after it: the old version renamed.
         cleared.push_back(moved->from);
@@ -1788,12 +1793,27 @@ stdfs::path carried_along(const stdfs::path& start, const std::vector<Step>& ste
     return at;
 }
 
+// The one video the disk holds of an item, as an absolute path: the item itself, a loose film, or
+// the one film in its folder; an empty path when it is no video or its folder holds more or none.
+stdfs::path sole_video(const Library& on, const Placement& one) {
+    const stdfs::path at = on.root / one.from;
+
+    std::error_code why;
+
+    if (stdfs::is_regular_file(at, why)) return media(one.from) == Media::video ? at : stdfs::path{};
+
+    const std::vector<stdfs::path> videos = films_in(listed(at));
+
+    return videos.size() == 1 ? videos.front() : stdfs::path{};
+}
+
 // The one video of a film that comes to its place in this plan, or nothing: a film of a single
 // video (`identity_of`), with steps, neither a copy (`twin`) nor present already, without another
 // version standing at its place (`rival` from the disk) and not brought in as it is. On a drop the
-// video is the one file brought that is a video; when tidying it is the item itself, a loose film,
-// or the one film in its folder, followed through the item's moves to its place.
-std::optional<Arrival> arriving(const Library& on, const Placement& one, bool dropping) {
+// video is the one file brought that is a video; when tidying it is the one the disk holds of the
+// item (`sole_video`), followed through the item's moves to its place. What the disk said is kept
+// in `video`, and a video already there is not asked of the disk again.
+std::optional<Arrival> arriving(const Library& on, const Placement& one, bool dropping, std::optional<stdfs::path>& video) {
     if (one.steps.empty() || one.twin || one.present || one.brought || one.as_is) return std::nullopt;
 
     if (one.rival && !one.coming) return std::nullopt;
@@ -1819,23 +1839,11 @@ std::optional<Arrival> arriving(const Library& on, const Placement& one, bool dr
         return made;
     }
 
-    std::error_code why;
+    if (!video) video = sole_video(on, one);
 
-    const stdfs::path root = on.root;
+    if (video->empty()) return std::nullopt;
 
-    if (stdfs::is_regular_file(root / one.from, why)) {
-        if (media(one.from) != Media::video) return std::nullopt;
-
-        return Arrival{root / one.from, placed(carried_along(one.from, one.steps))};
-    }
-
-    const std::vector<stdfs::path> videos = films_in(listed(root / one.from));
-
-    if (videos.size() != 1) return std::nullopt;
-
-    const stdfs::path inner = videos.front().lexically_relative(root);
-
-    return Arrival{videos.front(), placed(carried_along(inner, one.steps))};
+    return Arrival{*video, placed(carried_along(video->lexically_relative(on.root), one.steps))};
 }
 
 // The place a film's video comes to, as a key without case and Unicode form: its folder and its
@@ -2051,8 +2059,10 @@ bool outweighs(const Look& one, const Look& other) {
 // leader spells it now, keeps them, and any other one that faced a leader before is drawn anew
 // first (`redrawn`); one whose leader changed, or that leads now, or that comes alone again, loses
 // its answer about the old leader. Which items changed, so that the plan asks the
-// disk about them anew.
-std::set<std::size_t> arrived_together(const Library& on, Plan& plan, const std::vector<bool>& taking, bool dropping) {
+// disk about them anew. The videos the disk holds of the items (`arriving`) come in from the
+// findings where they are known and go out with what was asked now.
+std::set<std::size_t> arrived_together(const Library& on, Plan& plan, const std::vector<bool>& taking, bool dropping,
+                                       std::vector<std::optional<stdfs::path>>& videos) {
     std::set<std::size_t> changed;
 
     std::map<std::string, std::vector<std::size_t>> places;
@@ -2061,7 +2071,7 @@ std::set<std::size_t> arrived_together(const Library& on, Plan& plan, const std:
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         if (!taking[at]) continue;
 
-        arrivals[at] = arriving(on, plan.placements[at], dropping);
+        arrivals[at] = arriving(on, plan.placements[at], dropping, videos[at]);
 
         if (arrivals[at]) places[place_of(*arrivals[at])].push_back(at);
     }
@@ -2163,7 +2173,7 @@ std::set<std::size_t> arrived_together(const Library& on, Plan& plan, const std:
 
             one.coming = wanted;
 
-            const std::optional<Arrival> mine = arriving(on, one, dropping);
+            const std::optional<Arrival> mine = arriving(on, one, dropping, videos[at]);
 
             if (mine) (void)confronted(on, one, plan.placements[leader], *mine, *arrivals[leader], dropping);
 
@@ -2264,9 +2274,15 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
     // about anew, and one that comes alone again may meet a version standing at its place.
     std::vector<bool> taking(plan.placements.size(), false);
 
-    for (std::size_t at = 0; at < plan.placements.size(); ++at) taking[at] = !plan.placements[at].steps.empty();
+    std::vector<std::optional<stdfs::path>> videos(plan.placements.size());
 
-    const std::set<std::size_t> anew = arrived_together(on, plan, taking, false);
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        taking[at] = !plan.placements[at].steps.empty();
+
+        if (!asks(at)) videos[at] = plan.placements[at].findings->video;
+    }
+
+    const std::set<std::size_t> anew = arrived_together(on, plan, taking, false, videos);
 
     for (const std::size_t at : anew) hosted(on, plan.placements[at]);
 
@@ -2353,8 +2369,8 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
             if (serials[at]) continue;
 
             if (!looked_anew(at)) blocked[at] = one.findings->blocked;
-            else if (one.rival) blocked[at] = crowding(root, one);
-            else blocked[at] = taken(root, one, stdfs::is_directory(root / one.from, why)) || spelled_otherwise(one);
+            else if (one.rival) blocked[at] = crowding(root, one, plan.readers.listings.get());
+            else blocked[at] = taken(root, one, stdfs::is_directory(root / one.from, why), plan.readers.listings.get()) || spelled_otherwise(one);
 
             if (blocked[at]) stood = true;
         }
@@ -2383,7 +2399,7 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         Placement& one = plan.placements[at];
 
-        if (looked_anew(at)) one.findings = std::make_shared<const Findings>(Findings{own[at], blocked[at], {}});
+        if (looked_anew(at)) one.findings = std::make_shared<const Findings>(Findings{own[at], blocked[at], {}, videos[at]});
 
         // A copy of another film waits for the person's tick before it goes to the trash.
         if (one.twin) {
@@ -3399,27 +3415,27 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 
         std::sort(sorted.begin(), sorted.end());
 
-        std::vector<stdfs::path> riding;
+        std::set<stdfs::path> riding;
         std::map<stdfs::path, std::vector<stdfs::path>> along;
 
         for (const stdfs::path& one : sorted)
             if (film(one))
-                for (const stdfs::path& companion : companions(one, around(one.parent_path()))) riding.push_back(companion);
+                for (const stdfs::path& companion : companions(one, around(one.parent_path()))) riding.insert(companion);
 
         // Versions and parts of one film pointed at together travel as one item: the first carries the
         // rest, and the rest are not separate items.
         std::map<stdfs::path, std::vector<stdfs::path>> beside;
 
         for (const stdfs::path& one : sorted)
-            if (film(one) && std::find(riding.begin(), riding.end(), one) == riding.end()) beside[one.parent_path()].push_back(one);
+            if (film(one) && !riding.contains(one)) beside[one.parent_path()].push_back(one);
 
         for (const auto& [folder, films] : beside)
             for (const Group& group : grouped(films, text(folder.filename()))) {
                 for (std::size_t at = 1; at < group.members.size(); ++at) {
                     along[group.members.front().video].push_back(group.members[at].video);
-                    riding.push_back(group.members[at].video);
+                    riding.insert(group.members[at].video);
 
-                    for (const stdfs::path& companion : companions(group.members[at].video, around(folder))) riding.push_back(companion);
+                    for (const stdfs::path& companion : companions(group.members[at].video, around(folder))) riding.insert(companion);
                 }
             }
 
@@ -3429,7 +3445,7 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
         for (const stdfs::path& one : sorted) {
             if (unwanted()) throw talcite::Cancelled{};
 
-            if (std::find(riding.begin(), riding.end(), one) != riding.end()) continue;
+            if (riding.contains(one)) continue;
 
             if (const auto season = seasons.find(one); season != seasons.end()) {
                 serials.push_back(std::move(season->second));
@@ -3507,9 +3523,7 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 // The plan of the whole library, on the pool. It writes nothing; this is checked directly, with a
 // listing before and after.
 talcite::Promise<Plan> planned(Library on, codecs::Readers readers) {
-    return talcite::run(talcite::io(), [on = std::move(on), readers = std::move(readers)]() -> Plan {
-        return drawn(on, readers, nullptr, {});
-    });
+    return planned(std::move(on), std::move(readers), std::shared_ptr<Reckoning>{});
 }
 
 // The plan of the whole library, on the pool, with the folders the person said hold separate films
@@ -3521,7 +3535,8 @@ talcite::Promise<Plan> planned(Library on, codecs::Readers readers, std::set<std
 }
 
 // The plan of the whole library, on the pool, with the entries whose print holds taken from the
-// reckoning, which keeps what is drawn anew (`drawn`).
+// reckoning, which keeps what is drawn anew (`drawn`); without one everything is drawn from the
+// disk.
 talcite::Promise<Plan> planned(Library on, codecs::Readers readers, std::shared_ptr<Reckoning> kept) {
     return talcite::run(talcite::io(), [on = std::move(on), readers = std::move(readers), kept = std::move(kept)]() -> Plan {
         return drawn(on, readers, kept.get(), {});

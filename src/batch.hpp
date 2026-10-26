@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -55,9 +56,9 @@ public:
 
     [[nodiscard]] virtual std::filesystem::path library() const = 0;
 
-    [[nodiscard]] virtual bool takes(const std::filesystem::path& one) const;
+    [[nodiscard]] virtual bool taking() const;
 
-    [[nodiscard]] virtual bool brings(const std::filesystem::path& one) const;
+    [[nodiscard]] virtual bool bringing() const;
 
     void rested(bool on);
 
@@ -96,7 +97,7 @@ public:
 
     [[nodiscard]] std::filesystem::path library() const override { return {}; }
 
-    [[nodiscard]] bool takes(const std::filesystem::path& one) const override;
+    [[nodiscard]] bool taking() const override;
 
 private:
     enum class Told : std::uint8_t { ask, always, never };
@@ -206,9 +207,9 @@ public:
 
     [[nodiscard]] bool holds(const std::filesystem::path& where) const;
 
-    [[nodiscard]] bool takes(const std::filesystem::path& one) const;
+    [[nodiscard]] std::set<std::filesystem::path> taken() const;
 
-    [[nodiscard]] bool brings(const std::filesystem::path& one) const;
+    [[nodiscard]] std::set<std::filesystem::path> brought() const;
 
     [[nodiscard]] const std::shared_ptr<Meter>& meter() const { return meter_; }
 

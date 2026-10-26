@@ -91,7 +91,21 @@ struct Carded {
 void sorted(std::vector<talcite::fs::Entry>::iterator from, std::vector<talcite::fs::Entry>::iterator upto,
             const Sort& how, const Facets* facets = nullptr);
 
-[[nodiscard]] bool passed(const talcite::fs::Entry& one, const Filter& how);
+class Patterns {
+public:
+    Patterns() = default;
+
+    explicit Patterns(const Filter& how);
+
+    [[nodiscard]] bool passes(const talcite::fs::Entry& one) const;
+
+private:
+    std::vector<std::string> wanted_;
+    std::vector<std::string> unwanted_;
+    bool open_ = true;
+    bool only_ = true;
+    bool exact_ = false;
+};
 
 [[nodiscard]] bool passed(const Carded& one, const Filter& how);
 

@@ -35,9 +35,9 @@ public:
 
     [[nodiscard]] std::filesystem::path library() const override { return plan_.library.root; }
 
-    [[nodiscard]] bool takes(const std::filesystem::path& one) const override;
+    [[nodiscard]] bool taking() const override;
 
-    [[nodiscard]] bool brings(const std::filesystem::path& one) const override;
+    [[nodiscard]] bool bringing() const override;
 
 private:
     [[nodiscard]] bool readying() const;

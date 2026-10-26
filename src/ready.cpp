@@ -52,22 +52,6 @@ constexpr std::size_t lanes = 4;
 // Leftovers in `incoming` older than a day: posters from an execution that did not finish.
 constexpr std::chrono::hours stale{24};
 
-// The bytes in lowercase hexadecimal, two digits per byte.
-std::string hex(const talcite::Bytes& got) {
-    static constexpr std::string_view digits = "0123456789abcdef";
-
-    std::string made;
-
-    for (const std::byte one : got) {
-        const auto value = static_cast<unsigned>(one);
-
-        made += digits[value >> 4U];
-        made += digits[value & 0x0FU];
-    }
-
-    return made;
-}
-
 struct Readying {
     Plan plan;
     Search search;
@@ -374,7 +358,7 @@ talcite::Promise<void> posting(const Held& ready, std::size_t at, Wanted one) {
             if (!held || got.empty()) return talcite::ready();
 
             const std::string ending = proven(got, held->images);
-            const stdfs::path name = incoming() / talcite::fs::from_string(hex(talcite::random(6)) + ending);
+            const stdfs::path name = incoming() / talcite::fs::from_string(hexed(talcite::random(6)) + ending);
 
             return talcite::fs::make_folder(root / incoming())
                 .then([root, name, got] { return talcite::fs::write(root / name, got, talcite::fs::Conflict::fail); })

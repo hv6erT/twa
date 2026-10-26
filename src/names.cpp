@@ -33,9 +33,6 @@ namespace stdfs = std::filesystem;
 // The longest name every one of the three file systems accepts: 255 bytes, with a margin.
 constexpr std::size_t name_most = 250;
 
-// The path as UTF-8 text.
-std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
-
 // Whether the character is a space or a tab.
 bool blank(char sign) { return sign == ' ' || sign == '\t'; }
 

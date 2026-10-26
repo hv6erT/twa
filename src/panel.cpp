@@ -945,12 +945,15 @@ void Panel::sift_to(const Standing& was, Keep keep) {
     const auto recognized = [this](const Entry& one) { return !only_ || !shelved_ || placed(one.where) != nullptr || remembered(one.where) != nullptr; };
     const bool asking = shelved_ && carded(filter_);
 
-    Filter items = filter_;
+    Filter loose = filter_;
 
-    items.only = false;
+    loose.only = false;
 
-    const auto named = [this, &items](const Entry& one) {
-        return shelved_ && (placed(one.where) != nullptr || remembered(one.where) != nullptr) ? passed(one, items) : passed(one, filter_);
+    const Patterns items{loose};
+    const Patterns others{filter_};
+
+    const auto named = [this, &items, &others](const Entry& one) {
+        return shelved_ && (placed(one.where) != nullptr || remembered(one.where) != nullptr) ? items.passes(one) : others.passes(one);
     };
 
     tally_ = {};
@@ -1292,13 +1295,15 @@ std::vector<const Entry*> Panel::marked() const {
 // The + and - of Midnight Commander: marks or unmarks by pattern, with the same rules as the
 // filter, skipping directories when `only` is set.
 void Panel::mark(const Filter& how, bool on) {
+    const Patterns patterns{how};
+
     for (std::size_t at = upward_ ? 1 : 0; at < entries_.size(); ++at) {
         const Entry& one = entries_[at];
 
         // With `only` the filter always lets directories through; marking must skip them then.
         if (how.only && one.kind == Kind::folder) continue;
 
-        if (!passed(one, how)) continue;
+        if (!patterns.passes(one)) continue;
 
         marked_at(at, on);
     }

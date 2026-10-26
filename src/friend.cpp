@@ -14,6 +14,8 @@
 #include "twa/wire.hpp"
 
 #include "keeping.hpp"
+#include "text.hpp"
+#include "fields.hpp"
 
 // Friends (the core, without the network). One becomes a friend through an invitation that allows
 // it, with the consent of both sides: the sharing side agreed by marking it in the invitation, the
@@ -54,12 +56,6 @@ constexpr std::size_t longest_name = 200;
 constexpr std::size_t longest_person = 64;
 
 constexpr std::string_view print_symbols = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-// The string held by `one`, or empty when it is missing or not a string.
-std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
-
-// The boolean held by `one`; false when it is missing or not a boolean.
-bool flag_of(const Value* one) { return one != nullptr && one->boolean() != nullptr && *one->boolean(); }
 
 // A moment stored as whole seconds since the epoch, or nothing when `one` is missing or not an integer.
 std::optional<std::chrono::sys_seconds> moment(const Value* one) {
@@ -120,7 +116,7 @@ std::string_view named(Bond one) {
 }
 
 // A new random friend id: `id_length` lowercase hexadecimal digits.
-std::string friend_id() { return hex_of(talcite::random(id_length / 2)); }
+std::string friend_id() { return hexed(talcite::random(id_length / 2)); }
 
 // Whether `id` looks like an id made by `friend_id`.
 bool decent_friend_id(std::string_view id) {

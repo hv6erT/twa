@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "twa/lang.hpp"
+#include "fields.hpp"
 
 // What the sharing window shows, gathered from the daemon's answers: invitations, fetches and
 // friends at one moment (`Seen`). The three pages read the same picture, because they name one
@@ -20,11 +21,6 @@ std::optional<share::Bond> bond_of(const std::string& name) {
         if (share::named(one) == name) return one;
 
     return std::nullopt;
-}
-
-// The string held by `one`, or empty when it is missing or not a string.
-std::string text_of(const talcite::json::Value* one) {
-    return one != nullptr && one->string() != nullptr ? *one->string() : std::string{};
 }
 
 }

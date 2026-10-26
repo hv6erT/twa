@@ -8,6 +8,7 @@
 #include "twa/invitation.hpp"
 #include "twa/visit.hpp"
 #include "twa/wire.hpp"
+#include "fields.hpp"
 
 // Boxes shared with friends, in the daemon. The asks from twa:
 //
@@ -34,9 +35,6 @@ using talcite::json::Object;
 using talcite::json::Value;
 
 constexpr std::size_t longest_name = 200;
-
-// The text of a JSON member, or empty when it is missing or not a string.
-std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
 // The reason to hand to twa: a friend's refusal gives its own reason word, anything else its
 // message.

@@ -83,10 +83,6 @@ constexpr int lowest = 9;
 constexpr int tallest = 23;
 constexpr int widest = 100;
 
-// The candidate's key in the window's memory of details and posters, the same shape as in the
-// matching cache.
-std::string keyed(const shelf::Candidate& one) { return one.source + ":" + one.id; }
-
 // Hands the error a promise ended with to `told`, as the exception it is; one that is no
 // `std::exception` stands as a plain runtime error.
 template <typename Telling>

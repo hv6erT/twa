@@ -27,6 +27,7 @@
 #include "titles.hpp"
 #include "twa/convention.hpp"
 #include "unicode.hpp"
+#include "text.hpp"
 
 // Series in the plan: a series on disk is one plan item, even when it lies in several places. The
 // series folder, season packs (Show.S02.1080p) and loose episodes (Show.S03E01.mkv) with the same
@@ -41,9 +42,6 @@ namespace twa::shelf {
 namespace {
 
 namespace stdfs = std::filesystem;
-
-// The path as UTF-8 text.
-std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
 // The path relative to the folder, when `one` lies in it or is the folder itself (then "."); nothing
 // otherwise.
@@ -908,10 +906,26 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
 
     std::vector<Group> groups;
 
+    // The groups by the key of their title (`keyed`), in the order they formed: what `akin` asks
+    // of the title is asked once for each thing, not again for every group. A group keeps its key,
+    // since the title a folder gives it is akin to the one it had.
+    std::map<std::string, std::vector<std::size_t>> keys;
+
     for (Serial& one : found) {
-        auto at = std::find_if(groups.begin(), groups.end(), [&one](const Group& each) { return akin(each.show, one.show); });
+        std::vector<std::size_t>& same = keys[keyed(one.show.title)];
+
+        const auto known = std::find_if(same.begin(), same.end(), [&groups, &one](std::size_t each) {
+            const std::optional<int>& year = groups[each].show.years.from;
+
+            return !year || !one.show.years.from || *year == *one.show.years.from;
+        });
+
+        auto at = groups.end();
+
+        if (known != same.end()) at = groups.begin() + static_cast<std::ptrdiff_t>(*known);
 
         if (at == groups.end()) {
+            same.push_back(groups.size());
             groups.push_back(Group{one.show, one.home, {}});
             at = std::prev(groups.end());
         } else if (one.home && !at->homed) {
@@ -928,7 +942,8 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
 
     const stdfs::path root = on.root;
 
-    if (outside) {
+    // Only a drop that brings a series looks among the root's folders: each costs a recognition.
+    if (outside && !groups.empty()) {
         std::vector<Identity> shelved;
 
         for (const Listed& one : listed(root).all) {

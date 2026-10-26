@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <stdexcept>
+#include <string_view>
 #include <type_traits>
 
 namespace twa::shelf {
@@ -105,6 +107,14 @@ const Nature& nature(Kind one) {
         if (row.kind == one) return row;
 
     throw std::invalid_argument("twa::shelf::nature: unknown kind");
+}
+
+// The kind named as in `nature`, as the files of a library spell it; nothing for an unknown name.
+std::optional<Kind> kind_named(std::string_view named) {
+    for (const Nature& row : natures)
+        if (row.name == named) return row.kind;
+
+    return std::nullopt;
 }
 
 // Deep equality: two episodes from separately loaded series must be equal, so the parent is

@@ -13,6 +13,8 @@
 #include "talcite/random.hpp"
 
 #include "keeping.hpp"
+#include "text.hpp"
+#include "fields.hpp"
 
 // An invitation, the network-free core. A scope (items, folders or files), a key of the form
 // label-word, validity and limits: time, files, data, persons, speed. The label is public and picks
@@ -124,31 +126,10 @@ std::string_view named(const std::array<std::pair<Enum, std::string_view>, Much>
     return table.front().second;
 }
 
-// `much` random bytes as lowercase hexadecimal, used for invitation ids.
-std::string hex(std::size_t much) {
-    static constexpr char digits[] = "0123456789abcdef";
-
-    std::string made;
-
-    for (const std::byte one : talcite::random(much)) {
-        made += digits[std::to_integer<unsigned>(one) >> 4];
-        made += digits[std::to_integer<unsigned>(one) & 15];
-    }
-
-    return made;
-}
-
 // --- storage -------------------------------------------------------------------------------------
 
 // An unsigned count as a JSON integer.
 Value number(std::uint64_t one) { return Value{static_cast<std::int64_t>(one)}; }
-
-// A JSON integer that is not negative, or nothing.
-std::optional<std::uint64_t> whole(const Value* one) {
-    if (one == nullptr || one->integer() == nullptr || *one->integer() < 0) return std::nullopt;
-
-    return static_cast<std::uint64_t>(*one->integer());
-}
 
 // A moment stored as seconds since the epoch, or nothing.
 std::optional<std::chrono::sys_seconds> moment(const Value* one) {
@@ -159,9 +140,6 @@ std::optional<std::chrono::sys_seconds> moment(const Value* one) {
 
 // A moment as seconds since the epoch, for storage.
 Value seconds_of(std::chrono::sys_seconds when) { return Value{static_cast<std::int64_t>(when.time_since_epoch().count())}; }
-
-// The text of a JSON string value, or an empty string when the value is missing or not a string.
-std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
 // The scope as a JSON array of portable paths.
 Array scope_of(const std::vector<stdfs::path>& scope) {
@@ -324,7 +302,7 @@ Invitation fresh(Proposal proposal, const std::vector<Invitation>& others, std::
 
     Invitation made;
 
-    made.id = hex(8);
+    made.id = hexed(talcite::random(8));
     made.name = std::move(proposal.name);
     made.scope = std::move(proposal.scope);
     made.media = std::move(proposal.media);

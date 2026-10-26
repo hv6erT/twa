@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <random>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -688,13 +689,15 @@ void Panels::underway(const std::filesystem::path& where, bool on) {
 }
 
 // What a new action of the active panel works on (`Panel::targets`), without what the queue will
-// take away from here (`Queue::takes`: moved or deleted by a job that waits or runs), so a second
+// take away from here (`Queue::taken`: moved or deleted by a job that waits or runs), so a second
 // F6 does not move again what is on its way. What the queue only copies stays, so "copy, then
 // delete the source" can wait in the queue in that order.
 std::vector<const talcite::fs::Entry*> Panels::targets() const {
     std::vector<const talcite::fs::Entry*> made = active_->targets();
 
-    std::erase_if(made, [this](const talcite::fs::Entry* one) { return queue_->takes(one->where); });
+    const std::set<std::filesystem::path> taken = queue_->taken();
+
+    std::erase_if(made, [&taken](const talcite::fs::Entry* one) { return taken.contains(one->where); });
 
     return made;
 }
@@ -706,8 +709,11 @@ bool Panels::held_back() {
 
     const std::vector<const talcite::fs::Entry*> chosen = active_->targets();
 
-    if (chosen.empty() || !std::all_of(chosen.begin(), chosen.end(), [this](const talcite::fs::Entry* one) { return queue_->takes(one->where); }))
-        return false;
+    if (chosen.empty()) return false;
+
+    const std::set<std::filesystem::path> taken = queue_->taken();
+
+    if (!std::all_of(chosen.begin(), chosen.end(), [&taken](const talcite::fs::Entry* one) { return taken.contains(one->where); })) return false;
 
     tell(active_ == right_ ? 1 : 0, Lang::instance().get("queue", "held"));
 
@@ -861,7 +867,8 @@ void Panels::refresh_owed(std::size_t side) {
 }
 
 // A refresh during the shelf work of a library folder: the listing is read again and shown with the
-// items the panel holds, while the scan and the lens go on over the listing they started with.
+// items the panel holds and what the library's memory says of the rest, while the scan and the
+// lens go on over the listing they started with.
 // Their result arrives as usual; the full reading they are owed comes after them (`rested`).
 void Panels::relist(const std::shared_ptr<Panel>& one) {
     const std::size_t side = one == right_ ? 1 : 0;
@@ -878,12 +885,16 @@ void Panels::relist(const std::shared_ptr<Panel>& one) {
                               .here()
                               .then([this, one, where, side](std::vector<talcite::fs::Entry> made) {
                                   std::optional<std::vector<shelf::Item>> interim;
+                                  std::map<std::filesystem::path, shelf::Identity> remembered;
 
-                                  if (one->shelved()) interim = one->items();
+                                  if (one->shelved()) {
+                                      interim = one->items();
+                                      remembered = one->remembered();
+                                  }
 
                                   learnt(where, made);
 
-                                  one->hold(where, std::move(made), std::move(interim));
+                                  one->hold(where, std::move(made), std::move(interim), std::move(remembered));
                                   one->shelving(scans_[side] && !scans_[side]->ready());
 
                                   Menus::governed(*this);

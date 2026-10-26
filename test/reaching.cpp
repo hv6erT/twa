@@ -29,6 +29,7 @@
 #include "giving.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
+#include "text.hpp"
 
 // The daemon's presence on the network: addresses near and far, the beacon with the labels of
 // active invitations, and the port on the router, through a stand-in doorman that counts requests.
@@ -284,7 +285,7 @@ TRIAL("Presence: a beacon answer out of shape is dropped") {
         ought(!unbeaconed(json, talcite::bytes(std::string{bad})).has_value());
 
     // The tag is the SHA-256 of the context (the version and the label) and nothing else.
-    same(hex_of(beacon_tag("k7mx")), std::string{"2ad19c88092d5fbbfc7999207a7bf1c1487d70749440175a1c811b4124dcfc0d"});
+    same(twa::hexed(beacon_tag("k7mx")), std::string{"2ad19c88092d5fbbfc7999207a7bf1c1487d70749440175a1c811b4124dcfc0d"});
     ought(beacon_tag("k7mx") != beacon_tag("k7my"));
     same(beacon_tag("k7mx").size(), std::size_t{32});
 }

@@ -214,12 +214,12 @@ std::vector<Weight> summed(const std::vector<Weight>& each) {
 // library names its root (`library`), so the library takes no second plan meanwhile.
 Panels::Job::~Job() = default;
 
-// Whether the job will take the entry `one` away from where it lies (moving or deleting it) and has
-// not done so yet; a job that only copies, or has nothing of the entry, does not.
-bool Panels::Job::takes(const std::filesystem::path&) const { return false; }
+// Whether the job takes its entries (`entries`) away from where they lie, moving or deleting them,
+// until it ends; a job that only copies does not.
+bool Panels::Job::taking() const { return false; }
 
-// Whether the job brings the entry `one` into a library with a plan and has not ended.
-bool Panels::Job::brings(const std::filesystem::path&) const { return false; }
+// Whether the job brings its entries into a library with a plan, until it ends.
+bool Panels::Job::bringing() const { return false; }
 
 // The work of the job now, held so the queue can make it rest: the job hands what it runs through
 // here and runs the view it gets. A job told to rest before its work began (`rested`) has the work
@@ -416,9 +416,7 @@ void Panels::Batch::withdrawn(const std::filesystem::path& one) {
 }
 
 // Moving and deleting take the job's entries away until the job ends.
-bool Panels::Batch::takes(const std::filesystem::path& one) const {
-    return action_ != Action::copy && std::find(these_.begin(), these_.end(), one) != these_.end();
-}
+bool Panels::Batch::taking() const { return action_ != Action::copy; }
 
 // The entries the job has not started stop waiting: the job ended before them, or it was dropped
 // from the queue before its turn.
@@ -1022,18 +1020,36 @@ void Panels::Queue::withdrawn(const std::filesystem::path& one) {
     if (running_) meter_->waiting = waiting_.size();
 }
 
-// Whether a job running or waiting will take the entry `one` away from here (`Job::takes`).
-bool Panels::Queue::takes(const std::filesystem::path& one) const {
-    const auto on = [&one](const std::shared_ptr<Job>& each) { return each->takes(one); };
+// The entries jobs running or waiting will take away from here (`Job::taking`), gathered once, so a
+// selection of thousands asks a set and not every job's list for each of its entries.
+std::set<std::filesystem::path> Panels::Queue::taken() const {
+    std::set<std::filesystem::path> made;
 
-    return (running_ && on(running_)) || std::any_of(waiting_.begin(), waiting_.end(), on);
+    const auto add = [&made](const std::shared_ptr<Job>& each) {
+        if (each->taking()) made.insert(each->entries().begin(), each->entries().end());
+    };
+
+    if (running_) add(running_);
+
+    std::for_each(waiting_.begin(), waiting_.end(), add);
+
+    return made;
 }
 
-// Whether a job running or waiting brings the entry `one` into a library (`Job::brings`).
-bool Panels::Queue::brings(const std::filesystem::path& one) const {
-    const auto on = [&one](const std::shared_ptr<Job>& each) { return each->brings(one); };
+// The entries jobs running or waiting bring into a library (`Job::bringing`), gathered as `taken`
+// gathers.
+std::set<std::filesystem::path> Panels::Queue::brought() const {
+    std::set<std::filesystem::path> made;
 
-    return (running_ && on(running_)) || std::any_of(waiting_.begin(), waiting_.end(), on);
+    const auto add = [&made](const std::shared_ptr<Job>& each) {
+        if (each->bringing()) made.insert(each->entries().begin(), each->entries().end());
+    };
+
+    if (running_) add(running_);
+
+    std::for_each(waiting_.begin(), waiting_.end(), add);
+
+    return made;
 }
 
 // Whether a job running or waiting works on the library `where` lies in (`library`).

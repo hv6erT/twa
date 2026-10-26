@@ -26,6 +26,7 @@
 #include "drafts.hpp"
 #include "journal.hpp"
 #include "probes.hpp"
+#include "text.hpp"
 
 // What the person approved, and the marks by which twa knows a file again.
 //
@@ -74,22 +75,6 @@ constexpr std::array<std::pair<Approval::Way, std::string_view>, 3> ways{{
 
 // A point in time as seconds since the epoch.
 std::int64_t seconds(stdfs::file_time_type when) { return clocked(when).time_since_epoch().count(); }
-
-// The text of bytes as lowercase hexadecimal digits.
-std::string hexed(const talcite::Bytes& bytes) {
-    constexpr std::string_view digits = "0123456789abcdef";
-
-    std::string made;
-
-    for (const std::byte one : bytes) {
-        const auto value = static_cast<unsigned>(one);
-
-        made += digits[value >> 4U];
-        made += digits[value & 0xfU];
-    }
-
-    return made;
-}
 
 #ifdef _WIN32
 // The bytes of a file from `at`, at most `much`. The file is opened sharing reading, writing and
@@ -233,17 +218,6 @@ std::optional<std::string> folder_print(const stdfs::path& where) {
     for (const auto& [name, size] : listed) text += name + '\n' + std::to_string(size) + '\n';
 
     return "folder-" + hexed(talcite::summed(talcite::Sum::sha256, talcite::bytes(text)));
-}
-
-// The kind named as in `nature`; nothing for an unknown name.
-std::optional<Kind> kind_named(std::string_view named) {
-    for (int at = 0; at <= static_cast<int>(Kind::cycle); ++at) {
-        const auto one = static_cast<Kind>(at);
-
-        if (nature(one).name == named) return one;
-    }
-
-    return std::nullopt;
 }
 
 // The word of an approval's way, and the way of a word.
@@ -511,9 +485,10 @@ Prints Prints::recalled(const stdfs::path& root, const codecs::Json& codec) {
 
 // The print of the item at `from`: the one kept for its principal file while the file has the same
 // size and change time, or else read now and kept. Nothing when the item has no principal file or it
-// cannot be read. Reads the disk, so it runs on the pool.
-std::optional<std::string> Prints::of(const stdfs::path& root, const stdfs::path& from) {
-    const std::optional<stdfs::directory_entry> entry = principal_entry(root, from, nullptr);
+// cannot be read. Reads the disk, so it runs on the pool; its folders come through the listings of
+// the plan's visit (`listings`) when there are any, as for `known`.
+std::optional<std::string> Prints::of(const stdfs::path& root, const stdfs::path& from, Listings* listings) {
+    const std::optional<stdfs::directory_entry> entry = principal_entry(root, from, listings);
 
     if (!entry) return std::nullopt;
 
@@ -817,7 +792,9 @@ talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keepin
 
                 if (const std::optional<stdfs::path> file = principal(root, known)) print = printed(*file);
             } else {
-                print = keeping ? prints.of(root, one.from) : prints.known(root, one.from, plan.readers.listings.get());
+                Listings* listings = plan.readers.listings.get();
+
+                print = keeping ? prints.of(root, one.from, listings) : prints.known(root, one.from, listings);
             }
 
             if (!print) continue;
@@ -838,10 +815,10 @@ talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keepin
                 one.to = one.from;
             } else {
                 const Candidate wanted = candidate_of(*kept);
-                const std::string key = wanted.source + ":" + wanted.id;
+                const std::string key = keyed(wanted);
 
                 const auto there = std::find_if(one.candidates.begin(), one.candidates.end(), [&key](const Ranked& each) {
-                    return each.candidate.source + ":" + each.candidate.id == key ||
+                    return keyed(each.candidate) == key ||
                            std::find(each.candidate.also.begin(), each.candidate.also.end(), key) != each.candidate.also.end();
                 });
 

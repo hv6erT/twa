@@ -5,6 +5,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <set>
 #include <string>
@@ -28,6 +29,7 @@
 #include "proving.hpp"
 #include "reach.hpp"
 #include "stage.hpp"
+#include "text.hpp"
 
 // Friends: the core without a network (key, fingerprint, addresses, saving), and two daemons on the
 // loopback, each of which both shares and fetches: a request on an invitation, a call, a wrong key,
@@ -202,7 +204,7 @@ TRIAL("Friends: the key from both halves is the same on both sides, a fingerprin
     const talcite::Bytes pinned =
         friend_secret("0123456789abcdef0123456789abcdef", talcite::Bytes(32, std::byte{0}), talcite::Bytes(32, std::byte{1}));
 
-    same(hex_of(pinned), std::string{"db2ec55697245fe18a2c88b3f18bce1642aa225b0aad14ca483397cae5a917b4"});
+    same(twa::hexed(pinned), std::string{"db2ec55697245fe18a2c88b3f18bce1642aa225b0aad14ca483397cae5a917b4"});
     same(fingerprint(pinned), std::string{"FQ89-232M-8NYL-F4CT"});
 
     // A friendship mark is exactly 32 lowercase hex digits; a key shorter than full is not yet an

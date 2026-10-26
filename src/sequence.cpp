@@ -14,6 +14,7 @@
 #include "names.hpp"
 #include "titles.hpp"
 #include "unicode.hpp"
+#include "text.hpp"
 
 // A sequence of names: the videos of one folder read together, not one by one. A name alone does
 // not say whether "E05 - Pilot", "Odcinek 5" or "05 – Tytuł" is an episode; its siblings do. Names
@@ -46,9 +47,6 @@ namespace stdfs = std::filesystem;
 
 // The fewest names that make a sequence.
 constexpr std::size_t least = 3;
-
-// The path as UTF-8 text.
-std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
 // Whether the byte is an ASCII digit.
 bool digit(char sign) { return sign >= '0' && sign <= '9'; }

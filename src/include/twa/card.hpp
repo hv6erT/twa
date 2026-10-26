@@ -37,6 +37,8 @@ struct Nature {
 
 [[nodiscard]] const Nature& nature(Kind one);
 
+[[nodiscard]] std::optional<Kind> kind_named(std::string_view named);
+
 struct Years {
     std::optional<int> from;
     std::optional<int> to;

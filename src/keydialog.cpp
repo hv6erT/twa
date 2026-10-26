@@ -12,6 +12,7 @@
 #include "twa/layout.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
+#include "text.hpp"
 
 // The window with the key, right after an invitation is made and from Show key in the list: the
 // key, what it shares and until when, and the addresses the other side can reach this computer at,
@@ -22,15 +23,6 @@
 namespace twa::ui {
 
 namespace {
-
-// The strings joined with ", ".
-std::string joined(const std::vector<std::string>& these) {
-    std::string made;
-
-    for (const std::string& one : these) made += (made.empty() ? "" : ", ") + one;
-
-    return made;
-}
 
 // What the invitation shares (`cells::items`); an invitation without a scope only makes friends.
 std::string shared_of(const std::vector<std::filesystem::path>& scope) {

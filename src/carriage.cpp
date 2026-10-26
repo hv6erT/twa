@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -78,7 +79,6 @@ bool touches(const std::vector<std::filesystem::path>& these, const std::filesys
 }
 
 }
-
 
 // Whether a reversal plan has anything to show: something to do, something to decide (a file that
 // changed since the entry), or a clash that must be reported.
@@ -368,18 +368,21 @@ void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
 
 // After a drop-in, an entry the person pointed at loses its mark when everything the plan brought
 // of it came (the `Brought` steps of the entry); one with something skipped keeps it, as after
-// copying. The panel it lies in reads again: after F6 what was moved is no longer there.
+// copying. The panel it lies in reads again: after F6 what was moved is no longer there. What came
+// is looked up in a set: a drop of a whole folder of films asks it once for every file planned of
+// every entry pointed at.
 void Panels::Carriage::unmarked(const std::optional<shelf::Entry>& entry) {
     if (plan_.cause != shelf::Cause::drop || plan_.placements.empty()) return;
 
     const std::vector<std::filesystem::path> planned = origins(plan_);
     const std::vector<std::filesystem::path> came = entry ? origins(entry->steps) : std::vector<std::filesystem::path>{};
+    const std::set<std::filesystem::path> arrived(came.begin(), came.end());
 
     const std::filesystem::path source = plan_.placements.front().from.parent_path();
 
     for (const std::filesystem::path& pointed : these_) {
-        const bool all = std::all_of(planned.begin(), planned.end(), [&pointed, &came](const std::filesystem::path& one) {
-            return !within(one, pointed) || std::find(came.begin(), came.end(), one) != came.end();
+        const bool all = std::all_of(planned.begin(), planned.end(), [&pointed, &arrived](const std::filesystem::path& one) {
+            return !within(one, pointed) || arrived.contains(one);
         });
 
         if (!all || !touches(came, pointed)) continue;
@@ -411,12 +414,10 @@ void Panels::Carriage::told(const std::string& text, bool failing) {
 
 // A drop-in brings what the person pointed at into the library while it is in the queue; with F6 it
 // also takes it away from here.
-bool Panels::Carriage::brings(const std::filesystem::path& one) const {
-    return plan_.cause == shelf::Cause::drop && std::find(these_.begin(), these_.end(), one) != these_.end();
-}
+bool Panels::Carriage::bringing() const { return plan_.cause == shelf::Cause::drop; }
 
 // A drop-in with F6 takes what it brings away from here.
-bool Panels::Carriage::takes(const std::filesystem::path& one) const { return plan_.moving && brings(one); }
+bool Panels::Carriage::taking() const { return plan_.moving && bringing(); }
 
 // What the person pointed at is under way no longer: the job is over, with or without a run.
 void Panels::Carriage::done_with() {
@@ -446,8 +447,6 @@ void Panels::Carriage::withdrawn(const std::filesystem::path& one) {
 
         return true;
     });
-
-    if (plan_.placements.empty()) these_.clear();
 }
 
 // What the person pointed at waits no longer: the job has begun, or it left the queue before its

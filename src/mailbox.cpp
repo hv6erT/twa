@@ -17,6 +17,7 @@
 #include "twa/rewrite.hpp"
 
 #include "den.hpp"
+#include "text.hpp"
 
 // Synchronized folders, called mailboxes. A mailbox is a directory with a far end and a kind: a
 // sending box carries from itself to the far end, a receiving one from the far end to itself, a
@@ -304,16 +305,7 @@ void set_mailboxes(Settings& settings, const std::vector<Mailbox>& these) {
 // A new mailbox with a random name. The name is the key of the ledger, so two mailboxes with the
 // same ends share no state. The "ask" mode, all kinds of files, copying.
 Mailbox fresh(stdfs::path here, stdfs::path there, Kind kind) {
-    static constexpr char hex[] = "0123456789abcdef";
-
-    std::string name;
-
-    for (const std::byte one : talcite::random(8)) {
-        name += hex[std::to_integer<unsigned>(one) >> 4];
-        name += hex[std::to_integer<unsigned>(one) & 15];
-    }
-
-    return Mailbox{.name = std::move(name), .here = std::move(here), .there = std::move(there), .kind = kind, .mode = Mode::asking};
+    return Mailbox{.name = hexed(talcite::random(8)), .here = std::move(here), .there = std::move(there), .kind = kind, .mode = Mode::asking};
 }
 
 // The mailboxes one of whose ends is this place or lies above it.

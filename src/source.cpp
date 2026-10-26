@@ -280,6 +280,9 @@ SourceTrouble::SourceTrouble(Why why, const std::string& said, std::optional<int
 // The HTTP status of the answer that broke the exchange, when the source got one.
 std::optional<int> SourceTrouble::status() const { return status_; }
 
+// The key of a candidate across sources and in the caches: the source and the id, as in tmdb:1396.
+std::string keyed(const Candidate& one) { return one.source + ":" + one.id; }
+
 // The TLS handshake failure for which the adapter could give a reason (ciphers, trust, expiry,
 // name), or null. A failure without a reason is reported like any other broken exchange with the
 // source.

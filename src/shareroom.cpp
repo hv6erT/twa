@@ -23,6 +23,7 @@
 #include "messages.hpp"
 #include "prompts.hpp"
 #include "troubles.hpp"
+#include "fields.hpp"
 
 // Sharing on screen: the sharing windows and the conversation with the twad daemon. Like
 // `Mailroom`, this is a class nested in `Panels`, because it drives the screen's windows and the
@@ -56,21 +57,6 @@ constexpr std::chrono::hours week{24 * 7};
 
 // The current time, to the second, as the daemon's timestamps count it.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
-
-// The string inside a JSON value, or an empty string when it is missing or not a string.
-std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
-
-// The strings of a JSON array; other elements are skipped, and a missing array gives nothing.
-std::vector<std::string> texts_of(const Value* list) {
-    std::vector<std::string> made;
-
-    if (list == nullptr || list->array() == nullptr) return made;
-
-    for (const Value& one : *list->array())
-        if (one.string() != nullptr) made.push_back(*one.string());
-
-    return made;
-}
 
 // What the daemon knows of the ways in (`where`): the addresses in this network and from the world,
 // whether the router's address is itself public and whether the router opened a port. Without an

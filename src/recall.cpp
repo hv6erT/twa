@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 
 #include "talcite/base64.hpp"
@@ -15,6 +16,7 @@
 #include "den.hpp"
 #include "journal.hpp"
 #include "probes.hpp"
+#include "text.hpp"
 
 // What a panel remembers of a library between visits, on this computer: the rows of every folder
 // of the library it has read (`rows`, by the folder relative to the root) as the panel showed them,
@@ -37,33 +39,6 @@ using JsonObject = talcite::json::Object;
 using JsonArray = talcite::json::Array;
 
 constexpr std::int64_t version = 1;
-
-// The text of bytes as lowercase hexadecimal digits.
-std::string hexed(const talcite::Bytes& bytes) {
-    constexpr std::string_view digits = "0123456789abcdef";
-
-    std::string made;
-
-    for (const std::byte one : bytes) {
-        const auto value = static_cast<unsigned>(one);
-
-        made += digits[value >> 4U];
-        made += digits[value & 0xfU];
-    }
-
-    return made;
-}
-
-// The kind named as in `nature`; nothing for an unknown name.
-std::optional<Kind> kind_named(std::string_view named) {
-    for (int at = 0; at <= static_cast<int>(Kind::cycle); ++at) {
-        const auto one = static_cast<Kind>(at);
-
-        if (nature(one).name == named) return one;
-    }
-
-    return std::nullopt;
-}
 
 // An identity as JSON: the kind and the title, then only what it has, its parent included.
 JsonValue identity_value(const Identity& one) {

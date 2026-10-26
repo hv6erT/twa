@@ -17,6 +17,8 @@
 #include "twa/codecs.hpp"
 #include "twa/paths.hpp"
 
+#include "text.hpp"
+
 namespace twa {
 
 namespace {
@@ -126,31 +128,19 @@ talcite::Promise<std::vector<Spoken>> Lang::named() {
     });
 }
 
-namespace {
-
-// The text with ASCII capitals turned to lower case; language tags are ASCII.
-std::string folded(std::string_view said) {
-    std::string made{said};
-
-    for (char& one : made)
-        if (one >= 'A' && one <= 'Z') one = static_cast<char>(one - 'A' + 'a');
-
-    return made;
-}
-
-}
-
 // The language from the list closest to the wanted one: the same tag (ignoring case), or else the
 // first one of the same language, in list order. No match gives an empty string; the caller knows
 // what to choose then. "pl" and "pl-PL" hit Polish, "en-AU" the first English in the list.
 std::string Lang::nearest(std::string_view wanted, const std::vector<std::string>& known) {
-    for (const std::string& one : known)
-        if (folded(one) == folded(wanted)) return one;
-
-    const std::string tongue = folded(wanted.substr(0, wanted.find('-')));
+    const std::string sought = lowered(std::string{wanted});
 
     for (const std::string& one : known)
-        if (folded(std::string_view{one}.substr(0, one.find('-'))) == tongue) return one;
+        if (lowered(one) == sought) return one;
+
+    const std::string tongue = lowered(std::string{wanted.substr(0, wanted.find('-'))});
+
+    for (const std::string& one : known)
+        if (lowered(one.substr(0, one.find('-'))) == tongue) return one;
 
     return {};
 }
@@ -267,7 +257,7 @@ talcite::Promise<void> Lang::read(std::string code) {
 // for 21, 31 and so on; Czech has few for 2-4 alone. Japanese, Korean and Chinese do not inflect.
 // A language the table does not know has the other form only.
 std::string_view Lang::form(std::string_view code, std::uint64_t many) {
-    const std::string tongue = folded(code.substr(0, code.find('-')));
+    const std::string tongue = lowered(std::string{code.substr(0, code.find('-'))});
 
     const std::uint64_t tens = many % 10;
     const std::uint64_t hundreds = many % 100;

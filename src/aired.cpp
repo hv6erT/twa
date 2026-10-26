@@ -209,9 +209,6 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
         .finally([one] { one.drop(); });
 }
 
-// The cache key of a candidate's series: the source and the id, as in tmdb:1396.
-std::string keyed(const Candidate& one) { return one.source + ":" + one.id; }
-
 // The candidate a series item follows, or null when the item follows none or is not a series. The
 // candidate number is always within the list: `chosen` and matching make sure of that.
 const Candidate* followed(const Placement& one) {

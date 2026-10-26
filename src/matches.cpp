@@ -26,9 +26,6 @@ namespace twa::shelf {
 
 namespace {
 
-// The key of a candidate across sources: "source:id".
-std::string keyed(const Candidate& one) { return one.source + ":" + one.id; }
-
 // Whether the text is an IMDb number: "tt" and at least seven digits.
 bool imdb_numbered(std::string_view text) {
     return text.size() >= 9 && text.starts_with("tt") &&

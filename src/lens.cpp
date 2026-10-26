@@ -23,16 +23,13 @@ namespace twa::shelf {
 // (`Search::offline`), with no network. The running times of the film files come from the cache
 // too, where a tidying run left them.
 talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search search, codecs::Json json) {
-    search.offline = true;
-
-    return planned(std::move(on), std::move(readers))
-        .then([json](Plan made) { return with_approvals(std::move(made), json, false); })
-        .then([search = std::move(search), json](Plan made) mutable { return matched(std::move(made), std::move(search), std::move(json)); });
+    return reckoned(std::move(on), std::move(readers), std::move(search), std::move(json), std::shared_ptr<Reckoning>{});
 }
 
-// The same with a reckoning of the library (`kept`): the entries of the root that have not changed
-// since the last planning are not drawn again. The approvals and the matching always run anew,
-// since the ledger and the cache in .twa/matches.json may have changed in between.
+// The same with a reckoning of the library (`kept`, none for a drawing from the disk alone): the
+// entries of the root that have not changed since the last planning are not drawn again. The
+// approvals and the matching always run anew, since the ledger and the cache in .twa/matches.json
+// may have changed in between.
 talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search search, codecs::Json json, std::shared_ptr<Reckoning> kept) {
     search.offline = true;
 

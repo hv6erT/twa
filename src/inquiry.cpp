@@ -11,6 +11,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -157,9 +158,6 @@ struct Remembered {
 
 using Memory = std::map<std::string, Remembered>;
 
-// The key of a candidate across sources: "source:id".
-std::string keyed(const Candidate& one) { return one.source + ":" + one.id; }
-
 // The string member `name`, or null when it is missing or not a string.
 const std::string* text_of(const Value& one, std::string_view name) {
     const Value* got = talcite::json::member(one, name);
@@ -220,17 +218,6 @@ Value written(const Candidate& one) {
     return Value{std::move(made)};
 }
 
-// The kind named as in `nature`; nothing for an unknown name.
-std::optional<Kind> kind_of(std::string_view named) {
-    for (int at = 0; at <= static_cast<int>(Kind::cycle); ++at) {
-        const auto one = static_cast<Kind>(at);
-
-        if (nature(one).name == named) return one;
-    }
-
-    return std::nullopt;
-}
-
 // A candidate from a memory entry, the reverse of `written`. An entry without source, id, title or a
 // known kind gives nothing.
 std::optional<Candidate> read(const Value& one) {
@@ -241,7 +228,7 @@ std::optional<Candidate> read(const Value& one) {
 
     if (source == nullptr || id == nullptr || title == nullptr || kind == nullptr) return std::nullopt;
 
-    const std::optional<Kind> known = kind_of(*kind);
+    const std::optional<Kind> known = kind_named(*kind);
 
     if (!known) return std::nullopt;
 
@@ -976,9 +963,11 @@ namespace {
 // the one that decides, if any, as a proposal, with a new place and steps (`redrawn`); the local
 // recognition stays, so undoing the choice returns to it. What the person decided is kept by the
 // ledger, not here. The answers' troubles join the plan's, once per source and reason. Then the
-// clashes and standings of the whole plan.
+// clashes and standings of the whole plan, with the disk asked anew only about the items answered
+// (`settle` with them fresh): the others stand as the last settling found them.
 Plan applied(Plan plan, const std::vector<Answer>& answers) {
     std::map<stdfs::path, std::size_t> places;
+    std::set<std::size_t> fresh;
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) places.emplace(plan.placements[at].from, at);
 
@@ -988,6 +977,8 @@ Plan applied(Plan plan, const std::vector<Answer>& answers) {
         if (at == places.end()) continue;
 
         Placement& placement = plan.placements[at->second];
+
+        fresh.insert(at->second);
 
         // The running time read from the film file for the question stays with the item.
         if (placement.recognition && answer.known.runtime) placement.recognition->runtime = answer.known.runtime;
@@ -1008,7 +999,7 @@ Plan applied(Plan plan, const std::vector<Answer>& answers) {
                 plan.hitches.push_back(one);
     }
 
-    settle(plan.library, plan);
+    settle(plan.library, plan, fresh);
 
     return plan;
 }

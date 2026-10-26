@@ -6,6 +6,7 @@
 
 #include "twa/fetch.hpp"
 #include "twa/invitation.hpp"
+#include "fields.hpp"
 
 // Friends in the daemon: the list with its record, the questions twa asks about friends, and the
 // talks with friends from our side (`Circle`). The server reaches in here through the daemon, for a
@@ -34,9 +35,6 @@ using talcite::json::Object;
 using talcite::json::Value;
 
 constexpr std::size_t longest_name = 200;
-
-// The string in a JSON value, or an empty one when the value is missing or not a string.
-std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
 // The current time, in whole seconds.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }

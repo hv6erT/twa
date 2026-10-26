@@ -36,6 +36,7 @@
 #include "giving.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
+#include "text.hpp"
 
 // Sharing between computers: a daemon with a server on the loopback and a receiver on the other
 // side, over real TCP, a real agreement (CPace on the word, as in the program) and the system's real
@@ -80,7 +81,7 @@ TRIAL("Sharing: an envelope carries a head and a body, a malformed one is refuse
     threw(static_cast<void>(unenveloped(json, enveloped(json, Value{Array{}}))));
 
     same(context_of("k7mx"), std::string{"twa share 1 k7mx"});
-    same(hex_of(talcite::Bytes{std::byte{0}, std::byte{0xab}, std::byte{0x10}}), std::string{"00ab10"});
+    same(twa::hexed(talcite::Bytes{std::byte{0}, std::byte{0xab}, std::byte{0x10}}), std::string{"00ab10"});
 }
 
 TRIAL("Sharing: a forest from a stranger is checked strictly") {
@@ -510,7 +511,7 @@ Value one_file(std::int64_t size) {
 
 // The head of a packet of file `index` at offset `at`, with the SHA-256 of `body`.
 Object packet(std::int64_t index, std::int64_t at, const talcite::Bytes& body) {
-    return Object{{"i", Value{index}}, {"at", Value{at}}, {"sha256", Value{hex_of(talcite::summed(talcite::Sum::sha256, body))}}};
+    return Object{{"i", Value{index}}, {"at", Value{at}}, {"sha256", Value{twa::hexed(talcite::summed(talcite::Sum::sha256, body))}}};
 }
 
 // A sharer faked for a friendship request: it answers with a key half of the given length. The
@@ -669,7 +670,7 @@ TRIAL("Sharing: the receiver does not trust the sharer's packets") {
 
     Object wrong_sum = packet(0, 0, five);
 
-    wrong_sum.back().value = Value{hex_of(talcite::summed(talcite::Sum::sha256, rest))};
+    wrong_sum.back().value = Value{twa::hexed(talcite::summed(talcite::Sum::sha256, rest))};
 
     ought(refused_here(taken(Script{one_file(10), {{wrong_sum, five}, {packet(0, 5, rest), rest}, {finished, {}}}})));
     ought(refused_here(taken(Script{one_file(4), {{packet(0, 0, five), five}}})));

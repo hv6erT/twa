@@ -117,6 +117,8 @@ private:
     std::optional<int> status_;
 };
 
+[[nodiscard]] std::string keyed(const Candidate& one);
+
 [[nodiscard]] const talcite::net::TlsTrouble* insecure(const std::exception& why);
 
 [[nodiscard]] std::optional<std::vector<std::string>> pathed(std::string_view address, std::string_view host);

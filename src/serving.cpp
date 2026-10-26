@@ -22,6 +22,7 @@
 
 #include "text.hpp"
 #include "witnessed.hpp"
+#include "fields.hpp"
 
 // The sharing server in the daemon. It listens on a TCP port and serves takers: a plain-text
 // greeting (version, label, computer id), a check of the invitation and of the person, a key
@@ -88,16 +89,6 @@ constexpr std::size_t longest_person = 64;
 
 // The current time, to whole seconds.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
-
-// The text of a JSON string value, or an empty string when the value is missing or not a string.
-std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
-
-// A JSON integer that is not negative, or nothing.
-std::optional<std::uint64_t> whole(const Value* one) {
-    if (one == nullptr || one->integer() == nullptr || *one->integer() < 0) return std::nullopt;
-
-    return static_cast<std::uint64_t>(*one->integer());
-}
 
 // Whether the taker's computer id is acceptable: letters, digits and hyphens, not too long, because
 // it goes into the log.
@@ -206,27 +197,6 @@ talcite::Promise<std::vector<Placed>> gathered(std::vector<stdfs::path> scope, s
                     return gathered(std::move(scope), std::move(media), at + 1, std::move(made), std::move(taken));
                 });
         });
-}
-
-// The strings of a JSON array; other elements, and anything that is not an array, are skipped.
-std::vector<std::string> texts_of(const Value* list) {
-    std::vector<std::string> made;
-
-    if (list == nullptr || list->array() == nullptr) return made;
-
-    for (const Value& one : *list->array())
-        if (one.string() != nullptr) made.push_back(*one.string());
-
-    return made;
-}
-
-// The strings as a JSON array.
-Value listed(const std::vector<std::string>& these) {
-    Array made;
-
-    for (const std::string& one : these) made.push_back(Value{one});
-
-    return Value{std::move(made)};
 }
 
 // Where to find a friend: the address it really came from, with the port of its server (the port
@@ -712,8 +682,13 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         if (known == nullptr) throw talcite::Trouble{"The friendship has ended."};
 
         if (ask == "ping") {
-            known->reaches = remembered(known->reaches, told_by(one.stream.peer(), head));
-            keeper.friended();
+            std::vector<std::string> reaches = remembered(known->reaches, told_by(one.stream.peer(), head));
+
+            // Only addresses that changed are saved and announced: a friend pings again and again.
+            if (reaches != known->reaches) {
+                known->reaches = std::move(reaches);
+                keeper.friended();
+            }
 
             return replied(one, Object{{"n", echo}, {"reaches", listed(keeper.bearings().reaches)}});
         }
@@ -935,7 +910,8 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
     // A piece in packets: the state is checked before each one, the SHA-256 goes in the head, the
     // data counts towards the limits, and a pause follows according to the speed limit. The end of
-    // the piece is signalled with "done", and the invitation is saved once, after the piece.
+    // the piece is signalled with "done", and the invitation is saved once, after the piece; a
+    // friend's piece counts towards no invitation, so it saves nothing.
     talcite::Promise<void> packets(int number, Value echo, Shared shared, talcite::fs::File file, std::uint64_t at,
                                    std::uint64_t end) {
         const std::shared_ptr<Visitor> one = visitor(number);
@@ -947,7 +923,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
         // partly of the new content, so then "changed" goes instead of "done", and the taker does not
         // count this piece.
         if (at >= end) {
-            keeper.invitation_touched(false);
+            if (one->kin.empty()) keeper.invitation_touched(false);
 
             const std::weak_ptr<Held> weak = weak_from_this();
 
@@ -1006,7 +982,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
                                                             Object{{"n", echo},
                                                                    {"i", Value{static_cast<std::int64_t>(index)}},
                                                                    {"at", Value{static_cast<std::int64_t>(at)}},
-                                                                   {"sha256", Value{hex_of(got.first)}}},
+                                                                   {"sha256", Value{hexed(got.first)}}},
                                                             got.second);
 
                 if (speed == 0) return std::move(sent).then([] { return true; });

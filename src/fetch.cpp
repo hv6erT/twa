@@ -17,6 +17,8 @@
 
 #include "den.hpp"
 #include "keeping.hpp"
+#include "text.hpp"
+#include "fields.hpp"
 
 // A download from an invitation: the receiving side, the core without the network. An order
 // remembers the key (label and word), the addresses the user gave (empty means look for the other
@@ -59,19 +61,6 @@ constexpr std::size_t most_reaches = 16;
 constexpr std::size_t longest_host = 253;
 
 constexpr std::size_t person_length = 16;
-
-// The string in a JSON value, or an empty one when the value is missing or not a string.
-std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
-
-// Whether a JSON value is the boolean true; anything else counts as false.
-bool flag_of(const Value* one) { return one != nullptr && one->boolean() != nullptr && *one->boolean(); }
-
-// A non-negative JSON integer, or nothing.
-std::optional<std::uint64_t> whole(const Value* one) {
-    if (one == nullptr || one->integer() == nullptr || *one->integer() < 0) return std::nullopt;
-
-    return static_cast<std::uint64_t>(*one->integer());
-}
 
 // Whether this is a host name as in DNS: letters, digits, dots and hyphens, labels of 1 to 63
 // characters with no hyphen at either end, 253 characters at most.
@@ -309,7 +298,7 @@ Handed handed(std::string_view message) {
 Fetch ordered(Key key, std::vector<std::string> reaches, stdfs::path library, std::chrono::sys_seconds now) {
     Fetch made;
 
-    made.id = hex_of(talcite::random(8));
+    made.id = hexed(talcite::random(8));
     made.key = std::move(key);
     made.reaches = std::move(reaches);
     made.library = std::move(library);
@@ -323,7 +312,7 @@ Fetch pulled(std::string kin, std::string box, std::vector<std::string> reaches,
              std::chrono::sys_seconds now) {
     Fetch made;
 
-    made.id = hex_of(talcite::random(8));
+    made.id = hexed(talcite::random(8));
     made.kin = std::move(kin);
     made.box = std::move(box);
     made.reaches = std::move(reaches);
@@ -542,7 +531,7 @@ talcite::Promise<Fetches> recalled_fetches(stdfs::path folder, codecs::Json json
                                      return (one >= '0' && one <= '9') || (one >= 'a' && one <= 'f');
                                  });
 
-            if (!fitting) made.person = hex_of(talcite::random(person_length / 2));
+            if (!fitting) made.person = hexed(talcite::random(person_length / 2));
 
             if (number == nullptr || number->integer() == nullptr || *number->integer() != version || list == nullptr ||
                 list->array() == nullptr)

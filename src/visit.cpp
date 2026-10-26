@@ -15,6 +15,8 @@
 #include "twa/friend.hpp"
 
 #include "witnessed.hpp"
+#include "text.hpp"
+#include "fields.hpp"
 
 // The taking side: a conversation with the sharing side, as seen by the one who takes. The greeting
 // is in the clear (versions, label, the mark of this computer) and is answered either way or
@@ -46,36 +48,12 @@ constexpr talcite::net::Patience greeting_patience{10'000};
 constexpr talcite::net::Patience shaking_patience{20'000};
 constexpr talcite::net::Patience answer_patience{60'000};
 
-// The string a JSON value holds, or an empty string when it is missing or not a string.
-std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
-
-// A JSON array of the given strings.
-Value listed(const std::vector<std::string>& these) {
-    Array made;
-
-    for (const std::string& one : these) made.push_back(Value{one});
-
-    return Value{std::move(made)};
-}
-
 // Adds our server port (when there is one) and our addresses to a request head; the other side adds
 // the address we came from.
 void told(Object& head, const Bearings& ours) {
     if (ours.port) head.push_back(talcite::json::Member{"port", Value{static_cast<std::int64_t>(*ours.port)}});
 
     head.push_back(talcite::json::Member{"reaches", listed(ours.reaches)});
-}
-
-// The strings in a JSON array; anything that is not a string is skipped.
-std::vector<std::string> texts_of(const Value* list) {
-    std::vector<std::string> made;
-
-    if (list == nullptr || list->array() == nullptr) return made;
-
-    for (const Value& one : *list->array())
-        if (one.string() != nullptr) made.push_back(*one.string());
-
-    return made;
 }
 
 // The greeting, its answer and the key agreement, shared by invitations and friends. An agreement
@@ -201,7 +179,7 @@ struct Visit::Held {
                 if (letter.body.empty() || letter.body.size() > packet_size || letter.body.size() > end - at)
                     throw talcite::Trouble{"A packet has the wrong size."};
 
-                if (text_of(talcite::json::member(letter.head, "sha256")) != hex_of(talcite::summed(talcite::Sum::sha256, letter.body)))
+                if (text_of(talcite::json::member(letter.head, "sha256")) != hexed(talcite::summed(talcite::Sum::sha256, letter.body)))
                     throw talcite::Trouble{"A packet does not match its sum."};
 
                 const std::uint64_t next = at + letter.body.size();

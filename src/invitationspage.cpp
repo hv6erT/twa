@@ -15,6 +15,7 @@
 #include "cells.hpp"
 #include "dialogs.hpp"
 #include "messages.hpp"
+#include "text.hpp"
 
 // The Invitations page of the sharing window: one row per invitation (name, state, how long it
 // still works, what was taken), under the list two lines about the one under the cursor (what it
@@ -36,15 +37,6 @@ constexpr int taken_wide = 18;
 // list.
 bool ended(share::State one) {
     return one == share::State::revoked || one == share::State::expired || one == share::State::exhausted;
-}
-
-// The strings joined with ", ".
-std::string joined(const std::vector<std::string>& these) {
-    std::string made;
-
-    for (const std::string& one : these) made += (made.empty() ? "" : ", ") + one;
-
-    return made;
 }
 
 }

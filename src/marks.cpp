@@ -29,7 +29,7 @@ bool Marks::holds(const std::filesystem::path& where) const { return marked_.con
 // marks of entries that are gone go too, and the count and total are those of the shown marks
 // again, with the sizes the entries have now.
 void Marks::sifted(const std::vector<talcite::fs::Entry>& whole, const std::vector<talcite::fs::Entry>& shown) {
-    std::unordered_set<std::filesystem::path, Hashed> there;
+    std::unordered_set<std::filesystem::path, PathHash> there;
 
     for (const talcite::fs::Entry& one : whole) there.insert(one.where);
 

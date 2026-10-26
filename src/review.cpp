@@ -65,9 +65,6 @@ Section sectioned(const shelf::Plan& plan, const shelf::Placement& one) {
     return Section::unknown;
 }
 
-// The key of a candidate across sources: "source:id".
-std::string keyed(const shelf::Candidate& one) { return one.source + ":" + one.id; }
-
 // Whether a listed candidate is the given one, by its key or by a key merged into it.
 bool same_work(const shelf::Candidate& listed, const shelf::Candidate& wanted) {
     const std::string key = keyed(wanted);

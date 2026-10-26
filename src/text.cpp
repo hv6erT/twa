@@ -1,14 +1,20 @@
 #include "text.hpp"
 
 #include <cctype>
+#include <cstddef>
+#include <filesystem>
 #include <charconv>
 #include <system_error>
 #include <utility>
 
 #include "talcite/encoding.hpp"
+#include "talcite/fs.hpp"
 #include "talcite/view.hpp"
 
 namespace twa {
+
+// A path as UTF-8 text (`talcite::fs::to_string`), for names compared and shown as text.
+std::string text(const std::filesystem::path& one) { return talcite::fs::to_string(one); }
 
 // Lowercases ASCII letters only. That is what MC knows without help from the locale, and all that
 // file names need for a case-insensitive comparison.
@@ -16,6 +22,24 @@ std::string lowered(std::string said) {
     for (char& one : said) one = static_cast<char>(std::tolower(static_cast<unsigned char>(one)));
 
     return said;
+}
+
+// The bytes as lowercase hexadecimal digits, two for each byte: digests and random names.
+std::string hexed(const talcite::Bytes& bytes) {
+    static constexpr std::string_view digits = "0123456789abcdef";
+
+    std::string made;
+
+    made.reserve(bytes.size() * 2);
+
+    for (const std::byte one : bytes) {
+        const auto value = std::to_integer<unsigned>(one);
+
+        made += digits[value >> 4U];
+        made += digits[value & 0x0fU];
+    }
+
+    return made;
 }
 
 // The text without its last character, as Backspace leaves it in a typed text: the whole UTF-8

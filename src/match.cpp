@@ -615,7 +615,7 @@ std::vector<Candidate> merged(std::vector<Candidate> theirs, std::span<const std
     std::vector<Candidate> made;
 
     for (Candidate& one : theirs) {
-        const std::string key = one.source + ":" + one.id;
+        const std::string key = keyed(one);
 
         const auto again = std::find_if(made.begin(), made.end(), [&one, &key](const Candidate& each) {
             return (each.source == one.source && each.id == one.id) || std::find(each.also.begin(), each.also.end(), key) != each.also.end();
@@ -649,7 +649,7 @@ std::vector<Candidate> merged(std::vector<Candidate> theirs, std::span<const std
             twin->pictured = one.source;
         }
 
-        twin->also.push_back(one.source + ":" + one.id);
+        twin->also.push_back(keyed(one));
     }
 
     return made;

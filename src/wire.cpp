@@ -15,6 +15,8 @@
 
 #include "den.hpp"
 #include "names.hpp"
+#include "text.hpp"
+#include "fields.hpp"
 
 // Sharing between computers: what both ends must know in the same way.
 //
@@ -48,14 +50,6 @@ constexpr std::uint64_t biggest_file = std::uint64_t{1} << 50;
 constexpr std::size_t longest_name = 255;
 
 constexpr std::size_t deepest = 32;
-
-// The text with ASCII capitals made lowercase, for comparing names the way Windows does.
-std::string lowered(std::string text) {
-    for (char& one : text)
-        if (one >= 'A' && one <= 'Z') one = static_cast<char>(one - 'A' + 'a');
-
-    return text;
-}
 
 // Path parts joined with forward slashes, as a forest spells a path.
 std::string joined(const std::vector<std::string>& parts) {
@@ -91,13 +85,6 @@ bool decent(const std::string& part) {
     if (part == "." || part == ".." || part.size() > longest_name) return false;
 
     return shelf::portable(part);
-}
-
-// A non-negative JSON integer, or nothing for a missing, non-integer or negative value.
-std::optional<std::uint64_t> whole(const Value* one) {
-    if (one == nullptr || one->integer() == nullptr || *one->integer() < 0) return std::nullopt;
-
-    return static_cast<std::uint64_t>(*one->integer());
 }
 
 // Rejects the whole forest, saying why.
@@ -354,20 +341,6 @@ std::vector<Shared> checked(const Value& forest, bool gapless) {
         one.runnable = runnable != nullptr && runnable->boolean() != nullptr && *runnable->boolean();
 
         made.push_back(std::move(one));
-    }
-
-    return made;
-}
-
-// The bytes as lowercase hexadecimal digits.
-std::string hex_of(const talcite::Bytes& bytes) {
-    static constexpr char digits[] = "0123456789abcdef";
-
-    std::string made;
-
-    for (const std::byte one : bytes) {
-        made += digits[std::to_integer<unsigned>(one) >> 4];
-        made += digits[std::to_integer<unsigned>(one) & 15];
     }
 
     return made;

@@ -24,6 +24,7 @@
 #include "twa/layout.hpp"
 #include "twa/marks.hpp"
 #include "twa/order.hpp"
+#include "twa/pathhash.hpp"
 #include "twa/plan.hpp"
 #include "twa/places.hpp"
 #include "twa/quickfilter.hpp"
@@ -85,6 +86,8 @@ public:
     [[nodiscard]] std::vector<shelf::Recalled> recalled() const;
 
     [[nodiscard]] const shelf::Identity* remembered(const std::filesystem::path& where) const;
+
+    [[nodiscard]] const std::map<std::filesystem::path, shelf::Identity>& remembered() const { return remembered_; }
 
     void shelving(bool given);
 
@@ -226,10 +229,6 @@ private:
 
     [[nodiscard]] std::optional<std::size_t> row_at(talcite::ui::Spot where) const;
 
-    struct Hashed {
-        std::size_t operator()(const std::filesystem::path& one) const { return std::filesystem::hash_value(one); }
-    };
-
     enum class Keep : std::uint8_t { nothing, offset, view };
 
     struct Standing {
@@ -272,8 +271,8 @@ private:
     std::vector<talcite::fs::Entry> entries_;
     std::vector<shelf::Item> items_;
     std::vector<Place> places_;
-    std::unordered_map<std::filesystem::path, std::size_t, Hashed> placed_;
-    std::unordered_map<std::filesystem::path, std::size_t, Hashed> rows_;
+    std::unordered_map<std::filesystem::path, std::size_t, PathHash> placed_;
+    std::unordered_map<std::filesystem::path, std::size_t, PathHash> rows_;
     std::unordered_map<std::string, shelf::Judgment> judgments_;
     std::map<std::filesystem::path, shelf::Identity> remembered_;
     std::vector<std::string> lows_;

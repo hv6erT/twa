@@ -18,6 +18,7 @@
 #include "probes.hpp"
 #include "twa/convention.hpp"
 #include "unicode.hpp"
+#include "text.hpp"
 
 // Albums in the plan. A music shelf comes in two shapes that media servers read the same way:
 // `Artist/Album (year)/tracks` and an album straight in the root. The plan takes both; a root folder
@@ -37,9 +38,6 @@ namespace twa::shelf {
 namespace {
 
 namespace stdfs = std::filesystem;
-
-// A path as text.
-std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
 // A path in case-folded form, for comparing names regardless of case.
 std::string key(const stdfs::path& one) { return unicode::caseless(text(one)); }

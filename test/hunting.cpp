@@ -755,6 +755,23 @@ TRIAL("Matching: two items following one candidate are two copies of one film") 
     same(slashed(*at(made, "heat.mkv").rival), std::string{"Heat (1995)/Heat (1995).mkv"});
 }
 
+// The disk is asked anew about the items the sources answered: an item that follows a candidate
+// now aims at the candidate's folder, and the other version standing there is found, though the
+// item's findings from the local plan knew nothing of that folder.
+TRIAL("Matching: an answered item meets the other version standing at its new place") {
+    const stdfs::path root = nooked("twa-dopasowanie-nowe-miejsce");
+
+    put(root, "Heat (1995)/Heat (1995).mkv", "stara");
+    put(root, "heat.mkv", "nowa");
+
+    ought(!at(plan(film(root)), "heat.mkv").rival.has_value());
+
+    const Plan made = hunted(film(root), std::make_shared<Scripted>(table()));
+
+    same(slashed(at(made, "heat.mkv").to), std::string{"Heat (1995)"});
+    same(slashed(*at(made, "heat.mkv").rival), std::string{"Heat (1995)/Heat (1995).mkv"});
+}
+
 TRIAL("Matching: at most as many candidates as the search allows") {
     const stdfs::path root = nooked("twa-dopasowanie-ilu");
 

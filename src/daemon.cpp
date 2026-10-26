@@ -27,6 +27,7 @@
 #include "friendships.hpp"
 #include "presence.hpp"
 #include "serving.hpp"
+#include "fields.hpp"
 
 // The sharing daemon: one per user, with no installation and no administrator rights. twa starts it
 // when there is something to do, and it stays after twa closes as long as some invitation is
@@ -79,9 +80,6 @@ using talcite::json::Value;
 
 // The current time, to the second, as invitations and fetches record it.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
-
-// The string held by a JSON value; empty when there is no value or it is not a string.
-std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
 struct Caller {
     Talk talk;

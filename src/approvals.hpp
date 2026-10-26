@@ -26,7 +26,8 @@ public:
 
     [[nodiscard]] static Prints recalled(const std::filesystem::path& root, const codecs::Json& codec);
 
-    [[nodiscard]] std::optional<std::string> of(const std::filesystem::path& root, const std::filesystem::path& from);
+    [[nodiscard]] std::optional<std::string> of(const std::filesystem::path& root, const std::filesystem::path& from,
+                                                Listings* listings = nullptr);
 
     [[nodiscard]] std::optional<std::string> known(const std::filesystem::path& root, const std::filesystem::path& from,
                                                    Listings* listings = nullptr) const;

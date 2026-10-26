@@ -448,14 +448,14 @@ std::vector<Column> picked(const std::vector<std::string>& keys) {
     return made;
 }
 
-// The rows of one sifting. The labels UP--DIR and SUB-DIR and "now" for the time column are taken
-// once, at construction, not for every row, because the table's source calls `row` on every
-// paint.
+// The rows of one sifting. The labels UP--DIR and SUB-DIR and "now" for the time column, already on
+// the local clock, are taken once, at construction, not for every row, because the table's source
+// calls `row` on every paint.
 Rows::Rows(std::vector<Column> these)
     : these_(std::move(these)),
       updir_(Lang::instance().get("panel", "updir")),
       subdir_(Lang::instance().get("panel", "subdir")),
-      now_(std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now())) {}
+      now_(localized(std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()))) {}
 
 // The order a click on a column header gives: every column has one. Name, size and time sort the
 // entries on the disk, as in Midnight Commander; the card columns and the state of the lens sort the
@@ -525,7 +525,7 @@ talcite::ui::TableRow Rows::row(const Entry& one, const shelf::Item* item, bool 
                 break;
             }
             case Column::modified:
-                made.push_back(talcite::ui::TableCell{up ? std::string{} : stamped(one.modified, now_), {}});
+                made.push_back(talcite::ui::TableCell{up ? std::string{} : timed(localized(one.modified), now_), {}});
                 break;
             case Column::state: {
                 std::string mark;

@@ -15,6 +15,7 @@
 #include "dialogs.hpp"
 #include "messages.hpp"
 #include "prompts.hpp"
+#include "text.hpp"
 
 // The Friends page of the sharing window: one row per friend (the name, marked where it is the
 // user's own computer, the state and when it last talked), under the list the fingerprint of the
@@ -29,15 +30,6 @@ namespace {
 // The columns' widths: the state and the last talk; the name gets the rest.
 constexpr int bond_wide = 20;
 constexpr int seen_wide = 18;
-
-// The strings joined with ", ".
-std::string joined(const std::vector<std::string>& these) {
-    std::string made;
-
-    for (const std::string& one : these) made += (made.empty() ? "" : ", ") + one;
-
-    return made;
-}
 
 }
 

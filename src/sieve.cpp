@@ -1,11 +1,16 @@
 #include "twa/sieve.hpp"
 
 #include <algorithm>
-#include <cctype>
+#include <cstdint>
 #include <exception>
+#include <iterator>
+#include <string>
+#include <vector>
 
 #include "talcite/fs.hpp"
 #include "twa/order.hpp"
+
+#include "text.hpp"
 
 // The sieve for what comes in over the network: the user's rules from the settings, namely name
 // patterns that are kept out (by default executables and scripts) and the largest file allowed. The
@@ -22,31 +27,41 @@ using talcite::json::Value;
 
 constexpr std::uint64_t giga = 1'000'000'000;
 
-// The text with ASCII capitals made small; other bytes stay as they are.
-std::string lowered(std::string text) {
-    for (char& one : text)
-        if (one >= 'A' && one <= 'Z') one = static_cast<char>(one - 'A' + 'a');
+// The sieve's patterns lowered, as the names they meet are.
+std::vector<std::string> lows(const Sieve& sieve) {
+    std::vector<std::string> made;
 
-    return text;
+    made.reserve(sieve.blocked.size());
+
+    for (const std::string& pattern : sieve.blocked) made.push_back(lowered(pattern));
+
+    return made;
 }
 
-}
-
-// Whether a shared file gets through the sieve: not larger than the limit and matching no pattern.
-bool passes(const Sieve& sieve, const Shared& one) {
+// Whether a shared file gets through: not larger than the limit and matching none of the patterns
+// lowered (`lows`).
+bool through(const Sieve& sieve, const std::vector<std::string>& blocked, const Shared& one) {
     if (sieve.largest != 0 && one.size > sieve.largest) return false;
 
     const std::string name = lowered(talcite::fs::to_string(one.shown.filename()));
 
-    return std::none_of(sieve.blocked.begin(), sieve.blocked.end(),
-                        [&name](const std::string& pattern) { return ui::matched(name, lowered(pattern)); });
+    return std::none_of(blocked.begin(), blocked.end(), [&name](const std::string& pattern) { return ui::matched(name, pattern); });
 }
 
-// The files of `forest` that get through the sieve, in their order.
+}
+
+// Whether a shared file gets through the sieve (`through`).
+bool passes(const Sieve& sieve, const Shared& one) { return through(sieve, lows(sieve), one); }
+
+// The files of `forest` that get through the sieve, in their order. The patterns are lowered once
+// for the whole forest, not for every file.
 std::vector<Shared> sifted(const std::vector<Shared>& forest, const Sieve& sieve) {
+    const std::vector<std::string> blocked = lows(sieve);
+
     std::vector<Shared> made;
 
-    std::copy_if(forest.begin(), forest.end(), std::back_inserter(made), [&sieve](const Shared& one) { return passes(sieve, one); });
+    std::copy_if(forest.begin(), forest.end(), std::back_inserter(made),
+                 [&sieve, &blocked](const Shared& one) { return through(sieve, blocked, one); });
 
     return made;
 }

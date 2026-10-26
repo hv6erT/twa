@@ -35,6 +35,7 @@
 #include "twa/historydialog.hpp"
 #include "twa/order.hpp"
 #include "twa/panels.hpp"
+#include "twa/recall.hpp"
 #include "twa/reviewdialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
@@ -1791,6 +1792,65 @@ TRIAL("Queue: a plan carried out while a copy runs waits behind it, and goes aft
     same(inside(aside / "x.mkv"), std::string{"stary"});
 
     one.modals()->close();
+
+    settled(loop, 60);
+}
+
+// A refresh while the scan of a library folder runs reads the listing alone, and the rows keep what
+// the library's memory says of them until the scan brings their items. The reader holds the scan
+// at the film's NFO, so the refresh comes while it runs.
+TRIAL("Panel: a refresh during the scan keeps what the library's memory says of a row") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-pamiec-odswiez"};
+    const stdfs::path memory = nooked("twa-pamiec-odswiez-pamiec");
+
+    put(ground.root, "Heat (1995)/Heat (1995).mkv", "wideo");
+    put(ground.root, "Heat (1995)/Heat (1995).nfo",
+        "<movie><title>Heat</title><year>1995</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
+
+    // The row of the film as the memory knows it: the entry's time and size, another title.
+    const std::vector<talcite::fs::Entry> listed = talcite::fs::list(ground.root).get();
+    const auto film = std::find_if(listed.begin(), listed.end(), [](const talcite::fs::Entry& one) { return one.where.filename() == "Heat (1995)"; });
+
+    ought(film != listed.end());
+
+    if (film == listed.end()) return;
+
+    Identity known;
+
+    known.kind = Kind::movie;
+    known.title = "Gorączka";
+    known.years.from = 1995;
+
+    twa::shelf::Recall kept;
+
+    kept.rows[stdfs::path{"."}] = {twa::shelf::Recalled{"Heat (1995)", film->modified, film->size, known}};
+
+    twa::shelf::written_recall(twa::shelf::recall_file(memory, ground.root), std::make_shared<const twa::shelf::Recall>(kept), twa::codecs::json()).get();
+
+    const auto reader = std::make_shared<Holding>();
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{reader}};
+
+    const Freed<Holding> freed{reader};
+
+    one.recall_at(memory);
+    one.visit(one.left(), ground.root);
+
+    ought(awaited(loop, [&one, &reader] { return reader->reached() && anywhere(one.render({{0, 0}, {120, 30}}), "Gorączka"); }));
+
+    one.revisit(ground.root);
+
+    settled(loop, 30);
+
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "Gorączka"));
+
+    reader->let_go();
 
     settled(loop, 60);
 }

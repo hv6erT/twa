@@ -12,6 +12,8 @@
 #include "talcite/fs.hpp"
 #include "talcite/random.hpp"
 
+#include "text.hpp"
+
 namespace twa {
 
 namespace {
@@ -23,20 +25,9 @@ namespace fs = talcite::fs;
 // file.new would truncate someone else's file that happened to have that name; a random one makes
 // that practically impossible.
 [[nodiscard]] stdfs::path beside(const stdfs::path& real) {
-    static constexpr std::string_view digits = "0123456789abcdef";
-
-    std::string tail;
-
-    for (const std::byte one : talcite::random(3)) {
-        const auto value = static_cast<unsigned>(one);
-
-        tail += digits[value >> 4U];
-        tail += digits[value & 0x0fU];
-    }
-
     stdfs::path made = real;
 
-    made += "." + tail + ".new";
+    made += "." + hexed(talcite::random(3)) + ".new";
 
     return made;
 }

@@ -1,14 +1,21 @@
 #pragma once
 
 #include <chrono>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "talcite/bytes.hpp"
+
 namespace twa {
 
+[[nodiscard]] std::string text(const std::filesystem::path& one);
+
 [[nodiscard]] std::string lowered(std::string said);
+
+[[nodiscard]] std::string hexed(const talcite::Bytes& bytes);
 
 [[nodiscard]] std::string backspaced(std::string said);
 

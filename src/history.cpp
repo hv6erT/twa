@@ -74,8 +74,20 @@ stdfs::path lock_file(const stdfs::path& root, std::uint64_t number) {
 // The file of the library's inventory.
 stdfs::path inventory_file(const stdfs::path& root) { return den_of(root) / "inventory.json"; }
 
-// The numbers of the entries by file names, not by content, with the files' change times: a
-// damaged entry still holds its number, so a new one does not overwrite it.
+// The numbers of the entries by file names, not by content: a damaged entry still holds its number,
+// so a new one does not overwrite it. The names alone, without asking the disk about each file.
+std::set<std::uint64_t> numbers(const stdfs::path& root) {
+    std::set<std::uint64_t> made;
+
+    std::error_code why;
+
+    for (const auto& one : stdfs::directory_iterator{history_of(root), why})
+        if (const std::optional<std::uint64_t> number = number_in(one.path())) made.insert(*number);
+
+    return made;
+}
+
+// The same with the files' change times, each asked of the disk.
 std::map<std::uint64_t, std::chrono::sys_seconds> numbered(const stdfs::path& root) {
     std::map<std::uint64_t, std::chrono::sys_seconds> made;
 
@@ -275,7 +287,7 @@ talcite::Promise<Inventory> surveyed(std::filesystem::path root) {
 std::vector<Entry> entries_after(const std::filesystem::path& root, const codecs::Json& codec, std::uint64_t after) {
     std::vector<Entry> made;
 
-    for (const auto& [number, when] : numbered(root)) {
+    for (const std::uint64_t number : numbers(root)) {
         if (number <= after) continue;
 
         std::optional<Entry> got = header_at(root, codec, number);
@@ -303,9 +315,9 @@ struct History::Held {
 
     // Hands out the next entry number to try: one past the highest on the disk or in memory.
     std::uint64_t next() {
-        std::uint64_t most = 0;
+        const std::set<std::uint64_t> taken = numbers(root);
 
-        for (const auto& [number, when] : numbered(root)) most = std::max(most, number);
+        const std::uint64_t most = taken.empty() ? 0 : *taken.rbegin();
 
         const std::lock_guard<std::mutex> held{guard};
 

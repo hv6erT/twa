@@ -804,6 +804,19 @@ TRIAL("Plan: a byte-for-byte copy of a film waits for a tick to go to the trash,
 
     for (const char* other : {"Alien (1979)", "Aliens (1986)", "Rocky (1976)", "Rocky II (1979)"})
         ought(!at(made, other)->twin.has_value());
+
+    // A film with two versions is no copy of a film on two discs that are both its first version:
+    // its second version has no copy anywhere, so nothing of it goes to the trash.
+    const stdfs::path versions = nooked("twa-plan-kopia-wersje");
+
+    put(versions, "Heat (1995)/Heat (1995) - part1.mkv", heat);
+    put(versions, "Heat (1995)/Heat (1995) - part2.mkv", heat);
+    put(versions, "Heat.1995.Wersje/Heat (1995).mkv", heat);
+    put(versions, "Heat.1995.Wersje/Heat (1995) - 4K.mkv", std::string(1u << 20, 'k'));
+
+    const Plan twice = plan(film(versions));
+
+    ought(at(twice, "Heat.1995.Wersje") != nullptr && !at(twice, "Heat.1995.Wersje")->twin.has_value());
 }
 
 // A film whose folder already stands with another version of it, other bytes: no clash but an item

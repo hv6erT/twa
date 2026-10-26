@@ -509,10 +509,10 @@ void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
         made.confirmed = true;
         made.approval = shelf::approval_of(by_hand);
 
-        const std::string key = by_hand.source + ":" + by_hand.id;
+        const std::string key = keyed(by_hand);
 
         const auto same = std::find_if(made.candidates.begin(), made.candidates.end(), [&key](const shelf::Ranked& each) {
-            return each.candidate.source + ":" + each.candidate.id == key;
+            return keyed(each.candidate) == key;
         });
 
         made.chosen = static_cast<std::size_t>(same - made.candidates.begin());
@@ -534,7 +534,7 @@ void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
 
 // F5 and F6 into a library. When the `shelf.drop` setting says "put in place", the target is a
 // directory in a film library, and no source lies in that library, a drop-in with a plan takes the
-// place of copying, without what another drop-in in the queue already brings in (`Queue::brings`).
+// place of copying, without what another drop-in in the queue already brings in (`Queue::brought`).
 // In every other case, and at any obstacle in recognizing the target, the ordinary queue. The pool
 // tells whether the target is a directory and whether it lies in a library.
 void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving) {
@@ -572,7 +572,9 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
                  // still to come, beside the same thing on its way.
                  std::vector<std::filesystem::path> fresh = these;
 
-                 std::erase_if(fresh, [this](const std::filesystem::path& one) { return queue_->brings(one); });
+                 const std::set<std::filesystem::path> brought = queue_->brought();
+
+                 std::erase_if(fresh, [&brought](const std::filesystem::path& one) { return brought.contains(one); });
 
                  if (fresh.empty()) {
                      tell(from == right_ ? 1 : 0, Lang::instance().get("queue", "held"));

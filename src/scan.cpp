@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -47,9 +48,6 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-
-// A path as UTF-8 text.
-std::string text(const stdfs::path& one) { return talcite::fs::to_string(one); }
 
 // --- Recognition ------------------------------------------------------------------------------
 
@@ -548,9 +546,7 @@ std::optional<Identity> track_of(const Visited& one, const Above& up) {
 
 // Recognition in a music library: tracks under an album, and albums on the first level (by the
 // tracks' vote or the directory name) or on the second, under an artist directory.
-std::optional<Identity> played(const Visited& one, const Library& on, std::size_t depth, const Above& up) {
-    (void)on;
-
+std::optional<Identity> played(const Visited& one, std::size_t depth, const Above& up) {
     const stdfs::path& path = one.path();
     const std::string name = text(path.filename());
 
@@ -642,7 +638,7 @@ std::optional<Identity> recognized(const Visited& one, const Library& on, const 
             found = filmed(one, depth, up);
             break;
         case Realm::music:
-            found = played(one, on, depth, up);
+            found = played(one, depth, up);
             break;
         case Realm::book:
             found = read(one, depth, up);

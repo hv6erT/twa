@@ -89,8 +89,6 @@ enum class Naming : std::uint8_t { spelled, exact };
 
 [[nodiscard]] std::vector<Shared> checked(const talcite::json::Value& forest, bool gapless = true);
 
-[[nodiscard]] std::string hex_of(const talcite::Bytes& bytes);
-
 [[nodiscard]] talcite::Promise<talcite::Bytes> exactly(talcite::net::Stream stream, std::size_t much,
                                                        talcite::net::Patience patience);
 

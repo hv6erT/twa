@@ -13,6 +13,8 @@
 
 #include "den.hpp"
 #include "keeping.hpp"
+#include "text.hpp"
+#include "fields.hpp"
 
 // A mailbox shared with a friend, the core without the network. A mailbox over the network has one
 // end with us and the other with the friend; each side remembers its own end and its own direction,
@@ -53,12 +55,6 @@ std::optional<Enum> parsed(const std::array<std::pair<Enum, std::string_view>, M
     return std::nullopt;
 }
 
-// The string held by a JSON value, or empty when it is missing or not a string.
-std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
-
-// The boolean held by a JSON value; false when it is missing or not a boolean.
-bool flag_of(const Value* one) { return one != nullptr && one->boolean() != nullptr && *one->boolean(); }
-
 }
 
 // The name of a course as it is stored and sent.
@@ -80,7 +76,7 @@ mail::Kind mirrored(mail::Kind one) {
 }
 
 // A new mailbox id: 16 random bytes in hex.
-std::string box_id() { return hex_of(talcite::random(16)); }
+std::string box_id() { return hexed(talcite::random(16)); }
 
 // The staging folder of the mailbox `id` under the folder `here`.
 stdfs::path staging_in(const stdfs::path& here, const std::string& id) { return shelf::den_of(here) / "boxes" / talcite::fs::from_string(id); }

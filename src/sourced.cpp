@@ -21,6 +21,7 @@
 
 #include "den.hpp"
 #include "journal.hpp"
+#include "text.hpp"
 
 // What the sources said about the works of a library, and when: `.twa/sourced.json`. A work is
 // known by its ids in the sources ("tmdb:949", "imdb:tt0113277"), not by its path, so the record
@@ -373,20 +374,7 @@ std::vector<std::string> keys_of(const Placement& one) {
 std::string digest_of(const Value& one) { return digest_of(talcite::bytes(canonical(one))); }
 
 // The digest of bytes, as the other.
-std::string digest_of(const talcite::Bytes& one) {
-    static constexpr std::string_view digits = "0123456789abcdef";
-
-    std::string made;
-
-    for (const std::byte each : talcite::summed(talcite::Sum::sha256, one)) {
-        const auto value = static_cast<unsigned>(each);
-
-        made += digits[value >> 4U];
-        made += digits[value & 0x0FU];
-    }
-
-    return made;
-}
+std::string digest_of(const talcite::Bytes& one) { return hexed(talcite::summed(talcite::Sum::sha256, one)); }
 
 namespace {
 

@@ -265,36 +265,38 @@ void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto
     std::move(placed.begin(), placed.end(), from);
 }
 
-// A filter as in MC: an empty pattern lets everything through; folders always pass when the filter
-// applies to files only (`Filter::only`). Several patterns separated by semicolons let through what
-// any of them matches, and one with an exclamation mark in front leaves out what it matches
-// (`split`): `*.mkv;*.mp4;!*sample*`. Exclusions alone leave out only what they match.
-bool passed(const Entry& one, const Filter& how) {
-    if (how.pattern.empty()) return true;
-    if (how.only && one.kind == Kind::folder) return true;
-
-    const std::string name = talcite::fs::to_string(one.where.filename());
-    const std::string low = how.exact ? std::string{} : lowered(name);
-
-    const auto fits = [&how, &name, &low](std::string_view pattern) {
-        return how.exact ? matched(name, pattern) : matched(low, lowered(std::string{pattern}));
-    };
-
-    bool wanted = false;
-    bool any = false;
-
+// A filter as in MC, made ready once for a whole listing: the patterns are split and, unless the
+// case counts, lowered here, not again for every entry. Several patterns separated by semicolons
+// let through what any of them matches, and one with an exclamation mark in front leaves out what
+// it matches (`split`): `*.mkv;*.mp4;!*sample*`. A lone exclamation mark means nothing.
+Patterns::Patterns(const Filter& how) : open_(how.pattern.empty()), only_(how.only), exact_(how.exact) {
     for (const std::string_view each : split(how.pattern)) {
         if (each.front() == '!') {
-            if (each.size() > 1 && fits(each.substr(1))) return false;
+            if (each.size() > 1) unwanted_.push_back(exact_ ? std::string{each.substr(1)} : lowered(std::string{each.substr(1)}));
 
             continue;
         }
 
-        any = true;
-        wanted = wanted || fits(each);
+        wanted_.push_back(exact_ ? std::string{each} : lowered(std::string{each}));
     }
+}
 
-    return wanted || !any;
+// Whether an entry passes: an empty pattern lets everything through, folders always pass when the
+// filter applies to files only (`Filter::only`), and exclusions alone leave out only what they
+// match.
+bool Patterns::passes(const Entry& one) const {
+    if (open_) return true;
+    if (only_ && one.kind == Kind::folder) return true;
+
+    const std::string name = talcite::fs::to_string(one.where.filename());
+    const std::string said = exact_ ? name : lowered(name);
+
+    for (const std::string& each : unwanted_)
+        if (matched(said, each)) return false;
+
+    if (wanted_.empty()) return true;
+
+    return std::any_of(wanted_.begin(), wanted_.end(), [&said](const std::string& each) { return matched(said, each); });
 }
 
 // Whether a filter asks the card of a shelf item, besides the name: the marks it leaves out, the
