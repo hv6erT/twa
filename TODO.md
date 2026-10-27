@@ -41,11 +41,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Z przeglądu klas (makieta „Przegląd klas interfejsu”, 24.10)
 
-- [ ] **`twa::ui::Contents` dwa razy** (infosheet.hpp: struct, contents.hpp: klasa) — zderzą się
-  w pierwszej jednostce, która włączy oba nagłówki.
 - [ ] **talcite `Editor::paint` nadpisuje `marks()`** zaznaczeniem i blokiem — nikt z zewnątrz nie
   położy na edytorze własnych znaczników.
-- [ ] **`Window::paint`** (talcite) prawdopodobnie powtarza `Node::paint`.
 - [ ] **Próba F5 z oknem sporu** raz nie doczekała okna przy obciążonej maszynie (c323, równolegle
   kompilacja MinGW); sama przechodzi 4/4 — czas oczekiwania `awaited`.
 
