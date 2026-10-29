@@ -7,8 +7,10 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <variant>
@@ -19,6 +21,7 @@
 #include "twa/event.hpp"
 #include "twa/history.hpp"
 #include "twa/lang.hpp"
+#include "twa/outcomedialog.hpp"
 #include "twa/places.hpp"
 #include "twa/plan.hpp"
 #include "twa/reviewdialog.hpp"
@@ -28,6 +31,7 @@
 #include "libraries.hpp"
 #include "messages.hpp"
 #include "planrows.hpp"
+#include "reviewrows.hpp"
 #include "searches.hpp"
 
 // The jobs of the queue that carry out plans: a plan chosen in its window or the certain items by
@@ -279,72 +283,79 @@ std::string Panels::Carriage::reported(const std::optional<shelf::Entry>& entry)
     return text;
 }
 
-// The end of the run. The result comes by itself (`unbidden`): in the plan window that chose,
-// opened again in the phase of the result, or in a message. Both offer what follows from it: Show
-// the rest after the certain items by themselves (what waits for a decision or could be filled in),
-// which opens the plan window with what waits, planned again without the network from the memory
-// matching has just written; and Undo entry, by the same road as Ctrl+Z, through the plan window,
-// only without looking for the entry. A run cut short by Cancel ends the same way, since a part of
-// an entry can be undone too. Then the panels on the library read again, whoever waited for this
-// plan (a mailbox that dropped into the library with it) learns of it from the entry
-// (`CarriedEvent`), and the panel the person dropped from reads again too.
+// The end of the run. A drop-in hands its result to the result window of its library
+// (`Panels::arrived`), which comes when no other drop-in into the library is under way or waiting
+// (`Panels::due`), so a chain of them ends in one window. Any other result comes by itself
+// (`unbidden`): in the plan window that chose, opened again in the phase of the result, or in a
+// message. Both offer what follows from it: Show the rest after the certain items by themselves
+// (what waits for a decision or could be filled in), which opens the plan window with what waits,
+// planned again without the network from the memory matching has just written; and Undo entry
+// after tidying up, by the same road as Ctrl+Z, through the plan window, only without looking for
+// the entry. A run cut short by Cancel ends the same way, since a part of an entry can be undone
+// too. Then the panels on the library read again, whoever waited for this plan (a mailbox that
+// dropped into the library with it) learns of it from the entry (`CarriedEvent`), and the panels
+// the person dropped from read again too.
 void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
     const std::filesystem::path root = plan_.library.root;
     const std::filesystem::path scope = plan_.scope;
     const shelf::Cause cause = plan_.cause;
 
-    const bool rest = (undecided_ > 0 || unfilled() > 0) && !tally_->halted.load();
-    const bool undoable = (cause == shelf::Cause::tidy || cause == shelf::Cause::drop) && entry && !entry->steps.empty();
-    const std::uint64_t number = entry ? entry->number : 0;
-
-    Panels& panels = panels_;
-
-    const auto followed = [&panels, rest, undoable, root, scope, number](auto& window) {
-        const std::weak_ptr<talcite::ui::Node> held = window.shared_from_this();
-
-        Hooks heard;
-
-        if (rest) {
-            const auto more = buttoned_as(window, "rest", "show");
-
-            heard.push_back(more->template on<talcite::ui::PickEvent>([&panels, held, root, scope](talcite::ui::PickEvent&) {
-                if (const auto kept = std::dynamic_pointer_cast<talcite::ui::Modal>(held.lock())) kept->close();
-
-                panels.remainder(root, scope);
-
-                return true;
-            }));
-        }
-
-        if (undoable) {
-            const auto undo = buttoned_as(window, "history", "revert");
-
-            heard.push_back(undo->template on<talcite::ui::PickEvent>([&panels, held, root, number](talcite::ui::PickEvent&) {
-                if (const auto kept = std::dynamic_pointer_cast<talcite::ui::Modal>(held.lock())) kept->close();
-
-                panels.undo_entry(root, number);
-
-                return true;
-            }));
-        }
-
-        return heard;
-    };
-
-    const std::string text = reported(entry);
-
-    if (host_) {
-        host_->finished(text);
-
-        for (talcite::ui::Hook& one : followed(*host_)) host_->keep_in_phase(std::move(one));
-
-        panels_.unbidden(host_);
+    if (cause == shelf::Cause::drop) {
+        panels_.arrived(plan_.library, dropping(entry));
     } else {
-        const auto told = note(titled(), text, nullptr);
+        const bool rest = (undecided_ > 0 || unfilled() > 0) && !tally_->halted.load();
+        const bool undoable = cause == shelf::Cause::tidy && entry && !entry->steps.empty();
+        const std::uint64_t number = entry ? entry->number : 0;
 
-        told->keep(followed(*told));
+        Panels& panels = panels_;
 
-        panels_.unbidden(told);
+        const auto followed = [&panels, rest, undoable, root, scope, number](auto& window) {
+            const std::weak_ptr<talcite::ui::Node> held = window.shared_from_this();
+
+            Hooks heard;
+
+            if (rest) {
+                const auto more = buttoned_as(window, "rest", "show");
+
+                heard.push_back(more->template on<talcite::ui::PickEvent>([&panels, held, root, scope](talcite::ui::PickEvent&) {
+                    if (const auto kept = std::dynamic_pointer_cast<talcite::ui::Modal>(held.lock())) kept->close();
+
+                    panels.remainder(root, scope);
+
+                    return true;
+                }));
+            }
+
+            if (undoable) {
+                const auto undo = buttoned_as(window, "history", "revert");
+
+                heard.push_back(undo->template on<talcite::ui::PickEvent>([&panels, held, root, number](talcite::ui::PickEvent&) {
+                    if (const auto kept = std::dynamic_pointer_cast<talcite::ui::Modal>(held.lock())) kept->close();
+
+                    panels.undo_entry(root, number);
+
+                    return true;
+                }));
+            }
+
+            return heard;
+        };
+
+        const std::string text = reported(entry);
+
+        if (host_) {
+            host_->finished(text);
+
+            for (talcite::ui::Hook& one : followed(*host_)) host_->keep_in_phase(std::move(one));
+
+            panels_.unbidden(host_);
+        } else {
+            const auto told = note(titled(), text, nullptr);
+
+            told->keep(followed(*told));
+
+            panels_.unbidden(told);
+        }
     }
 
     panels_.reread(root, entry ? entry->steps : std::vector<shelf::Step>{});
@@ -364,12 +375,120 @@ void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
     panels_.queue_->ended();
 }
 
-// After a drop-in the panel the person dropped from reads again: after F6 what was moved is no
-// longer there. The marks of what was pointed at went when the job took it (`Panels::queued`).
-void Panels::Carriage::revisited() {
-    if (plan_.cause != shelf::Cause::drop || plan_.placements.empty()) return;
+// What a drop-in did, item by item, for its result window. Each item of the run (the plan readied,
+// when descriptions and posters came first) by how it ended (`Tally::endings`): one without an
+// ending was never reached; one with a missed step was skipped, or stopped when Cancel cut it
+// short; the rest came, with gaps when its NFO has no details from a source or its poster did not
+// come, as the result counts them. What came of an item is its place in the entry (`part`): the
+// entry holds, in order, every item any step of which came about. An entry that holds another
+// number of them (one closed after a crash) gives no item a part, and its items are undone through
+// the history. The items of the plan window the run did not take, left unticked or withdrawn from
+// the queue, stayed outside; one the library already holds (an identical copy, or the same thing
+// at its place) had nothing to bring.
+Dropping Panels::Carriage::dropping(const std::optional<shelf::Entry>& entry) const {
+    Dropping made;
 
-    panels_.revisit(plan_.placements.front().from.parent_path());
+    made.entry = entry ? entry->number : 0;
+    made.when = entry ? entry->when : std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+    made.into = plan_.library.root / plan_.into;
+    made.moving = plan_.moving;
+    made.halted = tally_->halted.load();
+    made.covered = plan_.library.realm == shelf::Realm::music;
+
+    const bool readied = readying() && ready_->placements.size() == plan_.placements.size();
+    const shelf::Plan& ran = readied ? *ready_ : plan_;
+    const std::map<std::size_t, shelf::Tally::Ending> endings = tally_->endings();
+
+    std::set<std::filesystem::path> taken;
+    std::size_t part = 0;
+
+    for (std::size_t at = 0; at < ran.placements.size(); ++at) {
+        const shelf::Placement& one = ran.placements[at];
+
+        taken.insert(one.from);
+
+        Arrival item;
+
+        item.from = one.from;
+        item.what = talcite::fs::to_string(one.from.filename());
+
+        const auto found = endings.find(at);
+
+        if (found == endings.end()) {
+            item.fate = Fate::stopped;
+            made.arrivals.push_back(std::move(item));
+
+            continue;
+        }
+
+        if (found->second.stepped) item.part = part++;
+
+        if (found->second.missed) {
+            item.fate = made.halted ? Fate::stopped : Fate::skipped;
+            item.missed = *found->second.missed;
+            made.arrivals.push_back(std::move(item));
+
+            continue;
+        }
+
+        if (!one.as_is) {
+            if (one.chosen && *one.chosen < one.candidates.size()) item.what = entitled(one.candidates[*one.chosen].candidate.card.identity);
+            else if (one.recognition) item.what = entitled(one.recognition->identity);
+        }
+
+        item.where = landing(one, rowed(one, plan_.cause, false));
+
+        const std::filesystem::path at_path = talcite::fs::from_string(item.where).lexically_normal();
+
+        item.at = at_path.has_filename() ? at_path : at_path.parent_path();
+
+        if (readied) {
+            const bool noting = std::any_of(one.steps.begin(), one.steps.end(), [](const shelf::Step& step) {
+                return std::holds_alternative<shelf::Wrote>(step);
+            });
+            const bool postered = std::any_of(one.steps.begin(), one.steps.end(), [](const shelf::Step& step) {
+                const auto* moved = std::get_if<shelf::Moved>(&step);
+
+                return moved != nullptr && shelf::inside_incoming(moved->from);
+            });
+
+            item.undescribed = noting && !one.described;
+            item.unpictured = one.pictured && !postered;
+        }
+
+        item.fate = item.undescribed || item.unpictured ? Fate::lacking : Fate::brought;
+        made.arrivals.push_back(std::move(item));
+    }
+
+    if (!entry || entry->starts.size() != part)
+        for (Arrival& item : made.arrivals) item.part.reset();
+
+    if (host_)
+        for (const shelf::Placement& one : host_->plan().placements) {
+            if (taken.contains(one.from)) continue;
+
+            Arrival item;
+
+            item.from = one.from;
+            item.what = talcite::fs::to_string(one.from.filename());
+            item.fate = one.twin || one.present ? Fate::present : Fate::outside;
+            made.arrivals.push_back(std::move(item));
+        }
+
+    return made;
+}
+
+// After a drop-in the folders the person dropped from read again: after F6 what was moved is no
+// longer there. The rest of a drop-in decided on later may come from several folders. The marks of
+// what was pointed at went when the job took it (`Panels::queued`).
+void Panels::Carriage::revisited() {
+    if (plan_.cause != shelf::Cause::drop) return;
+
+    std::set<std::filesystem::path> folders;
+
+    for (const shelf::Placement& one : plan_.placements) folders.insert(one.from.parent_path());
+
+    for (const std::filesystem::path& one : folders) panels_.revisit(one);
 }
 
 // A result without a run, or a run broken by an error: the plan window that chose tells it, opened
@@ -576,6 +695,185 @@ void Panels::Return::ended() {
                                  : filled(said.get("history", "returned"), {std::to_string(number_)});
 
     panels_.unbidden(note(title, text, nullptr));
+
+    panels_.reread(root, {});
+
+    panels_.queue_->ended();
+}
+
+// Undoing ticked items of the result window of dropping in: entry by entry, the newest first, the
+// reversal of each (`reversal`) narrowed to the ticked items, so the rest of the entry stays. The
+// meter counts the entries, the tally the items of the one being undone. What happened to each
+// item (`Undid`) goes back to the window, by entry and by the item's place in it.
+struct Panels::Revert::Walk {
+    shelf::History history;
+    std::vector<Reverting> chosen;
+    std::size_t at = 0;
+    std::shared_ptr<shelf::Tally> tally;
+    std::shared_ptr<Meter> meter;
+    std::weak_ptr<OutcomeDialog> window;
+    std::chrono::days keep{0};
+    std::map<std::uint64_t, std::map<std::size_t, Undid>> told{};
+};
+
+// An undo of the items `chosen`, for the result window `window`, which may close meanwhile.
+Panels::Revert::Revert(Panels& panels, shelf::History history, std::vector<Reverting> chosen, std::weak_ptr<OutcomeDialog> window,
+                       std::chrono::days keep)
+    : panels_(panels),
+      walk_(std::make_shared<Walk>(Walk{std::move(history), std::move(chosen), 0, std::make_shared<shelf::Tally>(), {}, std::move(window), keep})) {
+}
+
+// The library the undo works in.
+std::filesystem::path Panels::Revert::library() const { return walk_->history.root(); }
+
+// The job's turn has come: the window dims its buttons, the meter counts the entries under the
+// word of undoing, each by the number of its ticked items, and the walk begins.
+void Panels::Revert::begin(std::shared_ptr<Meter> meter) {
+    if (const auto window = walk_->window.lock()) window->reverting(true);
+
+    meter->tally = walk_->tally;
+    meter->word = "undo";
+    meter->many = walk_->chosen.size();
+    meter->at = 0;
+
+    std::vector<Weight> each;
+
+    for (const Reverting& one : walk_->chosen) each.push_back(Weight{0, std::max<std::uintmax_t>(one.parts.size(), 1)});
+
+    meter->sums = summed(each);
+
+    walk_->meter = std::move(meter);
+
+    const auto self = shared_from_this();
+
+    panels_.tend(paced(walked(walk_).here().then([self] { self->ended(); }).recover([self](const std::exception& why) {
+        if (const auto window = self->walk_->window.lock()) window->reverting(false);
+
+        self->panels_.unbidden(failure(why.what()));
+        self->panels_.queue_->ended();
+    })),
+                 {});
+}
+
+// Undoes the ticked items of the next entry and goes on with the rest. The reversal holds one item
+// per item of the entry, from the last back (`shelf::reversed`), so the item at `part` of the
+// entry is the reversal's item counted from the end. A ticked item that changed since the drop-in,
+// stands in the way of something or is no longer there is told so and left; the others go, and
+// how each ended says whether it was undone. Cancel leaves the items not reached as they are.
+talcite::Promise<void> Panels::Revert::walked(std::shared_ptr<Walk> walk) {
+    if (walk->at >= walk->chosen.size()) return talcite::ready();
+
+    const Reverting one = walk->chosen[walk->at];
+    std::map<std::size_t, Undid>& told = walk->told[one.entry];
+
+    if (walk->tally->halted.load()) {
+        for (const std::size_t part : one.parts) told.emplace(part, Undid::stopped);
+
+        ++walk->at;
+
+        return walked(walk);
+    }
+
+    walk->meter->at = walk->at;
+
+    return walk->history.entries()
+        .here()
+        .then([walk, one](std::vector<shelf::Entry> list) -> talcite::Promise<std::optional<shelf::Plan>> {
+            for (const shelf::Entry& each : list)
+                if (each.number == one.entry) return reversal(walk->history, each);
+
+            return talcite::ready(std::optional<shelf::Plan>{});
+        })
+        .here()
+        .then([walk, one](std::optional<shelf::Plan> got) -> talcite::Promise<void> {
+            std::map<std::size_t, Undid>& told = walk->told[one.entry];
+
+            const std::set<std::size_t> wanted(one.parts.begin(), one.parts.end());
+            const std::size_t many = got ? got->placements.size() : 0;
+
+            if (!got || std::any_of(wanted.begin(), wanted.end(), [many](std::size_t part) { return part >= many; })) {
+                for (const std::size_t part : wanted) told.emplace(part, Undid::gone);
+
+                ++walk->at;
+
+                return walked(walk);
+            }
+
+            shelf::Plan plan = std::move(*got);
+            std::map<std::size_t, std::size_t> carried;
+
+            for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+                shelf::Placement& placement = plan.placements[at];
+                const std::size_t part = many - 1 - at;
+
+                if (!wanted.contains(part)) {
+                    placement.standing = shelf::Standing::tidy;
+
+                    continue;
+                }
+
+                switch (placement.standing) {
+                    case shelf::Standing::certain: carried.emplace(at, part); break;
+                    case shelf::Standing::doubtful: told.emplace(part, Undid::altered); break;
+                    case shelf::Standing::clashing: told.emplace(part, Undid::taken); break;
+                    case shelf::Standing::tidy: told.emplace(part, Undid::undone); break;
+                    default: told.emplace(part, Undid::gone); break;
+                }
+
+                if (placement.standing != shelf::Standing::certain) placement.standing = shelf::Standing::tidy;
+            }
+
+            if (carried.empty()) {
+                ++walk->at;
+
+                return walked(walk);
+            }
+
+            return shelf::carried(walk->history, std::move(plan), walk->tally, {}, walk->keep)
+                .here()
+                .then([walk, entry = one.entry, carried](const std::optional<shelf::Entry>&) {
+                    std::map<std::size_t, Undid>& said = walk->told[entry];
+                    const std::map<std::size_t, shelf::Tally::Ending> endings = walk->tally->endings();
+
+                    for (const auto& [at, part] : carried) {
+                        const auto found = endings.find(at);
+
+                        said.emplace(part, found == endings.end() ? Undid::stopped : found->second.missed ? Undid::refused : Undid::undone);
+                    }
+
+                    ++walk->at;
+
+                    return walked(walk);
+                });
+        });
+}
+
+// Cancel beside the bar, or Stop: the entry being undone stops after its current item, and the
+// entries after it stay as they are.
+void Panels::Revert::aborted() { walk_->tally->halt(); }
+
+// The end of the undo: the result window learns what became of each ticked item and takes its
+// buttons back; a window closed meanwhile has a message instead, with how many came undone. The
+// panels on the library read again.
+void Panels::Revert::ended() {
+    const Walk& walk = *walk_;
+    const std::filesystem::path root = walk.history.root();
+
+    if (const auto window = walk.window.lock(); window && window->root() != nullptr) {
+        for (const auto& [entry, how] : walk.told) window->reverted(entry, how);
+
+        window->reverting(false);
+    } else {
+        const Lang& said = Lang::instance();
+
+        std::size_t undone = 0;
+
+        for (const auto& [entry, how] : walk.told)
+            undone += static_cast<std::size_t>(std::count_if(how.begin(), how.end(), [](const auto& one) { return one.second == Undid::undone; }));
+
+        panels_.unbidden(note(filled(said.get("outcome", "title"), {talcite::fs::to_string(root.filename())}),
+                              filled(said.get("outcome", "reverted"), {std::to_string(undone)}), nullptr));
+    }
 
     panels_.reread(root, {});
 

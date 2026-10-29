@@ -1,0 +1,37 @@
+<!-- The result window of dropping into a library: the summary of all the drop-ins it holds above
+     the list (each drop-in a heading with its items under it), the pane of the row under the
+     cursor, the keys, and the three buttons that are always there, dimmed when they have nothing
+     to do. Here one drop-in at noon in UTC: one film came, one was left unticked. The trial
+     "Sketch: the files in docs/ui say what the interfaces build" (test/sketching.cpp) checks that
+     the code builds this tree; the texts are the English ones of the trials. -->
+<OutcomeDialog>
+  <Box>
+    <Frame title="Drop-in result: filmy">
+      <Footed>
+        <Column>
+          <Column>
+            <Span>Dropped in 1 of 1 item.</Span>
+            <Span>Outside the library: 1 (left unticked 1).</Span>
+            <Span> </Span>
+          </Column>
+          <Box>
+            <Table/>
+          </Box>
+          <Column>
+            <Status>Drop-in at 12:00 from “pobrane”</Status>
+            <Status>In the library's history: entry 1.</Status>
+            <Status>The tick of the drop-in ticks all it brought, for Undo ticked.</Status>
+            <HintStatus>Space tick · Enter decide · +/- all · F1 help</HintStatus>
+          </Column>
+        </Column>
+        <Column>
+          <Flow>
+            <Button>Close</Button>
+            <Button>Decide on the rest (1)</Button>
+            <Button>Undo ticked</Button>
+          </Flow>
+        </Column>
+      </Footed>
+    </Frame>
+  </Box>
+</OutcomeDialog>

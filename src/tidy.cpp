@@ -24,6 +24,7 @@
 #include "twa/plan.hpp"
 #include "twa/historydialog.hpp"
 #include "twa/identitydialog.hpp"
+#include "twa/outcomedialog.hpp"
 #include "twa/reviewdialog.hpp"
 
 #include "approvals.hpp"
@@ -412,12 +413,18 @@ void Panels::open_recognize() {
 
     if (held == nullptr || held->where.parent_path() != active_->where() || !within(held->where, on->root)) return;
 
+    recognize(*on, held->where);
+}
+
+// Recognize as... for the item at `where` in the library `on`, by the road of `open_recognize`;
+// also Enter on an item brought in, in the result window of dropping in.
+void Panels::recognize(const shelf::Library& on, const std::filesystem::path& where) {
     const Lang& said = Lang::instance();
-    const shelf::Library library = *on;
+    const shelf::Library library = on;
 
     const std::string title = filled(said.get("plan", "title"), {talcite::fs::to_string(library.root.filename())});
-    const std::string name = talcite::fs::to_string(held->where.filename());
-    const std::filesystem::path relative = held->where.lexically_relative(library.root);
+    const std::string name = talcite::fs::to_string(where.filename());
+    const std::filesystem::path relative = where.lexically_relative(library.root);
 
     if (busy_with(library.root)) return;
 
@@ -623,6 +630,69 @@ bool Panels::open_drop(shelf::Library on, std::vector<std::filesystem::path> the
 // Whether tidying up the realm has any source to ask: the options name one of the realm's list the
 // program has. Without one nothing that only a source gives is offered to fill in.
 bool Panels::asks(shelf::Realm realm) const { return !searched(settings_, sources_, realm).sources.empty(); }
+
+// A drop-in into the library `on` has ended: its result joins the result window of the library,
+// made now when there is none. The window comes when nothing else is to be dropped into the library
+// (`due`). Its rest is dropped in by the same road as F5 (`open_drop`), with the window staying
+// under the plan; its ticks are undone in the queue (`Revert`), the window waiting for the answer;
+// Enter on an item brought in recognizes it. Closing the window ends it: the next drop-in starts a
+// new one.
+void Panels::arrived(const shelf::Library& on, Dropping one) {
+    const std::filesystem::path root = on.root;
+
+    auto found = gatherings_.find(root);
+
+    if (found == gatherings_.end()) {
+        const auto window = std::make_shared<OutcomeDialog>(root);
+        const std::weak_ptr<OutcomeDialog> held = window;
+
+        window->keep(window->on<talcite::ui::CloseEvent>([this, held, root](talcite::ui::CloseEvent&) {
+            const auto mine = gatherings_.find(root);
+
+            if (mine != gatherings_.end() && mine->second.window == held.lock()) gatherings_.erase(mine);
+
+            return false;
+        }));
+
+        window->keep(window->on<RestEvent>([this, root](RestEvent& what) {
+            const auto mine = gatherings_.find(root);
+
+            if (mine == gatherings_.end()) return false;
+
+            const Rest& rest = what.rest();
+
+            (void)open_drop(mine->second.library, rest.these, rest.into, rest.moving);
+
+            return true;
+        }));
+
+        window->keep(window->on<RevertEvent>([this, held, root](RevertEvent& what) {
+            queue_->add(std::make_shared<Revert>(*this, shelf::History{root, codecs::json()}, what.chosen(), held, trash_period(settings_)));
+
+            return true;
+        }));
+
+        window->keep(window->on<RecognizeEvent>([this, root](RecognizeEvent& what) {
+            const auto mine = gatherings_.find(root);
+
+            if (mine != gatherings_.end()) recognize(mine->second.library, root / what.at());
+
+            return true;
+        }));
+
+        found = gatherings_.emplace(root, Gathering{on, window}).first;
+    }
+
+    found->second.window->gathered(std::move(one));
+}
+
+// The result windows waiting for their turn come now, each when no drop-in into its library runs
+// or waits in the queue any more: the last of a chain brings them all at once. A window already on
+// the screen has taken in what came.
+void Panels::due() {
+    for (const auto& [root, one] : gatherings_)
+        if (one.window->root() == nullptr && !queue_->brings(root)) unbidden(one.window);
+}
 
 // Puts the chosen plan into the queue (`Carriage`), behind the file operations already waiting: the
 // plan window that chose it (`host`) has closed and comes back with the result; without one (the

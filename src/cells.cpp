@@ -262,6 +262,10 @@ std::string moment(std::chrono::sys_seconds when) {
     return filled(said.get("time", "at"), {date, hour});
 }
 
+// The hour of a moment on the user's local clock, "14:09": when a drop-in of the result window was
+// carried out, which is never long ago.
+std::string clocked(std::chrono::sys_seconds when) { return hour_of(localized(when)); }
+
 // How long ago something happened, as a person says it: just now, minutes or a few hours ago, today
 // or yesterday with the hour, then days ago. Where the sharing window says when a friend last
 // talked or what the last entry of an invitation's log was. A moment ahead of `now` (another

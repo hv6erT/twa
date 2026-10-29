@@ -952,8 +952,9 @@ void Panels::Queue::add(std::shared_ptr<Job> one) {
     panels_.hauled();
 }
 
-// The running job has ended; the next one in line takes its place. The job calls this as the last
-// thing it does, and it is still held by the continuation that called it.
+// The running job has ended; the next one in line takes its place, and a result window that waited
+// for the job may come (`Panels::due`). The job calls this as the last thing it does, and it is
+// still held by the continuation that called it.
 void Panels::Queue::ended() {
     running_.reset();
     ++finished_;
@@ -961,11 +962,12 @@ void Panels::Queue::ended() {
     next();
 
     panels_.hauled();
+    panels_.due();
 }
 
 // Stops everything: the waiting jobs are dropped, their entries waiting no longer, and the running
-// one is aborted. The local copy keeps the running job alive while it ends, because its end takes
-// it out of the queue.
+// one is aborted; a result window that waited for a dropped job may come. The local copy keeps the
+// running job alive while it ends, because its end takes it out of the queue.
 void Panels::Queue::halt() {
     for (const std::shared_ptr<Job>& one : waiting_) one->released();
 
@@ -976,6 +978,7 @@ void Panels::Queue::halt() {
     if (const std::shared_ptr<Job> one = running_) one->aborted();
 
     panels_.hauled();
+    panels_.due();
 }
 
 // Cancel beside the bar, or its key: the running job is aborted, and the next one in line starts
@@ -986,8 +989,9 @@ void Panels::Queue::cancel() {
 }
 
 // Takes a waiting entry out of every job it waits in, and a waiting job left with nothing by it out
-// of the queue, so the count of waiting jobs in the hint line follows. A job that names no entries
-// (tidying up a library, a return in its history) has nothing to lose and stays.
+// of the queue, so the count of waiting jobs in the hint line follows, and a result window that
+// waited for such a job may come. A job that names no entries (tidying up a library, a return in
+// its history) has nothing to lose and stays.
 void Panels::Queue::withdrawn(const std::filesystem::path& one) {
     if (running_) running_->withdrawn(one);
 
@@ -1000,6 +1004,8 @@ void Panels::Queue::withdrawn(const std::filesystem::path& one) {
     });
 
     if (running_) meter_->waiting = waiting_.size();
+
+    panels_.due();
 }
 
 // The entries jobs running or waiting will take away from here (`Job::taking`), gathered once, so a
@@ -1039,6 +1045,14 @@ bool Panels::Queue::holds(const std::filesystem::path& where) const {
     const auto on = [&where](const std::shared_ptr<Job>& one) { return within(where, one->library()); };
 
     return (running_ && on(running_)) || std::any_of(waiting_.begin(), waiting_.end(), on);
+}
+
+// Whether a drop-in into the library at `root` runs or waits (`Job::bringing`): its result window
+// waits for it, so a chain of drop-ins ends in one window.
+bool Panels::Queue::brings(const std::filesystem::path& root) const {
+    const auto into = [&root](const std::shared_ptr<Job>& one) { return one->bringing() && one->library() == root; };
+
+    return (running_ && into(running_)) || std::any_of(waiting_.begin(), waiting_.end(), into);
 }
 
 // Starts the first waiting job, with the moment it began on the meter (`Meter::since`: Cancel from

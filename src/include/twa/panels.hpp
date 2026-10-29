@@ -39,6 +39,7 @@
 #include "twa/hooked.hpp"
 #include "twa/infoview.hpp"
 #include "twa/lang.hpp"
+#include "twa/outcomedialog.hpp"
 #include "twa/panel.hpp"
 #include "twa/plan.hpp"
 #include "twa/recall.hpp"
@@ -171,6 +172,8 @@ private:
     class Carriage;
 
     class Return;
+
+    class Revert;
 
     class Delivery;
 
@@ -364,6 +367,12 @@ private:
 
     void return_to(std::filesystem::path root, std::uint64_t number);
 
+    void arrived(const shelf::Library& on, Dropping one);
+
+    void due();
+
+    void recognize(const shelf::Library& on, const std::filesystem::path& where);
+
     void open_options(std::string section = {});
 
     void restock(const std::string& id);
@@ -519,6 +528,13 @@ private:
     std::vector<Guard> guards_;
 
     std::shared_ptr<Queue> queue_;
+
+    struct Gathering {
+        shelf::Library library;
+        std::shared_ptr<OutcomeDialog> window;
+    };
+
+    std::map<std::filesystem::path, Gathering> gatherings_;
     std::weak_ptr<talcite::ui::MenuItem> halting_;
     std::vector<std::weak_ptr<talcite::ui::MenuItem>> filed_;
 

@@ -40,6 +40,7 @@
 #include "twa/mailboxdialog.hpp"
 #include "twa/mailboxesdialog.hpp"
 #include "twa/offerdialog.hpp"
+#include "twa/outcomedialog.hpp"
 #include "twa/removaldialog.hpp"
 #include "twa/roster.hpp"
 #include "twa/finddialog.hpp"
@@ -217,6 +218,26 @@ std::shared_ptr<talcite::ui::Node> history_window() {
     return std::make_shared<twa::ui::HistoryDialog>(std::vector<twa::shelf::Entry>{}, stdfs::path{"/filmy"});
 }
 
+// The result of one drop-in into a library of films at noon in UTC: one film came, one was left
+// unticked.
+std::shared_ptr<talcite::ui::Node> outcome_window() {
+    const Utc utc;
+    const auto made = std::make_shared<twa::ui::OutcomeDialog>(stdfs::path{"/filmy"});
+
+    twa::ui::Dropping one;
+
+    one.entry = 1;
+    one.when = noon();
+    one.into = "/filmy";
+    one.arrivals.push_back(twa::ui::Arrival{"Heat (1995)", "Heat (1995)/", "/pobrane/Heat (1995).mkv", "Heat (1995)"});
+    one.arrivals.back().part = 0;
+    one.arrivals.push_back(twa::ui::Arrival{"film.mkv", {}, "/pobrane/film.mkv", {}, twa::ui::Fate::outside});
+
+    made->gathered(std::move(one));
+
+    return made;
+}
+
 // The synchronization window of a mailbox with nothing to do.
 std::shared_ptr<talcite::ui::Node> sync_window() {
     twa::mail::Survey survey;
@@ -271,6 +292,7 @@ const std::map<std::string, std::shared_ptr<talcite::ui::Node> (*)()>& drawn() {
         {"MailboxDialog.ui.xml", mailbox_window},
         {"MailboxesDialog.ui.xml", mailboxes_window},
         {"OfferDialog.ui.xml", offer_window},
+        {"OutcomeDialog.ui.xml", outcome_window},
         {"RemovalDialog.ui.xml", removal_window},
         {"Roster.ui.xml", roster_window},
         {"FindDialog.find.ui.xml", find_window},

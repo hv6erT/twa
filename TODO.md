@@ -33,6 +33,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] Porządkowanie: Evans S01E04 dostaje nazwę z samym kodem, NFO bez „720p]” (c317).
 - [ ] Szybki filtr: Ctrl+F, Enter, potem znowu Ctrl+F, skasowanie i Enter zdejmują filtr (c317).
 - [ ] Przycisk „Filtr…” i Tab z szybkiego filtra, nowy wygląd okna Filtr (c321).
+- [ ] Znak schodzi przy wejściu do kolejki (c367); okno wyniku wrzucania: dwa wrzucenia jedno za
+  drugim → jedno okno, Zdecyduj o reszcie, Cofnij zaznaczone, Enter na pozycji (c368).
 
 ## Do zbadania
 
@@ -85,6 +87,11 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   offering.cpp „the invitation list pauses, resumes and revokes” raz padła pod obciążeniem (dolna
   granica `asked_at + 24h` liczona po otwarciu okna). Do decyzji: zegar przy otwarciu okna i
   granica w próbie sprzed otwarcia.
+
+- [ ] **Próba Anuluj w połowie kopii wrzucenia** (okno wyniku, c368): pozycja przerwana w trakcie
+  kopiowania ma być „niewykonana”, nie „pominięta: odmowa” (`Carriage::dropping`, gałąź
+  `halted`). Mutant tej gałęzi przeżywa: brak sposobu, by stale zatrzymać kopię wrzucenia
+  w połowie (kolejka ustępuje tylko planowi, a plan blokuje drugie wrzucenie).
 
 - [ ] MSVC C4033: korutyna `failing` w talcite `test/promise.cpp` kończy się bez `co_return` (zawsze
   rzuca; ostrzeżenie zostaje).

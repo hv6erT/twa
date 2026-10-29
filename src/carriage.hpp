@@ -12,6 +12,7 @@
 
 #include "talcite/promise.hpp"
 #include "twa/history.hpp"
+#include "twa/outcomedialog.hpp"
 #include "twa/plan.hpp"
 #include "twa/reviewdialog.hpp"
 #include "batch.hpp"
@@ -51,6 +52,8 @@ private:
     void ended(const std::optional<shelf::Entry>& entry);
 
     [[nodiscard]] std::string reported(const std::optional<shelf::Entry>& entry) const;
+
+    [[nodiscard]] Dropping dropping(const std::optional<shelf::Entry>& entry) const;
 
     void revisited();
 
@@ -97,6 +100,35 @@ private:
     Panels& panels_;
     std::shared_ptr<Walk> walk_;
     std::uint64_t number_ = 0;
+    std::vector<std::filesystem::path> none_;
+};
+
+class Panels::Revert : public Panels::Job, public std::enable_shared_from_this<Panels::Revert> {
+public:
+    Revert(Panels& panels, shelf::History history, std::vector<Reverting> chosen, std::weak_ptr<OutcomeDialog> window,
+           std::chrono::days keep);
+
+    void begin(std::shared_ptr<Meter> meter) override;
+
+    void aborted() override;
+
+    [[nodiscard]] const std::vector<std::filesystem::path>& entries() const override { return none_; }
+
+    void withdrawn(const std::filesystem::path&) override {}
+
+    void released() override {}
+
+    [[nodiscard]] std::filesystem::path library() const override;
+
+private:
+    struct Walk;
+
+    [[nodiscard]] static talcite::Promise<void> walked(std::shared_ptr<Walk> walk);
+
+    void ended();
+
+    Panels& panels_;
+    std::shared_ptr<Walk> walk_;
     std::vector<std::filesystem::path> none_;
 };
 

@@ -206,6 +206,8 @@ public:
 
     [[nodiscard]] bool holds(const std::filesystem::path& where) const;
 
+    [[nodiscard]] bool brings(const std::filesystem::path& root) const;
+
     [[nodiscard]] std::set<std::filesystem::path> taken() const;
 
     [[nodiscard]] std::set<std::filesystem::path> brought() const;

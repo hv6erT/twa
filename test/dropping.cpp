@@ -34,6 +34,7 @@
 #include "twa/history.hpp"
 #include "twa/historydialog.hpp"
 #include "twa/order.hpp"
+#include "twa/outcomedialog.hpp"
 #include "twa/panels.hpp"
 #include "twa/recall.hpp"
 #include "twa/reviewdialog.hpp"
@@ -206,7 +207,8 @@ Candidate heat() {
     return made;
 }
 
-// A fake source that always finds the same candidate.
+// A fake source that always finds the same candidate. Its details can fail (`silent`) or wait for
+// `released` (`holding`), which then fails them.
 class Answering : public Source {
 public:
     // The source's name.
@@ -225,6 +227,19 @@ public:
 
     // The details add an outline, which shows that they arrived before execution (`readied`).
     [[nodiscard]] talcite::Promise<Card> detail_card(Candidate one, Tongue) {
+        if (holding.load()) {
+            auto [made, settle] = talcite::promised<Card>();
+
+            const std::lock_guard<std::mutex> held{guard_};
+
+            parked_.push_back(std::move(settle));
+
+            return std::move(made);
+        }
+
+        if (silent.load())
+            return talcite::failed<Card>(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake is silent."}));
+
         return talcite::run(talcite::io(), [one]() -> Card {
             Card made = one.card;
 
@@ -247,6 +262,37 @@ public:
     [[nodiscard]] talcite::Promise<talcite::Bytes> poster(Candidate) override {
         return talcite::failed<talcite::Bytes>(std::make_exception_ptr(std::runtime_error{"No posters here."}));
     }
+
+    // How many details are waiting for `released`.
+    [[nodiscard]] std::size_t parked() const {
+        const std::lock_guard<std::mutex> held{guard_};
+
+        return parked_.size();
+    }
+
+    // Lets the held details go; they fail.
+    void released() {
+        std::vector<talcite::Settle<Card>> going;
+
+        {
+            const std::lock_guard<std::mutex> held{guard_};
+
+            going.swap(parked_);
+        }
+
+        for (auto& one : going)
+            (void)one.fail(std::make_exception_ptr(SourceTrouble{SourceTrouble::Why::broken, "The fake was released."}));
+    }
+
+    // Lets go when a trial ends, failed or not (`Freed`).
+    void let_go() { released(); }
+
+    std::atomic<bool> holding{false};
+    std::atomic<bool> silent{false};
+
+private:
+    mutable std::mutex guard_;
+    std::vector<talcite::Settle<Card>> parked_;
 };
 
 // The first button with this text under the node, or null.
@@ -1314,8 +1360,8 @@ TRIAL("Drop in: the history window shows the brought files") {
 
 // F5 into a library opens a drop in instead of a plain copy. A film nobody has said anything about
 // waits unticked and would stay outside, and the pane says what Space approves; Enter and Keep the
-// guess put it in its place from the layout with an NFO. "Drop in" carries it out, the window
-// tells the result, and the source panel is read again without marks.
+// guess put it in its place from the layout with an NFO. "Drop in" carries it out, the result
+// window of the drop-in tells the result, and the source panel is read again without marks.
 TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in place") {
     twa::Settings settings;
 
@@ -1369,12 +1415,18 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
         return anywhere(seen, "· decided") && !anywhere(seen, "computing");
     }));
 
-    // The plan window itself tells the result once the work is done.
+    // The result window of the drop-in tells the result once the work is done: the drop-in as a
+    // group, the film in it where it stands now.
     ought(pressed(one, U'd'));
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."); }));
-    ought(dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr);
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "═ Drop into:"));
-    ought(button(*one.modals()->current(), "Undo entry") != nullptr);
+    ought(dynamic_cast<twa::ui::OutcomeDialog*>(one.modals()->current()) != nullptr);
+
+    const talcite::View result = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(result, "═ Drop-in result: twa-wrzut-ekran-lib"));
+    ought(anywhere(result, "from “twa-wrzut-ekran-dl” · 1 of 1"));
+    ought(anywhere(result, native("Heat (1995)/")));
+    ought(button(*one.modals()->current(), "Undo ticked") != nullptr);
     same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
     ought(there(ground.root / "Heat (1995)" / "Heat (1995).nfo"));
     same(inside(video), std::string{"wideo"});
@@ -1434,6 +1486,274 @@ TRIAL("Drop in: what came loses its mark, what stayed outside keeps it") {
     const std::vector<const talcite::fs::Entry*> kept = one.left()->marked();
 
     ought(!kept.empty() && kept.front()->where.filename() == "Zodiac (2007).mkv");
+
+    one.modals()->close();
+    settled(loop);
+}
+
+// The result window says what stayed outside and offers to decide on it: Decide on the rest opens
+// the plan of a drop-in over the film left unticked, above the window, which stays. Carried out,
+// that drop-in joins the window as a group of its own; the row of the film in the first group says
+// it was decided on later, and nothing is left outside.
+TRIAL("Drop in: the result window decides on the rest, and its drop-in joins the window") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-reszta"};
+
+    // Two contents, so the library does not take one film for the other's copy.
+    (void)put(ground.down, "Heat (1995).mkv", "wideo heat");
+    (void)put(ground.down, "Zodiac (2007).mkv", "wideo zodiac");
+
+    twa::ui::Panels one{settings, coded()};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    one.left()->mark(twa::ui::Filter{"*.mkv", false}, true);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 2 waiting >"); }));
+
+    // Heat approved, Zodiac left unticked.
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "Drop in 1 · 1 waiting >") && !anywhere(seen, "computing");
+    }));
+    ought(pressed(one, U'd'));
+    ought(showing<twa::ui::OutcomeDialog>(loop, one));
+
+    const talcite::View first = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(first, "Dropped in 1 of 1 item."));
+    ought(anywhere(first, "Outside the library: 1 (left unticked 1)."));
+    ought(row(first, "outside the library").find("Zodiac (2007).mkv") != std::string::npos);
+    ought(button(*one.modals()->current(), "Decide on the rest (1)") != nullptr);
+
+    auto* window = dynamic_cast<twa::ui::OutcomeDialog*>(one.modals()->current());
+
+    // The plan of the rest comes above the window: Zodiac alone.
+    ought(pressed(one, U'D'));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    const auto* plan = dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current());
+
+    ought(plan != nullptr && plan->plan().placements.size() == 1);
+    ought(plan != nullptr && plan->plan().placements.front().from.filename() == "Zodiac (2007).mkv");
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 1 waiting >"); }));
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "Drop in 1 >") && !anywhere(seen, "computing");
+    }));
+    ought(pressed(one, U'd'));
+
+    // The same window, with the second drop-in as a group of its own.
+    ought(awaited(loop, [window] { return window->droppings().size() == 2; }));
+    ought(dynamic_cast<twa::ui::OutcomeDialog*>(one.modals()->current()) == window);
+    ought(there(ground.root / "Zodiac (2007)" / "Zodiac (2007).mkv"));
+
+    const talcite::View second = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(second, "Dropped in 2 of 2 items in 2 drop-ins."));
+    ought(!anywhere(second, "Outside the library"));
+    ought(row(second, "decided on at").find("Zodiac (2007).mkv") != std::string::npos);
+    ought(button(*one.modals()->current(), "Decide on the rest") != nullptr && !button(*one.modals()->current(), "Decide on the rest")->enabled());
+
+    one.modals()->close();
+
+    ought(one.modals()->current() == nullptr);
+
+    settled(loop);
+}
+
+// A film whose place another file took between the plan and the run is skipped: the result window
+// says so on its row and in the summary, counts it as the rest to decide on, and has nothing to
+// undo. Both files stay as they were.
+TRIAL("Drop in: the result window tells an item skipped at its taken place, as the rest") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-pominiety"};
+
+    (void)put(ground.down, "Heat (1995).mkv", "wideo heat");
+
+    twa::ui::Panels one{settings, coded()};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    one.left()->table()->which(1);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 1 waiting >"); }));
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "Drop in 1 >") && !anywhere(seen, "computing");
+    }));
+
+    // Someone else's file takes the place before the run.
+    (void)put(ground.root, "Heat (1995)/Heat (1995).mkv", "cudze");
+
+    ought(pressed(one, U'd'));
+    ought(showing<twa::ui::OutcomeDialog>(loop, one));
+
+    const talcite::View result = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(result, "Dropped in 0 of 1 item."));
+    ought(anywhere(result, "Outside the library: 1 (skipped 1)."));
+    ought(row(result, "skipped: ").find("Heat (1995).mkv") != std::string::npos);
+    ought(button(*one.modals()->current(), "Decide on the rest (1)") != nullptr);
+    ought(!button(*one.modals()->current(), "Undo ticked")->enabled());
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"cudze"});
+    same(inside(ground.down / "Heat (1995).mkv"), std::string{"wideo heat"});
+
+    one.modals()->close();
+    settled(loop);
+}
+
+// Enter on an item outside the library plans that item alone, of all the rest.
+TRIAL("Drop in: Enter on an item of the rest plans it alone") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-enter"};
+
+    (void)put(ground.down, "Heat (1995).mkv", "wideo heat");
+    (void)put(ground.down, "Ronin (1998).mkv", "wideo ronin");
+    (void)put(ground.down, "Zodiac (2007).mkv", "wideo zodiac");
+
+    twa::ui::Panels one{settings, coded()};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    one.left()->mark(twa::ui::Filter{"*.mkv", false}, true);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 3 waiting >"); }));
+
+    // Heat approved, Ronin and Zodiac left unticked.
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "Drop in 1 · 2 waiting >") && !anywhere(seen, "computing");
+    }));
+    ought(pressed(one, U'd'));
+    ought(showing<twa::ui::OutcomeDialog>(loop, one));
+    ought(button(*one.modals()->current(), "Decide on the rest (2)") != nullptr);
+
+    // The rows: the heading, Heat, then the two outside. Enter on the first of them.
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    const auto* plan = dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current());
+
+    ought(plan != nullptr && plan->plan().placements.size() == 1);
+
+    one.modals()->close();
+    one.modals()->close();
+    settled(loop);
+}
+
+// Undo ticked undoes only what is ticked: of two films brought in by one drop-in, the one ticked
+// goes to the library's trash and its row says so, the other stays where it came.
+TRIAL("Drop in: the result window undoes the ticked items and leaves the rest of the drop-in") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-cofanie"};
+
+    // Two contents, so the library does not take one film for the other's copy.
+    (void)put(ground.down, "Heat (1995).mkv", "wideo heat");
+    (void)put(ground.down, "Zodiac (2007).mkv", "wideo zodiac");
+
+    twa::ui::Panels one{settings, coded()};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    one.left()->mark(twa::ui::Filter{"*.mkv", false}, true);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 2 waiting >"); }));
+    ought(pressed(one, U'+'));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "Drop in 2 >") && !anywhere(seen, "computing");
+    }));
+    ought(pressed(one, U'd'));
+    ought(showing<twa::ui::OutcomeDialog>(loop, one));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 2 of 2 items."));
+    ought(there(ground.root / "Zodiac (2007)" / "Zodiac (2007).mkv"));
+
+    // The rows: the heading, Heat, Zodiac. Nothing ticked, Undo is dimmed.
+    ought(!button(*one.modals()->current(), "Undo ticked")->enabled());
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, U' '));
+    ought(button(*one.modals()->current(), "Undo ticked (1)") != nullptr && button(*one.modals()->current(), "Undo ticked (1)")->enabled());
+    ought(pressed(one, U'U'));
+
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Undone: 1."); }));
+    ought(!stdfs::exists(ground.root / "Zodiac (2007)" / "Zodiac (2007).mkv"));
+    ought(there(ground.root / "Heat (1995)" / "Heat (1995).mkv"));
+    ought(there(ground.down / "Zodiac (2007).mkv"));
+
+    const talcite::View after = one.render({{0, 0}, {100, 30}});
+
+    ought(row(after, "in the library's trash").find("Zodiac (2007)") != std::string::npos);
+    ought(anywhere(after, "· 2 of 2 · 1 undone"));
+    ought(button(*one.modals()->current(), "Undo ticked") != nullptr && !button(*one.modals()->current(), "Undo ticked")->enabled());
 
     one.modals()->close();
     settled(loop);
@@ -1794,6 +2114,107 @@ TRIAL("Queue: a plan carried out while a copy runs waits behind it, and goes aft
     one.modals()->close();
 
     settled(loop, 60);
+}
+
+// Drop-ins into one library that follow one another in the queue end in one result window: the
+// first one's result waits while the next one waits or runs, and the window holds both, each as a
+// group, with the sum of both above them. Closing it leaves no other window behind. A copy that
+// meets a film of the same name stands still asking for the descriptions of both, which the reader
+// holds, so both drop-ins are carried out while it runs and wait behind it.
+TRIAL("Queue: drop-ins one after another into one library end in one result window") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-kolejka-wynik"};
+    const stdfs::path aside = nooked("twa-kolejka-wynik-cel");
+
+    put(ground.down, "Heat (1995).mkv", "wideo heat");
+    put(ground.down, "Ronin (1998).mkv", "wideo ronin");
+    put(ground.down, "x.mkv", "nowy");
+    put(aside, "x.mkv", "stary");
+
+    const auto reader = std::make_shared<Described>();
+
+    twa::ui::Panels one{settings, twa::codecs::Readers{coded(), twa::codecs::Meta{reader}}};
+
+    const Freed<Described> freed{reader};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), aside);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &aside] { return one.right()->where() == aside; }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    // The left panel: `..`, Heat (1995).mkv, Ronin (1998).mkv, x.mkv. The copy of x.mkv runs into
+    // its clash.
+    one.left()->table()->which(3);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&reader] { return reader->reached(); }));
+
+    one.visit(one.right(), ground.root);
+
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    // Heat, then Ronin, each through its plan, approved and carried out.
+    for (const std::size_t at : {std::size_t{1}, std::size_t{2}}) {
+        one.left()->table()->which(at);
+
+        ought(pressed(one, talcite::ui::Code::f5));
+        ought(pressed(one, talcite::ui::Code::enter));
+        ought(showing<twa::ui::ReviewDialog>(loop, one));
+        ought(awaited(loop, [&one] { return !anywhere(one.render({{0, 0}, {120, 30}}), "computing"); }));
+        ought(pressed(one, U' '));
+        ought(awaited(loop, [&one] {
+            const talcite::View now = one.render({{0, 0}, {120, 30}});
+
+            return anywhere(now, "Drop in 1") && !anywhere(now, "computing");
+        }));
+        ought(pressed(one, U'd'));
+        ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    }
+
+    ought(anywhere(one.render({{0, 0}, {120, 30}}), "+2 waiting"));
+
+    // The copy goes on to its clash window; Skip ends it, and both drop-ins go.
+    reader->let_go();
+
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "already has a file named"); }));
+    ought(pressed(one, U'S'));
+    ought(showing<twa::ui::OutcomeDialog>(loop, one));
+    ought(!one.hauling());
+    ought(there(ground.root / "Heat (1995)" / "Heat (1995).mkv"));
+    ought(there(ground.root / "Ronin (1998)" / "Ronin (1998).mkv"));
+
+    const auto* window = dynamic_cast<twa::ui::OutcomeDialog*>(one.modals()->current());
+
+    ought(window != nullptr && window->droppings().size() == 2);
+
+    const talcite::View result = one.render({{0, 0}, {120, 30}});
+
+    ought(anywhere(result, "Dropped in 2 of 2 items in 2 drop-ins."));
+
+    int headings = 0;
+
+    for (int y = 0; y < 30; ++y)
+        if (const std::string line = read(result, y); line.find("Drop-in at ") != std::string::npos && line.find(" · 1 of 1") != std::string::npos)
+            ++headings;
+
+    same(headings, 2);
+
+    one.modals()->close();
+
+    ought(one.modals()->current() == nullptr);
+
+    settled(loop, 60);
+
+    ought(one.modals()->current() == nullptr);
 }
 
 // A refresh while the scan of a library folder runs reads the listing alone, and the rows keep what
@@ -2412,6 +2833,124 @@ TRIAL("Drop in: with a source a candidate taken in the window gives the NFO its 
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."); }));
     same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
     ought(inside(ground.root / "Heat (1995)" / "Heat (1995).nfo").find("Ze szczegółów.") != std::string::npos);
+
+    one.modals()->close();
+    settled(loop);
+}
+
+// Cancel while the descriptions of the run are asked for carries nothing out: the result window
+// says where it stopped, the film's row that it was not carried out, and counts it as the rest;
+// nothing came, so nothing can be undone.
+TRIAL("Drop in: Cancel before the run leaves the item outside, not carried out, as the rest") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-przerwij"};
+
+    put(ground.down, "heat.1995.1080p.mkv", "wideo");
+
+    const auto source = std::make_shared<Answering>();
+
+    source->holding.store(true);
+
+    twa::ui::Panels one{settings, coded(), {talcite::Seam<Source>{source}}};
+
+    const Freed<Answering> freed{source};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] {
+        const talcite::View now = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(now, "Drop in 1 >") && !anywhere(now, "computing");
+    }));
+    ought(pressed(one, U'd'));
+    ought(awaited(loop, [&source] { return source->parked() == 1; }));
+
+    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    ought(pressed(one, U'c'));
+
+    source->released();
+
+    ought(showing<twa::ui::OutcomeDialog>(loop, one));
+
+    const talcite::View result = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(result, "Stopped after 0 of 1 item."));
+    ought(anywhere(result, "Outside the library: 1 (not carried out 1)."));
+    bool told = false;
+
+    for (int y = 0; y < 30; ++y)
+        if (const std::string line = read(result, y); line.find("heat.1995.1080p.mkv") != std::string::npos && line.find("not carried out") != std::string::npos)
+            told = true;
+
+    ought(told);
+    ought(anywhere(result, " · stopped"));
+    ought(button(*one.modals()->current(), "Decide on the rest (1)") != nullptr);
+    ought(!button(*one.modals()->current(), "Undo ticked")->enabled());
+    ought(!stdfs::exists(ground.root / "Heat (1995)"));
+
+    one.modals()->close();
+    settled(loop);
+}
+
+// Details the source does not give leave the NFO made from the search results: the film comes, and
+// the result window tells the gap in its summary.
+TRIAL("Drop in: an NFO without the source's details is told as a gap") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-luka"};
+
+    put(ground.down, "heat.1995.1080p.mkv", "wideo");
+
+    const auto source = std::make_shared<Answering>();
+
+    source->silent.store(true);
+
+    twa::ui::Panels one{settings, coded(), {talcite::Seam<Source>{source}}};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] {
+        const talcite::View now = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(now, "Drop in 1 >") && !anywhere(now, "computing");
+    }));
+    ought(pressed(one, U'd'));
+    ought(showing<twa::ui::OutcomeDialog>(loop, one));
+
+    const talcite::View result = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(result, "Dropped in 1 of 1 item."));
+    ought(anywhere(result, "NFO without source details: 1"));
+    ought(there(ground.root / "Heat (1995)" / "Heat (1995).mkv"));
 
     one.modals()->close();
     settled(loop);

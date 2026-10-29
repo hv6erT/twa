@@ -190,6 +190,11 @@ struct Tally {
         std::uint64_t steps = 0;
     };
 
+    struct Ending {
+        bool stepped = false;
+        std::optional<Amiss> missed{};
+    };
+
     std::atomic<std::size_t> done{0};
     std::atomic<std::size_t> whole{0};
     std::atomic<bool> halted{false};
@@ -212,6 +217,12 @@ struct Tally {
 
     [[nodiscard]] talcite::Promise<void> quiet() const;
 
+    void ended(std::size_t placement, Ending how);
+
+    void unended();
+
+    [[nodiscard]] std::map<std::size_t, Ending> endings() const;
+
 private:
     mutable std::mutex guard_;
     talcite::SharedPromise<void> now_;
@@ -223,6 +234,7 @@ private:
     struct Halting;
 
     std::shared_ptr<Halting> halting_;
+    std::map<std::size_t, Ending> endings_;
 };
 
 struct Search {

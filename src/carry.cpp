@@ -278,6 +278,7 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
             std::vector<stdfs::path> pictured;
 
             Tally::Weight passed = behind;
+            Tally::Ending ending;
 
             for (std::size_t step = 0; step < one.steps.size(); ++step) {
                 const Step& wanted = one.steps[step];
@@ -310,7 +311,13 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
                 co_await recorded(writing, Address{placement, step}, got);
 
-                if (got.result == Result::missed) break;
+                if (got.result == Result::done) ending.stepped = true;
+
+                if (got.result == Result::missed) {
+                    ending.missed = got.missed.why;
+
+                    break;
+                }
 
                 if (const auto* nfo = std::get_if<Wrote>(&wanted)) noted.push_back(nfo->at);
 
@@ -340,8 +347,11 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
                     for (const stdfs::path& each : *junk) {
                         const Address where = co_await writing.added(placement, Trashed{each});
+                        const Outcome got = co_await performed(on, Trashed{each}, std::nullopt);
 
-                        co_await recorded(writing, where, co_await performed(on, Trashed{each}, std::nullopt));
+                        co_await recorded(writing, where, got);
+
+                        if (got.result == Result::done) ending.stepped = true;
                     }
                 }
             }
@@ -396,6 +406,7 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
                 run->tally->stepping(behind, {});
             }
 
+            run->tally->ended(chosen[placement], ending);
             run->tally->done.fetch_add(1);
         }
 
@@ -662,6 +673,29 @@ double counted(const Tally::Weight& one) { return static_cast<double>(one.bytes)
 
 }
 
+// How an item of the plan (its index among the plan's placements) ended: whether any of its steps
+// came about, which tells whether the entry holds it, and why its first missed step was missed. An
+// item without an ending never started: the run was halted before it.
+void Tally::ended(std::size_t placement, Ending how) {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    endings_[placement] = how;
+}
+
+// A new run on the tally: the endings of the one before go.
+void Tally::unended() {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    endings_.clear();
+}
+
+// The endings of the items so far, by their index among the plan's placements.
+std::map<std::size_t, Tally::Ending> Tally::endings() const {
+    const std::lock_guard<std::mutex> held{guard_};
+
+    return endings_;
+}
+
 // The weight of the whole work, before it starts (`carrying`): what the share and the bytes borne
 // are counted against. Nothing is behind yet.
 void Tally::weighed(Weight all) {
@@ -730,6 +764,7 @@ talcite::Promise<std::optional<Entry>> carried(History history, Plan plan, std::
 
     tally->done.store(0);
     tally->whole.store(whole);
+    tally->unended();
 
     auto run = std::make_shared<Run>(Run{std::move(history), std::move(plan), std::move(tally), std::move(codec), keep, {}, false, false});
 
