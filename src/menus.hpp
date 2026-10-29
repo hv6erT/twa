@@ -48,7 +48,7 @@ struct Panels::Menus {
 
     static void making(Panels& panels);
 
-    static void making(Panels& panels, const std::filesystem::path& base);
+    static void making(Panels& panels, const std::filesystem::path& base, std::weak_ptr<TreeView> tree = {});
 
     static void erasing(Panels& panels);
 

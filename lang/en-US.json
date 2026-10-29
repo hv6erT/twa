@@ -428,6 +428,10 @@
     "kept": {
       "text": "Keep it",
       "key": "K"
+    },
+    "browse": {
+      "text": "Browse…",
+      "key": "B"
     }
   },
   "filter": {
@@ -1024,7 +1028,7 @@
     "tree_walk": "Walk the folders",
     "tree_climb": "Dynamic navigation: up to the folder above, down into the one under the cursor",
     "tree_go": "Send the panel to the folder under the cursor",
-    "treed": "  Left or Right → Tree puts the directory tree in place of that panel, and Command → Directory tree opens it in a window. The tree shows the folders twa has seen: every folder a panel lists teaches it its subfolders, and it remembers them between runs. In the dynamic navigation it shows the folder above the cursor, the folders beside it and those below; in the static one every known folder. F4 switches between them, and Options → Panel → Directory tree sets which one the tree starts with. The mouse wheel moves the cursor through every row in sight without opening the folder it stops on; the next key or click shows the tree around the cursor again.\n\n  Beside a panel the tree follows the folder that panel stands in, and Enter or a double click sends the panel there; in the window Enter sends the active panel and closes the window, Esc and F10 close it without going anywhere. A folder missing from the tree comes after F2 on the folder above it, and Right in the dynamic navigation reads a folder never read. F3 takes a folder out of the tree, not off the disk. Ctrl+S starts a search: the letters typed then jump to the next folder whose name begins with them, and Ctrl+S goes on to the next one. F5, F6, F7 and F8 copy, move, make a folder in and delete the folder under the cursor, through the same windows as on a panel. Options → Shortcuts → Tree sets the keys."
+    "treed": "  Left or Right → Tree puts the directory tree in place of that panel, and Command → Directory tree opens it in a window. The tree shows the folders twa has seen: every folder a panel lists teaches it its subfolders, and it remembers them between runs. In the dynamic navigation it shows the folder above the cursor, the folders beside it and those below; in the static one every known folder. F4 switches between them, and Options → Panel → Directory tree sets which one the tree starts with. The mouse wheel moves the cursor through every row in sight without opening the folder it stops on; the next key or click shows the tree around the cursor again.\n\n  Beside a panel the tree follows the folder that panel stands in, and Enter or a double click sends the panel there; in the window Enter sends the active panel and closes the window, Esc and F10 close it without going anywhere. A folder missing from the tree comes after F2 on the folder above it, and Right in the dynamic navigation reads a folder never read. F3 takes a folder out of the tree, not off the disk. Ctrl+S starts a search: the letters typed then jump to the next folder whose name begins with them, and Ctrl+S goes on to the next one. F5, F6, F7 and F8 copy, move, make a folder in and delete the folder under the cursor, through the same windows as on a panel. Options → Shortcuts → Tree sets the keys.\n\n  Browse... beside the field of F5, F6 and Go to opens the tree in a window that chooses a place, on the folder the field holds. Enter, a double click or Choose puts the folder under the cursor into the field, and a new name typed after the folder stays after the one chosen; Esc and Back leave the field as it was. Nothing is copied or moved before OK. In that window F5, F6 and F8 do nothing; F7 makes a folder, and in every tree the cursor goes to the new folder."
   },
   "kind": {
     "movie": "Movie",
@@ -3276,7 +3280,11 @@
   "tree": {
     "title": "Tree",
     "search": "Search: {}",
-    "close": "Close"
+    "close": "Close",
+    "choose": "Choose a place",
+    "to": "To: {}",
+    "pick": "Choose",
+    "back": "Back"
   },
   "time": {
     "dates": {

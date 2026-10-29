@@ -430,6 +430,10 @@
     "kept": {
       "text": "Ponechat",
       "key": "n"
+    },
+    "browse": {
+      "text": "Procházet…",
+      "key": "h"
     }
   },
   "filter": {
@@ -1030,7 +1034,7 @@
     "tree_walk": "Pohyb po složkách",
     "tree_climb": "Dynamická navigace: nahoru do nadřazené složky, dolů do složky pod kurzorem",
     "tree_go": "Poslat panel do složky pod kurzorem",
-    "treed": "  Vlevo nebo Vpravo → Strom položí strom složek na místo toho panelu a Příkaz → Strom složek ho otevře v okně. Strom ukazuje složky, které twa vidělo: každá složka vypsaná v panelu ho naučí své podsložky a strom si je pamatuje mezi spuštěními. V dynamické navigaci ukazuje složku nad kurzorem, složky vedle ní a ty pod ní; ve statické každou známou složku. F4 mezi nimi přepíná a Nastavení → Panel → Strom složek určuje, kterou strom začíná. Kolečko myši posouvá kurzor po každém viditelném řádku, aniž by otevřelo složku, na které se zastaví; další klávesa nebo kliknutí ukáže strom znovu kolem kurzoru.\n\n  Vedle panelu jde strom za složkou, ve které panel stojí, a Enter nebo dvojklik tam pošle panel; v okně Enter pošle aktivní panel a okno zavře, Esc a F10 ho zavřou bez přechodu. Složka, která ve stromu chybí, se objeví po F2 na složce nad ní a šipka vpravo v dynamické navigaci načte dosud nenačtenou složku. F3 vezme složku ze stromu, ne z disku. Ctrl+S začne hledání: potom psaná písmena skočí na další složku, jejíž název jimi začíná, a Ctrl+S jde na další. F5, F6, F7 a F8 kopírují, přesouvají, vytvoří složku a smažou složku pod kurzorem, přes stejná okna jako v panelu. Nastavení → Zkratky → Strom určují klávesy."
+    "treed": "  Vlevo nebo Vpravo → Strom položí strom složek na místo toho panelu a Příkaz → Strom složek ho otevře v okně. Strom ukazuje složky, které twa vidělo: každá složka vypsaná v panelu ho naučí své podsložky a strom si je pamatuje mezi spuštěními. V dynamické navigaci ukazuje složku nad kurzorem, složky vedle ní a ty pod ní; ve statické každou známou složku. F4 mezi nimi přepíná a Nastavení → Panel → Strom složek určuje, kterou strom začíná. Kolečko myši posouvá kurzor po každém viditelném řádku, aniž by otevřelo složku, na které se zastaví; další klávesa nebo kliknutí ukáže strom znovu kolem kurzoru.\n\n  Vedle panelu jde strom za složkou, ve které panel stojí, a Enter nebo dvojklik tam pošle panel; v okně Enter pošle aktivní panel a okno zavře, Esc a F10 ho zavřou bez přechodu. Složka, která ve stromu chybí, se objeví po F2 na složce nad ní a šipka vpravo v dynamické navigaci načte dosud nenačtenou složku. F3 vezme složku ze stromu, ne z disku. Ctrl+S začne hledání: potom psaná písmena skočí na další složku, jejíž název jimi začíná, a Ctrl+S jde na další. F5, F6, F7 a F8 kopírují, přesouvají, vytvoří složku a smažou složku pod kurzorem, přes stejná okna jako v panelu. Nastavení → Zkratky → Strom určují klávesy.\n\n  Procházet... vedle pole F5, F6 a Přejít na otevře strom v okně pro výběr místa, na složce z pole. Enter, dvojklik nebo Vybrat vloží do pole složku pod kurzorem a nový název zapsaný za složkou zůstane za vybranou; Esc a Zpět nechají pole, jak bylo. Před OK se nic nekopíruje ani nepřesouvá. V tom okně F5, F6 a F8 nic nedělají; F7 vytvoří složku a v každém stromu přejde kurzor na novou složku."
   },
   "kind": {
     "movie": "Film",
@@ -3340,7 +3344,11 @@
   "tree": {
     "title": "Strom",
     "search": "Hledat: {}",
-    "close": "Zavřít"
+    "close": "Zavřít",
+    "choose": "Vyberte místo",
+    "to": "Do: {}",
+    "pick": "Vybrat",
+    "back": "Zpět"
   },
   "time": {
     "dates": {

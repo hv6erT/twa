@@ -597,6 +597,32 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
          {});
 }
 
+// The hint of F5 and F6 about a library's plan for the place `to`, by the rule the queue goes by
+// (`delivered`): when the place is a folder in a library that puts films in their places, and no
+// source lies in that library, the plan comes first, and the hint says so. Anything else, and a
+// place that cannot be looked at, gives no hint (an empty text).
+talcite::Promise<std::string> Panels::forewarned(std::vector<std::filesystem::path> these, std::filesystem::path to) {
+    if (these.empty() || settings_.get<std::string>("shelf", "drop") != "place") return talcite::ready(std::string{});
+
+    const codecs::Json json = codecs::json();
+
+    return talcite::fs::kind(to)
+        .then([to, json](talcite::fs::Kind kind) -> talcite::Promise<std::optional<shelf::Library>> {
+            if (kind != talcite::fs::Kind::folder) return talcite::ready(std::optional<shelf::Library>{});
+
+            return shelf::found(to, json);
+        })
+        .then([these](std::optional<shelf::Library> on) {
+            if (!on.has_value() || !shelf::tidies(on->realm)) return std::string{};
+
+            if (std::any_of(these.begin(), these.end(), [&on](const std::filesystem::path& one) { return within(one, on->root); }))
+                return std::string{};
+
+            return filled(Lang::instance().get("drop", "ahead"), {talcite::fs::to_string(on->root.filename())});
+        })
+        .recover([](const std::exception&) { return std::string{}; });
+}
+
 // The drop-in plan on the pool, in the background as a looking of its own kind, with the approvals
 // the library keeps for what comes in (`with_approvals`) and, for a drop into a series folder, the
 // episodes its source does not know let go (`unframed`), and the plan window, which comes by

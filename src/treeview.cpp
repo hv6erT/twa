@@ -40,6 +40,9 @@
 // deleting; switching the navigation is the tree's own, and is announced too, so that the screen
 // keeps it in the settings.
 //
+// A tree that chooses a place (`aimed`), for the Browse... button of F5, F6 and Go to, asks for
+// the place in its title and says in its status line where the place leads.
+//
 // The tree reads nothing itself: it draws what it is given. A folder that leaves the tree under the
 // cursor gives the cursor to the nearest folder above it that stays.
 namespace twa::ui {
@@ -200,6 +203,18 @@ public:
         return made;
     }
 
+    // The tree chooses a place for what keeps `rest` after it: the status line says where the
+    // chosen place leads, the folder under the cursor with the rest.
+    void aimed(stdfs::path rest) {
+        aiming_ = true;
+        rest_ = std::move(rest);
+
+        told();
+    }
+
+    // Whether the tree chooses a place.
+    [[nodiscard]] bool aiming() const { return aiming_; }
+
     // The status line again, after the figure has settled.
     void told() {
         if (searching_) {
@@ -208,7 +223,19 @@ public:
             return;
         }
 
-        status_->text(selected_.empty() ? std::string{} : talcite::fs::to_string(selected_));
+        if (selected_.empty()) {
+            status_->text(std::string{});
+
+            return;
+        }
+
+        if (aiming_) {
+            status_->text(filled(Lang::instance().get("tree", "to"), {talcite::fs::to_string(rest_.empty() ? selected_ : selected_ / rest_)}));
+
+            return;
+        }
+
+        status_->text(talcite::fs::to_string(selected_));
     }
 
     // The figure always takes the focus.
@@ -785,6 +812,7 @@ private:
     stdfs::path around_;
     stdfs::path followed_;
     stdfs::path descending_;
+    stdfs::path rest_;
     std::string sought_;
     std::optional<std::size_t> at_;
     int top_ = 0;
@@ -793,6 +821,7 @@ private:
     bool dynamic_ = true;
     bool hidden_ = false;
     bool searching_ = false;
+    bool aiming_ = false;
 };
 
 }
@@ -891,9 +920,20 @@ const std::string& TreeView::sought() const { return kept_->grove->sought(); }
 // An action of the tree, from its key or from the key bar (`Grove::acted`).
 void TreeView::acted(Twig act) { kept_->grove->acted(act); }
 
+// The tree chooses a place for what keeps `rest` after it (`Grove::aimed`): the title asks for the
+// place, and the status line says where it leads.
+void TreeView::aimed(std::filesystem::path rest) {
+    kept_->grove->aimed(std::move(rest));
+
+    reword();
+}
+
+// Whether the tree chooses a place.
+bool TreeView::aiming() const { return kept_->grove->aiming(); }
+
 // The title in the current language, and the status line again.
 void TreeView::reword() {
-    title(Lang::instance().get("tree", "title"));
+    title(Lang::instance().get("tree", kept_->grove->aiming() ? "choose" : "title"));
 
     kept_->grove->told();
 }

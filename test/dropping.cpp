@@ -44,6 +44,7 @@
 
 #include "image.hpp"
 #include "libraries.hpp"
+#include "prompts.hpp"
 #include "xml.hpp"
 
 #include "assent.hpp"
@@ -2091,6 +2092,73 @@ TRIAL("Drop in: F5 towards a library says beforehand that the plan comes first")
 
     ought(pressed(one, talcite::ui::Code::f5));
     ought(anywhere(one.render({{0, 0}, {100, 30}}), "Copy file"));
+    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Into the library"));
+    ought(pressed(one, talcite::ui::Code::escape));
+
+    settled(loop);
+}
+
+// The sentence follows a place chosen with Browse...: a folder of the library chosen in the tree
+// brings it, an ordinary folder chosen after it takes it away again, by the rule the queue goes by;
+// so does a new name in the library, which the queue copies as a plain file.
+TRIAL("Drop in: the plan's sentence follows the place chosen with Browse...") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-przegladaj"};
+    const stdfs::path plain = nooked("twa-wrzut-przegladaj-zwykly");
+
+    put(ground.down, "Heat (1995).mkv", "wideo");
+
+    const std::string said = "Into the library “" + talcite::fs::to_string(ground.root.filename()) + "”: the plan comes first";
+
+    twa::ui::Panels one{settings, coded()};
+
+    // The right panel goes through the library, so that the tree knows it.
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    one.visit(one.right(), plain);
+
+    ought(awaited(loop, [&one, &plain] { return one.right()->where() == plain; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Into the library"));
+
+    const auto chosen = [&one, &loop](const stdfs::path& folder) {
+        if (!pressed(one, talcite::ui::Code::tab) || !pressed(one, talcite::ui::Code::enter)) return false;
+
+        if (!awaited(loop, [&one] { return dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) != nullptr; })) return false;
+
+        dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current())->view()->select(folder);
+
+        return pressed(one, talcite::ui::Code::enter);
+    };
+
+    ought(chosen(ground.root));
+    ought(awaited(loop, [&one, &said] { return anywhere(one.render({{0, 0}, {100, 30}}), said); }));
+
+    ought(chosen(plain));
+    ought(awaited(loop, [&one] {
+        return dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr && !anywhere(one.render({{0, 0}, {100, 30}}), "Into the library");
+    }));
+
+    ought(pressed(one, talcite::ui::Code::end));
+
+    typed(one, "/nowy.mkv");
+
+    ought(chosen(ground.root));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "nowy.mkv"); }));
+
+    settled(loop);
+
     ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Into the library"));
     ought(pressed(one, talcite::ui::Code::escape));
 

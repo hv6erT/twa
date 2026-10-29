@@ -28,6 +28,8 @@
 #include "twa/treedialog.hpp"
 #include "twa/treeview.hpp"
 
+#include "prompts.hpp"
+
 #include "proving.hpp"
 #include "stage.hpp"
 
@@ -977,4 +979,235 @@ TRIAL("Tree: what was learnt before the file was read joins it and is written") 
     ought(one.directories().knows(base / "kat"));
     ought(awaited(loop, [&file, &base] { return DirectoryTree::recalled(file, twa::codecs::json()).knows(base / "kat"); }));
     ought(DirectoryTree::recalled(file, twa::codecs::json()).knows(old / "zostaje"));
+}
+
+// --- Choosing a place ----------------------------------------------------------------------------
+
+namespace {
+
+// The tree window over the panels when it chooses a place; null otherwise.
+twa::ui::TreeDialog* chooser(twa::ui::Panels& one) {
+    auto* made = dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current());
+
+    return made != nullptr && made->choosing() ? made : nullptr;
+}
+
+// Puts the cursor of the left panel on the entry of that name.
+void pointed(twa::ui::Panels& one, const char* name) {
+    for (std::size_t at = 0; at < one.left()->entries().size(); ++at)
+        if (one.left()->entries()[at].where.filename() == name) one.left()->table()->which(at);
+}
+
+// The first field under the node: the place in F5, F6 and Go to.
+talcite::ui::Field* fielded(talcite::ui::Node& under) {
+    if (auto* one = dynamic_cast<talcite::ui::Field*>(&under)) return one;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Field* found = fielded(*under.children()[at])) return found;
+
+    return nullptr;
+}
+
+// Whether the window on top is back from the tree: its field has the focus again.
+bool returned(twa::ui::Panels& one) {
+    talcite::ui::Field* field = one.modals()->current() != nullptr ? fielded(*one.modals()->current()) : nullptr;
+
+    return field != nullptr && field->focused();
+}
+
+// The Go to... item of the Left menu.
+talcite::ui::MenuItem* going_item(twa::ui::Panels& one) {
+    const talcite::ui::Menu& left = *one.menubar()->menus()[0];
+
+    for (std::size_t at = 0; at < left.children().many(); ++at)
+        if (auto* item = dynamic_cast<talcite::ui::MenuItem*>(left.children()[at].get()); item != nullptr && item->text() == "Go to...")
+            return item;
+
+    return nullptr;
+}
+
+}
+
+// F6 with Browse... beside its field: the tree chooses the place, starting at the folder the field
+// holds, and a new name typed after it stays after the folder chosen; the tree there only chooses,
+// so its copying, moving and deleting do nothing and their fields of the key bar are empty. OK
+// moves the file under the new name into the folder chosen.
+TRIAL("Tree: Browse... in F6 chooses the folder in a tree, and a new name stays after it") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path base = laid("twa-drzewo-przegladaj");
+
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), base);
+    one.visit(one.right(), base / "kat");
+
+    ought(stood(loop, *one.left(), base));
+    ought(stood(loop, *one.right(), base / "kat"));
+
+    pointed(one, "plik.txt");
+
+    ought(pressed(one, talcite::ui::Code::f6));
+    ought(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "[ Browse… ]"));
+
+    ought(pressed(one, talcite::ui::Code::end));
+
+    typed(one, "/nowy.txt");
+
+    ought(pressed(one, talcite::ui::Code::tab));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return chooser(one) != nullptr; }));
+
+    twa::ui::TreeDialog* tree = chooser(one);
+
+    if (tree == nullptr) return;
+
+    same(tree->view()->selected(), base / "kat");
+
+    const talcite::View seen = one.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(seen, "Choose a place"));
+    ought(anywhere(seen, "nowy.txt"));
+    ought(read(seen, 23).find("10Close") != std::string::npos);
+    ought(read(seen, 23).find("Copy") == std::string::npos);
+    ought(read(seen, 23).find("Delete") == std::string::npos);
+
+    for (const talcite::ui::Code key : {talcite::ui::Code::f5, talcite::ui::Code::f6, talcite::ui::Code::f8}) {
+        (void)pressed(one, key);
+
+        ought(chooser(one) == tree);
+    }
+
+    ought(pressed(one, talcite::ui::Code::left));
+    ought(pressed(one, talcite::ui::Code::right));
+    same(tree->view()->selected(), base / "inny");
+    ought(pressed(one, talcite::ui::Code::enter));
+
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr && returned(one); }));
+    same(fielded(*one.modals()->current())->text(), talcite::fs::to_string(base / "inny" / "nowy.txt"));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&base] { return stdfs::exists(base / "inny" / "nowy.txt"); }));
+    ought(!stdfs::exists(base / "plik.txt"));
+    ought(!stdfs::exists(base / "kat" / "nowy.txt"));
+}
+
+// Esc in the tree goes back to the window with its field as it was, and F5 copies where the field
+// said. A new folder made in the tree with F7 is learnt at once and takes the cursor, and Choose
+// takes it: the copy goes there.
+TRIAL("Tree: Esc leaves the field as it was, F7 makes a folder the tree chooses") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path base = laid("twa-drzewo-przegladaj-f7");
+
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), base);
+    one.visit(one.right(), base / "kat");
+
+    ought(stood(loop, *one.left(), base));
+    ought(stood(loop, *one.right(), base / "kat"));
+
+    pointed(one, "plik.txt");
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::tab));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return chooser(one) != nullptr; }));
+    ought(pressed(one, talcite::ui::Code::escape));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr && returned(one); }));
+    same(fielded(*one.modals()->current())->text(), talcite::fs::to_string(base / "kat"));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&base] { return stdfs::exists(base / "kat" / "plik.txt"); }));
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::tab));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return chooser(one) != nullptr; }));
+
+    twa::ui::TreeDialog* tree = chooser(one);
+
+    if (tree == nullptr) return;
+
+    ought(pressed(one, talcite::ui::Code::f7));
+    ought(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
+
+    typed(one, "nowy");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&tree, &base] { return tree->view()->selected() == base / "kat" / "nowy"; }));
+    ought(one.directories().knows(base / "kat" / "nowy"));
+    same(one.modals()->current(), static_cast<talcite::ui::Modal*>(tree));
+
+    // Choose, clicked.
+    const talcite::View seen = one.render({{0, 0}, {80, 24}});
+
+    int row = -1;
+    int column = -1;
+
+    for (int y = 0; y < 24 && row < 0; ++y)
+        if (const std::size_t at = read(seen, y).find("Choose >]"); at != std::string::npos) {
+            row = y;
+            column = talcite::width(read(seen, y).substr(0, at)) + 1;
+        }
+
+    ought(row >= 0);
+
+    talcite::ui::ClickEvent click{{column, row}, talcite::ui::Mouse::left};
+
+    (void)one.dispatch(click);
+
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr && returned(one); }));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&base] { return stdfs::exists(base / "kat" / "nowy" / "plik.txt"); }));
+}
+
+// Go to... has Browse... too: the tree starts at the deepest folder of the field that exists, even
+// one no panel has listed yet, and the folder chosen goes into the field alone, without what did
+// not exist after it; OK goes there.
+TRIAL("Tree: Browse... in Go to chooses the folder the panel goes to") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const stdfs::path base = laid("twa-drzewo-idz");
+
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), base);
+
+    ought(stood(loop, *one.left(), base));
+
+    talcite::ui::MenuItem* item = going_item(one);
+
+    ought(item != nullptr);
+
+    if (item == nullptr) return;
+
+    item->pick();
+
+    ought(dynamic_cast<twa::ui::Destination*>(one.modals()->current()) != nullptr);
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "[ Browse… ]"));
+    ought(pressed(one, talcite::ui::Code::end));
+
+    typed(one, "/inny/głęboki/brak");
+    ought(pressed(one, talcite::ui::Code::tab));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return chooser(one) != nullptr; }));
+
+    twa::ui::TreeDialog* tree = chooser(one);
+
+    if (tree == nullptr) return;
+
+    same(tree->view()->selected(), base / "inny" / talcite::fs::from_string("głęboki"));
+    ought(pressed(one, talcite::ui::Code::left));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Destination*>(one.modals()->current()) != nullptr && returned(one); }));
+    same(fielded(*one.modals()->current())->text(), talcite::fs::to_string(base / "inny"));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(stood(loop, *one.left(), base / "inny"));
 }

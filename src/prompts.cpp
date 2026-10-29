@@ -1,5 +1,6 @@
 #include "prompts.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <filesystem>
 #include <memory>
@@ -8,10 +9,12 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/button.hpp"
 #include "talcite/column.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/grid.hpp"
+#include "talcite/row.hpp"
 #include "talcite/skin.hpp"
 #include "talcite/span.hpp"
 #include "twa/lang.hpp"
@@ -23,17 +26,56 @@
 // (`Unshown`), and a field with a word inside it while it is empty (`Prompted`).
 namespace twa::ui {
 
+namespace {
+
+// A field that holds a place, with the Browse... button beside it in one row: the field gives up
+// the width of the button and the gap, so the window keeps its width.
+std::shared_ptr<talcite::ui::Row> beside(const std::shared_ptr<talcite::ui::Field>& field, const std::shared_ptr<talcite::ui::Button>& browse) {
+    const auto made = std::make_shared<talcite::ui::Row>(1);
+
+    field->wide(std::max(field->wide() - browse->wants({field->wide(), 1}).wide - 1, 10));
+
+    made->children().add(field);
+    made->children().add(browse);
+
+    return made;
+}
+
+}
+
 // A window with a single field: F7 (directory name), F5 and F6 (destination), go to line, open a
 // file, questions of the user menu. Enter in the field means OK. As in Midnight Commander, an empty
-// text is no answer: the window closes and `changed()` stays false.
-Prompt::Prompt(std::string title, const std::string& prompt, const std::string& given)
-    : Hooked<talcite::ui::Form>(std::move(title)), field_(std::make_shared<talcite::ui::Field>(50, given)) {
-    Okayed buttons = okayed(*this, Lang::instance());
+// text is no answer: the window closes and `changed()` stays false. A window `browsing` a place
+// (F5 and F6) has the Browse... button beside the field, which announces `BrowseEvent` with what
+// the field holds; the screen chooses the place in the tree and answers with `browsed`. Under the
+// field stands the hint, empty until the screen has something to say (`hinted`).
+Prompt::Prompt(std::string title, const std::string& prompt, const std::string& given, bool browsing)
+    : Hooked<talcite::ui::Form>(std::move(title)), field_(std::make_shared<talcite::ui::Field>(50, given)),
+      hint_(std::make_shared<talcite::ui::Span>(std::string{})) {
+    const Lang& said = Lang::instance();
+    Okayed buttons = okayed(*this, said);
 
     keep(std::move(buttons.heard));
 
     body()->children().add(std::make_shared<talcite::ui::Span>(prompt));
-    body()->children().add(field_);
+
+    if (browsing) {
+        const std::shared_ptr<talcite::ui::Button> browse = keyed(said, "dialog", "browse");
+
+        body()->children().add(beside(field_, browse));
+
+        keep(browse->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+            (void)trigger(BrowseEvent{field_->text()});
+
+            return true;
+        }));
+    } else {
+        body()->children().add(field_);
+    }
+
+    hint_->role("twa.hint");
+    hint_->wrapped(true);
+    body()->children().add(hint_);
 
     keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();
@@ -47,31 +89,49 @@ Prompt::Prompt(std::string title, const std::string& prompt, const std::string& 
     }));
 }
 
-// A sentence under the field, in the hint color and wrapped to the window: what the answer will
-// lead to.
-void Prompt::hinted(const std::string& text) {
-    const auto hint = std::make_shared<talcite::ui::Span>(text);
+// The sentence under the field, in the hint color and wrapped to the window: what the answer will
+// lead to. An empty one takes no room.
+void Prompt::hinted(const std::string& text) { hint_->text(text); }
 
-    hint->role("twa.hint");
-    hint->wrapped(true);
-    body()->children().add(hint);
+// Back from the tree: the place chosen goes into the field, the cursor at its end, and the field
+// takes the focus back from the button also when nothing was chosen, so that Enter after Esc in the
+// tree is OK, not Browse... again.
+void Prompt::browsed(const std::optional<std::string>& place) {
+    if (place) field_->text(*place);
+
+    field_->focus();
 }
 
 // The "go to" window: one field with a history, the places typed most recently under the arrow,
 // newest on top, like the field histories of Midnight Commander. The field starts with the active
 // panel's directory so it can be corrected instead of typed anew. The answer is text; the screen
 // turns it into a path, because only the screen knows what a relative path is relative to.
+// Browsing, the window has the Browse... button beside the field, as F5 and F6 have (`Prompt`).
 Destination::Destination(std::string title, const std::string& prompt, const std::string& given,
-                         const std::vector<std::filesystem::path>& history)
+                         const std::vector<std::filesystem::path>& history, bool browsing)
     : Hooked<talcite::ui::Form>(std::move(title)), field_(std::make_shared<talcite::ui::HistoryField>(50, given)) {
     for (const std::filesystem::path& one : history) field_->options().add(talcite::fs::to_string(one));
 
-    Okayed buttons = okayed(*this, Lang::instance());
+    const Lang& said = Lang::instance();
+    Okayed buttons = okayed(*this, said);
 
     keep(std::move(buttons.heard));
 
     body()->children().add(std::make_shared<talcite::ui::Span>(prompt));
-    body()->children().add(field_);
+
+    if (browsing) {
+        const std::shared_ptr<talcite::ui::Button> browse = keyed(said, "dialog", "browse");
+
+        body()->children().add(beside(field_, browse));
+
+        keep(browse->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+            (void)trigger(BrowseEvent{field_->text()});
+
+            return true;
+        }));
+    } else {
+        body()->children().add(field_);
+    }
 
     keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();
@@ -83,6 +143,14 @@ Destination::Destination(std::string title, const std::string& prompt, const std
 
         return true;
     }));
+}
+
+// Back from the tree: the place chosen goes into the field, and the field takes the focus back, as
+// in `Prompt::browsed`.
+void Destination::browsed(const std::optional<std::string>& place) {
+    if (place) field_->text(*place);
+
+    field_->focus();
 }
 
 // The pattern window. Filter, Select and Unselect in Midnight Commander are this same window: a

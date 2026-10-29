@@ -5,12 +5,15 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "talcite/field.hpp"
 #include "talcite/form.hpp"
 #include "talcite/historyfield.hpp"
+#include "talcite/event.hpp"
 #include "talcite/node.hpp"
+#include "talcite/span.hpp"
 #include "talcite/tick.hpp"
 #include "talcite/view.hpp"
 #include "twa/hooked.hpp"
@@ -34,9 +37,19 @@ private:
     std::string word_;
 };
 
+class BrowseEvent : public talcite::ui::Event {
+public:
+    explicit BrowseEvent(std::string typed) : typed_(std::move(typed)) {}
+
+    [[nodiscard]] const std::string& typed() const { return typed_; }
+
+private:
+    std::string typed_;
+};
+
 class Prompt : public Hooked<talcite::ui::Form> {
 public:
-    Prompt(std::string title, const std::string& prompt, const std::string& given);
+    Prompt(std::string title, const std::string& prompt, const std::string& given, bool browsing = false);
 
     [[nodiscard]] std::string value() const { return value_; }
 
@@ -44,8 +57,11 @@ public:
 
     void hinted(const std::string& text);
 
+    void browsed(const std::optional<std::string>& place);
+
 private:
     std::shared_ptr<talcite::ui::Field> field_;
+    std::shared_ptr<talcite::ui::Span> hint_;
     std::string value_;
     bool changed_ = false;
 };
@@ -53,11 +69,13 @@ private:
 class Destination : public Hooked<talcite::ui::Form> {
 public:
     Destination(std::string title, const std::string& prompt, const std::string& given,
-                const std::vector<std::filesystem::path>& history);
+                const std::vector<std::filesystem::path>& history, bool browsing = false);
 
     [[nodiscard]] std::string value() const { return value_; }
 
     [[nodiscard]] bool changed() const { return changed_; }
+
+    void browsed(const std::optional<std::string>& place);
 
 private:
     std::shared_ptr<talcite::ui::HistoryField> field_;

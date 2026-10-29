@@ -248,7 +248,14 @@ private:
 
     void open_tree();
 
+    [[nodiscard]] talcite::Promise<std::optional<std::filesystem::path>> chosen_place(std::filesystem::path folder,
+                                                                                     std::filesystem::path rest);
+
+    [[nodiscard]] talcite::Promise<std::optional<std::string>> browsing(std::string typed, std::filesystem::path base, bool keeping);
+
     [[nodiscard]] TreeView* tree_focused() const;
+
+    [[nodiscard]] TreeDialog* tree_dialog(const TreeView* view) const;
 
     [[nodiscard]] const std::shared_ptr<Panel>& beside_tree() const;
 
@@ -326,6 +333,8 @@ private:
                std::vector<std::filesystem::path> these = {});
 
     void delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving);
+
+    [[nodiscard]] talcite::Promise<std::string> forewarned(std::vector<std::filesystem::path> these, std::filesystem::path to);
 
     [[nodiscard]] bool reachable(Act act) const;
 
@@ -443,6 +452,7 @@ private:
     std::shared_ptr<DirectoryTree> tree_;
     std::shared_ptr<TreeView> tree_view_;
     std::weak_ptr<TreeDialog> tree_window_;
+    std::weak_ptr<TreeDialog> place_window_;
     std::filesystem::path tree_file_;
     std::optional<talcite::Promise<void>> tree_recalling_;
     std::uint64_t tree_written_ = 0;

@@ -1708,14 +1708,28 @@ void Panels::placed() {
 // be enumerated. Slashes either way, because people type as they find convenient; a relative path
 // is taken from the active panel's folder, as on the command line. The entry goes through
 // `arrive`, so a path that does not exist leads to the nearest one that does, with an explanation.
+// Browse... beside the field chooses the folder in the directory tree (`browsing`); the field then
+// holds the folder alone, since only a folder can be gone to.
 void Panels::open_destination() {
     const Lang& said = Lang::instance();
 
     const std::filesystem::path here = active_->where();
 
     const auto asked = std::make_shared<Destination>(said.get("destination", "title"), said.get("destination", "prompt"),
-                                                     here.empty() ? std::string{} : talcite::fs::to_string(here), went_);
+                                                     here.empty() ? std::string{} : talcite::fs::to_string(here), went_, true);
     const std::weak_ptr<Destination> weak = asked;
+
+    asked->keep(asked->on<BrowseEvent>([this, here, weak](BrowseEvent& what) {
+        tend(browsing(what.typed(), here, false)
+                 .here()
+                 .then([weak](std::optional<std::string> got) {
+                     if (const auto one = weak.lock()) one->browsed(got);
+                 })
+                 .recover([](const std::exception&) {}),
+             {});
+
+        return true;
+    }));
 
     asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
@@ -2394,7 +2408,8 @@ void Panels::rekeyed() {
 
     tree_view_->keys(twigs_);
 
-    if (const auto window = tree_window_.lock()) window->view()->keys(twigs_);
+    for (const std::weak_ptr<TreeDialog>& each : {tree_window_, place_window_})
+        if (const auto window = each.lock()) window->view()->keys(twigs_);
 
     rebuilt();
 }

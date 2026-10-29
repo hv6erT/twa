@@ -428,6 +428,10 @@
     "kept": {
       "text": "Bewaren",
       "key": "B"
+    },
+    "browse": {
+      "text": "Bladeren…",
+      "key": "l"
     }
   },
   "filter": {
@@ -1024,7 +1028,7 @@
     "tree_walk": "Door de mappen lopen",
     "tree_climb": "Dynamische navigatie: omhoog naar de map erboven, omlaag in die onder de cursor",
     "tree_go": "Het paneel naar de map onder de cursor sturen",
-    "treed": "  Links of Rechts → Boom zet de mappenboom op de plaats van dat paneel, en Opdracht → Mappenboom opent hem in een venster. De boom toont de mappen die twa heeft gezien: elke map die een paneel opsomt, leert hem zijn submappen, en hij onthoudt ze tussen de keren dat twa draait. In de dynamische navigatie toont hij de map boven de cursor, de mappen ernaast en die eronder; in de statische elke bekende map. F4 wisselt ertussen, en Opties → Paneel → Mappenboom kiest waarmee de boom begint. Het muiswiel beweegt de cursor langs elke zichtbare regel zonder de map te openen waarop het stopt; de volgende toets of klik toont de boom weer rond de cursor.\n\n  Naast een paneel volgt de boom de map waarin dat paneel staat, en Enter of een dubbelklik stuurt het paneel daarheen; in het venster stuurt Enter het actieve paneel en sluit het venster, Esc en F10 sluiten het zonder ergens heen te gaan. Een map die in de boom ontbreekt, verschijnt na F2 op de map erboven, en de pijl naar rechts leest in de dynamische navigatie een nooit gelezen map. F3 haalt een map uit de boom, niet van de schijf. Ctrl+S begint een zoekopdracht: de letters die je daarna typt springen naar de volgende map waarvan de naam ermee begint, en Ctrl+S gaat naar de volgende. F5, F6, F7 en F8 kopiëren, verplaatsen, maken een map in en wissen de map onder de cursor, via dezelfde vensters als in een paneel. Opties → Sneltoetsen → Boom stelt de toetsen in."
+    "treed": "  Links of Rechts → Boom zet de mappenboom op de plaats van dat paneel, en Opdracht → Mappenboom opent hem in een venster. De boom toont de mappen die twa heeft gezien: elke map die een paneel opsomt, leert hem zijn submappen, en hij onthoudt ze tussen de keren dat twa draait. In de dynamische navigatie toont hij de map boven de cursor, de mappen ernaast en die eronder; in de statische elke bekende map. F4 wisselt ertussen, en Opties → Paneel → Mappenboom kiest waarmee de boom begint. Het muiswiel beweegt de cursor langs elke zichtbare regel zonder de map te openen waarop het stopt; de volgende toets of klik toont de boom weer rond de cursor.\n\n  Naast een paneel volgt de boom de map waarin dat paneel staat, en Enter of een dubbelklik stuurt het paneel daarheen; in het venster stuurt Enter het actieve paneel en sluit het venster, Esc en F10 sluiten het zonder ergens heen te gaan. Een map die in de boom ontbreekt, verschijnt na F2 op de map erboven, en de pijl naar rechts leest in de dynamische navigatie een nooit gelezen map. F3 haalt een map uit de boom, niet van de schijf. Ctrl+S begint een zoekopdracht: de letters die je daarna typt springen naar de volgende map waarvan de naam ermee begint, en Ctrl+S gaat naar de volgende. F5, F6, F7 en F8 kopiëren, verplaatsen, maken een map in en wissen de map onder de cursor, via dezelfde vensters als in een paneel. Opties → Sneltoetsen → Boom stelt de toetsen in.\n\n  Bladeren... naast het veld van F5, F6 en Ga naar opent de boom in een venster dat een plaats kiest, op de map uit het veld. Enter, een dubbelklik of Kiezen zet de map onder de cursor in het veld, en een nieuwe naam die na de map is getypt blijft na de gekozen staan; Esc en Terug laten het veld zoals het was. Voor OK wordt niets gekopieerd of verplaatst. In dat venster doen F5, F6 en F8 niets; F7 maakt een map, en in elke boom gaat de cursor naar de nieuwe map."
   },
   "kind": {
     "movie": "Film",
@@ -3276,7 +3280,11 @@
   "tree": {
     "title": "Boom",
     "search": "Zoeken: {}",
-    "close": "Sluiten"
+    "close": "Sluiten",
+    "choose": "Kies een plaats",
+    "to": "Naar: {}",
+    "pick": "Kiezen",
+    "back": "Terug"
   },
   "time": {
     "dates": {

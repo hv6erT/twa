@@ -1,12 +1,14 @@
 #include "twa/treedialog.hpp"
 
 #include <algorithm>
+#include <filesystem>
 #include <memory>
 #include <utility>
 
 #include "talcite/button.hpp"
 #include "talcite/event.hpp"
 #include "talcite/inset.hpp"
+#include "talcite/row.hpp"
 #include "twa/lang.hpp"
 
 // Command > Directory tree, as in Midnight Commander: the directory tree in a window of its own
@@ -15,7 +17,26 @@
 // close it without going anywhere. The button has no letter: a letter typed in the tree must never
 // close the window, whether it goes to the search or not. The tree's other keys work as in the tree
 // beside a panel.
+//
+// The same window chooses a place for the Browse... button of F5, F6 and Go to (`choosing`): Enter,
+// a double click or Choose takes the folder under the cursor (`chosen`) and closes the window,
+// Back, Esc and F10 close it with nothing chosen; the caller learns the answer from the closing.
+// The tree there only chooses: its copying, moving and deleting do nothing, while a new folder, a
+// rescan and the search work as anywhere.
 namespace twa::ui {
+
+namespace {
+
+// Buttons for the right end of the tree's status line, one cell from the frame, without letters.
+std::shared_ptr<talcite::ui::Node> spaced(const std::shared_ptr<talcite::ui::Node>& buttons) {
+    const auto made = std::make_shared<talcite::ui::Inset>(1);
+
+    made->children().add(buttons);
+
+    return made;
+}
+
+}
 
 // A window around the tree, with its Close button in the tree's status line.
 TreeDialog::TreeDialog(std::shared_ptr<TreeView> view) : view_(std::move(view)) {
@@ -28,13 +49,65 @@ TreeDialog::TreeDialog(std::shared_ptr<TreeView> view) : view_(std::move(view)) 
     }));
 
     // One cell from the frame, as the folder's path keeps one from the left side.
-    const auto spaced = std::make_shared<talcite::ui::Inset>(1);
-
-    spaced->children().add(closing);
-
-    view_->aside(spaced);
+    view_->aside(spaced(closing));
 
     children().add(view_);
+}
+
+// A window choosing a place for what keeps `rest` after it: Choose and Back in the status line, the
+// tree saying where the place leads. Choose is the primary button, though Enter in the tree chooses
+// by itself (`FolderEvent`).
+TreeDialog::TreeDialog(std::shared_ptr<TreeView> view, std::filesystem::path rest) : view_(std::move(view)), choosing_(true) {
+    const Lang& said = Lang::instance();
+
+    const auto pick = std::make_shared<talcite::ui::Button>(said.get("tree", "pick"));
+    const auto back = std::make_shared<talcite::ui::Button>(said.get("tree", "back"));
+
+    pick->primary(true);
+
+    keep(pick->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        choose(view_->selected());
+
+        return true;
+    }));
+
+    keep(back->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        close();
+
+        return true;
+    }));
+
+    keep(view_->on<FolderEvent>([this](FolderEvent& what) {
+        choose(what.folder());
+
+        return true;
+    }));
+
+    // Copying, moving and deleting from here would start a deed in the middle of choosing a place.
+    keep(view_->on<TreeEvent>([](TreeEvent& what) {
+        return what.act() == Twig::copy || what.act() == Twig::move || what.act() == Twig::erase;
+    }));
+
+    const auto both = std::make_shared<talcite::ui::Row>(1);
+
+    both->children().add(pick);
+    both->children().add(back);
+
+    view_->aimed(std::move(rest));
+    view_->aside(spaced(both));
+
+    children().add(view_);
+}
+
+// The folder is the answer, and the window closes.
+void TreeDialog::choose(std::filesystem::path folder) {
+    if (folder.empty()) return;
+
+    const auto kept = shared_from_this();
+
+    chosen_ = std::move(folder);
+
+    close();
 }
 
 // Three quarters of the screen each way, in the middle, at least the whole screen when that is

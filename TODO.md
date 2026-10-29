@@ -39,6 +39,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   pendrivem — kosz biblioteki i komunikat w oknie wyniku i w oknie planu po Ctrl+Z (c369).
 - [ ] Wrzucenie „Diabeł ubiera się u Prady 2 (2026) - Bajeczki24…-copy.mp4” daje czystą nazwę;
   Uporządkuj w bibliotece z takim plikiem zmienia jego nazwę, a „ - 1080p” zostawia (c370).
+- [ ] Przeglądaj… w F5, F6 i Przejdź do: myszą i Tab+Enter, wybór folderu, nowa nazwa po F6
+  zostaje, F7 w drzewie wyboru staje na nowym katalogu, podpowiedź o planie biblioteki (c372).
 
 ## Do zbadania
 

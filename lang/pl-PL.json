@@ -430,6 +430,10 @@
     "kept": {
       "text": "Zostaw",
       "key": "Z"
+    },
+    "browse": {
+      "text": "Przeglądaj…",
+      "key": "e"
     }
   },
   "filter": {
@@ -1030,7 +1034,7 @@
     "tree_walk": "Chodzenie po katalogach",
     "tree_climb": "Nawigacja dynamiczna: w górę do katalogu nadrzędnego, w dół do katalogu spod kursora",
     "tree_go": "Przejście panelu do katalogu spod kursora",
-    "treed": "  Lewy lub Prawy → Drzewo kładzie drzewo katalogów w miejsce tego panelu, a Polecenie → Drzewo katalogów otwiera je w oknie. Drzewo pokazuje katalogi, które twa widziało: każdy katalog wylistowany w panelu uczy je swoich podkatalogów, a drzewo pamięta je między uruchomieniami. W nawigacji dynamicznej pokazuje katalog nad kursorem, katalogi obok niego i te pod nim; w statycznej każdy znany katalog. F4 przełącza między nimi, a Opcje → Panel → Drzewo katalogów ustawiają, od której drzewo zaczyna. Kółko myszy przesuwa kursor po każdym widocznym wierszu, nie otwierając katalogu, na którym stanie; następny klawisz albo kliknięcie pokazuje drzewo znów wokół kursora.\n\n  Obok panelu drzewo idzie za katalogiem, w którym stoi panel, a Enter albo podwójne kliknięcie posyła tam panel; w oknie Enter posyła tam aktywny panel i zamyka okno, Esc i F10 zamykają je bez przejścia. Katalog, którego brakuje w drzewie, pojawi się po F2 na katalogu nad nim, a strzałka w prawo w nawigacji dynamicznej odczytuje katalog jeszcze nieczytany. F3 zabiera katalog z drzewa, nie z dysku. Ctrl+S zaczyna szukanie: wpisywane potem litery skaczą do następnego katalogu, którego nazwa od nich się zaczyna, a Ctrl+S idzie do kolejnego. F5, F6, F7 i F8 kopiują, przenoszą, tworzą katalog w katalogu spod kursora i go usuwają, przez te same okna co w panelu. Opcje → Skróty → Drzewo ustawiają klawisze."
+    "treed": "  Lewy lub Prawy → Drzewo kładzie drzewo katalogów w miejsce tego panelu, a Polecenie → Drzewo katalogów otwiera je w oknie. Drzewo pokazuje katalogi, które twa widziało: każdy katalog wylistowany w panelu uczy je swoich podkatalogów, a drzewo pamięta je między uruchomieniami. W nawigacji dynamicznej pokazuje katalog nad kursorem, katalogi obok niego i te pod nim; w statycznej każdy znany katalog. F4 przełącza między nimi, a Opcje → Panel → Drzewo katalogów ustawiają, od której drzewo zaczyna. Kółko myszy przesuwa kursor po każdym widocznym wierszu, nie otwierając katalogu, na którym stanie; następny klawisz albo kliknięcie pokazuje drzewo znów wokół kursora.\n\n  Obok panelu drzewo idzie za katalogiem, w którym stoi panel, a Enter albo podwójne kliknięcie posyła tam panel; w oknie Enter posyła tam aktywny panel i zamyka okno, Esc i F10 zamykają je bez przejścia. Katalog, którego brakuje w drzewie, pojawi się po F2 na katalogu nad nim, a strzałka w prawo w nawigacji dynamicznej odczytuje katalog jeszcze nieczytany. F3 zabiera katalog z drzewa, nie z dysku. Ctrl+S zaczyna szukanie: wpisywane potem litery skaczą do następnego katalogu, którego nazwa od nich się zaczyna, a Ctrl+S idzie do kolejnego. F5, F6, F7 i F8 kopiują, przenoszą, tworzą katalog w katalogu spod kursora i go usuwają, przez te same okna co w panelu. Opcje → Skróty → Drzewo ustawiają klawisze.\n\n  Przeglądaj... obok pola F5, F6 i Przejdź do otwiera drzewo w oknie wyboru miejsca, na katalogu z pola. Enter, podwójne kliknięcie albo Wybierz wpisuje do pola katalog spod kursora, a nowa nazwa wpisana po katalogu zostaje po wybranym; Esc i Wróć zostawiają pole bez zmian. Przed OK nic się nie kopiuje ani nie przenosi. W tym oknie F5, F6 i F8 nic nie robią; F7 tworzy katalog, a w każdym drzewie kursor przechodzi na nowy katalog."
   },
   "kind": {
     "movie": "Film",
@@ -3340,7 +3344,11 @@
   "tree": {
     "title": "Drzewo",
     "search": "Szukaj: {}",
-    "close": "Zamknij"
+    "close": "Zamknij",
+    "choose": "Wybierz miejsce",
+    "to": "Do: {}",
+    "pick": "Wybierz",
+    "back": "Wróć"
   },
   "time": {
     "dates": {

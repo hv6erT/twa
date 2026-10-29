@@ -75,6 +75,10 @@ public:
 
     void acted(Twig act);
 
+    void aimed(std::filesystem::path rest);
+
+    [[nodiscard]] bool aiming() const;
+
     void reword();
 
     [[nodiscard]] std::vector<std::filesystem::path> shown();

@@ -4,6 +4,7 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -21,7 +22,9 @@
 // the tree's cursor; in the window Enter sends the active panel there and closes it. The tree's
 // keys (`Twig`) come here as `TreeEvent`s: Rescan reads the folder again on the pool, Forget takes
 // it out of the tree, the navigation goes into the settings, and copying, moving, a new folder and
-// deleting go through the same windows and the same queue as F5 to F8 on a panel.
+// deleting go through the same windows and the same queue as F5 to F8 on a panel. A new folder made
+// from a tree is learnt by it at once, and its cursor goes there. The windows asking for a place
+// (F5, F6, Go to) choose it in a tree of their own (`browsing`).
 //
 // The tree is kept between runs in tree.json beside the settings: read at birth on the pool, joined
 // with what the panels taught meanwhile, and written a moment after a change, changes made in the
@@ -38,6 +41,48 @@ TreeView* view_of(talcite::ui::Handler* from) {
         if (auto* found = dynamic_cast<TreeView*>(at)) return found;
 
     return nullptr;
+}
+
+// Where a typed place stands on the disk: the deepest folder of it that exists, and the part of it
+// after that folder which does not exist yet (a new name).
+struct Footing {
+    stdfs::path folder;
+    stdfs::path rest;
+};
+
+// Whether a folder stands at the path, or a link to one; a path that is not there, or cannot be
+// looked at, is no folder.
+talcite::Promise<bool> foldered(stdfs::path at) {
+    return talcite::fs::entry(at)
+        .then([](const talcite::fs::Entry& one) {
+            return one.kind == talcite::fs::Kind::folder || (one.kind == talcite::fs::Kind::link && one.reach == talcite::fs::Kind::folder);
+        })
+        .recover([](const std::exception&) { return false; });
+}
+
+// The footing of a typed place, looked up folder by folder from its end. A place with a separator
+// at its end means the folder before it. Nothing when not even its root is a folder (a drive that
+// is not there).
+talcite::Promise<Footing> footing(stdfs::path wanted) {
+    if (!wanted.has_filename() && wanted.has_relative_path()) wanted = wanted.parent_path();
+
+    stdfs::path rest;
+
+    for (stdfs::path at = wanted; !at.empty();) {
+        if (co_await foldered(at).here()) co_return Footing{at, rest};
+
+        if (!at.has_relative_path()) break;
+
+        rest = rest.empty() ? at.filename() : at.filename() / rest;
+
+        stdfs::path up = at.parent_path();
+
+        if (up == at) break;
+
+        at = std::move(up);
+    }
+
+    co_return Footing{};
 }
 
 // A folder as the entry the windows of F5 to F8 speak about.
@@ -200,7 +245,13 @@ void Panels::treed(const TreeEvent& what) {
 
             return;
         }
-        case Twig::mkdir: Menus::making(*this, folder); return;
+        case Twig::mkdir: {
+            TreeView* from = view_of(what.target());
+
+            Menus::making(*this, folder, from != nullptr ? std::static_pointer_cast<TreeView>(from->shared_from_this()) : std::shared_ptr<TreeView>{});
+
+            return;
+        }
         case Twig::erase: {
             const talcite::fs::Entry entry = folder_entry(folder);
 
@@ -259,11 +310,103 @@ void Panels::open_tree() {
     view->enter();
 }
 
-// The tree that has the focus: the one beside a panel or the one in the window; null when neither.
+// Browse... in a window asking for a place (F5, F6, Go to): the tree in a window choosing a place
+// (`chosen_place`), its cursor on the deepest folder of the typed place that exists, the typed
+// place counted from `base` as the window counts it. The answer is the chosen folder, and after it,
+// when `keeping`, what of the typed place does not exist yet: a new name typed under F6 survives
+// the choice. Nothing when the window closed without a choice. A typed place with no folder of it
+// on the disk starts the tree at `base`.
+talcite::Promise<std::optional<std::string>> Panels::browsing(std::string typed, std::filesystem::path base, bool keeping) {
+    stdfs::path wanted = talcite::fs::from_string(typed);
+
+    wanted.make_preferred();
+
+    if (wanted.is_relative()) wanted = base / wanted;
+
+    wanted = wanted.lexically_normal();
+
+    Footing found = co_await footing(wanted).here();
+
+    if (found.folder.empty()) found = Footing{std::move(base), {}};
+
+    if (!keeping) found.rest.clear();
+
+    const std::optional<stdfs::path> chosen = co_await chosen_place(found.folder, found.rest).here();
+
+    if (!chosen) co_return std::nullopt;
+
+    co_return talcite::fs::to_string(found.rest.empty() ? *chosen : *chosen / found.rest);
+}
+
+// The tree in a window choosing a place for what keeps `rest` after it (`TreeDialog`), its cursor
+// on `folder`. The promise brings the folder chosen, or nothing when the window closed without a
+// choice. The tree has the keys, the navigation and the hidden folders of the screen's trees, and
+// the key bar speaks of it while it has the focus.
+talcite::Promise<std::optional<std::filesystem::path>> Panels::chosen_place(std::filesystem::path folder, std::filesystem::path rest) {
+    const auto view = std::make_shared<TreeView>(tree_);
+
+    view->keys(twigs_);
+    view->dynamic(settings_.get<std::string>("panel", "tree") != "static");
+    view->hidden(settings_.get<bool>("panel", "hidden"));
+
+    if (!folder.empty()) {
+        tree_->known(folder);
+        view->select(folder);
+    }
+
+    const auto window = std::make_shared<TreeDialog>(view, std::move(rest));
+    const std::weak_ptr<TreeDialog> weak = window;
+
+    auto [answer, settle] = talcite::promised<std::optional<stdfs::path>>();
+    const auto settling = std::make_shared<talcite::Settle<std::optional<stdfs::path>>>(std::move(settle));
+
+    window->keep(window->on<talcite::ui::CloseEvent>([weak, settling](talcite::ui::CloseEvent&) {
+        const auto one = weak.lock();
+
+        (void)settling->value(one ? one->chosen() : std::nullopt);
+
+        return false;
+    }));
+
+    window->keep(view->body()->on<talcite::ui::FocusEvent>([this](talcite::ui::FocusEvent&) {
+        Menus::labelled(*this);
+        Menus::governed(*this);
+
+        return false;
+    }));
+
+    window->keep(view->body()->on<talcite::ui::UnfocusEvent>([this](talcite::ui::UnfocusEvent&) {
+        Menus::labelled(*this);
+        Menus::governed(*this);
+
+        return false;
+    }));
+
+    place_window_ = window;
+
+    modals_->open(window);
+
+    view->enter();
+
+    return std::move(answer);
+}
+
+// The tree that has the focus: the one beside a panel, the one in the window, or the one choosing a
+// place; null when none.
 TreeView* Panels::tree_focused() const {
     if (tree_view_->entered()) return tree_view_.get();
 
-    if (const auto window = tree_window_.lock(); window && window->view()->entered()) return window->view().get();
+    for (const std::weak_ptr<TreeDialog>& each : {tree_window_, place_window_})
+        if (const auto window = each.lock(); window && window->view()->entered()) return window->view().get();
+
+    return nullptr;
+}
+
+// The window the tree stands in, the tree's own or the one choosing a place; null for the tree
+// beside a panel.
+TreeDialog* Panels::tree_dialog(const TreeView* view) const {
+    for (const std::weak_ptr<TreeDialog>& each : {tree_window_, place_window_})
+        if (const auto window = each.lock(); window && view != nullptr && window->view().get() == view) return window.get();
 
     return nullptr;
 }

@@ -596,14 +596,15 @@ void Panels::Menus::making(Panels& panels) {
 }
 
 // The same in a given folder: F7 of the directory tree makes the new folder in the folder under its
-// cursor.
-void Panels::Menus::making(Panels& panels, const std::filesystem::path& base) {
+// cursor. That `tree` then learns the folders there again, the new one among them, and its cursor
+// goes to the new folder, also when no panel stands where it was made.
+void Panels::Menus::making(Panels& panels, const std::filesystem::path& base, std::weak_ptr<TreeView> tree) {
     const Lang& said = Lang::instance();
 
     const auto asked = std::make_shared<Prompt>(said.get("make", "title"), said.get("make", "prompt"), "");
     const std::weak_ptr<Prompt> weak = asked;
 
-    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, weak, base](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, weak, base, tree](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
         if (!one || !one->changed()) return false;
@@ -617,7 +618,21 @@ void Panels::Menus::making(Panels& panels, const std::filesystem::path& base) {
         // different name than the one typed.
         const std::filesystem::path where = base / talcite::fs::from_string(named);
 
-        panels.tend(talcite::fs::make_folder(where).here().recover(blamed(panels, "make", where)), where.parent_path());
+        if (tree.expired()) {
+            panels.tend(talcite::fs::make_folder(where).here().recover(blamed(panels, "make", where)), where.parent_path());
+
+            return false;
+        }
+
+        panels.tend(talcite::fs::make_folder(where)
+                        .here()
+                        .then([&panels, where] { return panels.rescanning(where.parent_path()); })
+                        .here()
+                        .then([tree, where] {
+                            if (const auto one = tree.lock()) one->select(where);
+                        })
+                        .recover(blamed(panels, "make", where)),
+                    where.parent_path());
 
         return false;
     }));
@@ -674,7 +689,8 @@ void Panels::Menus::erasing(Panels& panels, const std::vector<const talcite::fs:
 // in a film library may turn the copy into a drop with a plan; the screen decides that
 // (`delivered`). When the other panel stands in a library, the window says beforehand that the plan
 // comes first, so that Enter does not surprise. What the queue still has is not carried again
-// (`held_back`): marks on it alone give a word in the hint line instead of a window.
+// (`held_back`): marks on it alone give a word in the hint line instead of a window. Browse...
+// beside the field chooses the place in the directory tree (`browsing`).
 void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
     if (panels.held_back()) return;
 
@@ -697,7 +713,7 @@ void Panels::Menus::carrying(Panels& panels, Batch::Action action, const std::ve
 
     const char* what = Batch::key(action);
 
-    const auto asked = std::make_shared<Prompt>(said.get(what, "title"), phrased(what, targets), talcite::fs::to_string(to));
+    const auto asked = std::make_shared<Prompt>(said.get(what, "title"), phrased(what, targets), talcite::fs::to_string(to), true);
     const std::weak_ptr<Prompt> weak = asked;
 
     for (std::size_t side = 0; side < 2; ++side) {
@@ -715,6 +731,33 @@ void Panels::Menus::carrying(Panels& panels, Batch::Action action, const std::ve
 
         break;
     }
+
+    // Browse...: the place chosen in the tree goes into the field, a new name typed for a single
+    // entry staying after it, and the hint about a library's plan follows the place chosen, by the
+    // rule the queue goes by (`forewarned`).
+    asked->keep(asked->on<BrowseEvent>([&panels, these, here, weak](BrowseEvent& what) {
+        panels.tend(panels.browsing(what.typed(), here, true)
+                        .here()
+                        .then([&panels, these, here, weak](std::optional<std::string> got) -> talcite::Promise<void> {
+                            const auto one = weak.lock();
+
+                            if (!one) return talcite::ready();
+
+                            one->browsed(got);
+
+                            if (!got) return talcite::ready();
+
+                            return panels.forewarned(these, here / talcite::fs::from_string(*got))
+                                .here()
+                                .then([weak](std::string said) {
+                                    if (const auto now = weak.lock()) now->hinted(said);
+                                });
+                        })
+                        .recover([](const std::exception&) {}),
+                    {});
+
+        return true;
+    }));
 
     asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, these, action, here, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
@@ -789,15 +832,16 @@ void Panels::Menus::labelled(Panels& one) {
     one.keybar_hooks_.clear();
 
     const TreeView* tree = one.tree_focused();
+    const TreeDialog* window = one.tree_dialog(tree);
 
     for (int number = 1; number <= 10; ++number) {
         const auto code = static_cast<talcite::ui::Code>(static_cast<int>(talcite::ui::Code::f1) + number - 1);
 
-        // In the tree's own window F10 closes the window (`TreeDialog`), and its field says so and
-        // does the same.
-        if (const auto window = one.tree_window_.lock(); tree != nullptr && window && tree == window->view().get() && code == talcite::ui::Code::f10) {
+        // In a tree's window F10 closes the window (`TreeDialog`), and its field says so and does
+        // the same.
+        if (window != nullptr && code == talcite::ui::Code::f10) {
             one.keybar_hooks_.push_back(lively(bar, "keybar", code, "close")->on<talcite::ui::PickEvent>([&one](talcite::ui::PickEvent&) {
-                if (const auto now = one.tree_window_.lock()) now->close();
+                if (TreeDialog* now = one.tree_dialog(one.tree_focused())) now->close();
 
                 return true;
             }));
@@ -806,8 +850,15 @@ void Panels::Menus::labelled(Panels& one) {
         }
 
         // While a directory tree has the focus its keys take their numbers, as in Midnight
-        // Commander's tree; the navigation's field names the mode it switches to.
+        // Commander's tree; the navigation's field names the mode it switches to. A tree choosing a
+        // place does not copy, move or delete, so those fields stay empty there.
         if (const std::optional<Twig> twig = tree != nullptr ? one.twigs_.barred(number) : std::nullopt) {
+            if (window != nullptr && window->choosing() && (*twig == Twig::copy || *twig == Twig::move || *twig == Twig::erase)) {
+                blank(bar, code);
+
+                continue;
+            }
+
             const std::string label = *twig == Twig::navigate ? (tree->dynamic() ? "static" : "dynamic") : std::string{Twigs::label(*twig)};
 
             one.keybar_hooks_.push_back(lively(bar, "keybar", code, label.c_str())->on<talcite::ui::PickEvent>([&one, done = *twig](talcite::ui::PickEvent&) {
@@ -938,7 +989,8 @@ void Panels::Menus::acted(Panels& one, Act act) {
 
             one.tree_view_->hidden(wanted);
 
-            if (const auto window = one.tree_window_.lock()) window->view()->hidden(wanted);
+            for (const std::weak_ptr<TreeDialog>& each : {one.tree_window_, one.place_window_})
+                if (const auto window = each.lock()) window->view()->hidden(wanted);
 
             return;
         }
