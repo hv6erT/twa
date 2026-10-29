@@ -1787,8 +1787,8 @@
     },
     "contest": "No álbum: {} substituídas, {} ao lado, {} puladas",
     "stranded": {
-      "gone": " · para a lixeira da biblioteca: {} não está acessível",
-      "taken": " · para a lixeira da biblioteca: há outra coisa em {}"
+      "gone": " · para a lixeira da biblioteca: inacessível — {}",
+      "taken": " · para a lixeira da biblioteca: há outra coisa no lugar — {}"
     }
   },
   "undo": {
@@ -2365,7 +2365,7 @@
       "halted": "Não desfeito: Cancelar parou a operação antes.",
       "returned": "Desfeito: voltou para {}.",
       "stranded": "{} não pôde voltar para {}:",
-      "unreachable": "{} não está acessível (uma unidade ou um compartilhamento desconectado).",
+      "unreachable": "Inacessível (uma unidade ou um compartilhamento desconectado): {}",
       "occupied": "agora há outra coisa no seu lugar.",
       "binned": {
         "one": "Fica na lixeira da biblioteca por {} dia; Ctrl+Y refaz e o traz de volta.",

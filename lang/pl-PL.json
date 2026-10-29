@@ -1787,8 +1787,8 @@
     },
     "contest": "W albumie: zastąpione {}, obok {}, pominięte {}",
     "stranded": {
-      "gone": " · do kosza biblioteki: {} jest niedostępny",
-      "taken": " · do kosza biblioteki: na miejscu {} stoi coś innego"
+      "gone": " · do kosza biblioteki: niedostępny — {}",
+      "taken": " · do kosza biblioteki: na miejscu stoi coś innego — {}"
     }
   },
   "undo": {
@@ -2365,7 +2365,7 @@
       "halted": "Nie cofnięto: Anuluj zatrzymało cofanie wcześniej.",
       "returned": "Cofnięty: wrócił do {}.",
       "stranded": "{} nie mógł wrócić do {}:",
-      "unreachable": "{} jest niedostępny (odłączony dysk albo zasób sieciowy).",
+      "unreachable": "Niedostępny (odłączony dysk albo zasób sieciowy): {}",
       "occupied": "na jego miejscu stoi teraz coś innego.",
       "binned": {
         "one": "Leży w koszu biblioteki przez {} dzień; Ctrl+Y ponawia cofnięcie i wnosi go z powrotem.",

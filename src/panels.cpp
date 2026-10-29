@@ -952,6 +952,11 @@ void Panels::relist(const std::shared_ptr<Panel>& one) {
                                   one->hold(where, std::move(made), std::move(interim), std::move(remembered));
                                   one->shelving(scans_[side] && !scans_[side]->ready());
 
+                                  // The hint line was cleared with the refresh; a folder outside a
+                                  // library says its proposal again, from what was looked at
+                                  // before.
+                                  if (!one->shelved()) propose(one);
+
                                   Menus::governed(*this);
 
                                   placed();

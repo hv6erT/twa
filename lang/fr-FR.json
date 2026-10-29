@@ -1787,8 +1787,8 @@
     },
     "contest": "Dans l’album : {} remplacées, {} à côté, {} passées",
     "stranded": {
-      "gone": " · dans la corbeille de la bibliothèque : {} n’est pas accessible",
-      "taken": " · dans la corbeille de la bibliothèque : autre chose se trouve à {}"
+      "gone": " · dans la corbeille de la bibliothèque : inaccessible — {}",
+      "taken": " · dans la corbeille de la bibliothèque : autre chose s’y trouve — {}"
     }
   },
   "undo": {
@@ -2365,7 +2365,7 @@
       "halted": "Non annulé : Annuler a arrêté l’opération avant.",
       "returned": "Annulé : il est retourné dans {}.",
       "stranded": "{} n’a pas pu retourner dans {} :",
-      "unreachable": "{} n’est pas accessible (un disque ou un partage non connecté).",
+      "unreachable": "Inaccessible (un disque ou un partage non connecté) : {}",
       "occupied": "autre chose se trouve maintenant à sa place.",
       "binned": {
         "one": "Il reste {} jour dans la corbeille de la bibliothèque ; Ctrl+Y rétablit et le ramène.",

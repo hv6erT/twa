@@ -1787,8 +1787,8 @@
     },
     "contest": "En el álbum: {} reemplazadas, {} al lado, {} omitidas",
     "stranded": {
-      "gone": " · a la papelera de la biblioteca: {} no está accesible",
-      "taken": " · a la papelera de la biblioteca: hay otra cosa en {}"
+      "gone": " · a la papelera de la biblioteca: no accesible — {}",
+      "taken": " · a la papelera de la biblioteca: hay otra cosa en su lugar — {}"
     }
   },
   "undo": {
@@ -2365,7 +2365,7 @@
       "halted": "No deshecho: Cancelar detuvo la operación antes.",
       "returned": "Deshecho: volvió a {}.",
       "stranded": "{} no pudo volver a {}:",
-      "unreachable": "{} no está accesible (una unidad o un recurso compartido sin conectar).",
+      "unreachable": "No accesible (una unidad o un recurso compartido sin conectar): {}",
       "occupied": "ahora hay otra cosa en su lugar.",
       "binned": {
         "one": "Está en la papelera de la biblioteca durante {} día; Ctrl+Y rehace y lo vuelve a traer.",

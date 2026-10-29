@@ -514,8 +514,11 @@ TRIAL("F1: the library windows open the help at the Libraries chapter") {
         std::make_shared<twa::ui::LibraryDialog>(library, twa::shelf::Den{}, twa::shelf::Hoard{}, library),
         std::make_shared<twa::ui::RemovalDialog>(library, twa::shelf::Hoard{})};
 
+    // A screen tall enough for the whole chapter: the trial asks what the chapter says, not what
+    // fits on a small screen, where one wrapped line more (another system, a longer translation)
+    // pushes its last paragraph out of sight.
     for (const std::shared_ptr<talcite::ui::Modal>& one : windows) {
-        Shown stage{one, {100, 30}};
+        Shown stage{one, {100, 60}};
 
         ought(pressed(stage, talcite::ui::Code::f1));
         ought(dynamic_cast<twa::ui::Help*>(stage.modals->current()) != nullptr);

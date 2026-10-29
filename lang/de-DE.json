@@ -1766,8 +1766,8 @@
     },
     "contest": "Im Album: {} ersetzt, {} daneben, {} übersprungen",
     "stranded": {
-      "gone": " · in den Papierkorb der Bibliothek: {} ist nicht erreichbar",
-      "taken": " · in den Papierkorb der Bibliothek: an {} steht etwas anderes"
+      "gone": " · in den Papierkorb der Bibliothek: nicht erreichbar — {}",
+      "taken": " · in den Papierkorb der Bibliothek: dort steht etwas anderes — {}"
     }
   },
   "undo": {
@@ -2329,7 +2329,7 @@
       "halted": "Nicht rückgängig: Abbrechen hielt das Rückgängigmachen vorher an.",
       "returned": "Rückgängig: es ging zurück nach {}.",
       "stranded": "{} konnte nicht zurück nach {}:",
-      "unreachable": "{} ist nicht erreichbar (ein Laufwerk oder eine Freigabe, die nicht verbunden ist).",
+      "unreachable": "Nicht erreichbar (ein Laufwerk oder eine Freigabe, die nicht verbunden ist): {}",
       "occupied": "an seinem Platz steht jetzt etwas anderes.",
       "binned": {
         "one": "Es liegt {} Tag im Papierkorb der Bibliothek; Strg+Y wiederholt und bringt es zurück.",

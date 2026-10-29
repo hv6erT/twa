@@ -1759,7 +1759,8 @@ TRIAL("Drop in: the result window tells an item skipped at its taken place, as t
 
 // A film taken with F6 and undone from the result window goes back where it came from, and its row
 // says so; one whose folder is out of reach meanwhile goes to the library's trash, and the window
-// says why, where it lies and for how long.
+// says why, where it lies and for how long. The folder has a long name, as paths on Windows are
+// long: the reason stands before the path, which the line cuts at its end.
 TRIAL("Drop in: the result window undoes F6 back to the folder, or tells why the file went to the trash") {
     twa::Settings settings;
 
@@ -1768,7 +1769,7 @@ TRIAL("Drop in: the result window undoes F6 back to the folder, or tells why the
     talcite::Loop loop;
 
     const Ground ground{"twa-wrzut-f6-okno"};
-    const stdfs::path pen = ground.down / "pendrive";
+    const stdfs::path pen = ground.down / stdfs::path{"pendrive " + std::string(80, 'x')};
 
     const stdfs::path heat = put(ground.down, "Heat (1995).mkv", "wideo heat");
     const stdfs::path zodiac = put(pen, "Zodiac (2007).mkv", "wideo zodiac");
@@ -1838,7 +1839,7 @@ TRIAL("Drop in: the result window undoes F6 back to the folder, or tells why the
 
     ought(anywhere(result, "Not back where they came from: 1 — in the library's trash."));
     ought(anywhere(result, "could not go back to"));
-    ought(anywhere(result, "is not reachable (a drive or a share that is not connected)."));
+    ought(anywhere(result, "Not reachable (a drive or a share that is not connected): "));
     ought(anywhere(result, "It lies in the library's trash for 30 days"));
     ought(anywhere(result, "undone · in the library's trash"));
     ought(!there(ground.root / "Zodiac (2007)"));
@@ -1849,7 +1850,8 @@ TRIAL("Drop in: the result window undoes F6 back to the folder, or tells why the
 }
 
 // Ctrl+Z after F6, with the folder the film came from out of reach: the undo plan says before
-// anything moves that the film goes to the library's trash and why, and the result counts it.
+// anything moves that the film goes to the library's trash and why, the reason before the long
+// path, and the result counts it.
 TRIAL("Drop in: Ctrl+Z after F6 without a way back says beforehand the file goes to the trash") {
     twa::Settings settings;
 
@@ -1858,7 +1860,7 @@ TRIAL("Drop in: Ctrl+Z after F6 without a way back says beforehand the file goes
     talcite::Loop loop;
 
     const Ground ground{"twa-wrzut-f6-cofnij"};
-    const stdfs::path pen = ground.down / "pendrive";
+    const stdfs::path pen = ground.down / stdfs::path{"pendrive " + std::string(80, 'x')};
 
     (void)put(pen, "Heat (1995).mkv", "wideo heat");
 
@@ -1908,7 +1910,7 @@ TRIAL("Drop in: Ctrl+Z after F6 without a way back says beforehand the file goes
     ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {110, 30}}), "to the library's trash: "); }));
-    ought(anywhere(one.render({{0, 0}, {110, 30}}), "is not reachable"));
+    ought(anywhere(one.render({{0, 0}, {110, 30}}), "to the library's trash: out of reach — "));
     ought(pressed(one, U'U'));
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {110, 30}}), "Not back where they came from: 1 — in the library's trash."); }));
     ought(!there(ground.root / "Heat (1995)"));

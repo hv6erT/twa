@@ -1766,8 +1766,8 @@
     },
     "contest": "In het album: {} vervangen, {} ernaast, {} overgeslagen",
     "stranded": {
-      "gone": " · naar de prullenbak van de bibliotheek: {} is niet bereikbaar",
-      "taken": " · naar de prullenbak van de bibliotheek: op {} staat iets anders"
+      "gone": " · naar de prullenbak van de bibliotheek: niet bereikbaar — {}",
+      "taken": " · naar de prullenbak van de bibliotheek: daar staat iets anders — {}"
     }
   },
   "undo": {
@@ -2329,7 +2329,7 @@
       "halted": "Niet ongedaan: Annuleren stopte het ongedaan maken eerder.",
       "returned": "Ongedaan: het ging terug naar {}.",
       "stranded": "{} kon niet terug naar {}:",
-      "unreachable": "{} is niet bereikbaar (een schijf of share die niet verbonden is).",
+      "unreachable": "Niet bereikbaar (een schijf of share die niet verbonden is): {}",
       "occupied": "op zijn plaats staat nu iets anders.",
       "binned": {
         "one": "Het ligt {} dag in de prullenbak van de bibliotheek; Ctrl+Y herstelt en brengt het terug.",

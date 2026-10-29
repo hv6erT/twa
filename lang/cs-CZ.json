@@ -1787,8 +1787,8 @@
     },
     "contest": "V albu: nahrazeno {}, vedle {}, přeskočeno {}",
     "stranded": {
-      "gone": " · do koše knihovny: {} není dostupné",
-      "taken": " · do koše knihovny: na místě {} stojí něco jiného"
+      "gone": " · do koše knihovny: nedostupné — {}",
+      "taken": " · do koše knihovny: na místě stojí něco jiného — {}"
     }
   },
   "undo": {
@@ -2365,7 +2365,7 @@
       "halted": "Nevráceno: Zrušit zastavilo vracení dřív.",
       "returned": "Vráceno: šlo zpět do {}.",
       "stranded": "{} se nemohlo vrátit do {}:",
-      "unreachable": "{} není dostupné (odpojený disk nebo sdílená složka).",
+      "unreachable": "Nedostupné (odpojený disk nebo sdílená složka): {}",
       "occupied": "na jeho místě teď stojí něco jiného.",
       "binned": {
         "one": "Leží v koši knihovny {} den; Ctrl+Y obnoví vrácení a vnese ho zpět.",

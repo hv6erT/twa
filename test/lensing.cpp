@@ -787,7 +787,8 @@ TRIAL("Proposal: the sentence follows the active panel across Tab") {
     same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
 }
 
-// A folder the inactive panel enters may propose too; the sentence waits until that panel is active.
+// A folder the inactive panel enters may propose too; the sentence waits until that panel is
+// active, and a refresh of the folder says it again.
 TRIAL("Proposal: the inactive panel's sentence waits for Tab") {
     talcite::Loop loop;
 
@@ -818,6 +819,19 @@ TRIAL("Proposal: the inactive panel's sentence waits for Tab") {
     ought(pressed(one, talcite::ui::Code::tab));
     ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
     same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
+
+    // A file of the folder written to refreshes the listing alone; the sentence comes back with it,
+    // as on Windows, where the watch reports the files a trial has just made.
+    put(films, "alien.mkv", "wideo dłuższe");
+
+    ought(awaited(loop, [&one] {
+        const std::vector<talcite::fs::Entry>& seen = one.right()->entries();
+
+        return std::any_of(seen.begin(), seen.end(), [](const talcite::fs::Entry& each) {
+            return each.where.filename() == "alien.mkv" && each.size == std::string{"wideo dłuższe"}.size();
+        });
+    }));
+    ought(awaited(loop, [&one] { return one.hint()->text() == "Looks like films: 3 items.  Alt+T — tidy up"; }));
 }
 
 // With "menu", a folder that looks like films gets neither a sentence nor a library. A library

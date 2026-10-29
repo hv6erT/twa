@@ -1766,8 +1766,8 @@
     },
     "contest": "In the album: {} replaced, {} kept beside, {} skipped",
     "stranded": {
-      "gone": " · to the library's trash: {} is not reachable",
-      "taken": " · to the library's trash: something stands at {}"
+      "gone": " · to the library's trash: out of reach — {}",
+      "taken": " · to the library's trash: something else stands there — {}"
     }
   },
   "undo": {
@@ -2329,7 +2329,7 @@
       "halted": "Not undone: Cancel stopped the undo first.",
       "returned": "Undone: it went back to {}.",
       "stranded": "{} could not go back to {}:",
-      "unreachable": "{} is not reachable (a drive or a share that is not connected).",
+      "unreachable": "Not reachable (a drive or a share that is not connected): {}",
       "occupied": "something else stands at its place now.",
       "binned": {
         "one": "It lies in the library's trash for {} day; Ctrl+Y redoes the undo and brings it back.",

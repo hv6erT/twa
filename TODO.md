@@ -43,6 +43,9 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   zostaje, F7 w drzewie wyboru staje na nowym katalogu, podpowiedź o planie biblioteki (c372).
 - [ ] Info po jednej stronie, biblioteka na NAS-ie po drugiej: wejście do korzenia i od razu w głąb —
   katalogi wczytują się bez czekania na podsumowanie biblioteki (c376).
+- [ ] verify na Windowsie: czy znikło zawieszenie na końcu przebiegu prób twa (HUNG „the end of the
+  run” 29.10; podejrzane przerwane próby cofania F6, poprawione w c377). Jeśli nie — samo
+  `twa-test --file dropping.cpp`.
 
 ## Do zbadania
 

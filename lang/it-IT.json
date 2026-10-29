@@ -1787,8 +1787,8 @@
     },
     "contest": "Nell’album: {} sostituite, {} accanto, {} saltate",
     "stranded": {
-      "gone": " · nel cestino della libreria: {} non è raggiungibile",
-      "taken": " · nel cestino della libreria: in {} c’è qualcos’altro"
+      "gone": " · nel cestino della libreria: non raggiungibile — {}",
+      "taken": " · nel cestino della libreria: al suo posto c’è qualcos’altro — {}"
     }
   },
   "undo": {
@@ -2365,7 +2365,7 @@
       "halted": "Non annullato: Annulla ha fermato l’operazione prima.",
       "returned": "Annullato: è tornato in {}.",
       "stranded": "{} non è potuto tornare in {}:",
-      "unreachable": "{} non è raggiungibile (un disco o una condivisione non collegati).",
+      "unreachable": "Non raggiungibile (un disco o una condivisione non collegati): {}",
       "occupied": "al suo posto ora c’è qualcos’altro.",
       "binned": {
         "one": "Resta nel cestino della libreria per {} giorno; Ctrl+Y ripristina e lo riporta dentro.",
