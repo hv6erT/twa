@@ -69,6 +69,19 @@ bool word_kept(const stdfs::path& state, const std::string& id) {
     }
 }
 
+// The daemon answers before it saves, and saving goes through the pool: the word leaves the secrets
+// file a while after the answer. Waits for that up to five seconds, so a loaded machine still
+// passes.
+bool word_dropped(const stdfs::path& state, const std::string& id) {
+    for (int each = 0; each < 500; ++each) {
+        if (stdfs::exists(state / "fetch-secrets.json") && !word_kept(state, id)) return true;
+
+        std::this_thread::sleep_for(10ms);
+    }
+
+    return false;
+}
+
 // Where the fetch puts the test film inside the library.
 stdfs::path fetched_into(const stdfs::path& library, const std::string& id) {
     return library / ".twa" / "fetched" / id / "Heat (1995)";
@@ -370,7 +383,7 @@ TRIAL("Downloads: the whole invitation arrives byte for byte, and the word goes 
     ought(stdfs::exists(fetched_into(library, id) / "Heat.en.srt") && stdfs::file_size(fetched_into(library, id) / "Heat.en.srt") == 0);
     ought(!stdfs::exists(fetched_into(library, id) / "notatka.txt"));
 
-    ought(!word_kept(taker_root / "stan", id));
+    ought(word_dropped(taker_root / "stan", id));
 
     const std::optional<Invitation> after = giving.invitation(invitation);
 
@@ -710,9 +723,7 @@ TRIAL("Downloads: pause, stop and forget") {
     same(taker.stage(id), std::string{"cancelled"});
     same(taker.asked("resume-fetch", Object{{"fetch", Value{id}}}).error, std::string{"cancelled"});
 
-    std::this_thread::sleep_for(100ms);
-
-    ought(!word_kept(taker_root / "stan", id));
+    ought(word_dropped(taker_root / "stan", id));
     ought(stdfs::exists(library / ".twa" / "fetched" / id));
 
     const Answer forgotten = taker.asked("forget-fetch", Object{{"fetch", Value{id}}});

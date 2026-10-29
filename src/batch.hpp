@@ -80,10 +80,9 @@ public:
     [[nodiscard]] static const char* key(Action one);
 
     static void start(Panels& panels, Action action, std::vector<std::filesystem::path> these,
-                      std::filesystem::path to, std::shared_ptr<Panel> from = {});
+                      std::filesystem::path to);
 
-    Batch(Panels& panels, Action action, std::vector<std::filesystem::path> these, std::filesystem::path to,
-          std::shared_ptr<Panel> from = {});
+    Batch(Panels& panels, Action action, std::vector<std::filesystem::path> these, std::filesystem::path to);
 
     void begin(std::shared_ptr<Meter> meter) override;
 
@@ -143,7 +142,6 @@ private:
     void finish();
 
     Panels& panels_;
-    std::shared_ptr<Panel> panel_;
     Action action_;
     std::vector<std::filesystem::path> these_;
     std::filesystem::path from_;
@@ -163,7 +161,6 @@ private:
     std::vector<std::size_t> origin_;
     std::size_t begun_ = 0;
     std::optional<std::size_t> settling_;
-    bool spoiled_ = false;
     bool over_ = false;
 };
 

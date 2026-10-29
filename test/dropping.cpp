@@ -1384,9 +1384,9 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
     settled(loop);
 }
 
-// After a drop-in an entry the person pointed at loses its mark only when what the plan brought of
-// it came: the film carried in loses it, the one left outside unticked keeps it, as a skipped file
-// keeps its mark after copying.
+// A drop-in takes the mark off an entry only when the plan brings something of it, the moment its
+// job joins the queue: the film carried in loses it, the one left outside unticked keeps it, since
+// no job ever had it.
 TRIAL("Drop in: what came loses its mark, what stayed outside keeps it") {
     twa::Settings settings;
 

@@ -265,12 +265,9 @@ void Meter::cleared() {
 // The word of the operation in `Lang`, for the menus and the drop that build their questions.
 const char* Panels::Batch::key(Action one) { return worded(one); }
 
-// A job over `these`, run from the given panel or else the active one. Erasing has no target, so the
-// source folder stands in for it.
-Panels::Batch::Batch(Panels& panels, Action action, std::vector<std::filesystem::path> these,
-                     std::filesystem::path to, std::shared_ptr<Panel> from)
-    : panels_(panels), panel_(from ? std::move(from) : panels.active()), action_(action), these_(std::move(these)),
-      to_(std::move(to)) {
+// A job over `these`. Erasing has no target, so the source folder stands in for it.
+Panels::Batch::Batch(Panels& panels, Action action, std::vector<std::filesystem::path> these, std::filesystem::path to)
+    : panels_(panels), action_(action), these_(std::move(these)), to_(std::move(to)) {
     if (!these_.empty()) from_ = these_.front().parent_path();
 
     // Several entries go into the target as a folder; this holds also when Insert has taken all but
@@ -283,14 +280,12 @@ Panels::Batch::Batch(Panels& panels, Action action, std::vector<std::filesystem:
     }
 }
 
-// Puts a job into the queue; it starts when the jobs before it have ended. The caller names the
-// panel the job starts from when the start came from the pool (`delivered`), since the active panel
-// may have changed in the meantime.
+// Puts a job into the queue; it starts when the jobs before it have ended.
 void Panels::Batch::start(Panels& panels, Action action, std::vector<std::filesystem::path> these,
-                          std::filesystem::path to, std::shared_ptr<Panel> from) {
+                          std::filesystem::path to) {
     if (these.empty()) return;
 
-    panels.queue_->add(std::make_shared<Batch>(panels, action, std::move(these), std::move(to), std::move(from)));
+    panels.queue_->add(std::make_shared<Batch>(panels, action, std::move(these), std::move(to)));
 }
 
 // The job's turn has come. The meter is the queue's, the one the hint line reads; the job writes
@@ -426,15 +421,10 @@ void Panels::Batch::released() {
     begun_ = these_.size();
 }
 
-// The entry the job worked on is done with: it is no longer under way, and it loses its mark in
-// the panel the job came from, unless something of it was skipped or failed, so the mark stays on
-// what was not done.
+// The entry the job worked on is done with: it is no longer under way. Its mark went when the job
+// took it (`Panels::queued`).
 void Panels::Batch::settled() {
-    if (*settling_ < these_.size()) {
-        panels_.underway(these_[*settling_], false);
-
-        if (!spoiled_) panel_->unmark(these_[*settling_]);
-    }
+    if (*settling_ < these_.size()) panels_.underway(these_[*settling_], false);
 
     settling_.reset();
 }
@@ -486,7 +476,6 @@ void Panels::Batch::step() {
     // A new entry starts: it no longer waits but is under way, dimmed until it is done.
     if (!settling_) {
         settling_ = task.top;
-        spoiled_ = false;
         begun_ = task.top + 1;
 
         panels_.queued(these_[task.top], false);
@@ -765,12 +754,7 @@ void Panels::Batch::answered(const Task& task, const ClashDialog::Answer& answer
 
     switch (answer.way) {
         case Way::replace: act(task.from, task.to, talcite::fs::Conflict::overwrite); return;
-        case Way::skip:
-            spoiled_ = true;
-
-            step();
-
-            return;
+        case Way::skip: step(); return;
         // What is it… stands only in a library's window; outside one, ending is all an answer
         // without a way can mean.
         case Way::abort:
@@ -855,8 +839,6 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
 // the failed task back at the head of the line.
 void Panels::Batch::troubled(const std::filesystem::path& where, const std::string& why) {
     if (failing_ == Told::always) {
-        spoiled_ = true;
-
         step();
 
         return;
@@ -885,7 +867,6 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
         const std::string told = one->value();
 
         if (told == "ignoreall") self->failing_ = Told::always;
-        if (told == "ignore" || told == "ignoreall") self->spoiled_ = true;
         if (told == "retry") self->tasks_.push_front(self->current_);
 
         if (told == "abort") self->finish();

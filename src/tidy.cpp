@@ -542,7 +542,7 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
     const std::shared_ptr<Panel> from = active_;
 
     if (these.empty() || settings_.get<std::string>("shelf", "drop") != "place") {
-        Batch::start(*this, action, std::move(these), std::move(to), from);
+        Batch::start(*this, action, std::move(these), std::move(to));
 
         return;
     }
@@ -563,7 +563,7 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
                      });
 
                  if (!outside || !shelf::tidies(on->realm)) {
-                     Batch::start(*this, action, these, to, from);
+                     Batch::start(*this, action, these, to);
 
                      return;
                  }
@@ -584,8 +584,8 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
 
                  (void)open_drop(*on, std::move(fresh), to, moving);
              })
-             .recover([this, these, to, action, from](const std::exception&) {
-                 Batch::start(*this, action, these, to, from);
+             .recover([this, these, to, action](const std::exception&) {
+                 Batch::start(*this, action, these, to);
              }),
          {});
 }

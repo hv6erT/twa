@@ -680,9 +680,17 @@ void Panels::hauled() {
 
 // An entry joins the queue of file operations or leaves it (`on`): both panels count it, whatever
 // they show, so either panel standing in the entry's folder dims it, now or when it comes there.
+// Joining also takes its mark off: the job has it now, the dimming tells that, and a mark left
+// behind would take the entry into the next operation again, whatever this job made of it (a file
+// skipped or failed is told by the job's result).
 void Panels::queued(const std::filesystem::path& where, bool on) {
     left_->queued(where, on);
     right_->queued(where, on);
+
+    if (!on) return;
+
+    left_->unmark(where);
+    right_->unmark(where);
 }
 
 // A job has taken an entry and works on it, or is done with it (`on`): both panels count it, so it

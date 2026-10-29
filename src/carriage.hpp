@@ -52,7 +52,7 @@ private:
 
     [[nodiscard]] std::string reported(const std::optional<shelf::Entry>& entry) const;
 
-    void unmarked(const std::optional<shelf::Entry>& entry);
+    void revisited();
 
     void told(const std::string& text, bool failing);
 
