@@ -36,6 +36,8 @@ public:
 
     void look(const Pointed& what);
 
+    void recall_at(std::filesystem::path folder);
+
     void reword();
 
     void enter();
@@ -49,7 +51,15 @@ public:
     [[nodiscard]] bool reading() const;
 
 private:
+    void noted();
+
+    void rested();
+
     void began();
+
+    void counted_from(const Pointed& what);
+
+    [[nodiscard]] talcite::Promise<std::vector<shelf::Item>> scanned_root(shelf::Library library);
 
     void told();
 
@@ -57,7 +67,7 @@ private:
 
     void library_of(const std::filesystem::path& where);
 
-    [[nodiscard]] talcite::Promise<void> censused(shelf::Library library);
+    [[nodiscard]] talcite::Promise<void> censused(shelf::Library library, std::shared_ptr<const std::vector<shelf::Item>> items);
 
     [[nodiscard]] talcite::Promise<void> seriesed(shelf::Item item);
 
@@ -67,6 +77,7 @@ private:
     talcite::Seam<talcite::ImageProvider> images_;
     std::shared_ptr<talcite::ui::Viewer> viewer_;
     std::shared_ptr<talcite::ui::Image> poster_;
+    std::filesystem::path recall_folder_;
     std::unique_ptr<InfoState> state_;
 };
 

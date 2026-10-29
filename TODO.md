@@ -41,6 +41,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   Uporządkuj w bibliotece z takim plikiem zmienia jego nazwę, a „ - 1080p” zostawia (c370).
 - [ ] Przeglądaj… w F5, F6 i Przejdź do: myszą i Tab+Enter, wybór folderu, nowa nazwa po F6
   zostaje, F7 w drzewie wyboru staje na nowym katalogu, podpowiedź o planie biblioteki (c372).
+- [ ] Info po jednej stronie, biblioteka na NAS-ie po drugiej: wejście do korzenia i od razu w głąb —
+  katalogi wczytują się bez czekania na podsumowanie biblioteki (c376).
 
 ## Do zbadania
 

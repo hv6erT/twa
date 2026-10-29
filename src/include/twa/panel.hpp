@@ -45,6 +45,8 @@ struct Pointed {
     std::filesystem::path folder{};
     std::optional<shelf::Judgment> judgment{};
     std::vector<shelf::Verdict> verdicts{};
+    std::shared_ptr<const std::vector<shelf::Item>> items{};
+    bool scanning = false;
 };
 
 struct Tally {
@@ -277,6 +279,7 @@ private:
     std::vector<std::size_t> shown_;
     std::chrono::steady_clock::time_point resifted_{};
     std::vector<shelf::Item> items_;
+    std::shared_ptr<const std::vector<shelf::Item>> scanned_;
     std::vector<Place> places_;
     std::unordered_map<std::filesystem::path, std::size_t, PathHash> placed_;
     std::unordered_map<std::filesystem::path, std::size_t, PathHash> rows_;

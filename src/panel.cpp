@@ -561,6 +561,7 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     places_.clear();
     shelved_ = items.has_value();
     items_ = items.has_value() ? std::move(*items) : std::vector<shelf::Item>{};
+    scanned_.reset();
     remembered_ = shelved_ ? std::move(remembered) : std::map<stdfs::path, shelf::Identity>{};
 
     // The item of an entry is found by path through an index, not by searching all items for every
@@ -612,6 +613,7 @@ void Panel::shelve(std::vector<shelf::Item> items) {
     if (!shelved_ || computer_) return;
 
     items_ = std::move(items);
+    scanned_ = std::make_shared<const std::vector<shelf::Item>>(items_);
     placed_.clear();
 
     for (std::size_t at = 0; at < items_.size(); ++at) placed_.emplace(items_[at].path, at);
@@ -746,7 +748,15 @@ std::vector<Entry> Panel::entries() const {
 }
 
 // Marks the shelf scan of the folder as pending (true) or given up (false); `shelve` clears it too.
-void Panel::shelving(bool given) { shelving_ = given; }
+// A change is announced like any other (`told`): Info waits for the scan's items on `..`, and must
+// learn both that the scan began and that it was given up.
+void Panel::shelving(bool given) {
+    if (shelving_ == given) return;
+
+    shelving_ = given;
+
+    told();
+}
 
 // Whether the panel shows a library folder whose shelf items have not come yet.
 bool Panel::shelving() const { return shelving_; }
@@ -767,6 +777,7 @@ void Panel::hold(std::vector<Place> given, const stdfs::path& focus) {
     shelving_ = false;
     upward_ = false;
     items_.clear();
+    scanned_.reset();
     placed_.clear();
     whole_.clear();
     shown_.clear();
@@ -1509,9 +1520,15 @@ Pointed Panel::pointed() const {
     if (const shelf::Judgment* judged = judgment(); judged != nullptr && made.item) made.judgment = *judged;
 
     // On `..` of a library's folder, Info counts the library: the lens's verdicts of all its items
-    // go with the pointing, which is rare enough for the copy.
-    if (made.upward && shelved_)
+    // go with the pointing, which is rare enough for the copy, and so do the items of the finished
+    // scan, shared, or the word that the scan still runs, so that Info need not scan the folder a
+    // second time over the same share.
+    if (made.upward && shelved_) {
         for (const auto& [where, one] : judgments_) made.verdicts.push_back(one.verdict);
+
+        made.items = scanned_;
+        made.scanning = shelving_;
+    }
 
     return made;
 }

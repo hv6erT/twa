@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cstddef>
 #include <exception>
+#include <iterator>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,7 +16,9 @@
 #include "talcite/row.hpp"
 #include "twa/history.hpp"
 #include "twa/lang.hpp"
+#include "twa/listings.hpp"
 #include "twa/plan.hpp"
+#include "twa/recall.hpp"
 
 #include "census.hpp"
 #include "infosheet.hpp"
@@ -51,9 +56,11 @@ struct InfoState {
     std::vector<Song> songs;
     bool singing = false;
     bool reading = false;
+    bool resting = false;
     bool postered = false;
     std::size_t beat = 0;
     Written written;
+    std::optional<talcite::Promise<void>> rest;
     std::optional<talcite::Promise<void>> volumed;
     std::optional<talcite::Promise<void>> owned;
     std::optional<talcite::Promise<void>> grouped;
@@ -73,6 +80,12 @@ namespace {
 
 // How often the turning glyph turns while something is counted.
 constexpr std::chrono::milliseconds pacing{100};
+
+// How long the cursor rests on a thing before Info asks the disk about it.
+constexpr std::chrono::milliseconds resting{250};
+
+// How many entries of a library's root the census scans in one pool job, as the panel does.
+constexpr std::size_t portion = 24;
 
 // What a pointing is about: the folder for `..`, the item, the entry, the place.
 [[nodiscard]] std::filesystem::path subject_of(const Pointed& what) {
@@ -151,9 +164,13 @@ bool InfoView::counting() const {
     return kept.weighing || kept.listing || kept.censusing || kept.seriesing || kept.singing;
 }
 
-// Whether anything about the thing is still under way: something counted, or the file read for
-// its picture, its sound, its document or its text.
-bool InfoView::reading() const { return counting() || state_->reading; }
+// Whether anything about the thing is still under way: something counted, the file read for its
+// picture, its sound, its document or its text, or the rest before the disk is asked.
+bool InfoView::reading() const { return counting() || state_->reading || state_->resting; }
+
+// Where the libraries' memory lives on this computer (the program's cache), for the census that
+// scans a library itself; empty means no memory, and every NFO is read.
+void InfoView::recall_at(std::filesystem::path folder) { recall_folder_ = std::move(folder); }
 
 // Shows what the panel now points at. The same thing as before (the panel also says `PointedEvent`
 // for a lens result and for weighing) is only written again, with what the panel now knows of it;
@@ -171,6 +188,7 @@ void InfoView::look(const Pointed& what) {
             for (const shelf::Verdict one : what.verdicts) ++state_->census->verdicts[one];
         }
 
+        counted_from(what);
         told();
 
         return;
@@ -185,8 +203,48 @@ void InfoView::look(const Pointed& what) {
 
     poster_->clear();
 
-    began();
+    noted();
+    rested();
     told();
+}
+
+// What the panel already knows of the thing, without the disk: the entry of a folder, and the
+// size of an item the panel has weighed.
+void InfoView::noted() {
+    InfoState& kept = *state_;
+
+    if (!kept.live || kept.pointed.upward) return;
+
+    const Pointed& what = kept.pointed;
+
+    if (what.item) {
+        if (what.entry && what.entry->kind == talcite::fs::Kind::folder) {
+            kept.folder = what.entry;
+            kept.weight = what.item->size;
+        }
+
+        return;
+    }
+
+    if (what.entry && what.entry->reach == talcite::fs::Kind::folder) kept.folder = what.entry;
+}
+
+// The disk is asked only once the cursor has rested on the thing for a moment (`resting`): the
+// arrows passing down a list must not send the weighing of a folder, the census of a library and
+// the reading of a video to the disk for every row they cross. On a network share those requests
+// queue at the server before the other panel's own, and that panel stops getting its folders.
+void InfoView::rested() {
+    InfoState& kept = *state_;
+
+    if (!kept.live) return;
+
+    kept.resting = true;
+    kept.rest.emplace(talcite::later(resting).here().then([this] {
+        state_->resting = false;
+
+        began();
+        told();
+    }));
 }
 
 // Starts the reading for a new thing: the volume and the owner always, then by what it is.
@@ -255,12 +313,7 @@ void InfoView::began() {
         const shelf::Item& item = *what.item;
         const bool boxed = what.entry && what.entry->kind == talcite::fs::Kind::folder;
 
-        if (boxed) {
-            kept.folder = what.entry;
-            kept.weight = item.size;
-
-            folder_of(item.path, !item.size);
-        }
+        if (boxed) folder_of(item.path, !item.size);
 
         if (!item.poster.empty() && images_.bound()) {
             kept.postered = true;
@@ -331,8 +384,6 @@ void InfoView::began() {
     const talcite::fs::Entry& one = *what.entry;
 
     if (one.reach == talcite::fs::Kind::folder) {
-        kept.folder = one;
-
         folder_of(one.where, true);
         library_of(one.where);
 
@@ -470,31 +521,80 @@ void InfoView::library_of(const std::filesystem::path& where) {
                                   for (const shelf::Verdict one : kept.pointed.verdicts) ++kept.census->verdicts[one];
 
                                   kept.censusing = true;
-                                  kept.counted.emplace(censused(*on).recover([this](const std::exception&) {
-                                      state_->censusing = false;
 
-                                      told();
-                                  }));
-
+                                  counted_from(kept.pointed);
                                   told();
                               })
                               .recover([](const std::exception&) {}));
 }
 
-// The census of a library, step by step on the loop, each step read on the pool: the items, the
-// history, the episodes of each series, then the picture of every video, one after another. A
-// step that fails adds nothing and the census goes on; cancelling it (another thing is shown)
-// stops it at the next step.
-talcite::Promise<void> InfoView::censused(shelf::Library library) {
+// The census starts from the items of the root once they are known. On `..` of the root the panel
+// beside has scanned it already: its items come with the pointing, and while its scan still runs
+// the census waits for them (`look` brings the next pointing here). A root pointed at from outside,
+// or one whose scan the panel gave up, the census scans itself (`scanned_root`). Once started, it
+// is not started again.
+void InfoView::counted_from(const Pointed& what) {
+    InfoState& kept = *state_;
+
+    if (!kept.library || !kept.census || kept.counted) return;
+
+    const bool beside = what.upward && what.folder.lexically_normal() == kept.library->root.lexically_normal();
+
+    if (beside && !what.items && what.scanning) return;
+
+    kept.counted.emplace(censused(*kept.library, beside ? what.items : nullptr).recover([this](const std::exception&) {
+        state_->censusing = false;
+
+        told();
+    }));
+}
+
+// The items of a library's root, scanned in portions as the panel scans them, each a pool job, so
+// that the census stops at the next portion when Info shows something else, rather than finishing
+// a scan of the whole root on the share. The folders are read once through one store of listings,
+// and the NFOs the library's memory holds unchanged are not read again.
+talcite::Promise<std::vector<shelf::Item>> InfoView::scanned_root(shelf::Library library) {
+    codecs::Readers readers = readers_;
+
+    readers.listings = std::make_shared<shelf::Listings>();
+
+    const std::filesystem::path file = shelf::recall_file(recall_folder_, library.root);
+    const codecs::Json json = codecs::json();
+
+    const auto listed = std::make_shared<const std::vector<talcite::fs::Entry>>(co_await talcite::fs::list(library.root).here());
+    const auto kept = std::make_shared<const shelf::Recall>(
+        file.empty() ? shelf::Recall{} : co_await talcite::run(talcite::io(), [file, json] { return shelf::read_recall(file, json); }).here());
+
+    std::vector<shelf::Item> made;
+
+    for (std::size_t at = 0; at < listed->size(); at += portion) {
+        const std::size_t end = std::min(at + portion, listed->size());
+
+        std::vector<talcite::fs::Entry> these(listed->begin() + static_cast<std::ptrdiff_t>(at), listed->begin() + static_cast<std::ptrdiff_t>(end));
+
+        shelf::Scanned got = co_await talcite::run(talcite::io(), [library, readers, listed, these = std::move(these), kept] {
+                                 return shelf::scanned(library.root, *listed, these, library, readers, *kept);
+                             }).here();
+
+        made.insert(made.end(), std::make_move_iterator(got.items.begin()), std::make_move_iterator(got.items.end()));
+    }
+
+    co_return made;
+}
+
+// The census of a library, step by step on the loop, each step read on the pool: the items (from
+// the panel, or scanned in portions), the history, the episodes of each series, then the picture of
+// every video, one after another. A step that fails adds nothing and the census goes on;
+// cancelling it (another thing is shown) stops it at the next step.
+talcite::Promise<void> InfoView::censused(shelf::Library library, std::shared_ptr<const std::vector<shelf::Item>> items) {
     const codecs::Readers readers = readers_;
 
-    const std::vector<shelf::Item> items =
-        co_await talcite::run(talcite::io(), [library, readers] { return shelf::scanned(library.root, library, readers); }).here();
+    if (!items) items = std::make_shared<const std::vector<shelf::Item>>(co_await scanned_root(library));
 
     std::vector<std::pair<std::filesystem::path, shelf::Kind>> videos;
     std::vector<shelf::Item> series;
 
-    for (const shelf::Item& one : items) {
+    for (const shelf::Item& one : *items) {
         counted(*state_->census, one);
 
         if (one.card.identity.kind == shelf::Kind::series) series.push_back(one);

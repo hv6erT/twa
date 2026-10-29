@@ -718,10 +718,10 @@ TRIAL("Info: a library item shows its folder, its card and its video") {
     settled(loop);
 }
 
-// The root of a library, from `..` inside it: the folder, then the census: the items by kind,
-// the seasons and episodes of its series, how many have their description and an id, the history;
-// the pictures of all its videos by rung; the running time and the decades; the average size of
-// a film and of an episode.
+// The root of a library, from `..` inside it: the folder, then the census, from the items of the
+// panel's scan: the items by kind, the seasons and episodes of its series, how many have their
+// description and an id, the history; the pictures of all its videos by rung; the running time and
+// the decades; the average size of a film and of an episode.
 TRIAL("Info: the root of a library shows the census of the library") {
     talcite::Loop loop;
 
@@ -766,7 +766,126 @@ TRIAL("Info: the root of a library shows the census of the library") {
     ought(text.find("7 h 30 min") != std::string::npos);
     ought(text.find("film 2.0 KB · episode 20 B") != std::string::npos);
 
+    // The census came from the panel's own scan: `..` carries its items, shared, and says when the
+    // scan runs. A change of that is announced, so Info learns it.
+    const twa::ui::Pointed seen = one.left()->pointed();
+
+    ought(seen.items != nullptr && seen.items->size() == 3);
+    ought(!seen.scanning);
+
+    int heard = 0;
+
+    const talcite::ui::Hook counting = one.left()->on<twa::ui::PointedEvent>([&heard](twa::ui::PointedEvent&) {
+        ++heard;
+
+        return false;
+    });
+
+    one.left()->shelving(true);
+    one.left()->shelving(true);
+
+    same(heard, 1);
+    ought(one.left()->pointed().scanning);
+
+    one.left()->shelving(false);
+
+    same(heard, 2);
+
     settled(loop);
+}
+
+// On `..` of a library's root the census takes the items the panel beside has scanned: while that
+// scan runs it waits, without a scan of its own, and counts the panel's items when they come. With
+// neither (a root pointed at from outside, or a scan given up), it scans the root itself.
+TRIAL("Info: the census takes the panel's items, waits for its scan, and scans only without them") {
+    talcite::Loop loop;
+
+    const stdfs::path root = nooked("twa-info-spis");
+
+    put(root / "Heat (1995)" / "Heat (1995).mkv", std::string(3000, 'x'));
+    put(root / "Alien (1979).mkv", std::string(1000, 'x'));
+
+    twa::shelf::founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
+
+    // Three films the panel says it has, unlike the two on the disk, so that the count tells whose
+    // items were taken.
+    std::vector<twa::shelf::Item> theirs(3);
+
+    for (std::size_t at = 0; at < theirs.size(); ++at) {
+        theirs[at].path = root / ("Film " + std::to_string(at));
+        theirs[at].card.identity.kind = twa::shelf::Kind::movie;
+    }
+
+    twa::ui::Pointed scanning;
+
+    scanning.upward = true;
+    scanning.folder = root;
+    scanning.scanning = true;
+
+    Shown shown{loop, reading_with(std::make_shared<Described>())};
+
+    shown.view->look(scanning);
+
+    ought(awaited(loop, [&shown] { return shown.text().find("Library  Jellyfin") != std::string::npos; }));
+
+    settled(loop);
+
+    ought(shown.view->counting());
+    ought(shown.text().find("films") == std::string::npos);
+
+    twa::ui::Pointed scanned = scanning;
+
+    scanned.scanning = false;
+    scanned.items = std::make_shared<const std::vector<twa::shelf::Item>>(theirs);
+
+    shown.view->look(scanned);
+
+    ought(awaited(loop, [&shown] { return !shown.view->reading() && shown.text().find("Volume") != std::string::npos; }));
+    ought(shown.text().find("3 · 3 films") != std::string::npos);
+
+    // Without the panel's items and without its scan, the census scans the root itself.
+    twa::ui::Pointed alone = scanning;
+
+    alone.scanning = false;
+
+    Shown other{loop, reading_with(std::make_shared<Described>())};
+
+    other.view->look(alone);
+
+    ought(awaited(loop, [&other] { return !other.view->reading() && other.text().find("2 · 2 films") != std::string::npos; }));
+}
+
+// Info asks the disk only once the cursor has rested on a thing: at once it shows what the panel
+// knows (a folder as a folder) and is still reading, without anything counted yet; the rest comes
+// after the pause.
+TRIAL("Info: the disk is asked only after the cursor rests") {
+    talcite::Loop loop;
+
+    const stdfs::path base = nooked("twa-info-postoj");
+
+    put(base / "kat" / "plik.txt", "treść");
+
+    Shown shown{loop, reading_with(std::make_shared<Described>())};
+
+    std::optional<talcite::fs::Entry> got;
+
+    (void)outcome(loop, talcite::fs::entry(base / "kat").then([&got](talcite::fs::Entry one) { got = one; }));
+
+    twa::ui::Pointed what;
+
+    what.entry = got;
+    what.folder = base;
+
+    shown.view->look(what);
+
+    ought(shown.view->reading());
+    ought(!shown.view->counting());
+    ought(shown.text().find("kat") != std::string::npos);
+    ought(shown.text().find("Holds") != std::string::npos);
+    ought(shown.text().find("Volume") == std::string::npos);
+
+    ought(awaited(loop, [&shown] { return !shown.view->reading() && shown.text().find("Volume") != std::string::npos; }));
+    ought(shown.text().find("1 file") != std::string::npos);
 }
 
 // A series: its seasons with a dot for every episode, and the pictures of its episodes.

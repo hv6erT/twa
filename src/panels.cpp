@@ -1256,8 +1256,12 @@ talcite::Promise<void> Panels::scanning(std::shared_ptr<Panel> one, std::filesys
 }
 
 // Where the memory of the libraries lives on this computer (the program's cache); empty, as in the
-// trials, means no memory: nothing is read and nothing written.
-void Panels::recall_at(std::filesystem::path folder) { recall_folder_ = std::move(folder); }
+// trials, means no memory: nothing is read and nothing written. Info's census reads it too.
+void Panels::recall_at(std::filesystem::path folder) {
+    info_->recall_at(folder);
+
+    recall_folder_ = std::move(folder);
+}
 
 // What the memory of the library says the rows of this folder are: the identity of every entry
 // whose date and size are the same as when the memory kept it, by name. An entry that has changed
