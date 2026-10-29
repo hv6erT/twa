@@ -2785,6 +2785,12 @@ TRIAL("Screen: F8 in a library asks only with confirm_erase on") {
 
     ought(pressed(one, talcite::ui::Code::f8));
     ought(one.modals()->current() == nullptr);
-    ought(awaited(loop, [&root] { return !stdfs::exists(root / "notatki.txt"); }));
+    // On Windows a file being deleted answers "access denied" until the last handle on it is
+    // closed; it is gone only when the question has an answer and the answer is no.
+    ought(awaited(loop, [&root] {
+        std::error_code why;
+
+        return !stdfs::exists(root / "notatki.txt", why) && !why;
+    }));
     ought(stdfs::exists(root / "lista.txt"));
 }

@@ -3,24 +3,29 @@
 Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione, schodzi z listy
 (ślad zostaje w historii zmian i w CLAUDE.md).
 
-## Windows (MSVC) — przebieg 25.10 i poprawki c356, do potwierdzenia następnym `scripts/verify.py`
+## Windows (MSVC) — przebieg 26.10 (release) i poprawki c366, do potwierdzenia następnym `verify.py`
 
-- [ ] **Zawieszenie prób twa** — nadal nie znalezione: przebieg 25.10 urwał się w logu po „Clash: a
-  bitrate counts”, ale runner twa (inaczej niż talcite od c347) nie opróżniał wyjścia, więc
-  zawieszona próba leży gdzieś w ostatnich ~40 (koniec weighing.cpp, wording.cpp). Od c356 obie
-  biblioteki prób mają strażnika: próba dłuższa niż 300 s kończy program z „HUNG <nazwa>”, a
-  verify.py wpisuje ją do summary.txt i idzie dalej — następny przebieg ją nazwie.
-- [ ] **X25519 w CNG** — nadal nierozstrzygnięte: przez zawieszenie twa `talcite-adapters-test` nie
-  ruszył. Jeśli wektory RFC padną, kolejność bajtów jest odwrotna (`cng/cipher.cpp`).
-- [ ] **Zatwierdzenie „solaris (1972)” po wrzuceniu** (approving.cpp:722) — nadal pada na Windows
-  (część „po porządkowaniu” przechodzi); przyczyna niejasna, tu nie do odtworzenia.
-- [ ] **„Proposal: the sentence follows the active panel across Tab”** (lensing.cpp) — zdanie nie
-  przyszło na Windows; c356 dodał sprawdzenie, który panel jest czynny, żeby rozdzielić dwie możliwe
-  przyczyny.
-- [ ] **Próby talcite i ASan pod MSVC** — jeszcze nie przebiegły.
-- [x] c356: czas pliku ze skrzynki (znak pochodzenia ustawiał czas na „teraz” — teraz idzie przed
-  czasem źródła), szkic Founding (separator), pukania w befriending (własny demon), skan w próbach
-  ekranu (wyłączony, gdzie próba nie jest o skanie).
+- [ ] **Zawieszenie prób twa** — przebieg 26.10: log kończy się na ostatniej próbie (wording.cpp
+  „a counted text…”), bez „Passed”, i bez „HUNG”, więc wszystkie próby przeszły, a zawisł koniec
+  programu (sprzątanie: pule i pętle czekają na robotnika, który nie kończy). c366: „Passed” idzie
+  od razu na wyjście, a strażnik jest statyczny i pilnuje też końca („HUNG  the end of the run”).
+  Podejrzany: robotnicy czytający z pseudokonsoli (ConPTY dawał programom nasze przekierowane
+  wyjście, poprawione w c366) — jeśli koniec przestanie wisieć, to było to.
+- [ ] **Child: stop also asks what the program started to end** — wnuk żyje po Ctrl-Break dla grupy.
+  Tu nie do odtworzenia; do sprawdzenia: ta jedna próba uruchomiona wprost z cmd
+  (`talcite-test --only "Child: stop also asks what the program started to end"`), żeby oddzielić
+  konsolę verify.py od samego `GenerateConsoleCtrlEvent`.
+- [ ] **„Proposal: the inactive panel's sentence waits for Tab”** (lensing.cpp:819) — po Tab zdanie nie
+  przychodzi na Windows; przyczyna niejasna.
+- [ ] **Schannel: protocol_version** — Windows daje inny status niż 0x80090326; c366: próba wypisze
+  cały komunikat, wtedy rozstrzygnąć, czy `refusal` (schannel/tls.cpp) ma go liczyć do szyfrów.
+- [ ] **ASan pod MSVC** — jeszcze nie przebiegł.
+- [x] c366 (do potwierdzenia): ConPTY bez naszych przekierowanych uchwytów (`STARTF_USESTDHANDLES`
+  z `INVALID_HANDLE_VALUE`; Pty ×5, Terminal ×6), wyjście prób binarne w każdym przebiegu
+  (strażnik ×2), Term OSC 8 z atrapą VT, Login z cmd.exe z katalogu systemowego, F8 w bibliotece
+  (plik w trakcie usuwania), rozszerzenie wpisanej nazwy z tekstu (Clash, dwukropek), kopia
+  stojąca mierzona licznikiem paska (CopyFileExW od razu ustawia pełny rozmiar), zatwierdzenie
+  „solaris (1972)” (otwarty `ifstream` blokował zapis odcisków). X25519 w CNG przeszło.
 
 ## Do sprawdzenia na żywo (Hubert)
 

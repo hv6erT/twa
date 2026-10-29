@@ -233,6 +233,15 @@ constexpr std::array<Ground, 8> seen_grounds{Ground::resolution, Ground::light, 
 // The weighing of two sound files.
 constexpr std::array<Ground, 6> heard_grounds{Ground::lossless, Ground::depth, Ground::sampling, Ground::pace, Ground::channels, Ground::cover};
 
+// The extension of a name as written, with its dot: from the last dot on, unless that dot begins
+// the name, as `path` counts it. Taken from the text, because on Windows `path` reads a colon in a
+// typed name as the start of a stream name, and the name would lose its extension.
+std::string_view ending_of(std::string_view name) {
+    const std::size_t dot = name.rfind('.');
+
+    return dot == std::string_view::npos || dot == 0 ? std::string_view{} : name.substr(dot);
+}
+
 }
 
 // What the file is to the weighing: a video when it has a picture, a sound when it has only voices,
@@ -540,16 +549,14 @@ std::vector<Flaw> flaws(std::string_view name, const Naming& how, std::span<cons
     if (std::any_of(taken.begin(), taken.end(), [&looked](const std::string& each) { return unicode::caseless(each) == looked; }))
         made.push_back(Flaw::taken);
 
-    const std::filesystem::path path = talcite::fs::from_string(std::string{name});
-    const std::filesystem::path before = talcite::fs::from_string(how.original);
+    const std::string_view ending = ending_of(name);
 
-    if (unicode::caseless(talcite::fs::to_string(path.extension())) != unicode::caseless(talcite::fs::to_string(before.extension())))
-        made.push_back(Flaw::ending);
+    if (unicode::caseless(ending) != unicode::caseless(ending_of(how.original))) made.push_back(Flaw::ending);
 
     if (how.library && how.film) {
-        if (bonus(path)) made.push_back(Flaw::extra);
+        if (bonus(talcite::fs::from_string(std::string{name}))) made.push_back(Flaw::extra);
 
-        const Sliced parts = sliced(talcite::fs::to_string(path.stem()), how.folder);
+        const Sliced parts = sliced(std::string{name.substr(0, name.size() - ending.size())}, how.folder);
 
         if (parts.part) made.push_back(Flaw::part);
 

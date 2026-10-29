@@ -1916,19 +1916,22 @@ TRIAL("Queue: a copy rests while a plan the person asked for is counted, and goe
 
     settled(loop, 30);
 
-    // What a copy writes stands under its name as it grows, so its size tells how far it got.
-    const auto copied = [&aside] {
-        std::error_code why;
-        const std::uintmax_t size = stdfs::file_size(aside / "zwykly.bin", why);
+    // How far the copy got, as the hint line counts it. Not the size of the target: Windows'
+    // own copy (`CopyFileExW`) gives the target its whole size at the start.
+    const auto copied = [&one] {
+        const std::string line = row(one.render({{0, 0}, {160, 30}}), "Copying 1/1");
+        const std::size_t from = line.find("Copying 1/1 · ");
+        const std::size_t to = line.find(" of 64.0 MB");
 
-        return why ? std::uintmax_t{0} : size;
+        return from == std::string::npos || to == std::string::npos ? std::string{} : line.substr(from, to - from);
     };
 
-    const std::uintmax_t rested = copied();
+    const std::string rested = copied();
 
     settled(loop, 30);
 
-    ought(rested < std::uintmax_t{64 << 20});
+    ought(!rested.empty());
+    ought(rested != "Copying 1/1 · 64.0 MB");
     same(copied(), rested);
     ought(one.hauling());
 

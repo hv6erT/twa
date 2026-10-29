@@ -706,8 +706,13 @@ TRIAL("Approval: after an execution the approved items' prints stand at their ne
     ought(placed(tidied, "heat (1995)") != nullptr && placed(tidied, "heat (1995)")->approval.has_value());
     same(placed(tidied, "heat (1995)")->standing, Standing::tidy);
 
-    std::ifstream kept{root / ".twa" / "prints.json", std::ios::binary};
-    const std::string prints{std::istreambuf_iterator<char>{kept}, std::istreambuf_iterator<char>{}};
+    // Read and closed at once: on Windows a file held open cannot be replaced, and the execution
+    // below writes the prints anew.
+    const std::string prints = [&root] {
+        std::ifstream kept{root / ".twa" / "prints.json", std::ios::binary};
+
+        return std::string{std::istreambuf_iterator<char>{kept}, std::istreambuf_iterator<char>{}};
+    }();
 
     ought(prints.find("Alien (1979)/Alien (1979).mkv") != std::string::npos);
 
