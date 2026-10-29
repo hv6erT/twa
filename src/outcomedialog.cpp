@@ -80,6 +80,7 @@ bool tried(const Arrival& one) { return one.fate != Fate::outside && one.fate !=
 // window's marks, so every skin already colors them.
 std::pair<std::string, std::string> marked(const Arrival& one) {
     if (one.later) return {"twa.outcome.later", "twa.state.unknown"};
+    if (one.undid == Undid::undone && one.stranded) return {"twa.outcome.stranded", "twa.state.doubtful"};
     if (one.undid == Undid::undone) return {"twa.outcome.undone", "twa.state.unknown"};
 
     switch (one.fate) {
@@ -94,12 +95,27 @@ std::pair<std::string, std::string> marked(const Arrival& one) {
     return {"twa.outcome.brought", "twa.state.certain"};
 }
 
-// What the second column says of an item: where it stands in the library, or why it is not there.
-std::string placed(const Arrival& one) {
+// The name of the folder a thing lay in, quoted, or the whole path of a folder without a name (the
+// root of a drive).
+std::string quoted_folder(const std::filesystem::path& folder) {
+    const std::filesystem::path name = folder.filename();
+
+    return filled(Lang::instance().get("outcome", "folder"), {spelled(name.empty() ? folder : name)});
+}
+
+// What the second column says of an item of a drop-in (`group`): where it stands in the library, or
+// why it is not there. An item undone after F6 went back to its folder, unless it could not and
+// lies in the library's trash; after F5 the copy lies there.
+std::string placed(const Dropping& group, const Arrival& one) {
     const Lang& said = Lang::instance();
 
     if (one.later) return filled(said.get("outcome", "row", "later"), {cells::clocked(*one.later)});
-    if (one.undid == Undid::undone) return said.get("outcome", "row", "undone");
+
+    if (one.undid == Undid::undone) {
+        if (one.stranded || !group.moving) return said.get("outcome", "row", "undone");
+
+        return filled(said.get("outcome", "row", "returned"), {quoted_folder(one.from.parent_path())});
+    }
 
     switch (one.fate) {
         case Fate::brought:
@@ -128,14 +144,12 @@ std::string whence(const Dropping& one) {
 
     if (folders.size() != 1) return said.get("outcome", "folders");
 
-    const std::filesystem::path& folder = *folders.begin();
-    const std::filesystem::path name = folder.filename();
-
-    return filled(said.get("outcome", "folder"), {spelled(name.empty() ? folder : name)});
+    return quoted_folder(*folders.begin());
 }
 
-// Why an undo left an item as it was, in the pane.
-std::string kept_said(Undid why) {
+// Why an undo left an item of a drop-in (`group`) as it was, in the pane. A file that was to go
+// back after F6 names the place the system did not let it go to.
+std::string kept_said(Undid why, const Dropping& group, const Arrival& one) {
     const Lang& said = Lang::instance();
 
     switch (why) {
@@ -143,7 +157,8 @@ std::string kept_said(Undid why) {
         case Undid::altered: return said.get("outcome", "pane", "altered");
         case Undid::taken: return said.get("outcome", "pane", "blocked");
         case Undid::gone: return said.get("outcome", "pane", "nothing");
-        case Undid::refused: return said.get("outcome", "pane", "failed");
+        case Undid::refused:
+            return group.moving ? filled(said.get("outcome", "pane", "unreturned"), {spelled(one.from)}) : said.get("outcome", "pane", "failed");
         case Undid::stopped: return said.get("outcome", "pane", "halted");
     }
 
@@ -163,6 +178,7 @@ struct OutcomeDialog::Held {
 
     OutcomeDialog& owner;
     std::filesystem::path library;
+    std::chrono::days keep{0};
     std::vector<Dropping> droppings;
     std::vector<Line> lines;
     std::set<std::pair<std::size_t, std::size_t>> ticked;
@@ -252,7 +268,7 @@ struct OutcomeDialog::Held {
         return {talcite::ui::TableCell{box, "twa.table.mark"},
                 talcite::ui::TableCell{talcite::utf8::encode(owner.skin().glyph(glyph)), role},
                 talcite::ui::TableCell{one.what, faded ? "twa.review.aside" : std::string{}},
-                talcite::ui::TableCell{placed(one), faded || !came(one) ? "twa.review.aside" : std::string{}}};
+                talcite::ui::TableCell{placed(droppings[at.group], one), faded || !came(one) ? "twa.review.aside" : std::string{}}};
     }
 
     // Gives the table its rows anew, for as many lines as there are now. The rows are made when the
@@ -285,6 +301,7 @@ struct OutcomeDialog::Held {
         std::size_t uncovered = 0;
         std::size_t undone = 0;
         std::size_t kept = 0;
+        std::size_t strays = 0;
         bool halted = false;
 
         for (const Dropping& group : droppings) {
@@ -302,6 +319,8 @@ struct OutcomeDialog::Held {
 
                 if (one.undid == Undid::undone) ++undone;
                 else if (one.undid) ++kept;
+
+                if (one.undid == Undid::undone && one.stranded) ++strays;
 
                 if (!came(one) || one.undid == Undid::undone) continue;
 
@@ -339,6 +358,7 @@ struct OutcomeDialog::Held {
         if (unpostered > 0) said_lines.push_back(filled(said.get("plan", "unpostered"), {std::to_string(unpostered)}));
         if (uncovered > 0) said_lines.push_back(filled(said.get("plan", "uncovered"), {std::to_string(uncovered)}));
         if (undone > 0) said_lines.push_back(filled(said.get("outcome", "reverted"), {std::to_string(undone)}));
+        if (strays > 0) said_lines.push_back(filled(said.get("outcome", "strays"), {std::to_string(strays)}));
         if (kept > 0) said_lines.push_back(filled(said.get("outcome", "kept"), {std::to_string(kept)}));
 
         summary->children().clear();
@@ -379,8 +399,18 @@ struct OutcomeDialog::Held {
 
             if (one.later) {
                 lines_of = {one.what, filled(said.get("outcome", "pane", "later"), {cells::clocked(*one.later)}), whence_said};
+            } else if (one.undid == Undid::undone && one.stranded) {
+                const shelf::Stranded& stray = *one.stranded;
+                const std::size_t days = static_cast<std::size_t>(std::max<long long>(keep.count(), 0));
+
+                lines_of = {filled(said.get("outcome", "pane", "stranded"), {one.what, spelled(stray.origin)}),
+                            stray.why == shelf::Amiss::taken ? said.get("outcome", "pane", "occupied")
+                                                             : filled(said.get("outcome", "pane", "unreachable"), {spelled(stray.home)}),
+                            days == 0 ? said.get("outcome", "pane", "binned_ever")
+                                      : filled(said.counted(days, "outcome", "pane", "binned"), {std::to_string(days)})};
             } else if (one.undid == Undid::undone) {
-                lines_of = {filled(said.get("outcome", "pane", "brought"), {one.what, target}), said.get("outcome", "pane", "undone"),
+                lines_of = {filled(said.get("outcome", "pane", "brought"), {one.what, target}),
+                            group.moving ? filled(said.get("outcome", "pane", "returned"), {spelled(one.from)}) : said.get("outcome", "pane", "undone"),
                             said.get("outcome", "pane", "redo")};
             } else if (came(one)) {
                 std::string notes;
@@ -393,7 +423,7 @@ struct OutcomeDialog::Held {
                     notes += more;
                 };
 
-                if (one.undid) add(kept_said(*one.undid));
+                if (one.undid) add(kept_said(*one.undid, group, one));
                 if (one.undescribed) add(said.get("outcome", "pane", "undescribed"));
                 if (one.unpictured) add(said.get("outcome", "pane", group.covered ? "uncovered" : "unpostered"));
 
@@ -616,15 +646,17 @@ struct OutcomeDialog::Held {
     }
 };
 
-// Builds the window for the library at `library`, empty: the drop-ins come with `gathered`. The
-// summary stands above the list; under it the pane, the keys and the buttons.
-OutcomeDialog::OutcomeDialog(std::filesystem::path library)
+// Builds the window for the library at `library`, whose trash keeps what goes there for `trash`
+// days (none: for good), empty: the drop-ins come with `gathered`. The summary stands above the
+// list; under it the pane, the keys and the buttons.
+OutcomeDialog::OutcomeDialog(std::filesystem::path library, std::chrono::days trash)
     : Hooked<talcite::ui::Form>(filled(Lang::instance().get("outcome", "title"), {spelled(library.filename())})),
       kept_(std::make_unique<Held>(*this)) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
     kept.library = std::move(library);
+    kept.keep = trash;
 
     kept.summary = std::make_shared<talcite::ui::Column>();
 
@@ -743,8 +775,9 @@ void OutcomeDialog::gathered(Dropping one) {
 }
 
 // The undo of the items of entry `entry` has ended: each item it was asked to undo is undone or
-// says why not (`how`, by the item's place in the entry), and loses its tick either way.
-void OutcomeDialog::reverted(std::uint64_t entry, const std::map<std::size_t, Undid>& how) {
+// says why not (`how`, by the item's place in the entry), an item taken with F6 that could not go
+// back says why it lies in the library's trash, and each loses its tick.
+void OutcomeDialog::reverted(std::uint64_t entry, const std::map<std::size_t, Reverted>& how) {
     Held& kept = *kept_;
 
     for (std::size_t group = 0; group < kept.droppings.size(); ++group) {
@@ -761,7 +794,8 @@ void OutcomeDialog::reverted(std::uint64_t entry, const std::map<std::size_t, Un
 
             if (found == how.end()) continue;
 
-            each.undid = found->second;
+            each.undid = found->second.how;
+            each.stranded = found->second.stranded;
             kept.ticked.erase({group, item});
         }
     }

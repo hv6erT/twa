@@ -194,6 +194,32 @@ TRIAL("Future: the map of the future answers as every planned move asked one by 
     ought(asked > 100000);
 }
 
+// A thing sent back outside the library leaves its place, while the folder it lay in stays; a thing
+// that comes in from outside lies today where it came from, also after a later move inside the
+// library, and its place outside is never looked up.
+TRIAL("Future: a thing that leaves the library leaves its place, one that comes from outside lies there today") {
+    Future future;
+
+    future.moved("A", "B");
+    future.left(stdfs::path{"B"} / "film.mkv");
+
+    ought(future.vacated(stdfs::path{"B"} / "film.mkv"));
+    ought(!future.vacated("B"));
+    same(future.today(stdfs::path{"B"} / "film.srt"), stdfs::path{"A"} / "film.srt");
+
+    const stdfs::path outside = stdfs::path{"/pendrive"} / "film.mkv";
+
+    future.came(stdfs::path{"C"} / "film.mkv", outside);
+
+    ought(!future.vacated(stdfs::path{"C"} / "film.mkv"));
+    same(future.today(stdfs::path{"C"} / "film.mkv"), outside);
+
+    future.moved(stdfs::path{"C"} / "film.mkv", stdfs::path{"D"} / "film.mkv");
+
+    ought(future.vacated(stdfs::path{"C"} / "film.mkv"));
+    same(future.today(stdfs::path{"D"} / "film.mkv"), outside);
+}
+
 // Planning an undo of four thousand steps asks the map tens of thousands of times; asking every
 // planned move instead would take minutes.
 TRIAL("Future: four thousand planned moves take a fraction of a second") {

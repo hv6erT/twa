@@ -386,9 +386,11 @@ talcite::ui::TableRow filed(const talcite::ui::DiffRow& row, std::size_t cells) 
 // The left side must show what is there now and the right side what will be there at the end, so
 // paths are put back under the right folder name on each side. A folder that will vanish (an undone
 // creation, a return to the trash) is a row with only the left side, and one taken out of the trash
-// a row with only the right side. An item without a move (unknown) is a single row "stays". A new
-// NFO twa writes has a row only when `written`: a history says what was done, while the plan window
-// leaves it out, since every item going to its place gets one.
+// a row with only the right side. A file going back outside after F6, or coming in again from
+// there, is a row with the library on one side and its place outside on the other. An item without
+// a move (unknown) is a single row "stays". A new NFO twa writes has a row only when `written`: a
+// history says what was done, while the plan window leaves it out, since every item going to its
+// place gets one.
 std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Cause cause, bool written) {
     // A film the library already holds: what was pointed at, beside the copy that stands there.
     if (one.twin)
@@ -446,6 +448,12 @@ std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Caus
             made.push_back(paired(spelled(from), spelled(to)));
         } else if (const auto* trashed = std::get_if<shelf::Trashed>(&one.steps[at])) {
             made.push_back(gone(trashed->from));
+        } else if (const auto* back = std::get_if<shelf::Returned>(&one.steps[at])) {
+            // Undoing F6: the file goes back where it came from, outside the library.
+            made.push_back(paired(spelled(back->at), spelled(back->origin)));
+        } else if (const auto* in = std::get_if<shelf::Brought>(&one.steps[at])) {
+            // Redoing it: the file comes in again from there.
+            made.push_back(paired(spelled(in->origin), spelled(in->at)));
         } else if (const auto* wrote = std::get_if<shelf::Wrote>(&one.steps[at]); wrote != nullptr && wrote->fresh && written) {
             // An NFO being filled in already stands in the rows (it travels with the video or lies in
             // the folder); a new one arrives.

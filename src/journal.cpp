@@ -150,14 +150,28 @@ struct Encoder {
                             {"at", Value{spelled(one.at)}}}};
     }
 
-    // Brought in from outside the library: from where (an absolute path, kept only as a record,
-    // since the history travels with the disk to other computers), to where, and whether the source
-    // went away (F6) or stayed (F5).
+    // Brought in from outside the library: from where (an absolute path, which means something
+    // only on the computer that dropped it in, since the history travels with the disk), to where,
+    // whether the source went away (F6) or stayed (F5), and, when known, the folder it was dropped
+    // from, under which undoing may make again the folders F6 removed.
     Value operator()(const Brought& one) const {
-        return traced(Object{{"kind", Value{"brought"}},
-                             {"origin", Value{spelled(one.origin)}},
+        Object made{{"kind", Value{"brought"}},
+                    {"origin", Value{spelled(one.origin)}},
+                    {"at", Value{spelled(one.at)}},
+                    {"moved", Value{one.moved}}};
+
+        if (!one.home.empty()) made.push_back(Member{"home", Value{spelled(one.home)}});
+
+        return traced(std::move(made), one.trace);
+    }
+
+    // Gone back outside, where a drop-in took it from: from where in the library, to where (an
+    // absolute path), and the folder under which folders were made again.
+    Value operator()(const Returned& one) const {
+        return traced(Object{{"kind", Value{"returned"}},
                              {"at", Value{spelled(one.at)}},
-                             {"moved", Value{one.moved}}},
+                             {"origin", Value{spelled(one.origin)}},
+                             {"home", Value{spelled(one.home)}}},
                       one.trace);
     }
 
@@ -214,7 +228,13 @@ std::optional<Step> stepped(const Value& one) {
         const auto origin = path_of("origin");
         const auto at = path_of("at");
 
-        if (origin && at) return Brought{*origin, *at, flag_of(one, "moved"), trace_of(one)};
+        if (origin && at) return Brought{*origin, *at, flag_of(one, "moved"), trace_of(one), path_of("home").value_or(stdfs::path{})};
+    } else if (*kind == "returned") {
+        const auto at = path_of("at");
+        const auto origin = path_of("origin");
+        const auto home = path_of("home");
+
+        if (at && origin && home) return Returned{*at, *origin, *home, trace_of(one)};
     } else if (*kind == "approved") {
         const std::string* print = text_of(one, "print");
         const auto at = path_of("at");
@@ -515,13 +535,14 @@ bool stands(const stdfs::path& where) {
     return stdfs::exists(stdfs::symlink_status(where, why));
 }
 
-// Where the result of a step lies on the disk, absolute; empty for a step that leaves nothing in
-// the library.
+// Where the result of a step lies on the disk, absolute: in the library, or, for a thing gone back,
+// where it came from; empty for a step that leaves nothing behind.
 stdfs::path landed(const stdfs::path& root, const Step& step) {
     if (const auto* one = std::get_if<Made>(&step)) return root / one->at;
     if (const auto* one = std::get_if<Moved>(&step)) return root / one->to;
     if (const auto* one = std::get_if<Wrote>(&step)) return root / one->at;
     if (const auto* one = std::get_if<Brought>(&step)) return root / one->at;
+    if (const auto* one = std::get_if<Returned>(&step)) return one->origin;
 
     return {};
 }
@@ -857,10 +878,10 @@ void journaled(Journal& into, const codecs::Json& codec, const talcite::Bytes& b
 // The intent of a step, with what stands on the disk where the step will act, read when the plan
 // goes into the journal. A folder that already stands makes its creation idle: the folder is not
 // ours, and undoing must never throw it away. A target taken by something else (a move, a file
-// brought in, a folder in place of a file) is marked, so that settling never takes that thing for
-// the step's work; a rename that only changes the case of a name meets its own source there and is
-// not marked. An NFO that stands is going to be completed, so the intent carries its trace, and one
-// that does not stand is written fresh.
+// brought in or sent back out, a folder in place of a file) is marked, so that settling never takes
+// that thing for the step's work; a rename that only changes the case of a name meets its own
+// source there and is not marked. An NFO that stands is going to be completed, so the intent
+// carries its trace, and one that does not stand is written fresh.
 Intent intended(const stdfs::path& root, Step step) {
     std::error_code why;
 
@@ -875,6 +896,8 @@ Intent intended(const stdfs::path& root, Step step) {
         made.stood = stands(root / one->to) && !stdfs::equivalent(root / one->from, root / one->to, why);
     } else if (auto* one = std::get_if<Brought>(&made.step)) {
         made.stood = stands(root / one->at);
+    } else if (auto* one = std::get_if<Returned>(&made.step)) {
+        made.stood = stands(one->origin);
     } else if (auto* one = std::get_if<Wrote>(&made.step)) {
         made.stood = stands(root / one->at);
         made.before = traced_at(root / one->at);
@@ -888,7 +911,8 @@ Intent intended(const stdfs::path& root, Step step) {
 // not there before it. A folder: it stands. A move, also into the trash: the source is gone and the
 // target stands. A new NFO: it stands; a completed one: the earlier version lies in `kept/` and the
 // file is no longer the one from before. Something brought in: it stands, because talcite never
-// leaves half a copy under the target's name. A target that was taken when the intent was written
+// leaves half a copy under the target's name; something gone back outside: it is gone from the
+// library and stands where it came from. A target that was taken when the intent was written
 // cannot tell the step's work from what stood there, so such an intent never counts as done; nor
 // does an approval, which leaves nothing on the disk, so the person approves that item again.
 bool resolved(const stdfs::path& root, std::uint64_t number, const Intent& intent) {
@@ -918,6 +942,8 @@ bool resolved(const stdfs::path& root, std::uint64_t number, const Intent& inten
     }
 
     if (const auto* one = std::get_if<Brought>(&intent.step)) return !intent.stood && stands(root / one->at);
+
+    if (const auto* one = std::get_if<Returned>(&intent.step)) return !intent.stood && !stands(root / one->at) && stands(one->origin);
 
     return false;
 }
@@ -974,8 +1000,9 @@ Entry settled(const Journal& journal, const stdfs::path& root, Settling how) {
 }
 
 // The paths in the library an entry touched, relative to the root: what it created, moved away and
-// moved to, wrote, sent to the trash and brought in. Places inside `.twa` (the trash, kept versions)
-// are not part of the library and stay out.
+// moved to, wrote, sent to the trash, brought in and sent back out. Places inside `.twa` (the
+// trash, kept versions) are not part of the library and stay out, and so is where a thing went back
+// to.
 std::vector<stdfs::path> touched_by(const Entry& entry) {
     std::set<stdfs::path> made;
 
@@ -994,6 +1021,7 @@ std::vector<stdfs::path> touched_by(const Entry& entry) {
         if (const auto* one = std::get_if<Wrote>(&step)) add(one->at);
         if (const auto* one = std::get_if<Trashed>(&step)) add(one->from);
         if (const auto* one = std::get_if<Brought>(&step)) add(one->at);
+        if (const auto* one = std::get_if<Returned>(&step)) add(one->at);
     }
 
     return {made.begin(), made.end()};

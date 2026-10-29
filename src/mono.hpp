@@ -598,6 +598,7 @@ inline constexpr const char* mono = R"json({
       "ascii": "<",
       "unicode": "↶"
     },
+    "twa.outcome.stranded": "!",
     "twa.outcome.later": {
       "ascii": "v",
       "unicode": "↓"

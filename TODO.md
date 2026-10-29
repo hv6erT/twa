@@ -35,6 +35,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] Przycisk „Filtr…” i Tab z szybkiego filtra, nowy wygląd okna Filtr (c321).
 - [ ] Znak schodzi przy wejściu do kolejki (c367); okno wyniku wrzucania: dwa wrzucenia jedno za
   drugim → jedno okno, Zdecyduj o reszcie, Cofnij zaznaczone, Enter na pozycji (c368).
+- [ ] Cofnięcie F6 wraca na miejsce, także na pendrive i NAS (inny wolumin); z odłączonym
+  pendrivem — kosz biblioteki i komunikat w oknie wyniku i w oknie planu po Ctrl+Z (c369).
 
 ## Do zbadania
 

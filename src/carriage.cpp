@@ -235,8 +235,9 @@ std::size_t Panels::Carriage::unfilled() const {
 
 // What the result says: how many items went of how many, or where the run stopped, how many were
 // skipped, what the sources did not give (details for the NFO, which was then written from the
-// search card, or a poster), and with the certain items by themselves how many still wait for a
-// decision and how many could be filled in.
+// search card, or a poster), how many things an undo could not send back where they came from, and
+// with the certain items by themselves how many still wait for a decision and how many could be
+// filled in.
 std::string Panels::Carriage::reported(const std::optional<shelf::Entry>& entry) const {
     const Lang& said = Lang::instance();
 
@@ -274,6 +275,18 @@ std::string Panels::Carriage::reported(const std::optional<shelf::Entry>& entry)
 
         if (undescribed > 0) text += "\n" + filled(said.get("plan", "undescribed"), {std::to_string(undescribed)});
         if (unpostered > 0) text += "\n" + filled(said.get("plan", covered ? "uncovered" : "unpostered"), {std::to_string(unpostered)});
+    }
+
+    // An undo that sent things taken with F6 to the library's trash, since they could not go back
+    // where they came from, says how many; each item of the plan says why.
+    if (entry) {
+        const std::map<std::size_t, shelf::Tally::Ending> endings = tally_->endings();
+
+        const auto strays = std::count_if(endings.begin(), endings.end(), [this](const auto& one) {
+            return one.first < plan_.placements.size() && !plan_.placements[one.first].stranded.empty() && !one.second.missed;
+        });
+
+        if (strays > 0) text += "\n" + filled(said.get("outcome", "strays"), {std::to_string(strays)});
     }
 
     if (undecided_ > 0 && !halted) text += "\n" + filled(said.get("rest", "waiting"), {std::to_string(undecided_)});
@@ -569,6 +582,7 @@ struct Panels::Return::Walk {
     bool altered = false;
     std::chrono::days keep{0};
     std::optional<std::uint64_t> running{};
+    std::size_t strays = 0;
 };
 
 // A return to the state after entry `number` of the history, by undoing the `later` entries.
@@ -661,10 +675,18 @@ talcite::Promise<void> Panels::Return::walked(std::shared_ptr<Walk> walk) {
         }
 
         // The next entry is computed on the loop: `here` in `walked` needs its thread. An entry
-        // interrupted midway does not count as undone.
+        // interrupted midway does not count as undone. What had to go to the trash instead of back
+        // where it came from is counted for the end.
+        std::vector<bool> stray;
+
+        for (const shelf::Placement& placement : plan.placements) stray.push_back(!placement.stranded.empty());
+
         return shelf::carried(walk->history, std::move(plan), walk->tally, {}, walk->keep)
             .here()
-            .then([walk](const std::optional<shelf::Entry>&) {
+            .then([walk, stray](const std::optional<shelf::Entry>&) {
+                for (const auto& [at, ending] : walk->tally->endings())
+                    if (at < stray.size() && stray[at] && !ending.missed) ++walk->strays;
+
                 if (!walk->tally->halted.load()) ++walk->at;
 
                 return walked(walk);
@@ -676,7 +698,8 @@ talcite::Promise<void> Panels::Return::walked(std::shared_ptr<Walk> walk) {
 // return goes no further.
 void Panels::Return::aborted() { walk_->tally->halt(); }
 
-// The end of the return: a message by itself says where it got to, and the panels on the library
+// The end of the return: a message by itself says where it got to, and how many things it sent to
+// the library's trash since they could not go back where they came from; the panels on the library
 // read again.
 void Panels::Return::ended() {
     const Lang& said = Lang::instance();
@@ -694,7 +717,9 @@ void Panels::Return::ended() {
                                           {std::to_string(walk.at), std::to_string(walk.later.size())})
                                  : filled(said.get("history", "returned"), {std::to_string(number_)});
 
-    panels_.unbidden(note(title, text, nullptr));
+    const std::string told = walk.strays == 0 ? text : text + "\n" + filled(said.get("outcome", "strays"), {std::to_string(walk.strays)});
+
+    panels_.unbidden(note(title, told, nullptr));
 
     panels_.reread(root, {});
 
@@ -713,7 +738,7 @@ struct Panels::Revert::Walk {
     std::shared_ptr<Meter> meter;
     std::weak_ptr<OutcomeDialog> window;
     std::chrono::days keep{0};
-    std::map<std::uint64_t, std::map<std::size_t, Undid>> told{};
+    std::map<std::uint64_t, std::map<std::size_t, Reverted>> told{};
 };
 
 // An undo of the items `chosen`, for the result window `window`, which may close meanwhile.
@@ -764,10 +789,10 @@ talcite::Promise<void> Panels::Revert::walked(std::shared_ptr<Walk> walk) {
     if (walk->at >= walk->chosen.size()) return talcite::ready();
 
     const Reverting one = walk->chosen[walk->at];
-    std::map<std::size_t, Undid>& told = walk->told[one.entry];
+    std::map<std::size_t, Reverted>& told = walk->told[one.entry];
 
     if (walk->tally->halted.load()) {
-        for (const std::size_t part : one.parts) told.emplace(part, Undid::stopped);
+        for (const std::size_t part : one.parts) told.emplace(part, Reverted{Undid::stopped});
 
         ++walk->at;
 
@@ -786,13 +811,13 @@ talcite::Promise<void> Panels::Revert::walked(std::shared_ptr<Walk> walk) {
         })
         .here()
         .then([walk, one](std::optional<shelf::Plan> got) -> talcite::Promise<void> {
-            std::map<std::size_t, Undid>& told = walk->told[one.entry];
+            std::map<std::size_t, Reverted>& told = walk->told[one.entry];
 
             const std::set<std::size_t> wanted(one.parts.begin(), one.parts.end());
             const std::size_t many = got ? got->placements.size() : 0;
 
             if (!got || std::any_of(wanted.begin(), wanted.end(), [many](std::size_t part) { return part >= many; })) {
-                for (const std::size_t part : wanted) told.emplace(part, Undid::gone);
+                for (const std::size_t part : wanted) told.emplace(part, Reverted{Undid::gone});
 
                 ++walk->at;
 
@@ -801,6 +826,7 @@ talcite::Promise<void> Panels::Revert::walked(std::shared_ptr<Walk> walk) {
 
             shelf::Plan plan = std::move(*got);
             std::map<std::size_t, std::size_t> carried;
+            std::map<std::size_t, shelf::Stranded> strays;
 
             for (std::size_t at = 0; at < plan.placements.size(); ++at) {
                 shelf::Placement& placement = plan.placements[at];
@@ -814,11 +840,13 @@ talcite::Promise<void> Panels::Revert::walked(std::shared_ptr<Walk> walk) {
 
                 switch (placement.standing) {
                     case shelf::Standing::certain: carried.emplace(at, part); break;
-                    case shelf::Standing::doubtful: told.emplace(part, Undid::altered); break;
-                    case shelf::Standing::clashing: told.emplace(part, Undid::taken); break;
-                    case shelf::Standing::tidy: told.emplace(part, Undid::undone); break;
-                    default: told.emplace(part, Undid::gone); break;
+                    case shelf::Standing::doubtful: told.emplace(part, Reverted{Undid::altered}); break;
+                    case shelf::Standing::clashing: told.emplace(part, Reverted{Undid::taken}); break;
+                    case shelf::Standing::tidy: told.emplace(part, Reverted{Undid::undone}); break;
+                    default: told.emplace(part, Reverted{Undid::gone}); break;
                 }
+
+                if (!placement.stranded.empty()) strays.emplace(part, placement.stranded.front());
 
                 if (placement.standing != shelf::Standing::certain) placement.standing = shelf::Standing::tidy;
             }
@@ -831,14 +859,16 @@ talcite::Promise<void> Panels::Revert::walked(std::shared_ptr<Walk> walk) {
 
             return shelf::carried(walk->history, std::move(plan), walk->tally, {}, walk->keep)
                 .here()
-                .then([walk, entry = one.entry, carried](const std::optional<shelf::Entry>&) {
-                    std::map<std::size_t, Undid>& said = walk->told[entry];
+                .then([walk, entry = one.entry, carried, strays](const std::optional<shelf::Entry>&) {
+                    std::map<std::size_t, Reverted>& said = walk->told[entry];
                     const std::map<std::size_t, shelf::Tally::Ending> endings = walk->tally->endings();
 
                     for (const auto& [at, part] : carried) {
                         const auto found = endings.find(at);
+                        const Undid how = found == endings.end() ? Undid::stopped : found->second.missed ? Undid::refused : Undid::undone;
+                        const auto stray = strays.find(part);
 
-                        said.emplace(part, found == endings.end() ? Undid::stopped : found->second.missed ? Undid::refused : Undid::undone);
+                        said.emplace(part, Reverted{how, how == Undid::undone && stray != strays.end() ? std::optional{stray->second} : std::nullopt});
                     }
 
                     ++walk->at;
@@ -853,8 +883,8 @@ talcite::Promise<void> Panels::Revert::walked(std::shared_ptr<Walk> walk) {
 void Panels::Revert::aborted() { walk_->tally->halt(); }
 
 // The end of the undo: the result window learns what became of each ticked item and takes its
-// buttons back; a window closed meanwhile has a message instead, with how many came undone. The
-// panels on the library read again.
+// buttons back; a window closed meanwhile has a message instead, with how many came undone and how
+// many of them could not go back where they came from. The panels on the library read again.
 void Panels::Revert::ended() {
     const Walk& walk = *walk_;
     const std::filesystem::path root = walk.history.root();
@@ -867,12 +897,19 @@ void Panels::Revert::ended() {
         const Lang& said = Lang::instance();
 
         std::size_t undone = 0;
+        std::size_t strays = 0;
 
         for (const auto& [entry, how] : walk.told)
-            undone += static_cast<std::size_t>(std::count_if(how.begin(), how.end(), [](const auto& one) { return one.second == Undid::undone; }));
+            for (const auto& [part, one] : how) {
+                if (one.how == Undid::undone) ++undone;
+                if (one.stranded) ++strays;
+            }
 
-        panels_.unbidden(note(filled(said.get("outcome", "title"), {talcite::fs::to_string(root.filename())}),
-                              filled(said.get("outcome", "reverted"), {std::to_string(undone)}), nullptr));
+        std::string text = filled(said.get("outcome", "reverted"), {std::to_string(undone)});
+
+        if (strays > 0) text += "\n" + filled(said.get("outcome", "strays"), {std::to_string(strays)});
+
+        panels_.unbidden(note(filled(said.get("outcome", "title"), {talcite::fs::to_string(root.filename())}), text, nullptr));
     }
 
     panels_.reread(root, {});

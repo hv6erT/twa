@@ -1210,14 +1210,14 @@ TRIAL("Drop in: F6 moves and removes the empty source folder, F5 leaves the sour
     ought(entry.has_value());
     ought(entry->cause == Cause::drop);
     ought(entry->missed.empty());
-    ought(has(entry->steps, Brought{video, pathed("Alien (1979)/Alien (1979).mkv"), true}));
+    ought(has(entry->steps, Brought{video, pathed("Alien (1979)/Alien (1979).mkv"), true, std::nullopt, ground.down}));
     same(inside(ground.root / "Alien (1979)" / "Alien (1979).mkv"), std::string{"wideo"});
     same(inside(ground.root / "Alien (1979)" / "Subs" / "en.srt"), std::string{"napisy"});
     ought(!there(folder));
 
     const std::vector<Entry> read = chronicle(ground.root).entries().get();
 
-    ought(has(read.back().steps, Brought{video, pathed("Alien (1979)/Alien (1979).mkv"), true}));
+    ought(has(read.back().steps, Brought{video, pathed("Alien (1979)/Alien (1979).mkv"), true, std::nullopt, ground.down}));
 
     const stdfs::path kept = put(ground.down, "Heat (1995).mkv", "kopia");
 
@@ -1240,7 +1240,8 @@ TRIAL("Drop in: F6 moves and removes the empty source folder, F5 leaves the sour
 }
 
 // A target that appeared between the plan and the execution is skipped, and the source, also with
-// F6, stays untouched. A source folder with something left in it does not go.
+// F6, stays untouched. A source folder with something left in it does not go. Every file F6 brings
+// keeps the folder it was dropped from, which F6 never removes.
 TRIAL("Drop in: a target taken at execution time is skipped, the source stays") {
     const Ground ground{"twa-wrzut-wyscig"};
 
@@ -1292,6 +1293,99 @@ TRIAL("Drop in: undo puts what was brought into the trash, the source after F5 s
     ought(!there(ground.root / "Heat (1995)"));
     same(inside(video), std::string{"wideo"});
     same(inside(subs), std::string{"napisy"});
+}
+
+// Undoing F6 sends each file back where it came from, making again, under the folder it was dropped
+// from, the folders F6 removed once it had emptied them; the film's folder in the library goes to
+// the trash. Redoing, from the history as it was written, brings the files in again.
+TRIAL("Drop in: undoing F6 sends the files back into the folders F6 removed, redoing brings them in") {
+    const Ground ground{"twa-wrzut-powrot"};
+
+    const stdfs::path folder = ground.down / "Alien (1979)";
+    const stdfs::path video = put(folder, "Alien.1979.mkv", "wideo");
+    const stdfs::path subs = put(folder, "Subs/en.srt", "napisy");
+
+    const Plan plan = ticked(approving(dropped(ground.quiet(), {folder}, ground.root, true, coded()).get()));
+
+    ought(carried(chronicle(ground.root), plan, {}, coded()).get().has_value());
+    ought(!there(folder));
+
+    const Plan back = reversed(chronicle(ground.root), chronicle(ground.root).entries().get().back()).get();
+
+    same(back.placements.size(), std::size_t{1});
+
+    const Placement& one = back.placements.front();
+
+    ought(one.standing == Standing::certain);
+    ought(one.stranded.empty());
+    ought(has(one.steps, Returned{pathed("Alien (1979)/Alien (1979).mkv"), video, ground.down}));
+    ought(has(one.steps, Returned{pathed("Alien (1979)/Subs/en.srt"), subs, ground.down}));
+
+    const std::optional<Entry> undone = carried(chronicle(ground.root), back, {}, coded()).get();
+
+    ought(undone.has_value() && undone->missed.empty());
+    same(inside(video), std::string{"wideo"});
+    same(inside(subs), std::string{"napisy"});
+    ought(!there(ground.root / "Alien (1979)"));
+
+    const Plan again = reversed(chronicle(ground.root), chronicle(ground.root).entries().get().back()).get();
+
+    ought(again.placements.size() == 1 && again.placements.front().standing == Standing::certain);
+
+    const std::optional<Entry> redone = carried(chronicle(ground.root), again, {}, coded()).get();
+
+    ought(redone.has_value() && redone->missed.empty());
+    same(inside(ground.root / "Alien (1979)" / "Alien (1979).mkv"), std::string{"wideo"});
+    same(inside(ground.root / "Alien (1979)" / "Subs" / "en.srt"), std::string{"napisy"});
+    ought(!there(video));
+}
+
+// A file taken with F6 that cannot go back goes to the library's trash, and the undo plan says why:
+// the folder it was dropped from is out of reach (here removed, as an unplugged drive would be), or
+// something else stands at its place now.
+TRIAL("Drop in: undoing F6 without a way back sends the file to the trash and says why") {
+    const Ground ground{"twa-wrzut-bez-powrotu"};
+    const stdfs::path away = nooked("twa-wrzut-bez-powrotu-pendrive");
+
+    const stdfs::path heat = put(away, "Heat (1995).mkv", "wideo heat");
+    const stdfs::path ronin = put(ground.down, "Ronin (1998).mkv", "wideo ronin");
+
+    for (const stdfs::path& one : {heat, ronin}) {
+        const Plan plan = ticked(approving(dropped(ground.quiet(), {one}, ground.root, true, coded()).get()));
+
+        ought(carried(chronicle(ground.root), plan, {}, coded()).get().has_value());
+    }
+
+    std::error_code why;
+
+    stdfs::remove_all(away, why);
+
+    (void)put(ground.down, "Ronin (1998).mkv", "cudzy");
+
+    const std::vector<Entry> read = chronicle(ground.root).entries().get();
+
+    ought(read.size() >= 2);
+
+    const Plan heat_back = reversed(chronicle(ground.root), read[read.size() - 2]).get();
+    const Plan ronin_back = reversed(chronicle(ground.root), read.back()).get();
+
+    ought(heat_back.placements.size() == 1 && ronin_back.placements.size() == 1);
+
+    const Placement& gone = heat_back.placements.front();
+    const Placement& taken = ronin_back.placements.front();
+
+    ought(gone.standing == Standing::certain);
+    same(gone.stranded, (std::vector<Stranded>{Stranded{heat, away, Amiss::gone}}));
+    ought(has(gone.steps, Trashed{pathed("Heat (1995)/Heat (1995).mkv")}));
+    same(taken.stranded, (std::vector<Stranded>{Stranded{ronin, ronin, Amiss::taken}}));
+
+    const std::optional<Entry> undone = carried(chronicle(ground.root), heat_back, {}, coded()).get();
+
+    ought(undone.has_value() && undone->missed.empty());
+    ought(!there(ground.root / "Heat (1995)"));
+    ought(there(chronicle(ground.root).trash(*undone, pathed("Heat (1995)/Heat (1995).mkv"))));
+    ought(!there(away));
+    same(inside(ground.down / "Ronin (1998).mkv"), std::string{"cudzy"});
 }
 
 // Matching a drop in neither reads nor writes the library's memory: its items lie in the library,
@@ -1632,6 +1726,166 @@ TRIAL("Drop in: the result window tells an item skipped at its taken place, as t
     ought(!button(*one.modals()->current(), "Undo ticked")->enabled());
     same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"cudze"});
     same(inside(ground.down / "Heat (1995).mkv"), std::string{"wideo heat"});
+
+    one.modals()->close();
+    settled(loop);
+}
+
+// A film taken with F6 and undone from the result window goes back where it came from, and its row
+// says so; one whose folder is out of reach meanwhile goes to the library's trash, and the window
+// says why, where it lies and for how long.
+TRIAL("Drop in: the result window undoes F6 back to the folder, or tells why the file went to the trash") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-f6-okno"};
+    const stdfs::path pen = ground.down / "pendrive";
+
+    const stdfs::path heat = put(ground.down, "Heat (1995).mkv", "wideo heat");
+    const stdfs::path zodiac = put(pen, "Zodiac (2007).mkv", "wideo zodiac");
+
+    twa::ui::Panels one{settings, coded()};
+
+    one.visit(one.right(), ground.root);
+
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    // Each film with F6 from its folder, approved and carried out; the result window of each.
+    for (const stdfs::path& film : {heat, zodiac}) {
+        one.visit(one.left(), film.parent_path());
+
+        ought(turned(loop, *one.left(), film.parent_path()));
+
+        (void)one.render({{0, 0}, {100, 30}});
+
+        one.left()->mark(twa::ui::Filter{talcite::fs::to_string(film.filename()), false}, true);
+
+        ought(pressed(one, talcite::ui::Code::f6));
+        ought(pressed(one, talcite::ui::Code::enter));
+        ought(showing<twa::ui::ReviewDialog>(loop, one));
+        ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 1 waiting >"); }));
+        ought(pressed(one, U' '));
+        ought(awaited(loop, [&one] {
+            const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+            return anywhere(seen, "Drop in 1 >") && !anywhere(seen, "computing");
+        }));
+        ought(pressed(one, U'd'));
+        ought(showing<twa::ui::OutcomeDialog>(loop, one));
+        ought(!there(film));
+
+        if (film == zodiac) break;
+
+        // Heat: ticked and undone at once, back in its folder.
+        ought(pressed(one, talcite::ui::Code::down));
+        ought(pressed(one, U' '));
+        ought(pressed(one, U'U'));
+        ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Undone: 1."); }));
+        same(inside(heat), std::string{"wideo heat"});
+        ought(!there(ground.root / "Heat (1995)"));
+        ought(row(one.render({{0, 0}, {100, 30}}), "undone · back in").find("“twa-wrzut-f6-okno-dl”") != std::string::npos);
+
+        one.modals()->close();
+        settled(loop);
+    }
+
+    // Zodiac's folder out of reach: it goes to the library's trash, and the window says why. The
+    // panel leaves the folder first, so its own complaint about the folder does not cover the
+    // window.
+    one.visit(one.left(), ground.down);
+
+    ought(turned(loop, *one.left(), ground.down));
+
+    std::error_code why;
+
+    stdfs::remove_all(pen, why);
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, U' '));
+    ought(pressed(one, U'U'));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Undone: 1."); }));
+
+    const talcite::View result = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(result, "Not back where they came from: 1 — in the library's trash."));
+    ought(anywhere(result, "could not go back to"));
+    ought(anywhere(result, "is not reachable (a drive or a share that is not connected)."));
+    ought(anywhere(result, "It lies in the library's trash for 30 days"));
+    ought(anywhere(result, "undone · in the library's trash"));
+    ought(!there(ground.root / "Zodiac (2007)"));
+    ought(!there(pen));
+
+    one.modals()->close();
+    settled(loop);
+}
+
+// Ctrl+Z after F6, with the folder the film came from out of reach: the undo plan says before
+// anything moves that the film goes to the library's trash and why, and the result counts it.
+TRIAL("Drop in: Ctrl+Z after F6 without a way back says beforehand the file goes to the trash") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-f6-cofnij"};
+    const stdfs::path pen = ground.down / "pendrive";
+
+    (void)put(pen, "Heat (1995).mkv", "wideo heat");
+
+    twa::ui::Panels one{settings, coded()};
+
+    one.visit(one.left(), pen);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), pen));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {110, 30}});
+
+    one.left()->table()->which(1);
+
+    ought(pressed(one, talcite::ui::Code::f6));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {110, 30}}), "Drop in 0 · 1 waiting >"); }));
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {110, 30}});
+
+        return anywhere(seen, "Drop in 1 >") && !anywhere(seen, "computing");
+    }));
+    ought(pressed(one, U'd'));
+    ought(showing<twa::ui::OutcomeDialog>(loop, one));
+
+    one.modals()->close();
+
+    one.visit(one.left(), ground.down);
+
+    ought(turned(loop, *one.left(), ground.down));
+
+    std::error_code why;
+
+    stdfs::remove_all(pen, why);
+
+    one.visit(one.right(), ground.root);
+
+    ought(awaited(loop, [&one] {
+        const std::vector<talcite::fs::Entry>& seen = one.right()->entries();
+
+        return std::any_of(seen.begin(), seen.end(), [](const talcite::fs::Entry& each) { return each.where.filename() == "Heat (1995)"; });
+    }));
+    ought(pressed(one, talcite::ui::Code::tab));
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {110, 30}}), "to the library's trash: "); }));
+    ought(anywhere(one.render({{0, 0}, {110, 30}}), "is not reachable"));
+    ought(pressed(one, U'U'));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {110, 30}}), "Not back where they came from: 1 — in the library's trash."); }));
+    ought(!there(ground.root / "Heat (1995)"));
 
     one.modals()->close();
     settled(loop);

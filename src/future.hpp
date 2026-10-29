@@ -13,6 +13,10 @@ public:
 
     void moved(const std::filesystem::path& from, const std::filesystem::path& to);
 
+    void left(const std::filesystem::path& from);
+
+    void came(const std::filesystem::path& to, const std::filesystem::path& origin);
+
 private:
     struct Event {
         bool arrived = false;

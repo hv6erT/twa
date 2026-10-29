@@ -59,16 +59,37 @@ void Future::moved(const std::filesystem::path& from, const std::filesystem::pat
     events_.insert_or_assign(target, Event{true, std::move(lies)});
 }
 
+// A thing leaves the library: what was planned under it goes with it, and its place is left.
+void Future::left(const std::filesystem::path& from) {
+    const std::filesystem::path source = from.lexically_normal();
+
+    tree::erase_below(events_, source);
+
+    events_.insert_or_assign(source, Event{false, {}});
+}
+
+// A thing comes into the library at `to` from outside it, where it lies today (`origin`, an
+// absolute path, never looked up in the map: only places in the library are).
+void Future::came(const std::filesystem::path& to, const std::filesystem::path& origin) {
+    const std::filesystem::path target = to.lexically_normal();
+
+    tree::erase_below(events_, target);
+
+    events_.insert_or_assign(target, Event{true, origin});
+}
+
 namespace {
 
 namespace stdfs = std::filesystem;
 
 // The undoing of one step, against today's disk and the moves planned before it. `altered` marks
 // a step whose file is no longer what the step left there, `expired` one whose earlier version the
-// trash period took away.
+// trash period took away, `stranded` a thing that cannot go back where it came from and goes to the
+// trash instead.
 struct Undone {
     Placement placement;
     std::optional<Clash> clash;
+    std::optional<Stranded> stranded{};
     bool altered = false;
     bool expired = false;
 };
@@ -151,10 +172,75 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
 
     if (const auto* one = std::get_if<Moved>(&step)) return checked(back(one->to, one->from), one->to, one->trace);
 
-    // Things brought in from outside the library go to the trash, also after F6: the history
-    // travels with the disk, so the place a thing came from means nothing on another computer. The
-    // trash keeps it for the library's trash period.
-    if (const auto* one = std::get_if<Brought>(&step)) return checked(dropped(one->at), one->at, one->trace);
+    // A thing a drop-in took from outside with F6 goes back where it came from (`Returned`), into
+    // the folders F6 emptied and removed, made again under the folder it was dropped from (`home`),
+    // which twa never removes. An entry from before that folder was kept takes the thing's own
+    // folder for it, so nothing is made again. When that folder is not there (a drive or a share
+    // not connected) or something stands at the thing's place, it cannot go back: it goes to the
+    // library's trash, and the plan says why (`Stranded`). A redo brought it in again the same way,
+    // so undoing the redo returns it too. A copy (F5), whose source stayed, and what a mailbox
+    // brought go to the trash: the trash keeps them for the library's trash period.
+    if (const auto* one = std::get_if<Brought>(&step)) {
+        const bool dropped_in = entry.cause == Cause::drop || entry.cause == Cause::redo;
+
+        if (!dropped_in || !one->moved || !stands(one->at)) return checked(dropped(one->at), one->at, one->trace);
+
+        const stdfs::path home = one->home.empty() ? one->origin.parent_path() : one->home;
+        const stdfs::path up = one->origin.parent_path();
+        const bool under = !one->home.empty() && tree::within(up, home);
+
+        std::optional<Amiss> stuck;
+
+        if (!stdfs::is_directory(home, why) || (!under && !stdfs::is_directory(up, why))) stuck = Amiss::gone;
+        else if (stdfs::exists(stdfs::symlink_status(one->origin, why))) stuck = Amiss::taken;
+
+        if (stuck) {
+            Undone made = dropped(one->at);
+
+            made.stranded = Stranded{one->origin, stuck == Amiss::gone ? home : one->origin, *stuck};
+
+            return checked(std::move(made), one->at, one->trace);
+        }
+
+        Undone made;
+        made.placement.from = one->at;
+        made.placement.to = one->at;
+        made.placement.steps.push_back(Returned{one->at, one->origin, home});
+        made.placement.standing = Standing::certain;
+
+        return checked(std::move(made), one->at, one->trace);
+    }
+
+    // What went back where it came from comes into the library again, when it still lies there and
+    // its place in the library is free; with its place taken it is a clash.
+    if (const auto* one = std::get_if<Returned>(&step)) {
+        Undone made;
+        made.placement.from = one->at;
+        made.placement.to = one->at;
+
+        if (!stdfs::exists(stdfs::symlink_status(one->origin, why))) {
+            made.placement.standing = stands(one->at) ? Standing::tidy : Standing::unknown;
+
+            return made;
+        }
+
+        made.placement.steps.push_back(Brought{one->origin, one->at, true, std::nullopt, one->home});
+
+        if (stands(one->at)) {
+            made.placement.standing = Standing::clashing;
+            made.clash = Clash{one->at, {one->at}};
+        } else {
+            made.placement.standing = Standing::certain;
+        }
+
+        if (made.placement.standing != Standing::certain || !one->trace) return made;
+
+        const std::optional<Trace> now = traced_at(one->origin);
+
+        made.altered = now && (now->size != one->trace->size || !simultaneous(now->changed, one->trace->changed));
+
+        return made;
+    }
 
     // An NFO that twa created goes to the trash; a completed one goes to the trash too, and the
     // version from that entry's `kept/` comes back in its place. Without that version there is
@@ -246,7 +332,9 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
 // says so. `Made` goes to the trash (execution takes it only when empty, and it comes after moving
 // out what was in it), and `Trashed` comes back from that entry's trash. `Wrote` drops the NFO twa
 // created, or brings back the version kept before completing it; `Approved` brings back the
-// approval in force before it; `Seen` has no reverse at all. An entry without placement boundaries,
+// approval in force before it; `Seen` has no reverse at all. A thing brought in with F6 goes back
+// where it came from (`Returned`), or to the trash with the reason (`Placement::stranded`) when it
+// cannot; a thing that went back comes in again. An entry without placement boundaries,
 // such as one from outside twa, gets one placement per step. An unfinished entry is undone the same
 // way.
 //
@@ -313,8 +401,16 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
                 altered = altered || one->altered;
                 expired = expired || one->expired;
 
+                if (one->stranded) placement.stranded.push_back(std::move(*one->stranded));
+
                 for (Step& step : one->placement.steps) {
                     if (const auto* move = std::get_if<Moved>(&step)) future.moved(move->from, move->to);
+
+                    // What goes back outside leaves its place; what comes in again from outside
+                    // arrives at it.
+                    if (const auto* back = std::get_if<Returned>(&step)) future.left(back->at);
+
+                    if (const auto* in = std::get_if<Brought>(&step)) future.came(in->at, in->origin);
 
                     // The trash empties a place too: a mailbox drop-in puts the new version where
                     // it moved the old one to the trash from, so undoing first moves the new one

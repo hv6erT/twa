@@ -13,6 +13,7 @@
 #include "twa/nfo.hpp"
 #include "twa/rewrite.hpp"
 
+#include "pathtree.hpp"
 #include "serials.hpp"
 #include "sourced.hpp"
 #include "text.hpp"
@@ -76,6 +77,8 @@ Missed failed_at(const Context& on, const Step& step) {
     }
 
     if (const auto* one = std::get_if<Brought>(&step)) return Missed{one->at, why_not(one->origin, root / one->at)};
+
+    if (const auto* one = std::get_if<Returned>(&step)) return Missed{one->at, why_not(root / one->at, one->origin)};
 
     if (const auto* one = std::get_if<Made>(&step)) return Missed{one->at, Amiss::refused};
 
@@ -320,6 +323,53 @@ talcite::Promise<Outcome> brought(Context on, Brought step) {
     co_return came(left(std::move(step), to));
 }
 
+// A thing a drop-in took with F6 goes back where it came from, without overwriting. The folders F6
+// emptied and removed are made again, only under the folder it was dropped from (`home`), which
+// must stand: without it the place is out of reach (a drive or a share not connected), and the step
+// is missed as gone. A thing whose place lies outside that folder needs its own folder standing.
+// Between volumes the move is a copy and a removal, watched by the tally like a copy brought in.
+talcite::Promise<Outcome> returned(Context on, Returned step) {
+    const stdfs::path from = on.history.root() / step.at;
+
+    const bool ready = co_await talcite::run(talcite::io(), [home = step.home, up = step.origin.parent_path()] {
+        std::error_code why;
+
+        if (!stdfs::is_directory(home, why)) return false;
+
+        if (!tree::within(up, home)) return stdfs::is_directory(up, why);
+
+        stdfs::create_directories(up, why);
+
+        return stdfs::is_directory(up, why);
+    });
+
+    if (!ready) co_return amiss(step.at, Amiss::gone);
+
+    std::exception_ptr failed;
+
+    {
+        const Watching watching{on.tally};
+
+        try {
+            co_await on.tally->watched(talcite::fs::move(from, step.origin, talcite::fs::Conflict::fail));
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (...) {
+            failed = std::current_exception();
+        }
+    }
+
+    if (failed) {
+        co_await on.tally->quiet();
+
+        std::rethrow_exception(failed);
+    }
+
+    const stdfs::path to = step.origin;
+
+    co_return came(left(std::move(step), to));
+}
+
 // The kind-specific work of one step; a `Seen` step has nothing to carry out and is missed as
 // refused, as is an NFO without a card to write from; an NFO takes the source's newer values of the
 // fields `replaced`. An approval changes nothing on the disk: the step in the entry is the
@@ -339,6 +389,8 @@ talcite::Promise<Outcome> carried_out(const Context& on, const Step& step, std::
     }
 
     if (const auto* one = std::get_if<Brought>(&step)) return brought(on, *one);
+
+    if (const auto* one = std::get_if<Returned>(&step)) return returned(on, *one);
 
     if (const auto* one = std::get_if<Approved>(&step)) return talcite::ready(came(*one));
 

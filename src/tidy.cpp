@@ -643,7 +643,7 @@ void Panels::arrived(const shelf::Library& on, Dropping one) {
     auto found = gatherings_.find(root);
 
     if (found == gatherings_.end()) {
-        const auto window = std::make_shared<OutcomeDialog>(root);
+        const auto window = std::make_shared<OutcomeDialog>(root, on.trash_days ? std::chrono::days{*on.trash_days} : trash_period(settings_));
         const std::weak_ptr<OutcomeDialog> held = window;
 
         window->keep(window->on<talcite::ui::CloseEvent>([this, held, root](talcite::ui::CloseEvent&) {

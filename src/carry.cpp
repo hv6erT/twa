@@ -80,10 +80,30 @@ std::uintmax_t copied(const Brought& one, const stdfs::path& target, std::map<st
     return size;
 }
 
+// The bytes that sending a file back where it came from copies: its size when that place lies on
+// another volume than the library (`target`), nothing within the volume or when the size cannot be
+// read. The volume is that of the folder it was dropped from (`home`), which stands, while the
+// folders under it may still be missing.
+std::uintmax_t copied(const Returned& one, const stdfs::path& root, const stdfs::path& target,
+                      std::map<stdfs::path, stdfs::path>& volumes) {
+    std::error_code why;
+
+    const stdfs::path from = root / one.at;
+    const std::uintmax_t size = stdfs::is_regular_file(from, why) ? stdfs::file_size(from, why) : 0;
+
+    if (why || size == 0 || !stdfs::is_directory(one.home, why)) return 0;
+
+    auto found = volumes.find(one.home);
+
+    if (found == volumes.end()) found = volumes.emplace(one.home, talcite::fs::mounted(one.home).get()).first;
+
+    return found->second == target ? 0 : size;
+}
+
 // The weights of the steps of the placements carried out (`chosen`), in their order, on the pool: a
-// file brought in weighs the bytes it copies (`copied`) and a step; every other step (a folder
-// made, a rename within the library, an NFO written, a file to the trash) one step, since it takes
-// no time worth showing.
+// file brought in or sent back weighs the bytes it copies (`copied`) and a step; every other step
+// (a folder made, a rename within the library, an NFO written, a file to the trash) one step, since
+// it takes no time worth showing.
 std::vector<std::vector<Tally::Weight>> weights_of(const Plan& plan, const std::vector<std::size_t>& chosen) {
     const stdfs::path target = talcite::fs::mounted(plan.library.root).get();
 
@@ -94,9 +114,12 @@ std::vector<std::vector<Tally::Weight>> weights_of(const Plan& plan, const std::
         std::vector<Tally::Weight>& mine = made.emplace_back();
 
         for (const Step& step : plan.placements[at].steps) {
-            const auto* brought = std::get_if<Brought>(&step);
+            std::uintmax_t bytes = 0;
 
-            mine.push_back(Tally::Weight{brought != nullptr ? copied(*brought, target, volumes) : 0, 1});
+            if (const auto* brought = std::get_if<Brought>(&step)) bytes = copied(*brought, target, volumes);
+            else if (const auto* back = std::get_if<Returned>(&step)) bytes = copied(*back, plan.library.root, target, volumes);
+
+            mine.push_back(Tally::Weight{bytes, 1});
         }
     }
 
@@ -249,6 +272,19 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
             run->tally->weighed(all);
         }
+
+        // A drop-in keeps, with every file it brings, the folder it was dropped from: undoing F6
+        // sends the file back and makes again under it the folders F6 removed, never above it.
+        // That is the folder of what the person pointed at, or of the folder of things the item was
+        // found in, the bound of what F6 removes (`pruned`).
+        if (run->plan.cause == Cause::drop)
+            for (const std::size_t at : chosen) {
+                Placement& one = places[at];
+                const stdfs::path home = (one.container.empty() ? one.from : one.container).parent_path();
+
+                for (Step& step : one.steps)
+                    if (auto* in = std::get_if<Brought>(&step); in != nullptr && in->home.empty()) in->home = home;
+            }
 
         std::vector<std::vector<Step>> planned;
 

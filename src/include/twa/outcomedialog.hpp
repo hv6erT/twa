@@ -15,12 +15,18 @@
 #include "talcite/form.hpp"
 #include "twa/history.hpp"
 #include "twa/hooked.hpp"
+#include "twa/plan.hpp"
 
 namespace twa::ui {
 
 enum class Fate : std::uint8_t { brought, lacking, present, skipped, outside, stopped };
 
 enum class Undid : std::uint8_t { undone, altered, taken, gone, refused, stopped };
+
+struct Reverted {
+    Undid how = Undid::undone;
+    std::optional<shelf::Stranded> stranded{};
+};
 
 struct Arrival {
     std::string what;
@@ -33,6 +39,7 @@ struct Arrival {
     bool unpictured = false;
     std::optional<std::size_t> part{};
     std::optional<Undid> undid{};
+    std::optional<shelf::Stranded> stranded{};
     std::optional<std::chrono::sys_seconds> later{};
 };
 
@@ -89,13 +96,13 @@ private:
 
 class OutcomeDialog : public Hooked<talcite::ui::Form> {
 public:
-    explicit OutcomeDialog(std::filesystem::path library);
+    OutcomeDialog(std::filesystem::path library, std::chrono::days trash);
 
     ~OutcomeDialog() override;
 
     void gathered(Dropping one);
 
-    void reverted(std::uint64_t entry, const std::map<std::size_t, Undid>& how);
+    void reverted(std::uint64_t entry, const std::map<std::size_t, Reverted>& how);
 
     void reverting(bool on);
 

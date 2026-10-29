@@ -336,7 +336,8 @@ std::optional<std::string> gone_back(const shelf::Plan& plan, const shelf::Place
     return std::nullopt;
 }
 
-// The state of an item of an undo or redo: where it goes back, or why it does not.
+// The state of an item of an undo or redo: where it goes back, or why it does not, or why it goes
+// to the library's trash instead.
 std::string returned(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
@@ -353,6 +354,15 @@ std::string returned(const Review& review, std::size_t item) {
     std::string made = gone_back(plan, one).value_or(said.get("plan", "row", "gone"));
 
     for (const shelf::Doubt doubt : one.doubts) made += said.get("plan", "doubt", doubt_key(doubt));
+
+    // A thing taken with F6 that cannot go back where it came from goes to the library's trash, and
+    // the row says why: the folder it was dropped from is out of reach, or its place is taken.
+    if (!one.stranded.empty()) {
+        const shelf::Stranded& stray = one.stranded.front();
+
+        made += stray.why == shelf::Amiss::taken ? filled(said.get("plan", "stranded", "taken"), {spelled(stray.origin)})
+                                                 : filled(said.get("plan", "stranded", "gone"), {spelled(stray.home)});
+    }
 
     return made;
 }

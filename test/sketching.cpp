@@ -222,7 +222,7 @@ std::shared_ptr<talcite::ui::Node> history_window() {
 // unticked.
 std::shared_ptr<talcite::ui::Node> outcome_window() {
     const Utc utc;
-    const auto made = std::make_shared<twa::ui::OutcomeDialog>(stdfs::path{"/filmy"});
+    const auto made = std::make_shared<twa::ui::OutcomeDialog>(stdfs::path{"/filmy"}, std::chrono::days{30});
 
     twa::ui::Dropping one;
 

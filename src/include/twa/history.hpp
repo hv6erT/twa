@@ -65,8 +65,18 @@ struct Brought {
     std::filesystem::path at;
     bool moved = false;
     std::optional<Trace> trace{};
+    std::filesystem::path home{};
 
     friend bool operator==(const Brought&, const Brought&) = default;
+};
+
+struct Returned {
+    std::filesystem::path at;
+    std::filesystem::path origin;
+    std::filesystem::path home;
+    std::optional<Trace> trace{};
+
+    friend bool operator==(const Returned&, const Returned&) = default;
 };
 
 struct Approval {
@@ -90,7 +100,7 @@ struct Approved {
     friend bool operator==(const Approved&, const Approved&) = default;
 };
 
-using Step = std::variant<Made, Moved, Wrote, Trashed, Seen, Brought, Approved>;
+using Step = std::variant<Made, Moved, Wrote, Trashed, Seen, Brought, Approved, Returned>;
 
 enum class Cause : std::uint8_t { tidy, undo, redo, drop, outside, sync };
 

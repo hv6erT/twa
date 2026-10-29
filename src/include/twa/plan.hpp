@@ -113,6 +113,14 @@ struct Coming {
     friend bool operator==(const Coming&, const Coming&) = default;
 };
 
+struct Stranded {
+    std::filesystem::path origin;
+    std::filesystem::path home;
+    Amiss why = Amiss::gone;
+
+    friend bool operator==(const Stranded&, const Stranded&) = default;
+};
+
 struct Placement {
     std::filesystem::path from;
     std::optional<Recognition> recognition;
@@ -151,6 +159,7 @@ struct Placement {
     std::vector<Posted> posted{};
     std::filesystem::path context{};
     std::shared_ptr<const Placement> otherwise{};
+    std::vector<Stranded> stranded{};
 };
 
 struct Clash {
