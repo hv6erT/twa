@@ -67,7 +67,7 @@ def setting(config, msvc):
         return {"type": "Release", "flags": "", "links": "", "env": {}}
 
     if config == "asan" and msvc:
-        # /RTC and /ZI of a Debug build do not go with /fsanitize=address, so the build has
+        # /RTC1 of a Debug build does not go with /fsanitize=address, so the build has
         # optimisation and the /Zi debug information of RelWithDebInfo instead.
         return {"type": "RelWithDebInfo", "flags": "/fsanitize=address", "links": "/INCREMENTAL:NO", "env": {}}
 
@@ -157,7 +157,7 @@ def configure_command(cmake, config, folder, msvc, fresh, env):
                 "-DTALCITE_DEMOS=OFF"]
 
     # The checks CMake compiles while configuring use the same build type, not Debug: with Debug,
-    # MSVC refuses /fsanitize=address next to /RTC1 and /ZI and the compiler counts as broken. The
+    # MSVC refuses /fsanitize=address next to /RTC1 and the compiler counts as broken. The
     # checks run only when a folder is configured for the first time, and CMake warns about a
     # variable nothing used, so a folder configured before does not get it again; its cache keeps it.
     if fresh or not (folder / "CMakeCache.txt").is_file():
