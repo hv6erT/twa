@@ -254,6 +254,30 @@ TRIAL("Titles: an episode title that is only the tags of a release is none") {
     ought(!release_only("Pilot 720p"));
 }
 
+// A version's label says what the version is when its words are tags, words of a version in a
+// language of twa, years, dashes and the small words between them, at least one of the first two;
+// what a site or a copy leaves in a name says nothing.
+TRIAL("Titles: a version's label that says what the version is") {
+    ought(descriptive("1080p"));
+    ought(descriptive("Extended"));
+    ought(descriptive("Director's Cut"));
+    ought(descriptive("2009 Remaster"));
+    ought(descriptive("Versi\xC3\xB3n del director"));
+    ought(descriptive("WERSJA RE\xC5\xBBYSERSKA"));
+    ought(descriptive("\xD0\xA0\xD0\xB5\xD0\xB6\xD0\xB8\xD1\x81\xD1\x81\xD1\x91\xD1\x80\xD1\x81\xD0\xBA\xD0\xB0\xD1\x8F "
+                      "\xD0\xB2\xD0\xB5\xD1\x80\xD1\x81\xD0\xB8\xD1\x8F"));
+    ought(descriptive("\xEA\xB0\x90\xEB\x8F\x85\xED\x8C\x90"));
+    ought(descriptive("Lektor PL"));
+    ought(descriptive("(Wersja re\xC5\xBCyserska)"));
+    ought(descriptive("Wersja re\xC5\xBCyserska, 1080p"));
+    ought(!descriptive("Bajeczki24, ogl\xC4\x85" "daj za darmo_2026-10-29_14-37-55-copy"));
+    ought(!descriptive("copy"));
+    ought(!descriptive("2"));
+    ought(!descriptive("2009"));
+    ought(!descriptive("of the"));
+    ought(!descriptive(""));
+}
+
 // A folder may describe the work in parentheses after its title: a range of years with words after
 // it, or another title before the year, which is the next reading.
 TRIAL("Titles: a description in parentheses after the title") {

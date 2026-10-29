@@ -5,12 +5,14 @@
 #include <cctype>
 #include <cstddef>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "text.hpp"
+#include "unicode.hpp"
 
 // What a name says of a work's title and year. Two forms are read: the tidy one a person or a
 // layout writes, "Heat (1995)" (`titled`), and the names of releases, which carry the title among
@@ -148,6 +150,93 @@ constexpr auto edition_firsts = std::to_array<std::string_view>(
 constexpr auto edition_seconds = std::to_array<std::string_view>({"cut", "edition", "version"});
 constexpr auto edition_pairs = std::to_array<std::pair<std::string_view, std::string_view>>(
     {{"open", "matte"}, {"criterion", "collection"}});
+
+// The words of a version's label in the languages of twa, for labels only (`descriptive`): the
+// lexicon reads titles, where "Final", "Special" or "Version" are words of the title, and a label
+// is no title. Each is a word as a label writes it, "Wersja reżyserska", "Version longue"; the
+// languages without spaces (Japanese, Korean, Chinese) give the whole name of the version.
+constexpr auto version_words = std::to_array<std::string_view>({
+    "director's", "directors", "director\xE2\x80\x99s", "cut", "edition", "version", "special", "ultimate", "collector's",
+    "collectors", "collector\xE2\x80\x99s", "anniversary", "final", "remaster", "open", "matte", "extended", "theatrical",
+    "uncut", "unrated", "uncensored", "remastered", "restored", "imax", "criterion", "collection",
+
+    "wersja", "re\xC5\xBCyserska", "re\xC5\xBCyserski", "rozszerzona", "rozszerzone", "kinowa", "kinowe", "pe\xC5\x82na",
+    "nieocenzurowana", "odnowiona", "zremasterowana", "specjalna", "kolekcjonerska", "jubileuszowa", "rocznicowa",
+    "ostateczna", "wydanie", "edycja",
+
+    "fassung", "langfassung", "kinofassung", "kinoversion", "erweiterte", "ungeschnitten", "ungeschnittene", "unzensiert",
+    "unzensierte", "restauriert", "restaurierte", "ausgabe", "sammleredition", "sammlerausgabe", "jubil\xC3\xA4umsausgabe",
+    "endg\xC3\xBCltige", "synchronisiert", "untertitelt", "deutsch",
+
+    "verze", "re\xC5\xBEis\xC3\xA9rsk\xC3\xA1", "re\xC5\xBEis\xC3\xA9rsk\xC3\xBD", "prodlou\xC5\xBE" "en\xC3\xA1",
+    "roz\xC5\xA1\xC3\xAD\xC5\x99" "en\xC3\xA1", "kinov\xC3\xA1", "nest\xC5\x99\xC3\xADhan\xC3\xA1",
+    "necenzurovan\xC3\xA1", "remasterovan\xC3\xA1", "speci\xC3\xA1ln\xC3\xAD", "sb\xC4\x9Bratelsk\xC3\xA1", "edice",
+    "v\xC3\xBDro\xC4\x8Dn\xC3\xAD", "fin\xC3\xA1ln\xC3\xAD", "st\xC5\x99ih", "dabing", "titulky", "cz",
+
+    "versi\xC3\xB3n", "director", "extendida", "montaje", "cine", "cines", "cortes", "censura", "remasterizada", "especial",
+    "edici\xC3\xB3n", "coleccionista", "aniversario", "definitiva", "doblaje", "subtitulada", "doblada",
+
+    "longue", "int\xC3\xA9grale", "r\xC3\xA9" "alisateur", "cin\xC3\xA9ma", "salles", "censur\xC3\xA9" "e",
+    "restaur\xC3\xA9" "e", "remast\xC3\xA9ris\xC3\xA9" "e", "\xC3\xA9" "dition", "sp\xC3\xA9" "ciale", "collector",
+    "anniversaire", "d\xC3\xA9" "finitive", "finale", "vf", "vo", "vost",
+
+    "versione", "estesa", "integrale", "regista", "cinematografica", "cinema", "restaurata", "rimasterizzata", "edizione",
+    "speciale", "collezione", "anniversario", "doppiato", "sottotitoli", "sottotitolato",
+
+    "vers\xC3\xA3o", "estendida", "diretor", "restaurada", "edi\xC3\xA7\xC3\xA3o", "colecionador",
+    "anivers\xC3\xA1rio", "dublado", "legendado",
+
+    "versie", "uitgebreide", "uitgebreid", "regisseursversie", "bioscoopversie", "ongecensureerd", "ongecensureerde",
+    "ongesneden", "geremasterd", "gerestaureerd", "editie", "verzameleditie", "jubileumeditie", "ondertiteld", "nl",
+
+    "\xD0\xB2\xD0\xB5\xD1\x80\xD1\x81\xD0\xB8\xD1\x8F",
+    "\xD1\x80\xD0\xB5\xD0\xB6\xD0\xB8\xD1\x81\xD1\x81\xD1\x91\xD1\x80\xD1\x81\xD0\xBA\xD0\xB0\xD1\x8F",
+    "\xD1\x80\xD0\xB5\xD0\xB6\xD0\xB8\xD1\x81\xD1\x81\xD0\xB5\xD1\x80\xD1\x81\xD0\xBA\xD0\xB0\xD1\x8F",
+    "\xD1\x80\xD0\xB0\xD1\x81\xD1\x88\xD0\xB8\xD1\x80\xD0\xB5\xD0\xBD\xD0\xBD\xD0\xB0\xD1\x8F",
+    "\xD1\x82\xD0\xB5\xD0\xB0\xD1\x82\xD1\x80\xD0\xB0\xD0\xBB\xD1\x8C\xD0\xBD\xD0\xB0\xD1\x8F",
+    "\xD0\xBF\xD1\x80\xD0\xBE\xD0\xBA\xD0\xB0\xD1\x82\xD0\xBD\xD0\xB0\xD1\x8F",
+    "\xD1\x86\xD0\xB5\xD0\xBD\xD0\xB7\xD1\x83\xD1\x80\xD1\x8B", "\xD0\xBA\xD1\x83\xD0\xBF\xD1\x8E\xD1\x80",
+    "\xD0\xBF\xD0\xBE\xD0\xBB\xD0\xBD\xD0\xB0\xD1\x8F", "\xD1\x80\xD0\xB5\xD0\xBC\xD0\xB0\xD1\x81\xD1\x82\xD0\xB5\xD1\x80",
+    "\xD0\xB8\xD0\xB7\xD0\xB4\xD0\xB0\xD0\xBD\xD0\xB8\xD0\xB5",
+    "\xD1\x81\xD0\xBF\xD0\xB5\xD1\x86\xD0\xB8\xD0\xB0\xD0\xBB\xD1\x8C\xD0\xBD\xD0\xBE\xD0\xB5",
+    "\xD0\xBA\xD0\xBE\xD0\xBB\xD0\xBB\xD0\xB5\xD0\xBA\xD1\x86\xD0\xB8\xD0\xBE\xD0\xBD\xD0\xBD\xD0\xBE\xD0\xB5",
+    "\xD1\x84\xD0\xB8\xD0\xBD\xD0\xB0\xD0\xBB\xD1\x8C\xD0\xBD\xD0\xB0\xD1\x8F", "\xD0\xB4\xD1\x83\xD0\xB1\xD0\xBB\xD1\x8F\xD0\xB6",
+    "\xD1\x81\xD1\x83\xD0\xB1\xD1\x82\xD0\xB8\xD1\x82\xD1\x80\xD1\x8B", "\xD0\xBE\xD0\xB7\xD0\xB2\xD1\x83\xD1\x87\xD0\xBA\xD0\xB0",
+
+    "\xD0\xB2\xD0\xB5\xD1\x80\xD1\x81\xD1\x96\xD1\x8F",
+    "\xD1\x80\xD0\xB5\xD0\xB6\xD0\xB8\xD1\x81\xD0\xB5\xD1\x80\xD1\x81\xD1\x8C\xD0\xBA\xD0\xB0",
+    "\xD1\x80\xD0\xBE\xD0\xB7\xD1\x88\xD0\xB8\xD1\x80\xD0\xB5\xD0\xBD\xD0\xB0",
+    "\xD1\x82\xD0\xB5\xD0\xB0\xD1\x82\xD1\x80\xD0\xB0\xD0\xBB\xD1\x8C\xD0\xBD\xD0\xB0",
+    "\xD0\xBF\xD1\x80\xD0\xBE\xD0\xBA\xD0\xB0\xD1\x82\xD0\xBD\xD0\xB0", "\xD1\x86\xD0\xB5\xD0\xBD\xD0\xB7\xD1\x83\xD1\x80\xD0\xB8",
+    "\xD0\xBF\xD0\xBE\xD0\xB2\xD0\xBD\xD0\xB0", "\xD0\xB2\xD0\xB8\xD0\xB4\xD0\xB0\xD0\xBD\xD0\xBD\xD1\x8F",
+    "\xD1\x81\xD0\xBF\xD0\xB5\xD1\x86\xD1\x96\xD0\xB0\xD0\xBB\xD1\x8C\xD0\xBD\xD0\xB5",
+    "\xD0\xBA\xD0\xBE\xD0\xBB\xD0\xB5\xD0\xBA\xD1\x86\xD1\x96\xD0\xB9\xD0\xBD\xD0\xB5",
+    "\xD1\x84\xD1\x96\xD0\xBD\xD0\xB0\xD0\xBB\xD1\x8C\xD0\xBD\xD0\xB0", "\xD1\x81\xD1\x83\xD0\xB1\xD1\x82\xD0\xB8\xD1\x82\xD1\x80\xD0\xB8",
+    "\xD0\xBE\xD0\xB7\xD0\xB2\xD1\x83\xD1\x87\xD0\xB5\xD0\xBD\xD0\xBD\xD1\x8F",
+
+    "\xE3\x83\x87\xE3\x82\xA3\xE3\x83\xAC\xE3\x82\xAF\xE3\x82\xBF\xE3\x83\xBC\xE3\x82\xBA\xE3\x82\xAB\xE3\x83\x83\xE3\x83\x88",
+    "\xE5\xAE\x8C\xE5\x85\xA8\xE7\x89\x88", "\xE5\x8A\x87\xE5\xA0\xB4\xE7\x89\x88", "\xE7\x89\xB9\xE5\x88\xA5\xE7\x89\x88",
+    "\xE6\x8B\xA1\xE5\xA4\xA7\xE7\x89\x88", "\xE7\x84\xA1\xE4\xBF\xAE\xE6\xAD\xA3\xE7\x89\x88",
+    "\xE3\x83\xAA\xE3\x83\x9E\xE3\x82\xB9\xE3\x82\xBF\xE3\x83\xBC\xE7\x89\x88", "\xE5\x90\xB9\xE6\x9B\xBF\xE7\x89\x88",
+    "\xE5\xAD\x97\xE5\xB9\x95\xE7\x89\x88",
+
+    "\xEA\xB0\x90\xEB\x8F\x85\xED\x8C\x90", "\xED\x99\x95\xEC\x9E\xA5\xED\x8C\x90", "\xEA\xB7\xB9\xEC\x9E\xA5\xED\x8C\x90",
+    "\xEB\xAC\xB4\xEC\x82\xAD\xEC\xA0\x9C\xED\x8C\x90", "\xEB\xA6\xAC\xEB\xA7\x88\xEC\x8A\xA4\xED\x84\xB0\xED\x8C\x90",
+    "\xED\x8A\xB9\xEB\xB3\x84\xED\x8C\x90", "\xEC\x99\x84\xEC\xA0\x84\xED\x8C\x90", "\xEB\x8D\x94\xEB\xB9\x99\xED\x8C\x90",
+    "\xEC\x9E\x90\xEB\xA7\x89\xED\x8C\x90",
+
+    "\xE5\xAF\xBC\xE6\xBC\x94\xE5\x89\xAA\xE8\xBE\x91\xE7\x89\x88", "\xE5\x8A\xA0\xE9\x95\xBF\xE7\x89\x88",
+    "\xE6\x9C\xAA\xE5\x88\xA0\xE5\x87\x8F\xE7\x89\x88", "\xE5\x89\xA7\xE5\x9C\xBA\xE7\x89\x88", "\xE7\x89\xB9\xE5\x88\xAB\xE7\x89\x88",
+    "\xE5\xAE\x8C\xE6\x95\xB4\xE7\x89\x88", "\xE9\x87\x8D\xE5\x88\xB6\xE7\x89\x88", "\xE6\x94\xB6\xE8\x97\x8F\xE7\x89\x88",
+    "\xE7\xBA\xAA\xE5\xBF\xB5\xE7\x89\x88", "\xE5\x9B\xBD\xE8\xAF\xAD\xE7\x89\x88",
+});
+
+// The small words between the words of a version's label, "Versión del director", "Version du
+// réalisateur", "Uncut Edition of the Film": they belong to a label, but say nothing by themselves.
+constexpr auto version_joints = std::to_array<std::string_view>({
+    "the", "of", "de", "del", "du", "des", "di", "da", "do", "dos", "der", "die", "das", "la", "le", "el", "il", "van", "het",
+    "sin", "sans", "sem", "non", "senza", "ohne", "bez", "\xD0\xB1\xD0\xB5\xD0\xB7",
+});
 
 // A resolution by its shape: three or four digits, then p or i (720p, 1080i, 2160p).
 bool resolved(std::string_view low) {
@@ -1037,6 +1126,52 @@ bool release_only(std::string_view title) {
 
     return std::any_of(tokens.begin(), tokens.end(), [](const Token& one) { return strong(one); }) &&
            std::all_of(tokens.begin(), tokens.end(), [](const Token& one) { return one.sense == Sense::tag || one.sense == Sense::dash; });
+}
+
+// Whether a version's label says what the version is: every token a tag, a year, a dash, a word of
+// a version (`version_words`) or a small word between them (`version_joints`), and at least one tag
+// or word of a version: "1080p", "Director's Cut", "Wersja reżyserska", "2009 Remaster". A label
+// that names nothing ("Bajeczki24, oglądaj za darmo", "copy", "2") is what a site or a copy left in
+// the name.
+bool descriptive(std::string_view label) {
+    static const std::set<std::string> words = [] {
+        std::set<std::string> made;
+
+        for (const std::string_view one : version_words) made.insert(unicode::caseless(one));
+
+        return made;
+    }();
+    static const std::set<std::string> joints = [] {
+        std::set<std::string> made;
+
+        for (const std::string_view one : version_joints) made.insert(unicode::caseless(one));
+
+        return made;
+    }();
+
+    bool said = false;
+
+    for (const Token& one : tokenized(tidied(label))) {
+        if (one.sense == Sense::dash || one.sense == Sense::year) continue;
+
+        if (one.sense == Sense::tag) {
+            said = true;
+
+            continue;
+        }
+
+        std::string_view core = one.text;
+
+        while (!core.empty() && (core.front() == '(' || core.front() == '[')) core.remove_prefix(1);
+        while (!core.empty() && (core.back() == ')' || core.back() == ']' || core.back() == ',' || core.back() == ';')) core.remove_suffix(1);
+
+        const std::string low = unicode::caseless(core);
+
+        if (words.contains(low)) said = true;
+        else if (!joints.contains(low)) return false;
+    }
+
+    return said;
 }
 
 namespace {

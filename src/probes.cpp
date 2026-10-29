@@ -326,11 +326,16 @@ bool plainly(const Sliced& one) {
 // replaced by the film's name, and without its number the part would pass for the whole film, so a
 // second part arriving later would find its name taken. Two videos that would end up with the same name
 // (label, part and extension) cannot be told apart, so each then goes on its own. A label counts
-// with an explicit base or with a Plex edition, which is explicit by itself.
+// with an explicit base or with a Plex edition, which is explicit by itself. The only version of a
+// film keeps its label only when the label says what the version is (`descriptive`: "1080p",
+// "Wersja reżyserska"), since there is no other version to tell it from; the rest is what a site
+// or a copy left in the name ("Bajeczki24, oglądaj za darmo", "copy") and goes. A Plex edition and
+// the word of a part that went back into the name ("cd2") stay.
 std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::string_view folder) {
     struct Sorted {
         std::filesystem::path video;
         Sliced sliced;
+        bool pieced = false;
     };
 
     std::vector<Sorted> all;
@@ -378,7 +383,7 @@ std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::st
             if (!one.part || (alone && !one.told && plainly(one))) continue;
 
             if (one.told) {
-                one.label = one.label.empty() ? one.piece : one.label + " " + one.piece;
+                all[at].pieced = true;
             } else {
                 one.base = one.whole;
             }
@@ -386,6 +391,21 @@ std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::st
             one.part.reset();
         }
     }
+
+    std::map<std::string, std::set<std::string>> versions;
+
+    for (const Sorted& one : all) versions[keyed(one.sliced)].insert(unicode::caseless(one.sliced.label));
+
+    const auto label_of = [&versions](const Sorted& one) {
+        if (!one.sliced.told && !one.sliced.edition) return std::string{};
+
+        const bool alone = versions[keyed(one.sliced)].size() == 1;
+        std::string made = one.sliced.edition || !alone || descriptive(one.sliced.label) ? one.sliced.label : std::string{};
+
+        if (one.pieced) made = made.empty() ? one.sliced.piece : made + " " + one.sliced.piece;
+
+        return made;
+    };
 
     std::map<std::string, Group> found;
     std::vector<std::string> order;
@@ -401,7 +421,7 @@ std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::st
         }
 
         where->second.told = where->second.told && one.sliced.told;
-        where->second.members.push_back(Member{one.video, one.sliced.told || one.sliced.edition ? one.sliced.label : std::string{}, one.sliced.part});
+        where->second.members.push_back(Member{one.video, label_of(one), one.sliced.part});
     }
 
     std::vector<Group> made;

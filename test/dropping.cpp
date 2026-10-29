@@ -348,6 +348,31 @@ TRIAL("Drop in: a well-named film goes to its place in the layout, with subtitle
     same(one.content, video);
 }
 
+// What a site or a copy left after the hyphen of a well-named film is no version's label: the film
+// comes under the layout's name alone, its subtitles too. A label that says what the version is
+// comes along.
+TRIAL("Drop in: the noise after the title goes, a telling label stays") {
+    const Ground ground{"twa-wrzut-szum"};
+
+    const std::string noisy = "Diabe\xC5\x82 ubiera si\xC4\x99 u Prady 2 (2026) - Bajeczki24, ogl\xC4\x85" "daj za darmo_2026-10-29_14-37-55-copy";
+    const std::string clean = "Diabe\xC5\x82 ubiera si\xC4\x99 u Prady 2 (2026)";
+    const stdfs::path video = put(ground.down, noisy + ".mp4");
+    const stdfs::path subs = put(ground.down, noisy + ".pl.srt");
+    const stdfs::path cut = put(ground.down, "Heat (1995) - Director's Cut.mkv");
+
+    const Plan plan = approving(dropped(ground.quiet(), {video, cut}, ground.root, true, coded()).get());
+
+    same(plan.placements.size(), std::size_t{2});
+
+    const Placement& one = plan.placements.front().from == video ? plan.placements.front() : plan.placements.back();
+    const Placement& other = plan.placements.front().from == video ? plan.placements.back() : plan.placements.front();
+
+    same(one.to, pathed(clean));
+    ought(has(one.steps, Brought{video, pathed(clean + "/" + clean + ".mp4"), true}));
+    ought(has(one.steps, Brought{subs, pathed(clean + "/" + clean + ".pl.srt"), true}));
+    ought(has(other.steps, Brought{cut, pathed("Heat (1995)/Heat (1995) - Director's Cut.mkv"), true}));
+}
+
 // The room for a drop-in, of the plan the window hands back: what is copied counts, a move within one
 // volume is a rename and takes no room, and the free space must cover the files with `kept` bytes to
 // spare.

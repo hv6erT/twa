@@ -33,6 +33,8 @@ struct Tag {
 
 [[nodiscard]] bool release_only(std::string_view title);
 
+[[nodiscard]] bool descriptive(std::string_view label);
+
 [[nodiscard]] std::string untailed(std::string_view given);
 
 [[nodiscard]] std::string spaced_title(std::string_view given);

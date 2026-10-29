@@ -1262,6 +1262,50 @@ TRIAL("Plan: in Plex a resolution stays a version, not an edition") {
          std::string{"Heat (1995)/Heat (1995) - Extended.mkv -> Heat (1995)/Heat (1995) {edition-Extended}.mkv"});
 }
 
+// Tidying cleans the name of the only version of a film: what a site or a copy left after the
+// hyphen goes, with the companions; a label that says what the version is stays, in English or in
+// another language of twa, and so does every label among several versions, which tells them apart.
+// The parts of one version lose the noise too, and keep their numbers; a Plex edition stays.
+TRIAL("Plan: the only version loses a label that names nothing, a telling one stays") {
+    const stdfs::path root = nooked("twa-plan-etykiety");
+
+    put(root, "Diabeł ubiera się u Prady 2 (2026)/Diabeł ubiera się u Prady 2 (2026) - Bajeczki24, oglądaj za darmo_2026-10-29_14-37-55-copy.mp4");
+    put(root, "Diabeł ubiera się u Prady 2 (2026)/Diabeł ubiera się u Prady 2 (2026) - Bajeczki24, oglądaj za darmo_2026-10-29_14-37-55-copy.pl.srt");
+    put(root, "Heat (1995)/Heat (1995) - 1080p.mkv");
+    put(root, "Alien (1979)/Alien (1979) - Wersja reżyserska.mkv");
+    put(root, "Ronin (1998)/Ronin (1998) - 2009 Remaster.mkv");
+    put(root, "Dune (2021)/Dune (2021) - kopia.mkv");
+    put(root, "Dune (2021)/Dune (2021) - 2160p.mkv");
+    put(root, "Potop (1974)/Potop (1974) - kopia - cd1.mkv");
+    put(root, "Potop (1974)/Potop (1974) - kopia - cd2.mkv");
+
+    const Plan made = plan(film(root));
+
+    same(told(at(made, "Diabeł ubiera się u Prady 2 (2026)")->steps),
+         std::string{"Diabeł ubiera się u Prady 2 (2026)/Diabeł ubiera się u Prady 2 (2026) - Bajeczki24, oglądaj za darmo_2026-10-29_14-37-55-copy.mp4"
+                     " -> Diabeł ubiera się u Prady 2 (2026)/Diabeł ubiera się u Prady 2 (2026).mp4"
+                     " | Diabeł ubiera się u Prady 2 (2026)/Diabeł ubiera się u Prady 2 (2026) - Bajeczki24, oglądaj za darmo_2026-10-29_14-37-55-copy.pl.srt"
+                     " -> Diabeł ubiera się u Prady 2 (2026)/Diabeł ubiera się u Prady 2 (2026).pl.srt"});
+    ought(at(made, "Heat (1995)")->steps.empty());
+    ought(at(made, "Alien (1979)")->steps.empty());
+    ought(at(made, "Ronin (1998)")->steps.empty());
+    ought(at(made, "Dune (2021)")->steps.empty());
+    same(told(at(made, "Potop (1974)")->steps),
+         std::string{"Potop (1974)/Potop (1974) - kopia - cd1.mkv -> Potop (1974)/Potop (1974) - part1.mkv"
+                     " | Potop (1974)/Potop (1974) - kopia - cd2.mkv -> Potop (1974)/Potop (1974) - part2.mkv"});
+    ought(made.clashes.empty());
+
+    // A Plex edition is explicit by itself, whatever it says: it stays in Plex, and elsewhere it
+    // becomes the label after a hyphen.
+    const stdfs::path plex = nooked("twa-plan-etykiety-plex");
+
+    put(plex, "Gattaca (1997)/Gattaca (1997) {edition-Moja}.mkv");
+
+    ought(plan(film(plex, Layout::plex)).placements.front().steps.empty());
+    same(told(plan(film(plex)).placements.front().steps),
+         std::string{"Gattaca (1997)/Gattaca (1997) {edition-Moja}.mkv -> Gattaca (1997)/Gattaca (1997) - Moja.mkv"});
+}
+
 // A messy folder with versions: the base is the folder's name (every version starts with it, as
 // Jellyfin requires), so the folder and both versions get names from the layout, and the label stays.
 TRIAL("Plan: versions in a badly named folder go together under the layout name") {
@@ -1379,7 +1423,8 @@ TRIAL("Plan: Roman numerals after a part word make parts, alone they stay a titl
 
 // A count of parts makes parts without a part word: "1 z 2", "1z2", "1 of 2", and in brackets
 // "[1-2]" or "(1-2)". The count must be the number of parts there are, so a count that does not fit
-// leaves the names alone; a range of years in brackets is never a count.
+// leaves the names alone; a range of years in brackets is never a count, and as the label of the
+// only version it names nothing, so it goes.
 TRIAL("Plan: a count of parts makes parts, and it must fit") {
     const auto steps_of = [](const std::string& name, const std::vector<std::string>& files) {
         const stdfs::path root = nooked(name);
@@ -1413,7 +1458,7 @@ TRIAL("Plan: a count of parts makes parts, and it must fit") {
          std::string{"Heat (1995)/Heat (1995) 1z3.mkv -> Heat (1995)/Heat (1995) - 1z3.mkv"
                      " | Heat (1995)/Heat (1995) 2z3.mkv -> Heat (1995)/Heat (1995) - 2z3.mkv"});
     same(steps_of("twa-plan-lata", {"Heat (1995)/Heat (1995) [1995-2001].mkv"}),
-         std::string{"Heat (1995)/Heat (1995) [1995-2001].mkv -> Heat (1995)/Heat (1995) - 1995-2001.mkv"});
+         std::string{"Heat (1995)/Heat (1995) [1995-2001].mkv -> Heat (1995)/Heat (1995).mkv"});
 }
 
 // A lone part read from a messy name keeps its number when its word is never a piece of a title:
@@ -1640,10 +1685,10 @@ TRIAL("Scan: versions, parts and extras of a film") {
 }
 
 // The limits of parsing, each with its reason: a part number has up to three digits (`part01`); no
-// letter stands before the part word (`Concept1` is a label, not a part), but nothing may stand there
-// (CD1.avi and CD2.avi are bare part numbers); part letters are a to d (`disc e` stays a label); a
-// space alone does not separate a label (`Heat (1995) Director's Cut` is another film in a bag); a
-// label in square brackets loses the brackets.
+// letter stands before the part word (`Concept1` is a label beside the main version, not a part),
+// but nothing may stand there (CD1.avi and CD2.avi are bare part numbers); part letters are a to d
+// (`disc e` stays a label); a space alone does not separate a label (`Heat (1995) Director's Cut`
+// is another film in a bag); a label in square brackets loses the brackets.
 TRIAL("Plan: the limits of parsing version and part names") {
     const auto steps_of = [](const std::vector<std::string>& files) {
         const stdfs::path root = nooked("twa-plan-granice");
@@ -1663,7 +1708,7 @@ TRIAL("Plan: the limits of parsing version and part names") {
     same(steps_of({"Heat (1995) - part01.mkv", "Heat (1995) - part02.mkv"}),
          std::string{"Heat (1995)/Heat (1995) - part01.mkv -> Heat (1995)/Heat (1995) - part1.mkv"
                      " | Heat (1995)/Heat (1995) - part02.mkv -> Heat (1995)/Heat (1995) - part2.mkv"});
-    same(steps_of({"Heat (1995) - Concept1.mkv"}), std::string{});
+    same(steps_of({"Heat (1995).mkv", "Heat (1995) - Concept1.mkv"}), std::string{});
     same(steps_of({"CD1.avi", "CD2.avi"}), std::string{"Heat (1995)/CD1.avi -> Heat (1995)/Heat (1995) - part1.avi"
                                                        " | Heat (1995)/CD2.avi -> Heat (1995)/Heat (1995) - part2.avi"});
     same(steps_of({"Heat (1995).disc a.mkv", "Heat (1995).disc b.mkv", "Heat (1995).disc e.mkv"}),

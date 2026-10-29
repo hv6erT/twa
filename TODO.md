@@ -37,6 +37,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   drugim → jedno okno, Zdecyduj o reszcie, Cofnij zaznaczone, Enter na pozycji (c368).
 - [ ] Cofnięcie F6 wraca na miejsce, także na pendrive i NAS (inny wolumin); z odłączonym
   pendrivem — kosz biblioteki i komunikat w oknie wyniku i w oknie planu po Ctrl+Z (c369).
+- [ ] Wrzucenie „Diabeł ubiera się u Prady 2 (2026) - Bajeczki24…-copy.mp4” daje czystą nazwę;
+  Uporządkuj w bibliotece z takim plikiem zmienia jego nazwę, a „ - 1080p” zostawia (c370).
 
 ## Do zbadania
 
