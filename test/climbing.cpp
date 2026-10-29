@@ -1028,10 +1028,11 @@ talcite::ui::MenuItem* going_item(twa::ui::Panels& one) {
 
 }
 
-// F6 with Browse... beside its field: the tree chooses the place, starting at the folder the field
-// holds, and a new name typed after it stays after the folder chosen; the tree there only chooses,
-// so its copying, moving and deleting do nothing and their fields of the key bar are empty. OK
-// moves the file under the new name into the folder chosen.
+// F6 with Browse... beside its field, reached from the field with Alt and its letter: the tree
+// chooses the place, starting at the folder the field holds, and a new name typed after it stays
+// after the folder chosen; the tree there only chooses, so its copying, moving and deleting do
+// nothing and their fields of the key bar are empty. OK moves the file under the new name into the
+// folder chosen.
 TRIAL("Tree: Browse... in F6 chooses the folder in a tree, and a new name stays after it") {
     twa::Settings settings;
 
@@ -1057,8 +1058,8 @@ TRIAL("Tree: Browse... in F6 chooses the folder in a tree, and a new name stays 
 
     typed(one, "/nowy.txt");
 
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(pressed(one, talcite::ui::Code::enter));
+    // Alt with the hot letter reaches the button from the field.
+    ought(pressed(one, U'b', talcite::ui::Mods{.alt = true}));
     ought(awaited(loop, [&one] { return chooser(one) != nullptr; }));
 
     twa::ui::TreeDialog* tree = chooser(one);
@@ -1086,8 +1087,10 @@ TRIAL("Tree: Browse... in F6 chooses the folder in a tree, and a new name stays 
     same(tree->view()->selected(), base / "inny");
     ought(pressed(one, talcite::ui::Code::enter));
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr && returned(one); }));
-    same(fielded(*one.modals()->current())->text(), talcite::fs::to_string(base / "inny" / "nowy.txt"));
+    ought(awaited(loop, [&one, &base] {
+        return dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr && returned(one) &&
+               fielded(*one.modals()->current())->text() == talcite::fs::to_string(base / "inny" / "nowy.txt");
+    }));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&base] { return stdfs::exists(base / "inny" / "nowy.txt"); }));
     ought(!stdfs::exists(base / "plik.txt"));
