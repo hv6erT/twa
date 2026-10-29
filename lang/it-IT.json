@@ -341,7 +341,10 @@
     "copy": "Impossibile copiare «{}»",
     "move": "Impossibile spostare «{}»",
     "save": "Impossibile scrivere «{}»",
-    "handbook": "Impossibile leggere il menu utente «{}»"
+    "handbook": "Impossibile leggere il menu utente «{}»",
+    "time": "Impossibile impostare l’ora di «{}»",
+    "rights": "Impossibile impostare i permessi di «{}»",
+    "attributes": "Impossibile impostare gli attributi di «{}»"
   },
   "handbook": {
     "title": "Menu utente",
@@ -946,7 +949,7 @@
     "halt": "Interrompere le operazioni e svuotare la coda",
     "cancel": "Annullare l'ultimo lavoro iniziato; i lavori in attesa proseguono",
     "quick": "Vista rapida al posto dell'altro pannello",
-    "info": "Informazioni al posto dell'altro pannello",
+    "info": "Informazioni al posto dell'altro pannello; dopo Tab, ↑ ↓ e Invio (o un clic) cambiano ciò che ha un pulsante: nome, ora, permessi",
     "back": "Accorciare il comando o ciò che si cerca",
     "stop": "Svuotare la riga di comando, smettere di cercare o di attendere una cartella",
     "rescan": "Rileggi il pannello attivo",
@@ -2762,7 +2765,20 @@
         "many": "{} di cicli",
         "other": "{} cicli"
       }
-    }
+    },
+    "act": {
+      "change": "Cambia…",
+      "recognize": "Identifica come…",
+      "card": "Scheda…"
+    },
+    "attributes": "Attributi",
+    "flag": {
+      "readonly": "sola lettura",
+      "hidden": "nascosto",
+      "system": "di sistema",
+      "none": "nessuno"
+    },
+    "layout_named": "Il nome lo dà l’organizzazione della libreria, da ciò che è l’elemento."
   },
   "quick": {
     "reading": "Lettura…",
@@ -3463,5 +3479,45 @@
       "key": "T"
     },
     "asked": "Rimuovere {}? Il segreto condiviso viene cancellato e l’altra parte lo saprà."
+  },
+  "rename": {
+    "title": "Rinomina",
+    "prompt": "Nuovo nome per «{}»:",
+    "hint": "Spostarlo altrove è F6.",
+    "bad": "Un nome non contiene / né \\."
+  },
+  "stamp": {
+    "title": "Ora di modifica",
+    "prompt": "Ora di modifica di «{}»:",
+    "now": {
+      "text": "Adesso",
+      "key": "d"
+    },
+    "hint": "Secondo l’orologio di questo computer.",
+    "bad": "Scrivi l’ora così: 2026-10-29 19:47:10."
+  },
+  "rights": {
+    "title": "Permessi",
+    "prompt": "Permessi di «{}»:",
+    "read": "lettura",
+    "write": "scrittura",
+    "execute": "esecuzione",
+    "owner": "proprietario",
+    "group": "gruppo",
+    "others": "altri",
+    "octal": "Ottale:",
+    "bad": "Scrivi fino a quattro cifre ottali, come 0644."
+  },
+  "flags": {
+    "title": "Attributi",
+    "prompt": "Attributi di «{}»:",
+    "readonly": {
+      "text": "Sola lettura",
+      "key": "S"
+    },
+    "hidden": {
+      "text": "Nascosto",
+      "key": "N"
+    }
   }
 }

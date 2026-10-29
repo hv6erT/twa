@@ -1,13 +1,16 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "talcite/box.hpp"
+#include "talcite/event.hpp"
 #include "talcite/frame.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/image.hpp"
@@ -22,6 +25,23 @@
 namespace twa::ui {
 
 struct InfoState;
+
+class Sheet;
+
+enum class Change : std::uint8_t { name, time, rights, attributes, recognize, card };
+
+class ChangeEvent : public talcite::ui::Event {
+public:
+    ChangeEvent(Change what, Pointed pointed) : what_(what), pointed_(std::move(pointed)) {}
+
+    [[nodiscard]] Change what() const { return what_; }
+
+    [[nodiscard]] const Pointed& pointed() const { return pointed_; }
+
+private:
+    Change what_;
+    Pointed pointed_;
+};
 
 class InfoView : public talcite::ui::Frame {
 public:
@@ -75,10 +95,12 @@ private:
 
     codecs::Readers readers_;
     talcite::Seam<talcite::ImageProvider> images_;
+    std::shared_ptr<Sheet> sheet_;
     std::shared_ptr<talcite::ui::Viewer> viewer_;
     std::shared_ptr<talcite::ui::Image> poster_;
     std::filesystem::path recall_folder_;
     std::unique_ptr<InfoState> state_;
+    talcite::ui::Hook chosen_;
 };
 
 }

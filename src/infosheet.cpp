@@ -116,26 +116,8 @@ template <typename... Keys>
 }
 
 // The full date and time in the computer's time zone, or empty for no time: in Info precision
-// matters, not room in a column. The time is already shifted to local, so it is formatted as UTC.
-[[nodiscard]] std::string dated(std::chrono::sys_seconds when) {
-    if (when == std::chrono::sys_seconds{}) return {};
-
-    const std::time_t at = static_cast<std::time_t>(cells::localized(when).time_since_epoch().count());
-
-    std::tm told{};
-
-#ifdef _WIN32
-    if (gmtime_s(&told, &at) != 0) return {};
-#else
-    if (gmtime_r(&at, &told) == nullptr) return {};
-#endif
-
-    char made[32] = {};
-
-    if (std::strftime(made, sizeof made, "%Y-%m-%d %H:%M:%S", &told) == 0) return {};
-
-    return made;
-}
+// matters, not room in a column (`cells::instant`).
+[[nodiscard]] std::string dated(std::chrono::sys_seconds when) { return when == std::chrono::sys_seconds{} ? std::string{} : cells::instant(when); }
 
 // The permissions as in ls -l and in octal, as in MC's Info; empty when unknown.
 [[nodiscard]] std::string righted(std::filesystem::perms rights) {
@@ -165,6 +147,36 @@ template <typename... Keys>
     const std::string brief = spoken(much);
 
     return brief == exact || brief == std::to_string(much) + " B" ? exact : exact + " (" + brief + ")";
+}
+
+// The attributes of a file where the system keeps no permissions (Windows): read-only, hidden and
+// system, or the word for none.
+[[nodiscard]] std::string attributed(const talcite::fs::Attributes& one) {
+    std::vector<std::string> made;
+
+    if (one.readonly) made.push_back(word("flag", "readonly"));
+    if (one.hidden) made.push_back(word("flag", "hidden"));
+    if (one.system) made.push_back(word("flag", "system"));
+
+    if (made.empty()) return word("flag", "none");
+
+    std::string joined_up;
+
+    for (const std::string& each : made) joined_up += (joined_up.empty() ? "" : ", ") + each;
+
+    return joined_up;
+}
+
+// The permissions where the system keeps them, else the attributes, each with its change when the
+// thing can be changed.
+void rights_facts(Facts& into, const talcite::fs::Entry& one, bool changing) {
+    if (one.rights != std::filesystem::perms::unknown) {
+        fact(into, word("rights"), inked(righted(one.rights)), changing ? std::vector<Change>{Change::rights} : std::vector<Change>{});
+
+        return;
+    }
+
+    fact(into, word("attributes"), inked(attributed(one.attributes)), changing ? std::vector<Change>{Change::attributes} : std::vector<Change>{});
 }
 
 // The owner and the group, by name when known and by number otherwise.
@@ -383,15 +395,31 @@ void outlined_in(Grid& grid, const talcite::ui::Skin& skin) {
     return made;
 }
 
+// The text of a change's button, without its brackets: Change… for what a small window changes,
+// and the names of the library's own windows.
+[[nodiscard]] std::string button_of(Change one) {
+    switch (one) {
+        case Change::recognize: return word("act", "recognize");
+        case Change::card: return word("act", "card");
+        default: return word("act", "change");
+    }
+}
+
 }
 
 // The sheet as text for the viewer and marks on its lines: labels padded to the widest label of
-// the sheet, two spaces after them.
+// the sheet, two spaces after them. The buttons of the facts that can be changed stand after their
+// values in one column, two cells after the widest of those values, each in brackets; where they
+// stand comes back with the sheet (`Written::chances`), in bytes of their lines.
 Written written(const Facts& all) {
     std::size_t widest = 0;
+    std::size_t valued = 0;
 
-    for (const Said& one : all)
+    for (const Said& one : all) {
         if (one.fact) widest = std::max(widest, wide_of(one.label));
+
+        if (!one.changes.empty()) valued = std::max(valued, wide_of(one.text.text));
+    }
 
     Written made;
 
@@ -403,6 +431,16 @@ Written written(const Facts& all) {
         if (one.fact) row.add(one.label + std::string(widest - wide_of(one.label) + 2, ' '), "twa.info.label");
 
         row.add(one.text);
+
+        for (std::size_t which = 0; which < one.changes.size(); ++which) {
+            row.add(which == 0 ? std::string(valued - wide_of(one.text.text) + 2, ' ') : std::string{" "});
+
+            const std::size_t from = row.text.size();
+
+            row.add("[" + button_of(one.changes[which]) + "]", "twa.info.change");
+
+            made.chances.push_back(Chance{at, from, row.text.size(), one.changes[which]});
+        }
 
         for (talcite::ui::Mark mark : row.marks) {
             mark.line = at;
@@ -457,11 +495,12 @@ void ruled(Facts& into, const std::string& title, const Inked& badge, const talc
     into.push_back(Said{{}, false, std::move(made)});
 }
 
-// A fact: its label and its value; a fact without a value is no fact.
-void fact(Facts& into, std::string label, Inked value) {
+// A fact: its label and its value, and what of it can be changed; a fact without a value is no
+// fact.
+void fact(Facts& into, std::string label, Inked value, std::vector<Change> changes) {
     if (value.text.empty()) return;
 
-    into.push_back(Said{std::move(label), true, std::move(value)});
+    into.push_back(Said{std::move(label), true, std::move(value), std::move(changes)});
 }
 
 // A free line, outside the column of labels.
@@ -715,17 +754,20 @@ std::string pdf_date(std::string_view said) {
     return made;
 }
 
-// The section of a file: its name, exact size, times, permissions, owner, links and target.
-void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin) {
+// The section of a file: its name, exact size, times, permissions (or attributes), owner, links and
+// target; what `can` be changed has its button.
+void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
+                Changeable can) {
     ruled(into, word("section", "file"), {}, skin);
 
-    fact(into, word("name"), inked(talcite::fs::to_string(one.where.filename()), "twa.info.strong"));
+    fact(into, word("name"), inked(talcite::fs::to_string(one.where.filename()), "twa.info.strong"),
+         can.name ? std::vector<Change>{Change::name} : std::vector<Change>{});
 
     if (one.kind == talcite::fs::Kind::file) fact(into, word("size"), inked(weighed(one.size)));
 
-    fact(into, word("modified"), inked(dated(one.modified)));
+    fact(into, word("modified"), inked(dated(one.modified)), can.time ? std::vector<Change>{Change::time} : std::vector<Change>{});
     fact(into, word("accessed"), inked(dated(one.accessed)));
-    fact(into, word("rights"), inked(righted(one.rights)));
+    rights_facts(into, one, can.rights);
     fact(into, word("owner"), inked(owned(one, owner, group)));
     fact(into, word("links"), inked(one.links > 1 ? std::to_string(one.links) : std::string{}));
 
@@ -733,15 +775,16 @@ void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& o
 }
 
 // The section of a folder: its name, its size once it is weighed, what it holds once it is read,
-// its time, permissions and owner.
+// its time, permissions (or attributes) and owner; what `can` be changed has its button.
 void folder_facts(Facts& into, const std::filesystem::path& where, const talcite::fs::Entry* one, std::optional<std::uintmax_t> weight,
                   const std::optional<FolderCount>& contents, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
-                  std::size_t beat) {
+                  std::size_t beat, Changeable can) {
     ruled(into, word("section", "folder"), {}, skin);
 
     const std::string name = talcite::fs::to_string(where.filename());
 
-    fact(into, word("name"), inked(name.empty() ? talcite::fs::to_string(where) : name, "twa.info.strong"));
+    fact(into, word("name"), inked(name.empty() ? talcite::fs::to_string(where) : name, "twa.info.strong"),
+         can.name ? std::vector<Change>{Change::name} : std::vector<Change>{});
     fact(into, word("size"), weight ? inked(weighed(*weight)) : counting(skin, beat));
 
     if (contents) {
@@ -756,22 +799,37 @@ void folder_facts(Facts& into, const std::filesystem::path& where, const talcite
 
     if (one == nullptr) return;
 
-    fact(into, word("modified"), inked(dated(one->modified)));
-    fact(into, word("rights"), inked(righted(one->rights)));
+    fact(into, word("modified"), inked(dated(one->modified)), can.time ? std::vector<Change>{Change::time} : std::vector<Change>{});
+    rights_facts(into, *one, can.rights);
     fact(into, word("owner"), inked(owned(*one, owner, group)));
+}
+
+// Under the name of a library item: the name is the layout's, made from what the item is, so it is
+// changed through Recognize as... and the card, not by hand.
+void named_by_layout(Facts& into) {
+    for (auto at = into.rbegin(); at != into.rend(); ++at) {
+        if (at->fact && at->label == word("name")) {
+            into.insert(at.base(), Said{{}, true, inked(word("layout_named"), "twa.info.aside")});
+
+            return;
+        }
+    }
 }
 
 // The section of a shelf item: its title with the original title, the years and the kind, how
 // sure the plan is of it, its ids, which description files it has, what it is made of and who
-// directed it; the badge says the lens's verdict.
-void item_facts(Facts& into, const shelf::Item& one, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin) {
+// directed it; the badge says the lens's verdict. A `changeable` item has Recognize as... and its
+// card beside its title.
+void item_facts(Facts& into, const shelf::Item& one, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin,
+                bool changeable) {
     const Lang& said = Lang::instance();
     const shelf::Identity& identity = one.card.identity;
     const shelf::Nature& nature = shelf::nature(identity.kind);
 
     ruled(into, word("section", "item"), verdict_badge(judgment, skin), skin);
 
-    fact(into, word("titled"), inked(identity.title, "twa.info.strong"));
+    fact(into, word("titled"), inked(identity.title, "twa.info.strong"),
+         changeable ? std::vector<Change>{Change::recognize, Change::card} : std::vector<Change>{});
 
     std::string original;
 

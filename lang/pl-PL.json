@@ -341,7 +341,10 @@
     "copy": "Nie można skopiować „{}”",
     "move": "Nie można przenieść „{}”",
     "save": "Nie można zapisać „{}”",
-    "handbook": "Nie można wczytać menu użytkownika „{}”"
+    "handbook": "Nie można wczytać menu użytkownika „{}”",
+    "time": "Nie można ustawić czasu „{}”",
+    "rights": "Nie można ustawić uprawnień „{}”",
+    "attributes": "Nie można ustawić atrybutów „{}”"
   },
   "handbook": {
     "title": "Menu użytkownika",
@@ -946,7 +949,7 @@
     "halt": "Przerwanie operacji na plikach i opróżnienie kolejki",
     "cancel": "Anulowanie pracy, która zaczęła się ostatnia; czekające zadania idą dalej",
     "quick": "Szybki widok w miejscu drugiego panelu",
-    "info": "Informacje w miejscu drugiego panelu",
+    "info": "Informacje w miejscu drugiego panelu; po Tab ↑ ↓ i Enter (albo kliknięcie) zmieniają to, co ma przycisk: nazwę, czas, uprawnienia",
     "back": "Skrócenie polecenia albo szukanego napisu",
     "stop": "Wyczyszczenie wiersza poleceń, koniec szukania albo czekania na katalog",
     "rescan": "Ponowne odczytanie czynnego panelu",
@@ -2762,7 +2765,20 @@
         "few": "{} cykle",
         "many": "{} cykli"
       }
-    }
+    },
+    "act": {
+      "change": "Zmień…",
+      "recognize": "Rozpoznaj jako…",
+      "card": "Karta…"
+    },
+    "attributes": "Atrybuty",
+    "flag": {
+      "readonly": "tylko do odczytu",
+      "hidden": "ukryty",
+      "system": "systemowy",
+      "none": "brak"
+    },
+    "layout_named": "Nazwę nadaje układ biblioteki, z tego, czym jest pozycja."
   },
   "quick": {
     "reading": "Odczyt…",
@@ -3463,5 +3479,45 @@
       "key": "U"
     },
     "asked": "Usunąć {}? Wspólny sekret znika, a druga strona dostaje wiadomość."
+  },
+  "rename": {
+    "title": "Zmiana nazwy",
+    "prompt": "Nowa nazwa dla „{}”:",
+    "hint": "Przeniesienie gdzie indziej to F6.",
+    "bad": "Nazwa nie zawiera / ani \\."
+  },
+  "stamp": {
+    "title": "Czas modyfikacji",
+    "prompt": "Czas modyfikacji „{}”:",
+    "now": {
+      "text": "Teraz",
+      "key": "T"
+    },
+    "hint": "Według zegara tego komputera.",
+    "bad": "Wpisz czas tak: 2026-10-29 19:47:10."
+  },
+  "rights": {
+    "title": "Uprawnienia",
+    "prompt": "Uprawnienia „{}”:",
+    "read": "odczyt",
+    "write": "zapis",
+    "execute": "wykonanie",
+    "owner": "właściciel",
+    "group": "grupa",
+    "others": "inni",
+    "octal": "Ósemkowo:",
+    "bad": "Wpisz do czterech cyfr ósemkowych, np. 0644."
+  },
+  "flags": {
+    "title": "Atrybuty",
+    "prompt": "Atrybuty „{}”:",
+    "readonly": {
+      "text": "Tylko do odczytu",
+      "key": "T"
+    },
+    "hidden": {
+      "text": "Ukryty",
+      "key": "U"
+    }
   }
 }

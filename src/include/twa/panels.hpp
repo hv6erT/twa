@@ -336,6 +336,14 @@ private:
 
     [[nodiscard]] talcite::Promise<std::string> forewarned(std::vector<std::filesystem::path> these, std::filesystem::path to);
 
+    void info_changed(Change what, const Pointed& pointed);
+
+    void renamed(const std::filesystem::path& where, const std::string& name);
+
+    void altered(talcite::Promise<void> work, const std::filesystem::path& where, const char* what);
+
+    void renamed_shown(std::size_t side);
+
     [[nodiscard]] bool reachable(Act act) const;
 
     void rebuilt();
@@ -453,6 +461,7 @@ private:
     std::shared_ptr<TreeView> tree_view_;
     std::weak_ptr<TreeDialog> tree_window_;
     std::weak_ptr<TreeDialog> place_window_;
+    std::array<std::optional<std::filesystem::path>, 2> renaming_;
     std::filesystem::path tree_file_;
     std::optional<talcite::Promise<void>> tree_recalling_;
     std::uint64_t tree_written_ = 0;

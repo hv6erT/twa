@@ -341,7 +341,10 @@
     "copy": "Nelze zkopírovat „{}“",
     "move": "Nelze přesunout „{}“",
     "save": "Nelze zapsat „{}“",
-    "handbook": "Nelze načíst uživatelskou nabídku „{}“"
+    "handbook": "Nelze načíst uživatelskou nabídku „{}“",
+    "time": "Nelze nastavit čas „{}“",
+    "rights": "Nelze nastavit oprávnění „{}“",
+    "attributes": "Nelze nastavit atributy „{}“"
   },
   "handbook": {
     "title": "Uživatelská nabídka",
@@ -946,7 +949,7 @@
     "halt": "Přerušení operací se soubory a vyprázdnění fronty",
     "cancel": "Zrušení práce, která začala naposledy; čekající úlohy pokračují",
     "quick": "Rychlé zobrazení místo druhého panelu",
-    "info": "Info místo druhého panelu",
+    "info": "Info místo druhého panelu; po Tab ↑ ↓ a Enter (nebo kliknutí) mění to, co má tlačítko: název, čas, oprávnění",
     "back": "Zkrácení příkazu nebo hledaného textu",
     "stop": "Vymazání příkazového řádku, konec hledání nebo čekání na složku",
     "rescan": "Nové načtení aktivního panelu",
@@ -2762,7 +2765,20 @@
         "few": "{} cykly",
         "other": "{} cyklů"
       }
-    }
+    },
+    "act": {
+      "change": "Změnit…",
+      "recognize": "Rozpoznat jako…",
+      "card": "Karta…"
+    },
+    "attributes": "Atributy",
+    "flag": {
+      "readonly": "jen pro čtení",
+      "hidden": "skrytý",
+      "system": "systémový",
+      "none": "žádné"
+    },
+    "layout_named": "Název dává uspořádání knihovny, podle toho, čím položka je."
   },
   "quick": {
     "reading": "Načítání…",
@@ -3463,5 +3479,45 @@
       "key": "O"
     },
     "asked": "Odebrat {}? Společné tajemství zmizí a druhá strana se to dozví."
+  },
+  "rename": {
+    "title": "Přejmenování",
+    "prompt": "Nový název pro „{}“:",
+    "hint": "Přesun jinam je F6.",
+    "bad": "Název neobsahuje / ani \\."
+  },
+  "stamp": {
+    "title": "Čas změny",
+    "prompt": "Čas změny „{}“:",
+    "now": {
+      "text": "Teď",
+      "key": "T"
+    },
+    "hint": "Podle hodin tohoto počítače.",
+    "bad": "Napište čas takto: 2026-10-29 19:47:10."
+  },
+  "rights": {
+    "title": "Oprávnění",
+    "prompt": "Oprávnění „{}“:",
+    "read": "čtení",
+    "write": "zápis",
+    "execute": "spuštění",
+    "owner": "vlastník",
+    "group": "skupina",
+    "others": "ostatní",
+    "octal": "Osmičkově:",
+    "bad": "Napište až čtyři osmičkové číslice, např. 0644."
+  },
+  "flags": {
+    "title": "Atributy",
+    "prompt": "Atributy „{}“:",
+    "readonly": {
+      "text": "Jen pro čtení",
+      "key": "J"
+    },
+    "hidden": {
+      "text": "Skrytý",
+      "key": "k"
+    }
   }
 }

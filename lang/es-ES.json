@@ -341,7 +341,10 @@
     "copy": "No se puede copiar «{}»",
     "move": "No se puede mover «{}»",
     "save": "No se puede escribir «{}»",
-    "handbook": "No se puede leer el menú de usuario «{}»"
+    "handbook": "No se puede leer el menú de usuario «{}»",
+    "time": "No se puede fijar la hora de «{}»",
+    "rights": "No se pueden fijar los permisos de «{}»",
+    "attributes": "No se pueden fijar los atributos de «{}»"
   },
   "handbook": {
     "title": "Menú de usuario",
@@ -946,7 +949,7 @@
     "halt": "Detener las operaciones y vaciar la cola",
     "cancel": "Cancelar el último trabajo empezado; las tareas en espera siguen",
     "quick": "Vista rápida en lugar del otro panel",
-    "info": "Información en lugar del otro panel",
+    "info": "Información en lugar del otro panel; tras Tab, ↑ ↓ e Intro (o un clic) cambian lo que tiene botón: nombre, hora, permisos",
     "back": "Acortar la orden o lo que se busca",
     "stop": "Vaciar la línea de órdenes, dejar de buscar o de esperar una carpeta",
     "rescan": "Releer el panel activo",
@@ -2762,7 +2765,20 @@
         "many": "{} de ciclos",
         "other": "{} ciclos"
       }
-    }
+    },
+    "act": {
+      "change": "Cambiar…",
+      "recognize": "Reconocer como…",
+      "card": "Ficha…"
+    },
+    "attributes": "Atributos",
+    "flag": {
+      "readonly": "solo lectura",
+      "hidden": "oculto",
+      "system": "sistema",
+      "none": "ninguno"
+    },
+    "layout_named": "El nombre lo da la organización de la biblioteca, según lo que es el elemento."
   },
   "quick": {
     "reading": "Leyendo…",
@@ -3463,5 +3479,45 @@
       "key": "Q"
     },
     "asked": "¿Quitar {}? El secreto compartido se borra y la otra parte se entera."
+  },
+  "rename": {
+    "title": "Cambiar nombre",
+    "prompt": "Nuevo nombre para «{}»:",
+    "hint": "Moverlo a otro sitio es F6.",
+    "bad": "Un nombre no lleva / ni \\."
+  },
+  "stamp": {
+    "title": "Hora de modificación",
+    "prompt": "Hora de modificación de «{}»:",
+    "now": {
+      "text": "Ahora",
+      "key": "h"
+    },
+    "hint": "Según el reloj de este equipo.",
+    "bad": "Escriba la hora así: 2026-10-29 19:47:10."
+  },
+  "rights": {
+    "title": "Permisos",
+    "prompt": "Permisos de «{}»:",
+    "read": "lectura",
+    "write": "escritura",
+    "execute": "ejecución",
+    "owner": "propietario",
+    "group": "grupo",
+    "others": "otros",
+    "octal": "Octal:",
+    "bad": "Escriba hasta cuatro cifras octales, como 0644."
+  },
+  "flags": {
+    "title": "Atributos",
+    "prompt": "Atributos de «{}»:",
+    "readonly": {
+      "text": "Solo lectura",
+      "key": "S"
+    },
+    "hidden": {
+      "text": "Oculto",
+      "key": "u"
+    }
   }
 }

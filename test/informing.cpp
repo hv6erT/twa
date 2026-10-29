@@ -15,6 +15,7 @@
 
 #include "talcite/bytes.hpp"
 #include "talcite/encoding.hpp"
+#include "talcite/field.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/meta.hpp"
@@ -29,9 +30,11 @@
 #include "twa/shelf.hpp"
 #include "twa/skins.hpp"
 
+#include "cells.hpp"
 #include "census.hpp"
 #include "infosheet.hpp"
 #include "mediawords.hpp"
+#include "prompts.hpp"
 #include "prose.hpp"
 #include "tagger.hpp"
 #include "tags.hpp"
@@ -921,4 +924,292 @@ TRIAL("Info: a series shows its seasons and the pictures of its episodes") {
     ought(text.find("16:9 ×4") != std::string::npos);
 
     settled(loop);
+}
+
+// --- Changes from Info ---------------------------------------------------------------------------
+
+namespace {
+
+// The first field under the node.
+talcite::ui::Field* field_in(talcite::ui::Node& under) {
+    if (auto* one = dynamic_cast<talcite::ui::Field*>(&under)) return one;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Field* found = field_in(*under.children()[at])) return found;
+
+    return nullptr;
+}
+
+// The row of the screen with the text and the column where the text starts, cell by cell.
+std::optional<talcite::ui::Spot> spot_of(const talcite::View& seen, std::string_view line, std::string_view text) {
+    for (int y = 0; y < seen.size().high; ++y) {
+        const std::string row = read(seen, y);
+
+        if (row.find(line) == std::string::npos) continue;
+
+        if (const std::size_t at = row.find(text); at != std::string::npos) return talcite::ui::Spot{talcite::width(row.substr(0, at)), y};
+    }
+
+    return std::nullopt;
+}
+
+}
+
+// What Info can change of a file stands as a button after its value, in one column: the name, the
+// time and the permissions (or, where the system keeps none, the attributes); the size, the time of
+// access and the owner are only told. `..` changes nothing. A library item's name is the layout's:
+// it has no button, a sentence under it says so, and the item has Recognize as... and its card.
+TRIAL("Info: the buttons stand after what can be changed") {
+    talcite::Loop loop;
+
+    const stdfs::path base = nooked("twa-info-przyciski");
+
+    put(base / "notatki.txt", "treść");
+
+    Shown shown{loop, reading_with(std::make_shared<Described>())};
+
+    ought(shown.looked(base / "notatki.txt"));
+
+    const std::string text = shown.text();
+
+    const auto line_with = [&text](std::string_view start) {
+        const std::size_t at = text.find(start);
+
+        return at == std::string::npos ? std::string{} : text.substr(at, text.find('\n', at) - at);
+    };
+
+    ought(line_with("Name").find("[Change…]") != std::string::npos);
+    ought(line_with("Modified").find("[Change…]") != std::string::npos);
+    ought(line_with("Rights").find("[Change…]") != std::string::npos || line_with("Attributes").find("[Change…]") != std::string::npos);
+    ought(line_with("Size").find("[Change…]") == std::string::npos);
+    ought(line_with("Accessed").find("[Change…]") == std::string::npos);
+    same(line_with("Name").find("[Change…]"), line_with("Modified").find("[Change…]"));
+
+    // The folder from `..` inside it.
+    twa::ui::Pointed upward;
+
+    upward.upward = true;
+    upward.folder = base;
+
+    shown.view->look(upward);
+
+    ought(awaited(loop, [&shown] { return !shown.view->reading() && shown.text().find("Volume") != std::string::npos; }));
+    ought(shown.text().find("[Change…]") == std::string::npos);
+
+    // A library item.
+    const stdfs::path root = nooked("twa-info-przyciski-biblioteka");
+
+    put(root / "Heat (1995)" / "Heat (1995).mkv", std::string(100, 'x'));
+
+    twa::shelf::Item heat;
+
+    heat.path = root / "Heat (1995)";
+    heat.content = root / "Heat (1995)" / "Heat (1995).mkv";
+    heat.card.identity.kind = twa::shelf::Kind::movie;
+    heat.card.identity.title = "Heat";
+
+    ought(shown.looked(root / "Heat (1995)", heat));
+
+    const std::string item = shown.text();
+    const std::size_t name = item.find("Name");
+
+    ought(item.substr(name, item.find('\n', name) - name).find("[Change…]") == std::string::npos);
+    ought(item.find("The library's layout gives the name") != std::string::npos);
+    ought(item.find("[Recognize as…] [Card…]") != std::string::npos);
+    ought(item.find("Modified") != std::string::npos);
+}
+
+// With the focus in Info, Up and Down go from button to button, the chosen one in its own role,
+// and Enter announces the change; a click on a button announces its change too, with or without
+// the focus.
+TRIAL("Info: Up, Down and Enter choose a button, and so does a click") {
+    talcite::Loop loop;
+
+    const stdfs::path base = nooked("twa-info-wybor");
+
+    put(base / "notatki.txt", "treść");
+
+    Shown shown{loop, reading_with(std::make_shared<Described>())};
+
+    ought(shown.looked(base / "notatki.txt"));
+
+    std::vector<twa::ui::Change> heard;
+    std::vector<stdfs::path> about;
+
+    const talcite::ui::Hook changes = shown.view->on<twa::ui::ChangeEvent>([&heard, &about](twa::ui::ChangeEvent& what) {
+        heard.push_back(what.what());
+        about.push_back(what.pointed().entry ? what.pointed().entry->where : stdfs::path{});
+
+        return true;
+    });
+
+    (void)shown.top.render({{0, 0}, {100, 40}});
+
+    shown.view->enter();
+
+    ought(pressed(shown.top, talcite::ui::Code::enter));
+    ought(pressed(shown.top, talcite::ui::Code::down));
+    ought(pressed(shown.top, talcite::ui::Code::enter));
+
+    same(heard, (std::vector<twa::ui::Change>{twa::ui::Change::name, twa::ui::Change::time}));
+    same(about.back(), base / "notatki.txt");
+
+    // The chosen button is drawn in its own role.
+    const talcite::View seen = shown.top.render({{0, 0}, {100, 40}});
+    const std::optional<talcite::ui::Spot> chosen = spot_of(seen, "Modified", "[Change…]");
+
+    ought(chosen.has_value());
+
+    if (chosen) ought(seen.at(*chosen).style.reverse);
+
+    // A click on the button of the rights (or the attributes).
+    const std::optional<talcite::ui::Spot> rights = spot_of(seen, "Rights", "[Change…]");
+    const std::optional<talcite::ui::Spot> flags = spot_of(seen, "Attributes", "[Change…]");
+    const talcite::ui::Spot at = rights ? *rights : flags ? *flags : talcite::ui::Spot{};
+
+    ought(rights.has_value() || flags.has_value());
+
+    talcite::ui::ClickEvent click{{at.x + 1, at.y}, talcite::ui::Mouse::left};
+
+    (void)shown.top.dispatch(click);
+
+    same(heard.size(), std::size_t{3});
+
+    if (heard.size() == 3) ought(heard.back() == twa::ui::Change::rights || heard.back() == twa::ui::Change::attributes);
+}
+
+// The time of a file as Info writes it reads back to the same moment; a text of another shape, a
+// day the calendar does not have, or nothing gives nothing.
+TRIAL("Info: the time as Info writes it reads back") {
+    const std::chrono::sys_seconds when = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
+    same(twa::ui::cells::instant_of(twa::ui::cells::instant(when)), std::optional<std::chrono::sys_seconds>{when});
+    same(twa::ui::cells::instant_of("  " + twa::ui::cells::instant(when) + " "), std::optional<std::chrono::sys_seconds>{when});
+    ought(!twa::ui::cells::instant_of("2026-02-30 12:00:00").has_value());
+    ought(!twa::ui::cells::instant_of("2026-10-29 25:00:00").has_value());
+    ought(!twa::ui::cells::instant_of("2026-10-29").has_value());
+    ought(!twa::ui::cells::instant_of("29.10.2026 12:00:00").has_value());
+    ought(!twa::ui::cells::instant_of("").has_value());
+}
+
+// From Info in place of the right panel: Enter on the name opens the rename with the cursor before
+// the extension, and the queue renames the file as F6 does, the left panel's cursor following it to
+// its new name; the time is set from its window, a text of another shape keeping the window open
+// with the right shape; the permissions from theirs, by the octal digits.
+TRIAL("Info: the name, the time and the permissions change from Info") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    const stdfs::path base = nooked("twa-info-zmiany");
+
+    put(base / "notatki.txt", "treść");
+    put(base / "inny.txt", "x");
+
+    twa::ui::Panels one{settings};
+
+    one.visit(one.left(), base);
+
+    ought(awaited(loop, [&one, &base] { return one.left()->where() == base && !one.left()->entries().empty(); }));
+
+    one.left()->table()->focus();
+
+    const auto pointed = [&one](const char* name) {
+        const std::vector<talcite::fs::Entry> shown = one.left()->entries();
+
+        for (std::size_t at = 0; at < shown.size(); ++at)
+            if (shown[at].where.filename() == name) one.left()->table()->which(at);
+    };
+
+    pointed("notatki.txt");
+
+    one.look(1, twa::ui::Look::info);
+
+    ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("[Change…]") != std::string::npos; }));
+
+    (void)one.render({{0, 0}, {120, 40}});
+
+    // The name.
+    one.info()->enter();
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
+
+    typed(one, "-nowe");
+
+    if (talcite::ui::Field* field = field_in(*one.modals()->current())) same(field->text(), std::string{"notatki-nowe.txt"});
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&base] { return stdfs::exists(base / "notatki-nowe.txt"); }));
+    ought(!stdfs::exists(base / "notatki.txt"));
+    ought(awaited(loop, [&one, &base] {
+        const talcite::fs::Entry* held = one.left()->current();
+
+        return held != nullptr && held->where == base / "notatki-nowe.txt" && one.info()->text().find("notatki-nowe.txt") != std::string::npos;
+    }));
+
+    // The time: a wrong shape keeps the window open, the right one sets it.
+    ought(awaited(loop, [&one] { return !one.info()->reading(); }));
+
+    (void)one.render({{0, 0}, {120, 40}});
+
+    one.info()->enter();
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(dynamic_cast<twa::ui::Stamp*>(one.modals()->current()) != nullptr);
+
+    talcite::ui::Field* time = one.modals()->current() != nullptr ? field_in(*one.modals()->current()) : nullptr;
+
+    ought(time != nullptr);
+
+    if (time == nullptr) return;
+
+    time->text("wczoraj");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(dynamic_cast<twa::ui::Stamp*>(one.modals()->current()) != nullptr);
+    ought(anywhere(one.render({{0, 0}, {120, 40}}), "Write the time as 2026-10-29 19:47:10."));
+
+    time->text("2001-02-03 04:05:06");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(one.modals()->current() == nullptr);
+
+    const std::optional<std::chrono::sys_seconds> wanted = twa::ui::cells::instant_of("2001-02-03 04:05:06");
+
+    ought(awaited(loop, [&base, &wanted] {
+        return wanted && std::chrono::floor<std::chrono::seconds>(std::chrono::clock_cast<std::chrono::system_clock>(stdfs::last_write_time(base / "notatki-nowe.txt"))) == *wanted;
+    }));
+
+    // The permissions, where the system keeps them.
+    if (stdfs::status(base / "notatki-nowe.txt").permissions() == stdfs::perms::unknown) return;
+
+    ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("2001-02-03 04:05:06") != std::string::npos; }));
+
+    (void)one.render({{0, 0}, {120, 40}});
+
+    one.info()->enter();
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(dynamic_cast<twa::ui::Rights*>(one.modals()->current()) != nullptr);
+
+    talcite::ui::Field* digits = one.modals()->current() != nullptr ? field_in(*one.modals()->current()) : nullptr;
+
+    ought(digits != nullptr);
+
+    if (digits == nullptr) return;
+
+    digits->text("0999");
+    digits->focus();
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(dynamic_cast<twa::ui::Rights*>(one.modals()->current()) != nullptr);
+
+    digits->text("0600");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&base] { return (stdfs::status(base / "notatki-nowe.txt").permissions() & stdfs::perms::all) == static_cast<stdfs::perms>(0600); }));
 }

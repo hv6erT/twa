@@ -15,6 +15,7 @@
 #include "talcite/meta.hpp"
 #include "talcite/skin.hpp"
 #include "twa/clash.hpp"
+#include "twa/infoview.hpp"
 #include "twa/plan.hpp"
 #include "twa/shelf.hpp"
 
@@ -28,13 +29,28 @@ struct Said {
     std::string label;
     bool fact = false;
     Inked text;
+    std::vector<Change> changes{};
 };
 
 using Facts = std::vector<Said>;
 
+struct Chance {
+    std::size_t line = 0;
+    std::size_t from = 0;
+    std::size_t upto = 0;
+    Change what = Change::name;
+};
+
 struct Written {
     std::string text;
     std::vector<talcite::ui::Mark> marks;
+    std::vector<Chance> chances{};
+};
+
+struct Changeable {
+    bool name = false;
+    bool time = false;
+    bool rights = false;
 };
 
 struct FolderCount {
@@ -55,7 +71,7 @@ struct Song {
 
 void ruled(Facts& into, const std::string& title, const Inked& badge, const talcite::ui::Skin& skin);
 
-void fact(Facts& into, std::string label, Inked value);
+void fact(Facts& into, std::string label, Inked value, std::vector<Change> changes = {});
 
 void line(Facts& into, Inked text);
 
@@ -80,13 +96,17 @@ void beside(Facts& into, const std::vector<Inked>& left, std::size_t left_wide, 
 
 [[nodiscard]] std::string pdf_date(std::string_view said);
 
-void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin);
+void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
+                Changeable can = {});
 
 void folder_facts(Facts& into, const std::filesystem::path& where, const talcite::fs::Entry* one, std::optional<std::uintmax_t> weight,
                   const std::optional<FolderCount>& contents, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
-                  std::size_t beat);
+                  std::size_t beat, Changeable can = {});
 
-void item_facts(Facts& into, const shelf::Item& one, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin);
+void item_facts(Facts& into, const shelf::Item& one, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin,
+                bool changeable = false);
+
+void named_by_layout(Facts& into);
 
 void picture_facts(Facts& into, const shelf::Look& one, const talcite::ui::Skin& skin);
 

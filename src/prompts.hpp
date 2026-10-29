@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <memory>
@@ -9,6 +11,7 @@
 #include <vector>
 
 #include "talcite/field.hpp"
+#include "talcite/fs.hpp"
 #include "talcite/form.hpp"
 #include "talcite/historyfield.hpp"
 #include "talcite/event.hpp"
@@ -59,6 +62,8 @@ public:
 
     void browsed(const std::optional<std::string>& place);
 
+    void cursor_at(std::size_t at);
+
 private:
     std::shared_ptr<talcite::ui::Field> field_;
     std::shared_ptr<talcite::ui::Span> hint_;
@@ -97,6 +102,47 @@ private:
     std::shared_ptr<talcite::ui::Tick> exact_;
     Filter value_;
     bool changed_ = false;
+};
+
+class Stamp : public Hooked<talcite::ui::Form> {
+public:
+    Stamp(std::string title, const std::string& prompt, std::chrono::sys_seconds given);
+
+    [[nodiscard]] const std::optional<std::chrono::sys_seconds>& value() const { return value_; }
+
+private:
+    std::shared_ptr<talcite::ui::Field> field_;
+    std::shared_ptr<talcite::ui::Span> hint_;
+    std::optional<std::chrono::sys_seconds> value_;
+};
+
+class Rights : public Hooked<talcite::ui::Form> {
+public:
+    Rights(std::string title, const std::string& prompt, std::filesystem::perms given);
+
+    [[nodiscard]] const std::optional<std::filesystem::perms>& value() const { return value_; }
+
+private:
+    void octal();
+
+    std::array<std::shared_ptr<talcite::ui::Tick>, 9> ticks_;
+    std::shared_ptr<talcite::ui::Field> field_;
+    std::shared_ptr<talcite::ui::Span> hint_;
+    std::filesystem::perms given_ = std::filesystem::perms::none;
+    std::optional<std::filesystem::perms> value_;
+};
+
+class Flags : public Hooked<talcite::ui::Form> {
+public:
+    Flags(std::string title, const std::string& prompt, talcite::fs::Attributes given);
+
+    [[nodiscard]] const std::optional<talcite::fs::Attributes>& value() const { return value_; }
+
+private:
+    std::shared_ptr<talcite::ui::Tick> readonly_;
+    std::shared_ptr<talcite::ui::Tick> hidden_;
+    talcite::fs::Attributes given_;
+    std::optional<talcite::fs::Attributes> value_;
 };
 
 class Unshown : public Hooked<talcite::ui::Form> {

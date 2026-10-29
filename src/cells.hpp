@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string_view>
 #include <string>
 #include <vector>
 
@@ -64,6 +65,10 @@ private:
 [[nodiscard]] std::string dated(std::chrono::sys_seconds when);
 
 [[nodiscard]] std::string moment(std::chrono::sys_seconds when);
+
+[[nodiscard]] std::string instant(std::chrono::sys_seconds when);
+
+[[nodiscard]] std::optional<std::chrono::sys_seconds> instant_of(std::string_view written);
 
 [[nodiscard]] std::string clocked(std::chrono::sys_seconds when);
 

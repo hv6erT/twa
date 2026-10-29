@@ -356,6 +356,13 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
         return true;
     }));
 
+    // A button of Info: the change of the thing it shows (`changing.cpp`).
+    keep(info_->on<ChangeEvent>([this](ChangeEvent& what) {
+        info_changed(what.what(), what.pointed());
+
+        return true;
+    }));
+
     keep(tree_view_->body()->on<talcite::ui::FocusEvent>([this](talcite::ui::FocusEvent&) {
         Menus::labelled(*this);
         Menus::governed(*this);
@@ -952,6 +959,8 @@ void Panels::relist(const std::shared_ptr<Panel>& one) {
                                   one->hold(where, std::move(made), std::move(interim), std::move(remembered));
                                   one->shelving(scans_[side] && !scans_[side]->ready());
 
+                                  renamed_shown(side);
+
                                   // The hint line was cleared with the refresh; a folder outside a
                                   // library says its proposal again, from what was looked at
                                   // before.
@@ -1121,6 +1130,8 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
                 learnt(where, made.entries);
 
                 one->hold(where, std::move(made.entries), made.on ? std::optional{std::move(interim)} : std::nullopt, std::move(remembered));
+
+                renamed_shown(side);
 
                 // The scan and the lens of this visit read each folder once, through one store.
                 const auto listings = std::make_shared<shelf::Listings>();

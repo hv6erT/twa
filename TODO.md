@@ -46,9 +46,16 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] verify na Windowsie: czy znikło zawieszenie na końcu przebiegu prób twa (HUNG „the end of the
   run” 29.10; podejrzane przerwane próby cofania F6, poprawione w c377). Jeśli nie — samo
   `twa-test --file dropping.cpp`.
+- [ ] Info: po Tab ↑ ↓ i Enter oraz kliknięciem — zmiana nazwy (kursor idzie za plikiem), czasu,
+  uprawnień; na Windowsie atrybuty (tylko do odczytu, ukryty); pozycja biblioteki: Rozpoznaj jako…,
+  Karta… (c378).
 
 ## Do zbadania
 
+- [ ] **Cofanie operacji z panelu** (F5, F6, zmiany z Info: nazwa, czas, uprawnienia, atrybuty)
+  przez Ctrl+Z, także poza biblioteką — gdzie trzymać historię poza `.twa`. Najpierw makieta (29.10).
+- [ ] **Próba „Screen: a change made outside twa shows by itself”** padła raz w pełnym przebiegu
+  (29.10, `z-nowy.txt` nie pojawił się w czasie), sama i w całym `browsing.cpp` przechodzi.
 - [ ] **UBSan w `promise.cpp`** (talcite): 9 uwag „invalid vptr … `_Sp_counted_ptr_inplace`” przy
   przebiegu całego pliku, nie samej próby — prawdziwy błąd czy fałszywy alarm.
 - [ ] **Tytuł odcinka w nawiasie okrągłym** — „Chrzciny (1080p)” zostaje z nawiasem (kwadratowy

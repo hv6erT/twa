@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <ctime>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -260,6 +261,70 @@ std::string moment(std::chrono::sys_seconds when) {
     const std::string date = filled(said.get("time", "dates", month), {std::to_string(static_cast<unsigned>(day.day()))});
 
     return filled(said.get("time", "at"), {date, hour});
+}
+
+// A moment on the user's local clock to the second, "2026-10-29 19:47:10": the time of a file in
+// Info and in the window that changes it. A date format, not interface text.
+std::string instant(std::chrono::sys_seconds when) {
+    const std::chrono::sys_seconds local = localized(when);
+    const std::chrono::sys_days midnight = std::chrono::floor<std::chrono::days>(local);
+    const std::chrono::year_month_day day{midnight};
+    const std::chrono::hh_mm_ss clock{local - midnight};
+
+    char made[32];
+
+    std::snprintf(made, sizeof made, "%04d-%02u-%02u %02d:%02d:%02d", static_cast<int>(day.year()), static_cast<unsigned>(day.month()),
+                  static_cast<unsigned>(day.day()), static_cast<int>(clock.hours().count()), static_cast<int>(clock.minutes().count()),
+                  static_cast<int>(clock.seconds().count()));
+
+    return made;
+}
+
+// The moment a person wrote on the local clock as `instant` writes it, spaces around it aside; a
+// text of another shape, a day that is not in the calendar, or an hour the clock skips (the
+// change to summer time) gives nothing. The system's zone tables turn the local time into one
+// moment, and the moment written back must be the text, so nothing is moved silently.
+std::optional<std::chrono::sys_seconds> instant_of(std::string_view written) {
+    while (!written.empty() && written.front() == ' ') written.remove_prefix(1);
+    while (!written.empty() && written.back() == ' ') written.remove_suffix(1);
+
+    constexpr std::string_view shape = "0000-00-00 00:00:00";
+
+    if (written.size() != shape.size()) return std::nullopt;
+
+    for (std::size_t at = 0; at < shape.size(); ++at) {
+        const bool digit = written[at] >= '0' && written[at] <= '9';
+
+        if (shape[at] == '0' ? !digit : written[at] != shape[at]) return std::nullopt;
+    }
+
+    const auto number = [written](std::size_t from, std::size_t wide) {
+        int made = 0;
+
+        for (std::size_t at = from; at < from + wide; ++at) made = made * 10 + (written[at] - '0');
+
+        return made;
+    };
+
+    std::tm local{};
+
+    local.tm_year = number(0, 4) - 1900;
+    local.tm_mon = number(5, 2) - 1;
+    local.tm_mday = number(8, 2);
+    local.tm_hour = number(11, 2);
+    local.tm_min = number(14, 2);
+    local.tm_sec = number(17, 2);
+    local.tm_isdst = -1;
+
+    const std::time_t at = std::mktime(&local);
+
+    if (at == static_cast<std::time_t>(-1)) return std::nullopt;
+
+    const std::chrono::sys_seconds made{std::chrono::seconds{at}};
+
+    if (instant(made) != written) return std::nullopt;
+
+    return made;
 }
 
 // The hour of a moment on the user's local clock, "14:09": when a drop-in of the result window was

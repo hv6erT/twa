@@ -109,7 +109,141 @@ constexpr std::size_t portion = 24;
     return ending == ".pdf";
 }
 
+// A button of the sheet chosen, with the mouse or with Enter: the view turns it into a change of
+// the thing it shows (`ChangeEvent`).
+class ChosenEvent : public talcite::ui::Event {
+public:
+    // The change of the button chosen.
+    explicit ChosenEvent(Change what) : what_(what) {}
+
+    // The change of the button chosen.
+    [[nodiscard]] Change what() const { return what_; }
+
+private:
+    Change what_;
+};
+
 }
+
+// The text of Info with the buttons of what can be changed in it (`Chance`). Without the focus it
+// is a viewer like any other. With the focus, and with buttons on the sheet, Up and Down go from
+// button to button, in their order on the sheet, the chosen one in its own role, and Enter chooses
+// it; the other keys scroll as in any viewer. A click on a button chooses it, with or without the
+// focus. A choice is announced (`ChosenEvent`), not carried out: the sheet does not know the thing.
+class Sheet final : public talcite::ui::Viewer {
+public:
+    // The marks of the sheet and its buttons, with the text the view has just given the viewer. The
+    // chosen button stays the same one by its place in the order while there are as many; else the
+    // first.
+    void marked(std::vector<talcite::ui::Mark> given, std::vector<Chance> chances) {
+        if (chances.size() != chances_.size()) at_ = 0;
+
+        base_ = std::move(given);
+        chances_ = std::move(chances);
+
+        shown();
+    }
+
+    // Another thing: the first of its buttons will be the chosen one.
+    void restart() { at_ = 0; }
+
+    // The buttons of the sheet, in their order.
+    [[nodiscard]] const std::vector<Chance>& chances() const { return chances_; }
+
+    // The chosen button's place in the order.
+    [[nodiscard]] std::size_t chosen() const { return at_; }
+
+protected:
+    using talcite::ui::Viewer::handle;
+
+    // Up, Down and Enter among the buttons while there are any; all the rest as in a viewer.
+    bool handle(talcite::ui::KeyEvent& what) override {
+        const talcite::ui::Mods mods = what.mods();
+        const talcite::ui::Code code = what.key().code();
+
+        if (chances_.empty() || mods.ctrl || mods.alt || mods.shift) return Viewer::handle(what);
+
+        if (code == talcite::ui::Code::up || code == talcite::ui::Code::down) {
+            if (code == talcite::ui::Code::up && at_ > 0) --at_;
+            if (code == talcite::ui::Code::down && at_ + 1 < chances_.size()) ++at_;
+
+            (void)reveal(talcite::ui::Place{chances_[at_].line, chances_[at_].from});
+
+            shown();
+
+            return true;
+        }
+
+        if (code == talcite::ui::Code::enter) {
+            (void)trigger(ChosenEvent{chances_[at_].what});
+
+            return true;
+        }
+
+        return Viewer::handle(what);
+    }
+
+    // A left click on a button chooses it; anywhere else it is a click on a viewer.
+    bool handle(talcite::ui::ClickEvent& what) override {
+        if (what.button() == talcite::ui::Mouse::left && !what.mods().ctrl) {
+            if (const std::optional<talcite::ui::Place> place = place_of(local(what.where()))) {
+                for (std::size_t which = 0; which < chances_.size(); ++which) {
+                    const Chance& one = chances_[which];
+
+                    if (one.line != place->line || place->byte < one.from || place->byte >= one.upto) continue;
+
+                    at_ = which;
+
+                    if (root() != nullptr) focus();
+
+                    shown();
+
+                    (void)trigger(ChosenEvent{one.what});
+
+                    return true;
+                }
+            }
+        }
+
+        return Viewer::handle(what);
+    }
+
+    // The chosen button shows only while the sheet has the focus.
+    bool handle(talcite::ui::FocusEvent& what) override {
+        const bool made = talcite::ui::Node::handle(what);
+
+        shown();
+
+        return made;
+    }
+
+    // The same when the focus leaves.
+    bool handle(talcite::ui::UnfocusEvent& what) override {
+        const bool made = talcite::ui::Node::handle(what);
+
+        shown();
+
+        return made;
+    }
+
+private:
+    // The sheet's own marks, and over them the chosen button in its role while focused.
+    void shown() {
+        std::vector<talcite::ui::Mark> made = base_;
+
+        if (focused() && at_ < chances_.size()) {
+            const Chance& one = chances_[at_];
+
+            made.push_back(talcite::ui::Mark{one.line, one.from, one.upto, "twa.info.chosen"});
+        }
+
+        marks().all(made);
+    }
+
+    std::vector<talcite::ui::Mark> base_;
+    std::vector<Chance> chances_;
+    std::size_t at_ = 0;
+};
 
 // Info, like Info in MC: in place of the other panel it tells about what is under the active
 // panel's cursor, in sections, each with what is known of the thing by now (`infosheet.cpp` writes
@@ -125,7 +259,7 @@ constexpr std::size_t portion = 24;
 // glyph, so the window is never empty while it counts.
 InfoView::InfoView(codecs::Readers readers, talcite::Seam<talcite::ImageProvider> images)
     : Frame(Lang::instance().get("info", "title")), readers_(std::move(readers)), images_(std::move(images)),
-      viewer_(std::make_shared<talcite::ui::Viewer>()), poster_(std::make_shared<talcite::ui::Image>()), state_(std::make_unique<InfoState>()) {
+      sheet_(std::make_shared<Sheet>()), viewer_(sheet_), poster_(std::make_shared<talcite::ui::Image>()), state_(std::make_unique<InfoState>()) {
     role("twa.panel");
     viewer_->role("twa.viewer");
     viewer_->wrapped(false);
@@ -148,6 +282,13 @@ InfoView::InfoView(codecs::Readers readers, talcite::Seam<talcite::ImageProvider
     row->children().add(picture);
 
     children().add(row);
+
+    // A button chosen on the sheet is a change of the thing shown: the screen opens its window.
+    chosen_ = sheet_->on<ChosenEvent>([this](ChosenEvent& what) {
+        if (state_->live) (void)trigger(ChangeEvent{what.what(), state_->pointed});
+
+        return true;
+    });
 }
 
 // Drops the state with all its work first, so that none of it comes back into a dead view.
@@ -202,6 +343,7 @@ void InfoView::look(const Pointed& what) {
     state_->live = !subject.empty() && (what.entry || what.item || what.upward);
 
     poster_->clear();
+    sheet_->restart();
 
     noted();
     rested();
@@ -744,17 +886,25 @@ void InfoView::told() {
         if (what.upward) {
             folder_facts(facts, kept.subject, kept.folder ? &*kept.folder : nullptr, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat);
         } else if (what.item) {
-            if (kept.folder) folder_facts(facts, kept.subject, &*kept.folder, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat);
-            else if (what.entry) file_facts(facts, *what.entry, kept.owner, kept.group, skin);
+            // In a library the name is the layout's: the time and the rights change here, the name
+            // through what the item is.
+            const Changeable can{false, true, true};
+
+            if (kept.folder) folder_facts(facts, kept.subject, &*kept.folder, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat, can);
+            else if (what.entry) file_facts(facts, *what.entry, kept.owner, kept.group, skin, can);
+
+            named_by_layout(facts);
 
             const bool music = what.item->card.identity.kind == shelf::Kind::track;
 
-            if (!music) item_facts(facts, *what.item, what.judgment, skin);
+            if (!music) item_facts(facts, *what.item, what.judgment, skin, true);
 
             if (kept.episodes) episode_facts(facts, *kept.episodes, kept.pictures, skin, kept.beat);
         } else if (what.entry) {
-            if (kept.folder) folder_facts(facts, kept.subject, &*kept.folder, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat);
-            else file_facts(facts, *what.entry, kept.owner, kept.group, skin);
+            const Changeable can{true, true, true};
+
+            if (kept.folder) folder_facts(facts, kept.subject, &*kept.folder, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat, can);
+            else file_facts(facts, *what.entry, kept.owner, kept.group, skin, can);
         }
 
         if (kept.look) {
@@ -794,7 +944,7 @@ void InfoView::told() {
     kept.written = std::move(made);
 
     viewer_->hold(talcite::bytes(kept.written.text));
-    viewer_->marks().all(kept.written.marks);
+    sheet_->marked(kept.written.marks, kept.written.chances);
 }
 
 // After a change of language: the sheet is written anew in it.

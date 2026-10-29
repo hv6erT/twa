@@ -339,7 +339,10 @@
     "copy": "Kan “{}” niet kopiëren",
     "move": "Kan “{}” niet verplaatsen",
     "save": "Kan “{}” niet schrijven",
-    "handbook": "Kan gebruikersmenu “{}” niet lezen"
+    "handbook": "Kan gebruikersmenu “{}” niet lezen",
+    "time": "Kan de tijd van ‘{}’ niet instellen",
+    "rights": "Kan de rechten van ‘{}’ niet instellen",
+    "attributes": "Kan de kenmerken van ‘{}’ niet instellen"
   },
   "handbook": {
     "title": "Gebruikersmenu",
@@ -940,7 +943,7 @@
     "halt": "Bewerkingen stoppen en de wachtrij legen",
     "cancel": "Het laatst begonnen werk annuleren; wachtende taken gaan door",
     "quick": "Snelle weergave in plaats van het andere paneel",
-    "info": "Info in plaats van het andere paneel",
+    "info": "Info in plaats van het andere paneel; na Tab wijzigen ↑ ↓ en Enter (of een klik) wat een knop heeft: naam, tijd, rechten",
     "back": "De opdracht of de zoektekst inkorten",
     "stop": "De opdrachtregel leegmaken, stoppen met zoeken of wachten op een map",
     "rescan": "Actief paneel opnieuw inlezen",
@@ -2706,7 +2709,20 @@
         "one": "{} reeks",
         "other": "{} reeksen"
       }
-    }
+    },
+    "act": {
+      "change": "Wijzigen…",
+      "recognize": "Herkennen als…",
+      "card": "Kaart…"
+    },
+    "attributes": "Kenmerken",
+    "flag": {
+      "readonly": "alleen-lezen",
+      "hidden": "verborgen",
+      "system": "systeem",
+      "none": "geen"
+    },
+    "layout_named": "De naam komt van de indeling van de bibliotheek, uit wat het item is."
   },
   "quick": {
     "reading": "Lezen…",
@@ -3392,5 +3408,45 @@
       "key": "V"
     },
     "asked": "{} verwijderen? Het gedeelde geheim verdwijnt en de andere kant hoort het."
+  },
+  "rename": {
+    "title": "Naam wijzigen",
+    "prompt": "Nieuwe naam voor ‘{}’:",
+    "hint": "Elders neerzetten is F6.",
+    "bad": "Een naam bevat geen / en geen \\."
+  },
+  "stamp": {
+    "title": "Wijzigingstijd",
+    "prompt": "Wijzigingstijd van ‘{}’:",
+    "now": {
+      "text": "Nu",
+      "key": "N"
+    },
+    "hint": "Volgens de klok van deze computer.",
+    "bad": "Schrijf de tijd zo: 2026-10-29 19:47:10."
+  },
+  "rights": {
+    "title": "Rechten",
+    "prompt": "Rechten van ‘{}’:",
+    "read": "lezen",
+    "write": "schrijven",
+    "execute": "uitvoeren",
+    "owner": "eigenaar",
+    "group": "groep",
+    "others": "anderen",
+    "octal": "Octaal:",
+    "bad": "Schrijf tot vier octale cijfers, zoals 0644."
+  },
+  "flags": {
+    "title": "Kenmerken",
+    "prompt": "Kenmerken van ‘{}’:",
+    "readonly": {
+      "text": "Alleen-lezen",
+      "key": "l"
+    },
+    "hidden": {
+      "text": "Verborgen",
+      "key": "V"
+    }
   }
 }

@@ -1,6 +1,10 @@
 #include "prompts.hpp"
 
 #include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdio>
+#include <string_view>
 #include <cstddef>
 #include <filesystem>
 #include <memory>
@@ -15,9 +19,12 @@
 #include "talcite/fs.hpp"
 #include "talcite/grid.hpp"
 #include "talcite/row.hpp"
+#include "talcite/tick.hpp"
+#include "twa/layout.hpp"
 #include "talcite/skin.hpp"
 #include "talcite/span.hpp"
 #include "twa/lang.hpp"
+#include "cells.hpp"
 #include "dialogs.hpp"
 #include "text.hpp"
 
@@ -102,6 +109,9 @@ void Prompt::browsed(const std::optional<std::string>& place) {
     field_->focus();
 }
 
+// The cursor of the field at the character `at`: the rename puts it before the extension.
+void Prompt::cursor_at(std::size_t at) { field_->cursor(at); }
+
 // The "go to" window: one field with a history, the places typed most recently under the arrow,
 // newest on top, like the field histories of Midnight Commander. The field starts with the active
 // panel's directory so it can be corrected instead of typed anew. The answer is text; the screen
@@ -178,6 +188,204 @@ Pattern::Pattern(std::string title, const Filter& given)
         value_.only = only_->ticked();
         value_.exact = exact_->ticked();
         changed_ = true;
+
+        close();
+
+        return true;
+    }));
+}
+
+// The time of a file, from Info: the field with the moment on this computer's clock as Info writes
+// it (`cells::instant`), Now beside it, which writes the present moment, and under it what the
+// clock is, or what is wrong with the text. OK takes only a moment that the clock has, and keeps
+// the window open with the word of the right shape otherwise; Esc and Cancel leave nothing.
+Stamp::Stamp(std::string title, const std::string& prompt, std::chrono::sys_seconds given)
+    : Hooked<talcite::ui::Form>(std::move(title)), field_(std::make_shared<talcite::ui::Field>(30, cells::instant(given))),
+      hint_(std::make_shared<talcite::ui::Span>(Lang::instance().get("stamp", "hint"))) {
+    const Lang& said = Lang::instance();
+    Okayed buttons = okayed(*this, said);
+
+    keep(std::move(buttons.heard));
+
+    const std::shared_ptr<talcite::ui::Button> now = keyed(said, "stamp", "now");
+
+    field_->wide(19 + 1);
+
+    const auto row = std::make_shared<talcite::ui::Row>(1);
+
+    row->children().add(field_);
+    row->children().add(now);
+
+    hint_->role("twa.hint");
+    hint_->wrapped(true);
+
+    body()->children().add(std::make_shared<talcite::ui::Span>(prompt));
+    body()->children().add(row);
+    body()->children().add(hint_);
+
+    keep(now->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        field_->text(cells::instant(std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now())));
+        field_->focus();
+
+        return true;
+    }));
+
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        const std::optional<std::chrono::sys_seconds> read = cells::instant_of(field_->text());
+
+        if (!read) {
+            hint_->text(Lang::instance().get("stamp", "bad"));
+            field_->focus();
+
+            return true;
+        }
+
+        const auto kept = shared_from_this();
+
+        value_ = read;
+
+        close();
+
+        return true;
+    }));
+}
+
+namespace {
+
+// The nine bits of reading, writing and running for the owner, the group and the others, in the
+// order of ls -l.
+constexpr std::array<unsigned, 9> bits_of{0400, 0200, 0100, 040, 020, 010, 04, 02, 01};
+
+// Octal digits, one to four of them; anything else gives nothing.
+std::optional<unsigned> octal_of(std::string_view written) {
+    while (!written.empty() && written.front() == ' ') written.remove_prefix(1);
+    while (!written.empty() && written.back() == ' ') written.remove_suffix(1);
+
+    if (written.empty() || written.size() > 4) return std::nullopt;
+
+    unsigned made = 0;
+
+    for (const char one : written) {
+        if (one < '0' || one > '7') return std::nullopt;
+
+        made = made * 8 + static_cast<unsigned>(one - '0');
+    }
+
+    return made;
+}
+
+}
+
+// The permissions of a file, from Info: a grid of switches, reading, writing and running across,
+// the owner, the group and the others down, and the same as four octal digits under it. A switch
+// writes the digits anew; OK takes the digits, so digits typed by hand count as typed, and a text
+// that is not one to four octal digits keeps the window open with the word of the right shape. The
+// special bits (setuid, setgid, sticky) come with the digits, as they were unless typed otherwise.
+Rights::Rights(std::string title, const std::string& prompt, std::filesystem::perms given)
+    : Hooked<talcite::ui::Form>(std::move(title)), field_(std::make_shared<talcite::ui::Field>(6)),
+      hint_(std::make_shared<talcite::ui::Span>(std::string{})), given_(given) {
+    const Lang& said = Lang::instance();
+    Okayed buttons = okayed(*this, said);
+
+    keep(std::move(buttons.heard));
+
+    const unsigned had = static_cast<unsigned>(given) & 07777u;
+
+    for (std::size_t at = 0; at < ticks_.size(); ++at) {
+        ticks_[at] = std::make_shared<talcite::ui::Tick>(std::string{}, (had & bits_of[at]) != 0);
+
+        keep(ticks_[at]->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+            octal();
+
+            return false;
+        }));
+    }
+
+    const auto span = [&said](const char* key) { return std::make_shared<talcite::ui::Span>(said.get("rights", key)); };
+
+    const auto grid = std::make_shared<talcite::ui::Grid>(2);
+
+    grid->children().add(ranked({std::make_shared<talcite::ui::Blank>(), span("read"), span("write"), span("execute")}));
+
+    const std::array<const char*, 3> whose{"owner", "group", "others"};
+
+    for (std::size_t row = 0; row < whose.size(); ++row)
+        grid->children().add(ranked({span(whose[row]), ticks_[row * 3], ticks_[row * 3 + 1], ticks_[row * 3 + 2]}));
+
+    const auto digits = std::make_shared<talcite::ui::Row>(1);
+
+    digits->children().add(span("octal"));
+    digits->children().add(field_);
+
+    hint_->role("twa.hint");
+    hint_->wrapped(true);
+
+    body()->children().add(std::make_shared<talcite::ui::Span>(prompt));
+    body()->children().add(grid);
+    body()->children().add(digits);
+    body()->children().add(hint_);
+
+    octal();
+
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        const std::optional<unsigned> read = octal_of(field_->text());
+
+        if (!read) {
+            hint_->text(Lang::instance().get("rights", "bad"));
+            field_->focus();
+
+            return true;
+        }
+
+        const auto kept = shared_from_this();
+
+        value_ = static_cast<std::filesystem::perms>(*read);
+
+        close();
+
+        return true;
+    }));
+}
+
+// The four octal digits of the switches, with the special bits as they were.
+void Rights::octal() {
+    unsigned made = static_cast<unsigned>(given_) & 07000u;
+
+    for (std::size_t at = 0; at < ticks_.size(); ++at)
+        if (ticks_[at]->ticked()) made |= bits_of[at];
+
+    char written[8] = {};
+
+    (void)std::snprintf(written, sizeof written, "%04o", made);
+
+    field_->text(written);
+}
+
+// The attributes of a file where the system keeps no permissions (Windows), from Info: read-only
+// and hidden as switches; the system attribute stays as it was.
+Flags::Flags(std::string title, const std::string& prompt, talcite::fs::Attributes given)
+    : Hooked<talcite::ui::Form>(std::move(title)), given_(given) {
+    const Lang& said = Lang::instance();
+    Okayed buttons = okayed(*this, said);
+
+    keep(std::move(buttons.heard));
+
+    readonly_ = ticked(said, "flags", "readonly", given.readonly);
+    hidden_ = ticked(said, "flags", "hidden", given.hidden);
+
+    body()->children().add(std::make_shared<talcite::ui::Span>(prompt));
+    body()->children().add(readonly_);
+    body()->children().add(hidden_);
+
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        const auto kept = shared_from_this();
+
+        talcite::fs::Attributes made = given_;
+
+        made.readonly = readonly_->ticked();
+        made.hidden = hidden_->ticked();
+
+        value_ = made;
 
         close();
 

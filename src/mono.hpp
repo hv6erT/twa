@@ -277,6 +277,12 @@ inline constexpr const char* mono = R"json({
     "twa.info.strong": {
       "bold": true
     },
+    "twa.info.change": {
+      "under": true
+    },
+    "twa.info.chosen": {
+      "reverse": true
+    },
     "twa.info.outline": {},
     "twa.info.frame": {
       "bold": true

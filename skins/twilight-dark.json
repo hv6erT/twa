@@ -1677,6 +1677,31 @@
         "foreground": "gray"
       }
     },
+    "twa.info.change": {
+      "rgb": {
+        "foreground": "#f0b45e"
+      },
+      "256": {
+        "foreground": "color215"
+      },
+      "16": {
+        "foreground": "yellow"
+      }
+    },
+    "twa.info.chosen": {
+      "rgb": {
+        "foreground": "#ffffff",
+        "background": "#6d3fa0"
+      },
+      "256": {
+        "foreground": "color231",
+        "background": "color97"
+      },
+      "16": {
+        "foreground": "white",
+        "background": "magenta"
+      }
+    },
     "twa.info.strong": {
       "rgb": {
         "foreground": "#eceef6",

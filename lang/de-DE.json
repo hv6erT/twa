@@ -339,7 +339,10 @@
     "copy": "Kann „{}“ nicht kopieren",
     "move": "Kann „{}“ nicht verschieben",
     "save": "Kann „{}“ nicht schreiben",
-    "handbook": "Kann das Benutzermenü „{}“ nicht lesen"
+    "handbook": "Kann das Benutzermenü „{}“ nicht lesen",
+    "time": "Die Zeit von „{}“ lässt sich nicht setzen",
+    "rights": "Die Berechtigungen von „{}“ lassen sich nicht setzen",
+    "attributes": "Die Attribute von „{}“ lassen sich nicht setzen"
   },
   "handbook": {
     "title": "Benutzermenü",
@@ -940,7 +943,7 @@
     "halt": "Dateivorgänge abbrechen und die Warteschlange leeren",
     "cancel": "Zuletzt begonnene Arbeit abbrechen; wartende Aufträge laufen weiter",
     "quick": "Schnellansicht anstelle des anderen Panels",
-    "info": "Info anstelle des anderen Panels",
+    "info": "Info anstelle des anderen Panels; nach Tab ändern ↑ ↓ und Enter (oder ein Klick), was eine Schaltfläche hat: Name, Zeit, Berechtigungen",
     "back": "Befehl oder Suchtext kürzen",
     "stop": "Befehlszeile leeren, Suche oder Warten auf einen Ordner beenden",
     "rescan": "Aktives Panel neu einlesen",
@@ -2706,7 +2709,20 @@
         "one": "{} Reihe",
         "other": "{} Reihen"
       }
-    }
+    },
+    "act": {
+      "change": "Ändern…",
+      "recognize": "Erkennen als…",
+      "card": "Karte…"
+    },
+    "attributes": "Attribute",
+    "flag": {
+      "readonly": "schreibgeschützt",
+      "hidden": "versteckt",
+      "system": "System",
+      "none": "keine"
+    },
+    "layout_named": "Den Namen gibt das Layout der Bibliothek, aus dem, was der Eintrag ist."
   },
   "quick": {
     "reading": "Wird gelesen…",
@@ -3392,5 +3408,45 @@
       "key": "E"
     },
     "asked": "{} entfernen? Das gemeinsame Geheimnis wird gelöscht, die andere Seite erfährt es."
+  },
+  "rename": {
+    "title": "Umbenennen",
+    "prompt": "Neuer Name für „{}“:",
+    "hint": "Woandershin verschieben ist F6.",
+    "bad": "Ein Name enthält kein / und kein \\."
+  },
+  "stamp": {
+    "title": "Änderungszeit",
+    "prompt": "Änderungszeit von „{}“:",
+    "now": {
+      "text": "Jetzt",
+      "key": "J"
+    },
+    "hint": "Nach der Uhr dieses Computers.",
+    "bad": "Schreiben Sie die Zeit so: 2026-10-29 19:47:10."
+  },
+  "rights": {
+    "title": "Berechtigungen",
+    "prompt": "Berechtigungen von „{}“:",
+    "read": "lesen",
+    "write": "schreiben",
+    "execute": "ausführen",
+    "owner": "Besitzer",
+    "group": "Gruppe",
+    "others": "andere",
+    "octal": "Oktal:",
+    "bad": "Schreiben Sie bis zu vier Oktalziffern, etwa 0644."
+  },
+  "flags": {
+    "title": "Attribute",
+    "prompt": "Attribute von „{}“:",
+    "readonly": {
+      "text": "Schreibgeschützt",
+      "key": "S"
+    },
+    "hidden": {
+      "text": "Versteckt",
+      "key": "V"
+    }
   }
 }

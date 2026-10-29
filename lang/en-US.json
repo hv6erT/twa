@@ -339,7 +339,10 @@
     "copy": "Cannot copy \"{}\"",
     "move": "Cannot move \"{}\"",
     "save": "Cannot write \"{}\"",
-    "handbook": "Cannot read the user menu \"{}\""
+    "handbook": "Cannot read the user menu \"{}\"",
+    "time": "Cannot set the time of “{}”",
+    "rights": "Cannot set the permissions of “{}”",
+    "attributes": "Cannot set the attributes of “{}”"
   },
   "handbook": {
     "title": "User menu",
@@ -940,7 +943,7 @@
     "halt": "Stop file operations and empty the queue",
     "cancel": "Cancel the work that began last; the jobs waiting go on",
     "quick": "Quick view in place of the other panel",
-    "info": "Information in place of the other panel",
+    "info": "Information in place of the other panel; after Tab, ↑ ↓ and Enter (or a click) change what has a button: the name, the time, the permissions",
     "back": "Shorten the command or what you are seeking",
     "stop": "Clear the command line, stop seeking or waiting for a folder",
     "rescan": "Reread the active panel",
@@ -2706,7 +2709,20 @@
         "one": "{} cycle",
         "other": "{} cycles"
       }
-    }
+    },
+    "act": {
+      "change": "Change…",
+      "recognize": "Recognize as…",
+      "card": "Card…"
+    },
+    "attributes": "Attributes",
+    "flag": {
+      "readonly": "read-only",
+      "hidden": "hidden",
+      "system": "system",
+      "none": "none"
+    },
+    "layout_named": "The library's layout gives the name, from what the item is."
   },
   "quick": {
     "reading": "Reading…",
@@ -3392,5 +3408,45 @@
       "key": "R"
     },
     "asked": "Remove {}? The shared secret is erased and the other side is told."
+  },
+  "rename": {
+    "title": "Rename",
+    "prompt": "New name for “{}”:",
+    "hint": "Moving it elsewhere is F6.",
+    "bad": "A name holds no / and no \\."
+  },
+  "stamp": {
+    "title": "Modification time",
+    "prompt": "Modification time of “{}”:",
+    "now": {
+      "text": "Now",
+      "key": "N"
+    },
+    "hint": "On this computer's clock.",
+    "bad": "Write the time as 2026-10-29 19:47:10."
+  },
+  "rights": {
+    "title": "Permissions",
+    "prompt": "Permissions of “{}”:",
+    "read": "read",
+    "write": "write",
+    "execute": "execute",
+    "owner": "owner",
+    "group": "group",
+    "others": "others",
+    "octal": "Octal:",
+    "bad": "Write up to four octal digits, as 0644."
+  },
+  "flags": {
+    "title": "Attributes",
+    "prompt": "Attributes of “{}”:",
+    "readonly": {
+      "text": "Read-only",
+      "key": "R"
+    },
+    "hidden": {
+      "text": "Hidden",
+      "key": "H"
+    }
   }
 }

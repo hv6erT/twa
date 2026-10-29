@@ -341,7 +341,10 @@
     "copy": "Impossible de copier « {} »",
     "move": "Impossible de déplacer « {} »",
     "save": "Impossible d'écrire « {} »",
-    "handbook": "Impossible de lire le menu utilisateur « {} »"
+    "handbook": "Impossible de lire le menu utilisateur « {} »",
+    "time": "Impossible de fixer la date de « {} »",
+    "rights": "Impossible de fixer les permissions de « {} »",
+    "attributes": "Impossible de fixer les attributs de « {} »"
   },
   "handbook": {
     "title": "Menu utilisateur",
@@ -946,7 +949,7 @@
     "halt": "Arrêter les opérations et vider la file",
     "cancel": "Annuler le dernier travail commencé ; les tâches en attente continuent",
     "quick": "Vue rapide à la place de l'autre panneau",
-    "info": "Infos à la place de l'autre panneau",
+    "info": "Infos à la place de l'autre panneau ; après Tab, ↑ ↓ et Entrée (ou un clic) modifient ce qui a un bouton : nom, date, permissions",
     "back": "Raccourcir la commande ou ce qui est cherché",
     "stop": "Vider la ligne de commande, arrêter la recherche ou l'attente d'un dossier",
     "rescan": "Relire le panneau actif",
@@ -2762,7 +2765,20 @@
         "many": "{} de cycles",
         "other": "{} cycles"
       }
-    }
+    },
+    "act": {
+      "change": "Modifier…",
+      "recognize": "Reconnaître comme…",
+      "card": "Fiche…"
+    },
+    "attributes": "Attributs",
+    "flag": {
+      "readonly": "lecture seule",
+      "hidden": "caché",
+      "system": "système",
+      "none": "aucun"
+    },
+    "layout_named": "Le nom vient de l’organisation de la bibliothèque, d’après ce qu’est l’élément."
   },
   "quick": {
     "reading": "Lecture…",
@@ -3463,5 +3479,45 @@
       "key": "R"
     },
     "asked": "Retirer {} ? Le secret partagé est effacé et l’autre côté est prévenu."
+  },
+  "rename": {
+    "title": "Renommer",
+    "prompt": "Nouveau nom pour « {} » :",
+    "hint": "Le déplacer ailleurs, c’est F6.",
+    "bad": "Un nom ne contient ni / ni \\."
+  },
+  "stamp": {
+    "title": "Date de modification",
+    "prompt": "Date de modification de « {} » :",
+    "now": {
+      "text": "Maintenant",
+      "key": "M"
+    },
+    "hint": "Selon l’horloge de cet ordinateur.",
+    "bad": "Écrivez la date ainsi : 2026-10-29 19:47:10."
+  },
+  "rights": {
+    "title": "Permissions",
+    "prompt": "Permissions de « {} » :",
+    "read": "lecture",
+    "write": "écriture",
+    "execute": "exécution",
+    "owner": "propriétaire",
+    "group": "groupe",
+    "others": "autres",
+    "octal": "Octal :",
+    "bad": "Écrivez jusqu’à quatre chiffres octaux, comme 0644."
+  },
+  "flags": {
+    "title": "Attributs",
+    "prompt": "Attributs de « {} » :",
+    "readonly": {
+      "text": "Lecture seule",
+      "key": "L"
+    },
+    "hidden": {
+      "text": "Caché",
+      "key": "C"
+    }
   }
 }
