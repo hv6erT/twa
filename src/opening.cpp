@@ -1,5 +1,6 @@
 #include "twa/panels.hpp"
 
+#include <algorithm>
 #include <exception>
 #include <filesystem>
 #include <memory>
@@ -17,7 +18,9 @@
 #include "talcite/promise.hpp"
 #include "twa/lang.hpp"
 #include "twa/openwithdialog.hpp"
+#include "twa/programs.hpp"
 #include "dialogs.hpp"
+#include "menus.hpp"
 #include "messages.hpp"
 #include "shells.hpp"
 #include "subshell.hpp"
@@ -31,11 +34,14 @@
 //
 // The order for a file: a console program or a script goes to the terminal, asking first when
 // Windows marked the file as downloaded from the internet, since nothing else would ask; any other
-// file goes to the system's default program. A type without one opens "Open with..." at once, with
-// a sentence saying why, instead of an error. Without a graphical session (over ssh) a window has
-// nowhere to appear, and the screen offers twa's own viewer and editor instead. A default program
-// that works in a terminal (a desktop entry with Terminal=true on Linux) runs in twa's terminal
-// too. On macOS an application bundle is a folder, but Enter starts it, as in Finder.
+// file goes to the program the person chose for its kind ("Always open… with this program",
+// `programs`), and without one to the system's default program. A chosen program that is gone opens
+// "Open with..." with a sentence saying so, rather than anything else in its place. A type without
+// a default program opens "Open with..." at once, with a sentence saying why, instead of an error.
+// Without a graphical session (over ssh) a window has nowhere to appear, and the screen offers
+// twa's own viewer and editor instead. A default program that works in a terminal (a desktop entry
+// with Terminal=true on Linux) runs in twa's terminal too. On macOS an application bundle is a
+// folder, but Enter starts it, as in Finder.
 namespace twa::ui {
 
 namespace {
@@ -100,7 +106,7 @@ void Panels::open_entry_with() {
 }
 
 // Opens the file as the head of this file says: a console program or a script in the terminal,
-// anything else in the system's default program.
+// anything else in the program chosen for its kind, or in the system's default program.
 void Panels::open_file(std::filesystem::path file) {
     if (!desktop_.bound()) return;
 
@@ -114,23 +120,102 @@ void Panels::open_file(std::filesystem::path file) {
                      return talcite::ready();
                  }
 
+                 if (std::optional<Program> chosen = program_for(settings_, file)) {
+                     open_chosen(file, std::move(*chosen));
+
+                     return talcite::ready();
+                 }
+
                  return desktop_.provider().open(file).here().then([this, file](talcite::Started started) { opened(file, started, std::nullopt); });
              })
              .recover([this, file](const std::exception& why) { failed(*modals_, unopened(file, why)); }),
          {});
 }
 
+// Opens the file with the program chosen for its kind: one the system lists, found again among the
+// programs the system gives the file now (by its `id`), or one the person named, found as a path
+// or in PATH. One that is gone opens "Open with..." with the sentence why, its tick of always
+// opening so already on, as the person had chosen it.
+void Panels::open_chosen(std::filesystem::path file, Program chosen) {
+    const std::string extension = extension_of(file);
+    const std::string named = chosen.id.empty() ? chosen.program : chosen.name;
+    const std::string missing = filled(Lang::instance().get("openwith", "missing"), {extension, named});
+
+    if (!chosen.id.empty()) {
+        tend(desktop_.provider()
+                 .applications(file)
+                 .here()
+                 .then([this, file, chosen, missing](std::vector<talcite::Application> listed) -> talcite::Promise<void> {
+                     const auto found = std::find_if(listed.begin(), listed.end(), [&chosen](const talcite::Application& one) { return one.id == chosen.id; });
+
+                     if (found == listed.end()) {
+                         open_file_with(file, missing, true);
+
+                         return talcite::ready();
+                     }
+
+                     const talcite::Application with = *found;
+
+                     return desktop_.provider().open_with(file, with).here().then([this, file, with](talcite::Started how) { opened(file, how, with); });
+                 })
+                 .recover([this, file](const std::exception& why) { failed(*modals_, unopened(file, why)); }),
+             {});
+
+        return;
+    }
+
+    const std::filesystem::path given = talcite::fs::from_string(chosen.program);
+
+    // A path is asked about as a path (relative to the file's folder), a name in PATH.
+    talcite::Promise<bool> standing =
+        given.has_parent_path()
+            ? talcite::fs::kind(given.is_absolute() ? given : file.parent_path() / given).then([](talcite::fs::Kind kind) { return kind != talcite::fs::Kind::none; })
+            : talcite::run(talcite::io(), [name = talcite::fs::to_string(given)] { return !searched(name).empty(); });
+
+    tend(std::move(standing)
+             .here()
+             .then([this, file, chosen, missing](bool there) {
+                 if (there) run_by(file, chosen.program);
+                 else open_file_with(file, missing, true);
+             })
+             .recover([this, file](const std::exception& why) { failed(*modals_, unopened(file, why)); }),
+         {});
+}
+
+// Keeps the program of the answer for the file's kind, when the person ticked always opening so:
+// a program the system lists by its id and name, one the person named by its text. The system's
+// own choice is no program to keep. The settings are saved at once.
+void Panels::kept_program(const std::filesystem::path& file, const OpenWithDialog::Answer& answer) {
+    if (!answer.always || answer.system) return;
+
+    Program one{extension_of(file)};
+
+    if (answer.application) {
+        one.id = answer.application->id;
+        one.name = answer.application->name;
+    } else {
+        one.program = answer.program;
+    }
+
+    if (one.extension.empty() || (one.id.empty() && one.program.empty())) return;
+
+    remember_program(settings_, std::move(one));
+    Menus::stored(*this);
+}
+
 // Opens "Open with..." for the file once the system has listed its programs. `note` says why the
-// window came by itself; empty when the user asked for it. The answer goes to the program chosen,
-// to the program named (a path, or a name looked up in PATH), or to the system's own choice.
-void Panels::open_file_with(std::filesystem::path file, std::string note) {
+// window came by itself; empty when the user asked for it. `always` ticks always opening this kind
+// so at first. The answer goes to the program chosen, to the program named (a path, or a name
+// looked up in PATH), or to the system's own choice, and the program is kept for the kind when the
+// person ticked it (`kept_program`).
+void Panels::open_file_with(std::filesystem::path file, std::string note, bool always) {
     if (!desktop_.bound()) return;
 
     tend(desktop_.provider()
              .applications(file)
              .here()
-             .then([this, file, note](std::vector<talcite::Application> listed) {
-                 const auto window = std::make_shared<OpenWithDialog>(file, std::move(listed), note, chooses);
+             .then([this, file, note, always](std::vector<talcite::Application> listed) {
+                 const auto window = std::make_shared<OpenWithDialog>(file, std::move(listed), note, chooses, always);
                  const std::weak_ptr<OpenWithDialog> weak = window;
 
                  window->keep(window->on<talcite::ui::CloseEvent>([this, weak, file](talcite::ui::CloseEvent&) {
@@ -141,6 +226,8 @@ void Panels::open_file_with(std::filesystem::path file, std::string note) {
                      const std::optional<OpenWithDialog::Answer> answer = kept->answer();
 
                      if (!answer.has_value()) return false;
+
+                     kept_program(file, *answer);
 
                      if (answer->application.has_value()) {
                          const talcite::Application with = *answer->application;

@@ -40,9 +40,11 @@
 #include "twa/hooked.hpp"
 #include "twa/infoview.hpp"
 #include "twa/lang.hpp"
+#include "twa/openwithdialog.hpp"
 #include "twa/outcomedialog.hpp"
 #include "twa/panel.hpp"
 #include "twa/plan.hpp"
+#include "twa/programs.hpp"
 #include "twa/recall.hpp"
 #include "twa/quickview.hpp"
 #include "twa/reviewdialog.hpp"
@@ -354,7 +356,11 @@ private:
 
     void open_file(std::filesystem::path file);
 
-    void open_file_with(std::filesystem::path file, std::string note);
+    void open_file_with(std::filesystem::path file, std::string note, bool always = false);
+
+    void open_chosen(std::filesystem::path file, Program chosen);
+
+    void kept_program(const std::filesystem::path& file, const OpenWithDialog::Answer& answer);
 
     void opened(std::filesystem::path file, talcite::Started how, std::optional<talcite::Application> with);
 

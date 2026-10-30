@@ -3583,7 +3583,12 @@
     "system": {
       "text": "Scelta del sistema…",
       "key": "S"
-    }
+    },
+    "always": {
+      "text": "Apri sempre i file {} con questo programma",
+      "key": "e"
+    },
+    "missing": "Il programma scelto per i file {} ({}) non c'è più: scegline un altro."
   },
   "stroke": {
     "title": "Nuova scorciatoia: {}",

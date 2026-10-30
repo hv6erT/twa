@@ -3512,7 +3512,12 @@
     "system": {
       "text": "Systemauswahl…",
       "key": "y"
-    }
+    },
+    "always": {
+      "text": "{}-Dateien immer mit diesem Programm öffnen",
+      "key": "m"
+    },
+    "missing": "Das für {}-Dateien gewählte Programm ({}) gibt es nicht mehr: Wählen Sie ein anderes."
   },
   "stroke": {
     "title": "Neues Tastenkürzel: {}",

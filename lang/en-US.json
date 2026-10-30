@@ -3512,7 +3512,12 @@
     "system": {
       "text": "System choice…",
       "key": "S"
-    }
+    },
+    "always": {
+      "text": "Always open {} files with this program",
+      "key": "l"
+    },
+    "missing": "The program chosen for {} files ({}) is gone: choose another one."
   },
   "stroke": {
     "title": "New shortcut: {}",

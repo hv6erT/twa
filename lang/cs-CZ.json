@@ -3583,7 +3583,12 @@
     "system": {
       "text": "Volba systému…",
       "key": "V"
-    }
+    },
+    "always": {
+      "text": "Soubory {} vždy otevírat tímto programem",
+      "key": "d"
+    },
+    "missing": "Program zvolený pro soubory {} ({}) už není: vyberte jiný."
   },
   "stroke": {
     "title": "Nová zkratka: {}",

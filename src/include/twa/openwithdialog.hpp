@@ -18,9 +18,11 @@ public:
         std::optional<talcite::Application> application;
         std::string program;
         bool system = false;
+        bool always = false;
     };
 
-    OpenWithDialog(const std::filesystem::path& file, std::vector<talcite::Application> applications, std::string note, bool system);
+    OpenWithDialog(const std::filesystem::path& file, std::vector<talcite::Application> applications, std::string note, bool system,
+                   bool always = false);
 
     ~OpenWithDialog() override;
 

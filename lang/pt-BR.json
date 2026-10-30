@@ -3583,7 +3583,12 @@
     "system": {
       "text": "Escolha do sistema…",
       "key": "s"
-    }
+    },
+    "always": {
+      "text": "Sempre abrir arquivos {} com este programa",
+      "key": "e"
+    },
+    "missing": "O programa escolhido para arquivos {} ({}) não existe mais: escolha outro."
   },
   "stroke": {
     "title": "Novo atalho: {}",

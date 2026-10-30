@@ -3512,7 +3512,12 @@
     "system": {
       "text": "Systeemkeuze…",
       "key": "y"
-    }
+    },
+    "always": {
+      "text": "{}-bestanden altijd met dit programma openen",
+      "key": "l"
+    },
+    "missing": "Het voor {}-bestanden gekozen programma ({}) is er niet meer: kies een ander."
   },
   "stroke": {
     "title": "Nieuwe sneltoets: {}",

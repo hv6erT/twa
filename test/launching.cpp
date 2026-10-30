@@ -1,8 +1,11 @@
 #include "twa/panels.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,9 +17,11 @@
 #include "talcite/fs.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/promise.hpp"
+#include "talcite/tick.hpp"
 #include "talcite/view.hpp"
 #include "twa/event.hpp"
 #include "twa/openwithdialog.hpp"
+#include "twa/programs.hpp"
 #include "twa/settings.hpp"
 
 #include "messages.hpp"
@@ -536,6 +541,9 @@ TRIAL("Open with: Shift+Enter, and a program named in the field") {
     ought(awaited(loop, [&fake, &program] { return fake->asked.back() == "by " + program + " plik.xyz"; }));
     same(fake->asked[1], std::string{"runnable program"});
 
+    // Without the tick nothing is kept for the kind.
+    ought(twa::programs(settings).empty());
+
     // A path with a folder in it but not from the root is the file's folder's.
     ought(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
@@ -549,6 +557,178 @@ TRIAL("Open with: Shift+Enter, and a program named in the field") {
     const std::string tool = talcite::fs::to_string(where / "bin" / "narzedzie");
 
     ought(awaited(loop, [&fake, &tool] { return fake->asked.back() == "by " + tool + " plik.xyz"; }));
+}
+
+namespace {
+
+// The tick of always opening so in the window, or null.
+talcite::ui::Tick* always_tick(talcite::ui::Node& under) {
+    if (auto* mine = dynamic_cast<talcite::ui::Tick*>(&under)) return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Tick* found = always_tick(*under.children()[at]); found != nullptr) return found;
+
+    return nullptr;
+}
+
+}
+
+// The list of programs chosen for kinds of files: an extension keys it in lower case with its dot,
+// the first entry for an extension counts, and an empty list is the built-in one again.
+TRIAL("Programs: the list keys by the extension, and forgetting the last empties it") {
+    twa::Settings settings{nooked("twa-programy-lista") / "settings.json"};
+
+    same(twa::extension_of(talcite::fs::from_string("Film.MKV")), std::string{".mkv"});
+    same(twa::extension_of(talcite::fs::from_string("bez")), std::string{});
+
+    twa::remember_program(settings, twa::Program{".MKV", "vlc", "VLC", {}});
+    twa::remember_program(settings, twa::Program{".srt", {}, {}, "/usr/bin/edytor"});
+    twa::remember_program(settings, twa::Program{".mkv", "mpv", "mpv", {}});
+
+    const std::vector<twa::Program> all = twa::programs(settings);
+
+    same(all.size(), std::size_t{2});
+
+    if (all.size() == 2) {
+        same(all[0], (twa::Program{".mkv", "mpv", "mpv", {}}));
+        same(all[1], (twa::Program{".srt", {}, {}, "/usr/bin/edytor"}));
+    }
+
+    ought(twa::program_for(settings, talcite::fs::from_string("x.Mkv")).has_value());
+    ought(!twa::program_for(settings, talcite::fs::from_string("x.avi")).has_value());
+
+    twa::forget_program(settings, ".mkv");
+    twa::forget_program(settings, ".srt");
+
+    ought(twa::programs(settings).empty());
+    ought(!settings.changed("programs"));
+
+    // Written by hand: of two entries for one extension the first counts, one without a program
+    // does not count.
+    using Listed = std::vector<std::map<std::string, std::string>>;
+
+    settings.set("programs", Listed{{{"extension", ".avi"}, {"program", "pierwszy"}},
+                                    {{"extension", ".AVI"}, {"program", "drugi"}},
+                                    {{"extension", ".txt"}}});
+
+    const std::vector<twa::Program> hand = twa::programs(settings);
+
+    same(hand.size(), std::size_t{1});
+
+    if (!hand.empty()) same(hand.front().program, std::string{"pierwszy"});
+}
+
+// Ticking "Always open .xyz files with this program" keeps the program picked for the kind and
+// saves it: Enter then opens such a file with it, while Open with... still lists every program.
+TRIAL("Open with: always opening a kind with the program picked, which Enter then follows") {
+    const stdfs::path file = nooked("twa-programy-zawsze-ustawienia") / "settings.json";
+
+    twa::Settings settings{file};
+
+    talcite::Loop loop;
+
+    const stdfs::path where = grounded("twa-programy-zawsze");
+    const auto fake = std::make_shared<Fake>();
+
+    fake->listed = {{"Notatnik", "notatnik", true, false}, {"Edytor", "edytor", false, false}};
+
+    twa::ui::Panels one{settings, {}, {}, {}, {}, talcite::Seam<talcite::Desktop>{fake}};
+
+    opened(loop, one, where);
+
+    aimed(one, "plik.xyz");
+
+    ought(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Always open .xyz files with this program"));
+
+    talcite::ui::Tick* tick = always_tick(*one.modals()->current());
+
+    ought(tick != nullptr && !tick->ticked());
+
+    if (tick == nullptr) return;
+
+    tick->ticked(true);
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&fake] { return fake->asked.back() == "with edytor plik.xyz"; }));
+
+    const std::vector<twa::Program> kept = twa::programs(settings);
+
+    same(kept.size(), std::size_t{1});
+
+    if (!kept.empty()) same(kept.front(), (twa::Program{".xyz", "edytor", "Edytor", {}}));
+
+    ought(awaited(loop, [&file] { return stdfs::exists(file); }));
+
+    fake->asked.clear();
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&fake] { return !fake->asked.empty() && fake->asked.back() == "with edytor plik.xyz"; }));
+    ought(std::find(fake->asked.begin(), fake->asked.end(), "open plik.xyz") == fake->asked.end());
+
+    ought(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Notatnik"));
+}
+
+// A program chosen for the kind that is gone (the system lists it no longer, or the name is found
+// nowhere) opens Open with... with the sentence why and the tick on, and nothing opens meanwhile;
+// a named program that stands opens the file through the desktop.
+TRIAL("Opening: a chosen program that is gone opens Open with... and says so") {
+    twa::Settings settings{nooked("twa-programy-brak-ustawienia") / "settings.json"};
+
+    talcite::Loop loop;
+
+    const stdfs::path where = grounded("twa-programy-brak");
+    const auto fake = std::make_shared<Fake>();
+
+    fake->listed = {{"Notatnik", "notatnik", true, false}};
+    fake->runs = talcite::Runnable::window;
+
+    twa::remember_program(settings, twa::Program{".xyz", "znikniety", "Zniknięty", {}});
+
+    twa::ui::Panels one{settings, {}, {}, {}, {}, talcite::Seam<talcite::Desktop>{fake}};
+
+    opened(loop, one, where);
+
+    aimed(one, "plik.xyz");
+
+    const auto asked_again = [&]() {
+        ought(pressed(one, talcite::ui::Code::enter));
+        ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+
+        talcite::ui::Tick* tick = always_tick(*one.modals()->current());
+
+        ought(tick != nullptr && tick->ticked());
+        ought(std::none_of(fake->asked.begin(), fake->asked.end(), [](const std::string& each) { return each.starts_with("open ") || each.starts_with("with "); }));
+    };
+
+    asked_again();
+
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "The program chosen for .xyz files (Zniknięty) is gone"));
+
+    one.modals()->close();
+    settled(loop);
+
+    twa::remember_program(settings, twa::Program{".xyz", {}, {}, "nie-ma-takiego-programu-twa"});
+    fake->asked.clear();
+
+    asked_again();
+
+    one.modals()->close();
+    settled(loop);
+
+    const stdfs::path program = where / "program";
+
+    std::ofstream{program} << "#!/bin/sh\n";
+
+    twa::remember_program(settings, twa::Program{".xyz", {}, {}, talcite::fs::to_string(program)});
+    fake->asked.clear();
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&fake, &program] { return !fake->asked.empty() && fake->asked.back() == "by " + talcite::fs::to_string(program) + " plik.xyz"; }));
 }
 
 // Without a graphical session the screen offers its viewer and editor; View opens the viewer on

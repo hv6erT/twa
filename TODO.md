@@ -50,6 +50,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   starego pliku z powrotem albo bez niego — wchodzi, NFO uzupełnione, plakat zostaje.
 - [ ] Odcinek, który sezon już ma (c388): wrzucenie lepszej wersji odcinka Poirota — okno
   porównania z kodem, Zastąp (stare do kosza, NFO przechodzi), w Pleksie Zachowaj oba.
+- [ ] Zawsze otwieraj tym programem (c389): ptaszek w Otwórz za pomocą…, potem Enter na pliku
+  tego rodzaju; program odinstalowany → okno z notką.
 - [ ] Gesty myszy (c384): prawy i Ctrl+klik zaznaczają, ciągnięcie prawym maluje, dwuklik otwiera;
   w Opcje → Skróty „Ins” w Zaznacz → prawy nie zaznacza, a „RightClick” w Otwórz otwiera;
   MiddleClick w innej czynności; stare ustawienia z własnym Zaznacz dostają gesty raz (Windows

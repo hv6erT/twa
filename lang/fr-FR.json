@@ -3583,7 +3583,12 @@
     "system": {
       "text": "Choix du système…",
       "key": "s"
-    }
+    },
+    "always": {
+      "text": "Toujours ouvrir les fichiers {} avec ce programme",
+      "key": "T"
+    },
+    "missing": "Le programme choisi pour les fichiers {} ({}) n’est plus là : choisissez-en un autre."
   },
   "stroke": {
     "title": "Nouveau raccourci : {}",

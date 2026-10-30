@@ -3583,7 +3583,12 @@
     "system": {
       "text": "Wybór systemu…",
       "key": "W"
-    }
+    },
+    "always": {
+      "text": "Zawsze otwieraj pliki {} tym programem",
+      "key": "Z"
+    },
+    "missing": "Programu wybranego dla plików {} ({}) już nie ma: wybierz inny."
   },
   "stroke": {
     "title": "Nowy skrót: {}",

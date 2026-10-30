@@ -3583,7 +3583,12 @@
     "system": {
       "text": "Elección del sistema…",
       "key": "s"
-    }
+    },
+    "always": {
+      "text": "Abrir siempre los archivos {} con este programa",
+      "key": "i"
+    },
+    "missing": "El programa elegido para los archivos {} ({}) ya no está: elija otro."
   },
   "stroke": {
     "title": "Nuevo atajo: {}",

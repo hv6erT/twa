@@ -34,8 +34,9 @@ constexpr const char* named = "settings.json";
 // Every value lives in a section: a top-level key is a section, never a value. The options window
 // shows sections as pages, and a setting node addresses a value by a road of at least two parts.
 // `mailboxes` is a list section: its value is the list of mailboxes, because a mailbox has no key,
-// it has a name. Libraries have no list here at all: a library is a directory with `.twa`, and the
-// settings hold only what new libraries start with. Top-level keys this document does not know,
+// it has a name; so is `programs`, one entry per extension (programs.cpp). Libraries have no list
+// here at all: a library is a directory with `.twa`, and the settings hold only what new libraries
+// start with. Top-level keys this document does not know,
 // such as a loose skin or language, stay in the user's file untouched and are never read.
 constexpr const char* plain_text = R"({
   "appearance": {
@@ -169,6 +170,7 @@ constexpr const char* plain_text = R"({
     }
   },
   "mailboxes": [],
+  "programs": [],
   "shelf": {
     "confirm_erase": true,
     "least_room": 512,

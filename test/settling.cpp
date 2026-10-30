@@ -382,10 +382,10 @@ TRIAL("Settings: the list of keys uses dots and knows all built-in ones") {
     ought(std::find(made.begin(), made.end(), std::string{"appearance.skin"}) != made.end());
     ought(std::find(made.begin(), made.end(), std::string{"share"}) == made.end());
 
-    // Every value lies in a section: no top-level key is a leaf, except the list section
-    // `mailboxes`, which is a list and therefore counts as a leaf.
+    // Every value lies in a section: no top-level key is a leaf, except the list sections
+    // `mailboxes` and `programs`, which are lists and therefore count as leaves.
     for (const std::string& key : made)
-        if (key.find('.') == std::string::npos) ought(key == "mailboxes");
+        if (key.find('.') == std::string::npos) ought(key == "mailboxes" || key == "programs");
 }
 
 #ifndef _WIN32

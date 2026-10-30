@@ -18,23 +18,33 @@
 #include "talcite/listitem.hpp"
 #include "talcite/row.hpp"
 #include "talcite/span.hpp"
+#include "talcite/tick.hpp"
 #include "twa/lang.hpp"
+#include "twa/programs.hpp"
 #include "dialogs.hpp"
+#include "hotkey.hpp"
 
 // "Open with...": the programs the system gives the file, its default one first, and at the end
 // Other program..., which leads to the field under the list, where a program is named by a name
 // from PATH or a full path. Enter or a double click on a program opens the file with it; Open
 // takes the field when something is written there, otherwise the program under the cursor. On
 // Windows the window offers the system's own choice too (System choice...). The note at the top
-// says why the window came by itself: the system has no default program for the file. The window
-// only hands over the answer (`answer`); opening belongs to the screen.
+// says why the window came by itself: the system has no default program for the file, or the one
+// chosen for its kind is gone. For a file with an extension the window asks whether to always open
+// that kind with the program chosen (`Answer::always`, kept by the screen in `programs`); the
+// system's own choice is no program twa can keep, so it does not count there. The window only
+// hands over the answer (`answer`); opening belongs to the screen.
 namespace twa::ui {
 
 struct OpenWithDialog::Held {
     std::vector<talcite::Application> applications;
     std::shared_ptr<talcite::ui::List> list;
     std::shared_ptr<talcite::ui::Field> field;
+    std::shared_ptr<talcite::ui::Tick> always;
     std::optional<Answer> answer;
+
+    // Whether the person asked to always open files of this kind so.
+    [[nodiscard]] bool kept() const { return always && always->ticked(); }
 };
 
 namespace {
@@ -49,9 +59,11 @@ std::string trimmed(std::string_view text) {
 
 }
 
-// Builds the window for the file with the programs, the note (empty for none) and, when `system`,
-// the button of the system's own choice.
-OpenWithDialog::OpenWithDialog(const std::filesystem::path& file, std::vector<talcite::Application> applications, std::string note, bool system)
+// Builds the window for the file with the programs, the note (empty for none), when `system` the
+// button of the system's own choice, and for a file with an extension the tick of always opening
+// that kind so, ticked at first when `always`.
+OpenWithDialog::OpenWithDialog(const std::filesystem::path& file, std::vector<talcite::Application> applications, std::string note, bool system,
+                               bool always)
     : Hooked<talcite::ui::Form>(Lang::instance().get("openwith", "title")), kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
@@ -82,7 +94,7 @@ OpenWithDialog::OpenWithDialog(const std::filesystem::path& file, std::vector<ta
         keep(item->on<talcite::ui::PickEvent>([this, at](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
 
-            kept_->answer = Answer{kept_->applications[at], {}, false};
+            kept_->answer = Answer{kept_->applications[at], {}, false, kept_->kept()};
             close();
 
             return true;
@@ -117,6 +129,14 @@ OpenWithDialog::OpenWithDialog(const std::filesystem::path& file, std::vector<ta
 
     body()->children().add(hint);
 
+    if (const std::string extension = extension_of(file); !extension.empty()) {
+        kept.always = std::make_shared<talcite::ui::Tick>(filled(said.get("openwith", "always", "text"), {extension}), always);
+
+        hotkeyed(kept.always->keys(), said.get("openwith", "always", "key"));
+
+        body()->children().add(kept.always);
+    }
+
     const auto open = buttoned_as(*this, "openwith", "open");
 
     open->primary(true);
@@ -127,7 +147,7 @@ OpenWithDialog::OpenWithDialog(const std::filesystem::path& file, std::vector<ta
         keep(chosen->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
             const auto held = shared_from_this();
 
-            kept_->answer = Answer{std::nullopt, {}, true};
+            kept_->answer = Answer{std::nullopt, {}, true, false};
             close();
 
             return true;
@@ -143,7 +163,7 @@ OpenWithDialog::OpenWithDialog(const std::filesystem::path& file, std::vector<ta
         Held& kept = *kept_;
 
         if (std::string named = trimmed(kept.field->text()); !named.empty()) {
-            kept.answer = Answer{std::nullopt, std::move(named), false};
+            kept.answer = Answer{std::nullopt, std::move(named), false, kept.kept()};
             close();
 
             return true;
@@ -152,7 +172,7 @@ OpenWithDialog::OpenWithDialog(const std::filesystem::path& file, std::vector<ta
         const std::optional<std::size_t> at = kept.list->which();
 
         if (at.has_value() && *at < kept.applications.size()) {
-            kept.answer = Answer{kept.applications[*at], {}, false};
+            kept.answer = Answer{kept.applications[*at], {}, false, kept.kept()};
             close();
 
             return true;
