@@ -220,6 +220,21 @@ TRIAL("Future: a thing that leaves the library leaves its place, one that comes 
     same(future.today(stdfs::path{"D"} / "film.mkv"), outside);
 }
 
+// How long the four thousand moves may take: a fraction of a second, and under a sanitizer, which
+// checks every access and makes the same work several times slower, longer, but still far below the
+// minutes of asking every planned move.
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+constexpr std::chrono::seconds planning{20};
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+constexpr std::chrono::seconds planning{20};
+#else
+constexpr std::chrono::seconds planning{2};
+#endif
+#else
+constexpr std::chrono::seconds planning{2};
+#endif
+
 // Planning an undo of four thousand steps asks the map tens of thousands of times; asking every
 // planned move instead would take minutes.
 TRIAL("Future: four thousand planned moves take a fraction of a second") {
@@ -239,7 +254,7 @@ TRIAL("Future: four thousand planned moves take a fraction of a second") {
         }
     }
 
-    ought(std::chrono::steady_clock::now() - began < std::chrono::seconds{2});
+    ought(std::chrono::steady_clock::now() - began < planning);
     ought(future.vacated(stdfs::path{"Film 17"} / "film.nfo"));
     ought(future.today(stdfs::path{"Stare"} / "film 17.mkv") == stdfs::path{"Film 17"} / "film.mkv");
 }

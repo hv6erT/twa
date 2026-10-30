@@ -3,23 +3,18 @@
 Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione, schodzi z listy
 (ślad zostaje w historii zmian i w CLAUDE.md).
 
-## Windows (MSVC) — przebieg 26.10 (release) i poprawki c366, do potwierdzenia następnym `verify.py`
+## Windows (MSVC) — przebiegi 30.10 i poprawki c381, c382, do potwierdzenia następnym `verify.py`
 
-- [ ] **Child: stop also asks what the program started to end** — wnuk żyje po Ctrl-Break dla grupy.
-  Tu nie do odtworzenia; do sprawdzenia: ta jedna próba uruchomiona wprost z cmd
-  (`talcite-test --only "Child: stop also asks what the program started to end"`), żeby oddzielić
-  konsolę verify.py od samego `GenerateConsoleCtrlEvent`.
+- [ ] **Child: stop also asks what the program started to end** — wnuk żyje po Ctrl-Break dla grupy
+  (release 30.10 też). c382: próba przy porażce mówi, jak i po ilu ms skończył się rodzic — 30 s
+  znaczy, że zdarzenie nie doszło wcale (np. inna konsola niż verify.py), krótko i kod
+  0xC000013A — że doszło do rodzica, a nie do wnuka. Potem ewentualnie ta jedna próba wprost z cmd.
 - [ ] **„Proposal: the inactive panel's sentence waits for Tab”** (lensing.cpp:819) — po Tab zdanie nie
-  przychodzi na Windows; przyczyna niejasna.
-- [ ] **Schannel: protocol_version** — Windows daje inny status niż 0x80090326; c366: próba wypisze
-  cały komunikat, wtedy rozstrzygnąć, czy `refusal` (schannel/tls.cpp) ma go liczyć do szyfrów.
-- [ ] **ASan pod MSVC** — jeszcze nie przebiegł.
-- [x] c366 (do potwierdzenia): ConPTY bez naszych przekierowanych uchwytów (`STARTF_USESTDHANDLES`
-  z `INVALID_HANDLE_VALUE`; Pty ×5, Terminal ×6), wyjście prób binarne w każdym przebiegu
-  (strażnik ×2), Term OSC 8 z atrapą VT, Login z cmd.exe z katalogu systemowego, F8 w bibliotece
-  (plik w trakcie usuwania), rozszerzenie wpisanej nazwy z tekstu (Clash, dwukropek), kopia
-  stojąca mierzona licznikiem paska (CopyFileExW od razu ustawia pełny rozmiar), zatwierdzenie
-  „solaris (1972)” (otwarty `ifstream` blokował zapis odcisków). X25519 w CNG przeszło.
+  przychodzi na Windows; przyczyna niejasna (w przebiegach 30.10 przeszła).
+- [ ] c382 do potwierdzenia: ASan pod MSVC bez zawieszenia w „Child: without inheritance…” (wnuk
+  dostaje PATH z biblioteką ASan, a brak biblioteki to kod zamiast okna systemu), czas „Future:
+  four thousand planned moves…” pod sanitizerem do 20 s, Schannel protocol_version jako
+  0x80090302 na Windows 11.
 
 ## Do sprawdzenia na żywo (Hubert)
 
