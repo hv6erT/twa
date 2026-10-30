@@ -53,6 +53,7 @@
 #include "planrows.hpp"
 #include "review.hpp"
 #include "reviewrows.hpp"
+#include "serials.hpp"
 #include "text.hpp"
 
 // The plan window: what tidying up, a drop, an undo or a redo would do, item by item, and the
@@ -1486,7 +1487,14 @@ struct ReviewDialog::Held {
         setting.naming.folder = talcite::fs::to_string(one.to.filename());
         setting.proposed = talcite::fs::to_string(contest.suggested.filename());
 
-        if (contest.number) setting.seat = ClashDialog::Seat{contest.disc.value_or(1), *contest.number};
+        // An episode the season holds, or a track at the seat the album fills; Keep both of an
+        // episode only where the server shows versions of it (Plex).
+        if (contest.number && shelf::episodic(one)) {
+            setting.episode = ClashDialog::Episode{contest.disc.value_or(1), *contest.number};
+            setting.versions = plan.library.layout == shelf::Layout::plex;
+        } else if (contest.number) {
+            setting.seat = ClashDialog::Seat{contest.disc.value_or(1), *contest.number};
+        }
 
         const std::optional<bool> same = same_of(both);
 

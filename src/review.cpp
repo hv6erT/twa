@@ -267,7 +267,7 @@ Refusal Review::refusal(std::size_t item) const {
 
     if (one.standing == shelf::Standing::clashing) return Refusal::taken;
 
-    if (shelf::disputed(one) && !resolved(item)) return one.rival ? Refusal::version : Refusal::tracks;
+    if (shelf::disputed(one) && !resolved(item)) return one.rival ? Refusal::version : shelf::episodic(one) ? Refusal::episodes : Refusal::tracks;
 
     if (follows(item) && !items_[*leader(item)].ticked) return Refusal::leader;
 

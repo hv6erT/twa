@@ -52,6 +52,7 @@ struct Laid {
     std::vector<Step> steps;
     std::vector<Clash> clashes;
     std::vector<std::filesystem::path> strays{};
+    std::vector<Contest> contests{};
 };
 
 void renumbered(Placement& one, const std::map<int, int>& seasons);
@@ -65,6 +66,7 @@ struct Shelving {
     Identity show;
     std::filesystem::path from;
     std::vector<Part> parts;
+    std::vector<Ruling> rulings;
     Laid laid;
 };
 

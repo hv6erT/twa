@@ -131,7 +131,8 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
     }
 
     if (!one.contests.empty())
-        return review.resolved(item) ? alone(state("ruled"), aside) : alone(filled(state("contested"), {std::to_string(one.contests.size())}), reason);
+        return review.resolved(item) ? alone(state("ruled"), aside)
+                                     : alone(filled(state(shelf::episodic(one) ? "contested_series" : "contested"), {std::to_string(one.contests.size())}), reason);
 
     // A version another one takes the place of (`Review::replaced_by`).
     if (review.replaced_by(item)) return alone(state("yields"), aside);
@@ -772,7 +773,7 @@ namespace {
 
 // What an album does with the tracks and files it meets at its place, by the answers: how many take
 // the place of the old ones, how many stay beside them, and how many are skipped, an unanswered one
-// among them.
+// among them; a series the same with the episodes its seasons hold.
 std::string met_said(const shelf::Placement& one) {
     std::size_t replaced = 0;
     std::size_t kept = 0;
@@ -786,7 +787,8 @@ std::string met_said(const shelf::Placement& one) {
         else ++kept;
     }
 
-    return filled(Lang::instance().get("plan", "contest"), {std::to_string(replaced), std::to_string(kept), std::to_string(skipped)});
+    return filled(Lang::instance().get("plan", shelf::episodic(one) ? "contest_series" : "contest"),
+                  {std::to_string(replaced), std::to_string(kept), std::to_string(skipped)});
 }
 
 }
@@ -1006,6 +1008,7 @@ std::string refusal_said(Refusal why) {
         case Refusal::taken: return said.get("review", "pane", "refused", "taken");
         case Refusal::version: return said.get("review", "pane", "refused", "version");
         case Refusal::tracks: return said.get("review", "pane", "refused", "tracks");
+        case Refusal::episodes: return said.get("review", "pane", "refused", "episodes");
         case Refusal::leader: return said.get("review", "pane", "refused", "leader");
         case Refusal::busy: return said.get("review", "pane", "refused", "busy");
         case Refusal::unplanned: return said.get("review", "pane", "refused", "unplanned");

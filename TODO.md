@@ -48,6 +48,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   domyślny program z mimeapps.list i program terminalowy (vim) w terminalu twa.
 - [ ] Wrzucenie filmu do jego katalogu bez wideo (c387): First Blood (1982) po przeniesieniu
   starego pliku z powrotem albo bez niego — wchodzi, NFO uzupełnione, plakat zostaje.
+- [ ] Odcinek, który sezon już ma (c388): wrzucenie lepszej wersji odcinka Poirota — okno
+  porównania z kodem, Zastąp (stare do kosza, NFO przechodzi), w Pleksie Zachowaj oba.
 - [ ] Gesty myszy (c384): prawy i Ctrl+klik zaznaczają, ciągnięcie prawym maluje, dwuklik otwiera;
   w Opcje → Skróty „Ins” w Zaznacz → prawy nie zaznacza, a „RightClick” w Otwórz otwiera;
   MiddleClick w innej czynności; stare ustawienia z własnym Zaznacz dostają gesty raz (Windows
@@ -61,8 +63,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **Odmowa przeniesienia z Downloads na NAS** (wpis 142, 30.10: First Blood, Sicario, The
   Outrun; pliki nie były otwarte): od c386 okno wyniku i historia podają słowa systemu — przy
   następnej odmowie odczytać je stamtąd.
-- [ ] **Okno porównania dla odcinka**, który sezon już ma (dziś „miejsce zajęte”, rywal tylko dla
-  filmów) — do decyzji.
+- [ ] **Odcinek pod inną nazwą przy porządkowaniu serialu w bibliotece** (`tidied`): dalej
+  kolizja; przy wrzucaniu od c388 pyta okno porównania.
 
 - [ ] **Klawisze stałe panelu w skrótach**: czy skrót z klawiszem, który bierze tabela albo panel
   wcześniej (Tab, strzałki, Backspace, Esc — wpisany albo nagrany, c385), w ogóle działa, a jeśli

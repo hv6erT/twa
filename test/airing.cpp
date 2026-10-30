@@ -1234,9 +1234,10 @@ TRIAL("Series: a dropped series directory with a loose episode is one item") {
 
 // Dropping in a series without a year that the library does not have needs confirming: each thing
 // waits at the place the layout gives it, separately, the two never blocking each other's approval,
-// and brought in, goes as it is. An episode whose place is taken in an approved series goes into the
-// clashes, and the rest goes.
-TRIAL("Series: an uncertain drop waits at its place or goes as it is, and a taken episode goes into the clashes") {
+// and brought in, goes as it is. An episode the season of an approved series already holds in
+// another version waits for the person's answer (`contests`), and the rest of the drop is laid out
+// meanwhile; one held byte for byte is there already.
+TRIAL("Series: an uncertain drop waits at its place or goes as it is, and a held episode waits for an answer") {
     const Ground ground{"twa-seriale-wrzut-niepewne"};
 
     const stdfs::path first = put(ground.down, "Lost.S01E01.mkv");
@@ -1269,19 +1270,107 @@ TRIAL("Series: an uncertain drop waits at its place or goes as it is, and a take
         ought(std::holds_alternative<Brought>(one.steps.front()));
     }
 
-    put(ground.root, "Show (2005)/Season 01/Show S01E01.mkv");
+    put(ground.root, "Show (2005)/Season 01/Show S01E01.mkv", "stary");
 
-    const stdfs::path taken = put(ground.down, "Show.2005.S01E01.mkv");
+    const stdfs::path taken = put(ground.down, "Show.2005.S01E01.mkv", "nowy");
     const stdfs::path free = put(ground.down, "Show.2005.S01E03.mkv");
 
-    const Plan clashing = approving(dropped(ground.quiet(), {taken, free}, ground.root, false, coded()).get());
+    const Plan held = approving(dropped(ground.quiet(), {taken, free}, ground.root, false, coded()).get());
 
-    same(clashing.placements.size(), std::size_t{1});
-    same(clashing.placements.front().standing, Standing::certain);
-    same(told(clashing.placements.front().steps, ground.down),
-         std::string{"@/Show.2005.S01E03.mkv => Show (2005)/Season 01/Show S01E03.mkv"});
-    same(clashing.clashes.size(), std::size_t{1});
-    ought(clashing.clashes.front().from == std::vector<stdfs::path>{taken});
+    same(held.placements.size(), std::size_t{1});
+    same(held.placements.front().standing, Standing::doubtful);
+    same(told(held.placements.front().steps, ground.down), std::string{"@/Show.2005.S01E03.mkv => Show (2005)/Season 01/Show S01E03.mkv"});
+    ought(held.clashes.empty());
+    same(held.placements.front().contests.size(), std::size_t{1});
+
+    if (!held.placements.front().contests.empty()) {
+        const Contest& contest = held.placements.front().contests.front();
+
+        same(contest.incoming, taken);
+        same(slashed(contest.present), std::string{"Show (2005)/Season 01/Show S01E01.mkv"});
+        same(contest.disc, std::optional<int>{1});
+        same(contest.number, std::optional<int>{1});
+    }
+
+    // The same bytes: the episode is there already, nothing to ask.
+    const stdfs::path copy = put(ground.down, "kopia/Show.2005.S01E01.mkv", "stary");
+    const Plan again = approving(dropped(ground.quiet(), {copy}, ground.root, false, coded()).get());
+
+    ought(again.placements.front().contests.empty());
+    ought(again.clashes.empty());
+}
+
+// The answers about an episode the season holds in another version. Replace sends the old video and
+// its subtitles to the library's trash and gives its NFO the new name; undoing brings it all back.
+// Skip brings nothing of the episode. Keep both, which only Plex shows as versions, brings the new
+// one beside the old under the proposal; in Jellyfin it brings nothing.
+TRIAL("Series: Replace, Skip and Keep both for an episode the season holds") {
+    const Ground ground{"twa-seriale-wrzut-wersja"};
+
+    put(ground.root, "Show (2005)/Season 01/Show S01E01 - Pilot.mkv", "stary");
+    put(ground.root, "Show (2005)/Season 01/Show S01E01 - Pilot.nfo", "<episodedetails/>");
+    put(ground.root, "Show (2005)/Season 01/Show S01E01 - Pilot.pl.srt", "napisy");
+
+    const stdfs::path video = put(ground.down, "Show.2005.S01E01.1080p.mkv", "nowy");
+
+    const Plan plan = approving(dropped(ground.quiet(), {video}, ground.root, false, coded()).get());
+
+    same(plan.placements.front().contests.size(), std::size_t{1});
+    ought(plan.placements.front().contests.empty() || plan.placements.front().contests.front().suggested.empty());
+
+    Plan replaced = ruled(plan, 0, {Ruling{video, Ruling::Way::replace}}).get();
+
+    same(told(replaced.placements.front().steps, ground.down),
+         std::string{"trashed Show (2005)/Season 01/Show S01E01 - Pilot.mkv"
+                     " | Show (2005)/Season 01/Show S01E01 - Pilot.nfo -> Show (2005)/Season 01/Show S01E01.nfo"
+                     " | trashed Show (2005)/Season 01/Show S01E01 - Pilot.pl.srt"
+                     " | @/Show.2005.S01E01.1080p.mkv => Show (2005)/Season 01/Show S01E01.mkv"});
+    ought(replaced.clashes.empty());
+
+    History history = chronicle(ground.root);
+
+    const Entry entry = carried(history, ticked(replaced), {}, coded()).get().value();
+
+    ought(entry.missed.empty());
+    same(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01.mkv"), std::string{"nowy"});
+    same(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01.nfo"), std::string{"<episodedetails/>"});
+    ought(!stdfs::exists(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.mkv"));
+    ought(!stdfs::exists(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.pl.srt"));
+
+    const Entry undone = carried(history, reversed(history, entry).get()).get().value();
+
+    ought(undone.missed.empty());
+    same(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.mkv"), std::string{"stary"});
+    same(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.nfo"), std::string{"<episodedetails/>"});
+    same(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.pl.srt"), std::string{"napisy"});
+    ought(!stdfs::exists(ground.root / "Show (2005)" / "Season 01" / "Show S01E01.mkv"));
+
+    const Plan skipped = ruled(plan, 0, {Ruling{video, Ruling::Way::skip}}).get();
+
+    ought(skipped.placements.front().steps.empty());
+
+    // Not even under a name the person gave.
+    const Plan jellyfin = ruled(plan, 0, {Ruling{video, Ruling::Way::both, "Show S01E01 - inny.mkv"}}).get();
+
+    ought(jellyfin.placements.front().steps.empty());
+
+    Library plex = ground.quiet();
+
+    plex.layout = Layout::plex;
+
+    const Plan in_plex = approving(dropped(plex, {video}, ground.root, false, coded()).get());
+
+    ought(!in_plex.placements.front().contests.empty());
+
+    if (!in_plex.placements.front().contests.empty()) {
+        const stdfs::path proposed = in_plex.placements.front().contests.front().suggested;
+
+        ought(slashed(proposed.filename()).find(" - 1080p") != std::string::npos);
+
+        const Plan both = ruled(in_plex, 0, {Ruling{video, Ruling::Way::both}}).get();
+
+        same(told(both.placements.front().steps, ground.down), "@/Show.2005.S01E01.1080p.mkv => " + slashed(proposed));
+    }
 }
 
 // Details of dropping in, approved: two releases of the same episode, where the first goes and the second
@@ -1338,7 +1427,8 @@ TRIAL("Series: details of dropping in") {
 TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes") {
     const Ground ground{"twa-seriale-wrzut-kotwice"};
 
-    put(ground.root, "Show (2005)/Season 01/Show S01E01.mkv");
+    // The episode's place is taken by something that is no video of it.
+    put(ground.root, "Show (2005)/Season 01/Show S01E01.mkv/inne.txt");
 
     const stdfs::path taken = put(ground.down, "Show.2005.S01E01.mkv");
     const Plan blocked = approving(dropped(ground.quiet(), {taken}, ground.root, false, coded()).get());

@@ -1204,6 +1204,87 @@ TRIAL("Drop in: tracks at the seats an album already fills are asked about in th
     ought(anywhere(after, "In the album: 2 replaced, 0 kept beside, 0 skipped"));
 }
 
+// Episodes a season already holds in another version are asked about the same way: the plan's
+// row counts them, Enter opens the clash window with the episode's code, the rest of the series
+// counted, and in Jellyfin Keep both dim, the sentence saying why. Replace answers for the rest too
+// with "do the same", and the plan sends the old episodes to the trash.
+TRIAL("Drop in: episodes a season holds are asked about in the clash window") {
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-odcinki-spor"};
+
+    put(ground.root, "Show (2005)/Season 01/Show S01E01.mkv", "stary 1");
+    put(ground.root, "Show (2005)/Season 01/Show S01E02.mkv", "stary 2");
+
+    const stdfs::path first = put(ground.down, "Show.2005.S01E01.mkv", "nowy 1");
+    const stdfs::path second = put(ground.down, "Show.2005.S01E02.mkv", "nowy 2");
+
+    const Plan plan = approving(dropped(ground.quiet(), {first, second}, ground.root, false, coded()).get());
+
+    same(plan.placements.front().contests.size(), std::size_t{2});
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    const auto window = std::make_shared<twa::ui::ReviewDialog>(defaults(), plan);
+
+    modals->open(window);
+
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "already in the season"));
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "Some episodes are in the season already"));
+
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "The series already has episode S01E01"); }));
+
+    const talcite::View asked_seen = top.render({{0, 0}, {120, 40}});
+
+    ought(anywhere(asked_seen, "Rest of the series (1):"));
+    ought(anywhere(asked_seen, "Keep both is for Plex only"));
+
+    const auto asked = modals->current()->shared_from_this();
+
+    talcite::ui::Button* both = button(*asked, "Keep both…");
+
+    ought(both != nullptr && !both->enabled());
+
+    std::vector<talcite::ui::Select*> rest;
+
+    selects_in(*asked, rest);
+
+    ought(rest.size() == 1);
+
+    if (rest.size() != 1) return;
+
+    rest.front()->which(1);
+
+    talcite::ui::Button* replace = button(*asked, "Replace");
+
+    ought(replace != nullptr);
+
+    if (replace == nullptr) return;
+
+    replace->focus();
+
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "its NFO passes to the new one"));
+
+    replace->pick();
+
+    ought(awaited(loop, [&window] { return window->plan().placements.front().rulings.size() == 2; }));
+    ought(awaited(loop, [&top] { return !anywhere(top.render({{0, 0}, {120, 40}}), "computing"); }));
+
+    const Placement& one = window->plan().placements.front();
+
+    ought(has(one.steps, Trashed{pathed("Show (2005)/Season 01/Show S01E01.mkv")}));
+    ought(has(one.steps, Trashed{pathed("Show (2005)/Season 01/Show S01E02.mkv")}));
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "In the series: 2 replaced, 0 kept beside, 0 skipped"));
+}
+
 // Asking each time: an answer moves on to the next track's window, and Esc ends the round and
 // keeps the answers given. The album stays unticked while a clash waits, and Space says why; Enter
 // asks again from the first clash still without an answer.

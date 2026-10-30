@@ -1520,8 +1520,17 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
         // is brought in as it is.
         const bool arranged = wanted[at] == Standing::certain || (wanted[at] == Standing::doubtful && !one.brought);
 
-        // A series knows the clashes of its episodes; it already has its steps from `redrawn`.
-        if (arranged && serialized(one)) own[at] = asked ? remembered(plan.library, one, *identity_of(one)).clashes : one.findings->own;
+        // A series knows the clashes of its episodes; it already has its steps from `redrawn`. The
+        // episodes a season holds in another version are the person's to settle (`contests`), as
+        // an album's tracks are.
+        if (arranged && serialized(one) && asked) {
+            const Laid& laid = remembered(plan.library, one, *identity_of(one));
+
+            own[at] = laid.clashes;
+            one.contests = laid.contests;
+        } else if (arranged && serialized(one)) {
+            own[at] = one.findings->own;
+        }
 
         // A film goes to its place from the layout, where the library may already hold it (`faced`):
         // then it is there already, or it is another version, which the person settles. An album

@@ -59,7 +59,10 @@
 // the seat an album already fills (`Setting::seat`: the same disc and number, whatever the
 // extension) or another file of the album. The rest is then the rest of the album, counted, and
 // the window warns that keeping both tracks leaves a duplicate: no music server knows versions of
-// a track.
+// a track. An episode a season already holds (`Setting::episode`) is asked about the same way,
+// with the rest of the series counted; Replace there also gives the old episode's NFO to the new
+// one, and Keep both is offered only where the server shows versions of an episode
+// (`Setting::versions`, Plex), the opening sentence saying why it is dim elsewhere.
 namespace twa::ui {
 
 namespace {
@@ -573,6 +576,13 @@ Said verdict_said(const Weighing& verdict, const Look& mine, const Look& theirs,
     return Said{};
 }
 
+// An episode's code as the names write it: "S01E03".
+std::string coded(const ClashDialog::Episode& one) {
+    const auto two = [](int number) { return (number < 10 ? "0" : "") + std::to_string(number); };
+
+    return "S" + two(one.season) + "E" + two(one.number);
+}
+
 // The `Lang` key of what Replace does: deletes the file there for good, or in a library sends it to
 // the library's trash; another version that comes with the new file goes to the trash too, or,
 // coming from outside, stays outside.
@@ -661,13 +671,17 @@ struct ClashDialog::Held {
 
         switch (*way) {
             case Answer::Way::replace:
-                text = said.get("clash", "about", replacing(setting));
+                text = said.get("clash", "about", setting.episode ? "replace_episode" : replacing(setting));
 
                 if (setting.seat && (!recommended || *recommended == Answer::Way::replace)) text += " " + said.get("clash", "about", "doubled");
 
                 break;
             case Answer::Way::both:
-                text = filled(said.get("clash", "about", setting.seat ? "both_track" : edition(incoming->text()) ? "both_edition" : "both"),
+                text = filled(said.get("clash", "about",
+                                       setting.seat      ? "both_track"
+                                       : setting.episode ? "both_episode"
+                                       : edition(incoming->text()) ? "both_edition"
+                                                                   : "both"),
                               {incoming->text()});
                 break;
             case Answer::Way::skip: text = said.get("clash", "about", setting.place == Place::move ? "skip_move" : "skip"); break;
@@ -812,9 +826,11 @@ struct ClashDialog::Held {
 
     // What the check says of names with no flaw: free names outside a library; in a film library
     // how the servers show the two versions, by the layout and the new name; for a track, that the
-    // album will hold it twice.
+    // album will hold it twice; for an episode, that Plex shows the two as its versions.
     [[nodiscard]] const char* fine_word() const {
         if (setting.seat) return "doubled";
+
+        if (setting.episode) return "episode";
 
         if (!setting.naming.library || !setting.naming.film) return "free";
 
@@ -864,14 +880,21 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
         }
     }
 
+    // Where Keep both is not offered, it is not recommended either: the person decides.
+    if (!how.versions && kept.recommended == Answer::Way::both) kept.recommended.reset();
+
     // The sentence of the clash: another version of a film, there or coming with the new file, a
-    // track at the seat the album already fills, or a name taken.
+    // track at the seat the album already fills, an episode the season already holds (and why Keep
+    // both is dim, when it is), or a name taken.
     const char* versioned = how.present == There::stands ? "version" : "coming";
 
-    const std::string sentence =
+    std::string sentence =
         how.seat ? filled(said.get("clash", "lead", "track"), {std::to_string(how.seat->number), std::to_string(how.seat->disc), kept.theirs_original()})
+        : how.episode ? filled(said.get("clash", "lead", "episode"), {coded(*how.episode), kept.theirs_original()})
         : how.place == Place::library && how.naming.film ? filled(said.get("clash", "lead", versioned), {how.target, kept.theirs_original()})
                                                          : filled(said.get("clash", "lead", kept.theirs.folder ? "folder" : "file"), {how.target, kept.theirs_original()});
+
+    if (how.episode && !how.versions) sentence += " " + filled(said.get("clash", "about", "no_versions"), {Held::server_named(how.naming.layout)});
 
     const auto lead = std::make_shared<talcite::ui::Span>(sentence);
 
@@ -917,7 +940,7 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
         const bool album = how.place == Place::library;
 
         line->children().add(std::make_shared<talcite::ui::Span>(
-            album ? filled(said.get("clash", "rest", "album"), {std::to_string(how.remaining)}) : said.get("clash", "rest", "text")));
+            album ? filled(said.get("clash", "rest", how.episode ? "series" : "album"), {std::to_string(how.remaining)}) : said.get("clash", "rest", "text")));
 
         kept.rest = std::make_shared<talcite::ui::Select>(
             std::vector<std::string>{said.get("clash", "rest", "ask"), said.get("clash", "rest", "same"), said.get("clash", "rest", "better")},
@@ -1065,6 +1088,8 @@ void ClashDialog::choices() {
 
     for (const Answer::Way way : ways) {
         const auto made = buttoned_as(*this, "clash", Held::worded(way));
+
+        if (way == Answer::Way::both && !held.setting.versions) made->enabled(false);
 
         if (way == standing) held.stand = made;
 

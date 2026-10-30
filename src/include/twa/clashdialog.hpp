@@ -35,6 +35,11 @@ public:
         int number = 0;
     };
 
+    struct Episode {
+        int season = 1;
+        int number = 0;
+    };
+
     struct Setting {
         Place place = Place::copy;
         std::string title;
@@ -48,6 +53,8 @@ public:
         shelf::Naming naming;
         std::string proposed;
         std::optional<Seat> seat{};
+        std::optional<Episode> episode{};
+        bool versions = true;
         std::size_t remaining = 0;
         There present = There::stands;
         std::string present_from{};

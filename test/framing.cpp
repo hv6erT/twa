@@ -699,8 +699,10 @@ TRIAL("Framing: a folder named as a season or a disc is a season of the series")
 // season the series has; a series of two seasons gives none. Into a season, loose files with
 // numbers and a loose sequence join the series as its episodes, a film's name goes as before, and
 // the names on disk are the codes; a folder named as a season goes into the series as that season,
-// the folder itself staying outside. An episode the season already holds, under whatever name and
-// in a file of several, is a clash; one part of it the season lacks is not.
+// the folder itself staying outside. An episode the season already holds under whatever name is
+// another version of it, for the person to settle; one the season holds in a file of several is a
+// clash, since replacing that file would cost the other episodes; one part of it the season lacks
+// is neither.
 TRIAL("Framing: numbered files and season folders dropped into a series join it") {
     const Ground ground{"twa-ramka-numery"};
 
@@ -770,8 +772,16 @@ TRIAL("Framing: numbered files and season folders dropped into a series join it"
                           .get();
 
     same(disc.placements.size(), std::size_t{1});
-    ought(std::any_of(disc.clashes.begin(), disc.clashes.end(), [](const Clash& one) { return slashed(one.at) == "1670 (2023)/Season 02/1670 S02E01.mkv"; }));
+    ought(std::none_of(disc.clashes.begin(), disc.clashes.end(), [](const Clash& one) { return slashed(one.at) == "1670 (2023)/Season 02/1670 S02E01.mkv"; }));
     ought(std::any_of(disc.clashes.begin(), disc.clashes.end(), [](const Clash& one) { return slashed(one.at) == "1670 (2023)/Season 02/1670 S02E05.mkv"; }));
+
+    if (!disc.placements.empty()) {
+        const std::vector<Contest>& contests = disc.placements.front().contests;
+
+        same(contests.size(), std::size_t{1});
+
+        if (!contests.empty()) same(slashed(contests.front().present), std::string{"1670 (2023)/Season 02/1670 S02E01 - Al-Inkluziw.mkv"});
+    }
 
     if (!disc.placements.empty()) same(told(disc.placements.front().steps, ground.down), std::string{"@/P\xC5\x82yta 2/02.mkv => 1670 (2023)/Season 02/1670 S02E02.mkv"});
 }
