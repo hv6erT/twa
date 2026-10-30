@@ -50,8 +50,16 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   w Opcje → Skróty „Ins” w Zaznacz → prawy nie zaznacza, a „RightClick” w Otwórz otwiera;
   MiddleClick w innej czynności; stare ustawienia z własnym Zaznacz dostają gesty raz (Windows
   Terminal, konsola Windows, terminal Linuksa); F1 → Panele: Zaznacz w osobnym wierszu.
+- [ ] Nagrywanie skrótu (c385): [+] i Ctrl+K na stronie Skróty, klawisz sam po chwili, akord
+  Ctrl+X coś, gest w ramce (prawy, Ctrl+klik, dwuklik), Zastąp przy zajętym; które klawisze
+  terminal (Windows Terminal, konsola, Linux) w ogóle przepuszcza.
 
 ## Do zbadania
+
+- [ ] **Klawisze stałe panelu w skrótach**: czy skrót z klawiszem, który bierze tabela albo panel
+  wcześniej (Tab, strzałki, Backspace, Esc — wpisany albo nagrany, c385), w ogóle działa, a jeśli
+  nie, czy strona Skróty ma o tym mówić. Litera działa tylko przy pustym wierszu poleceń
+  (`Commands::typed`).
 
 - [ ] **Cofanie operacji z panelu** (F5, F6, zmiany z Info: nazwa, czas, uprawnienia, atrybuty)
   przez Ctrl+Z, także poza biblioteką — gdzie trzymać historię poza `.twa`. Najpierw makieta (29.10).

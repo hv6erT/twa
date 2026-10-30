@@ -1008,8 +1008,9 @@
     "sift": "Wpisane w polu Szukaj pokazuje pasujące ustawienia ze wszystkich stron",
     "flip": "W polu Szukaj następna albo poprzednia strona, gdzie indziej następny albo poprzedni wiersz",
     "turn": "Zmiana wartości wyboru",
-    "keyed": "  Na stronie Skróty zamienniki idą po przecinku, dwa klawisze jednego skrótu po spacji (Ctrl+X X); auto bierze klawisz języka, a puste pole zostawia czynność tylko w menu. W panelach liczy się też mysz: DoubleClick (dwuklik), RightClick (prawy), MiddleClick (środkowy), a Click, DoubleClick i RightClick także po Ctrl+, Alt+ albo Shift+ (Ctrl+Click); zwykłe kliknięcie zawsze tylko przestawia kursor.",
+    "keyed": "  Na stronie Skróty zamienniki idą po przecinku, dwa klawisze jednego skrótu po spacji (Ctrl+X X); auto bierze klawisz języka, a puste pole zostawia czynność tylko w menu. W panelach liczy się też mysz: DoubleClick (dwuklik), RightClick (prawy), MiddleClick (środkowy), a Click, DoubleClick i RightClick także po Ctrl+, Alt+ albo Shift+ (Ctrl+Click); zwykłe kliknięcie zawsze tylko przestawia kursor. Ctrl+K albo [+] za polem nagrywa skrót: naciśnij go, a w panelach możesz też kliknąć myszą; po klawiszu okno czeka chwilę na drugi (akord). Skrót, który ma inna czynność, można tylko zastąpić, żeby jeden skrót nigdy nie robił dwóch rzeczy.",
     "restore": "Przywrócenie wartości domyślnej ustawienia",
+    "record": "Nagranie skrótu do pola; to samo robi [+] za polem",
     "picks": "Na liście (kolumny, źródła, blokowane pliki): otwiera jej okno",
     "moves": "W tym oknie: przesuwa pozycję; Spacja ją włącza i wyłącza",
     "unsift": "Wyczyszczenie pola Szukaj, potem zamknięcie",
@@ -1116,6 +1117,7 @@
       "missing": "brak"
     },
     "reverts": "Ctrl+D przywraca domyślne: {}",
+    "record": "Ctrl+K nagrywa skrót",
     "range": "od {} do {}",
     "unlimited": "bez limitu",
     "unit": {
@@ -3571,6 +3573,29 @@
     "system": {
       "text": "Wybór systemu…",
       "key": "W"
+    }
+  },
+  "stroke": {
+    "title": "Nowy skrót: {}",
+    "ask": "Naciśnij klawisz albo kliknij w ramce.",
+    "ask_keys": "Naciśnij klawisz.",
+    "waiting": "czekam…",
+    "mouse": "Mysz: dwuklik, prawy, środkowy; klik, dwuklik i prawy także z Ctrl, Alt albo Shift.",
+    "unseen": "Klawisza, którego terminal nie przepuszcza, nie da się nagrać — wtedy wpisz go w pole.",
+    "own": "„{}” ma już {}.",
+    "taken": "Zajęte: {}. Zastąp zabierze go stamtąd.",
+    "holder": "{} ({})",
+    "set": {
+      "text": "Ustaw",
+      "key": "U"
+    },
+    "replace": {
+      "text": "Zastąp",
+      "key": "Z"
+    },
+    "again": {
+      "text": "Nagraj od nowa",
+      "key": "N"
     }
   }
 }

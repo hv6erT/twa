@@ -1008,8 +1008,9 @@
     "sift": "Text v poli Hledat ukáže odpovídající nastavení ze všech stránek",
     "flip": "V poli Hledat další nebo předchozí stránka, jinde další nebo předchozí řádek",
     "turn": "Změna hodnoty výběru",
-    "keyed": "  Na stránce Zkratky jsou alternativy za čárkou, dvě klávesy jedné zkratky za mezerou (Ctrl+X X); auto vezme klávesu jazyka a prázdné pole nechá akci jen v nabídce. V panelech platí i myš: DoubleClick, RightClick, MiddleClick, a Click, DoubleClick či RightClick po Ctrl+, Alt+ nebo Shift+ (Ctrl+Click); prosté kliknutí vždy jen posune kurzor.",
+    "keyed": "  Na stránce Zkratky jsou alternativy za čárkou, dvě klávesy jedné zkratky za mezerou (Ctrl+X X); auto vezme klávesu jazyka a prázdné pole nechá akci jen v nabídce. V panelech platí i myš: DoubleClick, RightClick, MiddleClick, a Click, DoubleClick či RightClick po Ctrl+, Alt+ nebo Shift+ (Ctrl+Click); prosté kliknutí vždy jen posune kurzor. Ctrl+K nebo [+] za polem nahraje zkratku: stiskněte ji, v panelech můžete i kliknout myší; po klávese okno chvíli čeká na druhou (akord). Zkratku, kterou má jiná činnost, lze jen nahradit, aby jedna zkratka nikdy nedělala dvě věci.",
     "restore": "Obnovení výchozí hodnoty nastavení",
+    "record": "Nahrání zkratky do pole; totéž dělá [+] za polem",
     "picks": "Na seznamu (sloupce, zdroje, blokované soubory): otevře jeho okno",
     "moves": "V tom okně: posune položku; mezerník ji zapne nebo vypne",
     "unsift": "Vymazání pole Hledat, potom zavření",
@@ -1116,6 +1117,7 @@
       "missing": "chybí"
     },
     "reverts": "Ctrl+D obnoví výchozí: {}",
+    "record": "Ctrl+K nahraje zkratku",
     "range": "od {} do {}",
     "unlimited": "bez omezení",
     "unit": {
@@ -3571,6 +3573,29 @@
     "system": {
       "text": "Volba systému…",
       "key": "V"
+    }
+  },
+  "stroke": {
+    "title": "Nová zkratka: {}",
+    "ask": "Stiskněte klávesu nebo klikněte do rámečku.",
+    "ask_keys": "Stiskněte klávesu.",
+    "waiting": "čekám…",
+    "mouse": "Myš: DoubleClick, RightClick, MiddleClick; Click, DoubleClick a RightClick také s Ctrl, Alt nebo Shift.",
+    "unseen": "Klávesu, kterou terminál nepropustí, nelze nahrát; napište ji pak do pole.",
+    "own": "„{}“ už má {}.",
+    "taken": "Obsazeno: {}. Nahradit ji odtud odebere.",
+    "holder": "{} ({})",
+    "set": {
+      "text": "Nastavit",
+      "key": "N"
+    },
+    "replace": {
+      "text": "Nahradit",
+      "key": "h"
+    },
+    "again": {
+      "text": "Nahrát znovu",
+      "key": "z"
     }
   }
 }

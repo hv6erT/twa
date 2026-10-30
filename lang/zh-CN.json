@@ -996,8 +996,9 @@
     "sift": "在“查找”中输入，显示所有页面中匹配的设置",
     "flip": "在“查找”中切换下一页或上一页，其他位置切换下一行或上一行",
     "turn": "更改选择项的值",
-    "keyed": "  在快捷键页面中，备选键用逗号分隔，组合的两个键用空格分隔 (Ctrl+X X)；auto 使用语言自带的键，留空则该操作只在菜单中。 在面板中鼠标也算：DoubleClick、RightClick、MiddleClick，以及 Ctrl+、Alt+ 或 Shift+ 之后的 Click、DoubleClick、RightClick (Ctrl+Click)；单纯的点击始终只移动光标。",
+    "keyed": "  在快捷键页面中，备选键用逗号分隔，组合的两个键用空格分隔 (Ctrl+X X)；auto 使用语言自带的键，留空则该操作只在菜单中。 在面板中鼠标也算：DoubleClick、RightClick、MiddleClick，以及 Ctrl+、Alt+ 或 Shift+ 之后的 Click、DoubleClick、RightClick (Ctrl+Click)；单纯的点击始终只移动光标。 Ctrl+K 或字段后的 [+] 录制快捷键：按下它，在面板中也可用鼠标点击；按下一个键后，窗口会稍等第二个键（组合键）。其他操作已有的快捷键只能替换，这样一个快捷键绝不会做两件事。",
     "restore": "将该设置恢复为默认值",
+    "record": "为字段录制快捷键；字段后的 [+] 作用相同",
     "picks": "在列表（列、来源、不接受的文件）上：打开它的窗口",
     "moves": "在该窗口中：移动该项；空格键开启或关闭",
     "unsift": "清除“查找”，然后关闭",
@@ -1104,6 +1105,7 @@
       "missing": "未设置"
     },
     "reverts": "Ctrl+D 恢复默认值：{}",
+    "record": "Ctrl+K 录制快捷键",
     "range": "{}–{}",
     "unlimited": "不限",
     "unit": {
@@ -3429,6 +3431,29 @@
     "system": {
       "text": "系统选择(S)…",
       "key": "S"
+    }
+  },
+  "stroke": {
+    "title": "新快捷键：{}",
+    "ask": "按下按键，或在框内点击。",
+    "ask_keys": "按下按键。",
+    "waiting": "等待中…",
+    "mouse": "鼠标：DoubleClick、RightClick、MiddleClick；Click、DoubleClick 和 RightClick 也可配合 Ctrl、Alt 或 Shift。",
+    "unseen": "终端不传递的按键无法录制；这时请在字段中输入。",
+    "own": "“{}”已有 {}。",
+    "taken": "已占用：{}。替换会将其从那里移除。",
+    "holder": "{}（{}）",
+    "set": {
+      "text": "设置(S)",
+      "key": "S"
+    },
+    "replace": {
+      "text": "替换(R)",
+      "key": "R"
+    },
+    "again": {
+      "text": "重新录制(A)",
+      "key": "A"
     }
   }
 }

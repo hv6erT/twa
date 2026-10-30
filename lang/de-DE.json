@@ -1002,8 +1002,9 @@
     "sift": "In „Suchen“ getippt, zeigt die passenden Einstellungen aller Seiten",
     "flip": "In „Suchen“ die nächste oder vorige Seite, sonst die nächste oder vorige Zeile",
     "turn": "Wert einer Auswahl ändern",
-    "keyed": "  Auf der Seite Tastenkürzel stehen Alternativen nach einem Komma, die zwei Tasten einer Folge nach einem Leerzeichen (Ctrl+X X); auto nimmt die Taste der Sprache, ein leeres Feld lässt die Aktion nur im Menü. In den Panels zählt auch die Maus: DoubleClick, RightClick, MiddleClick, und Click, DoubleClick oder RightClick nach Ctrl+, Alt+ oder Shift+ (Ctrl+Click); ein einfacher Klick bewegt immer nur den Cursor.",
+    "keyed": "  Auf der Seite Tastenkürzel stehen Alternativen nach einem Komma, die zwei Tasten einer Folge nach einem Leerzeichen (Ctrl+X X); auto nimmt die Taste der Sprache, ein leeres Feld lässt die Aktion nur im Menü. In den Panels zählt auch die Maus: DoubleClick, RightClick, MiddleClick, und Click, DoubleClick oder RightClick nach Ctrl+, Alt+ oder Shift+ (Ctrl+Click); ein einfacher Klick bewegt immer nur den Cursor. Strg+K oder [+] hinter einem Feld nimmt ein Tastenkürzel auf: drücken Sie es, in den Panels auch mit der Maus; nach einer Taste wartet das Fenster kurz auf eine zweite (Akkord). Ein Kürzel, das eine andere Aktion hat, lässt sich nur ersetzen, damit ein Kürzel nie zwei Dinge tut.",
     "restore": "Standardwert der Einstellung wiederherstellen",
+    "record": "Ein Tastenkürzel für das Feld aufnehmen; [+] hinter dem Feld tut dasselbe",
     "picks": "Auf einer Liste (Spalten, Quellen, gesperrte Dateien): öffnet ihr Fenster",
     "moves": "In diesem Fenster: verschiebt den Eintrag; Leertaste schaltet ihn ein oder aus",
     "unsift": "„Suchen“ leeren, dann schließen",
@@ -1110,6 +1111,7 @@
       "missing": "fehlt"
     },
     "reverts": "Strg+D stellt den Standard wieder her: {}",
+    "record": "Strg+K nimmt ein Tastenkürzel auf",
     "range": "von {} bis {}",
     "unlimited": "unbegrenzt",
     "unit": {
@@ -3500,6 +3502,29 @@
     "system": {
       "text": "Systemauswahl…",
       "key": "y"
+    }
+  },
+  "stroke": {
+    "title": "Neues Tastenkürzel: {}",
+    "ask": "Drücken Sie eine Taste oder klicken Sie in den Rahmen.",
+    "ask_keys": "Drücken Sie eine Taste.",
+    "waiting": "warte…",
+    "mouse": "Maus: DoubleClick, RightClick, MiddleClick; Click, DoubleClick und RightClick auch mit Strg, Alt oder Umschalt.",
+    "unseen": "Eine Taste, die das Terminal nicht weitergibt, lässt sich nicht aufnehmen; tippen Sie sie dann ins Feld.",
+    "own": "„{}“ hat bereits {}.",
+    "taken": "Belegt: {}. Ersetzen nimmt es dort weg.",
+    "holder": "{} ({})",
+    "set": {
+      "text": "Festlegen",
+      "key": "F"
+    },
+    "replace": {
+      "text": "Ersetzen",
+      "key": "E"
+    },
+    "again": {
+      "text": "Neu aufnehmen",
+      "key": "N"
     }
   }
 }

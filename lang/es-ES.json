@@ -1008,8 +1008,9 @@
     "sift": "Lo escrito en Buscar muestra los ajustes coincidentes de todas las páginas",
     "flip": "En Buscar, la página siguiente o anterior; en otro sitio, la fila siguiente o anterior",
     "turn": "Cambiar el valor de una lista",
-    "keyed": "  En la página Atajos las alternativas van tras una coma y las dos teclas de un atajo, tras un espacio (Ctrl+X X); auto toma la tecla del idioma y un campo vacío deja la acción solo en el menú. En los paneles cuenta también el ratón: DoubleClick, RightClick, MiddleClick, y Click, DoubleClick o RightClick tras Ctrl+, Alt+ o Shift+ (Ctrl+Click); un clic simple siempre solo mueve el cursor.",
+    "keyed": "  En la página Atajos las alternativas van tras una coma y las dos teclas de un atajo, tras un espacio (Ctrl+X X); auto toma la tecla del idioma y un campo vacío deja la acción solo en el menú. En los paneles cuenta también el ratón: DoubleClick, RightClick, MiddleClick, y Click, DoubleClick o RightClick tras Ctrl+, Alt+ o Shift+ (Ctrl+Click); un clic simple siempre solo mueve el cursor. Ctrl+K o [+] tras un campo graba un atajo: púlselo, o en los paneles haga clic con el ratón; tras una tecla la ventana espera un momento a una segunda (acorde). Un atajo que tiene otra acción solo se puede reemplazar, para que un atajo nunca haga dos cosas.",
     "restore": "Restaurar el valor predeterminado del ajuste",
+    "record": "Grabar un atajo para el campo; [+] tras el campo hace lo mismo",
     "picks": "En una lista (columnas, fuentes, archivos bloqueados): abre su ventana",
     "moves": "En esa ventana: mueve el elemento; Espacio lo activa o desactiva",
     "unsift": "Vaciar Buscar y luego cerrar",
@@ -1116,6 +1117,7 @@
       "missing": "falta"
     },
     "reverts": "Ctrl+D restaura el valor predeterminado: {}",
+    "record": "Ctrl+K graba un atajo",
     "range": "de {} a {}",
     "unlimited": "sin límite",
     "unit": {
@@ -3571,6 +3573,29 @@
     "system": {
       "text": "Elección del sistema…",
       "key": "s"
+    }
+  },
+  "stroke": {
+    "title": "Nuevo atajo: {}",
+    "ask": "Pulse una tecla o haga clic en el marco.",
+    "ask_keys": "Pulse una tecla.",
+    "waiting": "esperando…",
+    "mouse": "Ratón: DoubleClick, RightClick, MiddleClick; Click, DoubleClick y RightClick también con Ctrl, Alt o Shift.",
+    "unseen": "Una tecla que el terminal no deja pasar no se puede grabar; escríbala entonces en el campo.",
+    "own": "«{}» ya tiene {}.",
+    "taken": "Ocupado: {}. Reemplazar lo quita de allí.",
+    "holder": "{} ({})",
+    "set": {
+      "text": "Asignar",
+      "key": "A"
+    },
+    "replace": {
+      "text": "Reemplazar",
+      "key": "R"
+    },
+    "again": {
+      "text": "Grabar de nuevo",
+      "key": "G"
     }
   }
 }

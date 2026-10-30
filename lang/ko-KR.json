@@ -996,8 +996,9 @@
     "sift": "찾기에 입력하면 모든 페이지에서 일치하는 설정 표시",
     "flip": "찾기에서는 다음 또는 이전 페이지, 그 밖에서는 다음 또는 이전 행",
     "turn": "선택 값 변경",
-    "keyed": "  단축키 페이지에서 대체 키는 쉼표 뒤에, 두 단계 키는 공백 뒤에 씁니다 (Ctrl+X X). auto는 언어의 키를 쓰고, 빈 칸이면 메뉴에만 남습니다. 패널에서는 마우스도 씁니다: DoubleClick, RightClick, MiddleClick, 그리고 Ctrl+, Alt+, Shift+ 뒤의 Click, DoubleClick, RightClick (Ctrl+Click). 그냥 클릭은 언제나 커서만 옮깁니다.",
+    "keyed": "  단축키 페이지에서 대체 키는 쉼표 뒤에, 두 단계 키는 공백 뒤에 씁니다 (Ctrl+X X). auto는 언어의 키를 쓰고, 빈 칸이면 메뉴에만 남습니다. 패널에서는 마우스도 씁니다: DoubleClick, RightClick, MiddleClick, 그리고 Ctrl+, Alt+, Shift+ 뒤의 Click, DoubleClick, RightClick (Ctrl+Click). 그냥 클릭은 언제나 커서만 옮깁니다. Ctrl+K 또는 칸 뒤의 [+]로 단축키를 기록합니다. 그 키를 누르거나 패널에서는 마우스로 클릭합니다. 키를 누른 뒤 창은 두 번째 키(코드)를 잠시 기다립니다. 다른 동작에 있는 단축키는 바꾸기만 할 수 있어, 한 단축키가 두 가지 일을 하는 일은 없습니다.",
     "restore": "설정을 기본값으로 복원",
+    "record": "칸에 단축키를 기록합니다. 칸 뒤의 [+]도 같습니다",
     "picks": "목록(열, 소스, 받지 않을 파일)에서 그 창을 엽니다",
     "moves": "그 창에서 항목을 옮깁니다. Space로 켜고 끕니다",
     "unsift": "찾기를 지운 다음 닫기",
@@ -1104,6 +1105,7 @@
       "missing": "없음"
     },
     "reverts": "Ctrl+D로 기본값 복원: {}",
+    "record": "Ctrl+K로 단축키 기록",
     "range": "{}~{}",
     "unlimited": "무제한",
     "unit": {
@@ -3429,6 +3431,29 @@
     "system": {
       "text": "시스템 선택(S)…",
       "key": "S"
+    }
+  },
+  "stroke": {
+    "title": "새 단축키: {}",
+    "ask": "키를 누르거나 틀 안을 클릭하세요.",
+    "ask_keys": "키를 누르세요.",
+    "waiting": "기다리는 중…",
+    "mouse": "마우스: DoubleClick, RightClick, MiddleClick. Click, DoubleClick, RightClick은 Ctrl, Alt, Shift와 함께도 됩니다.",
+    "unseen": "터미널이 넘겨주지 않는 키는 기록할 수 없습니다. 그럴 때는 칸에 입력하세요.",
+    "own": "'{}'에 이미 {}이(가) 있습니다.",
+    "taken": "사용 중: {}. 바꾸기를 누르면 그쪽에서 빠집니다.",
+    "holder": "{} ({})",
+    "set": {
+      "text": "설정(S)",
+      "key": "S"
+    },
+    "replace": {
+      "text": "바꾸기(R)",
+      "key": "R"
+    },
+    "again": {
+      "text": "다시 기록(A)",
+      "key": "A"
     }
   }
 }

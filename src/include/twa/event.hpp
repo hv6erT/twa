@@ -102,6 +102,8 @@ class PlacedEvent : public talcite::ui::Event {};
 
 class SettingEvent : public talcite::ui::Event {};
 
+class RecordEvent : public talcite::ui::Event {};
+
 class PointedEvent : public talcite::ui::Event {};
 
 enum class Work : std::uint8_t { queue, library, drop };

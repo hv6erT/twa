@@ -126,11 +126,12 @@ constexpr std::array<Said, 3> carded{{{"Tab", "aside"}, {"Shift+Tab", "back_asid
 
 constexpr std::array<Said, 4> clashed{{{"↑ ↓ Tab", "stops"}, {"Enter", "press"}, {"a-z Alt+a-z", "letter"}, {"Esc", "unclash"}}};
 
-constexpr std::array<Said, 8> optioned{{{"a-z", "sift"},
+constexpr std::array<Said, 9> optioned{{{"a-z", "sift"},
                                         {"↑ ↓", "flip"},
                                         {"← →", "turn"},
                                         {"Tab", "aside"},
                                         {"Ctrl+D", "restore"},
+                                        {"Ctrl+K", "record"},
                                         {"Enter", "picks"},
                                         {"Ctrl+↑ ↓", "moves"},
                                         {"Esc", "unsift"}}};

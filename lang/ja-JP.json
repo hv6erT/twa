@@ -996,8 +996,9 @@
     "sift": "検索欄に入力すると、全ページの一致する設定を表示",
     "flip": "検索中は次または前のページ、それ以外では次または前の行",
     "turn": "選択肢の値を変更",
-    "keyed": "  操作キーのページでは、別のキーはカンマの後、2 段のキーはスペースの後に書きます (Ctrl+X X)。auto は言語のキーを使い、空欄なら操作はメニューだけになります。 パネルではマウスも使えます: DoubleClick、RightClick、MiddleClick、そして Ctrl+・Alt+・Shift+ の後の Click、DoubleClick、RightClick (Ctrl+Click)。修飾なしのクリックは常にカーソルを動かすだけです。",
+    "keyed": "  操作キーのページでは、別のキーはカンマの後、2 段のキーはスペースの後に書きます (Ctrl+X X)。auto は言語のキーを使い、空欄なら操作はメニューだけになります。 パネルではマウスも使えます: DoubleClick、RightClick、MiddleClick、そして Ctrl+・Alt+・Shift+ の後の Click、DoubleClick、RightClick (Ctrl+Click)。修飾なしのクリックは常にカーソルを動かすだけです。 Ctrl+K または欄の後の [+] でショートカットを記録します。そのキーを押すか、パネルではマウスでクリックします。キーの後、ウィンドウは 2 つ目のキー (コード) を少し待ちます。ほかの操作にあるショートカットは置き換えるしかなく、1 つのショートカットが 2 つのことをすることはありません。",
     "restore": "設定を既定値に戻す",
+    "record": "欄にショートカットを記録。欄の後の [+] でも同じ",
     "picks": "リスト（列、ソース、受け取らないファイル）で、その画面を開く",
     "moves": "その画面で項目を移動。Space でオン/オフ",
     "unsift": "検索をクリアし、次に閉じる",
@@ -1104,6 +1105,7 @@
       "missing": "未設定"
     },
     "reverts": "Ctrl+D で既定値に戻す: {}",
+    "record": "Ctrl+K でショートカットを記録",
     "range": "{}〜{}",
     "unlimited": "無制限",
     "unit": {
@@ -3429,6 +3431,29 @@
     "system": {
       "text": "システムで選択(S)…",
       "key": "S"
+    }
+  },
+  "stroke": {
+    "title": "新しいショートカット: {}",
+    "ask": "キーを押すか、枠内をクリックしてください。",
+    "ask_keys": "キーを押してください。",
+    "waiting": "待機中…",
+    "mouse": "マウス: DoubleClick、RightClick、MiddleClick。Click、DoubleClick、RightClick は Ctrl・Alt・Shift と組み合わせても可。",
+    "unseen": "端末が通さないキーは記録できません。その場合は欄に入力してください。",
+    "own": "「{}」にはすでに {} があります。",
+    "taken": "使用中: {}。置き換えるとそちらから外れます。",
+    "holder": "{} ({})",
+    "set": {
+      "text": "設定(S)",
+      "key": "S"
+    },
+    "replace": {
+      "text": "置き換え(R)",
+      "key": "R"
+    },
+    "again": {
+      "text": "記録し直す(A)",
+      "key": "A"
     }
   }
 }

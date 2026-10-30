@@ -1008,8 +1008,9 @@
     "sift": "Tapé dans Chercher, montre les réglages correspondants de toutes les pages",
     "flip": "Dans Chercher, la page suivante ou précédente ; ailleurs, la ligne suivante ou précédente",
     "turn": "Changer la valeur d’une liste",
-    "keyed": "  Sur la page Raccourcis, les variantes suivent une virgule, les deux touches d'un raccourci un espace (Ctrl+X X) ; auto prend la touche de la langue, un champ vide laisse l'action dans le menu seulement. Dans les panneaux, la souris compte aussi : DoubleClick, RightClick, MiddleClick, et Click, DoubleClick ou RightClick après Ctrl+, Alt+ ou Shift+ (Ctrl+Click) ; un simple clic ne fait toujours que déplacer le curseur.",
+    "keyed": "  Sur la page Raccourcis, les variantes suivent une virgule, les deux touches d'un raccourci un espace (Ctrl+X X) ; auto prend la touche de la langue, un champ vide laisse l'action dans le menu seulement. Dans les panneaux, la souris compte aussi : DoubleClick, RightClick, MiddleClick, et Click, DoubleClick ou RightClick après Ctrl+, Alt+ ou Shift+ (Ctrl+Click) ; un simple clic ne fait toujours que déplacer le curseur. Ctrl+K ou [+] après un champ enregistre un raccourci : appuyez dessus, ou dans les panneaux cliquez avec la souris ; après une touche, la fenêtre attend un instant une deuxième (accord). Un raccourci qu’a une autre action ne peut être que remplacé, pour qu’un raccourci ne fasse jamais deux choses.",
     "restore": "Rétablir la valeur par défaut du réglage",
+    "record": "Enregistrer un raccourci pour le champ ; [+] après le champ fait de même",
     "picks": "Sur une liste (colonnes, sources, fichiers refusés) : ouvre sa fenêtre",
     "moves": "Dans cette fenêtre : déplace l’élément ; Espace l’active ou le désactive",
     "unsift": "Vider Chercher, puis fermer",
@@ -1116,6 +1117,7 @@
       "missing": "absente"
     },
     "reverts": "Ctrl+D rétablit la valeur par défaut : {}",
+    "record": "Ctrl+K enregistre un raccourci",
     "range": "de {} à {}",
     "unlimited": "sans limite",
     "unit": {
@@ -3571,6 +3573,29 @@
     "system": {
       "text": "Choix du système…",
       "key": "s"
+    }
+  },
+  "stroke": {
+    "title": "Nouveau raccourci : {}",
+    "ask": "Appuyez sur une touche ou cliquez dans le cadre.",
+    "ask_keys": "Appuyez sur une touche.",
+    "waiting": "en attente…",
+    "mouse": "Souris : DoubleClick, RightClick, MiddleClick ; Click, DoubleClick et RightClick aussi avec Ctrl, Alt ou Shift.",
+    "unseen": "Une touche que le terminal ne transmet pas ne peut pas être enregistrée ; tapez-la alors dans le champ.",
+    "own": "« {} » a déjà {}.",
+    "taken": "Pris : {}. Remplacer le retire de là.",
+    "holder": "{} ({})",
+    "set": {
+      "text": "Définir",
+      "key": "D"
+    },
+    "replace": {
+      "text": "Remplacer",
+      "key": "R"
+    },
+    "again": {
+      "text": "Réenregistrer",
+      "key": "e"
     }
   }
 }

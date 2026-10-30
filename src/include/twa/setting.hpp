@@ -70,6 +70,10 @@ public:
 
     void concealed(bool on);
 
+    void recordable(bool on);
+
+    [[nodiscard]] bool recordable() const;
+
     void flagged(bool on);
 
     void aside(std::string text);

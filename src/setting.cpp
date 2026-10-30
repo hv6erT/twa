@@ -120,6 +120,34 @@ private:
     Marked marked_ = Marked::none;
 };
 
+// The button after a field of keys that records a shortcut (`Setting::recordable`): "[+]", which
+// answers the mouse only. It takes no focus, so Tab goes from field to field as before; the
+// keyboard has Ctrl+K in the field instead. The setting listens for its click.
+class Plus final : public talcite::ui::Node {
+public:
+    // Nothing to hold.
+    [[nodiscard]] int capacity() const override { return 0; }
+
+    // Three cells.
+    [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override {
+        return {std::min(3, room.wide), std::min(1, room.high)};
+    }
+
+protected:
+    // The button in the role of a plain word beside a field.
+    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
+        talcite::View made{seen.size};
+
+        made.clear({{0, 0}, seen.size});
+
+        if (given.wide <= 0 || given.high <= 0) return made;
+
+        made.put({-seen.at.x, -seen.at.y}, "[+]", skin().style("twa.setting.plain"));
+
+        return made;
+    }
+};
+
 // A value as text for the user: on or off from Lang for `bool`, digits for `int`, comma-separated
 // words for a list, the text itself for a string.
 template <typename T>
@@ -173,6 +201,7 @@ struct Setting<T>::Held {
     std::shared_ptr<talcite::ui::Span> naught;
     std::shared_ptr<talcite::ui::Span> told;
     std::shared_ptr<talcite::ui::Span> beside;
+    std::shared_ptr<Plus> plus;
     bool flagged = false;
     bool stored = false;
     bool shining = false;
@@ -367,10 +396,13 @@ void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
             // The field gives way to the words after it (the stored state of a key, the key behind
             // "auto"), keeping a cell between them; without words (an empty span opens no gap) it
             // fills the column. The words change without a rebuild, so typing keeps the focus.
-            const auto sized = std::make_shared<talcite::ui::Box>([words = beside, state = told](talcite::ui::Size) {
+            // The button of recording stands last, three cells after a cell's gap.
+            const auto sized = std::make_shared<talcite::ui::Box>([words = beside, state = told, button = plus](talcite::ui::Size) {
                 int taken = talcite::measured(words->text()).wide;
 
                 if (state) taken += talcite::measured(state->text()).wide + (taken > 0 ? 1 : 0);
+
+                if (button) taken += 3 + (taken > 0 ? 1 : 0);
 
                 return talcite::ui::Size{std::max(controls_wide - taken - (taken > 0 ? 1 : 0), 1), 1};
             });
@@ -381,6 +413,8 @@ void Setting<T>::Held::built(talcite::ui::Node& owner, const T& given) {
             if (told) control->children().add(told);
 
             control->children().add(beside);
+
+            if (plus) control->children().add(plus);
         } else {
             // The selection is as wide as the column rather than its longest entry, so the controls
             // of every page stand in one even column with the drop-down mark in one place.
@@ -465,11 +499,21 @@ Setting<T>::Setting(const Settings& from, std::string label, std::vector<std::st
     kept_->built(*this, now);
     hinted();
 
-    // Ctrl+D restores the built-in value; anything else that comes up from the control may be a
-    // change (see above for why the field has to be checked after every key).
+    // Ctrl+D restores the built-in value, and Ctrl+K on a field of keys asks for the window that
+    // records a shortcut (`RecordEvent`, as the button after the field does); anything else that
+    // comes up from the control may be a change (see above for why the field has to be checked
+    // after every key).
     keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.mods().ctrl && !what.mods().alt && what.key().letter() == U'd') {
             restore();
+
+            return true;
+        }
+
+        if (kept_->plus && what.mods().ctrl && !what.mods().alt && what.key().letter() == U'k') {
+            RecordEvent asked;
+
+            (void)trigger(asked);
 
             return true;
         }
@@ -626,6 +670,47 @@ void Setting<T>::concealed(bool on) {
         hinted();
         stated();
     }
+}
+
+// Gives a field of keys the button that records a shortcut, "[+]" after it, and Ctrl+K: both ask
+// the window above for the recording (`RecordEvent`, sent from the setting). Only a text field
+// without options has the place for it.
+template <typename T>
+void Setting<T>::recordable(bool on) {
+    if constexpr (!std::is_same_v<T, std::string>) {
+        (void)on;
+
+        throw std::logic_error{"Only a text setting records keys."};
+    } else {
+        if (!kept_->options.empty()) throw std::logic_error{"A setting with options records no keys."};
+
+        if (on == (kept_->plus != nullptr)) return;
+
+        kept_->plus.reset();
+
+        if (on) {
+            kept_->plus = std::make_shared<Plus>();
+
+            keep(kept_->plus->template on<talcite::ui::ClickEvent>([this](talcite::ui::ClickEvent& what) {
+                if (what.button() != talcite::ui::Mouse::left) return false;
+
+                RecordEvent asked;
+
+                (void)trigger(asked);
+
+                return true;
+            }));
+        }
+
+        kept_->built(*this, value());
+        hinted();
+    }
+}
+
+// Whether the field has the button that records a shortcut.
+template <typename T>
+bool Setting<T>::recordable() const {
+    return kept_->plus != nullptr;
 }
 
 // The dots say nothing when the field is empty, and the eye cannot tell a key from a typo, so a

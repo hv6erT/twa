@@ -1008,8 +1008,9 @@
     "sift": "Ciò che scrivi in Trova mostra le impostazioni corrispondenti di tutte le pagine",
     "flip": "In Trova, la pagina successiva o precedente; altrove la riga successiva o precedente",
     "turn": "Cambiare il valore di una scelta",
-    "keyed": "  Nella pagina Scorciatoie le alternative vanno dopo una virgola, i due tasti di una scorciatoia dopo uno spazio (Ctrl+X X); auto prende il tasto della lingua, un campo vuoto lascia l'azione solo nel menu. Nei pannelli conta anche il mouse: DoubleClick, RightClick, MiddleClick, e Click, DoubleClick o RightClick dopo Ctrl+, Alt+ o Shift+ (Ctrl+Click); un clic semplice sposta sempre solo il cursore.",
+    "keyed": "  Nella pagina Scorciatoie le alternative vanno dopo una virgola, i due tasti di una scorciatoia dopo uno spazio (Ctrl+X X); auto prende il tasto della lingua, un campo vuoto lascia l'azione solo nel menu. Nei pannelli conta anche il mouse: DoubleClick, RightClick, MiddleClick, e Click, DoubleClick o RightClick dopo Ctrl+, Alt+ o Shift+ (Ctrl+Click); un clic semplice sposta sempre solo il cursore. Ctrl+K o [+] dopo un campo registra una scorciatoia: premila, o nei pannelli fai clic col mouse; dopo un tasto la finestra aspetta un attimo un secondo (accordo). Una scorciatoia che ha un'altra azione si può solo sostituire, perché una scorciatoia non faccia mai due cose.",
     "restore": "Ripristina il valore predefinito dell'impostazione",
+    "record": "Registra una scorciatoia per il campo; [+] dopo il campo fa lo stesso",
     "picks": "Su un elenco (colonne, fonti, file bloccati): apre la sua finestra",
     "moves": "In quella finestra: sposta la voce; Spazio la attiva o disattiva",
     "unsift": "Svuota Trova, poi chiudi",
@@ -1116,6 +1117,7 @@
       "missing": "assente"
     },
     "reverts": "Ctrl+D ripristina il predefinito: {}",
+    "record": "Ctrl+K registra una scorciatoia",
     "range": "da {} a {}",
     "unlimited": "illimitato",
     "unit": {
@@ -3571,6 +3573,29 @@
     "system": {
       "text": "Scelta del sistema…",
       "key": "S"
+    }
+  },
+  "stroke": {
+    "title": "Nuova scorciatoia: {}",
+    "ask": "Premi un tasto o fai clic nel riquadro.",
+    "ask_keys": "Premi un tasto.",
+    "waiting": "in attesa…",
+    "mouse": "Mouse: DoubleClick, RightClick, MiddleClick; Click, DoubleClick e RightClick anche con Ctrl, Alt o Shift.",
+    "unseen": "Un tasto che il terminale non lascia passare non si può registrare; scrivilo allora nel campo.",
+    "own": "«{}» ha già {}.",
+    "taken": "Occupato: {}. Sostituisci lo toglie da lì.",
+    "holder": "{} ({})",
+    "set": {
+      "text": "Imposta",
+      "key": "I"
+    },
+    "replace": {
+      "text": "Sostituisci",
+      "key": "S"
+    },
+    "again": {
+      "text": "Registra di nuovo",
+      "key": "R"
     }
   }
 }

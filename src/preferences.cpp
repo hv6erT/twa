@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -25,6 +26,7 @@
 #include "talcite/line.hpp"
 #include "talcite/list.hpp"
 #include "talcite/listitem.hpp"
+#include "talcite/modals.hpp"
 #include "talcite/row.hpp"
 #include "talcite/scroll.hpp"
 #include "talcite/shape.hpp"
@@ -38,6 +40,7 @@
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 #include "twa/shortcuts.hpp"
+#include "twa/strokedialog.hpp"
 #include "contents.hpp"
 #include "dialogs.hpp"
 #include "hotkey.hpp"
@@ -445,6 +448,113 @@ void relisted(const std::vector<Made>& all, std::string_view key, Offered kind, 
     }
 }
 
+
+// The keys of one screen as its fields have them now, read as the screen would read them: the
+// draft goes into settings of its own, so nothing reaches the real ones before OK, and a field
+// that cannot be read stays out of it, as the screen would ignore it too.
+template <typename Action>
+Keys<Action> drafted(const std::vector<Keyed<Action>>& fields) {
+    Settings draft{std::filesystem::path{}};
+
+    for (const Keyed<Action>& one : fields)
+        if (Keys<Action>::readable(one.act, one.node->value())) one.node->apply(draft);
+
+    return Keys<Action>::read(draft);
+}
+
+// The alternatives of a written value, apart: "Ins, Ctrl+T" gives two. The separator is a comma
+// with a space, as `Keys::parsed` reads it, so "Ctrl+," stays one key.
+std::vector<std::string> parted(std::string_view written) {
+    std::vector<std::string> made;
+
+    while (!written.empty()) {
+        const std::size_t cut = written.find(", ");
+        std::string one = trimmed(written.substr(0, cut));
+
+        if (!one.empty()) made.push_back(std::move(one));
+
+        if (cut == std::string_view::npos) break;
+
+        written.remove_prefix(cut + 2);
+    }
+
+    return made;
+}
+
+// Whether a written alternative (a key, a chord or a gesture) cannot live beside the recorded
+// shortcut: the rule of the settings (`Keys::collide`), and the same gesture.
+template <typename Action>
+bool clashing(std::string_view part, const typename StrokeDialog<Action>::Answer& made) {
+    if (made.gesture.has_value()) {
+        const std::optional<std::vector<Gesture>> one = Keys<Action>::gestured(part);
+
+        return one.has_value() && one->size() == 1 && one->front() == *made.gesture;
+    }
+
+    const std::optional<std::vector<Chord>> one = Keys<Action>::parsed(part);
+
+    return made.chord.has_value() && one.has_value() && one->size() == 1 && Keys<Action>::collide(one->front(), *made.chord);
+}
+
+// Writes the recorded shortcut into the field of its action, after what the field has: "auto"
+// gives way to the keys behind it, so the language's key stays beside the new one. Replace first
+// takes what clashes with it out of every field of the screen, the action's own included (a key
+// that would begin its new chord); a field that loses its last key leaves its action in the menu
+// only. Each changed field notifies as any change from the program does, so the page checks the
+// keys again.
+template <typename Action>
+void recorded(const std::vector<Keyed<Action>>& fields, Action act, const typename StrokeDialog<Action>::Answer& made) {
+    const Keys<Action> keys = drafted(fields);
+    const std::string stroke = made.gesture.has_value() ? Keys<Action>::written(*made.gesture) : Keys<Action>::written(*made.chord);
+
+    for (const Keyed<Action>& one : fields) {
+        const std::string now = trimmed(one.node->value());
+
+        std::vector<std::string> kept;
+        bool dropped = false;
+
+        for (std::string& part : parted(now == "auto" ? keys.listed(one.act) : now)) {
+            if (made.replacing && clashing<Action>(part, made)) dropped = true;
+            else kept.push_back(std::move(part));
+        }
+
+        if (one.act == act) kept.push_back(stroke);
+
+        if (one.act == act || dropped) one.node->value(joined(kept));
+    }
+}
+
+// Opens the window that records a shortcut for the field that asked (`RecordEvent`), when it is a
+// field of this screen's keys, and says whether it was. The window gets the keys as the page has
+// them now; Set or Replace writes the answer into the fields (`recorded`). The window holds the
+// page weakly: it stands above the options window, which could go first when the program ends.
+template <typename Action>
+bool recording(talcite::ui::Node& near, const std::vector<Keyed<Action>>& fields, const talcite::ui::Handler* asked) {
+    const auto found = std::find_if(fields.begin(), fields.end(), [asked](const Keyed<Action>& one) { return one.node.get() == asked; });
+
+    if (found == fields.end()) return false;
+
+    talcite::ui::Modals* modals = layered(near);
+
+    if (modals == nullptr) return true;
+
+    const auto window = std::make_shared<StrokeDialog<Action>>(found->act, drafted(fields));
+    const std::weak_ptr<StrokeDialog<Action>> weak = window;
+
+    window->keep(window->template on<talcite::ui::CloseEvent>([weak, page = near.weak_from_this(), &fields, act = found->act](talcite::ui::CloseEvent&) {
+        const auto kept = weak.lock();
+        const auto alive = page.lock();
+
+        if (kept && alive && kept->answer().has_value()) recorded(fields, act, *kept->answer());
+
+        return false;
+    }));
+
+    modals->open(window);
+    window->begin();
+
+    return true;
+}
 }
 
 struct Preferences::Held {
@@ -564,6 +674,8 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
                 }
                 case Kind::keys: {
                     const auto shaped = made<std::string>(settings, page, one, label);
+
+                    shaped->recordable(true);
 
                     if (one.inner == Keys<Act>::branch()) enlisted(kept_->keyed.panels, one.key, shaped);
                     if (one.inner == Keys<Deed>::branch()) enlisted(kept_->keyed.editor, one.key, shaped);
@@ -807,6 +919,16 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
         return false;
     }));
 
+    // The button after a field of keys, or Ctrl+K in it, records a shortcut (`recording`).
+    keep(on<RecordEvent>([this](RecordEvent& what) {
+        const talcite::ui::Handler* asked = what.target();
+
+        (void)(recording(*this, kept_->keyed.panels, asked) || recording(*this, kept_->keyed.editor, asked) ||
+               recording(*this, kept_->keyed.viewer, asked) || recording(*this, kept_->keyed.tree, asked));
+
+        return true;
+    }));
+
     // On opening the focus lands on Find, the first taker, and that is intended: letters go
     // straight into the search, as in any settings window with a search field. The up and down
     // arrows in Find turn the pages (`handle`), and Enter means OK (below).
@@ -841,25 +963,22 @@ Preferences::~Preferences() = default;
 
 namespace {
 
-// Checks the draft of one screen's keys, as that screen would read it: a field that cannot be read
-// and two actions that want one key get an exclamation mark, and `warned` says why. The draft goes
-// into settings of its own, so nothing reaches the real ones before OK; a field that cannot be read
-// stays out of it, as the screen would ignore it too. Each field also gets the word beside it.
+// Checks the draft of one screen's keys, as that screen would read it (`drafted`): a field that
+// cannot be read and two actions that want one key get an exclamation mark, and `warned` says why.
+// Each field also gets the word beside it.
 template <typename Action>
 void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*, std::string>& warned,
                   std::map<const Knob*, std::string>& chorded) {
     const Lang& said = Lang::instance();
 
-    Settings draft{std::filesystem::path{}};
-
     for (const Keyed<Action>& one : fields) {
         one.node->flagged(false);
 
-        if (Keys<Action>::readable(one.act, one.node->value())) one.node->apply(draft);
-        else warned[one.node.get()] = filled(said.get("settings", "unread"), {one.node->value()});
+        if (!Keys<Action>::readable(one.act, one.node->value()))
+            warned[one.node.get()] = filled(said.get("settings", "unread"), {one.node->value()});
     }
 
-    const Keys<Action> keys = Keys<Action>::read(draft);
+    const Keys<Action> keys = drafted(fields);
 
     // The label of an action, without the padding that aligns the fields.
     const auto named = [&said](Action act) {
@@ -927,8 +1046,8 @@ void Preferences::checked() {
 
 // The hint line for the focused setting: why it has an exclamation mark, when it has one, or what
 // Ctrl+D would bring back, with the range of a number after it: "Ctrl+D restores the default: 750
-// ms · from 0 to 5000 ms". The setting's own row has only a dot for a changed value, as the label
-// and the control fill the window.
+// ms · from 0 to 5000 ms", and on a field of keys how to record one (Ctrl+K). The setting's own
+// row has only a dot for a changed value, as the label and the control fill the window.
 void Preferences::hinted() {
     const Lang& said = Lang::instance();
 
@@ -944,6 +1063,8 @@ void Preferences::hinted() {
     std::string text = fallback.empty() ? said.get("settings", "hint") : filled(said.get("settings", "reverts"), {fallback});
 
     if (!scope.empty()) text += " · " + scope;
+
+    if (kept_->chorded.contains(kept_->aimed)) text += " · " + said.get("settings", "record");
 
     kept_->hint->text(std::move(text));
 }

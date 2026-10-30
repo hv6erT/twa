@@ -1,13 +1,13 @@
 #include "twa/shortcuts.hpp"
 
 #include <algorithm>
-#include <cctype>
-#include <type_traits>
 #include <array>
+#include <cctype>
 #include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -32,16 +32,6 @@
 namespace twa::ui {
 
 namespace {
-
-// Whether two chords cannot live side by side: the same key, or one is a prefix the other needs as
-// a key of its own.
-bool collide(const Chord& one, const Chord& two) {
-    if (!talcite::ui::alike(one.first, two.first)) return false;
-
-    if (!one.then.has_value() || !two.then.has_value()) return true;
-
-    return talcite::ui::alike(*one.then, *two.then);
-}
 
 // The rows of the screen whose actions are `Action`, found by the tag overload `board`.
 template <typename Action>
@@ -533,7 +523,7 @@ void Keys<Action>::put(std::size_t slot, std::vector<Chord> given) {
 
         for (std::size_t other = 0; other < chords_.size() && free; ++other)
             for (const Chord& taken : chords_[other])
-                if (collide(one, taken)) {
+                if (Keys<Action>::collide(one, taken)) {
                     clashes_.push_back({rows<Action>()[other].act, rows<Action>()[slot].act, one, std::nullopt});
                     free = false;
 
@@ -558,6 +548,42 @@ void Keys<Action>::put(std::size_t slot, std::vector<Gesture> given) {
 
         if (free) gestures_[slot].push_back(one);
     }
+}
+
+// Whether two chords cannot live side by side: the same key, or one is a prefix the other needs as
+// a key of its own.
+template <typename Action>
+bool Keys<Action>::collide(const Chord& one, const Chord& two) {
+    if (!talcite::ui::alike(one.first, two.first)) return false;
+
+    if (!one.then.has_value() || !two.then.has_value()) return true;
+
+    return talcite::ui::alike(*one.then, *two.then);
+}
+
+// The actions whose chords collide with the chord (`collide`), each with the chord it has, in the
+// order of the rows. The action that has the chord itself is among them too.
+template <typename Action>
+std::vector<typename Keys<Action>::Taken> Keys<Action>::holders(const Chord& one) const {
+    std::vector<Taken> made;
+
+    for (std::size_t slot = 0; slot < chords_.size(); ++slot)
+        for (const Chord& taken : chords_[slot])
+            if (collide(one, taken)) made.push_back({rows<Action>()[slot].act, written(taken)});
+
+    return made;
+}
+
+// The action that has the gesture, when one has it.
+template <typename Action>
+std::vector<typename Keys<Action>::Taken> Keys<Action>::holders(const Gesture& one) const {
+    std::vector<Taken> made;
+
+    for (std::size_t slot = 0; slot < gestures_.size(); ++slot)
+        if (std::find(gestures_[slot].begin(), gestures_[slot].end(), one) != gestures_[slot].end())
+            made.push_back({rows<Action>()[slot].act, written(one)});
+
+    return made;
 }
 
 template class Keys<Act>;

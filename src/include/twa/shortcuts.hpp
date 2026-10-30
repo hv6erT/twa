@@ -98,6 +98,11 @@ public:
         std::optional<Gesture> gesture;
     };
 
+    struct Taken {
+        Action act;
+        std::string written;
+    };
+
     [[nodiscard]] static Keys built();
 
     [[nodiscard]] static Keys read(const Store& from);
@@ -124,6 +129,8 @@ public:
 
     [[nodiscard]] static std::string written(const Gesture& one);
 
+    [[nodiscard]] static bool collide(const Chord& one, const Chord& two);
+
     [[nodiscard]] const std::vector<Chord>& chords(Action act) const;
 
     [[nodiscard]] std::optional<Action> struck(talcite::ui::Key pressed) const;
@@ -143,6 +150,10 @@ public:
     [[nodiscard]] std::string shown(Action act) const;
 
     [[nodiscard]] std::string listed(Action act) const;
+
+    [[nodiscard]] std::vector<Taken> holders(const Chord& one) const;
+
+    [[nodiscard]] std::vector<Taken> holders(const Gesture& one) const;
 
     [[nodiscard]] const std::vector<Clash>& clashes() const { return clashes_; }
 
