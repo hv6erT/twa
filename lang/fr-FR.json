@@ -121,6 +121,14 @@
     "system": "Système"
   },
   "file": {
+    "open": {
+      "text": "Ouvrir",
+      "key": "u"
+    },
+    "open_with": {
+      "text": "Ouvrir avec…",
+      "key": "v"
+    },
     "view": {
       "text": "Afficher",
       "key": "A"
@@ -1237,6 +1245,8 @@
         "newer": "Commande suivante",
         "terminal": "Terminal sur tout l’écran",
         "lend": "Touches au terminal",
+        "open": "Ouverture",
+        "open_with": "Ouverture avec un programme",
         "about": "Touches des panneaux. Leur écriture : F1."
       },
       "editor": {
@@ -3518,6 +3528,48 @@
     "hidden": {
       "text": "Caché",
       "key": "C"
+    }
+  },
+  "opening": {
+    "failed": "Impossible d’ouvrir « {} » : {}",
+    "title": "Ouvrir",
+    "sessionless": "Il n’y a pas de session graphique ici (twa fonctionne par ssh ou sans X ni Wayland), donc un programme à fenêtres n’a nulle part où apparaître. « {} » peut être affiché ou modifié dans twa.",
+    "view": {
+      "text": "Afficher",
+      "key": "A"
+    },
+    "edit": {
+      "text": "Modifier",
+      "key": "M"
+    },
+    "close": {
+      "text": "Fermer",
+      "key": "F"
+    },
+    "asked": "Exécuter ?",
+    "internet": "« {} » provient d’internet (Windows l’a noté lors du téléchargement). Il s’exécutera dans le terminal de twa avec vos droits.",
+    "run": {
+      "text": "Exécuter",
+      "key": "E"
+    },
+    "unspoken": "Un nom contenant un saut de ligne ne peut pas être saisi dans le shell : {}"
+  },
+  "openwith": {
+    "title": "Ouvrir avec",
+    "file": "Fichier : {}",
+    "usual": "{} (par défaut)",
+    "other": "Autre programme…",
+    "program": "Programme :",
+    "hint": "Un nom de programme du PATH ou un chemin complet.",
+    "unknown": "Le système n’a pas de programme par défaut pour les fichiers .{}.",
+    "unknown_plain": "Le système n’a pas de programme par défaut pour ce fichier.",
+    "open": {
+      "text": "Ouvrir",
+      "key": "O"
+    },
+    "system": {
+      "text": "Choix du système…",
+      "key": "s"
     }
   }
 }

@@ -144,6 +144,8 @@ std::string named(const std::filesystem::path& program) {
     return made;
 }
 
+}
+
 // A program by name in the folders of PATH, as the system would find it; on Windows also with the
 // extension `.exe`. Empty when none is there.
 std::filesystem::path searched(const std::string& name) {
@@ -180,6 +182,8 @@ std::filesystem::path searched(const std::string& name) {
 
     return {};
 }
+
+namespace {
 
 // The shell to start: the one the settings name (a path, or a name found in PATH), otherwise the
 // user's: $SHELL on POSIX, /bin/sh without it; on Windows PowerShell 7, else Windows PowerShell,
@@ -250,6 +254,79 @@ std::string quoted(const std::filesystem::path& one, Dialect dialect) {
     }
 
     return made + "'";
+}
+
+// Whether the word goes into a POSIX shell or fish as it is: only letters, digits and the
+// characters no shell gives a meaning to in a word.
+bool plain(std::string_view word) {
+    return !word.empty() && std::all_of(word.begin(), word.end(), [](unsigned char one) {
+        return std::isalnum(one) != 0 || std::string_view{"_@%+=:,./-"}.find(static_cast<char>(one)) != std::string_view::npos;
+    });
+}
+
+// The word quoted so the shell reads it literally. bash, zsh and other POSIX shells: in single
+// quotes, where nothing is special, and a single quote as '\''. fish: in single quotes, where a
+// backslash escapes a single quote and itself. PowerShell: in single quotes, a quote doubled; its
+// typographic single quotes count as quotes too, so they are doubled as well. cmd: in double
+// quotes, which keep spaces and & | < > ^ literal; a percent sign would still expand a variable
+// inside them, so it steps out of the quotes escaped ("^%"). Windows names hold no double quote.
+std::string quoted(Dialect dialect, std::string_view word) {
+    std::string made;
+
+    switch (dialect) {
+        case Dialect::cmd:
+            made = "\"";
+
+            for (const char one : word) made += one == '%' ? std::string{"\"^%\""} : std::string(1, one);
+
+            return made + "\"";
+
+        case Dialect::powershell: {
+            made = "'";
+
+            for (std::size_t at = 0; at < word.size(); ++at) {
+                made += word[at];
+
+                if (word[at] == '\'') made += '\'';
+
+                // U+2018 to U+201B, three bytes in UTF-8: E2 80 98 to E2 80 9B.
+                if (at + 2 < word.size() && static_cast<unsigned char>(word[at]) == 0xE2 && static_cast<unsigned char>(word[at + 1]) == 0x80 &&
+                    static_cast<unsigned char>(word[at + 2]) >= 0x98 && static_cast<unsigned char>(word[at + 2]) <= 0x9B) {
+                    made += word.substr(at + 1, 2);
+                    made += word.substr(at, 3);
+                    at += 2;
+                }
+            }
+
+            return made + "'";
+        }
+
+        case Dialect::fish:
+            if (plain(word)) return std::string{word};
+
+            made = "'";
+
+            for (const char one : word) {
+                if (one == '\'' || one == '\\') made += '\\';
+
+                made += one;
+            }
+
+            return made + "'";
+
+        case Dialect::bash:
+        case Dialect::zsh:
+        case Dialect::other:
+            if (plain(word)) return std::string{word};
+
+            made = "'";
+
+            for (const char one : word) made += one == '\'' ? std::string{"'\\''"} : std::string(1, one);
+
+            return made + "'";
+    }
+
+    return std::string{word};
 }
 
 }
@@ -379,6 +456,41 @@ std::string changing(Dialect dialect, const std::filesystem::path& where) {
     if (dialect != Dialect::cmd) return {};
 
     return "cd /d \"" + talcite::fs::to_string(where) + "\"";
+}
+
+// Whether a program and its arguments can be typed into a shell as one line: none of them holds a
+// line break, which would end the line in the middle of a name, or a NUL.
+bool invokable(const talcite::Command& what) {
+    const auto fits = [](const std::string& one) { return one.find_first_of(std::string_view{"\r\n\0", 3}) == std::string::npos; };
+
+    return fits(talcite::fs::to_string(what.program)) && std::all_of(what.arguments.begin(), what.arguments.end(), fits);
+}
+
+// The command line that runs the program with its arguments in the shell, each word quoted the way
+// the shell reads it literally (`quoted`). PowerShell runs a quoted program through its call
+// operator; a PowerShell script in another shell goes through powershell -File, since only
+// PowerShell runs it. The caller checks `invokable` first.
+std::string invoked(Dialect dialect, const talcite::Command& what) {
+    std::vector<std::string> words;
+
+    std::string extension = talcite::fs::to_string(what.program.extension());
+
+    std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char one) { return static_cast<char>(std::tolower(one)); });
+
+    if (extension == ".ps1" && dialect != Dialect::powershell) words = {"powershell", "-File"};
+
+    words.push_back(talcite::fs::to_string(what.program));
+    words.insert(words.end(), what.arguments.begin(), what.arguments.end());
+
+    std::string made = dialect == Dialect::powershell ? "& " : "";
+
+    for (std::size_t at = 0; at < words.size(); ++at) {
+        if (at > 0) made += ' ';
+
+        made += quoted(dialect, words[at]);
+    }
+
+    return made;
 }
 
 // Whether the shell can be sent to the folder: the file the shells read takes one line, so a name

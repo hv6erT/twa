@@ -46,6 +46,8 @@ public:
 
     void run(std::string line, std::filesystem::path where);
 
+    void launch(talcite::Command what);
+
     void toggle();
 
     void lend();
@@ -64,6 +66,9 @@ private:
     struct Input {
         std::string line;
         std::filesystem::path folder;
+        std::optional<talcite::Command> command;
+
+        [[nodiscard]] bool step() const { return line.empty() && !command; }
     };
 
     void started(Shell made);
@@ -75,6 +80,8 @@ private:
     void moved(const std::string& folder);
 
     void switched(bool alternate);
+
+    void sent(Input one);
 
     void pump();
 

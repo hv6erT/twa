@@ -40,6 +40,14 @@ namespace twa::ui {
 
 namespace {
 
+// The shell that runs commands without a terminal (`Commands::handed`): cmd on Windows, sh
+// elsewhere, which quotes as POSIX shells do.
+#ifdef _WIN32
+constexpr Dialect fallen = Dialect::cmd;
+#else
+constexpr Dialect fallen = Dialect::other;
+#endif
+
 // Two folders are the same one when they are written the same way once tidied.
 bool same(const std::filesystem::path& one, const std::filesystem::path& two) {
     return one.lexically_normal() == two.lexically_normal();
@@ -137,7 +145,7 @@ bool Panels::Subshell::busy() const {
 
     if (lent_ || ran_) return true;
 
-    return std::any_of(inbox_.begin(), inbox_.end(), [](const Input& one) { return !one.line.empty(); });
+    return std::any_of(inbox_.begin(), inbox_.end(), [](const Input& one) { return !one.step(); });
 }
 
 // Whether the terminal has the keys, under the panels or over the whole screen.
@@ -151,33 +159,55 @@ std::optional<std::filesystem::path> Panels::Subshell::folder() const {
     return folder_;
 }
 
-// A command from the command line. A shell that has ended starts again with it; one that follows
-// the panel first goes to the panel's folder; then the line goes, once the shell waits at its
-// prompt.
-void Panels::Subshell::run(std::string line, std::filesystem::path where) {
+// A command from the command line, sent as it was typed (`sent`).
+void Panels::Subshell::run(std::string line, std::filesystem::path where) { sent(Input{std::move(line), std::move(where), std::nullopt}); }
+
+// A program opened from a panel (Enter on a console program or a script, or one that needs a
+// terminal), sent in its folder. Its line is written only when it goes, in the words of the shell
+// that takes it (`invoked`), since which shell that is may not be known yet. Without a shell under
+// the panels it runs the old way, as the command line does then (`Commands::ran`).
+void Panels::Subshell::launch(talcite::Command what) {
+    if (!here()) {
+        Commands::handed(panels_, invoked(fallen, what), what.where);
+
+        return;
+    }
+
+    std::filesystem::path where = what.where;
+
+    sent(Input{{}, std::move(where), std::move(what)});
+}
+
+// A command for the shell. A shell that has ended starts again with it; one that follows the panel
+// first goes to the panel's folder; then the command goes, once the shell waits at its prompt.
+// Without a terminal it runs the old way, over the whole screen, in the system's shell (cmd on
+// Windows, sh elsewhere).
+void Panels::Subshell::sent(Input one) {
     if (fallback_) {
-        Commands::handed(panels_, line, where);
+        Commands::handed(panels_, one.command ? invoked(fallen, *one.command) : one.line, one.folder);
 
         return;
     }
 
     if (!terminal_ || !terminal_->running()) {
-        inbox_.push_back({std::move(line), where});
+        const std::filesystem::path where = one.folder;
+
+        inbox_.push_back(std::move(one));
 
         open(following() || folder_.empty() ? where : folder_);
 
         return;
     }
 
-    if (following() && integrated() && !same(where, aimed_) && steerable(where)) {
-        std::erase_if(inbox_, [](const Input& one) { return one.line.empty(); });
+    if (following() && integrated() && !same(one.folder, aimed_) && steerable(one.folder)) {
+        std::erase_if(inbox_, [](const Input& each) { return each.step(); });
 
-        inbox_.push_back({{}, where});
+        inbox_.push_back({{}, one.folder, std::nullopt});
 
-        aimed_ = where;
+        aimed_ = one.folder;
     }
 
-    inbox_.push_back({std::move(line), std::move(where)});
+    inbox_.push_back(std::move(one));
 
     pump();
 }
@@ -236,15 +266,15 @@ void Panels::Subshell::followed() {
     if (!integrated() || same(want, aimed_) || !steerable(want)) return;
 
     if (lent_ || ran_ || !terminal_->idle() ||
-        std::any_of(inbox_.begin(), inbox_.end(), [](const Input& each) { return !each.line.empty(); })) {
+        std::any_of(inbox_.begin(), inbox_.end(), [](const Input& each) { return !each.step(); })) {
         owed_ = true;
 
         return;
     }
 
-    std::erase_if(inbox_, [](const Input& each) { return each.line.empty(); });
+    std::erase_if(inbox_, [](const Input& each) { return each.step(); });
 
-    inbox_.push_back({{}, want});
+    inbox_.push_back({{}, want, std::nullopt});
 
     aimed_ = want;
 
@@ -380,7 +410,7 @@ void Panels::Subshell::started(Shell made) {
 
     owed_ = true;
 
-    std::erase_if(inbox_, [](const Input& one) { return one.line.empty(); });
+    std::erase_if(inbox_, [](const Input& one) { return one.step(); });
 
     terminal_->run();
 
@@ -409,7 +439,7 @@ void Panels::Subshell::ended(const talcite::Exit& exit) {
     std::vector<Input> waiting;
 
     for (Input& one : inbox_)
-        if (!one.line.empty()) waiting.push_back(std::move(one));
+        if (!one.step()) waiting.push_back(std::move(one));
 
     inbox_.clear();
 
@@ -443,7 +473,7 @@ void Panels::Subshell::ended(const talcite::Exit& exit) {
 
     panels_.announce(filled(said.get("terminal", "unstarted"), {program}));
 
-    for (const Input& one : waiting) Commands::handed(panels_, one.line, one.folder);
+    for (const Input& one : waiting) Commands::handed(panels_, one.command ? invoked(fallen, *one.command) : one.line, one.folder);
 }
 
 // A mark of the shell. The start of a command's output means a command runs. The prompt means it
@@ -536,8 +566,8 @@ void Panels::Subshell::pump() {
 
         if (integrated() && (!ready_ || lent_ || !terminal_->idle())) return;
 
-        if (!next.line.empty()) {
-            const std::string line = std::move(next.line);
+        if (!next.step()) {
+            const std::string line = next.command ? invoked(shell_ ? shell_->dialect : Dialect::other, *next.command) : std::move(next.line);
 
             inbox_.pop_front();
 

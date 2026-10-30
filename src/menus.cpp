@@ -1051,15 +1051,19 @@ void Panels::Menus::acted(Panels& one, Act act) {
         // its keys to the panels and back while a command runs (Ctrl+X O).
         case Act::terminal: one.subshell_->toggle(); return;
         case Act::lend: one.subshell_->lend(); return;
+        case Act::open: one.open_entry(); return;
+        case Act::open_with: one.open_entry_with(); return;
     }
 }
 
 // The tip after an action in the hint line (`tip_of`). It comes every time, also after the key
 // itself: someone learning keeps the key in mind by seeing it again, and a key pressed by mistake
 // is as puzzling as a stray click. An action that put a message of its own into the hint line since
-// `said` (the count of messages before it) gets no tip: the message tells more.
+// `said` (the count of messages before it) gets no tip: the message tells more. Opening gets none
+// either: it is Enter on every folder on the way, and a tip at every step would cover the hint line
+// for good.
 void Panels::Menus::taught(Panels& one, Act act, std::size_t said) {
-    if (one.messages_ != said || !tipping(&one.settings_)) return;
+    if (act == Act::open || one.messages_ != said || !tipping(&one.settings_)) return;
 
     // The state a switch left behind, when the action is one.
     std::optional<bool> on;
@@ -1088,8 +1092,8 @@ void Panels::Menus::taught(Panels& one, Act act, std::size_t said) {
 }
 
 // The File menu as in Midnight Commander (create_file_menu in filemanager.c): the same operations
-// as the key bar, plus selecting by groups. It adds no operation of its own; each one works under
-// its key, and the menu is a second entry point.
+// as the key bar, plus opening and selecting by groups. It adds no operation of its own; each one
+// works under its key, and the menu is a second entry point.
 //
 // The hint column carries the first key that does the same without the menu, from the settings
 // (`Shortcuts`), so it changes together with the key.
@@ -1111,6 +1115,25 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
 
         return made;
     };
+
+    // Opening, first as in the menus of file managers: Open works on This computer too, where it
+    // opens the place, so it leaves the list of what `governed` dims; Open with... needs a file.
+    const std::shared_ptr<talcite::ui::MenuItem> opening = put("open", panels.shortcuts().shown(Act::open));
+
+    panels.filed_.pop_back();
+
+    panels.menu_hooks_.push_back(opening->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+        did(panels, Act::open);
+
+        return true;
+    }));
+    panels.menu_hooks_.push_back(put("open_with", panels.shortcuts().shown(Act::open_with))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+        did(panels, Act::open_with);
+
+        return true;
+    }));
+
+    one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
     panels.menu_hooks_.push_back(put("view", panels.shortcuts().shown(Act::view))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::view);

@@ -400,7 +400,7 @@ TRIAL("Panel: an entry waiting in the queue is dimmed, and marking it withdraws 
     same(withdrawn, std::vector<stdfs::path>{file});
 }
 
-TRIAL("Panel: entry() is the current entry, Enter on a folder asks to enter, on a file stays silent") {
+TRIAL("Panel: entry() is the current entry, pick() asks to enter a folder, not a file; Enter goes to the screen") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {made("kat", Kind::folder), made("plik", Kind::file)});
@@ -423,25 +423,26 @@ TRIAL("Panel: entry() is the current entry, Enter on a folder asks to enter, on 
     ought(one->current() != nullptr);
     same(talcite::fs::to_string(one->current()->where), std::string{"/"});
 
+    // Enter is the screen's key (opening, `Act::open`): the panel lets it go on, asking nothing.
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(top.dispatch(enter));
+    ought(!top.dispatch(enter));
+    ought(asked.empty());
+
+    one->pick();
+
     same(asked.size(), std::size_t{1});
     same(talcite::fs::to_string(asked[0]), std::string{"/"});
 
     one->table()->which(1);
+    one->pick();
 
-    talcite::ui::KeyEvent again{talcite::ui::Key{talcite::ui::Code::enter}};
-
-    ought(top.dispatch(again));
     same(asked.size(), std::size_t{2});
     same(talcite::fs::to_string(asked[1]), talcite::fs::to_string(stdfs::path{"/dom"} / "kat"));
 
     one->table()->which(2);
+    one->pick();
 
-    talcite::ui::KeyEvent third{talcite::ui::Key{talcite::ui::Code::enter}};
-
-    ought(top.dispatch(third));
     same(asked.size(), std::size_t{2});
 }
 
@@ -3333,7 +3334,7 @@ stdfs::path queued(talcite::Loop& loop, twa::ui::Panels& one, twa::Settings& set
 
 // The Stop item of the File menu.
 const talcite::ui::MenuItem* stopping(const twa::ui::Panels& one) {
-    return dynamic_cast<const talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[7].get());
+    return dynamic_cast<const talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[10].get());
 }
 
 }

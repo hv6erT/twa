@@ -223,7 +223,7 @@ TRIAL("Screen: the key bar, the menus, help and the keys follow the settings") {
     ought(!items[4]->enabled());
 
     const talcite::ui::Menu& file = *one.menubar()->menus()[1];
-    const auto* copy = dynamic_cast<const talcite::ui::MenuItem*>(file.children()[2].get());
+    const auto* copy = dynamic_cast<const talcite::ui::MenuItem*>(file.children()[5].get());
 
     ought(copy != nullptr && copy->text() == "Copy" && copy->hint() == "F2");
 

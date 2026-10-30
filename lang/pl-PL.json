@@ -121,6 +121,14 @@
     "system": "Systemowy"
   },
   "file": {
+    "open": {
+      "text": "Otwórz",
+      "key": "O"
+    },
+    "open_with": {
+      "text": "Otwórz za pomocą…",
+      "key": "m"
+    },
     "view": {
       "text": "Podgląd",
       "key": "P"
@@ -159,7 +167,7 @@
     },
     "unselect": {
       "text": "Odznacz grupę",
-      "key": "O"
+      "key": "d"
     },
     "invert": {
       "text": "Odwróć zaznaczenie",
@@ -1237,6 +1245,8 @@
         "newer": "Następne polecenie",
         "terminal": "Terminal na całym ekranie",
         "lend": "Klawisze do terminala",
+        "open": "Otwarcie",
+        "open_with": "Otwarcie programem",
         "about": "Klawisze paneli. Jak je zapisywać, mówi F1."
       },
       "editor": {
@@ -3518,6 +3528,48 @@
     "hidden": {
       "text": "Ukryty",
       "key": "U"
+    }
+  },
+  "opening": {
+    "failed": "Nie otwarto „{}”: {}",
+    "title": "Otwórz",
+    "sessionless": "Nie ma tu sesji graficznej (twa działa przez ssh albo bez X i Waylanda), więc program z oknem nie ma się gdzie pokazać. „{}” można obejrzeć albo zmienić w twa.",
+    "view": {
+      "text": "Podgląd",
+      "key": "P"
+    },
+    "edit": {
+      "text": "Edycja",
+      "key": "E"
+    },
+    "close": {
+      "text": "Zamknij",
+      "key": "Z"
+    },
+    "asked": "Uruchomić?",
+    "internet": "„{}” pochodzi z internetu (Windows zapisał to przy pobraniu). Uruchomi się w terminalu twa z twoimi uprawnieniami.",
+    "run": {
+      "text": "Uruchom",
+      "key": "U"
+    },
+    "unspoken": "Nazwy z łamaniem wiersza nie da się wpisać do powłoki: {}"
+  },
+  "openwith": {
+    "title": "Otwórz za pomocą",
+    "file": "Plik: {}",
+    "usual": "{} (domyślny)",
+    "other": "Inny program…",
+    "program": "Program:",
+    "hint": "Nazwa programu z PATH albo pełna ścieżka.",
+    "unknown": "System nie ma domyślnego programu dla plików .{}.",
+    "unknown_plain": "System nie ma domyślnego programu dla tego pliku.",
+    "open": {
+      "text": "Otwórz",
+      "key": "O"
+    },
+    "system": {
+      "text": "Wybór systemu…",
+      "key": "W"
     }
   }
 }

@@ -121,6 +121,14 @@
     "system": "Sistema"
   },
   "file": {
+    "open": {
+      "text": "Abrir",
+      "key": "A"
+    },
+    "open_with": {
+      "text": "Abrir com…",
+      "key": "o"
+    },
     "view": {
       "text": "Ver",
       "key": "V"
@@ -1237,6 +1245,8 @@
         "newer": "Comando seguinte",
         "terminal": "Terminal na tela inteira",
         "lend": "Teclas para o terminal",
+        "open": "Abrir",
+        "open_with": "Abrir com um programa",
         "about": "Teclas dos painéis; como escrevê-las: F1."
       },
       "editor": {
@@ -3518,6 +3528,48 @@
     "hidden": {
       "text": "Oculto",
       "key": "u"
+    }
+  },
+  "opening": {
+    "failed": "Não foi possível abrir “{}”: {}",
+    "title": "Abrir",
+    "sessionless": "Não há sessão gráfica aqui (o twa roda via ssh ou sem X e Wayland), então um programa com janelas não tem onde aparecer. “{}” pode ser visto ou editado no twa.",
+    "view": {
+      "text": "Ver",
+      "key": "V"
+    },
+    "edit": {
+      "text": "Editar",
+      "key": "E"
+    },
+    "close": {
+      "text": "Fechar",
+      "key": "F"
+    },
+    "asked": "Executar?",
+    "internet": "“{}” veio da internet (o Windows registrou isso no download). Ele vai rodar no terminal do twa com as suas permissões.",
+    "run": {
+      "text": "Executar",
+      "key": "x"
+    },
+    "unspoken": "Um nome com quebra de linha não pode ser digitado no shell: {}"
+  },
+  "openwith": {
+    "title": "Abrir com",
+    "file": "Arquivo: {}",
+    "usual": "{} (padrão)",
+    "other": "Outro programa…",
+    "program": "Programa:",
+    "hint": "Um nome de programa do PATH ou um caminho completo.",
+    "unknown": "O sistema não tem um programa padrão para arquivos .{}.",
+    "unknown_plain": "O sistema não tem um programa padrão para este arquivo.",
+    "open": {
+      "text": "Abrir",
+      "key": "A"
+    },
+    "system": {
+      "text": "Escolha do sistema…",
+      "key": "s"
     }
   }
 }

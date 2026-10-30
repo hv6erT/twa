@@ -18,6 +18,7 @@
 #include "talcite/button.hpp"
 #include "talcite/child.hpp"
 #include "talcite/clipboard.hpp"
+#include "talcite/desktop.hpp"
 #include "talcite/field.hpp"
 #include "talcite/form.hpp"
 #include "talcite/keybar.hpp"
@@ -62,7 +63,8 @@ enum class Look : std::uint8_t { listing, quick, info, tree };
 class Panels : public Hooked<talcite::ui::Root> {
 public:
     explicit Panels(Settings& settings, codecs::Readers readers = {}, std::vector<talcite::Seam<shelf::Source>> sources = {},
-                    talcite::Seam<talcite::ImageProvider> images = {}, talcite::Seam<talcite::Clipboard> clipboard = {});
+                    talcite::Seam<talcite::ImageProvider> images = {}, talcite::Seam<talcite::Clipboard> clipboard = {},
+                    talcite::Seam<talcite::Desktop> desktop = {});
 
     ~Panels() override;
 
@@ -344,6 +346,24 @@ private:
 
     void renamed_shown(std::size_t side);
 
+    void open_entry();
+
+    void open_entry_with();
+
+    void open_file(std::filesystem::path file);
+
+    void open_file_with(std::filesystem::path file, std::string note);
+
+    void opened(std::filesystem::path file, talcite::Started how, std::optional<talcite::Application> with);
+
+    void run_file(std::filesystem::path file);
+
+    void run_by(std::filesystem::path file, std::string named);
+
+    void run_program(talcite::Command what);
+
+    void unwindowed(std::filesystem::path file);
+
     [[nodiscard]] bool reachable(Act act) const;
 
     void rebuilt();
@@ -445,6 +465,7 @@ private:
     std::vector<talcite::Seam<shelf::Source>> sources_;
     talcite::Seam<talcite::ImageProvider> images_;
     talcite::Seam<talcite::Clipboard> clipboard_;
+    talcite::Seam<talcite::Desktop> desktop_;
     std::shared_ptr<talcite::ui::Modals> modals_;
     std::shared_ptr<talcite::ui::KeyBar> keybar_;
     std::shared_ptr<talcite::ui::Menubar> menubar_;

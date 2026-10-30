@@ -121,6 +121,14 @@
     "system": "System"
   },
   "file": {
+    "open": {
+      "text": "Öffnen",
+      "key": "f"
+    },
+    "open_with": {
+      "text": "Öffnen mit…",
+      "key": "m"
+    },
     "view": {
       "text": "Ansehen",
       "key": "A"
@@ -1226,6 +1234,8 @@
         "newer": "Späterer Befehl",
         "terminal": "Terminal auf dem ganzen Bildschirm",
         "lend": "Tasten an das Terminal",
+        "open": "Öffnen",
+        "open_with": "Mit Programm öffnen",
         "about": "Tasten der Panels. Schreibweise: F1."
       },
       "editor": {
@@ -3447,6 +3457,48 @@
     "hidden": {
       "text": "Versteckt",
       "key": "V"
+    }
+  },
+  "opening": {
+    "failed": "„{}“ konnte nicht geöffnet werden: {}",
+    "title": "Öffnen",
+    "sessionless": "Hier gibt es keine grafische Sitzung (twa läuft über ssh oder ohne X und Wayland), daher kann ein Programm mit Fenstern nirgends erscheinen. „{}“ lässt sich in twa ansehen oder bearbeiten.",
+    "view": {
+      "text": "Ansehen",
+      "key": "A"
+    },
+    "edit": {
+      "text": "Bearbeiten",
+      "key": "B"
+    },
+    "close": {
+      "text": "Schließen",
+      "key": "S"
+    },
+    "asked": "Ausführen?",
+    "internet": "„{}“ stammt aus dem Internet (Windows hat das beim Herunterladen vermerkt). Es läuft im Terminal von twa mit Ihren Rechten.",
+    "run": {
+      "text": "Ausführen",
+      "key": "u"
+    },
+    "unspoken": "Ein Name mit Zeilenumbruch lässt sich nicht in die Shell eingeben: {}"
+  },
+  "openwith": {
+    "title": "Öffnen mit",
+    "file": "Datei: {}",
+    "usual": "{} (Standard)",
+    "other": "Anderes Programm…",
+    "program": "Programm:",
+    "hint": "Ein Programmname aus PATH oder ein vollständiger Pfad.",
+    "unknown": "Das System hat kein Standardprogramm für .{}-Dateien.",
+    "unknown_plain": "Das System hat kein Standardprogramm für diese Datei.",
+    "open": {
+      "text": "Öffnen",
+      "key": "f"
+    },
+    "system": {
+      "text": "Systemauswahl…",
+      "key": "y"
     }
   }
 }

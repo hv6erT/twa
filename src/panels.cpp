@@ -117,11 +117,13 @@ using talcite::ui::Size;
 // outer window and the menu bar sits inside it, so a dropped-down menu gets the rows down to the
 // last but one and cannot paint over the key bar. The texts of the menu and the bar come from
 // `Lang`; there are no literals here. The clipboard for files is the program's, the one its
-// editors share; without one, Ctrl+C says that the clipboard did not take the files.
+// editors share; without one, Ctrl+C says that the clipboard did not take the files. The desktop
+// opens files in the programs of the system (`open_file`); without one, a file opens nowhere.
 Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite::Seam<shelf::Source>> sources,
-               talcite::Seam<talcite::ImageProvider> images, talcite::Seam<talcite::Clipboard> clipboard)
+               talcite::Seam<talcite::ImageProvider> images, talcite::Seam<talcite::Clipboard> clipboard,
+               talcite::Seam<talcite::Desktop> desktop)
     : settings_(settings), readers_(std::move(readers)), sources_(std::move(sources)), images_(std::move(images)),
-      clipboard_(std::move(clipboard)),
+      clipboard_(std::move(clipboard)), desktop_(std::move(desktop)),
       modals_(std::make_shared<talcite::ui::Modals>()),
       keybar_(std::make_shared<talcite::ui::KeyBar>()),
       menubar_(std::make_shared<talcite::ui::Menubar>()),
@@ -2393,6 +2395,8 @@ bool Panels::reachable(Act act) const {
         }
 
     switch (act) {
+        case Act::open:
+        case Act::open_with: return active_->table()->focused() && tree_focused() == nullptr;
         case Act::mark:
         case Act::all:
         case Act::select:

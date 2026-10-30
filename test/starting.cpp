@@ -499,7 +499,7 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
     one->mark_all();
     ought(one->table()->chosen().empty());
 
-    // Enter on a place asks to enter it, like Enter on a folder.
+    // Picking a place (Enter on the screen, `Act::open`) asks to enter it, like a folder.
     int asked = 0;
 
     const talcite::ui::Hook heard_pick = one->on<talcite::ui::PickEvent>([&asked](talcite::ui::PickEvent&) {
@@ -508,7 +508,7 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
         return true;
     });
 
-    ought(pressed(top, talcite::ui::Code::enter));
+    one->pick();
     same(asked, 1);
 
     // A change of language builds the rows again (with the headers of places, not files), and the
@@ -532,12 +532,12 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
 
     if (one->trail().many() == 2) ought((*one->trail().current()) == stdfs::path{"/dom"} && one->trail().front().empty());
 
-    // Without places, Enter asks for nothing.
+    // Without places, picking asks for nothing.
     one->hold(std::vector<Place>{});
 
     asked = 0;
 
-    ought(pressed(top, talcite::ui::Code::enter));
+    one->pick();
     same(asked, 0);
 }
 
@@ -718,10 +718,12 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
         return item != nullptr && item->enabled();
     };
 
-    for (const std::size_t at : {0, 1, 2, 3, 4, 5, 6, 9, 10, 11}) ought(!live(at));
+    // Open opens the place; Open with... and the actions on files have nothing to work on.
+    for (const std::size_t at : {1, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14}) ought(!live(at));
 
-    ought(!live(7));
-    ought(live(13));
+    ought(live(0));
+    ought(!live(10));
+    ought(live(16));
 
     // F7 and F2 on This computer open nothing.
     (void)pressed(one, talcite::ui::Code::f7);
@@ -732,7 +734,7 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
 
     for (std::size_t at = 1; at <= 7; ++at) ought(items[at]->enabled());
 
-    for (const std::size_t at : {0, 1, 2, 3, 4, 5, 6, 9, 10, 11}) ought(live(at));
+    for (const std::size_t at : {0, 1, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14}) ought(live(at));
 
     ought(pressed(one, talcite::ui::Code::tab));
 
@@ -752,7 +754,7 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
 
     for (std::size_t at = 1; at <= 7; ++at) ought(items[at]->enabled());
 
-    for (const std::size_t at : {0, 1, 2, 3, 4, 5, 6, 9, 10, 11}) ought(live(at));
+    for (const std::size_t at : {0, 1, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14}) ought(live(at));
 
     ought(placed > before);
 }

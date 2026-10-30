@@ -54,7 +54,9 @@ enum class Act : std::uint8_t {
     older,
     newer,
     terminal,
-    lend
+    lend,
+    open,
+    open_with
 };
 
 struct Chord {

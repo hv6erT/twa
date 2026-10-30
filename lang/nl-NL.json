@@ -121,6 +121,14 @@
     "system": "Systeem"
   },
   "file": {
+    "open": {
+      "text": "Openen",
+      "key": "O"
+    },
+    "open_with": {
+      "text": "Openen met…",
+      "key": "e"
+    },
     "view": {
       "text": "Bekijken",
       "key": "B"
@@ -1226,6 +1234,8 @@
         "newer": "Volgende opdracht",
         "terminal": "Terminal op het hele scherm",
         "lend": "Toetsen naar de terminal",
+        "open": "Openen",
+        "open_with": "Openen met een programma",
         "about": "Toetsen van de panelen; schrijfwijze: zie F1."
       },
       "editor": {
@@ -3447,6 +3457,48 @@
     "hidden": {
       "text": "Verborgen",
       "key": "V"
+    }
+  },
+  "opening": {
+    "failed": "‘{}’ kon niet worden geopend: {}",
+    "title": "Openen",
+    "sessionless": "Er is hier geen grafische sessie (twa draait via ssh of zonder X en Wayland), dus een programma met vensters kan nergens verschijnen. ‘{}’ kan in twa worden bekeken of bewerkt.",
+    "view": {
+      "text": "Bekijken",
+      "key": "B"
+    },
+    "edit": {
+      "text": "Bewerken",
+      "key": "w"
+    },
+    "close": {
+      "text": "Sluiten",
+      "key": "S"
+    },
+    "asked": "Uitvoeren?",
+    "internet": "‘{}’ komt van internet (Windows heeft dat bij het downloaden vastgelegd). Het draait in de terminal van twa met jouw rechten.",
+    "run": {
+      "text": "Uitvoeren",
+      "key": "U"
+    },
+    "unspoken": "Een naam met een regeleinde kan niet in de shell worden getypt: {}"
+  },
+  "openwith": {
+    "title": "Openen met",
+    "file": "Bestand: {}",
+    "usual": "{} (standaard)",
+    "other": "Ander programma…",
+    "program": "Programma:",
+    "hint": "Een programmanaam uit PATH of een volledig pad.",
+    "unknown": "Het systeem heeft geen standaardprogramma voor .{}-bestanden.",
+    "unknown_plain": "Het systeem heeft geen standaardprogramma voor dit bestand.",
+    "open": {
+      "text": "Openen",
+      "key": "O"
+    },
+    "system": {
+      "text": "Systeemkeuze…",
+      "key": "y"
     }
   }
 }

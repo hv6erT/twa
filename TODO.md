@@ -50,6 +50,12 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   uprawnień; na Windowsie atrybuty (tylko do odczytu, ukryty); pozycja biblioteki: Rozpoznaj jako…,
   Karta… (c378).
 
+- [ ] Otwieranie (c380): Enter i dwuklik na pliku (domyślny program), .exe okienkowy osobno,
+  konsolowy i .bat/.cmd/.ps1 w terminalu twa, plik z internetu pyta (czy ShellExecuteEx sam pyta
+  przy .exe okienkowym z internetu — `SEE_MASK_FLAG_NO_UI`), typ bez programu → okno wyboru,
+  Wybór systemu…, Otwórz za pomocą… z listy i z pola, Shift+Enter i Ctrl+X Enter; na Linuksie
+  domyślny program z mimeapps.list i program terminalowy (vim) w terminalu twa.
+
 ## Do zbadania
 
 - [ ] **Cofanie operacji z panelu** (F5, F6, zmiany z Info: nazwa, czas, uprawnienia, atrybuty)

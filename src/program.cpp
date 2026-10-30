@@ -14,6 +14,7 @@
 
 #include "talcite/button.hpp"
 #include "talcite/child.hpp"
+#include "talcite/desktop.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/message.hpp"
 #include "talcite/promise.hpp"
@@ -444,7 +445,7 @@ struct Program::Held {
     // The ordinary start: the panels, their handlers and the terminal set up from the settings,
     // which are settled by now.
     void started(talcite::ui::Skin skin) {
-        panels = std::make_shared<Panels>(settings, readers, sources, images, clipboard);
+        panels = std::make_shared<Panels>(settings, readers, sources, images, clipboard, talcite::desktop());
         screens.emplace(panels);
 
         Panels& one = *panels;

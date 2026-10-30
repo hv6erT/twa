@@ -20,6 +20,8 @@ struct Shell {
 
 [[nodiscard]] Dialect dialect_of(const std::filesystem::path& program);
 
+[[nodiscard]] std::filesystem::path searched(const std::string& name);
+
 [[nodiscard]] talcite::Promise<Shell> prepared(std::string chosen, std::filesystem::path where);
 
 [[nodiscard]] bool integrated(Dialect dialect);
@@ -27,6 +29,10 @@ struct Shell {
 [[nodiscard]] std::string stepping(Dialect dialect);
 
 [[nodiscard]] std::string changing(Dialect dialect, const std::filesystem::path& where);
+
+[[nodiscard]] bool invokable(const talcite::Command& what);
+
+[[nodiscard]] std::string invoked(Dialect dialect, const talcite::Command& what);
 
 [[nodiscard]] bool steerable(const std::filesystem::path& where);
 

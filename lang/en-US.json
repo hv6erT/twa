@@ -121,6 +121,14 @@
     "system": "System"
   },
   "file": {
+    "open": {
+      "text": "Open",
+      "key": "O"
+    },
+    "open_with": {
+      "text": "Open with…",
+      "key": "w"
+    },
     "view": {
       "text": "View",
       "key": "V"
@@ -1226,6 +1234,8 @@
         "newer": "Later command",
         "terminal": "Terminal on the whole screen",
         "lend": "Keys to the terminal",
+        "open": "Open",
+        "open_with": "Open with a program",
         "about": "Keys of the panels. F1 tells how to write them."
       },
       "editor": {
@@ -3447,6 +3457,48 @@
     "hidden": {
       "text": "Hidden",
       "key": "H"
+    }
+  },
+  "opening": {
+    "failed": "Could not open “{}”: {}",
+    "title": "Open",
+    "sessionless": "There is no graphical session here (twa runs over ssh, or without X and Wayland), so a program with windows has nowhere to appear. “{}” can be viewed or edited in twa.",
+    "view": {
+      "text": "View",
+      "key": "V"
+    },
+    "edit": {
+      "text": "Edit",
+      "key": "E"
+    },
+    "close": {
+      "text": "Close",
+      "key": "C"
+    },
+    "asked": "Run?",
+    "internet": "“{}” came from the internet (Windows noted it when it was downloaded). It will run in twa's terminal with your rights.",
+    "run": {
+      "text": "Run",
+      "key": "R"
+    },
+    "unspoken": "A name with a line break cannot be typed into the shell: {}"
+  },
+  "openwith": {
+    "title": "Open with",
+    "file": "File: {}",
+    "usual": "{} (default)",
+    "other": "Other program…",
+    "program": "Program:",
+    "hint": "A program name from PATH or a full path.",
+    "unknown": "The system has no default program for .{} files.",
+    "unknown_plain": "The system has no default program for this file.",
+    "open": {
+      "text": "Open",
+      "key": "O"
+    },
+    "system": {
+      "text": "System choice…",
+      "key": "S"
     }
   }
 }

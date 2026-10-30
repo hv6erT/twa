@@ -1500,6 +1500,10 @@ const Entry* Panel::current() const {
     return which && *which < shown_.size() ? &entry(*which) : nullptr;
 }
 
+// Whether the cursor stands on `..`, whose entry is the directory above: it is entered, never
+// opened or offered to a program.
+bool Panel::upward() const { return upward_ && table_->which() == std::optional<std::size_t>{0} && !computer_; }
+
 // What stands under the cursor, in one piece, for Quick view and Info, which take the other
 // panel's place and do not know the panel. It is a copy, not pointers: the panel's content is
 // replaced on every directory read, and the preview reads its data on the pool, long after this
@@ -1514,7 +1518,7 @@ Pointed Panel::pointed() const {
     if (const shelf::Item* one = item()) made.item = *one;
 
     made.state = stated(*this, upward_).text;
-    made.upward = upward_ && table_->which() == std::optional<std::size_t>{0} && !computer_;
+    made.upward = upward();
     made.folder = where_;
 
     if (const shelf::Judgment* judged = judgment(); judged != nullptr && made.item) made.judgment = *judged;
@@ -1732,8 +1736,8 @@ void Panel::weighed(const stdfs::path& item, std::uintmax_t size) {
 //
 // Files are filtered out here: only a directory is picked, because a directory is all the panel can
 // ask for, including a link that leads to a directory (`reach`), as in Midnight Commander. On This
-// computer any place is picked. When Enter on a file gets a meaning, the condition moves to the
-// screen; it is a single line.
+// computer any place is picked. A file is the screen's to open (`Panels::open_entry`), which picks
+// only what is no file.
 void Panel::pick() {
     if (computer_) {
         if (place() == nullptr) return;
@@ -1909,8 +1913,9 @@ bool seekable(char32_t one) {
 }
 
 // The panel's keys. During a search the searchable characters extend it, Backspace shortens it, and
-// Backspace on an empty text or Esc ends it. Enter picks. Marking with Insert and the other keys of the
-// screen live in `Shortcuts`, so they can be changed in the settings.
+// Backspace on an empty text or Esc ends it. Enter, like marking with Insert and the other keys of
+// the screen, lives in `Shortcuts` (opening, `Act::open`), so it can be changed in the settings;
+// the panel lets it go up to the screen.
 bool Panel::handle(talcite::ui::KeyEvent& what) {
     const talcite::ui::Mods mods = what.mods();
 
@@ -1973,11 +1978,7 @@ bool Panel::handle(talcite::ui::KeyEvent& what) {
         }
     }
 
-    if (what.key() != talcite::ui::Code::enter) return Frame::handle(what);
-
-    pick();
-
-    return true;
+    return Frame::handle(what);
 }
 
 // Toggles the mark of the current entry and moves one row down, as Insert does in Midnight
@@ -2015,8 +2016,9 @@ bool Panel::handle(talcite::ui::ClickEvent& what) {
 
 // A double click on a row means Enter. The table lets it through only from a data row and makes
 // that row current, and the panel presses Enter the same way as the keyboard does: through the root
-// to the focus, which is this table. Entering a directory, running a file, `..` and a place on This
-// computer then go exactly as after Enter, without a second copy of what Enter means.
+// to the focus, which is this table, and from there up to the screen's keys (`Act::open`). Entering
+// a directory, opening a file, `..` and a place on This computer then go exactly as after Enter,
+// without a second copy of what Enter means.
 bool Panel::handle(talcite::ui::DoubleClickEvent& what) {
     if (what.button() != talcite::ui::Mouse::left || root() == nullptr) return true;
 

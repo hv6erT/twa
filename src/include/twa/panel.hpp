@@ -119,6 +119,8 @@ public:
 
     [[nodiscard]] Pointed pointed() const;
 
+    [[nodiscard]] bool upward() const;
+
     [[nodiscard]] const std::vector<shelf::Item>& items() const { return items_; }
 
     [[nodiscard]] const shelf::Item* item() const;

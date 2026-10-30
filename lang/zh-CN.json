@@ -121,6 +121,14 @@
     "system": "跟随系统"
   },
   "file": {
+    "open": {
+      "text": "打开(O)",
+      "key": "O"
+    },
+    "open_with": {
+      "text": "打开方式(W)…",
+      "key": "W"
+    },
     "view": {
       "text": "查看(V)",
       "key": "V"
@@ -1215,6 +1223,8 @@
         "newer": "下一条命令",
         "terminal": "终端全屏",
         "lend": "按键交给终端",
+        "open": "打开",
+        "open_with": "用程序打开",
         "about": "面板的按键。写法见 F1。"
       },
       "editor": {
@@ -3376,6 +3386,48 @@
     "hidden": {
       "text": "隐藏(H)",
       "key": "H"
+    }
+  },
+  "opening": {
+    "failed": "无法打开“{}”：{}",
+    "title": "打开",
+    "sessionless": "这里没有图形会话（twa 通过 ssh 运行，或没有 X 和 Wayland），带窗口的程序无处显示。可以在 twa 中查看或编辑“{}”。",
+    "view": {
+      "text": "查看(V)",
+      "key": "V"
+    },
+    "edit": {
+      "text": "编辑(E)",
+      "key": "E"
+    },
+    "close": {
+      "text": "关闭(C)",
+      "key": "C"
+    },
+    "asked": "运行吗？",
+    "internet": "“{}”来自互联网（Windows 在下载时做了记录）。它将在 twa 的终端中以你的权限运行。",
+    "run": {
+      "text": "运行(R)",
+      "key": "R"
+    },
+    "unspoken": "含有换行的名称无法输入到 shell：{}"
+  },
+  "openwith": {
+    "title": "打开方式",
+    "file": "文件：{}",
+    "usual": "{}（默认）",
+    "other": "其他程序…",
+    "program": "程序：",
+    "hint": "PATH 中的程序名或完整路径。",
+    "unknown": "系统没有 .{} 文件的默认程序。",
+    "unknown_plain": "系统没有此文件的默认程序。",
+    "open": {
+      "text": "打开(O)",
+      "key": "O"
+    },
+    "system": {
+      "text": "系统选择(S)…",
+      "key": "S"
     }
   }
 }

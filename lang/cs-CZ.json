@@ -121,6 +121,14 @@
     "system": "Systémový"
   },
   "file": {
+    "open": {
+      "text": "Otevřít",
+      "key": "O"
+    },
+    "open_with": {
+      "text": "Otevřít pomocí…",
+      "key": "c"
+    },
     "view": {
       "text": "Zobrazit",
       "key": "Z"
@@ -1237,6 +1245,8 @@
         "newer": "Další příkaz",
         "terminal": "Terminál přes celou obrazovku",
         "lend": "Klávesy do terminálu",
+        "open": "Otevření",
+        "open_with": "Otevření v programu",
         "about": "Klávesy panelů. Jak je zapsat, řekne F1."
       },
       "editor": {
@@ -3518,6 +3528,48 @@
     "hidden": {
       "text": "Skrytý",
       "key": "k"
+    }
+  },
+  "opening": {
+    "failed": "„{}“ se nepodařilo otevřít: {}",
+    "title": "Otevřít",
+    "sessionless": "Není tu grafické sezení (twa běží přes ssh nebo bez X a Waylandu), takže program s okny se nemá kde ukázat. „{}“ lze zobrazit nebo upravit v twa.",
+    "view": {
+      "text": "Zobrazit",
+      "key": "Z"
+    },
+    "edit": {
+      "text": "Upravit",
+      "key": "U"
+    },
+    "close": {
+      "text": "Zavřít",
+      "key": "v"
+    },
+    "asked": "Spustit?",
+    "internet": "„{}“ pochází z internetu (Windows to zaznamenal při stažení). Spustí se v terminálu twa s vašimi oprávněními.",
+    "run": {
+      "text": "Spustit",
+      "key": "p"
+    },
+    "unspoken": "Název se zalomením řádku nelze zadat do shellu: {}"
+  },
+  "openwith": {
+    "title": "Otevřít pomocí",
+    "file": "Soubor: {}",
+    "usual": "{} (výchozí)",
+    "other": "Jiný program…",
+    "program": "Program:",
+    "hint": "Název programu z PATH nebo úplná cesta.",
+    "unknown": "Systém nemá výchozí program pro soubory .{}.",
+    "unknown_plain": "Systém nemá výchozí program pro tento soubor.",
+    "open": {
+      "text": "Otevřít",
+      "key": "O"
+    },
+    "system": {
+      "text": "Volba systému…",
+      "key": "V"
     }
   }
 }

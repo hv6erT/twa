@@ -121,6 +121,14 @@
     "system": "Sistema"
   },
   "file": {
+    "open": {
+      "text": "Abrir",
+      "key": "A"
+    },
+    "open_with": {
+      "text": "Abrir con…",
+      "key": "o"
+    },
     "view": {
       "text": "Ver",
       "key": "V"
@@ -1237,6 +1245,8 @@
         "newer": "Orden siguiente",
         "terminal": "Terminal en toda la pantalla",
         "lend": "Teclas al terminal",
+        "open": "Abrir",
+        "open_with": "Abrir con un programa",
         "about": "Teclas de los paneles; cómo escribirlas: F1."
       },
       "editor": {
@@ -3518,6 +3528,48 @@
     "hidden": {
       "text": "Oculto",
       "key": "u"
+    }
+  },
+  "opening": {
+    "failed": "No se pudo abrir «{}»: {}",
+    "title": "Abrir",
+    "sessionless": "Aquí no hay sesión gráfica (twa funciona por ssh o sin X ni Wayland), así que un programa con ventanas no tiene dónde aparecer. «{}» se puede ver o editar en twa.",
+    "view": {
+      "text": "Ver",
+      "key": "V"
+    },
+    "edit": {
+      "text": "Editar",
+      "key": "E"
+    },
+    "close": {
+      "text": "Cerrar",
+      "key": "C"
+    },
+    "asked": "¿Ejecutar?",
+    "internet": "«{}» procede de internet (Windows lo anotó al descargarlo). Se ejecutará en el terminal de twa con tus permisos.",
+    "run": {
+      "text": "Ejecutar",
+      "key": "j"
+    },
+    "unspoken": "Un nombre con salto de línea no se puede escribir en el shell: {}"
+  },
+  "openwith": {
+    "title": "Abrir con",
+    "file": "Archivo: {}",
+    "usual": "{} (predeterminado)",
+    "other": "Otro programa…",
+    "program": "Programa:",
+    "hint": "Un nombre de programa de PATH o una ruta completa.",
+    "unknown": "El sistema no tiene un programa predeterminado para los archivos .{}.",
+    "unknown_plain": "El sistema no tiene un programa predeterminado para este archivo.",
+    "open": {
+      "text": "Abrir",
+      "key": "A"
+    },
+    "system": {
+      "text": "Elección del sistema…",
+      "key": "s"
     }
   }
 }
