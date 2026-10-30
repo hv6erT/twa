@@ -971,8 +971,9 @@ std::optional<talcite::ui::Spot> spot_of(const talcite::View& seen, std::string_
 
 // What Info can change of a file stands as a button after its value, in one column: the name, the
 // time and the permissions (or, where the system keeps none, the attributes); the size, the time of
-// access and the owner are only told. `..` changes nothing. A library item's name is the layout's:
-// it has no button, a sentence under it says so, and the item has Recognize as... and its card.
+// access and the owner are only told; a file has Open and Open with… on the line under its name.
+// `..` changes nothing. A library item's name is the layout's: it has no button, a sentence under
+// it says so, and the item has Recognize as... and its card.
 TRIAL("Info: the buttons stand after what can be changed") {
     talcite::Loop loop;
 
@@ -996,8 +997,28 @@ TRIAL("Info: the buttons stand after what can be changed") {
     ought(line_with("Modified").find("[Change…]") != std::string::npos);
     ought(line_with("Rights").find("[Change…]") != std::string::npos || line_with("Attributes").find("[Change…]") != std::string::npos);
     ought(line_with("Size").find("[Change…]") == std::string::npos);
+    ought(line_with("Size").find("[Open]") == std::string::npos);
     ought(line_with("Accessed").find("[Change…]") == std::string::npos);
     same(line_with("Name").find("[Change…]"), line_with("Modified").find("[Change…]"));
+
+    // Open and Open with… stand on the line under the name, in the column of the buttons.
+    const std::size_t named = text.find('\n', text.find("Name")) + 1;
+    const std::string opening = text.substr(named, text.find('\n', named) - named);
+
+    ought(opening.find("[Open] [Open with…]") != std::string::npos);
+    same(opening.find("[Open]"), line_with("Name").find("[Change…]"));
+
+    // A link to the file opens as the file does; a link to nothing has nothing to open.
+    if (symlinked(base / "skrot.txt", base / "notatki.txt", false)) {
+        ought(shown.looked(base / "skrot.txt"));
+        ought(shown.text().find("[Open] [Open with…]") != std::string::npos);
+    }
+
+    if (symlinked(base / "zerwany.txt", base / "nie-ma.txt", false)) {
+        ought(shown.looked(base / "zerwany.txt"));
+        ought(shown.text().find("zerwany.txt") != std::string::npos);
+        ought(shown.text().find("[Open]") == std::string::npos);
+    }
 
     // The folder from `..` inside it.
     twa::ui::Pointed upward;
@@ -1009,6 +1030,7 @@ TRIAL("Info: the buttons stand after what can be changed") {
 
     ought(awaited(loop, [&shown] { return !shown.view->reading() && shown.text().find("Volume") != std::string::npos; }));
     ought(shown.text().find("[Change…]") == std::string::npos);
+    ought(shown.text().find("[Open]") == std::string::npos);
 
     // A library item.
     const stdfs::path root = nooked("twa-info-przyciski-biblioteka");
@@ -1031,6 +1053,7 @@ TRIAL("Info: the buttons stand after what can be changed") {
     ought(item.find("The library's layout gives the name") != std::string::npos);
     ought(item.find("[Recognize as…] [Card…]") != std::string::npos);
     ought(item.find("Modified") != std::string::npos);
+    ought(item.find("[Open]") == std::string::npos);
 }
 
 // With the focus in Info, Up and Down go from button to button, the chosen one in its own role,
@@ -1062,10 +1085,13 @@ TRIAL("Info: Up, Down and Enter choose a button, and so does a click") {
     shown.view->enter();
 
     ought(pressed(shown.top, talcite::ui::Code::enter));
-    ought(pressed(shown.top, talcite::ui::Code::down));
-    ought(pressed(shown.top, talcite::ui::Code::enter));
 
-    same(heard, (std::vector<twa::ui::Change>{twa::ui::Change::name, twa::ui::Change::time}));
+    for (int step = 0; step < 3; ++step) {
+        ought(pressed(shown.top, talcite::ui::Code::down));
+        ought(pressed(shown.top, talcite::ui::Code::enter));
+    }
+
+    same(heard, (std::vector<twa::ui::Change>{twa::ui::Change::name, twa::ui::Change::open, twa::ui::Change::open_with, twa::ui::Change::time}));
     same(about.back(), base / "notatki.txt");
 
     // The chosen button is drawn in its own role.
@@ -1087,9 +1113,9 @@ TRIAL("Info: Up, Down and Enter choose a button, and so does a click") {
 
     (void)shown.top.dispatch(click);
 
-    same(heard.size(), std::size_t{3});
+    same(heard.size(), std::size_t{5});
 
-    if (heard.size() == 3) ought(heard.back() == twa::ui::Change::rights || heard.back() == twa::ui::Change::attributes);
+    if (heard.size() == 5) ought(heard.back() == twa::ui::Change::rights || heard.back() == twa::ui::Change::attributes);
 }
 
 // The time of a file as Info writes it reads back to the same moment; a text of another shape, a
@@ -1169,7 +1195,8 @@ TRIAL("Info: the name, the time and the permissions change from Info") {
 
     one.info()->enter();
 
-    ought(pressed(one, talcite::ui::Code::down));
+    for (int step = 0; step < 3; ++step) ought(pressed(one, talcite::ui::Code::down));
+
     ought(pressed(one, talcite::ui::Code::enter));
     ought(dynamic_cast<twa::ui::Stamp*>(one.modals()->current()) != nullptr);
 
@@ -1202,8 +1229,8 @@ TRIAL("Info: the name, the time and the permissions change from Info") {
 
     one.info()->enter();
 
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::down));
+    for (int step = 0; step < 4; ++step) ought(pressed(one, talcite::ui::Code::down));
+
     ought(pressed(one, talcite::ui::Code::enter));
 
 #ifdef _WIN32

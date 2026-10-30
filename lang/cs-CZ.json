@@ -964,7 +964,7 @@
     "halt": "Přerušení operací se soubory a vyprázdnění fronty",
     "cancel": "Zrušení práce, která začala naposledy; čekající úlohy pokračují",
     "quick": "Rychlé zobrazení místo druhého panelu",
-    "info": "Info místo druhého panelu; po Tab ↑ ↓ a Enter (nebo kliknutí) mění to, co má tlačítko: název, čas, oprávnění",
+    "info": "Info místo druhého panelu; po Tab ↑ ↓ a Enter (nebo kliknutí) mění to, co má tlačítko: název, čas, oprávnění; soubor se odtud dá i otevřít",
     "back": "Zkrácení příkazu nebo hledaného textu",
     "stop": "Vymazání příkazového řádku, konec hledání nebo čekání na složku",
     "rescan": "Nové načtení aktivního panelu",
@@ -2792,7 +2792,9 @@
     "act": {
       "change": "Změnit…",
       "recognize": "Rozpoznat jako…",
-      "card": "Karta…"
+      "card": "Karta…",
+      "open": "Otevřít",
+      "open_with": "Otevřít pomocí…"
     },
     "attributes": "Atributy",
     "flag": {

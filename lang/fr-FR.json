@@ -964,7 +964,7 @@
     "halt": "Arrêter les opérations et vider la file",
     "cancel": "Annuler le dernier travail commencé ; les tâches en attente continuent",
     "quick": "Vue rapide à la place de l'autre panneau",
-    "info": "Infos à la place de l'autre panneau ; après Tab, ↑ ↓ et Entrée (ou un clic) modifient ce qui a un bouton : nom, date, permissions",
+    "info": "Infos à la place de l'autre panneau ; après Tab, ↑ ↓ et Entrée (ou un clic) modifient ce qui a un bouton : nom, date, permissions ; un fichier s'ouvre aussi de là",
     "back": "Raccourcir la commande ou ce qui est cherché",
     "stop": "Vider la ligne de commande, arrêter la recherche ou l'attente d'un dossier",
     "rescan": "Relire le panneau actif",
@@ -2792,7 +2792,9 @@
     "act": {
       "change": "Modifier…",
       "recognize": "Reconnaître comme…",
-      "card": "Fiche…"
+      "card": "Fiche…",
+      "open": "Ouvrir",
+      "open_with": "Ouvrir avec…"
     },
     "attributes": "Attributs",
     "flag": {

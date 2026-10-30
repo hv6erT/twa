@@ -404,11 +404,13 @@ void outlined_in(Grid& grid, const talcite::ui::Skin& skin) {
 }
 
 // The text of a change's button, without its brackets: Change… for what a small window changes,
-// and the names of the library's own windows.
+// the names of the library's own windows, and Open and Open with… for a file.
 [[nodiscard]] std::string button_of(Change one) {
     switch (one) {
         case Change::recognize: return word("act", "recognize");
         case Change::card: return word("act", "card");
+        case Change::open: return word("act", "open");
+        case Change::open_with: return word("act", "open_with");
         default: return word("act", "change");
     }
 }
@@ -763,13 +765,16 @@ std::string pdf_date(std::string_view said) {
 }
 
 // The section of a file: its name, exact size, times, permissions (or attributes), owner, links and
-// target; what `can` be changed has its button.
+// target; what `can` be changed has its button, and a file (or a link to one) has Open and Open
+// with… on a line of their own under its name, as from the panel (the screen opens it).
 void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
                 Changeable can) {
     ruled(into, word("section", "file"), {}, skin);
 
     fact(into, word("name"), inked(talcite::fs::to_string(one.where.filename()), "twa.info.strong"),
          can.name ? std::vector<Change>{Change::name} : std::vector<Change>{});
+
+    if (one.kind == talcite::fs::Kind::file || one.reach == talcite::fs::Kind::file) into.push_back(Said{{}, true, inked(" "), {Change::open, Change::open_with}});
 
     if (one.kind == talcite::fs::Kind::file) fact(into, word("size"), inked(weighed(one.size)));
 

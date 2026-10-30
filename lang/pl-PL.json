@@ -964,7 +964,7 @@
     "halt": "Przerwanie operacji na plikach i opróżnienie kolejki",
     "cancel": "Anulowanie pracy, która zaczęła się ostatnia; czekające zadania idą dalej",
     "quick": "Szybki widok w miejscu drugiego panelu",
-    "info": "Informacje w miejscu drugiego panelu; po Tab ↑ ↓ i Enter (albo kliknięcie) zmieniają to, co ma przycisk: nazwę, czas, uprawnienia",
+    "info": "Informacje w miejscu drugiego panelu; po Tab ↑ ↓ i Enter (albo kliknięcie) zmieniają to, co ma przycisk: nazwę, czas, uprawnienia; plik można stamtąd też otworzyć",
     "back": "Skrócenie polecenia albo szukanego napisu",
     "stop": "Wyczyszczenie wiersza poleceń, koniec szukania albo czekania na katalog",
     "rescan": "Ponowne odczytanie czynnego panelu",
@@ -2792,7 +2792,9 @@
     "act": {
       "change": "Zmień…",
       "recognize": "Rozpoznaj jako…",
-      "card": "Karta…"
+      "card": "Karta…",
+      "open": "Otwórz",
+      "open_with": "Otwórz za pomocą…"
     },
     "attributes": "Atrybuty",
     "flag": {

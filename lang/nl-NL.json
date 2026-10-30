@@ -958,7 +958,7 @@
     "halt": "Bewerkingen stoppen en de wachtrij legen",
     "cancel": "Het laatst begonnen werk annuleren; wachtende taken gaan door",
     "quick": "Snelle weergave in plaats van het andere paneel",
-    "info": "Info in plaats van het andere paneel; na Tab wijzigen ↑ ↓ en Enter (of een klik) wat een knop heeft: naam, tijd, rechten",
+    "info": "Info in plaats van het andere paneel; na Tab wijzigen ↑ ↓ en Enter (of een klik) wat een knop heeft: naam, tijd, rechten; een bestand opent daar ook",
     "back": "De opdracht of de zoektekst inkorten",
     "stop": "De opdrachtregel leegmaken, stoppen met zoeken of wachten op een map",
     "rescan": "Actief paneel opnieuw inlezen",
@@ -2736,7 +2736,9 @@
     "act": {
       "change": "Wijzigen…",
       "recognize": "Herkennen als…",
-      "card": "Kaart…"
+      "card": "Kaart…",
+      "open": "Openen",
+      "open_with": "Openen met…"
     },
     "attributes": "Kenmerken",
     "flag": {

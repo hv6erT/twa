@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "talcite/desktop.hpp"
+#include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/loop.hpp"
@@ -729,6 +730,84 @@ TRIAL("Opening: a chosen program that is gone opens Open with... and says so") {
 
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&fake, &program] { return !fake->asked.empty() && fake->asked.back() == "by " + talcite::fs::to_string(program) + " plik.xyz"; }));
+}
+
+// Info beside the panel has Open and Open with… for the file under the cursor: a click on Open
+// opens it as Enter does, following the program chosen for its kind, and Open with… from the keys
+// asks for the list; a folder has neither.
+TRIAL("Opening: Open and Open with… from Info, by a click and by the keys") {
+    twa::Settings settings{nooked("twa-otwieranie-info-ustawienia") / "settings.json"};
+
+    talcite::Loop loop;
+
+    const stdfs::path where = grounded("twa-otwieranie-info");
+    const auto fake = std::make_shared<Fake>();
+
+    fake->listed = {{"Notatnik", "notatnik", true, false}};
+
+    twa::ui::Panels one{settings, {}, {}, {}, {}, talcite::Seam<talcite::Desktop>{fake}};
+
+    opened(loop, one, where);
+
+    aimed(one, "plik.xyz");
+
+    one.look(1, twa::ui::Look::info);
+
+    ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("[Open]") != std::string::npos; }));
+
+    // The spot of Open on the screen.
+    const auto spot = [&one]() {
+        const talcite::View shown = one.render({{0, 0}, {100, 30}});
+
+        for (int y = 0; y < shown.size().high; ++y) {
+            const std::string line = read(shown, y);
+            const std::size_t at = line.find("[Open]");
+
+            if (at != std::string::npos) return std::optional<talcite::ui::Spot>{talcite::ui::Spot{talcite::width(line.substr(0, at)) + 1, y}};
+        }
+
+        return std::optional<talcite::ui::Spot>{};
+    };
+
+    const std::optional<talcite::ui::Spot> open = spot();
+
+    ought(open.has_value());
+
+    if (!open) return;
+
+    talcite::ui::ClickEvent click{*open, talcite::ui::Mouse::left};
+
+    (void)one.dispatch(click);
+
+    ought(awaited(loop, [&fake] { return fake->asked.size() == 2; }));
+    same(fake->asked, (std::vector<std::string>{"runnable plik.xyz", "open plik.xyz"}));
+
+    // With a program chosen for the kind, Open follows it.
+    twa::remember_program(settings, twa::Program{".xyz", "notatnik", "Notatnik", {}});
+    fake->asked.clear();
+
+    (void)one.dispatch(click);
+
+    ought(awaited(loop, [&fake] { return !fake->asked.empty() && fake->asked.back() == "with notatnik plik.xyz"; }));
+
+    // Open with… from the keys: the click left the choice on Open, the button before it.
+    one.info()->enter();
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Notatnik"));
+
+    one.modals()->close();
+    settled(loop);
+
+    // A folder.
+    one.left()->table()->focus();
+
+    aimed(one, "podkatalog");
+
+    ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("podkatalog") != std::string::npos; }));
+    ought(one.info()->text().find("[Open]") == std::string::npos);
 }
 
 // Without a graphical session the screen offers its viewer and editor; View opens the viewer on

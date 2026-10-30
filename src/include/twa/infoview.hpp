@@ -28,7 +28,7 @@ struct InfoState;
 
 class Sheet;
 
-enum class Change : std::uint8_t { name, time, rights, attributes, recognize, card };
+enum class Change : std::uint8_t { name, time, rights, attributes, recognize, card, open, open_with };
 
 class ChangeEvent : public talcite::ui::Event {
 public:

@@ -964,7 +964,7 @@
     "halt": "Interrompere le operazioni e svuotare la coda",
     "cancel": "Annullare l'ultimo lavoro iniziato; i lavori in attesa proseguono",
     "quick": "Vista rapida al posto dell'altro pannello",
-    "info": "Informazioni al posto dell'altro pannello; dopo Tab, ↑ ↓ e Invio (o un clic) cambiano ciò che ha un pulsante: nome, ora, permessi",
+    "info": "Informazioni al posto dell'altro pannello; dopo Tab, ↑ ↓ e Invio (o un clic) cambiano ciò che ha un pulsante: nome, ora, permessi; da lì si apre anche un file",
     "back": "Accorciare il comando o ciò che si cerca",
     "stop": "Svuotare la riga di comando, smettere di cercare o di attendere una cartella",
     "rescan": "Rileggi il pannello attivo",
@@ -2792,7 +2792,9 @@
     "act": {
       "change": "Cambia…",
       "recognize": "Identifica come…",
-      "card": "Scheda…"
+      "card": "Scheda…",
+      "open": "Apri",
+      "open_with": "Apri con…"
     },
     "attributes": "Attributi",
     "flag": {

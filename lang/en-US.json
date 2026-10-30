@@ -958,7 +958,7 @@
     "halt": "Stop file operations and empty the queue",
     "cancel": "Cancel the work that began last; the jobs waiting go on",
     "quick": "Quick view in place of the other panel",
-    "info": "Information in place of the other panel; after Tab, ↑ ↓ and Enter (or a click) change what has a button: the name, the time, the permissions",
+    "info": "Information in place of the other panel; after Tab, ↑ ↓ and Enter (or a click) change what has a button: the name, the time, the permissions; a file also opens from there",
     "back": "Shorten the command or what you are seeking",
     "stop": "Clear the command line, stop seeking or waiting for a folder",
     "rescan": "Reread the active panel",
@@ -2736,7 +2736,9 @@
     "act": {
       "change": "Change…",
       "recognize": "Recognize as…",
-      "card": "Card…"
+      "card": "Card…",
+      "open": "Open",
+      "open_with": "Open with…"
     },
     "attributes": "Attributes",
     "flag": {

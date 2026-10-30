@@ -964,7 +964,7 @@
     "halt": "Interromper as operações e esvaziar a fila",
     "cancel": "Cancelar o último trabalho iniciado; as tarefas em espera seguem",
     "quick": "Visão rápida no lugar do outro painel",
-    "info": "Informações no lugar do outro painel; depois de Tab, ↑ ↓ e Enter (ou um clique) alteram o que tem botão: nome, hora, permissões",
+    "info": "Informações no lugar do outro painel; depois de Tab, ↑ ↓ e Enter (ou um clique) alteram o que tem botão: nome, hora, permissões; um arquivo também se abre dali",
     "back": "Encurtar o comando ou o que se busca",
     "stop": "Limpar a linha de comando, parar de buscar ou de esperar uma pasta",
     "rescan": "Reler o painel ativo",
@@ -2792,7 +2792,9 @@
     "act": {
       "change": "Alterar…",
       "recognize": "Reconhecer como…",
-      "card": "Ficha…"
+      "card": "Ficha…",
+      "open": "Abrir",
+      "open_with": "Abrir com…"
     },
     "attributes": "Atributos",
     "flag": {

@@ -69,6 +69,19 @@ void Panels::info_changed(Change what, const Pointed& pointed) {
 
     if (!pointed.entry) return;
 
+    // Open and Open with… go the way of the panel's keys (opening.cpp).
+    if (what == Change::open) {
+        open_file(pointed.entry->where);
+
+        return;
+    }
+
+    if (what == Change::open_with) {
+        open_file_with(pointed.entry->where, {});
+
+        return;
+    }
+
     const talcite::fs::Entry entry = *pointed.entry;
     const std::string name = talcite::fs::to_string(entry.where.filename());
     const Lang& said = Lang::instance();

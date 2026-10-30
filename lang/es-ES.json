@@ -964,7 +964,7 @@
     "halt": "Detener las operaciones y vaciar la cola",
     "cancel": "Cancelar el último trabajo empezado; las tareas en espera siguen",
     "quick": "Vista rápida en lugar del otro panel",
-    "info": "Información en lugar del otro panel; tras Tab, ↑ ↓ e Intro (o un clic) cambian lo que tiene botón: nombre, hora, permisos",
+    "info": "Información en lugar del otro panel; tras Tab, ↑ ↓ e Intro (o un clic) cambian lo que tiene botón: nombre, hora, permisos; un archivo también se abre desde ahí",
     "back": "Acortar la orden o lo que se busca",
     "stop": "Vaciar la línea de órdenes, dejar de buscar o de esperar una carpeta",
     "rescan": "Releer el panel activo",
@@ -2792,7 +2792,9 @@
     "act": {
       "change": "Cambiar…",
       "recognize": "Reconocer como…",
-      "card": "Ficha…"
+      "card": "Ficha…",
+      "open": "Abrir",
+      "open_with": "Abrir con…"
     },
     "attributes": "Atributos",
     "flag": {

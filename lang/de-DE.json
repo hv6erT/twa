@@ -958,7 +958,7 @@
     "halt": "Dateivorgänge abbrechen und die Warteschlange leeren",
     "cancel": "Zuletzt begonnene Arbeit abbrechen; wartende Aufträge laufen weiter",
     "quick": "Schnellansicht anstelle des anderen Panels",
-    "info": "Info anstelle des anderen Panels; nach Tab ändern ↑ ↓ und Enter (oder ein Klick), was eine Schaltfläche hat: Name, Zeit, Berechtigungen",
+    "info": "Info anstelle des anderen Panels; nach Tab ändern ↑ ↓ und Enter (oder ein Klick), was eine Schaltfläche hat: Name, Zeit, Berechtigungen; eine Datei lässt sich dort auch öffnen",
     "back": "Befehl oder Suchtext kürzen",
     "stop": "Befehlszeile leeren, Suche oder Warten auf einen Ordner beenden",
     "rescan": "Aktives Panel neu einlesen",
@@ -2736,7 +2736,9 @@
     "act": {
       "change": "Ändern…",
       "recognize": "Erkennen als…",
-      "card": "Karte…"
+      "card": "Karte…",
+      "open": "Öffnen",
+      "open_with": "Öffnen mit…"
     },
     "attributes": "Attribute",
     "flag": {
