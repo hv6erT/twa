@@ -5,10 +5,15 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Windows (MSVC) — przebiegi 30.10 i poprawki c381, c382, do potwierdzenia następnym `verify.py`
 
-- [ ] **Child: stop also asks what the program started to end** — wnuk żyje po Ctrl-Break dla grupy
-  (release 30.10 też). c382: próba przy porażce mówi, jak i po ilu ms skończył się rodzic — 30 s
-  znaczy, że zdarzenie nie doszło wcale (np. inna konsola niż verify.py), krótko i kod
-  0xC000013A — że doszło do rodzica, a nie do wnuka. Potem ewentualnie ta jedna próba wprost z cmd.
+- [ ] **Child: stop also asks what the program started to end** — przebieg 30.10 11:28: rodzic kończy
+  się 0xC000013A po 2–10 ms, wnuk śpi dalej: Ctrl-Break doszedł, ale nie do wnuka. c383: rodzic
+  podaje numer wnuka dopiero, gdy wnuk ruszył (zapisał plik, `noted`) — proces, który jeszcze ładuje
+  biblioteki, nie bierze zdarzeń konsoli. Jeśli dalej pada, przyczyna jest inna.
+- [ ] **ASan pod MSVC: brak pamięci** (30.10 11:28) — twa-test i talcite-test padły z „AddressSanitizer:
+  out of memory … 0x30 bytes” w różnych próbach (foreseeing, promise), choć ten sam kod przeszedł
+  w 10:49. Wygląda na pamięć całej maszyny w tej chwili; do potwierdzenia następnym przebiegiem.
+- [ ] **„Screen: F5 copies to the other panel's folder…”** (browsing.cpp:3539) — okno sporu nie
+  przyszło w czasie (release 30.10 11:28); ta sama próba co z c323 pod obciążeniem.
 - [ ] **„Proposal: the inactive panel's sentence waits for Tab”** (lensing.cpp:819) — po Tab zdanie nie
   przychodzi na Windows; przyczyna niejasna (w przebiegach 30.10 przeszła).
 - [ ] c382 do potwierdzenia: ASan pod MSVC bez zawieszenia w „Child: without inheritance…” (wnuk
