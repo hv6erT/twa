@@ -46,6 +46,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   przy .exe okienkowym z internetu — `SEE_MASK_FLAG_NO_UI`), typ bez programu → okno wyboru,
   Wybór systemu…, Otwórz za pomocą… z listy i z pola, Shift+Enter i Ctrl+X Enter; na Linuksie
   domyślny program z mimeapps.list i program terminalowy (vim) w terminalu twa.
+- [ ] Wrzucenie filmu do jego katalogu bez wideo (c387): First Blood (1982) po przeniesieniu
+  starego pliku z powrotem albo bez niego — wchodzi, NFO uzupełnione, plakat zostaje.
 - [ ] Gesty myszy (c384): prawy i Ctrl+klik zaznaczają, ciągnięcie prawym maluje, dwuklik otwiera;
   w Opcje → Skróty „Ins” w Zaznacz → prawy nie zaznacza, a „RightClick” w Otwórz otwiera;
   MiddleClick w innej czynności; stare ustawienia z własnym Zaznacz dostają gesty raz (Windows

@@ -542,9 +542,8 @@ TRIAL("Drop in: brought in as they are, items land in the folder pointed at, sub
 TRIAL("Drop in: a taken target and two identical targets are clashes") {
     const Ground ground{"twa-wrzut-kolizja"};
 
-    std::error_code why;
-
-    stdfs::create_directories(ground.root / "Heat (1995)", why);
+    // The film's folder holds a video of its own, which is not this film's file.
+    put(ground.root, "Heat (1995)/inny.mkv", "inny");
 
     const stdfs::path video = put(ground.down, "Heat (1995).mkv");
     const stdfs::path one = put(ground.down, "a/x.txt");
@@ -571,6 +570,55 @@ TRIAL("Drop in: a taken target and two identical targets are clashes") {
 
     ought(clear.placements.front().standing == Standing::unknown);
     ought(clear.clashes.empty());
+}
+
+// The film's own folder without a video, as it is left when the video was deleted or lost, or when
+// a replacement failed before items came whole: the film fills it instead of clashing. The video
+// comes in, the NFO there is completed rather than replaced, and the poster stays; undoing takes
+// the video out and brings the NFO back as it was. A trailer is no video of the film; a folder that
+// holds a video of its own is still taken.
+TRIAL("Drop in: a film fills its own folder that has no video, the NFO and the poster stay") {
+    const Ground ground{"twa-wrzut-wypelnienie"};
+
+    const std::string nfo = "<movie><title>Gorączka</title><originaltitle>Heat</originaltitle><year>1995</year></movie>";
+
+    put(ground.root, "Heat (1995)/Heat (1995).nfo", nfo);
+    put(ground.root, "Heat (1995)/poster.jpg", "plakat");
+    put(ground.root, "Heat (1995)/Heat (1995)-trailer.mkv", "zwiastun");
+
+    const stdfs::path video = put(ground.down, "Heat (1995).mkv", "wideo");
+
+    const Plan plan = approving(dropped(ground.on, {video}, ground.root, true, coded()).get());
+    const Placement& one = plan.placements.front();
+
+    ought(one.standing == Standing::certain);
+    ought(plan.clashes.empty());
+
+    History history = chronicle(ground.root);
+
+    const std::optional<Entry> entry = carried(history, ticked(plan), {}, coded()).get();
+
+    ought(entry.has_value() && entry->missed.empty());
+    same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
+    same(inside(ground.root / "Heat (1995)" / "poster.jpg"), std::string{"plakat"});
+    ought(inside(ground.root / "Heat (1995)" / "Heat (1995).nfo").find("Gorączka") != std::string::npos);
+    ought(!there(video));
+
+    if (entry) {
+        ought(carried(history, reversed(history, *entry).get(), {}, coded()).get().has_value());
+
+        ought(!there(ground.root / "Heat (1995)" / "Heat (1995).mkv"));
+        same(inside(ground.root / "Heat (1995)" / "Heat (1995).nfo"), nfo);
+        same(inside(ground.root / "Heat (1995)" / "poster.jpg"), std::string{"plakat"});
+        same(inside(video), std::string{"wideo"});
+    }
+
+    // A folder whose video is another file still stands in the way.
+    put(ground.root, "Heat (1995)/stary.mkv", "stary");
+
+    const Plan taken = approving(dropped(ground.on, {video}, ground.root, true, coded()).get());
+
+    ought(taken.placements.front().standing == Standing::clashing);
 }
 
 // A folder that two arranged items make is made once, but one brought in as it is keeps to itself:

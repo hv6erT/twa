@@ -1000,6 +1000,32 @@ std::vector<stdfs::path> targets(const Placement& one) {
     return made;
 }
 
+// Whether a folder a dropped film makes stands already as part of the film's own place, waiting
+// for it: the folder its layout gives the film (`Placement::to`), or one inside it (the film's
+// subtitles folder), while the film's folder holds no film video of its own (`film`, so a trailer
+// does not count). Such a folder is left when its video was deleted or lost, or when a replacement
+// failed before items came whole or not at all (c386). The NFO and the poster in it are the
+// film's, so the film fills the folder instead of clashing with it: the NFO is completed and the
+// poster stays. A file the film brings onto a file standing there is a target of its own and still
+// clashes, unless it is the same (`faced`). Only films: a series or an album has its own ways of
+// coming into a folder that stands. Reads the disk.
+bool awaiting(const Library& on, const Placement& one, const stdfs::path& target) {
+    const std::optional<Identity> follows = identity_of(one);
+
+    if (!follows || follows->kind != Kind::movie || one.to.empty() || !tree::within(target.lexically_normal(), one.to.lexically_normal())) return false;
+
+    std::error_code why;
+
+    const stdfs::path where = on.root / one.to;
+
+    if (!stdfs::is_directory(stdfs::symlink_status(where, why))) return false;
+
+    for (auto at = stdfs::directory_iterator{where, why}; !why && at != stdfs::directory_iterator{}; at.increment(why))
+        if (at->is_regular_file(why) && film(at->path())) return false;
+
+    return !why;
+}
+
 // A target of the plan and the items aiming at it, under a caseless key; `where` is the spelling of
 // the first of them, and `filed` whether any of them brings a file there, not only makes a folder.
 struct Aimed {
@@ -1557,23 +1583,27 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         const std::vector<stdfs::path> all = targets(plan.placements[at]);
 
-        // Whether each target stands on disk: asked, or as the item's findings remember it.
-        if (looked_anew(at)) {
-            for (const stdfs::path& one : all) {
-                std::error_code why;
-
-                stands[at].push_back(stdfs::exists(stdfs::symlink_status(root / one, why)));
-            }
-        } else {
-            stands[at] = plan.placements[at].findings->stands;
-        }
-
         // Which of the targets are files the item brings, in the order of `targets`.
         std::vector<bool> files;
 
         for (const Step& step : plan.placements[at].steps) {
             if (std::holds_alternative<Made>(step)) files.push_back(false);
             else if (std::holds_alternative<Brought>(step)) files.push_back(true);
+        }
+
+        // Whether each target stands on disk: asked, or as the item's findings remember it. A
+        // film's own folder waiting for it does not stand in its way (`awaiting`).
+        if (looked_anew(at)) {
+            for (std::size_t index = 0; index < all.size(); ++index) {
+                std::error_code why;
+
+                const bool folder = index < files.size() && !files[index];
+                const bool there = stdfs::exists(stdfs::symlink_status(root / all[index], why));
+
+                stands[at].push_back(there && !(folder && awaiting(plan.library, plan.placements[at], all[index])));
+            }
+        } else {
+            stands[at] = plan.placements[at].findings->stands;
         }
 
         for (std::size_t index = 0; index < all.size(); ++index) {
