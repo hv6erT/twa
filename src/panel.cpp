@@ -561,7 +561,12 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     places_.clear();
     shelved_ = items.has_value();
     items_ = items.has_value() ? std::move(*items) : std::vector<shelf::Item>{};
-    scanned_.reset();
+
+    // A refresh of the same library folder keeps the finished scan its items came from, until a
+    // new scan brings its own (`shelve`): Info counts the library from it rather than scanning the
+    // folder again. On Windows a refresh comes even from a write inside the library's .twa folder,
+    // which changes the folder's time.
+    if (elsewhere || !shelved_) scanned_.reset();
     remembered_ = shelved_ ? std::move(remembered) : std::map<stdfs::path, shelf::Identity>{};
 
     // The item of an entry is found by path through an index, not by searching all items for every

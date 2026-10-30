@@ -168,9 +168,17 @@ template <typename... Keys>
 }
 
 // The permissions where the system keeps them, else the attributes, each with its change when the
-// thing can be changed.
+// thing can be changed. Windows keeps none: talcite and std::filesystem make them up there from the
+// read-only attribute (everything allowed, or nothing written), and a change of them would set an
+// access list the line could never show, so on Windows the attributes stand in their place.
 void rights_facts(Facts& into, const talcite::fs::Entry& one, bool changing) {
-    if (one.rights != std::filesystem::perms::unknown) {
+#ifdef _WIN32
+    constexpr bool permitted = false;
+#else
+    constexpr bool permitted = true;
+#endif
+
+    if (permitted && one.rights != std::filesystem::perms::unknown) {
         fact(into, word("rights"), inked(righted(one.rights)), changing ? std::vector<Change>{Change::rights} : std::vector<Change>{});
 
         return;

@@ -5,12 +5,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Windows (MSVC) — przebieg 26.10 (release) i poprawki c366, do potwierdzenia następnym `verify.py`
 
-- [ ] **Zawieszenie prób twa** — przebieg 26.10: log kończy się na ostatniej próbie (wording.cpp
-  „a counted text…”), bez „Passed”, i bez „HUNG”, więc wszystkie próby przeszły, a zawisł koniec
-  programu (sprzątanie: pule i pętle czekają na robotnika, który nie kończy). c366: „Passed” idzie
-  od razu na wyjście, a strażnik jest statyczny i pilnuje też końca („HUNG  the end of the run”).
-  Podejrzany: robotnicy czytający z pseudokonsoli (ConPTY dawał programom nasze przekierowane
-  wyjście, poprawione w c366) — jeśli koniec przestanie wisieć, to było to.
 - [ ] **Child: stop also asks what the program started to end** — wnuk żyje po Ctrl-Break dla grupy.
   Tu nie do odtworzenia; do sprawdzenia: ta jedna próba uruchomiona wprost z cmd
   (`talcite-test --only "Child: stop also asks what the program started to end"`), żeby oddzielić
@@ -43,9 +37,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   zostaje, F7 w drzewie wyboru staje na nowym katalogu, podpowiedź o planie biblioteki (c372).
 - [ ] Info po jednej stronie, biblioteka na NAS-ie po drugiej: wejście do korzenia i od razu w głąb —
   katalogi wczytują się bez czekania na podsumowanie biblioteki (c376).
-- [ ] verify na Windowsie: czy znikło zawieszenie na końcu przebiegu prób twa (HUNG „the end of the
-  run” 29.10; podejrzane przerwane próby cofania F6, poprawione w c377). Jeśli nie — samo
-  `twa-test --file dropping.cpp`.
 - [ ] Info: po Tab ↑ ↓ i Enter oraz kliknięciem — zmiana nazwy (kursor idzie za plikiem), czasu,
   uprawnień; na Windowsie atrybuty (tylko do odczytu, ukryty); pozycja biblioteki: Rozpoznaj jako…,
   Karta… (c378).
@@ -60,6 +51,9 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 - [ ] **Cofanie operacji z panelu** (F5, F6, zmiany z Info: nazwa, czas, uprawnienia, atrybuty)
   przez Ctrl+Z, także poza biblioteką — gdzie trzymać historię poza `.twa`. Najpierw makieta (29.10).
+- [ ] **Próba „Terminal: the shell follows the panel without a word, and the panel follows the
+  shell”** (shelling.cpp, zsh) padła raz na trzy przebiegi pliku (30.10, równolegle z talcite-test):
+  w wierszu 20 stało „walked-in” zamiast folderu z `pwd` — wiersze przesunięte o jeden. Sama 8/8.
 - [ ] **Próba „Screen: a change made outside twa shows by itself”** padła raz w pełnym przebiegu
   (29.10, `z-nowy.txt` nie pojawił się w czasie), sama i w całym `browsing.cpp` przechodzi.
 - [ ] **UBSan w `promise.cpp`** (talcite): 9 uwag „invalid vptr … `_Sp_counted_ptr_inplace`” przy

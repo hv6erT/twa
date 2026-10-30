@@ -771,10 +771,24 @@ TRIAL("Info: the root of a library shows the census of the library") {
 
     // The census came from the panel's own scan: `..` carries its items, shared, and says when the
     // scan runs. A change of that is announced, so Info learns it.
-    const twa::ui::Pointed seen = one.left()->pointed();
+    ought(awaited(loop, [&one] {
+        const twa::ui::Pointed seen = one.left()->pointed();
 
-    ought(seen.items != nullptr && seen.items->size() == 3);
-    ought(!seen.scanning);
+        return seen.items != nullptr && seen.items->size() == 3 && !seen.scanning;
+    }));
+
+    // A file that grows reads the listing again (the system's watch), and the scan stays with it:
+    // the census does not have to scan the library anew.
+    put(root / "Alien (1979).mkv", std::string(1500, 'x'));
+
+    ought(awaited(loop, [&one] {
+        for (const talcite::fs::Entry& each : one.left()->entries())
+            if (each.where.filename() == "Alien (1979).mkv") return each.size == 1500;
+
+        return false;
+    }));
+
+    ought(one.left()->pointed().items != nullptr);
 
     int heard = 0;
 
@@ -1182,9 +1196,6 @@ TRIAL("Info: the name, the time and the permissions change from Info") {
         return wanted && std::chrono::floor<std::chrono::seconds>(std::chrono::clock_cast<std::chrono::system_clock>(stdfs::last_write_time(base / "notatki-nowe.txt"))) == *wanted;
     }));
 
-    // The permissions, where the system keeps them.
-    if (stdfs::status(base / "notatki-nowe.txt").permissions() == stdfs::perms::unknown) return;
-
     ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("2001-02-03 04:05:06") != std::string::npos; }));
 
     (void)one.render({{0, 0}, {120, 40}});
@@ -1194,6 +1205,19 @@ TRIAL("Info: the name, the time and the permissions change from Info") {
     ought(pressed(one, talcite::ui::Code::down));
     ought(pressed(one, talcite::ui::Code::down));
     ought(pressed(one, talcite::ui::Code::enter));
+
+#ifdef _WIN32
+    // Windows keeps attributes in place of permissions: Read-only from their window.
+    ought(dynamic_cast<twa::ui::Flags*>(one.modals()->current()) != nullptr);
+    ought(pressed(one, U'r'));
+    ought(pressed(one, U'o'));
+    ought(awaited(loop, [&base] { return (stdfs::status(base / "notatki-nowe.txt").permissions() & stdfs::perms::owner_write) == stdfs::perms::none; }));
+
+    std::error_code why;
+
+    stdfs::permissions(base / "notatki-nowe.txt", stdfs::perms::owner_write, stdfs::perm_options::add, why);
+#else
+    // The permissions, by the octal digits.
     ought(dynamic_cast<twa::ui::Rights*>(one.modals()->current()) != nullptr);
 
     talcite::ui::Field* digits = one.modals()->current() != nullptr ? field_in(*one.modals()->current()) : nullptr;
@@ -1212,4 +1236,5 @@ TRIAL("Info: the name, the time and the permissions change from Info") {
 
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&base] { return (stdfs::status(base / "notatki-nowe.txt").permissions() & stdfs::perms::all) == static_cast<stdfs::perms>(0600); }));
+#endif
 }

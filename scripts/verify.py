@@ -59,27 +59,35 @@ TESTS = {"twa": "twa-test", "talcite": "talcite-test", "adapters": "talcite-adap
 REPORTS = re.compile(r"ERROR: AddressSanitizer|WARNING: ThreadSanitizer|runtime error:|SUMMARY: UndefinedBehaviorSanitizer")
 
 
+# The memory one compiler may take under a sanitizer, in MiB (TWA_COMPILE_MEMORY_MIB, which sizes
+# the pool of compiling jobs in CMakeLists.txt). Instrumenting every access takes a compiler two to
+# three times the memory of a release build, and with the release share (2048) MSVC under
+# /fsanitize=address stopped with C1060, out of heap space, on its first large sources.
+SANITIZED_MEMORY = 6144
+
+
 # The setting of one configuration for the compiler family: build type, flags for the compiler
 # and the linker (the `_INIT` values, which CMake puts before its own defaults, so the defaults
-# stay), and the environment of the test programs.
+# stay), the memory of one compiler (nothing: the project's own), and the environment of the test
+# programs.
 def setting(config, msvc):
     if config == "release":
-        return {"type": "Release", "flags": "", "links": "", "env": {}}
+        return {"type": "Release", "flags": "", "links": "", "memory": None, "env": {}}
 
     if config == "asan" and msvc:
         # /RTC1 of a Debug build does not go with /fsanitize=address, so the build has
         # optimisation and the /Zi debug information of RelWithDebInfo instead.
-        return {"type": "RelWithDebInfo", "flags": "/fsanitize=address", "links": "/INCREMENTAL:NO", "env": {}}
+        return {"type": "RelWithDebInfo", "flags": "/fsanitize=address", "links": "/INCREMENTAL:NO", "memory": SANITIZED_MEMORY, "env": {}}
 
     if config == "asan":
         sanitizers = "-fsanitize=address,undefined -fno-omit-frame-pointer"
 
-        return {"type": "RelWithDebInfo", "flags": sanitizers, "links": "-fsanitize=address,undefined",
+        return {"type": "RelWithDebInfo", "flags": sanitizers, "links": "-fsanitize=address,undefined", "memory": SANITIZED_MEMORY,
                 "env": {"ASAN_OPTIONS": "detect_leaks=0", "UBSAN_OPTIONS": "print_stacktrace=1"}}
 
     # The one known false alarm of ThreadSanitizer (talcite/CLAUDE.md) is suppressed by name, and
     # a report does not stop the run, so that one run shows all of them.
-    return {"type": "RelWithDebInfo", "flags": "-fsanitize=thread", "links": "-fsanitize=thread",
+    return {"type": "RelWithDebInfo", "flags": "-fsanitize=thread", "links": "-fsanitize=thread", "memory": SANITIZED_MEMORY,
             "env": {"TSAN_OPTIONS": "suppressions=" + str(SUPPRESSIONS) + " halt_on_error=0 second_deadlock_stack=1"}}
 
 
@@ -168,6 +176,10 @@ def configure_command(cmake, config, folder, msvc, fresh, env):
 
     if made["links"]:
         command += ["-DCMAKE_EXE_LINKER_FLAGS_INIT=" + made["links"], "-DCMAKE_SHARED_LINKER_FLAGS_INIT=" + made["links"]]
+
+    # Given at every configure, since the cache of a folder made before keeps the old value.
+    if made["memory"]:
+        command.append("-DTWA_COMPILE_MEMORY_MIB=" + str(made["memory"]))
 
     return command
 

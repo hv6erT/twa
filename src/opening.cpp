@@ -182,7 +182,7 @@ void Panels::run_by(std::filesystem::path file, std::string named) {
 
     tend(talcite::run(talcite::io(),
                       [given, folder = file.parent_path()] {
-                          if (given.has_parent_path()) return given.is_absolute() ? given : folder / given;
+                          if (given.has_parent_path()) return (given.is_absolute() ? given : folder / given).lexically_normal();
 
                           const std::filesystem::path found = searched(talcite::fs::to_string(given));
 

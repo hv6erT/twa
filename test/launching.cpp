@@ -113,7 +113,7 @@ stdfs::path grounded(std::string_view name) {
     const stdfs::path made = nooked(name);
 
     std::ofstream{made / "plik.xyz"} << "a";
-    std::ofstream{made / "mój skrypt's.sh"} << "#!/bin/sh\n";
+    std::ofstream{made / talcite::fs::from_string("mój skrypt's.sh")} << "#!/bin/sh\n";
 
     stdfs::create_directories(made / "podkatalog");
 
@@ -413,7 +413,7 @@ TRIAL("Opening: a script runs in the terminal, its name quoted for the shell") {
     ought(handed->where == where);
 
 #ifdef _WIN32
-    ought(script.find("\"" + talcite::fs::to_string(where / "mój skrypt's.sh") + "\"") != std::string::npos);
+    ought(script.find("\"" + talcite::fs::to_string(where / talcite::fs::from_string("mój skrypt's.sh")) + "\"") != std::string::npos);
 #else
     ought(script.find("'" + talcite::fs::to_string(where) + "/mój skrypt'\\''s.sh'") != std::string::npos);
 #endif
@@ -619,13 +619,18 @@ TRIAL("Opening: a default program for a terminal runs in twa's terminal") {
     ought(awaited(loop, [&script] { return !script.empty(); }));
 
     same(fake->asked.back(), std::string{"command vim.desktop plik.xyz"});
+
+#ifdef _WIN32
+    ought(script.find("\"vim\" ") != std::string::npos);
+#else
     ought(script.find("vim ") != std::string::npos);
+#endif
 }
 
 // Each shell gets the words in its own quotes, so a name with spaces, quotes, a dollar or a percent
 // sign reaches the program as it is.
 TRIAL("Shells: a program and its arguments are quoted the way each shell reads them") {
-    const talcite::Command one{"/opt/mój program", {"a'b", "$x", "100%", "plain-name.txt", "c\\d"}, {}, {}, true, false};
+    const talcite::Command one{talcite::fs::from_string("/opt/mój program"), {"a'b", "$x", "100%", "plain-name.txt", "c\\d"}, {}, {}, true, false};
 
     same(twa::ui::invoked(twa::ui::Dialect::bash, one), std::string{"'/opt/mój program' 'a'\\''b' '$x' 100% plain-name.txt 'c\\d'"});
     same(twa::ui::invoked(twa::ui::Dialect::zsh, one), std::string{"'/opt/mój program' 'a'\\''b' '$x' 100% plain-name.txt 'c\\d'"});
