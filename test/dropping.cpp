@@ -1757,6 +1757,39 @@ TRIAL("Drop in: the result window tells an item skipped at its taken place, as t
     settled(loop);
 }
 
+// A refusal of the system says in the pane what the system said, so the person knows why the film
+// stayed outside; an item missed for another reason keeps its own sentence.
+TRIAL("Drop in: the result window gives the system's own words for a refusal") {
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+    const auto window = std::make_shared<twa::ui::OutcomeDialog>(stdfs::path{"/filmy"}, std::chrono::days{30});
+
+    twa::ui::Dropping one;
+
+    one.entry = 142;
+    one.into = "/filmy";
+    one.arrivals.push_back(twa::ui::Arrival{"First Blood (1982)", {}, "/pobrane/Rambo.mp4", {}, twa::ui::Fate::skipped, Amiss::refused, "Access is denied."});
+
+    window->gathered(std::move(one));
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {120, 40}});
+    modals->open(window);
+
+    bool told = false;
+
+    for (int step = 0; step < 4 && !told; ++step) {
+        told = anywhere(top.render({{0, 0}, {120, 40}}), "Skipped: the system refused: Access is denied.");
+
+        talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::down}};
+
+        (void)top.dispatch(down);
+    }
+
+    ought(told);
+}
+
 // A film taken with F6 and undone from the result window goes back where it came from, and its row
 // says so; one whose folder is out of reach meanwhile goes to the library's trash, and the window
 // says why, where it lies and for how long. The folder has a long name, as paths on Windows are

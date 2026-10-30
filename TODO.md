@@ -56,6 +56,12 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Do zbadania
 
+- [ ] **Odmowa przeniesienia z Downloads na NAS** (wpis 142, 30.10: First Blood, Sicario, The
+  Outrun; pliki nie były otwarte): od c386 okno wyniku i historia podają słowa systemu — przy
+  następnej odmowie odczytać je stamtąd.
+- [ ] **Okno porównania dla odcinka**, który sezon już ma (dziś „miejsce zajęte”, rywal tylko dla
+  filmów) — do decyzji.
+
 - [ ] **Klawisze stałe panelu w skrótach**: czy skrót z klawiszem, który bierze tabela albo panel
   wcześniej (Tab, strzałki, Backspace, Esc — wpisany albo nagrany, c385), w ogóle działa, a jeśli
   nie, czy strona Skróty ma o tym mówić. Litera działa tylko przy pustym wierszu poleceń

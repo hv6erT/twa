@@ -2366,6 +2366,7 @@
       "taken": "Pominięty: na jego miejscu coś już stało.",
       "gone": "Pominięty: źródła już nie było.",
       "refused": "Pominięty: system odmówił.",
+      "refused_for": "Pominięty: system odmówił: {}",
       "outside": "Nieodhaczony w planie.",
       "stopped": "Niewykonany: Anuluj zatrzymało wrzucanie wcześniej.",
       "stayed": "Został w {}.",

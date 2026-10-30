@@ -109,6 +109,7 @@ enum class Amiss : std::uint8_t { taken, gone, refused };
 struct Missed {
     std::filesystem::path at;
     Amiss why = Amiss::refused;
+    std::string detail{};
 
     friend bool operator==(const Missed&, const Missed&) = default;
 };

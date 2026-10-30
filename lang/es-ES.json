@@ -2366,6 +2366,7 @@
       "taken": "Omitido: algo ya ocupaba su lugar.",
       "gone": "Omitido: el origen había desaparecido.",
       "refused": "Omitido: el sistema lo rechazó.",
+      "refused_for": "Omitido: el sistema lo rechazó: {}",
       "outside": "Sin marcar en el plan.",
       "stopped": "No realizado: Cancelar detuvo el depósito antes.",
       "stayed": "Se quedó en {}.",

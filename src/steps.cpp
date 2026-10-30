@@ -8,11 +8,13 @@
 #include <system_error>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "talcite/fs.hpp"
 #include "twa/nfo.hpp"
 #include "twa/rewrite.hpp"
 
+#include "den.hpp"
 #include "pathtree.hpp"
 #include "serials.hpp"
 #include "sourced.hpp"
@@ -432,17 +434,79 @@ std::optional<std::vector<Card>> Cards::of(const stdfs::path& at) const {
 }
 
 // Carries out one step of any kind and always ends with its outcome: whatever fails inside the
-// step becomes a missed step, with the reason read from the disk afterwards. The fields `replaced`
-// go to an NFO step (`wrote`).
+// step becomes a missed step, with the reason read from the disk afterwards. A refusal, which the
+// disk cannot explain, keeps the system's own words beside it (`Missed::detail`); a taken target
+// and a vanished source say enough by themselves. The fields `replaced` go to an NFO step
+// (`wrote`).
 talcite::Promise<Outcome> performed(Context on, Step step, std::optional<std::vector<Card>> cards, std::map<std::string, std::vector<Trait>> replaced) {
+    std::string detail;
+
     try {
         co_return co_await carried_out(on, step, std::move(cards), std::move(replaced));
     } catch (const talcite::Cancelled&) {
         throw;
-    } catch (const std::exception&) {
+    } catch (const std::exception& why) {
+        detail = why.what();
     }
 
-    co_return co_await talcite::run(talcite::io(), [on, step] { return Outcome{Result::missed, {}, failed_at(on, step)}; });
+    co_return co_await talcite::run(talcite::io(), [on, step, detail] {
+        Missed made = failed_at(on, step);
+
+        if (made.why == Amiss::refused) made.detail = detail;
+
+        return Outcome{Result::missed, {}, std::move(made)};
+    });
+}
+
+// The steps that take back a step just done in this entry, when the placement it belongs to cannot
+// be finished: the placement comes in whole or not at all, so a failed replacement never leaves the
+// old file in the trash and the new one outside. They are the reverses that undoing the entry would
+// plan (undo.cpp), without its look at a disk that has moved on since: the step has only just
+// happened. `Moved` moves back, and a poster from `incoming` goes to the trash; `Trashed` comes
+// back from the entry's trash, a folder by being made again (only an empty folder goes to the
+// trash, and one whose place in the trash was taken was only removed); `Made` goes to the trash,
+// which takes a folder only while it is empty; `Wrote` drops a fresh NFO or brings back the version
+// kept before completing it; `Brought` goes back where it came from after F6 (`Returned`) and to
+// the trash after F5; `Returned` comes in again; `Approved` gives back the approval it replaced.
+// `Seen` has no reverse. Looks at the disk, so it runs on the pool.
+std::vector<Step> reversal(const History& history, const Entry& entry, const Step& done) {
+    const stdfs::path& root = history.root();
+
+    if (const auto* one = std::get_if<Moved>(&done)) {
+        if (inside_incoming(one->from)) return {Trashed{one->to}};
+
+        return {Moved{one->to, one->from}};
+    }
+
+    if (const auto* one = std::get_if<Trashed>(&done)) {
+        const stdfs::path binned = history.trash(entry, one->from);
+
+        std::error_code why;
+
+        if (stdfs::is_directory(stdfs::symlink_status(binned, why))) return {Made{one->from}};
+
+        return {Moved{binned.lexically_relative(root), one->from}};
+    }
+
+    if (const auto* one = std::get_if<Made>(&done)) return {Trashed{one->at}};
+
+    if (const auto* one = std::get_if<Wrote>(&done)) {
+        if (one->fresh) return {Trashed{one->at}};
+
+        return {Trashed{one->at}, Moved{history.kept(entry, one->at).lexically_relative(root), one->at}};
+    }
+
+    if (const auto* one = std::get_if<Brought>(&done)) {
+        if (!one->moved) return {Trashed{one->at}};
+
+        return {Returned{one->at, one->origin, one->home.empty() ? one->origin.parent_path() : one->home}};
+    }
+
+    if (const auto* one = std::get_if<Returned>(&done)) return {Brought{one->origin, one->at, true, std::nullopt, one->home}};
+
+    if (const auto* one = std::get_if<Approved>(&done)) return {Approved{one->print, one->at, one->after, one->before}};
+
+    return {};
 }
 
 namespace {

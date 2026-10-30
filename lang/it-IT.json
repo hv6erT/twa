@@ -2366,6 +2366,7 @@
       "taken": "Saltato: al suo posto c’era già qualcosa.",
       "gone": "Saltato: l’origine era sparita.",
       "refused": "Saltato: il sistema ha rifiutato.",
+      "refused_for": "Saltato: il sistema ha rifiutato: {}",
       "outside": "Non spuntato nel piano.",
       "stopped": "Non eseguito: Annulla ha fermato l’inserimento prima.",
       "stayed": "È rimasto in {}.",

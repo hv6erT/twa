@@ -2366,6 +2366,7 @@
       "taken": "Přeskočeno: na jeho místě už něco stálo.",
       "gone": "Přeskočeno: zdroj zmizel.",
       "refused": "Přeskočeno: systém odmítl.",
+      "refused_for": "Přeskočeno: systém odmítl: {}",
       "outside": "V plánu nezaškrtnuto.",
       "stopped": "Neprovedeno: Zrušit zastavilo vkládání dřív.",
       "stayed": "Zůstalo v {}.",

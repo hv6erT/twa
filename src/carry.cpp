@@ -312,6 +312,8 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
             std::set<stdfs::path> emptied;
             std::vector<stdfs::path> noted;
             std::vector<stdfs::path> pictured;
+            std::vector<std::pair<stdfs::path, stdfs::path>> carried;
+            std::vector<std::pair<Address, Step>> came;
 
             Tally::Weight passed = behind;
             Tally::Ending ending;
@@ -347,10 +349,14 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
                 co_await recorded(writing, Address{placement, step}, got);
 
-                if (got.result == Result::done) ending.stepped = true;
+                if (got.result == Result::done) {
+                    ending.stepped = true;
+                    came.emplace_back(Address{placement, step}, got.step);
+                }
 
                 if (got.result == Result::missed) {
                     ending.missed = got.missed.why;
+                    ending.detail = got.missed.detail;
 
                     break;
                 }
@@ -366,8 +372,55 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
                 // In a folder of things the folders on the way to the item go too, when emptied.
                 if (const auto* in = std::get_if<Brought>(&got.step); in != nullptr && in->moved)
-                    moved.emplace_back(in->origin, one.container.empty() ? one.from : one.container);
+                    carried.emplace_back(in->origin, one.container.empty() ? one.from : one.container);
             }
+
+            // A placement comes in whole or not at all: after a missed step what it did so far is
+            // taken back, from the end (`reversal`), each reverse an intent of the placement like
+            // the clutter below, written ahead in the journal. A replacement whose new file the
+            // system refused gets its old one back from the trash. When every reverse came about,
+            // the placement changed nothing, and its steps and their reverses become idle, as a
+            // later record of the same step overrides an earlier one: the entry holds none of it,
+            // so neither its undo nor the result window finds anything of the item to take back.
+            // When a reverse is missed, all of it stays in the entry, true to the disk. Nothing of
+            // the placement counts as done after that: no folder it emptied, no NFO or poster to
+            // learn from, no source folder to prune.
+            if (ending.missed) {
+                std::vector<Address> undid;
+                bool whole = true;
+
+                for (auto done = came.rbegin(); done != came.rend(); ++done) {
+                    const std::vector<Step> back =
+                        co_await talcite::run(talcite::io(), [history = run->history, entry = writing.entry(), step = done->second] {
+                            return reversal(history, entry, step);
+                        });
+
+                    for (const Step& each : back) {
+                        const Address where = co_await writing.added(placement, each);
+                        const Outcome got = co_await performed(on, each, std::nullopt);
+
+                        co_await recorded(writing, where, got);
+
+                        if (got.result == Result::missed) whole = false;
+                        else if (got.result == Result::done) undid.push_back(where);
+                    }
+                }
+
+                if (whole) {
+                    for (const auto& [where, step] : came) co_await writing.idle(where);
+
+                    for (const Address& where : undid) co_await writing.idle(where);
+
+                    ending.stepped = false;
+                }
+
+                emptied.clear();
+                noted.clear();
+                pictured.clear();
+                carried.clear();
+            }
+
+            moved.insert(moved.end(), carried.begin(), carried.end());
 
             // Folders that have emptied: after a tidy-up placement, every folder something moved out
             // of goes to the trash when nothing but clutter is left in it. The execution decides, not
@@ -392,7 +445,7 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
                 }
             }
 
-            if (approved(one)) placed.push_back(one.to.empty() ? one.from : one.to);
+            if (approved(one) && !ending.missed) placed.push_back(one.to.empty() ? one.from : one.to);
 
             // What twa wrote of an item from its source (`learnt`): the fields of each NFO it wrote
             // as the cards have them, by scope (a series' seasons and episodes apart), and the

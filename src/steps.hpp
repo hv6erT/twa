@@ -38,6 +38,8 @@ private:
 [[nodiscard]] talcite::Promise<Outcome> performed(Context on, Step step, std::optional<std::vector<Card>> cards,
                                                   std::map<std::string, std::vector<Trait>> replaced = {});
 
+[[nodiscard]] std::vector<Step> reversal(const History& history, const Entry& entry, const Step& done);
+
 [[nodiscard]] std::optional<std::vector<std::filesystem::path>> clutter(const std::filesystem::path& root,
                                                                          const std::filesystem::path& folder);
 

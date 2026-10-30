@@ -2330,6 +2330,7 @@
       "taken": "Übersprungen: an seinem Platz stand schon etwas.",
       "gone": "Übersprungen: die Quelle war verschwunden.",
       "refused": "Übersprungen: das System verweigerte es.",
+      "refused_for": "Übersprungen: das System verweigerte es: {}",
       "outside": "Im Plan nicht abgehakt.",
       "stopped": "Nicht ausgeführt: Abbrechen hielt das Einwerfen vorher an.",
       "stayed": "Es blieb in {}.",

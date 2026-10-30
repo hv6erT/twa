@@ -270,15 +270,21 @@ std::optional<Step> stepped(const Value& one) {
     return std::nullopt;
 }
 
-// A missed item as a JSON record: where, and why it was missed.
+// A missed item as a JSON record: where, why it was missed and, when the system gave one, its own
+// words ("detail"), which an entry from before them lacks.
 Value missed_value(const Missed& one) {
-    return Value{Object{{"at", Value{spelled(one.at)}}, {"why", Value{std::string{word(amisses, one.why)}}}}};
+    Object made{{"at", Value{spelled(one.at)}}, {"why", Value{std::string{word(amisses, one.why)}}}};
+
+    if (!one.detail.empty()) made.push_back(Member{"detail", Value{one.detail}});
+
+    return Value{std::move(made)};
 }
 
 // A missed item read back from its JSON record, or nothing when the record is incomplete.
 std::optional<Missed> missed_of(const Value& one) {
     const std::string* at = text_of(one, "at");
     const std::string* why = text_of(one, "why");
+    const std::string* detail = text_of(one, "detail");
 
     if (at == nullptr || at->empty() || why == nullptr) return std::nullopt;
 
@@ -286,7 +292,7 @@ std::optional<Missed> missed_of(const Value& one) {
 
     if (!told) return std::nullopt;
 
-    return Missed{unspelled(*at), *told};
+    return Missed{unspelled(*at), *told, detail != nullptr ? *detail : std::string{}};
 }
 
 // The start of an item: a step number, in ascending order. A start equal to the number of steps is
@@ -823,6 +829,8 @@ talcite::Bytes missed_record(const codecs::Json& codec, std::size_t at, Address 
 
     what.push_back(Member{"at", talcite::json::Value{spelled(why.at)}});
     what.push_back(Member{"why", talcite::json::Value{std::string{word(amisses, why.why)}}});
+
+    if (!why.detail.empty()) what.push_back(Member{"detail", talcite::json::Value{why.detail}});
 
     return record(codec, at, "missed", talcite::json::Value{std::move(what)});
 }

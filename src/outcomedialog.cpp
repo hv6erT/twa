@@ -439,8 +439,11 @@ struct OutcomeDialog::Held {
                                   : one.missed == shelf::Amiss::gone  ? "gone"
                                                                       : "refused";
 
-                lines_of = {said.get("outcome", "pane", why), filled(said.get("outcome", "pane", "stayed"), {spelled(one.from.parent_path())}),
-                            said.get("outcome", "pane", "rest")};
+                // A refusal says in the system's own words what was refused, when it gave them.
+                const bool worded = one.fate == Fate::skipped && one.missed == shelf::Amiss::refused && !one.detail.empty();
+                const std::string reason = worded ? filled(said.get("outcome", "pane", "refused_for"), {one.detail}) : said.get("outcome", "pane", why);
+
+                lines_of = {reason, filled(said.get("outcome", "pane", "stayed"), {spelled(one.from.parent_path())}), said.get("outcome", "pane", "rest")};
             }
         }
 

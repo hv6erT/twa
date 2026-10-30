@@ -480,7 +480,8 @@ TRIAL("Execution: an existing NFO is filled in, and the previous version goes to
 
 // An NFO to which the source has nothing to add stays untouched and does not get into the entry. An
 // NFO that cannot be read stays untouched too, and the item stops. Without the XML seam there is
-// nothing to execute the step with.
+// nothing to execute the step with, and the item, which comes whole or not at all, goes back to
+// where it was: the film returns and the folder made for it goes.
 TRIAL("Execution: an NFO with no changes stays untouched, an unreadable NFO and a missing XML provider are refused") {
     const stdfs::path root = nooked("twa-l7-bez-zmian");
 
@@ -553,7 +554,8 @@ TRIAL("Execution: an NFO with no changes stays untouched, an unreadable NFO and 
 
     same(unbound.missed.size(), std::size_t{1});
     ought(!there(blind, "Heat (1995)/Heat (1995).nfo"));
-    ought(there(blind, "Heat (1995)/Heat (1995).mkv"));
+    ought(!there(blind, "Heat (1995)"));
+    same(inside(blind / "heat.mkv"), std::string{"film"});
 }
 
 // --- Undo and redo -------------------------------------------------------------------------------

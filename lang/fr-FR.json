@@ -2366,6 +2366,7 @@
       "taken": "Ignoré : quelque chose occupait déjà sa place.",
       "gone": "Ignoré : la source avait disparu.",
       "refused": "Ignoré : le système a refusé.",
+      "refused_for": "Ignoré : le système a refusé : {}",
       "outside": "Non coché dans le plan.",
       "stopped": "Non effectué : Annuler a arrêté le dépôt avant.",
       "stayed": "Il est resté dans {}.",

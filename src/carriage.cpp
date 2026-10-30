@@ -439,6 +439,7 @@ Dropping Panels::Carriage::dropping(const std::optional<shelf::Entry>& entry) co
         if (found->second.missed) {
             item.fate = made.halted ? Fate::stopped : Fate::skipped;
             item.missed = *found->second.missed;
+            item.detail = found->second.detail;
             made.arrivals.push_back(std::move(item));
 
             continue;

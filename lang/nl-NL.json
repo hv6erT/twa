@@ -2330,6 +2330,7 @@
       "taken": "Overgeslagen: op zijn plaats stond al iets.",
       "gone": "Overgeslagen: de bron was verdwenen.",
       "refused": "Overgeslagen: het systeem weigerde.",
+      "refused_for": "Overgeslagen: het systeem weigerde: {}",
       "outside": "Niet aangevinkt in het plan.",
       "stopped": "Niet uitgevoerd: Annuleren stopte het toevoegen eerder.",
       "stayed": "Het bleef in {}.",

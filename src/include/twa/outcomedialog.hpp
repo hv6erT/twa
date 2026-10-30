@@ -35,6 +35,7 @@ struct Arrival {
     std::filesystem::path at;
     Fate fate = Fate::brought;
     shelf::Amiss missed = shelf::Amiss::refused;
+    std::string detail{};
     bool undescribed = false;
     bool unpictured = false;
     std::optional<std::size_t> part{};

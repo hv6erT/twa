@@ -2330,6 +2330,7 @@
       "taken": "Skipped: something already stood at its place.",
       "gone": "Skipped: the source was gone.",
       "refused": "Skipped: the system refused.",
+      "refused_for": "Skipped: the system refused: {}",
       "outside": "Left unticked in the plan.",
       "stopped": "Not carried out: Cancel stopped the drop-in first.",
       "stayed": "It stayed in {}.",

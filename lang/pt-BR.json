@@ -2366,6 +2366,7 @@
       "taken": "Pulado: algo já ocupava o seu lugar.",
       "gone": "Pulado: a origem tinha sumido.",
       "refused": "Pulado: o sistema recusou.",
+      "refused_for": "Pulado: o sistema recusou: {}",
       "outside": "Desmarcado no plano.",
       "stopped": "Não executado: Cancelar parou o envio antes.",
       "stayed": "Ficou em {}.",

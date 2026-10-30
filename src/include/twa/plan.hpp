@@ -202,6 +202,7 @@ struct Tally {
     struct Ending {
         bool stepped = false;
         std::optional<Amiss> missed{};
+        std::string detail{};
     };
 
     std::atomic<std::size_t> done{0};

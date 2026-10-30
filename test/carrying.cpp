@@ -240,7 +240,8 @@ TRIAL("Execution: certain items go to disk, the entry says the same, and the sur
 
 // A failure stops its own item, and the next ones go on. The reason of a failure has a name: the
 // target is taken, the source is gone, the system refused. Whatever happened in the stopped item
-// before it stopped stays in the entry.
+// before it stopped is taken back, from the end: the item comes whole or not at all, and one taken
+// back whole leaves nothing in the entry.
 TRIAL("Execution: a taken target, a vanished source and a refusal stop the item, not the execution") {
     const stdfs::path root = nooked("twa-wykonanie-porazki");
 
@@ -261,9 +262,12 @@ TRIAL("Execution: a taken target, a vanished source and a refusal stop the item,
 
     const Entry entry = carried(chronicle(root), plan).get().value();
 
-    same(told(entry.steps), std::string{"made D | d.mkv -> D/d.mkv | e.mkv -> E.mkv"});
+    same(told(entry.steps), std::string{"e.mkv -> E.mkv"});
     same(told(entry.missed), std::string{"a.mkv taken | gone.mkv gone | c.mkv refused | d.srt gone"});
-    same(entry.starts, (std::vector<std::size_t>{0, 2}));
+    same(entry.starts, (std::vector<std::size_t>{0}));
+    ought(!entry.missed[2].detail.empty());
+    same(inside(root / "d.mkv"), std::string{"d"});
+    ought(!there(root, "D"));
 
     same(inside(root / "a.mkv"), std::string{"a"});
     same(inside(root / "b.mkv"), std::string{"b"});
@@ -272,6 +276,71 @@ TRIAL("Execution: a taken target, a vanished source and a refusal stop the item,
     ought(there(root, "c.mkv"));
     same(inside(root / "E.mkv"), std::string{"e"});
     ought(entry.finished);
+}
+
+// A better version dropped onto the old one: the old video goes to the trash and the new comes in
+// its place. When the system refuses the new one, the old comes back from the trash at once, the
+// new stays where it was, and the miss keeps the system's own words, in the entry on disk and in
+// the tally too. A film brought in with F6 whose next step is refused goes back where it came from,
+// and the folder made for it goes. Undoing the entry then changes nothing: the items did not
+// happen.
+TRIAL("Execution: a refused replacement brings the old file back from the trash") {
+    const stdfs::path root = nooked("twa-wykonanie-wymiana");
+    const stdfs::path outside = nooked("twa-wykonanie-wymiana-zewnatrz");
+
+    put(root, "First Blood (1982)/First Blood (1982).mp4", "stary");
+    put(root, "First Blood (1982)/First Blood (1982).nfo", "<movie/>");
+    put(outside, "Rambo.mp4", "nowy");
+
+    // A target under a folder that does not stand: the system refuses the move.
+    Placement one = certain("Rambo.mp4", {Trashed{pathed("First Blood (1982)/First Blood (1982).mp4")},
+                                          Brought{outside / "Rambo.mp4", pathed("First Blood (1982)/nie ma/First Blood (1982).mp4"), true}});
+
+    one.from = outside / "Rambo.mp4";
+
+    put(outside, "Sicario.mp4", "sicario");
+
+    Placement two = certain("Sicario.mp4", {Made{pathed("Sicario (2015)")},
+                                            Brought{outside / "Sicario.mp4", pathed("Sicario (2015)/Sicario (2015).mp4"), true},
+                                            moved("Sicario (2015)/Sicario (2015).mp4", "nie ma/Sicario (2015).mp4")});
+
+    two.from = outside / "Sicario.mp4";
+
+    Plan plan = by_hand(root, {one, two});
+
+    plan.moving = true;
+    plan.cause = Cause::drop;
+
+    History history = chronicle(root);
+
+    const auto tally = std::make_shared<Tally>();
+    const Entry entry = carried(history, plan, tally).get().value();
+
+    same(inside(root / "First Blood (1982)" / "First Blood (1982).mp4"), std::string{"stary"});
+    same(inside(outside / "Rambo.mp4"), std::string{"nowy"});
+    same(inside(outside / "Sicario.mp4"), std::string{"sicario"});
+    ought(!there(root, "Sicario (2015)"));
+    ought(tally->endings().contains(0) && !tally->endings().at(0).detail.empty());
+
+    // An item taken back whole did nothing: the result window gives it no part of the entry.
+    ought(tally->endings().contains(1) && !tally->endings().at(1).stepped);
+    same(told(entry.missed), std::string{"First Blood (1982)/nie ma/First Blood (1982).mp4 refused | Sicario (2015)/Sicario (2015).mp4 refused"});
+    ought(!entry.missed.front().detail.empty());
+    ought(!stdfs::exists(history.trash(entry, pathed("First Blood (1982)/First Blood (1982).mp4"))));
+    ought(entry.steps.empty());
+
+    const std::vector<Entry> all = history.entries().get();
+
+    ought(!all.empty() && !all.back().missed.empty() && all.back().missed.front().detail == entry.missed.front().detail);
+    ought(!all.empty() && all.back().steps.empty());
+
+    const Plan back = reversed(history, entry).get();
+
+    (void)carried(history, back).get();
+
+    same(inside(root / "First Blood (1982)" / "First Blood (1982).mp4"), std::string{"stary"});
+    same(inside(outside / "Rambo.mp4"), std::string{"nowy"});
+    same(inside(outside / "Sicario.mp4"), std::string{"sicario"});
 }
 
 // A directory that already exists does not go into the entry, since undoing would throw away a
