@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "talcite/event.hpp"
+#include "twa/gesture.hpp"
 #include "twa/store.hpp"
 
 namespace twa::ui {
@@ -94,6 +95,7 @@ public:
         Action kept;
         Action lost;
         Chord chord;
+        std::optional<Gesture> gesture;
     };
 
     [[nodiscard]] static Keys built();
@@ -116,11 +118,19 @@ public:
 
     [[nodiscard]] static std::optional<std::vector<Chord>> parsed(std::string_view written);
 
+    [[nodiscard]] static std::optional<std::vector<Gesture>> gestured(std::string_view written);
+
     [[nodiscard]] static std::string written(const Chord& chord);
+
+    [[nodiscard]] static std::string written(const Gesture& one);
 
     [[nodiscard]] const std::vector<Chord>& chords(Action act) const;
 
     [[nodiscard]] std::optional<Action> struck(talcite::ui::Key pressed) const;
+
+    [[nodiscard]] std::optional<Action> struck(const Gesture& made) const;
+
+    [[nodiscard]] const std::vector<Gesture>& gestures(Action act) const;
 
     [[nodiscard]] bool prefix(talcite::ui::Key pressed) const;
 
@@ -136,14 +146,17 @@ public:
 
     [[nodiscard]] const std::vector<Clash>& clashes() const { return clashes_; }
 
-    [[nodiscard]] bool operator==(const Keys& other) const { return chords_ == other.chords_; }
+    [[nodiscard]] bool operator==(const Keys& other) const { return chords_ == other.chords_ && gestures_ == other.gestures_; }
 
 private:
     [[nodiscard]] static std::size_t at(Action act);
 
     void put(std::size_t slot, std::vector<Chord> given);
 
+    void put(std::size_t slot, std::vector<Gesture> given);
+
     std::vector<std::vector<Chord>> chords_;
+    std::vector<std::vector<Gesture>> gestures_;
     std::vector<Clash> clashes_;
 };
 

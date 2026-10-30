@@ -68,8 +68,9 @@ struct Mixed {
     Acted acted;
 };
 
-constexpr std::array<Mixed, 33> panel{{{"Tab", {{}, "other"}},
-                                       {"Enter", {{}, "enter"}},
+constexpr std::array<Mixed, 34> panel{{{"Tab", {{}, "other"}},
+                                       {nullptr, {{Act::open}, "enter"}},
+                                       {nullptr, {{Act::open_with}, "with"}},
                                        {nullptr, {{Act::mark}, "mark"}},
                                        {"Shift+↑ ↓ PgUp PgDn", {{}, "range"}},
                                        {nullptr, {{Act::all}, "all"}},
@@ -245,14 +246,19 @@ std::vector<Line> screened(const Keys<Action>& keys) {
 // The width of the key column is computed, not fixed: the widest key in the chapter sets the indent
 // of the descriptions. A fixed constant would break at the first longer key, and it has to be
 // measured anyway, because Alt+↑ is six bytes and four cells on screen: `measured` knows the
-// difference, size() does not.
-int widest(const std::vector<std::vector<Line>>& all) {
-    int most = 0;
+// difference, size() does not. A key wider than a third of the chapter (`wide`) does not count: it
+// stands on a line of its own (`listed`), so one long list of alternatives, keys and gestures,
+// does not squeeze what every other key does.
+int widest(const std::vector<std::vector<Line>>& all, int wide) {
+    const int most = wide / 3;
+
+    int column = 0;
 
     for (const std::vector<Line>& some : all)
-        for (const Line& one : some) most = std::max(most, talcite::measured(one.press).wide);
+        for (const Line& one : some)
+            if (const int cells = talcite::measured(one.press).wide; cells <= most) column = std::max(column, cells);
 
-    return most;
+    return column;
 }
 
 // Whether a character is a Chinese or Japanese closing mark (comma, period, bracket, quote). Such a
@@ -388,9 +394,10 @@ void wrapped(std::string& into, std::string_view line, int indent, int wide) {
 namespace {
 
 // Writes a section of a key list: its heading, then each key padded to `column` and followed by
-// what it does, wrapped to `wide`. When the column of the keys leaves too little room beside it, in
-// a narrow window, each key stands on its own line and what it does on the lines under it,
-// indented.
+// what it does, wrapped to `wide`. A key wider than the column stands on its own line and what it
+// does under it, in the column of the descriptions. When the column of the keys leaves too little
+// room beside it, in a narrow window, every key stands on its own line and what it does on the
+// lines under it, indented.
 void listed(std::string& into, const std::string& head, const std::vector<Line>& from, int column, int wide) {
     into += head;
     into += "\n\n";
@@ -402,6 +409,14 @@ void listed(std::string& into, const std::string& head, const std::vector<Line>&
             into += "  " + one.press + "\n";
 
             wrapped(into, "      " + one.text, 6, wide);
+
+            continue;
+        }
+
+        if (talcite::measured(one.press).wide > column) {
+            into += "  " + one.press + "\n";
+
+            wrapped(into, std::string(static_cast<std::size_t>(column + 4), ' ') + one.text, column + 4, wide);
 
             continue;
         }
@@ -507,14 +522,14 @@ std::string written(std::string_view chapter, int wide, const Keyboard& keys) {
 
     // A chapter of a key table alone: a dialog's chapter, the menu.
     const auto alone = [&made, wide](const std::string& head, const std::vector<Line>& lines) {
-        listed(made, head, lines, widest({lines}), wide);
+        listed(made, head, lines, widest({lines}, wide), wide);
     };
 
     if (chapter == "panels") {
         // The key bar and the panel, one key column for both, as one list.
         const std::vector<Line> bar = barred(keys.panels);
         const std::vector<Line> panels = paneled(keys.panels);
-        const int column = widest({bar, panels});
+        const int column = widest({bar, panels}, wide);
 
         listed(made, said.get("help", "board"), bar, column, wide);
         listed(made, said.get("help", "panel"), panels, column, wide);

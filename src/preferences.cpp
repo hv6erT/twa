@@ -867,7 +867,7 @@ void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*
     };
 
     for (const typename Keys<Action>::Clash& one : keys.clashes()) {
-        const std::string chord = Keys<Action>::written(one.chord);
+        const std::string chord = one.gesture ? Keys<Action>::written(*one.gesture) : Keys<Action>::written(one.chord);
 
         for (const Keyed<Action>& each : fields) {
             if (each.act == one.kept)

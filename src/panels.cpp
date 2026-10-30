@@ -230,6 +230,27 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
 
     menubar_->dropdown(settings_.get<bool>("appearance", "dropdown"));
 
+    // A gesture of the mouse on a row that does not mark (`GestureEvent`) does what the settings
+    // give it, as a key would: the cursor goes to the row first, so the action works on what was
+    // clicked. A gesture no action has does nothing.
+    for (const std::shared_ptr<Panel>& one : {left_, right_})
+        keep(one->on<GestureEvent>([this, weak = std::weak_ptr<Panel>{one}](GestureEvent& what) {
+            const std::shared_ptr<Panel> kept = weak.lock();
+
+            if (!kept) return false;
+
+            const std::optional<Act> act = shortcuts_.struck(what.gesture());
+
+            if (!act.has_value()) return true;
+
+            kept->table()->focus();
+            kept->table()->which(what.row());
+
+            if (reachable(*act)) Menus::did(*this, *act);
+
+            return true;
+        }));
+
     // Enter on a panel is announced as a `PickEvent`, as in a talcite button and list item. The
     // panel only asks for a folder and does not know that folders are read from disk; the screen
     // asks `current()` what is under the cursor and enters it. The handler takes the event, because
@@ -2418,6 +2439,15 @@ bool Panels::reachable(Act act) const {
     }
 }
 
+// Brings the settings up to this version of the program (`revised`) and, when that changed them,
+// saves them and reads the keys again. Called once, after the screen is made from the settings.
+void Panels::revise() {
+    if (!revised(settings_)) return;
+
+    Menus::stored(*this);
+    rekeyed();
+}
+
 // Reads the keys from the settings again and, when they changed, builds everything that shows them
 // (`rebuilt`). Called at birth and after OK in the options. Keys that stayed the same leave the
 // menus alone: a menu rebuilt under someone's hand would be a different menu.
@@ -2429,6 +2459,8 @@ void Panels::rekeyed() {
 
     shortcuts_ = std::move(fresh);
     twigs_ = std::move(twigs);
+
+    for (const std::shared_ptr<Panel>& one : {left_, right_}) one->marking(shortcuts_.gestures(Act::mark));
 
     tree_view_->keys(twigs_);
 

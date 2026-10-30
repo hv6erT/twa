@@ -21,6 +21,7 @@
 #include "talcite/skin.hpp"
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
+#include "twa/gesture.hpp"
 #include "twa/hooked.hpp"
 #include "twa/layout.hpp"
 #include "twa/marks.hpp"
@@ -213,6 +214,10 @@ public:
 
     void flip();
 
+    void marking(std::vector<Gesture> given);
+
+    [[nodiscard]] bool marks_with(const Gesture& made) const;
+
     void mark_all();
 
     bool stretched(const talcite::ui::KeyEvent& what);
@@ -304,6 +309,7 @@ private:
     std::optional<std::string> tidied_by_;
     std::optional<std::size_t> painted_;
     bool painting_ = false;
+    std::vector<Gesture> marking_{Gesture{talcite::ui::Mouse::right, false, {}}, Gesture{talcite::ui::Mouse::left, false, talcite::ui::Mods{.ctrl = true}}};
     std::vector<std::string> columns_;
     std::vector<std::string> shelf_columns_;
     bool hidden_ = false;

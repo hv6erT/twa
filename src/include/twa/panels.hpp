@@ -149,6 +149,8 @@ public:
 
     void rekeyed();
 
+    void revise();
+
     void sharing_at(std::filesystem::path runtime, std::optional<talcite::Command> daemon);
 
     void start_shell();

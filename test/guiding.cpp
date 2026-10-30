@@ -1,6 +1,7 @@
 #include "twa/help.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -210,6 +211,45 @@ TRIAL("Help: the chapters name the keys of the bar, the panel and the menus") {
 
     ought(anywhere(menu, "F9"));
     ought(anywhere(menu, told.get("help", "sides")));
+}
+
+// A key wider than a third of the chapter, the four keys and gestures of Mark, stands on a line of
+// its own with what it does under it, in the column of the others, which keep their width: Copy
+// says all it does on the row of F5. Open and Open with... name their keys from the settings.
+TRIAL("Help: a long list of keys stands alone and does not squeeze the other rows") {
+    const twa::Lang& told = twa::Lang::instance();
+
+    const std::string text = twa::ui::chapter_text("panels", 76);
+
+    std::vector<std::string> rows;
+
+    for (std::size_t at = 0; at < text.size();) {
+        const std::size_t end = text.find('\n', at);
+
+        rows.push_back(text.substr(at, end - at));
+        at = end == std::string::npos ? text.size() : end + 1;
+    }
+
+    const auto row = [&rows](const std::string& said) {
+        for (std::size_t at = 0; at < rows.size(); ++at)
+            if (rows[at].find(said) != std::string::npos) return at;
+
+        return rows.size();
+    };
+
+    const std::size_t mark = row("Ins, Ctrl+T, RightClick, Ctrl+Click");
+
+    ought(mark + 1 < rows.size());
+
+    if (mark + 1 < rows.size()) {
+        same(rows[mark], std::string{"  Ins, Ctrl+T, RightClick, Ctrl+Click"});
+        ought(rows[mark + 1].find_first_not_of(' ') == rows[row("F5")].find(told.get("help", "copy")));
+    }
+
+    ought(row(told.get("help", "copy")) == row("F5"));
+    ought(row(told.get("help", "enter")) == row("Enter, DoubleClick"));
+    ought(row(told.get("help", "with")) == row("Shift+Enter, Ctrl+X Enter"));
+    ought(row("Enter, DoubleClick") < rows.size());
 }
 
 // The editor and the viewer have chapters of their own: the actions of the screen under their

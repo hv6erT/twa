@@ -450,6 +450,9 @@ struct Program::Held {
 
         Panels& one = *panels;
 
+        // Settings from an older version get their new meanings first (`revised`).
+        one.revise();
+
         // The directory tree is kept beside the state, read now and written as it changes.
         one.tree_at(settings.where().parent_path() / "tree.json");
 

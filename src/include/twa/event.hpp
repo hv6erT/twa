@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -11,6 +12,7 @@
 #include "talcite/child.hpp"
 #include "talcite/event.hpp"
 #include "twa/convention.hpp"
+#include "twa/gesture.hpp"
 #include "twa/history.hpp"
 #include "twa/order.hpp"
 
@@ -156,6 +158,19 @@ public:
 
 private:
     Sort sort_;
+};
+
+class GestureEvent : public talcite::ui::Event {
+public:
+    GestureEvent(Gesture gesture, std::size_t row) : gesture_(gesture), row_(row) {}
+
+    [[nodiscard]] const Gesture& gesture() const { return gesture_; }
+
+    [[nodiscard]] std::size_t row() const { return row_; }
+
+private:
+    Gesture gesture_;
+    std::size_t row_ = 0;
 };
 
 }

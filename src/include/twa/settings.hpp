@@ -31,4 +31,6 @@ private:
     bool damaged_ = false;
 };
 
+[[nodiscard]] bool revised(Store& settings);
+
 }

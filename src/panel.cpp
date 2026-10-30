@@ -461,10 +461,13 @@ Panel::Panel(stdfs::path where)
         return true;
     }));
 
-    // Marking with the mouse, as in Midnight Commander: the right button toggles the entry under it,
-    // and dragging with the right button paints every row passed over with the state the first row
-    // got. Ctrl with the left button toggles too, the habit from Explorer. The right button is
-    // taken at the press, so the click that follows the release does not toggle a second time.
+    // The mouse beyond the plain left click, which only moves the cursor: a gesture (`Gesture`)
+    // that marks (the screen says which, `marking`; by default the right button and Ctrl with the
+    // left, as in Midnight Commander and in Explorer) toggles the entry under it, and dragging with
+    // the right button, when it marks, paints every row passed over with the state the first row
+    // got. Any other gesture goes to the screen as `GestureEvent`, which carries out the action the
+    // settings give it. The right button is taken at the press, so the click that follows the
+    // release does nothing a second time.
     keep(table_->on<talcite::ui::MouseEvent>([this](talcite::ui::MouseEvent& what) {
         if (computer_) return false;
 
@@ -472,6 +475,16 @@ Panel::Panel(stdfs::path where)
             const std::optional<std::size_t> at = row_at(what.where());
 
             if (!at.has_value()) return false;
+
+            const Gesture made{talcite::ui::Mouse::right, false, what.mods()};
+
+            if (!marks_with(made)) {
+                GestureEvent told{made, *at};
+
+                (void)trigger(told);
+
+                return true;
+            }
 
             toggled(*at);
 
@@ -493,9 +506,27 @@ Panel::Panel(stdfs::path where)
     }));
 
     keep(table_->on<talcite::ui::ClickEvent>([this](talcite::ui::ClickEvent& what) {
-        if (what.button() != talcite::ui::Mouse::left || !what.mods().ctrl) return false;
+        const bool plain = what.mods() == talcite::ui::Mods{};
 
-        if (const std::optional<std::size_t> at = row_at(what.where())) toggled(*at);
+        if (what.button() == talcite::ui::Mouse::right || (what.button() == talcite::ui::Mouse::left && plain)) return false;
+
+        if (what.button() != talcite::ui::Mouse::left && what.button() != talcite::ui::Mouse::middle) return false;
+
+        const std::optional<std::size_t> at = row_at(what.where());
+
+        if (!at.has_value()) return false;
+
+        const Gesture made{what.button(), false, what.mods()};
+
+        if (computer_ || !marks_with(made)) {
+            GestureEvent told{made, *at};
+
+            (void)trigger(told);
+
+            return true;
+        }
+
+        toggled(*at);
 
         return true;
     }));
@@ -2019,22 +2050,39 @@ bool Panel::handle(talcite::ui::ClickEvent& what) {
     return true;
 }
 
-// A double click on a row means Enter. The table lets it through only from a data row and makes
-// that row current, and the panel presses Enter the same way as the keyboard does: through the root
-// to the focus, which is this table, and from there up to the screen's keys (`Act::open`). Entering
-// a directory, opening a file, `..` and a place on This computer then go exactly as after Enter,
-// without a second copy of what Enter means.
+// A double click with the left button is a gesture like the others (`DoubleClick`, by default the
+// gesture of opening): the table lets it through only from a data row and makes that row current,
+// and the panel toggles the row when the gesture marks, or hands it to the screen, which carries
+// out its action as Enter carries out its own. The right button's double click is no gesture.
 bool Panel::handle(talcite::ui::DoubleClickEvent& what) {
-    if (what.button() != talcite::ui::Mouse::left || root() == nullptr) return true;
+    if (what.button() != talcite::ui::Mouse::left) return true;
 
-    // The quick filter keeps its filter first: the Enter is the double click's, not the filter's.
+    const std::optional<std::size_t> at = table_->which();
+
+    if (!at.has_value()) return true;
+
+    // The quick filter keeps its filter first: the gesture is the double click's, not the filter's.
     narrowed_to(true);
 
-    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+    const Gesture made{talcite::ui::Mouse::left, true, what.mods()};
 
-    (void)root()->dispatch(enter);
+    if (!computer_ && marks_with(made)) {
+        toggled(*at);
+
+        return true;
+    }
+
+    GestureEvent told{made, *at};
+
+    (void)trigger(told);
 
     return true;
 }
+
+// The gestures that mark, from the screen's settings (`Act::mark`).
+void Panel::marking(std::vector<Gesture> given) { marking_ = std::move(given); }
+
+// Whether the gesture marks.
+bool Panel::marks_with(const Gesture& made) const { return std::find(marking_.begin(), marking_.end(), made) != marking_.end(); }
 
 }

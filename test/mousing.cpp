@@ -29,8 +29,8 @@
 
 // The mouse and the writing of sizes. The writing is checked directly (every form, divisor and set
 // of prefixes, the rounding boundaries, seven cells) and then on a panel set up from the settings.
-// Mouse: a double click in a panel is Enter on the clicked row, and [✕] on the help frame closes it
-// like Esc.
+// Mouse: a double click in a panel opens the clicked row (Open has DoubleClick), and [✕] on the
+// help frame closes it like Esc.
 namespace {
 
 namespace stdfs = std::filesystem;
@@ -322,7 +322,7 @@ TRIAL("Mouse: the right button marks, dragging marks a range, Ctrl+click toggles
     same(one.left()->marked().size(), std::size_t{2});
 }
 
-TRIAL("Mouse: a double click in a panel is Enter on the clicked row") {
+TRIAL("Mouse: a double click in a panel opens the clicked row") {
     talcite::Loop loop;
 
     const stdfs::path base = nooked("twa-dwuklik");

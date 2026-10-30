@@ -2,6 +2,7 @@
 #include "twa/settings.hpp"
 #include "twa/paths.hpp"
 #include "twa/rewrite.hpp"
+#include "twa/shortcuts.hpp"
 
 #include <cctype>
 #include <cstddef>
@@ -87,7 +88,7 @@ constexpr const char* plain_text = R"({
       "delete": "F8",
       "pull": "F9",
       "quit": "F10",
-      "mark": "Ins, Ctrl+T",
+      "mark": "Ins, Ctrl+T, RightClick, Ctrl+Click",
       "all": "Ctrl+A",
       "select": "+",
       "unselect": "-",
@@ -118,7 +119,7 @@ constexpr const char* plain_text = R"({
       "newer": "auto",
       "terminal": "Ctrl+O",
       "lend": "Ctrl+X O",
-      "open": "Enter",
+      "open": "Enter, DoubleClick",
       "open_with": "Shift+Enter, Ctrl+X Enter"
     },
     "editor": {
@@ -210,6 +211,9 @@ constexpr const char* plain_text = R"({
   "log": {
     "level": "warned",
     "keep": 1
+  },
+  "revision": {
+    "number": 0
   }
 })";
 
@@ -529,6 +533,31 @@ talcite::Promise<void> Settings::restore() {
 
             return disk().write();
         });
+}
+
+// Brings the user's settings up to the program's (`revision.number`, 0 for a file older than any
+// change of meaning), once per change, and says whether it changed anything; the caller writes the
+// file then. The file holds only what differs from the built-in values, so a person who never
+// touched a setting gets its new meaning by itself; only their own values need the step.
+//
+// 1 (c384): the mouse became part of the shortcuts. The right button and Ctrl with the left marked
+// by themselves before; now they are the gestures of Mark (RightClick, Ctrl+Click), and someone
+// with their own keys for Mark would lose them. Their value gets the two gestures, unless it has a
+// gesture already. The step is done once, so gestures removed later stay removed.
+bool revised(Store& settings) {
+    if (settings.get<int>("revision", "number") >= 1) return false;
+
+    const std::string mark = settings.get<std::string>("shortcuts", "panels", "mark");
+
+    if (settings.changed("shortcuts", "panels", "mark") && mark != "auto") {
+        const std::optional<std::vector<ui::Gesture>> has = ui::Shortcuts::gestured(mark);
+
+        if (has.has_value() && has->empty()) settings.set("shortcuts", "panels", "mark", mark + (mark.empty() ? "" : ", ") + "RightClick, Ctrl+Click");
+    }
+
+    settings.set("revision", "number", 1);
+
+    return true;
 }
 
 }

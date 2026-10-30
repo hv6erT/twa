@@ -1,6 +1,8 @@
 #include "twa/shortcuts.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <type_traits>
 #include <array>
 #include <filesystem>
 #include <optional>
@@ -47,17 +49,129 @@ std::span<const Bound<Action>> rows() {
     return board(Action{}).rows;
 }
 
-// The value of the action in the store, "auto" turned into the shortcut of the language, read into
-// chords; nothing when the value cannot be read.
+// What a value of the settings holds: the chords of keys and the gestures of the mouse.
+struct Strokes {
+    std::vector<Chord> chords;
+    std::vector<Gesture> gestures;
+};
+
+// The gestures of the mouse as they are written: a click of a button (Click, RightClick,
+// MiddleClick) or a double click of the left one (DoubleClick), after the modifiers as keys have
+// them (Ctrl+, Alt+, Shift+), letter case aside. A plain Click is no gesture: the left button
+// always moves the cursor, as the arrows do, and nothing can take that from it.
+std::optional<Gesture> gesture_of(std::string_view written) {
+    Gesture made;
+
+    const auto stripped = [&written](std::string_view prefix) {
+        if (written.size() <= prefix.size()) return false;
+
+        for (std::size_t at = 0; at < prefix.size(); ++at)
+            if (std::tolower(static_cast<unsigned char>(written[at])) != std::tolower(static_cast<unsigned char>(prefix[at]))) return false;
+
+        written.remove_prefix(prefix.size());
+
+        return true;
+    };
+
+    for (bool more = true; more;) {
+        if (stripped("Ctrl+")) made.mods.ctrl = true;
+        else if (stripped("Alt+")) made.mods.alt = true;
+        else if (stripped("Shift+")) made.mods.shift = true;
+        else more = false;
+    }
+
+    std::string base{written};
+
+    std::transform(base.begin(), base.end(), base.begin(), [](unsigned char one) { return static_cast<char>(std::tolower(one)); });
+
+    if (base == "click") made.button = talcite::ui::Mouse::left;
+    else if (base == "doubleclick") made.twice = true;
+    else if (base == "rightclick") made.button = talcite::ui::Mouse::right;
+    else if (base == "middleclick") made.button = talcite::ui::Mouse::middle;
+    else return std::nullopt;
+
+    if (base == "click" && made.mods == talcite::ui::Mods{}) return std::nullopt;
+
+    return made;
+}
+
+// Whether the written part names a gesture rather than keys: its last word ends with "Click".
+bool clicked(std::string_view part) {
+    constexpr std::string_view click = "click";
+
+    if (part.size() < click.size()) return false;
+
+    const std::string_view end = part.substr(part.size() - click.size());
+
+    return std::equal(end.begin(), end.end(), click.begin(), [](char one, char two) {
+        return std::tolower(static_cast<unsigned char>(one)) == two;
+    });
+}
+
+// Reads the written form into chords and gestures: alternatives separated by a comma and a space,
+// each a gesture of the mouse (only in the panels, whose rows have the mouse) or one key or two
+// separated by a space. Anything that cannot be read spoils the whole (`Keys::parsed`).
 template <typename Action>
-std::optional<std::vector<Chord>> valued(const Bound<Action>& one, const std::string& written) {
+std::optional<Strokes> split(std::string_view written) {
+    Strokes made;
+
+    if (written.empty()) return made;
+
+    while (true) {
+        const std::size_t cut = written.find(", ");
+        const std::string_view part = written.substr(0, cut);
+
+        if (clicked(part)) {
+            if (!std::is_same_v<Action, Act>) return std::nullopt;
+
+            const std::optional<Gesture> one = gesture_of(part);
+
+            if (!one.has_value()) return std::nullopt;
+
+            made.gestures.push_back(*one);
+        } else {
+            const std::size_t space = part.find(' ');
+
+            const std::optional<talcite::ui::Key> first = talcite::ui::Key::from_string(part.substr(0, space));
+
+            if (!first.has_value()) return std::nullopt;
+
+            Chord one{*first, std::nullopt};
+
+            if (space != std::string_view::npos) {
+                const std::string_view rest = part.substr(space + 1);
+
+                if (rest.find(' ') != std::string_view::npos) return std::nullopt;
+
+                one.then = talcite::ui::Key::from_string(rest);
+
+                if (!one.then.has_value()) return std::nullopt;
+            }
+
+            made.chords.push_back(one);
+        }
+
+        if (cut == std::string_view::npos) break;
+
+        written.remove_prefix(cut + 2);
+
+        if (written.empty()) return std::nullopt;
+    }
+
+    return made;
+}
+
+// The value of the action in the store, "auto" turned into the shortcut of the language, read into
+// chords and gestures; nothing when the value cannot be read.
+template <typename Action>
+std::optional<Strokes> valued(const Bound<Action>& one, const std::string& written) {
     if (written == "auto") {
         if (one.section == nullptr) return std::nullopt;
 
-        return Keys<Action>::parsed(Lang::instance().get(one.section, one.item, "shortcut"));
+        return split<Action>(Lang::instance().get(one.section, one.item, "shortcut"));
     }
 
-    return Keys<Action>::parsed(written);
+    return split<Action>(written);
 }
 
 }
@@ -142,22 +256,26 @@ Keys<Action> Keys<Action>::built() {
 }
 
 // The keys from the settings. A value that cannot be read gives way to the built-in one, so a typo in
-// settings.json costs one changed key, not the action. The chords go in in the order of the rows; a
-// chord that collides with one taken before is left out and recorded (`clashes`).
+// settings.json costs one changed key, not the action. The chords and the gestures go in in the
+// order of the rows; one that collides with one taken before is left out and recorded (`clashes`).
 template <typename Action>
 Keys<Action> Keys<Action>::read(const Store& from) {
     Keys made;
 
     made.chords_.resize(rows<Action>().size());
+    made.gestures_.resize(rows<Action>().size());
 
     for (std::size_t slot = 0; slot < rows<Action>().size(); ++slot) {
         const Bound<Action>& one = rows<Action>()[slot];
 
-        std::optional<std::vector<Chord>> got = valued(one, from.get<std::string>("shortcuts", branch(), one.name));
+        std::optional<Strokes> got = valued(one, from.get<std::string>("shortcuts", branch(), one.name));
 
         if (!got.has_value()) got = valued(one, from.plain<std::string>("shortcuts", branch(), one.name));
 
-        made.put(slot, got.value_or(std::vector<Chord>{}));
+        Strokes taken = got.value_or(Strokes{});
+
+        made.put(slot, std::move(taken.chords));
+        made.put(slot, std::move(taken.gestures));
     }
 
     return made;
@@ -229,50 +347,32 @@ bool Keys<Action>::readable(Action act, std::string_view written) {
     return parsed(written).has_value();
 }
 
-// Reads the written form, also of the shortcuts in the language files: alternatives separated by a
-// comma and a space, each one key or two separated by a space ("Ins, Ctrl+T", "Ctrl+X X"). Russian
-// and Ukrainian need two alternatives for one action, "Alt+K, Alt+Л": with the ЙЦУКЕН layout the
-// same physical key sends Cyrillic, not Latin. The separator is a comma with a space, not a bare
-// comma, so that "Ctrl+," can be written. An empty text is an action without keys. A part that
-// cannot be read, or a chord of more than two steps, spoils the whole, as in `Key::from_string`:
-// half a shortcut would be a different shortcut.
+// Reads the chords of the written form, also of the shortcuts in the language files: alternatives
+// separated by a comma and a space, each one key or two separated by a space ("Ins, Ctrl+T",
+// "Ctrl+X X"), and in the panels gestures of the mouse too ("DoubleClick", "Ctrl+Click"), which
+// `gestured` gives. Russian and Ukrainian need two alternatives for one action, "Alt+K, Alt+Л":
+// with the ЙЦУКЕН layout the same physical key sends Cyrillic, not Latin. The separator is a comma
+// with a space, not a bare comma, so that "Ctrl+," can be written. An empty text is an action
+// without keys. A part that cannot be read, a chord of more than two steps, or a gesture outside
+// the panels spoils the whole, as in `Key::from_string`: half a shortcut would be a different
+// shortcut.
 template <typename Action>
 std::optional<std::vector<Chord>> Keys<Action>::parsed(std::string_view written) {
-    std::vector<Chord> made;
+    std::optional<Strokes> made = split<Action>(written);
 
-    if (written.empty()) return made;
+    if (!made.has_value()) return std::nullopt;
 
-    while (true) {
-        const std::size_t cut = written.find(", ");
-        const std::string_view part = written.substr(0, cut);
-        const std::size_t space = part.find(' ');
+    return std::move(made->chords);
+}
 
-        const std::optional<talcite::ui::Key> first = talcite::ui::Key::from_string(part.substr(0, space));
+// The gestures of the written form (`parsed` reads the whole).
+template <typename Action>
+std::optional<std::vector<Gesture>> Keys<Action>::gestured(std::string_view written) {
+    std::optional<Strokes> made = split<Action>(written);
 
-        if (!first.has_value()) return std::nullopt;
+    if (!made.has_value()) return std::nullopt;
 
-        Chord one{*first, std::nullopt};
-
-        if (space != std::string_view::npos) {
-            const std::string_view rest = part.substr(space + 1);
-
-            if (rest.find(' ') != std::string_view::npos) return std::nullopt;
-
-            one.then = talcite::ui::Key::from_string(rest);
-
-            if (!one.then.has_value()) return std::nullopt;
-        }
-
-        made.push_back(one);
-
-        if (cut == std::string_view::npos) break;
-
-        written.remove_prefix(cut + 2);
-
-        if (written.empty()) return std::nullopt;
-    }
-
-    return made;
+    return std::move(made->gestures);
 }
 
 // A chord in the written form, the way `parsed` reads it back.
@@ -283,6 +383,40 @@ std::string Keys<Action>::written(const Chord& chord) {
     if (chord.then.has_value()) made += " " + talcite::ui::to_string(*chord.then);
 
     return made;
+}
+
+// A gesture in the written form, the way `gestured` reads it back: the modifiers in the order keys
+// write them, then the button.
+template <typename Action>
+std::string Keys<Action>::written(const Gesture& one) {
+    std::string made;
+
+    if (one.mods.ctrl) made += "Ctrl+";
+    if (one.mods.alt) made += "Alt+";
+    if (one.mods.shift) made += "Shift+";
+
+    if (one.twice) return made + "DoubleClick";
+
+    if (one.button == talcite::ui::Mouse::right) return made + "RightClick";
+    if (one.button == talcite::ui::Mouse::middle) return made + "MiddleClick";
+
+    return made + "Click";
+}
+
+// The gestures of an action, possibly none.
+template <typename Action>
+const std::vector<Gesture>& Keys<Action>::gestures(Action act) const {
+    return gestures_[at(act)];
+}
+
+// The action of a gesture, or nothing.
+template <typename Action>
+std::optional<Action> Keys<Action>::struck(const Gesture& made) const {
+    for (std::size_t slot = 0; slot < gestures_.size(); ++slot)
+        for (const Gesture& one : gestures_[slot])
+            if (one == made) return rows<Action>()[slot].act;
+
+    return std::nullopt;
 }
 
 // The chords of an action, possibly none.
@@ -370,12 +504,18 @@ std::string Keys<Action>::shown(Action act) const {
     return these.empty() ? std::string{} : written(these.front());
 }
 
-// Every chord of an action, separated as in the settings, for help.
+// Every chord and gesture of an action, separated as in the settings, for help.
 template <typename Action>
 std::string Keys<Action>::listed(Action act) const {
     std::string made;
 
     for (const Chord& one : chords(act)) {
+        if (!made.empty()) made += ", ";
+
+        made += written(one);
+    }
+
+    for (const Gesture& one : gestures(act)) {
         if (!made.empty()) made += ", ";
 
         made += written(one);
@@ -394,13 +534,29 @@ void Keys<Action>::put(std::size_t slot, std::vector<Chord> given) {
         for (std::size_t other = 0; other < chords_.size() && free; ++other)
             for (const Chord& taken : chords_[other])
                 if (collide(one, taken)) {
-                    clashes_.push_back({rows<Action>()[other].act, rows<Action>()[slot].act, one});
+                    clashes_.push_back({rows<Action>()[other].act, rows<Action>()[slot].act, one, std::nullopt});
                     free = false;
 
                     break;
                 }
 
         if (free) chords_[slot].push_back(one);
+    }
+}
+
+// Gives the action at position `slot` its gestures, leaving out each one an action before it took.
+template <typename Action>
+void Keys<Action>::put(std::size_t slot, std::vector<Gesture> given) {
+    for (const Gesture& one : given) {
+        bool free = true;
+
+        for (std::size_t other = 0; other < gestures_.size() && free; ++other)
+            if (std::find(gestures_[other].begin(), gestures_[other].end(), one) != gestures_[other].end()) {
+                clashes_.push_back({rows<Action>()[other].act, rows<Action>()[slot].act, Chord{}, one});
+                free = false;
+            }
+
+        if (free) gestures_[slot].push_back(one);
     }
 }
 
