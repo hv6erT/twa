@@ -32,8 +32,9 @@
 // says why the window came by itself: the system has no default program for the file, or the one
 // chosen for its kind is gone. For a file with an extension the window asks whether to always open
 // that kind with the program chosen (`Answer::always`, kept by the screen in `programs`); the
-// system's own choice is no program twa can keep, so it does not count there. The window only
-// hands over the answer (`answer`); opening belongs to the screen.
+// system's own choice is no program twa can keep, so it does not count there. The same window
+// without a file chooses the program of a kind for the Programs page of the options. The window
+// only hands over the answer (`answer`); opening and keeping belong to the screen.
 namespace twa::ui {
 
 struct OpenWithDialog::Held {
@@ -65,10 +66,30 @@ std::string trimmed(std::string_view text) {
 OpenWithDialog::OpenWithDialog(const std::filesystem::path& file, std::vector<talcite::Application> applications, std::string note, bool system,
                                bool always)
     : Hooked<talcite::ui::Form>(Lang::instance().get("openwith", "title")), kept_(std::make_unique<Held>()) {
+    kept_->applications = std::move(applications);
+
+    laid(filled(Lang::instance().get("openwith", "file"), {talcite::fs::to_string(file.filename())}), std::move(note), system, extension_of(file),
+         always, "open");
+}
+
+// Builds the window that chooses the program for files of the extension, without a file: from the
+// Programs page of the options. Choosing is the whole point there, so it has no tick, Choose in
+// place of Open, and no system's choice, which opens a file.
+OpenWithDialog::OpenWithDialog(const std::string& extension, std::vector<talcite::Application> applications)
+    : Hooked<talcite::ui::Form>(Lang::instance().get("openwith", "kind_title")), kept_(std::make_unique<Held>()) {
+    kept_->applications = std::move(applications);
+
+    laid(filled(Lang::instance().get("openwith", "kind"), {extension}), {}, false, {}, false, "choose");
+}
+
+OpenWithDialog::~OpenWithDialog() = default;
+
+// The body of either window: the note, the line of what it is for (`subject`), the programs and
+// Other program..., the field, the hint, the tick for the extension `ticked` (none when empty), and
+// the buttons: the main one under the name `button`, System choice... when `system`, Cancel.
+void OpenWithDialog::laid(const std::string& subject, std::string note, bool system, const std::string& ticked, bool always, const char* button) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
-
-    kept.applications = std::move(applications);
 
     if (!note.empty()) {
         const auto noted = std::make_shared<talcite::ui::Span>(std::move(note));
@@ -79,7 +100,7 @@ OpenWithDialog::OpenWithDialog(const std::filesystem::path& file, std::vector<ta
         body()->children().add(noted);
     }
 
-    body()->children().add(std::make_shared<talcite::ui::Span>(filled(said.get("openwith", "file"), {talcite::fs::to_string(file.filename())})));
+    body()->children().add(std::make_shared<talcite::ui::Span>(subject));
 
     const std::size_t rows = std::min(kept.applications.size() + 1, std::size_t{10});
 
@@ -129,15 +150,15 @@ OpenWithDialog::OpenWithDialog(const std::filesystem::path& file, std::vector<ta
 
     body()->children().add(hint);
 
-    if (const std::string extension = extension_of(file); !extension.empty()) {
-        kept.always = std::make_shared<talcite::ui::Tick>(filled(said.get("openwith", "always", "text"), {extension}), always);
+    if (!ticked.empty()) {
+        kept.always = std::make_shared<talcite::ui::Tick>(filled(said.get("openwith", "always", "text"), {ticked}), always);
 
         hotkeyed(kept.always->keys(), said.get("openwith", "always", "key"));
 
         body()->children().add(kept.always);
     }
 
-    const auto open = buttoned_as(*this, "openwith", "open");
+    const auto open = buttoned_as(*this, "openwith", button);
 
     open->primary(true);
 
@@ -194,8 +215,6 @@ OpenWithDialog::OpenWithDialog(const std::filesystem::path& file, std::vector<ta
 
     keep(escapable(*this));
 }
-
-OpenWithDialog::~OpenWithDialog() = default;
 
 // What the user chose, or nothing when the window was closed without a choice.
 std::optional<OpenWithDialog::Answer> OpenWithDialog::answer() const { return kept_->answer; }

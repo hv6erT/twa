@@ -27,6 +27,8 @@ public:
 
     [[nodiscard]] virtual std::string scope() const { return {}; }
 
+    [[nodiscard]] virtual std::string hint() const { return {}; }
+
     virtual void lit(bool on) { (void)on; }
 };
 

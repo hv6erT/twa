@@ -1299,6 +1299,19 @@
         "about": "Tasten des Betrachters. Schreibweise: F1."
       }
     },
+    "programs": {
+      "title": "Programme",
+      "about": "Programme für Dateiarten in twa.",
+      "list": "Programme",
+      "none": "Noch keine Dateiart hat ein eigenes Programm; setzen Sie „Immer öffnen“ in Öffnen mit… oder fügen Sie hier eines hinzu.",
+      "change": "Ändern…",
+      "remove": "Entfernen",
+      "add": "Hinzufügen…",
+      "hint": "Strg+D entfernt die Zeile",
+      "adding": "Programm hinzufügen",
+      "extension": "Dateierweiterung (z. B. .mkv):",
+      "wrong": "Das ist keine Erweiterung: {}. Schreiben Sie sie wie .mkv."
+    },
     "libraries": {
       "title": "Bibliotheken",
       "about": "Wie das Panel in Bibliotheken arbeitet."
@@ -3287,6 +3300,9 @@
         "blink": "Schreibmarke, blinken",
         "save": "schreiben, Sicherung, umbenennen, Verknüpfung, Besitzer"
       },
+      "programs": {
+        "list": "öffnen mit, verknüpfung, standardprogramm, erweiterung, dateityp"
+      },
       "shelf": {
         "only": "ausblenden, unerkannt, Filter",
         "columns": "Felder, Jahr",
@@ -3519,7 +3535,13 @@
       "text": "{}-Dateien immer mit diesem Programm öffnen",
       "key": "m"
     },
-    "missing": "Das für {}-Dateien gewählte Programm ({}) gibt es nicht mehr: Wählen Sie ein anderes."
+    "missing": "Das für {}-Dateien gewählte Programm ({}) gibt es nicht mehr: Wählen Sie ein anderes.",
+    "kind_title": "Programm für Dateien",
+    "kind": "Dateien {}",
+    "choose": {
+      "text": "Wählen",
+      "key": "W"
+    }
   },
   "stroke": {
     "title": "Neues Tastenkürzel: {}",

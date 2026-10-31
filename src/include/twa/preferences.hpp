@@ -9,6 +9,7 @@
 #include "talcite/dialog.hpp"
 #include "twa/hooked.hpp"
 #include "twa/lang.hpp"
+#include "twa/programs.hpp"
 #include "twa/settings.hpp"
 #include "twa/stocks.hpp"
 
@@ -52,6 +53,8 @@ public:
     void voiced(std::vector<Spoken> languages);
 
     void restated(const std::string& id, shelf::Stock stock);
+
+    void programmed(Program one);
 
 protected:
     bool handle(talcite::ui::KeyEvent& what) override;

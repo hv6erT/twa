@@ -52,6 +52,9 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   porównania z kodem, Zastąp (stare do kosza, NFO przechodzi), w Pleksie Zachowaj oba.
 - [ ] Zawsze otwieraj tym programem (c389): ptaszek w Otwórz za pomocą…, potem Enter na pliku
   tego rodzaju; program odinstalowany → okno z notką.
+- [ ] Opcje → Programy (c391): Zmień… pokazuje programy systemu dla rozszerzenia (bez pliku),
+  Wybierz zmienia wiersz, Usuń i Ctrl+D, Dodaj… (zły tekst i dobry), OK zapisuje, a Enter na
+  pliku idzie za nowym programem; Anuluj nic nie zmienia.
 - [ ] Info (c390): [Otwórz] [Otwórz za pomocą…] pod nazwą pliku, kliknięciem i ↑ ↓ Enter; skrót
   (.lnk na Windowsie, łącze na Linuksie) też; folder bez nich.
 - [ ] Gesty myszy (c384): prawy i Ctrl+klik zaznaczają, ciągnięcie prawym maluje, dwuklik otwiera;

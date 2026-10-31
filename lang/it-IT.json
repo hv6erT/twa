@@ -1310,6 +1310,19 @@
         "about": "Tasti del visualizzatore; come scriverli: F1."
       }
     },
+    "programs": {
+      "title": "Programmi",
+      "about": "Programmi per tipo di file in twa.",
+      "list": "Programmi",
+      "none": "Nessun tipo di file ha ancora un programma suo; spunta «Apri sempre» in Apri con… o aggiungilo qui.",
+      "change": "Cambia…",
+      "remove": "Rimuovi",
+      "add": "Aggiungi…",
+      "hint": "Ctrl+D rimuove la riga",
+      "adding": "Aggiungi un programma",
+      "extension": "Estensione dei file (es. .mkv):",
+      "wrong": "Questa non è un'estensione: {}. Scrivila come .mkv."
+    },
     "libraries": {
       "title": "Biblioteche",
       "about": "Come funziona il pannello nelle biblioteche."
@@ -3351,6 +3364,9 @@
         "blink": "lampeggio",
         "save": "scrivere, copia, rinominare, collegamento, proprietario"
       },
+      "programs": {
+        "list": "apri con, associazione, programma predefinito, estensione, tipo di file"
+      },
       "shelf": {
         "only": "nascondere, non riconosciuti, filtro",
         "columns": "campi, anno",
@@ -3590,7 +3606,13 @@
       "text": "Apri sempre i file {} con questo programma",
       "key": "e"
     },
-    "missing": "Il programma scelto per i file {} ({}) non c'è più: scegline un altro."
+    "missing": "Il programma scelto per i file {} ({}) non c'è più: scegline un altro.",
+    "kind_title": "Programma per i file",
+    "kind": "File {}",
+    "choose": {
+      "text": "Scegli",
+      "key": "c"
+    }
   },
   "stroke": {
     "title": "Nuova scorciatoia: {}",

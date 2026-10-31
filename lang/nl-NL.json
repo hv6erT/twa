@@ -1299,6 +1299,19 @@
         "about": "Toetsen van de viewer; schrijfwijze: zie F1."
       }
     },
+    "programs": {
+      "title": "Programma's",
+      "about": "Programma's per bestandssoort in twa.",
+      "list": "Programma's",
+      "none": "Nog geen bestandssoort heeft een eigen programma; vink „Altijd openen” aan in Openen met… of voeg er hier een toe.",
+      "change": "Wijzigen…",
+      "remove": "Verwijderen",
+      "add": "Toevoegen…",
+      "hint": "Ctrl+D verwijdert de regel",
+      "adding": "Programma toevoegen",
+      "extension": "Extensie van de bestanden (bijv. .mkv):",
+      "wrong": "Dat is geen extensie: {}. Schrijf hem als .mkv."
+    },
     "libraries": {
       "title": "Bibliotheken",
       "about": "Hoe het paneel in bibliotheken werkt."
@@ -3287,6 +3300,9 @@
         "blink": "knipperen",
         "save": "schrijven, kopie, hernoemen, koppeling, eigenaar"
       },
+      "programs": {
+        "list": "openen met, koppeling, standaardprogramma, extensie, bestandstype"
+      },
       "shelf": {
         "only": "verbergen, niet herkend, filter",
         "columns": "velden, jaar",
@@ -3519,7 +3535,13 @@
       "text": "{}-bestanden altijd met dit programma openen",
       "key": "l"
     },
-    "missing": "Het voor {}-bestanden gekozen programma ({}) is er niet meer: kies een ander."
+    "missing": "Het voor {}-bestanden gekozen programma ({}) is er niet meer: kies een ander.",
+    "kind_title": "Programma voor bestanden",
+    "kind": "Bestanden {}",
+    "choose": {
+      "text": "Kiezen",
+      "key": "K"
+    }
   },
   "stroke": {
     "title": "Nieuwe sneltoets: {}",

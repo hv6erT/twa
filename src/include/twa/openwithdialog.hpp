@@ -24,6 +24,8 @@ public:
     OpenWithDialog(const std::filesystem::path& file, std::vector<talcite::Application> applications, std::string note, bool system,
                    bool always = false);
 
+    OpenWithDialog(const std::string& extension, std::vector<talcite::Application> applications);
+
     ~OpenWithDialog() override;
 
     [[nodiscard]] std::optional<Answer> answer() const;
@@ -32,6 +34,8 @@ public:
 
 private:
     struct Held;
+
+    void laid(const std::string& subject, std::string note, bool system, const std::string& ticked, bool always, const char* button);
 
     std::unique_ptr<Held> kept_;
 };

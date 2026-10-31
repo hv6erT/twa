@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -208,11 +209,27 @@ int ellipses(const View& shown) {
     return made;
 }
 
+// The ellipses written in a text itself, as in "Open with…".
+int written(std::string_view text) {
+    int made = 0;
+
+    for (std::size_t at = text.find("\u2026"); at != std::string_view::npos; at = text.find("\u2026", at + 1)) ++made;
+
+    return made;
+}
+
 // The fields without the focus whose text is wider than the field, the rows of lists whose first
-// name does not fit beside the count of the rest, and Find with its word ("Find…") while it is
-// empty: each of them shows an ellipsis on purpose, and that is no label cut short.
+// name does not fit beside the count of the rest, Find with its word ("Find…") while it is empty,
+// and the texts and buttons whose own words have one (Add… on the Programs page): each of them
+// shows an ellipsis on purpose, and that is no label cut short.
 int resting(const talcite::ui::Node& under) {
     int made = 0;
+
+    if (const auto* one = dynamic_cast<const talcite::ui::Span*>(&under); one != nullptr && one->area().size.wide > 0) made += written(one->text());
+
+    if (const auto* one = dynamic_cast<const talcite::ui::Button*>(&under);
+        one != nullptr && one->area().size.wide >= one->wants({talcite::ui::plenty, 1}).wide)
+        made += written(one->text());
 
     if (const auto* one = dynamic_cast<const talcite::ui::Field*>(&under);
         one != nullptr && !one->focused() && talcite::measured(one->text()).wide > one->area().size.wide)
@@ -269,15 +286,16 @@ TRIAL("Options: sections in file order, opening on appearance") {
 
     const std::vector<std::string> sections = stage.window->sections();
 
-    same(sections.size(), std::size_t{11});
+    same(sections.size(), std::size_t{12});
     same(sections.front(), std::string{"appearance"});
     same(sections[2], std::string{"editor"});
     same(sections[3], std::string{"shortcuts.panels"});
     same(sections[4], std::string{"shortcuts.editor"});
     same(sections[5], std::string{"shortcuts.viewer"});
     same(sections[6], std::string{"shortcuts.tree"});
-    same(sections[7], std::string{"libraries"});
-    same(sections[9], std::string{"share"});
+    same(sections[7], std::string{"programs"});
+    same(sections[8], std::string{"libraries"});
+    same(sections[10], std::string{"share"});
     same(sections.back(), std::string{"keys"});
     same(stage.window->shown(), std::string{"appearance"});
 

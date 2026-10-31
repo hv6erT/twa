@@ -4,6 +4,7 @@
 #include <cctype>
 #include <map>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -34,6 +35,24 @@ std::string extension_of(const std::filesystem::path& file) {
     std::transform(made.begin(), made.end(), made.begin(), [](unsigned char one) { return static_cast<char>(std::tolower(one)); });
 
     return made == "." ? std::string{} : made;
+}
+
+// The extension a person typed for the Programs page, as the list keys it: "mkv", ".MKV" and
+// "*.mkv" are all ".mkv", spaces around it aside; empty for anything else, such as a word with a
+// dot, a space or a separator inside, or nothing.
+std::string extension_typed(std::string_view typed) {
+    while (!typed.empty() && typed.front() == ' ') typed.remove_prefix(1);
+    while (!typed.empty() && typed.back() == ' ') typed.remove_suffix(1);
+
+    if (typed.starts_with('*')) typed.remove_prefix(1);
+    if (typed.starts_with('.')) typed.remove_prefix(1);
+
+    if (typed.empty()) return {};
+
+    for (const char one : typed)
+        if (one == '.' || one == '/' || one == '\\' || std::isspace(static_cast<unsigned char>(one)) != 0 || one == '*') return {};
+
+    return extension_of(talcite::fs::from_string("x." + std::string{typed}));
 }
 
 // The entries of the list. One without an extension, or with neither a listed program nor a named
@@ -94,20 +113,24 @@ std::optional<Program> program_for(const Settings& settings, const std::filesyst
     return std::nullopt;
 }
 
-// Keeps the program for its extension, in place of the one chosen before; a new extension comes
-// last.
-void remember_program(Settings& settings, Program one) {
+// Puts the program into the list for its extension, in place of the one chosen before; a new
+// extension comes last, and one without an extension stays out.
+void placed(std::vector<Program>& into, Program one) {
     one.extension = extension_of(talcite::fs::from_string("x" + one.extension));
 
     if (one.extension.empty()) return;
 
+    const auto found = std::find_if(into.begin(), into.end(), [&one](const Program& had) { return had.extension == one.extension; });
+
+    if (found != into.end()) *found = std::move(one);
+    else into.push_back(std::move(one));
+}
+
+// Keeps the program for its extension in the settings (`placed`).
+void remember_program(Settings& settings, Program one) {
     std::vector<Program> all = programs(settings);
 
-    const auto found = std::find_if(all.begin(), all.end(), [&one](const Program& had) { return had.extension == one.extension; });
-
-    if (found != all.end()) *found = std::move(one);
-    else all.push_back(std::move(one));
-
+    placed(all, std::move(one));
     set_programs(settings, all);
 }
 

@@ -1310,6 +1310,19 @@
         "about": "Klawisze podglądu. Jak je zapisywać, mówi F1."
       }
     },
+    "programs": {
+      "title": "Programy",
+      "about": "Programy dla rodzajów plików w twa.",
+      "list": "Programy",
+      "none": "Żaden rodzaj plików nie ma jeszcze własnego programu; zaznacz „Zawsze otwieraj” w Otwórz za pomocą… albo dodaj go tutaj.",
+      "change": "Zmień…",
+      "remove": "Usuń",
+      "add": "Dodaj…",
+      "hint": "Ctrl+D usuwa wiersz",
+      "adding": "Dodaj program",
+      "extension": "Rozszerzenie plików (np. .mkv):",
+      "wrong": "To nie jest rozszerzenie: {}. Wpisz je jak .mkv."
+    },
     "libraries": {
       "title": "Biblioteki",
       "about": "Jak panel działa w bibliotekach."
@@ -3351,6 +3364,9 @@
         "blink": "miganie, mruganie",
         "save": "zapisywanie, kopia, przemianowanie, dowiązanie, właściciel"
       },
+      "programs": {
+        "list": "otwórz za pomocą, skojarzenie, domyślny program, rozszerzenie, typ pliku"
+      },
       "shelf": {
         "only": "ukryj, nierozpoznane, filtr",
         "columns": "pola, rok",
@@ -3590,7 +3606,13 @@
       "text": "Zawsze otwieraj pliki {} tym programem",
       "key": "Z"
     },
-    "missing": "Programu wybranego dla plików {} ({}) już nie ma: wybierz inny."
+    "missing": "Programu wybranego dla plików {} ({}) już nie ma: wybierz inny.",
+    "kind_title": "Program dla plików",
+    "kind": "Pliki {}",
+    "choose": {
+      "text": "Wybierz",
+      "key": "y"
+    }
   },
   "stroke": {
     "title": "Nowy skrót: {}",

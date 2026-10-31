@@ -1299,6 +1299,19 @@
         "about": "Keys of the viewer. F1 tells how to write them."
       }
     },
+    "programs": {
+      "title": "Programs",
+      "about": "Programs that open files of a kind in twa.",
+      "list": "Programs",
+      "none": "No kind of files has a program of its own yet; tick “Always open” in Open with… or add one here.",
+      "change": "Change…",
+      "remove": "Remove",
+      "add": "Add…",
+      "hint": "Ctrl+D removes the row",
+      "adding": "Add a program",
+      "extension": "Extension of the files (e.g. .mkv):",
+      "wrong": "That is no extension: {}. Write it as .mkv."
+    },
     "libraries": {
       "title": "Libraries",
       "about": "How the panel works in libraries."
@@ -3287,6 +3300,9 @@
         "blink": "caret, flashing",
         "save": "write, backup, rename, link, owner, atomic"
       },
+      "programs": {
+        "list": "open with, association, default program, extension, file type"
+      },
       "shelf": {
         "only": "hide, unrecognized, filter",
         "columns": "fields, year",
@@ -3519,7 +3535,13 @@
       "text": "Always open {} files with this program",
       "key": "l"
     },
-    "missing": "The program chosen for {} files ({}) is gone: choose another one."
+    "missing": "The program chosen for {} files ({}) is gone: choose another one.",
+    "kind_title": "Program for files",
+    "kind": "Files {}",
+    "choose": {
+      "text": "Choose",
+      "key": "h"
+    }
   },
   "stroke": {
     "title": "New shortcut: {}",

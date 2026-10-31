@@ -104,6 +104,16 @@ class SettingEvent : public talcite::ui::Event {};
 
 class RecordEvent : public talcite::ui::Event {};
 
+class ProgramEvent : public talcite::ui::Event {
+public:
+    explicit ProgramEvent(std::string extension) : extension_(std::move(extension)) {}
+
+    [[nodiscard]] const std::string& extension() const { return extension_; }
+
+private:
+    std::string extension_;
+};
+
 class PointedEvent : public talcite::ui::Event {};
 
 enum class Work : std::uint8_t { queue, library, drop };

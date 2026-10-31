@@ -14,18 +14,23 @@
 
 #include "talcite/desktop.hpp"
 #include "talcite/encoding.hpp"
+#include "talcite/button.hpp"
 #include "talcite/event.hpp"
+#include "talcite/field.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/loop.hpp"
+#include "talcite/menuitem.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/tick.hpp"
 #include "talcite/view.hpp"
 #include "twa/event.hpp"
 #include "twa/openwithdialog.hpp"
+#include "twa/preferences.hpp"
 #include "twa/programs.hpp"
 #include "twa/settings.hpp"
 
 #include "messages.hpp"
+#include "prompts.hpp"
 #include "proving.hpp"
 #include "shells.hpp"
 #include "stage.hpp"
@@ -63,6 +68,13 @@ public:
     // Writes the question down and answers `listed`.
     [[nodiscard]] talcite::Promise<std::vector<talcite::Application>> applications(talcite::fs::path file) override {
         asked.push_back("list " + named(file));
+
+        return talcite::ready(listed);
+    }
+
+    // Writes the question down, with the extension, and answers `listed`.
+    [[nodiscard]] talcite::Promise<std::vector<talcite::Application>> applications_for(std::string extension) override {
+        asked.push_back("kind " + extension);
 
         return talcite::ready(listed);
     }
@@ -572,6 +584,205 @@ talcite::ui::Tick* always_tick(talcite::ui::Node& under) {
     return nullptr;
 }
 
+// The buttons under the node with the text, in the order of the tree.
+void buttons_in(talcite::ui::Node& under, std::string_view text, std::vector<talcite::ui::Button*>& into) {
+    if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) into.push_back(mine);
+
+    for (std::size_t at = 0; at < under.children().many(); ++at) buttons_in(*under.children()[at], text, into);
+}
+
+// The `nth` button under the node with the text; nothing when there are fewer.
+talcite::ui::Button* button_in(talcite::ui::Node& under, std::string_view text, std::size_t nth = 0) {
+    std::vector<talcite::ui::Button*> made;
+
+    buttons_in(under, text, made);
+
+    return nth < made.size() ? made[nth] : nullptr;
+}
+
+// The first field under the node.
+talcite::ui::Field* field_under(talcite::ui::Node& under) {
+    if (auto* mine = dynamic_cast<talcite::ui::Field*>(&under)) return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Field* found = field_under(*under.children()[at]); found != nullptr) return found;
+
+    return nullptr;
+}
+
+}
+
+// An extension typed for the Programs page reads as the list keys it, with or without its dot or
+// a star before it; a word with a dot, a space or a separator inside is none. A program put into a
+// list takes the place of the one for its extension or comes last.
+TRIAL("Programs: an extension as typed, and a program put into a list") {
+    same(twa::extension_typed("mkv"), std::string{".mkv"});
+    same(twa::extension_typed(" .MKV "), std::string{".mkv"});
+    same(twa::extension_typed("*.mkv"), std::string{".mkv"});
+
+    for (const std::string_view none : {"", " ", ".", "*", "*.", "tar.gz", "a b", "x/y", "x\\y", "**.mkv"}) same(twa::extension_typed(none), std::string{});
+
+    std::vector<twa::Program> all{{".mkv", "vlc", "VLC", {}}, {".srt", {}, {}, "edytor"}};
+
+    twa::placed(all, twa::Program{".MKV", "mpv", "mpv", {}});
+    twa::placed(all, twa::Program{".nfo", {}, {}, "notatnik"});
+    twa::placed(all, twa::Program{"", {}, {}, "nic"});
+
+    same(all, (std::vector<twa::Program>{{".mkv", "mpv", "mpv", {}}, {".srt", {}, {}, "edytor"}, {".nfo", {}, {}, "notatnik"}}));
+}
+
+// The Programs page of the options: a row for every kind with its program, Change... and Remove.
+// Change... asks the system for the programs of the extension, without a file, in "Program for
+// files", which has no tick and Choose for Open; Remove and Ctrl+D drop a row; Add... asks for the
+// extension first, again when the text is none. All of it is a draft: OK writes it; bringing the
+// page back to the settings and Cancel drop it.
+TRIAL("Options: the Programs page changes, removes and adds programs, written by OK") {
+    const stdfs::path file = nooked("twa-programy-strona") / "settings.json";
+
+    twa::Settings settings{file};
+
+    talcite::Loop loop;
+
+    const auto fake = std::make_shared<Fake>();
+
+    fake->listed = {{"Notatnik", "notatnik", true, false}, {"Edytor", "edytor", false, false}};
+
+    twa::remember_program(settings, twa::Program{".mkv", "vlc", "VLC", {}});
+    twa::remember_program(settings, twa::Program{".srt", {}, {}, "/usr/bin/edytor"});
+
+    twa::ui::Panels one{settings, {}, {}, {}, {}, talcite::Seam<talcite::Desktop>{fake}};
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    const auto options = [&one]() { return dynamic_cast<twa::ui::Preferences*>(one.modals()->current()); };
+
+    // Options... from the menu, on the Programs page.
+    const auto opened_options = [&one, &options]() {
+        if (auto* item = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get())) item->pick();
+
+        if (options() != nullptr) options()->show("programs");
+    };
+
+    opened_options();
+
+    ought(options() != nullptr);
+
+    if (options() == nullptr) return;
+
+    same(options()->shown(), std::string{"programs"});
+
+    talcite::View shown = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(shown, ".mkv"));
+    ought(anywhere(shown, "VLC"));
+    ought(anywhere(shown, "/usr/bin/edytor"));
+
+    // Change... on .mkv: the window for the kind, without a file.
+    talcite::ui::Button* change = button_in(*options(), "Change…");
+
+    ought(change != nullptr);
+
+    if (change == nullptr) return;
+
+    change->pick();
+
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    same(fake->asked.back(), std::string{"kind .mkv"});
+
+    shown = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(shown, "Program for files"));
+    ought(anywhere(shown, "Files .mkv"));
+    ought(anywhere(shown, "Choose"));
+    ought(!anywhere(shown, "Always open"));
+    ought(always_tick(*one.modals()->current()) == nullptr);
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(options() != nullptr);
+
+    shown = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(shown, "Edytor"));
+    ought(!anywhere(shown, "VLC"));
+    same(twa::programs(settings).front().id, std::string{"vlc"});
+
+    // Remove on .srt, then Ctrl+D on the row left.
+    talcite::ui::Button* remove = button_in(*options(), "Remove", 1);
+
+    ought(remove != nullptr);
+
+    if (remove != nullptr) remove->pick();
+
+    shown = one.render({{0, 0}, {100, 30}});
+
+    ought(!anywhere(shown, "/usr/bin/edytor"));
+    ought(anywhere(shown, ".mkv"));
+
+    if (talcite::ui::Button* left = button_in(*options(), "Change…"); left != nullptr) left->focus();
+
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Ctrl+D removes the row"));
+    ought(pressed(one, U'd', talcite::ui::Mods{.ctrl = true}));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "No kind of files has a program of its own yet"));
+    ought(!twa::programs(settings).empty());
+
+    // Add...: a word that is no extension asks again, with what was typed.
+    talcite::ui::Button* add = button_in(*options(), "Add…");
+
+    ought(add != nullptr);
+
+    if (add == nullptr) return;
+
+    add->pick();
+
+    ought(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
+
+    typed(one, "tar.gz");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "That is no extension: tar.gz"));
+
+    if (talcite::ui::Field* field = field_under(*one.modals()->current())) field->text("*.NFO");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    same(fake->asked.back(), std::string{"kind .nfo"});
+
+    // A program named in the field.
+    if (talcite::ui::Field* field = field_under(*one.modals()->current())) {
+        field->focus();
+        field->text("moj-edytor");
+    }
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(options() != nullptr);
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "moj-edytor"));
+
+    // OK writes the draft.
+    if (talcite::ui::Button* ok = button_in(*options(), "OK")) ok->pick();
+
+    ought(one.modals()->current() == nullptr);
+    same(twa::programs(settings), (std::vector<twa::Program>{{".nfo", {}, {}, "moj-edytor"}}));
+
+    // Bringing the page back to the settings, and Cancel, drop the draft.
+    opened_options();
+
+    if (options() != nullptr) {
+        if (talcite::ui::Button* gone = button_in(*options(), "Remove")) gone->pick();
+
+        ought(!anywhere(one.render({{0, 0}, {100, 30}}), "moj-edytor"));
+
+        options()->revert();
+
+        ought(anywhere(one.render({{0, 0}, {100, 30}}), "moj-edytor"));
+
+        if (talcite::ui::Button* gone = button_in(*options(), "Remove")) gone->pick();
+        if (talcite::ui::Button* cancel = button_in(*options(), "Cancel")) cancel->pick();
+    }
+
+    ought(one.modals()->current() == nullptr);
+    same(twa::programs(settings).size(), std::size_t{1});
 }
 
 // The list of programs chosen for kinds of files: an extension keys it in lower case with its dot,

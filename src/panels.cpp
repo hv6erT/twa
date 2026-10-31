@@ -2233,6 +2233,55 @@ void Panels::open_options(std::string section) {
         return false;
     }));
 
+    // Change... and Add... on the Programs page: the system lists the programs of the extension,
+    // "Program for files" chooses one, and the choice goes back to the page's draft.
+    made->keep(made->on<ProgramEvent>([this, weak](ProgramEvent& what) {
+        if (!desktop_.bound()) return true;
+
+        const std::string extension = what.extension();
+
+        tend(desktop_.provider()
+                 .applications_for(extension)
+                 .here()
+                 .then([this, weak, extension](std::vector<talcite::Application> listed) {
+                     if (!weak.lock()) return;
+
+                     const auto window = std::make_shared<OpenWithDialog>(extension, std::move(listed));
+                     const std::weak_ptr<OpenWithDialog> chooser = window;
+
+                     window->keep(window->on<talcite::ui::CloseEvent>([weak, chooser, extension](talcite::ui::CloseEvent&) {
+                         const auto kept = chooser.lock();
+                         const auto options = weak.lock();
+
+                         if (!kept || !options) return false;
+
+                         const std::optional<OpenWithDialog::Answer> answer = kept->answer();
+
+                         if (!answer.has_value()) return false;
+
+                         Program one{extension};
+
+                         if (answer->application) {
+                             one.id = answer->application->id;
+                             one.name = answer->application->name;
+                         } else {
+                             one.program = answer->program;
+                         }
+
+                         options->programmed(std::move(one));
+
+                         return false;
+                     }));
+
+                     modals_->open(window);
+                     window->begin();
+                 })
+                 .recover([this](const std::exception& why) { failed(*modals_, why.what()); }),
+             {});
+
+        return true;
+    }));
+
     modals_->open(made);
 
     // The lists come to the open window as the pool reads them; the language names are read once a

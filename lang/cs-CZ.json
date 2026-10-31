@@ -1310,6 +1310,19 @@
         "about": "Klávesy prohlížeče. Jak je zapsat, řekne F1."
       }
     },
+    "programs": {
+      "title": "Programy",
+      "about": "Programy pro druhy souborů v twa.",
+      "list": "Programy",
+      "none": "Žádný druh souborů zatím nemá vlastní program; zaškrtněte „Vždy otevírat“ v Otevřít pomocí… nebo ho přidejte zde.",
+      "change": "Změnit…",
+      "remove": "Odebrat",
+      "add": "Přidat…",
+      "hint": "Ctrl+D odebere řádek",
+      "adding": "Přidat program",
+      "extension": "Přípona souborů (např. .mkv):",
+      "wrong": "To není přípona: {}. Napište ji jako .mkv."
+    },
     "libraries": {
       "title": "Knihovny",
       "about": "Jak v knihovnách funguje panel."
@@ -3351,6 +3364,9 @@
         "blink": "blikání",
         "save": "zápis, záloha, přejmenování, odkaz, vlastník"
       },
+      "programs": {
+        "list": "otevřít pomocí, přidružení, výchozí program, přípona, typ souboru"
+      },
       "shelf": {
         "only": "skrýt, nerozpoznané, filtr",
         "columns": "pole, rok",
@@ -3590,7 +3606,13 @@
       "text": "Soubory {} vždy otevírat tímto programem",
       "key": "d"
     },
-    "missing": "Program zvolený pro soubory {} ({}) už není: vyberte jiný."
+    "missing": "Program zvolený pro soubory {} ({}) už není: vyberte jiný.",
+    "kind_title": "Program pro soubory",
+    "kind": "Soubory {}",
+    "choose": {
+      "text": "Vybrat",
+      "key": "b"
+    }
   },
   "stroke": {
     "title": "Nová zkratka: {}",

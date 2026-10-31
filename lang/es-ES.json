@@ -1310,6 +1310,19 @@
         "about": "Teclas del visor; cómo escribirlas: F1."
       }
     },
+    "programs": {
+      "title": "Programas",
+      "about": "Programas para tipos de archivo en twa.",
+      "list": "Programas",
+      "none": "Ningún tipo de archivo tiene aún programa propio; marque «Abrir siempre» en Abrir con… o añádalo aquí.",
+      "change": "Cambiar…",
+      "remove": "Quitar",
+      "add": "Añadir…",
+      "hint": "Ctrl+D quita la fila",
+      "adding": "Añadir un programa",
+      "extension": "Extensión de los archivos (p. ej. .mkv):",
+      "wrong": "Eso no es una extensión: {}. Escríbala como .mkv."
+    },
     "libraries": {
       "title": "Bibliotecas",
       "about": "Cómo funciona el panel en las bibliotecas."
@@ -3351,6 +3364,9 @@
         "blink": "parpadeo",
         "save": "escribir, copia, renombrar, enlace, dueño"
       },
+      "programs": {
+        "list": "abrir con, asociación, programa predeterminado, extensión, tipo de archivo"
+      },
       "shelf": {
         "only": "ocultar, no reconocidos, filtro",
         "columns": "campos, año",
@@ -3590,7 +3606,13 @@
       "text": "Abrir siempre los archivos {} con este programa",
       "key": "i"
     },
-    "missing": "El programa elegido para los archivos {} ({}) ya no está: elija otro."
+    "missing": "El programa elegido para los archivos {} ({}) ya no está: elija otro.",
+    "kind_title": "Programa para archivos",
+    "kind": "Archivos {}",
+    "choose": {
+      "text": "Elegir",
+      "key": "E"
+    }
   },
   "stroke": {
     "title": "Nuevo atajo: {}",

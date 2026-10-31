@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "twa/settings.hpp"
@@ -20,11 +21,15 @@ struct Program {
 
 [[nodiscard]] std::string extension_of(const std::filesystem::path& file);
 
+[[nodiscard]] std::string extension_typed(std::string_view typed);
+
 [[nodiscard]] std::vector<Program> programs(const Settings& settings);
 
 void set_programs(Settings& settings, const std::vector<Program>& these);
 
 [[nodiscard]] std::optional<Program> program_for(const Settings& settings, const std::filesystem::path& file);
+
+void placed(std::vector<Program>& into, Program one);
 
 void remember_program(Settings& settings, Program one);
 

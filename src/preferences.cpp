@@ -46,6 +46,7 @@
 #include "hotkey.hpp"
 #include "query.hpp"
 #include "sights.hpp"
+#include "assignments.hpp"
 #include "stocks.hpp"
 #include "strokes.hpp"
 #include "text.hpp"
@@ -88,7 +89,7 @@ namespace twa::ui {
 
 namespace {
 
-enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys, heading, stocks };
+enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys, heading, stocks, programs };
 
 // One row of the table of pages: the key in the section, the type, and what the type needs: a range
 // for a number, a list of values with labels for a choice, a dictionary for a word list (without a
@@ -108,7 +109,8 @@ enum class Offered : std::uint8_t {
 // editor are shortcuts.editor.copy, and their labels settings.shortcuts.editor.copy. A heading
 // opens a block (`Kind::heading`, its text under settings.<section>.<key>.title). The local bases
 // of the sources (`Kind::stocks`) are no setting but a part of the page with their own heading and
-// buttons (stocks.cpp), shown only when some source keeps a base. A number may have a unit after
+// buttons (stocks.cpp), shown only when some source keeps a base; the programs of kinds of files
+// (`Kind::programs`) are one list of rows (assignments.cpp). A number may have a unit after
 // its field (`unit`, a key under settings.unit) and a zero that means no limit (`limitless`).
 struct Entry {
     std::string_view key;
@@ -347,6 +349,7 @@ std::vector<Page> tabled() {
         keyed<Deed>("shortcuts.editor"),
         keyed<Sight>("shortcuts.viewer"),
         keyed<Twig>("shortcuts.tree"),
+        {"programs", "programs", {{"list", Kind::programs}}},
         {"libraries", "shelf", {{"view", Kind::heading}, {"only", Kind::flag}, {"columns", Kind::list, 0, 0, Offered::columns}}},
         {"libraries",
          "shelf",
@@ -620,6 +623,13 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
                 continue;
             }
 
+            if (one.kind == Kind::programs) {
+                kept_->all.push_back(Made{page.page, page.section, std::string{one.key}, labeled(said, page, one),
+                                          std::make_shared<Assignments>(settings)});
+
+                continue;
+            }
+
             if (one.kind == Kind::stocks) {
                 if (!offers.stocked.empty())
                     kept_->all.push_back(Made{page.page, page.section, std::string{one.key}, labeled(said, page, one),
@@ -635,6 +645,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
             switch (one.kind) {
                 case Kind::heading: break;
                 case Kind::stocks: break;
+                case Kind::programs: break;
                 case Kind::flag: node = made<bool>(settings, page, one, label); break;
                 case Kind::number: {
                     const auto shaped = made<int>(settings, page, one, label);
@@ -1046,13 +1057,22 @@ void Preferences::checked() {
 
 // The hint line for the focused setting: why it has an exclamation mark, when it has one, or what
 // Ctrl+D would bring back, with the range of a number after it: "Ctrl+D restores the default: 750
-// ms · from 0 to 5000 ms", and on a field of keys how to record one (Ctrl+K). The setting's own
-// row has only a dot for a changed value, as the label and the control fill the window.
+// ms · from 0 to 5000 ms", and on a field of keys how to record one (Ctrl+K). A part of a page
+// that is no single value, such as the list of programs, says its own keys (`Knob::hint`). The
+// setting's own row has only a dot for a changed value, as the label and the control fill the
+// window.
 void Preferences::hinted() {
     const Lang& said = Lang::instance();
 
     if (const auto found = kept_->warned.find(kept_->aimed); found != kept_->warned.end()) {
         kept_->hint->text(found->second);
+
+        return;
+    }
+
+    // A part of a page that is no single value says its own keys.
+    if (const std::string own = kept_->aimed != nullptr ? kept_->aimed->hint() : std::string{}; !own.empty()) {
+        kept_->hint->text(own);
 
         return;
     }
@@ -1315,6 +1335,12 @@ void Preferences::voiced(std::vector<Spoken> languages) {
 void Preferences::restated(const std::string& id, shelf::Stock stock) {
     for (const Made& one : kept_->all)
         if (const auto node = std::dynamic_pointer_cast<Stocks>(one.node)) node->stated(id, stock);
+}
+
+// The program the screen's window chose for a kind of files on the Programs page.
+void Preferences::programmed(Program one) {
+    for (const Made& each : kept_->all)
+        if (const auto node = std::dynamic_pointer_cast<Assignments>(each.node)) node->chosen(one);
 }
 
 // Brings every node back to the value in the settings, dropping the draft.

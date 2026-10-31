@@ -1310,6 +1310,19 @@
         "about": "Touches de la visionneuse. Leur écriture : F1."
       }
     },
+    "programs": {
+      "title": "Programmes",
+      "about": "Programmes par type de fichier dans twa.",
+      "list": "Programmes",
+      "none": "Aucun type de fichier n’a encore de programme à lui ; cochez « Toujours ouvrir » dans Ouvrir avec… ou ajoutez-en un ici.",
+      "change": "Modifier…",
+      "remove": "Retirer",
+      "add": "Ajouter…",
+      "hint": "Ctrl+D retire la ligne",
+      "adding": "Ajouter un programme",
+      "extension": "Extension des fichiers (p. ex. .mkv) :",
+      "wrong": "Ce n’est pas une extension : {}. Écrivez-la comme .mkv."
+    },
     "libraries": {
       "title": "Bibliothèques",
       "about": "Le panneau dans les bibliothèques."
@@ -3351,6 +3364,9 @@
         "blink": "clignotement",
         "save": "écrire, sauvegarde, renommer, lien, propriétaire"
       },
+      "programs": {
+        "list": "ouvrir avec, association, programme par défaut, extension, type de fichier"
+      },
       "shelf": {
         "only": "masquer, non reconnus, filtre",
         "columns": "champs, année",
@@ -3590,7 +3606,13 @@
       "text": "Toujours ouvrir les fichiers {} avec ce programme",
       "key": "T"
     },
-    "missing": "Le programme choisi pour les fichiers {} ({}) n’est plus là : choisissez-en un autre."
+    "missing": "Le programme choisi pour les fichiers {} ({}) n’est plus là : choisissez-en un autre.",
+    "kind_title": "Programme pour les fichiers",
+    "kind": "Fichiers {}",
+    "choose": {
+      "text": "Choisir",
+      "key": "h"
+    }
   },
   "stroke": {
     "title": "Nouveau raccourci : {}",

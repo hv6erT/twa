@@ -1310,6 +1310,19 @@
         "about": "Teclas do visualizador; como escrevê-las: F1."
       }
     },
+    "programs": {
+      "title": "Programas",
+      "about": "Programas por tipo de arquivo no twa.",
+      "list": "Programas",
+      "none": "Nenhum tipo de arquivo tem ainda programa próprio; marque “Sempre abrir” em Abrir com… ou adicione aqui.",
+      "change": "Alterar…",
+      "remove": "Remover",
+      "add": "Adicionar…",
+      "hint": "Ctrl+D remove a linha",
+      "adding": "Adicionar um programa",
+      "extension": "Extensão dos arquivos (ex.: .mkv):",
+      "wrong": "Isso não é uma extensão: {}. Escreva como .mkv."
+    },
     "libraries": {
       "title": "Bibliotecas",
       "about": "Como o painel funciona nas bibliotecas."
@@ -3351,6 +3364,9 @@
         "blink": "piscar",
         "save": "gravar, cópia, renomear, link, dono"
       },
+      "programs": {
+        "list": "abrir com, associação, programa padrão, extensão, tipo de arquivo"
+      },
       "shelf": {
         "only": "ocultar, não reconhecidos, filtro",
         "columns": "campos, ano",
@@ -3590,7 +3606,13 @@
       "text": "Sempre abrir arquivos {} com este programa",
       "key": "e"
     },
-    "missing": "O programa escolhido para arquivos {} ({}) não existe mais: escolha outro."
+    "missing": "O programa escolhido para arquivos {} ({}) não existe mais: escolha outro.",
+    "kind_title": "Programa para arquivos",
+    "kind": "Arquivos {}",
+    "choose": {
+      "text": "Escolher",
+      "key": "l"
+    }
   },
   "stroke": {
     "title": "Novo atalho: {}",
