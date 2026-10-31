@@ -2273,6 +2273,8 @@ void Panels::open_options(std::string section) {
                          return false;
                      }));
 
+                     browsed_with(window);
+
                      modals_->open(window);
                      window->begin();
                  })

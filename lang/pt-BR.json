@@ -3403,6 +3403,7 @@
     "search": "Buscar: {}",
     "close": "Fechar",
     "choose": "Escolher local",
+    "program": "Escolha um programa",
     "to": "Para: {}",
     "pick": "Escolher",
     "back": "Voltar"
@@ -3604,7 +3605,7 @@
     },
     "always": {
       "text": "Sempre abrir arquivos {} com este programa",
-      "key": "e"
+      "key": "m"
     },
     "missing": "O programa escolhido para arquivos {} ({}) não existe mais: escolha outro.",
     "kind_title": "Programa para arquivos",

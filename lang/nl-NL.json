@@ -3339,6 +3339,7 @@
     "search": "Zoeken: {}",
     "close": "Sluiten",
     "choose": "Kies een plaats",
+    "program": "Kies een programma",
     "to": "Naar: {}",
     "pick": "Kiezen",
     "back": "Terug"
@@ -3533,7 +3534,7 @@
     },
     "always": {
       "text": "{}-bestanden altijd met dit programma openen",
-      "key": "l"
+      "key": "d"
     },
     "missing": "Het voor {}-bestanden gekozen programma ({}) is er niet meer: kies een ander.",
     "kind_title": "Programma voor bestanden",

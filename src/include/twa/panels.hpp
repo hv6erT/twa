@@ -259,6 +259,16 @@ private:
 
     [[nodiscard]] talcite::Promise<std::optional<std::string>> browsing(std::string typed, std::filesystem::path base, bool keeping);
 
+    [[nodiscard]] talcite::Promise<std::optional<std::filesystem::path>> chosen_program(std::filesystem::path start);
+
+    [[nodiscard]] talcite::Promise<std::optional<std::string>> browsing_program(std::string typed);
+
+    [[nodiscard]] talcite::Promise<std::optional<std::filesystem::path>> choosing(std::shared_ptr<TreeView> view, std::filesystem::path rest);
+
+    void listed_programs(const std::shared_ptr<TreeView>& view, std::filesystem::path folder);
+
+    void browsed_with(const std::shared_ptr<OpenWithDialog>& window);
+
     [[nodiscard]] TreeView* tree_focused() const;
 
     [[nodiscard]] TreeDialog* tree_dialog(const TreeView* view) const;

@@ -22,6 +22,7 @@
 #include "dialogs.hpp"
 #include "menus.hpp"
 #include "messages.hpp"
+#include "prompts.hpp"
 #include "shells.hpp"
 #include "subshell.hpp"
 
@@ -203,6 +204,24 @@ void Panels::kept_program(const std::filesystem::path& file, const OpenWithDialo
     Menus::stored(*this);
 }
 
+// Browse... in a window choosing a program: the program is chosen in a tree (`browsing_program`)
+// and goes into the window's field.
+void Panels::browsed_with(const std::shared_ptr<OpenWithDialog>& window) {
+    const std::weak_ptr<OpenWithDialog> weak = window;
+
+    window->keep(window->on<BrowseEvent>([this, weak](BrowseEvent& what) {
+        tend(browsing_program(what.typed())
+                 .here()
+                 .then([weak](std::optional<std::string> got) {
+                     if (const auto one = weak.lock()) one->browsed(got);
+                 })
+                 .recover([](const std::exception&) {}),
+             {});
+
+        return true;
+    }));
+}
+
 // Opens "Open with..." for the file once the system has listed its programs. `note` says why the
 // window came by itself; empty when the user asked for it. `always` ticks always opening this kind
 // so at first. The answer goes to the program chosen, to the program named (a path, or a name
@@ -253,6 +272,8 @@ void Panels::open_file_with(std::filesystem::path file, std::string note, bool a
 
                      return false;
                  }));
+
+                 browsed_with(window);
 
                  modals_->open(window);
                  window->begin();

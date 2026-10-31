@@ -28,6 +28,7 @@
 #include "twa/preferences.hpp"
 #include "twa/programs.hpp"
 #include "twa/settings.hpp"
+#include "twa/treedialog.hpp"
 
 #include "messages.hpp"
 #include "prompts.hpp"
@@ -697,6 +698,21 @@ TRIAL("Options: the Programs page changes, removes and adds programs, written by
     ought(!anywhere(shown, "Always open"));
     ought(always_tick(*one.modals()->current()) == nullptr);
 
+    // Browse... is there too, and Back of its tree returns to the window.
+    if (talcite::ui::Button* browse = button_in(*one.modals()->current(), "Browse…")) browse->pick();
+
+    ought(awaited(loop, [&one] {
+        auto* tree = dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current());
+
+        return tree != nullptr && tree->view()->filing();
+    }));
+
+    if (talcite::ui::Button* back = button_in(*one.modals()->current(), "Back")) back->pick();
+
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+
+    if (auto* back_in = dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current())) back_in->begin();
+
     ought(pressed(one, talcite::ui::Code::down));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(options() != nullptr);
@@ -783,6 +799,154 @@ TRIAL("Options: the Programs page changes, removes and adds programs, written by
 
     ought(one.modals()->current() == nullptr);
     same(twa::programs(settings).size(), std::size_t{1});
+}
+
+namespace {
+
+// A folder of programs for Browse...: two programs a tree offers (a script with the execute bit and
+// a name Windows runs), a document that is no program, and a subfolder with a program of its own.
+stdfs::path programmed(std::string_view name) {
+    const stdfs::path made = nooked(name);
+
+    stdfs::create_directories(made / "programy" / "podkatalog");
+
+    for (const char* one : {"programy/edytor.bat", "programy/podkatalog/gleboki.cmd", "programy/.ukryty.bat", "programy/notatki.txt"})
+        std::ofstream{made / one} << "#!/bin/sh\n";
+
+    for (const char* one : {"programy/edytor.bat", "programy/podkatalog/gleboki.cmd", "programy/.ukryty.bat"})
+        stdfs::permissions(made / one, stdfs::perms::owner_all, stdfs::perm_options::add);
+
+    return made;
+}
+
+// The tree window choosing a program, when it is on top.
+twa::ui::TreeDialog* program_tree(twa::ui::Panels& one) {
+    auto* made = dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current());
+
+    return made != nullptr && made->view()->filing() ? made : nullptr;
+}
+
+}
+
+// Browse... beside the field of a program chooses it in a tree that shows programs as leaves under
+// the subfolders, and only programs: it starts on the program typed, Up and Down walk folders and
+// programs alike, Enter on a folder goes into it and on a program takes it, and the field has the
+// program's path; Choose does what Enter does. The static figure keeps them under their folder.
+// With the field empty the tree starts in the folder programs are installed in, and a name from
+// PATH starts it on that program.
+TRIAL("Open with: Browse... chooses a program in a tree of folders and programs") {
+    twa::Settings settings{nooked("twa-przegladaj-program-ustawienia") / "settings.json"};
+
+    talcite::Loop loop;
+
+    const stdfs::path where = grounded("twa-przegladaj-program");
+    const stdfs::path base = programmed("twa-przegladaj-program-programy");
+    const stdfs::path folder = base / "programy";
+    const auto fake = std::make_shared<Fake>();
+
+    fake->listed = {{"Notatnik", "notatnik", true, false}};
+
+    twa::ui::Panels one{settings, {}, {}, {}, {}, talcite::Seam<talcite::Desktop>{fake}};
+
+    opened(loop, one, where);
+
+    aimed(one, "plik.xyz");
+
+    const auto browsed = [&one, &loop](const std::string& typed) {
+        ought(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
+        ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+
+        if (one.modals()->current() == nullptr) return;
+
+        if (talcite::ui::Field* field = field_under(*one.modals()->current())) field->text(typed);
+
+        if (talcite::ui::Button* browse = button_in(*one.modals()->current(), "Browse…")) browse->pick();
+
+        // The tree knows the folder it starts in before its programs are read.
+        ought(awaited(loop, [&one] { return program_tree(one) != nullptr; }));
+        ought(program_tree(one) != nullptr && !program_tree(one)->view()->shown().empty());
+    };
+
+    browsed(talcite::fs::to_string(folder / "edytor.bat"));
+
+    twa::ui::TreeDialog* tree = program_tree(one);
+
+    if (tree == nullptr) return;
+
+    ought(awaited(loop, [tree, &folder] { return tree->view()->file() == std::optional<stdfs::path>{folder / "edytor.bat"}; }));
+
+    talcite::View shown = one.render({{0, 0}, {100, 30}});
+
+    ought(anywhere(shown, "Choose a program"));
+    ought(anywhere(shown, "─podkatalog"));
+    ought(anywhere(shown, "└ edytor.bat"));
+    ought(!anywhere(shown, "notatki.txt"));
+#ifndef _WIN32
+    ought(!anywhere(shown, ".ukryty.bat"));
+#endif
+
+    // The static figure keeps the programs under their folder.
+    ought(pressed(one, talcite::ui::Code::f4));
+    ought(!tree->view()->dynamic());
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "└ edytor.bat"));
+    same(tree->view()->file(), std::optional<stdfs::path>{folder / "edytor.bat"});
+    ought(pressed(one, talcite::ui::Code::f4));
+    ought(tree->view()->dynamic());
+
+    // Up to the subfolder, Choose goes into it and onto its program, Enter takes it.
+    ought(pressed(one, talcite::ui::Code::up));
+    same(tree->view()->selected(), folder / "podkatalog");
+    ought(!tree->view()->file().has_value());
+
+    if (talcite::ui::Button* pick = button_in(*tree, "Choose")) pick->pick();
+
+    ought(program_tree(one) == tree);
+    ought(awaited(loop, [tree, &folder] { return tree->view()->file() == std::optional<stdfs::path>{folder / "podkatalog" / "gleboki.cmd"}; }));
+    ought(pressed(one, talcite::ui::Code::enter));
+
+    ought(awaited(loop, [&one, &folder] {
+        auto* window = dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current());
+        talcite::ui::Field* field = window != nullptr ? field_under(*window) : nullptr;
+
+        return field != nullptr && field->focused() && field->text() == talcite::fs::to_string(folder / "podkatalog" / "gleboki.cmd");
+    }));
+
+    // Open runs the file with it.
+    if (talcite::ui::Button* open = button_in(*one.modals()->current(), "Open")) open->pick();
+
+    ought(awaited(loop, [&fake] { return !fake->asked.empty() && fake->asked.back().starts_with("by "); }));
+    same(fake->asked.back(), "by " + talcite::fs::to_string(folder / "podkatalog" / "gleboki.cmd") + " plik.xyz");
+
+    // An empty field starts in the folder of programs, Back closes with nothing chosen.
+    browsed("");
+
+    if (program_tree(one) == nullptr) return;
+
+    same(program_tree(one)->view()->selected(), twa::ui::programs_folder());
+
+    if (talcite::ui::Button* back = button_in(*program_tree(one), "Back")) back->pick();
+
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+
+    if (talcite::ui::Field* field = field_under(*one.modals()->current())) same(field->text(), std::string{});
+
+    one.modals()->close();
+    settled(loop);
+
+    // A name from PATH starts the tree on that program.
+#ifdef _WIN32
+    const std::string named = "cmd";
+#else
+    const std::string named = "sh";
+#endif
+
+    browsed(named);
+
+    if (program_tree(one) != nullptr)
+        ought(awaited(loop, [&one, &named] { return program_tree(one)->view()->file() == std::optional<stdfs::path>{twa::ui::searched(named)}; }));
+
+    one.modals()->close();
+    settled(loop);
 }
 
 // The list of programs chosen for kinds of files: an extension keys it in lower case with its dot,

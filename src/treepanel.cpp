@@ -11,9 +11,11 @@
 
 #include "talcite/fs.hpp"
 #include "talcite/promise.hpp"
+#include "twa/programs.hpp"
 #include "twa/treedialog.hpp"
 
 #include "menus.hpp"
+#include "shells.hpp"
 
 // The directory tree of the screen, as in Midnight Commander: one tree of known folders
 // (`DirectoryTree`), which every listing of a panel teaches, shown in place of a panel (Left or
@@ -24,7 +26,8 @@
 // it out of the tree, the navigation goes into the settings, and copying, moving, a new folder and
 // deleting go through the same windows and the same queue as F5 to F8 on a panel. A new folder made
 // from a tree is learnt by it at once, and its cursor goes there. The windows asking for a place
-// (F5, F6, Go to) choose it in a tree of their own (`browsing`).
+// (F5, F6, Go to) choose it in a tree of their own (`browsing`), and the windows asking for a
+// program choose it in a tree that shows programs too (`browsing_program`).
 //
 // The tree is kept between runs in tree.json beside the settings: read at birth on the pool, joined
 // with what the panels taught meanwhile, and written a moment after a change, changes made in the
@@ -83,6 +86,29 @@ talcite::Promise<Footing> footing(stdfs::path wanted) {
     }
 
     co_return Footing{};
+}
+
+// Whether an entry of a listing is a program the tree offers: on Windows a file (or a link to one)
+// that twa runs, .exe, .com, .bat, .cmd and .ps1; on macOS an .app bundle, or a file with an
+// execute bit; elsewhere a file with an execute bit.
+bool program_entry(const talcite::fs::Entry& one) {
+    const bool file = one.kind == talcite::fs::Kind::file || (one.kind == talcite::fs::Kind::link && one.reach == talcite::fs::Kind::file);
+
+#ifdef _WIN32
+    const std::string extension = extension_of(one.where);
+
+    return file && (extension == ".exe" || extension == ".com" || extension == ".bat" || extension == ".cmd" || extension == ".ps1");
+#else
+    constexpr auto runs = stdfs::perms::owner_exec | stdfs::perms::group_exec | stdfs::perms::others_exec;
+
+#ifdef __APPLE__
+    const bool folder = one.kind == talcite::fs::Kind::folder || (one.kind == talcite::fs::Kind::link && one.reach == talcite::fs::Kind::folder);
+
+    if (folder && extension_of(one.where) == ".app") return true;
+#endif
+
+    return file && one.rights != stdfs::perms::unknown && (one.rights & runs) != stdfs::perms::none;
+#endif
 }
 
 // A folder as the entry the windows of F5 to F8 speak about.
@@ -338,10 +364,8 @@ talcite::Promise<std::optional<std::string>> Panels::browsing(std::string typed,
     co_return talcite::fs::to_string(found.rest.empty() ? *chosen : *chosen / found.rest);
 }
 
-// The tree in a window choosing a place for what keeps `rest` after it (`TreeDialog`), its cursor
-// on `folder`. The promise brings the folder chosen, or nothing when the window closed without a
-// choice. The tree has the keys, the navigation and the hidden folders of the screen's trees, and
-// the key bar speaks of it while it has the focus.
+// The tree in a window choosing a place for what keeps `rest` after it (`choosing`), its cursor on
+// `folder`. The tree has the keys, the navigation and the hidden folders of the screen's trees.
 talcite::Promise<std::optional<std::filesystem::path>> Panels::chosen_place(std::filesystem::path folder, std::filesystem::path rest) {
     const auto view = std::make_shared<TreeView>(tree_);
 
@@ -354,6 +378,95 @@ talcite::Promise<std::optional<std::filesystem::path>> Panels::chosen_place(std:
         view->select(folder);
     }
 
+    return choosing(view, std::move(rest));
+}
+
+// Browse... beside the field of a program: the tree choosing a program (`chosen_program`) starts on
+// the program typed, a full path or a name found in PATH, or on the folder of it that exists; with
+// nothing of it on the disk, in the folder programs are installed in (`programs_folder`). The
+// answer is the program's full path, or nothing when the tree closed without a choice.
+talcite::Promise<std::optional<std::string>> Panels::browsing_program(std::string typed) {
+    while (!typed.empty() && typed.front() == ' ') typed.erase(typed.begin());
+    while (!typed.empty() && typed.back() == ' ') typed.pop_back();
+
+    stdfs::path start = programs_folder();
+    stdfs::path given = talcite::fs::from_string(typed);
+
+    if (!typed.empty() && !given.has_parent_path())
+        given = co_await talcite::run(talcite::io(), [typed] { return searched(typed); }).here();
+
+    given.make_preferred();
+
+    if (given.is_absolute()) {
+        const talcite::fs::Kind kind = co_await talcite::fs::kind(given).here();
+
+        if (kind == talcite::fs::Kind::file || kind == talcite::fs::Kind::link) start = given;
+        else if (const Footing found = co_await footing(given).here(); !found.folder.empty()) start = found.folder;
+    }
+
+    const std::optional<stdfs::path> chosen = co_await chosen_program(start).here();
+
+    if (!chosen) co_return std::nullopt;
+
+    co_return talcite::fs::to_string(*chosen);
+}
+
+// The tree in a window choosing a program (`TreeView::programs`), its cursor on `start`, a program
+// or a folder. The programs of every folder the tree shows are read on the pool when it asks
+// (`listed_programs`).
+talcite::Promise<std::optional<std::filesystem::path>> Panels::chosen_program(std::filesystem::path start) {
+    const auto view = std::make_shared<TreeView>(tree_);
+    const std::weak_ptr<TreeView> weak = view;
+
+    view->keys(twigs_);
+    view->dynamic(settings_.get<std::string>("panel", "tree") != "static");
+    view->hidden(settings_.get<bool>("panel", "hidden"));
+
+    view->keep(view->on<ListingEvent>([this, weak](ListingEvent& what) {
+        if (const auto kept = weak.lock()) listed_programs(kept, what.folder());
+
+        return true;
+    }));
+
+    view->programs();
+
+    if (!start.empty()) {
+        const bool folder = co_await foldered(start).here();
+
+        tree_->known(folder ? start : start.parent_path());
+        view->select(start);
+    }
+
+    co_return co_await choosing(view, {}).here();
+}
+
+// Reads the folder on the pool for a tree choosing a program: its subfolders teach the tree, as any
+// listing does, and its programs go to the tree that asked. A folder that cannot be read has none.
+void Panels::listed_programs(const std::shared_ptr<TreeView>& view, std::filesystem::path folder) {
+    const std::weak_ptr<TreeView> weak = view;
+
+    tend(talcite::fs::list(folder)
+             .here()
+             .then([this, weak, folder](std::vector<talcite::fs::Entry> got) {
+                 learnt(folder, got);
+
+                 std::vector<DirectoryTree::Child> made;
+
+                 for (const talcite::fs::Entry& one : got)
+                     if (program_entry(one)) made.push_back(DirectoryTree::Child{one.where, one.attributes.hidden});
+
+                 if (const auto kept = weak.lock()) kept->files(folder, made);
+             })
+             .recover([weak, folder](const std::exception&) {
+                 if (const auto kept = weak.lock()) kept->files(folder, {});
+             }),
+         {});
+}
+
+// The tree in a window choosing for what keeps `rest` after it (`TreeDialog`). The promise brings
+// what was chosen, or nothing when the window closed without a choice. The key bar speaks of the
+// tree while it has the focus.
+talcite::Promise<std::optional<std::filesystem::path>> Panels::choosing(std::shared_ptr<TreeView> view, std::filesystem::path rest) {
     const auto window = std::make_shared<TreeDialog>(view, std::move(rest));
     const std::weak_ptr<TreeDialog> weak = window;
 

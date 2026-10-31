@@ -3403,6 +3403,7 @@
     "search": "Buscar: {}",
     "close": "Cerrar",
     "choose": "Elegir lugar",
+    "program": "Elija un programa",
     "to": "A: {}",
     "pick": "Elegir",
     "back": "Volver"
@@ -3611,7 +3612,7 @@
     "kind": "Archivos {}",
     "choose": {
       "text": "Elegir",
-      "key": "E"
+      "key": "g"
     }
   },
   "stroke": {

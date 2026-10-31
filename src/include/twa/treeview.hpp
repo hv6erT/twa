@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -31,6 +32,26 @@ private:
 class FolderEvent : public talcite::ui::Event {
 public:
     explicit FolderEvent(std::filesystem::path folder) : folder_(std::move(folder)) {}
+
+    [[nodiscard]] const std::filesystem::path& folder() const { return folder_; }
+
+private:
+    std::filesystem::path folder_;
+};
+
+class FileEvent : public talcite::ui::Event {
+public:
+    explicit FileEvent(std::filesystem::path file) : file_(std::move(file)) {}
+
+    [[nodiscard]] const std::filesystem::path& file() const { return file_; }
+
+private:
+    std::filesystem::path file_;
+};
+
+class ListingEvent : public talcite::ui::Event {
+public:
+    explicit ListingEvent(std::filesystem::path folder) : folder_(std::move(folder)) {}
 
     [[nodiscard]] const std::filesystem::path& folder() const { return folder_; }
 
@@ -78,6 +99,16 @@ public:
     void aimed(std::filesystem::path rest);
 
     [[nodiscard]] bool aiming() const;
+
+    void programs();
+
+    [[nodiscard]] bool filing() const;
+
+    void files(const std::filesystem::path& folder, const std::vector<DirectoryTree::Child>& found);
+
+    [[nodiscard]] std::optional<std::filesystem::path> file();
+
+    void open();
 
     void reword();
 

@@ -23,10 +23,12 @@
 #include "twa/programs.hpp"
 #include "dialogs.hpp"
 #include "hotkey.hpp"
+#include "prompts.hpp"
 
 // "Open with...": the programs the system gives the file, its default one first, and at the end
 // Other program..., which leads to the field under the list, where a program is named by a name
-// from PATH or a full path. Enter or a double click on a program opens the file with it; Open
+// from PATH or a full path, or chosen in a tree with Browse... beside it (`BrowseEvent`, the
+// screen's tree). Enter or a double click on a program opens the file with it; Open
 // takes the field when something is written there, otherwise the program under the cursor. On
 // Windows the window offers the system's own choice too (System choice...). The note at the top
 // says why the window came by itself: the system has no default program for the file, or the one
@@ -137,9 +139,18 @@ void OpenWithDialog::laid(const std::string& subject, std::string note, bool sys
     body()->children().add(kept.list);
 
     const auto row = std::make_shared<talcite::ui::Row>(1);
+    const std::shared_ptr<talcite::ui::Button> browse = keyed(said, "dialog", "browse");
 
     row->children().add(std::make_shared<talcite::ui::Span>(said.get("openwith", "program")));
     row->children().add(kept.field);
+    row->children().add(browse);
+
+    // Browse... chooses the program in a tree, which is the screen's.
+    keep(browse->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        (void)trigger(BrowseEvent{kept_->field->text()});
+
+        return true;
+    }));
 
     body()->children().add(row);
 
@@ -218,6 +229,14 @@ void OpenWithDialog::laid(const std::string& subject, std::string note, bool sys
 
 // What the user chose, or nothing when the window was closed without a choice.
 std::optional<OpenWithDialog::Answer> OpenWithDialog::answer() const { return kept_->answer; }
+
+// The program chosen in the tree of Browse..., into the field, which takes the focus; nothing when
+// the tree closed without a choice.
+void OpenWithDialog::browsed(const std::optional<std::string>& program) {
+    if (program) kept_->field->text(*program);
+
+    kept_->field->focus();
+}
 
 // Puts the cursor on the first program, once the window stands on the stack; without programs, on
 // the field.

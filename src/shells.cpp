@@ -183,6 +183,20 @@ std::filesystem::path searched(const std::string& name) {
     return {};
 }
 
+// The folder programs are installed in, where a tree choosing a program starts: Program Files on
+// Windows (as the system names it), /Applications on macOS, /usr/bin elsewhere.
+std::filesystem::path programs_folder() {
+#ifdef _WIN32
+    const char* given = std::getenv("ProgramFiles");
+
+    return talcite::fs::from_string(given != nullptr && *given != 0 ? given : "C:\\Program Files");
+#elif defined(__APPLE__)
+    return "/Applications";
+#else
+    return "/usr/bin";
+#endif
+}
+
 namespace {
 
 // The shell to start: the one the settings name (a path, or a name found in PATH), otherwise the

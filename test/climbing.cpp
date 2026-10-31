@@ -319,6 +319,117 @@ TRIAL("Tree: the dynamic figure, Up and Down beside, Left up, Right down, hidden
     same(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "b", base / "c"}));
 }
 
+// A tree choosing a program asks for the programs of the cursor's folder and of the one above it,
+// once each, and shows those it is given after the subfolders, without the stroke of a folder; a
+// subfolder given as a program (an .app bundle) stands as a program only. Down walks onto a
+// program, Right on it goes nowhere, Enter announces it, and Enter on a folder goes into it. Rescan
+// on a program reads its folder again, and the search finds programs too.
+TRIAL("Tree: choosing a program, the programs of a folder stand as leaves after its subfolders") {
+    talcite::ui::Root top;
+
+    const stdfs::path base = nooked("twa-drzewo-programy");
+    const std::shared_ptr<DirectoryTree> tree = planted(base);
+    const std::shared_ptr<twa::ui::TreeView> view = viewed(top, tree);
+
+    std::vector<stdfs::path> asked;
+    std::vector<stdfs::path> taken;
+    std::vector<stdfs::path> went;
+    std::vector<stdfs::path> acts;
+
+    const talcite::ui::Hook listing = view->on<twa::ui::ListingEvent>([&asked](twa::ui::ListingEvent& what) {
+        asked.push_back(what.folder());
+
+        return true;
+    });
+    const talcite::ui::Hook filed = view->on<twa::ui::FileEvent>([&taken](twa::ui::FileEvent& what) {
+        taken.push_back(what.file());
+
+        return true;
+    });
+    const talcite::ui::Hook foldered = view->on<twa::ui::FolderEvent>([&went](twa::ui::FolderEvent& what) {
+        went.push_back(what.folder());
+
+        return true;
+    });
+    const talcite::ui::Hook acted = view->on<twa::ui::TreeEvent>([&acts](twa::ui::TreeEvent& what) {
+        if (what.act() == twa::ui::Twig::rescan) acts.push_back(what.folder());
+
+        return true;
+    });
+
+    view->programs();
+    view->select(base / "a");
+    view->select(base / "a");
+
+    same(asked, (std::vector<stdfs::path>{base / "a", base}));
+    ought(view->filing());
+    ought(anywhere(top.render({{0, 0}, {60, 12}}), "Choose a program"));
+
+    view->files(base, {{base / "b", false}, {base / "prog", false}, {base / "ukryty", true}});
+
+    same(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "a" / "x", base / "a" / "y", base / "b", base / "prog"}));
+
+    const talcite::View drawn = top.render({{0, 0}, {60, 12}});
+
+    ought(anywhere(drawn, "├ b"));
+    ought(anywhere(drawn, "└ prog"));
+    ought(!anywhere(drawn, "─b"));
+
+    // Down onto a program; Right goes nowhere from it and asks for nothing.
+    ought(pressed(top, talcite::ui::Code::down));
+    same(view->file(), std::optional<stdfs::path>{base / "b"});
+    ought(pressed(top, talcite::ui::Code::down));
+    same(view->file(), std::optional<stdfs::path>{base / "prog"});
+
+    const std::size_t before = asked.size();
+
+    ought(pressed(top, talcite::ui::Code::right));
+    same(view->selected(), base / "prog");
+    same(asked.size(), before);
+
+    ought(pressed(top, talcite::ui::Code::enter));
+    same(taken, (std::vector<stdfs::path>{base / "prog"}));
+
+    // Rescan on a program reads its folder, and asks for its programs again.
+    view->acted(twa::ui::Twig::rescan);
+
+    same(acts, (std::vector<stdfs::path>{base}));
+    same(asked.back(), base);
+    ought(!view->file().has_value());
+
+    view->files(base, {{base / "b", false}, {base / "prog", false}});
+
+    // The search finds a program.
+    view->select(base / "a");
+    view->acted(twa::ui::Twig::search);
+    typed(top, "pr");
+
+    same(view->selected(), base / "prog");
+
+    ought(pressed(top, talcite::ui::Code::escape));
+
+    // Enter on a folder goes into it and announces nothing.
+    view->select(base / "a");
+
+    ought(pressed(top, talcite::ui::Code::enter));
+    same(view->selected(), base / "a" / "x");
+    ought(went.empty());
+
+    // Right on a folder read long ago whose programs have not come yet waits for them, also while
+    // the figure is drawn meanwhile, and then goes down onto the first.
+    view->files(base, {{base / "prog", false}});
+    view->select(base / "b");
+
+    ought(pressed(top, talcite::ui::Code::right));
+    same(view->selected(), base / "b");
+
+    (void)view->shown();
+
+    view->files(base / "b", {{base / "b" / "p", false}});
+
+    same(view->selected(), base / "b" / "p");
+}
+
 // The static navigation: every known folder, Up and Down through them all, Home and End at the
 // ends; Left and Right are not the tree's then.
 TRIAL("Tree: the static figure shows every known folder and walks through them all") {

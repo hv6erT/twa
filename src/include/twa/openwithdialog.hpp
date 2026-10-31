@@ -32,6 +32,8 @@ public:
 
     void begin();
 
+    void browsed(const std::optional<std::string>& program);
+
 private:
     struct Held;
 

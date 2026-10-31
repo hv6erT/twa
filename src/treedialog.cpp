@@ -22,7 +22,9 @@
 // a double click or Choose takes the folder under the cursor (`chosen`) and closes the window,
 // Back, Esc and F10 close it with nothing chosen; the caller learns the answer from the closing.
 // The tree there only chooses: its copying, moving and deleting do nothing, while a new folder, a
-// rescan and the search work as anywhere.
+// rescan and the search work as anywhere. With a tree that chooses a program (`TreeView::filing`,
+// for Browse... beside the field of a program) the answer is a program: Enter, a double click or
+// Choose on a folder goes into it, on a program takes it (`FileEvent`).
 namespace twa::ui {
 
 namespace {
@@ -56,7 +58,8 @@ TreeDialog::TreeDialog(std::shared_ptr<TreeView> view) : view_(std::move(view)) 
 
 // A window choosing a place for what keeps `rest` after it: Choose and Back in the status line, the
 // tree saying where the place leads. Choose is the primary button, though Enter in the tree chooses
-// by itself (`FolderEvent`).
+// by itself (`FolderEvent`). For a tree choosing a program, Choose is Enter in the tree, and the
+// program it announces is the answer.
 TreeDialog::TreeDialog(std::shared_ptr<TreeView> view, std::filesystem::path rest) : view_(std::move(view)), choosing_(true) {
     const Lang& said = Lang::instance();
 
@@ -66,7 +69,8 @@ TreeDialog::TreeDialog(std::shared_ptr<TreeView> view, std::filesystem::path res
     pick->primary(true);
 
     keep(pick->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-        choose(view_->selected());
+        if (view_->filing()) view_->open();
+        else choose(view_->selected());
 
         return true;
     }));
@@ -83,6 +87,12 @@ TreeDialog::TreeDialog(std::shared_ptr<TreeView> view, std::filesystem::path res
         return true;
     }));
 
+    keep(view_->on<FileEvent>([this](FileEvent& what) {
+        choose(what.file());
+
+        return true;
+    }));
+
     // Copying, moving and deleting from here would start a deed in the middle of choosing a place.
     keep(view_->on<TreeEvent>([](TreeEvent& what) {
         return what.act() == Twig::copy || what.act() == Twig::move || what.act() == Twig::erase;
@@ -93,13 +103,14 @@ TreeDialog::TreeDialog(std::shared_ptr<TreeView> view, std::filesystem::path res
     both->children().add(pick);
     both->children().add(back);
 
-    view_->aimed(std::move(rest));
+    if (!view_->filing()) view_->aimed(std::move(rest));
+
     view_->aside(spaced(both));
 
     children().add(view_);
 }
 
-// The folder is the answer, and the window closes.
+// The folder (or the program) is the answer, and the window closes.
 void TreeDialog::choose(std::filesystem::path folder) {
     if (folder.empty()) return;
 

@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <limits>
 #include <unordered_map>
+#include <unordered_set>
 #include <memory>
 #include <optional>
 #include <string>
@@ -43,6 +44,13 @@
 // A tree that chooses a place (`aimed`), for the Browse... button of F5, F6 and Go to, asks for
 // the place in its title and says in its status line where the place leads.
 //
+// A tree that chooses a program (`programs`), for Browse... beside the field of a program, shows
+// the programs of a folder too, as leaves under its subfolders: the cursor walks folders and
+// programs alike, Enter on a folder goes into it and Enter on a program announces it (`FileEvent`).
+// The tree asks the screen for the programs of the folders it shows (`ListingEvent`) and is given
+// them (`files`); they are not the tree's to keep, which knows only folders. A folder that is a
+// program (an .app bundle on macOS) stands as a program only.
+//
 // The tree reads nothing itself: it draws what it is given. A folder that leaves the tree under the
 // cursor gives the cursor to the nearest folder above it that stays.
 namespace twa::ui {
@@ -57,8 +65,9 @@ using talcite::ui::Size;
 
 // One line of the figure: the folder, its name as it stands there, how deep it lies in the figure,
 // whether each folder above it below the top still has folders after it (the upright lines, one for
-// each level from the first), whether it is the last of its own level, and whether the cursor may
-// stand on it while walking (in the dynamic navigation only the folders beside the cursor's).
+// each level from the first), whether it is the last of its own level, whether the cursor may
+// stand on it while walking (in the dynamic navigation only the folders beside the cursor's), and
+// whether it is a program rather than a folder.
 struct Row {
     stdfs::path where;
     std::string name;
@@ -66,10 +75,11 @@ struct Row {
     std::vector<bool> rails;
     bool last = true;
     bool walkable = true;
+    bool file = false;
 };
 
-// A subfolder as the figure orders it: its path, its name, the name's key in the order of the
-// language, and whether it is hidden.
+// A subfolder (or a program) as the figure orders it: its path, its name, the name's key in the
+// order of the language, and whether it is hidden.
 struct Named {
     stdfs::path where;
     std::string name;
@@ -85,11 +95,13 @@ struct Sorted {
 };
 
 // What a figure was built for, so that it is built again only when one of these changed: the
-// version of the tree, the folder it is built around and whether hidden folders are shown.
+// version of the tree, the folder it is built around, whether hidden folders are shown, and how
+// many lists of programs have come.
 struct Built {
     std::uint64_t version = std::numeric_limits<std::uint64_t>::max();
     stdfs::path around;
     bool hidden = false;
+    std::uint64_t files = 0;
 
     friend bool operator==(const Built&, const Built&) = default;
 };
@@ -130,14 +142,66 @@ public:
         select(folder);
     }
 
-    // Puts the cursor on the folder, and the figure around it.
+    // Puts the cursor on the folder (or the program), and the figure around it. A tree choosing a
+    // program asks for the programs of the folder and of the one above it.
     void select(const stdfs::path& folder) {
         selected_ = shaped(folder);
         around_ = selected_;
         placed_ = false;
         descending_.clear();
 
+        if (filing_ && !selected_.empty()) {
+            if (!is_file(selected_)) wanted(selected_);
+
+            if (!rooted(selected_)) wanted(selected_.parent_path());
+        }
+
         told();
+    }
+
+    // The tree chooses a program: the programs of the folders shown stand among them.
+    void programs() {
+        filing_ = true;
+
+        select(selected_);
+    }
+
+    // Whether the tree chooses a program.
+    [[nodiscard]] bool filing() const { return filing_; }
+
+    // The programs of a folder, as the screen read them; the figure is built again with them.
+    void files(const stdfs::path& folder, const std::vector<DirectoryTree::Child>& found) {
+        std::vector<Named> made;
+
+        for (const DirectoryTree::Child& one : found) {
+            std::string name = talcite::fs::to_string(one.where.filename());
+            std::string key = collation_.key(name);
+
+            made.push_back(Named{one.where, std::move(name), std::move(key), one.hidden});
+        }
+
+        std::stable_sort(made.begin(), made.end(), [](const Named& one, const Named& two) { return one.key < two.key; });
+
+        files_[shaped(folder).native()] = std::move(made);
+        ++filed_;
+        placed_ = false;
+
+        told();
+    }
+
+    // The program under the cursor; nothing on a folder.
+    [[nodiscard]] std::optional<stdfs::path> file() {
+        const stdfs::path here = selected();
+
+        if (!is_file(here)) return std::nullopt;
+
+        return here;
+    }
+
+    // Enter on what is under the cursor (`chosen`).
+    void opened() {
+        centered();
+        chosen();
     }
 
     // The folder under the cursor, as the figure now has it.
@@ -172,7 +236,17 @@ public:
     void acted(Twig act) {
         centered();
 
-        const stdfs::path here = selected();
+        stdfs::path here = selected();
+
+        // A program stands for its folder.
+        if (is_file(here)) here = here.parent_path();
+
+        // Rescan reads the programs of the folder again too.
+        if (act == Twig::rescan && filing_) {
+            files_.erase(here.native());
+            asked_.erase(here.native());
+            wanted(here);
+        }
 
         if (act == Twig::search) {
             if (!searching_) {
@@ -254,7 +328,7 @@ public:
 
         const std::vector<Row>& all = dynamic_ ? dynamically() : statically();
 
-        if (descending_.empty() || descending_ != selected_ || !tree_->scanned(selected_)) return all;
+        if (descending_.empty() || descending_ != selected_ || !tree_->scanned(selected_) || awaited(selected_)) return all;
 
         descending_.clear();
 
@@ -314,14 +388,16 @@ protected:
                 x += 2;
             }
 
+            // A program hangs on the line without the stroke that leads to a folder.
             if (one.depth > 0) {
                 made.put({x, y}, one.last ? lines.lower_left : lines.left_joint, look);
-                made.put({x + 1, y}, lines.across, look);
+
+                if (!one.file) made.put({x + 1, y}, lines.across, look);
 
                 x += 2;
             }
 
-            made.put({x, y}, one.name, talcite::Style::merge(look, how.style("twa.file.directory")));
+            made.put({x, y}, one.name, talcite::Style::merge(look, how.style(one.file ? "twa.file.executable" : "twa.file.directory")));
         }
 
         return made;
@@ -430,7 +506,7 @@ private:
     void settle() {
         stdfs::path at = selected_;
 
-        while (!at.empty() && !tree_->knows(at)) {
+        while (!at.empty() && !tree_->knows(at) && !is_file(at) && !awaited(at.parent_path())) {
             const stdfs::path up = at.parent_path();
 
             at = up == at ? stdfs::path{} : up;
@@ -444,7 +520,7 @@ private:
 
         if (at != selected_) select(at);
 
-        if (!tree_->knows(around_)) centered();
+        if (!tree_->knows(around_) && !is_file(around_)) centered();
     }
 
     // The subfolders of a folder in the order of their names, with their keys worked out once per
@@ -475,9 +551,41 @@ private:
         return (into[folder.native()] = std::move(made)).all;
     }
 
-    // Whether a subfolder stands in the figure: hidden ones only when hidden folders are shown, but
-    // the folder the figure stands around and those above it always.
+    // Whether a subfolder (or a program) stands in the figure: hidden ones only when hidden folders
+    // are shown, but the folder the figure stands around and those above it always.
     [[nodiscard]] bool visible(const Named& one) const { return !one.hidden || hidden_ || shelf::tree::within(around_, one.where); }
+
+    // Whether a subfolder stands in the figure as a folder: visible, and no program of its folder.
+    [[nodiscard]] bool foldered(const Named& one) const { return visible(one) && !is_file(one.where); }
+
+    // The programs of a folder in the order of their names, once they came; none before, and none
+    // in a tree that chooses no program.
+    [[nodiscard]] const std::vector<Named>* filed_in(const stdfs::path& folder) const {
+        if (!filing_) return nullptr;
+
+        const auto found = files_.find(folder.native());
+
+        return found == files_.end() ? nullptr : &found->second;
+    }
+
+    // Whether the path is one of the programs the figure was given for its folder.
+    [[nodiscard]] bool is_file(const stdfs::path& one) const {
+        const std::vector<Named>* in = filed_in(one.parent_path());
+
+        return in != nullptr && std::any_of(in->begin(), in->end(), [&one](const Named& each) { return each.where.native() == one.native(); });
+    }
+
+    // Whether the programs of a folder were asked for and have not come yet.
+    [[nodiscard]] bool awaited(const stdfs::path& folder) const {
+        return filing_ && asked_.contains(folder.native()) && !files_.contains(folder.native());
+    }
+
+    // Asks the screen once for the programs of the folder.
+    void wanted(const stdfs::path& folder) {
+        if (!filing_ || folder.empty() || !asked_.insert(folder.native()).second) return;
+
+        (void)trigger(ListingEvent{folder});
+    }
 
     // The deepest hidden folder at or above the folder the figure stands around, when hidden
     // folders are not shown: the static figure shows the hidden folders on the way to that folder,
@@ -499,31 +607,38 @@ private:
         return talcite::fs::to_string(rooted(one) ? one : one.filename());
     }
 
-    // A folder and everything known below it in the figure, depth first, the orders kept in `into`.
+    // A folder and everything known below it in the figure, depth first, its programs after its
+    // subfolders, the orders kept in `into`.
     void grown(std::unordered_map<stdfs::path::string_type, Sorted>& into, const stdfs::path& folder, std::string name, int depth, std::vector<bool> rails,
                bool last) {
         static_rows_.push_back(Row{folder, std::move(name), depth, rails, last, true});
 
-        const std::vector<Named>& inner = ordered(folder, into);
+        std::vector<const Named*> folders;
+        std::vector<const Named*> leaves;
 
-        std::size_t many = 0;
+        for (const Named& one : ordered(folder, into))
+            if (foldered(one)) folders.push_back(&one);
 
-        for (const Named& one : inner)
-            if (visible(one)) ++many;
+        if (const std::vector<Named>* in = filed_in(folder))
+            for (const Named& one : *in)
+                if (visible(one)) leaves.push_back(&one);
+
+        const std::size_t many = folders.size() + leaves.size();
 
         if (depth > 0) rails.push_back(!last);
 
         std::size_t at = 0;
 
-        for (const Named& one : inner)
-            if (visible(one)) grown(into, one.where, one.name, depth + 1, rails, ++at == many);
+        for (const Named* one : folders) grown(into, one->where, one->name, depth + 1, rails, ++at == many);
+
+        for (const Named* one : leaves) static_rows_.push_back(Row{one->where, one->name, depth + 1, rails, ++at == many, true, true});
     }
 
     // The static figure: every root with everything known below it, built again only when the tree
     // or the hidden folders on the way to the cursor changed. The orders it used are the ones kept
     // from then on, so that what left the tree leaves them too.
     const std::vector<Row>& statically() {
-        const Built now{tree_->version(), exposed(), hidden_};
+        const Built now{tree_->version(), exposed(), hidden_, filed_};
 
         if (now == static_built_) return static_rows_;
 
@@ -542,9 +657,9 @@ private:
 
     // The dynamic figure: the folder above the cursor's, the folders beside it, and below the
     // cursor's folder its own; only the folders beside are walked. A root has no folder above it:
-    // the roots stand beside it then.
+    // the roots stand beside it then. The programs of a folder stand after its subfolders.
     const std::vector<Row>& dynamically() {
-        const Built now{tree_->version(), around_, hidden_};
+        const Built now{tree_->version(), around_, hidden_, filed_};
 
         if (now == dynamic_built_) return dynamic_rows_;
 
@@ -566,26 +681,41 @@ private:
             for (const stdfs::path& one : tree_->roots()) roots.push_back(Named{one, named(one), {}, false});
 
         std::vector<const Named*> beside;
+        std::size_t folders = 0;
 
         for (const Named& one : top ? roots : ordered(above, sorted_))
-            if (visible(one)) beside.push_back(&one);
+            if (foldered(one)) beside.push_back(&one);
+
+        folders = beside.size();
+
+        if (const std::vector<Named>* in = top ? nullptr : filed_in(above))
+            for (const Named& one : *in)
+                if (visible(one)) beside.push_back(&one);
 
         for (std::size_t at = 0; at < beside.size(); ++at) {
             const bool last = at + 1 == beside.size();
+            const bool file = at >= folders;
 
-            dynamic_rows_.push_back(Row{beside[at]->where, beside[at]->name, depth, {}, last, true});
+            dynamic_rows_.push_back(Row{beside[at]->where, beside[at]->name, depth, {}, last, true, file});
 
-            if (beside[at]->where.native() != around_.native()) continue;
+            if (file || beside[at]->where.native() != around_.native()) continue;
 
             std::vector<const Named*> inner;
+            std::size_t subfolders = 0;
 
             for (const Named& one : ordered(around_, sorted_))
-                if (visible(one)) inner.push_back(&one);
+                if (foldered(one)) inner.push_back(&one);
+
+            subfolders = inner.size();
+
+            if (const std::vector<Named>* in = filed_in(around_))
+                for (const Named& one : *in)
+                    if (visible(one)) inner.push_back(&one);
 
             const std::vector<bool> rails = depth > 0 ? std::vector<bool>{!last} : std::vector<bool>{};
 
             for (std::size_t one = 0; one < inner.size(); ++one)
-                dynamic_rows_.push_back(Row{inner[one]->where, inner[one]->name, depth + 1, rails, one + 1 == inner.size(), false});
+                dynamic_rows_.push_back(Row{inner[one]->where, inner[one]->name, depth + 1, rails, one + 1 == inner.size(), false, one >= subfolders});
         }
 
         return dynamic_rows_;
@@ -618,7 +748,7 @@ private:
 
         select(all[row].where);
 
-        if (!dynamic_ && static_built_ == Built{tree_->version(), exposed(), hidden_}) {
+        if (!dynamic_ && static_built_ == Built{tree_->version(), exposed(), hidden_, filed_}) {
             at_ = row;
             placed_ = true;
         }
@@ -700,7 +830,7 @@ private:
         const std::vector<Row>& all = rows();
         const std::optional<std::size_t> at = cursor();
 
-        if (!at) return true;
+        if (!at || is_file(selected_)) return true;
 
         if (*at + 1 < all.size() && all[*at + 1].depth > all[*at].depth) {
             moved(*at + 1);
@@ -708,20 +838,30 @@ private:
             return true;
         }
 
-        if (!tree_->scanned(selected_)) {
+        if (!tree_->scanned(selected_) || awaited(selected_)) {
             descending_ = selected_;
 
-            (void)trigger(TreeEvent{Twig::rescan, selected_});
+            if (!tree_->scanned(selected_)) (void)trigger(TreeEvent{Twig::rescan, selected_});
         }
 
         return true;
     }
 
-    // Enter: the folder under the cursor is announced.
+    // Enter: the folder under the cursor is announced; in a tree choosing a program, a program is
+    // announced, and a folder is gone into.
     void chosen() {
         const stdfs::path here = selected();
 
-        if (!here.empty()) (void)trigger(FolderEvent{here});
+        if (here.empty()) return;
+
+        if (!filing_) {
+            (void)trigger(FolderEvent{here});
+
+            return;
+        }
+
+        if (is_file(here)) (void)trigger(FileEvent{here});
+        else (void)downward();
     }
 
     // A key of the search: a letter seeks with it, Backspace takes the last one back, Esc ends the
@@ -768,9 +908,9 @@ private:
         return made;
     }
 
-    // The next folder whose name begins with what is sought, in the order of the static figure:
-    // from the cursor's folder itself while typing, after it when the search goes on (`onward`),
-    // and round again from the top. The cursor stays when nothing matches.
+    // The next folder (or program) whose name begins with what is sought, in the order of the
+    // static figure: from the cursor's folder itself while typing, after it when the search goes on
+    // (`onward`), and round again from the top. The cursor stays when nothing matches.
     void seek(bool onward) {
         if (sought_.empty()) return;
 
@@ -804,6 +944,8 @@ private:
     talcite::Collation collation_;
     Twigs keys_ = Twigs::built();
     std::unordered_map<stdfs::path::string_type, Sorted> sorted_;
+    std::unordered_map<stdfs::path::string_type, std::vector<Named>> files_;
+    std::unordered_set<stdfs::path::string_type> asked_;
     std::vector<Row> static_rows_;
     std::vector<Row> dynamic_rows_;
     Built static_built_;
@@ -815,6 +957,7 @@ private:
     stdfs::path rest_;
     std::string sought_;
     std::optional<std::size_t> at_;
+    std::uint64_t filed_ = 0;
     int top_ = 0;
     int high_ = 1;
     bool placed_ = false;
@@ -822,6 +965,7 @@ private:
     bool hidden_ = false;
     bool searching_ = false;
     bool aiming_ = false;
+    bool filing_ = false;
 };
 
 }
@@ -931,9 +1075,30 @@ void TreeView::aimed(std::filesystem::path rest) {
 // Whether the tree chooses a place.
 bool TreeView::aiming() const { return kept_->grove->aiming(); }
 
+// The tree chooses a program (`Grove::programs`): the title asks for one.
+void TreeView::programs() {
+    kept_->grove->programs();
+
+    reword();
+}
+
+// Whether the tree chooses a program.
+bool TreeView::filing() const { return kept_->grove->filing(); }
+
+// The programs of a folder, as the screen read them.
+void TreeView::files(const std::filesystem::path& folder, const std::vector<DirectoryTree::Child>& found) { kept_->grove->files(folder, found); }
+
+// The program under the cursor; nothing on a folder.
+std::optional<std::filesystem::path> TreeView::file() { return kept_->grove->file(); }
+
+// Enter on what is under the cursor.
+void TreeView::open() { kept_->grove->opened(); }
+
 // The title in the current language, and the status line again.
 void TreeView::reword() {
-    title(Lang::instance().get("tree", kept_->grove->aiming() ? "choose" : "title"));
+    const Grove& grove = *kept_->grove;
+
+    title(Lang::instance().get("tree", grove.aiming() ? "choose" : grove.filing() ? "program" : "title"));
 
     kept_->grove->told();
 }

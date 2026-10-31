@@ -22,6 +22,8 @@ struct Shell {
 
 [[nodiscard]] std::filesystem::path searched(const std::string& name);
 
+[[nodiscard]] std::filesystem::path programs_folder();
+
 [[nodiscard]] talcite::Promise<Shell> prepared(std::string chosen, std::filesystem::path where);
 
 [[nodiscard]] bool integrated(Dialect dialect);
