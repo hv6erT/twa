@@ -2338,7 +2338,8 @@
       "present": "al in de bibliotheek",
       "undone": "ongedaan · in de prullenbak van de bibliotheek",
       "returned": "ongedaan · terug in {}",
-      "later": "beslist om {}"
+      "later": "beslist om {}",
+      "vanished": "staat niet meer op de schijf"
     },
     "pane": {
       "group": "Toevoeging om {} uit {}",
@@ -2378,7 +2379,9 @@
         "other": "Het ligt {} dagen in de prullenbak van de bibliotheek; Ctrl+Y herstelt en brengt het terug."
       },
       "binned_ever": "Het ligt in de prullenbak van de bibliotheek; Ctrl+Y herstelt en brengt het terug.",
-      "unreturned": "Niet ongedaan: het systeem liet het niet terug naar {}."
+      "unreturned": "Niet ongedaan: het systeem liet het niet terug naar {}.",
+      "vanished": "Het staat niet meer op de schijf: {}.",
+      "unrested": "Het hoort niet meer bij de rest."
     }
   },
   "mail": {

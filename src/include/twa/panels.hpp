@@ -426,6 +426,16 @@ private:
 
     void due();
 
+    void outside_watched(const std::filesystem::path& root);
+
+    [[nodiscard]] talcite::Promise<void> outside_listened(std::filesystem::path root, std::filesystem::path folder);
+
+    [[nodiscard]] talcite::Promise<std::set<std::filesystem::path>> outside_looked(std::vector<std::filesystem::path> these);
+
+    void outside_checked(const std::filesystem::path& root);
+
+    [[nodiscard]] talcite::Promise<void> rest_dropped(std::filesystem::path root, Rest rest);
+
     void recognize(const shelf::Library& on, const std::filesystem::path& where);
 
     void open_options(std::string section = {});
@@ -590,6 +600,7 @@ private:
     struct Gathering {
         shelf::Library library;
         std::shared_ptr<OutcomeDialog> window;
+        std::map<std::filesystem::path, talcite::Promise<void>> heard{};
     };
 
     std::map<std::filesystem::path, Gathering> gatherings_;

@@ -2374,7 +2374,8 @@
       "present": "ya está en la biblioteca",
       "undone": "deshecho · en la papelera de la biblioteca",
       "returned": "deshecho · de vuelta en {}",
-      "later": "decidido a las {}"
+      "later": "decidido a las {}",
+      "vanished": "ya no está en el disco"
     },
     "pane": {
       "group": "Depósito a las {} desde {}",
@@ -2415,7 +2416,9 @@
         "other": "Está en la papelera de la biblioteca durante {} días; Ctrl+Y rehace y lo vuelve a traer."
       },
       "binned_ever": "Está en la papelera de la biblioteca; Ctrl+Y rehace y lo vuelve a traer.",
-      "unreturned": "No deshecho: el sistema no dejó que volviera a {}."
+      "unreturned": "No deshecho: el sistema no dejó que volviera a {}.",
+      "vanished": "Ya no está en el disco: {}.",
+      "unrested": "Ya no forma parte del resto."
     }
   },
   "mail": {

@@ -2374,7 +2374,8 @@
       "present": "už je v knihovně",
       "undone": "vráceno · v koši knihovny",
       "returned": "vráceno · zpět v {}",
-      "later": "rozhodnuto v {}"
+      "later": "rozhodnuto v {}",
+      "vanished": "už není na disku"
     },
     "pane": {
       "group": "Vložení v {} z {}",
@@ -2415,7 +2416,9 @@
         "other": "Leží v koši knihovny {} dní; Ctrl+Y obnoví vrácení a vnese ho zpět."
       },
       "binned_ever": "Leží v koši knihovny; Ctrl+Y obnoví vrácení a vnese ho zpět.",
-      "unreturned": "Nevráceno: systém nedovolil přesunout ho zpět do {}."
+      "unreturned": "Nevráceno: systém nedovolil přesunout ho zpět do {}.",
+      "vanished": "Už není na disku: {}.",
+      "unrested": "Už nepatří ke zbytku."
     }
   },
   "mail": {

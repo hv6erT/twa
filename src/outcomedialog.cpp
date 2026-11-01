@@ -39,7 +39,8 @@
 // is dimmed, never hidden, and says in brackets how many items it would take. The window only
 // shows and chooses: the rest goes out as a `RestEvent`, the ticks as a `RevertEvent`, Enter on an
 // item brought in as a `RecognizeEvent`, and the screen does the work and tells the window back
-// (`gathered`, `reverted`, `reverting`).
+// (`gathered`, `reverted`, `reverting`), also which files of the rest left the disk meanwhile
+// (`missing`): they no longer count to it.
 namespace twa::ui {
 
 namespace {
@@ -56,11 +57,15 @@ std::string spelled(const std::filesystem::path& one) {
     return talcite::fs::to_string(made);
 }
 
-// Whether an item stayed outside the library and is still there to decide on: skipped, left
-// unticked or never reached, and not decided on in a later drop-in since.
-bool resting(const Arrival& one) {
+// Whether an item stayed outside the library: skipped, left unticked or never reached, and not
+// decided on in a later drop-in since.
+bool waiting(const Arrival& one) {
     return !one.later && (one.fate == Fate::skipped || one.fate == Fate::outside || one.fate == Fate::stopped);
 }
+
+// Whether an item stayed outside the library and is still there to decide on: its file has not
+// left the disk meanwhile (`vanished`, which the screen finds out).
+bool resting(const Arrival& one) { return waiting(one) && !one.vanished; }
 
 // Whether an item came in and can be ticked to be undone: it is in the entry (`part`), and neither
 // undone nor decided on later.
@@ -116,6 +121,8 @@ std::string placed(const Dropping& group, const Arrival& one) {
 
         return filled(said.get("outcome", "row", "returned"), {quoted_folder(one.from.parent_path())});
     }
+
+    if (waiting(one) && one.vanished) return said.get("outcome", "row", "vanished");
 
     switch (one.fate) {
         case Fate::brought:
@@ -443,7 +450,8 @@ struct OutcomeDialog::Held {
                 const bool worded = one.fate == Fate::skipped && one.missed == shelf::Amiss::refused && !one.detail.empty();
                 const std::string reason = worded ? filled(said.get("outcome", "pane", "refused_for"), {one.detail}) : said.get("outcome", "pane", why);
 
-                lines_of = {reason, filled(said.get("outcome", "pane", "stayed"), {spelled(one.from.parent_path())}), said.get("outcome", "pane", "rest")};
+                if (one.vanished) lines_of = {reason, filled(said.get("outcome", "pane", "vanished"), {spelled(one.from)}), said.get("outcome", "pane", "unrested")};
+                else lines_of = {reason, filled(said.get("outcome", "pane", "stayed"), {spelled(one.from.parent_path())}), said.get("outcome", "pane", "rest")};
             }
         }
 
@@ -810,6 +818,36 @@ void OutcomeDialog::reverted(std::uint64_t entry, const std::map<std::size_t, Re
 void OutcomeDialog::reverting(bool on) {
     kept_->busy = on;
     kept_->buttoned();
+}
+
+// The files of the items that stayed outside the library, those gone from the disk too, so that
+// the screen can look whether they are there (`missing`); in the order of the drop-ins.
+std::vector<std::filesystem::path> OutcomeDialog::outside() const {
+    std::vector<std::filesystem::path> made;
+
+    for (const Dropping& group : kept_->droppings)
+        for (const Arrival& one : group.arrivals)
+            if (waiting(one)) made.push_back(one.from);
+
+    return made;
+}
+
+// Which of those files the disk no longer has (`gone`): their items no longer count to the rest
+// and say so; one that came back counts again.
+void OutcomeDialog::missing(const std::set<std::filesystem::path>& gone) {
+    bool changed = false;
+
+    for (Dropping& group : kept_->droppings)
+        for (Arrival& one : group.arrivals) {
+            if (!waiting(one)) continue;
+
+            const bool now = gone.contains(one.from);
+
+            changed = changed || now != one.vanished;
+            one.vanished = now;
+        }
+
+    if (changed) kept_->refreshed();
 }
 
 // The drop-ins the window holds, in the order they came.

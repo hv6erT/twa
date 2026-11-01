@@ -2374,7 +2374,8 @@
       "present": "já está na biblioteca",
       "undone": "desfeito · na lixeira da biblioteca",
       "returned": "desfeito · de volta em {}",
-      "later": "decidido às {}"
+      "later": "decidido às {}",
+      "vanished": "não está mais no disco"
     },
     "pane": {
       "group": "Envio às {} de {}",
@@ -2415,7 +2416,9 @@
         "other": "Fica na lixeira da biblioteca por {} dias; Ctrl+Y refaz e o traz de volta."
       },
       "binned_ever": "Fica na lixeira da biblioteca; Ctrl+Y refaz e o traz de volta.",
-      "unreturned": "Não desfeito: o sistema não deixou que voltasse para {}."
+      "unreturned": "Não desfeito: o sistema não deixou que voltasse para {}.",
+      "vanished": "Não está mais no disco: {}.",
+      "unrested": "Não faz mais parte do restante."
     }
   },
   "mail": {

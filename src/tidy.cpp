@@ -1,6 +1,7 @@
 #include "twa/panels.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <map>
@@ -661,8 +662,9 @@ bool Panels::asks(shelf::Realm realm) const { return !searched(settings_, source
 // made now when there is none. The window comes when nothing else is to be dropped into the library
 // (`due`). Its rest is dropped in by the same road as F5 (`open_drop`), with the window staying
 // under the plan; its ticks are undone in the queue (`Revert`), the window waiting for the answer;
-// Enter on an item brought in recognizes it. Closing the window ends it: the next drop-in starts a
-// new one.
+// Enter on an item brought in recognizes it. What stayed outside is watched while the window lives
+// (`outside_watched`): a file that leaves the disk leaves the rest. Closing the window ends it: the
+// next drop-in starts a new one.
 void Panels::arrived(const shelf::Library& on, Dropping one) {
     const std::filesystem::path root = on.root;
 
@@ -685,9 +687,7 @@ void Panels::arrived(const shelf::Library& on, Dropping one) {
 
             if (mine == gatherings_.end()) return false;
 
-            const Rest& rest = what.rest();
-
-            (void)open_drop(mine->second.library, rest.these, rest.into, rest.moving);
+            tend(rest_dropped(root, what.rest()), {});
 
             return true;
         }));
@@ -710,6 +710,92 @@ void Panels::arrived(const shelf::Library& on, Dropping one) {
     }
 
     found->second.window->gathered(std::move(one));
+
+    outside_watched(root);
+}
+
+// The folders of what stayed outside the library of the window `root` are listened to, each once,
+// and those nothing waits in any more are let go; the files are looked at once now.
+void Panels::outside_watched(const std::filesystem::path& root) {
+    const auto mine = gatherings_.find(root);
+
+    if (mine == gatherings_.end()) return;
+
+    std::set<std::filesystem::path> folders;
+
+    for (const std::filesystem::path& one : mine->second.window->outside()) folders.insert(one.parent_path());
+
+    std::map<std::filesystem::path, talcite::Promise<void>>& heard = mine->second.heard;
+
+    std::erase_if(heard, [&folders](const auto& one) { return !folders.contains(one.first); });
+
+    for (const std::filesystem::path& folder : folders)
+        if (!heard.contains(folder)) heard.emplace(folder, outside_listened(root, folder).recover([](const std::exception&) {}));
+
+    outside_checked(root);
+}
+
+// Listens to a folder of the rest, batch by batch, as the panels listen to theirs; after a batch
+// the files of the rest are looked at again. A folder that cannot be listened to is looked at only
+// when the rest is decided on.
+talcite::Promise<void> Panels::outside_listened(std::filesystem::path root, std::filesystem::path folder) {
+    constexpr std::chrono::milliseconds settling{500};
+
+    talcite::fs::Watch watch = co_await talcite::fs::watch(folder).here();
+
+    for (;;) {
+        (void)co_await watch.next().here();
+
+        outside_checked(root);
+
+        co_await talcite::later(settling).here();
+    }
+}
+
+// Which of the files are no longer on the disk; one that cannot be looked at counts as there, so
+// that a share asleep does not empty the rest.
+talcite::Promise<std::set<std::filesystem::path>> Panels::outside_looked(std::vector<std::filesystem::path> these) {
+    std::set<std::filesystem::path> gone;
+
+    for (const std::filesystem::path& one : these) {
+        const talcite::fs::Kind kind = co_await talcite::fs::kind(one).here().recover([](const std::exception&) { return talcite::fs::Kind::file; });
+
+        if (kind == talcite::fs::Kind::none) gone.insert(one);
+    }
+
+    co_return gone;
+}
+
+// Looks at the files of the rest of the window `root` and tells the window which are gone.
+void Panels::outside_checked(const std::filesystem::path& root) {
+    const auto mine = gatherings_.find(root);
+
+    if (mine == gatherings_.end()) return;
+
+    const std::weak_ptr<OutcomeDialog> held = mine->second.window;
+
+    tend(outside_looked(mine->second.window->outside()).here().then([held](std::set<std::filesystem::path> gone) {
+        if (const auto window = held.lock()) window->missing(gone);
+    }),
+         {});
+}
+
+// Decide on the rest: its files are looked at first, since one may have left the disk since the
+// window last looked; what is still there goes to the plan of a drop-in, and nothing opens when
+// nothing is.
+talcite::Promise<void> Panels::rest_dropped(std::filesystem::path root, Rest rest) {
+    const std::set<std::filesystem::path> gone = co_await outside_looked(rest.these).here();
+
+    // The window learns of every file gone, these among them.
+    if (!gone.empty()) outside_checked(root);
+
+    std::erase_if(rest.these, [&gone](const std::filesystem::path& one) { return gone.contains(one); });
+
+    const auto mine = gatherings_.find(root);
+
+    if (rest.these.empty() || mine == gatherings_.end()) co_return;
+
+    (void)open_drop(mine->second.library, rest.these, rest.into, rest.moving);
 }
 
 // The result windows waiting for their turn come now, each when no drop-in into its library runs

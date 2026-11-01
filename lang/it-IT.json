@@ -2374,7 +2374,8 @@
       "present": "già nella libreria",
       "undone": "annullato · nel cestino della libreria",
       "returned": "annullato · di nuovo in {}",
-      "later": "deciso alle {}"
+      "later": "deciso alle {}",
+      "vanished": "non è più sul disco"
     },
     "pane": {
       "group": "Inserimento alle {} da {}",
@@ -2415,7 +2416,9 @@
         "other": "Resta nel cestino della libreria per {} giorni; Ctrl+Y ripristina e lo riporta dentro."
       },
       "binned_ever": "Resta nel cestino della libreria; Ctrl+Y ripristina e lo riporta dentro.",
-      "unreturned": "Non annullato: il sistema non lo ha lasciato tornare in {}."
+      "unreturned": "Non annullato: il sistema non lo ha lasciato tornare in {}.",
+      "vanished": "Non è più sul disco: {}.",
+      "unrested": "Non fa più parte del resto."
     }
   },
   "mail": {

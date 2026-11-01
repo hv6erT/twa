@@ -1829,6 +1829,88 @@ TRIAL("Drop in: the result window decides on the rest, and its drop-in joins the
     settled(loop);
 }
 
+// A file of the rest that leaves the disk while the window is open leaves the rest: the button
+// counts without it and its row says so; one that comes back counts again. Decide on the rest
+// looks at the files first, so a file gone before the window noticed opens no plan.
+TRIAL("Drop in: a file of the rest gone from the disk no longer counts to the rest") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-reszta-znika"};
+
+    (void)put(ground.down, "Heat (1995).mkv", "wideo heat");
+    (void)put(ground.down, "Zodiac (2007).mkv", "wideo zodiac");
+
+    twa::ui::Panels one{settings, coded()};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    one.left()->mark(twa::ui::Filter{"*.mkv", false}, true);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 2 waiting >"); }));
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "Drop in 1 · 1 waiting >") && !anywhere(seen, "computing");
+    }));
+    ought(pressed(one, U'd'));
+    ought(showing<twa::ui::OutcomeDialog>(loop, one));
+    ought(awaited(loop, [&one] { return button(*one.modals()->current(), "Decide on the rest (1)") != nullptr; }));
+
+    auto* window = dynamic_cast<twa::ui::OutcomeDialog*>(one.modals()->current());
+
+    if (window == nullptr) return;
+
+    // Zodiac leaves the disk behind twa's back.
+    const stdfs::path zodiac = ground.down / "Zodiac (2007).mkv";
+    const stdfs::path aside = ground.down.parent_path() / "twa-wrzut-reszta-znika-obok.mkv";
+
+    stdfs::rename(zodiac, aside);
+
+    ought(awaited(loop, [&one] {
+        talcite::ui::Button* rest = nullptr;
+
+        if (auto* found = button(*one.modals()->current(), "Decide on the rest")) rest = found;
+
+        return rest != nullptr && !rest->enabled();
+    }));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "no longer on the disk"));
+
+    // It comes back, and counts again.
+    stdfs::rename(aside, zodiac);
+
+    ought(awaited(loop, [&one] { return button(*one.modals()->current(), "Decide on the rest (1)") != nullptr; }));
+    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "no longer on the disk"));
+
+    // Gone just before the press: the press looks first and opens no plan.
+    stdfs::rename(zodiac, aside);
+
+    ought(pressed(one, U'D'));
+
+    settled(loop);
+
+    ought(dynamic_cast<twa::ui::OutcomeDialog*>(one.modals()->current()) == window);
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "no longer on the disk"); }));
+
+    stdfs::rename(aside, zodiac);
+
+    one.modals()->close();
+    settled(loop);
+}
+
 // A film whose place another file took between the plan and the run is skipped: the result window
 // says so on its row and in the summary, counts it as the rest to decide on, and has nothing to
 // undo. Both files stay as they were.

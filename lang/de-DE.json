@@ -2338,7 +2338,8 @@
       "present": "schon in der Bibliothek",
       "undone": "rückgängig · im Papierkorb der Bibliothek",
       "returned": "rückgängig · zurück in {}",
-      "later": "entschieden um {}"
+      "later": "entschieden um {}",
+      "vanished": "nicht mehr auf dem Datenträger"
     },
     "pane": {
       "group": "Einwurf um {} aus {}",
@@ -2378,7 +2379,9 @@
         "other": "Es liegt {} Tage im Papierkorb der Bibliothek; Strg+Y wiederholt und bringt es zurück."
       },
       "binned_ever": "Es liegt im Papierkorb der Bibliothek; Strg+Y wiederholt und bringt es zurück.",
-      "unreturned": "Nicht rückgängig: das System ließ es nicht zurück nach {}."
+      "unreturned": "Nicht rückgängig: das System ließ es nicht zurück nach {}.",
+      "vanished": "Es ist nicht mehr auf dem Datenträger: {}.",
+      "unrested": "Es gehört nicht mehr zum Rest."
     }
   },
   "mail": {

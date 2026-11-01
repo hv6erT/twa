@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,6 +43,7 @@ struct Arrival {
     std::optional<Undid> undid{};
     std::optional<shelf::Stranded> stranded{};
     std::optional<std::chrono::sys_seconds> later{};
+    bool vanished = false;
 };
 
 struct Dropping {
@@ -106,6 +108,10 @@ public:
     void reverted(std::uint64_t entry, const std::map<std::size_t, Reverted>& how);
 
     void reverting(bool on);
+
+    [[nodiscard]] std::vector<std::filesystem::path> outside() const;
+
+    void missing(const std::set<std::filesystem::path>& gone);
 
     [[nodiscard]] const std::vector<Dropping>& droppings() const;
 

@@ -2338,7 +2338,8 @@
       "present": "already in the library",
       "undone": "undone · in the library's trash",
       "returned": "undone · back in {}",
-      "later": "decided on at {}"
+      "later": "decided on at {}",
+      "vanished": "no longer on the disk"
     },
     "pane": {
       "group": "Drop-in at {} from {}",
@@ -2378,7 +2379,9 @@
         "other": "It lies in the library's trash for {} days; Ctrl+Y redoes the undo and brings it back."
       },
       "binned_ever": "It lies in the library's trash; Ctrl+Y redoes the undo and brings it back.",
-      "unreturned": "Not undone: the system did not let it go back to {}."
+      "unreturned": "Not undone: the system did not let it go back to {}.",
+      "vanished": "It is no longer on the disk: {}.",
+      "unrested": "It is not part of the rest any more."
     }
   },
   "mail": {

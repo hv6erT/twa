@@ -2374,7 +2374,8 @@
       "present": "już jest w bibliotece",
       "undone": "cofnięty · w koszu biblioteki",
       "returned": "cofnięty · z powrotem w {}",
-      "later": "zdecydowany o {}"
+      "later": "zdecydowany o {}",
+      "vanished": "nie ma go już na dysku"
     },
     "pane": {
       "group": "Wrzucenie o {} z {}",
@@ -2415,7 +2416,9 @@
         "many": "Leży w koszu biblioteki przez {} dni; Ctrl+Y ponawia cofnięcie i wnosi go z powrotem."
       },
       "binned_ever": "Leży w koszu biblioteki; Ctrl+Y ponawia cofnięcie i wnosi go z powrotem.",
-      "unreturned": "Nie cofnięto: system nie pozwolił przenieść go z powrotem do {}."
+      "unreturned": "Nie cofnięto: system nie pozwolił przenieść go z powrotem do {}.",
+      "vanished": "Nie ma go już na dysku: {}.",
+      "unrested": "Nie należy już do reszty."
     }
   },
   "mail": {

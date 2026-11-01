@@ -2374,7 +2374,8 @@
       "present": "déjà dans la bibliothèque",
       "undone": "annulé · dans la corbeille de la bibliothèque",
       "returned": "annulé · de retour dans {}",
-      "later": "décidé à {}"
+      "later": "décidé à {}",
+      "vanished": "n’est plus sur le disque"
     },
     "pane": {
       "group": "Dépôt à {} depuis {}",
@@ -2415,7 +2416,9 @@
         "other": "Il reste {} jours dans la corbeille de la bibliothèque ; Ctrl+Y rétablit et le ramène."
       },
       "binned_ever": "Il reste dans la corbeille de la bibliothèque ; Ctrl+Y rétablit et le ramène.",
-      "unreturned": "Non annulé : le système ne l’a pas laissé retourner dans {}."
+      "unreturned": "Non annulé : le système ne l’a pas laissé retourner dans {}.",
+      "vanished": "Il n’est plus sur le disque : {}.",
+      "unrested": "Il ne fait plus partie du reste."
     }
   },
   "mail": {
