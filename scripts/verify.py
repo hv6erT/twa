@@ -143,8 +143,31 @@ def program(name, env):
     return shutil.which(name, path=env.get("PATH"))
 
 
-# The command arguments that configure one build folder.
-def configure_command(cmake, config, folder, msvc, fresh, env):
+# The compiler a build folder was configured with, as its cache keeps it; nothing for a folder
+# never configured.
+def cached_compiler(folder):
+    cache = folder / "CMakeCache.txt"
+
+    if not cache.is_file():
+        return None
+
+    for line in cache.read_text(encoding="utf-8", errors="replace").splitlines():
+        name, sign, value = line.partition("=")
+
+        if sign and name.split(":")[0] == "CMAKE_CXX_COMPILER":
+            return value
+
+    return None
+
+
+# Whether two paths name one program, written either way (C:/ or C:\, any case on Windows).
+def same_program(one, other):
+    return os.path.normcase(os.path.normpath(one)) == os.path.normcase(os.path.normpath(other))
+
+
+# The command arguments that configure one build folder. MSVC is named by its full path, so that
+# the folder's cache, which keeps the full path, sees the same compiler at every run.
+def configure_command(cmake, config, folder, msvc, fresh, env, compiler=None):
     made = setting(config, msvc)
 
     command = [cmake, "-S", str(SOURCE), "-B", str(folder)]
@@ -159,7 +182,9 @@ def configure_command(cmake, config, folder, msvc, fresh, env):
         command += ["-G", "Ninja"]
 
         if msvc:
-            command += ["-DCMAKE_C_COMPILER=cl", "-DCMAKE_CXX_COMPILER=cl"]
+            named = Path(compiler).as_posix() if compiler else "cl"
+
+            command += ["-DCMAKE_C_COMPILER=" + named, "-DCMAKE_CXX_COMPILER=" + named]
 
     command += ["-DCMAKE_BUILD_TYPE=" + made["type"], "-DTWA_TESTS=ON", "-DTALCITE_TESTS=ON", "-DADAPTERS_TESTS=ON",
                 "-DTALCITE_DEMOS=OFF"]
@@ -329,7 +354,18 @@ def main():
             print("verify: " + config + " " + step + "...", flush=True)
 
             if step == "configure":
-                code = ran(configure_command(cmake, config, folder, msvc, options.fresh, env), logs / (config + "-configure.log"), env)
+                # A folder configured with another compiler (Visual Studio updated, another
+                # console) is configured anew: CMake would drop its cache by itself and configure
+                # again without the options given here, the tests among them.
+                fresh = options.fresh
+                compiler = program("cl", env) if msvc else None
+                before = cached_compiler(folder) if msvc else None
+
+                if compiler and before and not same_program(compiler, before):
+                    fresh = True
+                    lines.append("%-8s compiler   changed, configured anew: %s" % (config, compiler))
+
+                code = ran(configure_command(cmake, config, folder, msvc, fresh, env, compiler), logs / (config + "-configure.log"), env)
                 healthy = code == 0
                 lines.append("%-8s configure  %s  (%s)" % (config, "ok" if healthy else "FAILED", spoken(time.monotonic() - began)))
             elif step == "build":
