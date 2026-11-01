@@ -23,6 +23,11 @@ target_include_directories(twa-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${PRO
 # through a rename. Otherwise those would be checked only through `Settings`.
 target_link_libraries(twa-test PRIVATE twa-core twa-source-tmdb twa-source-tvmaze twa-source-anilist twa-source-imdb twa-source-wikidata twa-source-musicbrainz twa-source-coverart twa-source-listenbrainz twa-source-wikipedia talcite-pugixml talcite-nlohmann talcite-stb talcite-tags talcite-miniz ${TWA_CIPHER})
 
+# The watch of the trials writes the stacks of a hung program's threads.
+if(WIN32)
+  target_link_libraries(twa-test PRIVATE dbghelp)
+endif()
+
 # The naming test also checks names from talcite, so it has to know where the library lies. If
 # talcite moves into a third_party directory, this one path changes and nothing else.
 target_compile_definitions(twa-test PRIVATE TWA_TALCITE_DIR="${TALCITE_DIR}")

@@ -29,6 +29,8 @@
 #include <io.h>
 #include <windows.h>
 
+#include <dbghelp.h>
+#include <tlhelp32.h>
 #endif
 
 namespace proving {
@@ -89,11 +91,114 @@ std::chrono::seconds longest() {
     return std::chrono::seconds{seconds > 0 ? seconds : 300};
 }
 
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+
+// Writes every other thread of the program with its stack, at most 32 frames, each as module,
+// function and offset (only module and offset where no symbols are), so that a hang names what it
+// waits in. The threads are stopped for it and stay stopped: the program ends right after.
+void threads_told() {
+    const HANDLE self = GetCurrentProcess();
+    const DWORD process = GetCurrentProcessId();
+    const DWORD mine = GetCurrentThreadId();
+
+    SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+    (void)SymInitialize(self, nullptr, TRUE);
+
+    const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+
+    if (snapshot == INVALID_HANDLE_VALUE) return;
+
+    THREADENTRY32 entry{};
+
+    entry.dwSize = sizeof(entry);
+
+    for (BOOL more = Thread32First(snapshot, &entry); more; more = Thread32Next(snapshot, &entry)) {
+        if (entry.th32OwnerProcessID != process || entry.th32ThreadID == mine) continue;
+
+        const HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, entry.th32ThreadID);
+
+        if (thread == nullptr) continue;
+
+        (void)SuspendThread(thread);
+
+        CONTEXT context{};
+
+        context.ContextFlags = CONTEXT_FULL;
+
+        std::fprintf(stdout, "        thread %lu\n", static_cast<unsigned long>(entry.th32ThreadID));
+
+        if (GetThreadContext(thread, &context)) {
+            STACKFRAME64 frame{};
+
+            frame.AddrPC.Offset = context.Rip;
+            frame.AddrPC.Mode = AddrModeFlat;
+            frame.AddrFrame.Offset = context.Rbp;
+            frame.AddrFrame.Mode = AddrModeFlat;
+            frame.AddrStack.Offset = context.Rsp;
+            frame.AddrStack.Mode = AddrModeFlat;
+
+            for (int depth = 0; depth < 32; ++depth) {
+                if (!StackWalk64(IMAGE_FILE_MACHINE_AMD64, self, thread, &frame, &context, nullptr, SymFunctionTableAccess64, SymGetModuleBase64,
+                                 nullptr) ||
+                    frame.AddrPC.Offset == 0)
+                    break;
+
+                const DWORD64 at = frame.AddrPC.Offset;
+
+                alignas(SYMBOL_INFO) char room[sizeof(SYMBOL_INFO) + 256] = {};
+                auto* symbol = reinterpret_cast<SYMBOL_INFO*>(room);
+
+                symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+                symbol->MaxNameLen = 255;
+
+                IMAGEHLP_MODULE64 module{};
+
+                module.SizeOfStruct = sizeof(module);
+
+                const bool known = SymGetModuleInfo64(self, at, &module) != FALSE;
+                const char* name = known ? module.ModuleName : "?";
+                DWORD64 offset = 0;
+
+                if (SymFromAddr(self, at, &offset, symbol))
+                    std::fprintf(stdout, "          %s!%s+0x%llx\n", name, symbol->Name, static_cast<unsigned long long>(offset));
+                else
+                    std::fprintf(stdout, "          %s+0x%llx\n", name, static_cast<unsigned long long>(known ? at - module.BaseOfImage : at));
+            }
+        }
+
+        std::fflush(stdout);
+        CloseHandle(thread);
+    }
+
+    CloseHandle(snapshot);
+}
+
+// The thread that writes the stacks (`threads_told`), so that the watch can stop waiting for it.
+DWORD WINAPI told_apart(LPVOID) {
+    threads_told();
+
+    return 0;
+}
+
+#endif
+
+// Ends the program at once with code 3. On Windows `_Exit` still goes through ExitProcess, which
+// waits for the loader lock and for the libraries to detach, and so can hang behind the very
+// thing that hung; TerminateProcess does not wait for anything.
+[[noreturn]] void ended() {
+#ifdef _WIN32
+    TerminateProcess(GetCurrentProcess(), 3);
+#endif
+    std::_Exit(3);
+}
+
 // A watch over the trial that is running. A trial that hangs (a deadlock, a wait without a
 // deadline) would otherwise hold the run until the outer timeout of the verify script, two hours,
 // and the log would not say which trial it was; on Windows the log even ended several trials
 // earlier, with the rest still in the buffer. The watch names the trial, flushes, and ends the
-// program at once (`_Exit`): an orderly exit would wait for the hung work.
+// program at once (`ended`): an orderly exit would wait for the hung work. On 64-bit Windows it
+// writes the stacks of the other threads first (`threads_told`), from a thread of its own, given
+// twenty seconds, since the writing itself may wait for what hung.
 class Watch {
 public:
     // Starts the watching thread; a trial may run for `limit`.
@@ -136,7 +241,15 @@ private:
                 std::fprintf(stdout, "  HUNG  %s\n        still running after %d s\n", named_.c_str(),
                              static_cast<int>(limit_.count()));
                 std::fflush(stdout);
-                std::_Exit(3);
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+                if (const HANDLE telling = CreateThread(nullptr, 0, told_apart, nullptr, 0, nullptr); telling != nullptr) {
+                    (void)WaitForSingleObject(telling, 20000);
+                    CloseHandle(telling);
+                }
+
+                std::fflush(stdout);
+#endif
+                ended();
             }
         }
     }
