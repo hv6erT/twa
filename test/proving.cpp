@@ -14,8 +14,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -335,8 +337,9 @@ int pretending(const std::vector<std::string>& given) {
 
 }
 
-// Runs the trials: all of them, those of one file (--file) or one by name (--only), or lists them
-// (--list). With --pretending as the first argument the binary plays a helper program instead.
+// Runs the trials: all of them, those of the files named (--file, as many times as there are
+// files; the trials keep their order) or one by name (--only), or lists them (--list). With
+// --pretending as the first argument the binary plays a helper program instead.
 int main(int count, char** given) {
 #ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
@@ -368,17 +371,17 @@ int main(int count, char** given) {
     const int many = static_cast<int>(words.size());
 
     std::string only;
-    std::string chosen;
+    std::set<std::string, std::less<>> chosen;
     bool listing = false;
 
     for (int at = 1; at < many; ++at) {
         const std::string& one = words[static_cast<std::size_t>(at)];
 
         if (one == "--list") listing = true;
-        else if (one == "--file" && at + 1 < many) chosen = words[static_cast<std::size_t>(++at)];
+        else if (one == "--file" && at + 1 < many) chosen.insert(words[static_cast<std::size_t>(++at)]);
         else if (one == "--only" && at + 1 < many) only = words[static_cast<std::size_t>(++at)];
         else {
-            std::cerr << "Usage: twa-test [--list] [--file <file>] [--only <name>]\n";
+            std::cerr << "Usage: twa-test [--list] [--file <file>]... [--only <name>]\n";
             return 2;
         }
     }
@@ -401,7 +404,7 @@ int main(int count, char** given) {
 
     for (const Trial& one : held) {
         if (!only.empty() && one.named != only) continue;
-        if (!chosen.empty() && bared(one.file) != chosen) continue;
+        if (!chosen.empty() && !chosen.contains(bared(one.file))) continue;
 
         ++ran;
 
