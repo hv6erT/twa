@@ -143,9 +143,9 @@ def program(name, env):
     return shutil.which(name, path=env.get("PATH"))
 
 
-# The compiler a build folder was configured with, as its cache keeps it; nothing for a folder
-# never configured.
-def cached_compiler(folder):
+# A value a build folder's cache keeps, as written there; nothing for a folder never configured or
+# a value it does not have.
+def cached(folder, wanted):
     cache = folder / "CMakeCache.txt"
 
     if not cache.is_file():
@@ -154,7 +154,7 @@ def cached_compiler(folder):
     for line in cache.read_text(encoding="utf-8", errors="replace").splitlines():
         name, sign, value = line.partition("=")
 
-        if sign and name.split(":")[0] == "CMAKE_CXX_COMPILER":
+        if sign and name.split(":")[0] == wanted:
             return value
 
     return None
@@ -354,16 +354,26 @@ def main():
             print("verify: " + config + " " + step + "...", flush=True)
 
             if step == "configure":
-                # A folder configured with another compiler (Visual Studio updated, another
-                # console) is configured anew: CMake would drop its cache by itself and configure
-                # again without the options given here, the tests among them.
+                # CMake compares the compiler given with the one its cache keeps letter by letter,
+                # and on any difference drops the cache and configures again without the options
+                # given here, the tests among them. Windows spells one path several ways
+                # (Hostx64\cl.exe, HostX64\cl.EXE), so the compiler is given as the cache spells
+                # it when it is the same program. Another compiler (Visual Studio updated), or a
+                # folder that already lost the options that way, is configured anew.
                 fresh = options.fresh
                 compiler = program("cl", env) if msvc else None
-                before = cached_compiler(folder) if msvc else None
+                before = cached(folder, "CMAKE_CXX_COMPILER") if msvc else None
+                tested_before = cached(folder, "TWA_TESTS")
 
-                if compiler and before and not same_program(compiler, before):
+                if compiler and before and same_program(compiler, before):
+                    compiler = before
+                elif compiler and before:
                     fresh = True
                     lines.append("%-8s compiler   changed, configured anew: %s" % (config, compiler))
+
+                if tested_before is not None and tested_before.upper() not in ("ON", "TRUE", "1") and not fresh:
+                    fresh = True
+                    lines.append("%-8s cache      lost its options, configured anew" % config)
 
                 code = ran(configure_command(cmake, config, folder, msvc, fresh, env, compiler), logs / (config + "-configure.log"), env)
                 healthy = code == 0
