@@ -804,7 +804,8 @@ TRIAL("Options: the Programs page changes, removes and adds programs, written by
 namespace {
 
 // A folder of programs for Browse...: two programs a tree offers (a script with the execute bit and
-// a name Windows runs), a document that is no program, and a subfolder with a program of its own.
+// a name Windows runs), a hidden one, a document that is no program, and a subfolder with a
+// program of its own.
 stdfs::path programmed(std::string_view name) {
     const stdfs::path made = nooked(name);
 
@@ -815,6 +816,15 @@ stdfs::path programmed(std::string_view name) {
 
     for (const char* one : {"programy/edytor.bat", "programy/podkatalog/gleboki.cmd", "programy/.ukryty.bat"})
         stdfs::permissions(made / one, stdfs::perms::owner_all, stdfs::perm_options::add);
+
+#ifdef _WIN32
+    // Windows hides by an attribute, not by the dot.
+    talcite::fs::Attributes veiled = talcite::fs::attributes(made / "programy" / ".ukryty.bat").get();
+
+    veiled.hidden = true;
+
+    talcite::fs::attributes(made / "programy" / ".ukryty.bat", veiled).get();
+#endif
 
     return made;
 }
@@ -881,9 +891,7 @@ TRIAL("Open with: Browse... chooses a program in a tree of folders and programs"
     ought(anywhere(shown, "─podkatalog"));
     ought(anywhere(shown, "└ edytor.bat"));
     ought(!anywhere(shown, "notatki.txt"));
-#ifndef _WIN32
     ought(!anywhere(shown, ".ukryty.bat"));
-#endif
 
     // The static figure keeps the programs under their folder.
     ought(pressed(one, talcite::ui::Code::f4));
