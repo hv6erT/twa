@@ -191,6 +191,27 @@ constexpr int barred = 16;
     return "copy";
 }
 
+// The entry of the running job the hint line counts, from one, and how many there are: a job of a
+// plan counts the items of its tally, or the plans of a chain (`Meter::many`), a batch its entries.
+[[nodiscard]] std::pair<std::size_t, std::size_t> reached(const Meter& meter) {
+    if (meter.tally) {
+        const std::size_t whole = meter.many > 0 ? meter.many : meter.tally->whole.load();
+        const std::size_t done = meter.many > 0 ? meter.at : meter.tally->done.load();
+
+        return {std::min(done + 1, std::max<std::size_t>(whole, 1)), whole};
+    }
+
+    return {std::min(meter.at + 1, meter.many), meter.many};
+}
+
+// The word of a folder in a sentence: its own name, or the whole path for the root of a drive,
+// which has none.
+std::string folder_named(const std::filesystem::path& folder) {
+    const std::filesystem::path name = folder.filename();
+
+    return talcite::fs::to_string(name.empty() ? folder : name);
+}
+
 }
 
 // The running sums of the weights: before every entry, and of all of them at the end, one more
@@ -220,6 +241,11 @@ bool Panels::Job::taking() const { return false; }
 
 // Whether the job brings its entries into a library with a plan, until it ends.
 bool Panels::Job::bringing() const { return false; }
+
+// The program is to end: the job stops safely, the part it works on now finishing or taken back
+// and the rest not begun. A job of a plan already stops so when aborted: its execution ends the
+// item under way, takes back one that missed, and writes the end into the history.
+void Panels::Job::closing() { aborted(); }
 
 // The work of the job now, held so the queue can make it rest: the job hands what it runs through
 // here and runs the view it gets. A job told to rest before its work began (`rested`) has the work
@@ -413,6 +439,30 @@ void Panels::Batch::withdrawn(const std::filesystem::path& one) {
 // Moving and deleting take the job's entries away until the job ends.
 bool Panels::Batch::taking() const { return action_ != Action::copy; }
 
+// The job in a sentence of the question before quitting: a single entry by its name, several by
+// their count and the folder they go into (or are deleted from).
+std::string Panels::Batch::described() const {
+    const Lang& said = Lang::instance();
+    const char* one = worded(action_);
+
+    if (!plural_ && !these_.empty()) return filled(said.get("leave", one), {talcite::fs::to_string(these_.front().filename())});
+
+    const char* many = action_ == Action::copy ? "copies" : action_ == Action::move ? "moves" : "erases";
+
+    return filled(said.counted(these_.size(), "leave", many), {std::to_string(these_.size()), folder_named(to_)});
+}
+
+// The program is to end: the entry under way finishes, since a half-moved folder, a merge cut in
+// two or a folder half deleted cannot be taken back, and the next one does not start (`step`). A
+// question the entry would still ask ends the job as Abort would (`asked`, `troubled`): it would
+// stand over the window that waits for the job, and nobody would answer it. A question standing
+// now cannot be: its window takes F10 and the clicks before the question of quitting comes.
+void Panels::Batch::closing() {
+    if (over_) return;
+
+    closing_ = true;
+}
+
 // The entries the job has not started stop waiting: the job ended before them, or it was dropped
 // from the queue before its turn.
 void Panels::Batch::released() {
@@ -461,7 +511,8 @@ void Panels::Batch::step() {
     // retried task and the tasks of a merged folder belong to the same entry.
     if (settling_ && (tasks_.empty() || tasks_.front().top != *settling_)) settled();
 
-    if (tasks_.empty()) {
+    // A job closing ends between its entries (`closing`).
+    if (tasks_.empty() || (closing_ && !settling_)) {
         finish();
 
         return;
@@ -544,14 +595,6 @@ Paths paths_of(const std::vector<talcite::fs::Entry>& entries) {
     for (const talcite::fs::Entry& one : entries) made.push_back(one.where);
 
     return made;
-}
-
-// The word of a folder in a sentence of the clash window: its own name, or the whole path for the
-// root of a drive, which has none.
-std::string folder_named(const std::filesystem::path& folder) {
-    const std::filesystem::path name = folder.filename();
-
-    return talcite::fs::to_string(name.empty() ? folder : name);
 }
 
 }
@@ -701,6 +744,12 @@ void Panels::Batch::decided(const Task& task, const Facing& facing) {
 // on, and stopping them all is the separate action of the screen (`Panels::halt`). A job that ended
 // while the window stood (halted) takes no answer.
 void Panels::Batch::asked(const Task& task, const Facing& facing) {
+    if (closing_) {
+        finish();
+
+        return;
+    }
+
     const Lang& said = Lang::instance();
 
     ClashDialog::Setting setting;
@@ -844,6 +893,12 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
         return;
     }
 
+    if (closing_) {
+        finish();
+
+        return;
+    }
+
     const Lang& said = Lang::instance();
 
     const std::string text = filled(said.get("error", key(action_)), {talcite::fs::to_string(where)}) + "\n" + why;
@@ -969,16 +1024,37 @@ void Panels::Queue::ended() {
 // one is aborted; a result window that waited for a dropped job may come. The local copy keeps the
 // running job alive while it ends, because its end takes it out of the queue.
 void Panels::Queue::halt() {
-    for (const std::shared_ptr<Job>& one : waiting_) one->released();
-
-    waiting_.clear();
-
-    meter_->waiting = 0;
+    dropped();
 
     if (const std::shared_ptr<Job> one = running_) one->aborted();
 
     panels_.hauled();
     panels_.due();
+}
+
+// The program is to end: the waiting jobs are dropped, as by Stop, and the running one closes
+// safely (`Job::closing`). Until it has ended the queue starts nothing: a job that joins meanwhile
+// is dropped when it would start (`next`). The local copy keeps the job alive while it ends.
+void Panels::Queue::closing() {
+    dropped();
+
+    if (const std::shared_ptr<Job> one = running_) {
+        closing_ = true;
+
+        one->closing();
+    }
+
+    panels_.hauled();
+    panels_.due();
+}
+
+// The waiting jobs leave the queue, their entries waiting no longer.
+void Panels::Queue::dropped() {
+    for (const std::shared_ptr<Job>& one : waiting_) one->released();
+
+    waiting_.clear();
+
+    meter_->waiting = 0;
 }
 
 // Cancel beside the bar, or its key: the running job is aborted, and the next one in line starts
@@ -1055,11 +1131,41 @@ bool Panels::Queue::brings(const std::filesystem::path& root) const {
     return (running_ && into(running_)) || std::any_of(waiting_.begin(), waiting_.end(), into);
 }
 
+// The running job in a sentence (`described`), or nothing while the queue is idle.
+std::string Panels::Queue::doing() const { return running_ ? running_->described() : std::string{}; }
+
+// What the queue has not finished, a line for every job: the running one with the entry it counts
+// now (`reached`), or only under way while it does not know yet how many it has (a drop-in that
+// checks the room), then those that wait.
+std::vector<std::string> Panels::Queue::unfinished() const {
+    const Lang& said = Lang::instance();
+
+    std::vector<std::string> made;
+
+    if (running_) {
+        const auto [now, whole] = reached(*meter_);
+
+        made.push_back(whole == 0 ? filled(said.get("leave", "begun"), {running_->described()})
+                                  : filled(said.get("leave", "now"), {running_->described(), std::to_string(now), std::to_string(whole)}));
+    }
+
+    for (const std::shared_ptr<Job>& one : waiting_) made.push_back(filled(said.get("leave", "waits"), {one->described()}));
+
+    return made;
+}
+
 // Starts the first waiting job, with the moment it began on the meter (`Meter::since`: Cancel from
 // the keyboard stops the work that began last), or leaves the meter idle when none waits, so the
-// hint line has nothing to show.
+// hint line has nothing to show. After closing (`closing`) nothing starts: what joined meanwhile
+// goes.
 void Panels::Queue::next() {
     meter_->cleared();
+
+    if (closing_) {
+        closing_ = false;
+
+        dropped();
+    }
 
     if (waiting_.empty()) {
         running_.reset();
@@ -1202,11 +1308,10 @@ std::string Underway::said(bool weighed) const {
 
     if (meter.tally) {
         const bool preparing = meter.prepared && !meter.prepared->load() && meter.preparing != nullptr;
-        const std::size_t whole = meter.many > 0 ? meter.many : meter.tally->whole.load();
-        const std::size_t done = meter.many > 0 ? meter.at : meter.tally->done.load();
+        const auto [now, whole] = reached(meter);
 
         made = filled(words.get("queue", preparing ? meter.preparing : meter.word != nullptr ? meter.word : "tidy"),
-                      {std::to_string(std::min(done + 1, std::max<std::size_t>(whole, 1))), std::to_string(whole)});
+                      {std::to_string(now), std::to_string(whole)});
 
         // The bytes of a single plan that brings files in, as a copy shows them: the bar counts
         // them, and the count of items alone would say "1/1" for a whole series.
@@ -1214,9 +1319,9 @@ std::string Underway::said(bool weighed) const {
             if (const auto bytes = meter.tally->borne())
                 made += " · " + filled(words.get("queue", "bytes"), {spoken(bytes->first), spoken(bytes->second)});
     } else {
-        const std::size_t shown = std::min(meter.at + 1, meter.many);
+        const auto [now, whole] = reached(meter);
 
-        made = filled(words.get("queue", worded(*meter.doing)), {std::to_string(shown), std::to_string(meter.many)});
+        made = filled(words.get("queue", worded(*meter.doing)), {std::to_string(now), std::to_string(whole)});
 
         if (weighed && *meter.doing != Operation::erase)
             if (const auto bytes = borne(meter))

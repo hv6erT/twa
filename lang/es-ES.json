@@ -513,8 +513,47 @@
   "halt": {
     "title": "Detener",
     "ask": "¿Detener la operación en curso?",
-    "waiting": "También se descartan las que esperan: {}",
-    "quit": "Hay una operación de archivos en curso.\n¿Detenerla y salir?"
+    "waiting": "También se descartan las que esperan: {}"
+  },
+  "leave": {
+    "title": "¿Salir de twa?",
+    "unfinished": "Sin terminar:",
+    "now": "• {} — ahora {} de {}",
+    "begun": "• {} — en curso",
+    "waits": "• {} — en espera",
+    "terminal": "• una orden en el terminal",
+    "safely": "Salir las detiene con seguridad: el elemento en curso termina o se deshace, el resto no empieza.",
+    "hung": "La orden del terminal termina.",
+    "go": {
+      "text": "Detener y salir",
+      "key": "D"
+    },
+    "ending": "Saliendo…",
+    "waiting": "Deteniendo con seguridad: {}.\nEl elemento en curso termina o se deshace; luego twa se cierra.",
+    "copy": "copia de «{}»",
+    "move": "traslado de «{}»",
+    "erase": "borrado de «{}»",
+    "copies": {
+      "one": "copia de {} elemento a «{}»",
+      "many": "copia de {} de elementos a «{}»",
+      "other": "copia de {} elementos a «{}»"
+    },
+    "moves": {
+      "one": "traslado de {} elemento a «{}»",
+      "many": "traslado de {} de elementos a «{}»",
+      "other": "traslado de {} elementos a «{}»"
+    },
+    "erases": {
+      "one": "borrado de {} elemento en «{}»",
+      "many": "borrado de {} de elementos en «{}»",
+      "other": "borrado de {} elementos en «{}»"
+    },
+    "tidy": "ordenación de «{}»",
+    "drop": "depósito en «{}»",
+    "undo": "deshacer en «{}»",
+    "redo": "rehacer en «{}»",
+    "mail": "sincronización de «{}»",
+    "return": "vuelta atrás en el historial de «{}»"
   },
   "queue": {
     "copy": "Copiando {}/{}",
@@ -3311,8 +3350,7 @@
     "unstarted": "El shell «{}» no arrancó: una orden ocupa toda la pantalla hasta que termina.",
     "unknown": "twa no conoce el shell «{}»: el terminal no sigue al panel.",
     "ended": "El shell ha terminado. La próxima orden arranca uno nuevo.",
-    "busy": "Todavía corre una orden en el terminal; {} la muestra.",
-    "quit": "Todavía corre una orden en el terminal. Salir la termina. ¿Salir de todos modos?"
+    "busy": "Todavía corre una orden en el terminal; {} la muestra."
   },
   "terms": {
     "help": {

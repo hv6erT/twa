@@ -16,6 +16,14 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   przyszło w czasie (release 30.10 11:28); ta sama próba co z c323 pod obciążeniem.
 - [ ] **„Proposal: the inactive panel's sentence waits for Tab”** (lensing.cpp:819) — po Tab zdanie nie
   przychodzi na Windows; przyczyna niejasna (w przebiegach 30.10 przeszła).
+- [ ] **Zawieszenie na końcu przebiegu prób** (mniej więcej co drugi przebieg spod `verify.py`, VS
+  i wyjście do pliku): proces nie kończy się po ostatniej próbie. Od c398–c399 strażnik w
+  proving.cpp wypisuje po 20 s surowe stosy wątków i kończy TerminateProcess — odczytać je
+  z `release-twa.log` następnego przebiegu (podejrzenie: blokada loadera przy odłączaniu DLL).
+- [ ] **Niestabilne próby**: „Apart: in the panels the plan window comes again with the films”
+  (parting.cpp:340, drugie okno planu nie przyszło w czasie) i „Screen: writing settings with
+  a damaged file ends with a message” (paneling.cpp:2451).
+- [ ] **macOS: `Desktop::applications_for`** (c391) nieskompilowane — pierwsza budowa na macOS.
 - [ ] c382 do potwierdzenia: ASan pod MSVC bez zawieszenia w „Child: without inheritance…” (wnuk
   dostaje PATH z biblioteką ASan, a brak biblioteki to kod zamiast okna systemu), czas „Future:
   four thousand planned moves…” pod sanitizerem do 20 s, Schannel protocol_version jako
@@ -66,6 +74,11 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   w Opcje → Skróty „Ins” w Zaznacz → prawy nie zaznacza, a „RightClick” w Otwórz otwiera;
   MiddleClick w innej czynności; stare ustawienia z własnym Zaznacz dostają gesty raz (Windows
   Terminal, konsola Windows, terminal Linuksa); F1 → Panele: Zaznacz w osobnym wierszu.
+- [ ] Bezpieczne wyjście (c401): F10 w trakcie kopiowania dużego pliku, przenoszenia i wrzucania
+  do biblioteki — pytanie wymienia zadania (bieżące z „teraz x z y”, czekające) i polecenie
+  w terminalu; Anuluj i Esc zostawiają wszystko; „Przerwij i wyjdź” → okno „Kończenie…”, bieżący
+  plik kopiuje się do końca, następne nie zaczynają się, twa zamyka się samo; wpis historii
+  wrzucenia zamknięty, w celu żadnej niedokończonej kopii.
 - [ ] Nagrywanie skrótu (c385): [+] i Ctrl+K na stronie Skróty, klawisz sam po chwili, akord
   Ctrl+X coś, gest w ramce (prawy, Ctrl+klik, dwuklik), Zastąp przy zajętym; które klawisze
   terminal (Windows Terminal, konsola, Linux) w ogóle przepuszcza.
@@ -144,6 +157,11 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   kopiowania ma być „niewykonana”, nie „pominięta: odmowa” (`Carriage::dropping`, gałąź
   `halted`). Mutant tej gałęzi przeżywa: brak sposobu, by stale zatrzymać kopię wrzucenia
   w połowie (kolejka ustępuje tylko planowi, a plan blokuje drugie wrzucenie).
+
+- [ ] **„Bringing in 1/0” w wierszu podpowiedzi**: wrzucanie, zanim policzy pozycje (sprawdzanie
+  miejsca, `roomed`), pokazuje licznik z zerem; pytanie przy wyjściu mówi wtedy tylko „w toku”.
+- [ ] **Okna wyniku przy wyjściu**: zadanie planu kończące się pod oknem „Kończenie…” otwiera swój
+  wynik (`unbidden`) na chwilę przed końcem programu; do decyzji, czy w trakcie wyjścia go pomijać.
 
 - [ ] MSVC C4033: korutyna `failing` w talcite `test/promise.cpp` kończy się bez `co_return` (zawsze
   rzuca; ostrzeżenie zostaje).

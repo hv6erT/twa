@@ -530,6 +530,12 @@ bool Panels::Carriage::bringing() const { return plan_.cause == shelf::Cause::dr
 // A drop-in with F6 takes what it brings away from here.
 bool Panels::Carriage::taking() const { return plan_.moving && bringing(); }
 
+// The plan in a sentence of the question before quitting: its kind, by the word of the hint line,
+// and the library.
+std::string Panels::Carriage::described() const {
+    return filled(Lang::instance().get("leave", worded(plan_.cause)), {talcite::fs::to_string(plan_.library.root.filename())});
+}
+
 // What the person pointed at is under way no longer: the job is over, with or without a run.
 void Panels::Carriage::done_with() {
     if (std::exchange(underway_, false))
@@ -596,6 +602,11 @@ Panels::Return::Return(Panels& panels, shelf::History history, std::vector<shelf
 
 // The library the return goes back in.
 std::filesystem::path Panels::Return::library() const { return walk_->history.root(); }
+
+// The return in a sentence of the question before quitting, by the library.
+std::string Panels::Return::described() const {
+    return filled(Lang::instance().get("leave", "return"), {talcite::fs::to_string(library().filename())});
+}
 
 // Panels standing in the library are read again where they stand, once a plan or a return changed
 // it: where the folder stands now (`shelf::standing_after`, on the pool), since the entry may have
@@ -751,6 +762,11 @@ Panels::Revert::Revert(Panels& panels, shelf::History history, std::vector<Rever
 
 // The library the undo works in.
 std::filesystem::path Panels::Revert::library() const { return walk_->history.root(); }
+
+// The undo in a sentence of the question before quitting, by the library.
+std::string Panels::Revert::described() const {
+    return filled(Lang::instance().get("leave", "undo"), {talcite::fs::to_string(library().filename())});
+}
 
 // The job's turn has come: the window dims its buttons, the meter counts the entries under the
 // word of undoing, each by the number of its ticked items, and the walk begins.

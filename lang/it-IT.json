@@ -513,8 +513,47 @@
   "halt": {
     "title": "Interrompi",
     "ask": "Interrompere l’operazione in corso?",
-    "waiting": "Anche quelle in coda vengono scartate: {}",
-    "quit": "È in corso un’operazione sui file.\nInterromperla e uscire?"
+    "waiting": "Anche quelle in coda vengono scartate: {}"
+  },
+  "leave": {
+    "title": "Uscire da twa?",
+    "unfinished": "Non ancora finiti:",
+    "now": "• {} — ora {} di {}",
+    "begun": "• {} — in corso",
+    "waits": "• {} — in attesa",
+    "terminal": "• un comando nel terminale",
+    "safely": "Uscire li ferma in sicurezza: l’elemento in corso finisce o viene annullato, il resto non comincia.",
+    "hung": "Il comando nel terminale termina.",
+    "go": {
+      "text": "Interrompi ed esci",
+      "key": "I"
+    },
+    "ending": "Chiusura…",
+    "waiting": "Interruzione sicura: {}.\nL’elemento in corso finisce o viene annullato, poi twa si chiude.",
+    "copy": "copia di «{}»",
+    "move": "spostamento di «{}»",
+    "erase": "eliminazione di «{}»",
+    "copies": {
+      "one": "copia di {} elemento in «{}»",
+      "many": "copia di {} di elementi in «{}»",
+      "other": "copia di {} elementi in «{}»"
+    },
+    "moves": {
+      "one": "spostamento di {} elemento in «{}»",
+      "many": "spostamento di {} di elementi in «{}»",
+      "other": "spostamento di {} elementi in «{}»"
+    },
+    "erases": {
+      "one": "eliminazione di {} elemento da «{}»",
+      "many": "eliminazione di {} di elementi da «{}»",
+      "other": "eliminazione di {} elementi da «{}»"
+    },
+    "tidy": "riordino di «{}»",
+    "drop": "inserimento in «{}»",
+    "undo": "annullamento in «{}»",
+    "redo": "ripristino in «{}»",
+    "mail": "sincronizzazione di «{}»",
+    "return": "ritorno nella cronologia di «{}»"
   },
   "queue": {
     "copy": "Copia {}/{}",
@@ -3311,8 +3350,7 @@
     "unstarted": "La shell «{}» non è partita: un comando occupa tutto lo schermo finché non finisce.",
     "unknown": "twa non conosce la shell «{}»: il terminale non segue il pannello.",
     "ended": "La shell è terminata. Il prossimo comando ne avvia una nuova.",
-    "busy": "Nel terminale gira ancora un comando; {} lo mostra.",
-    "quit": "Nel terminale gira ancora un comando. Uscire lo termina. Uscire comunque?"
+    "busy": "Nel terminale gira ancora un comando; {} lo mostra."
   },
   "terms": {
     "help": {

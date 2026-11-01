@@ -510,8 +510,44 @@
   "halt": {
     "title": "Stoppen",
     "ask": "De lopende bewerking stoppen?",
-    "waiting": "Ook de wachtende vervallen: {}",
-    "quit": "Er loopt nog een bewerking op bestanden.\nStoppen en afsluiten?"
+    "waiting": "Ook de wachtende vervallen: {}"
+  },
+  "leave": {
+    "title": "twa afsluiten?",
+    "unfinished": "Nog niet klaar:",
+    "now": "• {} — nu {} van {}",
+    "begun": "• {} — bezig",
+    "waits": "• {} — wacht",
+    "terminal": "• een opdracht in de terminal",
+    "safely": "Afsluiten stopt ze veilig: het lopende item wordt afgemaakt of teruggedraaid, de rest begint niet.",
+    "hung": "De opdracht in de terminal wordt beëindigd.",
+    "go": {
+      "text": "Stoppen en afsluiten",
+      "key": "t"
+    },
+    "ending": "Afsluiten…",
+    "waiting": "Veilig stoppen: {}.\nHet lopende item wordt afgemaakt of teruggedraaid, daarna sluit twa.",
+    "copy": "kopiëren van „{}”",
+    "move": "verplaatsen van „{}”",
+    "erase": "verwijderen van „{}”",
+    "copies": {
+      "one": "kopiëren van {} item naar „{}”",
+      "other": "kopiëren van {} items naar „{}”"
+    },
+    "moves": {
+      "one": "verplaatsen van {} item naar „{}”",
+      "other": "verplaatsen van {} items naar „{}”"
+    },
+    "erases": {
+      "one": "verwijderen van {} item in „{}”",
+      "other": "verwijderen van {} items in „{}”"
+    },
+    "tidy": "opruimen van „{}”",
+    "drop": "toevoegen aan „{}”",
+    "undo": "ongedaan maken in „{}”",
+    "redo": "opnieuw doen in „{}”",
+    "mail": "synchroniseren van „{}”",
+    "return": "terug in de geschiedenis van „{}”"
   },
   "queue": {
     "copy": "Kopiëren {}/{}",
@@ -3247,8 +3283,7 @@
     "unstarted": "De shell ‘{}’ is niet gestart: een opdracht neemt het hele scherm tot hij klaar is.",
     "unknown": "twa kent de shell ‘{}’ niet: de terminal loopt niet met het paneel mee.",
     "ended": "De shell is beëindigd. De volgende opdracht start een nieuwe.",
-    "busy": "Er loopt nog een opdracht in de terminal; {} laat hem zien.",
-    "quit": "Er loopt nog een opdracht in de terminal. Afsluiten beëindigt hem. Toch afsluiten?"
+    "busy": "Er loopt nog een opdracht in de terminal; {} laat hem zien."
   },
   "terms": {
     "help": {

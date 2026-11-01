@@ -510,8 +510,44 @@
   "halt": {
     "title": "Stop",
     "ask": "Stop the running file operation?",
-    "waiting": "Dropped from the queue as well: {}",
-    "quit": "A file operation is still running.\nStop it and quit?"
+    "waiting": "Dropped from the queue as well: {}"
+  },
+  "leave": {
+    "title": "Quit twa?",
+    "unfinished": "Not finished yet:",
+    "now": "• {} — now {} of {}",
+    "begun": "• {} — under way",
+    "waits": "• {} — waiting",
+    "terminal": "• a command in the terminal",
+    "safely": "Quitting stops them safely: the current item finishes or is taken back, the rest does not start.",
+    "hung": "The command in the terminal ends.",
+    "go": {
+      "text": "Stop and quit",
+      "key": "S"
+    },
+    "ending": "Quitting…",
+    "waiting": "Stopping safely: {}.\nThe current item finishes or is taken back, then twa closes.",
+    "copy": "copying “{}”",
+    "move": "moving “{}”",
+    "erase": "deleting “{}”",
+    "copies": {
+      "one": "copying {} item into “{}”",
+      "other": "copying {} items into “{}”"
+    },
+    "moves": {
+      "one": "moving {} item into “{}”",
+      "other": "moving {} items into “{}”"
+    },
+    "erases": {
+      "one": "deleting {} item in “{}”",
+      "other": "deleting {} items in “{}”"
+    },
+    "tidy": "tidying up “{}”",
+    "drop": "bringing into “{}”",
+    "undo": "undoing in “{}”",
+    "redo": "redoing in “{}”",
+    "mail": "syncing “{}”",
+    "return": "going back in the history of “{}”"
   },
   "queue": {
     "copy": "Copying {}/{}",
@@ -3247,8 +3283,7 @@
     "unstarted": "The shell “{}” did not start: a command takes the whole screen until it ends.",
     "unknown": "twa does not know the shell “{}”: the terminal does not walk with the panel.",
     "ended": "The shell has ended. The next command starts a new one.",
-    "busy": "A command is still running in the terminal; {} shows it.",
-    "quit": "A command is still running in the terminal. Quitting ends it. Quit anyway?"
+    "busy": "A command is still running in the terminal; {} shows it."
   },
   "terms": {
     "help": {

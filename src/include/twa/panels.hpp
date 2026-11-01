@@ -22,6 +22,7 @@
 #include "talcite/field.hpp"
 #include "talcite/form.hpp"
 #include "talcite/keybar.hpp"
+#include "talcite/layer.hpp"
 #include "talcite/menubar.hpp"
 #include "talcite/menuitem.hpp"
 #include "talcite/submenu.hpp"
@@ -201,6 +202,8 @@ private:
     struct Commands;
 
     void quit();
+
+    void departed();
 
     void unbidden(const std::shared_ptr<talcite::ui::Modal>& one);
 
@@ -605,6 +608,8 @@ private:
 
     std::map<std::filesystem::path, Gathering> gatherings_;
     std::weak_ptr<talcite::ui::MenuItem> halting_;
+    bool leaving_ = false;
+    std::weak_ptr<talcite::ui::Layer> ending_;
     std::vector<std::weak_ptr<talcite::ui::MenuItem>> filed_;
 
     struct Shelved {

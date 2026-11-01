@@ -510,8 +510,44 @@
   "halt": {
     "title": "Abbrechen",
     "ask": "Den laufenden Dateivorgang abbrechen?",
-    "waiting": "Auch die Wartenden werden verworfen: {}",
-    "quit": "Ein Dateivorgang läuft noch.\nAbbrechen und beenden?"
+    "waiting": "Auch die Wartenden werden verworfen: {}"
+  },
+  "leave": {
+    "title": "twa beenden?",
+    "unfinished": "Noch nicht fertig:",
+    "now": "• {} — jetzt {} von {}",
+    "begun": "• {} — läuft",
+    "waits": "• {} — wartet",
+    "terminal": "• ein Befehl im Terminal",
+    "safely": "Beenden hält sie sicher an: der laufende Eintrag wird fertig oder zurückgenommen, der Rest beginnt nicht.",
+    "hung": "Der Befehl im Terminal wird beendet.",
+    "go": {
+      "text": "Stoppen und beenden",
+      "key": "S"
+    },
+    "ending": "Beenden…",
+    "waiting": "Halte sicher an: {}.\nDer laufende Eintrag wird fertig oder zurückgenommen, dann schließt sich twa.",
+    "copy": "Kopieren von „{}”",
+    "move": "Verschieben von „{}”",
+    "erase": "Löschen von „{}”",
+    "copies": {
+      "one": "Kopieren von {} Eintrag nach „{}”",
+      "other": "Kopieren von {} Einträgen nach „{}”"
+    },
+    "moves": {
+      "one": "Verschieben von {} Eintrag nach „{}”",
+      "other": "Verschieben von {} Einträgen nach „{}”"
+    },
+    "erases": {
+      "one": "Löschen von {} Eintrag in „{}”",
+      "other": "Löschen von {} Einträgen in „{}”"
+    },
+    "tidy": "Aufräumen von „{}”",
+    "drop": "Einwerfen in „{}”",
+    "undo": "Rückgängig in „{}”",
+    "redo": "Wiederholen in „{}”",
+    "mail": "Abgleich von „{}”",
+    "return": "Zurück im Verlauf von „{}”"
   },
   "queue": {
     "copy": "Kopieren {}/{}",
@@ -3247,8 +3283,7 @@
     "unstarted": "Die Shell „{}“ ist nicht gestartet: Ein Befehl nimmt den ganzen Bildschirm, bis er endet.",
     "unknown": "twa kennt die Shell „{}“ nicht: Das Terminal geht nicht mit dem Panel mit.",
     "ended": "Die Shell ist beendet. Der nächste Befehl startet eine neue.",
-    "busy": "Im Terminal läuft noch ein Befehl; {} zeigt ihn.",
-    "quit": "Im Terminal läuft noch ein Befehl. Beenden bricht ihn ab. Trotzdem beenden?"
+    "busy": "Im Terminal läuft noch ein Befehl; {} zeigt ihn."
   },
   "terms": {
     "help": {

@@ -414,14 +414,20 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
 // `Handler::trigger` is protected, so only `Panels` can call it on itself; the menu and the key
 // bar (`Panels::Menus`) call these methods as a nested class.
 //
-// While file operations run, quitting asks first, because it would cut a copy in half: Yes stops
-// the queue (talcite removes the half-copied file) and then quits, No leaves everything running.
-// A command still running in the terminal under the panels asks the same way: quitting hangs its
-// shell up, and the command with it.
+// While something is unfinished, quitting asks first and names it: the jobs of the queue, the
+// running one with the entry it is at and those waiting behind it, and a command still running in
+// the terminal under the panels, which quitting hangs up with its shell. Cancel is the primary
+// button, so Enter and Esc leave everything running. Stop and quit closes the queue safely
+// (`Queue::closing`): the waiting jobs go, and the running one finishes or takes back what it is
+// at and starts nothing more. Meanwhile a window without buttons says what twa waits for
+// (`ending_`); once the queue is idle, the program ends (`departed`, from `hauled`). That window
+// takes the keys and the clicks, so F10 and the menu do not come here again meanwhile. What was
+// running may have ended while the question stood: then the program ends at once.
 void Panels::quit() {
-    const bool copying = queue_->busy();
+    const bool hauling = queue_->busy();
+    const bool commanding = subshell_->busy();
 
-    if (!copying && !subshell_->busy()) {
+    if (!hauling && !commanding) {
         QuitEvent what;
 
         (void)trigger(what);
@@ -431,27 +437,64 @@ void Panels::quit() {
 
     const Lang& said = Lang::instance();
 
-    const auto asked = copying ? std::make_shared<Question>(said.get("halt", "title"), said.get("halt", "quit"), true,
-                                                            std::vector<const char*>{"yes", "no"})
-                               : std::make_shared<Question>(said.get("terminal", "title"), said.get("terminal", "quit"), true,
-                                                            std::vector<const char*>{"yes", "no"});
-    const std::weak_ptr<Question> weak = asked;
+    std::string text = said.get("leave", "unfinished");
+
+    for (const std::string& one : queue_->unfinished()) text += "\n" + one;
+
+    if (commanding) text += "\n" + said.get("leave", "terminal");
+
+    text += "\n";
+
+    if (hauling) text += "\n" + said.get("leave", "safely");
+
+    if (commanding) text += "\n" + said.get("leave", "hung");
+
+    const std::shared_ptr<Confirm> asked = confirmed(*modals_, said.get("leave", "title"), text, "leave", "go");
+    const std::weak_ptr<Confirm> weak = asked;
 
     asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
-        if (!one || !one->changed() || one->value() != "yes") return false;
+        if (!one || !one->agreed()) return false;
 
-        if (queue_->busy()) queue_->halt();
+        leaving_ = true;
 
-        QuitEvent what;
+        // A job resting for a plan being counted would never reach its end.
+        yielded();
 
-        (void)trigger(what);
+        if (!queue_->busy()) {
+            departed();
+
+            return false;
+        }
+
+        const Lang& words = Lang::instance();
+        const auto ending = std::make_shared<Hooked<talcite::ui::Message>>(
+            words.get("leave", "ending"), filled(words.get("leave", "waiting"), {queue_->doing()}), unboxed);
+
+        ending_ = ending;
+        modals_->open(ending);
+
+        queue_->closing();
 
         return false;
     }));
+}
 
-    modals_->open(asked);
+// The queue has closed after Stop and quit, or there was only a command in the terminal: the
+// window that waited goes and the program ends. Should the program stay after all (an editor
+// keeps its unsaved file), the panels are as before: F10 asks again, and the queue rests for a
+// plan being counted, as it did.
+void Panels::departed() {
+    leaving_ = false;
+
+    yielded();
+
+    if (const auto window = ending_.lock()) window->close();
+
+    QuitEvent what;
+
+    (void)trigger(what);
 }
 
 // Starts the shell of the terminal under the panels, in the active panel's folder, or at home on
@@ -706,6 +749,9 @@ void Panels::hauled() {
     // A job has ended, or the queue stopped: the full reading each panel is owed may go now
     // (`hauling`).
     for (std::size_t side = 0; side < 2; ++side) rested(side);
+
+    // Quitting waited for the queue (`quit`).
+    if (leaving_ && !queue_->busy()) departed();
 }
 
 // An entry joins the queue of file operations or leaves it (`on`): both panels count it, whatever
@@ -765,8 +811,8 @@ bool Panels::held_back() {
 // The person comes first: while a plan the person asked for is being counted (a looking,
 // `Lookout`), the queue rests (`Queue::rested`), so its copying does not hold the disk and the
 // network the plan reads; it goes on when the plan window comes or the looking ends in any other
-// way.
-void Panels::yielded() { queue_->rested(lookouts_->library.active || lookouts_->drop.active); }
+// way. While the program waits for the queue to quit (`leaving_`), it does not rest.
+void Panels::yielded() { queue_->rested(!leaving_ && (lookouts_->library.active || lookouts_->drop.active)); }
 
 // F3 on a file: the viewer is a separate screen the panels do not know, so we say what the user
 // wants to view, and whoever holds the screens creates and shows the viewer.

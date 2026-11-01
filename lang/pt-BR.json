@@ -513,8 +513,47 @@
   "halt": {
     "title": "Interromper",
     "ask": "Interromper a operação em andamento?",
-    "waiting": "As que aguardam na fila também são descartadas: {}",
-    "quit": "Uma operação com arquivos está em andamento.\nInterrompê-la e sair?"
+    "waiting": "As que aguardam na fila também são descartadas: {}"
+  },
+  "leave": {
+    "title": "Sair do twa?",
+    "unfinished": "Ainda não terminado:",
+    "now": "• {} — agora {} de {}",
+    "begun": "• {} — em andamento",
+    "waits": "• {} — aguardando",
+    "terminal": "• um comando no terminal",
+    "safely": "Sair os interrompe com segurança: o item em curso termina ou é desfeito, o resto não começa.",
+    "hung": "O comando no terminal é encerrado.",
+    "go": {
+      "text": "Interromper e sair",
+      "key": "I"
+    },
+    "ending": "Saindo…",
+    "waiting": "Interrompendo com segurança: {}.\nO item em curso termina ou é desfeito; depois o twa fecha.",
+    "copy": "cópia de “{}”",
+    "move": "movimentação de “{}”",
+    "erase": "exclusão de “{}”",
+    "copies": {
+      "one": "cópia de {} item para “{}”",
+      "many": "cópia de {} de itens para “{}”",
+      "other": "cópia de {} itens para “{}”"
+    },
+    "moves": {
+      "one": "movimentação de {} item para “{}”",
+      "many": "movimentação de {} de itens para “{}”",
+      "other": "movimentação de {} itens para “{}”"
+    },
+    "erases": {
+      "one": "exclusão de {} item em “{}”",
+      "many": "exclusão de {} de itens em “{}”",
+      "other": "exclusão de {} itens em “{}”"
+    },
+    "tidy": "organização de “{}”",
+    "drop": "envio para “{}”",
+    "undo": "desfazer em “{}”",
+    "redo": "refazer em “{}”",
+    "mail": "sincronização de “{}”",
+    "return": "volta no histórico de “{}”"
   },
   "queue": {
     "copy": "Copiando {}/{}",
@@ -3311,8 +3350,7 @@
     "unstarted": "O shell “{}” não iniciou: um comando ocupa a tela inteira até terminar.",
     "unknown": "O twa não conhece o shell “{}”: o terminal não acompanha o painel.",
     "ended": "O shell terminou. O próximo comando inicia um novo.",
-    "busy": "Ainda há um comando rodando no terminal; {} o mostra.",
-    "quit": "Ainda há um comando rodando no terminal. Sair o encerra. Sair mesmo assim?"
+    "busy": "Ainda há um comando rodando no terminal; {} o mostra."
   },
   "terms": {
     "help": {

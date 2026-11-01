@@ -513,8 +513,47 @@
   "halt": {
     "title": "Přerušit",
     "ask": "Přerušit probíhající operaci se soubory?",
-    "waiting": "Zahozeny budou i čekající ve frontě: {}",
-    "quit": "Probíhá operace se soubory.\nPřerušit ji a ukončit?"
+    "waiting": "Zahozeny budou i čekající ve frontě: {}"
+  },
+  "leave": {
+    "title": "Ukončit twa?",
+    "unfinished": "Nedokončeno zůstává:",
+    "now": "• {} — teď {} z {}",
+    "begun": "• {} — probíhá",
+    "waits": "• {} — čeká",
+    "terminal": "• příkaz v terminálu",
+    "safely": "Ukončení je bezpečně přeruší: rozpracovaná položka se dokončí nebo vrátí, zbytek nezačne.",
+    "hung": "Příkaz v terminálu se ukončí.",
+    "go": {
+      "text": "Přerušit a ukončit",
+      "key": "P"
+    },
+    "ending": "Ukončování…",
+    "waiting": "Bezpečně přerušuji: {}.\nRozpracovaná položka se dokončí nebo vrátí, pak se twa zavře.",
+    "copy": "kopírování „{}”",
+    "move": "přesouvání „{}”",
+    "erase": "mazání „{}”",
+    "copies": {
+      "one": "kopírování {} položky do „{}”",
+      "few": "kopírování {} položek do „{}”",
+      "other": "kopírování {} položek do „{}”"
+    },
+    "moves": {
+      "one": "přesouvání {} položky do „{}”",
+      "few": "přesouvání {} položek do „{}”",
+      "other": "přesouvání {} položek do „{}”"
+    },
+    "erases": {
+      "one": "mazání {} položky z „{}”",
+      "few": "mazání {} položek z „{}”",
+      "other": "mazání {} položek z „{}”"
+    },
+    "tidy": "uspořádávání „{}”",
+    "drop": "vkládání do „{}”",
+    "undo": "vracení v „{}”",
+    "redo": "opakování v „{}”",
+    "mail": "synchronizace „{}”",
+    "return": "návrat v historii „{}”"
   },
   "queue": {
     "copy": "Kopírování {}/{}",
@@ -3311,8 +3350,7 @@
     "unstarted": "Shell „{}“ se nespustil: příkaz zabere celou obrazovku, dokud neskončí.",
     "unknown": "twa nezná shell „{}“: terminál nechodí s panelem.",
     "ended": "Shell skončil. Další příkaz spustí nový.",
-    "busy": "V terminálu ještě běží příkaz; {} ho ukáže.",
-    "quit": "V terminálu ještě běží příkaz. Ukončení ho zastaví. Přesto skončit?"
+    "busy": "V terminálu ještě běží příkaz; {} ho ukáže."
   },
   "terms": {
     "help": {

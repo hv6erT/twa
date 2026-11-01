@@ -513,8 +513,47 @@
   "halt": {
     "title": "Arrêter",
     "ask": "Arrêter l’opération en cours ?",
-    "waiting": "Les opérations en attente sont aussi abandonnées : {}",
-    "quit": "Une opération sur les fichiers est en cours.\nL’arrêter et quitter ?"
+    "waiting": "Les opérations en attente sont aussi abandonnées : {}"
+  },
+  "leave": {
+    "title": "Quitter twa ?",
+    "unfinished": "Pas encore terminé :",
+    "now": "• {} — en cours {} sur {}",
+    "begun": "• {} — en cours",
+    "waits": "• {} — en attente",
+    "terminal": "• une commande dans le terminal",
+    "safely": "Quitter les arrête proprement : l’élément en cours se termine ou est annulé, le reste ne commence pas.",
+    "hung": "La commande du terminal se termine.",
+    "go": {
+      "text": "Arrêter et quitter",
+      "key": "q"
+    },
+    "ending": "Fermeture…",
+    "waiting": "Arrêt en toute sécurité : {}.\nL’élément en cours se termine ou est annulé, puis twa se ferme.",
+    "copy": "copie de « {} »",
+    "move": "déplacement de « {} »",
+    "erase": "suppression de « {} »",
+    "copies": {
+      "one": "copie de {} élément vers « {} »",
+      "many": "copie de {} d’éléments vers « {} »",
+      "other": "copie de {} éléments vers « {} »"
+    },
+    "moves": {
+      "one": "déplacement de {} élément vers « {} »",
+      "many": "déplacement de {} d’éléments vers « {} »",
+      "other": "déplacement de {} éléments vers « {} »"
+    },
+    "erases": {
+      "one": "suppression de {} élément dans « {} »",
+      "many": "suppression de {} d’éléments dans « {} »",
+      "other": "suppression de {} éléments dans « {} »"
+    },
+    "tidy": "rangement de « {} »",
+    "drop": "dépôt dans « {} »",
+    "undo": "annulation dans « {} »",
+    "redo": "rétablissement dans « {} »",
+    "mail": "synchronisation de « {} »",
+    "return": "retour dans l’historique de « {} »"
   },
   "queue": {
     "copy": "Copie {}/{}",
@@ -3311,8 +3350,7 @@
     "unstarted": "Le shell « {} » n’a pas démarré : une commande prend tout l’écran jusqu’à sa fin.",
     "unknown": "twa ne connaît pas le shell « {} » : le terminal ne suit pas le panneau.",
     "ended": "Le shell s’est terminé. La prochaine commande en démarre un nouveau.",
-    "busy": "Une commande tourne encore dans le terminal ; {} la montre.",
-    "quit": "Une commande tourne encore dans le terminal. Quitter l’arrête. Quitter quand même ?"
+    "busy": "Une commande tourne encore dans le terminal ; {} la montre."
   },
   "terms": {
     "help": {

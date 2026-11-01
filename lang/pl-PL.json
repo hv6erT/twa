@@ -513,8 +513,47 @@
   "halt": {
     "title": "Przerwij",
     "ask": "Przerwać trwającą operację na plikach?",
-    "waiting": "Czekające w kolejce też przepadną: {}",
-    "quit": "Trwa operacja na plikach.\nPrzerwać ją i wyjść?"
+    "waiting": "Czekające w kolejce też przepadną: {}"
+  },
+  "leave": {
+    "title": "Wyjść z twa?",
+    "unfinished": "Niedokończone są:",
+    "now": "• {} — teraz {} z {}",
+    "begun": "• {} — w toku",
+    "waits": "• {} — czeka",
+    "terminal": "• polecenie w terminalu",
+    "safely": "Wyjście przerwie je bezpiecznie: bieżąca pozycja dokończy się albo cofnie, reszta się nie zacznie.",
+    "hung": "Polecenie w terminalu zostanie zakończone.",
+    "go": {
+      "text": "Przerwij i wyjdź",
+      "key": "P"
+    },
+    "ending": "Kończenie…",
+    "waiting": "Przerywam bezpiecznie: {}.\nBieżąca pozycja dokończy się albo cofnie, potem twa się zamknie.",
+    "copy": "kopiowanie „{}”",
+    "move": "przenoszenie „{}”",
+    "erase": "usuwanie „{}”",
+    "copies": {
+      "one": "kopiowanie {} pozycji do „{}”",
+      "few": "kopiowanie {} pozycji do „{}”",
+      "many": "kopiowanie {} pozycji do „{}”"
+    },
+    "moves": {
+      "one": "przenoszenie {} pozycji do „{}”",
+      "few": "przenoszenie {} pozycji do „{}”",
+      "many": "przenoszenie {} pozycji do „{}”"
+    },
+    "erases": {
+      "one": "usuwanie {} pozycji z „{}”",
+      "few": "usuwanie {} pozycji z „{}”",
+      "many": "usuwanie {} pozycji z „{}”"
+    },
+    "tidy": "porządkowanie „{}”",
+    "drop": "wrzucanie do „{}”",
+    "undo": "cofanie w „{}”",
+    "redo": "ponawianie w „{}”",
+    "mail": "synchronizacja „{}”",
+    "return": "powrót w historii „{}”"
   },
   "queue": {
     "copy": "Kopiowanie {}/{}",
@@ -3311,8 +3350,7 @@
     "unstarted": "Powłoka „{}” nie wystartowała: polecenie zajmuje cały ekran, aż się skończy.",
     "unknown": "twa nie zna powłoki „{}”: terminal nie chodzi za panelem.",
     "ended": "Powłoka się skończyła. Następne polecenie uruchomi nową.",
-    "busy": "W terminalu wciąż biegnie polecenie; {} je pokazuje.",
-    "quit": "W terminalu wciąż biegnie polecenie. Wyjście je zakończy. Wyjść mimo to?"
+    "busy": "W terminalu wciąż biegnie polecenie; {} je pokazuje."
   },
   "terms": {
     "help": {

@@ -60,6 +60,10 @@ public:
 
     [[nodiscard]] virtual bool bringing() const;
 
+    [[nodiscard]] virtual std::string described() const = 0;
+
+    virtual void closing();
+
     void rested(bool on);
 
     void unpaced();
@@ -97,6 +101,10 @@ public:
     [[nodiscard]] std::filesystem::path library() const override { return {}; }
 
     [[nodiscard]] bool taking() const override;
+
+    [[nodiscard]] std::string described() const override;
+
+    void closing() override;
 
 private:
     enum class Told : std::uint8_t { ask, always, never };
@@ -161,6 +169,7 @@ private:
     std::vector<std::size_t> origin_;
     std::size_t begun_ = 0;
     std::optional<std::size_t> settling_;
+    bool closing_ = false;
     bool over_ = false;
 };
 
@@ -194,6 +203,8 @@ public:
 
     void halt();
 
+    void closing();
+
     void cancel();
 
     void withdrawn(const std::filesystem::path& one);
@@ -214,6 +225,10 @@ public:
 
     [[nodiscard]] const std::shared_ptr<Meter>& meter() const { return meter_; }
 
+    [[nodiscard]] std::string doing() const;
+
+    [[nodiscard]] std::vector<std::string> unfinished() const;
+
     void rested(bool on);
 
     ~Queue();
@@ -224,8 +239,11 @@ public:
 private:
     void next();
 
+    void dropped();
+
     Panels& panels_;
     bool resting_ = false;
+    bool closing_ = false;
     std::uint64_t finished_ = 0;
     std::shared_ptr<Job> running_;
     std::deque<std::shared_ptr<Job>> waiting_;

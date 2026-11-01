@@ -3,10 +3,13 @@
 #include <exception>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "talcite/fs.hpp"
 #include "talcite/promise.hpp"
+#include "twa/lang.hpp"
 #include "twa/mailbox.hpp"
 
 // A mailbox's sync as a job of the queue: it waits its turn behind the file operations and the
@@ -20,7 +23,7 @@ namespace twa::ui {
 Panels::Delivery::Delivery(Panels& panels, mail::Post post, mail::Survey survey, std::vector<mail::Choice> choices,
                            std::optional<mail::Listing> remote)
     : panels_(panels), post_(std::move(post)), survey_(std::move(survey)), choices_(std::move(choices)),
-      remote_(std::move(remote)) {}
+      remote_(std::move(remote)), box_(talcite::fs::to_string(post_.folder.filename())) {}
 
 // The job's turn has come: the meter counts what goes across by the tally, under the word of the
 // sync, and the pool carries it. The end goes to the owner, then the next job takes its turn.
@@ -45,5 +48,9 @@ void Panels::Delivery::begin(std::shared_ptr<Meter> meter) {
 
 // Cancel beside the bar, or Stop: the sync stops after what goes across now.
 void Panels::Delivery::aborted() { tally_->halt(); }
+
+// The sync in a sentence of the question before quitting, by the mailbox's folder, named when the
+// job was made: its turn takes the post away (`begin`).
+std::string Panels::Delivery::described() const { return filled(Lang::instance().get("leave", "mail"), {box_}); }
 
 }

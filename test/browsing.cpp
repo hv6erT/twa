@@ -3439,9 +3439,12 @@ TRIAL("Screen: Stop asks, No goes on, Yes drops the waiting jobs and ends the ru
     ought(one.left()->marked().empty());
 }
 
-// Quitting while a job runs would cut a copy in half, so F10 asks first. No goes on without quitting;
-// Yes stops the queue and then quits.
-TRIAL("Screen: F10 while a job runs asks, No goes on, Yes stops and quits") {
+// Quitting while jobs run asks first and names them: the copy at its first entry and the deletion
+// waiting behind it. Cancel leaves everything running. Stop and quit drops the deletion and ends
+// the copy before its next entry; it had not reached one yet, so nothing was copied. Meanwhile a
+// window says what twa waits for, F10 again does nothing, and once the queue is idle the window
+// goes and the program quits.
+TRIAL("Screen: F10 while jobs run names them, Cancel goes on, Stop and quit ends them safely") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -3460,25 +3463,98 @@ TRIAL("Screen: F10 while a job runs asks, No goes on, Yes stops and quits") {
 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
+
+    // Row 3: b.txt, after `..`, cel and a.txt.
+    one.left()->table()->which(3);
     pressed(one, talcite::ui::Code::f8);
     pressed(one, U'Y');
 
     pressed(one, talcite::ui::Code::f10);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "A file operation is still running."));
 
-    pressed(one, U'N');
+    const View asked = one.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(asked, "Quit twa?"));
+    ought(anywhere(asked, "• copying 2 items into “cel” — now 1 of 2"));
+    ought(anywhere(asked, "• deleting “b.txt” — waiting"));
+    ought(anywhere(asked, "Quitting stops them safely"));
+    ought(!anywhere(asked, "a command in the terminal"));
+
+    pressed(one, talcite::ui::Code::escape);
     same(ended, 0);
     ought(one.hauling());
+    ought(one.modals()->current() == nullptr);
 
     pressed(one, talcite::ui::Code::f10);
-    pressed(one, U'Y');
-    same(ended, 1);
+    pressed(one, U'S');
+    same(ended, 0);
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Quitting…"));
+    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Stopping safely: copying 2 items into “cel”."));
+
+    const talcite::ui::Modal* waiting = one.modals()->current();
+
+    pressed(one, talcite::ui::Code::f10);
+    ought(one.modals()->current() == waiting);
+
+    pressed(one, talcite::ui::Code::escape);
+    ought(one.modals()->current() == waiting);
+
+    ought(awaited(loop, [&ended] { return ended == 1; }));
     ought(!one.hauling());
+    ought(one.modals()->current() == nullptr);
 
     settled(loop);
 
+    same(ended, 1);
+    ought(!stdfs::exists(where / "cel" / "a.txt"));
+    ought(!stdfs::exists(where / "cel" / "b.txt"));
     ought(stdfs::exists(where / "a.txt"));
     ought(stdfs::exists(where / "b.txt"));
+}
+
+// The entry under way when the person quits is not cut short: the copy of a.txt ends whole, and
+// b.txt, the next one, never starts and waits no longer.
+TRIAL("Screen: Stop and quit lets the entry under way finish and starts no other") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = queued(loop, one, settings, "twa-wyjscie-w-trakcie");
+
+    int ended = 0;
+
+    const talcite::ui::Hook heard_quit = one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+        ++ended;
+
+        return true;
+    });
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [&one, &where] { return !one.left()->queued(where / "a.txt") && one.left()->busy(where / "a.txt"); }));
+
+    pressed(one, talcite::ui::Code::f10);
+    { const View dbg = one.render({{0, 0}, {80, 24}}); for (int y = 0; y < 24; ++y) std::fprintf(stderr, "%s\n", read(dbg, y).c_str()); }
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "• copying 2 items into “cel” — now 1 of 2"));
+
+    pressed(one, U'S');
+    same(ended, 0);
+
+    ought(awaited(loop, [&ended] { return ended == 1; }));
+
+    settled(loop);
+
+    std::string copied;
+
+    std::getline(std::ifstream{where / "cel" / "a.txt"}, copied);
+
+    same(copied, std::string{"aaa"});
+    ought(!stdfs::exists(where / "cel" / "b.txt"));
+    ought(stdfs::exists(where / "b.txt"));
+    ought(!one.left()->busy(where / "b.txt"));
 }
 
 TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing target gives a message") {
@@ -4208,6 +4284,101 @@ TRIAL("Screen: a clash shows both files, Skip skips, Replace replaces one, the r
     // job, and the skipped one would otherwise go into the next operation again.
     ought(awaited(loop, [&one] { return !one.hauling(); }));
     ought(one.left()->marked().empty());
+}
+
+// While twa waits to quit, the entry under way asks nothing more: a clash inside the folder it
+// merges would stand over the waiting window with nobody to answer it, so the job ends there as
+// Abort would. The old file stays, and the program quits.
+TRIAL("Screen: a clash in the folder under way while quitting is not asked, and the program quits") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = nooked("twa-wyjscie-spor");
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "dir", why);
+    stdfs::create_directories(where / "cel" / "dir", why);
+
+    std::ofstream{where / "dir" / "a.txt"} << "nowy a";
+    std::ofstream{where / "cel" / "dir" / "a.txt"} << "stary a";
+
+    twain(loop, one, where);
+
+    int ended = 0;
+
+    const talcite::ui::Hook heard_quit = one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+        ++ended;
+
+        return true;
+    });
+
+    // The left panel: `..`, cel, dir.
+    one.left()->table()->which(2);
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [&one, &where] { return !one.left()->queued(where / "dir") && one.left()->busy(where / "dir"); }));
+
+    pressed(one, talcite::ui::Code::f10);
+    pressed(one, U'S');
+
+    ought(awaited(loop, [&ended] { return ended == 1; }));
+    ought(one.modals()->current() == nullptr);
+
+    settled(loop);
+
+    same(ended, 1);
+    same(inside(where / "cel" / "dir" / "a.txt"), std::string{"stary a"});
+}
+
+// The same holds for a failure: the source of the entry under way goes before the copy begins,
+// and instead of the error window the job ends, nothing is copied, and the program quits.
+TRIAL("Screen: a failure of the entry under way while quitting is not asked, and the program quits") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = queued(loop, one, settings, "twa-wyjscie-blad");
+
+    int ended = 0;
+
+    const talcite::ui::Hook heard_quit = one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+        ++ended;
+
+        return true;
+    });
+
+    pressed(one, talcite::ui::Code::f5);
+    pressed(one, talcite::ui::Code::enter);
+
+    ought(awaited(loop, [&one, &where] { return !one.left()->queued(where / "a.txt") && one.left()->busy(where / "a.txt"); }));
+
+    pressed(one, talcite::ui::Code::f10);
+    pressed(one, U'S');
+
+    std::error_code why;
+
+    stdfs::remove(where / "a.txt", why);
+
+    ought(awaited(loop, [&ended] { return ended == 1; }));
+    ought(one.modals()->current() == nullptr);
+
+    settled(loop);
+
+    same(ended, 1);
+    ought(!stdfs::exists(where / "cel" / "a.txt"));
+    ought(!stdfs::exists(where / "cel" / "b.txt"));
 }
 
 // Cancel beside the bar stops the running job, and the job waiting behind it starts; the hint line

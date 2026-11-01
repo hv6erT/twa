@@ -335,7 +335,8 @@ TRIAL("Terminal: a program on the alternate screen gets the whole screen by itse
 }
 
 // While a command runs, its keys can go back to the panels; Enter on the command line then keeps
-// the line and says where the command is, and quitting asks first.
+// the line and says where the command is, and quitting asks first, naming the command. With
+// nothing in the queue, Stop and quit quits at once.
 TRIAL("Terminal: while a command runs, a new line waits on the command line and quitting asks") {
     if (!talcite::Pty::supported() || !installed("bash")) return;
 
@@ -390,7 +391,15 @@ TRIAL("Terminal: while a command runs, a new line waits on the command line and 
     ought(one.modals()->current() != nullptr);
     ought(!quitted);
 
-    one.modals()->close();
+    const talcite::View asked = drawn(one);
+
+    ought(anywhere(asked, "• a command in the terminal"));
+    ought(anywhere(asked, "The command in the terminal ends."));
+    ought(!anywhere(asked, "Quitting stops them safely"));
+
+    ought(pressed(one, U'S'));
+    ought(quitted);
+    ought(one.modals()->current() == nullptr);
 
     (void)outcome(loop, one.parted());
 }

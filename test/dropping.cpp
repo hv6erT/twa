@@ -31,6 +31,7 @@
 #include "talcite/seam.hpp"
 #include "talcite/select.hpp"
 #include "twa/codecs.hpp"
+#include "twa/event.hpp"
 #include "twa/history.hpp"
 #include "twa/historydialog.hpp"
 #include "twa/order.hpp"
@@ -1685,6 +1686,82 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
     settled(loop);
 }
 
+// Quitting while a drop-in is carried out asks first and names it; after Stop and quit the program
+// waits for the drop-in, which ends where it stops safely: the film whole in its place or not
+// there at all, the history without an entry left open, the source untouched.
+TRIAL("Drop in: quitting while it runs waits for it, and it ends safely") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+    settings.set("shelf", "tidy", std::string{"certain"});
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-wyjscie"};
+
+    const stdfs::path video = put(ground.down, "Heat (1995).mkv", "wideo");
+
+    twa::ui::Panels one{settings, coded()};
+
+    int ended = 0;
+
+    const talcite::ui::Hook heard_quit = one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+        ++ended;
+
+        return true;
+    });
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::insert));
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "· decided") && !anywhere(seen, "computing");
+    }));
+
+    ought(pressed(one, U'd'));
+    ought(one.hauling());
+
+    // The drop-in checks the room first and does not know yet how many items it brings.
+    ought(pressed(one, talcite::ui::Code::f10));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "• bringing into “twa-wrzut-wyjscie-lib” — under way"));
+
+    ought(pressed(one, U'S'));
+    same(ended, 0);
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Stopping safely: bringing into “twa-wrzut-wyjscie-lib”."));
+
+    ought(awaited(loop, [&ended] { return ended == 1; }));
+    ought(!one.hauling());
+
+    settled(loop);
+
+    const bool came = there(ground.root / "Heat (1995)" / "Heat (1995).mkv");
+
+    if (came) {
+        same(inside(ground.root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
+        ought(there(ground.root / "Heat (1995)" / "Heat (1995).nfo"));
+    }
+
+    for (const Entry& each : chronicle(ground.root).entries().get()) ought(each.finished);
+
+    same(inside(video), std::string{"wideo"});
+}
+
 // A drop-in takes the mark off an entry only when the plan brings something of it, the moment its
 // job joins the queue: the film carried in loses it, the one left outside unticked keeps it, since
 // no job ever had it.
@@ -2964,6 +3041,85 @@ TRIAL("Queue: a copy rests while a plan the person asked for is counted, and goe
     ought(pressed(one, talcite::ui::Code::insert));
 
     same(one.left()->marked().size(), std::size_t{1});
+
+    one.modals()->close();
+
+    settled(loop, 60);
+}
+
+// Quitting does not wait for a plan the person asked for: a copy under way, resting for it, goes on
+// once the person has chosen Stop and quit, ends whole, and the program quits while the plan is
+// still being counted.
+TRIAL("Queue: quitting while a copy rests for a plan lets the copy go on to its end, then quits") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-kolejka-ustep-wyjscie"};
+    const stdfs::path aside = nooked("twa-kolejka-ustep-wyjscie-cel");
+
+    put(ground.down, "Heat (1995).mkv", "wideo");
+    put(ground.down, "Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
+    put(ground.down, "zwykly.bin", std::string(64 << 20, 'x'));
+
+    const auto reader = std::make_shared<Holding>();
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{reader}};
+
+    const Freed<Holding> freed{reader};
+
+    int ended = 0;
+
+    const talcite::ui::Hook heard_quit = one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+        ++ended;
+
+        return true;
+    });
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    one.left()->table()->which(1);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&reader] { return reader->reached(); }));
+
+    one.visit(one.right(), aside);
+
+    ought(awaited(loop, [&one, &aside] { return one.right()->where() == aside; }));
+
+    one.left()->table()->which(3);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &ground] {
+        const stdfs::path copying = ground.down / "zwykly.bin";
+
+        return anywhere(one.render({{0, 0}, {160, 30}}), "waits for the plan") && !one.left()->queued(copying) &&
+               one.left()->busy(copying);
+    }));
+
+    ought(pressed(one, talcite::ui::Code::f10));
+    ought(anywhere(one.render({{0, 0}, {160, 30}}), "• copying “zwykly.bin” — now 1 of 1"));
+    ought(pressed(one, U'S'));
+
+    ought(awaited(loop, [&ended] { return ended == 1; }));
+    ought(!one.hauling());
+    ought(anywhere(one.render({{0, 0}, {160, 30}}), "Planning the drop into"));
+
+    same(stdfs::file_size(aside / "zwykly.bin"), std::uintmax_t{64 << 20});
+
+    reader->let_go();
+
+    settled(loop, 60);
 
     one.modals()->close();
 

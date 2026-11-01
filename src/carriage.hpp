@@ -40,6 +40,8 @@ public:
 
     [[nodiscard]] bool bringing() const override;
 
+    [[nodiscard]] std::string described() const override;
+
 private:
     [[nodiscard]] bool readying() const;
 
@@ -90,6 +92,8 @@ public:
 
     [[nodiscard]] std::filesystem::path library() const override;
 
+    [[nodiscard]] std::string described() const override;
+
 private:
     struct Walk;
 
@@ -119,6 +123,8 @@ public:
     void released() override {}
 
     [[nodiscard]] std::filesystem::path library() const override;
+
+    [[nodiscard]] std::string described() const override;
 
 private:
     struct Walk;
