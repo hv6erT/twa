@@ -705,6 +705,44 @@ TRIAL("Help: the chapter on the old Windows console says what to do about the ra
     ought(std::find(all.begin(), all.end(), "sources") != all.end());
 }
 
+// Opening files has a chapter of its own, right after the panels: what Open does with a file, Open
+// with... and its tree, the tick that keeps a program, the Programs page and the buttons of Info.
+// It names the keys of Open and Open with as the settings have them, and Find finds it by its
+// terms.
+TRIAL("Help: the chapter on opening files names its keys from the settings") {
+    const std::vector<std::string> all = twa::ui::chapters();
+
+    ought(all.size() > 1);
+
+    if (all.size() > 1) same(all[1], std::string{"opening"});
+
+    twa::Settings settings;
+
+    settings.set("shortcuts", "panels", "open", std::string{"F12"});
+    settings.set("shortcuts", "panels", "open_with", std::string{"Alt+O"});
+
+    twa::ui::Panels one{settings};
+
+    one.rekeyed();
+
+    twa::ui::Help& help = helped(one, {132, 50});
+
+    const std::vector<std::string> said = gathered(one, help, "opening", {132, 50});
+
+    ought(anywhere(said, twa::Lang::instance().get("help", "opening")));
+    ought(anywhere(said, "F12 opens the file under the cursor"));
+    ought(anywhere(said, "Alt+O (also File → Open with…)"));
+    ought(anywhere(said, "counts only for F12"));
+    ought(anywhere(said, "Options → Programs"));
+    ought(!anywhere(said, "Enter opens the file"));
+
+    help.find("always open");
+
+    const std::vector<std::string> found = help.listed();
+
+    ought(std::find(found.begin(), found.end(), "opening") != found.end());
+}
+
 // The table of contents chooses the chapter: the arrows up and down in Find go to the next and the
 // previous one, past the last back to the first, and the chapter shows at once, from its start.
 TRIAL("Help: the arrows choose the chapter, the page keys move in it") {

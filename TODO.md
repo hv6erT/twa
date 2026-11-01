@@ -52,6 +52,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   porównania z kodem, Zastąp (stare do kosza, NFO przechodzi), w Pleksie Zachowaj oba.
 - [ ] Zawsze otwieraj tym programem (c389): ptaszek w Otwórz za pomocą…, potem Enter na pliku
   tego rodzaju; program odinstalowany → okno z notką.
+- [ ] Pomoc (c393): F1 → Otwieranie plików zaraz po Panelach, z klawiszami z ustawień; Szukaj
+  „zawsze otwieraj” go znajduje; tekst po polsku i w innym języku czytelny przy 80 kolumnach.
 - [ ] Przeglądaj… obok pola Program (c392): drzewo od Program Files, .exe/.bat/.cmd/.ps1 jako
   liście, Enter na folderze wchodzi, na programie wybiera; od wpisanego programu i od nazwy z PATH
   (np. notepad); w „Program dla plików” z Opcji też.

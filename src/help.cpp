@@ -481,7 +481,8 @@ struct Chapter {
 
 // The chapters in the order of the table of contents: what is looked for most comes first, the
 // windows of the dialogs make a group, and what concerns few people stands at the end.
-constexpr std::array<Chapter, 16> table{{{"panels"},
+constexpr std::array<Chapter, 17> table{{{"panels"},
+                                        {"opening"},
                                         {"menu"},
                                         {"terminal"},
                                         {"editor"},
@@ -534,6 +535,14 @@ std::string written(std::string_view chapter, int wide, const Keyboard& keys) {
 
         listed(made, said.get("help", "board"), bar, column, wide);
         listed(made, said.get("help", "panel"), panels, column, wide);
+    } else if (chapter == "opening") {
+        // How a file opens and with what program, with the keys of Open and Open with from the
+        // settings.
+        const Shortcuts& panels = keys.panels;
+
+        paragraphs(made, said.get("help", "opening"), wide);
+        paragraphs(made, filled(said.get("help", "opened"), {panels.shown(Act::open), panels.shown(Act::open_with), panels.shown(Act::open)}),
+                   wide);
     } else if (chapter == "menu") {
         alone(said.get("help", "menus"), menued(keys.panels));
     } else if (chapter == "terminal") {
