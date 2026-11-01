@@ -9,8 +9,10 @@
 #include "talcite/host.hpp"
 #include "talcite/fs.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -22,6 +24,7 @@
 #include <string_view>
 #include <system_error>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -30,6 +33,7 @@
 #include <windows.h>
 
 #include <dbghelp.h>
+#include <psapi.h>
 #include <tlhelp32.h>
 #endif
 
@@ -93,20 +97,110 @@ std::chrono::seconds longest() {
 
 #if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
 
-// Writes every other thread of the program with its stack, at most 32 frames, each as module,
-// function and offset (only module and offset where no symbols are), so that a hang names what it
-// waits in. The threads are stopped for it and stay stopped: the program ends right after.
-void threads_told() {
+// One loaded module of the program: where it lies and its name.
+struct Loaded {
+    DWORD64 base = 0;
+    DWORD64 size = 0;
+    std::string name;
+};
+
+// The modules of the program, read from the process's own list (psapi), which takes no lock of
+// the loader: a hang at the end of a run may hold that lock.
+std::vector<Loaded> loaded() {
     const HANDLE self = GetCurrentProcess();
+
+    std::vector<HMODULE> handles(1024);
+    DWORD needed = 0;
+
+    if (!K32EnumProcessModules(self, handles.data(), static_cast<DWORD>(handles.size() * sizeof(HMODULE)), &needed)) return {};
+
+    handles.resize(std::min<std::size_t>(handles.size(), needed / sizeof(HMODULE)));
+
+    std::vector<Loaded> made;
+
+    for (const HMODULE one : handles) {
+        MODULEINFO about{};
+        char name[MAX_PATH] = {};
+
+        if (!K32GetModuleInformation(self, one, &about, sizeof(about))) continue;
+
+        (void)K32GetModuleBaseNameA(self, one, name, MAX_PATH);
+
+        made.push_back(Loaded{reinterpret_cast<DWORD64>(about.lpBaseOfDll), about.SizeOfImage, name});
+    }
+
+    return made;
+}
+
+// An address as module and offset, or bare when no module holds it.
+std::string placed(const std::vector<Loaded>& modules, DWORD64 at) {
+    char made[MAX_PATH + 32] = {};
+
+    for (const Loaded& one : modules)
+        if (at >= one.base && at < one.base + one.size) {
+            std::snprintf(made, sizeof(made), "%s+0x%llx", one.name.c_str(), static_cast<unsigned long long>(at - one.base));
+
+            return made;
+        }
+
+    std::snprintf(made, sizeof(made), "0x%llx", static_cast<unsigned long long>(at));
+
+    return made;
+}
+
+// The return addresses of a stopped thread, at most 32, unwound by the tables of the code itself
+// (RtlLookupFunctionEntry, RtlVirtualUnwind), as the system unwinds an exception, with no help of
+// dbghelp: a leaf function without a table returns through the address on top of its stack.
+std::vector<DWORD64> unwound(CONTEXT context) {
+    std::vector<DWORD64> made;
+
+    for (int depth = 0; depth < 32 && context.Rip != 0; ++depth) {
+        made.push_back(context.Rip);
+
+        DWORD64 image = 0;
+        PRUNTIME_FUNCTION function = RtlLookupFunctionEntry(context.Rip, &image, nullptr);
+
+        if (function == nullptr) {
+            DWORD64 back = 0;
+            SIZE_T got = 0;
+
+            if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(context.Rsp), &back, sizeof(back), &got) || got != sizeof(back)) break;
+
+            context.Rip = back;
+            context.Rsp += sizeof(back);
+
+            continue;
+        }
+
+        PVOID handler = nullptr;
+        DWORD64 establisher = 0;
+
+        (void)RtlVirtualUnwind(UNW_FLAG_NHANDLER, image, context.Rip, function, &context, &handler, &establisher, nullptr);
+    }
+
+    return made;
+}
+
+// The stacks the watch wrote: every other thread with its return addresses.
+struct Told {
+    DWORD id = 0;
+    std::vector<DWORD64> frames;
+};
+
+// Writes every other thread of the program with its stack as module and offset, at once, and
+// stops the threads for it; they stay stopped, as the program ends right after. Then it writes the
+// same frames with the names of functions through dbghelp, which may itself wait for the loader's
+// lock, and so comes second (`threads_named`).
+std::vector<Told> threads_told() {
     const DWORD process = GetCurrentProcessId();
     const DWORD mine = GetCurrentThreadId();
+    const std::vector<Loaded> modules = loaded();
 
-    SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
-    (void)SymInitialize(self, nullptr, TRUE);
+    std::vector<Told> made;
 
     const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
 
-    if (snapshot == INVALID_HANDLE_VALUE) return;
+    if (snapshot == INVALID_HANDLE_VALUE) return made;
 
     THREADENTRY32 entry{};
 
@@ -125,57 +219,69 @@ void threads_told() {
 
         context.ContextFlags = CONTEXT_FULL;
 
-        std::fprintf(stdout, "        thread %lu\n", static_cast<unsigned long>(entry.th32ThreadID));
+        Told one{entry.th32ThreadID, {}};
 
-        if (GetThreadContext(thread, &context)) {
-            STACKFRAME64 frame{};
+        if (GetThreadContext(thread, &context)) one.frames = unwound(context);
 
-            frame.AddrPC.Offset = context.Rip;
-            frame.AddrPC.Mode = AddrModeFlat;
-            frame.AddrFrame.Offset = context.Rbp;
-            frame.AddrFrame.Mode = AddrModeFlat;
-            frame.AddrStack.Offset = context.Rsp;
-            frame.AddrStack.Mode = AddrModeFlat;
+        std::fprintf(stdout, "        thread %lu\n", static_cast<unsigned long>(one.id));
 
-            for (int depth = 0; depth < 32; ++depth) {
-                if (!StackWalk64(IMAGE_FILE_MACHINE_AMD64, self, thread, &frame, &context, nullptr, SymFunctionTableAccess64, SymGetModuleBase64,
-                                 nullptr) ||
-                    frame.AddrPC.Offset == 0)
-                    break;
-
-                const DWORD64 at = frame.AddrPC.Offset;
-
-                alignas(SYMBOL_INFO) char room[sizeof(SYMBOL_INFO) + 256] = {};
-                auto* symbol = reinterpret_cast<SYMBOL_INFO*>(room);
-
-                symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
-                symbol->MaxNameLen = 255;
-
-                IMAGEHLP_MODULE64 module{};
-
-                module.SizeOfStruct = sizeof(module);
-
-                const bool known = SymGetModuleInfo64(self, at, &module) != FALSE;
-                const char* name = known ? module.ModuleName : "?";
-                DWORD64 offset = 0;
-
-                if (SymFromAddr(self, at, &offset, symbol))
-                    std::fprintf(stdout, "          %s!%s+0x%llx\n", name, symbol->Name, static_cast<unsigned long long>(offset));
-                else
-                    std::fprintf(stdout, "          %s+0x%llx\n", name, static_cast<unsigned long long>(known ? at - module.BaseOfImage : at));
-            }
-        }
+        for (const DWORD64 at : one.frames) std::fprintf(stdout, "          %s\n", placed(modules, at).c_str());
 
         std::fflush(stdout);
         CloseHandle(thread);
+
+        made.push_back(std::move(one));
     }
 
     CloseHandle(snapshot);
+
+    return made;
 }
 
-// The thread that writes the stacks (`threads_told`), so that the watch can stop waiting for it.
+// The frames written before, now with the names of functions where dbghelp knows them (exports of
+// the system's libraries, and the program's own with its symbol file).
+void threads_named(const std::vector<Told>& all) {
+    const HANDLE self = GetCurrentProcess();
+
+    SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+
+    if (!SymInitialize(self, nullptr, TRUE)) return;
+
+    std::fprintf(stdout, "        the same, named:\n");
+
+    for (const Told& one : all) {
+        std::fprintf(stdout, "        thread %lu\n", static_cast<unsigned long>(one.id));
+
+        for (const DWORD64 at : one.frames) {
+            alignas(SYMBOL_INFO) char room[sizeof(SYMBOL_INFO) + 256] = {};
+            auto* symbol = reinterpret_cast<SYMBOL_INFO*>(room);
+
+            symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+            symbol->MaxNameLen = 255;
+
+            IMAGEHLP_MODULE64 module{};
+
+            module.SizeOfStruct = sizeof(module);
+
+            const char* name = SymGetModuleInfo64(self, at, &module) ? module.ModuleName : "?";
+            DWORD64 offset = 0;
+
+            if (SymFromAddr(self, at, &offset, symbol))
+                std::fprintf(stdout, "          %s!%s+0x%llx\n", name, symbol->Name, static_cast<unsigned long long>(offset));
+            else
+                std::fprintf(stdout, "          %s ?\n", name);
+        }
+
+        std::fflush(stdout);
+    }
+}
+
+// The thread that writes the stacks, bare and then named, so that the watch can stop waiting for
+// it.
 DWORD WINAPI told_apart(LPVOID) {
-    threads_told();
+    const std::vector<Told> all = threads_told();
+
+    threads_named(all);
 
     return 0;
 }
@@ -197,8 +303,8 @@ DWORD WINAPI told_apart(LPVOID) {
 // and the log would not say which trial it was; on Windows the log even ended several trials
 // earlier, with the rest still in the buffer. The watch names the trial, flushes, and ends the
 // program at once (`ended`): an orderly exit would wait for the hung work. On 64-bit Windows it
-// writes the stacks of the other threads first (`threads_told`), from a thread of its own, given
-// twenty seconds, since the writing itself may wait for what hung.
+// writes the stacks of the other threads first (`told_apart`), from a thread of its own, given
+// twenty seconds, since naming the functions may wait for what hung.
 class Watch {
 public:
     // Starts the watching thread; a trial may run for `limit`.

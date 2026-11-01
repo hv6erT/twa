@@ -29,6 +29,9 @@ On Windows the script finds Visual Studio by itself (vswhere, then vcvars64.bat)
 any console; in a Developer Command Prompt it uses that one. The talcite sources are taken from
 where the twa build looks for them (../talcite by default).
 
+While a test program runs, the console shows every verdict as it comes, numbered, and after
+half a minute without one, how long the trial after the last verdict has been running.
+
 The report is one folder per run: summary.txt with the verdict of every step, and the whole output
 of every step beside it. The exit code is 0 when everything passed and no sanitizer said anything,
 1 when something failed, 2 when the host cannot run what was asked.
@@ -45,6 +48,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -222,11 +226,20 @@ def test_program(folder, name):
 
 
 # Runs one command with its whole output going to the log file; the exit code, or nothing when it
-# ran out of time. Output goes straight to the file, so nothing is lost when a program crashes.
-def ran(command, log, env, cwd=None, timeout=None):
+# ran out of time. Output goes straight to the file, so nothing is lost when a program crashes; it
+# stays a file and not a pipe even while it is shown, since a test program's end behaves
+# differently with a pipe on Windows. `shown`, when given, gets every line the file gains while
+# the command runs (`followed`).
+def ran(command, log, env, cwd=None, timeout=None, shown=None):
     with open(log, "wb") as out:
         out.write(("$ " + " ".join(command) + "\n\n").encode())
         out.flush()
+
+        finished = threading.Event()
+        follower = threading.Thread(target=followed, args=(log, out.tell(), finished, shown), daemon=True) if shown else None
+
+        if follower:
+            follower.start()
 
         try:
             return subprocess.run(command, stdout=out, stderr=subprocess.STDOUT, env=env, cwd=cwd, timeout=timeout).returncode
@@ -236,6 +249,90 @@ def ran(command, log, env, cwd=None, timeout=None):
             out.write(("\n" + str(why) + "\n").encode())
 
             return 127
+        finally:
+            finished.set()
+
+            if follower:
+                follower.join(timeout=5)
+
+
+# Reads the log as it grows, from `start`, and hands every whole line to `shown`; once `finished`
+# is set it hands over what is left and ends. Twice a second is often enough for a person.
+def followed(log, start, finished, shown):
+    at = start
+    rest = b""
+
+    while True:
+        done = finished.is_set()
+
+        try:
+            with open(log, "rb") as source:
+                source.seek(at)
+                fresh = source.read()
+        except OSError:
+            fresh = b""
+
+        at += len(fresh)
+        rest += fresh
+
+        *lines, rest = rest.split(b"\n")
+
+        for line in lines:
+            shown(line.decode("utf-8", errors="replace").rstrip("\r"))
+
+        if done:
+            if rest:
+                shown(rest.decode("utf-8", errors="replace"))
+
+            return
+
+        finished.wait(0.5)
+
+
+# What the console shows of a running test program: every verdict as it comes, numbered, and,
+# when no verdict came for half a minute, how long the trial after the last one has been running,
+# so that a stuck program shows as stuck. The verdicts' second lines (the place of a failure, a
+# hung trial's threads) go out as they are.
+class Progress:
+    # A program `name` of the configuration `config`.
+    def __init__(self, config, name):
+        self.config = config
+        self.name = name
+        self.count = 0
+        self.last = "the start"
+        self.since = time.monotonic()
+        self.lock = threading.Lock()
+        self.stop = threading.Event()
+        self.beat = threading.Thread(target=self.waited, daemon=True)
+        self.beat.start()
+
+    # One line of the program's output.
+    def __call__(self, line):
+        with self.lock:
+            verdict = line.startswith("  ok ") or line.startswith("  FAIL ")
+
+            if verdict:
+                self.count += 1
+                self.last = line[6:].strip()
+                self.since = time.monotonic()
+
+            if verdict or line.startswith("  HUNG ") or line.startswith("Passed "):
+                print("%s %s %5d %s" % (self.config, self.name, self.count, line.strip()), flush=True)
+            elif line.startswith("        ") and line.strip():
+                print("%s %s       %s" % (self.config, self.name, line.strip()), flush=True)
+
+    # Every half minute without a verdict, a line that says so.
+    def waited(self):
+        while not self.stop.wait(30):
+            with self.lock:
+                quiet = time.monotonic() - self.since
+
+                if quiet >= 30:
+                    print("%s %s       ... %s since the last verdict (%s)" % (self.config, self.name, spoken(quiet), self.last), flush=True)
+
+    # The program ended.
+    def ended(self):
+        self.stop.set()
 
 
 # What a test program's output says: the line "Passed X of Y.", the names of the trials that
@@ -297,6 +394,12 @@ def main():
     parser.add_argument("--timeout", type=float, default=120)
     parser.add_argument("--fresh", action="store_true")
     options = parser.parse_args()
+
+    # Names of trials have characters a Windows console's code page lacks; they show as "?"
+    # rather than end the run.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
 
     msvc = platform.system() == "Windows"
     env = msvc_environment() if msvc else dict(os.environ)
@@ -406,7 +509,10 @@ def main():
                     runs.update(made["env"])
 
                     command = (unrandom if config == "tsan" else []) + [str(binary)]
-                    code = ran(command, log, runs, cwd=folder, timeout=options.timeout * 60)
+                    progress = Progress(config, one)
+                    code = ran(command, log, runs, cwd=folder, timeout=options.timeout * 60, shown=progress)
+
+                    progress.ended()
                     told = tested(log)
                     passed = code == 0 and told["passed"] is not None and not told["failed"] and told["reports"] == 0
 
