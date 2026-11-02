@@ -2750,7 +2750,9 @@
       "pages": "Pagine",
       "content": "Contenuto",
       "text": "Testo",
-      "lengths": "Lunghezza delle righe"
+      "lengths": "Lunghezza delle righe",
+      "plot": "Trama",
+      "cast": "Cast"
     },
     "tracks": {
       "one": "{} brano",

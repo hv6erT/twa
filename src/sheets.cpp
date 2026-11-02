@@ -2,18 +2,36 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <map>
 #include <string>
 #include <variant>
 #include <vector>
 
 #include "talcite/fs.hpp"
+#include "talcite/view.hpp"
 #include "twa/lang.hpp"
 #include "mediawords.hpp"
 #include "tagged.hpp"
+#include "text.hpp"
 
 namespace twa::ui {
+
+namespace {
+
+// How wide the names and the roles of the cast may be, and the cells after each.
+constexpr int cast_name = 22;
+constexpr int cast_role = 26;
+constexpr int cast_gap = 2;
+
+// The text padded with spaces to the width.
+[[nodiscard]] std::string padded_to(const std::string& text, int width) {
+    return text + std::string(static_cast<std::size_t>(std::max(width - talcite::measured(text).wide, 0)), ' ');
+}
+
+}
 
 // A number with its total, as a track or a disc is numbered: 3/12, or 3 alone.
 std::string numbered(const std::optional<int>& one, const std::optional<int>& of) {
@@ -57,56 +75,107 @@ std::string composition(const shelf::Item& item) {
     return made;
 }
 
-// The card as text to read; the quick view of a shelf item shows it under the poster. At the top
-// come the title with years, the kind and the name on disk, and the composition; then the traits in
-// the order of the rule table, under the card's labels. Plot, outline and cast go as a paragraph
-// under their label, because in a "Label: value" line a wrapped plot would lose whose it is. An
-// absent trait gets no line, and neither does an empty value.
-std::string sheet(const shelf::Item& item) {
+// The card of a shelf item as the quick view shows it: its head (`headline`) with its tagline,
+// and beside the poster too, when there is room there (`roomy`), what it is: the genres, the
+// director and the writers, the premiere, the countries and the studios, the ids and what it is
+// made of; without that room these come in a section of their own under the poster. Then the plot
+// and the cast, each actor with the role, in two columns where the room has them.
+void card_facts(Facts& into, const shelf::Item& item, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin,
+                const Room& room) {
     const Lang& said = Lang::instance();
-    const shelf::Identity& who = item.card.identity;
-    const shelf::Nature& nature = shelf::nature(who.kind);
+    const shelf::Description& told = item.card.description;
+    const bool wide = roomy(room);
 
-    std::string made = who.title;
+    headline(into, item, judgment, skin, room);
 
-    if (const std::string years = shelf::yeared(who.years, nature.ranged); !years.empty())
-        made += (made.empty() ? "" : " ") + std::string{"("} + years + ")";
+    const std::string* tagline = told.get<std::string>(shelf::Trait::tagline);
 
-    if (!who.by.empty()) made += "\n" + who.by;
-
-    made += "\n" + said.get("kind", nature.name) + " · " + talcite::fs::to_string(item.path.filename());
-
-    if (const std::string parts = composition(item); !parts.empty()) made += "\n" + parts;
-
-    std::string lines;
-    std::string paragraphs;
-
-    for (const shelf::Rule& rule : shelf::rules()) {
-        if (!shelf::has(rule.kinds, who.kind)) continue;
-
-        for (const auto& [trait, value] : item.card.description.all()) {
-            if (trait != rule.trait) continue;
-
-            const std::string label = said.get("card", "trait", rule.name);
-
-            std::string text = std::holds_alternative<bool>(value) ? said.get("card", std::get<bool>(value) ? "yes" : "no")
-                                                                    : shelf::texted(value);
-
-            if (text.empty()) continue;
-
-            if (trait == shelf::Trait::plot || trait == shelf::Trait::outline || rule.holds<std::vector<shelf::Actor>>())
-                paragraphs += "\n" + label + ":\n" + text + "\n";
-            else
-                lines += label + ": " + text + "\n";
-        }
+    if (wide && tagline != nullptr && !tagline->empty()) {
+        line(into, inked(*tagline, "twa.info.aside"));
+        beside_poster(into, into.size() - 1);
     }
 
-    if (!lines.empty()) made += "\n\n" + lines;
-    else made += "\n";
+    const std::size_t from = into.size();
 
-    made += paragraphs;
+    if (wide) into.push_back(Said{});
+    else ruled(into, said.get("info", "section", "item"), {}, skin);
 
-    return made;
+    const std::size_t first = into.size();
+
+    const auto listed = [&](shelf::Trait trait, std::string_view between) {
+        if (const auto* all = told.get<std::vector<std::string>>(trait); all != nullptr && !all->empty()) {
+            std::string made;
+
+            for (const std::string& one : *all) made += (made.empty() ? "" : std::string{between}) + one;
+
+            fact(into, said.get("card", "trait", shelf::rules()[static_cast<std::size_t>(trait)].name), inked(made));
+        }
+    };
+
+    listed(shelf::Trait::genre, " · ");
+    listed(shelf::Trait::director, ", ");
+    listed(shelf::Trait::writer, ", ");
+
+    if (const auto* day = told.get<std::chrono::year_month_day>(shelf::Trait::premiered); day != nullptr)
+        fact(into, said.get("card", "trait", "premiered"), inked(shelf::texted(shelf::Value{*day})));
+
+    listed(shelf::Trait::country, ", ");
+    listed(shelf::Trait::studio, " · ");
+
+    const std::size_t named = into.size();
+
+    if (const auto* ids = told.get<std::map<std::string, std::string>>(shelf::Trait::ids); ids != nullptr && !ids->empty()) {
+        std::string made;
+
+        for (const auto& [key, value] : *ids) made += (made.empty() ? "" : " · ") + key + " " + value;
+
+        fact(into, said.get("info", "ids"), inked(made));
+    }
+
+    fact(into, said.get("info", "made"), inked(composition(item)));
+
+    if (into.size() > named && named > first) into.insert(into.begin() + static_cast<std::ptrdiff_t>(named), Said{});
+
+    if (wide) beside_poster(into, from);
+
+    plot_facts(into, item, skin, room);
+
+    const auto* cast = told.get<std::vector<shelf::Actor>>(shelf::Trait::cast);
+
+    if (cast == nullptr || cast->empty()) return;
+
+    ruled(into, said.get("info", "section", "cast"), {}, skin);
+
+    int names = 0;
+    int roles = 0;
+
+    for (const shelf::Actor& one : *cast) {
+        names = std::max(names, talcite::measured(one.name).wide);
+        roles = std::max(roles, talcite::measured(one.role).wide);
+    }
+
+    names = std::min(names, cast_name) + cast_gap;
+    roles = std::min(roles, cast_role);
+
+    const int width = room.wide > 0 ? room.wide - 2 : 0;
+    const bool paired = cast->size() > 1 && width >= 2 * (names + roles) + cast_gap + 1;
+    const std::size_t rows = paired ? (cast->size() + 1) / 2 : cast->size();
+
+    const auto actor = [&](Inked& made, const shelf::Actor& one, bool padded) {
+        made.add(padded_to(cut_to(one.name, names - cast_gap, U'…'), names));
+        made.add(padded ? padded_to(cut_to(one.role, roles, U'…'), roles + cast_gap + 1) : cut_to(one.role, roles, U'…'), "twa.info.aside");
+    };
+
+    for (std::size_t row = 0; row < rows; ++row) {
+        Inked made;
+
+        made.add(" ");
+        actor(made, (*cast)[row], paired && row + rows < cast->size());
+
+        if (paired && row + rows < cast->size()) actor(made, (*cast)[row + rows], false);
+
+        line(into, std::move(made));
+    }
 }
 
 // A piece of music that is not on the shelf, as the quick view shows it from its tags: the title

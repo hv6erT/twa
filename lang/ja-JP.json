@@ -2670,7 +2670,9 @@
       "pages": "ページ",
       "content": "内容",
       "text": "テキスト",
-      "lengths": "行の長さ"
+      "lengths": "行の長さ",
+      "plot": "あらすじ",
+      "cast": "キャスト"
     },
     "tracks": {
       "other": "{} 曲"

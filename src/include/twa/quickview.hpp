@@ -9,7 +9,7 @@
 #include <string>
 
 #include "talcite/box.hpp"
-#include "talcite/column.hpp"
+#include "talcite/event.hpp"
 #include "talcite/frame.hpp"
 #include "talcite/image.hpp"
 #include "talcite/meta.hpp"
@@ -24,6 +24,8 @@
 #include "twa/shelf.hpp"
 
 namespace twa::ui {
+
+class PosterPage;
 
 class QuickView : public talcite::ui::Frame {
 public:
@@ -63,7 +65,7 @@ private:
 
     void filed(const std::filesystem::path& where);
 
-    void shelved(const shelf::Item& item);
+    void shelved(const shelf::Item& item, const std::optional<shelf::Judgment>& judgment);
 
     void tracked(const std::filesystem::path& where, std::chrono::sys_seconds changed);
 
@@ -71,7 +73,7 @@ private:
 
     enum class Showing : std::uint8_t { nothing, file, shelf, track, folder };
 
-    void described_folder();
+    void described();
 
     struct Contents {
         std::size_t files = 0;
@@ -85,20 +87,22 @@ private:
     std::string tidy_;
     std::shared_ptr<talcite::ui::Box> holder_;
     std::shared_ptr<Preview> preview_;
-    std::shared_ptr<talcite::ui::Column> sheet_;
     std::shared_ptr<talcite::ui::Image> poster_;
     std::shared_ptr<talcite::ui::Viewer> card_;
+    std::shared_ptr<PosterPage> sheet_;
     std::shared_ptr<talcite::ui::Span> empty_;
     std::optional<talcite::Promise<void>> loading_;
     std::optional<talcite::Promise<void>> weighing_;
     std::optional<Contents> contents_;
     std::optional<std::uintmax_t> weight_;
     std::optional<talcite::meta::Description> told_;
+    std::optional<shelf::Item> item_;
+    std::optional<shelf::Judgment> judgment_;
     Showing showing_ = Showing::nothing;
     std::chrono::sys_seconds changed_{};
     std::filesystem::path where_;
     std::string sheet_text_;
-    bool postered_ = false;
+    talcite::ui::Hook roomed_;
 };
 
 }

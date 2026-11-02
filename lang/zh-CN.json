@@ -2670,7 +2670,9 @@
       "pages": "页面",
       "content": "内容",
       "text": "文本",
-      "lengths": "行长度"
+      "lengths": "行长度",
+      "plot": "剧情",
+      "cast": "演员"
     },
     "tracks": {
       "other": "{} 首"

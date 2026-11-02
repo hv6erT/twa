@@ -13,7 +13,6 @@
 
 #include "talcite/bytes.hpp"
 #include "talcite/pool.hpp"
-#include "talcite/row.hpp"
 #include "twa/history.hpp"
 #include "twa/lang.hpp"
 #include "twa/listings.hpp"
@@ -23,6 +22,7 @@
 #include "census.hpp"
 #include "infosheet.hpp"
 #include "loading.hpp"
+#include "posterpage.hpp"
 #include "prose.hpp"
 #include "tagged.hpp"
 
@@ -57,7 +57,6 @@ struct InfoState {
     bool singing = false;
     bool reading = false;
     bool resting = false;
-    bool postered = false;
     std::size_t beat = 0;
     Written written;
     std::optional<talcite::Promise<void>> rest;
@@ -249,43 +248,36 @@ private:
 // panel's cursor, in sections, each with what is known of the thing by now (`infosheet.cpp` writes
 // them). A file: its entry, the picture, sound and subtitles of a video, the tags and the sampling
 // of a piece of music with the album it belongs to, the pages and fonts of a PDF document, how a
-// text is written; a folder: what it holds and how large it is; a shelf item: the folder, the item
-// with the lens's verdict, and the file of its content; a series: its seasons and the pictures of
-// its episodes; the root of a library (pointed at, or `..` inside it): the census of the library.
-// Last comes the volume. A poster stands on the right when the item has one and there is room.
+// text is written; a folder: what it holds and how large it is; a shelf item: first what it is,
+// beside its poster in the upper left corner (`PosterPage`), then its plot and the file of its
+// content, and only then its folder; a series: also its seasons and the pictures of its episodes;
+// the root of a library (pointed at, or `..` inside it): the census of the library. Last comes the
+// volume.
 //
 // Part comes at once from the entry; the rest is read on the pool and added as it arrives, the
 // slow sums (the size of a folder, the census, the episodes) one step after another with a turning
 // glyph, so the window is never empty while it counts.
 InfoView::InfoView(codecs::Readers readers, talcite::Seam<talcite::ImageProvider> images)
     : Frame(Lang::instance().get("info", "title")), readers_(std::move(readers)), images_(std::move(images)),
-      sheet_(std::make_shared<Sheet>()), viewer_(sheet_), poster_(std::make_shared<talcite::ui::Image>()), state_(std::make_unique<InfoState>()) {
+      sheet_(std::make_shared<Sheet>()), viewer_(sheet_), poster_(std::make_shared<talcite::ui::Image>()),
+      page_(std::make_shared<PosterPage>(viewer_, poster_)), state_(std::make_unique<InfoState>()) {
     role("twa.panel");
     viewer_->role("twa.viewer");
     viewer_->wrapped(false);
     poster_->role("twa.image");
 
-    // The text takes the room but for a quarter on the right, at most 24 cells, while there is a
-    // poster and the panel is wide enough; the poster takes what is left.
-    const auto text = std::make_shared<talcite::ui::Box>([this](talcite::ui::Size room) {
-        const int poster = state_->postered && room.wide >= 60 ? std::min(24, room.wide / 4) : 0;
-
-        return talcite::ui::Size{room.wide - poster, room.high};
-    });
-
-    const auto picture = std::make_shared<talcite::ui::Box>();
-    const auto row = std::make_shared<talcite::ui::Row>();
-
-    text->children().add(viewer_);
-    picture->children().add(poster_);
-    row->children().add(text);
-    row->children().add(picture);
-
-    children().add(row);
+    children().add(page_);
 
     // A button chosen on the sheet is a change of the thing shown: the screen opens its window.
     chosen_ = sheet_->on<ChosenEvent>([this](ChosenEvent& what) {
         if (state_->live) (void)trigger(ChangeEvent{what.what(), state_->pointed});
+
+        return true;
+    });
+
+    // A new room for the text, a new width or a poster come or gone: the sheet is written for it.
+    roomed_ = page_->on<RoomEvent>([this](RoomEvent&) {
+        told();
 
         return true;
     });
@@ -458,18 +450,13 @@ void InfoView::began() {
         if (boxed) folder_of(item.path, !item.size);
 
         if (!item.poster.empty() && images_.bound()) {
-            kept.postered = true;
             kept.drawn.emplace(drawn(item.poster, images_)
                                    .here()
                                    .then([this](talcite::Figure figure) {
                                        poster_->hold(std::move(figure));
                                        poster_->play(true);
                                    })
-                                   .recover([this](const std::exception&) {
-                                       state_->postered = false;
-
-                                       told();
-                                   }));
+                                   .recover([](const std::exception&) {}));
         }
 
         if (item.card.identity.kind == shelf::Kind::series) {
@@ -873,33 +860,41 @@ talcite::Promise<void> InfoView::sung(std::filesystem::path folder) {
     told();
 }
 
-// Rebuilds the sheet from what is known now and hands it to the viewer, only when it changed; while
-// something is counted, the beat keeps the turning glyph turning.
+// Rebuilds the sheet from what is known now, for the room the page gives it, and hands it to the
+// viewer, only when it changed; the viewer stays scrolled where it was, unless the sheet is the
+// first one of the thing. While something is counted, the beat keeps the turning glyph turning.
 void InfoView::told() {
     InfoState& kept = *state_;
     const talcite::ui::Skin& skin = this->skin();
     const Pointed& what = kept.pointed;
+    const Room& room = page_->room();
 
     Facts facts;
 
     if (kept.live) {
+        // A shelf item tells first what it is and what it holds; where it lies (its folder, or its
+        // file) comes after that.
+        Facts place;
+
         if (what.upward) {
             folder_facts(facts, kept.subject, kept.folder ? &*kept.folder : nullptr, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat);
         } else if (what.item) {
             // In a library the name is the layout's: the time and the rights change here, the name
             // through what the item is.
             const Changeable can{false, true, true};
-
-            if (kept.folder) folder_facts(facts, kept.subject, &*kept.folder, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat, can);
-            else if (what.entry) file_facts(facts, *what.entry, kept.owner, kept.group, skin, can);
-
-            named_by_layout(facts);
-
             const bool music = what.item->card.identity.kind == shelf::Kind::track;
 
-            if (!music) item_facts(facts, *what.item, what.judgment, skin, true);
+            if (!music) {
+                item_facts(facts, *what.item, what.judgment, skin, true, room);
+                plot_facts(facts, *what.item, skin, room);
+            }
 
             if (kept.episodes) episode_facts(facts, *kept.episodes, kept.pictures, skin, kept.beat);
+
+            if (kept.folder) folder_facts(place, kept.subject, &*kept.folder, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat, can);
+            else if (what.entry) file_facts(place, *what.entry, kept.owner, kept.group, skin, can);
+
+            named_by_layout(place);
         } else if (what.entry) {
             const Changeable can{true, true, true};
 
@@ -923,12 +918,16 @@ void InfoView::told() {
 
         if (kept.prose) prose_facts(facts, *kept.prose, skin);
 
+        if (!place.empty() && !facts.empty()) facts.push_back(Said{});
+
+        std::move(place.begin(), place.end(), std::back_inserter(facts));
+
         if (kept.library && kept.census) library_facts(facts, *kept.census, *kept.library, skin, kept.beat);
 
         volume_facts(facts, kept.subject, kept.volume, skin);
     }
 
-    Written made = written(facts);
+    Written made = written(facts, room);
 
     if (counting() && !kept.beating) {
         kept.beating.emplace(talcite::later(pacing).here().then([this] {
@@ -941,9 +940,18 @@ void InfoView::told() {
 
     if (same(made, kept.written)) return;
 
+    const bool again = !kept.written.text.empty();
+    const std::optional<std::size_t> top = viewer_->first();
+    const std::size_t left = viewer_->left();
+
     kept.written = std::move(made);
 
     viewer_->hold(talcite::bytes(kept.written.text));
+
+    if (again && top) viewer_->first(*top);
+
+    if (again) viewer_->left(left);
+
     sheet_->marked(kept.written.marks, kept.written.chances);
 }
 

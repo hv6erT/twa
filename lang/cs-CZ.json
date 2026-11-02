@@ -2750,7 +2750,9 @@
       "pages": "Stránky",
       "content": "Obsah",
       "text": "Text",
-      "lengths": "Délky řádků"
+      "lengths": "Délky řádků",
+      "plot": "Děj",
+      "cast": "Obsazení"
     },
     "tracks": {
       "one": "{} skladba",

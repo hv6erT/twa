@@ -2710,7 +2710,9 @@
       "pages": "Pagina’s",
       "content": "Inhoud",
       "text": "Tekst",
-      "lengths": "Regellengtes"
+      "lengths": "Regellengtes",
+      "plot": "Verhaal",
+      "cast": "Rolverdeling"
     },
     "tracks": {
       "one": "{} nummer",

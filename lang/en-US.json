@@ -2710,7 +2710,9 @@
       "pages": "Pages",
       "content": "Contents",
       "text": "Text",
-      "lengths": "Line lengths"
+      "lengths": "Line lengths",
+      "plot": "Plot",
+      "cast": "Cast"
     },
     "tracks": {
       "one": "{} track",

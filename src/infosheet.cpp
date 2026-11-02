@@ -25,6 +25,7 @@
 #include "planrows.hpp"
 #include "sheets.hpp"
 #include "tagged.hpp"
+#include "text.hpp"
 
 // The sheet of Info, written as lines with roles (`Facts`, then `written` into text and marks for
 // the viewer). A sheet is made of sections: a rule with the section's name and a badge after it,
@@ -55,6 +56,15 @@ constexpr int plane_wide = 28;
 constexpr int plane_high = 6;
 constexpr double plane_rate = 192000.0;
 constexpr double plane_depth = 32.0;
+
+// How wide a line beside a poster must be for the facts of a head to stand there, the width taken
+// for a room not yet laid out, and the narrowest a paragraph is laid out for.
+constexpr int beside_room = 40;
+constexpr int unknown_width = 80;
+constexpr int shortest_paragraph = 10;
+
+// How many actors the head of an item names.
+constexpr std::size_t named_actors = 4;
 
 // How many cells the bars of the library and the series take.
 constexpr std::size_t bar_cells = 30;
@@ -419,47 +429,74 @@ void outlined_in(Grid& grid, const talcite::ui::Skin& skin) {
 
 // The sheet as text for the viewer and marks on its lines: labels padded to the widest label of
 // the sheet, two spaces after them. The buttons of the facts that can be changed stand after their
-// values in one column, two cells after the widest of those values, each in brackets; where they
-// stand comes back with the sheet (`Written::chances`), in bytes of their lines.
-Written written(const Facts& all) {
+// values in one column, two cells after the widest of those values, each in brackets; the buttons
+// of a free line follow its text, two cells apart. Where they stand comes back with the sheet
+// (`Written::chances`), in bytes of their lines. With a poster in the room, the lines that stand
+// beside it (`Said::beside`) begin right of it, after a line for its margin, and what follows them
+// begins under it.
+Written written(const Facts& all, const Room& room) {
     std::size_t widest = 0;
     std::size_t valued = 0;
 
     for (const Said& one : all) {
-        if (one.fact) widest = std::max(widest, wide_of(one.label));
+        if (!one.fact) continue;
+
+        widest = std::max(widest, wide_of(one.label));
 
         if (!one.changes.empty()) valued = std::max(valued, wide_of(one.text.text));
     }
 
+    const std::size_t indent = static_cast<std::size_t>(text_column(room));
+    const std::size_t under = static_cast<std::size_t>(poster_rows(room));
+
     Written made;
+    std::size_t row = 0;
+    bool cleared = indent == 0;
 
-    for (std::size_t at = 0; at < all.size(); ++at) {
-        const Said& one = all[at];
-
-        Inked row;
-
-        if (one.fact) row.add(one.label + std::string(widest - wide_of(one.label) + 2, ' '), "twa.info.label");
-
-        row.add(one.text);
-
-        for (std::size_t which = 0; which < one.changes.size(); ++which) {
-            row.add(which == 0 ? std::string(valued - wide_of(one.text.text) + 2, ' ') : std::string{" "});
-
-            const std::size_t from = row.text.size();
-
-            row.add("[" + button_of(one.changes[which]) + "]", "twa.info.change");
-
-            made.chances.push_back(Chance{at, from, row.text.size(), one.changes[which]});
-        }
-
-        for (talcite::ui::Mark mark : row.marks) {
-            mark.line = at;
+    const auto put = [&made, &row](const Inked& one) {
+        for (talcite::ui::Mark mark : one.marks) {
+            mark.line = row;
             made.marks.push_back(std::move(mark));
         }
 
-        made.text += row.text;
+        made.text += one.text;
         made.text += '\n';
+        ++row;
+    };
+
+    if (!cleared && !all.empty() && all.front().beside) put(Inked{});
+
+    for (const Said& one : all) {
+        if (!cleared && !one.beside) {
+            while (row < under) put(Inked{});
+
+            cleared = true;
+        }
+
+        Inked line;
+
+        if (one.beside && indent > 0) line.add(std::string(indent, ' '));
+
+        if (one.fact) line.add(one.label + std::string(widest - wide_of(one.label) + 2, ' '), "twa.info.label");
+
+        line.add(one.text);
+
+        for (std::size_t which = 0; which < one.changes.size(); ++which) {
+            if (which > 0) line.add(one.fact ? " " : "  ");
+            else if (one.fact) line.add(std::string(valued - wide_of(one.text.text) + 2, ' '));
+            else if (!one.text.text.empty()) line.add("  ");
+
+            const std::size_t from = line.text.size();
+
+            line.add("[" + button_of(one.changes[which]) + "]", "twa.info.change");
+
+            made.chances.push_back(Chance{row, from, line.text.size(), one.changes[which]});
+        }
+
+        put(line);
     }
+
+    while (!cleared && row < under) put(Inked{});
 
     return made;
 }
@@ -515,6 +552,27 @@ void fact(Facts& into, std::string label, Inked value, std::vector<Change> chang
 
 // A free line, outside the column of labels.
 void line(Facts& into, Inked text) { into.push_back(Said{{}, false, std::move(text)}); }
+
+// A free line of buttons alone, at the start of the line.
+void buttons(Facts& into, std::vector<Change> changes) { into.push_back(Said{{}, false, Inked{}, std::move(changes)}); }
+
+// A paragraph laid out word by word for the width of the room, one cell in from the edge and one
+// cell short of the other, where a viewer keeps its scrollbar; a room of unknown width is taken as
+// a page of 80 cells.
+void paragraph(Facts& into, std::string_view text, const Room& room) {
+    const int wide = std::max((room.wide > 0 ? room.wide : unknown_width) - 2, shortest_paragraph);
+
+    for (const std::string& one : split(worded(text, wide), '\n')) line(into, inked(" " + one));
+}
+
+// The lines from `from` on stand beside the poster.
+void beside_poster(Facts& into, std::size_t from) {
+    for (std::size_t at = from; at < into.size(); ++at) into[at].beside = true;
+}
+
+// Whether the facts of a head fit beside its poster: there is no poster, or enough room right of
+// it.
+bool roomy(const Room& room) { return room.poster.wide == 0 || room.wide - text_column(room) >= beside_room; }
 
 // A text in one role, or in none.
 Inked inked(std::string_view text, const std::string& role) {
@@ -829,34 +887,120 @@ void named_by_layout(Facts& into) {
     }
 }
 
-// The section of a shelf item: its title with the original title, the years and the kind, how
-// sure the plan is of it, its ids, which description files it has, what it is made of and who
-// directed it; the badge says the lens's verdict. A `changeable` item has Recognize as... and its
-// card beside its title.
-void item_facts(Facts& into, const shelf::Item& one, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin,
-                bool changeable) {
+// The head of a shelf item, beside its poster: its title, strong, with the lens's verdict after it,
+// and under it in one dim line the original title, the years, the kind, the number, the running
+// time and the rating. Where little stands beside the poster (`roomy`), that line breaks between
+// its pieces and the verdict goes under it.
+void headline(Facts& into, const shelf::Item& one, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin,
+              const Room& room) {
     const Lang& said = Lang::instance();
     const shelf::Identity& identity = one.card.identity;
     const shelf::Nature& nature = shelf::nature(identity.kind);
+    const shelf::Description& told = one.card.description;
+    const std::size_t from = into.size();
+    const bool wide = roomy(room);
+    const Inked badge = verdict_badge(judgment, skin);
 
-    ruled(into, word("section", "item"), verdict_badge(judgment, skin), skin);
+    Inked title = inked(identity.title, "twa.info.strong");
 
-    fact(into, word("titled"), inked(identity.title, "twa.info.strong"),
-         changeable ? std::vector<Change>{Change::recognize, Change::card} : std::vector<Change>{});
+    if (wide && !badge.text.empty()) {
+        title.add("  ");
+        title.add(badge);
+    }
+
+    line(into, std::move(title));
 
     std::string original;
 
-    if (const std::string* said_original = one.card.description.get<std::string>(shelf::Trait::original);
-        said_original != nullptr && *said_original != identity.title)
-        original = *said_original;
+    if (const std::string* given = told.get<std::string>(shelf::Trait::original); given != nullptr && *given != identity.title) original = *given;
 
-    std::string numbered_as;
+    const std::chrono::minutes* runtime = told.get<std::chrono::minutes>(shelf::Trait::runtime);
+    const std::string* rated = told.get<std::string>(shelf::Trait::rated);
 
-    if (identity.number) numbered_as = "#" + std::to_string(*identity.number);
+    std::vector<std::string> pieces;
 
-    fact(into, {},
-         inked(joined({original, shelf::yeared(identity.years, nature.ranged), said.get("kind", std::string{nature.name}), numbered_as}),
-               "twa.info.aside"));
+    for (std::string& each : std::vector<std::string>{original, shelf::yeared(identity.years, nature.ranged), said.get("kind", std::string{nature.name}),
+                                                     identity.number ? "#" + std::to_string(*identity.number) : std::string{},
+                                                     runtime != nullptr && runtime->count() > 0 ? lasted(*runtime) : std::string{},
+                                                     rated != nullptr ? *rated : std::string{}})
+        if (!each.empty()) pieces.push_back(std::move(each));
+
+    if (wide) {
+        line(into, inked(joined(pieces), "twa.info.aside"));
+    } else {
+        const std::size_t room_left = static_cast<std::size_t>(std::max(room.wide - text_column(room) - 1, 1));
+        std::string piece_line;
+
+        for (const std::string& each : pieces) {
+            if (!piece_line.empty() && wide_of(piece_line + " · " + each) > room_left) {
+                line(into, inked(piece_line, "twa.info.aside"));
+                piece_line.clear();
+            }
+
+            piece_line = joined({piece_line, each});
+        }
+
+        if (!piece_line.empty()) line(into, inked(piece_line, "twa.info.aside"));
+
+        if (!badge.text.empty()) line(into, badge);
+    }
+
+    beside_poster(into, from);
+}
+
+// A shelf item: its head (`headline`), then what it is (genres, director, the first actors, the
+// premiere), how sure the plan is of it, its ids, which description files it has and what it is
+// made of; a `changeable` item ends with Recognize as... and its card. All of it stands beside the
+// poster when there is room there (`roomy`), else in a section of its own under the poster.
+void item_facts(Facts& into, const shelf::Item& one, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin,
+                bool changeable, const Room& room) {
+    const Lang& said = Lang::instance();
+    const shelf::Description& told = one.card.description;
+
+    headline(into, one, judgment, skin, room);
+
+    const bool wide = roomy(room);
+    const std::size_t from = into.size();
+
+    if (!wide) ruled(into, word("section", "item"), {}, skin);
+
+    // Each group of facts after an empty line, when it says anything; the first one under the rule
+    // of a narrow head comes without it.
+    bool first = !wide;
+
+    const auto grouped = [&into, &first](std::size_t since) {
+        if (into.size() == since) return;
+
+        if (!first) into.insert(into.begin() + static_cast<std::ptrdiff_t>(since), Said{});
+
+        first = false;
+    };
+
+    std::size_t since = into.size();
+
+    if (const auto* genres = told.get<std::vector<std::string>>(shelf::Trait::genre); genres != nullptr)
+        fact(into, said.get("card", "trait", "genre"), inked(joined(*genres)));
+
+    if (const auto* directors = told.get<std::vector<std::string>>(shelf::Trait::director); directors != nullptr)
+        fact(into, said.get("card", "trait", "director"), inked(joined(*directors, ", ")));
+
+    if (const auto* cast = told.get<std::vector<shelf::Actor>>(shelf::Trait::cast); cast != nullptr) {
+        std::vector<std::string> names;
+
+        for (const shelf::Actor& actor : *cast) {
+            if (names.size() == named_actors) break;
+
+            names.push_back(actor.name);
+        }
+
+        fact(into, word("section", "cast"), inked(joined(names, ", ")));
+    }
+
+    if (const auto* day = told.get<std::chrono::year_month_day>(shelf::Trait::premiered); day != nullptr)
+        fact(into, said.get("card", "trait", "premiered"), inked(shelf::texted(shelf::Value{*day})));
+
+    grouped(since);
+    since = into.size();
 
     if (judgment) {
         if (const auto sure = sureness(one, *judgment)) {
@@ -866,7 +1010,7 @@ void item_facts(Facts& into, const shelf::Item& one, const std::optional<shelf::
         }
     }
 
-    if (const auto* ids = one.card.description.get<std::map<std::string, std::string>>(shelf::Trait::ids); ids != nullptr && !ids->empty()) {
+    if (const auto* ids = told.get<std::map<std::string, std::string>>(shelf::Trait::ids); ids != nullptr && !ids->empty()) {
         std::vector<std::string> parts;
 
         for (const auto& [key, value] : *ids) parts.push_back(key + " " + value);
@@ -892,9 +1036,29 @@ void item_facts(Facts& into, const shelf::Item& one, const std::optional<shelf::
 
     fact(into, word("described"), described);
     fact(into, word("made"), inked(composition(one)));
+    grouped(since);
 
-    if (const auto* directors = one.card.description.get<std::vector<std::string>>(shelf::Trait::director); directors != nullptr)
-        fact(into, said.get("card", "trait", "director"), inked(joined(*directors, ", ")));
+    if (changeable) {
+        since = into.size();
+        buttons(into, {Change::recognize, Change::card});
+        grouped(since);
+    }
+
+    if (wide) beside_poster(into, from);
+}
+
+// The plot of a shelf item in a section of its own, as a paragraph for the width of the room; its
+// outline when the card has no plot, and no section when it has neither.
+void plot_facts(Facts& into, const shelf::Item& one, const talcite::ui::Skin& skin, const Room& room) {
+    const shelf::Description& told = one.card.description;
+    const std::string* plot = told.get<std::string>(shelf::Trait::plot);
+
+    if (plot == nullptr || plot->empty()) plot = told.get<std::string>(shelf::Trait::outline);
+
+    if (plot == nullptr || plot->empty()) return;
+
+    ruled(into, word("section", "plot"), {}, skin);
+    paragraph(into, *plot, room);
 }
 
 // The section of a video's picture: the frame to scale and beside it its size, proportions,

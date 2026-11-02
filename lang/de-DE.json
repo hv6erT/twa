@@ -2710,7 +2710,9 @@
       "pages": "Seiten",
       "content": "Inhalt",
       "text": "Text",
-      "lengths": "Zeilenlängen"
+      "lengths": "Zeilenlängen",
+      "plot": "Handlung",
+      "cast": "Besetzung"
     },
     "tracks": {
       "one": "{} Titel",

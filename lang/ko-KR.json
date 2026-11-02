@@ -2670,7 +2670,9 @@
       "pages": "페이지",
       "content": "내용",
       "text": "텍스트",
-      "lengths": "줄 길이"
+      "lengths": "줄 길이",
+      "plot": "줄거리",
+      "cast": "출연"
     },
     "tracks": {
       "other": "{}곡"

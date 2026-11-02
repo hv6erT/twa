@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -682,9 +683,11 @@ TRIAL("Info: the chart of long lines groups their lengths into twenty columns") 
     ought(written.find("mostly 0–4 characters\n") != std::string::npos);
 }
 
-// A library item: its folder, then the item with the lens's verdict (here none: no panel judged
-// it), its title and kind, its ids, its description files and its director; then its video.
-TRIAL("Info: a library item shows its folder, its card and its video") {
+// A library item tells first what it is: its title, then in one dim line the original title, the
+// years, the kind, the running time and the rating; the genres, the director, the first four
+// actors and the premiere; its ids and its description files; its buttons on a line of their own.
+// Then its plot, laid out for the width, the video of its content, and only then its folder.
+TRIAL("Info: a library item tells what it is, then its plot, its video and its folder") {
     talcite::Loop loop;
 
     const stdfs::path folder = nooked("twa-info-pozycja") / "Heat (1995)";
@@ -695,6 +698,17 @@ TRIAL("Info: a library item shows its folder, its card and its video") {
 
     heat.card.identity = twa::shelf::Identity{twa::shelf::Kind::movie, "Gorączka", {}, twa::shelf::Years{1995, {}}};
     heat.card.description.set(twa::shelf::Trait::original, std::string{"Heat"});
+    heat.card.description.set(twa::shelf::Trait::runtime, std::chrono::minutes{170});
+    heat.card.description.set(twa::shelf::Trait::rated, std::string{"R"});
+    heat.card.description.set(twa::shelf::Trait::genre, std::vector<std::string>{"Crime", "Drama"});
+    heat.card.description.set(twa::shelf::Trait::premiered, std::chrono::year_month_day{std::chrono::year{1995}, std::chrono::December, std::chrono::day{15}});
+    heat.card.description.set(twa::shelf::Trait::cast, std::vector<twa::shelf::Actor>{{"Al Pacino", "Vincent Hanna", {}},
+                                                                                       {"Robert De Niro", "Neil McCauley", {}},
+                                                                                       {"Val Kilmer", "Chris Shiherlis", {}},
+                                                                                       {"Jon Voight", "Nate", {}},
+                                                                                       {"Tom Sizemore", "Michael Cheritto", {}}});
+    heat.card.description.set(twa::shelf::Trait::plot, std::string{"A crew of thieves plans one last job while a detective closes in on them, "
+                                                                   "and both men see how alike they are."});
     heat.card.description.set(twa::shelf::Trait::ids, std::map<std::string, std::string>{{"tmdb", "949"}, {"imdb", "tt0113277"}});
     heat.card.description.set(twa::shelf::Trait::director, std::vector<std::string>{"Michael Mann"});
     heat.path = folder;
@@ -708,15 +722,29 @@ TRIAL("Info: a library item shows its folder, its card and its video") {
 
     const std::string& text = shown.text();
 
-    ought(text.find("Folder") != std::string::npos);
-    ought(text.find("1 file · 0 folders") != std::string::npos);
-    ought(text.find("Library item") != std::string::npos);
-    ought(text.find("Gorączka") != std::string::npos);
-    ought(text.find("Heat · 1995 · Movie") != std::string::npos);
+    ought(text.starts_with("Gorączka\n"));
+    ought(text.find("Heat · 1995 · Movie · 2 h 50 min · R\n") != std::string::npos);
+    ought(text.find("Crime · Drama") != std::string::npos);
+    ought(text.find("Michael Mann") != std::string::npos);
+    ought(text.find("Al Pacino, Robert De Niro, Val Kilmer, Jon Voight\n") != std::string::npos);
+    ought(text.find("Tom Sizemore") == std::string::npos);
+    ought(text.find("1995-12-15") != std::string::npos);
     ought(text.find("imdb tt0113277 · tmdb 949") != std::string::npos);
     ought(text.find("NFO ✓ · poster — · backdrop —") != std::string::npos);
-    ought(text.find("Michael Mann") != std::string::npos);
-    ought(text.find("1920 × 800 px") != std::string::npos);
+    ought(text.find("\n[Recognize as…]  [Card…]\n") != std::string::npos);
+    ought(text.find("Library item") == std::string::npos);
+
+    const std::size_t plot = text.find("Plot");
+    const std::size_t picture = text.find("Picture");
+    const std::size_t place = text.find("Folder");
+
+    ought(text.find("Director") < plot);
+    ought(plot < text.find("A crew of thieves"));
+    ought(plot < picture);
+    ought(text.find("1920 × 800 px") < place);
+    ought(picture < place);
+    ought(place < text.find("Volume"));
+    ought(text.find("1 file · 0 folders") > place);
 
     settled(loop);
 }
@@ -1051,7 +1079,7 @@ TRIAL("Info: the buttons stand after what can be changed") {
 
     ought(item.substr(name, item.find('\n', name) - name).find("[Change…]") == std::string::npos);
     ought(item.find("The library's layout gives the name") != std::string::npos);
-    ought(item.find("[Recognize as…] [Card…]") != std::string::npos);
+    ought(item.find("[Recognize as…]  [Card…]") != std::string::npos);
     ought(item.find("Modified") != std::string::npos);
     ought(item.find("[Open]") == std::string::npos);
 }

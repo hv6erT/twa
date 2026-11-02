@@ -27,6 +27,8 @@ namespace twa {
 
 [[nodiscard]] std::string cut_to(const std::string& text, int room, char32_t mark);
 
+[[nodiscard]] std::string worded(std::string_view text, int wide);
+
 [[nodiscard]] std::string cut_before(const std::string& text, int room, char32_t mark);
 
 [[nodiscard]] std::optional<int> counted(std::string_view given);

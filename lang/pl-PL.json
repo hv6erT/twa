@@ -2750,7 +2750,9 @@
       "pages": "Strony",
       "content": "Zawartość",
       "text": "Tekst",
-      "lengths": "Długość wierszy"
+      "lengths": "Długość wierszy",
+      "plot": "Fabuła",
+      "cast": "Obsada"
     },
     "tracks": {
       "one": "{} utwór",

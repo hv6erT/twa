@@ -14,7 +14,10 @@
 #include "twa/lang.hpp"
 #include "twa/sizes.hpp"
 #include "loading.hpp"
+#include "infosheet.hpp"
+#include "posterpage.hpp"
 #include "sheets.hpp"
+#include "text.hpp"
 
 namespace twa::ui {
 
@@ -62,36 +65,35 @@ talcite::Promise<std::uintmax_t> summed(std::filesystem::path root) {
 // Three kinds of content share one box: the preview sheet (the same `Preview` as under F3, read the
 // same way, through `headed` and `loaded`), a sheet of text with a picture above it, and an empty
 // space with a caption (`..`, a place under This computer, a file that cannot be opened). The sheet
-// shows a shelf item (the poster above the card, since a film on the shelf is shown by its card
-// rather than its video bytes), a piece of music by its tags and its cover (`tracked`), and a
-// folder by what it holds (`foldered`). The frame carries the name of what is being looked at.
+// shows a shelf item (its card with the poster in its corner, `PosterPage`, since a film on the
+// shelf is shown by its card rather than its video bytes), a piece of music by its tags with its
+// cover in the corner (`tracked`), and a folder by what it holds (`foldered`). The frame carries
+// the name of what is being looked at.
 //
 // The latest cursor position wins: each new `look` drops the reading for the previous one, which
 // cancels it, so scrolling quickly through a list does not leave a queue of files on the pool that
 // nobody is looking at any more.
 QuickView::QuickView(talcite::Seam<talcite::ImageProvider> images, codecs::Readers readers)
     : images_(std::move(images)), readers_(std::move(readers)), holder_(std::make_shared<talcite::ui::Box>()),
-      preview_(std::make_shared<Preview>()), sheet_(std::make_shared<talcite::ui::Column>()),
-      poster_(std::make_shared<talcite::ui::Image>()), card_(std::make_shared<talcite::ui::Viewer>()),
+      preview_(std::make_shared<Preview>()), poster_(std::make_shared<talcite::ui::Image>()),
+      card_(std::make_shared<talcite::ui::Viewer>()), sheet_(std::make_shared<PosterPage>(card_, poster_)),
       empty_(std::make_shared<talcite::ui::Span>("")) {
     role("twa.panel");
     card_->role("twa.viewer");
-    card_->wrapped(true);
+    card_->wrapped(false);
     poster_->role("twa.image");
     empty_->justify(talcite::ui::Justify::center);
-
-    // The poster takes the upper half when there is one; otherwise the card has all the room.
-    const auto above = std::make_shared<talcite::ui::Box>([this](talcite::ui::Size room) {
-        return postered_ ? talcite::ui::Size{room.wide, room.high / 2} : talcite::ui::Size{room.wide, 0};
-    });
-
-    above->children().add(poster_);
-    sheet_->children().add(above);
-    sheet_->children().add(card_);
 
     children().add(holder_);
 
     hold(empty_);
+
+    // A new room for the sheet, a new width or a picture come or gone: it is written for it.
+    roomed_ = sheet_->on<RoomEvent>([this](RoomEvent&) {
+        described();
+
+        return true;
+    });
 }
 
 // Cancels any reading still under way.
@@ -105,7 +107,7 @@ QuickView::~QuickView() {
 void QuickView::tidied_by(std::string key) {
     tidy_ = std::move(key);
 
-    if (showing_ == Showing::folder) described_folder();
+    if (showing_ == Showing::folder) described();
 }
 
 // Puts `inside` into the box in place of what was there, unless it is already shown.
@@ -128,7 +130,7 @@ bool QuickView::blank() const { return holder_->children().many() > 0 && holder_
 // other hand, is compared by its text, since the card may have changed.
 void QuickView::look(const Pointed& what) {
     if (what.item.has_value()) {
-        shelved(*what.item);
+        shelved(*what.item, what.judgment);
 
         return;
     }
@@ -166,6 +168,8 @@ void QuickView::emptied(std::string title, std::string said) {
     contents_.reset();
     weight_.reset();
     told_.reset();
+    item_.reset();
+    judgment_.reset();
     showing_ = Showing::nothing;
 
     where_.clear();
@@ -173,7 +177,6 @@ void QuickView::emptied(std::string title, std::string said) {
     preview_->clear();
     poster_->clear();
     card_->hold(talcite::Bytes{});
-    postered_ = false;
 
     this->title(std::move(title));
     empty_->text(std::move(said));
@@ -224,23 +227,24 @@ void QuickView::filed(const std::filesystem::path& where) {
 }
 
 // A shelf item: the poster and the card. The poster is read on the pool (the whole file, with the
-// same limit as F3); without the image seam or without a poster the card takes all the room.
-void QuickView::shelved(const shelf::Item& item) {
-    std::string text = sheet(item);
-
-    if (item.path == where_ && showing_ == Showing::shelf && text == sheet_text_) return;
-
+// same limit as F3); without the image seam or without a poster the card takes all the room. The
+// same item again only writes its card anew, which may have changed, and its verdict.
+void QuickView::shelved(const shelf::Item& item, const std::optional<shelf::Judgment>& judgment) {
     const bool same = item.path == where_ && showing_ == Showing::shelf;
 
     where_ = item.path;
     showing_ = Showing::shelf;
-    sheet_text_ = std::move(text);
+    item_ = item;
+    judgment_ = judgment;
 
     title(talcite::fs::to_string(item.path.filename()));
-    card_->hold(talcite::bytes(sheet_text_));
     hold(sheet_);
 
-    if (same) return;
+    if (same) {
+        described();
+
+        return;
+    }
 
     loading_.reset();
     weighing_.reset();
@@ -249,10 +253,11 @@ void QuickView::shelved(const shelf::Item& item) {
     told_.reset();
     preview_->clear();
     poster_->clear();
+    sheet_text_.clear();
 
-    postered_ = !item.poster.empty() && images_.bound();
+    described();
 
-    if (!postered_) return;
+    if (item.poster.empty() || !images_.bound()) return;
 
     loading_.emplace(drawn(item.poster, images_)
                          .here()
@@ -260,7 +265,7 @@ void QuickView::shelved(const shelf::Item& item) {
                              poster_->hold(std::move(figure));
                              poster_->play(true);
                          })
-                         .recover([this](const std::exception&) { postered_ = false; }));
+                         .recover([](const std::exception&) {}));
 }
 
 // A piece of music: its tags as a sheet (`sounded`) and its cover above it, the front one when there
@@ -278,14 +283,14 @@ void QuickView::tracked(const std::filesystem::path& where, std::chrono::sys_sec
     where_ = where;
     changed_ = changed;
     showing_ = Showing::track;
+    item_.reset();
+    judgment_.reset();
     preview_->clear();
     poster_->clear();
-    postered_ = false;
 
     title(talcite::fs::to_string(where.filename()));
-
-    sheet_text_ = Lang::instance().get("quick", "reading");
-    card_->hold(talcite::bytes(sheet_text_));
+    sheet_text_.clear();
+    described();
     hold(sheet_);
 
     const codecs::Meta meta = readers_.meta;
@@ -294,9 +299,6 @@ void QuickView::tracked(const std::filesystem::path& where, std::chrono::sys_sec
     loading_.emplace(meta.described(where)
                          .here()
                          .then([this, where, meta, images](talcite::meta::Description told) -> talcite::Promise<void> {
-                             sheet_text_ = sounded(told, where);
-                             card_->hold(talcite::bytes(sheet_text_));
-
                              std::size_t which = 0;
 
                              for (std::size_t at = 0; at < told.pictures.size(); ++at)
@@ -310,9 +312,9 @@ void QuickView::tracked(const std::filesystem::path& where, std::chrono::sys_sec
 
                              told_ = std::move(told);
 
-                             if (!picturing) return talcite::ready();
+                             described();
 
-                             postered_ = true;
+                             if (!picturing) return talcite::ready();
 
                              return meta.pictured(where, which)
                                  .then([images](talcite::Bytes raw) {
@@ -326,7 +328,7 @@ void QuickView::tracked(const std::filesystem::path& where, std::chrono::sys_sec
                                      poster_->hold(std::move(figure));
                                      poster_->play(true);
                                  })
-                                 .recover([this](const std::exception&) { postered_ = false; });
+                                 .recover([](const std::exception&) {});
                          })
                          .recover([this, where](const std::exception&) { filed(where); }));
 }
@@ -347,14 +349,14 @@ void QuickView::foldered(const std::filesystem::path& where, std::chrono::sys_se
     where_ = where;
     changed_ = changed;
     showing_ = Showing::folder;
+    item_.reset();
+    judgment_.reset();
     preview_->clear();
     poster_->clear();
-    postered_ = false;
 
     title(talcite::fs::to_string(where.filename()));
-
-    sheet_text_ = Lang::instance().get("quick", "reading");
-    card_->hold(talcite::bytes(sheet_text_));
+    sheet_text_.clear();
+    described();
     hold(sheet_);
 
     const codecs::Xml xml = readers_.xml;
@@ -391,14 +393,14 @@ void QuickView::foldered(const std::filesystem::path& where, std::chrono::sys_se
             .then([this, where](Contents made) {
                 contents_ = made;
 
-                described_folder();
+                described();
 
                 weighing_.emplace(summed(where)
                                       .here()
                                       .then([this](std::uintmax_t size) {
                                           weight_ = size;
 
-                                          described_folder();
+                                          described();
                                       })
                                       .recover([](const std::exception&) {}));
             })
@@ -411,33 +413,58 @@ void QuickView::foldered(const std::filesystem::path& where, std::chrono::sys_se
             }));
 }
 
-// After a change of language: the sheet of a folder or of a piece of music is written anew in it.
-// A shelf item's card is compared by its text at the next look, and a file has no words of its own.
-void QuickView::reword() {
-    if (showing_ == Showing::folder) described_folder();
+// After a change of language: the sheet is written anew in it; a file has no words of its own.
+void QuickView::reword() { described(); }
 
-    if (showing_ == Showing::track && told_) {
-        sheet_text_ = sounded(*told_, where_);
-        card_->hold(talcite::bytes(sheet_text_));
-    }
-}
-
-// The sheet of a folder from what is known of it so far.
-void QuickView::described_folder() {
-    if (!contents_) return;
+// The sheet of what is shown, from what is known of it so far, for the room the page gives it: a
+// shelf item's card (`card_facts`), a piece of music's tags beside its cover, a folder's contents
+// and size with the sentence about films; "reading" while nothing is known yet. The viewer takes it
+// only when it changed, and stays scrolled where it was.
+void QuickView::described() {
+    if (showing_ != Showing::shelf && showing_ != Showing::track && showing_ != Showing::folder) return;
 
     const Lang& said = Lang::instance();
-    const Contents& one = *contents_;
+    const Room& room = sheet_->room();
 
-    sheet_text_ = filled(said.counted(one.files, "quick", "files"), {std::to_string(one.files)}) + " · " +
-                  filled(said.counted(one.folders, "quick", "folders"), {std::to_string(one.folders)}) + "\n";
+    Facts facts;
 
-    if (weight_) sheet_text_ += said.get("info", "size") + ": " + spoken(*weight_) + "\n";
+    if (showing_ == Showing::shelf && item_) {
+        card_facts(facts, *item_, judgment_, skin(), room);
+    } else if (showing_ == Showing::track && told_) {
+        for (const std::string& one : split(sounded(*told_, where_), '\n')) line(facts, inked(one));
 
-    if (one.films && !tidy_.empty())
-        sheet_text_ += "\n" + filled(said.counted(one.positions, "panel", "proposal"), {std::to_string(one.positions), tidy_}) + "\n";
+        if (!facts.empty() && facts.back().text.text.empty()) facts.pop_back();
+
+        beside_poster(facts, 0);
+    } else if (showing_ == Showing::folder && contents_) {
+        const Contents& one = *contents_;
+
+        line(facts, inked(filled(said.counted(one.files, "quick", "files"), {std::to_string(one.files)}) + " · " +
+                          filled(said.counted(one.folders, "quick", "folders"), {std::to_string(one.folders)})));
+
+        if (weight_) line(facts, inked(said.get("info", "size") + ": " + spoken(*weight_)));
+
+        if (one.films && !tidy_.empty()) {
+            line(facts, {});
+            paragraph(facts, filled(said.counted(one.positions, "panel", "proposal"), {std::to_string(one.positions), tidy_}), room);
+        }
+    } else {
+        line(facts, inked(said.get("quick", "reading")));
+    }
+
+    const Written made = written(facts, room);
+
+    if (made.text == sheet_text_) return;
+
+    const bool again = !sheet_text_.empty();
+    const std::optional<std::size_t> top = card_->first();
+
+    sheet_text_ = made.text;
 
     card_->hold(talcite::bytes(sheet_text_));
+    card_->marks().all(made.marks);
+
+    if (again && top) card_->first(*top);
 }
 
 // Tab from the active panel moves the focus here, to whatever can be scrolled.

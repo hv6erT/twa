@@ -22,6 +22,7 @@
 #include "twa/panel.hpp"
 #include "twa/panels.hpp"
 #include "twa/settings.hpp"
+#include "twa/skins.hpp"
 
 #include "proving.hpp"
 #include "stage.hpp"
@@ -568,10 +569,63 @@ TRIAL("Info: a shelf item shows its folder, its title and its contents") {
     view->look(what);
 
     ought(view->text().find("Folder") != std::string::npos);
-    ought(view->text().find("Library item") != std::string::npos);
-    ought(view->text().find("Heat") != std::string::npos);
+    ought(view->text().find("Heat") < view->text().find("Folder"));
     ought(view->text().find("Director's Cut") != std::string::npos);
     ought(view->text().find("Extras: 1") != std::string::npos);
+
+    settled(loop);
+}
+
+// A shelf item's head in Info stands beside its poster, in the upper left corner, once the poster
+// came; what follows the head begins under the poster.
+TRIAL("Info: a shelf item's head stands beside its poster") {
+    talcite::Loop loop;
+    talcite::ui::Root top;
+
+    top.skin(twa::skins::read("mono").get());
+    top.unicode(true);
+
+    const stdfs::path folder = nooked("twa-info-plakat") / "Heat (1995)";
+
+    stdfs::create_directories(folder);
+
+    {
+        std::ofstream poster{folder / "poster.png", std::ios::binary};
+
+        for (const unsigned char one : reddish) poster.put(static_cast<char>(one));
+    }
+
+    const auto view = std::make_shared<twa::ui::InfoView>(twa::codecs::Readers{}, imaging());
+
+    top.children().add(view);
+
+    twa::shelf::Item film;
+
+    film.card.identity.kind = twa::shelf::Kind::movie;
+    film.card.identity.title = "Heat";
+    film.card.description.set(twa::shelf::Trait::director, std::vector<std::string>{"Michael Mann"});
+    film.card.description.set(twa::shelf::Trait::plot, std::string{"Złodziej i policjant."});
+    film.path = folder;
+    film.poster = folder / "poster.png";
+
+    twa::ui::Pointed what;
+
+    what.item = film;
+
+    view->look(what);
+
+    ought(awaited(loop, [&] {
+        const talcite::View shown = top.render({{0, 0}, {100, 40}});
+
+        return row(shown, "Michael Mann").find("Directors") > 20;
+    }));
+
+    const talcite::View shown = top.render({{0, 0}, {100, 40}});
+    const std::string head = row(shown, "Heat");
+
+    ought(head.find("Heat") > 20);
+    ought(read(shown, 1).find("Heat") == std::string::npos);
+    ought(row(shown, "Złodziej").find("Złodziej") < 8);
 
     settled(loop);
 }

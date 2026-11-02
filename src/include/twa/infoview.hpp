@@ -28,6 +28,8 @@ struct InfoState;
 
 class Sheet;
 
+class PosterPage;
+
 enum class Change : std::uint8_t { name, time, rights, attributes, recognize, card, open, open_with };
 
 class ChangeEvent : public talcite::ui::Event {
@@ -98,9 +100,11 @@ private:
     std::shared_ptr<Sheet> sheet_;
     std::shared_ptr<talcite::ui::Viewer> viewer_;
     std::shared_ptr<talcite::ui::Image> poster_;
+    std::shared_ptr<PosterPage> page_;
     std::filesystem::path recall_folder_;
     std::unique_ptr<InfoState> state_;
     talcite::ui::Hook chosen_;
+    talcite::ui::Hook roomed_;
 };
 
 }

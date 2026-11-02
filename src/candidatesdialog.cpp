@@ -40,6 +40,7 @@
 #include "meter.hpp"
 #include "pictures.hpp"
 #include "reviewrows.hpp"
+#include "text.hpp"
 #include "troubles.hpp"
 
 // The window for choosing a candidate, of the plan and of the card. At the top the search field,
@@ -291,75 +292,6 @@ std::vector<std::string> framed(const std::string& text, int wide) {
     }
 
     if (!line.empty()) made.push_back(line);
-
-    return made;
-}
-
-// The text laid out in lines of at most `wide` cells, word by word, the paragraphs kept; a word
-// longer than a line is cut where the line ends.
-std::string worded(std::string_view text, int wide) {
-    std::string made;
-
-    const auto cut = [wide](std::string_view word, std::string& into, int& filled) {
-        std::size_t at = 0;
-
-        while (at < word.size()) {
-            const std::size_t next = talcite::cluster_after(word, at);
-            const std::string_view letter = word.substr(at, next - at);
-            const int much = talcite::measured(letter).wide;
-
-            if (filled > 0 && filled + much > wide) {
-                into += '\n';
-                filled = 0;
-            }
-
-            into += letter;
-            filled += much;
-            at = next;
-        }
-    };
-
-    std::size_t from = 0;
-
-    while (from <= text.size()) {
-        const std::size_t end = text.find('\n', from);
-        const std::string_view paragraph = text.substr(from, end == std::string_view::npos ? std::string_view::npos : end - from);
-
-        int filled = 0;
-        std::size_t at = 0;
-
-        while (at < paragraph.size()) {
-            const std::size_t space = paragraph.find(' ', at);
-            const std::string_view word = paragraph.substr(at, space == std::string_view::npos ? std::string_view::npos : space - at);
-            const int much = talcite::measured(word).wide;
-
-            if (!word.empty()) {
-                if (filled > 0 && filled + 1 + much > wide) {
-                    made += '\n';
-                    filled = 0;
-                } else if (filled > 0) {
-                    made += ' ';
-                    ++filled;
-                }
-
-                if (much > wide)
-                    cut(word, made, filled);
-                else {
-                    made += word;
-                    filled += much;
-                }
-            }
-
-            if (space == std::string_view::npos) break;
-
-            at = space + 1;
-        }
-
-        if (end == std::string_view::npos) break;
-
-        made += '\n';
-        from = end + 1;
-    }
 
     return made;
 }

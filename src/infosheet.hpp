@@ -21,6 +21,7 @@
 
 #include "census.hpp"
 #include "meter.hpp"
+#include "posterpage.hpp"
 #include "prose.hpp"
 
 namespace twa::ui {
@@ -30,6 +31,7 @@ struct Said {
     bool fact = false;
     Inked text;
     std::vector<Change> changes{};
+    bool beside = false;
 };
 
 using Facts = std::vector<Said>;
@@ -65,7 +67,7 @@ struct Song {
     std::uintmax_t size = 0;
 };
 
-[[nodiscard]] Written written(const Facts& all);
+[[nodiscard]] Written written(const Facts& all, const Room& room = {});
 
 [[nodiscard]] bool same(const Written& one, const Written& two);
 
@@ -74,6 +76,14 @@ void ruled(Facts& into, const std::string& title, const Inked& badge, const talc
 void fact(Facts& into, std::string label, Inked value, std::vector<Change> changes = {});
 
 void line(Facts& into, Inked text);
+
+void buttons(Facts& into, std::vector<Change> changes);
+
+void paragraph(Facts& into, std::string_view text, const Room& room);
+
+void beside_poster(Facts& into, std::size_t from);
+
+[[nodiscard]] bool roomy(const Room& room);
 
 [[nodiscard]] Inked inked(std::string_view text, const std::string& role = {});
 
@@ -103,8 +113,13 @@ void folder_facts(Facts& into, const std::filesystem::path& where, const talcite
                   const std::optional<FolderCount>& contents, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
                   std::size_t beat, Changeable can = {});
 
+void headline(Facts& into, const shelf::Item& one, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin,
+              const Room& room);
+
 void item_facts(Facts& into, const shelf::Item& one, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin,
-                bool changeable = false);
+                bool changeable = false, const Room& room = {});
+
+void plot_facts(Facts& into, const shelf::Item& one, const talcite::ui::Skin& skin, const Room& room);
 
 void named_by_layout(Facts& into);
 

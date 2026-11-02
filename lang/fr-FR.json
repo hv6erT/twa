@@ -2750,7 +2750,9 @@
       "pages": "Pages",
       "content": "Contenu",
       "text": "Texte",
-      "lengths": "Longueur des lignes"
+      "lengths": "Longueur des lignes",
+      "plot": "Intrigue",
+      "cast": "Distribution"
     },
     "tracks": {
       "one": "{} piste",
