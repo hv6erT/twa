@@ -325,11 +325,11 @@ TRIAL("Mouse: the right button marks, dragging marks a range, Ctrl+click toggles
 }
 
 // The scrollbar of a panel stands on the frame's right side, as in Far Manager, while the list is
-// longer than the panel: the track is the frame's line, the thumb at the top while the list starts
-// there. A click on the track below the thumb moves the view a page and leaves the cursor; a
-// gesture there marks nothing, since the column is the side, not a row. A short list keeps the
-// plain side, and so do the status line and the separator in both panels. The columns are as wide
-// as without the bar.
+// longer than the panel: the track is the frame's line, beside the rows only, under the heading,
+// with the thumb at its top while the list starts there. A click on the track below the thumb
+// moves the view a page and leaves the cursor; a gesture there marks nothing, since the column is
+// the side, not a row. A short list keeps the plain side, and so do the status line and the
+// separator in both panels. The columns are as wide as without the bar.
 TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves the view, a short one has none") {
     talcite::Loop loop;
 
@@ -386,8 +386,11 @@ TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves th
         same(shown.at({other, y}).letter, U'│');
     }
 
+    // The heading does not scroll: the bar starts under it, beside the first row, and the side
+    // beside the heading is the frame's line.
     ought(thumbs > 0);
-    same(shown.at({side, list.at.y}).letter, U'█');
+    same(shown.at({side, list.at.y}).letter, U'│');
+    same(shown.at({side, list.at.y + 1}).letter, U'█');
 
     // Below the list: the separator's joint and the status line's side, which a name longer than
     // the line does not reach.
