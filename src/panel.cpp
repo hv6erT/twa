@@ -38,10 +38,14 @@ namespace stdfs = std::filesystem;
 using talcite::fs::Entry;
 using talcite::fs::Kind;
 
+// The beat of what turns in the panel (`Panel::paced`): a tenth of a second, as in Info and the
+// plan window.
+constexpr std::chrono::milliseconds pacing{100};
+
 // A button that does not take the focus: the one at the end of the status line while the quick
-// filter lasts (`Panel::widen`). A click on it must leave the focus in the table, where the typed
-// letters go, and where the focus comes back to after the Filter window; a focused button would
-// keep it, and lose it when it leaves the status line.
+// filter lasts (`Panel::widen`) or a reading (`Panel::reading`). A click on it must leave the
+// focus in the table, where the typed letters go, and where the focus comes back to after the
+// Filter window; a focused button would keep it, and lose it when it leaves the status line.
 class Aside final : public talcite::ui::Button {
 public:
     using talcite::ui::Button::Button;
@@ -209,8 +213,9 @@ cells::Seen seen(const Panel& one, const Entry& entry, const shelf::Item* item) 
 
     if (name.empty()) return made;
 
+    // What the lens is still working on turns, as everywhere things being worked on do.
     made.role = "twa.state." + name;
-    made.mark = one.sign(made.role);
+    made.mark = one.sign(name == "pending" ? pending_key(one.beat()) : made.role);
 
     return made;
 }
@@ -391,7 +396,8 @@ Panel::Panel(stdfs::path where)
       table_(std::make_shared<talcite::ui::Table>()),
       line_(std::make_shared<talcite::ui::Line>()),
       status_(std::make_shared<talcite::ui::Span>("")), strip_(std::make_shared<Strip>()),
-      widening_(std::make_shared<Aside>(Lang::instance().get("panel", "filter", "text"))), aside_(std::make_shared<talcite::ui::Inset>(1)) {
+      widening_(std::make_shared<Aside>(Lang::instance().get("panel", "filter", "text"))), aside_(std::make_shared<talcite::ui::Inset>(1)),
+      halting_(std::make_shared<Aside>(Lang::instance().get("panel", "halt"))), halt_(std::make_shared<talcite::ui::Inset>(1)) {
     role("twa.panel");
     line_->role("twa.panel");
     status_->role("twa.panel.status");
@@ -412,6 +418,18 @@ Panel::Panel(stdfs::path where)
 
     keep(widening_->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         widen();
+
+        return true;
+    }));
+
+    // Stop at the end of the status line while the panel reads the folder it goes to (`reading`):
+    // the screen gives the reading up, as Esc does (`AbandonEvent`).
+    halt_->children().add(halting_);
+
+    keep(halting_->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        AbandonEvent asked;
+
+        (void)trigger(asked);
 
         return true;
     }));
@@ -909,12 +927,81 @@ const Place* Panel::place() const {
 }
 
 // A panel that holds nothing yet but knows where it is going: at startup, when a slow network share
-// takes seconds to answer. The title says where, the status line says we are waiting; the content
-// and the trail come with `hold`, so `where()` stays as it was.
+// takes seconds to answer. The title says where, the status line says at once that we read it
+// (`reading`), since there is nothing else to show; the content and the trail come with `hold`, so
+// `where()` stays as it was.
 void Panel::expect(const stdfs::path& where) {
     title(talcite::fs::to_string(where));
 
-    status_->text(Lang::instance().get("panel", "reading"));
+    const stdfs::path name = where.filename();
+
+    reading(talcite::fs::to_string(name.empty() ? where : name));
+}
+
+// The panel reads the folder it goes to, named `folder`, and still shows the one it stands in; the
+// screen says so once the reading has taken a while, and ends it with the reading (nothing). The
+// status line then says what is being read, with the turning glyph of things being worked on, and
+// Stop at its end gives the reading up. Stop takes the place of Filter... while it lasts, which
+// comes back after it while the quick filter does.
+void Panel::reading(std::optional<std::string> folder) {
+    if (reading_ == folder) return;
+
+    const bool was = reading_.has_value();
+
+    reading_ = std::move(folder);
+
+    if (reading_ && !was) {
+        halting_->text(Lang::instance().get("panel", "halt"));
+
+        (void)strip_->children().remove(aside_.get());
+
+        strip_->children().add(halt_);
+    } else if (!reading_ && was) {
+        (void)strip_->children().remove(halt_.get());
+
+        if (narrowing_.active()) strip_->children().add(aside_);
+    }
+
+    told();
+}
+
+// The status line while the panel reads where it goes: the turning glyph at the panel's beat, in
+// the color of things being worked on, and the folder.
+void Panel::readout() {
+    Inked made;
+
+    made.add(talcite::utf8::encode(sign(pending_key(beat_))), "twa.state.pending");
+    made.add(" " + filled(Lang::instance().get("panel", "reading"), {*reading_}));
+
+    status_->text(made.text);
+    status_->marks().all(made.marks);
+    status_->role("twa.panel.status");
+}
+
+// Keeps the beat while something in the panel turns: the status line of a reading and the marks
+// of the items the lens has not judged yet. Every tenth of a second (`pacing`) the beat moves on
+// and both are drawn anew; once nothing turns, the beat stops, and the next frame that has
+// something turning starts it again.
+void Panel::paced() {
+    if ((!reading_ && !lens_due_) || beating_.active()) return;
+
+    talcite::ui::Root* const top = root();
+
+    if (top == nullptr) return;
+
+    beating_ = top->schedule().every(pacing, [this] {
+        if (!reading_ && !lens_due_) {
+            beating_.stop();
+
+            return;
+        }
+
+        ++beat_;
+
+        if (lens_due_) table_->refresh();
+
+        if (reading_) readout();
+    });
 }
 
 // A mailbox is waiting: the title of a panel standing in a mailbox tells how many changes wait for
@@ -1317,7 +1404,8 @@ void Panel::narrow() {
 
     widening_->text(Lang::instance().get("panel", "filter", "text"));
 
-    if (!strip_->children().contains(aside_.get())) strip_->children().add(aside_);
+    // During a reading Stop holds the end of the line; Filter... comes after it (`reading`).
+    if (!reading_ && !strip_->children().contains(aside_.get())) strip_->children().add(aside_);
 
     told();
 }
@@ -1581,6 +1669,8 @@ Pointed Panel::pointed() const {
 // headers. The table gets new columns only when they differ; otherwise every frame would recompute
 // the rows.
 talcite::View Panel::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+    paced();
+
     if (!computer_) {
         const std::vector<cells::Column> laid = cells::picked(shelved_ ? shelf_columns_ : columns_);
 
@@ -1617,11 +1707,15 @@ talcite::View Panel::paint(talcite::ui::Size given, talcite::ui::Area seen) {
 // here too, from the mode alone: during a quick search or a quick filter the line is a field the
 // person types into (`twa.input`), otherwise the panel's status.
 void Panel::told() {
-    const Inked state = stated(*this, upward_);
+    if (reading_) {
+        readout();
+    } else {
+        const Inked state = stated(*this, upward_);
 
-    status_->text(state.text);
-    status_->marks().all(state.marks);
-    status_->role(searching_.active() || narrowing_.active() ? "twa.input" : "twa.panel.status");
+        status_->text(state.text);
+        status_->marks().all(state.marks);
+        status_->role(searching_.active() || narrowing_.active() ? "twa.input" : "twa.panel.status");
+    }
 
     PointedEvent what;
 

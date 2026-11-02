@@ -263,7 +263,8 @@
       "few": "{} v {} souborech",
       "other": "{} v {} souborech"
     },
-    "reading": "Načítání…",
+    "reading": "Načítání „{}”…",
+    "halt": "Přerušit",
     "lens": "",
     "proposal": {
       "one": "Vypadá to na filmy: {} položka.  {} — uspořádat",

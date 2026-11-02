@@ -263,7 +263,8 @@
       "few": "{} w {} plikach",
       "many": "{} w {} plikach"
     },
-    "reading": "Odczyt…",
+    "reading": "Odczyt „{}”…",
+    "halt": "Przerwij",
     "lens": "",
     "proposal": {
       "one": "Wygląda na filmy: {} pozycja.  {} — uporządkuj",

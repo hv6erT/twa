@@ -34,6 +34,8 @@ inline constexpr std::size_t meter_cells = 5;
 
 [[nodiscard]] std::string sure_word(const Sureness& one);
 
+[[nodiscard]] std::string pending_key(std::size_t beat);
+
 [[nodiscard]] std::string pending_glyph(const talcite::ui::Skin& skin, std::size_t beat);
 
 }

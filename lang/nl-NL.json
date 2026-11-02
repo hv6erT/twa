@@ -262,7 +262,8 @@
       "one": "{} in {} bestand",
       "other": "{} in {} bestanden"
     },
-    "reading": "Lezen…",
+    "reading": "„{}” lezen…",
+    "halt": "Stoppen",
     "lens": "",
     "proposal": {
       "one": "Lijkt op films: {} item.  {} — opruimen",

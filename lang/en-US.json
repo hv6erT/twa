@@ -262,7 +262,8 @@
       "one": "{} in {} file",
       "other": "{} in {} files"
     },
-    "reading": "Reading…",
+    "reading": "Reading “{}”…",
+    "halt": "Stop",
     "lens": "",
     "proposal": {
       "one": "Looks like films: {} item.  {} — tidy up",

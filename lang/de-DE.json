@@ -262,7 +262,8 @@
       "one": "{} in {} Datei",
       "other": "{} in {} Dateien"
     },
-    "reading": "Lesen…",
+    "reading": "Lesen von „{}”…",
+    "halt": "Abbrechen",
     "lens": "",
     "proposal": {
       "one": "Sieht nach Filmen aus: {} Eintrag.  {} — aufräumen",

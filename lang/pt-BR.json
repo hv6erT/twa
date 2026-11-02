@@ -263,7 +263,8 @@
       "many": "{} em {} de arquivos",
       "other": "{} em {} arquivos"
     },
-    "reading": "Lendo…",
+    "reading": "Lendo “{}”…",
+    "halt": "Interromper",
     "lens": "",
     "proposal": {
       "one": "Parecem filmes: {} item.  {} — organizar",

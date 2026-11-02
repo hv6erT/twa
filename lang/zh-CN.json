@@ -261,7 +261,8 @@
     "marked": {
       "other": "{}，{} 个文件"
     },
-    "reading": "正在读取…",
+    "reading": "正在读取“{}”…",
+    "halt": "停止",
     "lens": "",
     "proposal": {
       "other": "看起来是电影：{} 项。  {} — 整理"

@@ -18,6 +18,7 @@
 #include "talcite/button.hpp"
 #include "talcite/child.hpp"
 #include "talcite/clipboard.hpp"
+#include "talcite/clock.hpp"
 #include "talcite/desktop.hpp"
 #include "talcite/field.hpp"
 #include "talcite/form.hpp"
@@ -67,7 +68,7 @@ class Panels : public Hooked<talcite::ui::Root> {
 public:
     explicit Panels(Settings& settings, codecs::Readers readers = {}, std::vector<talcite::Seam<shelf::Source>> sources = {},
                     talcite::Seam<talcite::ImageProvider> images = {}, talcite::Seam<talcite::Clipboard> clipboard = {},
-                    talcite::Seam<talcite::Desktop> desktop = {});
+                    talcite::Seam<talcite::Desktop> desktop = {}, talcite::Clock& time = talcite::Clock::real());
 
     ~Panels() override;
 
@@ -455,6 +456,12 @@ private:
 
     void visited(std::size_t side, std::uint64_t which);
 
+    void heading(std::size_t side, const std::filesystem::path& where);
+
+    void landed(std::size_t side);
+
+    bool abandoned(std::size_t side);
+
     [[nodiscard]] bool shelf_busy(std::size_t side) const;
 
     void remember(const std::filesystem::path& where, const shelf::Inspection& guess);
@@ -571,6 +578,7 @@ private:
     std::array<std::optional<talcite::Promise<void>>, 2> hearings_;
     std::array<std::filesystem::path, 2> heeded_;
     std::array<bool, 2> expected_{};
+    std::array<talcite::ui::Timer, 2> heralds_;
     std::array<std::string, 2> hints_;
     bool announcing_ = false;
 

@@ -106,9 +106,10 @@ std::string sure_word(const Sureness& one) {
     return said.get("plan", "confidence", "none");
 }
 
-// The glyph of a thing being asked about at a beat: the frames of the skin in turn, so it turns.
-std::string pending_glyph(const talcite::ui::Skin& skin, std::size_t beat) {
-    return talcite::utf8::encode(skin.glyph("twa.state.pending." + std::to_string(beat % frames)));
-}
+// The skin's key of the turning glyph's frame at a beat: the frames in turn, so it turns.
+std::string pending_key(std::size_t beat) { return "twa.state.pending." + std::to_string(beat % frames); }
+
+// The glyph of a thing being asked about at a beat (`pending_key`).
+std::string pending_glyph(const talcite::ui::Skin& skin, std::size_t beat) { return talcite::utf8::encode(skin.glyph(pending_key(beat))); }
 
 }

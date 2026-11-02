@@ -21,6 +21,7 @@
 #include "talcite/skin.hpp"
 #include "talcite/span.hpp"
 #include "talcite/table.hpp"
+#include "talcite/timer.hpp"
 #include "twa/gesture.hpp"
 #include "twa/hooked.hpp"
 #include "twa/layout.hpp"
@@ -107,6 +108,12 @@ public:
     [[nodiscard]] const Place* place() const;
 
     void expect(const std::filesystem::path& where);
+
+    void reading(std::optional<std::string> folder);
+
+    [[nodiscard]] bool reading() const { return reading_.has_value(); }
+
+    [[nodiscard]] std::size_t beat() const { return beat_; }
 
     [[nodiscard]] std::size_t waiting() const { return waiting_; }
 
@@ -281,6 +288,10 @@ private:
 
     void narrowed_to(bool keep);
 
+    void readout();
+
+    void paced();
+
     std::filesystem::path where_;
     std::vector<talcite::fs::Entry> whole_;
     std::vector<std::size_t> shown_;
@@ -299,6 +310,11 @@ private:
     std::shared_ptr<Strip> strip_;
     std::shared_ptr<talcite::ui::Button> widening_;
     std::shared_ptr<talcite::ui::Inset> aside_;
+    std::shared_ptr<talcite::ui::Button> halting_;
+    std::shared_ptr<talcite::ui::Inset> halt_;
+    std::optional<std::string> reading_;
+    talcite::ui::Timer beating_;
+    std::size_t beat_ = 0;
     Sort sort_;
     Filter filter_;
     Trail trail_;

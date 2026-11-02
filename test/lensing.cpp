@@ -15,6 +15,7 @@
 #include <variant>
 #include <vector>
 
+#include "talcite/clock.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/loop.hpp"
@@ -22,6 +23,7 @@
 #include "twa/codecs.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
+#include "twa/skins.hpp"
 
 #include "xml.hpp"
 
@@ -150,6 +152,11 @@ std::string line_with(const talcite::View& seen, const std::string& said) {
 // The panel's mark for a lens state, as UTF-8.
 std::string sign(const twa::ui::Panel& one, const char* state) {
     return talcite::utf8::encode(one.sign(std::string{"twa.state."} + state));
+}
+
+// The turning glyph the panel draws at a beat for what the lens has not judged yet, as UTF-8.
+std::string turning(const twa::ui::Panel& one, std::size_t beat) {
+    return talcite::utf8::encode(one.sign("twa.state.pending." + std::to_string(beat % 10)));
 }
 
 // The meter of the lens line as the panel's skin writes it: `lit` segments in the lit glyph, the
@@ -388,8 +395,8 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
 
 // The lens result in the panel: several items under one row give the most urgent verdict, an item
 // inside the row gives it neither an identity nor a destination, an entry with no shelf item also
-// gets a sentence in the status line, and work in progress marks with "…" the items the lens knows
-// nothing about yet.
+// gets a sentence in the status line, and work in progress marks with the turning glyph the items
+// the lens knows nothing about yet.
 TRIAL("Lens: a folder of several items takes the most urgent verdict, and work in progress has a mark") {
     talcite::Loop loop;
 
@@ -405,6 +412,9 @@ TRIAL("Lens: a folder of several items takes the most urgent verdict, and work i
     founded(film(root), twa::codecs::json()).get();
 
     twa::ui::Panels one{settings, xml()};
+
+    one.skin(twa::skins::read("mono").get());
+    one.unicode(true);
 
     one.visit(one.left(), root);
 
@@ -453,12 +463,55 @@ TRIAL("Lens: a folder of several items takes the most urgent verdict, and work i
 
     ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "clashing") + " target taken: Heat (1995); Alt+T shows the plan"));
 
-    // An item without a result has no mark until the lens is working, then "…".
-    ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(sign(left, "pending")) == std::string::npos);
+    // An item without a result has no mark until the lens is working, then the turning glyph.
+    ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, left.beat())) == std::string::npos);
 
     left.lensed();
 
-    ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(sign(left, "pending")) != std::string::npos);
+    ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, left.beat())) != std::string::npos);
+}
+
+// What the lens has not judged yet turns, as everything being worked on does: a frame further every
+// tenth of a second, the rows drawn anew with it. Time is a manual clock, so nothing waits.
+TRIAL("Lens: an item not judged yet turns while the lens works") {
+    talcite::Loop loop;
+    talcite::ManualClock time;
+
+    twa::Settings settings;
+
+    const stdfs::path root = nooked("twa-soczewka-krecenie");
+
+    put(root, "solaris.mkv");
+
+    founded(film(root), twa::codecs::json()).get();
+
+    twa::ui::Panels one{settings, xml(), {}, {}, {}, {}, time};
+
+    // The skin underneath every skin of the program, which has the frames of the glyph.
+    one.skin(twa::skins::read("mono").get());
+    one.unicode(true);
+
+    one.visit(one.left(), root);
+
+    ought(turned(loop, *one.left(), root));
+    ought(judged(loop, *one.left(), root / "solaris.mkv"));
+
+    twa::ui::Panel& left = *one.left();
+
+    // The lens counts again, and knows nothing yet.
+    left.judged({});
+    left.lensed();
+
+    const std::size_t at = left.beat();
+
+    ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, at)) != std::string::npos);
+
+    time.advance(std::chrono::milliseconds{100});
+
+    ought(one.elapse());
+    same(left.beat(), at + 1);
+    ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, at + 1)) != std::string::npos);
+    ought(turning(left, at) != turning(left, at + 1));
 }
 
 // The status line says what each verdict rests on, what Alt+T does about it and where the item

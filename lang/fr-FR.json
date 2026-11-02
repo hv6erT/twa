@@ -263,7 +263,8 @@
       "many": "{} dans {} de fichiers",
       "other": "{} dans {} fichiers"
     },
-    "reading": "Lecture…",
+    "reading": "Lecture de « {} »…",
+    "halt": "Arrêter",
     "lens": "",
     "proposal": {
       "one": "On dirait des films : {} élément.  {} — ranger",

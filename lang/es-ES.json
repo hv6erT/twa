@@ -263,7 +263,8 @@
       "many": "{} en {} de archivos",
       "other": "{} en {} archivos"
     },
-    "reading": "Leyendo…",
+    "reading": "Leyendo «{}»…",
+    "halt": "Detener",
     "lens": "",
     "proposal": {
       "one": "Parecen películas: {} elemento.  {} — ordenar",

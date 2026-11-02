@@ -8,6 +8,7 @@
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 #include "twa/sizes.hpp"
+#include "twa/skins.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -863,12 +864,15 @@ TRIAL("Panel: columns from the settings, from the card on a shelf, unknown ones 
     ought(read(view, 1).find("Size") == std::string::npos);
 }
 
-// The memory of the library gives a row its title, year and "…" mark at once, before the scan; the
-// status line says what it is, and with only items shown the row stays. The item, when it comes,
-// takes over, and the rows go back to the memory in what `recalled` gives: each entry with an
-// identity, its stamp and the identity it shows.
+// The memory of the library gives a row its title, year and turning mark at once, before the
+// scan; the status line says what it is, and with only items shown the row stays. The item, when it
+// comes, takes over, and the rows go back to the memory in what `recalled` gives: each entry with
+// an identity, its stamp and the identity it shows.
 TRIAL("Panel: a row shows what the memory of the library says until its item comes") {
     talcite::ui::Root top;
+
+    top.skin(twa::skins::read("mono").get());
+    top.unicode(true);
 
     const auto one = std::make_shared<twa::ui::Panel>(stdfs::path{"/dom"});
 
@@ -893,8 +897,8 @@ TRIAL("Panel: a row shows what the memory of the library says until its item com
 
     ought(read(view, 3).find("Gorączka") != std::string::npos);
     ought(read(view, 3).find("1995") != std::string::npos);
-    ought(read(view, 3).find(talcite::utf8::encode(one->sign("twa.state.pending"))) != std::string::npos);
-    ought(read(view, 4).find(talcite::utf8::encode(one->sign("twa.state.pending"))) == std::string::npos);
+    ought(read(view, 3).find(talcite::utf8::encode(one->sign("twa.state.pending.0"))) != std::string::npos);
+    ought(read(view, 4).find(talcite::utf8::encode(one->sign("twa.state.pending.0"))) == std::string::npos);
     ought(one->item() == nullptr);
     ought(one->remembered(stdfs::path{"/dom"} / "Heat (1995)") != nullptr);
     ought(one->remembered(stdfs::path{"/dom"} / "notes.txt") == nullptr);
@@ -1663,6 +1667,35 @@ TRIAL("Panel: Filter... of the quick filter speaks the language of the moment") 
     ought(anywhere(top.render({{0, 0}, {60, 12}}), "[ Filtr\xE2\x80\xA6 ]"));
 
     same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+}
+
+// While the panel reads where it goes, Stop holds the end of the status line: a quick filter
+// started meanwhile does not put Filter... beside it, which comes once the reading has ended, and
+// the line says the filter again.
+TRIAL("Panel: during a reading Stop takes the place of Filter..., which comes back after it") {
+    talcite::ui::Root top;
+
+    const auto one = shown(top, {sized("a.txt", 1)}, "/");
+
+    (void)top.render({{0, 0}, {60, 12}});
+
+    one->table()->focus();
+    one->reading(std::string{"dalej"});
+    one->narrow();
+
+    View seen = top.render({{0, 0}, {60, 12}});
+
+    ought(anywhere(seen, "[ Stop ]"));
+    ought(!anywhere(seen, "[ Filter... ]"));
+    ought(anywhere(seen, "Reading “dalej”…"));
+
+    one->reading(std::nullopt);
+
+    seen = top.render({{0, 0}, {60, 12}});
+
+    ought(!anywhere(seen, "[ Stop ]"));
+    ought(anywhere(seen, "[ Filter... ]"));
+    ought(!anywhere(seen, "Reading “"));
 }
 
 // Names sort in the alphabet of the program's language: in Polish ą after a, ł after l and ż at
@@ -5973,6 +6006,183 @@ TRIAL("Queue: the bar beats every 100 ms while a job runs, and the beat ends wit
 
     ought(top.elapse());
     ought(!top.schedule().next().has_value());
+}
+
+// Entering a folder that takes a while to be read: the panel shows where it stands until the
+// folder comes, and after 300 ms its status line says what is being read, with the turning glyph
+// of things being worked on and Stop at its end; the glyph turns every tenth of a second. A folder
+// read sooner says nothing, and its arrival takes the sentence away. Esc and Stop give the reading
+// up, and the panel stays. Time is a manual clock, and the loop does not turn while the trial
+// looks, so the reading is still on its way.
+TRIAL("Panel: a reading that takes a while is said in the status line with Stop, and the glyph turns") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+    talcite::ManualClock time;
+
+    twa::ui::Panels one{settings, {}, {}, {}, {}, {}, time};
+
+    // The skin underneath every skin of the program, which has the frames of the glyph.
+    one.skin(twa::skins::read("mono").get());
+    one.unicode(true);
+
+    const stdfs::path where = nooked("twa-odczyt");
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "dalej", why);
+    stdfs::create_directories(where / "inny", why);
+
+    std::ofstream{where / "dalej" / "x.txt"} << "x";
+    std::ofstream{where / "inny" / "y.txt"} << "y";
+
+    one.visit(one.left(), where);
+
+    ought(turned(loop, *one.left(), where));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    twa::ui::Panel& left = *one.left();
+
+    const auto turning = [&left](std::size_t beat) {
+        return talcite::utf8::encode(left.sign("twa.state.pending." + std::to_string(beat % 10)));
+    };
+
+    // Read within 300 ms: nothing is said, before or after.
+    one.visit(one.left(), where / "dalej");
+    time.advance(std::chrono::milliseconds{299});
+    (void)one.elapse();
+
+    ought(!left.reading());
+    ought(turned(loop, left, where / "dalej"));
+
+    time.advance(std::chrono::milliseconds{1});
+    (void)one.elapse();
+
+    ought(!left.reading());
+
+    // Longer: said, with Stop, while the panel still stands where it was.
+    one.visit(one.left(), where);
+    time.advance(std::chrono::milliseconds{300});
+
+    ought(one.elapse());
+    ought(left.reading());
+    ought(left.where() == where / "dalej");
+
+    const std::size_t at = left.beat();
+
+    ought(turning(at) != turning(at + 1));
+
+    View seen = one.render({{0, 0}, {80, 24}});
+
+    ought(anywhere(seen, turning(at) + " Reading “twa-odczyt”…"));
+    ought(anywhere(seen, "[ Stop ]"));
+
+    time.advance(std::chrono::milliseconds{100});
+
+    ought(one.elapse());
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), turning(at + 1) + " Reading “twa-odczyt”…"));
+
+    // Another entry meanwhile: the line names it at once.
+    one.visit(one.left(), where / "inny");
+
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), " Reading “inny”…"));
+
+    // The folder comes: the sentence and Stop go, and the beat ends at its next turn and does not
+    // start again with the next frame.
+    ought(turned(loop, left, where / "inny"));
+    ought(!left.reading());
+
+    seen = one.render({{0, 0}, {80, 24}});
+
+    ought(!anywhere(seen, "Reading “"));
+    ought(!anywhere(seen, "[ Stop ]"));
+
+    time.advance(std::chrono::milliseconds{100});
+    (void)one.elapse();
+    (void)one.render({{0, 0}, {80, 24}});
+
+    same(left.beat(), at + 1);
+    ought(!one.schedule().next().has_value());
+
+    // Esc gives the reading up: the panel stays where it stands.
+    one.visit(one.left(), where / "dalej");
+    time.advance(std::chrono::milliseconds{300});
+    (void)one.elapse();
+
+    ought(left.reading());
+
+    pressed(one, talcite::ui::Code::escape);
+
+    ought(!left.reading());
+
+    settled(loop);
+
+    ought(left.where() == where / "inny");
+
+    // So does Stop, which does not take the focus from the table.
+    one.visit(one.left(), where / "dalej");
+    time.advance(std::chrono::milliseconds{300});
+    (void)one.elapse();
+    (void)one.render({{0, 0}, {80, 24}});
+
+    talcite::ui::Button* stop = labeled<talcite::ui::Button>(left, "Stop");
+
+    ought(stop != nullptr);
+
+    if (stop == nullptr) return;
+
+    ought(!stop->focusable());
+
+    stop->pick();
+
+    ought(!left.reading());
+
+    settled(loop);
+
+    ought(left.where() == where / "inny");
+    ought(left.table()->focused());
+}
+
+// Going to a remembered place (the start, Go to...): a panel that holds nothing yet says at once
+// where it goes, with its title and the reading line, since it has nothing else to show; a panel
+// that stands somewhere says it after 300 ms, as an entry does. The place's arrival takes it away.
+TRIAL("Panel: going to a remembered place is said at once in an empty panel, after a while in one") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+    talcite::ManualClock time;
+
+    twa::ui::Panels one{settings, {}, {}, {}, {}, {}, time};
+
+    const stdfs::path where = nooked("twa-pamiec");
+
+    std::error_code why;
+
+    stdfs::create_directories(where / "dalej", why);
+
+    std::ofstream{where / "dalej" / "x.txt"} << "x";
+
+    twa::ui::Panel& left = *one.left();
+
+    one.arrive(one.left(), where);
+
+    ought(left.reading());
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Reading “twa-pamiec”…"));
+    ought(turned(loop, left, where));
+    ought(!left.reading());
+
+    one.arrive(one.left(), where / "dalej");
+
+    ought(!left.reading());
+
+    time.advance(std::chrono::milliseconds{300});
+
+    ought(one.elapse());
+    ought(left.reading());
+    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Reading “dalej”…"));
+    ought(turned(loop, left, where / "dalej"));
+    ought(!left.reading());
 }
 
 // --- Refreshing: the view stays, and a folder hears its changes --------------------------------

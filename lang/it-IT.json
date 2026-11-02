@@ -263,7 +263,8 @@
       "many": "{} in {} di file",
       "other": "{} in {} file"
     },
-    "reading": "Lettura…",
+    "reading": "Lettura di «{}»…",
+    "halt": "Interrompi",
     "lens": "",
     "proposal": {
       "one": "Sembrano film: {} elemento.  {} — riordina",

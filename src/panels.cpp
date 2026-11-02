@@ -86,6 +86,10 @@ constexpr std::size_t inspected_most = 256;
 // How many libraries "This computer" remembers (`known`).
 constexpr std::size_t known_most = 16;
 
+// How long a panel reads where it goes before its status line says so (`Panels::heading`): a
+// folder read sooner comes without a word, so a quick entry does not flicker.
+constexpr std::chrono::milliseconds heralding{300};
+
 // Every button inside a window, at any depth, in tree order.
 [[nodiscard]] std::vector<std::shared_ptr<talcite::ui::Button>> buttons_of(const talcite::ui::Node& one) {
     std::vector<std::shared_ptr<talcite::ui::Button>> made;
@@ -119,10 +123,11 @@ using talcite::ui::Size;
 // `Lang`; there are no literals here. The clipboard for files is the program's, the one its
 // editors share; without one, Ctrl+C says that the clipboard did not take the files. The desktop
 // opens files in the programs of the system (`open_file`); without one, a file opens nowhere.
+// The screen's schedule keeps `time`: the real clock, or a manual one in the trials.
 Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite::Seam<shelf::Source>> sources,
                talcite::Seam<talcite::ImageProvider> images, talcite::Seam<talcite::Clipboard> clipboard,
-               talcite::Seam<talcite::Desktop> desktop)
-    : settings_(settings), readers_(std::move(readers)), sources_(std::move(sources)), images_(std::move(images)),
+               talcite::Seam<talcite::Desktop> desktop, talcite::Clock& time)
+    : Hooked<talcite::ui::Root>(time), settings_(settings), readers_(std::move(readers)), sources_(std::move(sources)), images_(std::move(images)),
       clipboard_(std::move(clipboard)), desktop_(std::move(desktop)),
       modals_(std::make_shared<talcite::ui::Modals>()),
       keybar_(std::make_shared<talcite::ui::KeyBar>()),
@@ -328,6 +333,14 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     keep(on<FilterEvent>([this](FilterEvent& what) {
         for (const std::shared_ptr<Panel>& one : {left_, right_})
             if (what.target() == one.get() && modals_->current() == nullptr) Menus::filtering(*this, one, what.before());
+
+        return true;
+    }));
+
+    // Stop at the end of a panel's status line gives up the reading of that panel, as Esc does.
+    keep(on<AbandonEvent>([this](AbandonEvent& what) {
+        for (std::size_t side = 0; side < 2; ++side)
+            if (what.target() == (side == 1 ? right_ : left_).get()) (void)abandoned(side);
 
         return true;
     }));
@@ -928,12 +941,67 @@ void Panels::visited(std::size_t side, std::uint64_t which) {
 
     ended_[side] = which;
 
+    landed(side);
+
     if (!again_[side] && !owed_[side]) return;
 
     tend(talcite::ready().here().then([this, side] {
         if (begun_[side] == ended_[side]) refresh_owed(side);
     }),
          {});
+}
+
+// The panel goes to `where`: a reading of another folder, or the wait for a remembered place or a
+// share. Once that has taken a while (`heralding`), the panel's status line says so with Stop
+// (`Panel::reading`); while it already says so, it names the new folder at once. The end of the
+// wait takes it back (`landed`).
+void Panels::heading(std::size_t side, const std::filesystem::path& where) {
+    const std::shared_ptr<Panel>& one = side == 1 ? right_ : left_;
+    const std::filesystem::path name = where.filename();
+    std::string named = talcite::fs::to_string(name.empty() ? where : name);
+
+    if (one->reading()) {
+        one->reading(std::move(named));
+
+        return;
+    }
+
+    heralds_[side] = schedule().after(heralding, [this, side, named = std::move(named)] {
+        (side == 1 ? right_ : left_)->reading(named);
+    });
+}
+
+// A wait of the panel may have ended: when no reading runs and no place is awaited, the status
+// line no longer says that the panel goes anywhere, and what would have said it does not come.
+void Panels::landed(std::size_t side) {
+    if (expected_[side] || begun_[side] != ended_[side]) return;
+
+    heralds_[side].stop();
+
+    (side == 1 ? right_ : left_)->reading(std::nullopt);
+}
+
+// Esc, or Stop in the status line: gives up the panel's wait for a remembered place or a share and
+// its reading still running, and says whether there was one. The panel stays where it was, and a
+// panel that has not been anywhere yet goes to "This computer". The abandoned reading ends here
+// for the panel, not when its listing finally gives up on the pool: a refresh asked for meanwhile
+// goes at once.
+bool Panels::abandoned(std::size_t side) {
+    if (!expected_[side] && begun_[side] == ended_[side]) return false;
+
+    const std::shared_ptr<Panel>& one = side == 1 ? right_ : left_;
+
+    arrivals_[side].reset();
+    approaches_[side].reset();
+    visits_[side].reset();
+
+    expected_[side] = false;
+
+    visited(side, begun_[side]);
+
+    if (!one->computer() && one->where().empty()) open_computer(one, {});
+
+    return true;
 }
 
 // What a panel with no reading running is owed: with refresh requests and the shelf work of its
@@ -1107,6 +1175,9 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
     // A sentence in the hint line is about one panel and goes away on that panel's next entry.
     tell(side, {});
+
+    // Going elsewhere is said once it takes a while; reading the folder shown again is not.
+    if (one->computer() || one->where() != where) heading(side, where);
 
     std::optional<talcite::Promise<void>>& kept = visits_[side];
 
@@ -1719,6 +1790,7 @@ void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path whe
     }
 
     if (!one->computer() && one->where().empty()) one->expect(where);
+    else heading(side, where);
 
     const std::uint64_t which = begun_[side];
 
@@ -1740,6 +1812,8 @@ void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path whe
                                         tell(side, filled(Lang::instance().get("places", "gone"),
                                                           {talcite::fs::to_string(where)}));
                                     }
+
+                                    landed(side);
                                 })
                                 .recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
 }
@@ -1753,6 +1827,8 @@ void Panels::stranded(std::size_t side, std::uint64_t which, const std::exceptio
     if (begun_[side] != which) return;
 
     tell(side, {});
+
+    landed(side);
 
     failed(*modals_, why.what());
 }
@@ -1903,6 +1979,8 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
                 } else {
                     pick_share(one, share, std::move(got.names));
                 }
+
+                landed(side);
             }).recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
     } else {
         approaches_[side].emplace(talcite::fs::reach(share).here().then(
@@ -1916,6 +1994,8 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
                 if (got.refused == talcite::fs::Refused::login) ask_login(one, share, {});
                 else if (got.refused != talcite::fs::Refused::none) failed(*modals_, refusal(got.refused, share, got.told));
                 else arrive(one, got.where);
+
+                landed(side);
             }).recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
     }
 }
@@ -2002,6 +2082,8 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
                     } else {
                         arrive(one, made.where);
                     }
+
+                    landed(side);
                 })
                 .recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
 
@@ -2441,27 +2523,10 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
     // The command line's Esc and the keys that walk the panel while the line has the focus.
     if (Commands::steered(*this, what)) return true;
 
-    // Esc abandons the wait for a remembered place (`arrive`) and a reading still running: the
-    // panel stays where it was, and a panel that has not been anywhere yet goes to "This computer".
-    if (what.key() == talcite::ui::Code::escape && !what.mods().alt && !what.mods().ctrl) {
-        const std::size_t side = active_ == right_ ? 1 : 0;
-
-        if (expected_[side] || begun_[side] != ended_[side]) {
-            arrivals_[side].reset();
-            approaches_[side].reset();
-            visits_[side].reset();
-
-            expected_[side] = false;
-
-            // The abandoned reading ends here for the panel, not when its listing finally gives up
-            // on the pool: a refresh asked for meanwhile goes at once.
-            visited(side, begun_[side]);
-
-            if (!active_->computer() && active_->where().empty()) open_computer(active_, {});
-
-            return true;
-        }
-    }
+    // Esc abandons the active panel's wait for a remembered place (`arrive`) and its reading still
+    // running (`abandoned`).
+    if (what.key() == talcite::ui::Code::escape && !what.mods().alt && !what.mods().ctrl && abandoned(active_ == right_ ? 1 : 0))
+        return true;
 
     if (const std::optional<Act> act = shortcuts_.struck(what.key()); act.has_value() && reachable(*act)) {
         Menus::did(*this, *act);

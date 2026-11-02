@@ -261,7 +261,8 @@
     "marked": {
       "other": "{} (파일 {}개)"
     },
-    "reading": "읽는 중…",
+    "reading": "“{}” 읽는 중…",
+    "halt": "중단",
     "lens": "",
     "proposal": {
       "other": "영화로 보입니다: 항목 {}개.  {} — 정리"

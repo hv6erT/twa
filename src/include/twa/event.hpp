@@ -128,6 +128,8 @@ private:
     Work which_;
 };
 
+class AbandonEvent : public talcite::ui::Event {};
+
 class WithdrawEvent : public talcite::ui::Event {
 public:
     explicit WithdrawEvent(std::filesystem::path where) : where_(std::move(where)) {}

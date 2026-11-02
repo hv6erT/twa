@@ -79,6 +79,9 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   w terminalu; Anuluj i Esc zostawiają wszystko; „Przerwij i wyjdź” → okno „Kończenie…”, bieżący
   plik kopiuje się do końca, następne nie zaczynają się, twa zamyka się samo; wpis historii
   wrzucenia zamknięty, w celu żadnej niedokończonej kopii.
+- [ ] Odczyt katalogu (c402): Enter na folderze na NAS-ie — po chwili wiersz stanu „⠼ Odczyt „…”…
+  [Przerwij]”, kręciołek się obraca, Esc i kliknięcie Przerwij zostawiają panel; szybkie wejścia
+  bez mignięcia; w bibliotece kręcą się znaki pozycji, dopóki soczewka liczy.
 - [ ] Nagrywanie skrótu (c385): [+] i Ctrl+K na stronie Skróty, klawisz sam po chwili, akord
   Ctrl+X coś, gest w ramce (prawy, Ctrl+klik, dwuklik), Zastąp przy zajętym; które klawisze
   terminal (Windows Terminal, konsola, Linux) w ogóle przepuszcza.
@@ -162,6 +165,10 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   miejsca, `roomed`), pokazuje licznik z zerem; pytanie przy wyjściu mówi wtedy tylko „w toku”.
 - [ ] **Okna wyniku przy wyjściu**: zadanie planu kończące się pod oknem „Kończenie…” otwiera swój
   wynik (`unbidden`) na chwilę przed końcem programu; do decyzji, czy w trakcie wyjścia go pomijać.
+
+- [ ] **Próby soczewki bez skórki** (lensing.cpp i inne, które porównują `sign(...)`): panel bez
+  skórki `mono` rysuje każdy znak jako „?”, więc „znak certain” i „znak clashing” są w próbie tym
+  samym; ubrać je w `mono`, jak „an item not judged yet turns” (c402).
 
 - [ ] MSVC C4033: korutyna `failing` w talcite `test/promise.cpp` kończy się bez `co_return` (zawsze
   rzuca; ostrzeżenie zostaje).
