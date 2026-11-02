@@ -617,13 +617,15 @@ TRIAL("Info: a shelf item's head stands beside its poster") {
     ought(awaited(loop, [&] {
         const talcite::View shown = top.render({{0, 0}, {100, 40}});
 
-        return row(shown, "Michael Mann").find("Directors") > 20;
+        const std::size_t at = row(shown, "Michael Mann").find("Directors");
+
+        return at != std::string::npos && at > 20;
     }));
 
     const talcite::View shown = top.render({{0, 0}, {100, 40}});
     const std::string head = row(shown, "Heat");
 
-    ought(head.find("Heat") > 20);
+    ought(head.find("Heat") != std::string::npos && head.find("Heat") > 20);
     ought(read(shown, 1).find("Heat") == std::string::npos);
     ought(row(shown, "Złodziej").find("Złodziej") < 8);
 

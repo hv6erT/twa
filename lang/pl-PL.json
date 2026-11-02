@@ -2641,6 +2641,10 @@
     },
     "inside": "W pliku",
     "beside": "Obok",
+    "subtitled": {
+      "inside": "{} w pliku",
+      "beside": "{} obok"
+    },
     "artist": "Wykonawca",
     "of": "{} z {}",
     "disc": "dysk {}",

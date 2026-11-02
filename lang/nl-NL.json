@@ -2601,6 +2601,10 @@
     },
     "inside": "In het bestand",
     "beside": "Ernaast",
+    "subtitled": {
+      "inside": "{} in het bestand",
+      "beside": "{} ernaast"
+    },
     "artist": "Artiest",
     "of": "{} van {}",
     "disc": "schijf {}",

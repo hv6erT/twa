@@ -686,13 +686,16 @@ TRIAL("Info: the chart of long lines groups their lengths into twenty columns") 
 // A library item tells first what it is: its title, then in one dim line the original title, the
 // years, the kind, the running time and the rating; the genres, the director, the first four
 // actors and the premiere; its ids and its description files; its buttons on a line of their own.
-// Then its plot, laid out for the width, the video of its content, and only then its folder.
+// Then its plot, laid out for the width, the video of its content in one short section (the file,
+// then a line each for the picture, the sounds and the subtitles), and only then its folder, with
+// its size and contents in one line, and the volume in two.
 TRIAL("Info: a library item tells what it is, then its plot, its video and its folder") {
     talcite::Loop loop;
 
     const stdfs::path folder = nooked("twa-info-pozycja") / "Heat (1995)";
 
     put(folder / "Heat (1995).mkv", std::string(100, 'x'));
+    put(folder / "Heat (1995).en.srt", "1\n");
 
     twa::shelf::Item heat;
 
@@ -739,12 +742,31 @@ TRIAL("Info: a library item tells what it is, then its plot, its video and its f
     const std::size_t place = text.find("Folder");
 
     ought(text.find("Director") < plot);
-    ought(plot < text.find("A crew of thieves"));
+    ought(text.find("A crew of thieves") != std::string::npos && plot < text.find("A crew of thieves"));
     ought(plot < picture);
-    ought(text.find("1920 × 800 px") < place);
     ought(picture < place);
     ought(place < text.find("Volume"));
-    ought(text.find("1 file · 0 folders") > place);
+
+    // The video in one short section, the folder and the volume briefly.
+    ought(text.find("\n─ File  1080p") < picture);
+    ought(text.find("\nHeat (1995).mkv   100 B · Matroska · 1 h 30 min\n") != std::string::npos);
+    ought(text.find("1920 × 800 · 2.40:1 cinema · HEVC 10-bit") != std::string::npos);
+    ought(text.find("1920 × 800 · 2.40:1 cinema · HEVC 10-bit") > picture);
+    ought(text.find("DTS 5.1 eng · AC-3 stereo pol Lektor\n") != std::string::npos);
+    ought(text.find("pol in the file · ") != std::string::npos);
+    ought(text.find(" beside it\n") != std::string::npos);
+    ought(text.find("HDR10") < picture);
+    ought(text.find("1920 × 800 px") == std::string::npos);
+    ought(text.find("100 B · 2 files · 0 folders\n") != std::string::npos);
+    ought(text.find("100 B · 2 files · 0 folders\n") > place);
+    ought(text.find("Holds") == std::string::npos);
+
+    const std::size_t volume = text.find("Volume");
+    const std::string after = text.substr(text.find('\n', volume) + 1);
+
+    ought(after.find(" · ") < after.find('\n'));
+    ought(after.find("taken") < after.find('\n', after.find('\n') + 1));
+    ought(after.find("File system") == std::string::npos);
 
     settled(loop);
 }

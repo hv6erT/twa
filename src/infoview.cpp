@@ -872,8 +872,8 @@ void InfoView::told() {
     Facts facts;
 
     if (kept.live) {
-        // A shelf item tells first what it is and what it holds; where it lies (its folder, or its
-        // file) comes after that.
+        // A shelf item tells first what it is and what it holds, its video in one short section;
+        // where it lies (its folder, or its file, and the volume) comes after that, briefly.
         Facts place;
 
         if (what.upward) {
@@ -891,7 +891,7 @@ void InfoView::told() {
 
             if (kept.episodes) episode_facts(facts, *kept.episodes, kept.pictures, skin, kept.beat);
 
-            if (kept.folder) folder_facts(place, kept.subject, &*kept.folder, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat, can);
+            if (kept.folder) folder_facts(place, kept.subject, &*kept.folder, kept.weight, kept.contents, kept.owner, kept.group, skin, kept.beat, can, true);
             else if (what.entry) file_facts(place, *what.entry, kept.owner, kept.group, skin, can);
 
             named_by_layout(place);
@@ -903,7 +903,9 @@ void InfoView::told() {
         }
 
         if (kept.look) {
-            if (shelf::picture_of(*kept.look) != nullptr) {
+            if (shelf::picture_of(*kept.look) != nullptr && what.item) {
+                content_facts(facts, *kept.look, skin);
+            } else if (shelf::picture_of(*kept.look) != nullptr) {
                 picture_facts(facts, *kept.look, skin);
                 sound_facts(facts, *kept.look, skin);
                 subtitle_facts(facts, *kept.look, skin);
@@ -924,7 +926,7 @@ void InfoView::told() {
 
         if (kept.library && kept.census) library_facts(facts, *kept.census, *kept.library, skin, kept.beat);
 
-        volume_facts(facts, kept.subject, kept.volume, skin);
+        volume_facts(facts, kept.subject, kept.volume, skin, what.item.has_value());
     }
 
     Written made = written(facts, room);

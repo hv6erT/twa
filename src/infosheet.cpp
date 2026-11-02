@@ -220,6 +220,58 @@ void rights_facts(Facts& into, const talcite::fs::Entry& one, bool changing) {
 // A piece in a small framed box: HDR10, Hi-Res.
 [[nodiscard]] Inked pill(const std::string& text) { return inked(" " + text + " ", "twa.info.pill"); }
 
+// The name of a video's container, by the type the tag reader gives; empty for one it does not
+// know.
+[[nodiscard]] std::string container_of(const shelf::Look& one) {
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 8> containers{{{"video/x-matroska", "Matroska"},
+                                                                                             {"video/webm", "WebM"},
+                                                                                             {"video/mp4", "MP4"},
+                                                                                             {"video/quicktime", "QuickTime"},
+                                                                                             {"video/x-msvideo", "AVI"},
+                                                                                             {"video/ogg", "Ogg"},
+                                                                                             {"audio/x-matroska", "Matroska"},
+                                                                                             {"audio/webm", "WebM"}}};
+
+    if (!one.told) return {};
+
+    for (const auto& [type, name] : containers)
+        if (one.told->type == type) return std::string{name};
+
+    return {};
+}
+
+// The languages of a video's subtitles, each once: those in the file, and those in files beside
+// it.
+[[nodiscard]] std::pair<std::vector<std::string>, std::vector<std::string>> subtitled(const shelf::Look& one) {
+    std::vector<std::string> inside;
+
+    if (one.told)
+        for (const talcite::meta::Stream& each : one.told->streams)
+            if (each.kind == talcite::meta::Stream::Kind::subtitle) {
+                const std::string tongue = shelf::tongue(each.language);
+
+                if (!tongue.empty() && std::find(inside.begin(), inside.end(), tongue) == inside.end()) inside.push_back(tongue);
+            }
+
+    std::vector<std::string> near;
+
+    for (const std::string& each : one.beside) {
+        const std::string tongue = shelf::tongue(each);
+
+        if (!tongue.empty() && std::find(near.begin(), near.end(), tongue) == near.end()) near.push_back(tongue);
+    }
+
+    return {inside, near};
+}
+
+// The light of a picture as a pill, HDR10 or HLG; nothing for SDR.
+[[nodiscard]] Inked light_of(const talcite::meta::Stream& picture) {
+    if (picture.transfer == talcite::meta::Transfer::pq) return pill("HDR10");
+    if (picture.transfer == talcite::meta::Transfer::hlg) return pill("HLG");
+
+    return {};
+}
+
 // Pieces joined with the separator, the empty ones left out.
 [[nodiscard]] std::string joined(const std::vector<std::string>& parts, std::string_view between = " · ") {
     std::string made;
@@ -846,26 +898,32 @@ void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& o
 }
 
 // The section of a folder: its name, its size once it is weighed, what it holds once it is read,
-// its time, permissions (or attributes) and owner; what `can` be changed has its button.
+// its time, permissions (or attributes) and owner; what `can` be changed has its button. A `brief`
+// one, a shelf item's, says its size as the panel writes it and what it holds in one line.
 void folder_facts(Facts& into, const std::filesystem::path& where, const talcite::fs::Entry* one, std::optional<std::uintmax_t> weight,
                   const std::optional<FolderCount>& contents, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
-                  std::size_t beat, Changeable can) {
+                  std::size_t beat, Changeable can, bool brief) {
     ruled(into, word("section", "folder"), {}, skin);
 
     const std::string name = talcite::fs::to_string(where.filename());
 
     fact(into, word("name"), inked(name.empty() ? talcite::fs::to_string(where) : name, "twa.info.strong"),
          can.name ? std::vector<Change>{Change::name} : std::vector<Change>{});
-    fact(into, word("size"), weight ? inked(weighed(*weight)) : counting(skin, beat));
+    const Lang& said = Lang::instance();
+    const Inked held = contents ? inked(joined({filled(said.counted(contents->files, "quick", "files"), {cells::grouped(contents->files)}),
+                                               filled(said.counted(contents->folders, "quick", "folders"), {cells::grouped(contents->folders)})}))
+                                : counting(skin, beat);
 
-    if (contents) {
-        const Lang& said = Lang::instance();
+    if (brief) {
+        Inked both = weight ? inked(spoken(*weight)) : counting(skin, beat);
 
-        fact(into, word("contents"),
-             inked(joined({filled(said.counted(contents->files, "quick", "files"), {cells::grouped(contents->files)}),
-                           filled(said.counted(contents->folders, "quick", "folders"), {cells::grouped(contents->folders)})})));
+        both.add(" · ");
+        both.add(held);
+
+        fact(into, word("size"), both);
     } else {
-        fact(into, word("contents"), counting(skin, beat));
+        fact(into, word("size"), weight ? inked(weighed(*weight)) : counting(skin, beat));
+        fact(into, word("contents"), held);
     }
 
     if (one == nullptr) return;
@@ -1098,8 +1156,7 @@ void picture_facts(Facts& into, const shelf::Look& one, const talcite::ui::Skin&
 
     coded.add(" · ");
 
-    if (picture->transfer == talcite::meta::Transfer::pq) coded.add(pill("HDR10"));
-    else if (picture->transfer == talcite::meta::Transfer::hlg) coded.add(pill("HLG"));
+    if (const Inked light = light_of(*picture); !light.text.empty()) coded.add(light);
     else coded.add("SDR");
 
     facts.push_back(std::move(coded));
@@ -1109,19 +1166,7 @@ void picture_facts(Facts& into, const shelf::Look& one, const talcite::ui::Skin&
 
     facts.push_back(inked(joined({length ? lasted(*length) : std::string{}, pace ? paced(*pace) : std::string{}})));
 
-    if (one.told) {
-        static constexpr std::array<std::pair<std::string_view, std::string_view>, 8> containers{{{"video/x-matroska", "Matroska"},
-                                                                                                 {"video/webm", "WebM"},
-                                                                                                 {"video/mp4", "MP4"},
-                                                                                                 {"video/quicktime", "QuickTime"},
-                                                                                                 {"video/x-msvideo", "AVI"},
-                                                                                                 {"video/ogg", "Ogg"},
-                                                                                                 {"audio/x-matroska", "Matroska"},
-                                                                                                 {"audio/webm", "WebM"}}};
-
-        for (const auto& [type, name] : containers)
-            if (one.told->type == type) facts.push_back(inked(name, "twa.info.aside"));
-    }
+    if (const std::string box = container_of(one); !box.empty()) facts.push_back(inked(box, "twa.info.aside"));
 
     if (wide > 0 && high > 0) beside(into, framed(wide, high, std::to_string(wide) + " " + times + " " + std::to_string(high), true, skin),
                                      static_cast<std::size_t>(outline_wide), facts);
@@ -1153,23 +1198,7 @@ void sound_facts(Facts& into, const shelf::Look& one, const talcite::ui::Skin& s
 
 // The section of a video's subtitles: the languages in the file and in files beside it.
 void subtitle_facts(Facts& into, const shelf::Look& one, const talcite::ui::Skin& skin) {
-    std::vector<std::string> inside;
-
-    if (one.told)
-        for (const talcite::meta::Stream& each : one.told->streams)
-            if (each.kind == talcite::meta::Stream::Kind::subtitle) {
-                const std::string tongue = shelf::tongue(each.language);
-
-                if (!tongue.empty() && std::find(inside.begin(), inside.end(), tongue) == inside.end()) inside.push_back(tongue);
-            }
-
-    std::vector<std::string> near;
-
-    for (const std::string& each : one.beside) {
-        const std::string tongue = shelf::tongue(each);
-
-        if (!tongue.empty() && std::find(near.begin(), near.end(), tongue) == near.end()) near.push_back(tongue);
-    }
+    const auto [inside, near] = subtitled(one);
 
     if (inside.empty() && near.empty()) return;
 
@@ -1177,6 +1206,72 @@ void subtitle_facts(Facts& into, const shelf::Look& one, const talcite::ui::Skin
 
     fact(into, word("inside"), inked(joined(inside)));
     fact(into, word("beside"), inked(joined(near)));
+}
+
+// The file of a shelf item's content in one section of a few lines: its name with its size, its
+// container and its running time; then the picture (size, proportions, codec and depth, rate), the
+// sounds and the subtitles, a line each. The badge is the picture's rung with its light.
+void content_facts(Facts& into, const shelf::Look& one, const talcite::ui::Skin& skin) {
+    const talcite::meta::Stream* picture = shelf::picture_of(one);
+
+    if (picture == nullptr) return;
+
+    Inked badge = inked(shelf::rung(*picture).value_or(std::string{}), "twa.info.badge");
+
+    if (const Inked light = light_of(*picture); !light.text.empty()) {
+        if (!badge.text.empty()) badge.add(" · ");
+
+        badge.add(light);
+    }
+
+    ruled(into, word("section", "file"), badge, skin);
+
+    const std::optional<std::chrono::milliseconds> length = shelf::lasting(one);
+    const std::optional<std::uint64_t> pace = shelf::pace_of(one);
+
+    Inked named = inked(talcite::fs::to_string(one.name.filename()), "twa.info.strong");
+
+    if (const std::string about = joined({one.size > 0 ? spoken(one.size) : std::string{}, container_of(one), length ? lasted(*length) : std::string{}});
+        !about.empty())
+        named.add("   " + about, "twa.info.aside");
+
+    line(into, std::move(named));
+
+    const std::uint32_t wide = picture->width.value_or(0);
+    const std::uint32_t high = picture->height.value_or(0);
+
+    std::vector<std::string> shown;
+
+    if (wide > 0 && high > 0) {
+        const double aspect = static_cast<double>(wide) / static_cast<double>(high);
+        const char* kind = aspect >= 2.0 ? "cinema" : aspect >= 1.6 ? "wide" : "screen";
+
+        shown.push_back(std::to_string(wide) + " " + glyph(skin, "twa.info.times") + " " + std::to_string(high));
+        shown.push_back(ratio_of(wide, high) + " " + word("aspect", kind));
+    }
+
+    shown.push_back(joined({codec_name(picture->codec), picture->depth ? filled(Lang::instance().get("clash", "bit"), {std::to_string(*picture->depth)}) : std::string{}}, " "));
+    shown.push_back(pace ? paced(*pace) : std::string{});
+
+    fact(into, word("section", "picture"), inked(joined(shown)));
+
+    Inked sounds;
+
+    for (const talcite::meta::Stream* voice : shelf::voices_of(one)) {
+        if (!sounds.text.empty()) sounds.add(" · ");
+
+        sounds.add(joined({codec_name(voice->codec), voice->channels ? channels_of(*voice->channels) : std::string{}, shelf::tongue(voice->language)}, " "));
+
+        if (!voice->name.empty()) sounds.add(" " + voice->name, "twa.info.aside");
+    }
+
+    fact(into, word("section", "sound"), sounds);
+
+    const auto [inside, near] = subtitled(one);
+
+    fact(into, word("section", "subtitles"),
+         inked(joined({inside.empty() ? std::string{} : filled(word("subtitled", "inside"), {joined(inside, ", ")}),
+                       near.empty() ? std::string{} : filled(word("subtitled", "beside"), {joined(near, ", ")})})));
 }
 
 // The sections of a piece of music: what it is from its tags (title, artists, album with its year,
@@ -1511,15 +1606,69 @@ void prose_facts(Facts& into, const Prose& one, const talcite::ui::Skin& skin) {
     fact(into, {}, inked(filled(word("mostly"), {filled(Lang::instance().counted(upto, "info", "chars"), {span})}), "twa.info.aside"));
 }
 
+namespace {
+
+// The free space of a volume in words, and a bar of what is taken with its share; nothing for a
+// volume whose size is not known.
+[[nodiscard]] std::pair<std::string, Inked> spaced(const talcite::fs::Volume& volume, const talcite::ui::Skin& skin) {
+    if (volume.space.total == 0) return {};
+
+    const std::uintmax_t percent = std::min<std::uintmax_t>(100, volume.space.free / std::max<std::uintmax_t>(1, volume.space.total / 100));
+
+    Inked bar = barred(1.0 - static_cast<double>(volume.space.free) / static_cast<double>(volume.space.total), bar_cells,
+                       percent < 10 ? "twa.info.warn" : "twa.info.bar", skin);
+
+    bar.add("  " + filled(word("taken"), {std::to_string(100 - percent)}), "twa.info.aside");
+
+    return {filled(word("space"), {spoken(volume.space.free), spoken(volume.space.total), std::to_string(percent)}), std::move(bar)};
+}
+
+// The volume of a shelf item in two lines: where it lies (the share, else the volume with its
+// label), its file system and its free space; then the bar of what is taken.
+void brief_volume(Facts& into, const std::string& share, const std::optional<talcite::fs::Volume>& volume, const talcite::ui::Skin& skin) {
+    std::string named = share;
+
+    if (named.empty() && volume) {
+        named = talcite::fs::to_string(volume->where);
+
+        if (!volume->label.empty()) named += " (" + volume->label + ")";
+    }
+
+    if (!volume) {
+        line(into, inked(named));
+
+        return;
+    }
+
+    const auto [free, bar] = spaced(*volume, skin);
+
+    Inked made = inked(named);
+
+    if (const std::string rest = joined({volume->format, free}); !rest.empty()) made.add(" · " + rest, "twa.info.aside");
+
+    line(into, std::move(made));
+
+    if (!bar.text.empty()) line(into, bar);
+}
+
+}
+
 // The section of the volume: the share the path lies on, the volume with its label, the file
-// system, and the free space with a bar of what is taken.
+// system, and the free space with a bar of what is taken; a `brief` one, a shelf item's, says it
+// in two lines (`brief_volume`).
 void volume_facts(Facts& into, const std::filesystem::path& where, const std::optional<talcite::fs::Volume>& volume,
-                  const talcite::ui::Skin& skin) {
+                  const talcite::ui::Skin& skin, bool brief) {
     const auto share = talcite::fs::shared(where);
 
     if (!share && !volume) return;
 
     ruled(into, word("section", "volume"), {}, skin);
+
+    if (brief) {
+        brief_volume(into, share ? talcite::fs::written(talcite::fs::Share{share->server, share->name, {}, {}}) : std::string{}, volume, skin);
+
+        return;
+    }
 
     if (share) fact(into, word("share"), inked(talcite::fs::written(talcite::fs::Share{share->server, share->name, {}, {}})));
 
@@ -1532,17 +1681,11 @@ void volume_facts(Facts& into, const std::filesystem::path& where, const std::op
     fact(into, word("volume"), inked(named));
     fact(into, word("format"), inked(volume->format));
 
-    if (volume->space.total == 0) return;
+    const auto [free, bar] = spaced(*volume, skin);
 
-    const std::uintmax_t percent = std::min<std::uintmax_t>(100, volume->space.free / std::max<std::uintmax_t>(1, volume->space.total / 100));
+    if (free.empty()) return;
 
-    fact(into, word("free"), inked(filled(word("space"), {spoken(volume->space.free), spoken(volume->space.total), std::to_string(percent)})));
-
-    Inked bar = barred(1.0 - static_cast<double>(volume->space.free) / static_cast<double>(volume->space.total), bar_cells,
-                       percent < 10 ? "twa.info.warn" : "twa.info.bar", skin);
-
-    bar.add("  " + filled(word("taken"), {std::to_string(100 - percent)}), "twa.info.aside");
-
+    fact(into, word("free"), inked(free));
     fact(into, {}, bar);
 }
 

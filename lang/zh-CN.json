@@ -2561,6 +2561,10 @@
     },
     "inside": "文件内",
     "beside": "旁边",
+    "subtitled": {
+      "inside": "文件内：{}",
+      "beside": "旁边：{}"
+    },
     "artist": "艺人",
     "of": "{} / {}",
     "disc": "光盘 {}",

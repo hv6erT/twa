@@ -2641,6 +2641,10 @@
     },
     "inside": "Nel file",
     "beside": "Accanto",
+    "subtitled": {
+      "inside": "{} nel file",
+      "beside": "{} accanto"
+    },
     "artist": "Artista",
     "of": "{} di {}",
     "disc": "disco {}",

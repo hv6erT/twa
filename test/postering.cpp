@@ -278,6 +278,7 @@ TRIAL("Quick view: the card stands beside the poster, then the plot and the cast
     const talcite::View postered = top.render({{0, 0}, {100, 40}});
     const std::string director = row(postered, "Michael Mann");
 
+    ought(director.find("Director") != std::string::npos);
     ought(director.find("Director") >= static_cast<std::size_t>(view->poster()->area().size.wide + 3));
     ought(!anywhere(postered, "Library item"));
 

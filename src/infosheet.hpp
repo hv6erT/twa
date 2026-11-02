@@ -111,7 +111,7 @@ void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& o
 
 void folder_facts(Facts& into, const std::filesystem::path& where, const talcite::fs::Entry* one, std::optional<std::uintmax_t> weight,
                   const std::optional<FolderCount>& contents, const std::string& owner, const std::string& group, const talcite::ui::Skin& skin,
-                  std::size_t beat, Changeable can = {});
+                  std::size_t beat, Changeable can = {}, bool brief = false);
 
 void headline(Facts& into, const shelf::Item& one, const std::optional<shelf::Judgment>& judgment, const talcite::ui::Skin& skin,
               const Room& room);
@@ -129,6 +129,8 @@ void sound_facts(Facts& into, const shelf::Look& one, const talcite::ui::Skin& s
 
 void subtitle_facts(Facts& into, const shelf::Look& one, const talcite::ui::Skin& skin);
 
+void content_facts(Facts& into, const shelf::Look& one, const talcite::ui::Skin& skin);
+
 void track_facts(Facts& into, const shelf::Look& one, const std::optional<shelf::Judgment>& judgment, bool shelved,
                  const talcite::ui::Skin& skin);
 
@@ -140,7 +142,7 @@ void document_facts(Facts& into, const talcite::meta::Description& told, const t
 void prose_facts(Facts& into, const Prose& one, const talcite::ui::Skin& skin);
 
 void volume_facts(Facts& into, const std::filesystem::path& where, const std::optional<talcite::fs::Volume>& volume,
-                  const talcite::ui::Skin& skin);
+                  const talcite::ui::Skin& skin, bool brief = false);
 
 void episode_facts(Facts& into, const std::vector<shelf::Episode>& episodes, const Pictures& pictures, const talcite::ui::Skin& skin,
                    std::size_t beat);

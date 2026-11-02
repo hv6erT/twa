@@ -2601,6 +2601,10 @@
     },
     "inside": "In the file",
     "beside": "Beside",
+    "subtitled": {
+      "inside": "{} in the file",
+      "beside": "{} beside it"
+    },
     "artist": "Artist",
     "of": "{} of {}",
     "disc": "disc {}",

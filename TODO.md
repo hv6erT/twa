@@ -89,6 +89,7 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   (Ctrl+X Q): plakat w lewym górnym rogu, obok tytuł i co to za pozycja, niżej Fabuła (i Obsada
   w szybkim widoku); przewijanie kółkiem także nad plakatem, plakat jedzie z tekstem; wąskie okno
   (40 kolumn) — mały plakat, reszta pod nim; okno w terminalu z sixel/kitty i bez; utwór z okładką.
+  Info pozycji (c406): sekcja Plik w kilku wierszach, napisy obok, nośnik na NAS-ie w dwóch.
 - [ ] Nagrywanie skrótu (c385): [+] i Ctrl+K na stronie Skróty, klawisz sam po chwili, akord
   Ctrl+X coś, gest w ramce (prawy, Ctrl+klik, dwuklik), Zastąp przy zajętym; które klawisze
   terminal (Windows Terminal, konsola, Linux) w ogóle przepuszcza.

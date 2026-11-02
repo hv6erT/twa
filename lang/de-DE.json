@@ -2601,6 +2601,10 @@
     },
     "inside": "In der Datei",
     "beside": "Daneben",
+    "subtitled": {
+      "inside": "{} in der Datei",
+      "beside": "{} daneben"
+    },
     "artist": "Interpret",
     "of": "{} von {}",
     "disc": "CD {}",
