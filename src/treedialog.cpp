@@ -11,6 +11,8 @@
 #include "talcite/row.hpp"
 #include "twa/lang.hpp"
 
+#include "dialogs.hpp"
+
 // Command > Directory tree, as in Midnight Commander: the directory tree in a window of its own
 // over the panels. Enter on a folder sends the active panel there and closes the window (the screen
 // does that, `FolderEvent`); Esc, F10 and the Close button at the right end of the status line
@@ -42,6 +44,7 @@ std::shared_ptr<talcite::ui::Node> spaced(const std::shared_ptr<talcite::ui::Nod
 
 // A window around the tree, with its Close button in the tree's status line.
 TreeDialog::TreeDialog(std::shared_ptr<TreeView> view) : view_(std::move(view)) {
+    keep(helpful(*this, "tree"));
     const auto closing = std::make_shared<talcite::ui::Button>(Lang::instance().get("tree", "close"));
 
     keep(closing->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
@@ -61,6 +64,7 @@ TreeDialog::TreeDialog(std::shared_ptr<TreeView> view) : view_(std::move(view)) 
 // by itself (`FolderEvent`). For a tree choosing a program, Choose is Enter in the tree, and the
 // program it announces is the answer.
 TreeDialog::TreeDialog(std::shared_ptr<TreeView> view, std::filesystem::path rest) : view_(std::move(view)), choosing_(true) {
+    keep(helpful(*this, "tree"));
     const Lang& said = Lang::instance();
 
     const auto pick = std::make_shared<talcite::ui::Button>(said.get("tree", "pick"));

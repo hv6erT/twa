@@ -18,14 +18,14 @@
                     <Box>
                       <Table/>
                     </Box>
-                    <HintStatus>Nothing received yet: Accept invitation... takes a key from someone,</HintStatus>
+                    <HintStatus>Nothing received yet: Accept invitation… takes a key from someone,</HintStatus>
                     <HintStatus>and what comes in waits here until it goes Into the library.</HintStatus>
                   </Records>
                   <Tick>Paused</Tick>
                   <Blank/>
                   <Row>
                     <Button>Into the library</Button>
-                    <Button>Stop...</Button>
+                    <Button>Stop…</Button>
                     <Button>Remove from list</Button>
                   </Row>
                 </ReceivedPage>
@@ -40,7 +40,7 @@
         <Inset>
           <Row>
             <Row>
-              <Button>Accept invitation...</Button>
+              <Button>Accept invitation…</Button>
             </Row>
             <HintStatus/>
             <Right>

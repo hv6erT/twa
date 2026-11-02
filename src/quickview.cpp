@@ -23,6 +23,11 @@ namespace twa::ui {
 
 namespace {
 
+// How long the cursor rests on a thing before the quick view asks the disk about it, as Info waits:
+// the arrows passing down a list must not send a reading, a decoding of a poster or the weighing of
+// a folder to the disk for every row they cross.
+constexpr std::chrono::milliseconds resting{250};
+
 // The size of a folder tree, one folder at a time, in one loop: only the folders still to read are
 // kept, not the whole tree, which under a drive or a share root runs to millions of entries (a chain
 // of promises, one per folder, would keep them all until the end). Links are not followed, so a link
@@ -72,7 +77,8 @@ talcite::Promise<std::uintmax_t> summed(std::filesystem::path root) {
 //
 // The latest cursor position wins: each new `look` drops the reading for the previous one, which
 // cancels it, so scrolling quickly through a list does not leave a queue of files on the pool that
-// nobody is looking at any more.
+// nobody is looking at any more. And none starts before the cursor has rested on the thing for a
+// moment (`resting`), so the arrows passing down a list send nothing to the disk at all.
 QuickView::QuickView(talcite::Seam<talcite::ImageProvider> images, codecs::Readers readers)
     : images_(std::move(images)), readers_(std::move(readers)), holder_(std::make_shared<talcite::ui::Box>()),
       preview_(std::make_shared<Preview>()), poster_(std::make_shared<talcite::ui::Image>()),
@@ -205,7 +211,8 @@ void QuickView::filed(const std::filesystem::path& where) {
     preview_->await(where);
     hold(preview_);
 
-    loading_.emplace(headed(where)
+    loading_.emplace(talcite::later(resting)
+                         .then([where] { return headed(where); })
                          .here()
                          .then([this, where](Headed got) {
                              preview_->await(where, got.head);
@@ -259,7 +266,8 @@ void QuickView::shelved(const shelf::Item& item, const std::optional<shelf::Judg
 
     if (item.poster.empty() || !images_.bound()) return;
 
-    loading_.emplace(drawn(item.poster, images_)
+    loading_.emplace(talcite::later(resting)
+                         .then([poster = item.poster, images = images_] { return drawn(poster, images); })
                          .here()
                          .then([this](talcite::Figure figure) {
                              poster_->hold(std::move(figure));
@@ -296,7 +304,8 @@ void QuickView::tracked(const std::filesystem::path& where, std::chrono::sys_sec
     const codecs::Meta meta = readers_.meta;
     const talcite::Seam<talcite::ImageProvider> images = images_;
 
-    loading_.emplace(meta.described(where)
+    loading_.emplace(talcite::later(resting)
+                         .then([meta, where] { return meta.described(where); })
                          .here()
                          .then([this, where, meta, images](talcite::meta::Description told) -> talcite::Promise<void> {
                              std::size_t which = 0;
@@ -362,7 +371,8 @@ void QuickView::foldered(const std::filesystem::path& where, std::chrono::sys_se
     const codecs::Xml xml = readers_.xml;
 
     loading_.emplace(
-        talcite::fs::list(where)
+        talcite::later(resting)
+            .then([where] { return talcite::fs::list(where); })
             .then([where, xml](std::vector<talcite::fs::Entry> listed) -> talcite::Promise<Contents> {
                 Contents made;
 

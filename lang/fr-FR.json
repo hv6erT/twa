@@ -37,19 +37,19 @@
       "key": "A"
     },
     "mail": {
-      "text": "Boîtes aux lettres...",
+      "text": "Boîtes aux lettres…",
       "key": "o"
     },
     "share": {
-      "text": "Partager...",
+      "text": "Partager…",
       "key": "P"
     },
     "accept": {
-      "text": "Accepter une invitation...",
+      "text": "Accepter une invitation…",
       "key": "c"
     },
     "sharing": {
-      "text": "Partages...",
+      "text": "Partages…",
       "key": "g"
     },
     "screens": {
@@ -59,28 +59,28 @@
   },
   "librarymenu": {
     "found": {
-      "text": "Nouvelle bibliothèque...",
+      "text": "Nouvelle bibliothèque…",
       "key": "o"
     },
     "initialize": {
-      "text": "Réglages de la bibliothèque...",
+      "text": "Réglages de la bibliothèque…",
       "key": "b"
     },
     "history": {
-      "text": "Historique de la bibliothèque...",
+      "text": "Historique de la bibliothèque…",
       "key": "H"
     },
     "tidy": {
-      "text": "Ranger...",
+      "text": "Ranger…",
       "key": "R",
       "shortcut": "Alt+R"
     },
     "recognize": {
-      "text": "Reconnaître comme...",
+      "text": "Reconnaître comme…",
       "key": "n"
     },
     "card": {
-      "text": "Fiche...",
+      "text": "Fiche…",
       "key": "F",
       "shortcut": "Alt+F"
     },
@@ -95,13 +95,13 @@
       "shortcut": "Ctrl+Y"
     },
     "remove": {
-      "text": "Retirer la bibliothèque...",
+      "text": "Retirer la bibliothèque…",
       "key": "l"
     }
   },
   "options": {
     "open": {
-      "text": "Options...",
+      "text": "Options…",
       "key": "O"
     },
     "auto": "Automatique",
@@ -115,7 +115,7 @@
     "sextants": "Sextants si possible",
     "blocks": "Blocs",
     "about": {
-      "text": "À propos...",
+      "text": "À propos…",
       "key": "p"
     },
     "system": "Système"
@@ -218,31 +218,31 @@
       "key": "m"
     },
     "format": {
-      "text": "Format de liste...",
+      "text": "Format de liste…",
       "key": "F"
     },
     "sort": {
-      "text": "Ordre de tri...",
+      "text": "Ordre de tri…",
       "key": "O"
     },
     "filter": {
-      "text": "Filtre...",
+      "text": "Filtre…",
       "key": "t"
     },
     "encoding": {
-      "text": "Encodage...",
+      "text": "Encodage…",
       "key": "E"
     },
     "ftp": {
-      "text": "Lien FTP...",
+      "text": "Lien FTP…",
       "key": "P"
     },
     "shell": {
-      "text": "Lien shell...",
+      "text": "Lien shell…",
       "key": "h"
     },
     "sftp": {
-      "text": "Lien SFTP...",
+      "text": "Lien SFTP…",
       "key": "S"
     },
     "computer": {
@@ -250,7 +250,7 @@
       "key": "C"
     },
     "destination": {
-      "text": "Aller à...",
+      "text": "Aller à…",
       "key": "A",
       "shortcut": "Ctrl+G"
     },
@@ -572,7 +572,8 @@
     "waiting": "+{} en attente",
     "cancel": "Annuler",
     "held": "Ces éléments sont déjà dans la file.",
-    "resting": "attend le plan"
+    "resting": "attend le plan",
+    "starting": "Préparation…"
   },
   "looking": {
     "tidy": "Examen de la bibliothèque {}…",
@@ -828,7 +829,7 @@
   },
   "editfile": {
     "open": {
-      "text": "Ouvrir...",
+      "text": "Ouvrir…",
       "key": "O"
     },
     "save": {
@@ -862,7 +863,7 @@
       "key": "c"
     },
     "list": {
-      "text": "Liste...",
+      "text": "Liste…",
       "key": "L"
     },
     "close": {
@@ -915,7 +916,7 @@
   },
   "editsearch": {
     "find": {
-      "text": "Rechercher...",
+      "text": "Rechercher…",
       "key": "R"
     },
     "again": {
@@ -923,11 +924,11 @@
       "key": "e"
     },
     "replace": {
-      "text": "Remplacer...",
+      "text": "Remplacer…",
       "key": "m"
     },
     "jump": {
-      "text": "Aller à la ligne...",
+      "text": "Aller à la ligne…",
       "key": "A"
     }
   },
@@ -1019,15 +1020,15 @@
     "close": "Quitter le menu",
     "card": "Fiche de l'élément sous le curseur",
     "tidy": "Ranger la bibliothèque : d'abord le plan, puis les déplacements",
-    "undo": "Annuler le dernier rangement de la bibliothèque",
+    "undo": "Annuler la dernière modification de la bibliothèque",
     "redo": "Rétablir ce qui a été annulé",
     "destination": "Aller à un chemin, y compris un partage réseau",
     "sources": "Sources de métadonnées",
     "sourced": "  Le rangement interroge TMDB (The Movie Database) sur les éléments dont le nom sur le disque ne dit pas tout, et propose le titre original avec l'année. Les réponses sont gardées dans le dossier .twa de la bibliothèque : les mêmes fichiers ne sont demandés qu'une fois.\n\n  TMDB demande une clé. La clé est gratuite : créez un compte sur themoviedb.org et demandez une clé dans la partie API des réglages du compte (themoviedb.org/settings/api). Saisissez la clé d'API (v3) ou le jeton d'accès en lecture dans Options → Clés. Sans clé, TMDB n'est pas interrogé ; les autres sources n'en demandent pas.\n\n  Les séries sont aussi demandées à TVmaze, qui ne demande pas de clé, donc sans clé TMDB les séries reçoivent quand même leurs années et les titres des épisodes. Les titres des épisodes sur le disque sont dans la langue originale de la série, comme les titres des films.\n\n  Sans clé TMDB, les films sont demandés à Wikidata, qui ne demande pas de clé non plus ; avec une clé, Wikidata complète ce qui manque à TMDB.\n\n  Pour les anime, AniList est aussi interrogé ; il ne demande pas de clé.\n\n  IMDb répond depuis une base locale sur cet ordinateur : Options → Métadonnées → Bases locales la télécharge (environ 0,7 Go, pour un usage personnel et non commercial) et l’actualise ; sans la base, IMDb ne trouve rien. IMDb est en dernier dans la liste des sources de films : il n’est interrogé que si les sources précédentes n’ont pas donné de réponse sûre.\n\n  Les sources interrogées, et leur ordre, se règlent dans Options → Métadonnées. Les réponses de plusieurs sources sur un même film forment un seul candidat. Une liste vide signifie que le programme n'interroge personne.\n\n  Les éléments sûrs peuvent se passer de la fenêtre du plan : Options → Bibliothèques → Rangement, ou pour une seule bibliothèque dans ses réglages. Le reste attend le bouton Montrer dans le message qui suit le rangement.\n\n  La fiche d'un album interroge MusicBrainz, par titre et artiste ou par le numéro des étiquettes des fichiers. Les pochettes viennent du Cover Art Archive, les genres de MusicBrainz aussi via ListenBrainz, et Wikidata et Wikipédia complètent albums et films de ce qui manque ailleurs. Aucune ne demande de clé. « Sources : » à côté d'une suggestion dit d'où elle vient.\n\n  Le rangement d'une bibliothèque musicale interroge les mêmes sources que la fiche d'un album. Un album va sous Artiste/Album (année), ses pistes sous « NN - Titre ». Sous Plex, les pistes des disques (CD1, Disc 2) passent dans le dossier de l'album, le numéro du disque devant celui de la piste ; les autres serveurs lisent les disques dans des sous-dossiers, qui restent donc. La pochette s'enregistre en folder.jpg, la description dans album.nfo.\n\n  Données des séries par TVmaze (CC BY-SA). https://www.tvmaze.com\n  Données d’anime d’AniList. https://anilist.co\n  Données des films, séries et albums par Wikidata (CC0). https://www.wikidata.org\n  Données musicales par MusicBrainz (CC0, genres CC BY-NC-SA). https://musicbrainz.org\n  Pochettes du Cover Art Archive. https://coverartarchive.org\n  Genres de MusicBrainz via ListenBrainz (CC BY-NC-SA). https://listenbrainz.org\n  Résumés de Wikipédia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with permission.\n\n  This product uses the TMDB API but is not endorsed or certified by TMDB. https://www.themoviedb.org",
     "libraries": "Bibliothèques",
-    "shelved": "  Une bibliothèque est un dossier contenant un dossier caché .twa : la description de la bibliothèque, l'historique de ses changements, la corbeille et la mémoire des correspondances. Les réglages ne gardent rien d'une bibliothèque, qui voyage donc avec son disque vers un autre ordinateur.\n\n  Gauche ou Droite → Bibliothèque → Nouvelle bibliothèque... en crée une dans le dossier de ce panneau ; Ranger... dans un dossier ordinaire ouvre la même fenêtre. Elle demande ce que contient le dossier et quel programme le lit (Jellyfin, Plex, Emby, Kodi ou aucun) : les noms que donne twa suivent les règles de ce programme, et la fenêtre montre à quoi ils ressembleront. Vos fichiers restent tels quels jusqu'au rangement. Après le titre d’un film, le nom du fichier ne garde qu’une étiquette qui dit ce qu’est la version (1080p, Version du réalisateur) ou distingue plusieurs versions ; ce qu’un site ou une copie y a laissé disparaît.\n\n  Réglages de la bibliothèque... change le programme pour lequel la bibliothèque est disposée, le mode de rangement, le délai en corbeille et les fichiers NFO de cette seule bibliothèque. Une nouvelle bibliothèque commence avec ce que disent Options → Bibliothèques ; le changer là ensuite ne change aucune bibliothèque existante.\n\n  Retirer la bibliothèque... soit l'oublie en gardant .twa avec son historique et sa corbeille, de sorte que Nouvelle bibliothèque... dans le même dossier les ramène, soit supprime pour de bon la part de la bibliothèque dans .twa, fichiers de sa corbeille compris. Vos fichiers multimédias, fichiers NFO et images restent dans les deux cas.\n\n  À la racine d’une bibliothèque, Gauche ou Droite → Ordre de tri... trie aussi selon ce que disent les fiches : titre, année, genre, durée, classification et état ; les valeurs égales suivent le titre. Filtre... y interroge aussi la fiche : quelles marques restent, les genres (l’un de ceux choisis), les années, la durée et la classification, en plus des motifs de nom (plusieurs séparés par « ; », un « ! » devant exclut). Le panneau suit chaque changement de la fenêtre, et son pied dit combien d’entrées passent et selon quoi ; un clic sur le pied rouvre la fenêtre. Ctrl+F filtre selon les lettres tapées : Entrée garde le filtre, Échap rend la liste. Ctrl+F sur un filtre gardé commence par son texte : l'effacer puis Entrée retire le filtre.",
+    "shelved": "  Une bibliothèque est un dossier contenant un dossier caché .twa : la description de la bibliothèque, l'historique de ses changements, la corbeille et la mémoire des correspondances. Les réglages ne gardent rien d'une bibliothèque, qui voyage donc avec son disque vers un autre ordinateur.\n\n  Gauche ou Droite → Bibliothèque → Nouvelle bibliothèque… en crée une dans le dossier de ce panneau ; Ranger… dans un dossier ordinaire ouvre la même fenêtre. Elle demande ce que contient le dossier et quel programme le lit (Jellyfin, Plex, Emby, Kodi ou aucun) : les noms que donne twa suivent les règles de ce programme, et la fenêtre montre à quoi ils ressembleront. Vos fichiers restent tels quels jusqu'au rangement. Après le titre d’un film, le nom du fichier ne garde qu’une étiquette qui dit ce qu’est la version (1080p, Version du réalisateur) ou distingue plusieurs versions ; ce qu’un site ou une copie y a laissé disparaît.\n\n  Réglages de la bibliothèque… change le programme pour lequel la bibliothèque est disposée, le mode de rangement, le délai en corbeille et les fichiers NFO de cette seule bibliothèque. Une nouvelle bibliothèque commence avec ce que disent Options → Bibliothèques ; le changer là ensuite ne change aucune bibliothèque existante.\n\n  Retirer la bibliothèque… soit l'oublie en gardant .twa avec son historique et sa corbeille, de sorte que Nouvelle bibliothèque… dans le même dossier les ramène, soit supprime pour de bon la part de la bibliothèque dans .twa, fichiers de sa corbeille compris. Vos fichiers multimédias, fichiers NFO et images restent dans les deux cas.\n\n  À la racine d’une bibliothèque, Gauche ou Droite → Ordre de tri… trie aussi selon ce que disent les fiches : titre, année, genre, durée, classification et état ; les valeurs égales suivent le titre. Filtre… y interroge aussi la fiche : quelles marques restent, les genres (l’un de ceux choisis), les années, la durée et la classification, en plus des motifs de nom (plusieurs séparés par « ; », un « ! » devant exclut). Le panneau suit chaque changement de la fenêtre, et son pied dit combien d’entrées passent et selon quoi ; un clic sur le pied rouvre la fenêtre. Ctrl+F filtre selon les lettres tapées : Entrée garde le filtre, Échap rend la liste. Ctrl+F sur un filtre gardé commence par son texte : l'effacer puis Entrée retire le filtre.",
     "mailbox": "Boîtes aux lettres",
-    "mailed": "  Une boîte aux lettres relie deux dossiers : celui où vous êtes (ici) et un autre (là-bas). Commande → Boîtes aux lettres... les montre et en crée de nouvelles.\n\n  Sortante porte d'ici vers là-bas, entrante de là-bas vers ici, bidirectionnelle dans les deux sens. Une suppression va à la corbeille du côté qu'elle atteint, et chaque synchronisation est une entrée d'historique : on peut l'annuler. Un dossier ordinaire garde son historique et sa corbeille dans son propre dossier .twa.\n\n  Quand vous entrez dans une boîte ou y déposez quelque chose avec twa, la boîte regarde ce qui attend et demande. La fenêtre montre les deux côtés : nouveaux, modifiés, supprimés, conflits et fichiers exécutables. Les nouveaux et modifiés sont cochés ; suppressions, conflits et exécutables, c'est vous qui les cochez. Pas maintenant laisse tout tel quel : le titre du panneau dit combien attend, et Synchroniser maintenant dans la liste redemande.\n\n  Modes : seule porte les fichiers nouveaux et modifiés sans demander (jamais les exécutables) et demande pour le reste ; demander demande toujours ; manuel ne fait que compter.\n\n  Une synchronisation attend son tour dans la même file que les opérations sur les fichiers et les plans : la ligne d'aide la montre avec une barre et Annuler, et le résultat vient dans un message, ou en mode seule dans la ligne d'aide.\n\n  Une boîte à sens unique vers une bibliothèque de films dépose par le plan, comme F5 vers la bibliothèque : reconnu, nommé selon la disposition, avec NFO.",
+    "mailed": "  Une boîte aux lettres relie deux dossiers : celui où vous êtes (ici) et un autre (là-bas). Commande → Boîtes aux lettres… les montre et en crée de nouvelles.\n\n  Sortante porte d'ici vers là-bas, entrante de là-bas vers ici, bidirectionnelle dans les deux sens. Une suppression va à la corbeille du côté qu'elle atteint, et chaque synchronisation est une entrée d'historique : on peut l'annuler. Un dossier ordinaire garde son historique et sa corbeille dans son propre dossier .twa.\n\n  Quand vous entrez dans une boîte ou y déposez quelque chose avec twa, la boîte regarde ce qui attend et demande. La fenêtre montre les deux côtés : nouveaux, modifiés, supprimés, conflits et fichiers exécutables. Les nouveaux et modifiés sont cochés ; suppressions, conflits et exécutables, c'est vous qui les cochez. Pas maintenant laisse tout tel quel : le titre du panneau dit combien attend, et Synchroniser maintenant dans la liste redemande.\n\n  Modes : seule porte les fichiers nouveaux et modifiés sans demander (jamais les exécutables) et demande pour le reste ; demander demande toujours ; manuel ne fait que compter.\n\n  Une synchronisation attend son tour dans la même file que les opérations sur les fichiers et les plans : la ligne d'aide la montre avec une barre et Annuler, et le résultat vient dans un message, ou en mode seule dans la ligne d'aide.\n\n  Une boîte à sens unique vers une bibliothèque de films dépose par le plan, comme F5 vers la bibliothèque : reconnu, nommé selon la disposition, avec NFO.",
     "chapter": {
       "plan": "Fenêtre du plan",
       "candidates": "Candidats",
@@ -1042,7 +1043,7 @@
     "whole": "Cocher ou décocher toute la section",
     "leap": "Section suivante ou précédente",
     "shut": "Fermer sans modifications",
-    "planned": "  La bibliothèque est examinée en arrière-plan : la ligne d'aide le montre avec une barre et Annuler, les panneaux restent libres, et la fenêtre vient d'elle-même dès que le plan est prêt. Pendant ce temps, la file se repose. Elle interroge les sources en arrière-plan, au plus quatre éléments à la fois ; ce qui attend le dit, Abandonner laisse le reste sans interrogation, et Redemander l'interroge plus tard. Rien ne devient sûr sans approbation : une source et un nom de fichier ne font que proposer. Exécuter ferme la fenêtre, et l'exécution attend son tour derrière la copie déjà en cours : la ligne d'aide la montre avec une barre et Annuler, qui s'arrête après l'élément en cours. À la fin la fenêtre revient d'elle-même avec le résultat et propose Annuler l'entrée.\n\n  La liste a des sections. À approuver : tout ce qui n'est pas encore approuvé, décoché ; la ligne montre ce que l'élément doit être et où cela en est — d'après le nom du fichier, non vérifié ; un candidat d'une source avec la question posée ; pas interrogé, abandonné ; destination occupée. Espace approuve ce que montre la ligne, un clic sur la coche fait de même ; Entrée décide autrement. À déplacer : approuvés plus tôt, mais pas là où la disposition les met, cochés. Rangés et approuvés : pour toute la bibliothèque, seulement un nombre ; ranger un dossier à l'intérieur ne liste que ce que contient ce dossier, les éléments rangés aussi, et le choix sous la liste l'élargit à toute la bibliothèque. Seul ce que montre la liste est demandé et exécuté. Décoché, un élément rangé perd son approbation et revient à la décision. L'approbation suit le fichier, pas son nom : twa reconnaît un fichier à sa taille et aux extrémités de son contenu, donc un fichier déplacé hors de twa la garde, et un fichier modifié revient.\n\n  Chaque ligne porte une marque avant son nom, la même que montrent les panneaux à la racine d'une bibliothèque : ✓ rangé et approuvé, ● approuvé et va à sa place, ◇ proposé par une source, ? attend une décision (deviné d'après le nom, choix parmi des candidats, copie, autre version, doute), ! destination occupée, · inconnu, … en calcul ; un terminal sans Unicode affiche = + * ? ! . ~. À la racine d'une bibliothèque, la ligne d'état sous le panneau dit sur quoi repose la marque, ce que Ranger en fera et où irait l'élément.\n\n  → sur un élément déplie ses fichiers en dessous, comme dans la fenêtre de l'historique : ce qui va où, (nouveau) pour ce qui arrive, (à la corbeille) pour ce qui part ; ← les replie, et Ctrl+→ et Ctrl+← le font pour toute la section. Sur la ligne d'un fichier, le panneau donne les deux chemins en entier, et Espace et Entrée agissent sur tout l'élément. Pendant le calcul d'un élément, ses fichiers cèdent la place à une seule ligne.\n\n  Entrée ouvre les candidats des sources avec une recherche d'un autre titre, et dessous les offres de la fenêtre : Décrire à la main… (toute la fiche, écrite dans le NFO à l'exécution du plan), Garder la supposition (le NFO reçoit le titre et l'année), Laisser ce fichier tranquille (il reste où il est et ne revient pas), Interroger à nouveau les sources et, sur un élément rangé, Retirer l'approbation. Une copie d'un autre film demande si elle va à la corbeille ; une autre version d'un film de la bibliothèque demande si elle va à côté de l'ancienne, à sa place, ou si elle est passée. Échap ferme la fenêtre ; après une décision, elle demande d'abord. Une série que le plan a formée à partir de noms numérotés propose aussi Films distincts, pas des épisodes : le plan est recalculé et chaque film du répertoire devient un élément à part. Quand TMDB connaît une collection de films sous le titre du répertoire, Collection : … fait de même, et chaque film du répertoire suit dans l’ordre un film de la collection.\n\n  Dans les panneaux, Gauche ou Droite → Bibliothèque → Reconnaître comme... décide de l'élément sous le curseur : la fenêtre du plan montre alors ce seul élément, décidé.\n\n  Faire entrer dans une bibliothèque fonctionne de même : ce qui n'est pas approuvé attend non coché et reste hors de la bibliothèque ; Espace approuve ce que montre la ligne, et l'élément va à sa place selon la disposition. Ce que les sources reconnaissent avec une grande certitude arrive déjà coché, comme si Espace avait été pressé ; décoché, il reste lui aussi dehors. Entrée décide autrement, y compris pour faire entrer l'élément sous son propre nom, sans approbation, le rangement posant la question plus tard (Le faire entrer tel quel). Déjà dans la bibliothèque : le même fichier, égal en taille et en contenu, s'y trouve déjà, donc rien n'est copié. Autre version : elle attend la réponse, comme lors du rangement. Un dossier qui n'est pas un film mais contient des films ou des séries dans ses dossiers, à n'importe quelle profondeur, donne chacun comme élément à part sous sa ligne : →, Entrée ou un clic sur son nom le déplie, Espace ou un clic sur la coche sélectionne tout ce qu'il contient. Les dossiers intermédiaires et le reste de leur contenu restent ; après un déplacement, un dossier qui contenait des films ou de la musique et s'est vidé disparaît. La musique de même, avec des albums et des pistes isolées. Les fichiers déposés dans le dossier d'une série dont le nom n'est qu'un code d'épisode (S02E05) deviennent des épisodes de cette série ; un épisode que la source de la série ne connaît pas est reconnu par son nom comme le reste, et Entrée → Garder la supposition le place quand même dans la série. Un épisode apporté ne prend son titre que de la source ; sans lui, son nom est le code seul. Dans le dossier d'une saison, ou dans celui d'une série à une seule saison, un nom sans code donne son épisode par son numéro (Épisode 5, 05, 05 - Titre) ; un dossier nommé comme une saison (Saison 2) ou un disque (Disque 1) déposé dans une série apporte ses épisodes dans cette saison, ou dans celle où il est déposé. Un épisode que la saison a déjà est une place occupée. Le dossier propre d’un film sans vidéo (il reste quand la vidéo a été supprimée ou perdue) accueille le film : la vidéo arrive, le NFO est complété et l’affiche reste.\n\n  Le résultat d’un dépôt arrive dans une fenêtre à lui. Les dépôts dans une même bibliothèque qui se suivent dans la file finissent dans une seule fenêtre, chacun en groupe de ses éléments : ce qui est arrivé et où il se trouve, ce qui est arrivé avec des manques, ce qui a été ignoré et ce qui est resté dehors. Décider du reste ouvre le plan d’un dépôt de ce qui est resté dehors, et son résultat rejoint la même fenêtre ; Entrée sur un tel élément le fait pour lui seul, et Entrée sur un élément apporté ouvre Reconnaître comme... Annuler les cochés annule les éléments cochés, un dépôt entier par la case de son titre, et laisse les autres en place. La fenêtre rassemble les dépôts jusqu’à Fermer. Annuler ce qui est venu par F6 le renvoie d’où il venait, dans les dossiers d’où il a été pris ; si cet endroit est inaccessible ou occupé, il va dans la corbeille de la bibliothèque, et la fenêtre dit pourquoi. Annuler ce qui est venu par F5 envoie la copie dans la corbeille de la bibliothèque.",
+    "planned": "  La bibliothèque est examinée en arrière-plan : la ligne d'aide le montre avec une barre et Annuler, les panneaux restent libres, et la fenêtre vient d'elle-même dès que le plan est prêt. Pendant ce temps, la file se repose. Elle interroge les sources en arrière-plan, au plus quatre éléments à la fois ; ce qui attend le dit, Abandonner laisse le reste sans interrogation, et Redemander l'interroge plus tard. Rien ne devient sûr sans approbation : une source et un nom de fichier ne font que proposer. Exécuter ferme la fenêtre, et l'exécution attend son tour derrière la copie déjà en cours : la ligne d'aide la montre avec une barre et Annuler, qui s'arrête après l'élément en cours. À la fin la fenêtre revient d'elle-même avec le résultat et propose Annuler l'entrée.\n\n  La liste a des sections. À approuver : tout ce qui n'est pas encore approuvé, décoché ; la ligne montre ce que l'élément doit être et où cela en est — d'après le nom du fichier, non vérifié ; un candidat d'une source avec la question posée ; pas interrogé, abandonné ; destination occupée. Espace approuve ce que montre la ligne, un clic sur la coche fait de même ; Entrée décide autrement. À déplacer : approuvés plus tôt, mais pas là où la disposition les met, cochés. Rangés et approuvés : pour toute la bibliothèque, seulement un nombre ; ranger un dossier à l'intérieur ne liste que ce que contient ce dossier, les éléments rangés aussi, et le choix sous la liste l'élargit à toute la bibliothèque. Seul ce que montre la liste est demandé et exécuté. Décoché, un élément rangé perd son approbation et revient à la décision. L'approbation suit le fichier, pas son nom : twa reconnaît un fichier à sa taille et aux extrémités de son contenu, donc un fichier déplacé hors de twa la garde, et un fichier modifié revient.\n\n  Chaque ligne porte une marque avant son nom, la même que montrent les panneaux à la racine d'une bibliothèque : ✓ rangé et approuvé, ● approuvé et va à sa place, ◇ proposé par une source, ? attend une décision (deviné d'après le nom, choix parmi des candidats, copie, autre version, doute), ! destination occupée, · inconnu, … en calcul ; un terminal sans Unicode affiche = + * ? ! . ~. À la racine d'une bibliothèque, la ligne d'état sous le panneau dit sur quoi repose la marque, ce que Ranger en fera et où irait l'élément.\n\n  → sur un élément déplie ses fichiers en dessous, comme dans la fenêtre de l'historique : ce qui va où, (nouveau) pour ce qui arrive, (à la corbeille) pour ce qui part ; ← les replie, et Ctrl+→ et Ctrl+← le font pour toute la section. Sur la ligne d'un fichier, le panneau donne les deux chemins en entier, et Espace et Entrée agissent sur tout l'élément. Pendant le calcul d'un élément, ses fichiers cèdent la place à une seule ligne.\n\n  Entrée ouvre les candidats des sources avec une recherche d'un autre titre, et dessous les offres de la fenêtre : Décrire à la main… (toute la fiche, écrite dans le NFO à l'exécution du plan), Garder la supposition (le NFO reçoit le titre et l'année), Laisser ce fichier tranquille (il reste où il est et ne revient pas), Interroger à nouveau les sources et, sur un élément rangé, Retirer l'approbation. Une copie d'un autre film demande si elle va à la corbeille ; une autre version d'un film de la bibliothèque demande si elle va à côté de l'ancienne, à sa place, ou si elle est passée. Échap ferme la fenêtre ; après une décision, elle demande d'abord. Une série que le plan a formée à partir de noms numérotés propose aussi Films distincts, pas des épisodes : le plan est recalculé et chaque film du répertoire devient un élément à part. Quand TMDB connaît une collection de films sous le titre du répertoire, Collection : … fait de même, et chaque film du répertoire suit dans l’ordre un film de la collection.\n\n  Dans les panneaux, Gauche ou Droite → Bibliothèque → Reconnaître comme… décide de l'élément sous le curseur : la fenêtre du plan montre alors ce seul élément, décidé.\n\n  Faire entrer dans une bibliothèque fonctionne de même : ce qui n'est pas approuvé attend non coché et reste hors de la bibliothèque ; Espace approuve ce que montre la ligne, et l'élément va à sa place selon la disposition. Ce que les sources reconnaissent avec une grande certitude arrive déjà coché, comme si Espace avait été pressé ; décoché, il reste lui aussi dehors. Entrée décide autrement, y compris pour faire entrer l'élément sous son propre nom, sans approbation, le rangement posant la question plus tard (Le faire entrer tel quel). Déjà dans la bibliothèque : le même fichier, égal en taille et en contenu, s'y trouve déjà, donc rien n'est copié. Autre version : elle attend la réponse, comme lors du rangement. Un dossier qui n'est pas un film mais contient des films ou des séries dans ses dossiers, à n'importe quelle profondeur, donne chacun comme élément à part sous sa ligne : →, Entrée ou un clic sur son nom le déplie, Espace ou un clic sur la coche sélectionne tout ce qu'il contient. Les dossiers intermédiaires et le reste de leur contenu restent ; après un déplacement, un dossier qui contenait des films ou de la musique et s'est vidé disparaît. La musique de même, avec des albums et des pistes isolées. Les fichiers déposés dans le dossier d'une série dont le nom n'est qu'un code d'épisode (S02E05) deviennent des épisodes de cette série ; un épisode que la source de la série ne connaît pas est reconnu par son nom comme le reste, et Entrée → Garder la supposition le place quand même dans la série. Un épisode apporté ne prend son titre que de la source ; sans lui, son nom est le code seul. Dans le dossier d'une saison, ou dans celui d'une série à une seule saison, un nom sans code donne son épisode par son numéro (Épisode 5, 05, 05 - Titre) ; un dossier nommé comme une saison (Saison 2) ou un disque (Disque 1) déposé dans une série apporte ses épisodes dans cette saison, ou dans celle où il est déposé. Un épisode que la saison a déjà est une place occupée. Le dossier propre d’un film sans vidéo (il reste quand la vidéo a été supprimée ou perdue) accueille le film : la vidéo arrive, le NFO est complété et l’affiche reste.\n\n  Le résultat d’un dépôt arrive dans une fenêtre à lui. Les dépôts dans une même bibliothèque qui se suivent dans la file finissent dans une seule fenêtre, chacun en groupe de ses éléments : ce qui est arrivé et où il se trouve, ce qui est arrivé avec des manques, ce qui a été ignoré et ce qui est resté dehors. Décider du reste ouvre le plan d’un dépôt de ce qui est resté dehors, et son résultat rejoint la même fenêtre ; Entrée sur un tel élément le fait pour lui seul, et Entrée sur un élément apporté ouvre Reconnaître comme… Annuler les cochés annule les éléments cochés, un dépôt entier par la case de son titre, et laisse les autres en place. La fenêtre rassemble les dépôts jusqu’à Fermer. Annuler ce qui est venu par F6 le renvoie d’où il venait, dans les dossiers d’où il a été pris ; si cet endroit est inaccessible ou occupé, il va dans la corbeille de la bibliothèque, et la fenêtre dit pourquoi. Annuler ce qui est venu par F5 envoie la copie dans la corbeille de la bibliothèque.",
     "candidated": "  La liste contient les propositions des sources et, en dessous, les autres issues de la fenêtre ; la fiche à côté montre celle qui est sous le curseur, avec son affiche et toute la description. Les détails et l'affiche ne sont téléchargés que pour la proposition où le curseur s'arrête, un à la fois ; tant que l'affiche n'est pas arrivée, son cadre tient sa place. Le champ Chercher accepte un titre (avec l'année à côté) ou un lien : une adresse de TMDB, IMDb, TVmaze, Wikidata, AniList ou MusicBrainz ne montre que ce qu'elle désigne, même d'une source que la liste des Options laisse de côté ; coller un lien lance la recherche tout de suite.",
     "clashing": "  La fenêtre s’ouvre quand un fichier doit aller là où il y en a déjà un autre du même nom. En haut, les deux fichiers côte à côte : une vidéo avec son image, son débit, ses pistes son et ses sous-titres, un fichier son avec son format, son échantillonnage, sa profondeur, ses canaux, ses étiquettes et sa pochette, tout le reste avec sa taille et sa date. Le côté qui mène sur une ligne est mis en valeur et marqué ▲, et le verdict en dessous dit quel fichier est meilleur et pourquoi. Quand les deux ont la même taille, leurs octets sont comparés aussi.\n  Remplacer supprime le fichier existant pour de bon, comme l’Explorateur Windows, donc hors d’une bibliothèque Entrée n’est jamais dessus. Garder les deux… ouvre la deuxième étape, Passer laisse les deux fichiers tels quels, et Abandonner termine la tâche. Le choix recommandé porte ▲, et la ligne sous la comparaison dit ce que fera le choix sous le curseur.\n  À la deuxième étape, les deux noms sont des champs : celui du nouveau fichier part du nom que lui donnerait l’Explorateur (« Film (2).mkv »), l’ancien garde le sien sauf si vous le changez. La ligne en dessous vérifie les noms pendant la frappe, et Garder les deux attend que plus rien ne les bloque. Retour, ou Échap hors d’un champ, revient aux choix et garde ce qui a été tapé ; Échap dans un champ rend sa proposition.\n  Quand d’autres entrées suivent, la ligne de la suite décide des conflits d’après : demander à chaque fois, pareil, ou garder le meilleur. Le meilleur ne remplace que si l’autre ne mène sur rien ; sinon la fenêtre demande. Les fichiers identiques sont passés sans question tant que la case est cochée ; après un déplacement, leurs sources restent en place et la ligne d’aide dit combien. Un dossier sur un dossier du même nom les fusionne, comme dans l’Explorateur, et chaque conflit de fichiers à l’intérieur est demandé à part.\n  Dans une bibliothèque, la même fenêtre demande quoi faire d’une autre version d’un film à sa place. Remplacer envoie l’ancien fichier avec les fichiers nommés d’après lui dans la corbeille de la bibliothèque, et Annuler l’entrée le rend, donc Entrée y est sur le choix recommandé ; au lieu d’Abandonner il y a Qu’est-ce que c’est…, qui ouvre la fenêtre de décision, et Échap laisse l’élément sans décision. Garder les deux propose le nom avec l’étiquette du nouveau fichier (« Heat (1995) - 2160p.mkv ») ; dans Plex une édition reçoit « {edition-…} » et un dossier à elle. Un nouveau nom pour l’ancien fichier le renomme avec ses sous-titres et son NFO, avant que le nouveau n’arrive. Deux copies d’un film qui vont ensemble au même endroit ne se le prennent pas : la meilleure y va, la première par son nom quand aucune n’est meilleure, et la fenêtre ne demande que pour l’autre, comme pour une version déjà là. Celle-ci ne va qu’avec la meilleure, que sa réponse coche aussi ; Remplacer laisse la meilleure dehors lors d’un dépôt et l’envoie dans la corbeille de la bibliothèque lors du rangement.\n  Un album déposé sur l’album que la bibliothèque contient déjà se fond avec lui : ce qui est nouveau arrive, les fichiers identiques sont laissés de côté. Une piste à une place que l’album occupe déjà, même disque et même numéro, est un conflit même sous une autre extension, FLAC contre MP3, comme tout autre fichier d’autres octets sous un nom déjà pris. La fenêtre demande pour chacun, et la ligne du reste décide pour le reste de l’album : garder le meilleur remplace une piste moins bonne et passe les autres. Remplacer envoie l’ancienne piste dans la corbeille de la bibliothèque, ses paroles passant à la nouvelle ; Garder les deux laisse un doublon dans l’album, car aucun serveur de musique ne connaît de versions d’une piste. Pour un épisode que la saison a déjà, quel que soit son nom, la fenêtre demande de même, en comptant le reste de la série : Remplacer envoie l’ancien épisode et ses sous-titres dans la corbeille de la bibliothèque et donne son NFO au nouveau ; Garder les deux n’existe que dans la disposition Plex, qui montre des versions d’un épisode ; un épisode dans un fichier de plusieurs reste un conflit.",
     "take": "Choisir le candidat",
@@ -1062,7 +1063,7 @@
     "moves": "Dans cette fenêtre : déplace l’élément ; Espace l’active ou le désactive",
     "unsift": "Vider Chercher, puis fermer",
     "sharing": "Partage",
-    "shared": "  Le partage donne des films à un autre ordinateur directement, sans serveur entre les deux. Commande → Partager... crée une invitation avec ce que vous désignez dans le panneau : types de fichiers, durée de validité, combien de fichiers, combien de données, pour combien d'ordinateurs et à quelle vitesse. L'invitation a une clé courte étiquette-mot à dicter ; le mot ne passe jamais par le réseau — les deux côtés le vérifient par un échange de mot de passe (CPace), donc la clé ne se devine pas d'une conversation écoutée.\n\n  La fenêtre de la clé montre des adresses : dans ce réseau, la clé seule suffit, l'autre côté vous trouve tout seul. Depuis le monde, l'autre côté a besoin de l'adresse ; le port est ouvert par le routeur s'il sait le faire. Si le routeur reçoit une adresse qui n'est pas publique (CGNAT), personne n'arrive ici depuis le monde — la fenêtre le dit. La clé reste masquée jusqu'à Afficher, pour que personne ne la lise par-dessus votre épaule. Copier met dans le presse-papiers un message prêt avec la clé — et l'adresse, quand on peut entrer depuis le monde ; collé en entier dans le champ de la clé de Accepter une invitation... ou Ajouter avec une clé..., il remplit seul la clé et l'adresse.\n\n  Commande → Partages... rassemble tout dans une fenêtre à trois onglets. Invitations, c’est ce que vous partagez : l’interrupteur En pause suspend une invitation un temps, Prolonger... lui donne une nouvelle durée à partir de maintenant, Révoquer... la termine aussitôt — y compris un téléchargement en cours — après une question, Afficher la clé rouvre la fenêtre de la clé, et Retirer ôte celle qui a pris fin. La fenêtre reste ouverte après chaque action et dit dans sa dernière ligne ce qui s’est passé.\n\n  Reçues, c’est ce que vous prenez aux autres. Accepter une invitation... (aussi dans le menu Commande) prend la clé, l’adresse (vide : chercher dans ce réseau) et la bibliothèque de films. Le téléchargement continue en arrière-plan, même après la fermeture de twa, et reprend après une coupure ; l’onglet compte ce qui est terminé. Dans la bibliothèque place ce qui est arrivé par le plan, comme F5 vers la bibliothèque : reconnu, nommé selon la disposition, avec NFO.\n\n  Les amis sont des ordinateurs auxquels vous faites confiance au-delà d’une invitation. Commande → Partages... → Amis → Inviter un ami... donne une clé, comme le partage ; l’autre côté l’ajoute avec Ajouter avec une clé... — ou coche Devenir aussi amis en acceptant une invitation qui le permet. Les deux côtés ont alors le même secret partagé et voient la même empreinte, à comparer à voix haute. Ensuite plus besoin de clé : Appeler trouve l’ami à la dernière adresse connue ou dans ce réseau. C’est mon ordinateur marque votre second ordinateur ; Retirer... efface le secret partagé aussitôt et prévient l’autre côté.\n\n  Les boîtes avec des amis marchent comme les boîtes ordinaires, à travers le réseau : Amis → Boîtes... → Nouvelle... propose une boîte à un ami, avec ce bout dans le dossier du panneau actif ; l’ami choisit le sien avec Accepter ici. Les fichiers sont toujours écrits par le côté vers lequel ils vont : twa regarde le bout de l’ami quand vous entrez dans la boîte ou quand l’ami signale du nouveau, demande comme d’habitude, et le service récupère ce qui a été choisi — puis les fichiers vont à leur place avec historique et annulation. Sous Windows chaque fichier venu du réseau porte la marque de son origine.\n\n  Ce qui arrive par le réseau passe d’abord par un tamis : Options → Partage indique les fichiers jamais acceptés (programmes et scripts par défaut) et le plus gros fichier — ces fichiers ne sont même pas téléchargés. Avant que les fichiers aillent en place, l’antivirus du système les analyse (sous Windows le service des pièces jointes, qui appelle Defender ou un autre antivirus enregistré ; sous Linux ClamAV, s’il est là) — tout seul, après question ou jamais. Un fichier signalé reste dans la salle d’attente.",
+    "shared": "  Le partage donne des films à un autre ordinateur directement, sans serveur entre les deux. Commande → Partager… crée une invitation avec ce que vous désignez dans le panneau : types de fichiers, durée de validité, combien de fichiers, combien de données, pour combien d'ordinateurs et à quelle vitesse. L'invitation a une clé courte étiquette-mot à dicter ; le mot ne passe jamais par le réseau — les deux côtés le vérifient par un échange de mot de passe (CPace), donc la clé ne se devine pas d'une conversation écoutée.\n\n  La fenêtre de la clé montre des adresses : dans ce réseau, la clé seule suffit, l'autre côté vous trouve tout seul. Depuis le monde, l'autre côté a besoin de l'adresse ; le port est ouvert par le routeur s'il sait le faire. Si le routeur reçoit une adresse qui n'est pas publique (CGNAT), personne n'arrive ici depuis le monde — la fenêtre le dit. La clé reste masquée jusqu'à Afficher, pour que personne ne la lise par-dessus votre épaule. Copier met dans le presse-papiers un message prêt avec la clé — et l'adresse, quand on peut entrer depuis le monde ; collé en entier dans le champ de la clé de Accepter une invitation… ou Ajouter avec une clé…, il remplit seul la clé et l'adresse.\n\n  Commande → Partages… rassemble tout dans une fenêtre à trois onglets. Invitations, c’est ce que vous partagez : l’interrupteur En pause suspend une invitation un temps, Prolonger… lui donne une nouvelle durée à partir de maintenant, Révoquer… la termine aussitôt — y compris un téléchargement en cours — après une question, Afficher la clé rouvre la fenêtre de la clé, et Retirer ôte celle qui a pris fin. La fenêtre reste ouverte après chaque action et dit dans sa dernière ligne ce qui s’est passé.\n\n  Reçues, c’est ce que vous prenez aux autres. Accepter une invitation… (aussi dans le menu Commande) prend la clé, l’adresse (vide : chercher dans ce réseau) et la bibliothèque de films. Le téléchargement continue en arrière-plan, même après la fermeture de twa, et reprend après une coupure ; l’onglet compte ce qui est terminé. Dans la bibliothèque place ce qui est arrivé par le plan, comme F5 vers la bibliothèque : reconnu, nommé selon la disposition, avec NFO.\n\n  Les amis sont des ordinateurs auxquels vous faites confiance au-delà d’une invitation. Commande → Partages… → Amis → Inviter un ami… donne une clé, comme le partage ; l’autre côté l’ajoute avec Ajouter avec une clé… — ou coche Devenir aussi amis en acceptant une invitation qui le permet. Les deux côtés ont alors le même secret partagé et voient la même empreinte, à comparer à voix haute. Ensuite plus besoin de clé : Appeler trouve l’ami à la dernière adresse connue ou dans ce réseau. C’est mon ordinateur marque votre second ordinateur ; Retirer… efface le secret partagé aussitôt et prévient l’autre côté.\n\n  Les boîtes avec des amis marchent comme les boîtes ordinaires, à travers le réseau : Amis → Boîtes… → Nouvelle… propose une boîte à un ami, avec ce bout dans le dossier du panneau actif ; l’ami choisit le sien avec Accepter ici. Les fichiers sont toujours écrits par le côté vers lequel ils vont : twa regarde le bout de l’ami quand vous entrez dans la boîte ou quand l’ami signale du nouveau, demande comme d’habitude, et le service récupère ce qui a été choisi — puis les fichiers vont à leur place avec historique et annulation. Sous Windows chaque fichier venu du réseau porte la marque de son origine.\n\n  Ce qui arrive par le réseau passe d’abord par un tamis : Options → Partage indique les fichiers jamais acceptés (programmes et scripts par défaut) et le plus gros fichier — ces fichiers ne sont même pas téléchargés. Avant que les fichiers aillent en place, l’antivirus du système les analyse (sous Windows le service des pièces jointes, qui appelle Defender ou un autre antivirus enregistré ; sous Linux ClamAV, s’il est là) — tout seul, après question ou jamais. Un fichier signalé reste dans la salle d’attente.",
     "console": "L'ancienne console Windows",
     "consoled": "  Le programme dessine avec les caractères du terminal : cadres, flèches et lettres de toutes les langues. L'ancienne console Windows (Windows 7, 8 et 8.1, ou la console héritée des paramètres) avec une police raster n'en connaît qu'une partie ; le programme bascule donc la fenêtre sur Consolas ou Lucida Console le temps de son exécution et rend l'ancienne police en sortant. Si le basculement échoue, les cadres et certaines lettres s'affichent en points d'interrogation — il faut alors choisir une police TrueType dans l'onglet Police des propriétés de la fenêtre.",
     "typing": "Saisir une commande : Entrée l'exécute dans le dossier du panneau, cd change de dossier",
@@ -1094,7 +1095,7 @@
     "tree_walk": "Parcourir les dossiers",
     "tree_climb": "Navigation dynamique : remonter au dossier parent, descendre dans celui sous le curseur",
     "tree_go": "Envoyer le panneau dans le dossier sous le curseur",
-    "treed": "  Gauche ou Droite → Arborescence met l’arborescence des dossiers à la place de ce panneau, et Commande → Arborescence des dossiers l’ouvre dans une fenêtre. L’arborescence montre les dossiers que twa a vus : chaque dossier qu’un panneau liste lui apprend ses sous-dossiers, et elle s’en souvient d’une exécution à l’autre. En navigation dynamique, elle montre le dossier au-dessus du curseur, les dossiers à côté et ceux en dessous ; en navigation statique, tous les dossiers connus. F4 passe de l’une à l’autre, et Options → Panneau → Arborescence choisit celle par laquelle elle commence. La molette de la souris déplace le curseur sur chaque ligne visible sans ouvrir le dossier où elle s’arrête ; la touche ou le clic suivant montre à nouveau l’arborescence autour du curseur.\n\n  À côté d’un panneau, l’arborescence suit le dossier où se trouve ce panneau, et Entrée ou un double clic y envoie le panneau ; dans la fenêtre, Entrée y envoie le panneau actif et ferme la fenêtre, Échap et F10 la ferment sans aller nulle part. Un dossier absent de l’arborescence apparaît après F2 sur le dossier au-dessus, et la flèche droite en navigation dynamique lit un dossier jamais lu. F3 retire un dossier de l’arborescence, pas du disque. Ctrl+S lance une recherche : les lettres tapées ensuite sautent au dossier suivant dont le nom commence par elles, et Ctrl+S passe au suivant. F5, F6, F7 et F8 copient, déplacent, créent un dossier dans le dossier sous le curseur et le suppriment, par les mêmes fenêtres que dans un panneau. Options → Raccourcis → Arborescence règle les touches.\n\n  Parcourir... à côté du champ de F5, F6 et Aller à ouvre l’arborescence dans une fenêtre qui choisit un emplacement, sur le dossier du champ. Entrée, un double clic ou Choisir met dans le champ le dossier sous le curseur, et un nouveau nom tapé après le dossier reste après celui choisi ; Échap et Retour laissent le champ tel quel. Rien n’est copié ni déplacé avant OK. Dans cette fenêtre F5, F6 et F8 ne font rien ; F7 crée un dossier, et dans toute arborescence le curseur va sur le nouveau dossier.",
+    "treed": "  Gauche ou Droite → Arborescence met l’arborescence des dossiers à la place de ce panneau, et Commande → Arborescence des dossiers l’ouvre dans une fenêtre. L’arborescence montre les dossiers que twa a vus : chaque dossier qu’un panneau liste lui apprend ses sous-dossiers, et elle s’en souvient d’une exécution à l’autre. En navigation dynamique, elle montre le dossier au-dessus du curseur, les dossiers à côté et ceux en dessous ; en navigation statique, tous les dossiers connus. F4 passe de l’une à l’autre, et Options → Panneau → Arborescence choisit celle par laquelle elle commence. La molette de la souris déplace le curseur sur chaque ligne visible sans ouvrir le dossier où elle s’arrête ; la touche ou le clic suivant montre à nouveau l’arborescence autour du curseur.\n\n  À côté d’un panneau, l’arborescence suit le dossier où se trouve ce panneau, et Entrée ou un double clic y envoie le panneau ; dans la fenêtre, Entrée y envoie le panneau actif et ferme la fenêtre, Échap et F10 la ferment sans aller nulle part. Un dossier absent de l’arborescence apparaît après F2 sur le dossier au-dessus, et la flèche droite en navigation dynamique lit un dossier jamais lu. F3 retire un dossier de l’arborescence, pas du disque. Ctrl+S lance une recherche : les lettres tapées ensuite sautent au dossier suivant dont le nom commence par elles, et Ctrl+S passe au suivant. F5, F6, F7 et F8 copient, déplacent, créent un dossier dans le dossier sous le curseur et le suppriment, par les mêmes fenêtres que dans un panneau. Options → Raccourcis → Arborescence règle les touches.\n\n  Parcourir… à côté du champ de F5, F6 et Aller à ouvre l’arborescence dans une fenêtre qui choisit un emplacement, sur le dossier du champ. Entrée, un double clic ou Choisir met dans le champ le dossier sous le curseur, et un nouveau nom tapé après le dossier reste après celui choisi ; Échap et Retour laissent le champ tel quel. Rien n’est copié ni déplacé avant OK. Dans cette fenêtre F5, F6 et F8 ne font rien ; F7 crée un dossier, et dans toute arborescence le curseur va sur le nouveau dossier.",
     "opening": "Ouvrir des fichiers",
     "opened": "  {} ouvre le fichier sous le curseur dans le programme que le système attribue à son type ; sur un dossier, elle y entre. C’est toujours le fichier sous le curseur qui s’ouvre, même quand d’autres fichiers sont marqués. Un programme à fenêtres démarre à part, comme depuis l’Explorateur. Un programme console et un script s’exécutent dans le terminal de twa sous les panneaux : sous Windows aussi les fichiers .bat, .cmd et .ps1, sous Linux et macOS un fichier avec le bit d’exécution qui est un programme ou commence par #!. Sous Windows, un programme console ou un script téléchargé depuis internet ne s’exécute qu’après une question. Un paquet .app sous macOS et un fichier .desktop avec le bit d’exécution sous Linux démarrent leur programme.\n\n  Quand le système n’a pas de programme pour le type du fichier, la fenêtre Ouvrir avec s’ouvre aussitôt et le dit. Sans session graphique, par ssh par exemple, twa propose Afficher ou Modifier.\n\n  {} (aussi Fichier → Ouvrir avec…) montre les programmes que le système donne pour le fichier : en haut celui par défaut, puis les recommandés. Autre programme… en fin de liste mène à un champ où l’on écrit le programme par un nom de PATH ou un chemin complet. Parcourir… à côté du champ ouvre un arbre où les programmes d’un dossier se tiennent sous ses sous-dossiers : Entrée sur un dossier y entre, sur un programme l’écrit dans le champ. Sous Windows, il y a aussi Choix du système…, la fenêtre où Windows choisit lui-même.\n\n  Un fichier avec une extension a dans cette fenêtre la case « Toujours ouvrir les fichiers .mkv avec ce programme ». Le choix est gardé dans les réglages de twa, et ceux du système restent tels quels. Le programme gardé ne vaut que pour {} : Ouvrir avec… montre toujours tous les programmes, et twa ne garde pas le choix du système. Quand le programme gardé n’est plus là, twa n’ouvre le fichier avec rien d’autre ; il montre la fenêtre du choix en disant pourquoi.\n\n  Options → Programmes rassemble tous les programmes gardés : Modifier… choisit le programme d’une extension, Retirer ou Ctrl+D retire la ligne, et Ajouter… demande d’abord l’extension. Les changements sont enregistrés par OK.\n\n  Le panneau Infos a, sous le nom d’un fichier, les boutons Ouvrir et Ouvrir avec…, qui agissent comme les touches du panneau. Les touches d’ouverture se règlent dans Options → Raccourcis → Panneaux."
   },
@@ -1549,7 +1550,7 @@
       "key": "R"
     },
     "remove": {
-      "text": "Retirer...",
+      "text": "Retirer…",
       "key": "e"
     },
     "busy": "La bibliothèque {} est déjà en cours de rangement."
@@ -1628,12 +1629,12 @@
     "unpostered": "Le NFO est écrit, l'affiche non : {}",
     "uncovered": "Le NFO est écrit, la pochette non : {}",
     "posterfile": {
-      "text": "Affiche depuis un fichier...",
+      "text": "Affiche depuis un fichier…",
       "key": "f",
       "title": "Affiche depuis un fichier"
     },
     "coverfile": {
-      "text": "Pochette depuis un fichier...",
+      "text": "Pochette depuis un fichier…",
       "key": "h",
       "title": "Pochette depuis un fichier"
     },
@@ -1652,7 +1653,7 @@
       "ids": "Identifiants"
     },
     "episodes": {
-      "text": "Épisodes...",
+      "text": "Épisodes…",
       "key": "i"
     }
   },
@@ -1674,7 +1675,7 @@
     "unknown": "{} n'est pas reconnu. {} → {} permet d'indiquer ce que c'est.",
     "nothing": "{} n'est ni un film, ni une série, ni un album à reconnaître.",
     "several": "{} contient plusieurs éléments. Chacun se reconnaît séparément.",
-    "outside": "Reconnaître comme... fonctionne sur les éléments d'une bibliothèque de films ou de musique.",
+    "outside": "Reconnaître comme… fonctionne sur les éléments d'une bibliothèque de films ou de musique.",
     "twin": "{} est une copie identique de {}. Le rangement propose de la mettre à la corbeille de la bibliothèque."
   },
   "plan": {
@@ -1715,12 +1716,12 @@
     "films": "Le rangement ne fonctionne pour l'instant que dans les filmothèques et les bibliothèques musicales.",
     "expired": "Supprimé de la corbeille après la durée de conservation",
     "vanished": "Il n'est plus sur le disque",
-    "matching": "Correspondance {} sur {}...",
+    "matching": "Correspondance {} sur {}…",
     "matched": "{} — de {}",
     "picked": "{} — de {}, choisi à la main",
     "undecided": "{} · candidats de {} : {}, aucun ne l'emporte",
     "hitch": {
-      "keyless": "{} n'a pas été interrogé : la clé manque.",
+      "keyless": "{} n'a pas été interrogé : la clé manque ; elle se saisit dans Options → Clés.",
       "refused": "{} a refusé la clé.",
       "broken": "{} ne répond pas — les éléments restent tels que reconnus sur le disque.",
       "answered": "{} a répondu par l’erreur HTTP {} — les éléments restent tels que reconnus sur le disque.",
@@ -1758,7 +1759,7 @@
     "unpostered": "Affiches non reçues ou qui ne sont pas des images : {}.",
     "uncovered": "Pochettes non reçues ou qui ne sont pas des images : {}.",
     "keyed": {
-      "text": "Saisir la clé...",
+      "text": "Saisir la clé…",
       "key": "S"
     },
     "episodes": {
@@ -2094,7 +2095,7 @@
     "tidy": "Rangement, éléments : {}",
     "moves": "Rangement, déplacements : {}",
     "undo": "Entrée {} annulée",
-    "redo": "Rétabli : entrée {} annulée",
+    "redo": "Rétabli ce qu'avait annulé l'entrée {}",
     "drop": "Dépôt, éléments : {}",
     "outside": "Changements hors de twa : {}",
     "sync": "Dossier synchronisé, éléments : {}",
@@ -2298,9 +2299,9 @@
       "text": "Rechercher",
       "key": "R"
     },
-    "fetching": "Récupération des détails...",
-    "searching": "Recherche...",
-    "widening": "Interrogation de toutes les sources...",
+    "fetching": "Récupération des détails…",
+    "searching": "Recherche…",
+    "widening": "Interrogation de toutes les sources…",
     "empty": "Aucun candidat pour ce titre.",
     "directed": "Réalisé par {}",
     "minutes": "{} min",
@@ -2428,7 +2429,7 @@
       "undescribed": "Le NFO n’a pas de détails d’une source : il a été fait à partir des résultats de recherche.",
       "unpostered": "L’affiche n’est pas arrivée.",
       "uncovered": "La pochette n’est pas arrivée.",
-      "recognize": "Entrée : Reconnaître comme...",
+      "recognize": "Entrée : Reconnaître comme…",
       "history": "Annulez-le par l’historique de la bibliothèque.",
       "taken": "Ignoré : quelque chose occupait déjà sa place.",
       "gone": "Ignoré : la source avait disparu.",
@@ -2525,17 +2526,17 @@
       "key": "P"
     },
     "drop": {
-      "text": "Déposer...",
+      "text": "Déposer…",
       "key": "D"
     }
   },
   "mailboxes": {
     "new": {
-      "text": "Nouvelle...",
+      "text": "Nouvelle…",
       "key": "N"
     },
     "edit": {
-      "text": "Modifier...",
+      "text": "Modifier…",
       "key": "M"
     },
     "now": {
@@ -2993,11 +2994,11 @@
     "last": "Dernier : {} — {} — {}",
     "empty": "Rien de partagé : montrez un film ou un dossier dans un panneau,",
     "extend": {
-      "text": "Prolonger...",
+      "text": "Prolonger…",
       "key": "P"
     },
     "revoke": {
-      "text": "Révoquer...",
+      "text": "Révoquer…",
       "key": "v"
     },
     "forget": {
@@ -3005,7 +3006,7 @@
       "key": "t"
     },
     "valid_column": "Valable",
-    "empty_more": "puis Partager... ; l’autre côté tape la clé en acceptant.",
+    "empty_more": "puis Partager… ; l’autre côté tape la clé en acceptant.",
     "computers": "ordinateurs : {}",
     "computers_of": "ordinateurs : {} sur {}",
     "key_label": "clé {}",
@@ -3018,10 +3019,10 @@
       "key": "h"
     },
     "share": {
-      "text": "Partager...",
+      "text": "Partager…",
       "key": "a"
     },
-    "share_named": "Partager « {} »...",
+    "share_named": "Partager « {} »…",
     "told": {
       "paused": "« {} » en pause.",
       "resumed": "« {} » reprise.",
@@ -3043,14 +3044,14 @@
     },
     "into": "Dans la bibliothèque {}",
     "nearby": "cherché dans ce réseau",
-    "empty": "Rien reçu encore : Accepter une invitation... prend une clé,",
+    "empty": "Rien reçu encore : Accepter une invitation… prend une clé,",
     "from": "depuis {}",
     "accept": {
-      "text": "Accepter une invitation...",
+      "text": "Accepter une invitation…",
       "key": "c"
     },
     "cancel": {
-      "text": "Arrêter...",
+      "text": "Arrêter…",
       "key": "A"
     },
     "forget": {
@@ -3081,7 +3082,7 @@
     "address": "Adresse :",
     "library": "Dans la bibliothèque :",
     "none": "(aucune bibliothèque de films)",
-    "no_library": "Créez d'abord une bibliothèque de films (Gauche ou Droite → Bibliothèque → Nouvelle bibliothèque...).",
+    "no_library": "Créez d'abord une bibliothèque de films (Gauche ou Droite → Bibliothèque → Nouvelle bibliothèque…).",
     "bad_address": "Une adresse va avec son port, par ex. 203.0.113.7:50000 ; plusieurs — séparées par des virgules.",
     "befriend": {
       "text": "Devenir aussi amis",
@@ -3168,7 +3169,7 @@
     "bond_column": "État",
     "seen_column": "Dernier contact",
     "mine_mark": "{} · mon ordinateur",
-    "empty": "Pas encore d’amis : Inviter un ami... donne une clé à transmettre,",
+    "empty": "Pas encore d’amis : Inviter un ami… donne une clé à transmettre,",
     "print": "Empreinte : {} — à comparer à voix haute avec l’ami.",
     "refused": "Refusé : {}",
     "trouble": "Dernier souci : {}",
@@ -3184,15 +3185,15 @@
       "refused": "refusé"
     },
     "invite": {
-      "text": "Inviter un ami...",
+      "text": "Inviter un ami…",
       "key": "v"
     },
     "add": {
-      "text": "Ajouter avec une clé...",
+      "text": "Ajouter avec une clé…",
       "key": "j"
     },
     "rename": {
-      "text": "Renommer...",
+      "text": "Renommer…",
       "key": "n"
     },
     "mine": {
@@ -3204,14 +3205,14 @@
       "key": "A"
     },
     "remove": {
-      "text": "Retirer...",
+      "text": "Retirer…",
       "key": "t"
     },
     "boxes": {
-      "text": "Boîtes aux lettres...",
+      "text": "Boîtes aux lettres…",
       "key": "B"
     },
-    "empty_more": "et Ajouter avec une clé... prend la clé qu’un ami vous a donnée.",
+    "empty_more": "et Ajouter avec une clé… prend la clé qu’un ami vous a donnée.",
     "told": {
       "called": "Appel de {}.",
       "mine": "{} est marqué comme mon ordinateur.",
@@ -3242,13 +3243,13 @@
     "news": "nouveaux fichiers",
     "here": "Ici : {}",
     "nowhere": "Pas encore de dossier ici — Accepter ici prend le dossier du panneau actif.",
-    "empty": "Pas encore de boîtes avec des amis. Entrez dans un dossier, puis Nouvelle...",
+    "empty": "Pas encore de boîtes avec des amis. Entrez dans un dossier, puis Nouvelle…",
     "offer_title": "Boîte avec un ami",
     "name_label": "Nom :",
     "friend_label": "Ami :",
     "way_label": "Sens :",
     "nobody": "(aucun ami)",
-    "no_friend": "Ajoutez d’abord un ami (Commande → Amis...).",
+    "no_friend": "Ajoutez d’abord un ami (Commande → Amis…).",
     "no_name": "Donnez un nom à la boîte.",
     "pick_folder": "Entrez d’abord dans le dossier qui sera ce bout de la boîte.",
     "close_title": "Fermer la boîte",
@@ -3275,7 +3276,7 @@
       "agreed": "prête"
     },
     "offer": {
-      "text": "Nouvelle...",
+      "text": "Nouvelle…",
       "key": "N"
     },
     "accept": {
@@ -3332,7 +3333,7 @@
   },
   "removal": {
     "title": "Retirer la bibliothèque",
-    "forgetting": "Oublier : twa ne traite plus le dossier comme une bibliothèque. .twa reste avec l'historique, la mémoire des correspondances et la corbeille ; Nouvelle bibliothèque... dans ce dossier ramène tout.",
+    "forgetting": "Oublier : twa ne traite plus le dossier comme une bibliothèque. .twa reste avec l'historique, la mémoire des correspondances et la corbeille ; Nouvelle bibliothèque… dans ce dossier ramène tout.",
     "deleting": "Supprimer : la part de la bibliothèque dans .twa disparaît pour de bon : {}, la mémoire des correspondances, {} versions NFO gardées et la corbeille, {} ({}).",
     "sure": {
       "text": "Les fichiers de la corbeille ne pourront pas être récupérés",
@@ -3348,7 +3349,7 @@
       "key": "S"
     },
     "running": "Un plan est en cours d'exécution dans cette bibliothèque. On pourra la retirer quand il sera fini.",
-    "forgot": "Bibliothèque {} oubliée. Nouvelle bibliothèque... dans son dossier la ramène.",
+    "forgot": "Bibliothèque {} oubliée. Nouvelle bibliothèque… dans son dossier la ramène.",
     "erased": "Bibliothèque {} supprimée.",
     "failed": "La bibliothèque n'a pas été supprimée en entier : {}"
   },

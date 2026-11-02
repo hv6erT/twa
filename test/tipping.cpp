@@ -90,7 +90,7 @@ TRIAL("Tips: the quick filter names its keys while it lasts") {
 
     ought(pressed(one, U'f', talcite::ui::Mods{.ctrl = true}));
     ought(one.left()->narrowing());
-    same(one.hint()->text(), std::string{"Quick filter · Enter keeps · Esc brings back · Tab Filter..."});
+    same(one.hint()->text(), std::string{"Quick filter · Enter keeps · Esc brings back · Tab Filter…"});
 
     ought(pressed(one, U'f', talcite::ui::Mods{.ctrl = true}));
     ought(!one.left()->narrowing());

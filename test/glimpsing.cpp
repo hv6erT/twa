@@ -1,10 +1,12 @@
 #include "twa/quickview.hpp"
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "talcite/event.hpp"
@@ -478,6 +480,68 @@ TRIAL("Quick view: an item without a poster shows the card alone") {
     ought(view->carded());
     ought(!view->poster()->held());
     ought(anywhere(top.render({{0, 0}, {60, 10}}), "Ronin (1998)"));
+}
+
+// The quick view asks the disk only once the cursor has rested on a thing, as Info does: a folder
+// says it is being read, and the arrows passing over it in that time send nothing to the disk; a
+// shelf item shows its card at once and reads its poster after the pause.
+TRIAL("Quick view: the disk is asked only after the cursor rests") {
+    talcite::Loop loop;
+    talcite::ui::Root top;
+
+    const stdfs::path base = laid("twa-szybki-postoj");
+
+    {
+        std::ofstream poster{base / "kat" / "poster.png", std::ios::binary};
+
+        for (const unsigned char one : reddish) poster.put(static_cast<char>(one));
+    }
+
+    const auto view = std::make_shared<twa::ui::QuickView>(imaging());
+
+    top.children().add(view);
+
+    std::optional<talcite::fs::Entry> got;
+
+    (void)outcome(loop, talcite::fs::entry(base / "kat").then([&got](talcite::fs::Entry one) { got = one; }));
+
+    twa::ui::Pointed what;
+
+    what.entry = got;
+    what.folder = base;
+
+    // Runs the loop for the time the cursor would pass by, well under the pause.
+    const auto passing = [&loop] {
+        const auto from = std::chrono::steady_clock::now();
+
+        (void)awaited(loop, [from] { return std::chrono::steady_clock::now() - from >= std::chrono::milliseconds{100}; });
+    };
+
+    view->look(what);
+    passing();
+
+    ought(anywhere(top.render({{0, 0}, {60, 20}}), "Reading"));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {60, 20}}), "1 file · 0 folders"); }));
+
+    twa::shelf::Item film;
+
+    film.card.identity.kind = twa::shelf::Kind::movie;
+    film.card.identity.title = "Heat";
+    film.path = base / "kat";
+    film.poster = base / "kat" / "poster.png";
+
+    what.item = film;
+
+    view->look(what);
+    passing();
+
+    ought(anywhere(top.render({{0, 0}, {60, 20}}), "Heat"));
+    ought(!view->poster()->held());
+    ought(awaited(loop, [&view, &top] {
+        (void)top.render({{0, 0}, {60, 20}});
+
+        return view->poster()->held();
+    }));
 }
 
 // --- Info -----------------------------------------------------------------------------------------

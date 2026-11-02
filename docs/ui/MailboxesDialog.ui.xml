@@ -16,8 +16,8 @@
       </Column>
       <Column>
         <Flow>
-          <Button>New...</Button>
-          <Button>Change...</Button>
+          <Button>New…</Button>
+          <Button>Change…</Button>
           <Button>Sync now</Button>
           <Button>Close</Button>
         </Flow>

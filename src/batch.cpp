@@ -1310,8 +1310,12 @@ std::string Underway::said(bool weighed) const {
         const bool preparing = meter.prepared && !meter.prepared->load() && meter.preparing != nullptr;
         const auto [now, whole] = reached(meter);
 
-        made = filled(words.get("queue", preparing ? meter.preparing : meter.word != nullptr ? meter.word : "tidy"),
-                      {std::to_string(now), std::to_string(whole)});
+        // Before the plan has counted its items (a drop-in still checks the room on the disk) a
+        // count would read "1/0".
+        if (whole == 0) made = words.get("queue", "starting");
+        else
+            made = filled(words.get("queue", preparing ? meter.preparing : meter.word != nullptr ? meter.word : "tidy"),
+                          {std::to_string(now), std::to_string(whole)});
 
         // The bytes of a single plan that brings files in, as a copy shows them: the bar counts
         // them, and the count of items alone would say "1/1" for a whole series.

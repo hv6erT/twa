@@ -1640,7 +1640,7 @@ TRIAL("Panel: a kept quick filter comes back with its text, and erasing it takes
 
 // Filter... at the end of the quick filter's status line speaks the language the program speaks
 // when the quick filter starts, as the menu item of the same name does.
-TRIAL("Panel: Filter... of the quick filter speaks the language of the moment") {
+TRIAL("Panel: Filter… of the quick filter speaks the language of the moment") {
     talcite::Loop loop;
 
     const Bundled polish{"pl-PL"};
@@ -1654,7 +1654,7 @@ TRIAL("Panel: Filter... of the quick filter speaks the language of the moment") 
     one->table()->focus();
     one->narrow();
 
-    ought(anywhere(top.render({{0, 0}, {60, 12}}), "[ Filter... ]"));
+    ought(anywhere(top.render({{0, 0}, {60, 12}}), "[ Filter… ]"));
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
@@ -1672,7 +1672,7 @@ TRIAL("Panel: Filter... of the quick filter speaks the language of the moment") 
 // While the panel reads where it goes, Stop holds the end of the status line: a quick filter
 // started meanwhile does not put Filter... beside it, which comes once the reading has ended, and
 // the line says the filter again.
-TRIAL("Panel: during a reading Stop takes the place of Filter..., which comes back after it") {
+TRIAL("Panel: during a reading Stop takes the place of Filter…, which comes back after it") {
     talcite::ui::Root top;
 
     const auto one = shown(top, {sized("a.txt", 1)}, "/");
@@ -1686,7 +1686,7 @@ TRIAL("Panel: during a reading Stop takes the place of Filter..., which comes ba
     View seen = top.render({{0, 0}, {60, 12}});
 
     ought(anywhere(seen, "[ Stop ]"));
-    ought(!anywhere(seen, "[ Filter... ]"));
+    ought(!anywhere(seen, "[ Filter… ]"));
     ought(anywhere(seen, "Reading “dalej”…"));
 
     one->reading(std::nullopt);
@@ -1694,7 +1694,7 @@ TRIAL("Panel: during a reading Stop takes the place of Filter..., which comes ba
     seen = top.render({{0, 0}, {60, 12}});
 
     ought(!anywhere(seen, "[ Stop ]"));
-    ought(anywhere(seen, "[ Filter... ]"));
+    ought(anywhere(seen, "[ Filter… ]"));
     ought(!anywhere(seen, "Reading “"));
 }
 
@@ -2242,7 +2242,7 @@ TRIAL("Screen: Sort order from a side's menu sets the order of that panel alone"
     auto* sort = dynamic_cast<talcite::ui::MenuItem*>(menu.children()[9].get());
 
     ought(sort != nullptr);
-    same(sort->text(), std::string{"Sort order..."});
+    same(sort->text(), std::string{"Sort order…"});
 
     sort->pick();
 
@@ -2436,7 +2436,7 @@ TRIAL("Screen: Filter from the menu filters the panel of its side") {
     auto* filter = dynamic_cast<talcite::ui::MenuItem*>(menu.children()[10].get());
 
     ought(filter != nullptr);
-    same(filter->text(), std::string{"Filter..."});
+    same(filter->text(), std::string{"Filter…"});
 
     // A changed filter goes into the panels' state: the screen announces a save just as after entering
     // a folder.
@@ -2515,7 +2515,7 @@ void fielded(talcite::ui::Node& under, std::vector<talcite::ui::Field*>& into) {
 // the Filter window of that panel with the typed text as its pattern; the quick filter ends, Cancel
 // brings back the filter from before Ctrl+F and OK keeps the window's. The button never takes the
 // focus, so the letters and the focus after the window stay with the table.
-TRIAL("Screen: the quick filter goes on to the Filter window by Tab or by Filter... in its status line") {
+TRIAL("Screen: the quick filter goes on to the Filter window by Tab or by Filter… in its status line") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -2535,13 +2535,13 @@ TRIAL("Screen: the quick filter goes on to the Filter window by Tab or by Filter
         }
     };
 
-    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter... ]"));
+    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
 
     one.left()->narrow();
     typed("he");
 
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter... ]"));
-    ought(row(one.render({{0, 0}, {100, 30}}), "Filter: he").find("[ Filter... ]") != std::string::npos);
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
+    ought(row(one.render({{0, 0}, {100, 30}}), "Filter: he").find("[ Filter… ]") != std::string::npos);
 
     talcite::ui::KeyEvent tab{talcite::ui::Key{talcite::ui::Code::tab}};
 
@@ -2562,7 +2562,7 @@ TRIAL("Screen: the quick filter goes on to the Filter window by Tab or by Filter
 
     const View shown = one.render({{0, 0}, {100, 30}});
 
-    ought(!anywhere(shown, "[ Filter... ]"));
+    ought(!anywhere(shown, "[ Filter… ]"));
     ought(!anywhere(shown, "Filter: he"));
     ought(anywhere(shown, "Matches 2 of 3"));
 
@@ -2583,7 +2583,7 @@ TRIAL("Screen: the quick filter goes on to the Filter window by Tab or by Filter
     one.left()->narrow();
     typed("al");
 
-    talcite::ui::Button* button = labeled<talcite::ui::Button>(*one.left(), "Filter...");
+    talcite::ui::Button* button = labeled<talcite::ui::Button>(*one.left(), "Filter…");
 
     ought(button != nullptr);
 
@@ -2617,12 +2617,12 @@ TRIAL("Screen: the quick filter goes on to the Filter window by Tab or by Filter
         one.left()->narrow();
         typed("a");
 
-        ought(anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter... ]"));
+        ought(anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
 
         talcite::ui::KeyEvent key{talcite::ui::Key{ending}};
 
         ought(one.dispatch(key));
-        ought(!anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter... ]"));
+        ought(!anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
     }
 }
 

@@ -501,7 +501,7 @@ TRIAL("Mailbox on screen: into a library through the drop-in plan") {
 
     ought(showing<talcite::ui::Message>(loop, one));
     ought(says(one, "Items waiting: 1 — for the library"));
-    ought(button(*one.modals()->current(), "Drop in...") != nullptr);
+    ought(button(*one.modals()->current(), "Drop in…") != nullptr);
 
     ought(pressed(one, U'd'));
     ought(showing<twa::ui::ReviewDialog>(loop, one));

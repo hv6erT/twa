@@ -18,14 +18,14 @@
                       <Table/>
                     </Box>
                     <HintStatus>Nothing shared yet: point at a film or a folder in a panel,</HintStatus>
-                    <HintStatus>then Share...; the other side types the key into Accept invitation...</HintStatus>
+                    <HintStatus>then Share…; the other side types the key into Accept invitation…</HintStatus>
                   </Records>
                   <Tick>Paused</Tick>
                   <Blank/>
                   <Row>
                     <Button>Show key</Button>
-                    <Button>Extend...</Button>
-                    <Button>Revoke...</Button>
+                    <Button>Extend…</Button>
+                    <Button>Revoke…</Button>
                     <Button>Remove from list</Button>
                   </Row>
                 </InvitationsPage>
@@ -41,7 +41,7 @@
         <Inset>
           <Row>
             <Row>
-              <Button>Share „Heat (1995)”...</Button>
+              <Button>Share „Heat (1995)”…</Button>
             </Row>
             <HintStatus/>
             <Right>

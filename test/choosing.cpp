@@ -366,7 +366,7 @@ TRIAL("Candidates: the list beside the card, details when the cursor rests, Ente
     // A move shows what the window knows at once, the original title among the facts, and waits.
     ought(pressed(stage, talcite::ui::Code::down));
     ought(anywhere(stage.seen(), "Солярис · 1972"));
-    ought(anywhere(stage.seen(), "Fetching details..."));
+    ought(anywhere(stage.seen(), "Fetching details…"));
 
     settled(loop, 10);
     stage.rested(std::chrono::milliseconds{299});
@@ -585,7 +585,7 @@ TRIAL("Candidates: one question at a time, late details do not cover the candida
 
     same(source->parked(), std::size_t{1});
     same(source->details.load(), 1);
-    ought(anywhere(stage.seen(), "Fetching details..."));
+    ought(anywhere(stage.seen(), "Fetching details…"));
 
     // The first answer goes to memory, not onto the card, and the second is asked about then.
     source->released();
@@ -928,8 +928,9 @@ namespace {
 
 namespace {
 
-// Whether the poster's frame says there is no poster: its words without the dots of one on its way.
-bool posterless(const talcite::View& seen) { return anywhere(seen, "poster") && anywhere(seen, "no") && !anywhere(seen, "…"); }
+// Whether the poster's frame says there is no poster, rather than the word with the dots of one on
+// its way (the window has other dots: "Fetching details…").
+bool posterless(const talcite::View& seen) { return anywhere(seen, "no poster"); }
 
 }
 
@@ -969,7 +970,7 @@ TRIAL("Candidates: a poster when the cursor rests, its frame meanwhile, from the
         // The second one has: while the cursor only passes it, nothing is asked; resting, it is.
         ought(pressed(stage, talcite::ui::Code::down));
         ought(anywhere(stage.seen(), "poster"));
-        ought(anywhere(stage.seen(), "…"));
+        ought(!posterless(stage.seen()));
         ought(!pictured(*window));
 
         ought(pressed(stage, talcite::ui::Code::up));
@@ -1341,7 +1342,7 @@ void recognize_picked(twa::ui::Panels& one) {
 
     if (wanted == nullptr) return;
 
-    same(wanted->text(), std::string{"Recognize as..."});
+    same(wanted->text(), std::string{"Recognize as…"});
 
     wanted->pick();
 }
@@ -1566,7 +1567,7 @@ TRIAL("Recognize as: an album with its artist, several or no items, outside a li
         ought(pointed_at(one, where / "Puste"));
         ought(pressed(one, U'c', talcite::ui::Mods{.alt = true}));
         ought(one.modals()->current() == nullptr);
-        ought(anywhere(one.render({{0, 0}, {120, 30}}), "Puste is not recognized. Left → Library → Recognize as... tells what it is."));
+        ought(anywhere(one.render({{0, 0}, {120, 30}}), "Puste is not recognized. Left → Library → Recognize as… tells what it is."));
 
         // A text file is nothing the plan places.
         ought(pointed_at(one, where / "opis.txt"));

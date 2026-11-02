@@ -459,6 +459,24 @@ talcite::Promise<std::vector<Entry>> History::entries() const {
     return talcite::run(talcite::io(), [held] { return entries_after(held->root, held->codec, 0); });
 }
 
+// One entry by its number, as `entries` gives it, settled by the disk while it is open; nothing
+// when there is no such entry or it is damaged. Only that entry's files are read: an undo of a
+// few entries does not read the whole history once for each, which on a network share is a file
+// per entry ever made.
+talcite::Promise<std::optional<Entry>> History::entry(std::uint64_t number) const {
+    const std::shared_ptr<Held> held = kept_;
+
+    return talcite::run(talcite::io(), [held, number]() -> std::optional<Entry> {
+        std::optional<Entry> got = header_at(held->root, held->codec, number);
+
+        if (!got) return std::nullopt;
+
+        if (got->finished) return got;
+
+        return settled(journal_at(held->root, held->codec, std::move(*got)), held->root, Settling::all);
+    });
+}
+
 // Opens an entry for an execution. The number is claimed on the disk, not in memory: two twa
 // windows, or two computers on one library over a share, would count the same "highest + 1". So
 // the lock of the number is taken first, and then the entry file is created only as a new file

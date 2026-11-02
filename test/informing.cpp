@@ -772,9 +772,10 @@ TRIAL("Info: a library item tells what it is, then its plot, its video and its f
 }
 
 // The root of a library, from `..` inside it: the folder, then the census, from the items of the
-// panel's scan: the items by kind, the seasons and episodes of its series, how many have their
-// description and an id, the history; the pictures of all its videos by rung; the running time and
-// the decades; the average size of a film and of an episode.
+// panel's scan (eight videos, more than are read at once): the items by kind, the seasons and
+// episodes of its series, how many have their description and an id, the history; the pictures of
+// all its videos by rung; the running time and the decades; the average size of a film and of an
+// episode.
 TRIAL("Info: the root of a library shows the census of the library") {
     talcite::Loop loop;
 
@@ -789,6 +790,9 @@ TRIAL("Info: the root of a library shows the census of the library") {
     put(root / "Poirot (1989)" / "Season 01" / "Poirot S01E01.mkv", std::string(10, 'x'));
     put(root / "Poirot (1989)" / "Season 01" / "Poirot S01E02.mkv", std::string(30, 'x'));
     put(root / "Poirot (1989)" / "Season 02" / "Poirot S02E01.mkv", std::string(20, 'x'));
+    put(root / "Poirot (1989)" / "Season 02" / "Poirot S02E02.mkv", std::string(40, 'x'));
+    put(root / "Poirot (1989)" / "Season 02" / "Poirot S02E03.mkv", std::string(50, 'x'));
+    put(root / "Poirot (1989)" / "Season 02" / "Poirot S02E04.mkv", std::string(60, 'x'));
 
     twa::shelf::founded(twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
 
@@ -810,14 +814,14 @@ TRIAL("Info: the root of a library shows the census of the library") {
 
     ought(text.find("Library  Jellyfin") != std::string::npos);
     ought(text.find("3 · 2 films · 1 series") != std::string::npos);
-    ought(text.find("2 seasons · 3 episodes") != std::string::npos);
+    ought(text.find("2 seasons · 6 episodes") != std::string::npos);
     ought(text.find("1 of 3 have an id") != std::string::npos);
     ought(text.find("0 entries") != std::string::npos);
-    ought(text.find("Picture  5 files") != std::string::npos);
+    ought(text.find("Picture  8 files") != std::string::npos);
     ought(text.find("1080p") != std::string::npos);
-    ought(text.find("16:9 ×5") != std::string::npos);
-    ought(text.find("7 h 30 min") != std::string::npos);
-    ought(text.find("film 2.0 KB · episode 20 B") != std::string::npos);
+    ought(text.find("16:9 ×8") != std::string::npos);
+    ought(text.find("12 h 0 min") != std::string::npos);
+    ought(text.find("film 2.0 KB · episode 35 B") != std::string::npos);
 
     // The census came from the panel's own scan: `..` carries its items, shared, and says when the
     // scan runs. A change of that is announced, so Info learns it.

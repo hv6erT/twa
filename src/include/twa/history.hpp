@@ -164,6 +164,8 @@ public:
 
     [[nodiscard]] talcite::Promise<std::vector<Entry>> entries() const;
 
+    [[nodiscard]] talcite::Promise<std::optional<Entry>> entry(std::uint64_t number) const;
+
     [[nodiscard]] talcite::Promise<Writing> opened(Cause cause, std::optional<std::uint64_t> reverts,
                                                    std::vector<std::vector<Step>> planned);
 

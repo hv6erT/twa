@@ -19,16 +19,16 @@
                     <Box>
                       <Table/>
                     </Box>
-                    <HintStatus>No friends yet: Invite a friend... gives a key to pass on,</HintStatus>
-                    <HintStatus>and Add with a key... takes the key a friend gave you.</HintStatus>
+                    <HintStatus>No friends yet: Invite a friend… gives a key to pass on,</HintStatus>
+                    <HintStatus>and Add with a key… takes the key a friend gave you.</HintStatus>
                   </Records>
                   <Tick>This is my computer</Tick>
                   <Blank/>
                   <Row>
                     <Button>Call now</Button>
-                    <Button>Mailboxes...</Button>
-                    <Button>Rename...</Button>
-                    <Button>Remove...</Button>
+                    <Button>Mailboxes…</Button>
+                    <Button>Rename…</Button>
+                    <Button>Remove…</Button>
                   </Row>
                 </FriendsPage>
               </Column>
@@ -41,8 +41,8 @@
         <Inset>
           <Row>
             <Row>
-              <Button>Invite a friend...</Button>
-              <Button>Add with a key...</Button>
+              <Button>Invite a friend…</Button>
+              <Button>Add with a key…</Button>
             </Row>
             <HintStatus/>
             <Right>

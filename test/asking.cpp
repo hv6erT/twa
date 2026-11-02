@@ -531,7 +531,7 @@ TRIAL("Plan: source troubles stand above the list, each with its own sentence") 
 
     const talcite::View seen = stage.seen();
 
-    ought(anywhere(seen, "TMDB was not asked: there is no key."));
+    ought(anywhere(seen, "TMDB was not asked: there is no key; it goes in Options → Keys."));
     ought(anywhere(seen, "Atrapa refused the key."));
     ought(anywhere(seen, "Inna does not answer — the items stay as recognized from disk."));
     ought(anywhere(seen, "TVmaze answered with HTTP error 429 — the items stay as recognized from disk."));
@@ -909,10 +909,10 @@ TRIAL("Tidy up: a missing key is told with a sentence above the plan") {
     ought(turned(loop, *one.left(), where));
 
     ought(tidied(loop, one).planned);
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "TMDB was not asked: there is no key."));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "TMDB was not asked: there is no key; it goes in Options → Keys."));
 
     // "Enter the key..." closes the plan and opens Options right on the Keys page.
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Enter the key..."));
+    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Enter the key…"));
     ought(pressed(one, U'k'));
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Preferences*>(one.modals()->current()) != nullptr; }));
     same(dynamic_cast<twa::ui::Preferences*>(one.modals()->current())->shown(), std::string{"keys"});
@@ -935,7 +935,7 @@ TRIAL("Tidy up: a missing key is told with a sentence above the plan") {
         // The previous run without a key left no empty answer in the cache, so the source is asked
         // again.
         same(other->calls.load(), 1);
-        same(anywhere(again.render({{0, 0}, {140, 30}}), "Enter the key..."), keyed);
+        same(anywhere(again.render({{0, 0}, {140, 30}}), "Enter the key…"), keyed);
 
         again.modals()->close();
 

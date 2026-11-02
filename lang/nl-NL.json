@@ -37,19 +37,19 @@
       "key": "M"
     },
     "mail": {
-      "text": "Postvakken...",
+      "text": "Postvakken…",
       "key": "v"
     },
     "share": {
-      "text": "Delen...",
+      "text": "Delen…",
       "key": "D"
     },
     "accept": {
-      "text": "Uitnodiging aannemen...",
+      "text": "Uitnodiging aannemen…",
       "key": "U"
     },
     "sharing": {
-      "text": "Gedeeld...",
+      "text": "Gedeeld…",
       "key": "e"
     },
     "screens": {
@@ -59,28 +59,28 @@
   },
   "librarymenu": {
     "found": {
-      "text": "Nieuwe bibliotheek...",
+      "text": "Nieuwe bibliotheek…",
       "key": "i"
     },
     "initialize": {
-      "text": "Bibliotheekinstellingen...",
+      "text": "Bibliotheekinstellingen…",
       "key": "B"
     },
     "history": {
-      "text": "Bibliotheekgeschiedenis...",
+      "text": "Bibliotheekgeschiedenis…",
       "key": "h"
     },
     "tidy": {
-      "text": "Opruimen...",
+      "text": "Opruimen…",
       "key": "O",
       "shortcut": "Alt+O"
     },
     "recognize": {
-      "text": "Herkennen als...",
+      "text": "Herkennen als…",
       "key": "e"
     },
     "card": {
-      "text": "Kaart...",
+      "text": "Kaart…",
       "key": "K",
       "shortcut": "Alt+K"
     },
@@ -95,13 +95,13 @@
       "shortcut": "Ctrl+Y"
     },
     "remove": {
-      "text": "Bibliotheek verwijderen...",
+      "text": "Bibliotheek verwijderen…",
       "key": "v"
     }
   },
   "options": {
     "open": {
-      "text": "Opties...",
+      "text": "Opties…",
       "key": "O"
     },
     "auto": "Automatisch",
@@ -115,7 +115,7 @@
     "sextants": "Sextanten als het kan",
     "blocks": "Blokken",
     "about": {
-      "text": "Over...",
+      "text": "Over…",
       "key": "v"
     },
     "system": "Systeem"
@@ -218,31 +218,31 @@
       "key": "A"
     },
     "format": {
-      "text": "Lijstformaat...",
+      "text": "Lijstformaat…",
       "key": "L"
     },
     "sort": {
-      "text": "Sorteervolgorde...",
+      "text": "Sorteervolgorde…",
       "key": "t"
     },
     "filter": {
-      "text": "Filter...",
+      "text": "Filter…",
       "key": "F"
     },
     "encoding": {
-      "text": "Codering...",
+      "text": "Codering…",
       "key": "C"
     },
     "ftp": {
-      "text": "FTP-verbinding...",
+      "text": "FTP-verbinding…",
       "key": "P"
     },
     "shell": {
-      "text": "Shell-verbinding...",
+      "text": "Shell-verbinding…",
       "key": "h"
     },
     "sftp": {
-      "text": "SFTP-verbinding...",
+      "text": "SFTP-verbinding…",
       "key": "n"
     },
     "computer": {
@@ -250,7 +250,7 @@
       "key": "D"
     },
     "destination": {
-      "text": "Ga naar...",
+      "text": "Ga naar…",
       "key": "G",
       "shortcut": "Ctrl+G"
     },
@@ -566,7 +566,8 @@
     "waiting": "+{} wachtend",
     "cancel": "Annuleren",
     "held": "Dit staat al in de wachtrij.",
-    "resting": "wacht op het plan"
+    "resting": "wacht op het plan",
+    "starting": "Voorbereiden…"
   },
   "looking": {
     "tidy": "Bibliotheek {} doorzoeken…",
@@ -820,7 +821,7 @@
   },
   "editfile": {
     "open": {
-      "text": "Openen...",
+      "text": "Openen…",
       "key": "O"
     },
     "save": {
@@ -854,7 +855,7 @@
       "key": "r"
     },
     "list": {
-      "text": "Lijst...",
+      "text": "Lijst…",
       "key": "L"
     },
     "close": {
@@ -907,7 +908,7 @@
   },
   "editsearch": {
     "find": {
-      "text": "Zoeken...",
+      "text": "Zoeken…",
       "key": "Z"
     },
     "again": {
@@ -915,11 +916,11 @@
       "key": "O"
     },
     "replace": {
-      "text": "Vervangen...",
+      "text": "Vervangen…",
       "key": "V"
     },
     "jump": {
-      "text": "Ga naar regel...",
+      "text": "Ga naar regel…",
       "key": "G"
     }
   },
@@ -1010,15 +1011,15 @@
     "close": "Menu verlaten",
     "card": "Kaart van het item onder de cursor",
     "tidy": "Bibliotheek opruimen: eerst het plan, dan de verplaatsingen",
-    "undo": "De laatste opruiming van de bibliotheek ongedaan maken",
+    "undo": "De laatste wijziging in de bibliotheek ongedaan maken",
     "redo": "Het ongedaan gemaakte opnieuw uitvoeren",
     "destination": "Naar een pad gaan, ook een netwerkshare",
     "sources": "Metadatabronnen",
     "sourced": "  Opruimen vraagt TMDB (The Movie Database) naar items waarvan de naam op schijf niet alles zegt, en stelt de originele titel met het jaar voor. De antwoorden blijven in de map .twa van de bibliotheek, zodat naar dezelfde bestanden maar één keer wordt gevraagd.\n\n  TMDB heeft een sleutel nodig. De sleutel is gratis: maak een account aan op themoviedb.org en vraag een sleutel aan in het API-deel van de accountinstellingen (themoviedb.org/settings/api). Voer de API-sleutel (v3) of het leestoegangstoken in bij Opties → Sleutels. Zonder sleutel wordt TMDB niet gevraagd; de andere bronnen hebben er geen nodig.\n\n  Series worden ook aan TVmaze gevraagd, dat geen sleutel nodig heeft, dus series krijgen ook zonder TMDB-sleutel hun jaren en afleveringstitels. Afleveringstitels op schijf zijn in de oorspronkelijke taal van de serie, net als filmtitels.\n\n  Zonder TMDB-sleutel worden films aan Wikidata gevraagd, dat ook geen sleutel nodig heeft; met een sleutel vult Wikidata aan wat TMDB mist.\n\n  Over anime wordt ook AniList gevraagd, dat geen sleutel nodig heeft.\n\n  IMDb antwoordt uit een lokale database op deze computer: Opties → Metadata → Lokale databases downloadt die (ongeveer 0,7 GB, voor persoonlijk, niet-commercieel gebruik) en vernieuwt die; zonder database vindt IMDb niets. IMDb staat als laatste op de lijst met filmbronnen en wordt dus alleen gevraagd als de bronnen ervoor geen zeker antwoord gaven.\n\n  Welke bronnen worden gevraagd, en in welke volgorde, stel je in bij Opties → Metadata. Antwoorden over één film uit meerdere bronnen worden één kandidaat. Een lege lijst betekent dat het programma niemand iets vraagt.\n\n  Zekere items kunnen zonder het planvenster: Opties → Bibliotheken → Opruimen, of voor één bibliotheek in de instellingen ervan. De rest wacht op de knop Tonen in de melding na het opruimen.\n\n  De albumkaart vraagt MusicBrainz, op titel en artiest of op het nummer uit de tags van de bestanden. Hoezen komen van het Cover Art Archive, genres van MusicBrainz ook via ListenBrainz, en Wikidata en Wikipedia vullen albums en films aan met wat elders ontbreekt. Geen van alle vraagt een sleutel. “Bronnen:” bij een voorstel zegt waar het vandaan komt.\n\n  Opruimen van een muziekbibliotheek vraagt dezelfde bronnen als de albumkaart. Een album komt onder Artiest/Album (jaar), de nummers onder “NN - Titel”. Onder Plex gaan nummers van schijven (CD1, Disc 2) naar de albummap, met het schijfnummer voor het tracknummer; andere servers lezen schijven uit submappen, dus die blijven. De hoes komt als folder.jpg, de beschrijving in album.nfo.\n\n  Seriegegevens van TVmaze (CC BY-SA). https://www.tvmaze.com\n  Anime-gegevens van AniList. https://anilist.co\n  Film-, serie- en albumgegevens van Wikidata (CC0). https://www.wikidata.org\n  Muziekgegevens van MusicBrainz (CC0, genres CC BY-NC-SA). https://musicbrainz.org\n  Hoezen van het Cover Art Archive. https://coverartarchive.org\n  Genres van MusicBrainz via ListenBrainz (CC BY-NC-SA). https://listenbrainz.org\n  Samenvattingen van Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with permission.\n\n  This product uses the TMDB API but is not endorsed or certified by TMDB. https://www.themoviedb.org",
     "libraries": "Bibliotheken",
-    "shelved": "  Een bibliotheek is een map met een verborgen map .twa erin: de beschrijving van de bibliotheek, de geschiedenis van haar wijzigingen, de prullenbak en het geheugen van overeenkomsten. De instellingen bewaren niets over een bibliotheek, dus reist ze met haar schijf mee naar een andere computer.\n\n  Links of Rechts → Bibliotheek → Nieuwe bibliotheek... maakt er een in de map van dat paneel; Opruimen... in een gewone map opent hetzelfde venster. Het vraagt wat de map bevat en welk programma haar afspeelt (Jellyfin, Plex, Emby, Kodi of geen): de namen die twa geeft volgen de regels van dat programma, en het venster laat zien hoe ze eruit zullen zien. Uw bestanden blijven zoals ze zijn tot u opruimt. Na de titel van een film houdt een bestandsnaam alleen een label dat zegt wat de versie is (1080p, Director's Cut) of meerdere versies uit elkaar houdt; wat een website of een kopie daar achterliet, verdwijnt.\n\n  Bibliotheekinstellingen... wijzigt het programma waarvoor de bibliotheek is ingedeeld, de manier van opruimen, de termijn in de prullenbak en de NFO-bestanden van alleen die bibliotheek. Een nieuwe bibliotheek begint met wat Opties → Bibliotheken zegt; dat later daar wijzigen verandert geen bestaande bibliotheek.\n\n  Bibliotheek verwijderen... vergeet de bibliotheek, waarbij .twa met geschiedenis en prullenbak blijft, zodat Nieuwe bibliotheek... in dezelfde map ze terugbrengt, of wist het deel van de bibliotheek in .twa voorgoed, inclusief de bestanden in haar prullenbak. Uw mediabestanden, NFO-bestanden en afbeeldingen blijven in beide gevallen.\n\n  In de hoofdmap van een bibliotheek sorteert Links of Rechts → Sorteervolgorde... ook op wat de kaarten zeggen: titel, jaar, genre, speelduur, leeftijd en staat; gelijke waarden gaan op titel. Filter... vraagt daar ook de kaart: welke tekens blijven, de genres (een van de gekozen), de jaren, de speelduur en de leeftijd, naast de naampatronen (meerdere gescheiden door ‘;’, een ‘!’ ervoor sluit uit). Het paneel volgt elke wijziging in het venster, en de voet zegt hoeveel items doorkomen en waarop; een klik op de voet opent het venster opnieuw. Ctrl+F filtert op de getypte letters: Enter houdt het filter, Esc brengt de lijst terug. Ctrl+F bij een behouden filter begint met de tekst ervan, dus wissen en Enter halen het filter weg.",
+    "shelved": "  Een bibliotheek is een map met een verborgen map .twa erin: de beschrijving van de bibliotheek, de geschiedenis van haar wijzigingen, de prullenbak en het geheugen van overeenkomsten. De instellingen bewaren niets over een bibliotheek, dus reist ze met haar schijf mee naar een andere computer.\n\n  Links of Rechts → Bibliotheek → Nieuwe bibliotheek… maakt er een in de map van dat paneel; Opruimen… in een gewone map opent hetzelfde venster. Het vraagt wat de map bevat en welk programma haar afspeelt (Jellyfin, Plex, Emby, Kodi of geen): de namen die twa geeft volgen de regels van dat programma, en het venster laat zien hoe ze eruit zullen zien. Uw bestanden blijven zoals ze zijn tot u opruimt. Na de titel van een film houdt een bestandsnaam alleen een label dat zegt wat de versie is (1080p, Director's Cut) of meerdere versies uit elkaar houdt; wat een website of een kopie daar achterliet, verdwijnt.\n\n  Bibliotheekinstellingen… wijzigt het programma waarvoor de bibliotheek is ingedeeld, de manier van opruimen, de termijn in de prullenbak en de NFO-bestanden van alleen die bibliotheek. Een nieuwe bibliotheek begint met wat Opties → Bibliotheken zegt; dat later daar wijzigen verandert geen bestaande bibliotheek.\n\n  Bibliotheek verwijderen… vergeet de bibliotheek, waarbij .twa met geschiedenis en prullenbak blijft, zodat Nieuwe bibliotheek… in dezelfde map ze terugbrengt, of wist het deel van de bibliotheek in .twa voorgoed, inclusief de bestanden in haar prullenbak. Uw mediabestanden, NFO-bestanden en afbeeldingen blijven in beide gevallen.\n\n  In de hoofdmap van een bibliotheek sorteert Links of Rechts → Sorteervolgorde… ook op wat de kaarten zeggen: titel, jaar, genre, speelduur, leeftijd en staat; gelijke waarden gaan op titel. Filter… vraagt daar ook de kaart: welke tekens blijven, de genres (een van de gekozen), de jaren, de speelduur en de leeftijd, naast de naampatronen (meerdere gescheiden door ‘;’, een ‘!’ ervoor sluit uit). Het paneel volgt elke wijziging in het venster, en de voet zegt hoeveel items doorkomen en waarop; een klik op de voet opent het venster opnieuw. Ctrl+F filtert op de getypte letters: Enter houdt het filter, Esc brengt de lijst terug. Ctrl+F bij een behouden filter begint met de tekst ervan, dus wissen en Enter halen het filter weg.",
     "mailbox": "Postvakken",
-    "mailed": "  Een postvak verbindt twee mappen: die waarin je staat (hier) en een andere (daar). Opdracht → Postvakken... toont ze en maakt nieuwe.\n\n  Uitgaand brengt van hier naar daar, inkomend van daar naar hier, tweezijdig beide kanten op. Een verwijdering gaat naar de prullenbak van de kant die ze bereikt, en elke synchronisatie is een item in de geschiedenis — ze is ongedaan te maken. Een gewone map houdt geschiedenis en prullenbak in een eigen map .twa.\n\n  Als je een postvak binnengaat of er met twa iets in legt, kijkt het postvak wat er wacht en vraagt het. Het venster toont beide kanten: nieuw, gewijzigd, verwijderd, conflicten en uitvoerbare bestanden. Nieuwe en gewijzigde zijn aangevinkt; verwijderingen, conflicten en uitvoerbare bestanden vink je zelf aan. Niet nu laat alles zoals het is — de paneeltitel zegt hoeveel er wacht, en Nu synchroniseren in de lijst vraagt opnieuw.\n\n  Modi: zelf brengt nieuwe en gewijzigde bestanden zonder te vragen (nooit uitvoerbare) en vraagt naar de rest; vragen vraagt altijd; handmatig telt alleen.\n\n  Een synchronisatie wacht haar beurt in dezelfde wachtrij als de bestandshandelingen en de plannen: de hintregel toont haar met een balk en Annuleren, en het resultaat komt in een melding, of in de modus zelf in de hintregel.\n\n  Een eenzijdig postvak naar een filmbibliotheek legt in via het plan, zoals F5 naar de bibliotheek: herkend, benoemd volgens de indeling, met NFO.",
+    "mailed": "  Een postvak verbindt twee mappen: die waarin je staat (hier) en een andere (daar). Opdracht → Postvakken… toont ze en maakt nieuwe.\n\n  Uitgaand brengt van hier naar daar, inkomend van daar naar hier, tweezijdig beide kanten op. Een verwijdering gaat naar de prullenbak van de kant die ze bereikt, en elke synchronisatie is een item in de geschiedenis — ze is ongedaan te maken. Een gewone map houdt geschiedenis en prullenbak in een eigen map .twa.\n\n  Als je een postvak binnengaat of er met twa iets in legt, kijkt het postvak wat er wacht en vraagt het. Het venster toont beide kanten: nieuw, gewijzigd, verwijderd, conflicten en uitvoerbare bestanden. Nieuwe en gewijzigde zijn aangevinkt; verwijderingen, conflicten en uitvoerbare bestanden vink je zelf aan. Niet nu laat alles zoals het is — de paneeltitel zegt hoeveel er wacht, en Nu synchroniseren in de lijst vraagt opnieuw.\n\n  Modi: zelf brengt nieuwe en gewijzigde bestanden zonder te vragen (nooit uitvoerbare) en vraagt naar de rest; vragen vraagt altijd; handmatig telt alleen.\n\n  Een synchronisatie wacht haar beurt in dezelfde wachtrij als de bestandshandelingen en de plannen: de hintregel toont haar met een balk en Annuleren, en het resultaat komt in een melding, of in de modus zelf in de hintregel.\n\n  Een eenzijdig postvak naar een filmbibliotheek legt in via het plan, zoals F5 naar de bibliotheek: herkend, benoemd volgens de indeling, met NFO.",
     "chapter": {
       "plan": "Planvenster",
       "candidates": "Kandidaten",
@@ -1033,7 +1034,7 @@
     "whole": "De hele sectie aan- of uitvinken",
     "leap": "Volgende of vorige sectie",
     "shut": "Sluiten zonder wijzigingen",
-    "planned": "  De bibliotheek wordt op de achtergrond doorzocht: de hintregel toont dat met een balk en Annuleren, de panelen blijven vrij, en het venster komt vanzelf zodra het plan klaar is. Intussen rust de wachtrij. Het vraagt de bronnen op de achtergrond, hoogstens vier items tegelijk; wat wacht zegt dat, Afbreken laat de rest ongevraagd en Opnieuw vragen vraagt die later. Niets wordt zeker zonder goedkeuring: een bron en een bestandsnaam stellen alleen voor. Uitvoeren sluit het venster, en het uitvoeren wacht zijn beurt achter het kopiëren dat al loopt: de hintregel toont het met een balk en Annuleren, dat stopt na het huidige item. Aan het eind komt het venster vanzelf terug met het resultaat en biedt Stap ongedaan maken aan.\n\n  De lijst heeft secties. Goed te keuren: alles wat nog niet is goedgekeurd, niet aangevinkt; de regel toont wat het item zou zijn en hoe dat staat — aan de bestandsnaam, ongecontroleerd; een kandidaat van een bron met de vraag die gesteld is; niet gevraagd, afgebroken; doel bezet. Spatie keurt goed wat de regel toont, een klik op het vinkje doet hetzelfde; Enter beslist anders. Te verplaatsen: eerder goedgekeurd, maar niet waar de indeling ze zet, aangevinkt. Opgeruimd en goedgekeurd: bij de hele bibliotheek alleen een aantal; het opruimen van een map daarin toont alleen wat die map bevat, ook het opgeruimde, en de keuze onder de lijst breidt de lijst uit tot de hele bibliotheek. Alleen wat de lijst toont, wordt nagevraagd en uitgevoerd. Niet aangevinkt verliest een opgeruimd item de goedkeuring en komt terug voor een beslissing. Een goedkeuring volgt het bestand, niet de naam: twa herkent een bestand aan de grootte en de uiteinden van de inhoud, dus een buiten twa verplaatst bestand houdt haar, en een veranderd bestand komt terug.\n\n  Elke regel heeft een teken voor de naam, hetzelfde dat de panelen in de hoofdmap van een bibliotheek tonen: ✓ opgeruimd en goedgekeurd, ● goedgekeurd en gaat naar zijn plek, ◇ voorgesteld door een bron, ? wacht op een beslissing (geraden uit de naam, keuze uit kandidaten, kopie, andere versie, twijfel), ! doel bezet, · onbekend, … wordt berekend; een terminal zonder Unicode toont = + * ? ! . ~. In de hoofdmap van een bibliotheek zegt de statusregel onder het paneel waarop het teken berust, wat Opruimen ermee doet en waar het item heen zou gaan.\n\n  → op een item klapt de bestanden eronder uit, zoals in het geschiedenisvenster: wat waarheen gaat, (nieuw) bij wat erbij komt, (naar de prullenbak) bij wat verdwijnt; ← klapt ze in, en Ctrl+→ en Ctrl+← doen dat voor de hele sectie. Op de regel van een bestand geeft het paneel beide paden volledig, en Spatie en Enter werken op het hele item. Zolang een item wordt berekend, maken zijn bestanden plaats voor één regel.\n\n  Enter opent de kandidaten van de bronnen met een zoekveld voor een andere titel, en daaronder de aanbiedingen van het venster: Met de hand beschrijven… (de hele kaart, bij het uitvoeren in de NFO geschreven), De gok houden (de NFO krijgt titel en jaar), Dit bestand met rust laten (het blijft waar het is en komt niet terug), De bronnen opnieuw vragen en bij een opgeruimd item Goedkeuring intrekken. Een kopie van een andere film vraagt of die naar de prullenbak gaat; een andere versie van een film die de bibliotheek heeft vraagt of die naast de oude komt, in haar plaats of wordt overgeslagen. Esc sluit het venster; na een beslissing vraagt het eerst. Een serie die het plan uit genummerde namen heeft gevormd, biedt ook Losse films, geen afleveringen: het plan wordt opnieuw berekend en elke film uit de map wordt een eigen item. Kent TMDB een filmcollectie onder de titel van de map, dan doet Collectie: … hetzelfde, en elke film uit de map volgt op volgorde een film van de collectie.\n\n  In de panelen beslist Links of Rechts → Bibliotheek → Herkennen als... over het item onder de cursor: het planvenster toont dan alleen dat ene item, beslist.\n\n  Binnenhalen in een bibliotheek werkt net zo: wat niet is goedgekeurd, wacht zonder vinkje en blijft buiten de bibliotheek; Spatie keurt goed wat de regel toont, en het item gaat naar zijn plek volgens de indeling. Wat de bronnen met grote zekerheid herkennen, komt al met vinkje, alsof Spatie al is ingedrukt; zonder vinkje blijft het ook buiten. Enter beslist anders, ook om het item onder zijn eigen naam en zonder goedkeuring binnen te halen, zodat het opruimen er later naar vraagt (Binnenhalen zoals het is). Al in de bibliotheek: hetzelfde bestand, gelijk in grootte en inhoud, staat er al, dus er wordt niets gekopieerd. Andere versie: die wacht op het antwoord, zoals bij het opruimen. Een map die geen film is maar in zijn mappen films of series bevat, op elke diepte, geeft elk ervan als eigen item onder zijn regel: →, Enter of een klik op de naam klapt hem uit, Spatie of een klik op het vinkje vinkt alles aan wat erin zit. De mappen ertussen en de rest van wat erin ligt blijven; na verplaatsen verdwijnt een map die films of muziek bevatte en leeg is geraakt. Muziek net zo, met albums en losse nummers. Bestanden die in de map van een serie zijn neergezet en waarvan de naam alleen een afleveringscode is (S02E05), worden afleveringen van die serie; een aflevering die de bron van de serie niet kent, wordt zoals al het andere aan de naam herkend, en Enter → De gok houden zet hem toch in de serie. Een ingebrachte aflevering krijgt haar titel alleen van de bron; zonder titel is de naam alleen de code. In de map van een seizoen, of in die van een serie met één seizoen, geeft een naam zonder code de aflevering via het nummer (Aflevering 5, 05, 05 - Titel); een map met de naam van een seizoen (Seizoen 2) of een schijf (Disc 1) die in een serie wordt neergezet, brengt de afleveringen naar dat seizoen, of naar het seizoen waarin hij wordt neergezet. Een aflevering die het seizoen al heeft, is een bezette plaats. De eigen map van een film zonder video (blijft over als de video is verwijderd of kwijtgeraakt) neemt de film op: de video komt, het NFO wordt aangevuld en de poster blijft.\n\n  Het resultaat van toevoegen komt in een eigen venster. Toevoegingen aan één bibliotheek die elkaar in de wachtrij opvolgen, eindigen in één venster, elk als een groep van zijn items: wat kwam en waar het staat, wat met gaten kwam, wat werd overgeslagen en wat buiten bleef. Over de rest beslissen opent het plan van een toevoeging met wat buiten bleef, en het resultaat komt in hetzelfde venster; Enter op zo'n item doet dat voor dat item alleen, en Enter op een binnengebracht item opent Herkennen als... Aangevinkte ongedaan maken maakt de aangevinkte items ongedaan, een hele toevoeging via het vinkje van de kop, en laat de rest staan. Het venster verzamelt toevoegingen tot Sluiten. Ongedaan maken van wat met F6 kwam stuurt het terug naar waar het vandaan kwam, in de mappen waaruit het werd gehaald; is die plaats niet bereikbaar of bezet, dan gaat het naar de prullenbak van de bibliotheek, en het venster zegt waarom. Ongedaan maken van wat met F5 kwam stuurt de kopie naar de prullenbak van de bibliotheek.",
+    "planned": "  De bibliotheek wordt op de achtergrond doorzocht: de hintregel toont dat met een balk en Annuleren, de panelen blijven vrij, en het venster komt vanzelf zodra het plan klaar is. Intussen rust de wachtrij. Het vraagt de bronnen op de achtergrond, hoogstens vier items tegelijk; wat wacht zegt dat, Afbreken laat de rest ongevraagd en Opnieuw vragen vraagt die later. Niets wordt zeker zonder goedkeuring: een bron en een bestandsnaam stellen alleen voor. Uitvoeren sluit het venster, en het uitvoeren wacht zijn beurt achter het kopiëren dat al loopt: de hintregel toont het met een balk en Annuleren, dat stopt na het huidige item. Aan het eind komt het venster vanzelf terug met het resultaat en biedt Stap ongedaan maken aan.\n\n  De lijst heeft secties. Goed te keuren: alles wat nog niet is goedgekeurd, niet aangevinkt; de regel toont wat het item zou zijn en hoe dat staat — aan de bestandsnaam, ongecontroleerd; een kandidaat van een bron met de vraag die gesteld is; niet gevraagd, afgebroken; doel bezet. Spatie keurt goed wat de regel toont, een klik op het vinkje doet hetzelfde; Enter beslist anders. Te verplaatsen: eerder goedgekeurd, maar niet waar de indeling ze zet, aangevinkt. Opgeruimd en goedgekeurd: bij de hele bibliotheek alleen een aantal; het opruimen van een map daarin toont alleen wat die map bevat, ook het opgeruimde, en de keuze onder de lijst breidt de lijst uit tot de hele bibliotheek. Alleen wat de lijst toont, wordt nagevraagd en uitgevoerd. Niet aangevinkt verliest een opgeruimd item de goedkeuring en komt terug voor een beslissing. Een goedkeuring volgt het bestand, niet de naam: twa herkent een bestand aan de grootte en de uiteinden van de inhoud, dus een buiten twa verplaatst bestand houdt haar, en een veranderd bestand komt terug.\n\n  Elke regel heeft een teken voor de naam, hetzelfde dat de panelen in de hoofdmap van een bibliotheek tonen: ✓ opgeruimd en goedgekeurd, ● goedgekeurd en gaat naar zijn plek, ◇ voorgesteld door een bron, ? wacht op een beslissing (geraden uit de naam, keuze uit kandidaten, kopie, andere versie, twijfel), ! doel bezet, · onbekend, … wordt berekend; een terminal zonder Unicode toont = + * ? ! . ~. In de hoofdmap van een bibliotheek zegt de statusregel onder het paneel waarop het teken berust, wat Opruimen ermee doet en waar het item heen zou gaan.\n\n  → op een item klapt de bestanden eronder uit, zoals in het geschiedenisvenster: wat waarheen gaat, (nieuw) bij wat erbij komt, (naar de prullenbak) bij wat verdwijnt; ← klapt ze in, en Ctrl+→ en Ctrl+← doen dat voor de hele sectie. Op de regel van een bestand geeft het paneel beide paden volledig, en Spatie en Enter werken op het hele item. Zolang een item wordt berekend, maken zijn bestanden plaats voor één regel.\n\n  Enter opent de kandidaten van de bronnen met een zoekveld voor een andere titel, en daaronder de aanbiedingen van het venster: Met de hand beschrijven… (de hele kaart, bij het uitvoeren in de NFO geschreven), De gok houden (de NFO krijgt titel en jaar), Dit bestand met rust laten (het blijft waar het is en komt niet terug), De bronnen opnieuw vragen en bij een opgeruimd item Goedkeuring intrekken. Een kopie van een andere film vraagt of die naar de prullenbak gaat; een andere versie van een film die de bibliotheek heeft vraagt of die naast de oude komt, in haar plaats of wordt overgeslagen. Esc sluit het venster; na een beslissing vraagt het eerst. Een serie die het plan uit genummerde namen heeft gevormd, biedt ook Losse films, geen afleveringen: het plan wordt opnieuw berekend en elke film uit de map wordt een eigen item. Kent TMDB een filmcollectie onder de titel van de map, dan doet Collectie: … hetzelfde, en elke film uit de map volgt op volgorde een film van de collectie.\n\n  In de panelen beslist Links of Rechts → Bibliotheek → Herkennen als… over het item onder de cursor: het planvenster toont dan alleen dat ene item, beslist.\n\n  Binnenhalen in een bibliotheek werkt net zo: wat niet is goedgekeurd, wacht zonder vinkje en blijft buiten de bibliotheek; Spatie keurt goed wat de regel toont, en het item gaat naar zijn plek volgens de indeling. Wat de bronnen met grote zekerheid herkennen, komt al met vinkje, alsof Spatie al is ingedrukt; zonder vinkje blijft het ook buiten. Enter beslist anders, ook om het item onder zijn eigen naam en zonder goedkeuring binnen te halen, zodat het opruimen er later naar vraagt (Binnenhalen zoals het is). Al in de bibliotheek: hetzelfde bestand, gelijk in grootte en inhoud, staat er al, dus er wordt niets gekopieerd. Andere versie: die wacht op het antwoord, zoals bij het opruimen. Een map die geen film is maar in zijn mappen films of series bevat, op elke diepte, geeft elk ervan als eigen item onder zijn regel: →, Enter of een klik op de naam klapt hem uit, Spatie of een klik op het vinkje vinkt alles aan wat erin zit. De mappen ertussen en de rest van wat erin ligt blijven; na verplaatsen verdwijnt een map die films of muziek bevatte en leeg is geraakt. Muziek net zo, met albums en losse nummers. Bestanden die in de map van een serie zijn neergezet en waarvan de naam alleen een afleveringscode is (S02E05), worden afleveringen van die serie; een aflevering die de bron van de serie niet kent, wordt zoals al het andere aan de naam herkend, en Enter → De gok houden zet hem toch in de serie. Een ingebrachte aflevering krijgt haar titel alleen van de bron; zonder titel is de naam alleen de code. In de map van een seizoen, of in die van een serie met één seizoen, geeft een naam zonder code de aflevering via het nummer (Aflevering 5, 05, 05 - Titel); een map met de naam van een seizoen (Seizoen 2) of een schijf (Disc 1) die in een serie wordt neergezet, brengt de afleveringen naar dat seizoen, of naar het seizoen waarin hij wordt neergezet. Een aflevering die het seizoen al heeft, is een bezette plaats. De eigen map van een film zonder video (blijft over als de video is verwijderd of kwijtgeraakt) neemt de film op: de video komt, het NFO wordt aangevuld en de poster blijft.\n\n  Het resultaat van toevoegen komt in een eigen venster. Toevoegingen aan één bibliotheek die elkaar in de wachtrij opvolgen, eindigen in één venster, elk als een groep van zijn items: wat kwam en waar het staat, wat met gaten kwam, wat werd overgeslagen en wat buiten bleef. Over de rest beslissen opent het plan van een toevoeging met wat buiten bleef, en het resultaat komt in hetzelfde venster; Enter op zo'n item doet dat voor dat item alleen, en Enter op een binnengebracht item opent Herkennen als… Aangevinkte ongedaan maken maakt de aangevinkte items ongedaan, een hele toevoeging via het vinkje van de kop, en laat de rest staan. Het venster verzamelt toevoegingen tot Sluiten. Ongedaan maken van wat met F6 kwam stuurt het terug naar waar het vandaan kwam, in de mappen waaruit het werd gehaald; is die plaats niet bereikbaar of bezet, dan gaat het naar de prullenbak van de bibliotheek, en het venster zegt waarom. Ongedaan maken van wat met F5 kwam stuurt de kopie naar de prullenbak van de bibliotheek.",
     "candidated": "  De lijst bevat de voorstellen van de bronnen en daaronder de andere uitwegen van het venster; de kaart ernaast toont het voorstel onder de cursor, met de poster en de hele beschrijving. Details en poster worden alleen gehaald voor het voorstel waar de cursor op blijft staan, één tegelijk; tot de poster er is, staat zijn kader op zijn plaats. Het veld Zoeken neemt een titel (met het jaar ernaast) of een link: een adres van TMDB, IMDb, TVmaze, Wikidata, AniList of MusicBrainz toont alleen waar het naar wijst, ook van een bron die de lijst in Opties weglaat; een geplakte link zoekt meteen.",
     "clashing": "  Het venster opent als een bestand moet komen waar al een ander met dezelfde naam staat. Bovenaan staan beide bestanden naast elkaar: een video met beeld, bitrate, geluidssporen en ondertitels, een geluidsbestand met formaat, bemonstering, bitdiepte, kanalen, tags en hoes, al het andere met grootte en datum. De kant die in een regel voorop ligt, is gemarkeerd met ▲, en het oordeel eronder zegt welk bestand beter is en waarom. Zijn ze even groot, dan worden ook hun bytes vergeleken.\n  Vervangen verwijdert het aanwezige bestand voorgoed, zoals Windows Verkenner, dus buiten een bibliotheek staat Enter er nooit op. Beide houden… opent de tweede stap, Overslaan laat beide bestanden zoals ze zijn en Afbreken beëindigt de taak. De aanbevolen keuze draagt ▲, en de regel onder de vergelijking zegt wat de keuze onder de cursor zal doen.\n  In de tweede stap zijn beide namen velden: het nieuwe bestand begint met de naam die Verkenner het zou geven (‘Film (2).mkv’), het oude houdt de zijne tenzij u die wijzigt. De regel eronder controleert de namen tijdens het typen, en Beide houden wacht tot niets ze meer blokkeert. Terug, of Esc buiten een veld, keert terug naar de keuzes en onthoudt wat getypt is; Esc in een veld haalt zijn voorstel terug.\n  Volgen er meer items, dan beslist de regel voor de rest over de conflicten hierna: elke keer vragen, hetzelfde, of de betere houden. De betere vervangt alleen als de andere nergens voorop ligt; anders vraagt het venster. Identieke bestanden worden zonder vragen overgeslagen zolang dat vakje is aangevinkt; na verplaatsen blijven hun bronnen staan en zegt de hintregel hoeveel. Een map op een map met dezelfde naam voegt ze samen, zoals in Verkenner, en elk conflict tussen bestanden daarin wordt apart gevraagd.\n  In een bibliotheek vraagt hetzelfde venster naar een andere versie van een film op zijn plaats. Vervangen stuurt het oude bestand met de bestanden die naar hem heten naar de prullenbak van de bibliotheek, en Ongedaan maken van de vermelding haalt het terug, dus staat Enter daar op de aanbeveling; in plaats van Afbreken is er Wat is dit…, dat het beslisvenster opent, en Esc laat het item onbeslist. Beide houden stelt de naam voor met het label van het nieuwe bestand (‘Heat (1995) - 2160p.mkv’); in Plex krijgt een editie ‘{edition-…}’ en een eigen map. Een nieuwe naam voor het oude bestand hernoemt het samen met ondertitels en NFO, voordat het nieuwe komt. Twee kopieën van één film die samen naar één plek gaan, nemen die niet van elkaar af: de betere gaat erheen, de eerste op naam als geen van beide beter is, en het venster vraagt alleen naar de andere, zoals naar een versie die er al staat. Die gaat alleen mee met de betere, die het antwoord ook aanvinkt; Vervangen laat de betere bij binnenhalen buiten en stuurt haar bij opruimen naar de prullenbak van de bibliotheek.\n  Een album dat op het album valt dat de bibliotheek al heeft, voegt zich ermee samen: wat nieuw is komt binnen en gelijke bestanden blijven weg. Een nummer op een plaats die het album al vult, dezelfde schijf en hetzelfde nummer, is een conflict ook met een andere extensie, FLAC tegen MP3, net als elk ander bestand met andere bytes onder een bezette naam. Het venster vraagt ze een voor een, en de rij voor de rest beslist voor de rest van het album: de betere houden vervangt een slechter nummer en slaat de andere over. Vervangen stuurt het oude nummer naar de prullenbak van de bibliotheek en de songtekst gaat mee naar het nieuwe; Beide houden laat een dubbel in het album, want geen muziekserver kent versies van een nummer. Naar een aflevering die het seizoen al heeft, onder welke naam ook, vraagt het venster op dezelfde manier, met de rest van de serie geteld: Vervangen stuurt de oude aflevering en haar ondertitels naar de prullenbak van de bibliotheek en geeft haar NFO aan de nieuwe; Beide houden bestaat alleen in de Plex-indeling, die versies van een aflevering toont; een aflevering in een bestand met meerdere blijft een conflict.",
     "take": "De kandidaat kiezen",
@@ -1053,7 +1054,7 @@
     "moves": "In dat venster: verplaatst het item; Spatie zet het aan of uit",
     "unsift": "“Zoeken” wissen, daarna sluiten",
     "sharing": "Delen",
-    "shared": "  Delen geeft films rechtstreeks aan een andere computer, zonder server ertussen. Opdracht → Delen... maakt een uitnodiging van wat u in het paneel aanwijst: soorten bestanden, hoe lang ze geldt, hoeveel bestanden, hoeveel gegevens, voor hoeveel computers en hoe snel. De uitnodiging heeft een korte sleutel label-woord om voor te lezen; het woord gaat nooit over het netwerk — beide kanten controleren het met een wachtwoorduitwisseling (CPace), dus de sleutel valt niet te raden uit een afgeluisterd gesprek.\n\n  Het venster met de sleutel toont adressen: in dit netwerk is de sleutel alleen genoeg, de andere kant vindt u zelf. Uit de wereld heeft de andere kant het adres nodig; de poort opent de router als hij dat kan. Krijgt de router een adres dat niet openbaar is (CGNAT), dan komt uit de wereld hier niemand — het venster zegt het. De sleutel blijft bedekt tot u Tonen kiest, zodat niemand hem over uw schouder leest. Kopiëren zet een kant-en-klaar bericht met de sleutel — en het adres, als men uit de wereld binnen kan — op het klembord; in zijn geheel geplakt in het sleutelveld van Uitnodiging aannemen... of Toevoegen met sleutel... vult het sleutel en adres vanzelf in.\n\n  Opdracht → Gedeeld... brengt alles samen in één venster met drie tabbladen. Uitnodigingen is wat u deelt: de schakelaar Gepauzeerd zet een uitnodiging even stil, Verlengen... geeft haar een nieuwe termijn vanaf nu, Intrekken... beëindigt haar na een vraag meteen — ook een lopende download —, Sleutel tonen opent het sleutelvenster opnieuw, en Uit de lijst ruimt een afgelopen uitnodiging op. Het venster blijft na elke stap open en zegt in de laatste regel wat er gebeurde.\n\n  Ontvangen is wat u van anderen neemt. Uitnodiging aannemen... (ook in het menu Opdracht) neemt de sleutel, het adres (leeg: zoek in dit netwerk) en de filmbibliotheek. Het ophalen gaat op de achtergrond door, ook na het sluiten van twa, en hervat na een onderbreking; het tabblad telt wat klaar is. Naar bibliotheek zet het aangekomene via het plan op zijn plaats, zoals F5 naar de bibliotheek: herkend, genoemd volgens de indeling, met NFO.\n\n  Vrienden zijn computers die je langer vertrouwt dan één uitnodiging. Opdracht → Gedeeld... → Vrienden → Vriend uitnodigen... geeft een sleutel, zoals bij delen; de andere kant voegt hem toe met Toevoegen met sleutel... — of vinkt Ook vrienden worden aan bij het aannemen van een uitnodiging die dat toestaat. Beide kanten hebben dan hetzelfde gedeelde geheim en zien dezelfde vingerafdruk om hardop te vergelijken. Daarna is geen sleutel meer nodig: Nu roepen vindt de vriend op het laatste adres of in dit netwerk. Dit is mijn computer markeert je tweede computer; Verwijderen... wist het gedeelde geheim meteen en zegt het de andere kant.\n\n  Postvakken met vrienden werken als gewone, alleen via het netwerk: Vrienden → Postvakken... → Nieuw... stelt een vriend een postvak voor, met dit eind in de map van het actieve paneel; de vriend kiest zijn eind met Hier aannemen. Bestanden schrijft altijd de kant waar ze heen gaan: twa kijkt naar het eind van de vriend als je het postvak opent of als de vriend iets nieuws meldt, vraagt zoals altijd en de dienst haalt wat gekozen is — dan gaan de bestanden op hun plek met geschiedenis en ongedaan maken. Op Windows draagt elk bestand uit het netwerk het teken van zijn herkomst.\n\n  Wat via het netwerk binnenkomt, gaat eerst door een zeef: Opties → Delen noemt bestanden die nooit worden aangenomen (standaard programma’s en scripts) en het grootste bestand — zulke bestanden worden niet eens gehaald. Voordat bestanden op hun plek komen, scant de virusscanner van het systeem ze (op Windows de bijlagedienst, die Defender of een andere geregistreerde scanner aanroept; op Linux ClamAV, als die er is) — vanzelf, na vragen of nooit. Een gemeld bestand blijft in de wachtruimte.",
+    "shared": "  Delen geeft films rechtstreeks aan een andere computer, zonder server ertussen. Opdracht → Delen… maakt een uitnodiging van wat u in het paneel aanwijst: soorten bestanden, hoe lang ze geldt, hoeveel bestanden, hoeveel gegevens, voor hoeveel computers en hoe snel. De uitnodiging heeft een korte sleutel label-woord om voor te lezen; het woord gaat nooit over het netwerk — beide kanten controleren het met een wachtwoorduitwisseling (CPace), dus de sleutel valt niet te raden uit een afgeluisterd gesprek.\n\n  Het venster met de sleutel toont adressen: in dit netwerk is de sleutel alleen genoeg, de andere kant vindt u zelf. Uit de wereld heeft de andere kant het adres nodig; de poort opent de router als hij dat kan. Krijgt de router een adres dat niet openbaar is (CGNAT), dan komt uit de wereld hier niemand — het venster zegt het. De sleutel blijft bedekt tot u Tonen kiest, zodat niemand hem over uw schouder leest. Kopiëren zet een kant-en-klaar bericht met de sleutel — en het adres, als men uit de wereld binnen kan — op het klembord; in zijn geheel geplakt in het sleutelveld van Uitnodiging aannemen… of Toevoegen met sleutel… vult het sleutel en adres vanzelf in.\n\n  Opdracht → Gedeeld… brengt alles samen in één venster met drie tabbladen. Uitnodigingen is wat u deelt: de schakelaar Gepauzeerd zet een uitnodiging even stil, Verlengen… geeft haar een nieuwe termijn vanaf nu, Intrekken… beëindigt haar na een vraag meteen — ook een lopende download —, Sleutel tonen opent het sleutelvenster opnieuw, en Uit de lijst ruimt een afgelopen uitnodiging op. Het venster blijft na elke stap open en zegt in de laatste regel wat er gebeurde.\n\n  Ontvangen is wat u van anderen neemt. Uitnodiging aannemen… (ook in het menu Opdracht) neemt de sleutel, het adres (leeg: zoek in dit netwerk) en de filmbibliotheek. Het ophalen gaat op de achtergrond door, ook na het sluiten van twa, en hervat na een onderbreking; het tabblad telt wat klaar is. Naar bibliotheek zet het aangekomene via het plan op zijn plaats, zoals F5 naar de bibliotheek: herkend, genoemd volgens de indeling, met NFO.\n\n  Vrienden zijn computers die je langer vertrouwt dan één uitnodiging. Opdracht → Gedeeld… → Vrienden → Vriend uitnodigen… geeft een sleutel, zoals bij delen; de andere kant voegt hem toe met Toevoegen met sleutel… — of vinkt Ook vrienden worden aan bij het aannemen van een uitnodiging die dat toestaat. Beide kanten hebben dan hetzelfde gedeelde geheim en zien dezelfde vingerafdruk om hardop te vergelijken. Daarna is geen sleutel meer nodig: Nu roepen vindt de vriend op het laatste adres of in dit netwerk. Dit is mijn computer markeert je tweede computer; Verwijderen… wist het gedeelde geheim meteen en zegt het de andere kant.\n\n  Postvakken met vrienden werken als gewone, alleen via het netwerk: Vrienden → Postvakken… → Nieuw… stelt een vriend een postvak voor, met dit eind in de map van het actieve paneel; de vriend kiest zijn eind met Hier aannemen. Bestanden schrijft altijd de kant waar ze heen gaan: twa kijkt naar het eind van de vriend als je het postvak opent of als de vriend iets nieuws meldt, vraagt zoals altijd en de dienst haalt wat gekozen is — dan gaan de bestanden op hun plek met geschiedenis en ongedaan maken. Op Windows draagt elk bestand uit het netwerk het teken van zijn herkomst.\n\n  Wat via het netwerk binnenkomt, gaat eerst door een zeef: Opties → Delen noemt bestanden die nooit worden aangenomen (standaard programma’s en scripts) en het grootste bestand — zulke bestanden worden niet eens gehaald. Voordat bestanden op hun plek komen, scant de virusscanner van het systeem ze (op Windows de bijlagedienst, die Defender of een andere geregistreerde scanner aanroept; op Linux ClamAV, als die er is) — vanzelf, na vragen of nooit. Een gemeld bestand blijft in de wachtruimte.",
     "console": "De oude Windows-console",
     "consoled": "  Het programma tekent met de tekens van de terminal: kaders, pijlen en letters van alle talen. De oude Windows-console (Windows 7, 8 en 8.1, of de verouderde console uit de instellingen) kent met een rasterlettertype maar een deel daarvan, dus zet het programma het venster zolang het draait op Consolas of Lucida Console en geeft bij het afsluiten het oude lettertype terug. Lukt het omzetten niet, dan verschijnen kaders en sommige letters als vraagtekens — dan moet op het tabblad Lettertype van de eigenschappen van het venster een TrueType-lettertype worden gekozen.",
     "typing": "Een opdracht typen: Enter voert hem uit in de map van het paneel, cd wisselt van map",
@@ -1085,7 +1086,7 @@
     "tree_walk": "Door de mappen lopen",
     "tree_climb": "Dynamische navigatie: omhoog naar de map erboven, omlaag in die onder de cursor",
     "tree_go": "Het paneel naar de map onder de cursor sturen",
-    "treed": "  Links of Rechts → Boom zet de mappenboom op de plaats van dat paneel, en Opdracht → Mappenboom opent hem in een venster. De boom toont de mappen die twa heeft gezien: elke map die een paneel opsomt, leert hem zijn submappen, en hij onthoudt ze tussen de keren dat twa draait. In de dynamische navigatie toont hij de map boven de cursor, de mappen ernaast en die eronder; in de statische elke bekende map. F4 wisselt ertussen, en Opties → Paneel → Mappenboom kiest waarmee de boom begint. Het muiswiel beweegt de cursor langs elke zichtbare regel zonder de map te openen waarop het stopt; de volgende toets of klik toont de boom weer rond de cursor.\n\n  Naast een paneel volgt de boom de map waarin dat paneel staat, en Enter of een dubbelklik stuurt het paneel daarheen; in het venster stuurt Enter het actieve paneel en sluit het venster, Esc en F10 sluiten het zonder ergens heen te gaan. Een map die in de boom ontbreekt, verschijnt na F2 op de map erboven, en de pijl naar rechts leest in de dynamische navigatie een nooit gelezen map. F3 haalt een map uit de boom, niet van de schijf. Ctrl+S begint een zoekopdracht: de letters die je daarna typt springen naar de volgende map waarvan de naam ermee begint, en Ctrl+S gaat naar de volgende. F5, F6, F7 en F8 kopiëren, verplaatsen, maken een map in en wissen de map onder de cursor, via dezelfde vensters als in een paneel. Opties → Sneltoetsen → Boom stelt de toetsen in.\n\n  Bladeren... naast het veld van F5, F6 en Ga naar opent de boom in een venster dat een plaats kiest, op de map uit het veld. Enter, een dubbelklik of Kiezen zet de map onder de cursor in het veld, en een nieuwe naam die na de map is getypt blijft na de gekozen staan; Esc en Terug laten het veld zoals het was. Voor OK wordt niets gekopieerd of verplaatst. In dat venster doen F5, F6 en F8 niets; F7 maakt een map, en in elke boom gaat de cursor naar de nieuwe map.",
+    "treed": "  Links of Rechts → Boom zet de mappenboom op de plaats van dat paneel, en Opdracht → Mappenboom opent hem in een venster. De boom toont de mappen die twa heeft gezien: elke map die een paneel opsomt, leert hem zijn submappen, en hij onthoudt ze tussen de keren dat twa draait. In de dynamische navigatie toont hij de map boven de cursor, de mappen ernaast en die eronder; in de statische elke bekende map. F4 wisselt ertussen, en Opties → Paneel → Mappenboom kiest waarmee de boom begint. Het muiswiel beweegt de cursor langs elke zichtbare regel zonder de map te openen waarop het stopt; de volgende toets of klik toont de boom weer rond de cursor.\n\n  Naast een paneel volgt de boom de map waarin dat paneel staat, en Enter of een dubbelklik stuurt het paneel daarheen; in het venster stuurt Enter het actieve paneel en sluit het venster, Esc en F10 sluiten het zonder ergens heen te gaan. Een map die in de boom ontbreekt, verschijnt na F2 op de map erboven, en de pijl naar rechts leest in de dynamische navigatie een nooit gelezen map. F3 haalt een map uit de boom, niet van de schijf. Ctrl+S begint een zoekopdracht: de letters die je daarna typt springen naar de volgende map waarvan de naam ermee begint, en Ctrl+S gaat naar de volgende. F5, F6, F7 en F8 kopiëren, verplaatsen, maken een map in en wissen de map onder de cursor, via dezelfde vensters als in een paneel. Opties → Sneltoetsen → Boom stelt de toetsen in.\n\n  Bladeren… naast het veld van F5, F6 en Ga naar opent de boom in een venster dat een plaats kiest, op de map uit het veld. Enter, een dubbelklik of Kiezen zet de map onder de cursor in het veld, en een nieuwe naam die na de map is getypt blijft na de gekozen staan; Esc en Terug laten het veld zoals het was. Voor OK wordt niets gekopieerd of verplaatst. In dat venster doen F5, F6 en F8 niets; F7 maakt een map, en in elke boom gaat de cursor naar de nieuwe map.",
     "opening": "Bestanden openen",
     "opened": "  {} opent het bestand onder de cursor in het programma dat het systeem aan het type koppelt; op een map gaat het erin. Altijd opent het bestand onder de cursor, ook als andere bestanden gemarkeerd zijn. Een programma met vensters start apart, zoals vanuit Verkenner. Een consoleprogramma en een script draaien in de terminal van twa onder de panelen: op Windows ook .bat-, .cmd- en .ps1-bestanden, op Linux en macOS een bestand met de uitvoerbit dat een programma is of met #! begint. Op Windows start een consoleprogramma of script dat van internet is gehaald pas na een vraag. Een .app-bundel op macOS en een .desktop-bestand met de uitvoerbit op Linux starten hun programma.\n\n  Als het systeem geen programma voor het bestandstype heeft, opent meteen het venster Openen met, dat dit meldt. Zonder grafische sessie, bijvoorbeeld via ssh, biedt twa Bekijken of Bewerken aan.\n\n  {} (ook Bestand → Openen met…) toont de programma's die het systeem voor het bestand geeft: bovenaan het standaardprogramma, dan de aanbevolen. Ander programma… onderaan de lijst leidt naar een veld waarin het programma als naam uit PATH of als volledig pad wordt geschreven. Bladeren… naast het veld opent een boom waarin de programma's van een map onder de submappen staan: Enter op een map gaat erin, op een programma zet het in het veld. Op Windows is er ook Systeemkeuze…, het venster waarin Windows zelf kiest.\n\n  Een bestand met een extensie heeft in dit venster het vinkje „.mkv-bestanden altijd met dit programma openen”. De keuze wordt bewaard in de instellingen van twa; die van het systeem blijven zoals ze zijn. Het bewaarde programma geldt alleen voor {}: Openen met… toont nog steeds alle programma's, en de keuze van het systeem bewaart twa niet. Als het bewaarde programma er niet meer is, opent twa het bestand met niets anders, maar toont het keuzevenster met de reden.\n\n  Opties → Programma's verzamelt alle bewaarde programma's: Wijzigen… kiest het programma voor een extensie, Verwijderen of Ctrl+D verwijdert de regel, en Toevoegen… vraagt eerst om de extensie. De wijzigingen worden opgeslagen met OK.\n\n  Info naast het paneel heeft onder de naam van een bestand de knoppen Openen en Openen met…, die werken als de toetsen in het paneel. De toetsen voor openen staan in Opties → Sneltoetsen → Panelen."
   },
@@ -1531,7 +1532,7 @@
       "key": "H"
     },
     "remove": {
-      "text": "Verwijderen...",
+      "text": "Verwijderen…",
       "key": "V"
     },
     "busy": "Bibliotheek {} wordt al opgeruimd."
@@ -1610,12 +1611,12 @@
     "unpostered": "De NFO is geschreven, de poster niet: {}",
     "uncovered": "De NFO is geschreven, de hoes niet: {}",
     "posterfile": {
-      "text": "Poster uit bestand...",
+      "text": "Poster uit bestand…",
       "key": "b",
       "title": "Poster uit bestand"
     },
     "coverfile": {
-      "text": "Hoes uit bestand...",
+      "text": "Hoes uit bestand…",
       "key": "u",
       "title": "Hoes uit bestand"
     },
@@ -1634,7 +1635,7 @@
       "ids": "Identificatoren"
     },
     "episodes": {
-      "text": "Afleveringen...",
+      "text": "Afleveringen…",
       "key": "f"
     }
   },
@@ -1656,7 +1657,7 @@
     "unknown": "{} is niet herkend. Via {} → {} is aan te geven wat het is.",
     "nothing": "{} is geen film, serie of album om te herkennen.",
     "several": "{} bevat meerdere items. Elk wordt apart herkend.",
-    "outside": "Herkennen als... werkt op items van een film- of muziekbibliotheek.",
+    "outside": "Herkennen als… werkt op items van een film- of muziekbibliotheek.",
     "twin": "{} is een identieke kopie van {}. Opruimen biedt aan die naar de prullenbak van de bibliotheek te verplaatsen."
   },
   "plan": {
@@ -1695,12 +1696,12 @@
     "films": "Opruimen werkt voorlopig alleen in film- en muziekbibliotheken.",
     "expired": "Na de bewaartermijn uit de prullenbak verwijderd",
     "vanished": "Het staat niet meer op schijf",
-    "matching": "Vergelijken: {} van {}...",
+    "matching": "Vergelijken: {} van {}…",
     "matched": "{} — van {}",
     "picked": "{} — van {}, met de hand gekozen",
     "undecided": "{} · kandidaten van {}: {}, geen ervan beslist",
     "hitch": {
-      "keyless": "{} is niet gevraagd: de sleutel ontbreekt.",
+      "keyless": "{} is niet gevraagd: de sleutel ontbreekt; die wordt ingevoerd bij Opties → Sleutels.",
       "refused": "{} heeft de sleutel geweigerd.",
       "broken": "{} antwoordt niet — de items blijven zoals herkend van schijf.",
       "answered": "{} antwoordde met HTTP-fout {} — de items blijven zoals herkend van de schijf.",
@@ -1738,7 +1739,7 @@
     "unpostered": "Posters die niet kwamen of geen afbeelding zijn: {}.",
     "uncovered": "Hoezen die niet kwamen of geen afbeelding zijn: {}.",
     "keyed": {
-      "text": "Sleutel invoeren...",
+      "text": "Sleutel invoeren…",
       "key": "S"
     },
     "episodes": {
@@ -2063,7 +2064,7 @@
     "tidy": "Opruimen, items: {}",
     "moves": "Opruimen, verplaatsingen: {}",
     "undo": "Stap {} ongedaan gemaakt",
-    "redo": "Opnieuw uitgevoerd: stap {} ongedaan gemaakt",
+    "redo": "Opnieuw uitgevoerd wat stap {} ongedaan maakte",
     "drop": "Toevoegen, items: {}",
     "outside": "Wijzigingen buiten twa: {}",
     "sync": "Gesynchroniseerde map, items: {}",
@@ -2263,9 +2264,9 @@
       "text": "Zoeken",
       "key": "Z"
     },
-    "fetching": "Details ophalen...",
-    "searching": "Zoeken...",
-    "widening": "Alle bronnen worden gevraagd...",
+    "fetching": "Details ophalen…",
+    "searching": "Zoeken…",
+    "widening": "Alle bronnen worden gevraagd…",
     "empty": "Geen kandidaten voor deze titel.",
     "directed": "Regie: {}",
     "minutes": "{} min",
@@ -2389,7 +2390,7 @@
       "undescribed": "Het NFO heeft geen details van een bron: het is gemaakt uit de zoekresultaten.",
       "unpostered": "De poster kwam niet.",
       "uncovered": "De hoes kwam niet.",
-      "recognize": "Enter: Herkennen als...",
+      "recognize": "Enter: Herkennen als…",
       "history": "Maak het ongedaan via de geschiedenis van de bibliotheek.",
       "taken": "Overgeslagen: op zijn plaats stond al iets.",
       "gone": "Overgeslagen: de bron was verdwenen.",
@@ -2485,17 +2486,17 @@
       "key": "N"
     },
     "drop": {
-      "text": "Inleggen...",
+      "text": "Inleggen…",
       "key": "I"
     }
   },
   "mailboxes": {
     "new": {
-      "text": "Nieuw...",
+      "text": "Nieuw…",
       "key": "N"
     },
     "edit": {
-      "text": "Wijzigen...",
+      "text": "Wijzigen…",
       "key": "W"
     },
     "now": {
@@ -2929,11 +2930,11 @@
     "last": "Laatst: {} — {} — {}",
     "empty": "Nog niets gedeeld: wijs in een paneel een film of map aan,",
     "extend": {
-      "text": "Verlengen...",
+      "text": "Verlengen…",
       "key": "l"
     },
     "revoke": {
-      "text": "Intrekken...",
+      "text": "Intrekken…",
       "key": "I"
     },
     "forget": {
@@ -2941,7 +2942,7 @@
       "key": "d"
     },
     "valid_column": "Geldig",
-    "empty_more": "dan Delen...; de andere kant typt de sleutel in bij het aannemen.",
+    "empty_more": "dan Delen…; de andere kant typt de sleutel in bij het aannemen.",
     "computers": "computers: {}",
     "computers_of": "computers: {} van {}",
     "key_label": "sleutel {}",
@@ -2954,10 +2955,10 @@
       "key": "t"
     },
     "share": {
-      "text": "Delen...",
+      "text": "Delen…",
       "key": "e"
     },
-    "share_named": "„{}” delen...",
+    "share_named": "„{}” delen…",
     "told": {
       "paused": "„{}” gepauzeerd.",
       "resumed": "„{}” hervat.",
@@ -2979,14 +2980,14 @@
     },
     "into": "Naar bibliotheek {}",
     "nearby": "gezocht in dit netwerk",
-    "empty": "Nog niets ontvangen: Uitnodiging aannemen... neemt een sleutel aan,",
+    "empty": "Nog niets ontvangen: Uitnodiging aannemen… neemt een sleutel aan,",
     "from": "van {}",
     "accept": {
-      "text": "Uitnodiging aannemen...",
+      "text": "Uitnodiging aannemen…",
       "key": "a"
     },
     "cancel": {
-      "text": "Stoppen...",
+      "text": "Stoppen…",
       "key": "p"
     },
     "forget": {
@@ -3017,7 +3018,7 @@
     "address": "Adres:",
     "library": "Naar bibliotheek:",
     "none": "(geen filmbibliotheek)",
-    "no_library": "Maak eerst een filmbibliotheek aan (Links of Rechts → Bibliotheek → Nieuwe bibliotheek...).",
+    "no_library": "Maak eerst een filmbibliotheek aan (Links of Rechts → Bibliotheek → Nieuwe bibliotheek…).",
     "bad_address": "Een adres gaat met zijn poort, bijv. 203.0.113.7:50000; meerdere — gescheiden door komma's.",
     "befriend": {
       "text": "Ook vrienden worden",
@@ -3104,7 +3105,7 @@
     "bond_column": "Stand",
     "seen_column": "Laatst gesproken",
     "mine_mark": "{} · mijn computer",
-    "empty": "Nog geen vrienden: Vriend uitnodigen... maakt een sleutel aan,",
+    "empty": "Nog geen vrienden: Vriend uitnodigen… maakt een sleutel aan,",
     "print": "Vingerafdruk: {} — hardop vergelijken met de vriend.",
     "refused": "Geweigerd: {}",
     "trouble": "Laatste probleem: {}",
@@ -3120,15 +3121,15 @@
       "refused": "geweigerd"
     },
     "invite": {
-      "text": "Vriend uitnodigen...",
+      "text": "Vriend uitnodigen…",
       "key": "r"
     },
     "add": {
-      "text": "Toevoegen met sleutel...",
+      "text": "Toevoegen met sleutel…",
       "key": "T"
     },
     "rename": {
-      "text": "Hernoemen...",
+      "text": "Hernoemen…",
       "key": "H"
     },
     "mine": {
@@ -3140,14 +3141,14 @@
       "key": "N"
     },
     "remove": {
-      "text": "Verwijderen...",
+      "text": "Verwijderen…",
       "key": "w"
     },
     "boxes": {
-      "text": "Postvakken...",
+      "text": "Postvakken…",
       "key": "P"
     },
-    "empty_more": "en Toevoegen met sleutel... neemt de sleutel van een vriend.",
+    "empty_more": "en Toevoegen met sleutel… neemt de sleutel van een vriend.",
     "told": {
       "called": "{} wordt geroepen.",
       "mine": "{} is nu gemarkeerd als mijn computer.",
@@ -3178,13 +3179,13 @@
     "news": "nieuwe bestanden",
     "here": "Hier: {}",
     "nowhere": "Hier nog geen map — Hier aannemen gebruikt de map van het actieve paneel.",
-    "empty": "Nog geen postvakken met vrienden. Open een map en kies Nieuw...",
+    "empty": "Nog geen postvakken met vrienden. Open een map en kies Nieuw…",
     "offer_title": "Postvak met een vriend",
     "name_label": "Naam:",
     "friend_label": "Vriend:",
     "way_label": "Richting:",
     "nobody": "(geen vrienden)",
-    "no_friend": "Voeg eerst een vriend toe (Opdracht → Vrienden...).",
+    "no_friend": "Voeg eerst een vriend toe (Opdracht → Vrienden…).",
     "no_name": "Geef het postvak een naam.",
     "pick_folder": "Open eerst de map die dit eind van het postvak wordt.",
     "close_title": "Postvak sluiten",
@@ -3209,7 +3210,7 @@
       "agreed": "klaar"
     },
     "offer": {
-      "text": "Nieuw...",
+      "text": "Nieuw…",
       "key": "N"
     },
     "accept": {
@@ -3265,7 +3266,7 @@
   },
   "removal": {
     "title": "Bibliotheek verwijderen",
-    "forgetting": "Vergeten: twa behandelt de map niet langer als bibliotheek. .twa blijft met de geschiedenis, het geheugen van overeenkomsten en de prullenbak; Nieuwe bibliotheek... in deze map brengt alles terug.",
+    "forgetting": "Vergeten: twa behandelt de map niet langer als bibliotheek. .twa blijft met de geschiedenis, het geheugen van overeenkomsten en de prullenbak; Nieuwe bibliotheek… in deze map brengt alles terug.",
     "deleting": "Wissen: het deel van de bibliotheek in .twa verdwijnt voorgoed: {}, het geheugen van overeenkomsten, {} bewaarde NFO-versies en de prullenbak, {} ({}).",
     "sure": {
       "text": "De bestanden in de prullenbak zijn niet terug te halen",
@@ -3281,7 +3282,7 @@
       "key": "W"
     },
     "running": "In deze bibliotheek wordt een plan uitgevoerd. Ze kan worden verwijderd als dat klaar is.",
-    "forgot": "Bibliotheek {} vergeten. Nieuwe bibliotheek... in haar map brengt haar terug.",
+    "forgot": "Bibliotheek {} vergeten. Nieuwe bibliotheek… in haar map brengt haar terug.",
     "erased": "Bibliotheek {} gewist.",
     "failed": "De bibliotheek is niet helemaal gewist: {}"
   },

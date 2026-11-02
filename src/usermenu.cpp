@@ -186,6 +186,7 @@ void Panels::UserMenu::offered(Panels& panels, const std::filesystem::path& wher
     made->body()->children().add(list);
 
     made->keep(escapable(*made));
+    made->keep(helpful(*made, "menu"));
 
     made->keep(made->on<talcite::ui::KeyEvent>([running, these](talcite::ui::KeyEvent& what) {
         if (what.mods().ctrl || what.mods().alt) return false;

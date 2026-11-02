@@ -85,6 +85,7 @@ FindDialog::FindDialog(Mode mode, Sought given)
     Okayed buttons = okayed(*this, said);
 
     keep(std::move(buttons.heard));
+    keep(helpful(*this, "editor"));
 
     keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto kept = shared_from_this();

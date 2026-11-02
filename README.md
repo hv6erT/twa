@@ -38,14 +38,14 @@ Libraries
   and its result with undo; on a screen of 30 rows or more, also the poster of the candidate under
   the cursor. It can also write NFO files, posters and covers. When no source knows an item, `=`
   lets you enter what it is yourself (kind, title, year), and the library remembers the entry.
-  Command → Recognize as... does the same for the item under the cursor, straight from the panel.
+  Command → Recognize as… does the same for the item under the cursor, straight from the panel.
 - Undo (Ctrl+Z), redo (Ctrl+Y) and a per-library history with a return to any earlier state.
   Every step is written down before it happens, so after a crash or a power cut the history still
   knows what the interrupted run did, and it can be undone like any other. What tidying up takes
   away goes to the library's trash and stays there for the trash period: 30 days unless Options
   or the library itself say otherwise.
 - The card (Alt+C) shows and edits an item's NFO and fetches its poster or cover, or takes one from a
-  picture file on the disk. The card of a series lists its episodes (Episodes...), where their
+  picture file on the disk. The card of a series lists its episodes (Episodes…), where their
   titles are corrected one after another and written to their NFO files at once.
 - In a library the panel sorts by every column it shows: title, year, genre, running time, age
   rating and the state of the item, as well as name, size and time (a click on the header or the
@@ -63,7 +63,7 @@ Metadata sources
 - The order of sources can be changed in Options → Metadata. Answers are cached in the library.
 
 Sharing
-- Command → Share... makes an invitation from what the panel points at. The invitation is a short
+- Command → Share… makes an invitation from what the panel points at. The invitation is a short
   code; the other side proves it knows the code with CPace, and the code itself never travels over
   the network.
 - Invitations can be limited by kind of file, validity, number of files, amount of data, computers

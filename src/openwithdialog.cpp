@@ -93,6 +93,8 @@ void OpenWithDialog::laid(const std::string& subject, std::string note, bool sys
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
 
+    keep(helpful(*this, "opening"));
+
     if (!note.empty()) {
         const auto noted = std::make_shared<talcite::ui::Span>(std::move(note));
 

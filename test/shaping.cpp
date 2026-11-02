@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "talcite/modals.hpp"
@@ -14,17 +15,20 @@
 #include "twa/candidatesdialog.hpp"
 #include "twa/carddialog.hpp"
 #include "twa/codecs.hpp"
+#include "twa/finddialog.hpp"
 #include "twa/foundingdialog.hpp"
 #include "twa/help.hpp"
 #include "twa/historydialog.hpp"
 #include "twa/librarydialog.hpp"
 #include "twa/lang.hpp"
+#include "twa/openwithdialog.hpp"
 #include "twa/preferences.hpp"
 #include "twa/removaldialog.hpp"
 #include "twa/reviewdialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/skins.hpp"
 
+#include "filterdialog.hpp"
 #include "xml.hpp"
 
 #include "proving.hpp"
@@ -527,8 +531,27 @@ TRIAL("F1: the library windows open the help at the Libraries chapter") {
 
         ought(line_of(seen, "Libraries") > 0);
         ought(line_of(seen, "A library is a folder with a hidden .twa folder inside") > line_of(seen, "Libraries"));
-        ought(line_of(seen, "Remove library... either forgets the library") > 0);
+        ought(line_of(seen, "Remove library… either forgets the library") > 0);
         ought(line_of(seen, "Function keys") < 0);
+    }
+}
+
+// F1 opens the help at the nearest chapter also in the windows that have none of their own: the
+// filter and the history at Panels and Libraries, search in the editor at Editor, the choice of a
+// program at Opening files.
+TRIAL("F1: the filter, search, Open with and history windows open their nearest chapter") {
+    const std::vector<std::pair<std::shared_ptr<talcite::ui::Modal>, std::string>> windows{
+        {std::make_shared<twa::ui::FilterDialog>(twa::ui::Sieving{}), "Panels"},
+        {std::make_shared<twa::ui::FindDialog>(twa::ui::FindDialog::Mode::find), "Editor"},
+        {std::make_shared<twa::ui::OpenWithDialog>(std::string{".mkv"}, std::vector<talcite::Application>{}), "Opening files"},
+        {std::make_shared<twa::ui::HistoryDialog>(std::vector<twa::shelf::Entry>{}, nooked("twa-ksztalt-f1-historia")), "Libraries"}};
+
+    for (const auto& [one, chapter] : windows) {
+        Shown stage{one, {100, 60}};
+
+        ought(pressed(stage, talcite::ui::Code::f1));
+        ought(dynamic_cast<twa::ui::Help*>(stage.modals->current()) != nullptr);
+        ought(line_of(stage.seen(), chapter) >= 0);
     }
 }
 

@@ -197,6 +197,19 @@ TRIAL("Hint line: a plan counts the whole by its weight and says its bytes") {
     ought(holds(row, " of "));
     ought(holds(row, "50%"));
 
+    // Before the plan has counted its items the row says it is getting ready, not "1/0".
+    auto early = std::make_shared<twa::ui::Meter>();
+
+    early->tally = std::make_shared<twa::shelf::Tally>();
+    early->word = "drop";
+
+    twa::ui::Underway ready{early};
+
+    const std::string first = read(ready.render({{0, 0}, {120, 1}}), 0);
+
+    ought(holds(first, "Getting ready…"));
+    ought(!holds(first, "/0"));
+
     // The step's watch ends: it is behind at once, and the share does not fall back.
     tally->unwatched();
 

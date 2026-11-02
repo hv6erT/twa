@@ -10,13 +10,13 @@
           <Box>
             <Table/>
           </Box>
-          <HintStatus>No mailboxes with friends yet. Enter a folder and use New...</HintStatus>
+          <HintStatus>No mailboxes with friends yet. Enter a folder and use New…</HintStatus>
           <HintStatus/>
         </Records>
       </Column>
       <Column>
         <Flow>
-          <Button>New...</Button>
+          <Button>New…</Button>
           <Button>Accept here</Button>
           <Button>Sync now</Button>
           <Button>Close mailbox</Button>

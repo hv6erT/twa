@@ -37,19 +37,19 @@
       "key": "r"
     },
     "mail": {
-      "text": "Caixas postais...",
+      "text": "Caixas postais…",
       "key": "x"
     },
     "share": {
-      "text": "Compartilhar...",
+      "text": "Compartilhar…",
       "key": "C"
     },
     "accept": {
-      "text": "Aceitar convite...",
+      "text": "Aceitar convite…",
       "key": "A"
     },
     "sharing": {
-      "text": "Compartilhamentos...",
+      "text": "Compartilhamentos…",
       "key": "h"
     },
     "screens": {
@@ -59,28 +59,28 @@
   },
   "librarymenu": {
     "found": {
-      "text": "Nova biblioteca...",
+      "text": "Nova biblioteca…",
       "key": "v"
     },
     "initialize": {
-      "text": "Configurações da biblioteca...",
+      "text": "Configurações da biblioteca…",
       "key": "b"
     },
     "history": {
-      "text": "Histórico da biblioteca...",
+      "text": "Histórico da biblioteca…",
       "key": "H"
     },
     "tidy": {
-      "text": "Organizar...",
+      "text": "Organizar…",
       "key": "O",
       "shortcut": "Alt+O"
     },
     "recognize": {
-      "text": "Reconhecer como...",
+      "text": "Reconhecer como…",
       "key": "n"
     },
     "card": {
-      "text": "Ficha...",
+      "text": "Ficha…",
       "key": "F",
       "shortcut": "Alt+F"
     },
@@ -95,13 +95,13 @@
       "shortcut": "Ctrl+Y"
     },
     "remove": {
-      "text": "Remover biblioteca...",
+      "text": "Remover biblioteca…",
       "key": "e"
     }
   },
   "options": {
     "open": {
-      "text": "Opções...",
+      "text": "Opções…",
       "key": "O"
     },
     "auto": "Automático",
@@ -115,7 +115,7 @@
     "sextants": "Sextantes se possível",
     "blocks": "Blocos",
     "about": {
-      "text": "Sobre...",
+      "text": "Sobre…",
       "key": "S"
     },
     "system": "Sistema"
@@ -218,31 +218,31 @@
       "key": "P"
     },
     "format": {
-      "text": "Formato da lista...",
+      "text": "Formato da lista…",
       "key": "F"
     },
     "sort": {
-      "text": "Ordenação...",
+      "text": "Ordenação…",
       "key": "O"
     },
     "filter": {
-      "text": "Filtro...",
+      "text": "Filtro…",
       "key": "t"
     },
     "encoding": {
-      "text": "Codificação...",
+      "text": "Codificação…",
       "key": "C"
     },
     "ftp": {
-      "text": "Conexão FTP...",
+      "text": "Conexão FTP…",
       "key": "x"
     },
     "shell": {
-      "text": "Conexão shell...",
+      "text": "Conexão shell…",
       "key": "h"
     },
     "sftp": {
-      "text": "Conexão SFTP...",
+      "text": "Conexão SFTP…",
       "key": "S"
     },
     "computer": {
@@ -250,7 +250,7 @@
       "key": "m"
     },
     "destination": {
-      "text": "Ir para...",
+      "text": "Ir para…",
       "key": "a",
       "shortcut": "Ctrl+G"
     },
@@ -572,7 +572,8 @@
     "waiting": "+{} na fila",
     "cancel": "Cancelar",
     "held": "Isto já está na fila.",
-    "resting": "aguarda o plano"
+    "resting": "aguarda o plano",
+    "starting": "Preparando…"
   },
   "looking": {
     "tidy": "Examinando a biblioteca {}…",
@@ -828,7 +829,7 @@
   },
   "editfile": {
     "open": {
-      "text": "Abrir...",
+      "text": "Abrir…",
       "key": "A"
     },
     "save": {
@@ -862,7 +863,7 @@
       "key": "A"
     },
     "list": {
-      "text": "Lista...",
+      "text": "Lista…",
       "key": "L"
     },
     "close": {
@@ -915,7 +916,7 @@
   },
   "editsearch": {
     "find": {
-      "text": "Buscar...",
+      "text": "Buscar…",
       "key": "B"
     },
     "again": {
@@ -923,11 +924,11 @@
       "key": "n"
     },
     "replace": {
-      "text": "Substituir...",
+      "text": "Substituir…",
       "key": "S"
     },
     "jump": {
-      "text": "Ir para a linha...",
+      "text": "Ir para a linha…",
       "key": "I"
     }
   },
@@ -1019,15 +1020,15 @@
     "close": "Sair do menu",
     "card": "Ficha do item sob o cursor",
     "tidy": "Organizar a biblioteca: primeiro o plano, depois as movimentações",
-    "undo": "Desfazer a última organização da biblioteca",
+    "undo": "Desfazer a última alteração na biblioteca",
     "redo": "Refazer o que foi desfeito",
     "destination": "Ir para um caminho, inclusive um compartilhamento de rede",
     "sources": "Fontes de metadados",
     "sourced": "  A organização consulta o TMDB (The Movie Database) sobre os itens cujo nome no disco não diz tudo, e propõe o título original com o ano. As respostas ficam na pasta .twa da biblioteca, então sobre os mesmos arquivos se pergunta só uma vez.\n\n  O TMDB exige uma chave. A chave é gratuita: crie uma conta em themoviedb.org e peça uma chave na parte API das configurações da conta (themoviedb.org/settings/api). Insira a chave de API (v3) ou o token de acesso de leitura em Opções → Chaves. Sem chave, o TMDB não é consultado; as outras fontes não precisam de chave.\n\n  Sobre as séries também se consulta o TVmaze, que não exige chave, então, sem chave do TMDB, as séries recebem mesmo assim seus anos e os títulos dos episódios. Os títulos dos episódios no disco ficam no idioma original da série, como os títulos dos filmes.\n\n  Sem chave do TMDB, sobre os filmes se consulta o Wikidata, que também não exige chave; com chave, o Wikidata completa o que falta no TMDB.\n\n  Sobre animes também se consulta o AniList, que não exige chave.\n\n  O IMDb responde a partir de uma base local neste computador: Opções → Metadados → Bases locais a baixa (cerca de 0,7 GB, para uso pessoal e não comercial) e a atualiza; sem a base, o IMDb não encontra nada. O IMDb fica no fim da lista de fontes de filmes, então só é consultado quando as fontes antes dele não deram uma resposta certa.\n\n  Quais fontes consultar, e em que ordem, se ajusta em Opções → Metadados. As respostas de várias fontes sobre o mesmo filme viram um só candidato. Uma lista vazia significa que o programa não consulta ninguém.\n\n  Os itens certos podem ir sem a janela do plano: Opções → Bibliotecas → Organização, ou para uma só biblioteca nas configurações dela. O resto espera pelo botão Mostrar na mensagem depois da organização.\n\n  A ficha de um álbum consulta o MusicBrainz, por título e artista ou pelo número das tags dos arquivos. As capas vêm do Cover Art Archive, os gêneros do MusicBrainz também pelo ListenBrainz, e o Wikidata e a Wikipédia completam álbuns e filmes com o que falta nos outros. Nenhum exige chave. “Fontes:” ao lado de uma sugestão diz de onde ela veio.\n\n  Organizar uma biblioteca de música consulta as mesmas fontes que a ficha de um álbum. Um álbum vai para Artista/Álbum (ano) e as faixas para “NN - Título”. No Plex, as faixas dos discos (CD1, Disc 2) vão para a pasta do álbum com o número do disco antes do número da faixa; outros servidores leem discos em subpastas, então elas ficam. A capa fica como folder.jpg e a descrição em album.nfo.\n\n  Dados de séries do TVmaze (CC BY-SA). https://www.tvmaze.com\n  Dados de anime do AniList. https://anilist.co\n  Dados de filmes, séries e álbuns do Wikidata (CC0). https://www.wikidata.org\n  Dados musicais do MusicBrainz (CC0, gêneros CC BY-NC-SA). https://musicbrainz.org\n  Capas do Cover Art Archive. https://coverartarchive.org\n  Gêneros do MusicBrainz pelo ListenBrainz (CC BY-NC-SA). https://listenbrainz.org\n  Resumos da Wikipédia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with permission.\n\n  This product uses the TMDB API but is not endorsed or certified by TMDB. https://www.themoviedb.org",
     "libraries": "Bibliotecas",
-    "shelved": "  Uma biblioteca é uma pasta com uma pasta oculta .twa dentro: a descrição da biblioteca, o histórico de suas mudanças, a lixeira e a memória de correspondências. As configurações não guardam nada de uma biblioteca, então ela viaja com seu disco para outro computador.\n\n  Esquerdo ou Direito → Biblioteca → Nova biblioteca... cria uma na pasta desse painel; Organizar... numa pasta comum abre a mesma janela. Ela pergunta o que a pasta contém e qual programa a reproduz (Jellyfin, Plex, Emby, Kodi ou nenhum): os nomes que o twa dá seguem as regras desse programa, e a janela mostra como vão ficar. Seus arquivos ficam como estão até você organizar. Depois do título de um filme, o nome do arquivo mantém só um rótulo que diz que versão é (1080p, Versão do diretor) ou distingue várias versões; o que um site ou uma cópia deixou ali some.\n\n  Configurações da biblioteca... muda o programa para o qual a biblioteca está disposta, o modo de organizar, o prazo na lixeira e os arquivos NFO só dessa biblioteca. Uma biblioteca nova começa com o que dizem Opções → Bibliotecas; mudar isso lá depois não muda nenhuma biblioteca existente.\n\n  Remover biblioteca... ou a esquece, mantendo o .twa com o histórico e a lixeira, de modo que Nova biblioteca... na mesma pasta os traga de volta, ou exclui de vez a parte da biblioteca em .twa, inclusive os arquivos da lixeira. Seus arquivos de mídia, arquivos NFO e imagens ficam nos dois casos.\n\n  Na raiz de uma biblioteca, Esquerdo ou Direito → Ordenação... também ordena pelo que as fichas dizem: título, ano, gênero, duração, classificação e estado; valores iguais seguem o título. Filtro... ali consulta também a ficha: quais marcas ficam, os gêneros (qualquer um dos escolhidos), os anos, a duração e a classificação, além dos padrões de nome (vários separados por “;”, um “!” à frente exclui). O painel acompanha cada mudança da janela, e o seu rodapé diz quantas entradas passam e por quê; um clique no rodapé abre a janela de novo. Ctrl+F filtra pelas letras digitadas: Enter mantém o filtro, Esc devolve a lista. Ctrl+F com um filtro mantido começa pelo seu texto, então apagá-lo e Enter retiram o filtro.",
+    "shelved": "  Uma biblioteca é uma pasta com uma pasta oculta .twa dentro: a descrição da biblioteca, o histórico de suas mudanças, a lixeira e a memória de correspondências. As configurações não guardam nada de uma biblioteca, então ela viaja com seu disco para outro computador.\n\n  Esquerdo ou Direito → Biblioteca → Nova biblioteca… cria uma na pasta desse painel; Organizar… numa pasta comum abre a mesma janela. Ela pergunta o que a pasta contém e qual programa a reproduz (Jellyfin, Plex, Emby, Kodi ou nenhum): os nomes que o twa dá seguem as regras desse programa, e a janela mostra como vão ficar. Seus arquivos ficam como estão até você organizar. Depois do título de um filme, o nome do arquivo mantém só um rótulo que diz que versão é (1080p, Versão do diretor) ou distingue várias versões; o que um site ou uma cópia deixou ali some.\n\n  Configurações da biblioteca… muda o programa para o qual a biblioteca está disposta, o modo de organizar, o prazo na lixeira e os arquivos NFO só dessa biblioteca. Uma biblioteca nova começa com o que dizem Opções → Bibliotecas; mudar isso lá depois não muda nenhuma biblioteca existente.\n\n  Remover biblioteca… ou a esquece, mantendo o .twa com o histórico e a lixeira, de modo que Nova biblioteca… na mesma pasta os traga de volta, ou exclui de vez a parte da biblioteca em .twa, inclusive os arquivos da lixeira. Seus arquivos de mídia, arquivos NFO e imagens ficam nos dois casos.\n\n  Na raiz de uma biblioteca, Esquerdo ou Direito → Ordenação… também ordena pelo que as fichas dizem: título, ano, gênero, duração, classificação e estado; valores iguais seguem o título. Filtro… ali consulta também a ficha: quais marcas ficam, os gêneros (qualquer um dos escolhidos), os anos, a duração e a classificação, além dos padrões de nome (vários separados por “;”, um “!” à frente exclui). O painel acompanha cada mudança da janela, e o seu rodapé diz quantas entradas passam e por quê; um clique no rodapé abre a janela de novo. Ctrl+F filtra pelas letras digitadas: Enter mantém o filtro, Esc devolve a lista. Ctrl+F com um filtro mantido começa pelo seu texto, então apagá-lo e Enter retiram o filtro.",
     "mailbox": "Caixas postais",
-    "mailed": "  Uma caixa postal liga duas pastas: aquela em que você está (aqui) e outra (lá). Comando → Caixas postais... mostra as caixas e cria novas.\n\n  De saída leva daqui para lá, de entrada de lá para cá, bidirecional nos dois sentidos. Uma remoção vai para a lixeira do lado que ela alcança, e cada sincronização é uma entrada do histórico — pode ser desfeita. Uma pasta comum guarda histórico e lixeira na própria pasta .twa.\n\n  Quando você entra numa caixa ou coloca algo nela pelo twa, a caixa vê o que espera e pergunta. A janela mostra os dois lados: novos, alterados, removidos, conflitos e arquivos executáveis. Novos e alterados vêm marcados; remoções, conflitos e executáveis você marca. Agora não deixa tudo como está — o título do painel diz quanto espera, e Sincronizar agora na lista pergunta de novo.\n\n  Modos: sozinha leva arquivos novos e alterados sem perguntar (nunca executáveis) e pergunta sobre o resto; perguntar pergunta sempre; manual só conta.\n\n  Uma sincronização espera a sua vez na mesma fila das operações com arquivos e dos planos: a linha de dicas a mostra com uma barra e Cancelar, e o resultado vem numa mensagem, ou no modo sozinha na linha de dicas.\n\n  Uma caixa de mão única para uma biblioteca de filmes coloca pelo plano, como F5 para a biblioteca: reconhecido, com nomes do layout e com NFO.",
+    "mailed": "  Uma caixa postal liga duas pastas: aquela em que você está (aqui) e outra (lá). Comando → Caixas postais… mostra as caixas e cria novas.\n\n  De saída leva daqui para lá, de entrada de lá para cá, bidirecional nos dois sentidos. Uma remoção vai para a lixeira do lado que ela alcança, e cada sincronização é uma entrada do histórico — pode ser desfeita. Uma pasta comum guarda histórico e lixeira na própria pasta .twa.\n\n  Quando você entra numa caixa ou coloca algo nela pelo twa, a caixa vê o que espera e pergunta. A janela mostra os dois lados: novos, alterados, removidos, conflitos e arquivos executáveis. Novos e alterados vêm marcados; remoções, conflitos e executáveis você marca. Agora não deixa tudo como está — o título do painel diz quanto espera, e Sincronizar agora na lista pergunta de novo.\n\n  Modos: sozinha leva arquivos novos e alterados sem perguntar (nunca executáveis) e pergunta sobre o resto; perguntar pergunta sempre; manual só conta.\n\n  Uma sincronização espera a sua vez na mesma fila das operações com arquivos e dos planos: a linha de dicas a mostra com uma barra e Cancelar, e o resultado vem numa mensagem, ou no modo sozinha na linha de dicas.\n\n  Uma caixa de mão única para uma biblioteca de filmes coloca pelo plano, como F5 para a biblioteca: reconhecido, com nomes do layout e com NFO.",
     "chapter": {
       "plan": "Janela do plano",
       "candidates": "Candidatos",
@@ -1042,7 +1043,7 @@
     "whole": "Marcar ou desmarcar a seção inteira",
     "leap": "Seção seguinte ou anterior",
     "shut": "Fechar sem alterações",
-    "planned": "  A biblioteca é examinada em segundo plano: a linha de dicas mostra isso com uma barra e Cancelar, os painéis ficam livres e a janela vem sozinha quando o plano está pronto. Enquanto isso, a fila descansa. Ela consulta as fontes em segundo plano, no máximo quatro itens por vez; o que espera diz isso, Abortar deixa o resto sem consulta e Consultar de novo o consulta depois. Nada fica certo sem aprovação: uma fonte e um nome de arquivo apenas propõem. Executar fecha a janela, e a execução espera a sua vez atrás da cópia já em andamento: a linha de dicas a mostra com uma barra e Cancelar, que para depois do item atual. No fim a janela volta sozinha com o resultado e oferece Desfazer a entrada.\n\n  A lista tem seções. A aprovar: tudo o que ainda não foi aprovado, desmarcado; a linha mostra o que se propõe que o item seja e como isso está — pelo nome do arquivo, não verificado; um candidato de uma fonte com a pergunta feita; não consultado, abortado; destino ocupado. Espaço aprova o que a linha mostra, um clique na marca faz o mesmo; Enter decide de outro modo. A mover: aprovados antes, mas não onde a estrutura os põe, marcados. Organizados e aprovados: com a biblioteca inteira, só um número; organizar uma pasta dentro dela lista só o que essa pasta contém, os organizados também, e a escolha abaixo da lista amplia a lista para a biblioteca inteira. Só o que a lista mostra é consultado e executado. Desmarcado, um item organizado perde a aprovação e volta à decisão. A aprovação segue o arquivo, não o nome: o twa reconhece um arquivo pelo tamanho e pelas pontas do conteúdo, então um arquivo movido fora do twa a mantém, e um alterado volta.\n\n  Cada linha tem uma marca antes do nome, a mesma que os painéis mostram na raiz de uma biblioteca: ✓ organizado e aprovado, ● aprovado e vai para o seu lugar, ◇ proposto por uma fonte, ? aguarda uma decisão (deduzido do nome, escolha entre candidatos, cópia, outra versão, dúvida), ! destino ocupado, · desconhecido, … calculando; um terminal sem Unicode mostra = + * ? ! . ~. Na raiz de uma biblioteca, a linha de status sob o painel diz em que a marca se baseia, o que Organizar fará com isso e para onde o item iria.\n\n  → num item abre abaixo dele os seus arquivos, como na janela do histórico: o que vai para onde, (novo) no que chega, (para a lixeira) no que sai; ← os recolhe, e Ctrl+→ e Ctrl+← fazem isso para a seção inteira. Na linha de um arquivo o painel mostra os dois caminhos completos, e Espaço e Enter agem sobre o item inteiro. Enquanto um item é calculado, os seus arquivos dão lugar a uma única linha.\n\n  Enter abre os candidatos das fontes com uma busca por outro título e, abaixo, as ofertas da janela: Descrever à mão… (a ficha inteira, gravada no NFO ao executar o plano), Manter o palpite (o NFO recebe o título e o ano), Deixar este arquivo em paz (fica onde está e não volta), Consultar as fontes de novo e, num item organizado, Retirar a aprovação. Uma cópia de outro filme pergunta se vai para a lixeira; outra versão de um filme que a biblioteca tem pergunta se vai ao lado da antiga, no lugar dela ou se é pulada. Esc fecha a janela; depois de uma decisão, pergunta antes. Uma série que o plano formou a partir de nomes numerados oferece também São filmes separados, não episódios: o plano é calculado de novo e cada filme do diretório vira um item próprio. Quando o TMDB conhece uma coleção de filmes com o título do diretório, Coleção: … faz o mesmo, e cada filme do diretório segue em ordem um filme da coleção.\n\n  Nos painéis, Esquerdo ou Direito → Biblioteca → Reconhecer como... decide sobre o item sob o cursor: a janela do plano mostra então só esse item, decidido.\n\n  Trazer para uma biblioteca funciona do mesmo jeito: o que não está aprovado espera sem marca e fica fora da biblioteca; Espaço aprova o que a linha mostra, e o item vai para o seu lugar conforme a estrutura. O que as fontes reconhecem com alta certeza já vem marcado, como se Espaço tivesse sido pressionado; desmarcado, também fica fora. Enter decide de outro modo, inclusive trazer o item com o próprio nome, sem aprovação, para que a organização pergunte sobre ele depois (Trazer como está). Já na biblioteca: o mesmo arquivo, igual em tamanho e conteúdo, já está lá, então nada é copiado. Outra versão: espera a resposta, como ao organizar. Uma pasta que não é um filme, mas tem filmes ou séries em suas pastas, a qualquer profundidade, dá cada um como item próprio sob sua linha: →, Enter ou um clique no nome a expande, Espaço ou um clique na marca seleciona tudo o que ela contém. As pastas intermediárias e o restante do que há nelas ficam; depois de mover, some a pasta que continha filmes ou música e ficou vazia. Música do mesmo jeito, com álbuns e faixas avulsas. Arquivos deixados na pasta de uma série cujo nome é só um código de episódio (S02E05) viram episódios dessa série; um que a fonte da série não conhece é reconhecido pelo nome como todo o resto, e Enter → Manter o palpite o coloca na série mesmo assim. Um episódio trazido só recebe o título da fonte; sem ele, o nome é apenas o código. Na pasta de uma temporada, ou na de uma série com uma só temporada, um nome sem código dá o episódio pelo número (Episódio 5, 05, 05 - Título); uma pasta com nome de temporada (Temporada 2) ou de disco (Disco 1) deixada numa série traz seus episódios para essa temporada, ou para aquela em que é deixada. Um episódio que a temporada já tem é um lugar ocupado. A pasta própria de um filme sem vídeo (fica quando o vídeo foi apagado ou perdido) recebe o filme: o vídeo entra, o NFO é completado e o pôster fica.\n\n  O resultado do envio chega numa janela própria. Envios para uma mesma biblioteca que se seguem na fila terminam numa só janela, cada um como um grupo dos seus itens: o que chegou e onde está, o que chegou com lacunas, o que foi pulado e o que ficou de fora. Decidir sobre o resto abre o plano de um envio com o que ficou de fora, e o seu resultado entra na mesma janela; Enter num desses itens faz isso só para ele, e Enter num item trazido abre Reconhecer como... Desfazer marcados desfaz os itens marcados, um envio inteiro pela caixa do seu título, e deixa os outros onde estão. A janela reúne envios até Fechar. Desfazer o que veio com F6 o devolve para onde estava, às pastas de onde saiu; se esse lugar estiver inacessível ou ocupado, vai para a lixeira da biblioteca, e a janela diz por quê. Desfazer o que veio com F5 manda a cópia para a lixeira da biblioteca.",
+    "planned": "  A biblioteca é examinada em segundo plano: a linha de dicas mostra isso com uma barra e Cancelar, os painéis ficam livres e a janela vem sozinha quando o plano está pronto. Enquanto isso, a fila descansa. Ela consulta as fontes em segundo plano, no máximo quatro itens por vez; o que espera diz isso, Abortar deixa o resto sem consulta e Consultar de novo o consulta depois. Nada fica certo sem aprovação: uma fonte e um nome de arquivo apenas propõem. Executar fecha a janela, e a execução espera a sua vez atrás da cópia já em andamento: a linha de dicas a mostra com uma barra e Cancelar, que para depois do item atual. No fim a janela volta sozinha com o resultado e oferece Desfazer a entrada.\n\n  A lista tem seções. A aprovar: tudo o que ainda não foi aprovado, desmarcado; a linha mostra o que se propõe que o item seja e como isso está — pelo nome do arquivo, não verificado; um candidato de uma fonte com a pergunta feita; não consultado, abortado; destino ocupado. Espaço aprova o que a linha mostra, um clique na marca faz o mesmo; Enter decide de outro modo. A mover: aprovados antes, mas não onde a estrutura os põe, marcados. Organizados e aprovados: com a biblioteca inteira, só um número; organizar uma pasta dentro dela lista só o que essa pasta contém, os organizados também, e a escolha abaixo da lista amplia a lista para a biblioteca inteira. Só o que a lista mostra é consultado e executado. Desmarcado, um item organizado perde a aprovação e volta à decisão. A aprovação segue o arquivo, não o nome: o twa reconhece um arquivo pelo tamanho e pelas pontas do conteúdo, então um arquivo movido fora do twa a mantém, e um alterado volta.\n\n  Cada linha tem uma marca antes do nome, a mesma que os painéis mostram na raiz de uma biblioteca: ✓ organizado e aprovado, ● aprovado e vai para o seu lugar, ◇ proposto por uma fonte, ? aguarda uma decisão (deduzido do nome, escolha entre candidatos, cópia, outra versão, dúvida), ! destino ocupado, · desconhecido, … calculando; um terminal sem Unicode mostra = + * ? ! . ~. Na raiz de uma biblioteca, a linha de status sob o painel diz em que a marca se baseia, o que Organizar fará com isso e para onde o item iria.\n\n  → num item abre abaixo dele os seus arquivos, como na janela do histórico: o que vai para onde, (novo) no que chega, (para a lixeira) no que sai; ← os recolhe, e Ctrl+→ e Ctrl+← fazem isso para a seção inteira. Na linha de um arquivo o painel mostra os dois caminhos completos, e Espaço e Enter agem sobre o item inteiro. Enquanto um item é calculado, os seus arquivos dão lugar a uma única linha.\n\n  Enter abre os candidatos das fontes com uma busca por outro título e, abaixo, as ofertas da janela: Descrever à mão… (a ficha inteira, gravada no NFO ao executar o plano), Manter o palpite (o NFO recebe o título e o ano), Deixar este arquivo em paz (fica onde está e não volta), Consultar as fontes de novo e, num item organizado, Retirar a aprovação. Uma cópia de outro filme pergunta se vai para a lixeira; outra versão de um filme que a biblioteca tem pergunta se vai ao lado da antiga, no lugar dela ou se é pulada. Esc fecha a janela; depois de uma decisão, pergunta antes. Uma série que o plano formou a partir de nomes numerados oferece também São filmes separados, não episódios: o plano é calculado de novo e cada filme do diretório vira um item próprio. Quando o TMDB conhece uma coleção de filmes com o título do diretório, Coleção: … faz o mesmo, e cada filme do diretório segue em ordem um filme da coleção.\n\n  Nos painéis, Esquerdo ou Direito → Biblioteca → Reconhecer como… decide sobre o item sob o cursor: a janela do plano mostra então só esse item, decidido.\n\n  Trazer para uma biblioteca funciona do mesmo jeito: o que não está aprovado espera sem marca e fica fora da biblioteca; Espaço aprova o que a linha mostra, e o item vai para o seu lugar conforme a estrutura. O que as fontes reconhecem com alta certeza já vem marcado, como se Espaço tivesse sido pressionado; desmarcado, também fica fora. Enter decide de outro modo, inclusive trazer o item com o próprio nome, sem aprovação, para que a organização pergunte sobre ele depois (Trazer como está). Já na biblioteca: o mesmo arquivo, igual em tamanho e conteúdo, já está lá, então nada é copiado. Outra versão: espera a resposta, como ao organizar. Uma pasta que não é um filme, mas tem filmes ou séries em suas pastas, a qualquer profundidade, dá cada um como item próprio sob sua linha: →, Enter ou um clique no nome a expande, Espaço ou um clique na marca seleciona tudo o que ela contém. As pastas intermediárias e o restante do que há nelas ficam; depois de mover, some a pasta que continha filmes ou música e ficou vazia. Música do mesmo jeito, com álbuns e faixas avulsas. Arquivos deixados na pasta de uma série cujo nome é só um código de episódio (S02E05) viram episódios dessa série; um que a fonte da série não conhece é reconhecido pelo nome como todo o resto, e Enter → Manter o palpite o coloca na série mesmo assim. Um episódio trazido só recebe o título da fonte; sem ele, o nome é apenas o código. Na pasta de uma temporada, ou na de uma série com uma só temporada, um nome sem código dá o episódio pelo número (Episódio 5, 05, 05 - Título); uma pasta com nome de temporada (Temporada 2) ou de disco (Disco 1) deixada numa série traz seus episódios para essa temporada, ou para aquela em que é deixada. Um episódio que a temporada já tem é um lugar ocupado. A pasta própria de um filme sem vídeo (fica quando o vídeo foi apagado ou perdido) recebe o filme: o vídeo entra, o NFO é completado e o pôster fica.\n\n  O resultado do envio chega numa janela própria. Envios para uma mesma biblioteca que se seguem na fila terminam numa só janela, cada um como um grupo dos seus itens: o que chegou e onde está, o que chegou com lacunas, o que foi pulado e o que ficou de fora. Decidir sobre o resto abre o plano de um envio com o que ficou de fora, e o seu resultado entra na mesma janela; Enter num desses itens faz isso só para ele, e Enter num item trazido abre Reconhecer como… Desfazer marcados desfaz os itens marcados, um envio inteiro pela caixa do seu título, e deixa os outros onde estão. A janela reúne envios até Fechar. Desfazer o que veio com F6 o devolve para onde estava, às pastas de onde saiu; se esse lugar estiver inacessível ou ocupado, vai para a lixeira da biblioteca, e a janela diz por quê. Desfazer o que veio com F5 manda a cópia para a lixeira da biblioteca.",
     "candidated": "  A lista traz as sugestões das fontes e, embaixo, as outras saídas da janela; a ficha ao lado mostra a que está sob o cursor, com o pôster e a descrição inteira. Os detalhes e o pôster só são baixados para a sugestão em que o cursor para, um de cada vez; até o pôster chegar, a moldura fica no lugar dele. O campo Buscar aceita um título (com o ano ao lado) ou um link: um endereço de TMDB, IMDb, TVmaze, Wikidata, AniList ou MusicBrainz mostra só aquilo para que aponta, também de uma fonte que a lista de Opções deixa de fora; colar um link busca na hora.",
     "clashing": "  A janela se abre quando um arquivo deve ir para onde já existe outro com o mesmo nome. No alto ficam os dois arquivos lado a lado: um vídeo com imagem, taxa de bits, faixas de som e legendas, um arquivo de som com formato, amostragem, profundidade, canais, tags e capa, todo o resto com tamanho e data. O lado que está à frente numa linha fica destacado e marcado com ▲, e o veredito abaixo diz qual arquivo é melhor e por quê. Quando os dois têm o mesmo tamanho, os bytes também são comparados.\n  Substituir apaga o arquivo existente de vez, como o Explorador de Arquivos do Windows, por isso fora de uma biblioteca o Enter nunca fica nele. Manter ambos… abre o segundo passo, Pular deixa os dois arquivos como estão e Abortar encerra a tarefa. A escolha recomendada leva ▲, e a linha sob a comparação diz o que a escolha sob o cursor vai fazer.\n  No segundo passo os dois nomes são campos: o do arquivo novo começa como o Explorador o nomearia (“Film (2).mkv”), o antigo mantém o seu, a menos que você o mude. A linha de baixo verifica os nomes enquanto você digita, e Manter ambos espera até que nada os bloqueie. Voltar, ou Esc fora de um campo, retorna às escolhas e guarda o que foi digitado; Esc num campo traz de volta a sua proposta.\n  Quando vêm mais entradas, a linha do restante decide os conflitos seguintes: perguntar sempre, fazer igual ou ficar com o melhor. O melhor só substitui quando o outro não está à frente em nada; senão a janela pergunta. Arquivos idênticos são pulados sem perguntar enquanto a caixa estiver marcada; depois de mover, suas origens ficam no lugar e a linha de dicas diz quantos foram. Uma pasta sobre uma pasta de mesmo nome as junta, como no Explorador, e cada conflito de arquivos lá dentro é perguntado separadamente.\n  Numa biblioteca a mesma janela pergunta sobre outra versão de um filme no lugar dele. Substituir manda o arquivo antigo com os arquivos nomeados como ele para a lixeira da biblioteca, e Desfazer a entrada o traz de volta, por isso lá o Enter fica na escolha recomendada; em vez de Abortar há O que é…, que abre a janela de decisão, e Esc deixa o item sem decisão. Manter ambos propõe o nome com o rótulo do arquivo novo (“Heat (1995) - 2160p.mkv”); no Plex uma edição recebe “{edition-…}” e uma pasta própria. Um nome novo para o arquivo antigo o renomeia junto com legendas e NFO, antes de o novo chegar. Duas cópias de um filme que vão juntas para o mesmo lugar não o tiram uma da outra: a melhor vai para lá, a primeira pelo nome quando nenhuma é melhor, e a janela pergunta só pela outra, como por uma versão que já está lá. Essa vai só com a melhor, que a resposta dela também marca; Substituir deixa a melhor de fora ao trazer e a manda para a lixeira da biblioteca ao arrumar.\n  Um álbum solto sobre o álbum que a biblioteca já tem se junta a ele: o que é novo chega e os arquivos idênticos ficam de fora. Uma faixa num lugar que o álbum já ocupa, mesmo disco e número, é um conflito mesmo com outra extensão, FLAC contra MP3, assim como qualquer outro arquivo de outros bytes com um nome ocupado. A janela pergunta um por um, e a linha do resto decide pelo resto do álbum: ficar com o melhor substitui uma faixa pior e pula as outras. Substituir manda a faixa antiga para a lixeira da biblioteca e a letra passa para a nova; Manter ambos deixa uma duplicata no álbum, porque nenhum servidor de música conhece versões de uma faixa. Sobre um episódio que a temporada já tem, com qualquer nome, a janela pergunta do mesmo modo, contando o resto da série: Substituir envia o episódio antigo e suas legendas para a lixeira da biblioteca e dá seu NFO ao novo; Manter ambos só existe no layout do Plex, que mostra versões de um episódio; um episódio num arquivo de vários continua sendo um conflito.",
     "take": "Escolher o candidato",
@@ -1062,7 +1063,7 @@
     "moves": "Nessa janela: move o item; Espaço o liga ou desliga",
     "unsift": "Limpar Procurar e depois fechar",
     "sharing": "Compartilhamento",
-    "shared": "  O compartilhamento dá filmes a outro computador diretamente, sem servidor no meio. Comando → Compartilhar... cria um convite com o que você aponta no painel: tipos de arquivos, por quanto tempo vale, quantos arquivos, quantos dados, para quantos computadores e com que velocidade. O convite tem uma chave curta rótulo-palavra para ditar; a palavra nunca passa pela rede — os dois lados a conferem com uma troca de senha (CPace), então a chave não se adivinha de uma conversa escutada.\n\n  A janela da chave mostra endereços: nesta rede basta a chave, o outro lado encontra você sozinho. Do mundo o outro lado precisa do endereço; a porta o roteador abre, se souber. Se o roteador recebe um endereço que não é público (CGNAT), do mundo ninguém chega aqui — a janela diz isso. A chave fica coberta até você escolher Mostrar, para que ninguém a leia por cima do ombro. Copiar põe na área de transferência uma mensagem pronta com a chave — e o endereço, quando dá para entrar do mundo; colada inteira no campo da chave de Aceitar convite... ou Adicionar com chave..., ela preenche sozinha a chave e o endereço.\n\n  Comando → Compartilhamentos... reúne tudo numa janela com três abas. Convites é o que você compartilha: o interruptor Em pausa para um convite por um tempo, Prorrogar... lhe dá um novo prazo a partir de agora, Revogar... encerra-o na hora — inclusive um download em andamento — depois de uma pergunta, Mostrar a chave abre de novo a janela da chave e Tirar da lista limpa um que terminou. A janela fica aberta depois de cada ação e diz na última linha o que aconteceu.\n\n  Recebidos é o que você pega de outros. Aceitar convite... (também no menu Comando) recebe a chave, o endereço (vazio: procurar nesta rede) e a biblioteca de filmes. O download continua em segundo plano, mesmo depois de fechar o twa, e retoma após uma pausa; a aba conta o que está pronto. Para a biblioteca coloca o que chegou pelo plano, como F5 para a biblioteca: reconhecido, nomeado pelo layout, com NFO.\n\n  Amigos são computadores em que você confia além de um convite. Comando → Compartilhamentos... → Amigos → Convidar um amigo... dá uma chave, como no compartilhamento; o outro lado adiciona com Adicionar com chave... — ou marca Virar amigos também ao aceitar um convite que permite isso. Os dois lados ficam com o mesmo segredo compartilhado e veem a mesma impressão para comparar em voz alta. Daí em diante não precisa de chave: Chamar agora acha o amigo no último endereço ou nesta rede. É meu computador marca o seu segundo computador; Tirar... apaga o segredo compartilhado na hora e avisa o outro lado.\n\n  Caixas com amigos funcionam como as comuns, pela rede: Amigos → Caixas... → Nova... propõe uma caixa a um amigo, com esta ponta na pasta do painel ativo; o amigo escolhe a dele com Aceitar aqui. Os arquivos são sempre gravados pelo lado para onde vão: o twa olha a ponta do amigo quando você entra na caixa ou quando o amigo avisa que tem algo novo, pergunta como sempre e o serviço busca o escolhido — depois os arquivos vão para o lugar com histórico e desfazer. No Windows cada arquivo vindo da rede leva a marca da sua origem.\n\n  O que chega pela rede passa antes por uma peneira: Opções → Compartilhar diz quais arquivos nunca aceitar (por padrão programas e scripts) e o maior arquivo — esses arquivos nem são baixados. Antes de irem para o lugar, o antivírus do sistema verifica os arquivos (no Windows o serviço de anexos, que chama o Defender ou outro antivírus registrado; no Linux o ClamAV, se houver) — sozinho, depois de perguntar ou nunca. Um arquivo apontado fica na sala de espera.",
+    "shared": "  O compartilhamento dá filmes a outro computador diretamente, sem servidor no meio. Comando → Compartilhar… cria um convite com o que você aponta no painel: tipos de arquivos, por quanto tempo vale, quantos arquivos, quantos dados, para quantos computadores e com que velocidade. O convite tem uma chave curta rótulo-palavra para ditar; a palavra nunca passa pela rede — os dois lados a conferem com uma troca de senha (CPace), então a chave não se adivinha de uma conversa escutada.\n\n  A janela da chave mostra endereços: nesta rede basta a chave, o outro lado encontra você sozinho. Do mundo o outro lado precisa do endereço; a porta o roteador abre, se souber. Se o roteador recebe um endereço que não é público (CGNAT), do mundo ninguém chega aqui — a janela diz isso. A chave fica coberta até você escolher Mostrar, para que ninguém a leia por cima do ombro. Copiar põe na área de transferência uma mensagem pronta com a chave — e o endereço, quando dá para entrar do mundo; colada inteira no campo da chave de Aceitar convite… ou Adicionar com chave…, ela preenche sozinha a chave e o endereço.\n\n  Comando → Compartilhamentos… reúne tudo numa janela com três abas. Convites é o que você compartilha: o interruptor Em pausa para um convite por um tempo, Prorrogar… lhe dá um novo prazo a partir de agora, Revogar… encerra-o na hora — inclusive um download em andamento — depois de uma pergunta, Mostrar a chave abre de novo a janela da chave e Tirar da lista limpa um que terminou. A janela fica aberta depois de cada ação e diz na última linha o que aconteceu.\n\n  Recebidos é o que você pega de outros. Aceitar convite… (também no menu Comando) recebe a chave, o endereço (vazio: procurar nesta rede) e a biblioteca de filmes. O download continua em segundo plano, mesmo depois de fechar o twa, e retoma após uma pausa; a aba conta o que está pronto. Para a biblioteca coloca o que chegou pelo plano, como F5 para a biblioteca: reconhecido, nomeado pelo layout, com NFO.\n\n  Amigos são computadores em que você confia além de um convite. Comando → Compartilhamentos… → Amigos → Convidar um amigo… dá uma chave, como no compartilhamento; o outro lado adiciona com Adicionar com chave… — ou marca Virar amigos também ao aceitar um convite que permite isso. Os dois lados ficam com o mesmo segredo compartilhado e veem a mesma impressão para comparar em voz alta. Daí em diante não precisa de chave: Chamar agora acha o amigo no último endereço ou nesta rede. É meu computador marca o seu segundo computador; Tirar… apaga o segredo compartilhado na hora e avisa o outro lado.\n\n  Caixas com amigos funcionam como as comuns, pela rede: Amigos → Caixas… → Nova… propõe uma caixa a um amigo, com esta ponta na pasta do painel ativo; o amigo escolhe a dele com Aceitar aqui. Os arquivos são sempre gravados pelo lado para onde vão: o twa olha a ponta do amigo quando você entra na caixa ou quando o amigo avisa que tem algo novo, pergunta como sempre e o serviço busca o escolhido — depois os arquivos vão para o lugar com histórico e desfazer. No Windows cada arquivo vindo da rede leva a marca da sua origem.\n\n  O que chega pela rede passa antes por uma peneira: Opções → Compartilhar diz quais arquivos nunca aceitar (por padrão programas e scripts) e o maior arquivo — esses arquivos nem são baixados. Antes de irem para o lugar, o antivírus do sistema verifica os arquivos (no Windows o serviço de anexos, que chama o Defender ou outro antivírus registrado; no Linux o ClamAV, se houver) — sozinho, depois de perguntar ou nunca. Um arquivo apontado fica na sala de espera.",
     "console": "O console antigo do Windows",
     "consoled": "  O programa desenha com os caracteres do terminal: molduras, setas e letras de todos os idiomas. O console antigo do Windows (Windows 7, 8 e 8.1, ou o console herdado das configurações) com uma fonte de varredura conhece só parte deles; por isso, enquanto roda, o programa troca a janela para Consolas ou Lucida Console e, ao sair, devolve a fonte anterior. Se a troca não der certo, molduras e algumas letras aparecem como pontos de interrogação — então é preciso escolher uma fonte TrueType na guia Fonte das propriedades da janela.",
     "typing": "Digitar um comando: Enter o executa na pasta do painel, cd muda de pasta",
@@ -1094,7 +1095,7 @@
     "tree_walk": "Percorrer as pastas",
     "tree_climb": "Navegação dinâmica: subir à pasta acima, descer para a do cursor",
     "tree_go": "Levar o painel à pasta do cursor",
-    "treed": "  Esquerdo ou Direito → Árvore põe a árvore de pastas no lugar desse painel, e Comando → Árvore de pastas a abre numa janela. A árvore mostra as pastas que o twa viu: cada pasta que um painel lista lhe ensina suas subpastas, e ela as lembra entre execuções. Na navegação dinâmica mostra a pasta acima do cursor, as pastas ao lado e as de baixo; na estática, todas as pastas conhecidas. F4 alterna entre elas, e Opções → Painel → Árvore de pastas escolhe com qual a árvore começa. A roda do mouse move o cursor por cada linha visível sem abrir a pasta em que para; a tecla ou o clique seguinte mostra de novo a árvore em torno do cursor.\n\n  Ao lado de um painel a árvore segue a pasta onde o painel está, e Enter ou um clique duplo leva o painel até lá; na janela, Enter leva o painel ativo e fecha a janela, Esc e F10 a fecham sem ir a lugar nenhum. Uma pasta que falta na árvore aparece após F2 na pasta de cima, e a seta para a direita na navegação dinâmica lê uma pasta nunca lida. F3 tira uma pasta da árvore, não do disco. Ctrl+S inicia uma busca: as letras digitadas depois saltam para a próxima pasta cujo nome começa com elas, e Ctrl+S passa à seguinte. F5, F6, F7 e F8 copiam, movem, criam uma pasta dentro e excluem a pasta do cursor, pelas mesmas janelas do painel. Opções → Atalhos → Árvore define as teclas.\n\n  Navegar... ao lado do campo de F5, F6 e Ir para abre a árvore numa janela que escolhe um local, na pasta do campo. Enter, um clique duplo ou Escolher põe no campo a pasta sob o cursor, e um nome novo digitado depois da pasta fica depois da escolhida; Esc e Voltar deixam o campo como estava. Nada é copiado nem movido antes de OK. Nessa janela F5, F6 e F8 não fazem nada; F7 cria uma pasta, e em toda árvore o cursor vai para a pasta nova.",
+    "treed": "  Esquerdo ou Direito → Árvore põe a árvore de pastas no lugar desse painel, e Comando → Árvore de pastas a abre numa janela. A árvore mostra as pastas que o twa viu: cada pasta que um painel lista lhe ensina suas subpastas, e ela as lembra entre execuções. Na navegação dinâmica mostra a pasta acima do cursor, as pastas ao lado e as de baixo; na estática, todas as pastas conhecidas. F4 alterna entre elas, e Opções → Painel → Árvore de pastas escolhe com qual a árvore começa. A roda do mouse move o cursor por cada linha visível sem abrir a pasta em que para; a tecla ou o clique seguinte mostra de novo a árvore em torno do cursor.\n\n  Ao lado de um painel a árvore segue a pasta onde o painel está, e Enter ou um clique duplo leva o painel até lá; na janela, Enter leva o painel ativo e fecha a janela, Esc e F10 a fecham sem ir a lugar nenhum. Uma pasta que falta na árvore aparece após F2 na pasta de cima, e a seta para a direita na navegação dinâmica lê uma pasta nunca lida. F3 tira uma pasta da árvore, não do disco. Ctrl+S inicia uma busca: as letras digitadas depois saltam para a próxima pasta cujo nome começa com elas, e Ctrl+S passa à seguinte. F5, F6, F7 e F8 copiam, movem, criam uma pasta dentro e excluem a pasta do cursor, pelas mesmas janelas do painel. Opções → Atalhos → Árvore define as teclas.\n\n  Navegar… ao lado do campo de F5, F6 e Ir para abre a árvore numa janela que escolhe um local, na pasta do campo. Enter, um clique duplo ou Escolher põe no campo a pasta sob o cursor, e um nome novo digitado depois da pasta fica depois da escolhida; Esc e Voltar deixam o campo como estava. Nada é copiado nem movido antes de OK. Nessa janela F5, F6 e F8 não fazem nada; F7 cria uma pasta, e em toda árvore o cursor vai para a pasta nova.",
     "opening": "Abrir arquivos",
     "opened": "  {} abre o arquivo sob o cursor no programa que o sistema atribui ao seu tipo; numa pasta, entra nela. Abre-se sempre o arquivo sob o cursor, mesmo com outros arquivos marcados. Um programa com janelas inicia por conta própria, como pelo Explorador. Um programa de console e um script rodam no terminal do twa sob os painéis: no Windows também arquivos .bat, .cmd e .ps1, no Linux e no macOS um arquivo com o bit de execução que seja um programa ou comece com #!. No Windows, um programa de console ou um script baixado da internet só roda depois de uma pergunta. Um pacote .app no macOS e um arquivo .desktop com o bit de execução no Linux iniciam o seu programa.\n\n  Quando o sistema não tem programa para o tipo do arquivo, a janela Abrir com abre na hora e diz isso. Sem sessão gráfica, por exemplo via ssh, o twa oferece Ver ou Editar.\n\n  {} (também Arquivo → Abrir com…) mostra os programas que o sistema dá para o arquivo: no topo o padrão, depois os recomendados. Outro programa… no fim da lista leva a um campo onde o programa é escrito como um nome do PATH ou um caminho completo. Navegar… ao lado do campo abre uma árvore em que os programas de uma pasta ficam sob as suas subpastas: Enter numa pasta entra nela, num programa escreve-o no campo. No Windows há ainda Escolha do sistema…, a janela em que o próprio Windows escolhe.\n\n  Um arquivo com extensão tem nesta janela a caixa “Sempre abrir arquivos .mkv com este programa”. A escolha fica nas configurações do twa, e as do sistema continuam como estão. O programa guardado vale só para {}: Abrir com… continua mostrando todos os programas, e o twa não guarda a escolha do sistema. Quando o programa guardado não existe mais, o twa não abre o arquivo com outro; mostra a janela de escolha dizendo por quê.\n\n  Opções → Programas reúne todos os programas guardados: Alterar… escolhe o programa de uma extensão, Remover ou Ctrl+D remove a linha, e Adicionar… pergunta primeiro pela extensão. As mudanças são salvas com OK.\n\n  O painel Informações tem, sob o nome de um arquivo, os botões Abrir e Abrir com…, que funcionam como as teclas do painel. As teclas de abrir ficam em Opções → Atalhos → Painéis."
   },
@@ -1549,7 +1550,7 @@
       "key": "e"
     },
     "remove": {
-      "text": "Remover...",
+      "text": "Remover…",
       "key": "m"
     },
     "busy": "A biblioteca {} já está sendo organizada."
@@ -1628,12 +1629,12 @@
     "unpostered": "O NFO foi gravado, o pôster não: {}",
     "uncovered": "O NFO foi gravado, a capa não: {}",
     "posterfile": {
-      "text": "Pôster de arquivo...",
+      "text": "Pôster de arquivo…",
       "key": "d",
       "title": "Pôster de arquivo"
     },
     "coverfile": {
-      "text": "Capa de arquivo...",
+      "text": "Capa de arquivo…",
       "key": "q",
       "title": "Capa de arquivo"
     },
@@ -1652,7 +1653,7 @@
       "ids": "Identificadores"
     },
     "episodes": {
-      "text": "Episódios...",
+      "text": "Episódios…",
       "key": "E"
     }
   },
@@ -1674,7 +1675,7 @@
     "unknown": "{} não está reconhecido. Em {} → {} é possível dizer o que é.",
     "nothing": "{} não é um filme, série ou álbum a reconhecer.",
     "several": "{} contém vários itens. Cada um é reconhecido à parte.",
-    "outside": "Reconhecer como... funciona com itens de uma biblioteca de filmes ou de música.",
+    "outside": "Reconhecer como… funciona com itens de uma biblioteca de filmes ou de música.",
     "twin": "{} é uma cópia idêntica de {}. A organização oferece levá-la para a lixeira da biblioteca."
   },
   "plan": {
@@ -1715,12 +1716,12 @@
     "films": "Por enquanto a organização só funciona em videotecas e bibliotecas de música.",
     "expired": "Removido da lixeira após o período de retenção",
     "vanished": "Não está mais no disco",
-    "matching": "Comparando {} de {}...",
+    "matching": "Comparando {} de {}…",
     "matched": "{} — de {}",
     "picked": "{} — de {}, escolhido à mão",
     "undecided": "{} · candidatos de {}: {}, nenhum decide",
     "hitch": {
-      "keyless": "{} não foi consultado: falta a chave.",
+      "keyless": "{} não foi consultado: falta a chave; ela é inserida em Opções → Chaves.",
       "refused": "{} recusou a chave.",
       "broken": "{} não responde — os itens ficam como reconhecidos no disco.",
       "answered": "{} respondeu com o erro HTTP {} — os itens ficam como reconhecidos no disco.",
@@ -1758,7 +1759,7 @@
     "unpostered": "Pôsteres que não vieram ou não são imagens: {}.",
     "uncovered": "Capas que não vieram ou não são imagens: {}.",
     "keyed": {
-      "text": "Inserir a chave...",
+      "text": "Inserir a chave…",
       "key": "I"
     },
     "episodes": {
@@ -2094,7 +2095,7 @@
     "tidy": "Organização, itens: {}",
     "moves": "Organização, movimentações: {}",
     "undo": "Entrada {} desfeita",
-    "redo": "Refeito: entrada {} desfeita",
+    "redo": "Refeito o que a entrada {} desfez",
     "drop": "Envio, itens: {}",
     "outside": "Mudanças fora do twa: {}",
     "sync": "Pasta sincronizada, itens: {}",
@@ -2298,9 +2299,9 @@
       "text": "Buscar",
       "key": "B"
     },
-    "fetching": "Obtendo detalhes...",
-    "searching": "Buscando...",
-    "widening": "Consultando todas as fontes...",
+    "fetching": "Obtendo detalhes…",
+    "searching": "Buscando…",
+    "widening": "Consultando todas as fontes…",
     "empty": "Nenhum candidato para este título.",
     "directed": "Dirigido por {}",
     "minutes": "{} min",
@@ -2428,7 +2429,7 @@
       "undescribed": "O NFO não tem detalhes de uma fonte: foi feito com os resultados da busca.",
       "unpostered": "O pôster não veio.",
       "uncovered": "A capa não veio.",
-      "recognize": "Enter: Reconhecer como...",
+      "recognize": "Enter: Reconhecer como…",
       "history": "Desfaça pelo histórico da biblioteca.",
       "taken": "Pulado: algo já ocupava o seu lugar.",
       "gone": "Pulado: a origem tinha sumido.",
@@ -2525,17 +2526,17 @@
       "key": "g"
     },
     "drop": {
-      "text": "Colocar...",
+      "text": "Colocar…",
       "key": "l"
     }
   },
   "mailboxes": {
     "new": {
-      "text": "Nova...",
+      "text": "Nova…",
       "key": "N"
     },
     "edit": {
-      "text": "Alterar...",
+      "text": "Alterar…",
       "key": "A"
     },
     "now": {
@@ -2993,11 +2994,11 @@
     "last": "Último: {} — {} — {}",
     "empty": "Nada compartilhado ainda: aponte num painel um filme ou uma pasta,",
     "extend": {
-      "text": "Prorrogar...",
+      "text": "Prorrogar…",
       "key": "P"
     },
     "revoke": {
-      "text": "Revogar...",
+      "text": "Revogar…",
       "key": "g"
     },
     "forget": {
@@ -3005,7 +3006,7 @@
       "key": "T"
     },
     "valid_column": "Vale",
-    "empty_more": "depois Compartilhar...; o outro lado digita a chave ao aceitar.",
+    "empty_more": "depois Compartilhar…; o outro lado digita a chave ao aceitar.",
     "computers": "computadores: {}",
     "computers_of": "computadores: {} de {}",
     "key_label": "chave {}",
@@ -3018,10 +3019,10 @@
       "key": "M"
     },
     "share": {
-      "text": "Compartilhar...",
+      "text": "Compartilhar…",
       "key": "C"
     },
-    "share_named": "Compartilhar “{}”...",
+    "share_named": "Compartilhar “{}”…",
     "told": {
       "paused": "“{}” em pausa.",
       "resumed": "“{}” retomado.",
@@ -3043,14 +3044,14 @@
     },
     "into": "Para a biblioteca {}",
     "nearby": "procurado nesta rede",
-    "empty": "Nada recebido ainda: Aceitar convite... recebe uma chave,",
+    "empty": "Nada recebido ainda: Aceitar convite… recebe uma chave,",
     "from": "de {}",
     "accept": {
-      "text": "Aceitar convite...",
+      "text": "Aceitar convite…",
       "key": "c"
     },
     "cancel": {
-      "text": "Parar...",
+      "text": "Parar…",
       "key": "P"
     },
     "forget": {
@@ -3081,7 +3082,7 @@
     "address": "Endereço:",
     "library": "Para a biblioteca:",
     "none": "(nenhuma biblioteca de filmes)",
-    "no_library": "Crie primeiro uma biblioteca de filmes (Esquerdo ou Direito → Biblioteca → Nova biblioteca...).",
+    "no_library": "Crie primeiro uma biblioteca de filmes (Esquerdo ou Direito → Biblioteca → Nova biblioteca…).",
     "bad_address": "O endereço vai com a porta, p. ex. 203.0.113.7:50000; vários — separados por vírgulas.",
     "befriend": {
       "text": "Virar amigos também",
@@ -3168,7 +3169,7 @@
     "bond_column": "Estado",
     "seen_column": "Último contato",
     "mine_mark": "{} · meu computador",
-    "empty": "Ainda sem amigos: Convidar um amigo... dá uma chave para passar,",
+    "empty": "Ainda sem amigos: Convidar um amigo… dá uma chave para passar,",
     "print": "Impressão: {} — para comparar em voz alta com o amigo.",
     "refused": "Recusado: {}",
     "trouble": "Último problema: {}",
@@ -3184,15 +3185,15 @@
       "refused": "recusado"
     },
     "invite": {
-      "text": "Convidar um amigo...",
+      "text": "Convidar um amigo…",
       "key": "d"
     },
     "add": {
-      "text": "Adicionar com chave...",
+      "text": "Adicionar com chave…",
       "key": "i"
     },
     "rename": {
-      "text": "Renomear...",
+      "text": "Renomear…",
       "key": "n"
     },
     "mine": {
@@ -3204,14 +3205,14 @@
       "key": "h"
     },
     "remove": {
-      "text": "Tirar...",
+      "text": "Tirar…",
       "key": "T"
     },
     "boxes": {
-      "text": "Caixas postais...",
+      "text": "Caixas postais…",
       "key": "x"
     },
-    "empty_more": "e Adicionar com chave... recebe a chave de um amigo.",
+    "empty_more": "e Adicionar com chave… recebe a chave de um amigo.",
     "told": {
       "called": "Chamando {}.",
       "mine": "{} marcado como meu computador.",
@@ -3242,13 +3243,13 @@
     "news": "arquivos novos",
     "here": "Aqui: {}",
     "nowhere": "Ainda não há pasta aqui — Aceitar aqui usa a pasta do painel ativo.",
-    "empty": "Ainda não há caixas com amigos. Entre numa pasta e escolha Nova...",
+    "empty": "Ainda não há caixas com amigos. Entre numa pasta e escolha Nova…",
     "offer_title": "Caixa com um amigo",
     "name_label": "Nome:",
     "friend_label": "Amigo:",
     "way_label": "Direção:",
     "nobody": "(nenhum amigo)",
-    "no_friend": "Primeiro adicione um amigo (Comando → Amigos...).",
+    "no_friend": "Primeiro adicione um amigo (Comando → Amigos…).",
     "no_name": "Dê um nome à caixa.",
     "pick_folder": "Primeiro entre na pasta que será esta ponta da caixa.",
     "close_title": "Fechar caixa",
@@ -3275,7 +3276,7 @@
       "agreed": "pronta"
     },
     "offer": {
-      "text": "Nova...",
+      "text": "Nova…",
       "key": "N"
     },
     "accept": {
@@ -3332,7 +3333,7 @@
   },
   "removal": {
     "title": "Remover biblioteca",
-    "forgetting": "Esquecer: o twa deixa de tratar a pasta como biblioteca. O .twa fica com o histórico, a memória de correspondências e a lixeira; Nova biblioteca... nesta pasta traz tudo de volta.",
+    "forgetting": "Esquecer: o twa deixa de tratar a pasta como biblioteca. O .twa fica com o histórico, a memória de correspondências e a lixeira; Nova biblioteca… nesta pasta traz tudo de volta.",
     "deleting": "Excluir: a parte da biblioteca em .twa some de vez: {}, a memória de correspondências, {} versões NFO guardadas e a lixeira, {} ({}).",
     "sure": {
       "text": "Os arquivos da lixeira não poderão ser recuperados",
@@ -3348,7 +3349,7 @@
       "key": "x"
     },
     "running": "Um plano está sendo executado nesta biblioteca. Ela poderá ser removida quando ele terminar.",
-    "forgot": "Biblioteca {} esquecida. Nova biblioteca... na pasta dela a traz de volta.",
+    "forgot": "Biblioteca {} esquecida. Nova biblioteca… na pasta dela a traz de volta.",
     "erased": "Biblioteca {} excluída.",
     "failed": "A biblioteca não foi excluída por inteiro: {}"
   },

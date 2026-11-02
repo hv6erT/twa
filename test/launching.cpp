@@ -484,7 +484,7 @@ TRIAL("Opening: a download from the internet runs only after the question") {
 
 // A type without a program opens "Open with..." by itself, with the sentence why; the program
 // picked from the list opens the file.
-TRIAL("Opening: a type without a program opens Open with..., and the program picked opens it") {
+TRIAL("Opening: a type without a program opens Open with…, and the program picked opens it") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -844,7 +844,7 @@ twa::ui::TreeDialog* program_tree(twa::ui::Panels& one) {
 // program's path; Choose does what Enter does. The static figure keeps them under their folder.
 // With the field empty the tree starts in the folder programs are installed in, and a name from
 // PATH starts it on that program.
-TRIAL("Open with: Browse... chooses a program in a tree of folders and programs") {
+TRIAL("Open with: Browse… chooses a program in a tree of folders and programs") {
     twa::Settings settings{nooked("twa-przegladaj-program-ustawienia") / "settings.json"};
 
     talcite::Loop loop;
@@ -1060,7 +1060,7 @@ TRIAL("Open with: always opening a kind with the program picked, which Enter the
 // A program chosen for the kind that is gone (the system lists it no longer, or the name is found
 // nowhere) opens Open with... with the sentence why and the tick on, and nothing opens meanwhile;
 // a named program that stands opens the file through the desktop.
-TRIAL("Opening: a chosen program that is gone opens Open with... and says so") {
+TRIAL("Opening: a chosen program that is gone opens Open with… and says so") {
     twa::Settings settings{nooked("twa-programy-brak-ustawienia") / "settings.json"};
 
     talcite::Loop loop;

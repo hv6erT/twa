@@ -688,6 +688,26 @@ TRIAL("Language: shipped translations are complete and have the same places for 
     ought(files >= 14);
 }
 
+// An ellipsis is one character everywhere: "Open with…" in the File menu and "Go to..." in the
+// panel's menu would look like two programs. No shipped file writes three dots.
+TRIAL("Language: an ellipsis is one character in every language file") {
+    std::size_t files = 0;
+
+    for (const auto& file : stdfs::directory_iterator{root() / "lang"}) {
+        if (file.path().extension() != ".json") continue;
+
+        ++files;
+
+        std::ifstream input{file.path(), std::ios::binary};
+        const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
+
+        if (text.find("...") != std::string::npos)
+            ::proving::fell(__FILE__, __LINE__, talcite::fs::to_string(file.path().filename()) + " writes three dots for an ellipsis");
+    }
+
+    ought(files >= 14);
+}
+
 // The name of a language in its own language comes from the file (`meta.name`); a file without it
 // gives an empty string, and the list follows the order of `Lang::all`.
 TRIAL("Language: the named list takes meta.name from each file") {

@@ -473,7 +473,7 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
     ought(one.modals()->current() == open);
 
     // Extended by a day from now: the daemon gets that end.
-    picked(one, "Extend...");
+    picked(one, "Extend…");
 
     ought(showing<twa::ui::ExtendDialog>(loop, one));
 
@@ -509,7 +509,7 @@ TRIAL("Sharing on screen: the invitation list pauses, resumes and revokes") {
 
     ought(one.modals()->current() == open);
 
-    picked(one, "Revoke...");
+    picked(one, "Revoke…");
 
     ought(showing<twa::ui::Confirm>(loop, one));
 
@@ -646,7 +646,7 @@ TRIAL("Sharing on screen: a running download shows among the received and can be
     ought(awaited(loop, [&taker, &fetch] { return taker.stage(fetch) == "waiting"; }));
 
     // Stopping asks first.
-    picked(one, "Stop...");
+    picked(one, "Stop…");
 
     ought(showing<twa::ui::Confirm>(loop, one));
 
@@ -758,7 +758,7 @@ TRIAL("Sharing on screen: a received download arrives and goes into the library 
     ought(shared(loop, one, U'r'));
     ought(says(one, "Nothing received yet"));
 
-    picked(one, "Accept invitation...");
+    picked(one, "Accept invitation…");
 
     ought(showing<twa::ui::AcceptDialog>(loop, one));
 

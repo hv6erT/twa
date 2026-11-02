@@ -228,8 +228,8 @@ TRIAL("Friends on screen: the friends page offers deeds that fit the bond and te
     ought(desk.says("waiting for consent"));
     ought(desk.says("refused"));
     ought(on(*window, "Call now"));
-    ought(on(*window, "Rename..."));
-    ought(on(*window, "Remove..."));
+    ought(on(*window, "Rename…"));
+    ought(on(*window, "Remove…"));
 
     window->sought(SharingDialog::Page::friends, "prosba");
 
@@ -405,7 +405,7 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
 
     ought(giving.says("No friends yet"));
 
-    picked(*giving.top(), "Invite a friend...");
+    picked(*giving.top(), "Invite a friend…");
 
     ought(awaited(loop, [&giving] { return dynamic_cast<twa::ui::KeyDialog*>(giving.top()) != nullptr; }));
 
@@ -446,7 +446,7 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     asking.tabbed(U'f');
 
     // Cancelled adding leaves the sharing window as it was.
-    picked(*asking.top(), "Add with a key...");
+    picked(*asking.top(), "Add with a key…");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::BefriendDialog*>(asking.top()) != nullptr; }));
 
@@ -454,7 +454,7 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
 
     ought(asking.sharing());
 
-    picked(*asking.top(), "Add with a key...");
+    picked(*asking.top(), "Add with a key…");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::BefriendDialog*>(asking.top()) != nullptr; }));
 
@@ -481,7 +481,7 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     ought(!print.empty() && asking.says("Fingerprint: " + print));
 
     // An empty name changes nothing and draws no refusal from the daemon.
-    picked(*asking.top(), "Rename...");
+    picked(*asking.top(), "Rename…");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::Prompt*>(asking.top()) != nullptr; }));
 
@@ -494,7 +494,7 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     ought(asking.says("Kitchen computer"));
 
     // A new name through the window with one field.
-    picked(*asking.top(), "Rename...");
+    picked(*asking.top(), "Rename…");
 
     ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::Prompt*>(asking.top()) != nullptr; }));
 
@@ -521,7 +521,7 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     ought(awaited(loop, [&asking] { return asking.says("Mój NAS is no longer marked as my computer."); }));
 
     // Removing asks first: Cancel keeps the friend, Remove removes it on both sides.
-    picked(*asking.top(), "Remove...");
+    picked(*asking.top(), "Remove…");
 
     ought(awaited(loop, [&asking] { return asking.says("Remove Mój NAS?"); }));
 
@@ -531,7 +531,7 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     ought(asking.sharing() && asking.says("Mój NAS"));
     same(friends_of(giver).size(), std::size_t{1});
 
-    picked(*asking.top(), "Remove...");
+    picked(*asking.top(), "Remove…");
 
     ought(awaited(loop, [&asking] { return asking.says("Remove Mój NAS?"); }));
 

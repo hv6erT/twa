@@ -1189,17 +1189,17 @@ void Panels::undo_entry(std::filesystem::path root, std::uint64_t number) {
     keep_looking(
         Work::library,
         shelf::History{root, json}
-            .entries()
-            .then([root, json, number](std::vector<shelf::Entry> list) -> talcite::Promise<Sought> {
-                for (const shelf::Entry& one : list)
-                    if (one.number == number)
-                        return reversal(shelf::History{root, json}, one).then([one](std::optional<shelf::Plan> plan) {
-                            if (!plan) return Sought{true, std::nullopt, one, true};
+            .entry(number)
+            .then([root, json](std::optional<shelf::Entry> found) -> talcite::Promise<Sought> {
+                if (!found) return talcite::ready(Sought{true, std::nullopt, {}});
 
-                            return Sought{true, worth(*plan) ? std::move(plan) : std::nullopt, one};
-                        });
+                const shelf::Entry one = *found;
 
-                return talcite::ready(Sought{true, std::nullopt, {}});
+                return reversal(shelf::History{root, json}, one).then([one](std::optional<shelf::Plan> plan) {
+                    if (!plan) return Sought{true, std::nullopt, one, true};
+
+                    return Sought{true, worth(*plan) ? std::move(plan) : std::nullopt, one};
+                });
             })
             .here()
             .then([this](Sought got) {

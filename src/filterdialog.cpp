@@ -259,6 +259,7 @@ FilterDialog::FilterDialog(Sieving given)
     }));
 
     keep(escapable(*this));
+    keep(helpful(*this, "panels"));
 
     keep(ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();

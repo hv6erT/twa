@@ -237,8 +237,8 @@ TRIAL("Sharing window: an invitation offers only the deeds that fit its state") 
         same(tick(*window, "Paused").enabled(), one.switchable);
         same(tick(*window, "Paused").ticked(), one.switched);
         same(on(*window, "Show key"), one.key);
-        same(on(*window, "Extend..."), one.extend);
-        same(on(*window, "Revoke..."), one.revoke);
+        same(on(*window, "Extend…"), one.extend);
+        same(on(*window, "Revoke…"), one.revoke);
         same(on(*window, "Remove from list"), one.forget);
         ought(desk.says(one.state));
 
@@ -299,10 +299,10 @@ TRIAL("Sharing window: an empty invitation list says how to start") {
     ought(desk.says("Nothing shared yet"));
     ought(!tick(*window, "Paused").enabled());
 
-    for (const char* each : {"Show key", "Extend...", "Revoke...", "Remove from list"}) ought(!on(*window, each));
+    for (const char* each : {"Show key", "Extend…", "Revoke…", "Remove from list"}) ought(!on(*window, each));
 
     // Share names what the panel points at, and says it upwards.
-    picked(*window, "Share „Heat (1995)”...");
+    picked(*window, "Share „Heat (1995)”…");
 
     same(heard.invitations.size(), std::size_t{1});
     ought(!heard.invitations.empty() && heard.invitations.front().act == InvitationsPage::Answer::Act::share);
@@ -375,7 +375,7 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
 
     desk.opened(window);
 
-    picked(*window, "Revoke...");
+    picked(*window, "Revoke…");
 
     auto* asking = dynamic_cast<twa::ui::Confirm*>(desk.modals->current());
 
@@ -385,13 +385,13 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
     ought(desk.modals->current() == window.get());
     ought(heard.invitations.empty());
 
-    picked(*window, "Revoke...");
+    picked(*window, "Revoke…");
     picked(*desk.modals->current(), "Revoke");
 
     ought(heard.invitations.size() == 1 && heard.invitations.back().act == InvitationsPage::Answer::Act::revoke &&
           heard.invitations.back().id == "czynne");
 
-    picked(*window, "Extend...");
+    picked(*window, "Extend…");
 
     ought(dynamic_cast<twa::ui::ExtendDialog*>(desk.modals->current()) != nullptr);
     ought(desk.says("„Dla czynne” works 6 more days."));
@@ -402,7 +402,7 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
           heard.invitations.back().until == std::optional<std::chrono::sys_seconds>{noon + 24h * 7});
 
     // No end at all.
-    picked(*window, "Extend...");
+    picked(*window, "Extend…");
 
     all<talcite::ui::Select>(*desk.modals->current()).front()->which(4);
     picked(*desk.modals->current(), "Extend");
@@ -410,14 +410,14 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
     ought(heard.invitations.size() == 3 && !heard.invitations.back().until.has_value());
 
     // A day, from now; Cancel says nothing.
-    picked(*window, "Extend...");
+    picked(*window, "Extend…");
 
     all<talcite::ui::Select>(*desk.modals->current()).front()->which(1);
     picked(*desk.modals->current(), "Extend");
 
     ought(heard.invitations.size() == 4 && heard.invitations.back().until == std::optional<std::chrono::sys_seconds>{noon + 24h});
 
-    picked(*window, "Extend...");
+    picked(*window, "Extend…");
     picked(*desk.modals->current(), "Cancel");
 
     same(heard.invitations.size(), std::size_t{4});
@@ -431,7 +431,7 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
     {
         const Utc utc;
 
-        picked(*window, "Extend...");
+        picked(*window, "Extend…");
 
         ought(desk.says("„Dla czynne” expired yesterday 12:00."));
     }
@@ -523,10 +523,10 @@ TRIAL("Sharing window: a download offers only the deeds that fit its stage") {
         desk.opened(window);
         window->sought(SharingDialog::Page::received, one.id);
 
-        ought(on(*window, "Accept invitation..."));
+        ought(on(*window, "Accept invitation…"));
         same(tick(*window, "Paused").enabled(), one.switchable);
         same(tick(*window, "Paused").ticked(), one.switched);
-        same(on(*window, "Stop..."), one.cancel);
+        same(on(*window, "Stop…"), one.cancel);
         same(on(*window, "Into the library"), one.place);
         same(on(*window, "Remove from list"), one.forget);
     }
@@ -549,16 +549,16 @@ TRIAL("Sharing window: the deeds on a download are said upwards, and the tab cou
     ought(desk.says("Received (1)"));
 
     tick(*window, "Paused").pick();
-    picked(*window, "Stop...");
+    picked(*window, "Stop…");
     picked(*desk.modals->current(), "Cancel");
-    picked(*window, "Stop...");
+    picked(*window, "Stop…");
     picked(*desk.modals->current(), "Stop");
 
     window->sought(SharingDialog::Page::received, "gotowe");
 
     picked(*window, "Into the library");
     picked(*window, "Remove from list");
-    picked(*window, "Accept invitation...");
+    picked(*window, "Accept invitation…");
 
     using Act = ReceivedPage::Answer::Act;
 
@@ -590,8 +590,8 @@ TRIAL("Sharing window: the tabs bring their own page and their own new buttons")
     desk.opened(window);
 
     ought(has(*window, "Show key"));
-    ought(has(*window, "Share..."));
-    ought(!has(*window, "Accept invitation..."));
+    ought(has(*window, "Share…"));
+    ought(!has(*window, "Accept invitation…"));
     same(window->shown(), SharingDialog::Page::invitations);
 
     window->shown(SharingDialog::Page::received);
@@ -599,17 +599,17 @@ TRIAL("Sharing window: the tabs bring their own page and their own new buttons")
     (void)desk.render({{0, 0}, {120, 34}});
 
     ought(!has(*window, "Show key"));
-    ought(!has(*window, "Share..."));
-    ought(has(*window, "Accept invitation..."));
+    ought(!has(*window, "Share…"));
+    ought(has(*window, "Accept invitation…"));
 
     ought(pressed(desk, talcite::ui::Code::pagedown, talcite::ui::Mods{.ctrl = true}));
 
     (void)desk.render({{0, 0}, {120, 34}});
 
     same(window->shown(), SharingDialog::Page::friends);
-    ought(has(*window, "Invite a friend..."));
-    ought(has(*window, "Add with a key..."));
-    ought(!has(*window, "Accept invitation..."));
+    ought(has(*window, "Invite a friend…"));
+    ought(has(*window, "Add with a key…"));
+    ought(!has(*window, "Accept invitation…"));
 
     ought(pressed(desk, U'i'));
 
@@ -642,15 +642,15 @@ TRIAL("Sharing window: a friend offers the deeds that fit, and says them upwards
     ought(desk.says("Asking with the key kf12"));
     ought(!tick(*window, "This is my computer").enabled());
     ought(!on(*window, "Call now"));
-    ought(on(*window, "Rename..."));
+    ought(on(*window, "Rename…"));
 
     // A name emptied says nothing; a new one is said upwards.
-    picked(*window, "Rename...");
+    picked(*window, "Rename…");
 
     for (talcite::ui::Field* one : all<talcite::ui::Field>(*desk.modals->current())) one->text("");
 
     picked(*desk.modals->current(), "OK");
-    picked(*window, "Rename...");
+    picked(*window, "Rename…");
 
     ought(dynamic_cast<twa::ui::Prompt*>(desk.modals->current()) != nullptr);
 
@@ -659,14 +659,14 @@ TRIAL("Sharing window: a friend offers the deeds that fit, and says them upwards
     picked(*desk.modals->current(), "OK");
 
     // Removal asks first; Cancel says nothing.
-    picked(*window, "Remove...");
+    picked(*window, "Remove…");
     picked(*desk.modals->current(), "Cancel");
-    picked(*window, "Remove...");
+    picked(*window, "Remove…");
     picked(*desk.modals->current(), "Remove");
 
-    picked(*window, "Mailboxes...");
-    picked(*window, "Invite a friend...");
-    picked(*window, "Add with a key...");
+    picked(*window, "Mailboxes…");
+    picked(*window, "Invite a friend…");
+    picked(*window, "Add with a key…");
 
     using Act = FriendsPage::Answer::Act;
 
@@ -697,13 +697,13 @@ TRIAL("Sharing window: a friend offers the deeds that fit, and says them upwards
     other.opened(empty);
 
     ought(other.says("No friends yet"));
-    ought(!on(*empty, "Rename..."));
-    ought(!on(*empty, "Remove..."));
-    ought(on(*empty, "Mailboxes..."));
+    ought(!on(*empty, "Rename…"));
+    ought(!on(*empty, "Remove…"));
+    ought(on(*empty, "Mailboxes…"));
 
     Heard nobody{*empty};
 
-    picked(*empty, "Mailboxes...");
+    picked(*empty, "Mailboxes…");
 
     ought(nobody.friends.size() == 1 && nobody.friends.front().act == FriendsPage::Answer::Act::boxes);
 }

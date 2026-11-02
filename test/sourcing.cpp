@@ -927,7 +927,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
     Stage stage;
 
     stage.web->said(season_pl, {answer(200, season_answer("Pilot (PL)", "", "Kot w worku"))});
-    stage.web->said(season_en, {answer(200, season_answer("Pilot", "A teacher.", "Cat's in the Bag..."))});
+    stage.web->said(season_en, {answer(200, season_answer("Pilot", "A teacher.", "Cat's in the Bag…"))});
 
     const Episodes got = stage.source->episodes(breaking(), 1, polish).get();
     const std::vector<Card>& cards = got.cards;
@@ -950,7 +950,7 @@ TRIAL("TMDB: a season's episodes with the original title and the overview from t
     same(*first.description.get<std::vector<std::string>>(Trait::director), (std::vector<std::string>{"Vince Gilligan"}));
     same(first.description.get<std::vector<Actor>>(Trait::cast)->front().name, std::string{"Gość"});
     same((first.description.get<std::map<std::string, std::string>>(Trait::ids)->at("tmdb")), std::string{"62085"});
-    same(*cards[1].description.get<std::string>(Trait::original), std::string{"Cat's in the Bag..."});
+    same(*cards[1].description.get<std::string>(Trait::original), std::string{"Cat's in the Bag…"});
     ought(!cards[1].description.has(Trait::aired));
 
     // A series in the language from `Tongue`: no request for the original, the original title is

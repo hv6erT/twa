@@ -376,6 +376,11 @@ TRIAL("History: an entry comes back with every kind of step and with its ending"
     ought(all.size() == 2 && all.front() == made && all.back() == stopped);
     ought(inside(root / ".twa" / "history" / "00000001.json").find("ended") == std::string::npos);
     ought(inside(root / ".twa" / "history" / "00000002.json").find("\"aborted\"") != std::string::npos);
+
+    // One entry by its number is the same as among all of them; a number nobody has is nothing.
+    ought(one.entry(2).get() == std::optional<Entry>{stopped});
+    ought(one.entry(1).get() == std::optional<Entry>{made});
+    ought(!one.entry(3).get().has_value());
 }
 
 // Two twa windows, or two computers, on one library: each has its own history in memory, and the
@@ -437,6 +442,7 @@ TRIAL("History: an execution's entry is written ahead of the disk and closes who
     ought(intents.find(talcite::fs::to_string(root)) == std::string::npos);
     ought(stdfs::exists(root / ".twa" / "locks" / "00000001"));
     ought(!one.entries().get().front().finished);
+    ought(one.entry(1).get() == std::optional<Entry>{one.entries().get().front()});
 
     writing.started(0).get();
 
@@ -444,6 +450,9 @@ TRIAL("History: an execution's entry is written ahead of the disk and closes who
 
     stdfs::create_directories(root / "Heat (1995)", why);
     stdfs::rename(root / "a.mkv", root / to, why);
+
+    // An open entry by its number is settled by the disk too, as among all of them.
+    ought(one.entry(1).get() == std::optional<Entry>{one.entries().get().front()});
 
     writing.done({0, 0}, Made{"Heat (1995)"}).get();
     writing.done({0, 1}, twa::shelf::left(Moved{"a.mkv", to}, root / to)).get();

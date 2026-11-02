@@ -1131,7 +1131,7 @@ talcite::ui::MenuItem* going_item(twa::ui::Panels& one) {
     const talcite::ui::Menu& left = *one.menubar()->menus()[0];
 
     for (std::size_t at = 0; at < left.children().many(); ++at)
-        if (auto* item = dynamic_cast<talcite::ui::MenuItem*>(left.children()[at].get()); item != nullptr && item->text() == "Go to...")
+        if (auto* item = dynamic_cast<talcite::ui::MenuItem*>(left.children()[at].get()); item != nullptr && item->text() == "Go to…")
             return item;
 
     return nullptr;
@@ -1144,7 +1144,7 @@ talcite::ui::MenuItem* going_item(twa::ui::Panels& one) {
 // after the folder chosen; the tree there only chooses, so its copying, moving and deleting do
 // nothing and their fields of the key bar are empty. OK moves the file under the new name into the
 // folder chosen.
-TRIAL("Tree: Browse... in F6 chooses the folder in a tree, and a new name stays after it") {
+TRIAL("Tree: Browse… in F6 chooses the folder in a tree, and a new name stays after it") {
     twa::Settings settings;
 
     talcite::Loop loop;
@@ -1283,7 +1283,7 @@ TRIAL("Tree: Esc leaves the field as it was, F7 makes a folder the tree chooses"
 // Go to... has Browse... too: the tree starts at the deepest folder of the field that exists, even
 // one no panel has listed yet, and the folder chosen goes into the field alone, without what did
 // not exist after it; OK goes there.
-TRIAL("Tree: Browse... in Go to chooses the folder the panel goes to") {
+TRIAL("Tree: Browse… in Go to chooses the folder the panel goes to") {
     twa::Settings settings;
 
     talcite::Loop loop;

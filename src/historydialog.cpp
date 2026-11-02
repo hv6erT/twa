@@ -347,6 +347,8 @@ HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem:
 
     closes(*close_button);
 
+    keep(helpful(*this, "libraries"));
+
     keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
 

@@ -49,7 +49,7 @@
       <Column>
         <Flow>
           <Button>OK</Button>
-          <Button>Remove...</Button>
+          <Button>Remove…</Button>
           <Button>Cancel</Button>
         </Flow>
       </Column>

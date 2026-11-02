@@ -2424,7 +2424,7 @@ TRIAL("Drop in: F5 towards a library says beforehand that the plan comes first")
 // The sentence follows a place chosen with Browse...: a folder of the library chosen in the tree
 // brings it, an ordinary folder chosen after it takes it away again, by the rule the queue goes by;
 // so does a new name in the library, which the queue copies as a plain file.
-TRIAL("Drop in: the plan's sentence follows the place chosen with Browse...") {
+TRIAL("Drop in: the plan's sentence follows the place chosen with Browse…") {
     twa::Settings settings;
 
     talcite::Loop loop;

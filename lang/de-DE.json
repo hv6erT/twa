@@ -37,19 +37,19 @@
       "key": "V"
     },
     "mail": {
-      "text": "Postfächer...",
+      "text": "Postfächer…",
       "key": "P"
     },
     "share": {
-      "text": "Freigeben...",
+      "text": "Freigeben…",
       "key": "F"
     },
     "accept": {
-      "text": "Einladung annehmen...",
+      "text": "Einladung annehmen…",
       "key": "E"
     },
     "sharing": {
-      "text": "Freigaben...",
+      "text": "Freigaben…",
       "key": "r"
     },
     "screens": {
@@ -59,28 +59,28 @@
   },
   "librarymenu": {
     "found": {
-      "text": "Neue Bibliothek...",
+      "text": "Neue Bibliothek…",
       "key": "B"
     },
     "initialize": {
-      "text": "Bibliothekseinstellungen...",
+      "text": "Bibliothekseinstellungen…",
       "key": "i"
     },
     "history": {
-      "text": "Bibliotheksverlauf...",
+      "text": "Bibliotheksverlauf…",
       "key": "v"
     },
     "tidy": {
-      "text": "Aufräumen...",
+      "text": "Aufräumen…",
       "key": "A",
       "shortcut": "Alt+A"
     },
     "recognize": {
-      "text": "Erkennen als...",
+      "text": "Erkennen als…",
       "key": "n"
     },
     "card": {
-      "text": "Karte...",
+      "text": "Karte…",
       "key": "K",
       "shortcut": "Alt+K"
     },
@@ -95,13 +95,13 @@
       "shortcut": "Ctrl+Y"
     },
     "remove": {
-      "text": "Bibliothek entfernen...",
+      "text": "Bibliothek entfernen…",
       "key": "e"
     }
   },
   "options": {
     "open": {
-      "text": "Optionen...",
+      "text": "Optionen…",
       "key": "O"
     },
     "auto": "Automatisch",
@@ -115,7 +115,7 @@
     "sextants": "Sextanten, wo möglich",
     "blocks": "Blöcke",
     "about": {
-      "text": "Über das Programm...",
+      "text": "Über das Programm…",
       "key": "b"
     },
     "system": "System"
@@ -218,31 +218,31 @@
       "key": "P"
     },
     "format": {
-      "text": "Listenformat...",
+      "text": "Listenformat…",
       "key": "L"
     },
     "sort": {
-      "text": "Sortierung...",
+      "text": "Sortierung…",
       "key": "o"
     },
     "filter": {
-      "text": "Filter...",
+      "text": "Filter…",
       "key": "F"
     },
     "encoding": {
-      "text": "Kodierung...",
+      "text": "Kodierung…",
       "key": "K"
     },
     "ftp": {
-      "text": "FTP-Verbindung...",
+      "text": "FTP-Verbindung…",
       "key": "T"
     },
     "shell": {
-      "text": "Shell-Verbindung...",
+      "text": "Shell-Verbindung…",
       "key": "h"
     },
     "sftp": {
-      "text": "SFTP-Verbindung...",
+      "text": "SFTP-Verbindung…",
       "key": "n"
     },
     "computer": {
@@ -250,7 +250,7 @@
       "key": "C"
     },
     "destination": {
-      "text": "Gehe zu...",
+      "text": "Gehe zu…",
       "key": "G",
       "shortcut": "Ctrl+G"
     },
@@ -566,7 +566,8 @@
     "waiting": "+{} wartend",
     "cancel": "Abbrechen",
     "held": "Das steht schon in der Warteschlange.",
-    "resting": "wartet auf den Plan"
+    "resting": "wartet auf den Plan",
+    "starting": "Vorbereitung…"
   },
   "looking": {
     "tidy": "Bibliothek {} wird durchsucht…",
@@ -820,7 +821,7 @@
   },
   "editfile": {
     "open": {
-      "text": "Öffnen...",
+      "text": "Öffnen…",
       "key": "Ö"
     },
     "save": {
@@ -854,7 +855,7 @@
       "key": "r"
     },
     "list": {
-      "text": "Liste...",
+      "text": "Liste…",
       "key": "L"
     },
     "close": {
@@ -907,7 +908,7 @@
   },
   "editsearch": {
     "find": {
-      "text": "Suchen...",
+      "text": "Suchen…",
       "key": "S"
     },
     "again": {
@@ -915,11 +916,11 @@
       "key": "W"
     },
     "replace": {
-      "text": "Ersetzen...",
+      "text": "Ersetzen…",
       "key": "E"
     },
     "jump": {
-      "text": "Gehe zu Zeile...",
+      "text": "Gehe zu Zeile…",
       "key": "G"
     }
   },
@@ -1010,15 +1011,15 @@
     "close": "Menü verlassen",
     "card": "Karte des Eintrags unter dem Cursor",
     "tidy": "Bibliothek aufräumen: erst der Plan, dann die Schritte",
-    "undo": "Das letzte Aufräumen der Bibliothek rückgängig machen",
+    "undo": "Die letzte Änderung in der Bibliothek rückgängig machen",
     "redo": "Rückgängig Gemachtes wiederholen",
     "destination": "Zu einem Pfad gehen, auch zu einer Netzwerkfreigabe",
     "sources": "Metadatenquellen",
     "sourced": "  Das Aufräumen fragt TMDB (The Movie Database) nach Einträgen, deren Name auf der Festplatte nicht alles sagt, und schlägt den Originaltitel mit dem Jahr vor. Die Antworten bleiben im Ordner .twa der Bibliothek, sodass nach denselben Dateien nur einmal gefragt wird.\n\n  TMDB braucht einen Schlüssel. Der Schlüssel ist kostenlos: Legen Sie ein Konto auf themoviedb.org an und beantragen Sie einen Schlüssel im API-Teil der Kontoeinstellungen (themoviedb.org/settings/api). Tragen Sie den API-Schlüssel (v3) oder das Lesezugriffstoken unter Optionen → Schlüssel ein. Ohne Schlüssel wird TMDB nicht gefragt; die anderen Quellen brauchen keinen.\n\n  Nach Serien wird auch TVmaze gefragt, das keinen Schlüssel braucht, also bekommen Serien auch ohne TMDB-Schlüssel ihre Jahre und Folgentitel. Folgentitel auf der Festplatte stehen in der Originalsprache der Serie, wie Filmtitel.\n\n  Ohne TMDB-Schlüssel wird nach Filmen bei Wikidata gefragt, das ebenfalls keinen Schlüssel braucht; mit Schlüssel ergänzt Wikidata, was TMDB fehlt.\n\n  Nach Anime wird auch AniList gefragt, das keinen Schlüssel braucht.\n\n  IMDb antwortet aus einer lokalen Datenbank auf diesem Computer: Optionen → Metadaten → Lokale Datenbanken lädt sie herunter (etwa 0,7 GB, für die persönliche, nicht kommerzielle Nutzung) und aktualisiert sie; ohne Datenbank findet IMDb nichts. IMDb steht am Ende der Liste der Filmquellen und wird daher nur gefragt, wenn die Quellen davor keine sichere Antwort gaben.\n\n  Welche Quellen gefragt werden und in welcher Reihenfolge, steht unter Optionen → Metadaten. Antworten mehrerer Quellen zu einem Film werden ein Kandidat. Eine leere Liste heißt, dass das Programm niemanden fragt.\n\n  Sichere Einträge können ohne das Planfenster gehen: Optionen → Bibliotheken → Aufräumen, oder für eine Bibliothek in ihren Einstellungen. Der Rest wartet auf die Schaltfläche Zeigen in der Meldung nach dem Aufräumen.\n\n  Die Albumkarte fragt MusicBrainz – nach Titel und Interpret oder nach der Nummer aus den Tags der Dateien. Cover liefert das Cover Art Archive, Genres aus MusicBrainz auch ListenBrainz, und Wikidata und Wikipedia ergänzen Alben und Filme um das, was anderen fehlt. Keine dieser Quellen braucht einen Schlüssel. Woher ein Vorschlag stammt, sagt „Quellen:“ daneben.\n\n  Das Aufräumen einer Musikbibliothek fragt dieselben Quellen wie die Albumkarte. Ein Album kommt unter Interpret/Album (Jahr), seine Titel unter „NN - Titel“. Unter Plex wandern Titel von Discs (CD1, Disc 2) in den Albumordner, mit der Discnummer vor der Titelnummer; andere Server lesen Discs aus Unterordnern, also bleiben diese. Das Cover kommt als folder.jpg, die Beschreibung in album.nfo.\n\n  Seriendaten von TVmaze (CC BY-SA). https://www.tvmaze.com\n  Anime-Daten von AniList. https://anilist.co\n  Film-, Serien- und Albumdaten von Wikidata (CC0). https://www.wikidata.org\n  Musikdaten von MusicBrainz (CC0, Genres CC BY-NC-SA). https://musicbrainz.org\n  Cover vom Cover Art Archive. https://coverartarchive.org\n  Genres aus MusicBrainz über ListenBrainz (CC BY-NC-SA). https://listenbrainz.org\n  Zusammenfassungen aus Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with permission.\n\n  This product uses the TMDB API but is not endorsed or certified by TMDB. https://www.themoviedb.org",
     "libraries": "Bibliotheken",
-    "shelved": "  Eine Bibliothek ist ein Ordner mit einem versteckten Ordner .twa darin: der Beschreibung der Bibliothek, dem Verlauf ihrer Änderungen, dem Papierkorb und dem Gedächtnis der Zuordnungen. In den Einstellungen steht nichts über eine Bibliothek, daher reist sie mit ihrer Platte zu einem anderen Rechner.\n\n  Links oder Rechts → Bibliothek → Neue Bibliothek... legt eine im Ordner dieses Panels an; Aufräumen... in einem gewöhnlichen Ordner öffnet dasselbe Fenster. Es fragt, was der Ordner enthält und welches Programm ihn abspielt (Jellyfin, Plex, Emby, Kodi oder keines): die Namen, die twa vergibt, folgen den Regeln dieses Programms, und das Fenster zeigt, wie sie aussehen werden. Ihre Dateien bleiben, wie sie sind, bis Sie aufräumen. Nach dem Titel eines Films behält ein Dateiname nur eine Bezeichnung, die sagt, was die Fassung ist (1080p, Director's Cut), oder mehrere Fassungen unterscheidet; was eine Website oder ein Kopieren dort hinterließ, entfällt.\n\n  Bibliothekseinstellungen... ändert das Programm, für das die Bibliothek angelegt ist, die Art des Aufräumens, die Frist im Papierkorb und die NFO-Dateien nur dieser Bibliothek. Eine neue Bibliothek beginnt mit dem, was Optionen → Bibliotheken sagt; eine spätere Änderung dort ändert keine bestehende Bibliothek.\n\n  Bibliothek entfernen... vergisst die Bibliothek entweder und behält .twa mit Verlauf und Papierkorb, sodass Neue Bibliothek... im selben Ordner sie zurückbringt, oder löscht den Teil der Bibliothek in .twa endgültig, samt den Dateien im Papierkorb. Ihre Mediendateien, NFO-Dateien und Bilder bleiben in beiden Fällen.\n\n  Im Wurzelordner einer Bibliothek sortiert Links oder Rechts → Sortierung... auch nach dem, was die Karten sagen: Titel, Jahr, Genre, Laufzeit, Altersfreigabe und Stand; gleiche Werte gehen nach dem Titel. Filter... fragt dort auch die Karte: welche Zeichen bleiben, die Genres (eines der gewählten), die Jahre, die Laufzeit und die Altersfreigabe, neben den Namensmustern (mehrere durch „;“ getrennt, ein „!“ davor schließt aus). Das Panel folgt jeder Änderung im Fenster, und seine Fußzeile sagt, wie viele Einträge durchgehen und wonach; ein Klick darauf öffnet das Fenster wieder. Strg+F filtert nach den getippten Buchstaben: Enter behält den Filter, Esc holt die Liste zurück. Strg+F bei einem behaltenen Filter beginnt mit seinem Text, also nehmen Löschen und Enter den Filter weg.",
+    "shelved": "  Eine Bibliothek ist ein Ordner mit einem versteckten Ordner .twa darin: der Beschreibung der Bibliothek, dem Verlauf ihrer Änderungen, dem Papierkorb und dem Gedächtnis der Zuordnungen. In den Einstellungen steht nichts über eine Bibliothek, daher reist sie mit ihrer Platte zu einem anderen Rechner.\n\n  Links oder Rechts → Bibliothek → Neue Bibliothek… legt eine im Ordner dieses Panels an; Aufräumen… in einem gewöhnlichen Ordner öffnet dasselbe Fenster. Es fragt, was der Ordner enthält und welches Programm ihn abspielt (Jellyfin, Plex, Emby, Kodi oder keines): die Namen, die twa vergibt, folgen den Regeln dieses Programms, und das Fenster zeigt, wie sie aussehen werden. Ihre Dateien bleiben, wie sie sind, bis Sie aufräumen. Nach dem Titel eines Films behält ein Dateiname nur eine Bezeichnung, die sagt, was die Fassung ist (1080p, Director's Cut), oder mehrere Fassungen unterscheidet; was eine Website oder ein Kopieren dort hinterließ, entfällt.\n\n  Bibliothekseinstellungen… ändert das Programm, für das die Bibliothek angelegt ist, die Art des Aufräumens, die Frist im Papierkorb und die NFO-Dateien nur dieser Bibliothek. Eine neue Bibliothek beginnt mit dem, was Optionen → Bibliotheken sagt; eine spätere Änderung dort ändert keine bestehende Bibliothek.\n\n  Bibliothek entfernen… vergisst die Bibliothek entweder und behält .twa mit Verlauf und Papierkorb, sodass Neue Bibliothek… im selben Ordner sie zurückbringt, oder löscht den Teil der Bibliothek in .twa endgültig, samt den Dateien im Papierkorb. Ihre Mediendateien, NFO-Dateien und Bilder bleiben in beiden Fällen.\n\n  Im Wurzelordner einer Bibliothek sortiert Links oder Rechts → Sortierung… auch nach dem, was die Karten sagen: Titel, Jahr, Genre, Laufzeit, Altersfreigabe und Stand; gleiche Werte gehen nach dem Titel. Filter… fragt dort auch die Karte: welche Zeichen bleiben, die Genres (eines der gewählten), die Jahre, die Laufzeit und die Altersfreigabe, neben den Namensmustern (mehrere durch „;“ getrennt, ein „!“ davor schließt aus). Das Panel folgt jeder Änderung im Fenster, und seine Fußzeile sagt, wie viele Einträge durchgehen und wonach; ein Klick darauf öffnet das Fenster wieder. Strg+F filtert nach den getippten Buchstaben: Enter behält den Filter, Esc holt die Liste zurück. Strg+F bei einem behaltenen Filter beginnt mit seinem Text, also nehmen Löschen und Enter den Filter weg.",
     "mailbox": "Postfächer",
-    "mailed": "  Ein Postfach verbindet zwei Ordner: den, in dem du stehst (hier), und einen anderen (dort). Befehl → Postfächer... zeigt sie und legt neue an.\n\n  Ausgehend trägt von hier nach dort, eingehend von dort nach hier, beidseitig in beide Richtungen. Eine Löschung geht in den Papierkorb der Seite, die sie erreicht, und jeder Abgleich ist ein Eintrag im Verlauf — er lässt sich rückgängig machen. Ein einfacher Ordner hält Verlauf und Papierkorb im eigenen Ordner .twa.\n\n  Wenn du ein Postfach betrittst oder mit twa etwas hineinlegst, sieht das Postfach nach, was wartet, und fragt. Das Fenster zeigt beide Seiten: neu, geändert, gelöscht, Konflikte und ausführbare Dateien. Neue und geänderte sind angekreuzt; Löschungen, Konflikte und ausführbare Dateien kreuzt du selbst an. Nicht jetzt lässt alles, wie es ist — der Paneltitel sagt, wie viel wartet, und Jetzt abgleichen in der Liste fragt erneut.\n\n  Modi: selbst trägt neue und geänderte Dateien ohne Frage (nie ausführbare) und fragt nach dem Rest; fragen fragt immer; manuell zählt nur.\n\n  Ein Abgleich wartet in derselben Warteschlange wie die Dateioperationen und die Pläne: die Hinweiszeile zeigt ihn mit einem Balken und Abbrechen, und das Ergebnis kommt in einer Meldung, im Modus selbst in der Hinweiszeile.\n\n  Ein einseitiges Postfach in eine Filmbibliothek legt mit dem Plan ein, wie F5 in die Bibliothek: erkannt, nach dem Schema benannt, mit NFO.",
+    "mailed": "  Ein Postfach verbindet zwei Ordner: den, in dem du stehst (hier), und einen anderen (dort). Befehl → Postfächer… zeigt sie und legt neue an.\n\n  Ausgehend trägt von hier nach dort, eingehend von dort nach hier, beidseitig in beide Richtungen. Eine Löschung geht in den Papierkorb der Seite, die sie erreicht, und jeder Abgleich ist ein Eintrag im Verlauf — er lässt sich rückgängig machen. Ein einfacher Ordner hält Verlauf und Papierkorb im eigenen Ordner .twa.\n\n  Wenn du ein Postfach betrittst oder mit twa etwas hineinlegst, sieht das Postfach nach, was wartet, und fragt. Das Fenster zeigt beide Seiten: neu, geändert, gelöscht, Konflikte und ausführbare Dateien. Neue und geänderte sind angekreuzt; Löschungen, Konflikte und ausführbare Dateien kreuzt du selbst an. Nicht jetzt lässt alles, wie es ist — der Paneltitel sagt, wie viel wartet, und Jetzt abgleichen in der Liste fragt erneut.\n\n  Modi: selbst trägt neue und geänderte Dateien ohne Frage (nie ausführbare) und fragt nach dem Rest; fragen fragt immer; manuell zählt nur.\n\n  Ein Abgleich wartet in derselben Warteschlange wie die Dateioperationen und die Pläne: die Hinweiszeile zeigt ihn mit einem Balken und Abbrechen, und das Ergebnis kommt in einer Meldung, im Modus selbst in der Hinweiszeile.\n\n  Ein einseitiges Postfach in eine Filmbibliothek legt mit dem Plan ein, wie F5 in die Bibliothek: erkannt, nach dem Schema benannt, mit NFO.",
     "chapter": {
       "plan": "Planfenster",
       "candidates": "Kandidaten",
@@ -1033,7 +1034,7 @@
     "whole": "Den ganzen Abschnitt an- oder abhaken",
     "leap": "Nächster oder voriger Abschnitt",
     "shut": "Ohne Änderungen schließen",
-    "planned": "  Die Bibliothek wird im Hintergrund durchsucht: die Hinweiszeile zeigt es mit einem Balken und Abbrechen, die Felder bleiben frei, und das Fenster kommt von selbst, sobald der Plan fertig ist. Die Warteschlange ruht so lange. Es fragt die Quellen im Hintergrund, höchstens vier Einträge auf einmal; was wartet, sagt es, Abbruch lässt den Rest ungefragt, und Erneut fragen fragt ihn später. Nichts wird ohne Bestätigung sicher: eine Quelle und ein Dateiname schlagen nur vor. Ausführen schließt das Fenster, und der Lauf wartet hinter dem Kopieren, das schon läuft: die Hinweiszeile zeigt ihn mit einem Balken und Abbrechen, das nach dem aktuellen Eintrag anhält. Am Ende kommt das Fenster von selbst mit dem Ergebnis zurück und bietet Eintrag rückgängig an.\n\n  Die Liste hat Abschnitte. Zu bestätigen: alles, was noch nicht bestätigt ist, nicht angehakt; die Zeile zeigt, was der Eintrag sein soll und wie das steht — aus dem Dateinamen, ungeprüft; ein Kandidat einer Quelle mit der gestellten Frage; nicht gefragt, abgebrochen; Ziel belegt. Leertaste bestätigt, was die Zeile zeigt, ein Klick auf den Haken ebenso; Enter entscheidet anders. Zu verschieben: früher bestätigt, aber nicht dort, wo der Aufbau ihn hinstellt, angehakt. Aufgeräumt und bestätigt: beim Aufräumen der ganzen Bibliothek nur eine Zahl; das Aufräumen eines Ordners darin listet nur, was dieser Ordner enthält, auch das Aufgeräumte, und die Auswahl unter der Liste erweitert die Liste auf die ganze Bibliothek. Nur was die Liste zeigt, wird angefragt und ausgeführt. Nicht angehakt verliert ein aufgeräumter Eintrag die Bestätigung und kommt zur Entscheidung zurück. Eine Bestätigung folgt der Datei, nicht ihrem Namen: twa erkennt eine Datei an ihrer Größe und den Enden ihres Inhalts, darum behält eine außerhalb von twa verschobene Datei sie, und eine veränderte kommt zurück.\n\n  Jede Zeile hat vor dem Namen ein Zeichen, dasselbe, das die Panels im Stamm einer Bibliothek zeigen: ✓ aufgeräumt und bestätigt, ● bestätigt und kommt an seinen Platz, ◇ von einer Quelle vorgeschlagen, ? wartet auf eine Entscheidung (aus dem Namen geraten, Wahl unter Kandidaten, Kopie, andere Version, Zweifel), ! Ziel belegt, · unbekannt, … wird berechnet; ein Terminal ohne Unicode zeigt = + * ? ! . ~. Im Stamm einer Bibliothek sagt die Statuszeile unter dem Panel, worauf das Zeichen beruht, was Aufräumen damit tut und wohin der Eintrag käme.\n\n  → auf einem Eintrag klappt darunter seine Dateien auf, wie im Verlaufsfenster: was wohin geht, (neu) bei dem, was hinzukommt, (in den Papierkorb) bei dem, was geht; ← klappt sie zu, und Strg+→ und Strg+← tun das für den ganzen Abschnitt. Auf der Zeile einer Datei zeigt der Bereich darunter beide Pfade ganz, und Leertaste und Enter wirken auf den ganzen Eintrag. Solange ein Eintrag berechnet wird, weichen seine Dateien einer einzigen Zeile.\n\n  Enter öffnet die Kandidaten der Quellen mit einer Suche nach einem anderen Titel und darunter die Angebote des Fensters: Von Hand beschreiben… (die ganze Karte, beim Ausführen in die NFO geschrieben), Vermutung behalten (die NFO bekommt Titel und Jahr), Diese Datei in Ruhe lassen (sie bleibt, wo sie ist, und kommt nicht zurück), Die Quellen erneut fragen und bei einem aufgeräumten Eintrag Bestätigung zurücknehmen. Eine Kopie eines anderen Films fragt, ob sie in den Papierkorb geht; eine andere Version eines Films der Bibliothek fragt, ob sie neben die alte kommt, an ihre Stelle oder übersprungen wird. Esc schließt das Fenster; nach einer Entscheidung fragt es zuerst. Eine Serie, die der Plan aus nummerierten Namen gebildet hat, bietet auch Einzelne Filme, keine Folgen: Der Plan wird neu berechnet, und jeder Film des Verzeichnisses wird ein eigener Eintrag. Kennt TMDB eine Filmsammlung unter dem Titel des Verzeichnisses, tut Sammlung: … dasselbe, und jeder Film des Verzeichnisses folgt der Reihe nach einem Film der Sammlung.\n\n  Im Panel entscheidet Links oder Rechts → Bibliothek → Erkennen als... über den Eintrag unter dem Cursor: das Planfenster zeigt dann nur diesen Eintrag, entschieden.\n\n  Das Hereinbringen in eine Bibliothek geht genauso: Was nicht bestätigt ist, wartet ohne Häkchen und bleibt außerhalb der Bibliothek; Leertaste bestätigt, was die Zeile zeigt, und der Eintrag kommt an seinen Platz nach dem Aufbau. Was die Quellen mit hoher Sicherheit erkennen, kommt schon mit Häkchen, als wäre die Leertaste gedrückt; ohne Häkchen bleibt es ebenfalls draußen. Enter entscheidet anders, auch wenn der Eintrag unter seinem eigenen Namen und unbestätigt hereinkommen soll, damit das Aufräumen später nach ihm fragt (Unverändert hereinbringen). Schon in der Bibliothek: dieselbe Datei, gleich in Größe und Inhalt, steht schon dort, also wird nichts kopiert. Andere Version: sie wartet auf die Antwort, wie beim Aufräumen. Ein Ordner, der nicht ein Film ist, sondern in seinen Ordnern Filme oder Serien enthält, in beliebiger Tiefe, liefert jeden davon als eigenen Eintrag unter seiner Zeile: →, Enter oder ein Klick auf den Namen klappt ihn auf, die Leertaste oder ein Klick auf den Haken hakt alles an, was er enthält. Die Ordner dazwischen und alles andere darin bleiben; nach dem Verschieben verschwindet ein Ordner, der Filme oder Musik enthielt und leer geworden ist. Musik genauso, mit Alben und einzelnen Titeln. In einen Serienordner abgelegte Dateien, deren Name nur ein Folgencode ist (S02E05), werden Folgen dieser Serie; eine Folge, die die Quelle der Serie nicht kennt, wird wie alles andere nach ihrem Namen erkannt, und Enter → Vermutung behalten legt sie trotzdem in die Serie. Eine eingebrachte Folge nimmt ihren Titel nur aus der Quelle; ohne ihn ist ihr Name nur der Code. In einem Staffelordner, oder im Ordner einer Serie mit einer Staffel, gibt ein Name ohne Code seine Folge über die Nummer (Folge 5, 05, 05 - Titel); ein Ordner, der wie eine Staffel (Staffel 2) oder eine Disc (Disc 1) heißt und in eine Serie abgelegt wird, bringt seine Folgen in diese Staffel bzw. in die, in die abgelegt wird. Eine Folge, die die Staffel schon hat, ist ein belegter Platz. Der eigene Ordner eines Films ohne Video (bleibt zurück, wenn das Video gelöscht wurde oder verloren ging) nimmt den Film auf: das Video kommt, das NFO dort wird ergänzt und das Poster bleibt.\n\n  Das Ergebnis des Einwerfens kommt in einem eigenen Fenster. Einwürfe in eine Bibliothek, die in der Warteschlange aufeinander folgen, enden in einem Fenster, jeder als Gruppe seiner Einträge: was kam und wo es steht, was mit Lücken kam, was übersprungen wurde und was draußen blieb. „Über den Rest entscheiden“ öffnet den Plan eines Einwurfs für das, was draußen blieb, und sein Ergebnis kommt in dasselbe Fenster; Enter auf einem solchen Eintrag tut das für ihn allein, und Enter auf einem eingebrachten Eintrag öffnet „Erkennen als...“. „Abgehakte rückgängig“ macht die abgehakten Einträge rückgängig, einen ganzen Einwurf über den Haken seiner Überschrift, und lässt die anderen, wo sie sind. Das Fenster sammelt Einwürfe bis „Schließen“. Was mit F6 kam, geht beim Rückgängigmachen dorthin zurück, woher es kam, in die Ordner, aus denen es geholt wurde; ist dieser Ort nicht erreichbar oder belegt, geht es in den Papierkorb der Bibliothek, und das Fenster sagt warum. Was mit F5 kam, schickt das Rückgängigmachen als Kopie in den Papierkorb der Bibliothek.",
+    "planned": "  Die Bibliothek wird im Hintergrund durchsucht: die Hinweiszeile zeigt es mit einem Balken und Abbrechen, die Felder bleiben frei, und das Fenster kommt von selbst, sobald der Plan fertig ist. Die Warteschlange ruht so lange. Es fragt die Quellen im Hintergrund, höchstens vier Einträge auf einmal; was wartet, sagt es, Abbruch lässt den Rest ungefragt, und Erneut fragen fragt ihn später. Nichts wird ohne Bestätigung sicher: eine Quelle und ein Dateiname schlagen nur vor. Ausführen schließt das Fenster, und der Lauf wartet hinter dem Kopieren, das schon läuft: die Hinweiszeile zeigt ihn mit einem Balken und Abbrechen, das nach dem aktuellen Eintrag anhält. Am Ende kommt das Fenster von selbst mit dem Ergebnis zurück und bietet Eintrag rückgängig an.\n\n  Die Liste hat Abschnitte. Zu bestätigen: alles, was noch nicht bestätigt ist, nicht angehakt; die Zeile zeigt, was der Eintrag sein soll und wie das steht — aus dem Dateinamen, ungeprüft; ein Kandidat einer Quelle mit der gestellten Frage; nicht gefragt, abgebrochen; Ziel belegt. Leertaste bestätigt, was die Zeile zeigt, ein Klick auf den Haken ebenso; Enter entscheidet anders. Zu verschieben: früher bestätigt, aber nicht dort, wo der Aufbau ihn hinstellt, angehakt. Aufgeräumt und bestätigt: beim Aufräumen der ganzen Bibliothek nur eine Zahl; das Aufräumen eines Ordners darin listet nur, was dieser Ordner enthält, auch das Aufgeräumte, und die Auswahl unter der Liste erweitert die Liste auf die ganze Bibliothek. Nur was die Liste zeigt, wird angefragt und ausgeführt. Nicht angehakt verliert ein aufgeräumter Eintrag die Bestätigung und kommt zur Entscheidung zurück. Eine Bestätigung folgt der Datei, nicht ihrem Namen: twa erkennt eine Datei an ihrer Größe und den Enden ihres Inhalts, darum behält eine außerhalb von twa verschobene Datei sie, und eine veränderte kommt zurück.\n\n  Jede Zeile hat vor dem Namen ein Zeichen, dasselbe, das die Panels im Stamm einer Bibliothek zeigen: ✓ aufgeräumt und bestätigt, ● bestätigt und kommt an seinen Platz, ◇ von einer Quelle vorgeschlagen, ? wartet auf eine Entscheidung (aus dem Namen geraten, Wahl unter Kandidaten, Kopie, andere Version, Zweifel), ! Ziel belegt, · unbekannt, … wird berechnet; ein Terminal ohne Unicode zeigt = + * ? ! . ~. Im Stamm einer Bibliothek sagt die Statuszeile unter dem Panel, worauf das Zeichen beruht, was Aufräumen damit tut und wohin der Eintrag käme.\n\n  → auf einem Eintrag klappt darunter seine Dateien auf, wie im Verlaufsfenster: was wohin geht, (neu) bei dem, was hinzukommt, (in den Papierkorb) bei dem, was geht; ← klappt sie zu, und Strg+→ und Strg+← tun das für den ganzen Abschnitt. Auf der Zeile einer Datei zeigt der Bereich darunter beide Pfade ganz, und Leertaste und Enter wirken auf den ganzen Eintrag. Solange ein Eintrag berechnet wird, weichen seine Dateien einer einzigen Zeile.\n\n  Enter öffnet die Kandidaten der Quellen mit einer Suche nach einem anderen Titel und darunter die Angebote des Fensters: Von Hand beschreiben… (die ganze Karte, beim Ausführen in die NFO geschrieben), Vermutung behalten (die NFO bekommt Titel und Jahr), Diese Datei in Ruhe lassen (sie bleibt, wo sie ist, und kommt nicht zurück), Die Quellen erneut fragen und bei einem aufgeräumten Eintrag Bestätigung zurücknehmen. Eine Kopie eines anderen Films fragt, ob sie in den Papierkorb geht; eine andere Version eines Films der Bibliothek fragt, ob sie neben die alte kommt, an ihre Stelle oder übersprungen wird. Esc schließt das Fenster; nach einer Entscheidung fragt es zuerst. Eine Serie, die der Plan aus nummerierten Namen gebildet hat, bietet auch Einzelne Filme, keine Folgen: Der Plan wird neu berechnet, und jeder Film des Verzeichnisses wird ein eigener Eintrag. Kennt TMDB eine Filmsammlung unter dem Titel des Verzeichnisses, tut Sammlung: … dasselbe, und jeder Film des Verzeichnisses folgt der Reihe nach einem Film der Sammlung.\n\n  Im Panel entscheidet Links oder Rechts → Bibliothek → Erkennen als… über den Eintrag unter dem Cursor: das Planfenster zeigt dann nur diesen Eintrag, entschieden.\n\n  Das Hereinbringen in eine Bibliothek geht genauso: Was nicht bestätigt ist, wartet ohne Häkchen und bleibt außerhalb der Bibliothek; Leertaste bestätigt, was die Zeile zeigt, und der Eintrag kommt an seinen Platz nach dem Aufbau. Was die Quellen mit hoher Sicherheit erkennen, kommt schon mit Häkchen, als wäre die Leertaste gedrückt; ohne Häkchen bleibt es ebenfalls draußen. Enter entscheidet anders, auch wenn der Eintrag unter seinem eigenen Namen und unbestätigt hereinkommen soll, damit das Aufräumen später nach ihm fragt (Unverändert hereinbringen). Schon in der Bibliothek: dieselbe Datei, gleich in Größe und Inhalt, steht schon dort, also wird nichts kopiert. Andere Version: sie wartet auf die Antwort, wie beim Aufräumen. Ein Ordner, der nicht ein Film ist, sondern in seinen Ordnern Filme oder Serien enthält, in beliebiger Tiefe, liefert jeden davon als eigenen Eintrag unter seiner Zeile: →, Enter oder ein Klick auf den Namen klappt ihn auf, die Leertaste oder ein Klick auf den Haken hakt alles an, was er enthält. Die Ordner dazwischen und alles andere darin bleiben; nach dem Verschieben verschwindet ein Ordner, der Filme oder Musik enthielt und leer geworden ist. Musik genauso, mit Alben und einzelnen Titeln. In einen Serienordner abgelegte Dateien, deren Name nur ein Folgencode ist (S02E05), werden Folgen dieser Serie; eine Folge, die die Quelle der Serie nicht kennt, wird wie alles andere nach ihrem Namen erkannt, und Enter → Vermutung behalten legt sie trotzdem in die Serie. Eine eingebrachte Folge nimmt ihren Titel nur aus der Quelle; ohne ihn ist ihr Name nur der Code. In einem Staffelordner, oder im Ordner einer Serie mit einer Staffel, gibt ein Name ohne Code seine Folge über die Nummer (Folge 5, 05, 05 - Titel); ein Ordner, der wie eine Staffel (Staffel 2) oder eine Disc (Disc 1) heißt und in eine Serie abgelegt wird, bringt seine Folgen in diese Staffel bzw. in die, in die abgelegt wird. Eine Folge, die die Staffel schon hat, ist ein belegter Platz. Der eigene Ordner eines Films ohne Video (bleibt zurück, wenn das Video gelöscht wurde oder verloren ging) nimmt den Film auf: das Video kommt, das NFO dort wird ergänzt und das Poster bleibt.\n\n  Das Ergebnis des Einwerfens kommt in einem eigenen Fenster. Einwürfe in eine Bibliothek, die in der Warteschlange aufeinander folgen, enden in einem Fenster, jeder als Gruppe seiner Einträge: was kam und wo es steht, was mit Lücken kam, was übersprungen wurde und was draußen blieb. „Über den Rest entscheiden“ öffnet den Plan eines Einwurfs für das, was draußen blieb, und sein Ergebnis kommt in dasselbe Fenster; Enter auf einem solchen Eintrag tut das für ihn allein, und Enter auf einem eingebrachten Eintrag öffnet „Erkennen als…“. „Abgehakte rückgängig“ macht die abgehakten Einträge rückgängig, einen ganzen Einwurf über den Haken seiner Überschrift, und lässt die anderen, wo sie sind. Das Fenster sammelt Einwürfe bis „Schließen“. Was mit F6 kam, geht beim Rückgängigmachen dorthin zurück, woher es kam, in die Ordner, aus denen es geholt wurde; ist dieser Ort nicht erreichbar oder belegt, geht es in den Papierkorb der Bibliothek, und das Fenster sagt warum. Was mit F5 kam, schickt das Rückgängigmachen als Kopie in den Papierkorb der Bibliothek.",
     "candidated": "  Die Liste enthält die Vorschläge der Quellen und darunter die anderen Wege des Fensters; die Karte daneben zeigt den Vorschlag unter dem Cursor, mit Poster und der ganzen Beschreibung. Details und Poster werden nur für den Vorschlag geholt, auf dem der Cursor stehen bleibt, einer nach dem anderen; bis das Poster kommt, steht sein Rahmen an seiner Stelle. Das Suchfeld nimmt einen Titel (mit dem Jahr daneben) oder einen Link: Eine Adresse von TMDB, IMDb, TVmaze, Wikidata, AniList oder MusicBrainz zeigt nur, worauf sie zeigt, auch aus einer Quelle, die die Liste in den Optionen auslässt; ein eingefügter Link sucht sofort.",
     "clashing": "  Das Fenster öffnet sich, wenn eine Datei dorthin soll, wo schon eine andere mit demselben Namen liegt. Oben stehen beide Dateien nebeneinander: ein Video mit Bild, Bitrate, Tonspuren und Untertiteln, eine Tondatei mit Format, Abtastrate, Bittiefe, Kanälen, Tags und Cover, alles andere mit Größe und Datum. Die Seite, die in einer Zeile vorn liegt, ist hervorgehoben und mit ▲ markiert, und das Urteil darunter sagt, welche Datei besser ist und warum. Sind beide gleich groß, werden auch ihre Bytes verglichen.\n  Ersetzen löscht die vorhandene Datei endgültig, wie im Windows-Explorer, daher steht Enter außerhalb einer Bibliothek nie darauf. Beide behalten… öffnet den zweiten Schritt, Überspringen lässt beide Dateien, wie sie sind, und Abbruch beendet den Auftrag. Die empfohlene Wahl trägt ▲, und die Zeile unter dem Vergleich sagt, was die Wahl unter dem Cursor tun wird.\n  Im zweiten Schritt sind beide Namen Felder: Die neue Datei beginnt mit dem Namen, den der Explorer ihr gäbe („Film (2).mkv“), die alte behält ihren, solange Sie ihn nicht ändern. Die Zeile darunter prüft die Namen beim Tippen, und Beide behalten wartet, bis sie nichts mehr blockiert. Zurück oder Esc außerhalb eines Feldes kehrt zur Auswahl zurück und behält das Getippte; Esc im Feld holt seinen Vorschlag zurück.\n  Folgen weitere Einträge, entscheidet die Zeile für den Rest die Konflikte danach: jedes Mal fragen, genauso, oder die bessere behalten. Die bessere ersetzt nur, wenn die andere in nichts vorn liegt; sonst fragt das Fenster. Identische Dateien werden ohne Frage übersprungen, solange das Kästchen angekreuzt ist; nach dem Verschieben bleiben ihre Quellen liegen, und die Hinweiszeile nennt ihre Zahl. Ein Ordner auf einen gleichnamigen Ordner führt beide zusammen, wie im Explorer, und nach jedem Konflikt von Dateien darin fragt das Fenster einzeln.\n  In einer Bibliothek fragt dasselbe Fenster nach einer anderen Version eines Films an seinem Platz. Ersetzen schickt die alte Datei mit den nach ihr benannten Dateien in den Papierkorb der Bibliothek, und Rückgängig beim Eintrag holt sie zurück, daher steht Enter dort auf der Empfehlung; statt Abbruch gibt es Was ist das…, das das Entscheidungsfenster öffnet, und Esc lässt den Eintrag offen. Beide behalten schlägt den Namen mit dem Etikett der neuen Datei vor („Heat (1995) - 2160p.mkv“); in Plex bekommt eine Edition „{edition-…}“ und einen eigenen Ordner. Ein neuer Name für die alte Datei benennt sie samt Untertiteln und NFO um, bevor die neue kommt. Zwei Kopien eines Films, die zusammen an eine Stelle kommen, nehmen sie einander nicht weg: Die bessere kommt dorthin, die erste nach Namen, wenn keine besser ist, und das Fenster fragt nur nach der anderen, wie nach einer Version, die schon dort ist. Diese geht nur mit der besseren, die ihre Antwort ebenfalls markiert; Ersetzen lässt die bessere beim Hereinbringen außerhalb und schickt sie beim Aufräumen in den Papierkorb der Bibliothek.\n  Ein Album, das auf ein Album fällt, das die Bibliothek schon hat, verbindet sich mit ihm: Was neu ist, kommt hinzu, gleiche Dateien bleiben weg. Ein Titel auf einem Platz, den das Album schon belegt, gleiche CD und Nummer, ist ein Konflikt auch mit anderer Endung, FLAC gegen MP3, ebenso jede andere Datei mit anderen Bytes unter einem belegten Namen. Das Fenster fragt nacheinander, und die Zeile für den Rest entscheidet für den Rest des Albums: Den besseren behalten ersetzt einen schlechteren Titel und überspringt die übrigen. Ersetzen schickt den alten Titel in den Papierkorb der Bibliothek, sein Liedtext geht auf den neuen über; Beide behalten lässt ein Duplikat im Album, denn kein Musikserver kennt Versionen eines Titels. Nach einer Episode, die die Staffel schon hat, unter welchem Namen auch immer, fragt das Fenster genauso, mit dem Rest der Serie gezählt: Ersetzen schickt die alte Episode und ihre Untertitel in den Papierkorb der Bibliothek und gibt ihr NFO der neuen; Beide behalten gibt es nur im Plex-Layout, das Versionen einer Episode zeigt; eine Episode in einer Datei mit mehreren bleibt eine Kollision.",
     "take": "Den Kandidaten wählen",
@@ -1053,7 +1054,7 @@
     "moves": "In diesem Fenster: verschiebt den Eintrag; Leertaste schaltet ihn ein oder aus",
     "unsift": "„Suchen“ leeren, dann schließen",
     "sharing": "Freigabe",
-    "shared": "  Die Freigabe gibt Filme direkt an einen anderen Computer, ohne Server dazwischen. Befehl → Freigeben... macht eine Einladung aus dem, worauf Sie im Panel zeigen: Dateiarten, wie lange sie gilt, wie viele Dateien, wie viele Daten, wie vielen Computern und wie schnell. Die Einladung hat einen kurzen Schlüssel Etikett-Wort zum Vorlesen; das Wort geht nie durchs Netz — beide Seiten prüfen es mit einem Passwortaustausch (CPace), daher lässt sich der Schlüssel aus einem belauschten Gespräch nicht erraten.\n\n  Das Fenster mit dem Schlüssel zeigt Adressen: in diesem Netz genügt der Schlüssel allein, die andere Seite findet Sie selbst. Aus der Welt braucht die andere Seite die Adresse; den Port öffnet der Router, wenn er es kann. Bekommt der Router eine Adresse, die nicht öffentlich ist (CGNAT), kommt aus der Welt niemand hierher — das Fenster sagt es. Der Schlüssel bleibt verdeckt, bis Sie Zeigen wählen, damit ihn niemand über die Schulter liest. Kopieren legt eine fertige Nachricht mit dem Schlüssel — und der Adresse, wenn man aus der Welt hereinkommt — in die Zwischenablage; ganz in das Schlüsselfeld von Einladung annehmen... oder Mit Schlüssel hinzufügen... eingefügt, trägt sie Schlüssel und Adresse selbst ein.\n\n  Befehl → Freigaben... fasst alles in einem Fenster mit drei Reitern zusammen. Einladungen ist, was Sie freigeben: der Schalter Angehalten hält eine Einladung eine Weile an, Verlängern... gibt ihr eine neue Frist ab jetzt, Widerrufen... beendet sie nach einer Rückfrage sofort — auch einen laufenden Download —, Schlüssel zeigen öffnet das Schlüsselfenster wieder, und Entfernen räumt eine beendete weg. Das Fenster bleibt nach jedem Schritt offen und sagt in der letzten Zeile, was geschehen ist.\n\n  Empfangen ist, was Sie von anderen nehmen. Einladung annehmen... (auch im Menü Befehl) nimmt den Schlüssel, die Adresse (leer: in diesem Netz suchen) und die Filmbibliothek. Der Download läuft im Hintergrund, auch nach dem Schließen von twa, und setzt nach einer Pause fort; der Reiter zählt, was fertig ist. In die Bibliothek legt das Angekommene über den Plan ab, wie F5 in die Bibliothek: erkannt, nach dem Layout benannt, mit NFO.\n\n  Freunde sind Computer, denen Sie länger als für eine Einladung vertrauen. Befehl → Freigaben... → Freunde → Freund einladen... gibt einen Schlüssel wie beim Freigeben; die andere Seite fügt ihn mit Schlüssel eingeben... hinzu — oder hakt Auch Freunde werden an, wenn sie eine Einladung annimmt, die das erlaubt. Beide Seiten haben dann dasselbe gemeinsame Geheimnis und sehen denselben Fingerabdruck, um ihn laut zu vergleichen. Danach ist kein Schlüssel mehr nötig: Jetzt rufen findet den Freund unter der letzten Adresse oder in diesem Netz. Das ist mein Computer kennzeichnet Ihren zweiten Computer; Entfernen... löscht das gemeinsame Geheimnis sofort und sagt es der anderen Seite.\n\n  Postfächer mit Freunden arbeiten wie gewöhnliche, nur über das Netz: Freunde → Postfächer... → Neu... schlägt einem Freund ein Postfach vor, mit diesem Ende im Ordner des aktiven Panels; der Freund wählt sein Ende mit Hier annehmen. Die Dateien schreibt immer die Seite, zu der sie fließen: twa sieht sich das Ende des Freundes an, wenn Sie das Postfach öffnen oder der Freund Neues meldet, fragt wie gewohnt, und der Dienst holt das Gewählte — dann kommen die Dateien mit Verlauf und Rückgängig an ihren Platz. Unter Windows trägt jede Datei aus dem Netz das Zeichen ihrer Herkunft.\n\n  Was über das Netz kommt, geht zuerst durch ein Sieb: Optionen → Freigabe nennt Dateien, die nie angenommen werden (standardmäßig Programme und Skripte), und die größte Datei — solche Dateien werden gar nicht erst geholt. Bevor Dateien an ihren Platz kommen, prüft sie der Virenschutz des Systems (unter Windows der Anlagendienst, der Defender oder einen anderen registrierten Virenschutz ruft; unter Linux ClamAV, falls vorhanden) — selbst, nach Rückfrage oder nie. Eine gemeldete Datei bleibt im Wartebereich.",
+    "shared": "  Die Freigabe gibt Filme direkt an einen anderen Computer, ohne Server dazwischen. Befehl → Freigeben… macht eine Einladung aus dem, worauf Sie im Panel zeigen: Dateiarten, wie lange sie gilt, wie viele Dateien, wie viele Daten, wie vielen Computern und wie schnell. Die Einladung hat einen kurzen Schlüssel Etikett-Wort zum Vorlesen; das Wort geht nie durchs Netz — beide Seiten prüfen es mit einem Passwortaustausch (CPace), daher lässt sich der Schlüssel aus einem belauschten Gespräch nicht erraten.\n\n  Das Fenster mit dem Schlüssel zeigt Adressen: in diesem Netz genügt der Schlüssel allein, die andere Seite findet Sie selbst. Aus der Welt braucht die andere Seite die Adresse; den Port öffnet der Router, wenn er es kann. Bekommt der Router eine Adresse, die nicht öffentlich ist (CGNAT), kommt aus der Welt niemand hierher — das Fenster sagt es. Der Schlüssel bleibt verdeckt, bis Sie Zeigen wählen, damit ihn niemand über die Schulter liest. Kopieren legt eine fertige Nachricht mit dem Schlüssel — und der Adresse, wenn man aus der Welt hereinkommt — in die Zwischenablage; ganz in das Schlüsselfeld von Einladung annehmen… oder Mit Schlüssel hinzufügen… eingefügt, trägt sie Schlüssel und Adresse selbst ein.\n\n  Befehl → Freigaben… fasst alles in einem Fenster mit drei Reitern zusammen. Einladungen ist, was Sie freigeben: der Schalter Angehalten hält eine Einladung eine Weile an, Verlängern… gibt ihr eine neue Frist ab jetzt, Widerrufen… beendet sie nach einer Rückfrage sofort — auch einen laufenden Download —, Schlüssel zeigen öffnet das Schlüsselfenster wieder, und Entfernen räumt eine beendete weg. Das Fenster bleibt nach jedem Schritt offen und sagt in der letzten Zeile, was geschehen ist.\n\n  Empfangen ist, was Sie von anderen nehmen. Einladung annehmen… (auch im Menü Befehl) nimmt den Schlüssel, die Adresse (leer: in diesem Netz suchen) und die Filmbibliothek. Der Download läuft im Hintergrund, auch nach dem Schließen von twa, und setzt nach einer Pause fort; der Reiter zählt, was fertig ist. In die Bibliothek legt das Angekommene über den Plan ab, wie F5 in die Bibliothek: erkannt, nach dem Layout benannt, mit NFO.\n\n  Freunde sind Computer, denen Sie länger als für eine Einladung vertrauen. Befehl → Freigaben… → Freunde → Freund einladen… gibt einen Schlüssel wie beim Freigeben; die andere Seite fügt ihn mit Schlüssel eingeben… hinzu — oder hakt Auch Freunde werden an, wenn sie eine Einladung annimmt, die das erlaubt. Beide Seiten haben dann dasselbe gemeinsame Geheimnis und sehen denselben Fingerabdruck, um ihn laut zu vergleichen. Danach ist kein Schlüssel mehr nötig: Jetzt rufen findet den Freund unter der letzten Adresse oder in diesem Netz. Das ist mein Computer kennzeichnet Ihren zweiten Computer; Entfernen… löscht das gemeinsame Geheimnis sofort und sagt es der anderen Seite.\n\n  Postfächer mit Freunden arbeiten wie gewöhnliche, nur über das Netz: Freunde → Postfächer… → Neu… schlägt einem Freund ein Postfach vor, mit diesem Ende im Ordner des aktiven Panels; der Freund wählt sein Ende mit Hier annehmen. Die Dateien schreibt immer die Seite, zu der sie fließen: twa sieht sich das Ende des Freundes an, wenn Sie das Postfach öffnen oder der Freund Neues meldet, fragt wie gewohnt, und der Dienst holt das Gewählte — dann kommen die Dateien mit Verlauf und Rückgängig an ihren Platz. Unter Windows trägt jede Datei aus dem Netz das Zeichen ihrer Herkunft.\n\n  Was über das Netz kommt, geht zuerst durch ein Sieb: Optionen → Freigabe nennt Dateien, die nie angenommen werden (standardmäßig Programme und Skripte), und die größte Datei — solche Dateien werden gar nicht erst geholt. Bevor Dateien an ihren Platz kommen, prüft sie der Virenschutz des Systems (unter Windows der Anlagendienst, der Defender oder einen anderen registrierten Virenschutz ruft; unter Linux ClamAV, falls vorhanden) — selbst, nach Rückfrage oder nie. Eine gemeldete Datei bleibt im Wartebereich.",
     "console": "Die alte Windows-Konsole",
     "consoled": "  Das Programm zeichnet mit den Zeichen des Terminals: Rahmen, Pfeile und Buchstaben aller Sprachen. Die alte Windows-Konsole (Windows 7, 8 und 8.1 oder die Legacykonsole aus den Einstellungen) kennt mit einer Rasterschrift nur einen Teil davon, deshalb stellt das Programm das Fenster für seine Laufzeit auf Consolas oder Lucida Console um und gibt beim Beenden die alte Schrift zurück. Gelingt die Umstellung nicht, erscheinen Rahmen und manche Buchstaben als Fragezeichen — dann ist in den Eigenschaften des Fensters auf der Registerkarte „Schriftart“ eine TrueType-Schrift zu wählen.",
     "typing": "Befehl eingeben: Enter führt ihn im Ordner des Bereichs aus, cd wechselt den Ordner",
@@ -1085,7 +1086,7 @@
     "tree_walk": "Durch die Ordner gehen",
     "tree_climb": "Dynamische Navigation: hinauf zum Ordner darüber, hinab in den unter dem Cursor",
     "tree_go": "Das Panel zum Ordner unter dem Cursor schicken",
-    "treed": "  Links oder Rechts → Baum setzt den Verzeichnisbaum an die Stelle dieses Panels, und Befehl → Verzeichnisbaum öffnet ihn in einem Fenster. Der Baum zeigt die Ordner, die twa gesehen hat: jeder Ordner, den ein Panel auflistet, lehrt ihn seine Unterordner, und er merkt sie sich zwischen den Starts. In der dynamischen Navigation zeigt er den Ordner über dem Cursor, die Ordner daneben und die darunter; in der statischen jeden bekannten Ordner. F4 wechselt zwischen ihnen, und Optionen → Panel → Verzeichnisbaum legt fest, mit welcher der Baum beginnt. Das Mausrad bewegt den Cursor durch jede sichtbare Zeile, ohne den Ordner zu öffnen, auf dem es stehen bleibt; die nächste Taste oder der nächste Klick zeigt den Baum wieder um den Cursor.\n\n  Neben einem Panel folgt der Baum dem Ordner, in dem das Panel steht, und Enter oder ein Doppelklick schickt das Panel dorthin; im Fenster schickt Enter das aktive Panel und schließt das Fenster, Esc und F10 schließen es, ohne irgendwohin zu gehen. Ein Ordner, der im Baum fehlt, erscheint nach F2 auf dem Ordner darüber, und die Pfeiltaste rechts liest in der dynamischen Navigation einen nie gelesenen Ordner. F3 nimmt einen Ordner aus dem Baum, nicht von der Platte. Strg+S beginnt eine Suche: die dann getippten Buchstaben springen zum nächsten Ordner, dessen Name mit ihnen beginnt, und Strg+S geht zum nächsten. F5, F6, F7 und F8 kopieren, verschieben, legen einen Ordner an und löschen den Ordner unter dem Cursor, über dieselben Fenster wie im Panel. Optionen → Tastenkürzel → Baum legt die Tasten fest.\n\n  Durchsuchen... neben dem Feld von F5, F6 und Gehe zu öffnet den Baum in einem Fenster, das einen Ort wählt, auf dem Ordner aus dem Feld. Enter, ein Doppelklick oder Wählen setzt den Ordner unter dem Cursor ins Feld, und ein nach dem Ordner eingegebener neuer Name bleibt hinter dem gewählten stehen; Esc und Zurück lassen das Feld, wie es war. Vor OK wird nichts kopiert oder verschoben. In diesem Fenster tun F5, F6 und F8 nichts; F7 legt einen Ordner an, und in jedem Baum geht der Cursor auf den neuen Ordner.",
+    "treed": "  Links oder Rechts → Baum setzt den Verzeichnisbaum an die Stelle dieses Panels, und Befehl → Verzeichnisbaum öffnet ihn in einem Fenster. Der Baum zeigt die Ordner, die twa gesehen hat: jeder Ordner, den ein Panel auflistet, lehrt ihn seine Unterordner, und er merkt sie sich zwischen den Starts. In der dynamischen Navigation zeigt er den Ordner über dem Cursor, die Ordner daneben und die darunter; in der statischen jeden bekannten Ordner. F4 wechselt zwischen ihnen, und Optionen → Panel → Verzeichnisbaum legt fest, mit welcher der Baum beginnt. Das Mausrad bewegt den Cursor durch jede sichtbare Zeile, ohne den Ordner zu öffnen, auf dem es stehen bleibt; die nächste Taste oder der nächste Klick zeigt den Baum wieder um den Cursor.\n\n  Neben einem Panel folgt der Baum dem Ordner, in dem das Panel steht, und Enter oder ein Doppelklick schickt das Panel dorthin; im Fenster schickt Enter das aktive Panel und schließt das Fenster, Esc und F10 schließen es, ohne irgendwohin zu gehen. Ein Ordner, der im Baum fehlt, erscheint nach F2 auf dem Ordner darüber, und die Pfeiltaste rechts liest in der dynamischen Navigation einen nie gelesenen Ordner. F3 nimmt einen Ordner aus dem Baum, nicht von der Platte. Strg+S beginnt eine Suche: die dann getippten Buchstaben springen zum nächsten Ordner, dessen Name mit ihnen beginnt, und Strg+S geht zum nächsten. F5, F6, F7 und F8 kopieren, verschieben, legen einen Ordner an und löschen den Ordner unter dem Cursor, über dieselben Fenster wie im Panel. Optionen → Tastenkürzel → Baum legt die Tasten fest.\n\n  Durchsuchen… neben dem Feld von F5, F6 und Gehe zu öffnet den Baum in einem Fenster, das einen Ort wählt, auf dem Ordner aus dem Feld. Enter, ein Doppelklick oder Wählen setzt den Ordner unter dem Cursor ins Feld, und ein nach dem Ordner eingegebener neuer Name bleibt hinter dem gewählten stehen; Esc und Zurück lassen das Feld, wie es war. Vor OK wird nichts kopiert oder verschoben. In diesem Fenster tun F5, F6 und F8 nichts; F7 legt einen Ordner an, und in jedem Baum geht der Cursor auf den neuen Ordner.",
     "opening": "Dateien öffnen",
     "opened": "  {} öffnet die Datei unter dem Cursor mit dem Programm, das das System ihrem Typ zuordnet; auf einem Ordner wechselt sie hinein. Es öffnet sich immer die Datei unter dem Cursor, auch wenn andere Dateien markiert sind. Ein Programm mit Fenstern startet für sich, wie aus dem Explorer. Ein Konsolenprogramm und ein Skript laufen im Terminal von twa unter den Panels: unter Windows auch .bat-, .cmd- und .ps1-Dateien, unter Linux und macOS eine Datei mit Ausführungsbit, die ein Programm ist oder mit #! beginnt. Unter Windows läuft ein aus dem Internet geladenes Konsolenprogramm oder Skript erst nach einer Frage. Ein .app-Paket unter macOS und eine .desktop-Datei mit Ausführungsbit unter Linux starten ihr Programm.\n\n  Hat das System kein Programm für den Dateityp, öffnet sich sofort das Fenster Öffnen mit mit einem Hinweis darauf. Ohne grafische Sitzung, etwa über ssh, bietet twa Ansehen oder Bearbeiten an.\n\n  {} (auch Datei → Öffnen mit…) zeigt die Programme, die das System für die Datei nennt: oben das Standardprogramm, dann die empfohlenen. Anderes Programm… am Ende der Liste führt zu einem Feld, in das ein Programm als Name aus PATH oder als vollständiger Pfad geschrieben wird. Durchsuchen… neben dem Feld öffnet einen Baum, in dem die Programme eines Ordners unter seinen Unterordnern stehen: Enter auf einem Ordner wechselt hinein, auf einem Programm schreibt es ins Feld. Unter Windows gibt es noch Systemauswahl…, das Auswahlfenster von Windows selbst.\n\n  Eine Datei mit Erweiterung hat in diesem Fenster das Häkchen „.mkv-Dateien immer mit diesem Programm öffnen“. Die Wahl wird in den Einstellungen von twa gespeichert, die Einstellungen des Systems bleiben unverändert. Das gemerkte Programm gilt nur für {}: Öffnen mit… zeigt weiter alle Programme, und die Systemauswahl merkt sich twa nicht. Gibt es das gemerkte Programm nicht mehr, öffnet twa die Datei mit nichts anderem, sondern zeigt das Auswahlfenster mit dem Grund.\n\n  Optionen → Programme sammelt alle gemerkten Programme: Ändern… wählt das Programm einer Erweiterung, Entfernen oder Strg+D entfernt die Zeile, und Hinzufügen… fragt zuerst nach der Erweiterung. Die Änderungen werden mit OK gespeichert.\n\n  Info neben dem Panel hat unter dem Namen einer Datei die Schaltflächen Öffnen und Öffnen mit…, die wie die Tasten im Panel wirken. Die Tasten des Öffnens setzt Optionen → Tastenkürzel → Panels."
   },
@@ -1531,7 +1532,7 @@
       "key": "W"
     },
     "remove": {
-      "text": "Entfernen...",
+      "text": "Entfernen…",
       "key": "E"
     },
     "busy": "Bibliothek {} wird bereits aufgeräumt."
@@ -1610,12 +1611,12 @@
     "unpostered": "Die NFO ist geschrieben, das Poster nicht: {}",
     "uncovered": "Die NFO ist geschrieben, das Cover nicht: {}",
     "posterfile": {
-      "text": "Poster aus Datei...",
+      "text": "Poster aus Datei…",
       "key": "D",
       "title": "Poster aus Datei"
     },
     "coverfile": {
-      "text": "Cover aus Datei...",
+      "text": "Cover aus Datei…",
       "key": "v",
       "title": "Cover aus Datei"
     },
@@ -1634,7 +1635,7 @@
       "ids": "Kennungen"
     },
     "episodes": {
-      "text": "Episoden...",
+      "text": "Episoden…",
       "key": "E"
     }
   },
@@ -1656,7 +1657,7 @@
     "unknown": "{} ist nicht erkannt. Über {} → {} lässt sich angeben, was es ist.",
     "nothing": "{} ist kein Film, keine Serie und kein Album zum Erkennen.",
     "several": "{} enthält mehrere Einträge. Jeder wird einzeln erkannt.",
-    "outside": "Erkennen als... wirkt auf Einträge einer Film- oder Musikbibliothek.",
+    "outside": "Erkennen als… wirkt auf Einträge einer Film- oder Musikbibliothek.",
     "twin": "{} ist eine identische Kopie von {}. Aufräumen bietet an, sie in den Papierkorb der Bibliothek zu legen."
   },
   "plan": {
@@ -1695,12 +1696,12 @@
     "films": "Aufräumen geht vorerst nur in Film- und Musikbibliotheken.",
     "expired": "Nach Ablauf der Aufbewahrungsdauer aus dem Papierkorb entfernt",
     "vanished": "Es ist nicht mehr auf der Festplatte",
-    "matching": "Abgleich {} von {}...",
+    "matching": "Abgleich {} von {}…",
     "matched": "{} — von {}",
     "picked": "{} — von {}, von Hand gewählt",
     "undecided": "{} · Kandidaten von {}: {}, keiner entscheidet",
     "hitch": {
-      "keyless": "{} wurde nicht gefragt: Es fehlt der Schlüssel.",
+      "keyless": "{} wurde nicht gefragt: Es fehlt der Schlüssel; er wird unter Optionen → Schlüssel eingetragen.",
       "refused": "{} hat den Schlüssel abgelehnt.",
       "broken": "{} antwortet nicht — die Einträge bleiben, wie von der Festplatte erkannt.",
       "answered": "{} antwortete mit HTTP-Fehler {} — die Einträge bleiben bei der Erkennung von der Festplatte.",
@@ -1738,7 +1739,7 @@
     "unpostered": "Poster, die nicht kamen oder keine Bilder sind: {}.",
     "uncovered": "Cover, die nicht kamen oder keine Bilder sind: {}.",
     "keyed": {
-      "text": "Schlüssel eingeben...",
+      "text": "Schlüssel eingeben…",
       "key": "S"
     },
     "episodes": {
@@ -2063,7 +2064,7 @@
     "tidy": "Aufräumen, Einträge: {}",
     "moves": "Aufräumen, Schritte: {}",
     "undo": "Eintrag {} rückgängig gemacht",
-    "redo": "Wiederholt: Eintrag {} rückgängig gemacht",
+    "redo": "Wiederholt, was Eintrag {} rückgängig gemacht hat",
     "drop": "Einwurf, Einträge: {}",
     "outside": "Änderungen außerhalb von twa: {}",
     "sync": "Synchronisierter Ordner, Einträge: {}",
@@ -2263,9 +2264,9 @@
       "text": "Suchen",
       "key": "S"
     },
-    "fetching": "Details werden geholt...",
-    "searching": "Suche...",
-    "widening": "Alle Quellen werden gefragt...",
+    "fetching": "Details werden geholt…",
+    "searching": "Suche…",
+    "widening": "Alle Quellen werden gefragt…",
     "empty": "Keine Kandidaten für diesen Titel.",
     "directed": "Regie: {}",
     "minutes": "{} Min.",
@@ -2389,7 +2390,7 @@
       "undescribed": "Das NFO hat keine Details aus einer Quelle: es entstand aus den Suchergebnissen.",
       "unpostered": "Das Poster kam nicht.",
       "uncovered": "Das Cover kam nicht.",
-      "recognize": "Enter: Erkennen als...",
+      "recognize": "Enter: Erkennen als…",
       "history": "Über den Verlauf der Bibliothek rückgängig machen.",
       "taken": "Übersprungen: an seinem Platz stand schon etwas.",
       "gone": "Übersprungen: die Quelle war verschwunden.",
@@ -2485,17 +2486,17 @@
       "key": "N"
     },
     "drop": {
-      "text": "Einlegen...",
+      "text": "Einlegen…",
       "key": "E"
     }
   },
   "mailboxes": {
     "new": {
-      "text": "Neu...",
+      "text": "Neu…",
       "key": "N"
     },
     "edit": {
-      "text": "Ändern...",
+      "text": "Ändern…",
       "key": "d"
     },
     "now": {
@@ -2929,11 +2930,11 @@
     "last": "Zuletzt: {} — {} — {}",
     "empty": "Noch nichts freigegeben: im Panel einen Film oder Ordner zeigen,",
     "extend": {
-      "text": "Verlängern...",
+      "text": "Verlängern…",
       "key": "V"
     },
     "revoke": {
-      "text": "Widerrufen...",
+      "text": "Widerrufen…",
       "key": "W"
     },
     "forget": {
@@ -2941,7 +2942,7 @@
       "key": "n"
     },
     "valid_column": "Gültig",
-    "empty_more": "dann Freigeben...; die Gegenseite tippt den Schlüssel ein.",
+    "empty_more": "dann Freigeben…; die Gegenseite tippt den Schlüssel ein.",
     "computers": "Computer: {}",
     "computers_of": "Computer: {} von {}",
     "key_label": "Schlüssel {}",
@@ -2954,10 +2955,10 @@
       "key": "z"
     },
     "share": {
-      "text": "Freigeben...",
+      "text": "Freigeben…",
       "key": "F"
     },
-    "share_named": "„{}” freigeben...",
+    "share_named": "„{}” freigeben…",
     "told": {
       "paused": "„{}” angehalten.",
       "resumed": "„{}” fortgesetzt.",
@@ -2979,14 +2980,14 @@
     },
     "into": "In die Bibliothek {}",
     "nearby": "in diesem Netz gesucht",
-    "empty": "Noch nichts empfangen: Einladung annehmen... nimmt einen Schlüssel,",
+    "empty": "Noch nichts empfangen: Einladung annehmen… nimmt einen Schlüssel,",
     "from": "von {}",
     "accept": {
-      "text": "Einladung annehmen...",
+      "text": "Einladung annehmen…",
       "key": "n"
     },
     "cancel": {
-      "text": "Stoppen...",
+      "text": "Stoppen…",
       "key": "p"
     },
     "forget": {
@@ -3017,7 +3018,7 @@
     "address": "Adresse:",
     "library": "In die Bibliothek:",
     "none": "(keine Filmbibliothek)",
-    "no_library": "Legen Sie zuerst eine Filmbibliothek an (Links oder Rechts → Bibliothek → Neue Bibliothek...).",
+    "no_library": "Legen Sie zuerst eine Filmbibliothek an (Links oder Rechts → Bibliothek → Neue Bibliothek…).",
     "bad_address": "Eine Adresse steht mit Port, z. B. 203.0.113.7:50000; mehrere — durch Kommas getrennt.",
     "befriend": {
       "text": "Auch Freunde werden",
@@ -3104,7 +3105,7 @@
     "bond_column": "Stand",
     "seen_column": "Zuletzt",
     "mine_mark": "{} · mein Computer",
-    "empty": "Noch keine Freunde: Freund einladen... gibt einen Schlüssel weiter,",
+    "empty": "Noch keine Freunde: Freund einladen… gibt einen Schlüssel weiter,",
     "print": "Fingerabdruck: {} — laut mit dem Freund vergleichen.",
     "refused": "Abgelehnt: {}",
     "trouble": "Letztes Problem: {}",
@@ -3120,15 +3121,15 @@
       "refused": "abgelehnt"
     },
     "invite": {
-      "text": "Freund einladen...",
+      "text": "Freund einladen…",
       "key": "F"
     },
     "add": {
-      "text": "Schlüssel eingeben...",
+      "text": "Schlüssel eingeben…",
       "key": "h"
     },
     "rename": {
-      "text": "Umbenennen...",
+      "text": "Umbenennen…",
       "key": "b"
     },
     "mine": {
@@ -3140,14 +3141,14 @@
       "key": "J"
     },
     "remove": {
-      "text": "Entfernen...",
+      "text": "Entfernen…",
       "key": "t"
     },
     "boxes": {
-      "text": "Postfächer...",
+      "text": "Postfächer…",
       "key": "P"
     },
-    "empty_more": "Schlüssel eingeben... nimmt den Schlüssel eines Freundes.",
+    "empty_more": "Schlüssel eingeben… nimmt den Schlüssel eines Freundes.",
     "told": {
       "called": "{} wird gerufen.",
       "mine": "{} ist jetzt als mein Computer markiert.",
@@ -3178,13 +3179,13 @@
     "news": "neue Dateien",
     "here": "Hier: {}",
     "nowhere": "Hier noch kein Ordner — Hier annehmen nimmt den Ordner des aktiven Panels.",
-    "empty": "Noch keine Postfächer mit Freunden. Ordner öffnen und Neu... wählen.",
+    "empty": "Noch keine Postfächer mit Freunden. Ordner öffnen und Neu… wählen.",
     "offer_title": "Postfach mit einem Freund",
     "name_label": "Name:",
     "friend_label": "Freund:",
     "way_label": "Richtung:",
     "nobody": "(keine Freunde)",
-    "no_friend": "Zuerst einen Freund hinzufügen (Befehl → Freunde...).",
+    "no_friend": "Zuerst einen Freund hinzufügen (Befehl → Freunde…).",
     "no_name": "Geben Sie dem Postfach einen Namen.",
     "pick_folder": "Öffnen Sie zuerst den Ordner, der dieses Ende sein soll.",
     "close_title": "Postfach schließen",
@@ -3209,7 +3210,7 @@
       "agreed": "bereit"
     },
     "offer": {
-      "text": "Neu...",
+      "text": "Neu…",
       "key": "N"
     },
     "accept": {
@@ -3265,7 +3266,7 @@
   },
   "removal": {
     "title": "Bibliothek entfernen",
-    "forgetting": "Vergessen: twa behandelt den Ordner nicht mehr als Bibliothek. .twa bleibt mit dem Verlauf, dem Gedächtnis der Zuordnungen und dem Papierkorb; Neue Bibliothek... in diesem Ordner bringt alles zurück.",
+    "forgetting": "Vergessen: twa behandelt den Ordner nicht mehr als Bibliothek. .twa bleibt mit dem Verlauf, dem Gedächtnis der Zuordnungen und dem Papierkorb; Neue Bibliothek… in diesem Ordner bringt alles zurück.",
     "deleting": "Löschen: der Teil der Bibliothek in .twa geht endgültig: {}, das Gedächtnis der Zuordnungen, {} aufbewahrte NFO-Fassungen und der Papierkorb, {} ({}).",
     "sure": {
       "text": "Die Dateien im Papierkorb lassen sich nicht zurückholen",
@@ -3281,7 +3282,7 @@
       "key": "L"
     },
     "running": "In dieser Bibliothek wird gerade ein Plan ausgeführt. Entfernen lässt sie sich, wenn er endet.",
-    "forgot": "Bibliothek {} vergessen. Neue Bibliothek... in ihrem Ordner bringt sie zurück.",
+    "forgot": "Bibliothek {} vergessen. Neue Bibliothek… in ihrem Ordner bringt sie zurück.",
     "erased": "Bibliothek {} gelöscht.",
     "failed": "Die Bibliothek wurde nicht ganz gelöscht: {}"
   },

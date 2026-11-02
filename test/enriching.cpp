@@ -834,7 +834,7 @@ TRIAL("Card: describing by hand writes nothing, Use this description answers wit
 
     ought(button(*stage.window, "Write") == nullptr);
     ought(button(*stage.window, "Use this description") != nullptr);
-    ought(button(*stage.window, "Poster from file...") == nullptr);
+    ought(button(*stage.window, "Poster from file…") == nullptr);
     ought(!stage.window->described().has_value());
 
     twa::ui::CandidatesDialog* window = candidates(loop, stage);
@@ -1138,9 +1138,9 @@ TRIAL("Card: a poster from a file waits for Write and goes where a downloaded on
         made << spelled(picture());
     }
 
-    ought(button(*stage.window, "Poster from file...") != nullptr);
+    ought(button(*stage.window, "Poster from file…") != nullptr);
 
-    clicked(*stage.window, "Poster from file...");
+    clicked(*stage.window, "Poster from file…");
 
     ought(stage.modals->current() != stage.window.get());
     ought(anywhere(stage.seen(), "Picture file (JPEG or PNG):"));
@@ -1166,7 +1166,7 @@ TRIAL("Card: a poster from a file waits for Write and goes where a downloaded on
 
     Stage blind{filmed(tree), shelved(tree), std::nullopt};
 
-    ought(button(*blind.window, "Poster from file...") == nullptr);
+    ought(button(*blind.window, "Poster from file…") == nullptr);
 }
 
 namespace {
@@ -1210,17 +1210,17 @@ TRIAL("Card: a poster from a file that is no picture is refused before Write") {
         made << "to nie obraz";
     }
 
-    filed(loop, stage, "Poster from file...", "skan.png");
+    filed(loop, stage, "Poster from file…", "skan.png");
 
     ought(stage.window->status().find("The poster from skan.png is ready") != std::string::npos);
     ought(tick(*stage.window, "Poster from skan.png") != nullptr && tick(*stage.window, "Poster from skan.png")->ticked());
 
-    filed(loop, stage, "Poster from file...", "opis.txt");
+    filed(loop, stage, "Poster from file…", "opis.txt");
 
     ought(stage.window->status().find("neither JPEG nor PNG") != std::string::npos);
     ought(tick(*stage.window, "Poster from skan.png") == nullptr);
 
-    filed(loop, stage, "Poster from file...", "brak.png");
+    filed(loop, stage, "Poster from file…", "brak.png");
 
     ought(stage.window->status().find("ready") == std::string::npos);
     ought(stage.window->status().find("neither JPEG nor PNG") == std::string::npos);
@@ -1260,7 +1260,7 @@ TRIAL("Card: of a poster from a file and one from the web, the later goes") {
 
         Stage stage{filmed(tree), shelved(tree), searched(source), images()};
 
-        filed(loop, stage, "Poster from file...", scan);
+        filed(loop, stage, "Poster from file…", scan);
 
         ought(tick(*stage.window, "Poster from skan.png") != nullptr);
 
@@ -1287,7 +1287,7 @@ TRIAL("Card: of a poster from a file and one from the web, the later goes") {
     Stage stage{filmed(tree), shelved(tree), searched(source), images()};
 
     picked(loop, stage);
-    filed(loop, stage, "Poster from file...", scan);
+    filed(loop, stage, "Poster from file…", scan);
 
     ought(tick(*stage.window, "Poster from skan.png") != nullptr && tick(*stage.window, "Poster from skan.png")->ticked());
 
@@ -1324,7 +1324,7 @@ TRIAL("Card: a picture from a file lands next to a loose film and in an album's 
 
         Stage stage{loose, shelved(tree), std::nullopt, images()};
 
-        filed(loop, stage, "Poster from file...", scan);
+        filed(loop, stage, "Poster from file…", scan);
         clicked(*stage.window, "Write");
 
         ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
@@ -1345,9 +1345,9 @@ TRIAL("Card: a picture from a file lands next to a loose film and in an album's 
 
     Stage stage{album, Library{tree.root, Layout::jellyfin, Realm::music}, std::nullopt, images()};
 
-    ought(button(*stage.window, "Poster from file...") == nullptr);
+    ought(button(*stage.window, "Poster from file…") == nullptr);
 
-    filed(loop, stage, "Cover from file...", scan);
+    filed(loop, stage, "Cover from file…", scan);
 
     ought(stage.window->status().find("The cover from skan.png is ready") != std::string::npos);
 
@@ -1394,7 +1394,7 @@ Item seriesed(const Tree& tree) {
 // The episodes window opened from the card with "Episodes...", once its list is read; null if it
 // does not come.
 twa::ui::EpisodesDialog* listed(talcite::Loop& loop, Stage& stage) {
-    clicked(*stage.window, "Episodes...");
+    clicked(*stage.window, "Episodes…");
 
     const auto open = [&stage] { return dynamic_cast<twa::ui::EpisodesDialog*>(stage.modals->current()); };
 
@@ -1449,20 +1449,20 @@ std::size_t occurrences(const std::string& text, const std::string& piece) {
 
 // Only a series card that writes has "Episodes...": the episodes are written to their own NFO files,
 // and a card that only describes writes none.
-TRIAL("Card: a series card has Episodes..., a film card and a describing one do not") {
+TRIAL("Card: a series card has Episodes…, a film card and a describing one do not") {
     const Tree tree{"twa-karta-odcinki-przycisk"};
 
     Stage film{filmed(tree), shelved(tree), std::nullopt};
 
-    ought(button(*film.window, "Episodes...") == nullptr);
+    ought(button(*film.window, "Episodes…") == nullptr);
 
     Stage series{seriesed(tree), shelved(tree), std::nullopt};
 
-    ought(button(*series.window, "Episodes...") != nullptr);
+    ought(button(*series.window, "Episodes…") != nullptr);
 
     Stage described{seriesed(tree), shelved(tree), std::nullopt, {}, twa::ui::CardDialog::Purpose::describing};
 
-    ought(button(*described.window, "Episodes...") == nullptr);
+    ought(button(*described.window, "Episodes…") == nullptr);
 }
 
 // The window lists the episodes in the order of the season, the episodes of a file with two under

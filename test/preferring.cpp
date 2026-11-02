@@ -321,7 +321,7 @@ TRIAL("Options: the panel in a library on the libraries page, the keys pages und
 
     View shown = stage.render({{0, 0}, {80, 40}});
 
-    ought(!anywhere(shown, "Add..."));
+    ought(!anywhere(shown, "Add…"));
     ought(!anywhere(shown, "No libraries yet"));
     ought(anywhere(shown, "What the panel shows"));
     ought(anywhere(shown, "Recognized only"));

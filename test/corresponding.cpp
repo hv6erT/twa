@@ -123,7 +123,7 @@ struct Screen {
         (void)panels.render({{0, 0}, {120, 34}});
         ought(pressed(panels, U'f'));
 
-        picked(top(), "Mailboxes...");
+        picked(top(), "Mailboxes…");
 
         ought(showing<twa::ui::BoxesDialog>(loop));
     }
@@ -189,7 +189,7 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
 
     ought(giving.says("No mailboxes with friends yet"));
 
-    picked(giving.top(), "New...");
+    picked(giving.top(), "New…");
 
     ought(giving.showing<twa::ui::OfferDialog>(loop));
     ought(giving.says("Here: " + talcite::fs::to_string(given)));

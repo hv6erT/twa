@@ -37,19 +37,19 @@
       "key": "D"
     },
     "mail": {
-      "text": "Mailboxes...",
+      "text": "Mailboxes…",
       "key": "M"
     },
     "share": {
-      "text": "Share...",
+      "text": "Share…",
       "key": "a"
     },
     "accept": {
-      "text": "Accept invitation...",
+      "text": "Accept invitation…",
       "key": "c"
     },
     "sharing": {
-      "text": "Sharing...",
+      "text": "Sharing…",
       "key": "h"
     },
     "screens": {
@@ -59,28 +59,28 @@
   },
   "librarymenu": {
     "found": {
-      "text": "New library...",
+      "text": "New library…",
       "key": "e"
     },
     "initialize": {
-      "text": "Library settings...",
+      "text": "Library settings…",
       "key": "L"
     },
     "history": {
-      "text": "Library history...",
+      "text": "Library history…",
       "key": "h"
     },
     "tidy": {
-      "text": "Tidy up...",
+      "text": "Tidy up…",
       "key": "T",
       "shortcut": "Alt+T"
     },
     "recognize": {
-      "text": "Recognize as...",
+      "text": "Recognize as…",
       "key": "g"
     },
     "card": {
-      "text": "Card...",
+      "text": "Card…",
       "key": "C",
       "shortcut": "Alt+C"
     },
@@ -95,13 +95,13 @@
       "shortcut": "Ctrl+Y"
     },
     "remove": {
-      "text": "Remove library...",
+      "text": "Remove library…",
       "key": "m"
     }
   },
   "options": {
     "open": {
-      "text": "Options...",
+      "text": "Options…",
       "key": "O"
     },
     "auto": "Auto",
@@ -115,7 +115,7 @@
     "sextants": "Sextants if possible",
     "blocks": "Blocks",
     "about": {
-      "text": "About...",
+      "text": "About…",
       "key": "A"
     },
     "system": "System"
@@ -218,31 +218,31 @@
       "key": "z"
     },
     "format": {
-      "text": "Listing format...",
+      "text": "Listing format…",
       "key": "L"
     },
     "sort": {
-      "text": "Sort order...",
+      "text": "Sort order…",
       "key": "S"
     },
     "filter": {
-      "text": "Filter...",
+      "text": "Filter…",
       "key": "F"
     },
     "encoding": {
-      "text": "Encoding...",
+      "text": "Encoding…",
       "key": "E"
     },
     "ftp": {
-      "text": "FTP link...",
+      "text": "FTP link…",
       "key": "P"
     },
     "shell": {
-      "text": "Shell link...",
+      "text": "Shell link…",
       "key": "h"
     },
     "sftp": {
-      "text": "SFTP link...",
+      "text": "SFTP link…",
       "key": "n"
     },
     "computer": {
@@ -250,7 +250,7 @@
       "key": "c"
     },
     "destination": {
-      "text": "Go to...",
+      "text": "Go to…",
       "key": "o",
       "shortcut": "Ctrl+G"
     },
@@ -566,7 +566,8 @@
     "waiting": "+{} waiting",
     "cancel": "Cancel",
     "held": "These are in the queue already.",
-    "resting": "waits for the plan"
+    "resting": "waits for the plan",
+    "starting": "Getting ready…"
   },
   "looking": {
     "tidy": "Looking through {}…",
@@ -820,7 +821,7 @@
   },
   "editfile": {
     "open": {
-      "text": "Open...",
+      "text": "Open…",
       "key": "O"
     },
     "save": {
@@ -854,7 +855,7 @@
       "key": "P"
     },
     "list": {
-      "text": "List...",
+      "text": "List…",
       "key": "L"
     },
     "close": {
@@ -907,7 +908,7 @@
   },
   "editsearch": {
     "find": {
-      "text": "Search...",
+      "text": "Search…",
       "key": "S"
     },
     "again": {
@@ -915,11 +916,11 @@
       "key": "a"
     },
     "replace": {
-      "text": "Replace...",
+      "text": "Replace…",
       "key": "R"
     },
     "jump": {
-      "text": "Go to line...",
+      "text": "Go to line…",
       "key": "G"
     }
   },
@@ -1010,15 +1011,15 @@
     "close": "Leave the menu",
     "card": "Card of the item under the cursor",
     "tidy": "Tidy up the library: a plan first, then the moves",
-    "undo": "Undo the latest tidying up of the library",
+    "undo": "Undo the latest change in the library",
     "redo": "Redo what was undone",
     "destination": "Go to a path, also a network share",
     "sources": "Metadata sources",
     "sourced": "  Tidying up asks TMDB (The Movie Database) about items whose name on disk does not tell everything, and proposes the original title with the year. Answers are kept in the library's .twa folder, so the same files are asked about only once.\n\n  TMDB needs a key. The key is free: create an account on themoviedb.org and request a key in the API part of the account settings (themoviedb.org/settings/api). Enter the API key (v3) or the read access token in Options → Keys. Without a key TMDB is not asked; the other sources need none.\n\n  Series are asked about also at TVmaze, which needs no key, so without a TMDB key series still get their years and episode titles. Episode titles on disk are in the original language of the series, like film titles.\n\n  Without a TMDB key films are asked about at Wikidata, which needs no key either; with a key Wikidata adds what TMDB lacks.\n\n  Anime is asked about also at AniList, which needs no key.\n\n  IMDb answers from a local base on this computer: Options → Metadata → Local bases downloads it (about 0.7 GB, for personal and non-commercial use) and refreshes it; without the base IMDb finds nothing. IMDb stands last on the list of film sources, so it is asked only when the sources before it gave no certain answer.\n\n  Which sources are asked, and in which order, is set in Options → Metadata. Answers of one film from several sources become one candidate. An empty list means the program asks nobody.\n\n  Certain items can go without the plan window: Options → Libraries → Tidying up, or for one library in its settings. The rest waits for the Show button in the message after tidying up.\n\n  An album card asks MusicBrainz, by title and artist or by the number in the file tags. Covers come from the Cover Art Archive, genres from MusicBrainz also through ListenBrainz, and Wikidata and Wikipedia add to albums and films what the others lack. None of them needs a key. “Sources:” next to a suggestion tells where it came from.\n\n  Tidying a music library asks the same sources as an album card. An album goes under Artist/Album (year), its tracks under “NN - Title”. Under Plex, tracks from discs (CD1, Disc 2) move into the album folder with the disc number before the track number; other servers read discs from subfolders, so those stay. The cover goes in as folder.jpg, the description into album.nfo.\n\n  Series data from TVmaze (CC BY-SA). https://www.tvmaze.com\n  Anime data from AniList. https://anilist.co\n  Film, series and album data from Wikidata (CC0). https://www.wikidata.org\n  Music data from MusicBrainz (CC0, genres CC BY-NC-SA). https://musicbrainz.org\n  Covers from the Cover Art Archive. https://coverartarchive.org\n  MusicBrainz genres through ListenBrainz (CC BY-NC-SA). https://listenbrainz.org\n  Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org\n  Information courtesy of IMDb (https://www.imdb.com). Used with permission.\n\n  This product uses the TMDB API but is not endorsed or certified by TMDB. https://www.themoviedb.org",
     "libraries": "Libraries",
-    "shelved": "  A library is a folder with a hidden .twa folder inside: the description of the library, the history of its changes, the trash and the match memory. Nothing about a library is kept in the settings, so it travels with its disk to another computer.\n\n  Left or Right → Library → New library... makes one in the folder of that panel; Tidy up... in an ordinary folder opens the same window. It asks what the folder holds and which program plays it (Jellyfin, Plex, Emby, Kodi or none): the names twa gives follow that program's rules, and the window shows how they will look. Your files stay as they are until you tidy up. After a film's title a file name keeps only a label that says what the version is (1080p, Director's Cut) or tells several versions apart; what a site or a copy left there goes.\n\n  Library settings... changes the program the library is laid out for, the tidying mode, the trash period and the NFO files of that library alone. A new library starts with what Options → Libraries says; changing it there later changes no library that exists.\n\n  Remove library... either forgets the library, keeping .twa with its history and trash, so New library... in the same folder brings them back, or deletes the library's part of .twa for good, the files in its trash included. Your media files, NFO files and pictures stay either way.\n\n  In a library root Left or Right → Sort order... also sorts by what the cards say: title, year, genre, running time, age rating and state; equal values go by title. Filter... asks the card there too: which marks stay, the genres (any of those chosen), the years, the running time and the age rating, besides the name patterns (several separated by ;, a ! in front leaves out). The panel follows every change in the window, and its footer says how many entries pass and by what; a click on the footer opens the window again. Ctrl+F filters by the letters typed: Enter keeps the filter, Esc brings the list back. Ctrl+F on a kept filter starts with its text, so erasing it and Enter take the filter away.",
+    "shelved": "  A library is a folder with a hidden .twa folder inside: the description of the library, the history of its changes, the trash and the match memory. Nothing about a library is kept in the settings, so it travels with its disk to another computer.\n\n  Left or Right → Library → New library… makes one in the folder of that panel; Tidy up… in an ordinary folder opens the same window. It asks what the folder holds and which program plays it (Jellyfin, Plex, Emby, Kodi or none): the names twa gives follow that program's rules, and the window shows how they will look. Your files stay as they are until you tidy up. After a film's title a file name keeps only a label that says what the version is (1080p, Director's Cut) or tells several versions apart; what a site or a copy left there goes.\n\n  Library settings… changes the program the library is laid out for, the tidying mode, the trash period and the NFO files of that library alone. A new library starts with what Options → Libraries says; changing it there later changes no library that exists.\n\n  Remove library… either forgets the library, keeping .twa with its history and trash, so New library… in the same folder brings them back, or deletes the library's part of .twa for good, the files in its trash included. Your media files, NFO files and pictures stay either way.\n\n  In a library root Left or Right → Sort order… also sorts by what the cards say: title, year, genre, running time, age rating and state; equal values go by title. Filter… asks the card there too: which marks stay, the genres (any of those chosen), the years, the running time and the age rating, besides the name patterns (several separated by ;, a ! in front leaves out). The panel follows every change in the window, and its footer says how many entries pass and by what; a click on the footer opens the window again. Ctrl+F filters by the letters typed: Enter keeps the filter, Esc brings the list back. Ctrl+F on a kept filter starts with its text, so erasing it and Enter take the filter away.",
     "mailbox": "Mailboxes",
-    "mailed": "  A mailbox joins two folders: the one where you stand (here) and another one (there). Command → Mailboxes... lists them and makes new ones.\n\n  Outgoing carries from here to there, incoming from there to here, two-way both ways. A removal goes to the bin of the side it reaches, and every sync is an entry in history — it can be undone. A plain folder keeps its history and bin in its own .twa folder.\n\n  When you enter a mailbox, or drop something into it with twa, the mailbox looks at what waits and asks. The window shows both sides: new, changed, removed, conflicts and runnable files. New and changed files are ticked; removals, conflicts and runnable files you tick yourself. Not now leaves everything as it is — the panel title says how much waits, and Sync now in the list asks again.\n\n  Modes: by itself carries new and changed files without asking (never runnable ones) and asks about the rest; ask always asks; manually only counts.\n\n  A sync waits its turn in the queue with the file operations and the plans: the hint line shows it with a bar and Cancel, and the result comes in a message, or by itself in the hint line.\n\n  A one-way mailbox into a film library drops in through the plan, as F5 into the library does: recognized, named by the layout, with NFO.",
+    "mailed": "  A mailbox joins two folders: the one where you stand (here) and another one (there). Command → Mailboxes… lists them and makes new ones.\n\n  Outgoing carries from here to there, incoming from there to here, two-way both ways. A removal goes to the bin of the side it reaches, and every sync is an entry in history — it can be undone. A plain folder keeps its history and bin in its own .twa folder.\n\n  When you enter a mailbox, or drop something into it with twa, the mailbox looks at what waits and asks. The window shows both sides: new, changed, removed, conflicts and runnable files. New and changed files are ticked; removals, conflicts and runnable files you tick yourself. Not now leaves everything as it is — the panel title says how much waits, and Sync now in the list asks again.\n\n  Modes: by itself carries new and changed files without asking (never runnable ones) and asks about the rest; ask always asks; manually only counts.\n\n  A sync waits its turn in the queue with the file operations and the plans: the hint line shows it with a bar and Cancel, and the result comes in a message, or by itself in the hint line.\n\n  A one-way mailbox into a film library drops in through the plan, as F5 into the library does: recognized, named by the layout, with NFO.",
     "chapter": {
       "plan": "Plan window",
       "candidates": "Candidates",
@@ -1033,7 +1034,7 @@
     "whole": "Tick or untick the whole section",
     "leap": "Next or previous section",
     "shut": "Close without changes",
-    "planned": "  The library is looked through in the background: the hint line shows it with a bar and Cancel, the panels stay free, and the window comes by itself once the plan is ready. Meanwhile the queue rests. It asks the sources in the background, at most four items at a time; what waits says so, Abort leaves the rest unasked, and Ask again asks it later. Nothing becomes certain without approval: a source and a file name only propose. Carry out closes the window, and the run waits its turn behind the copying already under way: the hint line shows it with a bar and Cancel, which stops after the current item. At the end the window comes back by itself with the result and offers Undo entry.\n\n  The list has sections. To approve: everything not approved yet, unticked; the row shows what the item is proposed to be and how that stands — from the file name, unchecked; a source's candidate with the question that was asked; not asked, aborted; target taken. Space approves what the row shows, a click on the tick does the same; Enter decides otherwise. To move: approved earlier, but not where the layout puts it, ticked. Tidy and approved: only a count when the whole library is tidied up; tidying up a folder inside it lists only what that folder holds, the tidy items too, and the choice below the list widens the list to the whole library. Only what the list shows is asked about and carried out. Unticked, a tidy item loses its approval and comes back for a decision. An approval follows the file, not its name: twa knows a file by its size and the ends of its contents, so a file moved outside twa keeps it, and a changed one comes back.\n\n  Every row has a mark before its name, the same as the panels show in a library root: ✓ tidy and approved, ● approved and going to its place, ◇ proposed by a source, ? waiting for a decision (a guess from the name, a choice among candidates, a copy, another version, a doubt), ! target taken, · unknown, … being computed; a terminal without Unicode shows = + * ? ! . ~. In a library root the status line under the panel says what the mark rests on, what Tidy up does about it and where the item would go.\n\n  → on an item unfolds its files under it, as in the history window: what goes where, (new) for what arrives, (to the trash) for what goes; ← folds them, and Ctrl+→ and Ctrl+← do it for the whole section. On a file's row the pane gives both paths in full, and Space and Enter act on the whole item. While an item is being computed, its files give way to one row.\n\n  Enter opens the candidates of the sources with a search for another title, and under them the window's own offers: Describe it by hand… (the whole card, written into the NFO when the plan is carried out), Keep the guess (the NFO gets the title and the year), Leave this file alone (it stays where it is and does not come back), Ask the sources again, and on a tidy item Take the approval back. A copy of another film asks whether it goes to the trash; another version of a film the library has asks whether it goes beside the old one, in its place, or is skipped. Esc closes the window; after a decision it asks first. A series the plan made of numbered names also offers Separate films, not episodes: the plan is drawn again, and each film of the folder becomes an item of its own. When TMDB knows a collection of films under the folder's title, Collection: … does the same, and each film of the folder follows a film of the collection, in order.\n\n  In the panels, Left or Right → Library → Recognize as... decides about the item under the cursor: the plan window then shows that one item, decided.\n\n  Dropping into a library works the same way: what is not approved waits unticked and stays outside the library; Space approves what the row shows, and the item goes to its place from the layout. What the sources recognize with high confidence comes ticked, as if Space had been pressed; unticked, it stays outside too. Enter decides otherwise, also to bring the item in under its own name, unapproved, for tidying up to ask about later (Bring it in as it is). Already in the library: the same file, equal in size and contents, already stands there, so nothing is copied. Another version: it waits for the answer, as when tidying up. A folder that is not one film but holds films or series in its folders, at any depth, gives each of them as its own item under the folder's row: →, Enter or a click on its name unfolds it, Space or a click on its tick ticks all it holds. The folders on the way and whatever else lies in them stay behind; after a move, a folder that held films or music and was emptied goes. Music the same way, with albums and loose tracks. Files dropped into a series folder whose name is an episode code alone (S02E05) become episodes of that series; one the series' source does not know is recognized by its name like anything else, and Enter → Keep the guess still puts it into the series. An episode brought in takes its title only from the source; without one its name is the code alone. In a season folder, or in the folder of a series with one season, a name without a code gives its episode by its number (Odcinek 5, 05, 05 - Title); a folder named as a season (Sezon 2) or as a disc (Disc 1) dropped into a series brings its episodes into that season, or into the one dropped into. An episode the season already holds is a taken place. A film's own folder without a video (left when the video was deleted or lost) takes the film in: the video comes, the NFO there is completed and the poster stays.\n\n  The result of dropping in comes in a window of its own. Drop-ins into one library that follow one another in the queue end in one window, each as a group of its items: what came and where it stands, what came with gaps, what was skipped and what stayed outside. Decide on the rest opens the plan of a drop-in over what stayed outside, and its result joins the same window; Enter on such an item does it for that item alone, and Enter on an item brought in opens Recognize as... Undo ticked undoes the ticked items, a whole drop-in by the tick of its heading, and leaves the others where they are. The window gathers drop-ins until Close. Undoing what came with F6 sends it back where it came from, into the folders it was moved out of; when that place is out of reach or taken, it goes to the library's trash, and the window says why. Undoing what came with F5 sends the copy to the library's trash.",
+    "planned": "  The library is looked through in the background: the hint line shows it with a bar and Cancel, the panels stay free, and the window comes by itself once the plan is ready. Meanwhile the queue rests. It asks the sources in the background, at most four items at a time; what waits says so, Abort leaves the rest unasked, and Ask again asks it later. Nothing becomes certain without approval: a source and a file name only propose. Carry out closes the window, and the run waits its turn behind the copying already under way: the hint line shows it with a bar and Cancel, which stops after the current item. At the end the window comes back by itself with the result and offers Undo entry.\n\n  The list has sections. To approve: everything not approved yet, unticked; the row shows what the item is proposed to be and how that stands — from the file name, unchecked; a source's candidate with the question that was asked; not asked, aborted; target taken. Space approves what the row shows, a click on the tick does the same; Enter decides otherwise. To move: approved earlier, but not where the layout puts it, ticked. Tidy and approved: only a count when the whole library is tidied up; tidying up a folder inside it lists only what that folder holds, the tidy items too, and the choice below the list widens the list to the whole library. Only what the list shows is asked about and carried out. Unticked, a tidy item loses its approval and comes back for a decision. An approval follows the file, not its name: twa knows a file by its size and the ends of its contents, so a file moved outside twa keeps it, and a changed one comes back.\n\n  Every row has a mark before its name, the same as the panels show in a library root: ✓ tidy and approved, ● approved and going to its place, ◇ proposed by a source, ? waiting for a decision (a guess from the name, a choice among candidates, a copy, another version, a doubt), ! target taken, · unknown, … being computed; a terminal without Unicode shows = + * ? ! . ~. In a library root the status line under the panel says what the mark rests on, what Tidy up does about it and where the item would go.\n\n  → on an item unfolds its files under it, as in the history window: what goes where, (new) for what arrives, (to the trash) for what goes; ← folds them, and Ctrl+→ and Ctrl+← do it for the whole section. On a file's row the pane gives both paths in full, and Space and Enter act on the whole item. While an item is being computed, its files give way to one row.\n\n  Enter opens the candidates of the sources with a search for another title, and under them the window's own offers: Describe it by hand… (the whole card, written into the NFO when the plan is carried out), Keep the guess (the NFO gets the title and the year), Leave this file alone (it stays where it is and does not come back), Ask the sources again, and on a tidy item Take the approval back. A copy of another film asks whether it goes to the trash; another version of a film the library has asks whether it goes beside the old one, in its place, or is skipped. Esc closes the window; after a decision it asks first. A series the plan made of numbered names also offers Separate films, not episodes: the plan is drawn again, and each film of the folder becomes an item of its own. When TMDB knows a collection of films under the folder's title, Collection: … does the same, and each film of the folder follows a film of the collection, in order.\n\n  In the panels, Left or Right → Library → Recognize as… decides about the item under the cursor: the plan window then shows that one item, decided.\n\n  Dropping into a library works the same way: what is not approved waits unticked and stays outside the library; Space approves what the row shows, and the item goes to its place from the layout. What the sources recognize with high confidence comes ticked, as if Space had been pressed; unticked, it stays outside too. Enter decides otherwise, also to bring the item in under its own name, unapproved, for tidying up to ask about later (Bring it in as it is). Already in the library: the same file, equal in size and contents, already stands there, so nothing is copied. Another version: it waits for the answer, as when tidying up. A folder that is not one film but holds films or series in its folders, at any depth, gives each of them as its own item under the folder's row: →, Enter or a click on its name unfolds it, Space or a click on its tick ticks all it holds. The folders on the way and whatever else lies in them stay behind; after a move, a folder that held films or music and was emptied goes. Music the same way, with albums and loose tracks. Files dropped into a series folder whose name is an episode code alone (S02E05) become episodes of that series; one the series' source does not know is recognized by its name like anything else, and Enter → Keep the guess still puts it into the series. An episode brought in takes its title only from the source; without one its name is the code alone. In a season folder, or in the folder of a series with one season, a name without a code gives its episode by its number (Odcinek 5, 05, 05 - Title); a folder named as a season (Sezon 2) or as a disc (Disc 1) dropped into a series brings its episodes into that season, or into the one dropped into. An episode the season already holds is a taken place. A film's own folder without a video (left when the video was deleted or lost) takes the film in: the video comes, the NFO there is completed and the poster stays.\n\n  The result of dropping in comes in a window of its own. Drop-ins into one library that follow one another in the queue end in one window, each as a group of its items: what came and where it stands, what came with gaps, what was skipped and what stayed outside. Decide on the rest opens the plan of a drop-in over what stayed outside, and its result joins the same window; Enter on such an item does it for that item alone, and Enter on an item brought in opens Recognize as… Undo ticked undoes the ticked items, a whole drop-in by the tick of its heading, and leaves the others where they are. The window gathers drop-ins until Close. Undoing what came with F6 sends it back where it came from, into the folders it was moved out of; when that place is out of reach or taken, it goes to the library's trash, and the window says why. Undoing what came with F5 sends the copy to the library's trash.",
     "candidated": "  The list holds the candidates of the sources and, under them, the window's other ways out; the card beside it shows the one under the cursor, with its poster and the whole description. Details and the poster are fetched only for the candidate the cursor rests on, one at a time; until the poster comes, its frame stands in its place. The Search field takes a title (with the year beside it) or a link: an address of TMDB, IMDb, TVmaze, Wikidata, AniList or MusicBrainz shows only what it points at, also from a source the list in Options leaves out; pasting a link searches at once.",
     "clashing": "  The window opens when a file is to go where another one of the same name already is. Above stand both files side by side: a video with its picture, bitrate, sound tracks and subtitles, a sound file with its format, sampling, depth, channels, tags and cover, anything else with its size and date. The side that leads in a row is lit and marked ▲, and the verdict below says which file is better and why. When both are of one size, their bytes are compared too.\n  Replace deletes the file there for good, as in Windows Explorer, so outside a library Enter never stands on it. Keep both… opens the second step, Skip leaves both files as they are, and Abort ends the job. The recommended choice carries ▲, and the line under the comparison says what the choice under the cursor will do.\n  In the second step both names are fields: the new file's starts as Explorer would name it (“Film (2).mkv”), the old one keeps its own unless you change it. The line under them checks the names as you type, and Keep both waits until nothing blocks them. Back, or Esc outside a field, returns to the choices and keeps what you typed; Esc in a field brings back its proposal.\n  When more entries follow, the row of the rest decides for the clashes after this one: ask each time, do the same, or keep the better file. The better one replaces only when the other leads on nothing; otherwise the window asks. Identical files are skipped without asking while that box is ticked; after a move their sources stay where they were, and the hint line says how many. A folder onto a folder of the same name merges them, as in Explorer, and every clash of files inside is asked about by itself.\n  In a library the same window asks about another version of a film at its place. Replace sends the old file with the files named after it to the library's trash, and Undo of the entry brings it back, so Enter stands on the recommendation there; What is it… opens the decision window instead of Abort, and Esc leaves the item undecided. Keep both proposes the name with the label of the new file (“Heat (1995) - 2160p.mkv”); in Plex an edition gets “{edition-…}” and a folder of its own. A new name for the old file renames it together with its subtitles and NFO, before the new one comes. Two copies of one film that come to one place together do not take it from each other: the better one goes there, the first by name when neither is better, and the window asks only about the other one, as about a version already there. That one goes only with the better one, which its answer ticks too; Replace leaves the better one outside on a drop and sends it to the library's trash when tidying.\n  An album dropped onto the album the library already holds merges with it: what is new comes in, and identical files are left out. A track at a seat the album already fills, the same disc and number, is a clash even under another extension, FLAC against MP3, and so is any other file of other bytes under a name that is taken. The window asks about them one by one, and the row of the rest decides for the rest of the album: keep the better replaces a worse track and skips the others. Replace sends the old track to the library's trash, its lyrics following the new one; Keep both leaves a duplicate in the album, since no music server knows versions of a track. An episode the season already holds, whatever its name, is asked about the same way, with the rest of the series counted: Replace sends the old episode and its subtitles to the library's trash and gives its NFO to the new one; Keep both is offered only in the Plex layout, which shows versions of an episode; an episode held in a file of several stays a clash.",
     "take": "Pick the candidate",
@@ -1053,7 +1054,7 @@
     "moves": "In that window: moves the name; Space turns it on or off",
     "unsift": "Clear Find, then close",
     "sharing": "Sharing",
-    "shared": "  Sharing gives films to another computer directly, with no server in between. Command → Share... makes an invitation from what you point at in the panel: kinds of files, how long it is valid, how many files, how much data, how many computers and how fast. The invitation has a short key, label-word, to read out; the word never travels over the network — both sides check it with a password exchange (CPace), so a key cannot be guessed from an overheard conversation.\n\n  The window with the key shows addresses: in this network the key alone is enough, the other side finds you itself. From the world the other side needs the address; the router opens the port by itself if it can. When the router gets an address that is not public (CGNAT), nobody reaches you from the world, and the window says so. The key stays covered until Show, so that nobody reads it over your shoulder. Copy puts a ready message with the key — and the address, when the world can get in — on the clipboard; pasted whole into the key field of Accept invitation... or Add with a key..., it fills in the key and the address by itself.\n\n  Command → Sharing... gathers it all in one window with three tabs. Invitations lists what you share: the Paused switch stops an invitation for a while, Extend... gives it another period from now, Revoke... ends it at once — also a running download — after a question, Show key opens the key window again, and Remove from list clears one that has ended. The window stays open after every deed and says in its last row what happened.\n\n  Received lists what you take from others. Accept invitation... (in the Command menu too) takes the key, the address (empty: look in this network) and the film library. Downloading goes on in the background, also after twa is closed, and resumes after a break; the tab counts what is done. Into the library drops what came through the plan, as F5 into the library does: recognized, named by the layout, with NFO.\n\n  Friends are computers you trust for longer than one invitation. Command → Sharing... → Friends → Invite a friend... gives a key, as sharing does; the other side adds it with Add with a key... — or ticks Also become friends when accepting an invitation that lets the taker become a friend. Both sides then hold the same shared secret and see the same fingerprint, to compare aloud. From then on no key is needed: Call now finds the friend at the last known address or in this network. This is my computer marks your own second computer; Remove... erases the shared secret at once and tells the other side.\n\n  Mailboxes with friends work like ordinary ones, across the network: Friends → Mailboxes... → New... proposes one to a friend with this end in the folder of the active panel; the friend picks their end with Accept here. The side the files flow to always writes them itself: twa looks at the friend’s end when you enter the mailbox or when the friend says it has something new, asks as usual, and the daemon fetches what you chose — then the files go into place with history and undo. On Windows each file that came over the network carries the mark of its origin.\n\n  What comes over the network goes through a sieve first: Options → Sharing names files that are never accepted (programs and scripts by default) and the largest file — such files are not even downloaded. Before files go into place, the system’s antivirus scans them (on Windows the attachment service, which calls Defender or another registered antivirus; on Linux ClamAV, if installed) — by itself, after asking, or never. A flagged file stays in the waiting room.",
+    "shared": "  Sharing gives films to another computer directly, with no server in between. Command → Share… makes an invitation from what you point at in the panel: kinds of files, how long it is valid, how many files, how much data, how many computers and how fast. The invitation has a short key, label-word, to read out; the word never travels over the network — both sides check it with a password exchange (CPace), so a key cannot be guessed from an overheard conversation.\n\n  The window with the key shows addresses: in this network the key alone is enough, the other side finds you itself. From the world the other side needs the address; the router opens the port by itself if it can. When the router gets an address that is not public (CGNAT), nobody reaches you from the world, and the window says so. The key stays covered until Show, so that nobody reads it over your shoulder. Copy puts a ready message with the key — and the address, when the world can get in — on the clipboard; pasted whole into the key field of Accept invitation… or Add with a key…, it fills in the key and the address by itself.\n\n  Command → Sharing… gathers it all in one window with three tabs. Invitations lists what you share: the Paused switch stops an invitation for a while, Extend… gives it another period from now, Revoke… ends it at once — also a running download — after a question, Show key opens the key window again, and Remove from list clears one that has ended. The window stays open after every deed and says in its last row what happened.\n\n  Received lists what you take from others. Accept invitation… (in the Command menu too) takes the key, the address (empty: look in this network) and the film library. Downloading goes on in the background, also after twa is closed, and resumes after a break; the tab counts what is done. Into the library drops what came through the plan, as F5 into the library does: recognized, named by the layout, with NFO.\n\n  Friends are computers you trust for longer than one invitation. Command → Sharing… → Friends → Invite a friend… gives a key, as sharing does; the other side adds it with Add with a key… — or ticks Also become friends when accepting an invitation that lets the taker become a friend. Both sides then hold the same shared secret and see the same fingerprint, to compare aloud. From then on no key is needed: Call now finds the friend at the last known address or in this network. This is my computer marks your own second computer; Remove… erases the shared secret at once and tells the other side.\n\n  Mailboxes with friends work like ordinary ones, across the network: Friends → Mailboxes… → New… proposes one to a friend with this end in the folder of the active panel; the friend picks their end with Accept here. The side the files flow to always writes them itself: twa looks at the friend’s end when you enter the mailbox or when the friend says it has something new, asks as usual, and the daemon fetches what you chose — then the files go into place with history and undo. On Windows each file that came over the network carries the mark of its origin.\n\n  What comes over the network goes through a sieve first: Options → Sharing names files that are never accepted (programs and scripts by default) and the largest file — such files are not even downloaded. Before files go into place, the system’s antivirus scans them (on Windows the attachment service, which calls Defender or another registered antivirus; on Linux ClamAV, if installed) — by itself, after asking, or never. A flagged file stays in the waiting room.",
     "console": "The old Windows console",
     "consoled": "  The program draws with the terminal's characters: frames, arrows and the letters of every language. The old Windows console (Windows 7, 8 and 8.1, or the legacy console from the settings) with a raster font knows only some of them, so while it runs the program switches the window to Consolas or Lucida Console and gives the old font back on leaving. If the switch fails, frames and some letters come out as question marks — then a TrueType font has to be picked on the Font tab of the window's Properties.",
     "typing": "Type a command: Enter runs it in the panel's folder, cd changes the folder",
@@ -1085,7 +1086,7 @@
     "tree_walk": "Walk the folders",
     "tree_climb": "Dynamic navigation: up to the folder above, down into the one under the cursor",
     "tree_go": "Send the panel to the folder under the cursor",
-    "treed": "  Left or Right → Tree puts the directory tree in place of that panel, and Command → Directory tree opens it in a window. The tree shows the folders twa has seen: every folder a panel lists teaches it its subfolders, and it remembers them between runs. In the dynamic navigation it shows the folder above the cursor, the folders beside it and those below; in the static one every known folder. F4 switches between them, and Options → Panel → Directory tree sets which one the tree starts with. The mouse wheel moves the cursor through every row in sight without opening the folder it stops on; the next key or click shows the tree around the cursor again.\n\n  Beside a panel the tree follows the folder that panel stands in, and Enter or a double click sends the panel there; in the window Enter sends the active panel and closes the window, Esc and F10 close it without going anywhere. A folder missing from the tree comes after F2 on the folder above it, and Right in the dynamic navigation reads a folder never read. F3 takes a folder out of the tree, not off the disk. Ctrl+S starts a search: the letters typed then jump to the next folder whose name begins with them, and Ctrl+S goes on to the next one. F5, F6, F7 and F8 copy, move, make a folder in and delete the folder under the cursor, through the same windows as on a panel. Options → Shortcuts → Tree sets the keys.\n\n  Browse... beside the field of F5, F6 and Go to opens the tree in a window that chooses a place, on the folder the field holds. Enter, a double click or Choose puts the folder under the cursor into the field, and a new name typed after the folder stays after the one chosen; Esc and Back leave the field as it was. Nothing is copied or moved before OK. In that window F5, F6 and F8 do nothing; F7 makes a folder, and in every tree the cursor goes to the new folder.",
+    "treed": "  Left or Right → Tree puts the directory tree in place of that panel, and Command → Directory tree opens it in a window. The tree shows the folders twa has seen: every folder a panel lists teaches it its subfolders, and it remembers them between runs. In the dynamic navigation it shows the folder above the cursor, the folders beside it and those below; in the static one every known folder. F4 switches between them, and Options → Panel → Directory tree sets which one the tree starts with. The mouse wheel moves the cursor through every row in sight without opening the folder it stops on; the next key or click shows the tree around the cursor again.\n\n  Beside a panel the tree follows the folder that panel stands in, and Enter or a double click sends the panel there; in the window Enter sends the active panel and closes the window, Esc and F10 close it without going anywhere. A folder missing from the tree comes after F2 on the folder above it, and Right in the dynamic navigation reads a folder never read. F3 takes a folder out of the tree, not off the disk. Ctrl+S starts a search: the letters typed then jump to the next folder whose name begins with them, and Ctrl+S goes on to the next one. F5, F6, F7 and F8 copy, move, make a folder in and delete the folder under the cursor, through the same windows as on a panel. Options → Shortcuts → Tree sets the keys.\n\n  Browse… beside the field of F5, F6 and Go to opens the tree in a window that chooses a place, on the folder the field holds. Enter, a double click or Choose puts the folder under the cursor into the field, and a new name typed after the folder stays after the one chosen; Esc and Back leave the field as it was. Nothing is copied or moved before OK. In that window F5, F6 and F8 do nothing; F7 makes a folder, and in every tree the cursor goes to the new folder.",
     "opening": "Opening files",
     "opened": "  {} opens the file under the cursor in the program the system gives its type; on a folder it goes into it. It is always the file under the cursor that opens, even when other files are marked. A program with windows starts on its own, as from Explorer. A console program and a script run in twa's terminal under the panels: on Windows also .bat, .cmd and .ps1 files, on Linux and macOS a file with the execute bit that is a program or starts with #!. On Windows a console program or a script downloaded from the internet runs only after a question. An .app bundle on macOS and a .desktop file with the execute bit on Linux start their program.\n\n  When the system has no program for the type of the file, the Open with window opens at once and says so. Without a graphical session, over ssh for example, twa offers View or Edit.\n\n  {} (also File → Open with…) shows the programs the system gives the file: the default one on top, then the recommended ones. Other program… at the end of the list leads to a field where a program is written as a name from PATH or a full path. Browse… beside the field opens a tree in which the programs of a folder stand under its subfolders: Enter on a folder goes into it, on a program writes it into the field. On Windows there is also System choice…, the window in which Windows itself chooses a program.\n\n  A file with an extension has a tick in this window, “Always open .mkv files with this program”. The choice is kept in twa's settings, and the system's settings stay as they are. The program kept counts only for {}: Open with… still shows every program, and twa does not keep the system's choice. When the program kept is gone, twa opens the file with nothing else; it shows the window of the choice, saying why it came.\n\n  Options → Programs gathers all the programs kept: Change… chooses the program of an extension, Remove or Ctrl+D removes the row, and Add… first asks for the extension. The changes are saved with OK.\n\n  Info beside the panel has the buttons Open and Open with… under the name of a file, which work as the keys in the panel do. Options → Shortcuts → Panels sets the keys of opening."
   },
@@ -1531,7 +1532,7 @@
       "key": "e"
     },
     "remove": {
-      "text": "Remove...",
+      "text": "Remove…",
       "key": "m"
     },
     "busy": "{} is being tidied up already."
@@ -1610,12 +1611,12 @@
     "unpostered": "The NFO is written, the poster is not: {}",
     "uncovered": "The NFO is written, the cover is not: {}",
     "posterfile": {
-      "text": "Poster from file...",
+      "text": "Poster from file…",
       "key": "f",
       "title": "Poster from file"
     },
     "coverfile": {
-      "text": "Cover from file...",
+      "text": "Cover from file…",
       "key": "l",
       "title": "Cover from file"
     },
@@ -1634,7 +1635,7 @@
       "ids": "Identifiers"
     },
     "episodes": {
-      "text": "Episodes...",
+      "text": "Episodes…",
       "key": "E"
     }
   },
@@ -1656,7 +1657,7 @@
     "unknown": "{} is not recognized. {} → {} tells what it is.",
     "nothing": "{} is not a film, series or album to recognize.",
     "several": "{} holds several items. Each of them is recognized on its own.",
-    "outside": "Recognize as... works on items of a film or music library.",
+    "outside": "Recognize as… works on items of a film or music library.",
     "twin": "{} is an identical copy of {}. Tidy up offers to put it in the library's trash."
   },
   "plan": {
@@ -1695,12 +1696,12 @@
     "films": "Tidying up works for film and music libraries only for now.",
     "expired": "Removed from the trash after the trash period",
     "vanished": "It is no longer on disk",
-    "matching": "Matching {} of {}...",
+    "matching": "Matching {} of {}…",
     "matched": "{} — from {}",
     "picked": "{} — from {}, chosen by hand",
     "undecided": "{} · candidates from {}: {}, none decides",
     "hitch": {
-      "keyless": "{} was not asked: there is no key.",
+      "keyless": "{} was not asked: there is no key; it goes in Options → Keys.",
       "refused": "{} refused the key.",
       "broken": "{} does not answer — the items stay as recognized from disk.",
       "answered": "{} answered with HTTP error {} — the items stay as recognized from disk.",
@@ -1738,7 +1739,7 @@
     "unpostered": "Posters that did not come or are not images: {}.",
     "uncovered": "Covers that did not come or are not images: {}.",
     "keyed": {
-      "text": "Enter the key...",
+      "text": "Enter the key…",
       "key": "k"
     },
     "episodes": {
@@ -2063,7 +2064,7 @@
     "tidy": "Tidy up, items: {}",
     "moves": "Tidy up, moves: {}",
     "undo": "Undid entry {}",
-    "redo": "Redid: undid entry {}",
+    "redo": "Redid what entry {} undid",
     "drop": "Drop in, items: {}",
     "outside": "Changes outside twa: {}",
     "sync": "Synced folder, items: {}",
@@ -2263,9 +2264,9 @@
       "text": "Search",
       "key": "S"
     },
-    "fetching": "Fetching details...",
-    "searching": "Searching...",
-    "widening": "Asking every source...",
+    "fetching": "Fetching details…",
+    "searching": "Searching…",
+    "widening": "Asking every source…",
     "empty": "No candidates for this title.",
     "directed": "Directed by {}",
     "minutes": "{} min",
@@ -2389,7 +2390,7 @@
       "undescribed": "The NFO has no details from a source: it was made from the search results.",
       "unpostered": "The poster did not come.",
       "uncovered": "The cover did not come.",
-      "recognize": "Enter: Recognize as...",
+      "recognize": "Enter: Recognize as…",
       "history": "Undo it through the library's history.",
       "taken": "Skipped: something already stood at its place.",
       "gone": "Skipped: the source was gone.",
@@ -2485,17 +2486,17 @@
       "key": "N"
     },
     "drop": {
-      "text": "Drop in...",
+      "text": "Drop in…",
       "key": "D"
     }
   },
   "mailboxes": {
     "new": {
-      "text": "New...",
+      "text": "New…",
       "key": "N"
     },
     "edit": {
-      "text": "Change...",
+      "text": "Change…",
       "key": "C"
     },
     "now": {
@@ -2929,11 +2930,11 @@
     "last": "Last: {} — {} — {}",
     "empty": "Nothing shared yet: point at a film or a folder in a panel,",
     "extend": {
-      "text": "Extend...",
+      "text": "Extend…",
       "key": "E"
     },
     "revoke": {
-      "text": "Revoke...",
+      "text": "Revoke…",
       "key": "v"
     },
     "forget": {
@@ -2941,7 +2942,7 @@
       "key": "m"
     },
     "valid_column": "Valid",
-    "empty_more": "then Share...; the other side types the key into Accept invitation...",
+    "empty_more": "then Share…; the other side types the key into Accept invitation…",
     "computers": "computers: {}",
     "computers_of": "computers: {} of {}",
     "key_label": "key {}",
@@ -2954,10 +2955,10 @@
       "key": "S"
     },
     "share": {
-      "text": "Share...",
+      "text": "Share…",
       "key": "h"
     },
-    "share_named": "Share „{}”...",
+    "share_named": "Share „{}”…",
     "told": {
       "paused": "Paused „{}”.",
       "resumed": "Resumed „{}”.",
@@ -2980,13 +2981,13 @@
     "into": "Into the library {}",
     "from": "from {}",
     "nearby": "looked for in this network",
-    "empty": "Nothing received yet: Accept invitation... takes a key from someone,",
+    "empty": "Nothing received yet: Accept invitation… takes a key from someone,",
     "accept": {
-      "text": "Accept invitation...",
+      "text": "Accept invitation…",
       "key": "A"
     },
     "cancel": {
-      "text": "Stop...",
+      "text": "Stop…",
       "key": "t"
     },
     "forget": {
@@ -3017,7 +3018,7 @@
     "address": "Address:",
     "library": "Into library:",
     "none": "(no film library)",
-    "no_library": "Make a film library first (Left or Right → Library → New library...).",
+    "no_library": "Make a film library first (Left or Right → Library → New library…).",
     "bad_address": "An address goes with its port, e.g. 203.0.113.7:50000; several — separated by commas.",
     "befriend": {
       "text": "Also become friends",
@@ -3104,7 +3105,7 @@
     "bond_column": "State",
     "seen_column": "Last talk",
     "mine_mark": "{} · my computer",
-    "empty": "No friends yet: Invite a friend... gives a key to pass on,",
+    "empty": "No friends yet: Invite a friend… gives a key to pass on,",
     "print": "Fingerprint: {} — to compare aloud with the friend.",
     "refused": "Refused: {}",
     "trouble": "Last trouble: {}",
@@ -3120,15 +3121,15 @@
       "refused": "refused"
     },
     "invite": {
-      "text": "Invite a friend...",
+      "text": "Invite a friend…",
       "key": "d"
     },
     "add": {
-      "text": "Add with a key...",
+      "text": "Add with a key…",
       "key": "w"
     },
     "rename": {
-      "text": "Rename...",
+      "text": "Rename…",
       "key": "e"
     },
     "mine": {
@@ -3140,14 +3141,14 @@
       "key": "n"
     },
     "remove": {
-      "text": "Remove...",
+      "text": "Remove…",
       "key": "v"
     },
     "boxes": {
-      "text": "Mailboxes...",
+      "text": "Mailboxes…",
       "key": "b"
     },
-    "empty_more": "and Add with a key... takes the key a friend gave you.",
+    "empty_more": "and Add with a key… takes the key a friend gave you.",
     "told": {
       "called": "Calling {}.",
       "mine": "{} is marked as my computer.",
@@ -3178,13 +3179,13 @@
     "news": "new files",
     "here": "Here: {}",
     "nowhere": "No folder here yet — Accept here uses the active panel’s folder.",
-    "empty": "No mailboxes with friends yet. Enter a folder and use New...",
+    "empty": "No mailboxes with friends yet. Enter a folder and use New…",
     "offer_title": "Mailbox with a friend",
     "name_label": "Name:",
     "friend_label": "Friend:",
     "way_label": "Direction:",
     "nobody": "(no friends)",
-    "no_friend": "Add a friend first (Command → Friends...).",
+    "no_friend": "Add a friend first (Command → Friends…).",
     "no_name": "Give the mailbox a name.",
     "pick_folder": "First enter the folder that is to be this end of the mailbox.",
     "close_title": "Close mailbox",
@@ -3209,7 +3210,7 @@
       "agreed": "ready"
     },
     "offer": {
-      "text": "New...",
+      "text": "New…",
       "key": "N"
     },
     "accept": {
@@ -3265,7 +3266,7 @@
   },
   "removal": {
     "title": "Remove library",
-    "forgetting": "Forget: twa stops treating the folder as a library. .twa stays with the history, the match memory and the trash; New library... in this folder brings it all back.",
+    "forgetting": "Forget: twa stops treating the folder as a library. .twa stays with the history, the match memory and the trash; New library… in this folder brings it all back.",
     "deleting": "Delete: the library's part of .twa goes for good: {}, the match memory, {} kept NFO versions and the trash, {} ({}).",
     "sure": {
       "text": "The files in the trash cannot be brought back",
@@ -3281,7 +3282,7 @@
       "key": "D"
     },
     "running": "A plan is being carried out in this library. It can be removed once that ends.",
-    "forgot": "Library {} forgotten. New library... in its folder brings it back.",
+    "forgot": "Library {} forgotten. New library… in its folder brings it back.",
     "erased": "Library {} deleted.",
     "failed": "The library was not deleted whole: {}"
   },

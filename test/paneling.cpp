@@ -444,7 +444,7 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         same(computer->text(), std::string{"This computer"});
         same(computer->hint(), std::string{which == 0 ? "Alt+F1" : "Alt+F2"});
         ought(computer->keys().contains(talcite::ui::Key{U'c'}));
-        same(destination->text(), std::string{"Go to..."});
+        same(destination->text(), std::string{"Go to…"});
         same(destination->hint(), std::string{"Ctrl+G"});
         ought(destination->keys().contains(talcite::ui::Key{U'o'}));
 
@@ -472,11 +472,11 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
             ought(dynamic_cast<const talcite::ui::MenuSeparator*>(list.children()[at].get()) != nullptr);
 
         for (const auto& [at, text, key, hint] :
-             {std::tuple{0, "New library...", U'e', ""}, std::tuple{1, "Library settings...", U'L', ""},
-              std::tuple{2, "Library history...", U'h', ""}, std::tuple{4, "Tidy up...", U'T', "Alt+T"},
-              std::tuple{5, "Recognize as...", U'g', ""}, std::tuple{6, "Card...", U'C', "Alt+C"},
+             {std::tuple{0, "New library…", U'e', ""}, std::tuple{1, "Library settings…", U'L', ""},
+              std::tuple{2, "Library history…", U'h', ""}, std::tuple{4, "Tidy up…", U'T', "Alt+T"},
+              std::tuple{5, "Recognize as…", U'g', ""}, std::tuple{6, "Card…", U'C', "Alt+C"},
               std::tuple{8, "Undo", U'n', "Ctrl+Z"}, std::tuple{9, "Redo", U'R', "Ctrl+Y"},
-              std::tuple{11, "Remove library...", U'm', ""}}) {
+              std::tuple{11, "Remove library…", U'm', ""}}) {
             const auto* item = dynamic_cast<const talcite::ui::MenuItem*>(list.children()[static_cast<std::size_t>(at)].get());
 
             ought(item != nullptr);
@@ -511,11 +511,11 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
     const auto* mailed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[2].get());
 
     ought(mailed != nullptr);
-    same(mailed->text(), std::string{"Mailboxes..."});
+    same(mailed->text(), std::string{"Mailboxes…"});
     ought(mailed->keys().contains(talcite::ui::Key{U'M'}));
 
-    for (const auto& [at, text, key] : {std::tuple{3, "Share...", U'a'}, std::tuple{4, "Accept invitation...", U'c'},
-                                         std::tuple{5, "Sharing...", U'h'}}) {
+    for (const auto& [at, text, key] : {std::tuple{3, "Share…", U'a'}, std::tuple{4, "Accept invitation…", U'c'},
+                                         std::tuple{5, "Sharing…", U'h'}}) {
         const auto* shared = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[static_cast<std::size_t>(at)].get());
 
         ought(shared != nullptr);
@@ -538,7 +538,7 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
     const auto* about = dynamic_cast<const talcite::ui::MenuItem*>(menus[3]->children()[1].get());
 
     ought(about != nullptr);
-    same(about->text(), std::string{"About..."});
+    same(about->text(), std::string{"About…"});
     ought(about->keys().contains(talcite::ui::Key{U'A'}));
 }
 
@@ -724,7 +724,7 @@ TRIAL("Screen: Options from the menu opens the window on appearance, Esc and OK 
     auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(menu.children()[0].get());
 
     ought(wanted != nullptr);
-    same(wanted->text(), std::string{"Options..."});
+    same(wanted->text(), std::string{"Options…"});
     ought(wanted->keys().contains(talcite::ui::Key{U'O'}));
 
     wanted->pick();
@@ -1735,7 +1735,7 @@ TRIAL("Screen: Card from the Command menu and Alt+C open the item's card, and af
     talcite::ui::MenuItem* wanted = library_item(one, LibraryItem::card);
 
     ought(wanted != nullptr);
-    same(wanted->text(), std::string{"Card..."});
+    same(wanted->text(), std::string{"Card…"});
 
     wanted->pick();
 
@@ -2048,7 +2048,7 @@ TRIAL("Screen: in Polish the card is under Alt+K, and the menu and the help say 
     talcite::ui::MenuItem* wanted = library_item(one, LibraryItem::card);
 
     ought(wanted != nullptr);
-    same(wanted->text(), std::string{"Karta..."});
+    same(wanted->text(), std::string{"Karta…"});
     same(wanted->hint(), std::string{"Alt+K"});
 
     talcite::ui::KeyEvent latin{talcite::ui::Key{U'c', talcite::ui::Mods{.alt = true}}};

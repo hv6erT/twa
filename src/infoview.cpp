@@ -21,6 +21,7 @@
 
 #include "census.hpp"
 #include "infosheet.hpp"
+#include "lanes.hpp"
 #include "loading.hpp"
 #include "posterpage.hpp"
 #include "prose.hpp"
@@ -85,6 +86,22 @@ constexpr std::chrono::milliseconds resting{250};
 
 // How many entries of a library's root the census scans in one pool job, as the panel does.
 constexpr std::size_t portion = 24;
+
+// What the census needs of one video: its entry (the size) and what the tag reader says of it (the
+// picture), without the listing of its folder, which tells only the subtitles beside it; nothing
+// when it cannot be read.
+talcite::Promise<std::optional<shelf::Look>> glanced(std::filesystem::path video, codecs::Meta meta) {
+    try {
+        const talcite::fs::Entry one = co_await talcite::fs::entry(video);
+
+        co_return co_await shelf::looked(one, {}, std::move(meta));
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+
+    co_return std::nullopt;
+}
 
 // What a pointing is about: the folder for `..`, the item, the entry, the place.
 [[nodiscard]] std::filesystem::path subject_of(const Pointed& what) {
@@ -762,15 +779,18 @@ talcite::Promise<void> InfoView::censused(shelf::Library library, std::shared_pt
         }
     }
 
-    for (const auto& [video, kind] : videos) {
-        try {
-            const shelf::Look look = co_await shelf::looked(video, readers.meta).here();
+    // The pictures a few at a time (`lanes`): on a network share every video costs a few round
+    // trips and a read of its header, and the server answers several requests in the time of one.
+    for (std::size_t from = 0; from < videos.size(); from += lanes) {
+        std::vector<talcite::Promise<std::optional<shelf::Look>>> batch;
 
-            counted(*state_->census, look, kind);
-        } catch (const talcite::Cancelled&) {
-            throw;
-        } catch (const std::exception&) {
-            ++state_->census->pictures.looked;
+        for (std::size_t at = from; at < std::min(videos.size(), from + lanes); ++at) batch.push_back(glanced(videos[at].first, readers.meta));
+
+        const std::vector<std::optional<shelf::Look>> looks = co_await talcite::all(std::move(batch)).here();
+
+        for (std::size_t at = 0; at < looks.size(); ++at) {
+            if (looks[at]) counted(*state_->census, *looks[at], videos[from + at].second);
+            else ++state_->census->pictures.looked;
         }
 
         told();

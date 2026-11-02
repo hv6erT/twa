@@ -818,11 +818,10 @@ talcite::Promise<void> Panels::Revert::walked(std::shared_ptr<Walk> walk) {
 
     walk->meter->at = walk->at;
 
-    return walk->history.entries()
+    return walk->history.entry(one.entry)
         .here()
-        .then([walk, one](std::vector<shelf::Entry> list) -> talcite::Promise<std::optional<shelf::Plan>> {
-            for (const shelf::Entry& each : list)
-                if (each.number == one.entry) return reversal(walk->history, each);
+        .then([walk](std::optional<shelf::Entry> found) -> talcite::Promise<std::optional<shelf::Plan>> {
+            if (found) return reversal(walk->history, *found);
 
             return talcite::ready(std::optional<shelf::Plan>{});
         })

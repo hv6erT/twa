@@ -177,8 +177,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   `halted`). Mutant tej gałęzi przeżywa: brak sposobu, by stale zatrzymać kopię wrzucenia
   w połowie (kolejka ustępuje tylko planowi, a plan blokuje drugie wrzucenie).
 
-- [ ] **„Bringing in 1/0” w wierszu podpowiedzi**: wrzucanie, zanim policzy pozycje (sprawdzanie
-  miejsca, `roomed`), pokazuje licznik z zerem; pytanie przy wyjściu mówi wtedy tylko „w toku”.
 - [ ] **Okna wyniku przy wyjściu**: zadanie planu kończące się pod oknem „Kończenie…” otwiera swój
   wynik (`unbidden`) na chwilę przed końcem programu; do decyzji, czy w trakcie wyjścia go pomijać.
 

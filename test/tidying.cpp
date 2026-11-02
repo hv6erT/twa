@@ -552,13 +552,13 @@ TRIAL("Tidy up: in Polish it is under Alt+U, and the menu and help say the same"
         talcite::ui::MenuItem* wanted = library_item(one, LibraryItem::tidy);
 
         ought(wanted != nullptr);
-        same(wanted->text(), std::string{"Uporządkuj..."});
+        same(wanted->text(), std::string{"Uporządkuj…"});
         same(wanted->hint(), std::string{"Alt+U"});
 
         talcite::ui::MenuItem* recognized = library_item(one, LibraryItem::recognize);
 
         ought(recognized != nullptr);
-        same(recognized->text(), std::string{"Rozpoznaj jako..."});
+        same(recognized->text(), std::string{"Rozpoznaj jako…"});
 
         talcite::ui::MenuItem* undo = library_item(one, LibraryItem::undo);
         talcite::ui::MenuItem* redo = library_item(one, LibraryItem::redo);
@@ -569,7 +569,7 @@ TRIAL("Tidy up: in Polish it is under Alt+U, and the menu and help say the same"
         same(undo->hint(), std::string{"Ctrl+Z"});
         same(redo->text(), std::string{"Ponów"});
         same(redo->hint(), std::string{"Ctrl+Y"});
-        same(history->text(), std::string{"Historia biblioteki..."});
+        same(history->text(), std::string{"Historia biblioteki…"});
 
         ought(pressed(one, U'u', talcite::ui::Mods{.alt = true}));
         ought(showing<twa::ui::ReviewDialog>(loop, one));
@@ -582,7 +582,7 @@ TRIAL("Tidy up: in Polish it is under Alt+U, and the menu and help say the same"
         ought(pressed(one, talcite::ui::Code::f1));
         ought(anywhere(one.render({{0, 0}, {132, 80}}), "Alt+U"));
         ought(anywhere(one.render({{0, 0}, {132, 80}}), "Uporządkowanie biblioteki"));
-        ought(anywhere(one.render({{0, 0}, {132, 80}}), "Cofnięcie ostatniego porządkowania biblioteki"));
+        ought(anywhere(one.render({{0, 0}, {132, 80}}), "Cofnięcie ostatniej zmiany w bibliotece"));
         ought(anywhere(one.render({{0, 0}, {132, 80}}), "Ponowienie tego, co cofnięto"));
 
         one.modals()->close();
@@ -1408,7 +1408,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
 
     const talcite::View back = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(back, "Undo entry 3: Redid: undid entry 2"));
+    ought(anywhere(back, "Undo entry 3: Redid what entry 2 undid"));
     ought(!listed(back, "[x]", native("Alien (1979)/Alien (1979).mkv")).empty());
     ought(anywhere(back, "Goes back to: Alien (1979).mkv"));
 
@@ -1625,7 +1625,7 @@ TRIAL("History: the window shows entries and steps, and the buttons return the c
 
         ought(anywhere(seen, "History: filmy"));
         ought(anywhere(seen, "Tidy up, items: 2 (unfinished)"));
-        ought(anywhere(seen, "Redid: undid entry 2 (unfinished)"));
+        ought(anywhere(seen, "Redid what entry 2 undid (unfinished)"));
         ought(anywhere(seen, "Tidy up, moves: 2 (unfinished)"));
         ought(anywhere(seen, "Changes outside twa: 2"));
         ought(anywhere(seen, "Undid entry 1"));
