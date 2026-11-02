@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -32,6 +33,9 @@ public:
     [[nodiscard]] std::optional<std::string> known(const std::filesystem::path& root, const std::filesystem::path& from,
                                                    Listings* listings = nullptr) const;
 
+    [[nodiscard]] std::vector<std::optional<std::string>> all_of(const std::filesystem::path& root, const std::vector<std::filesystem::path>& froms,
+                                                                 bool reading, const std::shared_ptr<Listings>& listings);
+
     [[nodiscard]] bool changed() const { return changed_; }
 
     [[nodiscard]] talcite::Promise<void> kept(const std::filesystem::path& root, const codecs::Json& codec, Keeping which) const;
@@ -42,6 +46,15 @@ private:
         std::int64_t written = 0;
         std::string print;
     };
+
+    struct Looked {
+        std::string key;
+        Mark mark;
+        bool fresh = false;
+    };
+
+    [[nodiscard]] static std::optional<Looked> looked(const std::filesystem::path& root, const std::filesystem::path& from, Listings* listings,
+                                                      const std::map<std::string, Mark>& marks, bool reading);
 
     std::map<std::string, Mark> marks_;
     std::set<std::string> seen_;

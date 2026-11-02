@@ -23,6 +23,7 @@
 
 #include "clocks.hpp"
 #include "den.hpp"
+#include "lanes.hpp"
 #include "drafts.hpp"
 #include "journal.hpp"
 #include "probes.hpp"
@@ -382,16 +383,22 @@ struct Stamp {
 // the file itself, whichever way the entry came. An entry from a listing holds them too, but on
 // Windows those are the copy in the parent folder's index, which NTFS brings up to date lazily, so
 // a file just written or moved could show one time in the listing and another to its own question,
-// and a print kept the one way would not be found the other.
+// and a print kept the one way would not be found the other. The file is asked through an entry of
+// its own: one question where the standard library keeps what it was told (MSVC and libc++), where
+// the free functions would ask once each.
 std::optional<Stamp> stamped(const stdfs::directory_entry& entry) {
     std::error_code why;
 
-    const bool file = stdfs::is_regular_file(entry.path(), why);
-    const std::int64_t size = file ? static_cast<std::int64_t>(stdfs::file_size(entry.path(), why)) : 0;
+    const stdfs::directory_entry own{entry.path(), why};
 
     if (why) return std::nullopt;
 
-    const stdfs::file_time_type touched = stdfs::last_write_time(entry.path(), why);
+    const bool file = own.is_regular_file(why);
+    const std::int64_t size = file ? static_cast<std::int64_t>(own.file_size(why)) : 0;
+
+    if (why) return std::nullopt;
+
+    const stdfs::file_time_type touched = own.last_write_time(why);
 
     if (why) return std::nullopt;
 
@@ -483,11 +490,13 @@ Prints Prints::recalled(const stdfs::path& root, const codecs::Json& codec) {
     return made;
 }
 
-// The print of the item at `from`: the one kept for its principal file while the file has the same
-// size and change time, or else read now and kept. Nothing when the item has no principal file or it
-// cannot be read. Reads the disk, so it runs on the pool; its folders come through the listings of
-// the plan's visit (`listings`) when there are any, as for `known`.
-std::optional<std::string> Prints::of(const stdfs::path& root, const stdfs::path& from, Listings* listings) {
+// What the prints say of the item at `from`: the key of its principal file, its size and change
+// time, and its print, the one kept in `marks` while the file has the same size and time, or else
+// read now when `reading` (`fresh`). Nothing when the item has no principal file or it cannot be
+// asked; a key without a print when the print is not kept and not read, or cannot be read. Reads
+// the disk and nothing else, so lanes can ask it at once (`all_of`).
+std::optional<Prints::Looked> Prints::looked(const stdfs::path& root, const stdfs::path& from, Listings* listings,
+                                             const std::map<std::string, Mark>& marks, bool reading) {
     const std::optional<stdfs::directory_entry> entry = principal_entry(root, from, listings);
 
     if (!entry) return std::nullopt;
@@ -498,44 +507,92 @@ std::optional<std::string> Prints::of(const stdfs::path& root, const stdfs::path
 
     const auto [size, touched] = *stamp;
 
-    const stdfs::path* file = &entry->path();
-    const std::string key = spelled(file->lexically_relative(root));
-    const std::int64_t written = seconds(touched);
+    Looked made{spelled(entry->path().lexically_relative(root)), Mark{size, seconds(touched), {}}, false};
 
-    seen_.insert(key);
+    if (const auto found = marks.find(made.key); found != marks.end() && found->second.size == size && found->second.written == made.mark.written) {
+        made.mark.print = found->second.print;
 
-    if (const auto found = marks_.find(key); found != marks_.end() && found->second.size == size && found->second.written == written)
-        return found->second.print;
+        return made;
+    }
 
-    const std::optional<std::string> print = printed(*file);
+    if (!reading) return made;
 
-    if (!print) return std::nullopt;
+    if (const std::optional<std::string> print = printed(entry->path())) {
+        made.mark.print = *print;
+        made.fresh = true;
+    }
 
-    marks_.insert_or_assign(key, Mark{size, written, *print});
-    changed_ = true;
+    return made;
+}
 
-    return print;
+// The print of the item at `from`: the one kept for its principal file while the file has the same
+// size and change time, or else read now and kept. Nothing when the item has no principal file or it
+// cannot be read. Reads the disk, so it runs on the pool; its folders come through the listings of
+// the plan's visit (`listings`) when there are any, as for `known`.
+std::optional<std::string> Prints::of(const stdfs::path& root, const stdfs::path& from, Listings* listings) {
+    const std::optional<Looked> found = looked(root, from, listings, marks_, true);
+
+    if (!found) return std::nullopt;
+
+    seen_.insert(found->key);
+
+    if (found->mark.print.empty()) return std::nullopt;
+
+    if (found->fresh) {
+        marks_.insert_or_assign(found->key, found->mark);
+        changed_ = true;
+    }
+
+    return found->mark.print;
 }
 
 // The print of the item at `from` as far as it is kept, without reading the file: nothing for a
 // file not kept yet or changed since. For a look that must not write anything, as the lens; its
 // folders come through the listings of the lens's visit (`listings`) when there are any.
 std::optional<std::string> Prints::known(const stdfs::path& root, const stdfs::path& from, Listings* listings) const {
-    const std::optional<stdfs::directory_entry> entry = principal_entry(root, from, listings);
+    const std::optional<Looked> found = looked(root, from, listings, marks_, false);
 
-    if (!entry) return std::nullopt;
+    if (!found || found->mark.print.empty()) return std::nullopt;
 
-    const std::optional<Stamp> stamp = stamped(*entry);
+    return found->mark.print;
+}
 
-    if (!stamp) return std::nullopt;
+// The prints of many items at once, in lanes (`spread`), as `of` gives them when `reading` and as
+// `known` does otherwise, in the order of `froms`; what is read here is kept afterwards, in one
+// place. The lanes ask the disk with a copy of the kept prints, so that none of them depends on
+// this object, which a cancelled caller leaves behind.
+std::vector<std::optional<std::string>> Prints::all_of(const stdfs::path& root, const std::vector<stdfs::path>& froms, bool reading,
+                                                       const std::shared_ptr<Listings>& listings) {
+    const auto asked = std::make_shared<const std::vector<stdfs::path>>(froms);
+    const auto marks = std::make_shared<const std::map<std::string, Mark>>(marks_);
 
-    const auto [size, touched] = *stamp;
+    const std::vector<std::optional<Looked>> found =
+        spread<std::optional<Looked>>(asked->size(), [root, asked, marks, listings, reading](std::size_t at) {
+            return looked(root, (*asked)[at], listings.get(), *marks, reading);
+        });
 
-    const auto found = marks_.find(spelled(entry->path().lexically_relative(root)));
+    std::vector<std::optional<std::string>> made;
 
-    if (found == marks_.end() || found->second.size != size || found->second.written != seconds(touched)) return std::nullopt;
+    made.reserve(found.size());
 
-    return found->second.print;
+    for (const std::optional<Looked>& one : found) {
+        if (!one) {
+            made.emplace_back();
+
+            continue;
+        }
+
+        if (reading) seen_.insert(one->key);
+
+        if (one->fresh) {
+            marks_.insert_or_assign(one->key, one->mark);
+            changed_ = true;
+        }
+
+        made.push_back(one->mark.print.empty() ? std::nullopt : std::optional<std::string>{one->mark.print});
+    }
+
+    return made;
 }
 
 // Writes the prints to .twa/prints.json: those of the files asked about since they were read
@@ -785,20 +842,46 @@ talcite::Promise<Plan> with_approvals(Plan plan, codecs::Json codec, bool keepin
         // of this pass alone.
         const std::shared_ptr<Listings> seen = plan.readers.listings ? plan.readers.listings : std::make_shared<Listings>();
 
+        // The prints of all the items first, in lanes: on a network share each costs a few round
+        // trips, and a new one reads two pieces of the file. A drop's things lie outside the
+        // library, so their prints are read directly.
+        std::vector<std::optional<std::string>> found;
+
+        if (dropping) {
+            auto known = std::make_shared<std::vector<stdfs::path>>();
+
+            for (const Placement& one : plan.placements) known->push_back(one.twin ? stdfs::path{} : one.context.empty() ? one.from : one.context);
+
+            found = spread<std::optional<std::string>>(known->size(), [root, known](std::size_t at) -> std::optional<std::string> {
+                if ((*known)[at].empty()) return std::nullopt;
+
+                const std::optional<stdfs::path> file = principal(root, (*known)[at]);
+
+                return file ? printed(*file) : std::nullopt;
+            });
+        } else {
+            std::vector<stdfs::path> froms;
+            std::vector<std::size_t> asked;
+
+            for (std::size_t at = 0; at < plan.placements.size(); ++at)
+                if (!plan.placements[at].twin) {
+                    froms.push_back(plan.placements[at].from);
+                    asked.push_back(at);
+                }
+
+            const std::vector<std::optional<std::string>> all = prints.all_of(root, froms, keeping, seen);
+
+            found.resize(plan.placements.size());
+
+            for (std::size_t at = 0; at < asked.size(); ++at) found[asked[at]] = all[at];
+        }
+
         for (std::size_t at = 0; at < plan.placements.size(); ++at) {
             Placement& one = plan.placements[at];
 
             if (one.twin) continue;
 
-            std::optional<std::string> print;
-
-            if (dropping) {
-                const stdfs::path& known = one.context.empty() ? one.from : one.context;
-
-                if (const std::optional<stdfs::path> file = principal(root, known)) print = printed(*file);
-            } else {
-                print = keeping ? prints.of(root, one.from, seen.get()) : prints.known(root, one.from, seen.get());
-            }
+            const std::optional<std::string>& print = found[at];
 
             if (!print) continue;
 

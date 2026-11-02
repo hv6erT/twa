@@ -23,6 +23,7 @@
 #include "den.hpp"
 #include "drafts.hpp"
 #include "guarded.hpp"
+#include "lanes.hpp"
 #include "probes.hpp"
 #include "text.hpp"
 #include "unicode.hpp"
@@ -98,7 +99,7 @@ std::optional<Stamp> stamped(const stdfs::path& root, const stdfs::path& from) {
 
     stdfs::path at = root / from;
 
-    if (stdfs::is_directory(at, why)) {
+    if (const stdfs::directory_entry item{at, why}; !why && item.is_directory(why)) {
         // The first film and the first disc image in byte order, both from one reading of the folder.
         const auto before = [](const stdfs::path& one, const std::optional<stdfs::path>& best) {
             return !best || talcite::fs::to_string(one.filename()) < talcite::fs::to_string(best->filename());
@@ -128,7 +129,13 @@ std::optional<Stamp> stamped(const stdfs::path& root, const stdfs::path& from) {
         if (first) at = *first;
     }
 
-    const stdfs::file_time_type changed = stdfs::last_write_time(at, why);
+    // One question to the disk where the standard library keeps what the entry was told (MSVC and
+    // libc++); the free functions would ask once each.
+    const stdfs::directory_entry entry{at, why};
+
+    if (why) return std::nullopt;
+
+    const stdfs::file_time_type changed = entry.last_write_time(why);
 
     if (why) return std::nullopt;
 
@@ -136,7 +143,7 @@ std::optional<Stamp> stamped(const stdfs::path& root, const stdfs::path& from) {
 
     made.written = seconds(clocked(changed));
 
-    if (stdfs::is_regular_file(at, why)) made.size = static_cast<std::int64_t>(stdfs::file_size(at, why));
+    if (entry.is_regular_file(why)) made.size = static_cast<std::int64_t>(entry.file_size(why));
 
     return made;
 }
@@ -775,14 +782,27 @@ talcite::Promise<Prepared> prepared(Plan plan, std::vector<std::size_t> these, S
 
         Prepared made;
 
-        for (const std::size_t at : these) {
-            // A cancelled preparation stops between items: on a network share this part alone can
-            // take a while.
+        // The marks of the items first, in lanes (`spread`): on a network share each costs a few
+        // round trips. A preparation cancelled meanwhile gives nothing.
+        auto froms = std::make_shared<std::vector<stdfs::path>>();
+
+        for (const std::size_t at : these) froms->push_back(plan.placements[at].from);
+
+        std::vector<std::optional<Stamp>> stamps;
+
+        try {
+            stamps = spread<std::optional<Stamp>>(froms->size(), [root = memory->root, froms](std::size_t at) { return stamped(root, (*froms)[at]); });
+        } catch (const talcite::Cancelled&) {
+            return made;
+        }
+
+        for (std::size_t index = 0; index < these.size(); ++index) {
+            // A cancelled preparation stops between items.
             if (work.stop().stopped()) break;
 
-            const Placement& one = plan.placements[at];
+            const Placement& one = plan.placements[these[index]];
 
-            const std::optional<Stamp> stamp = stamped(memory->root, one.from);
+            const std::optional<Stamp> stamp = stamps[index];
 
             memory->stamps[one.from] = stamp;
 

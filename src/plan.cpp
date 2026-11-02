@@ -35,6 +35,7 @@
 #include "text.hpp"
 #include "titles.hpp"
 #include "unicode.hpp"
+#include "lanes.hpp"
 #include "unwanted.hpp"
 
 // The plan for tidying up films: what has to be done so that the library stands as its layout
@@ -3030,13 +3031,45 @@ Reckoning::Print loose_print(const Folder& top) {
     return made;
 }
 
+// A folder of the root to draw: its entry, whether the person said it holds separate films (such a
+// folder is drawn anew and not remembered, since its drawing is not the one the reckoning would
+// keep for the same print), and what the reckoning keeps for it.
+struct Lane {
+    Listed one;
+    bool parted = false;
+    std::optional<Reckoning::Kept> had;
+};
+
+// One folder of the root in a lane of the drawing: the drawing the reckoning keeps while its print
+// still holds, else the folder drawn from the disk with its print taken first, so that whatever
+// changes while the folder is drawn shows next time.
+Reckoning::Kept drawn_lane(const Library& on, const codecs::Readers& readers, const Lane& task, bool keeping) {
+    if (task.had && holds(task.had->print)) return *task.had;
+
+    bool settled = true;
+
+    std::error_code why;
+
+    const stdfs::file_time_type before = stdfs::last_write_time(task.one.path, why);
+
+    if (why || stdfs::file_time_type::clock::now() - before < unsettled) settled = false;
+
+    const Folder inner = listed(task.one.path, readers.listings.get());
+
+    Reckoning::Print print = keeping ? folder_print(task.one.path, inner, before, settled) : Reckoning::Print{};
+
+    return Reckoning::Kept{std::move(print), drawn_folder(on, readers, task.one, inner, task.parted)};
+}
+
 // Draws the tidying plan of the library from the disk: every film or album found, recognized,
 // placed and settled. With a reckoning (`kept`) the entries of a film library whose print still
 // holds come from it instead of from the disk, and what was drawn anew goes into it; the entries
-// gone from the root leave it. The reckoning is held for the whole drawing, so the two panels on one
-// library do not draw it twice at once. A cancelled drawing stops at the next entry and leaves the
-// reckoning as it was, except for the entries forgotten (`forget`), which stay forgotten. A folder
-// the person said holds separate films (`apart`) is drawn as a folder of films.
+// gone from the root leave it. The reckoning is held for the whole drawing, so the two panels on
+// one library do not draw it twice at once. The folders of the root are drawn in several lanes at
+// once (`spread`, `drawn_lane`) and put together in the order of the listing. A cancelled drawing
+// stops its lanes at their next folder and leaves the reckoning as it was, except for the entries
+// forgotten (`forget`), which stay forgotten. A folder the person said holds separate films
+// (`apart`) is drawn as a folder of films.
 Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept, const std::set<stdfs::path>& apart) {
     // Music has its own items, albums, and shares nothing with films except the standings. They come
     // in the order of the folder listings, level by level, so they need no sorting. An album's place
@@ -3082,48 +3115,42 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept, c
 
     const Folder top = listed(on.root, readers.listings.get());
 
+    // The folders of the root go to the lanes with the drawing the reckoning keeps for each, which
+    // the lanes check against the disk; the reckoning itself stays here, under its lock.
+    auto tasks = std::make_shared<std::vector<Lane>>();
+
+    for (const Listed& one : top.all) {
+        if (unseen(one.path) || !one.folder) continue;
+
+        Lane task{one, apart.contains(one.path), std::nullopt};
+
+        if (kept != nullptr && !task.parted)
+            if (const auto found = kept->folders.find(one.path); found != kept->folders.end()) task.had = found->second;
+
+        tasks->push_back(std::move(task));
+    }
+
+    // What the lanes drew so far goes nowhere when the drawing is cancelled.
+    std::vector<Reckoning::Kept> done;
+
+    try {
+        done = spread<Reckoning::Kept>(tasks->size(), [on, readers, tasks, keeping = kept != nullptr](std::size_t at) {
+            return drawn_lane(on, readers, (*tasks)[at], keeping);
+        });
+    } catch (const talcite::Cancelled&) {
+        Plan cancelled;
+        cancelled.library = on;
+
+        return cancelled;
+    }
+
     std::vector<Drawing> drawings;
     std::map<stdfs::path, Reckoning::Kept> remembered;
 
-    for (const Listed& one : top.all) {
-        // What was drawn so far goes nowhere: the promise is already refused.
-        if (unwanted()) {
-            Plan cancelled;
-            cancelled.library = on;
+    for (std::size_t at = 0; at < tasks->size(); ++at) {
+        drawings.push_back(done[at].drawing);
 
-            return cancelled;
-        }
-
-        if (unseen(one.path) || !one.folder) continue;
-
-        // A folder held apart is drawn anew and not remembered: its drawing is not the one the
-        // reckoning would keep for the same print.
-        const bool parted = apart.contains(one.path);
-
-        if (kept != nullptr && !parted)
-            if (const auto found = kept->folders.find(one.path); found != kept->folders.end() && holds(found->second.print)) {
-                drawings.push_back(found->second.drawing);
-                remembered.insert(*found);
-
-                continue;
-            }
-
-        bool settled = true;
-
-        std::error_code why;
-
-        const stdfs::file_time_type before = stdfs::last_write_time(one.path, why);
-
-        if (why || stdfs::file_time_type::clock::now() - before < unsettled) settled = false;
-
-        const Folder inner = listed(one.path, readers.listings.get());
-
-        // The print before the drawing, so that whatever changes while the entry is drawn shows next time.
-        Reckoning::Print print = kept != nullptr ? folder_print(one.path, inner, before, settled) : Reckoning::Print{};
-
-        drawings.push_back(drawn_folder(on, readers, one, inner, parted));
-
-        if (kept != nullptr && !parted) remembered.emplace(one.path, Reckoning::Kept{std::move(print), drawings.back()});
+        if (kept != nullptr && !(*tasks)[at].parted) remembered.emplace((*tasks)[at].one.path, std::move(done[at]));
     }
 
     if (kept != nullptr) {

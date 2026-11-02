@@ -1,4 +1,5 @@
 src/guarded.hpp
 src/include/twa/hooked.hpp
+src/lanes.hpp
 src/pathtree.hpp
 test/tagger.hpp

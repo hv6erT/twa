@@ -7,6 +7,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -16,6 +17,7 @@
 #include "talcite/fs.hpp"
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
+#include "twa/listings.hpp"
 #include "twa/match.hpp"
 
 #include "approvals.hpp"
@@ -285,6 +287,65 @@ TRIAL("Approval: prints are kept by size and change time, and only the asked one
 
     same(last.known(root, pathed("Heat (1995)")), third);
     ought(!last.known(root, pathed("Alien.1979.mkv")).has_value());
+}
+
+// The prints of many items at once (in lanes) are those each would have alone: what is kept
+// answers, what is not kept is read and kept only when reading, an item without a principal file
+// has none, and the files asked about while reading are the ones written afterwards.
+TRIAL("Approval: the prints of many items at once are those of each alone") {
+    const stdfs::path root = nooked("twa-odciski-naraz");
+    const twa::codecs::Json codec = twa::codecs::json();
+
+    const stdfs::path heat = put(root, "Heat (1995)/Heat (1995).mkv", "film");
+    const stdfs::path alien = put(root, "Alien.1979.mkv", "obcy");
+    const stdfs::path ronin = put(root, "Ronin (1998)/Ronin (1998).mkv", "ronin");
+
+    stdfs::create_directories(root / "Pusty (2000)");
+
+    touched(heat, 1'000'000);
+    touched(alien, 1'000'000);
+    touched(ronin, 1'000'000);
+
+    Prints alone = Prints::recalled(root, codec);
+
+    const std::optional<std::string> kept = alone.of(root, pathed("Heat (1995)"));
+
+    alone.kept(root, codec, Prints::Keeping::asked).get();
+
+    const std::vector<stdfs::path> asked{pathed("Heat (1995)"), pathed("Alien.1979.mkv"), pathed("Pusty (2000)"), pathed("Ronin (1998)")};
+
+    // Without reading: the kept print only.
+    Prints looking = Prints::recalled(root, codec);
+
+    const std::vector<std::optional<std::string>> seen = looking.all_of(root, asked, false, std::make_shared<twa::shelf::Listings>());
+
+    ought(seen.size() == 4);
+    same(seen[0], kept);
+    ought(!seen[1] && !seen[2] && !seen[3]);
+    ought(!looking.changed());
+
+    // Reading: each as `of` gives it, and what was read is kept.
+    Prints reading = Prints::recalled(root, codec);
+
+    const std::vector<std::optional<std::string>> read = reading.all_of(root, asked, true, std::make_shared<twa::shelf::Listings>());
+
+    ought(read.size() == 4);
+    same(read[0], kept);
+    ought(read[1].has_value() && read[3].has_value() && !read[2]);
+    ought(reading.changed());
+
+    Prints each = Prints::recalled(root, codec);
+
+    same(each.of(root, pathed("Alien.1979.mkv")), read[1]);
+    same(each.of(root, pathed("Ronin (1998)")), read[3]);
+
+    reading.kept(root, codec, Prints::Keeping::asked).get();
+
+    const Prints last = Prints::recalled(root, codec);
+
+    same(last.known(root, pathed("Alien.1979.mkv")), read[1]);
+    same(last.known(root, pathed("Ronin (1998)")), read[3]);
+    same(last.known(root, pathed("Heat (1995)")), kept);
 }
 
 // An approval reads back from its JSON form as it was written, in each of its ways, also one the

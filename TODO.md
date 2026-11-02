@@ -20,7 +20,7 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   i wyjście do pliku): proces nie kończy się po ostatniej próbie. Od c398–c399 strażnik w
   proving.cpp wypisuje po 20 s surowe stosy wątków i kończy TerminateProcess — odczytać je
   z `release-twa.log` następnego przebiegu (podejrzenie: blokada loadera przy odłączaniu DLL).
-- [ ] **Niestabilne próby**: „Apart: in the panels the plan window comes again with the films”
+- [ ] **Niestabilne próby**: „Friends: addresses and beacon…” (befriending.cpp:376, beacon UDP; znowu raz w pełnym przebiegu 2.11, potem 5× w porządku); „Apart: in the panels the plan window comes again with the films”
   (parting.cpp:340, drugie okno planu nie przyszło w czasie) i „Screen: writing settings with
   a damaged file ends with a message” (paneling.cpp:2451).
 - [ ] **macOS: `Desktop::applications_for`** (c391) nieskompilowane — pierwsza budowa na macOS.
@@ -121,6 +121,14 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **Podpowiedź szybkiego filtra** zostaje jeszcze przez 5 s po przejściu do okna Filtr i mówi
   o Tab, choć filtr już się skończył.
 - [ ] **Soczewka** — znaki stanu w bibliotece na NAS-ie nadal ok. 11 s (c316: co zostało w soczewce).
+
+## Wydajność (z planu nocnego 2.11)
+
+- [ ] **Soczewka: reszta szeregowa** (c407): `settle` pyta dysk o każdy cel pozycji, a `homed`
+  (serials.cpp) dla każdego serialu czyta cały korzeń i pyta o nieistniejące pisownie lat —
+  ok. 2,3 s z 4,3 s modelu NAS-a. Lista korzenia raz na plan (`Listings`) zamiast pytań.
+- [ ] **libstdc++: trzy pytania o plik** tam, gdzie MSVC i libc++ pytają raz (`directory_entry`
+  pamięta tylko typ) — dotyczy budowy GCC z dystrybucji; wydania idą przez libc++.
 
 ## Z przeglądu klas (makieta „Przegląd klas interfejsu”, 24.10)
 
