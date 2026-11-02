@@ -1218,6 +1218,7 @@
     "panel": {
       "title": "Panel",
       "hidden": "Zobrazit skryté",
+      "scrollbar": "Zobrazit posuvník",
       "sort": "Výchozí řazení",
       "reverse": "Obráceně",
       "exact": "Rozlišovat velká/malá",
@@ -3385,6 +3386,7 @@
       },
       "panel": {
         "hidden": "skryté, tečka, neviditelné",
+        "scrollbar": "posouvání",
         "sort": "řazení, podle jména, podle data, podle velikosti",
         "reverse": "sestupně, obráceně, řazení",
         "exact": "velikost písmen, velká písmena, malá písmena, řazení",

@@ -83,7 +83,8 @@ Size Strip::wants(Size room) const { return {room.wide, std::min(1, room.high)};
 // A second child stands at the right end with the width it asks for, and the first gets the rest,
 // two cells short of it, so the two never touch. The right one goes first: when the row is narrow,
 // the sentence gives way, not the progress. A right child that asks for nothing leaves the whole row
-// to the sentence.
+// to the sentence. The last `spare_` cells stay clear (`spare`): the status line of a panel whose
+// table lies over the frame's side keeps off that side.
 talcite::View Strip::paint(Size given, Area seen) {
     talcite::View made{seen.size};
 
@@ -92,8 +93,9 @@ talcite::View Strip::paint(Size given, Area seen) {
 
     if (children().empty()) return made;
 
-    const int right = children().many() > 1 ? std::clamp(children()[1]->wants(given).wide, 0, given.wide) : 0;
-    const int left = right > 0 ? std::max(0, given.wide - right - 2) : given.wide;
+    const int wide = std::max(0, given.wide - spare_);
+    const int right = children().many() > 1 ? std::clamp(children()[1]->wants({wide, given.high}).wide, 0, wide) : 0;
+    const int left = right > 0 ? std::max(0, wide - right - 2) : wide;
 
     const auto drawn = [&made, seen](talcite::ui::Node& one, Area where) {
         const Area part = Area::crossed(seen, where);
@@ -103,7 +105,7 @@ talcite::View Strip::paint(Size given, Area seen) {
 
     drawn(*children()[0], {{0, 0}, {left, given.high}});
 
-    if (right > 0) drawn(*children()[1], {{given.wide - right, 0}, {right, given.high}});
+    if (right > 0) drawn(*children()[1], {{wide - right, 0}, {right, given.high}});
 
     return made;
 }

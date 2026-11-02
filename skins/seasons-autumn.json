@@ -415,6 +415,38 @@
         "background": "red"
       }
     },
+    "twa.panel.scroll": {
+      "rgb": {
+        "foreground": "#ffffaa"
+      },
+      "16": {
+        "foreground": "white"
+      }
+    },
+    "twa.panel.scroll.thumb": {
+      "rgb": {
+        "foreground": "#ffffaa"
+      },
+      "16": {
+        "foreground": "white"
+      }
+    },
+    "twa.panel.scroll.focus": {
+      "rgb": {
+        "foreground": "#ffffaa"
+      },
+      "16": {
+        "foreground": "white"
+      }
+    },
+    "twa.panel.scroll.thumb.focus": {
+      "rgb": {
+        "foreground": "#ffff55"
+      },
+      "16": {
+        "foreground": "yellow"
+      }
+    },
     "twa.table": {
       "rgb": {
         "foreground": "#ffffaa",
@@ -1448,6 +1480,14 @@
     "twa.scroll.track.across": {
       "ascii": "-",
       "unicode": "─"
+    },
+    "twa.panel.scroll.thumb": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "twa.panel.scroll.track.upright": {
+      "ascii": "|",
+      "unicode": "│"
     },
     "twa.panel.sort.up": {
       "ascii": "'",

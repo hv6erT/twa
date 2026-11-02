@@ -1505,6 +1505,21 @@ void Panel::hidden(bool given) {
     sift();
 }
 
+// The scrollbar at the right side of the frame, as Far Manager has it, while the list is longer
+// than the panel (`panel.scrollbar`; the screen gives the value, as with `hidden`). The table keeps
+// its bar's column and lies over the frame's side (`overlaid`), so that column is the side: the
+// frame's line where the bar is not needed, the bar on it where it is, and the columns of the table
+// as wide as without it. The track is the panel's line and the thumb its color, in the focus color
+// in the active panel (`twa.panel.scroll`). The status line keeps off the side (`Strip::spare`).
+void Panel::scrollbar(bool given) {
+    table_->scrollbar(given);
+    table_->scrollbar_role("twa.panel.scroll");
+
+    overlaid(given);
+
+    strip_->spare(given ? 1 : 0);
+}
+
 // The lists of columns outside a shelf and on a shelf. As with `hidden`, the panel does not know
 // the settings; the screen gives them from `panel.columns` and `shelf.columns`. A change sifts at
 // once, so the screen need not reread directories after the options. Without a list the panel has
@@ -1972,10 +1987,16 @@ void Panel::marked_at(std::size_t at, bool on) {
 // Puts the count and the total of the shown marks in the footer.
 void Panel::counted() { footed(*this, marks_.many(), marks_.bytes()); }
 
-// The row of the table under a screen cell, or nothing on the heading and below the last row. The
-// same count as the table's own: the rows start at `first`, under the heading.
+// The row of the table under a screen cell, or nothing on the heading, below the last row and on
+// the scrollbar's column. The same count as the table's own: the rows start at `first`, under the
+// heading.
 std::optional<std::size_t> Panel::row_at(talcite::ui::Spot where) const {
-    const int y = table_->local(where).y - (table_->heading() ? 1 : 0);
+    const talcite::ui::Spot here = table_->local(where);
+
+    // The scrollbar's column is the frame's side, not a row's cell.
+    if (table_->scrollbar() && here.x >= table_->area().size.wide - 1) return std::nullopt;
+
+    const int y = here.y - (table_->heading() ? 1 : 0);
 
     if (y < 0) return std::nullopt;
 

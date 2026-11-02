@@ -413,6 +413,38 @@
         "background": "black"
       }
     },
+    "twa.panel.scroll": {
+      "256": {
+        "foreground": "lightgray"
+      },
+      "16": {
+        "foreground": "lightgray"
+      }
+    },
+    "twa.panel.scroll.thumb": {
+      "256": {
+        "foreground": "lightgray"
+      },
+      "16": {
+        "foreground": "lightgray"
+      }
+    },
+    "twa.panel.scroll.focus": {
+      "256": {
+        "foreground": "lightgray"
+      },
+      "16": {
+        "foreground": "lightgray"
+      }
+    },
+    "twa.panel.scroll.thumb.focus": {
+      "256": {
+        "foreground": "yellow"
+      },
+      "16": {
+        "foreground": "yellow"
+      }
+    },
     "twa.table": {
       "256": {
         "foreground": "lightgray",
@@ -1429,6 +1461,14 @@
     "twa.scroll.track.across": {
       "ascii": "-",
       "unicode": "─"
+    },
+    "twa.panel.scroll.thumb": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "twa.panel.scroll.track.upright": {
+      "ascii": "|",
+      "unicode": "│"
     },
     "twa.panel.sort.up": {
       "ascii": "'",

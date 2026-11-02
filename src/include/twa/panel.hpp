@@ -183,6 +183,10 @@ public:
 
     void hidden(bool given);
 
+    void scrollbar(bool given);
+
+    [[nodiscard]] bool scrollbar() const { return table_->scrollbar(); }
+
     [[nodiscard]] const std::string& search() const { return searching_.text(); }
 
     void search(std::string given);

@@ -1204,6 +1204,7 @@
     "panel": {
       "title": "Panel",
       "hidden": "Show hidden files",
+      "scrollbar": "Show scroll bar",
       "sort": "Default order",
       "reverse": "Reverse order",
       "exact": "Case-sensitive sort",
@@ -3318,6 +3319,7 @@
       },
       "panel": {
         "hidden": "dotfiles, invisible, dot",
+        "scrollbar": "scrolling",
         "sort": "sorting, by name, by date, by size",
         "reverse": "descending, backwards, sorting",
         "exact": "letter case, uppercase, lowercase, sorting",

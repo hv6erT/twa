@@ -1218,6 +1218,7 @@
     "panel": {
       "title": "Pannello",
       "hidden": "Mostra i file nascosti",
+      "scrollbar": "Barra di scorrimento",
       "sort": "Ordine predefinito",
       "reverse": "Ordine inverso",
       "exact": "Maiuscole/minuscole",
@@ -3385,6 +3386,7 @@
       },
       "panel": {
         "hidden": "nascosti, punto, invisibili",
+        "scrollbar": "scorrimento",
         "sort": "ordinare, per nome, per data, per dimensione",
         "reverse": "decrescente, al contrario, ordinare",
         "exact": "maiuscole, minuscole, ordinare",

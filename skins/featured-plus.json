@@ -293,6 +293,18 @@
       "foreground": "lightgray",
       "background": "blue"
     },
+    "twa.panel.scroll": {
+      "foreground": "lightgray"
+    },
+    "twa.panel.scroll.thumb": {
+      "foreground": "lightgray"
+    },
+    "twa.panel.scroll.focus": {
+      "foreground": "lightgray"
+    },
+    "twa.panel.scroll.thumb.focus": {
+      "foreground": "yellow"
+    },
     "twa.table": {
       "foreground": "lightgray",
       "background": "blue"
@@ -758,6 +770,14 @@
     "twa.scroll.track.across": {
       "ascii": "-",
       "unicode": "─"
+    },
+    "twa.panel.scroll.thumb": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "twa.panel.scroll.track.upright": {
+      "ascii": "|",
+      "unicode": "│"
     },
     "twa.panel.sort.up": {
       "ascii": "'",

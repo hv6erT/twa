@@ -228,6 +228,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     for (const std::shared_ptr<Panel>& one : {left_, right_}) {
         one->sort(settled(settings_));
         one->hidden(settings_.get<bool>("panel", "hidden"));
+        one->scrollbar(settings_.get<bool>("panel", "scrollbar"));
         one->only(settings_.get<bool>("shelf", "only"));
         one->columns(settings_.get<std::vector<std::string>>("panel", "columns"),
                      settings_.get<std::vector<std::string>>("shelf", "columns"));
@@ -2342,6 +2343,7 @@ void Panels::open_options(std::string section) {
             if (reordered) one->sort(settled(now));
 
             one->hidden(now.get<bool>("panel", "hidden"));
+            one->scrollbar(now.get<bool>("panel", "scrollbar"));
             one->only(now.get<bool>("shelf", "only"));
             one->columns(now.get<std::vector<std::string>>("panel", "columns"),
                          now.get<std::vector<std::string>>("shelf", "columns"));

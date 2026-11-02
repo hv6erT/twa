@@ -57,8 +57,13 @@ public:
 
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
+    void spare(int given) { spare_ = given; }
+
 protected:
     talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+
+private:
+    int spare_ = 0;
 };
 
 }

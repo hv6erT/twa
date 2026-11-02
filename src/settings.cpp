@@ -51,6 +51,7 @@ constexpr const char* plain_text = R"({
   "panel": {
     "columns": ["name", "size", "written"],
     "hidden": false,
+    "scrollbar": true,
     "sort": "name",
     "reverse": false,
     "exact": false,

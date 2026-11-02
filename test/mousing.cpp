@@ -5,6 +5,7 @@
 #include <limits>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <system_error>
 
@@ -23,6 +24,7 @@
 #include "twa/preferences.hpp"
 #include "twa/order.hpp"
 #include "twa/settings.hpp"
+#include "twa/skins.hpp"
 
 #include "proving.hpp"
 #include "stage.hpp"
@@ -320,6 +322,165 @@ TRIAL("Mouse: the right button marks, dragging marks a range, Ctrl+click toggles
     }
 
     same(one.left()->marked().size(), std::size_t{2});
+}
+
+// The scrollbar of a panel stands on the frame's right side, as in Far Manager, while the list is
+// longer than the panel: the track is the frame's line, the thumb at the top while the list starts
+// there. A click on the track below the thumb moves the view a page and leaves the cursor; a
+// gesture there marks nothing, since the column is the side, not a row. A short list keeps the
+// plain side, and so do the status line and the separator in both panels. The columns are as wide
+// as without the bar.
+TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves the view, a short one has none") {
+    talcite::Loop loop;
+
+    const stdfs::path base = nooked("twa-pasek-dlugi");
+    const stdfs::path few = nooked("twa-pasek-krotki");
+
+    for (int at = 10; at < 70; ++at) std::ofstream{base / ("f" + std::to_string(at) + ".txt")} << "x";
+
+    const std::string longest = "a-" + std::string(56, 'n') + ".txt";
+
+    std::ofstream{base / longest} << "x";
+    std::ofstream{few / "a.txt"} << "x";
+
+    twa::Settings settings{nooked("twa-pasek-ustawienia") / "settings.json"};
+    twa::ui::Panels one{settings};
+
+    one.skin(twa::skins::read("mono").get());
+    one.unicode(true);
+
+    one.visit(one.left(), base);
+    one.visit(one.right(), few);
+
+    ought(stood(loop, *one.left(), base));
+    ought(stood(loop, *one.right(), few));
+
+    talcite::View shown = one.render({{0, 0}, {80, 24}});
+
+    twa::ui::Panel& left = *one.left();
+
+    // Where a node stands on the screen: its area is in its parent's cells, and `local` turns the
+    // screen's into its own.
+    const auto placed = [](const talcite::ui::Node& node) {
+        const talcite::ui::Spot at = node.local({0, 0});
+
+        return talcite::ui::Area{{-at.x, -at.y}, node.area().size};
+    };
+
+    const talcite::ui::Area list = placed(*left.table());
+    const talcite::ui::Area whole = placed(left);
+    const int side = whole.at.x + whole.size.wide - 1;
+    const int other = placed(*one.right()).at.x + one.right()->area().size.wide - 1;
+
+    same(list.at.x + list.size.wide - 1, side);
+
+    int thumbs = 0;
+
+    for (int y = list.at.y; y < list.at.y + list.size.high; ++y) {
+        const char32_t letter = shown.at({side, y}).letter;
+
+        ought(letter == U'█' || letter == U'│');
+
+        if (letter == U'█') ++thumbs;
+
+        same(shown.at({other, y}).letter, U'│');
+    }
+
+    ought(thumbs > 0);
+    same(shown.at({side, list.at.y}).letter, U'█');
+
+    // Below the list: the separator's joint and the status line's side, which a name longer than
+    // the line does not reach.
+    left.table()->which(1);
+    shown = one.render({{0, 0}, {80, 24}});
+
+    ought(read(shown, list.at.y + list.size.high + 1).find("a-nnn") != std::string::npos);
+    same(shown.at({side, list.at.y + list.size.high}).letter, U'┤');
+    same(shown.at({side, list.at.y + list.size.high + 1}).letter, U'│');
+    same(shown.at({other, list.at.y + list.size.high + 1}).letter, U'│');
+
+    // In a skin whose lines are dotted the track is dotted too: it is the frame's own line.
+    shipped("sand");
+    one.skin(twa::skins::read("sand").get());
+    shown = one.render({{0, 0}, {80, 24}});
+
+    const char32_t line = shown.at({side, list.at.y + list.size.high + 1}).letter;
+
+    same(line, U'┆');
+
+    for (int y = list.at.y; y < list.at.y + list.size.high; ++y) {
+        const char32_t letter = shown.at({side, y}).letter;
+
+        ought(letter == U'█' || letter == line);
+    }
+
+    one.skin(twa::skins::read("mono").get());
+
+    // The track below the thumb: a page further, the cursor where it was.
+    const int low = list.at.y + list.size.high - 1;
+    const std::optional<std::size_t> cursor = left.table()->which();
+
+    same(left.table()->first(), std::size_t{0});
+
+    clicked(one, {side, low});
+
+    ought(left.table()->first() > 0);
+    ought(left.table()->which() == cursor);
+
+    // A gesture on the side marks nothing: the press is the bar's.
+    for (const talcite::ui::Press press : {talcite::ui::Press::down, talcite::ui::Press::up}) {
+        talcite::ui::MouseEvent what{{side, low}, press, talcite::ui::Mouse::left, talcite::ui::Mods{.ctrl = true}};
+
+        (void)one.dispatch(what);
+    }
+
+    for (const talcite::ui::Press press : {talcite::ui::Press::down, talcite::ui::Press::up}) {
+        talcite::ui::MouseEvent what{{side, low}, press, talcite::ui::Mouse::right};
+
+        (void)one.dispatch(what);
+    }
+
+    ought(left.marked().empty());
+
+    // Without the bar the columns are as wide: every row reads the same up to the side.
+    const talcite::View barred = one.render({{0, 0}, {80, 24}});
+
+    left.scrollbar(false);
+
+    const talcite::View plain = one.render({{0, 0}, {80, 24}});
+
+    for (int y = list.at.y; y < list.at.y + list.size.high; ++y)
+        for (int x = whole.at.x; x < side; ++x) same(plain.at({x, y}).letter, barred.at({x, y}).letter);
+
+    same(plain.at({side, list.at.y}).letter, U'│');
+
+    // Options → Panel switches it, in both panels.
+    left.scrollbar(true);
+
+    auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
+
+    ought(wanted != nullptr);
+
+    if (wanted == nullptr) return;
+
+    wanted->pick();
+
+    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+
+    auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
+
+    ought(window != nullptr);
+
+    if (window == nullptr) return;
+
+    settings.set("panel", "scrollbar", false);
+    window->revert();
+
+    talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(one.dispatch(ok));
+    ought(awaited(loop, [&left] { return !left.scrollbar(); }));
+    ought(!one.right()->scrollbar());
 }
 
 TRIAL("Mouse: a double click in a panel opens the clicked row") {

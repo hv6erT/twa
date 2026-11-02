@@ -82,6 +82,9 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] Odczyt katalogu (c402): Enter na folderze na NAS-ie — po chwili wiersz stanu „⠼ Odczyt „…”…
   [Przerwij]”, kręciołek się obraca, Esc i kliknięcie Przerwij zostawiają panel; szybkie wejścia
   bez mignięcia; w bibliotece kręcą się znaki pozycji, dopóki soczewka liczy.
+- [ ] Pasek przewijania paneli (c403): długi folder — suwak na prawej ramce, przeciąganie i klik
+  w tor; krótki — zwykła ramka; kilka skórek (midnight, sand z ┆, ASCII), czynny i drugi panel;
+  Opcje → Panel → „Pasek przewijania” wyłącza.
 - [ ] Nagrywanie skrótu (c385): [+] i Ctrl+K na stronie Skróty, klawisz sam po chwili, akord
   Ctrl+X coś, gest w ramce (prawy, Ctrl+klik, dwuklik), Zastąp przy zajętym; które klawisze
   terminal (Windows Terminal, konsola, Linux) w ogóle przepuszcza.

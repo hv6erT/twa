@@ -830,7 +830,7 @@ TRIAL("Options: a page longer than the window scrolls with the focus, the button
     ought(anywhere(shown, "OK"));
     ought(anywhere(shown, "Cancel"));
 
-    for (int tries = 0; tries < 6; ++tries) {
+    for (int tries = 0; tries < 8; ++tries) {
         pressed(stage, talcite::ui::Code::tab);
 
         shown = stage.render({{0, 0}, {80, 12}});

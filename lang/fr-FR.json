@@ -1218,6 +1218,7 @@
     "panel": {
       "title": "Panneau",
       "hidden": "Montrer les cachés",
+      "scrollbar": "Barre de défilement",
       "sort": "Ordre par défaut",
       "reverse": "Ordre inverse",
       "exact": "Respecter la casse",
@@ -3385,6 +3386,7 @@
       },
       "panel": {
         "hidden": "cachés, point, invisibles",
+        "scrollbar": "défilement",
         "sort": "trier, par nom, par date, par taille",
         "reverse": "décroissant, inverse, trier",
         "exact": "casse, majuscules, minuscules, trier",

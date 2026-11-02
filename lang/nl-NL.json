@@ -1204,6 +1204,7 @@
     "panel": {
       "title": "Paneel",
       "hidden": "Verborgen tonen",
+      "scrollbar": "Schuifbalk tonen",
       "sort": "Standaardvolgorde",
       "reverse": "Omgekeerde volgorde",
       "exact": "Hoofdlettergevoelig",
@@ -3318,6 +3319,7 @@
       },
       "panel": {
         "hidden": "verborgen, punt, onzichtbaar",
+        "scrollbar": "schuiven",
         "sort": "sorteren, op naam, op datum, op grootte",
         "reverse": "aflopend, omgekeerd, sorteren",
         "exact": "hoofdletters, kleine letters, sorteren",

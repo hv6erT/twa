@@ -320,6 +320,7 @@ std::vector<Page> tabled() {
         {"panel",
          "panel",
          {{"hidden", Kind::flag},
+          {"scrollbar", Kind::flag},
           {"sort", Kind::choice, 0, 0, Offered::orders},
           {"reverse", Kind::flag},
           {"exact", Kind::flag},

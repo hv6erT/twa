@@ -1218,6 +1218,7 @@
     "panel": {
       "title": "Panel",
       "hidden": "Pokazuj ukryte",
+      "scrollbar": "Pasek przewijania",
       "sort": "Domyślny porządek",
       "reverse": "Odwrotnie",
       "exact": "Wielkość liter ważna",
@@ -3385,6 +3386,7 @@
       },
       "panel": {
         "hidden": "ukryte, kropka, niewidoczne",
+        "scrollbar": "przewijanie",
         "sort": "sortowanie, według nazwy, według daty, według rozmiaru",
         "reverse": "malejąco, odwrotnie, sortowanie",
         "exact": "wielkość liter, wielkie litery, małe litery, sortowanie",

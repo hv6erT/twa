@@ -1218,6 +1218,7 @@
     "panel": {
       "title": "Panel",
       "hidden": "Mostrar archivos ocultos",
+      "scrollbar": "Barra de desplazamiento",
       "sort": "Orden predeterminado",
       "reverse": "Orden inverso",
       "exact": "Distinguir mayúsculas",
@@ -3385,6 +3386,7 @@
       },
       "panel": {
         "hidden": "ocultos, punto, invisibles",
+        "scrollbar": "desplazamiento",
         "sort": "ordenar, por nombre, por fecha, por tamaño",
         "reverse": "descendente, al revés, ordenar",
         "exact": "mayúsculas, minúsculas, ordenar",

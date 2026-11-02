@@ -1204,6 +1204,7 @@
     "panel": {
       "title": "Panel",
       "hidden": "Versteckte Dateien",
+      "scrollbar": "Bildlaufleiste zeigen",
       "sort": "Standardsortierung",
       "reverse": "Umgekehrte Reihenfolge",
       "exact": "Groß/klein beachten",
@@ -3318,6 +3319,7 @@
       },
       "panel": {
         "hidden": "versteckt, Punktdateien, unsichtbar",
+        "scrollbar": "Bildlauf, rollen",
         "sort": "sortieren, nach Name, nach Datum, nach Größe",
         "reverse": "absteigend, umgekehrt, sortieren",
         "exact": "Groß- und Kleinschreibung, Großbuchstaben, sortieren",

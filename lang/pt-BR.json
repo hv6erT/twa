@@ -1218,6 +1218,7 @@
     "panel": {
       "title": "Painel",
       "hidden": "Exibir ocultos",
+      "scrollbar": "Barra de rolagem",
       "sort": "Ordem padrão",
       "reverse": "Ordem inversa",
       "exact": "Diferenciar maiúsculas",
@@ -3385,6 +3386,7 @@
       },
       "panel": {
         "hidden": "ocultos, ponto, invisíveis",
+        "scrollbar": "rolagem",
         "sort": "ordenar, por nome, por data, por tamanho",
         "reverse": "decrescente, ao contrário, ordenar",
         "exact": "maiúsculas, minúsculas, ordenar",
