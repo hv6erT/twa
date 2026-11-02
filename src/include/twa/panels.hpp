@@ -324,6 +324,7 @@ private:
     void retell();
     void shown(const std::string& text);
     void tip(std::string text);
+    void outlived();
     void prefixing(talcite::ui::Key key);
     void unprefixed();
     void relined();
@@ -534,6 +535,7 @@ private:
     std::string said_;
     std::optional<std::string> tip_;
     talcite::ui::Timer tipping_;
+    bool tip_narrows_ = false;
     std::size_t messages_ = 0;
     std::array<std::optional<talcite::Promise<void>>, 2> visits_;
     std::array<std::optional<talcite::Promise<void>>, 2> lenses_;

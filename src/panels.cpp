@@ -309,6 +309,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     // says nothing anyway.
     keep(on<PointedEvent>([this](PointedEvent&) {
         looked();
+        outlived();
 
         return false;
     }));
@@ -2809,6 +2810,7 @@ void Panels::shown(const std::string& text) {
         ++messages_;
 
         tip_.reset();
+        tip_narrows_ = false;
         tipping_.stop();
     }
 
@@ -2819,12 +2821,27 @@ void Panels::shown(const std::string& text) {
 // covers what the line says until it runs out, a message comes or the next tip takes its place.
 void Panels::tip(std::string text) {
     tip_ = std::move(text);
+    tip_narrows_ = false;
 
     tipping_ = schedule().after(tip_lasting, [this] {
         tip_.reset();
+        tip_narrows_ = false;
 
         relined();
     });
+
+    relined();
+}
+
+// The tip of the quick filter names keys that work only while the filter lasts (`Menus::taught`):
+// once neither panel filters quickly any more (Enter, Esc, Tab on to the Filter window, another
+// directory), the tip goes at once rather than after its time.
+void Panels::outlived() {
+    if (!tip_narrows_ || left_->narrowing() || right_->narrowing()) return;
+
+    tip_.reset();
+    tip_narrows_ = false;
+    tipping_.stop();
 
     relined();
 }

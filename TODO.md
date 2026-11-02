@@ -118,15 +118,15 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   przebiegu całego pliku, nie samej próby — prawdziwy błąd czy fałszywy alarm.
 - [ ] **Tytuł odcinka w nawiasie okrągłym** — „Chrzciny (1080p)” zostaje z nawiasem (kwadratowy
   schodzi).
-- [ ] **Podpowiedź szybkiego filtra** zostaje jeszcze przez 5 s po przejściu do okna Filtr i mówi
-  o Tab, choć filtr już się skończył.
 - [ ] **Soczewka** — znaki stanu w bibliotece na NAS-ie nadal ok. 11 s (c316: co zostało w soczewce).
 
 ## Wydajność (z planu nocnego 2.11)
 
-- [ ] **Soczewka: reszta szeregowa** (c407): `settle` pyta dysk o każdy cel pozycji, a `homed`
-  (serials.cpp) dla każdego serialu czyta cały korzeń i pyta o nieistniejące pisownie lat —
-  ok. 2,3 s z 4,3 s modelu NAS-a. Lista korzenia raz na plan (`Listings`) zamiast pytań.
+- [ ] **Soczewka: `homed` przy innej pisowni lat** (c407, poprawione c409): `homed` (serials.cpp)
+  pyta o pisownie lat i czyta cały korzeń przy każdym wywołaniu (kilka na serial), gdy folder
+  serialu nie stoi pod nazwą z układu. Pomiar z c407 (2,3 s) był złudzeniem modelu: jego
+  tvshow.nfo miały rok w tytule. Z poprawionym modelem soczewka trwa 2,2 s, a szeregowo zostaje
+  ok. 0,2 s. Lista korzenia przez `Listings`, gdy pokaże się na prawdziwym NAS-ie.
 - [ ] **libstdc++: trzy pytania o plik** tam, gdzie MSVC i libc++ pytają raz (`directory_entry`
   pamięta tylko typ) — dotyczy budowy GCC z dystrybucji; wydania idą przez libc++.
 

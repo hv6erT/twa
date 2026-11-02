@@ -1078,12 +1078,15 @@ void Panels::Menus::taught(Panels& one, Act act, std::size_t said) {
     }
 
     // The quick filter has keys of its own while it lasts, and the tip that starts it names them
-    // instead of the key that started it: Enter, Esc, and Tab on to the Filter window.
+    // instead of the key that started it: Enter, Esc, and Tab on to the Filter window. The tip ends
+    // with the filter (`outlived`).
     if (act == Act::narrow && one.active()->narrowing()) {
         const Lang& said = Lang::instance();
 
         one.tip(filled(said.get("tips", "taught"), {said.get("settings", "shortcuts", "panels", "narrow"),
                                                       filled(said.get("tips", "panels", "narrow", "keys"), {said.get("panel", "filter", "text")})}));
+
+        one.tip_narrows_ = true;
 
         return;
     }

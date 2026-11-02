@@ -97,6 +97,39 @@ TRIAL("Tips: the quick filter names its keys while it lasts") {
     same(one.hint()->text(), std::string{"Quick filter · Ctrl+F"});
 }
 
+// The keys the tip names work only while the quick filter lasts, so the tip ends with it, whatever
+// ends it: Enter, Esc, Tab on to the Filter window.
+TRIAL("Tips: the quick filter's tip goes at once when the filter ends") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    twa::ui::Panels one{settings};
+
+    one.left()->hold("/lewy", {});
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    const std::string before = one.hint()->text();
+    const std::string tipped = "Quick filter · Enter keeps · Esc brings back · Tab Filter…";
+
+    for (const talcite::ui::Code ending : {talcite::ui::Code::enter, talcite::ui::Code::escape, talcite::ui::Code::tab}) {
+        ought(pressed(one, U'f', talcite::ui::Mods{.ctrl = true}));
+        same(one.hint()->text(), tipped);
+
+        ought(pressed(one, ending));
+        ought(!one.left()->narrowing());
+        ought(one.hint()->text() != tipped);
+
+        if (ending != talcite::ui::Code::tab) same(one.hint()->text(), before);
+
+        for (int closing = 0; closing < 3 && one.modals()->current() != nullptr; ++closing)
+            (void)pressed(one, talcite::ui::Code::escape);
+
+        ought(one.modals()->current() == nullptr);
+    }
+}
+
 // The key is the one the settings give, and an action without a key says only what was done.
 TRIAL("Tips: the key comes from the settings, an action without one says only what was done") {
     talcite::Loop loop;
