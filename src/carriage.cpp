@@ -28,6 +28,7 @@
 #include "twa/sizes.hpp"
 #include "den.hpp"
 #include "dialogs.hpp"
+#include "drafts.hpp"
 #include "libraries.hpp"
 #include "messages.hpp"
 #include "planrows.hpp"
@@ -200,9 +201,12 @@ void Panels::Carriage::begin(std::shared_ptr<Meter> meter) {
 
 // The run on the pool: descriptions and posters first when the plan wants them, then the moves,
 // and the history entry tells what managed to happen. Cancel in the first stage carries out
-// nothing; in the second it finishes after the current item.
+// nothing; in the second it finishes after the current item. Meanwhile a beat of the screen's
+// schedule looks at what has landed (`landed`).
 void Panels::Carriage::carrying() {
     const auto self = shared_from_this();
+
+    landing_ = panels_.schedule().every(std::chrono::milliseconds{250}, [this] { landed(); });
     const codecs::Json json = codecs::json();
 
     talcite::Promise<shelf::Plan> prepared =
@@ -309,6 +313,8 @@ std::string Panels::Carriage::reported(const std::optional<shelf::Entry>& entry)
 // dropped into the library with it) learns of it from the entry (`CarriedEvent`), and the panels
 // the person dropped from read again too.
 void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
+    landed();
+
     const std::filesystem::path root = plan_.library.root;
     const std::filesystem::path scope = plan_.scope;
     const shelf::Cause cause = plan_.cause;
@@ -538,8 +544,34 @@ std::string Panels::Carriage::described() const {
 
 // What the person pointed at is under way no longer: the job is over, with or without a run.
 void Panels::Carriage::done_with() {
+    landing_.stop();
+
     if (std::exchange(underway_, false))
         for (const std::filesystem::path& one : these_) panels_.underway(one, false);
+}
+
+// The items that have landed since the last look: the tally knows each item the run has finished
+// (`Tally::endings`), and one carried out whole, nothing amiss, stands in its folder with the
+// identity the plan gave it. The panels on the folder above it show that identity at once
+// (`Panels::landed`), since the scan that gives the item comes only after the whole run: on a
+// network share a folder with the whole film in it would otherwise stand without its title and
+// year until the last film of the drop-in is in. Only an item whose place is its own folder (a
+// film, a show, a season, an album, a cycle) is told: an episode, a track or a book lands in the
+// folder of the work it belongs to, which has an identity of its own. The plan read here is the
+// one this job holds, not the one the run fills in on the pool.
+void Panels::Carriage::landed() {
+    const std::map<std::size_t, shelf::Tally::Ending> endings = tally_->endings();
+
+    for (const auto& [at, how] : endings) {
+        if (!landed_.insert(at).second || !how.stepped || how.missed || at >= plan_.placements.size()) continue;
+
+        const shelf::Placement& one = plan_.placements[at];
+        const std::optional<shelf::Identity> identity = shelf::identity_of(one);
+
+        if (!identity || identity->kind == shelf::Kind::episode || identity->kind == shelf::Kind::track || identity->kind == shelf::Kind::book) continue;
+
+        panels_.landed(plan_.library.root / one.to, *identity);
+    }
 }
 
 // Cancel beside the bar, or Stop: the run stops after the current item, and in the stage of
@@ -624,6 +656,14 @@ void Panels::reread(const std::filesystem::path& root, std::vector<shelf::Step> 
                  }),
              {});
     }
+}
+
+// An item a job has just put in its place, its own folder `where`, with the identity its plan gave
+// it: the panels standing in the folder above it show it at once (`Panel::remember`), while the
+// scan that brings its item waits for the end of the job.
+void Panels::landed(const std::filesystem::path& where, const shelf::Identity& identity) {
+    for (const std::shared_ptr<Panel>& one : {left_, right_})
+        if (!one->computer() && one->where() == where.parent_path()) one->remember(where.filename(), identity);
 }
 
 // The job's turn has come: the meter counts the entries under the word of the return, each by the

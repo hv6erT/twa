@@ -7,10 +7,12 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "talcite/promise.hpp"
+#include "talcite/timer.hpp"
 #include "twa/history.hpp"
 #include "twa/outcomedialog.hpp"
 #include "twa/plan.hpp"
@@ -63,6 +65,8 @@ private:
 
     void done_with();
 
+    void landed();
+
     Panels& panels_;
     shelf::Plan plan_;
     std::size_t undecided_ = 0;
@@ -73,6 +77,8 @@ private:
     std::shared_ptr<shelf::Plan> ready_ = std::make_shared<shelf::Plan>();
     bool waiting_ = true;
     bool underway_ = false;
+    talcite::ui::Timer landing_;
+    std::set<std::size_t> landed_;
 };
 
 class Panels::Return : public Panels::Job, public std::enable_shared_from_this<Panels::Return> {

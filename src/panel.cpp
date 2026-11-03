@@ -680,6 +680,21 @@ void Panel::shelve(std::vector<shelf::Item> items) {
     else sift();
 }
 
+// What a job of the queue has just put in this folder under `name`, with the identity its plan
+// gave it: until the scan or the library's memory gives its item, its row shows that identity, as
+// one the memory remembers (`remembered`). A refresh during the job carries it on. Where Files only
+// or an order or filter by the card decides which rows stand where, the folder is sifted anew, as
+// when an item comes.
+void Panel::remember(std::filesystem::path name, shelf::Identity identity) {
+    if (!shelved_ || computer_) return;
+
+    remembered_.insert_or_assign(std::move(name), std::move(identity));
+
+    if (carded(sort_.order) && !whole_.empty()) resorted();
+    else if (only_ || carded(filter_)) sift();
+    else table_->refresh();
+}
+
 // A portion of the shelf items, while the scan goes on: they join the items the panel has,
 // replacing an item of the same path (one from before a refresh), and the rows show them on the
 // next paint, since a row looks its item up itself. The scan is still pending; its end gives all

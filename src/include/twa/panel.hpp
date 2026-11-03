@@ -82,6 +82,8 @@ public:
 
     void shelve(std::vector<shelf::Item> items);
 
+    void remember(std::filesystem::path name, shelf::Identity identity);
+
     void shelved(std::vector<shelf::Item> more);
 
     [[nodiscard]] std::vector<std::filesystem::path> ahead(const std::map<std::filesystem::path, std::size_t>& pending,

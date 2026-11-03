@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -4464,4 +4465,162 @@ TRIAL("Drop in: the execution counts a series by the bytes of all its episodes")
     same(tally->whole.load(), std::size_t{1});
     same(tally->share(), 1.0);
     same(tally->borne(), (std::optional<std::pair<std::uint64_t, std::uint64_t>>{std::pair<std::uint64_t, std::uint64_t>{13, 13}}));
+}
+
+namespace {
+
+// An XML writer that holds the NFO of one film, named by `title`, until it is let go: a drop-in
+// writes the NFO of each film as it puts the film in its place, so the drop-in stands still before
+// that film, with the films before it already in place, as long as a trial needs it to. Everything
+// else it reads and writes at once. It lets go when it goes, so a trial that fails leaves no worker
+// waiting.
+class Writing : public talcite::Codec<talcite::xml::Document> {
+public:
+    // Holds the NFO of the film named `title`.
+    explicit Writing(std::string title) : title_(std::move(title)) {}
+
+    // Lets go of what waits.
+    ~Writing() override { let_go(); }
+
+    Writing(const Writing&) = delete;
+    Writing& operator=(const Writing&) = delete;
+    Writing(Writing&&) = delete;
+    Writing& operator=(Writing&&) = delete;
+
+    // The writer's name.
+    [[nodiscard]] std::string_view name() const override { return "held writing"; }
+
+    // Reads the document as the real reader does.
+    [[nodiscard]] std::string decode(const talcite::Bytes& given, talcite::xml::Document& into) override { return real_->decode(given, into); }
+
+    // Writes the document; the one of the held film waits first until `let_go`.
+    [[nodiscard]] std::string encode(const talcite::xml::Document& given, talcite::Bytes& into) override {
+        std::string told = real_->encode(given, into);
+
+        if (talcite::text(into).find(title_) != std::string::npos) {
+            std::unique_lock<std::mutex> lock{guard_};
+
+            reached_ = true;
+
+            freed_.wait(lock, [this] { return free_; });
+        }
+
+        return told;
+    }
+
+    // Whether the held film's NFO has been asked for.
+    [[nodiscard]] bool reached() {
+        const std::lock_guard<std::mutex> lock{guard_};
+
+        return reached_;
+    }
+
+    // Lets the held document be written, and those that come later at once.
+    void let_go() {
+        {
+            const std::lock_guard<std::mutex> lock{guard_};
+
+            free_ = true;
+        }
+
+        freed_.notify_all();
+    }
+
+private:
+    std::string title_;
+    std::shared_ptr<talcite::Codec<talcite::xml::Document>> real_ = talcite::adapters::pugixml::codec();
+    std::mutex guard_;
+    std::condition_variable freed_;
+    bool reached_ = false;
+    bool free_ = false;
+};
+
+}
+
+// A film the drop-in has put in its place shows its title and year at once, while the drop-in
+// still carries the next one: the panel on the library takes them from the plan, before the scan
+// the end of the drop-in brings. The writer holds the NFO of the second film, so the first stands
+// in its place while the second waits, however fast the disk is.
+TRIAL("Drop in: a film in its place shows its title and year while the next one still comes") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-w-toku"};
+
+    (void)put(ground.down, "Heat (1995).mkv", "wideo");
+    (void)put(ground.down, "Zodiac (2007).mkv", "wideo");
+
+    const auto writer = std::make_shared<Writing>("Zodiac");
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{writer}};
+
+    const Freed<Writing> freed{writer};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::insert));
+    ought(pressed(one, talcite::ui::Code::insert));
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    // Space approves each film as its name says.
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 1 · 1 waiting >"); }));
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+
+        return anywhere(seen, "Drop in 2 >") && !anywhere(seen, "computing");
+    }));
+
+    ought(pressed(one, U'd'));
+    ought(awaited(loop, [&writer] { return writer->reached(); }));
+    ought(there(ground.root / "Heat (1995)" / "Heat (1995).mkv"));
+
+    one.modals()->close();
+
+    // The row of Heat in the library: its name, then its title and its year in their columns.
+    const auto described = [&one] {
+        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const int y = line_of(seen, "/Heat (1995)");
+
+        if (y < 0) return false;
+
+        const std::string row = read(seen, y);
+        const std::size_t after = row.find("/Heat (1995)") + std::string_view{"/Heat (1995)"}.size();
+
+        return row.find("Heat", after) != std::string::npos && row.find("1995", after) != std::string::npos;
+    };
+
+    // The listing of the library takes the folder in as it comes; the screen's schedule has not run
+    // yet, so the row has the name alone, as the scan has not come.
+    ought(awaited(loop, [&one] { return line_of(one.render({{0, 0}, {100, 30}}), "/Heat (1995)") >= 0; }));
+    settled(loop, 30);
+    ought(!described());
+
+    // The schedule runs as the terminal runs it, before a frame: the next look at what has landed
+    // gives the row its title and year, with nothing else coming meanwhile.
+    std::this_thread::sleep_for(std::chrono::milliseconds{300});
+
+    (void)one.elapse();
+
+    ought(described());
+
+    writer->let_go();
+
+    ought(awaited(loop, [&ground] { return there(ground.root / "Zodiac (2007)" / "Zodiac (2007).mkv"); }));
+
+    settled(loop, 30);
 }

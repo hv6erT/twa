@@ -451,6 +451,8 @@ private:
 
     void reread(const std::filesystem::path& root, std::vector<shelf::Step> steps);
 
+    void landed(const std::filesystem::path& where, const shelf::Identity& identity);
+
     [[nodiscard]] talcite::Promise<void> after_library_writes() const;
 
     void library_written(talcite::SharedPromise<void> write);
