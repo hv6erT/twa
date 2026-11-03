@@ -41,7 +41,7 @@ public:
     void stated(const std::string& id, shelf::Stock stock);
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
 
 private:
     struct Line {
@@ -71,7 +71,9 @@ public:
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
+
+    void paint(talcite::Canvas& onto) const override;
 
 private:
     void beating();

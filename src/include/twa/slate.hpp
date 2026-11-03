@@ -69,7 +69,7 @@ protected:
 
     virtual void entered() = 0;
 
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
 
 private:
     void awaited(std::filesystem::path where, std::string title, Head head);

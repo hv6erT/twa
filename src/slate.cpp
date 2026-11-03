@@ -183,7 +183,13 @@ talcite::ui::Node* Slate::content() const {
 // Sets the path apart from the content, but both calls stand next to each other in a subclass's
 // `show` and nowhere else. That is why this is `protected` and not a public setter, which would
 // leave a gap between a new path and old content.
-void Slate::stands(std::filesystem::path given) { where_ = std::move(given); }
+void Slate::stands(std::filesystem::path given) {
+    if (where_ == given) return;
+
+    where_ = std::move(given);
+
+    changed();
+}
 
 // Closing releases the content: the preview holds an open file through `Feed`, the editor the whole
 // document. The status line is cleared here and not at the next paint, because a closed slate leaves
@@ -211,7 +217,11 @@ void Slate::tip(std::string text) {
 
     tip_ = std::move(text);
 
-    tipping_ = top->schedule().after(tip_lasting, [this] { tip_.reset(); });
+    tipping_ = top->schedule().after(tip_lasting, [this] {
+        tip_.reset();
+
+        changed();
+    });
 }
 
 // Takes all the room it is given. The default `Node::wants` asks the first child, but the slate has
@@ -225,10 +235,10 @@ talcite::ui::Size Slate::wants(talcite::ui::Size room) const { return room; }
 // `line()` and `column()` answer from what its spool and page remember about the cursor's line
 // instead of reading the line, and the viewer's position is the start of its top row, which the
 // page keeps.
-talcite::View Slate::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+void Slate::layout(talcite::ui::Size given) {
     if (!where_.empty()) status_->text(says(given.wide));
 
-    return Node::paint(given, seen);
+    Node::layout(given);
 }
 
 }

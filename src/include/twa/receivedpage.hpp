@@ -30,7 +30,7 @@ public:
     void seek(const std::string& id);
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
 
 private:
     struct Held;

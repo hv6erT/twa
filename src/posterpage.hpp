@@ -41,7 +41,9 @@ public:
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
+
+    void paint(talcite::Canvas& onto) const override;
 
 private:
     [[nodiscard]] talcite::ui::Size placed(talcite::ui::Size given) const;

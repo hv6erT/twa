@@ -159,7 +159,8 @@ void Stocks::stated(const std::string& id, shelf::Stock stock) {
 }
 
 // A beat of the screen's schedule every 100 ms while a build runs, so its progress moves on the
-// page. The beat ends itself once no build runs, also when the page is not drawn meanwhile.
+// page: each beat brings a frame, whose layout reads the build anew. The beat ends itself once no
+// build runs, also when the page is not drawn meanwhile.
 void Stocks::beating() {
     if (!restocks_->now.has_value()) {
         beat_.stop();
@@ -176,63 +177,59 @@ void Stocks::beating() {
 }
 
 // Reads the build under way before every frame.
-talcite::View Stocks::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+void Stocks::layout(talcite::ui::Size given) {
     beating();
     refreshed();
 
-    return Knob::paint(given, seen);
+    Knob::layout(given);
 }
 
 // The state and the button of every source: the build under way with its share and Stop; else the
 // base with its date, its size and its region, and Refresh, with the advice to refresh an old one;
-// else that there is none yet, and Download.
+// else that there is none yet, and Download. Each line is composed first and set once, so a line
+// that says the same as before does not announce a change.
 void Stocks::refreshed() {
     const Lang& said = Lang::instance();
 
     for (Line& one : lines_) {
         const Stocked& stocked = one.stocked;
 
+        std::string state;
+        std::string advice;
+        std::string button;
+
+        if (!stocked.known) {
+            state = filled(said.get("stock", "unknown"), {stocked.name});
+            button = said.get("stock", "download");
+        } else if (running(*restocks_, stocked.id)) {
+            const auto percent = static_cast<int>(std::floor(std::clamp(restocks_->now->progress->share(), 0.0, 1.0) * 100.0));
+
+            state = underway(*restocks_->now) + " · " + std::to_string(percent) + "%";
+            button = said.get("stock", "stop");
+        } else if (!stocked.stock.made) {
+            state = filled(said.get("stock", "none"), {stocked.name});
+            button = said.get("stock", "download");
+        } else {
+            const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(*stocked.stock.made);
+
+            state = filled(said.counted(stocked.stock.entries, "stock", "made"),
+                           {stocked.name, dated(std::chrono::year_month_day{day}), grouped(stocked.stock.entries)});
+
+            if (!stocked.stock.region.empty()) state += " · " + filled(said.get("stock", "region"), {stocked.stock.region});
+
+            // The advice is a sentence of its own, on its own line.
+            if (std::chrono::system_clock::now() - *stocked.stock.made > std::chrono::days{stale})
+                advice = filled(said.counted(stale, "stock", "old"), {std::to_string(stale)});
+
+            button = said.get("stock", "refresh");
+        }
+
         // The state is still being read: the button waits for it, since it could say Download for
         // a base that is there.
         one.button->enabled(stocked.known);
-        one.advice->text({});
-
-        if (!stocked.known) {
-            one.state->text(filled(said.get("stock", "unknown"), {stocked.name}));
-            one.button->text(said.get("stock", "download"));
-
-            continue;
-        }
-
-        if (running(*restocks_, stocked.id)) {
-            const auto percent = static_cast<int>(std::floor(std::clamp(restocks_->now->progress->share(), 0.0, 1.0) * 100.0));
-
-            one.state->text(underway(*restocks_->now) + " · " + std::to_string(percent) + "%");
-            one.button->text(said.get("stock", "stop"));
-
-            continue;
-        }
-
-        if (!stocked.stock.made) {
-            one.state->text(filled(said.get("stock", "none"), {stocked.name}));
-            one.button->text(said.get("stock", "download"));
-
-            continue;
-        }
-
-        const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(*stocked.stock.made);
-
-        std::string text = filled(said.counted(stocked.stock.entries, "stock", "made"),
-                                  {stocked.name, dated(std::chrono::year_month_day{day}), grouped(stocked.stock.entries)});
-
-        if (!stocked.stock.region.empty()) text += " · " + filled(said.get("stock", "region"), {stocked.stock.region});
-
-        // The advice is a sentence of its own, on its own line.
-        if (std::chrono::system_clock::now() - *stocked.stock.made > std::chrono::days{stale})
-            one.advice->text(filled(said.counted(stale, "stock", "old"), {std::to_string(stale)}));
-
-        one.state->text(std::move(text));
-        one.button->text(said.get("stock", "refresh"));
+        one.state->text(std::move(state));
+        one.advice->text(std::move(advice));
+        one.button->text(std::move(button));
     }
 }
 
@@ -256,8 +253,9 @@ talcite::ui::Size Restocking::wants(talcite::ui::Size room) const {
     return {std::min(room.wide, talcite::measured(underway(*restocks_->now)).wide + 1 + barred), 1};
 }
 
-// A beat of the screen's schedule every 100 ms while a build runs. A row without a build takes no
-// room and is not drawn, so the beat ends itself once no build runs.
+// A beat of the screen's schedule every 100 ms while a build runs: each beat brings a frame, whose
+// layout reads the build anew. A row without a build takes no room and is not drawn, so the beat
+// ends itself once no build runs.
 void Restocking::beating() {
     if (!restocks_->now.has_value()) {
         beat_.stop();
@@ -275,14 +273,16 @@ void Restocking::beating() {
 
 // Reads the build on every frame. When the row is too narrow for both, the bar keeps its place at
 // the right and the text gives way on the left.
-talcite::View Restocking::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+void Restocking::layout(talcite::ui::Size given) {
     beating();
 
-    talcite::View made{seen.size};
+    const std::array<std::shared_ptr<talcite::ui::Node>, 2> parts{text_, bar_};
 
-    made.clear({{0, 0}, seen.size});
+    if (!restocks_->now.has_value() || given.wide <= 0 || given.high <= 0) {
+        for (const std::shared_ptr<talcite::ui::Node>& one : parts) one->arrange({});
 
-    if (!restocks_->now.has_value() || given.wide <= 0 || given.high <= 0) return made;
+        return;
+    }
 
     text_->text(underway(*restocks_->now));
     bar_->part(std::clamp(restocks_->now->progress->share(), 0.0, 1.0));
@@ -291,15 +291,13 @@ talcite::View Restocking::paint(talcite::ui::Size given, talcite::ui::Area seen)
     const int text = std::max(0, given.wide - bar - 1);
 
     const std::array<talcite::ui::Area, 2> put{{{{0, 0}, {text, 1}}, {{given.wide - bar, 0}, {bar, 1}}}};
-    const std::array<std::shared_ptr<talcite::ui::Node>, 2> parts{text_, bar_};
 
-    for (std::size_t which = 0; which < 2; ++which) {
-        const talcite::ui::Area part = talcite::ui::Area::crossed(seen, put[which]);
+    for (std::size_t which = 0; which < 2; ++which) parts[which]->arrange(put[which]);
+}
 
-        made.draw(parts[which]->render(put[which], part - put[which].at), part.at - seen.at);
-    }
-
-    return made;
+// The text and the bar where the layout put them; nothing while no build runs.
+void Restocking::paint(talcite::Canvas& onto) const {
+    for (const std::shared_ptr<talcite::ui::Node>& one : children()) one->render(onto);
 }
 
 }

@@ -264,8 +264,8 @@ void ReceivedPage::seek(const std::string& id) {
 }
 
 // The bars are drawn with the glyphs of the skin in effect, which is known only in the tree: when
-// they differ from those the rows were made with, the rows are made again first.
-talcite::View ReceivedPage::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+// they differ from those the rows were made with, the rows are made again before the layout.
+void ReceivedPage::layout(talcite::ui::Size given) {
     const talcite::ui::Skin& how = skin();
     const std::pair<char32_t, char32_t> glyphs{how.glyph("talcite.gauge.done"), how.glyph("talcite.gauge.rest")};
 
@@ -274,7 +274,7 @@ talcite::View ReceivedPage::paint(talcite::ui::Size given, talcite::ui::Area see
         kept_->listed();
     }
 
-    return talcite::ui::Column::paint(given, seen);
+    talcite::ui::Column::layout(given);
 }
 
 }

@@ -33,7 +33,7 @@ public:
     [[nodiscard]] bool prompting() const;
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void paint(talcite::Canvas& onto) const override;
 
 private:
     std::shared_ptr<talcite::ui::Field> field_;

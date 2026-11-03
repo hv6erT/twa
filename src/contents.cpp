@@ -34,20 +34,16 @@ int Upright::capacity() const { return 0; }
 talcite::ui::Size Upright::wants(talcite::ui::Size room) const { return {std::min(1, room.wide), room.high}; }
 
 // The upright glyph of a thin line in every row.
-talcite::View Upright::paint(talcite::ui::Size given, talcite::ui::Area seen) {
-    talcite::View made{seen.size};
+void Upright::paint(talcite::Canvas& onto) const {
+    const talcite::ui::Size given = onto.size();
 
-    made.clear({{0, 0}, seen.size});
-
-    if (given.wide <= 0) return made;
+    if (given.wide <= 0) return;
 
     const talcite::ui::Skin& how = skin();
     const talcite::Style look = how.style(role());
     const char32_t upright = how.lines(talcite::ui::Border::thin).upright;
 
-    for (int y = 0; y < given.high; ++y) made.put({-seen.at.x, y - seen.at.y}, upright, look);
-
-    return made;
+    for (int y = 0; y < given.high; ++y) onto.put({0, y}, upright, look);
 }
 
 // The row with the title as the list shows it.
@@ -55,16 +51,14 @@ TopicRow::TopicRow(std::string text) : talcite::ui::ListItem(std::move(text)) {}
 
 // The row as any row of a list, then a cell before its right edge the mark of the topic shown, a
 // glyph of the skin (`twa.options.current`), in the style the row gave its cell.
-talcite::View TopicRow::paint(talcite::ui::Size given, talcite::ui::Area seen) {
-    talcite::View made = talcite::ui::ListItem::paint(given, seen);
+void TopicRow::paint(talcite::Canvas& onto) const {
+    talcite::ui::ListItem::paint(onto);
 
-    const int x = given.wide - 2 - seen.at.x;
+    const int x = onto.size().wide - 2;
 
-    if (!shown_ || x < 0 || x >= seen.size.wide || seen.at.y > 0) return made;
+    if (!shown_ || x < 0) return;
 
-    made.put({x, -seen.at.y}, skin().glyph("twa.options.current"), made.at({x, -seen.at.y}).style);
-
-    return made;
+    onto.put({x, 0}, skin().glyph("twa.options.current"), onto.at({x, 0}).style);
 }
 
 // The table: Find with its purpose written inside while it is empty (`prompt`), the row for a word

@@ -55,9 +55,10 @@ talcite::ui::Size PosterPage::placed(talcite::ui::Size given) const {
 }
 
 // The room first, announced when it changed, then the text over the whole page and the poster
-// over its corner, shifted by as much as the text is scrolled. A poster scrolled out of the
-// window is still given its rectangle, empty, so that it does not remember where it stood.
-talcite::View PosterPage::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+// over its corner, shifted by as much as the text is scrolled, which the page knows once it is laid
+// out. A poster scrolled out of the window still gets its rectangle, so that it does not remember
+// where it stood.
+void PosterPage::layout(talcite::ui::Size given) {
     const Room now{given.wide, placed(given)};
 
     if (now != room_) {
@@ -66,23 +67,18 @@ talcite::View PosterPage::paint(talcite::ui::Size given, talcite::ui::Area seen)
         (void)trigger(RoomEvent{room_});
     }
 
-    talcite::View made{seen.size};
-
-    made.clear({{0, 0}, seen.size});
-
-    const talcite::ui::Area whole{{0, 0}, given};
-    const talcite::ui::Area part = talcite::ui::Area::crossed(seen, whole);
-
-    made.draw(page_->render(whole, part - whole.at), part.at - seen.at);
+    page_->arrange({{0, 0}, given});
 
     const int top = static_cast<int>(page_->first().value_or(0));
     const int left = static_cast<int>(page_->left());
-    const talcite::ui::Area where{{margin - left, margin - top}, room_.poster};
-    const talcite::ui::Area piece = talcite::ui::Area::crossed(seen, where);
 
-    made.draw(poster_->render(where, piece - where.at), piece.at - seen.at);
+    poster_->arrange({{margin - left, margin - top}, room_.poster});
+}
 
-    return made;
+// The text over the whole page, then the poster over its corner.
+void PosterPage::paint(talcite::Canvas& onto) const {
+    page_->render(onto);
+    poster_->render(onto);
 }
 
 }

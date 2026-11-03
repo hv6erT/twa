@@ -254,9 +254,8 @@ void FileWindow::write(Rewrite::Way way) {
             .finally([rewrite] { rewrite.drop(); }));
 }
 
-// Paints the window with its frame set from its present state, and on a standing window the
-// [*][X] icons and the resize marker in the corner.
-talcite::View FileWindow::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+// Sets the frame from the window's present state, then lays the window out.
+void FileWindow::layout(talcite::ui::Size given) {
     const bool whole = full();
 
     frame_->top(!whole);
@@ -270,38 +269,31 @@ talcite::View FileWindow::paint(talcite::ui::Size given, talcite::ui::Area seen)
     // and only the color changes.
     const bool now = current();
 
-    const bool drag = gripped_ || dragged();
-    const char* role = drag ? grabbed : now ? active : plain;
-
-    frame_->role(role);
+    frame_->role(gripped_ || dragged() ? grabbed : now ? active : plain);
     frame_->border(now ? talcite::ui::Border::twin : talcite::ui::Border::thin);
 
-    talcite::View made = talcite::ui::Window::paint(given, seen);
+    talcite::ui::Window::layout(given);
+}
 
-    if (whole) return made;
+// Paints the window, and on a standing window the [*][X] icons and the resize marker in the corner.
+void FileWindow::paint(talcite::Canvas& onto) const {
+    talcite::ui::Window::paint(onto);
+
+    if (full()) return;
+
+    const talcite::ui::Size given = onto.size();
+    const bool drag = gripped_ || dragged();
 
     const talcite::ui::Skin& look = skin();
-    const talcite::Style tone = look.style(role);
-
-    const auto put = [&made, seen](int x, int y, char32_t what, const talcite::Style& how) {
-        const talcite::ui::Spot at{x - seen.at.x, y - seen.at.y};
-
-        if (at.x < 0 || at.y < 0 || at.x >= seen.size.wide || at.y >= seen.size.high) return;
-
-        made.put(at, what, how);
-    };
+    const talcite::Style tone = look.style(drag ? grabbed : current() ? active : plain);
 
     const int from = given.wide - 8;
     const std::u32string icons{U'[', look.glyph("twa.editor.window.full"), U']', U'[',
                                look.glyph("twa.editor.window.close"), U']'};
 
-    for (std::size_t at = 0; at < icons.size(); ++at) put(from + static_cast<int>(at), 0, icons[at], tone);
+    for (std::size_t at = 0; at < icons.size(); ++at) onto.put({from + static_cast<int>(at), 0}, icons[at], tone);
 
-    if (!drag)
-        put(given.wide - 1, given.high - 1, look.glyph("talcite.line.thin.lower.right"),
-            look.style(grabbed));
-
-    return made;
+    if (!drag) onto.put({given.wide - 1, given.high - 1}, look.glyph("talcite.line.thin.lower.right"), look.style(grabbed));
 }
 
 // A press on an icon only raises the window; the action comes with the click, as in mcedit.
@@ -398,27 +390,28 @@ WindowIcons::WindowIcons(std::shared_ptr<talcite::ui::Windows> windows) : window
 // Six cells of one line, within the room.
 talcite::ui::Size WindowIcons::wants(talcite::ui::Size room) const { return {std::min(6, room.wide), std::min(1, room.high)}; }
 
+// Whether a full window exists: the windows stand elsewhere in the tree, so the icons find out in
+// the layout that they appear or go, and say so.
+void WindowIcons::layout(talcite::ui::Size) {
+    const bool now = shown() != nullptr;
+
+    if (now == on_) return;
+
+    on_ = now;
+
+    changed();
+}
+
 // Paints [*][X] in the status bar color when a full window exists, and an empty strip otherwise.
-talcite::View WindowIcons::paint(talcite::ui::Size, talcite::ui::Area seen) {
-    talcite::View made{seen.size};
-
-    made.clear({{0, 0}, seen.size});
-
-    if (shown() == nullptr) return made;
+void WindowIcons::paint(talcite::Canvas& onto) const {
+    if (!on_) return;
 
     const talcite::ui::Skin& look = skin();
     const talcite::Style tone = look.style("twa.status");
     const std::u32string icons{U'[', look.glyph("twa.editor.window.full"), U']', U'[',
                                look.glyph("twa.editor.window.close"), U']'};
 
-    for (int x = 0; x < static_cast<int>(icons.size()); ++x) {
-        const talcite::ui::Spot at{x - seen.at.x, -seen.at.y};
-
-        if (at.x >= 0 && at.y >= 0 && at.x < seen.size.wide && at.y < seen.size.high)
-            made.put(at, icons[static_cast<std::size_t>(x)], tone);
-    }
-
-    return made;
+    for (int x = 0; x < static_cast<int>(icons.size()); ++x) onto.put({x, 0}, icons[static_cast<std::size_t>(x)], tone);
 }
 
 // A click acts on the topmost full window.

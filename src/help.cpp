@@ -735,26 +735,29 @@ public:
     using Frame::Frame;
 
 protected:
-    // Paints the frame, then [✕] on its top edge just before the right corner, in the edge's style.
-    // A frame narrower than 8 columns gets no mark.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made = Frame::paint(given, seen);
-
+    // Remembers the width, where a click finds [✕], and lays the frame out.
+    void layout(talcite::ui::Size given) override {
         wide_ = given.wide;
 
-        if (given.wide < 8) return made;
+        Frame::layout(given);
+    }
+
+    // Paints the frame, then [✕] on its top edge just before the right corner, in the edge's style.
+    // A frame narrower than 8 columns gets no mark.
+    void paint(talcite::Canvas& onto) const override {
+        Frame::paint(onto);
+
+        const int wide = onto.size().wide;
+
+        if (wide < 8) return;
 
         const std::u32string icon{U'[', skin().glyph("twa.editor.window.close"), U']'};
 
         for (int at = 0; at < 3; ++at) {
-            const talcite::ui::Spot spot{given.wide - 4 + at - seen.at.x, -seen.at.y};
+            const talcite::ui::Spot spot{wide - 4 + at, 0};
 
-            if (spot.x < 0 || spot.y < 0 || spot.x >= seen.size.wide || spot.y >= seen.size.high) continue;
-
-            made.put(spot, icon[static_cast<std::size_t>(at)], made.at(spot).style);
+            onto.put(spot, icon[static_cast<std::size_t>(at)], onto.at(spot).style);
         }
-
-        return made;
     }
 
     // A left click on [✕] announces a `PickEvent`; any other click goes to the frame.

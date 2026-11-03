@@ -78,9 +78,9 @@ talcite::ui::Size Looking::wants(talcite::ui::Size room) const {
     return {std::min(wide, room.wide), wide > 0 ? 1 : 0};
 }
 
-// A beat of the screen's schedule every 100 ms while something is looked through. It also ends the
-// bars' own movement once nothing is: a part with nothing to say is not drawn, so its drawing
-// cannot stop it.
+// A beat of the screen's schedule every 100 ms while something is looked through: each beat brings
+// a frame, whose layout reads the lookings anew. It also ends the bars' own movement once nothing
+// is: a part with nothing to say is not drawn, so its drawing cannot stop it.
 void Looking::beating() {
     const auto idle = [this] { return !lookouts_->library.active && !lookouts_->drop.active; };
 
@@ -107,14 +107,12 @@ void Looking::beating() {
 // Reads the lookings on every frame and lays out those that run from the left. When the row is too
 // narrow, the sentences give way first, the leftmost one first; when even the bars and the Cancels
 // do not fit, the leftmost lookings go.
-talcite::View Looking::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+void Looking::layout(talcite::ui::Size given) {
     beating();
 
-    talcite::View made{seen.size};
+    for (const std::shared_ptr<talcite::ui::Node>& one : children()) one->arrange({});
 
-    made.clear({{0, 0}, seen.size});
-
-    if (given.wide <= 0 || given.high <= 0) return made;
+    if (given.wide <= 0 || given.high <= 0) return;
 
     const int cancel = talcite::measured(cancelled()).wide;
 
@@ -167,16 +165,15 @@ talcite::View Looking::paint(talcite::ui::Size given, talcite::ui::Area seen) {
                                                    {{x + texts[at] + 1 + barred + 1, 0}, {cancel, 1}}}};
         const std::array<std::shared_ptr<talcite::ui::Node>, 3> pieces{one.text, one.bar, one.cancel};
 
-        for (std::size_t which = 0; which < 3; ++which) {
-            const talcite::ui::Area part = talcite::ui::Area::crossed(seen, put[which]);
-
-            made.draw(pieces[which]->render(put[which], part - put[which].at), part.at - seen.at);
-        }
+        for (std::size_t which = 0; which < 3; ++which) pieces[which]->arrange(put[which]);
 
         x += texts[at] + 1 + barred + 1 + cancel + 2;
     }
+}
 
-    return made;
+// The lookings shown, where the layout put them.
+void Looking::paint(talcite::Canvas& onto) const {
+    for (const std::shared_ptr<talcite::ui::Node>& one : children()) one->render(onto);
 }
 
 // A click on the Cancel of a running looking says so to the screen (`CancelEvent`), which holds the

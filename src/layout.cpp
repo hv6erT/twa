@@ -31,12 +31,12 @@ HintStatus::HintStatus(std::string text) : talcite::ui::Status(std::move(text)) 
 Secret::Secret(std::string text) : talcite::ui::Span(std::move(text)) {}
 
 // The text as a span draws it when shown; otherwise one line of covered characters.
-talcite::View Secret::paint(Size given, Area seen) {
-    if (shown_) return talcite::ui::Span::paint(given, seen);
+void Secret::paint(talcite::Canvas& onto) const {
+    if (shown_) {
+        talcite::ui::Span::paint(onto);
 
-    talcite::View made{seen.size};
-
-    made.clear({{0, 0}, seen.size});
+        return;
+    }
 
     const std::string dot = talcite::utf8::encode(skin().glyph("talcite.input.conceal"));
 
@@ -44,9 +44,7 @@ talcite::View Secret::paint(Size given, Area seen) {
 
     for (const char one : text()) covered += one == '-' ? std::string{"-"} : dot;
 
-    made.put({-seen.at.x, -seen.at.y}, covered, skin().style(role()));
-
-    return made;
+    onto.put({0, 0}, covered, skin().style(role()));
 }
 
 // A row of a grid with the given cells, in the order of the columns.
@@ -85,29 +83,23 @@ Size Strip::wants(Size room) const { return {room.wide, std::min(1, room.high)};
 // the sentence gives way, not the progress. A right child that asks for nothing leaves the whole row
 // to the sentence. The last `spare_` cells stay clear (`spare`): the status line of a panel whose
 // table lies over the frame's side keeps off that side.
-talcite::View Strip::paint(Size given, Area seen) {
-    talcite::View made{seen.size};
-
-    if (role().empty()) made.clear({{0, 0}, seen.size});
-    else made.fill({{-seen.at.x, -seen.at.y}, given}, skin().style(role()));
-
-    if (children().empty()) return made;
+void Strip::layout(Size given) {
+    if (children().empty()) return;
 
     const int wide = std::max(0, given.wide - spare_);
     const int right = children().many() > 1 ? std::clamp(children()[1]->wants({wide, given.high}).wide, 0, wide) : 0;
     const int left = right > 0 ? std::max(0, wide - right - 2) : wide;
 
-    const auto drawn = [&made, seen](talcite::ui::Node& one, Area where) {
-        const Area part = Area::crossed(seen, where);
+    children()[0]->arrange({{0, 0}, {left, given.high}});
 
-        made.draw(one.render(where, part - where.at), part.at - seen.at);
-    };
+    if (children().many() > 1) children()[1]->arrange(right > 0 ? Area{{wide - right, 0}, {right, given.high}} : Area{});
+}
 
-    drawn(*children()[0], {{0, 0}, {left, given.high}});
+// The strip's ground in its role (none without one: then it is transparent), and the children.
+void Strip::paint(talcite::Canvas& onto) const {
+    if (!role().empty()) onto.fill({{0, 0}, onto.size()}, skin().style(role()));
 
-    if (right > 0) drawn(*children()[1], {{wide - right, 0}, {right, given.high}});
-
-    return made;
+    for (const std::shared_ptr<talcite::ui::Node>& one : children()) one->render(onto);
 }
 
 
@@ -133,29 +125,29 @@ Size Tray::wants(Size room) const {
 }
 
 // Lays the parts out from the right end.
-talcite::View Tray::paint(Size given, Area seen) {
-    talcite::View made{seen.size};
-
-    made.clear({{0, 0}, seen.size});
-
+void Tray::layout(Size given) {
     int right = given.wide;
 
-    for (std::size_t which = children().many(); which-- > 0 && right > 0;) {
+    for (std::size_t which = children().many(); which-- > 0;) {
         talcite::ui::Node& one = *children()[which];
 
-        const int asked = std::min(one.wants(given).wide, right);
+        const int asked = right > 0 ? std::min(one.wants(given).wide, right) : 0;
 
-        if (asked <= 0) continue;
+        if (asked <= 0) {
+            one.arrange({});
 
-        const Area where{{right - asked, 0}, {asked, given.high}};
-        const Area part = Area::crossed(seen, where);
+            continue;
+        }
 
-        made.draw(one.render(where, part - where.at), part.at - seen.at);
+        one.arrange({{right - asked, 0}, {asked, given.high}});
 
         right -= asked + 2;
     }
+}
 
-    return made;
+// The parts where the layout put them.
+void Tray::paint(talcite::Canvas& onto) const {
+    for (const std::shared_ptr<talcite::ui::Node>& one : children()) one->render(onto);
 }
 
 }

@@ -28,10 +28,16 @@ public:
 
     [[nodiscard]] bool shown() const { return shown_; }
 
-    void shown(bool on) { shown_ = on; }
+    void shown(bool on) {
+        if (shown_ == on) return;
+
+        shown_ = on;
+
+        changed();
+    }
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void paint(talcite::Canvas& onto) const override;
 
 private:
     bool shown_ = false;
@@ -48,7 +54,9 @@ public:
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
+
+    void paint(talcite::Canvas& onto) const override;
 };
 
 class Strip : public talcite::ui::Node {
@@ -57,10 +65,18 @@ public:
 
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
-    void spare(int given) { spare_ = given; }
+    void spare(int given) {
+        if (spare_ == given) return;
+
+        spare_ = given;
+
+        changed();
+    }
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
+
+    void paint(talcite::Canvas& onto) const override;
 
 private:
     int spare_ = 0;

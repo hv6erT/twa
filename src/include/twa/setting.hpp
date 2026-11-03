@@ -47,7 +47,7 @@ public:
     [[nodiscard]] int capacity() const override;
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void paint(talcite::Canvas& onto) const override;
 
 private:
     std::string text_;

@@ -261,14 +261,10 @@ public:
 
 protected:
     // Fills the whole given place with the letter.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made{seen.size};
+    void paint(talcite::Canvas& onto) const override {
+        const talcite::ui::Size given = onto.size();
 
-        made.clear({{0, 0}, seen.size});
-
-        for (int x = 0; x < given.wide; ++x) made.put({x - seen.at.x, -seen.at.y}, static_cast<char32_t>(letter_), {});
-
-        return made;
+        for (int x = 0; x < given.wide; ++x) onto.put({x, 0}, static_cast<char32_t>(letter_), {});
     }
 
 private:

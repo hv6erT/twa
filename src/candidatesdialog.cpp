@@ -153,16 +153,12 @@ public:
 
 protected:
     // The line in the frame's color.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made{seen.size};
-
-        made.clear({{0, 0}, seen.size});
+    void paint(talcite::Canvas& onto) const override {
+        const talcite::ui::Size given = onto.size();
 
         const char32_t line = skin().lines(talcite::ui::Border::thin).upright;
 
-        for (int y = 0; y < given.high; ++y) made.put({-seen.at.x, y - seen.at.y}, line, skin().style("twa.frame"));
-
-        return made;
+        for (int y = 0; y < given.high; ++y) onto.put({0, y}, line, skin().style("twa.frame"));
     }
 };
 
@@ -188,7 +184,13 @@ public:
     }
 
     // Sets the size of the place; zero takes it away.
-    void sized(talcite::ui::Size given) { size_ = given; }
+    void sized(talcite::ui::Size given) {
+        if (size_ == given) return;
+
+        size_ = given;
+
+        changed();
+    }
 
     // The size of the place.
     [[nodiscard]] talcite::ui::Size size() const { return size_; }
@@ -211,30 +213,35 @@ public:
     [[nodiscard]] bool pictured() const { return picture_->held(); }
 
 protected:
-    // The picture centered in the place, or the frame with its words centered in it.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made{seen.size};
+    // The picture centered in the place; without one it gets no room.
+    void layout(talcite::ui::Size given) override {
+        if (!picture_->held()) {
+            picture_->arrange({});
 
-        made.clear({{0, 0}, seen.size});
-
-        if (picture_->held()) {
-            const talcite::ui::Size wants = picture_->wants(given);
-            const talcite::ui::Area where{{(given.wide - wants.wide) / 2, (given.high - wants.high) / 2}, wants};
-            const talcite::ui::Area part = talcite::ui::Area::crossed(seen, where);
-
-            made.draw(picture_->render(where, part - where.at), part.at - seen.at);
-
-            return made;
+            return;
         }
 
-        (void)picture_->render({{0, 0}, {0, 0}}, {{0, 0}, {0, 0}});
+        const talcite::ui::Size wants = picture_->wants(given);
 
-        if (given.wide < 2 || given.high < 2) return made;
+        picture_->arrange({{(given.wide - wants.wide) / 2, (given.high - wants.high) / 2}, wants});
+    }
+
+    // The picture, or the frame with its words centered in it.
+    void paint(talcite::Canvas& onto) const override {
+        if (picture_->held()) {
+            picture_->render(onto);
+
+            return;
+        }
+
+        const talcite::ui::Size given = onto.size();
+
+        if (given.wide < 2 || given.high < 2) return;
 
         const talcite::ui::Skin& how = skin();
         const talcite::Style look = how.style("twa.candidates.frame");
         const talcite::ui::Lines lines = how.lines(talcite::ui::Border::thin);
-        const auto put = [&](int x, int y, char32_t one) { made.put({x - seen.at.x, y - seen.at.y}, one, look); };
+        const auto put = [&](int x, int y, char32_t one) { onto.put({x, y}, one, look); };
 
         for (int x = 1; x < given.wide - 1; ++x) {
             put(x, 0, lines.across);
@@ -256,10 +263,8 @@ protected:
         for (std::size_t at = 0; at < said_.size(); ++at) {
             const int wide = talcite::measured(said_[at]).wide;
 
-            made.put({std::max((given.wide - wide) / 2, 1) - seen.at.x, top + static_cast<int>(at) - seen.at.y}, said_[at], look);
+            onto.put({std::max((given.wide - wide) / 2, 1), top + static_cast<int>(at)}, said_[at], look);
         }
-
-        return made;
     }
 
 private:
@@ -316,8 +321,8 @@ public:
     bool paged(talcite::ui::KeyEvent& what) { return handle(what); }
 
 protected:
-    // Lays the text out again for a new width, then draws the page.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
+    // Wraps the text again for a new width, then lays the page out.
+    void layout(talcite::ui::Size given) override {
         const int wide = std::max(given.wide - 1, 1);
 
         if (wide != laid_) {
@@ -326,7 +331,7 @@ protected:
             hold(talcite::bytes(text_.empty() ? std::string{" "} : worded(text_, wide)));
         }
 
-        return talcite::ui::Viewer::paint(given, seen);
+        talcite::ui::Viewer::layout(given);
     }
 
 private:
@@ -371,8 +376,8 @@ protected:
     ~Carding() = default;
 };
 
-// The card: a column that has its content laid out anew whenever its height changes, before it
-// draws it. How many facts stand beside the poster, and how large the poster is, depend on the
+// The card: a column that has its content built anew whenever its height changes, before it lays
+// it out. How many facts stand beside the poster, and how large the poster is, depend on the
 // height, which only the layout knows.
 class Card final : public talcite::ui::Column {
 public:
@@ -380,15 +385,15 @@ public:
     explicit Card(Carding& owner) : owner_(owner) {}
 
 protected:
-    // Lays the content out for a new height, then draws it.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
+    // Builds the content anew for a new height, then lays it out.
+    void layout(talcite::ui::Size given) override {
         if (given.high != high_) {
             high_ = given.high;
 
             owner_.laid(high_);
         }
 
-        return talcite::ui::Column::paint(given, seen);
+        talcite::ui::Column::layout(given);
     }
 
 private:

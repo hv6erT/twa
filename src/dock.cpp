@@ -39,20 +39,14 @@ talcite::ui::Size Dock::wants(talcite::ui::Size room) const {
     return {room.wide, std::min(docked(settings_, top->area().size.high), room.high)};
 }
 
-// Draws the terminal over the whole place.
-talcite::View Dock::paint(talcite::ui::Size given, talcite::ui::Area seen) {
-    talcite::View made{seen.size};
+// The terminal over the whole place.
+void Dock::layout(talcite::ui::Size given) {
+    if (!children().empty()) children()[0]->arrange({{0, 0}, given});
+}
 
-    made.clear({{0, 0}, seen.size});
-
-    if (children().empty()) return made;
-
-    const talcite::ui::Area where{{0, 0}, given};
-    const talcite::ui::Area part = talcite::ui::Area::crossed(seen, where);
-
-    made.draw(children()[0]->render(where, part - where.at), part.at - seen.at);
-
-    return made;
+// Draws the terminal.
+void Dock::paint(talcite::Canvas& onto) const {
+    for (const std::shared_ptr<talcite::ui::Node>& one : children()) one->render(onto);
 }
 
 }

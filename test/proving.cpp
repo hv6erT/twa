@@ -7,6 +7,7 @@
 #include "proving.hpp"
 
 #include "talcite/host.hpp"
+#include "talcite/root.hpp"
 #include "talcite/fs.hpp"
 
 #include <algorithm>
@@ -606,6 +607,10 @@ int main(int count, char** given) {
     }
 
     std::vector<Trial>& held = proving::gathered();
+
+    // Every frame of a root is painted whole as well and compared with painting only the changes
+    // (`Root::frame`), so a change nobody announced fails the trial that made it.
+    talcite::ui::frames_checked(true);
 
     if (listing) {
         for (const Trial& one : held) std::cout << bared(one.file) << "  " << one.named << "\n";

@@ -98,7 +98,13 @@ private:
 Chooser::Chooser() { role("talcite.select"); }
 
 // The names shown in the row, in their order.
-void Chooser::names(std::vector<std::string> given) { names_ = std::move(given); }
+void Chooser::names(std::vector<std::string> given) {
+    if (names_ == given) return;
+
+    names_ = std::move(given);
+
+    changed();
+}
 
 // What the row shows in `room` cells: as many names as fit, then the count of the rest; when not
 // even the first one fits with the count, the first one cut with an ellipsis before the count, and
@@ -127,22 +133,18 @@ int Chooser::capacity() const { return 0; }
 // The names that fit (`shown`), with the mark of a list at the right edge, in the role of the state
 // (focused, disabled or plain), as a selection paints itself. The mark is not that of a selection:
 // a list opens a window, a selection drops down.
-talcite::View Chooser::paint(talcite::ui::Size given, talcite::ui::Area seen) {
-    talcite::View made{seen.size};
-
-    made.clear({{0, 0}, seen.size});
+void Chooser::paint(talcite::Canvas& onto) const {
+    const talcite::ui::Size given = onto.size();
 
     const talcite::ui::Skin& how = skin();
     const talcite::Style look = how.style(!enabled() ? role() + ".disabled" : focused() ? role() + ".focus" : role());
 
-    made.fill({{-seen.at.x, -seen.at.y}, {given.wide, 1}}, look);
+    onto.fill({{0, 0}, {given.wide, 1}}, look);
 
-    if (given.wide <= 0) return made;
+    if (given.wide <= 0) return;
 
-    made.put({given.wide - 1 - seen.at.x, -seen.at.y}, how.glyph("twa.chooser.mark"), look);
-    made.put({-seen.at.x, -seen.at.y}, shown(given.wide - aside), look);
-
-    return made;
+    onto.put({given.wide - 1, 0}, how.glyph("twa.chooser.mark"), look);
+    onto.put({0, 0}, shown(given.wide - aside), look);
 }
 
 // Enter or Space opens the window: the control says so with `PickEvent`, and the setting opens it.

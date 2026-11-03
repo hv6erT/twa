@@ -117,10 +117,10 @@ talcite::ui::Size CommandPrompt::wants(talcite::ui::Size room) const {
 
 // The text is taken anew at every frame: the active panel and its folder change without telling the
 // prompt.
-talcite::View CommandPrompt::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+void CommandPrompt::layout(talcite::ui::Size given) {
     text(said());
 
-    return talcite::ui::Span::paint(given, seen);
+    talcite::ui::Span::layout(given);
 }
 
 // The folder a command runs in and "> ": the active panel's, or the shell's when the terminal does

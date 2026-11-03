@@ -76,6 +76,8 @@ struct Row {
     bool last = true;
     bool walkable = true;
     bool file = false;
+
+    friend bool operator==(const Row&, const Row&) = default;
 };
 
 // A subfolder (or a program) as the figure orders it: its path, its name, the name's key in the
@@ -223,7 +225,13 @@ public:
     [[nodiscard]] bool dynamic() const { return dynamic_; }
 
     // Whether hidden folders stand in the figure.
-    void hidden(bool given) { hidden_ = given; }
+    void hidden(bool given) {
+        if (hidden_ == given) return;
+
+        hidden_ = given;
+
+        changed();
+    }
 
     // Whether the search is on.
     [[nodiscard]] bool searching() const { return searching_; }
@@ -342,18 +350,10 @@ public:
     }
 
 protected:
-    // The rows from the top of the window, the cursor kept in sight; the lines in the color of the
-    // rows, the names in the color of folders laid over it, and the cursor's row in the color of
-    // the table's cursor while the figure has the focus, of a marked row otherwise.
-    talcite::View paint(Size given, Area seen) override {
-        talcite::View made{seen.size};
-
-        const talcite::ui::Skin& how = skin();
-        const talcite::Style plain = how.style("twa.table");
-        const talcite::ui::Lines lines = how.lines(talcite::ui::Border::thin);
-
-        made.fill({{-seen.at.x, -seen.at.y}, given}, plain);
-
+    // The rows from the top of the window, the cursor kept in sight: the rows the window shows and
+    // the cursor among them, for painting. The figure is built from the tree and the cursor, so a
+    // window other than the last one is a change of what the node shows.
+    void layout(Size given) override {
         const std::vector<Row>& all = rows();
         const std::optional<std::size_t> at = cursor();
 
@@ -368,39 +368,59 @@ protected:
 
         top_ = std::clamp(top_, 0, std::max(static_cast<int>(all.size()) - high_, 0));
 
-        for (int line = 0; line < high_; ++line) {
-            const auto number = static_cast<std::size_t>(top_ + line);
+        const auto from = static_cast<std::size_t>(top_);
+        const std::size_t upto = std::min(all.size(), from + static_cast<std::size_t>(high_));
 
-            if (number >= all.size()) break;
+        std::vector<Row> window(all.begin() + static_cast<std::ptrdiff_t>(std::min(from, upto)), all.begin() + static_cast<std::ptrdiff_t>(upto));
+        const std::optional<std::size_t> here = at && *at >= from && *at < upto ? std::optional<std::size_t>{*at - from} : std::nullopt;
 
-            const Row& one = all[number];
-            const bool here = at && *at == number;
+        if (window == window_ && here == here_) return;
+
+        window_ = std::move(window);
+        here_ = here;
+
+        changed();
+    }
+
+    // The rows of the window: the lines in the color of the rows, the names in the color of folders
+    // laid over it, and the cursor's row in the color of the table's cursor while the figure has
+    // the focus, of a marked row otherwise.
+    void paint(talcite::Canvas& onto) const override {
+        const Size given = onto.size();
+
+        const talcite::ui::Skin& how = skin();
+        const talcite::Style plain = how.style("twa.table");
+        const talcite::ui::Lines lines = how.lines(talcite::ui::Border::thin);
+
+        onto.fill({{0, 0}, given}, plain);
+
+        for (std::size_t line = 0; line < window_.size(); ++line) {
+            const Row& one = window_[line];
+            const bool here = here_ == line;
             const talcite::Style look = !here ? plain : focused() ? how.style("twa.table.focus") : how.style("twa.table.mark");
-            const int y = line - seen.at.y;
+            const int y = static_cast<int>(line);
 
-            made.fill({{-seen.at.x, y}, {given.wide, 1}}, look);
+            onto.fill({{0, y}, {given.wide, 1}}, look);
 
-            int x = 1 - seen.at.x;
+            int x = 1;
 
             for (const bool rail : one.rails) {
-                made.put({x, y}, rail ? lines.upright : U' ', look);
+                onto.put({x, y}, rail ? lines.upright : U' ', look);
 
                 x += 2;
             }
 
             // A program hangs on the line without the stroke that leads to a folder.
             if (one.depth > 0) {
-                made.put({x, y}, one.last ? lines.lower_left : lines.left_joint, look);
+                onto.put({x, y}, one.last ? lines.lower_left : lines.left_joint, look);
 
-                if (!one.file) made.put({x + 1, y}, lines.across, look);
+                if (!one.file) onto.put({x + 1, y}, lines.across, look);
 
                 x += 2;
             }
 
-            made.put({x, y}, one.name, talcite::Style::merge(look, how.style(one.file ? "twa.file.executable" : "twa.file.directory")));
+            onto.put({x, y}, one.name, talcite::Style::merge(look, how.style(one.file ? "twa.file.executable" : "twa.file.directory")));
         }
-
-        return made;
     }
 
     // The keys of the figure: the search while it is on, the tree's actions (`keys`), Enter, and
@@ -960,6 +980,8 @@ private:
     std::uint64_t filed_ = 0;
     int top_ = 0;
     int high_ = 1;
+    std::vector<Row> window_;
+    std::optional<std::size_t> here_;
     bool placed_ = false;
     bool dynamic_ = true;
     bool hidden_ = false;

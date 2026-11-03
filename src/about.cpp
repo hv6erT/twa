@@ -138,14 +138,6 @@ std::shared_ptr<talcite::ui::Span> centered(const std::string& text, const char*
     return made;
 }
 
-// Draws `one` in the area `where` of a parent painted for `seen`, clipped to what is seen; the way
-// `talcite::ui::Stack` draws its children.
-void drawn(talcite::View& made, talcite::ui::Node& one, talcite::ui::Area where, talcite::ui::Area seen) {
-    const talcite::ui::Area part = talcite::ui::Area::crossed(seen, where);
-
-    made.draw(one.render(where, part - where.at), part.at - seen.at);
-}
-
 // `one` with `side` free cells to its left and right: a text that wraps does so before the frame,
 // not at it.
 std::shared_ptr<talcite::ui::Inset> inset(std::shared_ptr<talcite::ui::Node> one, int side) {
@@ -233,14 +225,13 @@ public:
 
 protected:
     // Each text in its area from `placed`.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made{seen.size};
+    void layout(talcite::ui::Size given) override {
+        for (const Placed& one : placed(given.wide)) one.one->arrange(one.where);
+    }
 
-        made.clear({{0, 0}, seen.size});
-
-        for (const Placed& one : placed(given.wide)) drawn(made, *one.one, one.where, seen);
-
-        return made;
+    // The texts where the layout put them.
+    void paint(talcite::Canvas& onto) const override {
+        for (const std::shared_ptr<talcite::ui::Node>& one : children()) one->render(onto);
     }
 
 private:

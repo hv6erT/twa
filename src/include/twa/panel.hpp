@@ -240,7 +240,7 @@ protected:
 
     bool handle(talcite::ui::ClickEvent& what) override;
 
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
 
 private:
     void toggled(std::size_t at);

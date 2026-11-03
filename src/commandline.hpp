@@ -30,7 +30,7 @@ public:
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
 
 private:
     [[nodiscard]] std::string said() const;

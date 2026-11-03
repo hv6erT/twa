@@ -59,10 +59,18 @@ public:
 
     [[nodiscard]] bool gripped() const { return gripped_; }
 
-    void gripped(bool given) { gripped_ = given; }
+    void gripped(bool given) {
+        if (gripped_ == given) return;
+
+        gripped_ = given;
+
+        changed();
+    }
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
+
+    void paint(talcite::Canvas& onto) const override;
 
     bool handle(talcite::ui::MouseEvent& what) override;
 
@@ -94,7 +102,9 @@ public:
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
+
+    void paint(talcite::Canvas& onto) const override;
 
     bool handle(talcite::ui::ClickEvent& what) override;
 
@@ -106,6 +116,7 @@ private:
     bool acted(talcite::ui::Spot where, talcite::ui::Mouse button);
 
     std::shared_ptr<talcite::ui::Windows> windows_;
+    bool on_ = false;
 };
 
 }

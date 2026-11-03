@@ -24,17 +24,23 @@ public:
     [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void paint(talcite::Canvas& onto) const override;
 };
 
 class TopicRow final : public talcite::ui::ListItem {
 public:
     explicit TopicRow(std::string text);
 
-    void shown(bool on) { shown_ = on; }
+    void shown(bool on) {
+        if (shown_ == on) return;
+
+        shown_ = on;
+
+        changed();
+    }
 
 protected:
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void paint(talcite::Canvas& onto) const override;
 
 private:
     bool shown_ = false;

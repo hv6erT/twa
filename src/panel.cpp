@@ -1679,11 +1679,11 @@ Pointed Panel::pointed() const {
 // The header tells how the panel stands: the sort column carries the direction sign from the skin
 // (`twa.panel.sort.up` and `twa.panel.sort.down`, like sort-sign-up in Midnight Commander, before
 // the title), and the name column carries the filter pattern in brackets while the filter is on;
-// otherwise a directory with filtered files would look incomplete. This is computed at paint time,
+// otherwise a directory with filtered files would look incomplete. This is computed at layout,
 // because only then is the skin known, and the order and filter change without re-sifting the
 // headers. The table gets new columns only when they differ; otherwise every frame would recompute
-// the rows.
-talcite::View Panel::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+// the rows. Then the frame lays its content out.
+void Panel::layout(talcite::ui::Size given) {
     paced();
 
     if (!computer_) {
@@ -1712,7 +1712,7 @@ talcite::View Panel::paint(talcite::ui::Size given, talcite::ui::Area seen) {
         if (!same) table_->columns(std::move(heads));
     }
 
-    return Frame::paint(given, seen);
+    Frame::layout(given);
 }
 
 // Renews the status line and announces that the pointed entry may have changed. It is one place,

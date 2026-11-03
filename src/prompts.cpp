@@ -445,17 +445,17 @@ bool Prompted::prompting() const { return field_->text().empty(); }
 
 // The field, and the word over it in the style of the field's suggestion while it is empty, a cell
 // from its left edge, past the cursor.
-talcite::View Prompted::paint(talcite::ui::Size given, talcite::ui::Area seen) {
-    talcite::View made = talcite::ui::Node::paint(given, seen);
+void Prompted::paint(talcite::Canvas& onto) const {
+    talcite::ui::Node::paint(onto);
 
-    if (!prompting() || given.wide <= 1) return made;
+    const int wide = onto.size().wide;
+
+    if (!prompting() || wide <= 1) return;
 
     const talcite::ui::Skin& how = skin();
     const talcite::Style look = talcite::Style::merge(how.style(field_->role()), how.style(field_->role() + ".guess"));
 
-    made.put({1 - seen.at.x, -seen.at.y}, cut_to(word_, given.wide - 1, how.glyph("talcite.elide")), look);
-
-    return made;
+    onto.put({1, 0}, cut_to(word_, wide - 1, how.glyph("talcite.elide")), look);
 }
 
 }

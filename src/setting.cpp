@@ -88,7 +88,13 @@ enum class Marked : std::uint8_t { none, changed, warned };
 class Margin final : public talcite::ui::Node {
 public:
     // What the margin says from now on.
-    void marked(Marked given) { marked_ = given; }
+    void marked(Marked given) {
+        if (marked_ == given) return;
+
+        marked_ = given;
+
+        changed();
+    }
 
     // Nothing to hold.
     [[nodiscard]] int capacity() const override { return 0; }
@@ -100,20 +106,16 @@ public:
 
 protected:
     // The mark in its role, or an empty cell.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made{seen.size};
+    void paint(talcite::Canvas& onto) const override {
+        const talcite::ui::Size given = onto.size();
 
-        made.clear({{0, 0}, seen.size});
-
-        if (marked_ == Marked::none || given.wide <= 0 || given.high <= 0) return made;
+        if (marked_ == Marked::none || given.wide <= 0 || given.high <= 0) return;
 
         const talcite::ui::Skin& how = skin();
         const bool warned = marked_ == Marked::warned;
 
-        made.put({-seen.at.x, -seen.at.y}, warned ? U'!' : how.glyph("twa.setting.changed"),
+        onto.put({0, 0}, warned ? U'!' : how.glyph("twa.setting.changed"),
                  how.style(warned ? "twa.setting.flag" : "twa.setting.changed"));
-
-        return made;
     }
 
 private:
@@ -135,16 +137,12 @@ public:
 
 protected:
     // The button in the role of a plain word beside a field.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made{seen.size};
+    void paint(talcite::Canvas& onto) const override {
+        const talcite::ui::Size given = onto.size();
 
-        made.clear({{0, 0}, seen.size});
+        if (given.wide <= 0 || given.high <= 0) return;
 
-        if (given.wide <= 0 || given.high <= 0) return made;
-
-        made.put({-seen.at.x, -seen.at.y}, "[+]", skin().style("twa.setting.plain"));
-
-        return made;
+        onto.put({0, 0}, "[+]", skin().style("twa.setting.plain"));
     }
 };
 
@@ -929,25 +927,21 @@ int Heading::capacity() const { return 0; }
 
 // The text after the margin, then the line in the role of a rule, up to the end of the grid of the
 // settings or of the room, whichever is nearer.
-talcite::View Heading::paint(talcite::ui::Size given, talcite::ui::Area seen) {
-    talcite::View made{seen.size};
+void Heading::paint(talcite::Canvas& onto) const {
+    const talcite::ui::Size given = onto.size();
 
-    made.clear({{0, 0}, seen.size});
-
-    if (given.wide <= 0 || given.high <= 0) return made;
+    if (given.wide <= 0 || given.high <= 0) return;
 
     const talcite::ui::Skin& how = skin();
     const int end = std::min(given.wide, settings_wide);
     const int after = 1 + talcite::measured(text_).wide + 1;
 
-    made.put({1 - seen.at.x, -seen.at.y}, text_, how.style(role()));
+    onto.put({1, 0}, text_, how.style(role()));
 
     const talcite::Style rule = how.style("twa.setting.rule");
     const char32_t across = how.lines(talcite::ui::Border::thin).across;
 
-    for (int x = after; x < end; ++x) made.put({x - seen.at.x, -seen.at.y}, across, rule);
-
-    return made;
+    for (int x = after; x < end; ++x) onto.put({x, 0}, across, rule);
 }
 
 template class Setting<bool>;

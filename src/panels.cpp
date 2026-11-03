@@ -611,7 +611,7 @@ bool Panels::withholding() const {
 // (`lifting`), so the next frame comes then and the dimmed buttons light up without waiting for a
 // key. The screen stands on the real clock, the one `steady_clock` measures the moment with, so the
 // appointment never comes before the moment ends.
-talcite::View Panels::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+void Panels::layout(talcite::ui::Size given) {
     const auto now = std::chrono::steady_clock::now();
 
     subshell_->framed();
@@ -622,10 +622,10 @@ talcite::View Panels::paint(talcite::ui::Size given, talcite::ui::Area seen) {
         for (Guard& one : guards_)
             if (one.window.lock().get() == top && !one.since.has_value()) {
                 one.since = now;
-                one.lifting = schedule().after(one.lasting, {});
+                one.lifting = schedule().after(one.lasting, [] {});
             }
 
-    return Root::paint(given, seen);
+    Root::layout(given);
 }
 
 // Stops the file operations after a question: the running one and those waiting behind it. The

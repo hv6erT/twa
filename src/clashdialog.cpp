@@ -159,56 +159,52 @@ public:
 
 protected:
     // The head, the rows and the sentence, in the columns of `columns`.
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override {
-        talcite::View made{seen.size};
-
-        made.clear({{0, 0}, seen.size});
+    void paint(talcite::Canvas& onto) const override {
+        const talcite::ui::Size given = onto.size();
 
         const talcite::ui::Skin& look = skin();
         const auto [label, value] = columns(given.wide);
-        const auto at = [&seen](int x, int y) { return talcite::ui::Spot{x - seen.at.x, y - seen.at.y}; };
+        const auto at = [](int x, int y) { return talcite::ui::Spot{x, y}; };
         const std::string lead = talcite::utf8::encode(look.glyph("twa.clash.lead"));
 
-        made.put(at(label, 0), mine_, look.style("twa.clash.head"));
-        made.put(at(label + talcite::width(mine_) + 1, 0), cut_to(mine_from_, value - talcite::width(mine_) - 2, U'…'), look.style("twa.clash.whence"));
-        made.put(at(label + value, 0), theirs_, look.style("twa.clash.head"));
-        made.put(at(label + value + talcite::width(theirs_) + 1, 0), cut_to(theirs_from_, given.wide - label - value - talcite::width(theirs_) - 1, U'…'),
+        onto.put(at(label, 0), mine_, look.style("twa.clash.head"));
+        onto.put(at(label + talcite::width(mine_) + 1, 0), cut_to(mine_from_, value - talcite::width(mine_) - 2, U'…'), look.style("twa.clash.whence"));
+        onto.put(at(label + value, 0), theirs_, look.style("twa.clash.head"));
+        onto.put(at(label + value + talcite::width(theirs_) + 1, 0), cut_to(theirs_from_, given.wide - label - value - talcite::width(theirs_) - 1, U'…'),
                  look.style("twa.clash.whence"));
 
         int y = 1;
 
         for (const Line& one : lines_) {
-            made.put(at(0, y), cut_to(one.label, label - 1, U'…'), look.style("twa.clash.label"));
+            onto.put(at(0, y), cut_to(one.label, label - 1, U'…'), look.style("twa.clash.label"));
 
             for (const auto& [text, x, side, room] :
                  {std::tuple{one.mine, label, Side::incoming, value - 1}, std::tuple{one.theirs, label + value, Side::present, given.wide - label - value}}) {
                 const bool lit = one.lead == side;
                 const std::string shown = cut_to(text, room - (lit ? 2 : 0), U'…');
 
-                made.put(at(x, y), shown, look.style(lit ? "twa.clash.better" : one.lead == Side::neither ? "twa.clash.value" : "twa.clash.worse"));
+                onto.put(at(x, y), shown, look.style(lit ? "twa.clash.better" : one.lead == Side::neither ? "twa.clash.value" : "twa.clash.worse"));
 
                 if (!lit) continue;
 
                 const int after = x + talcite::width(shown) + 1;
 
-                made.put(at(after, y), lead, look.style("twa.clash.lead"));
+                onto.put(at(after, y), lead, look.style("twa.clash.lead"));
 
                 if (!one.note.empty() && after + 2 + talcite::width(one.note) < x + room)
-                    made.put(at(after + 2, y), one.note, look.style("twa.clash.lead"));
+                    onto.put(at(after + 2, y), one.note, look.style("twa.clash.lead"));
             }
 
             ++y;
         }
 
-        made.put(at(0, y), cut_to(Lang::instance().get("clash", "row", "verdict"), label - 1, U'…'), look.style("twa.clash.label"));
+        onto.put(at(0, y), cut_to(Lang::instance().get("clash", "row", "verdict"), label - 1, U'…'), look.style("twa.clash.label"));
 
         const std::string mark = said_.role == "twa.clash.lead" ? lead : said_.mark;
 
-        if (!mark.empty()) made.put(at(label, y), mark, look.style(said_.role));
+        if (!mark.empty()) onto.put(at(label, y), mark, look.style(said_.role));
 
-        for (const std::string& line : verdict_lines(given.wide)) made.put(at(label + 2, y++), line, look.style("twa.clash.said"));
-
-        return made;
+        for (const std::string& line : verdict_lines(given.wide)) onto.put(at(label + 2, y++), line, look.style("twa.clash.said"));
     }
 
 private:

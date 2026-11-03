@@ -170,7 +170,7 @@ protected:
 
     [[nodiscard]] bool foresee(talcite::ui::KeyEvent& what) override;
 
-    talcite::View paint(talcite::ui::Size given, talcite::ui::Area seen) override;
+    void layout(talcite::ui::Size given) override;
 
 private:
     class Job;

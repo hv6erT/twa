@@ -1218,7 +1218,9 @@ talcite::ui::Size Underway::wants(talcite::ui::Size room) const {
 }
 
 // A beat of the screen's schedule every 100 ms while something runs, so the bar moves while the pool
-// copies. An idle row takes no room and is not drawn, so the beat ends itself once the queue is idle.
+// copies: each beat brings a frame, whose layout reads the meter anew and repaints the row only
+// when it shows something else. An idle row takes no room and is not drawn, so the beat ends itself
+// once the queue is idle.
 void Underway::beating() {
     if (!meter_->running()) {
         beat_.stop();
@@ -1237,14 +1239,16 @@ void Underway::beating() {
 // Reads the meter on every frame. When the row is too narrow for all three, Cancel and the bar keep
 // their places at the right and the text gives way: first the bytes go from it, since the count
 // and the jobs waiting say more, and then its end is cut.
-talcite::View Underway::paint(talcite::ui::Size given, talcite::ui::Area seen) {
+void Underway::layout(talcite::ui::Size given) {
     beating();
 
-    talcite::View made{seen.size};
+    const std::array<std::shared_ptr<talcite::ui::Node>, 3> parts{text_, bar_, cancel_};
 
-    made.clear({{0, 0}, seen.size});
+    if (!meter_->running() || given.wide <= 0 || given.high <= 0) {
+        for (const std::shared_ptr<talcite::ui::Node>& one : parts) one->arrange({});
 
-    if (!meter_->running() || given.wide <= 0 || given.high <= 0) return made;
+        return;
+    }
 
     bar_->part(share(*meter_));
     cancel_->text(cancelled());
@@ -1260,15 +1264,13 @@ talcite::View Underway::paint(talcite::ui::Size given, talcite::ui::Area seen) {
     const std::array<talcite::ui::Area, 3> put{{{{0, 0}, {text, 1}},
                                                {{given.wide - cancel - 1 - bar, 0}, {bar, 1}},
                                                {{given.wide - cancel, 0}, {cancel, 1}}}};
-    const std::array<std::shared_ptr<talcite::ui::Node>, 3> parts{text_, bar_, cancel_};
 
-    for (std::size_t which = 0; which < 3; ++which) {
-        const talcite::ui::Area part = talcite::ui::Area::crossed(seen, put[which]);
+    for (std::size_t which = 0; which < 3; ++which) parts[which]->arrange(put[which]);
+}
 
-        made.draw(parts[which]->render(put[which], part - put[which].at), part.at - seen.at);
-    }
-
-    return made;
+// The text, the bar and Cancel where the layout put them; nothing while no job runs.
+void Underway::paint(talcite::Canvas& onto) const {
+    for (const std::shared_ptr<talcite::ui::Node>& one : children()) one->render(onto);
 }
 
 // A click on Cancel says so to the screen (`CancelEvent`), which holds the queue; the meter only
