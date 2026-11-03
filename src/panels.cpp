@@ -1604,13 +1604,14 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
     if (!shelf::promising(shown)) return;
 
     const std::filesystem::path where = one->where();
+    const std::filesystem::path up = above(where);
 
     std::size_t positions = 0;
 
     for (const talcite::fs::Entry& each : shown) {
         const std::string name = talcite::fs::to_string(each.where.filename());
 
-        if (name.empty() || name.front() == '.' || each.where == above(where)) continue;
+        if (name.empty() || name.front() == '.' || each.where == up) continue;
 
         if (each.kind == talcite::fs::Kind::folder || shelf::media(each.where) == shelf::Media::video) ++positions;
     }
