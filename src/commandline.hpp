@@ -36,6 +36,8 @@ private:
     [[nodiscard]] std::string said() const;
 
     const Panels& owner_;
+    std::filesystem::path folder_;
+    std::string homed_;
 };
 
 struct Panels::Commands {

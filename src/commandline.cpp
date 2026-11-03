@@ -108,16 +108,23 @@ bool CommandField::handle(talcite::ui::KeyEvent& what) {
 // The prompt before the line: where a command would run.
 CommandPrompt::CommandPrompt(const Panels& owner) : talcite::ui::Span(std::string{}), owner_(owner) { role("twa.command"); }
 
-// As wide as its text, which never takes more than a third of the screen.
+// As wide as its text as the last layout composed it, which never takes more than a third of the
+// screen. A new text found in the layout is a change, so the row asks again in the next pass.
 talcite::ui::Size CommandPrompt::wants(talcite::ui::Size room) const {
     if (room.high <= 0) return {};
 
-    return {std::min(talcite::measured(said()).wide, room.wide), 1};
+    return {std::min(talcite::measured(text()).wide, room.wide), 1};
 }
 
 // The text is taken anew at every frame: the active panel and its folder change without telling the
-// prompt.
+// prompt. The folder with the home shortened (`homed`) is found again only when the folder is
+// another one, because that asks the system for the home and walks the paths.
 void CommandPrompt::layout(talcite::ui::Size given) {
+    if (std::filesystem::path folder = owner_.command_folder(); folder.native() != folder_.native()) {
+        homed_ = folder.empty() ? std::string{} : homed(folder);
+        folder_ = std::move(folder);
+    }
+
     text(said());
 
     talcite::ui::Span::layout(given);
@@ -129,9 +136,7 @@ void CommandPrompt::layout(talcite::ui::Size given) {
 // the screen, not of the room the row offers, so the text is the same when the row asks and when it
 // paints.
 std::string CommandPrompt::said() const {
-    const std::filesystem::path folder = owner_.command_folder();
-    const std::string where = folder.empty() ? std::string{} : homed(folder);
-    const std::string made = where + "> ";
+    const std::string made = homed_ + "> ";
 
     const int most = std::max(owner_.area().size.wide / 3, 8);
 
