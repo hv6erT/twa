@@ -582,7 +582,7 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     // else it starts on the first row, since an entry of the same name there is another entry.
     // A refresh of the same directory keeps the view as it was (`standing`): the cursor and the
     // first visible row stay on their entries, and a new entry only comes in at its place.
-    Standing was = elsewhere ? Standing{} : standing(true);
+    Standing was = elsewhere ? Standing{} : standing();
 
     if (elsewhere && within(where_, where)) {
         const stdfs::path below = where_.lexically_relative(where);
@@ -650,6 +650,12 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     // filter reaches the whole without reading the disk. `..` is not filtered. The rows point into
     // the entries (`rows_`), so they go first and come back with the sift.
     rows_.clear();
+
+    // A refresh keeps the old order for the cursor's neighbours (`standing`).
+    if (!elsewhere) {
+        was.entries = std::move(whole_);
+        was.rows = std::move(shown_);
+    }
 
     whole_ = std::move(given);
 
@@ -1071,12 +1077,12 @@ std::vector<std::string> Panel::spoken() const {
 // table, which is why `..` is handled once here and not in every setter, and why the order, the
 // filter and hiding need not go through `hold` with a copy of everything.
 // A new order or filter keeps the cursor on its entry and at the same height in the view.
-void Panel::sift() { sift_to(standing(false), Keep::offset); }
+void Panel::sift() { sift_to(standing(), Keep::offset); }
 
 // The folder in its order anew and sifted: where the panel stands is taken before the entries move,
 // since the rows name the entries by their places in the folder (`shown_`).
 void Panel::resorted() {
-    const Standing was = standing(false);
+    const Standing was = standing();
 
     rows_.clear();
 
@@ -1086,14 +1092,16 @@ void Panel::resorted() {
 }
 
 // Where the panel stands now, for a sift to come back to: the entry under the cursor (its path and
-// its name), the first visible row (or that the view starts at the top), how far below it the
-// cursor stands, and, `around` it, the names after and before the cursor, nearest first, for when
-// its own entry is gone. Only a refresh needs those (`Keep::view`): a new order or filter keeps
-// every entry, and the names of a whole large folder would be gathered for nothing.
-Panel::Standing Panel::standing(bool around) const {
+// its name), the first visible row (its path, or that the view starts at the top), how far below
+// it the cursor stands, and the cursor's row. A refresh also hands over the old order itself
+// (`Standing::entries`, `Standing::rows`, moved there in `hold` when the new listing takes its
+// place), so that when the cursor's entry is gone, its nearest neighbour still there is found in
+// it; nothing of a large folder is gathered beforehand for a case that rarely comes.
+Panel::Standing Panel::standing() const {
     Standing made;
 
     made.name = pointed_name();
+    made.upward = upward_;
 
     if (!made.name.empty()) made.where = current()->where;
 
@@ -1102,17 +1110,11 @@ Panel::Standing Panel::standing(bool around) const {
     if (!at || shown_.empty()) return made;
 
     const std::size_t top = std::min(table_->first(), shown_.size() - 1);
-    const std::size_t from = upward_ ? 1 : 0;
 
     made.upmost = top == 0;
-    made.top = made.upmost ? std::string{} : talcite::fs::to_string(entry(top).where.filename());
+    made.top = made.upmost ? std::filesystem::path{} : entry(top).where;
     made.offset = *at >= top ? *at - top : 0;
-
-    if (!around) return made;
-
-    for (std::size_t one = *at + 1; one < shown_.size(); ++one) made.after.push_back(talcite::fs::to_string(entry(one).where.filename()));
-
-    for (std::size_t one = *at; one > from; --one) made.before.push_back(talcite::fs::to_string(entry(one - 1).where.filename()));
+    made.at = *at;
 
     return made;
 }
@@ -1216,9 +1218,9 @@ void Panel::sift_to(const Standing& was, Keep keep) {
         for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at)
             if (marks_.holds(entry(at).where)) table_->chosen().add(at);
 
-    // The rows by name, gathered only when a name must be looked up: the cursor's own entry is
-    // found by its path among the rows (`rows_`), and only a refresh, or a step up out of a
-    // folder, asks for names.
+    // The rows by name, gathered only when a name must be looked up: the cursor's own entry, its
+    // neighbours and the first visible row are found by their paths among the rows (`rows_`), and
+    // only a step up out of a folder asks for a name.
     std::optional<std::unordered_map<std::string, std::size_t>> found;
 
     // Where a name stands now, if it is still there.
@@ -1234,23 +1236,28 @@ void Panel::sift_to(const Standing& was, Keep keep) {
         return one != found->end() ? std::optional{one->second} : std::nullopt;
     };
 
+    // Where an entry of the old order stands now, by its path, if it is still there.
+    const auto kept = [this](const stdfs::path& where) -> std::optional<std::size_t> {
+        const auto row = rows_.find(&where);
+
+        return row != rows_.end() ? std::optional{row->second} : std::nullopt;
+    };
+
     // The cursor's entry by its path; by its name when only the name is known (the folder the
     // panel came up out of).
     std::optional<std::size_t> cursor;
 
-    if (!was.where.empty()) {
-        if (const auto row = rows_.find(&was.where); row != rows_.end()) cursor = row->second;
-    } else if (!was.name.empty()) {
-        cursor = spot(was.name);
-    }
+    if (!was.where.empty()) cursor = kept(was.where);
+    else if (!was.name.empty()) cursor = spot(was.name);
 
-    if (!cursor && !was.name.empty() && keep == Keep::view) {
-        for (const std::vector<std::string>* side : {&was.after, &was.before}) {
-            for (const std::string& one : *side)
-                if ((cursor = spot(one))) break;
+    // The cursor's entry gone in a refresh: the nearest entry after it in the old order that is
+    // still there, otherwise the nearest before it.
+    if (!cursor && !was.name.empty() && keep == Keep::view && was.at < was.rows.size()) {
+        const std::size_t from = was.upward ? 1 : 0;
 
-            if (cursor) break;
-        }
+        for (std::size_t one = was.at + 1; one < was.rows.size() && !cursor; ++one) cursor = kept(was.entries[was.rows[one]].where);
+
+        for (std::size_t one = was.at; one > from && !cursor; --one) cursor = kept(was.entries[was.rows[one - 1]].where);
     }
 
     if (shown_.empty()) {
@@ -1264,7 +1271,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
 
     std::size_t top = 0;
 
-    if (keep == Keep::view && !was.upmost) top = spot(was.top).value_or(at >= was.offset ? at - was.offset : 0);
+    if (keep == Keep::view && !was.upmost) top = kept(was.top).value_or(at >= was.offset ? at - was.offset : 0);
     else if (keep != Keep::nothing && !(keep == Keep::view && was.upmost)) top = at >= was.offset ? at - was.offset : 0;
 
     // The cursor stays in view, and the view does not end in empty rows while rows above it are

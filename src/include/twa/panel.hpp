@@ -260,18 +260,20 @@ private:
     struct Standing {
         std::filesystem::path where;
         std::string name;
-        std::string top;
+        std::filesystem::path top;
         bool upmost = true;
         std::size_t offset = 0;
-        std::vector<std::string> after;
-        std::vector<std::string> before;
+        std::size_t at = 0;
+        bool upward = false;
+        std::vector<talcite::fs::Entry> entries;
+        std::vector<std::size_t> rows;
     };
 
     void sift();
 
     void resorted();
 
-    [[nodiscard]] Standing standing(bool around) const;
+    [[nodiscard]] Standing standing() const;
 
     void sift_to(const Standing& was, Keep keep);
 
