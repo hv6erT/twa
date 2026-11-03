@@ -15,6 +15,8 @@ class Marks {
 public:
     [[nodiscard]] bool holds(const std::filesystem::path& where) const;
 
+    [[nodiscard]] bool empty() const { return marked_.empty(); }
+
     [[nodiscard]] std::size_t many() const { return many_; }
 
     [[nodiscard]] std::uintmax_t bytes() const { return bytes_; }

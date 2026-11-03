@@ -256,6 +256,7 @@ private:
     enum class Keep : std::uint8_t { nothing, offset, view };
 
     struct Standing {
+        std::filesystem::path where;
         std::string name;
         std::string top;
         bool upmost = true;
@@ -268,7 +269,7 @@ private:
 
     void resorted();
 
-    [[nodiscard]] Standing standing() const;
+    [[nodiscard]] Standing standing(bool around) const;
 
     void sift_to(const Standing& was, Keep keep);
 
@@ -304,7 +305,7 @@ private:
     std::shared_ptr<const std::vector<shelf::Item>> scanned_;
     std::vector<Place> places_;
     std::unordered_map<std::filesystem::path, std::size_t, PathHash> placed_;
-    std::unordered_map<std::filesystem::path, std::size_t, PathHash> rows_;
+    std::unordered_map<const std::filesystem::path*, std::size_t, PathPointerHash, PathPointerEqual> rows_;
     std::unordered_map<std::string, shelf::Judgment> judgments_;
     std::map<std::filesystem::path, shelf::Identity> remembered_;
     std::vector<std::string> lows_;
@@ -325,6 +326,7 @@ private:
     QuickSearch searching_;
     QuickFilter narrowing_;
     Marks marks_;
+    SortKeys keys_;
     Tally tally_;
     std::optional<std::string> tidied_by_;
     std::optional<std::size_t> painted_;

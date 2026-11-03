@@ -39,12 +39,16 @@ talcite::Collation collated(const Sort& how) {
     return talcite::Collation{Lang::instance().code(), talcite::CollationShape{.numeric = true, .exact = how.exact}};
 }
 
+// The sort key of a text: from the keys remembered between sorts when there are any (`SortKeys`),
+// otherwise computed.
+std::string key_of(const std::string& text, const talcite::Collation& by, SortKeys* keys) { return keys != nullptr ? keys->key(text, by) : by.key(text); }
+
 // The text an entry sorts by: the extension for `Order::extension`, otherwise the name, as the sort
 // key of the collation (`collated`).
-std::string keyed(const Entry& one, Order order, const talcite::Collation& by) {
-    if (order == Order::extension) return by.key(talcite::fs::to_string(one.where.extension()));
+std::string keyed(const Entry& one, Order order, const talcite::Collation& by, SortKeys* keys) {
+    if (order == Order::extension) return key_of(talcite::fs::to_string(one.where.extension()), by, keys);
 
-    return by.key(talcite::fs::to_string(one.where.filename()));
+    return key_of(talcite::fs::to_string(one.where.filename()), by, keys);
 }
 
 // The key of an entry, computed once before sorting: the rank, the key text and, when sorting by
@@ -198,6 +202,31 @@ const std::string& order_named(Order order) {
     return carded(order) ? said.get("sort", "card", order_word(order)) : said.get("sort", order_word(order));
 }
 
+// The sort key of `text` in the collation `by`, computed once and remembered: a sort key walks the
+// text through the tables of the alphabet, the most costly part of sorting a large folder by name,
+// and the same names come back at every re-sort and refresh. Keys of another collation (the
+// language or the case sensitivity changed) are forgotten first.
+const std::string& SortKeys::key(const std::string& text, const talcite::Collation& by) {
+    if (by.language() != language_ || by.shape().numeric != shape_.numeric || by.shape().exact != shape_.exact) {
+        keys_.clear();
+        language_ = by.language();
+        shape_ = by.shape();
+    }
+
+    if (const auto found = keys_.find(text); found != keys_.end()) return found->second;
+
+    return keys_.emplace(text, by.key(text)).first->second;
+}
+
+// Keeps the memory in proportion to a folder of `many` entries: keys of names long gone (another
+// folder, files renamed over many refreshes) are dropped all at once when they far outnumber it.
+void SortKeys::bounded(std::size_t many) {
+    if (keys_.size() > 2 * many + 1024) keys_.clear();
+}
+
+// Forgets every key.
+void SortKeys::clear() { keys_.clear(); }
+
 // The order of MC: folders before files (and executables before the others, when so set), within a
 // rank by key, and `Sort::reverse` reverses the key alone. The ".." entry is not sorted: it always
 // stands first and is added separately. The sort is stable, so that `Order::none` really keeps the
@@ -206,13 +235,16 @@ const std::string& order_named(Order order) {
 // new content arrives still without it. Both are the same order, hence one function. An order by
 // the card asks `facets` for the value of every entry once (`faced`); without them no entry is an
 // item, and the order falls back to that of Midnight Commander by name. Texts compare in the order
-// of the program's language unless the comparison is case-sensitive (`collated`).
+// of the program's language unless the comparison is case-sensitive (`collated`). The keys of the
+// texts come from `remembered` when the caller keeps them between sorts (`SortKeys`).
 void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto,
-            const Sort& how, const Facets* facets) {
+            const Sort& how, const Facets* facets, SortKeys* remembered) {
     const bool named = how.order == Order::name || how.order == Order::extension;
     const bool faceted = carded(how.order);
     const talcite::Collation by = collated(how);
     const bool texted = how.order == Order::title || how.order == Order::genre || how.order == Order::rated;
+
+    if (remembered != nullptr) remembered->bounded(static_cast<std::size_t>(upto - from));
 
     std::vector<Keyed> keys;
     keys.reserve(static_cast<std::size_t>(upto - from));
@@ -222,19 +254,19 @@ void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto
         one.rank = ranked(*at, how.runnable);
         one.at = keys.size();
 
-        if (named) one.key = keyed(*at, how.order, by);
-        if (how.order == Order::extension || faceted) one.name = keyed(*at, Order::name, by);
+        if (named) one.key = keyed(*at, how.order, by, remembered);
+        if (how.order == Order::extension || faceted) one.name = keyed(*at, Order::name, by, remembered);
 
         if (faceted && facets != nullptr) {
             const Facet got = facets->faceted(*at, how.order);
 
             one.item = got.item;
 
-            if (got.title.has_value()) one.title = by.key(*got.title);
+            if (got.title.has_value()) one.title = key_of(*got.title, by, remembered);
 
             if (texted && got.text.has_value() && !got.text->empty()) {
                 one.known = true;
-                one.key = by.key(*got.text);
+                one.key = key_of(*got.text, by, remembered);
             } else if (!texted && got.number.has_value()) {
                 one.known = true;
                 one.number = *got.number;
@@ -244,7 +276,15 @@ void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto
         keys.push_back(std::move(one));
     }
 
-    std::stable_sort(keys.begin(), keys.end(), [&how, from, faceted, texted](const Keyed& one, const Keyed& two) {
+    // The places are sorted, not the keys: a place moves as a number, a key with its strings.
+    std::vector<std::size_t> order(keys.size());
+
+    for (std::size_t at = 0; at < order.size(); ++at) order[at] = at;
+
+    std::stable_sort(order.begin(), order.end(), [&how, &keys, from, faceted, texted](std::size_t first, std::size_t second) {
+        const Keyed& one = keys[first];
+        const Keyed& two = keys[second];
+
         if (faceted) return faced(one, two, how.reverse, texted) < 0;
 
         const int rank = one.rank - two.rank;
@@ -260,7 +300,7 @@ void sorted(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto
     std::vector<Entry> placed;
     placed.reserve(keys.size());
 
-    for (const Keyed& one : keys) placed.push_back(std::move(*(from + static_cast<std::ptrdiff_t>(one.at))));
+    for (const std::size_t at : order) placed.push_back(std::move(*(from + static_cast<std::ptrdiff_t>(at))));
 
     std::move(placed.begin(), placed.end(), from);
 }

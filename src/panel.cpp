@@ -582,7 +582,7 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     // else it starts on the first row, since an entry of the same name there is another entry.
     // A refresh of the same directory keeps the view as it was (`standing`): the cursor and the
     // first visible row stay on their entries, and a new entry only comes in at its place.
-    Standing was = elsewhere ? Standing{} : standing();
+    Standing was = elsewhere ? Standing{} : standing(true);
 
     if (elsewhere && within(where_, where)) {
         const stdfs::path below = where_.lexically_relative(where);
@@ -647,7 +647,10 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     }
 
     // Everything stays in `whole_`, and the table gets what passes the filter, so a change of the
-    // filter reaches the whole without reading the disk. `..` is not filtered.
+    // filter reaches the whole without reading the disk. `..` is not filtered. The rows point into
+    // the entries (`rows_`), so they go first and come back with the sift.
+    rows_.clear();
+
     whole_ = std::move(given);
 
     // Marks survive a refresh of the same directory, but not a change of directory, as in Midnight
@@ -746,7 +749,7 @@ std::vector<stdfs::path> Panel::ahead(const std::map<stdfs::path, std::size_t>& 
         if (!taken(entry(at - 1).where)) return made;
 
     for (std::size_t at = from; at < whole_.size(); ++at)
-        if (!rows_.contains(whole_[at].where) && !taken(whole_[at].where)) return made;
+        if (!rows_.contains(&whole_[at].where) && !taken(whole_[at].where)) return made;
 
     return made;
 }
@@ -1053,25 +1056,31 @@ std::vector<std::string> Panel::spoken() const {
 // table, which is why `..` is handled once here and not in every setter, and why the order, the
 // filter and hiding need not go through `hold` with a copy of everything.
 // A new order or filter keeps the cursor on its entry and at the same height in the view.
-void Panel::sift() { sift_to(standing(), Keep::offset); }
+void Panel::sift() { sift_to(standing(false), Keep::offset); }
 
 // The folder in its order anew and sifted: where the panel stands is taken before the entries move,
 // since the rows name the entries by their places in the folder (`shown_`).
 void Panel::resorted() {
-    const Standing was = standing();
+    const Standing was = standing(false);
+
+    rows_.clear();
 
     ordered(whole_.begin() + (upward_ ? 1 : 0), whole_.end());
 
     sift_to(was, Keep::offset);
 }
 
-// Where the panel stands now, for a sift to come back to: the entry under the cursor, the first
-// visible row (or that the view starts at the top), how far below it the cursor stands, and the
-// names after and before the cursor, nearest first, for when its own entry is gone.
-Panel::Standing Panel::standing() const {
+// Where the panel stands now, for a sift to come back to: the entry under the cursor (its path and
+// its name), the first visible row (or that the view starts at the top), how far below it the
+// cursor stands, and, `around` it, the names after and before the cursor, nearest first, for when
+// its own entry is gone. Only a refresh needs those (`Keep::view`): a new order or filter keeps
+// every entry, and the names of a whole large folder would be gathered for nothing.
+Panel::Standing Panel::standing(bool around) const {
     Standing made;
 
     made.name = pointed_name();
+
+    if (!made.name.empty()) made.where = current()->where;
 
     const std::optional<std::size_t> at = table_->which();
 
@@ -1083,6 +1092,8 @@ Panel::Standing Panel::standing() const {
     made.upmost = top == 0;
     made.top = made.upmost ? std::string{} : talcite::fs::to_string(entry(top).where.filename());
     made.offset = *at >= top ? *at - top : 0;
+
+    if (!around) return made;
 
     for (std::size_t one = *at + 1; one < shown_.size(); ++one) made.after.push_back(talcite::fs::to_string(entry(one).where.filename()));
 
@@ -1160,7 +1171,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
 
     rows_.clear();
 
-    for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at) rows_.emplace(entry(at).where, at);
+    for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at) rows_.emplace(&entry(at).where, at);
 
     // The columns are computed on every sift, because the directory may have become a shelf or
     // stopped being one. A row looks its item up when it is painted, a hash by path for each row on
@@ -1186,21 +1197,37 @@ void Panel::sift_to(const Standing& was, Keep keep) {
 
     marks_.sifted(whole_, shown_);
 
-    for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at)
-        if (marks_.holds(entry(at).where)) table_->chosen().add(at);
+    if (!marks_.empty())
+        for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at)
+            if (marks_.holds(entry(at).where)) table_->chosen().add(at);
 
-    std::unordered_map<std::string, std::size_t> found;
-
-    for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at) found.emplace(talcite::fs::to_string(entry(at).where.filename()), at);
+    // The rows by name, gathered only when a name must be looked up: the cursor's own entry is
+    // found by its path among the rows (`rows_`), and only a refresh, or a step up out of a
+    // folder, asks for names.
+    std::optional<std::unordered_map<std::string, std::size_t>> found;
 
     // Where a name stands now, if it is still there.
-    const auto spot = [&found](const std::string& name) -> std::optional<std::size_t> {
-        const auto one = found.find(name);
+    const auto spot = [this, &found](const std::string& name) -> std::optional<std::size_t> {
+        if (!found.has_value()) {
+            found.emplace();
 
-        return one != found.end() ? std::optional{one->second} : std::nullopt;
+            for (std::size_t at = upward_ ? 1 : 0; at < shown_.size(); ++at) found->emplace(talcite::fs::to_string(entry(at).where.filename()), at);
+        }
+
+        const auto one = found->find(name);
+
+        return one != found->end() ? std::optional{one->second} : std::nullopt;
     };
 
-    std::optional<std::size_t> cursor = was.name.empty() ? std::nullopt : spot(was.name);
+    // The cursor's entry by its path; by its name when only the name is known (the folder the
+    // panel came up out of).
+    std::optional<std::size_t> cursor;
+
+    if (!was.where.empty()) {
+        if (const auto row = rows_.find(&was.where); row != rows_.end()) cursor = row->second;
+    } else if (!was.name.empty()) {
+        cursor = spot(was.name);
+    }
 
     if (!cursor && !was.name.empty() && keep == Keep::view) {
         for (const std::vector<std::string>* side : {&was.after, &was.before}) {
@@ -1263,7 +1290,7 @@ void Panel::sort(Sort given) {
 // value and stands after the items.
 void Panel::ordered(std::vector<Entry>::iterator from, std::vector<Entry>::iterator upto) {
     if (!carded(sort_.order)) {
-        sorted(from, upto, sort_);
+        sorted(from, upto, sort_, nullptr, &keys_);
 
         return;
     }
@@ -1313,7 +1340,7 @@ void Panel::ordered(std::vector<Entry>::iterator from, std::vector<Entry>::itera
         faces.put(talcite::fs::to_string(at->where.filename()), std::move(made));
     }
 
-    sorted(from, upto, sort_, &faces);
+    sorted(from, upto, sort_, &faces, &keys_);
 }
 
 // A change of filter sifts the whole content without the disk; the cursor stays on the same entry
@@ -1934,7 +1961,7 @@ void Panel::toggled(std::size_t at) {
 void Panel::unmark(const stdfs::path& where) {
     marks_.take(where);
 
-    if (const auto found = rows_.find(where); found != rows_.end()) table_->chosen().remove(found->second);
+    if (const auto found = rows_.find(&where); found != rows_.end()) table_->chosen().remove(found->second);
 
     counted();
 }
@@ -1945,7 +1972,7 @@ void Panel::unmark(const stdfs::path& where) {
 void Panel::queued(const stdfs::path& where, bool on) {
     marks_.waiting(where, on);
 
-    if (rows_.contains(where)) table_->refresh();
+    if (rows_.contains(&where)) table_->refresh();
 }
 
 // Whether the entry at `where` waits in the queue of file operations.
@@ -1956,7 +1983,7 @@ bool Panel::queued(const stdfs::path& where) const { return marks_.waits(where);
 void Panel::underway(const stdfs::path& where, bool on) {
     marks_.underway(where, on);
 
-    if (rows_.contains(where)) table_->refresh();
+    if (rows_.contains(&where)) table_->refresh();
 }
 
 // Whether the queue still has the entry at `where`: waiting for its turn, or under way.

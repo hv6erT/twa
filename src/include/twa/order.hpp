@@ -6,9 +6,11 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "talcite/collate.hpp"
 #include "talcite/fs.hpp"
 
 namespace twa::ui {
@@ -88,8 +90,22 @@ struct Carded {
 
 [[nodiscard]] bool matched(std::string_view name, std::string_view pattern);
 
+class SortKeys {
+public:
+    [[nodiscard]] const std::string& key(const std::string& text, const talcite::Collation& by);
+
+    void bounded(std::size_t many);
+
+    void clear();
+
+private:
+    std::string language_;
+    talcite::CollationShape shape_;
+    std::unordered_map<std::string, std::string> keys_;
+};
+
 void sorted(std::vector<talcite::fs::Entry>::iterator from, std::vector<talcite::fs::Entry>::iterator upto,
-            const Sort& how, const Facets* facets = nullptr);
+            const Sort& how, const Facets* facets = nullptr, SortKeys* remembered = nullptr);
 
 class Patterns {
 public:
