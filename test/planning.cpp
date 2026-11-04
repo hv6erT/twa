@@ -1354,6 +1354,24 @@ TRIAL("Plan: parts get ` - partN`, a version with parts stays") {
                      " | Alien (1979)/Alien (1979).disc b.mkv -> Alien (1979)/Alien (1979) - part2.mkv"});
 }
 
+// In a file name only the words the servers read make a part, and the work words of twa's
+// languages: "BD1" or "Płyta 2" at the end of a name is not a part, since a server would not play
+// it as one. Those words name a disc only as a whole folder's name.
+TRIAL("Plan: a folder's disc word at the end of a file name makes no part") {
+    const stdfs::path root = nooked("twa-plan-czesci-slowa");
+
+    put(root, "Heat (1995)/Heat (1995) BD1.mkv");
+    put(root, "Heat (1995)/Heat (1995) BD2.mkv");
+    put(root, "Ronin (1998)/Ronin (1998) P\xC5\x82yta 1.mkv");
+    put(root, "Ronin (1998)/Ronin (1998) P\xC5\x82yta 2.mkv");
+
+    const Plan made = plan(film(root));
+
+    ought(!made.placements.empty());
+
+    for (const Placement& one : made.placements) ought(told(one.steps).find("part1") == std::string::npos);
+}
+
 // The Polish words for a part, in any case, make parts the way cd and part do, also in a name with a
 // space after every dot; the parts are written the servers' way, " - partN".
 TRIAL("Plan: Polish part words make parts, written the servers' way") {
@@ -2080,6 +2098,39 @@ TRIAL("Plan: discs in subfolders go into the film folder, empty ones to the tras
                      " | Heat (1995)/Disc 1/a.avi -> Heat (1995)/Heat (1995) - part1.avi"
                      " | Heat (1995)/Disc 2/b.avi -> Heat (1995)/Heat (1995) - part2.avi"
                      " | trash Heat (1995)/Disc 1 | trash Heat (1995)/Disc 2"});
+}
+
+// A disc of a film may be named in any language twa knows, as a disc of a series is: "Płyta 1",
+// "BD1", "Disque 1", "Диск 1" are discs here too.
+TRIAL("Plan: discs named in other languages go into the film folder too") {
+    const stdfs::path root = nooked("twa-plan-plyty-jezyki");
+
+    put(root, "Heat (1995)/P\xC5\x82yta 1/heat-a.avi");
+    put(root, "Heat (1995)/P\xC5\x82yta 2/heat-b.avi");
+    put(root, "Ronin (1998)/BD1/ronin-a.mkv");
+    put(root, "Ronin (1998)/BD2/ronin-b.mkv");
+    put(root, "Alien (1979)/\xD0\x94\xD0\xB8\xD1\x81\xD0\xBA 1/alien-a.avi");
+    put(root, "Alien (1979)/\xD0\x94\xD0\xB8\xD1\x81\xD0\xBA 2/alien-b.avi");
+
+    const Plan made = plan(film(root, Layout::jellyfin));
+
+    const Placement* heat = at(made, "Heat (1995)");
+    const Placement* ronin = at(made, "Ronin (1998)");
+    const Placement* alien = at(made, "Alien (1979)");
+
+    ought(heat != nullptr && ronin != nullptr && alien != nullptr);
+
+    if (heat != nullptr)
+        same(told(heat->steps), std::string{"Heat (1995)/P\xC5\x82yta 1/heat-a.avi -> Heat (1995)/Heat (1995) - part1.avi"
+                                            " | Heat (1995)/P\xC5\x82yta 2/heat-b.avi -> Heat (1995)/Heat (1995) - part2.avi"
+                                            " | trash Heat (1995)/P\xC5\x82yta 1 | trash Heat (1995)/P\xC5\x82yta 2"});
+
+    if (ronin != nullptr)
+        same(told(ronin->steps), std::string{"Ronin (1998)/BD1/ronin-a.mkv -> Ronin (1998)/Ronin (1998) - part1.mkv"
+                                             " | Ronin (1998)/BD2/ronin-b.mkv -> Ronin (1998)/Ronin (1998) - part2.mkv"
+                                             " | trash Ronin (1998)/BD1 | trash Ronin (1998)/BD2"});
+
+    if (alien != nullptr) ought(told(alien->steps).find("Alien (1979)/Alien (1979) - part2.avi") != std::string::npos);
 }
 
 // Discs are discs only in a complete run, with one film in each and under a name that is entirely a

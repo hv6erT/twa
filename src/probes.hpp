@@ -34,6 +34,9 @@ struct Suffix {
 
 [[nodiscard]] std::optional<int> season_of(const std::filesystem::path& folder);
 
+[[nodiscard]] bool serieslike(const std::filesystem::path& folder, std::span<const std::filesystem::path> files,
+                              std::span<const std::filesystem::path> folders);
+
 struct Member {
     std::filesystem::path video;
     std::string label;

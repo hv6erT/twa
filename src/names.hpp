@@ -77,6 +77,8 @@ struct Parting {
 
 [[nodiscard]] std::optional<int> disc_of(std::string_view name);
 
+[[nodiscard]] std::optional<int> medium_of(std::string_view name);
+
 [[nodiscard]] std::optional<Parting> parting(std::string_view folder);
 
 }

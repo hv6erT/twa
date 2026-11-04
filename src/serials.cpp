@@ -202,12 +202,6 @@ constexpr auto episode_words = std::to_array<std::string_view>(
      "\xD0\xB5\xD0\xBF\xD1\x96\xD0\xB7\xD0\xBE\xD0\xB4", "\xEC\x97\x90\xED\x94\xBC\xEC\x86\x8C\xEB\x93\x9C",
      "\xE3\x82\xA8\xE3\x83\x94\xE3\x82\xBD\xE3\x83\xBC\xE3\x83\x89"});
 
-// The words that name a disc a person copied episodes from, as a folder's whole name with its
-// number: "Płyta 1", "Disc 2", "DVD1", "CD 2", "Disque 2", "Диск 1", "ディスク2", "光盘1".
-constexpr auto disc_words = std::to_array<std::string_view>(
-    {"p\xC5\x82yta", "plyta", "disc", "disk", "dvd", "cd", "bd", "disque", "disco", "schijf", "\xD0\xB4\xD0\xB8\xD1\x81\xD0\xBA",
-     "\xE3\x83\x87\xE3\x82\xA3\xE3\x82\xB9\xE3\x82\xAF", "\xEB\x94\x94\xEC\x8A\xA4\xED\x81\xAC", "\xE5\x85\x89\xE7\x9B\x98"});
-
 // Whether the byte separates the words of a name: a blank, a dot, an underscore or a dash.
 bool separating(char sign) { return sign == ' ' || sign == '.' || sign == '_' || sign == '-'; }
 
@@ -326,26 +320,6 @@ std::optional<std::pair<int, std::optional<int>>> numbered(std::string_view stem
     if (!tail.empty() && !separating(tail.front()) && tail.front() != '(' && tail.front() != '[') return std::nullopt;
 
     return std::pair{first->second, through};
-}
-
-// The number of a disc from a folder's whole name: a word of a disc (`disc_words`), separators or
-// none, and a number of one or two digits.
-std::optional<int> disc_named(std::string_view name) {
-    const std::string low = unicode::caseless(name);
-
-    for (const std::string_view word : disc_words) {
-        const std::string mine = unicode::caseless(word);
-
-        if (!std::string_view{low}.starts_with(mine)) continue;
-
-        std::string_view rest = std::string_view{low}.substr(mine.size());
-
-        while (!rest.empty() && separating(rest.front())) rest.remove_prefix(1);
-
-        if (const std::optional<std::pair<std::size_t, int>> found = digits_at(rest, 0, 2); found && found->first == rest.size()) return found->second;
-    }
-
-    return std::nullopt;
 }
 
 // The season number of a part. An episode in a part always has a numbered season: `collected` and
@@ -952,30 +926,19 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
 
 }
 
-// Whether the folder with this listing is worth asking about a series: a season folder inside,
-// tvshow.nfo, an episode with a code, or videos whose names make a sequence (`sequenced`). A cheap
-// sieve before the recognition, which reads the folder a second time; a film does not pass it, and
-// a pack without episodes is not an item anyway. "Specials" counts only with an episode with a code
-// inside, as in `seriesish`: it is also where Emby keeps a film's extras.
+// Whether the folder with this listing is worth asking about a series, by the one rule of the scan
+// and the drop (`serieslike`): a cheap sieve before the recognition, which reads the folder a
+// second time; a film does not pass it, and a pack without episodes is not an item anyway.
 bool serialish(const stdfs::path& folder, const Folder& inner) {
+    std::vector<stdfs::path> files;
+    std::vector<stdfs::path> folders;
+
     for (const Listed& one : inner.all) {
-        if (one.folder && one.low == "specials") {
-            for (const Listed& each : listed(one.path).all)
-                if (each.file && film(each.path) && episodic(text(each.path.stem()))) return true;
-
-            continue;
-        }
-
-        if (one.folder && season_of(one.path)) return true;
-        if (one.file && (one.low == "tvshow.nfo" || (film(one.path) && episodic(text(one.path.stem()))))) return true;
+        if (one.folder) folders.push_back(one.path);
+        else if (one.file) files.push_back(one.path);
     }
 
-    std::vector<stdfs::path> videos;
-
-    for (const Listed& one : inner.all)
-        if (one.file && film(one.path)) videos.push_back(one.path);
-
-    return !sequenced(videos, text(folder.filename())).empty();
+    return serieslike(folder, files, folders);
 }
 
 // The series thing at the path: a series folder with the episodes in it and in its season folders,
@@ -1288,7 +1251,7 @@ std::optional<Serial> framed_folder(const stdfs::path& folder, const Frame& fram
 
     std::optional<int> season = seasoned(name);
 
-    if (!season && disc_named(name)) season = frame.season;
+    if (!season && medium_of(name)) season = frame.season;
 
     if (!season) return std::nullopt;
 

@@ -720,6 +720,40 @@ TRIAL("Shelf: a folder of the episodes of one season is a season, whatever its n
     ought(!season_of(tree.root / pathed("Paczka") / "Mieszane").has_value());
 }
 
+// One rule says whether a folder looks like a series, for the scan and for the drop alike: a season
+// inside, tvshow.nfo, or an episode's code on a video of the work itself. A trailer named after an
+// episode is a bonus and makes no series, and "Specials" counts only with an episode inside.
+TRIAL("Shelf: a folder looks like a series by one rule, and a bonus makes none") {
+    const Tree tree;
+
+    tree.file(pathed("A") / "Season 1" / "x.mkv");
+    tree.file(pathed("B") / "tvshow.nfo");
+    tree.file(pathed("C") / "Show.S01E01.mkv");
+    tree.file(pathed("D") / "Show.S01E01-trailer.mkv");
+    tree.file(pathed("E") / "Heat (1995).mkv");
+    tree.file(pathed("E") / "Specials" / "featurette.mkv");
+    tree.file(pathed("F") / "Specials" / "Show.S00E01.mkv");
+
+    const auto looks = [&tree](const char* name) {
+        const stdfs::path folder = tree.root / pathed(name);
+
+        std::vector<stdfs::path> files;
+        std::vector<stdfs::path> folders;
+
+        for (const stdfs::directory_entry& one : stdfs::directory_iterator{folder})
+            (one.is_directory() ? folders : files).push_back(one.path());
+
+        return serieslike(folder, files, folders);
+    };
+
+    ought(looks("A"));
+    ought(looks("B"));
+    ought(looks("C"));
+    ought(!looks("D"));
+    ought(!looks("E"));
+    ought(looks("F"));
+}
+
 // Season zero (`Specials`) has an identity (see the spelling inverse trial above); what remains
 // here is `Extras` inside a season, which is too deep.
 TRIAL("Shelf: off the shelf, in the root, too deep, hidden or without an extension gives nothing") {

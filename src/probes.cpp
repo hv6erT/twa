@@ -14,7 +14,9 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <span>
 #include <system_error>
+#include <vector>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -23,6 +25,7 @@
 #include "talcite/bytes.hpp"
 #include "talcite/fs.hpp"
 #include "names.hpp"
+#include "sequence.hpp"
 #include "text.hpp"
 #include "titles.hpp"
 #include "unicode.hpp"
@@ -246,6 +249,49 @@ std::optional<int> season_of(const std::filesystem::path& folder) {
     }
 
     return made;
+}
+
+// A series is recognized by seasons inside it, by tvshow.nfo, by a video with "S01E05" in its name,
+// or by videos whose names make a sequence (`sequenced`): "E01 - Pilot" says nothing alone,
+// eighteen such names side by side do. "Specials" counts only with an episode with a code inside:
+// Emby keeps a film's extras in a folder of that name, and a film folder with it would pass for a
+// series without episodes. Videos are counted as in `season_of`: seen, and not a bonus, so a
+// trailer named after an episode makes no series. The one rule for the scan (`seriesish`) and for
+// the drop (`serialish`); `files` are the regular files of the folder, `folders` its folders.
+bool serieslike(const std::filesystem::path& folder, std::span<const std::filesystem::path> files,
+                std::span<const std::filesystem::path> folders) {
+    const auto featured = [](const std::filesystem::path& one) { return !unseen(one) && media(one) == Media::video && !extra(one); };
+    const auto episode = [&featured](const std::filesystem::path& one) {
+        return featured(one) && episodic(talcite::fs::to_string(one.stem())).has_value();
+    };
+
+    for (const std::filesystem::path& one : folders) {
+        if (!season_of(one)) continue;
+
+        if (lowered(talcite::fs::to_string(one.filename())) != "specials") return true;
+
+        std::error_code why;
+
+        for (const std::filesystem::directory_entry& inner : std::filesystem::directory_iterator{one, why}) {
+            std::error_code each;
+
+            if (inner.is_regular_file(each) && episode(inner.path())) return true;
+        }
+    }
+
+    std::vector<std::filesystem::path> videos;
+
+    for (const std::filesystem::path& one : files) {
+        if (lowered(talcite::fs::to_string(one.filename())) == "tvshow.nfo" || episode(one)) return true;
+
+        if (featured(one)) videos.push_back(one);
+    }
+
+    std::sort(videos.begin(), videos.end(), [](const std::filesystem::path& left, const std::filesystem::path& right) {
+        return talcite::fs::to_string(left) < talcite::fs::to_string(right);
+    });
+
+    return !sequenced(videos, talcite::fs::to_string(folder.filename())).empty();
 }
 
 // A film on discs in subfolders: "Heat (1995)/CD1/heat-a.avi", "CD2/heat-b.avi", a layout from the

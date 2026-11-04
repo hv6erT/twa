@@ -211,32 +211,20 @@ std::vector<stdfs::path> films_of(const Visited& folder) {
     return made;
 }
 
-// A series is recognized by seasons inside it, by tvshow.nfo, by files with "S01E05" in their
-// names, or by files whose names make a sequence (`sequenced`): "E01 - Pilot" says nothing alone,
-// eighteen such names side by side do. "Specials" counts only with an episode with a code inside:
-// Emby keeps a film's extras in a folder of that name, and a film folder with it would pass for a
-// series without episodes.
+// Whether the folder looks like a series, by the one rule of the scan and the drop (`serieslike`),
+// asked of the scan's own listing.
 bool seriesish(const Visited& folder) {
     std::error_code why;
 
-    if (const Visited::Seen* told = spotted(folder, "tvshow.nfo"); told != nullptr && told->entry.is_regular_file(why)) return true;
+    std::vector<stdfs::path> files;
+    std::vector<stdfs::path> folders;
 
     for (const Visited::Seen& one : folder.seen()) {
-        if (one.entry.is_directory(why)) {
-            if (!season_of(one.entry.path())) continue;
-
-            if (lowered(one.name) != "specials") return true;
-
-            for (const stdfs::directory_entry& inner : stdfs::directory_iterator{one.entry.path(), why})
-                if (mediated(inner.path()) == Media::video && episodic(text(inner.path().stem()))) return true;
-
-            continue;
-        }
-
-        if (mediated(one.entry.path()) == Media::video && episodic(text(one.entry.path().stem()))) return true;
+        if (one.entry.is_directory(why)) folders.push_back(one.entry.path());
+        else if (one.entry.is_regular_file(why)) files.push_back(one.entry.path());
     }
 
-    return !sequenced(films_of(folder), text(folder.path().filename())).empty();
+    return serieslike(folder.path(), files, folders);
 }
 
 // The vote of an album's tracks. An album is what its tracks say: the most common pair (album,

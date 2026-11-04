@@ -695,6 +695,28 @@ TRIAL("Framing: a folder named as a season or a disc is a season of the series")
     ought(!framed_folder(ground.down / "Season 4", frame_of_show(2)).has_value());
 }
 
+// A disc of a series is named by a word of a medium, in any language twa knows, with its number and
+// nothing more; a word of a work's part is not one, since "Part 2" of a series is a half of a
+// season, not a disc.
+TRIAL("Framing: a disc is any medium's word, a work's part is not a disc") {
+    const Ground ground{"twa-ramka-plyty"};
+
+    for (const char* folder : {"BD1", "Disque 2", "\xD0\x94\xD0\xB8\xD1\x81\xD0\xBA 3", "Disc.4", "Part 2", "Cz\xC4\x99\xC5\x9B\xC4\x87 2", "Part 1 of 2"})
+        put(ground.down, std::string{folder} + "/01.mkv", "e");
+
+    for (const char* folder : {"BD1", "Disque 2", "\xD0\x94\xD0\xB8\xD1\x81\xD0\xBA 3", "Disc.4"}) {
+        const std::optional<Serial> disc = framed_folder(ground.down / pathed(folder), frame_of_show(2));
+
+        ought(disc.has_value());
+
+        if (disc) same(episodes_of(*disc), std::string{"01.mkv=2x1"});
+    }
+
+    ought(!framed_folder(ground.down / "Part 2", frame_of_show(2)).has_value());
+    ought(!framed_folder(ground.down / "Part 1 of 2", frame_of_show(2)).has_value());
+    ought(!framed_folder(ground.down / pathed("Cz\xC4\x99\xC5\x9B\xC4\x87 2"), frame_of_show(2)).has_value());
+}
+
 // The season a drop goes into: the season folder dropped into, or, into the series folder, the one
 // season the series has; a series of two seasons gives none. Into a season, loose files with
 // numbers and a loose sequence join the series as its episodes, a film's name goes as before, and

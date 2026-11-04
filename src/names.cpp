@@ -598,28 +598,49 @@ std::string identifiers(std::string_view name) {
 
 namespace {
 
-// Words followed by a part number in a video name: those Jellyfin, Plex, Emby and Kodi all read, and
-// those that rips are named with in the languages of twa ("Część 1", "cz. 2", "Teil 2", "Parte 1",
-// "Часть 1"). The plan writes every part the servers' way, " - partN", so the other words are only
-// read, never written.
-constexpr std::array<std::string_view, 16> pieces{"part", "disc", "disk", "dvd", "cd", "pt", "część", "cz",
-                                                  "teil", "partie", "parte", "deel", "díl", "část", "часть", "частина"};
+// A word that a number of a part or of a disc follows in a name. A work's part ("Część 2") may be
+// a film of its own; a medium ("CD1", "Płyta 2") never is. A `filed` word is read in a video's file
+// name too ("Heat.cd1.mkv", "- part2"); the others only as a whole folder's name.
+struct Piece {
+    std::string_view word;
+    bool work = false;
+    bool filed = false;
+};
 
-// The words of `pieces` that name a part of a work, not the medium it lies on: "Część 2" or "Teil 2"
-// may be a film of its own, "CD1" or "DVD 2" never is.
-constexpr std::array<std::string_view, 12> works{"part", "pt", "część", "cz", "teil", "partie", "parte", "deel", "díl", "část", "часть", "частина"};
+// All the words of parts and discs, in one table. Filed: the words Jellyfin, Plex, Emby and Kodi
+// all read, and the work words rips are named with in the languages of twa ("Część 1", "cz. 2",
+// "Teil 2", "Parte 1", "Часть 1"). The plan writes every part the servers' way, " - partN", so the
+// other words are only read, never written. The rest name a disc a person copied a film, an album
+// or episodes from, as a folder's whole name: "Płyta 1", "BD1", "Disque 2", "Диск 1", "ディスク2".
+constexpr auto pieces = std::to_array<Piece>({
+    {"part", true, true},     {"pt", true, true},      {"część", true, true},    {"cz", true, true},
+    {"teil", true, true},     {"partie", true, true},  {"parte", true, true},    {"deel", true, true},
+    {"díl", true, true},      {"část", true, true},    {"часть", true, true},    {"частина", true, true},
+    {"disc", false, true},    {"disk", false, true},   {"dvd", false, true},     {"cd", false, true},
+    {"płyta", false, false},  {"plyta", false, false}, {"bd", false, false},     {"disque", false, false},
+    {"disco", false, false},  {"schijf", false, false}, {"диск", false, false},  {"ディスク", false, false},
+    {"디스크", false, false}, {"光盘", false, false},
+});
 
 // Whether the character separates a part tag from what precedes it.
 bool parted(char sign) { return blank(sign) || sign == '.' || sign == '-' || sign == '_'; }
 
 // A part tag found at the end of a name: the part's number, the count of all parts when the tag
-// names it ("1 z 2"), where the tag starts (with the separators before it), and whether a word from
-// `pieces` stands in it.
+// names it ("1 z 2"), where the tag starts (with the separators before it), whether a word from
+// `pieces` stands in it, and whether that word names a work's part rather than a medium.
 struct PartTag {
     int number = 0;
     std::optional<int> total;
     std::size_t from = 0;
     bool worded = false;
+    bool work = false;
+};
+
+// A word from `pieces` found before a number: where it starts, with the separators before it, and
+// whether it names a work's part.
+struct Worded {
+    std::size_t from = 0;
+    bool work = false;
 };
 
 // Whether the byte may stand in a word: a letter, a digit, or a byte of a character beyond ASCII.
@@ -645,11 +666,16 @@ std::optional<int> roman(std::string_view given) {
 }
 
 // The word from `pieces` that ends at `at`, with the separators before it, when the byte before the
-// word is not one of a word; the position where it starts, or nothing.
-std::optional<std::size_t> word_before(std::string_view given, std::size_t at) {
+// word is not one of a word, or nothing. Only `filed` words count, unless the tag is a `whole`
+// folder's name.
+std::optional<Worded> word_before(std::string_view given, std::size_t at, bool whole) {
     // Case is folded on the word's own length of bytes: a Polish capital takes as many bytes as its
     // small letter, so "CZĘŚĆ" is "część" too.
-    for (const std::string_view word : pieces) {
+    for (const Piece& one : pieces) {
+        const std::string_view word = one.word;
+
+        if (!one.filed && !whole) continue;
+
         if (at < word.size() || unicode::caseless(given.substr(at - word.size(), word.size())) != unicode::caseless(word))
             continue;
 
@@ -659,7 +685,7 @@ std::optional<std::size_t> word_before(std::string_view given, std::size_t at) {
 
         while (from > 0 && parted(given[from - 1])) --from;
 
-        return from;
+        return Worded{from, one.work};
     }
 
     return std::nullopt;
@@ -669,8 +695,8 @@ std::optional<std::size_t> word_before(std::string_view given, std::size_t at) {
 // "[1-2]" and "(1-2)", the number not past the count and the count from 2 to 99, so that years and
 // ranges of years are never read as parts. A word from `pieces` may stand before it ("cz. 1 z 2"); without
 // one, the count alone says it is a part. The text before the tag must end in a separator or be
-// empty.
-std::optional<PartTag> counted_at(std::string_view given) {
+// empty. `whole` as at `word_before`.
+std::optional<PartTag> counted_at(std::string_view given, bool whole) {
     std::size_t end = given.size();
 
     const char closing = end > 0 ? given[end - 1] : '\0';
@@ -742,9 +768,10 @@ std::optional<PartTag> counted_at(std::string_view given) {
     PartTag made{*number, *total, from, false};
 
     if (!bracketed)
-        if (const std::optional<std::size_t> word = word_before(given, from)) {
-            made.from = *word;
+        if (const std::optional<Worded> word = word_before(given, from, whole)) {
+            made.from = word->from;
             made.worded = true;
+            made.work = word->work;
         }
 
     return made;
@@ -755,9 +782,10 @@ std::optional<PartTag> counted_at(std::string_view given) {
 // ("Część II", "cz. III", "Part IV"). Before the word there must be something that is not a letter
 // or digit, or nothing: Concept1 is not a part, but CD1.avi alone is (with an empty base, the file
 // speaks only by its part number). A Roman numeral needs the word, so "Rocky II" stays a title. A
-// part number zero never makes a sequence 1…n, so it needs no separate guard.
-std::optional<PartTag> part_at(std::string_view given) {
-    if (const std::optional<PartTag> found = counted_at(given)) return found;
+// part number zero never makes a sequence 1…n, so it needs no separate guard. A `whole` folder's
+// name may also take the words that name only a folder (`word_before`).
+std::optional<PartTag> part_at(std::string_view given, bool whole) {
+    if (const std::optional<PartTag> found = counted_at(given, whole)) return found;
 
     std::size_t end = given.size();
     std::size_t at = end;
@@ -791,11 +819,11 @@ std::optional<PartTag> part_at(std::string_view given) {
 
     while (at > 0 && parted(given[at - 1])) --at;
 
-    const std::optional<std::size_t> from = word_before(given, at);
+    const std::optional<Worded> word = word_before(given, at, whole);
 
-    if (!from) return std::nullopt;
+    if (!word) return std::nullopt;
 
-    return PartTag{number, std::nullopt, *from, true};
+    return PartTag{number, std::nullopt, word->from, true, word->work};
 }
 
 // The label from what follows the base. It must start with a separator: a dash, a dot, an
@@ -827,7 +855,7 @@ bool pieced(std::string_view given) {
 
     while (at > 0 && parted(given[at - 1])) --at;
 
-    return word_before(given, at).has_value();
+    return word_before(given, at, false).has_value();
 }
 
 // Splits a video name into a base, a version label and a part. From the end: a Plex edition
@@ -854,7 +882,7 @@ Sliced sliced(std::string_view stem, std::string_view folder) {
 
     made.whole = rest;
 
-    if (const std::optional<PartTag> found = part_at(rest)) {
+    if (const std::optional<PartTag> found = part_at(rest, false)) {
         made.part = found->number;
         made.parts = found->total;
         made.piece = after(std::string_view{rest}.substr(found->from));
@@ -967,13 +995,13 @@ std::string named(const Identity& one, const Library& on, std::string_view exten
 // "Nazwa.filmu.2010.Część.2" ("Nazwa.filmu.2010" and "Część 2"). A film's folder holds one film, so
 // the part it names is a film of its own, as "Nazwa filmu Część 2 (2010)" is: the pieces of one
 // film lie in it as files side by side or as disc folders. Only a word of a work's part counts
-// (`works`), followed by a number or a Roman numeral; a count ("1 z 2"), a letter ("Part B") or a
-// disc ("CD1") is not a title. Nothing when the base has no title or does not end with its year.
-// Dots between the word and its number, and underscores, become spaces; a dot after an
+// (`Piece::work`), followed by a number or a Roman numeral; a count ("1 z 2"), a letter ("Part B")
+// or a disc ("CD1") is not a title. Nothing when the base has no title or does not end with its
+// year. Dots between the word and its number, and underscores, become spaces; a dot after an
 // abbreviation ("cz. 2") stays.
 std::optional<Parting> parting(std::string_view folder) {
     const std::string bare = unbracketed(folder);
-    const std::optional<PartTag> found = part_at(bare);
+    const std::optional<PartTag> found = part_at(bare, false);
 
     if (!found || !found->worded || found->total) return std::nullopt;
 
@@ -996,7 +1024,8 @@ std::optional<Parting> parting(std::string_view folder) {
 
     while (!rest.empty() && (blank(rest.front()) || rest.front() == '.' || rest.front() == '-')) rest.remove_prefix(1);
 
-    if (std::none_of(works.begin(), works.end(), [&word](std::string_view one) { return unicode::caseless(word) == unicode::caseless(one); }))
+    if (std::none_of(pieces.begin(), pieces.end(),
+                     [&word](const Piece& one) { return one.work && unicode::caseless(word) == unicode::caseless(one.word); }))
         return std::nullopt;
 
     if (!digits(rest, 1, 3) && !roman(rest)) return std::nullopt;
@@ -1023,13 +1052,25 @@ std::optional<Parting> parting(std::string_view folder) {
     return Parting{base, part};
 }
 
-// The disc number from a whole directory name: CD1, "cd 2", "Disc 1", "Part 2", DVD-A, a part tag
-// from the first character to the last. "Heat CD1" is not a disc (it is a name with a note), and
-// neither is a bare 1, nor a bare "1 z 2", which without the word are just numbers.
+// The disc number from a whole directory name: CD1, "cd 2", "Disc 1", "Płyta 1", "BD1", "Part 2",
+// DVD-A, a part tag from the first character to the last. "Heat CD1" is not a disc (it is a name
+// with a note), and neither is a bare 1, nor a bare "1 z 2", which without the word are just
+// numbers.
 std::optional<int> disc_of(std::string_view name) {
-    const std::optional<PartTag> found = part_at(name);
+    const std::optional<PartTag> found = part_at(name, true);
 
     if (!found || found->from != 0 || !found->worded) return std::nullopt;
+
+    return found->number;
+}
+
+// The disc number from a whole directory name whose word names a medium, not a work's part: a disc
+// of a series. "Płyta 1" and "DVD2" are, "Part 2" is not, since a series' part is a half of a
+// season.
+std::optional<int> medium_of(std::string_view name) {
+    const std::optional<PartTag> found = part_at(name, true);
+
+    if (!found || found->from != 0 || !found->worded || found->work) return std::nullopt;
 
     return found->number;
 }
