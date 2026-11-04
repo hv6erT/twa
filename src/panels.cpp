@@ -68,6 +68,7 @@
 #include "messages.hpp"
 #include "postroom.hpp"
 #include "prompts.hpp"
+#include "recent.hpp"
 #include "scales.hpp"
 #include "searches.hpp"
 #include "shareroom.hpp"
@@ -85,6 +86,12 @@ constexpr std::size_t inspected_most = 256;
 
 // How many libraries "This computer" remembers (`known`).
 constexpr std::size_t known_most = 16;
+
+// How many network shares "This computer" lists after they were visited.
+constexpr std::size_t shares_most = 8;
+
+// How many places the "Go to..." history keeps (`went_to`).
+constexpr std::size_t went_most = 20;
 
 // How long a panel reads where it goes before its status line says so (`Panels::heading`): a
 // folder read sooner comes without a word, so a quick entry does not flicker.
@@ -1286,12 +1293,8 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
                 // A network share we have been in is then listed in "This computer"; otherwise,
                 // after leaving it, there would be no way back without typing the path.
-                if (const std::filesystem::path share = share_of(where); !share.empty()) {
-                    std::erase(shares_, share);
-                    shares_.insert(shares_.begin(), share);
-
-                    if (shares_.size() > 8) shares_.resize(8);
-                }
+                if (const std::filesystem::path share = share_of(where); !share.empty())
+                    recent(shares_, share, shares_most, same);
 
                 Menus::governed(*this);
 
@@ -1846,13 +1849,7 @@ void Panels::libraries(std::vector<std::filesystem::path> given) { libraries_ = 
 // A library seen just now goes to the front of the libraries "This computer" knows, once, and the
 // list keeps a bounded number of them, the oldest leaving first. Only roots are kept: what a
 // library is, its description says when "This computer" asks it (`detailed`).
-void Panels::known(const std::filesystem::path& root) {
-    std::erase_if(libraries_, [&root](const std::filesystem::path& one) { return same(one, root); });
-
-    libraries_.insert(libraries_.begin(), root);
-
-    if (libraries_.size() > known_most) libraries_.resize(known_most);
-}
+void Panels::known(const std::filesystem::path& root) { recent(libraries_, root, known_most, same); }
 
 // A root that is no longer a library leaves the libraries "This computer" knows.
 void Panels::unknown(const std::filesystem::path& root) {
@@ -1938,13 +1935,8 @@ void Panels::steer_to(std::string typed) {
     arrive(active_, wanted);
 }
 
-// The history of "Go to...": newest at the top, no repeats, twenty entries.
-void Panels::went_to(std::filesystem::path where) {
-    std::erase(went_, where);
-    went_.insert(went_.begin(), std::move(where));
-
-    if (went_.size() > 20) went_.resize(20);
-}
+// The history of "Go to...": newest at the top, no repeats, `went_most` entries.
+void Panels::went_to(std::filesystem::path where) { recent(went_, std::move(where), went_most, same); }
 
 // Entering a share, from "Go to...", from the history and from "This computer". A server alone
 // gives a list of shares to choose from; a share gives a place that can be entered (`arrive`, so a

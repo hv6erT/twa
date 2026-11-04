@@ -18,6 +18,7 @@
 #include "twa/lang.hpp"
 #include "menus.hpp"
 #include "messages.hpp"
+#include "recent.hpp"
 #include "shell.hpp"
 #include "subshell.hpp"
 
@@ -240,10 +241,7 @@ void Panels::Commands::submitted(Panels& panels) {
 
     if (line.empty()) return;
 
-    std::erase(panels.commands_, line);
-    panels.commands_.insert(panels.commands_.begin(), line);
-
-    if (panels.commands_.size() > remembered) panels.commands_.resize(remembered);
+    recent(panels.commands_, line, remembered);
 
     panels.placed();
 
