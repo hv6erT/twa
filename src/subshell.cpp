@@ -14,6 +14,7 @@
 #include "talcite/pty.hpp"
 #include "talcite/shape.hpp"
 #include "twa/lang.hpp"
+#include "twa/places.hpp"
 #include "caret.hpp"
 #include "commandline.hpp"
 #include "menus.hpp"
@@ -47,11 +48,6 @@ constexpr Dialect fallen = Dialect::cmd;
 #else
 constexpr Dialect fallen = Dialect::other;
 #endif
-
-// Two folders are the same one when they are written the same way once tidied.
-bool same(const std::filesystem::path& one, const std::filesystem::path& two) {
-    return one.lexically_normal() == two.lexically_normal();
-}
 
 }
 

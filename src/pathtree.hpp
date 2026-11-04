@@ -11,8 +11,12 @@
 // with one lookup.
 namespace twa::shelf::tree {
 
-// Whether `at` is `folder` or lies under it, comparing whole names.
-[[nodiscard]] inline bool within(const std::filesystem::path& at, const std::filesystem::path& folder) {
+// Whether `at` is `folder` or lies under it, comparing whole names spelled exactly as the map
+// orders them. Only for the ranges of a map, or a sorted list, of the program's own normal paths:
+// whether a place lies in a folder is otherwise asked of `twa::inside`, the one rule, which
+// normalizes and compares names as the system does, and could then disagree with the order of the
+// keys.
+[[nodiscard]] inline bool spelled_within(const std::filesystem::path& at, const std::filesystem::path& folder) {
     auto one = at.begin();
 
     for (auto two = folder.begin(); two != folder.end(); ++two, ++one)
@@ -27,7 +31,7 @@ template <typename Map>
     auto from = map.lower_bound(at);
     auto upto = from;
 
-    while (upto != map.end() && within(upto->first, at)) ++upto;
+    while (upto != map.end() && spelled_within(upto->first, at)) ++upto;
 
     return {from, upto};
 }

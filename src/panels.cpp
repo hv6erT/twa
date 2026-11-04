@@ -1489,9 +1489,9 @@ void Panels::memorize(const shelf::Library& on, const std::filesystem::path& whe
         // Whether the folder of the memory (relative to the root) lies inside an entry of this
         // folder that is not there any more.
         const auto gone = [&on, &here, &present](const std::filesystem::path& kept) {
-            const std::filesystem::path inside = (on.root / kept).lexically_normal().lexically_relative(here);
+            const std::optional<std::filesystem::path> inner = twa::inside(on.root / kept, here);
 
-            return !inside.empty() && *inside.begin() != "." && *inside.begin() != ".." && !present.contains(*inside.begin());
+            return inner && *inner != "." && !present.contains(*inner->begin());
         };
 
         std::erase_if(made.rows, [&gone](const auto& one) { return gone(one.first); });

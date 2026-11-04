@@ -361,6 +361,8 @@ private:
 
     [[nodiscard]] talcite::Promise<std::string> forewarned(std::vector<std::filesystem::path> these, std::filesystem::path to);
 
+    [[nodiscard]] static std::string ahead(const shelf::Library& on, const std::vector<std::filesystem::path>& these);
+
     void info_changed(Change what, const Pointed& pointed);
 
     void renamed(const std::filesystem::path& where, const std::string& name);

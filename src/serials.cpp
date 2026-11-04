@@ -27,6 +27,7 @@
 #include "sequence.hpp"
 #include "titles.hpp"
 #include "twa/convention.hpp"
+#include "twa/places.hpp"
 #include "unicode.hpp"
 #include "text.hpp"
 
@@ -43,16 +44,6 @@ namespace twa::shelf {
 namespace {
 
 namespace stdfs = std::filesystem;
-
-// The path relative to the folder, when `one` lies in it or is the folder itself (then "."); nothing
-// otherwise.
-std::optional<stdfs::path> inside(const stdfs::path& one, const stdfs::path& folder) {
-    const stdfs::path inner = one.lexically_normal().lexically_relative(folder.lexically_normal());
-
-    if (inner.empty() || *inner.begin() == "..") return std::nullopt;
-
-    return inner;
-}
 
 // The identity of a season with the given number under the series.
 Identity season_under(const Identity& show, std::optional<int> number) {
@@ -348,7 +339,7 @@ stdfs::path joined(const stdfs::path& folder, const stdfs::path& inner) { return
 // appended.
 stdfs::path earlier(stdfs::path relative, const std::vector<Moved>& shifts) {
     for (auto one = shifts.rbegin(); one != shifts.rend(); ++one)
-        if (const std::optional<stdfs::path> inner = inside(relative, one->to)) relative = joined(one->from, *inner);
+        if (const std::optional<stdfs::path> inner = twa::inside(relative, one->to)) relative = joined(one->from, *inner);
 
     return relative;
 }
@@ -358,7 +349,7 @@ stdfs::path earlier(stdfs::path relative, const std::vector<Moved>& shifts) {
 // it is compared with the series folder.
 stdfs::path later(stdfs::path relative, const std::vector<Moved>& shifts) {
     for (const Moved& one : shifts)
-        if (const std::optional<stdfs::path> inner = inside(relative, one.from)) relative = joined(one.to, *inner);
+        if (const std::optional<stdfs::path> inner = twa::inside(relative, one.from)) relative = joined(one.to, *inner);
 
     return relative;
 }

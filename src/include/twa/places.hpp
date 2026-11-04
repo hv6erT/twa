@@ -38,7 +38,11 @@ struct Place {
 
 [[nodiscard]] std::filesystem::path share_of(const std::filesystem::path& where);
 
+[[nodiscard]] std::optional<std::filesystem::path> inside(const std::filesystem::path& at, const std::filesystem::path& folder);
+
 [[nodiscard]] bool within(const std::filesystem::path& inner, const std::filesystem::path& outer);
+
+[[nodiscard]] bool beneath(const std::filesystem::path& inner, const std::filesystem::path& outer);
 
 [[nodiscard]] bool same(const std::filesystem::path& left, const std::filesystem::path& right);
 

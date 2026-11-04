@@ -15,6 +15,7 @@
 #include "talcite/json.hpp"
 #include "talcite/random.hpp"
 #include "twa/rewrite.hpp"
+#include "twa/places.hpp"
 
 #include "den.hpp"
 #include "text.hpp"
@@ -316,9 +317,7 @@ std::vector<Mailbox> touching(std::span<const Mailbox> boxes, const stdfs::path&
 
     for (const Mailbox& one : boxes) {
         for (const stdfs::path& end : {one.here, one.there}) {
-            const stdfs::path relative = wanted.lexically_relative(end.lexically_normal());
-
-            if (!relative.empty() && *relative.begin() != "..") {
+            if (twa::within(wanted, end)) {
                 made.push_back(one);
 
                 break;
@@ -654,9 +653,13 @@ talcite::Promise<Listing> listed(stdfs::path root, std::vector<shelf::Media> med
         for (const talcite::fs::Entry& one : found) {
             if (one.kind != talcite::fs::Kind::file) continue;
 
-            const stdfs::path at = one.where.lexically_normal().lexically_relative(root.lexically_normal());
+            const std::optional<stdfs::path> inner = twa::inside(one.where, root);
 
-            if (at.empty() || *at.begin() == ".." || shelf::inside_den(at) || unfinished(at.filename())) continue;
+            if (!inner) continue;
+
+            const stdfs::path& at = *inner;
+
+            if (shelf::inside_den(at) || unfinished(at.filename())) continue;
 
             if (!media.empty() && std::find(media.begin(), media.end(), shelf::media(at)) == media.end()) continue;
 

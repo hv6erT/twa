@@ -13,6 +13,7 @@
 #include <variant>
 
 #include "talcite/fs.hpp"
+#include "twa/places.hpp"
 
 #include "approvals.hpp"
 #include "clocks.hpp"
@@ -581,13 +582,7 @@ stdfs::path unspelled(const std::string& said) { return talcite::fs::restored(sa
 
 // The path relative to the root, as long as it lies under the root; otherwise empty, since the
 // history records nothing outside the library.
-stdfs::path relative_to(const stdfs::path& root, const stdfs::path& where) {
-    const stdfs::path made = where.lexically_normal().lexically_relative(root.lexically_normal());
-
-    if (made.empty() || *made.begin() == "..") return {};
-
-    return made;
-}
+stdfs::path relative_to(const stdfs::path& root, const stdfs::path& where) { return twa::inside(where, root).value_or(stdfs::path{}); }
 
 // A JSON value encoded for a file, with a closing newline.
 talcite::Bytes coded(const codecs::Json& codec, const talcite::json::Value& value) {

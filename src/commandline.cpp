@@ -16,6 +16,7 @@
 #include "twa/event.hpp"
 #include "twa/handbook.hpp"
 #include "twa/lang.hpp"
+#include "twa/places.hpp"
 #include "menus.hpp"
 #include "messages.hpp"
 #include "recent.hpp"
@@ -81,13 +82,13 @@ std::string homed(const std::filesystem::path& where) {
 
     if (home.empty()) return talcite::fs::to_string(where);
 
-    const std::filesystem::path relative = where.lexically_normal().lexically_relative(home.lexically_normal());
+    const std::optional<std::filesystem::path> relative = inside(where, home);
 
-    if (relative.empty() || *relative.begin() == "..") return talcite::fs::to_string(where);
+    if (!relative) return talcite::fs::to_string(where);
 
-    if (relative == ".") return "~";
+    if (*relative == ".") return "~";
 
-    return talcite::fs::to_string(std::filesystem::path{"~"} / relative);
+    return talcite::fs::to_string(std::filesystem::path{"~"} / *relative);
 }
 
 }

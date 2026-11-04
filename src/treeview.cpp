@@ -23,6 +23,7 @@
 #include "talcite/status.hpp"
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
+#include "twa/places.hpp"
 
 #include "pathtree.hpp"
 #include "unicode.hpp"
@@ -576,7 +577,7 @@ private:
 
     // Whether a subfolder (or a program) stands in the figure: hidden ones only when hidden folders
     // are shown, but the folder the figure stands around and those above it always.
-    [[nodiscard]] bool visible(const Named& one) const { return !one.hidden || hidden_ || shelf::tree::within(around_, one.where); }
+    [[nodiscard]] bool visible(const Named& one) const { return !one.hidden || hidden_ || twa::within(around_, one.where); }
 
     // Whether a subfolder stands in the figure as a folder: visible, and no program of its folder.
     [[nodiscard]] bool foldered(const Named& one) const { return visible(one) && !is_file(one.where); }

@@ -14,6 +14,7 @@
 #include "twa/offerdialog.hpp"
 #include "twa/syncdialog.hpp"
 #include "twa/wire.hpp"
+#include "twa/places.hpp"
 #include "delivery.hpp"
 #include "libraries.hpp"
 #include "messages.hpp"
@@ -48,15 +49,6 @@ namespace stdfs = std::filesystem;
 using talcite::json::Array;
 using talcite::json::Object;
 using talcite::json::Value;
-
-// Whether the path lies inside the root or is the root itself, compared lexically.
-bool within(const stdfs::path& where, const stdfs::path& root) {
-    if (where.empty() || root.empty()) return false;
-
-    const stdfs::path inner = where.lexically_normal().lexically_relative(root.lexically_normal());
-
-    return !inner.empty() && *inner.begin() != "..";
-}
 
 // What a survey of a box gathers before the comparison: the post with the libraries of our end,
 // the ledger and our end as it lies.

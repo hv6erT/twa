@@ -16,6 +16,7 @@
 #include "talcite/fs.hpp"
 #include "talcite/json.hpp"
 #include "twa/rewrite.hpp"
+#include "twa/places.hpp"
 
 #include "clocks.hpp"
 #include "den.hpp"
@@ -270,11 +271,7 @@ std::filesystem::path incoming() { return std::filesystem::path{den} / "incoming
 
 // Whether a relative path lies in .twa/incoming, where posters wait to be checked before they enter
 // the library.
-bool inside_incoming(const std::filesystem::path& relative) {
-    const std::filesystem::path inner = relative.lexically_normal().lexically_relative(incoming());
-
-    return !inner.empty() && inner != "." && *inner.begin() != "..";
-}
+bool inside_incoming(const std::filesystem::path& relative) { return twa::beneath(relative, incoming()); }
 
 // A walk of the whole library as an inventory, without `.twa`.
 talcite::Promise<Inventory> surveyed(std::filesystem::path root) {
@@ -1147,11 +1144,9 @@ talcite::Promise<std::optional<Entry>> History::Writing::closed(Ended how) {
 talcite::Promise<stdfs::path> standing_after(stdfs::path where, stdfs::path root, std::vector<Step> steps) {
     return talcite::run(talcite::io(), [where = std::move(where), root = std::move(root), steps = std::move(steps)]() mutable {
         for (const Step& step : steps)
-            if (const auto* moved = std::get_if<Moved>(&step); moved != nullptr && tree::within(where, root / moved->from)) {
-                const stdfs::path inner = where.lexically_relative(root / moved->from);
-
-                where = inner == "." ? root / moved->to : root / moved->to / inner;
-            }
+            if (const auto* moved = std::get_if<Moved>(&step); moved != nullptr)
+                if (const std::optional<stdfs::path> inner = twa::inside(where, root / moved->from))
+                    where = *inner == "." ? root / moved->to : root / moved->to / *inner;
 
         std::error_code why;
 

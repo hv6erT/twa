@@ -1,4 +1,5 @@
 #include "twa/plan.hpp"
+#include "twa/places.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -52,9 +53,6 @@ struct Run {
 
 // The failure of an operation cut short by Abort.
 std::exception_ptr aborted() { return std::make_exception_ptr(talcite::Rejected{"Aborted."}); }
-
-// Whether two paths name the same place once normalized.
-bool alike(const stdfs::path& one, const stdfs::path& two) { return one.lexically_normal() == two.lexically_normal(); }
 
 // The bytes that bringing a file in copies: its size for a copy, or for a move from another volume,
 // which talcite carries out as a copy; nothing for a move within the library's volume (`target`),
@@ -150,11 +148,11 @@ talcite::Promise<void> pruned(std::vector<std::pair<stdfs::path, stdfs::path>> m
     for (const auto& [origin, top] : moved) {
         const stdfs::path bound = top.lexically_normal();
 
-        for (stdfs::path up = origin.lexically_normal().parent_path(); tree::within(up, bound) && up.has_relative_path();
+        for (stdfs::path up = origin.lexically_normal().parent_path(); twa::within(up, bound) && up.has_relative_path();
              up = up.parent_path()) {
             folders.insert(up);
 
-            if (up == bound) break;
+            if (twa::same(up, bound)) break;
         }
     }
 
@@ -205,7 +203,7 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
         try {
             const std::optional<Library> own = co_await found(run->history.root(), run->history.codec());
 
-            if (own && alike(own->root, run->history.root()) && own->trash_days) keep = std::chrono::days{*own->trash_days};
+            if (own && twa::same(own->root, run->history.root()) && own->trash_days) keep = std::chrono::days{*own->trash_days};
         } catch (const talcite::Cancelled&) {
             throw;
         } catch (const std::exception&) {
@@ -841,7 +839,7 @@ std::optional<std::pair<std::uint64_t, std::uint64_t>> Tally::borne() const {
 // never sweeps.
 talcite::Promise<std::optional<Entry>> carried(History history, Plan plan, std::shared_ptr<Tally> tally, codecs::Xml codec,
                                                std::chrono::days keep) {
-    if (!alike(history.root(), plan.library.root))
+    if (!twa::same(history.root(), plan.library.root))
         throw std::invalid_argument("The history and the plan belong to different libraries.");
 
     if (!tally) tally = std::make_shared<Tally>();

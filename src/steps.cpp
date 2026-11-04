@@ -13,6 +13,7 @@
 #include "talcite/fs.hpp"
 #include "twa/nfo.hpp"
 #include "twa/rewrite.hpp"
+#include "twa/places.hpp"
 
 #include "den.hpp"
 #include "pathtree.hpp"
@@ -338,7 +339,7 @@ talcite::Promise<Outcome> returned(Context on, Returned step) {
 
         if (!stdfs::is_directory(home, why)) return false;
 
-        if (!tree::within(up, home)) return stdfs::is_directory(up, why);
+        if (!twa::within(up, home)) return stdfs::is_directory(up, why);
 
         stdfs::create_directories(up, why);
 

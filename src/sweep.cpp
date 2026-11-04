@@ -8,6 +8,7 @@
 #include "talcite/fs.hpp"
 #include "talcite/scan.hpp"
 #include "twa/lang.hpp"
+#include "twa/places.hpp"
 
 // Scanning what arrived over the network before it goes into place. The antivirus program is the
 // system's own (`talcite::scan`): on Windows the attachment service, which calls Defender or another
@@ -103,13 +104,7 @@ std::string flagged(const std::vector<stdfs::path>& infected) {
 
 // Whether any of the files is the root itself or lies under it.
 bool holds(const stdfs::path& root, const std::vector<stdfs::path>& files) {
-    const stdfs::path base = root.lexically_normal();
-
-    return std::any_of(files.begin(), files.end(), [&base](const stdfs::path& one) {
-        const stdfs::path inner = one.lexically_normal().lexically_relative(base);
-
-        return !inner.empty() && *inner.begin() != "..";
-    });
+    return std::any_of(files.begin(), files.end(), [&root](const stdfs::path& one) { return within(one, root); });
 }
 
 }

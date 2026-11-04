@@ -614,11 +614,9 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     // first visible row stay on their entries, and a new entry only comes in at its place.
     Standing was = elsewhere ? Standing{} : standing();
 
-    if (elsewhere && within(where_, where)) {
-        const stdfs::path below = where_.lexically_relative(where);
-
-        if (!below.empty() && *below.begin() != "..") was.name = talcite::fs::to_string(*below.begin());
-    }
+    if (elsewhere)
+        if (const std::optional<stdfs::path> below = inside(where_, where); below && *below != ".")
+            was.name = talcite::fs::to_string(*below->begin());
 
     // The lens speaks about the directory it was computed in: another directory starts without it,
     // while the same one (a refresh) keeps the old marks until new ones arrive. A search speaks about

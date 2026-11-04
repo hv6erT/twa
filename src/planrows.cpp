@@ -11,6 +11,7 @@
 
 #include "talcite/fs.hpp"
 #include "twa/match.hpp"
+#include "twa/places.hpp"
 
 #include "den.hpp"
 #include "recorded.hpp"
@@ -79,13 +80,6 @@ talcite::ui::DiffRow gone(const std::filesystem::path& one) {
 // The row of something that arrives: from the trash, from `incoming`, a new NFO.
 talcite::ui::DiffRow arrived(const std::filesystem::path& one) {
     return talcite::ui::DiffRow{std::nullopt, talcite::ui::diffed("", named_as(one)).second};
-}
-
-// Whether a path lies beneath the folder the other path names.
-bool beneath(const std::filesystem::path& one, const std::filesystem::path& folder) {
-    const std::filesystem::path relative = one.lexically_relative(folder);
-
-    return !relative.empty() && relative != "." && *relative.begin() != "..";
 }
 
 }

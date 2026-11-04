@@ -22,6 +22,7 @@
 #include "twa/mailboxdialog.hpp"
 #include "twa/mailboxesdialog.hpp"
 #include "twa/syncdialog.hpp"
+#include "twa/places.hpp"
 
 #include "delivery.hpp"
 #include "dialogs.hpp"
@@ -53,19 +54,6 @@
 // window. The executed plan announces `CarriedEvent`, and the mailbox records from its entry what
 // has already come across (`mail::received`).
 namespace twa::ui {
-
-namespace {
-
-// Whether `where` is `root` itself or lies somewhere below it. Empty paths are never within.
-bool within(const std::filesystem::path& where, const std::filesystem::path& root) {
-    if (where.empty() || root.empty()) return false;
-
-    const std::filesystem::path inner = where.lexically_normal().lexically_relative(root.lexically_normal());
-
-    return !inner.empty() && *inner.begin() != "..";
-}
-
-}
 
 // Subscribes to `CarriedEvent`, so that a drop-in plan started from a mailbox is recorded when it
 // finishes.

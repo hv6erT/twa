@@ -702,7 +702,8 @@ void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
 
 // The same for given entries lying in `here`, the field starting with `to`: F5 and F6 of the
 // directory tree carry the folder under its cursor, to the folder of the panel beside by default.
-// The hint about a library's plan speaks of the library a panel stands in at `to`.
+// The hint about a library's plan speaks of the library a panel stands in at `to`, by the rule of
+// `ahead`.
 void Panels::Menus::carrying(Panels& panels, Batch::Action action, const std::vector<const talcite::fs::Entry*>& targets,
                              const std::filesystem::path& here, const std::filesystem::path& to) {
     if (targets.empty()) return;
@@ -722,12 +723,9 @@ void Panels::Menus::carrying(Panels& panels, Batch::Action action, const std::ve
 
         if (panel->computer() || panel->where() != to || !on.has_value()) continue;
 
-        if (panels.settings_.get<std::string>("shelf", "drop") != "place" || !shelf::tidies(on->realm)) break;
+        if (panels.settings_.get<std::string>("shelf", "drop") != "place") break;
 
-        const bool outside = std::none_of(these.begin(), these.end(),
-                                          [&on](const std::filesystem::path& each) { return within(each, on->root); });
-
-        if (outside) asked->hinted(filled(said.get("drop", "ahead"), {talcite::fs::to_string(on->root.filename())}));
+        if (const std::string hint = ahead(*on, these); !hint.empty()) asked->hinted(hint);
 
         break;
     }

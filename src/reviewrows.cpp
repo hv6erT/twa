@@ -14,6 +14,7 @@
 #include "talcite/fs.hpp"
 #include "talcite/skin.hpp"
 #include "twa/match.hpp"
+#include "twa/places.hpp"
 
 #include "dialogs.hpp"
 #include "meter.hpp"
@@ -524,7 +525,7 @@ talcite::ui::TableRow heading_row(const Review& review, Section one) {
 // parts.
 bool assembled(const shelf::Plan& plan, const shelf::Placement& one) {
     return plan.cause == shelf::Cause::drop && std::any_of(one.parts.begin(), one.parts.end(), [&one](const shelf::Part& part) {
-               return !shelf::tree::within(part.from, one.from);
+               return !twa::within(part.from, one.from);
            });
 }
 
@@ -554,7 +555,7 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item, const tal
     // In a list narrowed to a folder, an item lying in it goes by its path from there, since the
     // window's title names the folder; one that is the folder or holds it keeps its path from the
     // library's root. A folder keeps the separator its row ends with.
-    if (review.narrowed() && one.from != plan.scope && shelf::tree::within(one.from, plan.scope)) {
+    if (review.narrowed() && one.from != plan.scope && twa::within(one.from, plan.scope)) {
         const bool folder = !name.empty() && (name.back() == '/' || name.back() == static_cast<char>(std::filesystem::path::preferred_separator));
 
         name = spelled(one.from.lexically_relative(plan.scope)) + (folder ? std::string(1, name.back()) : std::string{});

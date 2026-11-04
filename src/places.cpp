@@ -3,16 +3,20 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstddef>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "talcite/fs.hpp"
 #include "talcite/share.hpp"
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
 #include "twa/lang.hpp"
+#include "unicode.hpp"
 
 namespace twa {
 
@@ -30,17 +34,17 @@ constexpr std::array<talcite::fs::Known, 7> folders{talcite::fs::Known::home,   
 // Whether the character separates path components; Windows accepts both slashes.
 bool separator(char one) { return one == '/' || one == '\\'; }
 
-// A component prepared for comparison: on Windows without case, because that is how the file system
-// compares, so `c:\filmy` and `C:\Filmy` are one place.
+// A component prepared for comparison: on Windows without case, because that is how its file
+// systems compare, so `c:\filmy` and `C:\Filmy` are one place, and so are "Ąkcja" and "ąkcja"
+// (`unicode::cased`). Elsewhere names are compared as they are spelled, as Linux does.
 std::string folded(std::string made) {
 #ifdef _WIN32
     std::replace(made.begin(), made.end(), '/', '\\');
 
-    for (char& each : made)
-        if (each >= 'A' && each <= 'Z') each = static_cast<char>(each - 'A' + 'a');
-#endif
-
+    return unicode::cased(made);
+#else
     return made;
+#endif
 }
 
 // A path as components: the root first (`/`, `C:\`, and on a share `\\server`), then the names one
@@ -64,7 +68,7 @@ std::vector<std::string> pieces(const stdfs::path& where) {
                 continue;
             }
 
-            if (!one.empty()) made.push_back(made.empty() ? "\\\\" + one : one);
+            if (!one.empty() && (one != "." || made.empty())) made.push_back(made.empty() ? "\\\\" + one : one);
 
             one.clear();
         }
@@ -87,6 +91,24 @@ bool unc(const std::vector<std::string>& inside) { return !inside.empty() && ins
 
 // How many components make up the root: usually one, on a share two, the server and the resource.
 std::size_t root_span(const std::vector<std::string>& inside) { return unc(inside) ? 2 : 1; }
+
+// The components of a path (`pieces`) with each ".." taking back the name before it, as
+// `lexically_normal` does it. A ".." at the start of a relative path stays, since nothing is known
+// above it; above a root there is nothing, and the ".." goes.
+std::vector<std::string> resolved(const stdfs::path& where) {
+    const std::vector<std::string> given = pieces(where);
+    const std::size_t root = std::min(root_span(given), given.size());
+
+    std::vector<std::string> made(given.begin(), given.begin() + static_cast<std::ptrdiff_t>(root));
+
+    for (std::size_t at = root; at < given.size(); ++at) {
+        if (given[at] != "..") made.push_back(given[at]);
+        else if (made.size() > root && made.back() != "..") made.pop_back();
+        else if (!made.empty() && made.front().empty()) made.push_back(given[at]);
+    }
+
+    return made;
+}
 
 // The path made of the first `many` components.
 stdfs::path joined(const std::vector<std::string>& inside, std::size_t many) {
@@ -141,24 +163,48 @@ stdfs::path share_of(const stdfs::path& where) {
     return talcite::fs::from_string(talcite::fs::written(*mounted));
 }
 
-// Whether two paths name the same place once normalized: a/./b and a/b, with or without a trailing
-// slash, are the same library root.
-bool same(const stdfs::path& left, const stdfs::path& right) { return left.lexically_normal() == right.lexically_normal(); }
+// The path of `at` from `folder` when `at` is `folder` (then ".") or lies under it, and nothing
+// otherwise: the one rule of twa for a place lying in a folder. Paths are compared by components
+// (`pieces`), not by text, so `C:\Filmy2` does not lie in `C:\Filmy`, and a/./b, a/x/../b and a/b
+// are one place, with or without a trailing slash; each component as the system compares it
+// (`folded`). A relative path lies in the empty path, the root of relative paths, unless it climbs
+// out of it with ".."; an absolute one never does, so an unset folder holds no place on the disk.
+std::optional<stdfs::path> inside(const stdfs::path& at, const stdfs::path& folder) {
+    const std::vector<std::string> mine = resolved(at);
+    const std::vector<std::string> theirs = resolved(folder);
 
-// Whether `inner` lies in `outer` or is `outer`, compared by components, not by text: `C:\Filmy2`
-// does not lie in `C:\Filmy`.
-bool within(const stdfs::path& inner, const stdfs::path& outer) {
-    if (outer.empty()) return false;
+    if (theirs.size() > mine.size()) return std::nullopt;
 
-    const std::vector<std::string> mine = pieces(inner);
-    const std::vector<std::string> theirs = pieces(outer);
+    for (std::size_t one = 0; one < theirs.size(); ++one)
+        if (folded(mine[one]) != folded(theirs[one])) return std::nullopt;
 
-    if (theirs.size() > mine.size()) return false;
+    stdfs::path made;
 
-    for (std::size_t at = 0; at < theirs.size(); ++at)
-        if (folded(mine[at]) != folded(theirs[at])) return false;
+    for (std::size_t one = theirs.size(); one < mine.size(); ++one) {
+        if (mine[one] == "..") return std::nullopt;
 
-    return true;
+        made /= talcite::fs::from_string(mine[one]);
+    }
+
+    return made.empty() ? stdfs::path{"."} : made;
+}
+
+// Whether `inner` is `outer` or lies in it, by the rule of `inside`.
+bool within(const stdfs::path& inner, const stdfs::path& outer) { return inside(inner, outer).has_value(); }
+
+// Whether `inner` lies in `outer` and is not `outer` itself, by the rule of `inside`.
+bool beneath(const stdfs::path& inner, const stdfs::path& outer) {
+    const std::optional<stdfs::path> made = inside(inner, outer);
+
+    return made.has_value() && *made != ".";
+}
+
+// Whether two paths name the same place, by the rule of `inside`: a/./b and a/b, with or without a
+// trailing slash, are the same library root, and on Windows so are `C:\Filmy` and `c:\filmy`.
+bool same(const stdfs::path& left, const stdfs::path& right) {
+    const std::optional<stdfs::path> made = inside(left, right);
+
+    return made.has_value() && *made == ".";
 }
 
 // "This computer": known folders, volumes, visited shares and libraries. The list is ready at once:

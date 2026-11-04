@@ -17,6 +17,7 @@
 #include "names.hpp"
 #include "probes.hpp"
 #include "twa/convention.hpp"
+#include "twa/places.hpp"
 #include "unicode.hpp"
 #include "text.hpp"
 
@@ -69,11 +70,6 @@ bool holding(const Folder& folder, Listings* listings) {
     return std::any_of(folder.all.begin(), folder.all.end(), [listings](const Listed& one) {
         return one.folder && !disc(one) && !unseen(one.path) && sounding(listed(one.path, listings), listings);
     });
-}
-
-// Whether the path is `base` itself or lies beneath it.
-bool beneath(const stdfs::path& one, const stdfs::path& base) {
-    return std::mismatch(base.begin(), base.end(), one.begin(), one.end()).first == base.end();
 }
 
 // A move inside the album folder, with paths relative to the album folder.
@@ -231,7 +227,7 @@ std::vector<Step> inside(const stdfs::path& folder, const Placement& one, const 
     if (on.layout != Layout::plex) return made;
 
     for (const auto& [under, many] : discs) {
-        const auto left = std::count_if(gone.begin(), gone.end(), [&under](const stdfs::path& each) { return beneath(each, under); });
+        const auto left = std::count_if(gone.begin(), gone.end(), [&under](const stdfs::path& each) { return twa::within(each, under); });
 
         if (static_cast<std::size_t>(left) == many && many > 0) made.push_back(Trashed{under});
     }

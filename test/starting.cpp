@@ -209,6 +209,38 @@ TRIAL("Places: the share, and containment by components") {
 #endif
 }
 
+// One rule says where a place lies, everywhere in twa (`inside`): its path from the folder, "." for
+// the folder itself; normal forms are one place, a relative path lies in the empty one unless it
+// climbs out, and names are compared as the system compares them.
+TRIAL("Places: inside gives the path from the folder, by one rule") {
+    using std::optional;
+
+    same(twa::inside(stdfs::path{"/dom/kat/plik"}, stdfs::path{"/dom"}), optional{stdfs::path{"kat"} / "plik"});
+    same(twa::inside(stdfs::path{"/dom/"}, stdfs::path{"/dom"}), optional{stdfs::path{"."}});
+    same(twa::inside(stdfs::path{"/dom/x/../kat"}, stdfs::path{"/dom/./"}), optional{stdfs::path{"kat"}});
+    ought(!twa::inside(stdfs::path{"/dom/../inny"}, stdfs::path{"/dom"}).has_value());
+    ought(!twa::inside(stdfs::path{"/domek"}, stdfs::path{"/dom"}).has_value());
+
+    same(twa::inside(stdfs::path{"a/b"}, stdfs::path{}), optional{stdfs::path{"a"} / "b"});
+    same(twa::inside(stdfs::path{}, stdfs::path{}), optional{stdfs::path{"."}});
+    ought(!twa::inside(stdfs::path{"../a"}, stdfs::path{}).has_value());
+    ought(!twa::inside(stdfs::path{"/a"}, stdfs::path{}).has_value());
+
+    ought(twa::beneath(stdfs::path{"/dom/kat"}, stdfs::path{"/dom"}));
+    ought(!twa::beneath(stdfs::path{"/dom/"}, stdfs::path{"/dom"}));
+
+    ought((twa::same)(stdfs::path{"/dom/./kat/"}, stdfs::path{"/dom/kat"}));
+    ought(!(twa::same)(stdfs::path{"/dom/kat"}, stdfs::path{"/dom"}));
+
+#ifdef _WIN32
+    ought((twa::same)(stdfs::path{"C:\\Filmy"}, stdfs::path{"c:/filmy"}));
+    ought(twa::within(talcite::fs::from_string("C:\\\xC4\x84kcja\\Heat"), talcite::fs::from_string("c:\\\xC4\x85kcja")));
+    same(twa::inside(stdfs::path{"\\\\NAS\\Filmy\\Heat"}, stdfs::path{"\\\\nas\\filmy"}), optional{stdfs::path{"Heat"}});
+#else
+    ought(!(twa::same)(stdfs::path{"/Filmy"}, stdfs::path{"/filmy"}));
+#endif
+}
+
 // The language from the list closest to the wanted one: the same tag, or else the same language.
 TRIAL("Language: the nearest from the list") {
     const std::vector<std::string> known{"en-US", "pl-PL", "en-GB"};

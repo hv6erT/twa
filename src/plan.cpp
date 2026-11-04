@@ -32,6 +32,7 @@
 #include "serials.hpp"
 #include "twa/clash.hpp"
 #include "twa/match.hpp"
+#include "twa/places.hpp"
 #include "text.hpp"
 #include "titles.hpp"
 #include "unicode.hpp"
@@ -1013,7 +1014,7 @@ std::vector<stdfs::path> targets(const Placement& one) {
 bool awaiting(const Library& on, const Placement& one, const stdfs::path& target) {
     const std::optional<Identity> follows = identity_of(one);
 
-    if (!follows || follows->kind != Kind::movie || one.to.empty() || !tree::within(target.lexically_normal(), one.to.lexically_normal())) return false;
+    if (!follows || follows->kind != Kind::movie || one.to.empty() || !twa::within(target, one.to)) return false;
 
     std::error_code why;
 
@@ -1049,11 +1050,11 @@ std::multimap<std::uintmax_t, stdfs::path> sized_in(const stdfs::path& root, con
     for (const talcite::fs::Entry& one : talcite::fs::walk(root).get()) {
         if (one.kind != talcite::fs::Kind::file || !sizes.contains(one.size)) continue;
 
-        const stdfs::path relative = one.where.lexically_normal().lexically_relative(root.lexically_normal());
+        const std::optional<stdfs::path> relative = twa::inside(one.where, root);
 
-        if (relative.empty() || *relative.begin() == ".." || inside_den(relative)) continue;
+        if (!relative || inside_den(*relative)) continue;
 
-        made.emplace(one.size, relative);
+        made.emplace(one.size, *relative);
     }
 
     return made;
@@ -1826,7 +1827,7 @@ stdfs::path carried_along(const stdfs::path& start, const std::vector<Step>& ste
     for (const Step& step : steps) {
         const auto* moved = std::get_if<Moved>(&step);
 
-        if (moved == nullptr || !shelf::tree::within(at, moved->from)) continue;
+        if (moved == nullptr || !twa::within(at, moved->from)) continue;
 
         const stdfs::path rest = at.lexically_relative(moved->from);
 
@@ -1951,7 +1952,7 @@ std::vector<stdfs::path> left_behind(const Placement& one) {
 
         if (moved == nullptr) continue;
 
-        const bool along = std::any_of(taken.begin(), taken.end(), [&moved](const stdfs::path& each) { return shelf::tree::within(moved->from, each); });
+        const bool along = std::any_of(taken.begin(), taken.end(), [&moved](const stdfs::path& each) { return twa::within(moved->from, each); });
 
         if (!along) made.push_back(moved->from);
 
@@ -3105,11 +3106,11 @@ Plan drawn(const Library& on, const codecs::Readers& readers, Reckoning* kept, c
         }
 
         for (const stdfs::path& item : forgotten) {
-            const stdfs::path relative = item.lexically_normal().lexically_relative(on.root.lexically_normal());
+            const std::optional<stdfs::path> relative = twa::inside(item, on.root);
 
-            if (relative.empty() || *relative.begin() == "..") continue;
+            if (!relative) continue;
 
-            if (kept->folders.erase(on.root / *relative.begin()) == 0) kept->loose.reset();
+            if (kept->folders.erase(on.root / *relative->begin()) == 0) kept->loose.reset();
         }
     }
 
@@ -3246,7 +3247,7 @@ bool one_show(const stdfs::path& folder, const Folder& inner, const Library& on,
 // left behind, and so is whatever lies in them.
 void sorted_in(const stdfs::path& folder, const Library& on, bool pointed, int depth, const std::set<stdfs::path>& apart,
                std::vector<stdfs::path>& into) {
-    if (depth > searched_depth || tree::within(folder, on.root)) return;
+    if (depth > searched_depth || twa::within(folder, on.root)) return;
 
     const Folder inner = listed(folder);
 
@@ -3289,7 +3290,7 @@ void albums_inside(const stdfs::path& folder, const Library& on, const codecs::R
     for (const Listed& one : listed(folder).all) {
         if (unwanted()) throw talcite::Cancelled{};
 
-        if (unseen(one.path) || tree::within(one.path, on.root)) continue;
+        if (unseen(one.path) || twa::within(one.path, on.root)) continue;
 
         if (one.file && media(one.path) == Media::audio) {
             Placement track;
@@ -3312,7 +3313,7 @@ void albums_inside(const stdfs::path& folder, const Library& on, const codecs::R
 void contained(Plan& plan, const std::vector<stdfs::path>& containers) {
     for (Placement& one : plan.placements)
         for (const stdfs::path& folder : containers)
-            if (tree::within(one.from, folder)) {
+            if (twa::within(one.from, folder)) {
                 one.container = folder;
 
                 break;
@@ -3393,9 +3394,9 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
         made.readers = readers;
         made.apart = apart;
 
-        const stdfs::path relative = into.lexically_normal().lexically_relative(on.root.lexically_normal());
+        const std::optional<stdfs::path> relative = twa::inside(into, on.root);
 
-        made.into = relative == "." ? stdfs::path{} : relative;
+        made.into = !relative || *relative == "." ? stdfs::path{} : *relative;
 
         // Music: every folder pointed at that is an album goes to its place from the layout with
         // its tracks; a folder of albums (an artist folder) gives its albums and loose tracks as
@@ -3639,7 +3640,7 @@ void forget(Reckoning& kept, const stdfs::path& item) {
 // Whether two paths of a library meet: one is the other or lies under it. An item meets the folder
 // tidying up was asked for (`Plan::scope`) when it lies in it or holds it, a series whose season
 // folder it is; an empty path is the whole library, which every path meets.
-bool meets(const stdfs::path& one, const stdfs::path& other) { return tree::within(one, other) || tree::within(other, one); }
+bool meets(const stdfs::path& one, const stdfs::path& other) { return twa::within(one, other) || twa::within(other, one); }
 
 // The plan of the folder tidying up was asked for (`Plan::scope`): only the items that meet it, and
 // the clashes at places in it. The plan was computed for the whole library, so what the items do

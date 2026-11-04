@@ -1140,7 +1140,20 @@ std::u32string spread_all(const std::u32string& given) {
 // combining character splits a sorted run into two sorted runs.
 std::string caseless(std::string_view text) {
     // Pure ASCII, by far the most common case for names, has nothing to decompose and folds by
-    // lowering letters alone.
+    // lowering letters alone, as `cased` does.
+    if (std::all_of(text.begin(), text.end(), [](char one) { return static_cast<unsigned char>(one) < 0x80; })) return cased(text);
+
+    std::u32string made = spread_all(decoded(text));
+
+    for (char32_t& one : made) one = folded(one);
+
+    return encoded(made);
+}
+
+// A text with its letters folded by simple case folding alone, without any decomposition: the way
+// Windows compares file names, which knows "Ą" and "ą" for one letter but a composed "é" and an "e"
+// with its combining accent for two names.
+std::string cased(std::string_view text) {
     if (std::all_of(text.begin(), text.end(), [](char one) { return static_cast<unsigned char>(one) < 0x80; })) {
         std::string made{text};
 
@@ -1150,7 +1163,7 @@ std::string caseless(std::string_view text) {
         return made;
     }
 
-    std::u32string made = spread_all(decoded(text));
+    std::u32string made = decoded(text);
 
     for (char32_t& one : made) one = folded(one);
 

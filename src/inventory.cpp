@@ -225,7 +225,7 @@ talcite::Promise<Inventory> refreshed(stdfs::path root, Inventory image, std::ve
     std::vector<stdfs::path> places;
 
     for (const stdfs::path& one : touched)
-        if (places.empty() || !tree::within(one, places.back())) places.push_back(one);
+        if (places.empty() || !tree::spelled_within(one, places.back())) places.push_back(one);
 
     std::set<stdfs::path> above;
 

@@ -1,4 +1,5 @@
 #include "twa/plan.hpp"
+#include "twa/places.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -180,7 +181,7 @@ std::optional<Lacking> renewal(const Plan& plan, const Placement& was, const Pla
 std::optional<stdfs::path> checked_after(const std::optional<stdfs::path>& before, const Rechecks& how) {
     if (!how.all) return before;
 
-    if (before && tree::within(how.within, *before)) return before;
+    if (before && twa::within(how.within, *before)) return before;
 
     return how.within;
 }

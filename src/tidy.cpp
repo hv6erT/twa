@@ -27,6 +27,7 @@
 #include "twa/identitydialog.hpp"
 #include "twa/outcomedialog.hpp"
 #include "twa/reviewdialog.hpp"
+#include "twa/places.hpp"
 
 #include "approvals.hpp"
 #include "batch.hpp"
@@ -78,19 +79,12 @@ shelf::Rechecks rechecks_of(const shelf::Lacks& wanted, const std::optional<std:
     return made;
 }
 
-// Whether a path lies in a directory or is that directory.
-bool within(const std::filesystem::path& where, const std::filesystem::path& root) {
-    const std::filesystem::path relative = where.lexically_normal().lexically_relative(root.lexically_normal());
-
-    return !relative.empty() && *relative.begin() != "..";
-}
-
 // The folder of a library tidying up was asked for, as the plan keeps it (`Plan::scope`): from the
 // library's root, which holds it, since the library was looked for from it; empty at the root.
 std::filesystem::path scope_in(const shelf::Library& on, const std::filesystem::path& asked) {
-    const std::filesystem::path made = asked.lexically_normal().lexically_relative(on.root.lexically_normal());
+    const std::optional<std::filesystem::path> made = inside(asked, on.root);
 
-    return made == "." ? std::filesystem::path{} : made;
+    return !made || *made == "." ? std::filesystem::path{} : *made;
 }
 
 // The result of looking for an entry to undo or redo. `running` marks an entry that a living owner
@@ -613,15 +607,20 @@ talcite::Promise<std::string> Panels::forewarned(std::vector<std::filesystem::pa
 
             return shelf::found(to, json);
         })
-        .then([these](std::optional<shelf::Library> on) {
-            if (!on.has_value() || !shelf::tidies(on->realm)) return std::string{};
-
-            if (std::any_of(these.begin(), these.end(), [&on](const std::filesystem::path& one) { return within(one, on->root); }))
-                return std::string{};
-
-            return filled(Lang::instance().get("drop", "ahead"), {talcite::fs::to_string(on->root.filename())});
-        })
+        .then([these](std::optional<shelf::Library> on) { return on.has_value() ? ahead(*on, these) : std::string{}; })
         .recover([](const std::exception&) { return std::string{}; });
+}
+
+// The hint about a library's plan for `these` carried into the library `on`, the one rule of F5 and
+// F6 (`forewarned`, and the window's first hint, `Menus::carrying`): the plan comes first when the
+// library puts films in their places and nothing of `these` lies in it already; otherwise an empty
+// text. Whether the setting asks for plans at all is the caller's to know.
+std::string Panels::ahead(const shelf::Library& on, const std::vector<std::filesystem::path>& these) {
+    if (!shelf::tidies(on.realm)) return {};
+
+    if (std::any_of(these.begin(), these.end(), [&on](const std::filesystem::path& one) { return within(one, on.root); })) return {};
+
+    return filled(Lang::instance().get("drop", "ahead"), {talcite::fs::to_string(on.root.filename())});
 }
 
 // The drop-in plan on the pool, in the background as a looking of its own kind, with the approvals

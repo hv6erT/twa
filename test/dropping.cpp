@@ -2422,6 +2422,36 @@ TRIAL("Drop in: F5 towards a library says beforehand that the plan comes first")
     settled(loop);
 }
 
+// What already lies in the library goes as an ordinary copy, by the queue's rule, so F5 from a
+// folder of the library to its root says nothing of a plan.
+TRIAL("Drop in: F5 within a library says nothing of a plan") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-wrzut-wewnatrz"};
+
+    put(ground.root, "Inne/notatki.txt", "x");
+
+    twa::ui::Panels one{settings, coded()};
+
+    one.visit(one.left(), ground.root / "Inne");
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.root / "Inne"));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(pressed(one, talcite::ui::Code::down));
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Copy file"));
+    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Into the library"));
+    ought(pressed(one, talcite::ui::Code::escape));
+
+    settled(loop);
+}
+
 // The sentence follows a place chosen with Browse...: a folder of the library chosen in the tree
 // brings it, an ordinary folder chosen after it takes it away again, by the rule the queue goes by;
 // so does a new name in the library, which the queue copies as a plain file.

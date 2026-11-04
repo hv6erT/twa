@@ -284,5 +284,5 @@ TRIAL("Future: a folder's subtree is one range of the path tree, whatever names 
     twa::shelf::tree::erase_under(tree, "n");
 
     ought(!tree.contains("n/b"));
-    ought(twa::shelf::tree::within("a/b", "a") && !twa::shelf::tree::within("a-b", "a") && !twa::shelf::tree::within("ab", "a"));
+    ought(twa::shelf::tree::spelled_within("a/b", "a") && !twa::shelf::tree::spelled_within("a-b", "a") && !twa::shelf::tree::spelled_within("ab", "a"));
 }

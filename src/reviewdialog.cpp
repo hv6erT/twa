@@ -43,6 +43,7 @@
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
 #include "twa/match.hpp"
+#include "twa/places.hpp"
 
 #include "approvals.hpp"
 #include "dialogs.hpp"
@@ -2082,7 +2083,7 @@ struct ReviewDialog::Held {
 
         if (searching() && plan.cause == shelf::Cause::tidy && (!review.items(Section::tidy).empty() || !review.items(Section::fill).empty())) {
             const std::filesystem::path shown = review.narrowed() ? plan.scope : std::filesystem::path{};
-            const bool checked = plan.checked && shelf::tree::within(shown, *plan.checked);
+            const bool checked = plan.checked && twa::within(shown, *plan.checked);
 
             rechecking = std::make_shared<talcite::ui::Tick>(said.get("review", "recheck", "text"), checked);
             rechecking->enabled(!checked);

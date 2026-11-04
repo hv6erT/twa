@@ -21,6 +21,7 @@
 #include "talcite/tick.hpp"
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
+#include "twa/places.hpp"
 #include "dialogs.hpp"
 
 // The mailbox window: one end where the user stands, shown and not editable, the other in a field,
@@ -60,13 +61,6 @@ const std::array<Preset, 5>& presets() {
 constexpr std::array<std::string_view, 3> kinds{"sending", "receiving", "both"};
 
 constexpr std::array<std::string_view, 3> modes{"own", "ask", "manual"};
-
-// Whether one path is the other or lies inside it.
-bool nested(const std::filesystem::path& one, const std::filesystem::path& two) {
-    const std::filesystem::path inner = one.lexically_normal().lexically_relative(two.lexically_normal());
-
-    return !inner.empty() && *inner.begin() != "..";
-}
 
 }
 
@@ -118,7 +112,7 @@ struct MailboxDialog::Held {
 
         if (there->text().empty() || !far.is_absolute()) return word("absolute");
 
-        if (nested(far, box.here) || nested(box.here, far)) return word("nested");
+        if (within(far, box.here) || within(box.here, far)) return word("nested");
 
         return {};
     }

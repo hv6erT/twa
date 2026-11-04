@@ -1,4 +1,5 @@
 #include "twa/plan.hpp"
+#include "twa/places.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -187,7 +188,7 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
 
         const stdfs::path home = one->home.empty() ? one->origin.parent_path() : one->home;
         const stdfs::path up = one->origin.parent_path();
-        const bool under = !one->home.empty() && tree::within(up, home);
+        const bool under = !one->home.empty() && twa::within(up, home);
 
         std::optional<Amiss> stuck;
 
