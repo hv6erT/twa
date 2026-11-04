@@ -190,7 +190,7 @@ void Panels::Mailroom::handled(mail::Post post, mail::Survey survey, Why why) {
 // The title of a panel standing in the mailbox says how much waits.
 void Panels::Mailroom::marked(const mail::Mailbox& box, std::size_t much) {
     for (const std::shared_ptr<Panel>& one : {panels_.left_, panels_.right_})
-        if (!one->computer() && (within(one->where(), box.here) || within(one->where(), box.there))) one->waiting(much);
+        if (!one->computer() && (twa::within(one->where(), box.here) || twa::within(one->where(), box.there))) one->waiting(much);
 }
 
 // Opens the consent window. Declining (or choosing nothing) remembers the differences, so the
@@ -349,7 +349,7 @@ void Panels::Mailroom::Handover::broken(const std::string& why) {
 // Reads again the panels standing on either side of the mailbox, after a transfer changed both.
 void Panels::Mailroom::reread(const mail::Mailbox& box) {
     for (const std::shared_ptr<Panel>& one : {panels_.left_, panels_.right_})
-        if (!one->computer() && (within(one->where(), box.here) || within(one->where(), box.there))) panels_.revisit(one->where());
+        if (!one->computer() && (twa::within(one->where(), box.here) || twa::within(one->where(), box.there))) panels_.revisit(one->where());
 }
 
 // A plan finished: the history entry it produced and the library it lies in. A mailbox listens,
@@ -369,7 +369,7 @@ void Panels::Mailroom::carried(const CarriedEvent& what) {
     const bool ours = std::any_of(what.entry().steps.begin(), what.entry().steps.end(), [&source](const shelf::Step& one) {
         const auto* brought = std::get_if<shelf::Brought>(&one);
 
-        return brought != nullptr && within(brought->origin, source);
+        return brought != nullptr && twa::within(brought->origin, source);
     });
 
     if (!ours) return;

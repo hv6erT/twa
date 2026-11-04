@@ -647,7 +647,7 @@ void Panels::reread(const std::filesystem::path& root, std::vector<shelf::Step> 
     for (const std::shared_ptr<Panel>& one : {left_, right_}) {
         const std::filesystem::path where = one->where();
 
-        if (!within(where, root)) continue;
+        if (!twa::within(where, root)) continue;
 
         tend(shelf::standing_after(where, root, steps)
                  .here()

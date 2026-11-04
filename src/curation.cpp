@@ -100,7 +100,7 @@ std::filesystem::path Panels::library_root() const {
 // state column have to follow.
 void Panels::reread(const std::filesystem::path& root) {
     for (const std::shared_ptr<Panel>& one : {left_, right_})
-        if (one->computer() || within(one->where(), root)) visit(one, one->computer() ? std::filesystem::path{} : one->where());
+        if (one->computer() || twa::within(one->where(), root)) visit(one, one->computer() ? std::filesystem::path{} : one->where());
 }
 
 // New library...: for the folder of the active panel, or for the place under the cursor on This

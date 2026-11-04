@@ -112,7 +112,7 @@ struct MailboxDialog::Held {
 
         if (there->text().empty() || !far.is_absolute()) return word("absolute");
 
-        if (within(far, box.here) || within(box.here, far)) return word("nested");
+        if (twa::within(far, box.here) || twa::within(box.here, far)) return word("nested");
 
         return {};
     }

@@ -747,7 +747,7 @@ void Panels::stop_looking(Work which) {
 // Whether the program's own work holds the library at `root` now: a looking through it for a plan,
 // or a job of the queue on it. Removing the library meanwhile would pull the ground from under it.
 bool Panels::engaged(const std::filesystem::path& root) const {
-    return (lookouts_->library.active && within(lookouts_->library.root, root)) || queue_->holds(root);
+    return (lookouts_->library.active && twa::within(lookouts_->library.root, root)) || queue_->holds(root);
 }
 
 // Whether a job of the queue works on the library `root` lies in, so it takes no second plan now: a
@@ -1672,7 +1672,7 @@ void Panels::rescan(const std::shared_ptr<Panel>& one) {
 
     const std::optional<shelf::Library>& on = shelves_[one == right_ ? 1 : 0];
 
-    if (on.has_value() && !one->computer() && within(where, on->root)) {
+    if (on.has_value() && !one->computer() && twa::within(where, on->root)) {
         reckonings_.erase(on->root.lexically_normal());
 
         // The NFOs of the folder are read from the disk again, not taken from the memory.
@@ -2752,10 +2752,7 @@ void Panels::looked() {
 
 // Whether the node lies in a view that now stands in place of a panel.
 bool Panels::watched(const talcite::ui::Node& one) const {
-    for (const talcite::ui::Handler* at = &one; at != nullptr; at = at->parent())
-        if (at == quick_.get() || at == info_.get() || at == tree_view_.get()) return true;
-
-    return false;
+    return (quick_ && one.within(*quick_)) || (info_ && one.within(*info_)) || (tree_view_ && one.within(*tree_view_));
 }
 
 // A sentence of one panel in the hint line. Each panel keeps its own, and the line shows the

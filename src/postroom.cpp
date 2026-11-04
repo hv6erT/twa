@@ -377,7 +377,7 @@ void Panels::Postroom::looked(const stdfs::path& where, bool written) {
     }
 
     for (const share::Box& one : boxes_) {
-        if (one.course != share::Course::agreed || !within(where, one.here)) continue;
+        if (one.course != share::Course::agreed || !twa::within(where, one.here)) continue;
 
         if (written && mail::flows(one.kind, mail::Side::here))
             panels_.tend(asked("news-box", Object{{"box", Value{one.id}}}).then([](const share::Answer&) {}).recover([](const std::exception&) {}), {});
@@ -670,7 +670,7 @@ void Panels::Postroom::Handover::arrived(const mail::Delivery&) {
     panels_.unbidden(note(title_, filled(Lang::instance().counted(done, "boxes", "brought"), {std::to_string(done)}), nullptr));
 
     for (const std::shared_ptr<Panel>& one : {panels_.left_, panels_.right_})
-        if (!one->computer() && within(one->where(), here_)) panels_.revisit(one->where());
+        if (!one->computer() && twa::within(one->where(), here_)) panels_.revisit(one->where());
 
     if (!fetch_.empty())
         panels_.tend(room_.asked("forget-fetch", Object{{"fetch", Value{fetch_}}}).then([](const share::Answer&) {}).recover([](const std::exception&) {}),

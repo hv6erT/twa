@@ -931,7 +931,7 @@ void Panel::spread(const stdfs::path& focus) {
     std::size_t deepest = 0;
 
     for (std::size_t at = 0; at < places_.size(); ++at) {
-        if (!within(focus, places_[at].where)) continue;
+        if (!twa::within(focus, places_[at].where)) continue;
 
         const auto depth = static_cast<std::size_t>(std::distance(places_[at].where.begin(), places_[at].where.end()));
 

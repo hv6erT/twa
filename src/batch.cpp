@@ -1118,7 +1118,7 @@ std::set<std::filesystem::path> Panels::Queue::brought() const {
 
 // Whether a job running or waiting works on the library `where` lies in (`library`).
 bool Panels::Queue::holds(const std::filesystem::path& where) const {
-    const auto on = [&where](const std::shared_ptr<Job>& one) { return within(where, one->library()); };
+    const auto on = [&where](const std::shared_ptr<Job>& one) { return twa::within(where, one->library()); };
 
     return (running_ && on(running_)) || std::any_of(waiting_.begin(), waiting_.end(), on);
 }

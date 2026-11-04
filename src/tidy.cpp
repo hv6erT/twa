@@ -406,7 +406,7 @@ void Panels::open_recognize() {
         return;
     }
 
-    if (held == nullptr || held->where.parent_path() != active_->where() || !within(held->where, on->root)) return;
+    if (held == nullptr || held->where.parent_path() != active_->where() || !twa::within(held->where, on->root)) return;
 
     recognize(*on, held->where);
 }
@@ -561,7 +561,7 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
              .then([this, these, to, moving, action, from](std::optional<shelf::Library> on) {
                  const bool outside =
                      on.has_value() && std::none_of(these.begin(), these.end(), [&on](const std::filesystem::path& one) {
-                         return within(one, on->root);
+                         return twa::within(one, on->root);
                      });
 
                  if (!outside || !shelf::tidies(on->realm)) {
@@ -618,7 +618,7 @@ talcite::Promise<std::string> Panels::forewarned(std::vector<std::filesystem::pa
 std::string Panels::ahead(const shelf::Library& on, const std::vector<std::filesystem::path>& these) {
     if (!shelf::tidies(on.realm)) return {};
 
-    if (std::any_of(these.begin(), these.end(), [&on](const std::filesystem::path& one) { return within(one, on.root); })) return {};
+    if (std::any_of(these.begin(), these.end(), [&on](const std::filesystem::path& one) { return twa::within(one, on.root); })) return {};
 
     return filled(Lang::instance().get("drop", "ahead"), {talcite::fs::to_string(on.root.filename())});
 }
