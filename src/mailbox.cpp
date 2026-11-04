@@ -11,6 +11,7 @@
 #include <system_error>
 #include <utility>
 
+#include "talcite/ascii.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/json.hpp"
 #include "talcite/random.hpp"
@@ -347,10 +348,7 @@ bool risky(const stdfs::path& file, bool executable) {
 
     if (executable) return true;
 
-    std::string ending = talcite::fs::to_string(file.extension());
-
-    std::transform(ending.begin(), ending.end(), ending.begin(),
-                   [](char one) { return one >= 'A' && one <= 'Z' ? static_cast<char>(one - 'A' + 'a') : one; });
+    const std::string ending = talcite::ascii::lowered(talcite::fs::to_string(file.extension()));
 
     return std::find(endings.begin(), endings.end(), ending) != endings.end();
 }

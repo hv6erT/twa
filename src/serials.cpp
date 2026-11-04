@@ -18,6 +18,7 @@
 #include <variant>
 #include <vector>
 
+#include "talcite/ascii.hpp"
 #include "talcite/fs.hpp"
 #include "twa/clash.hpp"
 #include "drafts.hpp"
@@ -236,7 +237,7 @@ std::string keyed(std::string_view title) {
         const auto byte = static_cast<unsigned char>(sign);
 
         if (byte >= 0x80) made += sign;
-        else if (std::isalnum(byte) != 0) made += static_cast<char>(std::tolower(byte));
+        else if (std::isalnum(byte) != 0) made += talcite::ascii::lowered(sign);
     }
 
     return made;

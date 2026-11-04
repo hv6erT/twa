@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/ascii.hpp"
 #include "talcite/bytes.hpp"
 #include "talcite/pool.hpp"
 #include "twa/history.hpp"
@@ -118,9 +119,7 @@ talcite::Promise<std::optional<shelf::Look>> glanced(std::filesystem::path video
 
 // Whether the file is a PDF document, by its name: the content decides only once it is read.
 [[nodiscard]] bool documented(const std::filesystem::path& where) {
-    std::string ending = talcite::fs::to_string(where.extension());
-
-    std::transform(ending.begin(), ending.end(), ending.begin(), [](unsigned char one) { return static_cast<char>(std::tolower(one)); });
+    const std::string ending = talcite::ascii::lowered(talcite::fs::to_string(where.extension()));
 
     return ending == ".pdf";
 }

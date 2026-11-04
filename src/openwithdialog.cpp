@@ -24,6 +24,7 @@
 #include "dialogs.hpp"
 #include "hotkey.hpp"
 #include "prompts.hpp"
+#include "text.hpp"
 
 // "Open with...": the programs the system gives the file, its default one first, and at the end
 // Other program..., which leads to the field under the list, where a program is named by a name
@@ -49,18 +50,6 @@ struct OpenWithDialog::Held {
     // Whether the person asked to always open files of this kind so.
     [[nodiscard]] bool kept() const { return always && always->ticked(); }
 };
-
-namespace {
-
-// The text without spaces at its ends.
-std::string trimmed(std::string_view text) {
-    while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
-    while (!text.empty() && text.back() == ' ') text.remove_suffix(1);
-
-    return std::string{text};
-}
-
-}
 
 // Builds the window for the file with the programs, the note (empty for none), when `system` the
 // button of the system's own choice, and for a file with an extension the tick of always opening

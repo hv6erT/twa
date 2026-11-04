@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/ascii.hpp"
 #include "talcite/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/settings.hpp"
@@ -56,7 +57,7 @@ std::optional<Gesture> gesture_of(std::string_view written) {
         if (written.size() <= prefix.size()) return false;
 
         for (std::size_t at = 0; at < prefix.size(); ++at)
-            if (std::tolower(static_cast<unsigned char>(written[at])) != std::tolower(static_cast<unsigned char>(prefix[at]))) return false;
+            if (talcite::ascii::lowered(written[at]) != talcite::ascii::lowered(prefix[at])) return false;
 
         written.remove_prefix(prefix.size());
 
@@ -70,9 +71,7 @@ std::optional<Gesture> gesture_of(std::string_view written) {
         else more = false;
     }
 
-    std::string base{written};
-
-    std::transform(base.begin(), base.end(), base.begin(), [](unsigned char one) { return static_cast<char>(std::tolower(one)); });
+    const std::string base = talcite::ascii::lowered(written);
 
     if (base == "click") made.button = talcite::ui::Mouse::left;
     else if (base == "doubleclick") made.twice = true;
@@ -94,7 +93,7 @@ bool clicked(std::string_view part) {
     const std::string_view end = part.substr(part.size() - click.size());
 
     return std::equal(end.begin(), end.end(), click.begin(), [](char one, char two) {
-        return std::tolower(static_cast<unsigned char>(one)) == two;
+        return talcite::ascii::lowered(one) == two;
     });
 }
 

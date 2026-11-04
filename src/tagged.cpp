@@ -9,6 +9,8 @@
 #include <variant>
 #include <vector>
 
+#include "talcite/ascii.hpp"
+
 // The meaning of music tags, and of a video's title. talcite hands over fields in the spelling of
 // their format (TPE2, ALBUMARTIST, aART) and translates nothing; this is where a field gets its
 // meaning. The title of a Matroska file (its TITLE) names the film when the file's name does not.
@@ -376,10 +378,7 @@ struct Counted {
 
     if (const std::int64_t* number = std::get_if<std::int64_t>(found.front())) return *number != 0;
 
-    std::string said = text_of(*found.front());
-
-    for (char& one : said)
-        if (one >= 'A' && one <= 'Z') one = static_cast<char>(one - 'A' + 'a');
+    const std::string said = talcite::ascii::lowered(text_of(*found.front()));
 
     return said == "1" || said == "true" || said == "yes";
 }

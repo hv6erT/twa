@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "talcite/ascii.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
 #include "twa/shelf.hpp"
@@ -415,7 +416,7 @@ std::optional<Episodic> episodic(std::string_view stem) {
         }
 
         if (!made.through && on < stem.size()) {
-            const char letter = static_cast<char>(std::tolower(static_cast<unsigned char>(stem[on])));
+            const char letter = talcite::ascii::lowered(stem[on]);
 
             if (letter >= 'a' && letter <= 'd' && (on + 1 == stem.size() || !lettered(stem[on + 1]))) {
                 made.part = letter - 'a' + 1;
@@ -514,9 +515,7 @@ namespace {
 // ({edition-Director's Cut}). Someone wrote it so that the server does not have to guess, and a name
 // made by the layout must not lose it.
 bool lasting(std::string_view inside) {
-    std::string low;
-
-    for (const char sign : inside) low += static_cast<char>(std::tolower(static_cast<unsigned char>(sign)));
+    const std::string low = talcite::ascii::lowered(inside);
 
     if (low.starts_with("edition-") && low.size() > 8) return true;
 
@@ -808,7 +807,7 @@ std::optional<PartTag> part_at(std::string_view given, bool whole) {
 
             if (at == 0) return std::nullopt;
 
-            const char letter = static_cast<char>(std::tolower(static_cast<unsigned char>(given[at - 1])));
+            const char letter = talcite::ascii::lowered(given[at - 1]);
 
             if (letter < 'a' || letter > 'd') return std::nullopt;
 

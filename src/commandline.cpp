@@ -22,6 +22,7 @@
 #include "recent.hpp"
 #include "shell.hpp"
 #include "subshell.hpp"
+#include "text.hpp"
 
 // The command line under the panels, as in Midnight Commander. Typing over a panel goes into it, and
 // the panel keeps its cursor: the arrows still walk the panel, and Enter runs the line in the
@@ -35,17 +36,6 @@ namespace {
 
 // The most commands the line remembers.
 constexpr std::size_t remembered = 50;
-
-// The text without the blanks at its ends.
-std::string trimmed(std::string_view said) {
-    const auto blank = [](char one) { return one == ' ' || one == '\t'; };
-
-    while (!said.empty() && blank(said.front())) said.remove_prefix(1);
-
-    while (!said.empty() && blank(said.back())) said.remove_suffix(1);
-
-    return std::string{said};
-}
 
 // The number of characters in UTF-8 text, for the field's cursor, which counts characters.
 std::size_t counted(const std::string& said) {

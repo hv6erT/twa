@@ -8,6 +8,7 @@
 #include <memory>
 #include <utility>
 
+#include "talcite/ascii.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/json.hpp"
 #include "talcite/random.hpp"
@@ -267,7 +268,7 @@ std::optional<Key> heard(std::string_view said) {
     for (const char one : said) {
         if (one == ' ' || one == '\t') continue;
 
-        clean += one >= 'A' && one <= 'Z' ? static_cast<char>(one - 'A' + 'a') : one;
+        clean += talcite::ascii::lowered(one);
     }
 
     const std::size_t cut = clean.find('-');

@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/ascii.hpp"
 #include "talcite/loop.hpp"
 #include "twa/settings.hpp"
 
@@ -205,7 +206,7 @@ private:
             constexpr std::string_view wanted = "user-agent";
 
             return std::equal(one.name.begin(), one.name.end(), wanted.begin(), wanted.end(), [](char left, char right) {
-                return (left >= 'A' && left <= 'Z' ? static_cast<char>(left - 'A' + 'a') : left) == right;
+                return talcite::ascii::lowered(left) == right;
             });
         });
 
@@ -307,11 +308,7 @@ std::shared_ptr<Vault> vault(Settings& settings) { return std::make_shared<Keyri
 // "themoviedb.org" gives {"movie", "949-heat"}. Nothing for an address on another host.
 std::optional<std::vector<std::string>> pathed(std::string_view address, std::string_view host) {
     const auto lowered = [](std::string_view text) {
-        std::string made;
-
-        for (const char one : text) made += static_cast<char>(one >= 'A' && one <= 'Z' ? one - 'A' + 'a' : one);
-
-        return made;
+        return talcite::ascii::lowered(text);
     };
 
     const auto opening = [&lowered](std::string_view text, std::string_view with) {

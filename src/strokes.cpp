@@ -6,6 +6,7 @@
 #include <optional>
 #include <string_view>
 
+#include "talcite/ascii.hpp"
 #include "talcite/editor.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/keybar.hpp"
@@ -77,7 +78,7 @@ constexpr std::array<Stroke, 30> table{{
 
 // Lower-cases an ASCII letter for a hint; other characters stay as they are.
 [[nodiscard]] char32_t folded(char32_t one) {
-    return one < 0x80 ? static_cast<char32_t>(std::tolower(static_cast<int>(one))) : one;
+    return one < 0x80 ? static_cast<char32_t>(talcite::ascii::lowered(static_cast<char>(one))) : one;
 }
 
 

@@ -7,6 +7,7 @@
 #include <system_error>
 #include <utility>
 
+#include "talcite/ascii.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/view.hpp"
@@ -16,13 +17,10 @@ namespace twa {
 // A path as UTF-8 text (`talcite::fs::to_string`), for names compared and shown as text.
 std::string text(const std::filesystem::path& one) { return talcite::fs::to_string(one); }
 
-// Lowercases ASCII letters only. That is what MC knows without help from the locale, and all that
-// file names need for a case-insensitive comparison.
-std::string lowered(std::string said) {
-    for (char& one : said) one = static_cast<char>(std::tolower(static_cast<unsigned char>(one)));
-
-    return said;
-}
+// Lowercases ASCII letters only (`talcite::ascii::lowered`, whatever the locale says). That is what
+// MC knows without help from the locale, and all that file names need for a case-insensitive
+// comparison.
+std::string lowered(std::string said) { return talcite::ascii::lowered(said); }
 
 // The bytes as lowercase hexadecimal digits, two for each byte: digests and random names.
 std::string hexed(const talcite::Bytes& bytes) {
@@ -52,16 +50,10 @@ std::string backspaced(std::string said) {
     return said;
 }
 
-// Strips spaces, tabs and line ends from both sides; everything in the middle stays.
-std::string trimmed(std::string_view given) {
-    const std::size_t from = given.find_first_not_of(" \t\r\n");
-
-    if (from == std::string_view::npos) return {};
-
-    const std::size_t upto = given.find_last_not_of(" \t\r\n");
-
-    return std::string{given.substr(from, upto - from + 1)};
-}
+// Strips spaces, tabs and line ends from both sides by talcite's one set
+// (`talcite::ascii::trimmed`); everything in the middle stays. The text comes back owned, so a
+// temporary may be trimmed.
+std::string trimmed(std::string_view given) { return std::string{talcite::ascii::trimmed(given)}; }
 
 // Splits at the separator into trimmed pieces and drops the empty ones. Lists, identifiers and cast
 // lines on the card are read this way, and so are the words of a settings field: "a,, b" is two

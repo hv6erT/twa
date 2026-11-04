@@ -10,6 +10,7 @@
 #include <string_view>
 #include <utility>
 
+#include "talcite/ascii.hpp"
 #include "talcite/address.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/random.hpp"
@@ -123,11 +124,7 @@ std::optional<std::string> reach_of(std::string_view one) {
 
     if (!named_host(host)) return std::nullopt;
 
-    std::string lowered{host};
-
-    for (char& each : lowered) each = static_cast<char>(std::tolower(static_cast<unsigned char>(each)));
-
-    return lowered + ":" + std::string{port};
+    return talcite::ascii::lowered(host) + ":" + std::string{port};
 }
 
 // The chosen files of a box download as JSON, in the stored form of paths.

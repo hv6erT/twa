@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/ascii.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/pool.hpp"
 #include "talcite/promise.hpp"
@@ -137,11 +138,7 @@ constexpr std::string_view cmd_prompt = "$e]9;9;$P$e\\$e]133;A$e\\$P$G$e]133;B$e
 
 // The name of a program, lowercase, without its extension.
 std::string named(const std::filesystem::path& program) {
-    std::string made = talcite::fs::to_string(program.stem());
-
-    std::transform(made.begin(), made.end(), made.begin(), [](unsigned char one) { return static_cast<char>(std::tolower(one)); });
-
-    return made;
+    return talcite::ascii::lowered(talcite::fs::to_string(program.stem()));
 }
 
 }
@@ -487,9 +484,7 @@ bool invokable(const talcite::Command& what) {
 std::string invoked(Dialect dialect, const talcite::Command& what) {
     std::vector<std::string> words;
 
-    std::string extension = talcite::fs::to_string(what.program.extension());
-
-    std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char one) { return static_cast<char>(std::tolower(one)); });
+    const std::string extension = talcite::ascii::lowered(talcite::fs::to_string(what.program.extension()));
 
     if (extension == ".ps1" && dialect != Dialect::powershell) words = {"powershell", "-File"};
 

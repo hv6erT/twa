@@ -12,6 +12,7 @@
 #include <utility>
 #include <variant>
 
+#include "talcite/ascii.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/share.hpp"
 #include "talcite/view.hpp"
@@ -371,9 +372,7 @@ void rights_facts(Facts& into, const talcite::fs::Entry& one, bool changing) {
 // A field of the description by its key, without regard to case, and its text; empty when none.
 [[nodiscard]] std::string field_text(const talcite::meta::Description& told, std::string_view ending) {
     for (const talcite::meta::Field& one : told.fields) {
-        std::string key = one.key;
-
-        std::transform(key.begin(), key.end(), key.begin(), [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+        const std::string key = talcite::ascii::lowered(one.key);
 
         if (key.ends_with(ending))
             if (const auto* text = std::get_if<std::string>(&one.value)) return *text;

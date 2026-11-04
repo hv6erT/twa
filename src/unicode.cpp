@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 
+#include "talcite/ascii.hpp"
 #include "talcite/encoding.hpp"
 
 namespace twa::unicode {
@@ -1131,14 +1132,7 @@ std::string caseless(std::string_view text) {
 // Windows compares file names, which knows "Ą" and "ą" for one letter but a composed "é" and an "e"
 // with its combining accent for two names.
 std::string cased(std::string_view text) {
-    if (std::all_of(text.begin(), text.end(), [](char one) { return static_cast<unsigned char>(one) < 0x80; })) {
-        std::string made{text};
-
-        for (char& one : made)
-            if (one >= 'A' && one <= 'Z') one = static_cast<char>(one - 'A' + 'a');
-
-        return made;
-    }
+    if (std::all_of(text.begin(), text.end(), [](char one) { return static_cast<unsigned char>(one) < 0x80; })) return talcite::ascii::lowered(text);
 
     std::u32string made = decoded(text);
 

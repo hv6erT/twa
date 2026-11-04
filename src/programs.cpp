@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/ascii.hpp"
 #include "talcite/fs.hpp"
 
 // The programs the person chose to always open files of a kind with ("Always open .mkv files with
@@ -30,9 +31,7 @@ using Listed = std::vector<std::map<std::string, std::string>>;
 // The extension of a file as the list keys it: with its dot and in lower case, ".mkv" for
 // "Film.MKV"; empty for a file without one.
 std::string extension_of(const std::filesystem::path& file) {
-    std::string made = talcite::fs::to_string(file.extension());
-
-    std::transform(made.begin(), made.end(), made.begin(), [](unsigned char one) { return static_cast<char>(std::tolower(one)); });
+    const std::string made = talcite::ascii::lowered(talcite::fs::to_string(file.extension()));
 
     return made == "." ? std::string{} : made;
 }
