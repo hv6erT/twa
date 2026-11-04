@@ -1399,6 +1399,31 @@ TRIAL("Shelf: inspected names a library lying below and walks no .twa") {
     ought(!inspected(plain.root, coded()).below.has_value());
 }
 
+// What the shelf does not see is not counted: a NAS snapshot with copies of films, a recycle bin
+// and hidden folders sway neither the realm nor the counts, as they never reach the library's scan.
+TRIAL("Shelf: inspected counts nothing the shelf does not see") {
+    const Tree tree;
+
+    tree.file(pathed("Band") / "Album (2001)" / "01 - One.flac");
+    tree.file(pathed("Band") / "Album (2001)" / "02 - Two.flac");
+    tree.file(pathed("#snapshot") / "Heat (1995)" / "Heat (1995).mkv");
+    tree.file(pathed("#snapshot") / "Alien (1979)" / "Alien (1979).mkv");
+    tree.file(pathed("#snapshot") / "Rocky (1976)" / "Rocky (1976).mkv");
+    tree.file(pathed("@eaDir") / "Heat.mkv");
+    tree.file(pathed(".kopia") / "Heat.mkv");
+    tree.file(pathed("Band") / "#recycle" / "Heat.mkv");
+    tree.file(pathed("Band") / "#recycle" / "Alien.mkv");
+    tree.file(pathed(".film.mkv"));
+    tree.file(pathed(".film2.mkv"));
+    tree.file(pathed(".film3.mkv"));
+
+    const Inspection made = inspected(tree.root, coded());
+
+    ought(made.realm.has_value());
+    same(*made.realm, Realm::music);
+    same(made.folders, std::size_t{1});
+}
+
 // --- Scan with a listing of the level -----------------------------------------------------------
 
 namespace {

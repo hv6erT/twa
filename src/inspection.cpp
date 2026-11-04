@@ -71,6 +71,10 @@ bool promising(std::span<const talcite::fs::Entry> listed) {
 // and they would sway the realm. One met below the root, with a description in it, is a library
 // lying inside this folder (`below`, the first one met), which the window of a new library warns
 // about; within the same bounds as the rest, so it may miss one deeper or later in the order.
+//
+// What the shelf does not see (`unseen`: hidden entries and the bins, snapshots and thumbnails a NAS
+// keeps) is not counted either: a snapshot holds whole copies of films, and the guess would follow
+// things the library's own scan never looks at.
 Inspection inspected(const stdfs::path& root, codecs::Xml codec,
                 std::size_t most) {
     constexpr int depth = 2;
@@ -132,12 +136,14 @@ Inspection inspected(const stdfs::path& root, codecs::Xml codec,
             if (one.is_symlink(why)) continue;
 
             if (one.is_directory(why)) {
-                if (denned(one, folder, level)) continue;
+                if (denned(one, folder, level) || unseen(one.path())) continue;
 
                 if (level < depth && self(self, one.path(), level + 1)) noted = true;
 
                 continue;
             }
+
+            if (unseen(one.path())) continue;
 
             counted(one.path());
 
@@ -153,6 +159,8 @@ Inspection inspected(const stdfs::path& root, codecs::Xml codec,
         if (one.is_symlink(why)) continue;
 
         if (!one.is_directory(why)) {
+            if (unseen(one.path())) continue;
+
             counted(one.path());
 
             if (voted(one.path())) ++made.described;
@@ -160,7 +168,7 @@ Inspection inspected(const stdfs::path& root, codecs::Xml codec,
             continue;
         }
 
-        if (denned(one, root, 0)) continue;
+        if (denned(one, root, 0) || unseen(one.path())) continue;
 
         ++made.folders;
 

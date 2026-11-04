@@ -669,9 +669,11 @@ TRIAL("Mailboxes with friends: a friend proposes at most sixteen mailboxes, past
 // broken UTF-8 would stop every later save of the mailboxes and every answer that lists them.
 TRIAL("Mailboxes with friends: a long proposed name is cut between letters") {
     const Pair pair{"twa-skrzynki-dluga"};
-    const std::optional<Kin> kin = kin_in(stdfs::temp_directory_path() / "twa-skrzynki-dluga-daje" / "stan");
 
-    ought(kin.has_value());
+    // The giver learns of the agreement a moment after the taker does.
+    std::optional<Kin> kin;
+
+    ought(eventually([&kin] { return (kin = kin_in(stdfs::temp_directory_path() / "twa-skrzynki-dluga-daje" / "stan")).has_value(); }));
 
     if (!kin) return;
 
