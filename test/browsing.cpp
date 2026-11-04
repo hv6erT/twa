@@ -3264,15 +3264,17 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
 // are dimmed, so a click goes nowhere either. The moment starts with the first frame that shows the
 // window, not when it opens, so a question that came while nothing was drawn still waits once it
 // is seen. Afterwards the button that had the focus has it again, and Enter answers. A question the
-// user asked for (F8 and its Yes) answers at once; other trials press it without waiting.
+// user asked for (F8 and its Yes) answers at once; other trials press it without waiting. The
+// moment is measured on the screen's clock, here a manual one, so the trial does not wait for it.
 TRIAL("Screen: a question from the queue holds its answers for a moment after it is shown") {
     twa::Settings settings;
 
     settings.set("panel", "guard", 300);
 
     talcite::Loop loop;
+    talcite::ManualClock time;
 
-    twa::ui::Panels one{settings};
+    twa::ui::Panels one{settings, {}, {}, {}, {}, {}, time};
 
     const stdfs::path where = nooked("twa-zwloka");
 
@@ -3300,7 +3302,7 @@ TRIAL("Screen: a question from the queue holds its answers for a moment after it
     // The question opens while nothing is drawn, and it waits longer than the moment unseen.
     ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
-    std::this_thread::sleep_for(std::chrono::milliseconds{400});
+    time.advance(std::chrono::milliseconds{400});
 
     ought(one.withholding());
 
@@ -3318,7 +3320,12 @@ TRIAL("Screen: a question from the queue holds its answers for a moment after it
     ought(one.modals()->current() != nullptr);
     ought(one.hauling());
 
-    ought(awaited(loop, [&one] { return !one.withholding(); }));
+    // The real clock does not count here: only the screen's clock lifts the guard.
+    ought(one.withholding());
+
+    time.advance(std::chrono::milliseconds{300});
+
+    ought(!one.withholding());
 
     (void)one.render({{0, 0}, {80, 24}});
 

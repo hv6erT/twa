@@ -588,19 +588,20 @@ void Panels::lifted(std::chrono::steady_clock::time_point now) {
 // Whether the window on top still withholds its answers, after lifting the guards whose moment has
 // passed; a window not yet shown withholds too.
 bool Panels::withheld() {
-    lifted(std::chrono::steady_clock::now());
+    lifted(schedule().now());
 
     return withholding();
 }
 
 // Whether the window on top is guarded and its moment has not passed yet. It does not lift
-// anything, so it can be asked from anywhere.
+// anything, so it can be asked from anywhere. The moment is measured on the screen's clock, which
+// `root()`, the screen itself, gives also here.
 bool Panels::withholding() const {
     const talcite::ui::Modal* top = modals_->current();
 
     if (top == nullptr) return false;
 
-    const auto now = std::chrono::steady_clock::now();
+    const auto now = root()->schedule().now();
 
     for (const Guard& one : guards_) {
         if (one.window.lock().get() != top) continue;
@@ -615,10 +616,10 @@ bool Panels::withholding() const {
 // moment with the first frame that shows it. The tree is settled before the drawing begins. A
 // started guard makes an appointment with the screen's schedule for the end of its moment
 // (`lifting`), so the next frame comes then and the dimmed buttons light up without waiting for a
-// key. The screen stands on the real clock, the one `steady_clock` measures the moment with, so the
-// appointment never comes before the moment ends.
+// key. The moment is measured on the clock the appointment is made on, the screen's (`time`: the
+// real one, or a manual one in the trials), so the appointment never comes before the moment ends.
 void Panels::layout(talcite::ui::Size given) {
-    const auto now = std::chrono::steady_clock::now();
+    const auto now = schedule().now();
 
     subshell_->framed();
 
