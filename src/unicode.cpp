@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <iterator>
 #include <string>
+#include <string_view>
+
+#include "talcite/encoding.hpp"
 
 namespace twa::unicode {
 
@@ -950,49 +953,23 @@ constexpr Fold foldings[] = {
 // never merge into one because their bad bytes were replaced by a single character.
 constexpr char32_t escaped = 0xDC00;
 
-// Decodes UTF-8 into code points. Overlong forms, surrogates and values past U+10FFFF count as
-// invalid; each invalid byte becomes `escaped` plus the byte, so that `encoded` can restore it.
+// Decodes UTF-8 into code points, by the one rule of talcite (`utf8::span`): overlong forms,
+// surrogates and values past U+10FFFF count as invalid. Each invalid byte becomes `escaped` plus
+// the byte, one by one rather than one replacement for a maximal subpart, so that `encoded` can
+// give back exactly the bytes it came from.
 std::u32string decoded(std::string_view text) {
     std::u32string made;
 
     made.reserve(text.size());
 
     for (std::size_t at = 0; at < text.size();) {
-        const auto lead = static_cast<unsigned char>(text[at]);
-
-        std::size_t much = 0;
-        char32_t one = 0;
-        char32_t least = 0;
-
-        if (lead < 0x80) {
-            made.push_back(lead);
+        if (talcite::utf8::span(text.substr(at)).kind != talcite::utf8::Span::Kind::whole) {
+            made.push_back(escaped | static_cast<unsigned char>(text[at]));
             ++at;
             continue;
         }
 
-        if ((lead & 0xE0) == 0xC0) much = 2, one = lead & 0x1F, least = 0x80;
-        else if ((lead & 0xF0) == 0xE0) much = 3, one = lead & 0x0F, least = 0x800;
-        else if ((lead & 0xF8) == 0xF0) much = 4, one = lead & 0x07, least = 0x10000;
-
-        bool good = much != 0 && at + much <= text.size();
-
-        for (std::size_t next = 1; good && next < much; ++next) {
-            const auto more = static_cast<unsigned char>(text[at + next]);
-
-            good = (more & 0xC0) == 0x80;
-            one = (one << 6) | (more & 0x3F);
-        }
-
-        if (good && (one < least || one > 0x10FFFF || (one >= 0xD800 && one <= 0xDFFF))) good = false;
-
-        if (!good) {
-            made.push_back(escaped | lead);
-            ++at;
-            continue;
-        }
-
-        made.push_back(one);
-        at += much;
+        made.push_back(talcite::utf8::decode(text, at));
     }
 
     return made;

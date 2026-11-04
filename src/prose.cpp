@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <exception>
+#include <string_view>
 #include <utility>
 
 #include "talcite/bytes.hpp"
+#include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
 
 // What a text file is made of, for Info: its coding, its ends of lines (and whether they are
@@ -111,47 +113,41 @@ bool Reading::fed(std::span<const std::byte> piece) {
 
         if (byte >= 0x80) ++high_bytes_;
 
-        if (needed_ > 0) {
-            const std::uint32_t lead = pending_[0];
-            const bool second = pended_ == 1;
-            const bool fits = (byte & 0xC0) == 0x80 && !(second && lead == 0xE0 && byte < 0xA0) && !(second && lead == 0xED && byte > 0x9F) &&
-                              !(second && lead == 0xF0 && byte < 0x90) && !(second && lead == 0xF4 && byte > 0x8F);
+        // UTF-8 by the one rule of talcite (`utf8::span`): an unfinished character waits for its
+        // bytes; what the rule does not let through is one replacement character for its maximal
+        // subpart, and the byte that broke it off is read anew.
+        for (bool anew = true; anew;) {
+            anew = false;
 
-            if (fits) {
-                pending_[pended_++] = static_cast<std::uint8_t>(byte);
+            if (pended_ == 0 && byte < 0x80) {
+                took(static_cast<char32_t>(byte), 1);
 
-                if (pended_ < needed_) continue;
-
-                std::uint32_t code = lead & (needed_ == 2 ? 0x1Fu : needed_ == 3 ? 0x0Fu : 0x07u);
-
-                for (std::size_t one = 1; one < needed_; ++one) code = (code << 6) | (pending_[one] & 0x3Fu);
-
-                const std::size_t size = needed_;
-
-                needed_ = 0;
-                pended_ = 0;
-
-                took(static_cast<char32_t>(code), size);
-
-                continue;
+                break;
             }
 
-            for (std::size_t one = 0; one < pended_; ++one) took(char32_t{0xFFFD}, 1);
+            pending_[pended_++] = static_cast<std::uint8_t>(byte);
 
-            invalid_ = true;
-            needed_ = 0;
+            const std::string_view held{reinterpret_cast<const char*>(pending_.data()), pended_};
+            const talcite::utf8::Span got = talcite::utf8::span(held);
+
+            if (got.kind == talcite::utf8::Span::Kind::partial) break;
+
+            const std::size_t size = pended_;
+
             pended_ = 0;
-        }
 
-        if (byte < 0x80) {
-            took(static_cast<char32_t>(byte), 1);
-        } else if (byte >= 0xC2 && byte <= 0xF4) {
-            pending_[0] = static_cast<std::uint8_t>(byte);
-            pended_ = 1;
-            needed_ = byte <= 0xDF ? 2 : byte <= 0xEF ? 3 : 4;
-        } else {
+            if (got.kind == talcite::utf8::Span::Kind::whole) {
+                std::size_t from = 0;
+
+                took(talcite::utf8::decode(held, from), size);
+
+                break;
+            }
+
             invalid_ = true;
-            took(char32_t{0xFFFD}, 1);
+            anew = got.size < size;
+
+            took(char32_t{0xFFFD}, got.size);
         }
     }
 
@@ -272,12 +268,14 @@ void Reading::counted() {
 // as its characters, and its letters are not named; the others name theirs in the order of the
 // characters, at most ten.
 Prose Reading::ended() {
-    for (std::size_t one = 0; one < pended_; ++one) took(char32_t{0xFFFD}, 1);
+    // A cut-off tail is one replacement character, as everywhere by the one rule (`utf8::span`).
+    if (pended_ > 0) {
+        took(char32_t{0xFFFD}, pended_);
 
-    if (pended_ > 0) invalid_ = true;
+        invalid_ = true;
+    }
 
     pended_ = 0;
-    needed_ = 0;
 
     if (high_unit_ != 0) {
         high_unit_ = 0;

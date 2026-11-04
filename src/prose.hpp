@@ -80,7 +80,6 @@ private:
     std::uint64_t high_bytes_ = 0;
     std::array<std::uint8_t, 4> pending_{};
     std::size_t pended_ = 0;
-    std::size_t needed_ = 0;
     std::uint32_t high_unit_ = 0;
     std::optional<std::uint8_t> half_;
 };
