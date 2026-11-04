@@ -197,6 +197,9 @@
     "rated": "区分",
     "updir": "親DIR",
     "subdir": "子DIR",
+    "outward": "↑ ライブラリの外: {}",
+    "within": "↑ ライブラリ: {}",
+    "upward": "↑ {}",
     "listing": {
       "text": "ファイル一覧(G)",
       "key": "G"

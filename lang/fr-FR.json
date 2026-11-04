@@ -197,6 +197,9 @@
     "rated": "Class.",
     "updir": "PARENT",
     "subdir": "DOSSIER",
+    "outward": "↑ Hors de la bibliothèque : {}",
+    "within": "↑ Bibliothèque : {}",
+    "upward": "↑ {}",
     "listing": {
       "text": "Liste des fichiers",
       "key": "L"

@@ -706,6 +706,54 @@ TRIAL("Lens: a music library has marks, and an artist folder takes the state of 
     if (band != nullptr) same(band->verdict, Verdict::guessed);
 }
 
+// On `..` in a library the status line says where Enter leads, as on This computer, instead of
+// UP--DIR: out of the library from its root, to the library from a folder right under the root, and
+// deeper to the folder above, whose name is the item's. Outside a library it stays UP--DIR.
+TRIAL("Library: the status line on `..` says where Enter leads") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    const stdfs::path root = nooked("twa-nadkat-biblioteka");
+
+    put(root, "Heat (1995)/Heat (1995).mkv");
+    put(root, "Heat (1995)/extras/making of.mkv");
+
+    founded(film(root), twa::codecs::json()).get();
+
+    twa::ui::Panels one{settings, xml()};
+
+    // Whether a screen row holds the text.
+    const auto said = [&one](const std::string& text) { return !line_with(one.render({{0, 0}, {160, 30}}), text).empty(); };
+
+    one.visit(one.left(), root);
+
+    ought(turned(loop, *one.left(), root));
+    ought(one.left()->shelved());
+    ought(said("\u2191 Out of the library: " + talcite::fs::to_string(root.parent_path())));
+
+    one.visit(one.left(), root / "Heat (1995)");
+
+    ought(turned(loop, *one.left(), root / "Heat (1995)"));
+    ought(one.left()->shelved());
+    ought(said("\u2191 Library: twa-nadkat-biblioteka"));
+
+    one.visit(one.left(), root / "Heat (1995)" / "extras");
+
+    ought(turned(loop, *one.left(), root / "Heat (1995)" / "extras"));
+    ought(one.left()->shelved());
+    ought(said("\u2191 Heat (1995)"));
+
+    one.visit(one.left(), root.parent_path());
+
+    ought(turned(loop, *one.left(), root.parent_path()));
+    ought(!one.left()->shelved());
+
+    one.left()->table()->which(0);
+
+    ought(said("\u2502UP--DIR"));
+}
+
 // The cheap test for a proposal: three things that look like a film, either a video or a folder with a
 // year 1900–2099 in its name, set apart from other digits. Hidden entries do not count, and neither
 // do other files.

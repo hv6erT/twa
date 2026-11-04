@@ -197,6 +197,9 @@
     "rated": "Freig.",
     "updir": "HOCH",
     "subdir": "UNTERVZ",
+    "outward": "↑ Aus der Bibliothek: {}",
+    "within": "↑ Bibliothek: {}",
+    "upward": "↑ {}",
     "listing": {
       "text": "Dateiliste",
       "key": "D"

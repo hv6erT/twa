@@ -319,11 +319,41 @@ Inked lensed_line(const Panel& one, const shelf::Judgment& judgment, std::string
     return made;
 }
 
+// The last name of a path, also of one that ends with a separator.
+std::string last_name(const stdfs::path& where) {
+    stdfs::path tidy = where.lexically_normal();
+
+    if (!tidy.has_filename()) tidy = tidy.parent_path();
+
+    return talcite::fs::to_string(tidy.filename());
+}
+
+// What the status line says on `..`: UP--DIR, as in Midnight Commander. In a library it says where
+// Enter leads instead, as This computer does: from the library's root out of the library, to the
+// folder above it (or to This computer when there is none); from a folder right under the root to
+// the library, by the name of its folder; deeper, to the folder above by its name, which in a
+// library is the item's own name ("Breaking Bad (2008)").
+std::string up_to(const Panel& one) {
+    const Lang& said = Lang::instance();
+    const stdfs::path& root = one.library_root();
+
+    if (!one.shelved() || root.empty()) return said.get("panel", "updir");
+
+    const stdfs::path up = above(one.where());
+
+    if (one.where().lexically_normal() == root.lexically_normal())
+        return filled(said.get("panel", "outward"), {up.empty() ? said.get("places", "title") : talcite::fs::to_string(up)});
+
+    if (up.lexically_normal() == root.lexically_normal()) return filled(said.get("panel", "within"), {last_name(root)});
+
+    return filled(said.get("panel", "upward"), {last_name(up)});
+}
+
 // The status line, as in Midnight Commander (display_mini_info in the full layout, "half type
-// name"): the name, with a slash before a directory; UP--DIR for `..`; "-> target" for a link;
-// nothing without an entry; on a shelf, what the item is. It is computed after every move in the
-// table and after every change of content, because the table reports no move when the cursor stays
-// in place while the entry under it has changed.
+// name"): the name, with a slash before a directory; UP--DIR for `..` (in a library where it leads,
+// `up_to`); "-> target" for a link; nothing without an entry; on a shelf, what the item is. It is
+// computed after every move in the table and after every change of content, because the table
+// reports no move when the cursor stays in place while the entry under it has changed.
 Inked stated(const Panel& one, bool upward) {
     // During a search the status line shows the searched text after a slash, as Midnight Commander
     // does (display_mini_info while quick search is active), and in the color of a field, not of the
@@ -345,7 +375,7 @@ Inked stated(const Panel& one, bool upward) {
 
     if (held == nullptr) return {};
 
-    if (upward && one.table()->which() == std::optional<std::size_t>{0}) return plainly(Lang::instance().get("panel", "updir"));
+    if (upward && one.table()->which() == std::optional<std::size_t>{0}) return plainly(up_to(one));
 
     if (held->kind == Kind::link && held->target) return plainly("-> " + talcite::fs::to_string(*held->target));
 
@@ -666,6 +696,11 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
 
     sift_to(was, elsewhere ? Keep::nothing : Keep::view);
 }
+
+// The root of the library the panel's folder lies in, or an empty path outside a library; the
+// status line on `..` says by it where Enter leads (`up_to`). The panel's owner knows the library
+// and gives it before the listing.
+void Panel::library_root(stdfs::path given) { library_root_ = std::move(given); }
 
 // The shelf items of the folder, after its listing: the panel shows the entries at once and fills in
 // the card columns when the scan is done, because on a network share the scan of a library root

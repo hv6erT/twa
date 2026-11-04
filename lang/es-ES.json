@@ -197,6 +197,9 @@
     "rated": "Calif.",
     "updir": "SUBIR",
     "subdir": "SUBDIR",
+    "outward": "↑ Fuera de la biblioteca: {}",
+    "within": "↑ Biblioteca: {}",
+    "upward": "↑ {}",
     "listing": {
       "text": "Lista de archivos",
       "key": "L"

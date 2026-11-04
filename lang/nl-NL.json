@@ -197,6 +197,9 @@
     "rated": "Leeft.",
     "updir": "OMHOOG",
     "subdir": "SUBMAP",
+    "outward": "↑ Buiten de bibliotheek: {}",
+    "within": "↑ Bibliotheek: {}",
+    "upward": "↑ {}",
     "listing": {
       "text": "Bestandslijst",
       "key": "B"

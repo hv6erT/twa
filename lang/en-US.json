@@ -197,6 +197,9 @@
     "rated": "Rated",
     "updir": "UP--DIR",
     "subdir": "SUB-DIR",
+    "outward": "↑ Out of the library: {}",
+    "within": "↑ Library: {}",
+    "upward": "↑ {}",
     "listing": {
       "text": "File listing",
       "key": "g"

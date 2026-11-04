@@ -197,6 +197,9 @@
     "rated": "Class.",
     "updir": "ACIMA",
     "subdir": "SUBDIR",
+    "outward": "↑ Fora da biblioteca: {}",
+    "within": "↑ Biblioteca: {}",
+    "upward": "↑ {}",
     "listing": {
       "text": "Lista de arquivos",
       "key": "L"

@@ -197,6 +197,9 @@
     "rated": "등급",
     "updir": "상위",
     "subdir": "폴더",
+    "outward": "↑ 라이브러리 밖: {}",
+    "within": "↑ 라이브러리: {}",
+    "upward": "↑ {}",
     "listing": {
       "text": "파일 목록(G)",
       "key": "G"

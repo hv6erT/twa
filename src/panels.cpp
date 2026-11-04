@@ -1271,6 +1271,7 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
                 learnt(where, made.entries);
 
+                one->library_root(made.on ? made.on->root : std::filesystem::path{});
                 one->hold(where, std::move(made.entries), made.on ? std::optional{std::move(interim)} : std::nullopt, std::move(remembered));
 
                 renamed_shown(side);

@@ -156,6 +156,10 @@ public:
 
     [[nodiscard]] bool shelved() const { return shelved_; }
 
+    void library_root(std::filesystem::path given);
+
+    [[nodiscard]] const std::filesystem::path& library_root() const { return library_root_; }
+
     [[nodiscard]] bool only() const { return only_; }
 
     void only(bool given);
@@ -305,6 +309,7 @@ private:
     void paced();
 
     std::filesystem::path where_;
+    std::filesystem::path library_root_;
     std::vector<talcite::fs::Entry> whole_;
     std::vector<std::size_t> shown_;
     std::chrono::steady_clock::time_point resifted_{};

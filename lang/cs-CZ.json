@@ -197,6 +197,9 @@
     "rated": "Klasif.",
     "updir": "VYŠ–ADR",
     "subdir": "PODSLOŽ",
+    "outward": "↑ Mimo knihovnu: {}",
+    "within": "↑ Knihovna: {}",
+    "upward": "↑ {}",
     "listing": {
       "text": "Seznam souborů",
       "key": "S"

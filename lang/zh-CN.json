@@ -197,6 +197,9 @@
     "rated": "分级",
     "updir": "<上级>",
     "subdir": "<目录>",
+    "outward": "↑ 离开片库：{}",
+    "within": "↑ 片库：{}",
+    "upward": "↑ {}",
     "listing": {
       "text": "文件列表(G)",
       "key": "G"

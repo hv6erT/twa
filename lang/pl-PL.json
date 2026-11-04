@@ -197,6 +197,9 @@
     "rated": "Klasyf.",
     "updir": "NADKAT",
     "subdir": "PODKAT",
+    "outward": "↑ Poza bibliotekę: {}",
+    "within": "↑ Biblioteka: {}",
+    "upward": "↑ {}",
     "listing": {
       "text": "Lista plików",
       "key": "L"

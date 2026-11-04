@@ -197,6 +197,9 @@
     "rated": "Class.",
     "updir": "SU-DIR",
     "subdir": "SOT-DIR",
+    "outward": "↑ Fuori dalla biblioteca: {}",
+    "within": "↑ Biblioteca: {}",
+    "upward": "↑ {}",
     "listing": {
       "text": "Elenco file",
       "key": "E"
