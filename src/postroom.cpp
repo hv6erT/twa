@@ -321,19 +321,20 @@ void Panels::Postroom::accept(const std::string& id) {
                  {});
 }
 
-// Asks whether to close the box and, on yes, asks the daemon to close it and reopens the list.
+// Asks whether to close the box and, when the user chooses to, asks the daemon to close it and
+// reopens the list. Closing is told to the friend and cannot be undone, so it is a `Confirm` like
+// unfriending and revoking: Cancel is the primary button, and Enter and Esc leave the box open.
 void Panels::Postroom::close(const std::string& id) {
     const auto found = std::find_if(boxes_.begin(), boxes_.end(), [&id](const share::Box& one) { return one.id == id; });
     const Lang& said = Lang::instance();
-    const auto question = std::make_shared<Question>(said.get("boxes", "close_title"),
-                                                     filled(said.get("boxes", "close_asked"), {found != boxes_.end() ? found->name : id}),
-                                                     true, std::vector<const char*>{"yes", "no"});
-    const std::weak_ptr<Question> weak = question;
+    const auto asking = confirmed(*panels_.modals_, said.get("boxes", "close_title"),
+                                  filled(said.get("boxes", "close_asked"), {found != boxes_.end() ? found->name : id}), "boxes", "close");
+    const std::weak_ptr<Confirm> weak = asking;
 
-    question->keep(question->on<talcite::ui::CloseEvent>([this, weak, id](talcite::ui::CloseEvent&) {
+    asking->keep(asking->on<talcite::ui::CloseEvent>([this, weak, id](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
-        if (!kept || kept->value() != "yes") return false;
+        if (!kept || !kept->agreed()) return false;
 
         panels_.tend(asked("close-box", Object{{"box", Value{id}}})
                          .here()
@@ -349,8 +350,6 @@ void Panels::Postroom::close(const std::string& id) {
 
         return false;
     }));
-
-    panels_.modals_->open(question);
 }
 
 // A panel entered a folder, or twa wrote something into it. A box that flows to us surveys
@@ -546,7 +545,8 @@ void Panels::Postroom::chosen(mail::Post sent, mail::Survey survey, std::vector<
 
 // Before the delivery, what arrived is scanned: automatically, after asking, or not at all,
 // according to the setting. A file the antivirus found dangerous stays in staging and does not go
-// to its place.
+// to its place. Esc on the question decides nothing, as with a drop-in from a share
+// (`Shareroom::guarded`): nothing moves, the files wait in staging, and the next sync asks again.
 void Panels::Postroom::deliver(Pending pending) {
     std::vector<stdfs::path> files;
 
@@ -573,7 +573,13 @@ void Panels::Postroom::deliver(Pending pending) {
     question->keep(question->on<talcite::ui::CloseEvent>([this, weak, pending, files](talcite::ui::CloseEvent&) {
         const auto kept = weak.lock();
 
-        if (kept && kept->changed() && kept->value() == "yes") swept_deliver(pending, files);
+        if (!kept || !kept->changed()) {
+            finished();
+
+            return false;
+        }
+
+        if (kept->value() == "yes") swept_deliver(pending, files);
         else delivering(pending);
 
         return false;

@@ -24,6 +24,7 @@
 #include "twa/syncdialog.hpp"
 
 #include "giving.hpp"
+#include "messages.hpp"
 #include "proving.hpp"
 #include "scanner.hpp"
 #include "stage.hpp"
@@ -307,6 +308,43 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
     ought(!stdfs::exists(taken / "Heat (1995)" / "Heat.pl.srt"));
     ought(!stdfs::exists(taken / "Heat (1995)" / "Heat.en.srt"));
 
+    // Esc on the question decides nothing, as with a drop-in from a share: what waits stays in the
+    // waiting room, and the next entry asks again.
+    {
+        const auto again = [&taking, &taken, &loop] {
+            if (const auto* message = taking.top(); message != nullptr) taking.panels.modals()->close();
+
+            for (int attempt = 0; attempt < 10 && dynamic_cast<twa::ui::SyncDialog*>(taking.top()) == nullptr; ++attempt) {
+                taking.panels.visit(taking.panels.left(), taken.parent_path());
+
+                ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
+
+                taking.panels.visit(taking.panels.left(), taken);
+
+                for (int turn = 0; turn < 100 && dynamic_cast<twa::ui::SyncDialog*>(taking.top()) == nullptr; ++turn) {
+                    static_cast<void>(loop.turn());
+                    std::this_thread::sleep_for(20ms);
+                }
+            }
+
+            ought(dynamic_cast<twa::ui::SyncDialog*>(taking.top()) != nullptr);
+        };
+
+        again();
+
+        picked(taking.top(), "Sync");
+
+        ought(awaited(loop, [&taking] { return taking.says("Scan 1 incoming file"); }));
+        ought(pressed(taking.panels, talcite::ui::Code::escape));
+
+        for (int turn = 0; turn < 50; ++turn) {
+            static_cast<void>(loop.turn());
+            std::this_thread::sleep_for(20ms);
+        }
+
+        ought(!stdfs::exists(taken / "Heat (1995)" / "Heat.pl.srt"));
+    }
+
     // The fourth: a scan after a question, but "no", so what waited in the waiting room goes
     // without a scan. The entry asks. The previous transfer may still be finishing the ledger (a
     // mailbox does one thing at a time, and then entering opens nothing), so we enter again until
@@ -360,4 +398,47 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
     ought(!taking.says("incoming files"));
     ought(!stdfs::exists(taken / "Heat (1995)" / "Heat.fr.srt"));
 #endif
+
+    // Closing the mailbox asks first, with Cancel as the primary answer: Enter leaves it open, and
+    // only the deed's own button closes it.
+    ought(awaited(loop, [&taking] { return !taking.panels.hauling(); }));
+
+    for (int turn = 0; turn < 25; ++turn) {
+        static_cast<void>(loop.turn());
+        std::this_thread::sleep_for(20ms);
+    }
+
+    while (taking.top() != nullptr) taking.panels.modals()->close();
+
+    taking.boxes(loop);
+
+    ought(awaited(loop, [&taking] { return taking.says("ready"); }));
+
+    picked(taking.top(), "Close mailbox");
+
+    ought(taking.showing<twa::ui::Confirm>(loop));
+    ought(pressed(taking.panels, talcite::ui::Code::enter));
+    ought(dynamic_cast<twa::ui::Confirm*>(taking.top()) == nullptr);
+
+    for (int turn = 0; turn < 25; ++turn) {
+        static_cast<void>(loop.turn());
+        std::this_thread::sleep_for(20ms);
+    }
+
+    same(listed(taker, "boxes", "boxes").size(), std::size_t{1});
+
+    // The mailboxes window opened over the Sharing window, which still stands.
+    while (taking.top() != nullptr) taking.panels.modals()->close();
+
+    taking.boxes(loop);
+
+    ought(awaited(loop, [&taking] { return taking.says("ready"); }));
+
+    picked(taking.top(), "Close mailbox");
+
+    ought(taking.showing<twa::ui::Confirm>(loop));
+
+    picked(taking.top(), "Close mailbox");
+
+    ought(awaited(loop, [&taker] { return listed(taker, "boxes", "boxes").empty(); }));
 }

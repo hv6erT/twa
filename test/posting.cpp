@@ -198,6 +198,35 @@ TRIAL("Mailbox on screen: entering asks, Sync copies, the title clears") {
     settled(loop);
 }
 
+// While a sync runs, the quit question names it by the mailbox, as its window does ("tu → tam"),
+// not by the record's name, which for a mailbox on this computer is a random id.
+TRIAL("Mailbox on screen: the quit question names a running sync by its mailbox") {
+    talcite::Loop loop;
+
+    Office office{"twa-poczta-wyjscie"};
+
+    put(office.here, "film.mkv", "wideo");
+
+    const Mailbox box = office.opened(Kind::sending, Mode::asking);
+
+    twa::ui::Panels one{office.settings, coded()};
+
+    one.visit(one.left(), office.here);
+
+    ought(turned(loop, *one.left(), office.here));
+    ought(showing<twa::ui::SyncDialog>(loop, one));
+    ought(pressed(one, U's'));
+    ought(pressed(one, talcite::ui::Code::f10));
+    ought(says(one, "syncing “tu → tam”"));
+    ought(!says(one, box.name));
+    ought(!says(one, "“mailboxes”"));
+
+    ought(pressed(one, talcite::ui::Code::escape));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    settled(loop);
+}
+
 // "Not now" remembers what was waiting: leaving and coming back do not ask a second time, and the
 // title still says how many wait. The mailbox list (F9, Command, Mailboxes) shows the mailbox with
 // the count, and Sync now asks again. A new file in the mailbox is a new state, so it asks again by

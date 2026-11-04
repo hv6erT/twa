@@ -664,3 +664,36 @@ TRIAL("Mailboxes with friends: a friend proposes at most sixteen mailboxes, past
     same(listed(pair.taker, "boxes", "boxes").size(), std::size_t{16});
     same(listed(pair.giver, "boxes", "boxes").size(), std::size_t{16});
 }
+
+// A friend's proposal with a name past the limit is cut at the limit, but never inside a letter:
+// broken UTF-8 would stop every later save of the mailboxes and every answer that lists them.
+TRIAL("Mailboxes with friends: a long proposed name is cut between letters") {
+    const Pair pair{"twa-skrzynki-dluga"};
+    const std::optional<Kin> kin = kin_in(stdfs::temp_directory_path() / "twa-skrzynki-dluga-daje" / "stan");
+
+    ought(kin.has_value());
+
+    if (!kin) return;
+
+    Visit talk = Visit::called(pair.taker.address(), *kin, "komputer-dawcy", ciphers(), twa::codecs::json()).timeout(patience).get();
+
+    // 199 bytes of "a", then "ą" in two bytes: the limit of 200 falls inside it.
+    const std::string name = std::string(199, 'a') + "\u0105";
+
+    (void)talk.asked(Object{{"ask", Value{"box"}},
+                            {"id", Value{std::string(32, 'b')}},
+                            {"name", Value{name}},
+                            {"kind", Value{"sending"}},
+                            {"media", Value{"video"}}})
+        .timeout(patience)
+        .get();
+
+    talk.close();
+
+    const std::optional<Box> theirs = only_box(pair.taker);
+
+    ought(theirs.has_value());
+
+    if (theirs) same(theirs->name, std::string(199, 'a'));
+}
+

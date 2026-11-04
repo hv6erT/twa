@@ -47,7 +47,7 @@ using talcite::json::Value;
 
 constexpr std::uint64_t biggest_file = std::uint64_t{1} << 50;
 
-constexpr std::size_t longest_name = 255;
+constexpr std::size_t longest_part = 255;
 
 constexpr std::size_t deepest = 32;
 
@@ -78,11 +78,11 @@ std::string slashed(const stdfs::path& relative) {
 }
 
 // Whether a path part from a stranger is acceptable: not `.` or `..`, not longer than
-// `longest_name` bytes, and a name every system can keep as it is (`portable`): on a Windows taker
+// `longest_part` bytes, and a name every system can keep as it is (`portable`): on a Windows taker
 // NUL.mkv writes into nothing, "a." and "a" become one file, and a question mark makes every
 // write fail.
 bool decent(const std::string& part) {
-    if (part == "." || part == ".." || part.size() > longest_name) return false;
+    if (part == "." || part == ".." || part.size() > longest_part) return false;
 
     return shelf::portable(part);
 }

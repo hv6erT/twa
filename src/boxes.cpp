@@ -34,8 +34,6 @@ using talcite::json::Member;
 using talcite::json::Object;
 using talcite::json::Value;
 
-constexpr std::size_t longest_name = 200;
-
 // The reason to hand to twa: a friend's refusal gives its own reason word, anything else its
 // message.
 std::string reason_of(const std::exception& why) {
@@ -134,7 +132,7 @@ std::optional<Reply> Boxes::handled(const std::string& ask, const Value& asked) 
 
         made.here = here.empty() ? std::filesystem::path{} : talcite::fs::restored(here);
 
-        if (!kind || made.name.empty() || made.name.size() > longest_name || !made.here.is_absolute() || made.media.empty())
+        if (!kind || made.name.empty() || made.name.size() > longest_box_name || !made.here.is_absolute() || made.media.empty())
             return now(Handled{std::nullopt, "bad"});
 
         made.kind = *kind;

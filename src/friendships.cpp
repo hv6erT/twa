@@ -34,8 +34,6 @@ using talcite::json::Member;
 using talcite::json::Object;
 using talcite::json::Value;
 
-constexpr std::size_t longest_name = 200;
-
 // The current time, in whole seconds.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
 
@@ -185,7 +183,7 @@ std::optional<Handled> Friendships::handled(const std::string& ask, const Value&
         const std::optional<std::vector<std::string>> reaches = reaches_of(text_of(talcite::json::member(asked, "reaches")));
         const std::string name = text_of(talcite::json::member(asked, "name"));
 
-        if (!key || !reaches || name.empty() || name.size() > longest_name) return Handled{std::nullopt, "bad"};
+        if (!key || !reaches || name.empty() || name.size() > longest_friend_name) return Handled{std::nullopt, "bad"};
 
         friends_.push_back(asked_for(*key, *reaches, name, now()));
 
@@ -230,7 +228,7 @@ std::optional<Handled> Friendships::handled(const std::string& ask, const Value&
     const Value* name = talcite::json::member(asked, "name");
     const Value* mine = talcite::json::member(asked, "mine");
 
-    if ((name != nullptr && (name->string() == nullptr || name->string()->empty() || name->string()->size() > longest_name)) ||
+    if ((name != nullptr && (name->string() == nullptr || name->string()->empty() || name->string()->size() > longest_friend_name)) ||
         (mine != nullptr && mine->boolean() == nullptr))
         return Handled{std::nullopt, "bad"};
 

@@ -41,8 +41,6 @@ using talcite::json::Value;
 
 constexpr std::int64_t version = 1;
 
-constexpr std::size_t longest_name = 200;
-
 constexpr std::array<std::pair<Course, std::string_view>, 3> courses{
     {{Course::offered, "offered"}, {Course::proposed, "proposed"}, {Course::agreed, "agreed"}}};
 
@@ -121,7 +119,7 @@ std::optional<Box> box_of(const Value& one) {
 
     made.id = text_of(talcite::json::member(one, "id"));
     made.kin = text_of(talcite::json::member(one, "friend"));
-    made.name = text_of(talcite::json::member(one, "name")).substr(0, longest_name);
+    made.name = clipped(text_of(talcite::json::member(one, "name")), longest_box_name);
 
     const std::string here = text_of(talcite::json::member(one, "here"));
 

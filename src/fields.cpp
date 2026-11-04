@@ -13,6 +13,21 @@ using talcite::json::Value;
 // The text held by a JSON value; empty when it is missing or not a string.
 std::string text_of(const Value* one) { return one != nullptr && one->string() != nullptr ? *one->string() : std::string{}; }
 
+// The text cut to at most `most` bytes, back to the start of a character: a cut inside a
+// character would leave broken UTF-8, which the JSON codec refuses to write, so a long name from a
+// friend would stop every later save of the records it lands in.
+std::string clipped(std::string text, std::size_t most) {
+    if (text.size() <= most) return text;
+
+    std::size_t at = most;
+
+    while (at > 0 && (static_cast<unsigned char>(text[at]) & 0xC0) == 0x80) --at;
+
+    text.resize(at);
+
+    return text;
+}
+
 // The boolean held by a JSON value; false when it is missing or not a boolean.
 bool flag_of(const Value* one) { return one != nullptr && one->boolean() != nullptr && *one->boolean(); }
 

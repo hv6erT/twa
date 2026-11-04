@@ -7,10 +7,10 @@
 #include <utility>
 #include <vector>
 
-#include "talcite/fs.hpp"
 #include "talcite/promise.hpp"
 #include "twa/lang.hpp"
 #include "twa/mailbox.hpp"
+#include "twa/syncdialog.hpp"
 
 // A mailbox's sync as a job of the queue: it waits its turn behind the file operations and the
 // plans, since it moves files too, counts in the hint line with Cancel beside the bar, and hands
@@ -19,11 +19,12 @@
 namespace twa::ui {
 
 // A delivery of the `choices` from the survey of a mailbox; `remote` is the listing of the far side
-// when it lies with a friend.
+// when it lies with a friend. The quit question names the mailbox as its window does (`addressed`),
+// not by its record's name, which for a mailbox on this computer is a random id.
 Panels::Delivery::Delivery(Panels& panels, mail::Post post, mail::Survey survey, std::vector<mail::Choice> choices,
                            std::optional<mail::Listing> remote)
     : panels_(panels), post_(std::move(post)), survey_(std::move(survey)), choices_(std::move(choices)),
-      remote_(std::move(remote)), box_(talcite::fs::to_string(post_.folder.filename())) {}
+      remote_(std::move(remote)), box_(addressed(survey_.box)) {}
 
 // The job's turn has come: the meter counts what goes across by the tally, under the word of the
 // sync, and the pool carries it. The end goes to the owner, then the next job takes its turn.

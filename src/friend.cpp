@@ -52,10 +52,6 @@ constexpr std::int64_t version = 1;
 
 constexpr std::size_t id_length = 32;
 
-constexpr std::size_t longest_name = 200;
-
-constexpr std::size_t longest_person = 64;
-
 constexpr std::string_view print_symbols = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 // A moment stored as whole seconds since the epoch, or nothing when `one` is missing or not an integer.
@@ -304,10 +300,10 @@ std::optional<Friend> friend_of(const Value& one) {
 
     if (!decent_friend_id(made.id)) return std::nullopt;
 
-    made.name = text_of(talcite::json::member(one, "name")).substr(0, longest_name);
+    made.name = clipped(text_of(talcite::json::member(one, "name")), longest_friend_name);
     made.mine = flag_of(talcite::json::member(one, "mine"));
     made.key.label = text_of(talcite::json::member(one, "label"));
-    made.person = text_of(talcite::json::member(one, "person")).substr(0, longest_person);
+    made.person = clipped(text_of(talcite::json::member(one, "person")), longest_person);
     made.made = moment(talcite::json::member(one, "made")).value_or(std::chrono::sys_seconds{});
     made.seen = moment(talcite::json::member(one, "seen"));
     made.refusal = text_of(talcite::json::member(one, "refusal"));

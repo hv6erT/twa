@@ -88,8 +88,6 @@ constexpr std::size_t most_strangers_from_one = 4;
 // The whole greeting must arrive within this, however slowly its bytes come.
 constexpr std::chrono::milliseconds greeting_deadline{20'000};
 
-constexpr std::size_t longest_person = 64;
-
 // The current time, to whole seconds.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
 
@@ -747,7 +745,7 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
 
             made.id = id;
             made.kin = one.kin;
-            made.name = text_of(talcite::json::member(head, "name")).substr(0, 200);
+            made.name = clipped(text_of(talcite::json::member(head, "name")), longest_box_name);
             made.kind = mirrored(*kind);
             made.media = media_from(text_of(talcite::json::member(head, "media")));
             made.course = Course::proposed;
