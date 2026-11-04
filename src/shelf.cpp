@@ -2,15 +2,17 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "talcite/fs.hpp"
-#include "text.hpp"
 
 // Shelves: the shelf a path lies on among those given, the kind of media by extension, and the
 // weight of an item's folder. Nothing here touches the disk
@@ -43,6 +45,52 @@ constexpr std::array<Known, 34> knowns{{
     {".nfo", Media::nfo},
 }};
 
+// An ending of at most eight ASCII bytes as one number, the first byte lowest, so that two endings
+// are the same when their numbers are.
+constexpr std::uint64_t packed(std::string_view ending) {
+    std::uint64_t made = 0;
+
+    for (std::size_t at = 0; at < ending.size(); ++at)
+        made |= std::uint64_t{static_cast<unsigned char>(ending[at])} << (8 * at);
+
+    return made;
+}
+
+// The known endings as `packed` numbers, in the order of `knowns`.
+constexpr std::array<std::uint64_t, knowns.size()> numbers = [] {
+    std::array<std::uint64_t, knowns.size()> made{};
+
+    for (std::size_t at = 0; at < knowns.size(); ++at) made[at] = packed(knowns[at].ending);
+
+    return made;
+}();
+
+// The extension of the file, as `path::extension` gives it, in lowercase ASCII as one `packed`
+// number; nothing when it is empty, longer than eight characters or not ASCII, since no known
+// ending is.
+std::optional<std::uint64_t> ending_of(const stdfs::path& file) {
+    using Unit = std::make_unsigned_t<stdfs::path::value_type>;
+
+    const stdfs::path ending = file.extension();
+    const stdfs::path::string_type& text = ending.native();
+
+    if (text.empty() || text.size() > 8) return std::nullopt;
+
+    std::uint64_t made = 0;
+
+    for (std::size_t at = 0; at < text.size(); ++at) {
+        std::uint64_t one = static_cast<Unit>(text[at]);
+
+        if (one > 0x7F) return std::nullopt;
+
+        if (one >= 'A' && one <= 'Z') one += 'a' - 'A';
+
+        made |= one << (8 * at);
+    }
+
+    return made;
+}
+
 }
 
 // The library among `shelves` that a path lies in. The mailboxes ask it of the libraries found at
@@ -73,10 +121,12 @@ std::optional<Library> library(const stdfs::path& path, std::span<const Library>
 
 // The kind of media of a file, by its extension, ignoring case; an unknown one is `Media::other`.
 Media media(const stdfs::path& file) {
-    const std::string ending = lowered(talcite::fs::to_string(file.extension()));
+    const std::optional<std::uint64_t> ending = ending_of(file);
 
-    for (const Known& one : knowns)
-        if (one.ending == ending) return one.media;
+    if (!ending) return Media::other;
+
+    for (std::size_t at = 0; at < knowns.size(); ++at)
+        if (numbers[at] == *ending) return knowns[at].media;
 
     return Media::other;
 }

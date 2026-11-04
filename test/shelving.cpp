@@ -220,6 +220,8 @@ TRIAL("Shelf: the realm determines the kinds") {
     ought(!has(kinds(Realm::book), Kind::movie));
 }
 
+// The extension is the one `path::extension` gives: after the last dot of the name, not in the
+// folders above; a name that starts with its only dot has none.
 TRIAL("Shelf: media by extension, regardless of letter case") {
     same(media(pathed("a.mkv")), Media::video);
     same(media(pathed("a.MP4")), Media::video);
@@ -230,6 +232,17 @@ TRIAL("Shelf: media by extension, regardless of letter case") {
     same(media(pathed("a.nfo")), Media::nfo);
     same(media(pathed("a.txt")), Media::other);
     same(media(pathed("a")), Media::other);
+    same(media(pathed("Heat (1995).MKV")), Media::video);
+    same(media(pathed("a.txt.mkv")), Media::video);
+    same(media(pathed("a.mkv.txt")), Media::other);
+    same(media(pathed("Filmy.mkv/a")), Media::other);
+    same(media(pathed("Filmy.2020/a.Webm")), Media::video);
+    same(media(pathed(".mkv")), Media::other);
+    same(media(pathed("a.")), Media::other);
+    same(media(pathed("a.mk")), Media::other);
+    same(media(pathed("a.mkvv")), Media::other);
+    same(media(pathed("a.mkvmkvmkv")), Media::other);
+    same(media(pathed("a.mk\xc5\x82")), Media::other);
 }
 
 // --- Spelling ---------------------------------------------------------------------------------
