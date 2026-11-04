@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -122,6 +123,8 @@ public:
     void waiting(std::size_t much);
 
     [[nodiscard]] std::vector<talcite::fs::Entry> entries() const;
+
+    [[nodiscard]] std::span<const talcite::fs::Entry> listing() const;
 
     [[nodiscard]] const talcite::fs::Entry& entry(std::size_t at) const { return whole_[shown_[at]]; }
 

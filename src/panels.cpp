@@ -1587,9 +1587,10 @@ void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::
 // because a library comes into being only when the person creates it. First a cheap check on what
 // the panel has already read (`promising`), only then a deeper look on the pool (`inspected`),
 // remembered until the end of the session, because a folder on a NAS is visited many times. The
-// number of items is the number of folders and videos in the folder itself, from the panel's list,
-// without the disk. The next entry of this panel breaks off the look, and the sentence goes away
-// like any hint. With menu nothing is said, and the folder waits for New library... or Alt+U.
+// number of items is the number of folders and videos in the folder itself, from the panel's whole
+// listing (`listing`), whatever the filter and without `..`, as Quick view counts them, without the
+// disk. The next entry of this panel breaks off the look, and the sentence goes away like any hint.
+// With menu nothing is said, and the folder waits for New library... or Alt+U.
 void Panels::propose(const std::shared_ptr<Panel>& one) {
     const std::size_t side = one == right_ ? 1 : 0;
 
@@ -1599,19 +1600,18 @@ void Panels::propose(const std::shared_ptr<Panel>& one) {
 
     if (how == "menu" || one->computer()) return;
 
-    const std::vector<talcite::fs::Entry> shown = one->entries();
+    const std::span<const talcite::fs::Entry> listed = one->listing();
 
-    if (!shelf::promising(shown)) return;
+    if (!shelf::promising(listed)) return;
 
     const std::filesystem::path where = one->where();
-    const std::filesystem::path up = above(where);
 
     std::size_t positions = 0;
 
-    for (const talcite::fs::Entry& each : shown) {
+    for (const talcite::fs::Entry& each : listed) {
         const std::string name = talcite::fs::to_string(each.where.filename());
 
-        if (name.empty() || name.front() == '.' || each.where == up) continue;
+        if (name.empty() || name.front() == '.') continue;
 
         if (each.kind == talcite::fs::Kind::folder || shelf::media(each.where) == shelf::Media::video) ++positions;
     }

@@ -800,6 +800,46 @@ TRIAL("Proposal: a folder of films gets a sentence and the others do not") {
     ought(!stdfs::exists(albums / ".twa"));
 }
 
+// The proposal counts the whole folder, as Quick view does: a filter that lets one film through does
+// not take the sentence away, and `..` is no item, so a folder above with a year in its name does not
+// make two films look like three.
+TRIAL("Proposal: the whole folder counts whatever the filter, and `..` does not") {
+    talcite::Loop loop;
+
+    twa::Settings settings;
+
+    const stdfs::path films = nooked("twa-propozycja-filtr");
+
+    put(films, "alien.mkv");
+    put(films, "solaris.avi");
+    put(films, "heat.avi");
+
+    const stdfs::path root = nooked("twa-propozycja-nad");
+
+    put(root, "Kolekcja (1999)/para/alien.mkv");
+    put(root, "Kolekcja (1999)/para/solaris.avi");
+
+    const stdfs::path pair = root / "Kolekcja (1999)" / "para";
+
+    twa::ui::Panels one{settings, xml()};
+
+    one.left()->filter(twa::ui::Filter{"*.mkv"});
+    one.visit(one.left(), films);
+
+    ought(turned(loop, *one.left(), films));
+    ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
+    same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
+
+    one.left()->filter(twa::ui::Filter{});
+    one.visit(one.left(), pair);
+
+    ought(turned(loop, *one.left(), pair));
+
+    settled(loop, 50);
+
+    ought(one.hint()->text().empty());
+}
+
 // The sentence belongs to the panel it is about. After Tab the hint line speaks for the panel the
 // keys now go to, whose folder proposes nothing, and Tab back brings the sentence again, because
 // Alt+T would tidy up the active panel's folder.

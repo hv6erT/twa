@@ -813,6 +813,14 @@ const shelf::Identity* Panel::known(const Entry& one) const {
     return remembered(one.where);
 }
 
+// The whole listing of the folder, whatever the filter lets through, without `..`; nothing on This
+// computer. It points into the panel and holds until the panel takes another listing.
+std::span<const Entry> Panel::listing() const {
+    const std::span<const Entry> whole{whole_};
+
+    return upward_ && !whole.empty() ? whole.subspan(1) : whole;
+}
+
 // The entries the table shows, `..` first when there is one: a copy, for whoever looks at all of
 // them at once; a row alone is `entry`.
 std::vector<Entry> Panel::entries() const {
