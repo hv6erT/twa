@@ -398,6 +398,24 @@ TRIAL("Drop in: the room counts copies, not a move within the volume, and the sp
     ought(!roomed(moved, std::uintmax_t{1} << 62).get().has_value());
 }
 
+// A target that stands in the library under another spelling is taken on a drop, as when tidying
+// up: a share seen from Windows, and the media server, take "heat (1995)" and "Heat (1995)" for one
+// folder, so the drop would make a second one beside it.
+TRIAL("Drop in: a target standing under another spelling is a clash") {
+    const Ground ground{"twa-wrzut-pisownia"};
+
+    put(ground.root, "heat (1995)/notatki.txt", "x");
+
+    const stdfs::path video = put(ground.down, "Heat (1995).mkv", "wideo");
+
+    const Plan plan = approving(dropped(ground.quiet(), {video}, ground.root, false, coded()).get());
+
+    const Placement& one = from(plan, video);
+
+    same(one.to, pathed("Heat (1995)"));
+    ought(one.standing == Standing::clashing);
+}
+
 // A folder with one film, approved, goes whole, but file by file: the video and its companions under
 // the name from the layout, the rest under their own, and a subfolder is made before its files.
 TRIAL("Drop in: a folder with one film comes file by file, a subfolder before its files") {

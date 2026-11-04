@@ -1479,6 +1479,60 @@ std::set<std::size_t> arrived_together(const Library& on, Plan& plan, const std:
 
 bool beside(const Placement& one, const Placement& other);
 
+// The steps both settlings share, tidying up (`settle`) and a drop (`settle_dropped`), each once;
+// where the two differ, the difference is told at both.
+
+// Whether a dropped item settles by its approval and becomes certain: approved (`approved`),
+// following a recognition or a chosen candidate, with steps from the layout (a series may have
+// none, when the places of all its episodes are taken; its clashes then say so), and not laid down
+// as it is. Tidying up asks less on purpose: an item in the library may be approved by the ledger
+// alone, and approved in its place without steps it is in order (`settle`).
+bool settles(const Placement& one) {
+    return approved(one) && (one.chosen || one.recognition) && (!one.steps.empty() || serialized(one)) && !one.as_is;
+}
+
+// Whether the item's target stands on disk under another spelling ("heat (1995)" for "Heat
+// (1995)"), which takes it, when tidying up and on a drop alike: a case-sensitive disk keeps both
+// side by side, but a share seen from Windows or macOS, and the media server, take them for one
+// name. So does a target whose folder stands under another spelling ("the beatles" for "The
+// Beatles/Abbey Road"), since the move would make a second folder beside it. Each level of the
+// target is checked against one listing of the folder it lies in, read once for all the items aimed
+// there and kept in `listings`; the item itself, renamed only in case, is no clash. A folder is
+// listed only when an item that is asked about needs it.
+bool spelled_otherwise(const stdfs::path& root, const Placement& one, std::map<stdfs::path, Folder>& listings) {
+    stdfs::path parent;
+
+    for (const stdfs::path& part : one.to) {
+        auto found = listings.find(parent);
+
+        if (found == listings.end()) found = listings.emplace(parent, listed(root / parent)).first;
+
+        const Folder& around = found->second;
+        const std::string key = unicode::caseless(text(part));
+
+        auto at = std::lower_bound(around.lows.begin(), around.lows.end(), key,
+                                   [&around](std::size_t which, const std::string& wanted) { return around.all[which].low < wanted; });
+
+        bool exact = false;
+
+        for (; at != around.lows.end() && around.all[*at].low == key; ++at) {
+            const Listed& there = around.all[*at];
+
+            std::error_code why;
+
+            if (there.path.filename() == part) exact = true;
+            else if (!stdfs::equivalent(there.path, root / one.from, why)) return true;
+        }
+
+        // Nothing deeper stands where this level does not.
+        if (!exact) return false;
+
+        parent /= part;
+    }
+
+    return false;
+}
+
 // The standings of a drop. An approved item (`approved`) goes to its place from the layout, and is
 // certain. One waiting for approval keeps the place the layout gives what it is proposed to be, as
 // doubtful, so that its rows show what approving it does, clashes and other versions included;
@@ -1514,8 +1568,7 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
         // series may have none, when the places of all its episodes are taken, and its clashes say
         // so below. Anything else with a recognition waits as doubtful; without one, a thing that
         // cannot be arranged stays unknown, whatever candidate it follows.
-        if (approved(one) && (one.chosen || one.recognition) && (!one.steps.empty() || serialized(one)) && !one.as_is)
-            wanted[at] = Standing::certain;
+        if (settles(one)) wanted[at] = Standing::certain;
         else if (one.recognition) wanted[at] = Standing::doubtful;
 
         // What goes to its place from the layout: the certain, and what waits for approval unless it
@@ -1577,7 +1630,7 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
     for (const std::size_t at : anew) {
         const Placement& one = plan.placements[at];
 
-        if (approved(one) && (one.chosen || one.recognition) && !one.steps.empty() && !one.as_is) wanted[at] = Standing::certain;
+        if (settles(one)) wanted[at] = Standing::certain;
         else if (one.recognition) wanted[at] = Standing::doubtful;
 
         if (disputed(one)) wanted[at] = Standing::doubtful;
@@ -1684,13 +1737,36 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
         }
     }
 
+    // A target under another spelling on disk is taken (`spelled_otherwise`), as when tidying up;
+    // a series adds to its folder, and its episodes know their own clashes, and a film the library
+    // already holds goes nowhere.
+    std::map<stdfs::path, Folder> listings;
+    std::vector<bool> blocked(plan.placements.size(), false);
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        const Placement& one = plan.placements[at];
+
+        if (one.steps.empty() || one.to.empty() || one.present || serialized(one)) continue;
+
+        blocked[at] = looked_anew(at) ? spelled_otherwise(root, one, listings) : one.findings->blocked;
+
+        if (blocked[at] && !clashing[at]) {
+            clashing[at] = true;
+            plan.clashes.push_back(Clash{one.to, {one.from}});
+        }
+    }
+
     // A series from which nothing will come, because every episode's place is taken, is a clash.
+    //
+    // Doubts are told, not weighed, unlike when tidying up: a dropped thing's doubts speak of its
+    // source (tags that name the album otherwise than its folder, videos a series leaves behind
+    // outside), which the drop leaves as it is, while what comes in is what the person approved.
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         Placement& one = plan.placements[at];
 
         one.standing = clashing[at] || (one.steps.empty() && !own[at].empty()) ? Standing::clashing : wanted[at];
 
-        if (looked_anew(at)) one.findings = std::make_shared<const Findings>(Findings{std::move(own[at]), false, std::move(stands[at])});
+        if (looked_anew(at)) one.findings = std::make_shared<const Findings>(Findings{std::move(own[at]), blocked[at], std::move(stands[at])});
     }
 }
 
@@ -2349,48 +2425,8 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
 
     plan.clashes.clear();
 
-    // A target that stands on disk under another spelling ("heat (1995)" for "Heat (1995)") is taken
-    // too: a case-sensitive disk keeps both side by side, but a share seen from Windows or macOS, and
-    // the media server, take them for one name. So is a target whose folder stands under another
-    // spelling ("the beatles" for "The Beatles/Abbey Road"), since the move would make a second
-    // folder beside it. Each level of the target is checked against one listing of the folder it lies
-    // in, read once for all the items aimed there; the item itself, renamed only in case, is no clash.
-    // A folder is listed only when an item that is asked about needs it.
+    // A target that stands on disk under another spelling is taken too (`spelled_otherwise`).
     std::map<stdfs::path, Folder> listings;
-
-    const auto spelled_otherwise = [&listings, &root](const Placement& one) {
-        stdfs::path parent;
-
-        for (const stdfs::path& part : one.to) {
-            auto found = listings.find(parent);
-
-            if (found == listings.end()) found = listings.emplace(parent, listed(root / parent)).first;
-
-            const Folder& around = found->second;
-            const std::string key = unicode::caseless(text(part));
-
-            auto at = std::lower_bound(around.lows.begin(), around.lows.end(), key,
-                                       [&around](std::size_t which, const std::string& wanted) { return around.all[which].low < wanted; });
-
-            bool exact = false;
-
-            for (; at != around.lows.end() && around.all[*at].low == key; ++at) {
-                const Listed& there = around.all[*at];
-
-                std::error_code why;
-
-                if (there.path.filename() == part) exact = true;
-                else if (!stdfs::equivalent(there.path, root / one.from, why)) return true;
-            }
-
-            // Nothing deeper stands where this level does not.
-            if (!exact) return false;
-
-            parent /= part;
-        }
-
-        return false;
-    };
 
     // Whether what an item moves onto stands already: asked, or as its findings remember it.
     std::vector<bool> blocked(plan.placements.size(), false);
@@ -2414,7 +2450,7 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
 
             if (!looked_anew(at)) blocked[at] = one.findings->blocked;
             else if (one.rival) blocked[at] = crowding(root, one, plan.readers.listings.get());
-            else blocked[at] = taken(root, one, stdfs::is_directory(root / one.from, why), plan.readers.listings.get()) || spelled_otherwise(one);
+            else blocked[at] = taken(root, one, stdfs::is_directory(root / one.from, why), plan.readers.listings.get()) || spelled_otherwise(root, one, listings);
 
             if (blocked[at]) stood = true;
         }
@@ -2453,7 +2489,8 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
         }
 
         // Only what is approved settles: in its place it is in order, with something to do it is
-        // certain.
+        // certain. A drop asks more (`settles`), since what comes from outside needs an identity to
+        // have a place at all.
         const bool assented = approved(one);
 
         if (!one.recognition && !one.chosen && !assented) one.standing = Standing::unknown;
@@ -2462,6 +2499,7 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
         else if (one.rival) one.standing = Standing::doubtful;
         else one.standing = assented ? Standing::certain : Standing::doubtful;
 
+        // An item with doubts is at best to confirm; a drop only tells them (`settle_dropped`).
         if (!one.doubts.empty() && (one.standing == Standing::tidy || one.standing == Standing::certain))
             one.standing = Standing::doubtful;
     }

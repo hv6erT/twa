@@ -1805,6 +1805,9 @@ TRIAL("Series: a dropped series with seasons named with a year and an episode in
     same(one.recognition->identity.years.from, std::optional<int>{1989});
     same(one.parts.size(), std::size_t{4});
     ought(one.doubts == std::vector<Doubt>{Doubt::strays});
+
+    // Approved, it is certain: on a drop a doubt about the source is told, not weighed.
+    ought(one.standing == Standing::certain);
     same(told(one.steps, ground.down),
          std::string{"made Poirot (1989) | made Poirot (1989)/Season 01 | made Poirot (1989)/Season 02"
                      " | @/Poirot (1989-2013, serial)/Sezon 1 (1989)/S01E01 - Przygoda kucharki [HD].mp4"
