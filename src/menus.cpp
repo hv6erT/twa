@@ -987,10 +987,7 @@ void Panels::Menus::acted(Panels& one, Act act) {
 
             for (const std::shared_ptr<Panel>& each : {one.left(), one.right()}) each->hidden(wanted);
 
-            one.tree_view_->hidden(wanted);
-
-            for (const std::weak_ptr<TreeDialog>& each : {one.tree_window_, one.place_window_})
-                if (const auto window = each.lock()) window->view()->hidden(wanted);
+            one.treed(settings);
 
             return;
         }

@@ -246,6 +246,30 @@ TRIAL("Scoring: the same IMDb id scores in full") {
     ought(made.back().score < 1.0);
 }
 
+// TMDB numbers films and series separately: a film whose NFO says tmdb 1399 is not the series with
+// id 1399, however full the id match looks; the same number for a film of that number still is.
+TRIAL("Scoring: the same id of another kind is another work") {
+    Recognition mine = ours("Inny film", 2011);
+
+    mine.ids = {{"tmdb", "1399"}};
+
+    Candidate series = theirs("Game of Thrones", 2011, "1399");
+
+    series.card.identity.kind = Kind::series;
+    series.card.description.set(Trait::ids, std::map<std::string, std::string>{{"tmdb", "1399"}});
+
+    Candidate film = theirs("Inny film", 2011, "1399");
+
+    film.card.description.set(Trait::ids, std::map<std::string, std::string>{{"tmdb", "1399"}});
+
+    const std::vector<Ranked> made = ranked(mine, {series, film});
+
+    same(made.size(), std::size_t{2});
+    ought(made.front().candidate.card.identity.kind == Kind::movie);
+    ought(near(made.front().score, 1.0));
+    ought(made.back().score < 1.0);
+}
+
 // A name with both titles, as downloaded films often have, decides against a candidate that has both,
 // in either order; one of the two titles alone stays far from deciding, and a single shared word
 // gains nothing from the joining.

@@ -277,6 +277,10 @@ private:
 
     [[nodiscard]] TreeDialog* tree_dialog(const TreeView* view) const;
 
+    void treed(const Settings& from);
+
+    [[nodiscard]] std::shared_ptr<TreeView> fresh_tree() const;
+
     [[nodiscard]] const std::shared_ptr<Panel>& beside_tree() const;
 
     [[nodiscard]] bool watched(const talcite::ui::Node& one) const;

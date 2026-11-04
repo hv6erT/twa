@@ -24,6 +24,7 @@
 #include "twa/lang.hpp"
 #include "twa/paths.hpp"
 #include "bars.hpp"
+#include "commandline.hpp"
 #include "dialogs.hpp"
 #include "messages.hpp"
 #include "prompts.hpp"
@@ -265,8 +266,6 @@ void Panels::UserMenu::asked(Panels& panels, std::shared_ptr<const Handbook> boo
 
 // Substitution and the run, in the terminal or into the viewer.
 void Panels::UserMenu::ran(Panels& panels, const Handbook::Command& one, const Answers& answers) {
-    const Lang& said = Lang::instance();
-
     const Scene now = staged(panels);
 
     std::string body;
@@ -284,46 +283,12 @@ void Panels::UserMenu::ran(Panels& panels, const Handbook::Command& one, const A
     }
 
     // Terminal or viewer. By default the program gets the terminal, as in MC; `view` sends the
-    // output to the viewer. Whoever has the terminal hands it over: the screen raises `HandEvent`,
-    // and `Program` listens to it (`Term::execute`). The event runs at once, so a terminal run
-    // happens here and now (`trigger` returns when the program ends), and right after it we read
-    // the panels standing in the command's directory, with no promises and no `tend`. If nobody
-    // took the event, there is no terminal.
+    // output to the viewer. The terminal goes the way the command line hands its commands over
+    // (`Commands::handed`): the script with a pause after it, the terminal handed over to whoever
+    // has it (`HandEvent`), both panels read again, and a message in the program's language when
+    // nobody has a terminal.
     if (!one.view) {
-        // The pool writes the script; the terminal is handed over only once it is on the disk. The
-        // run in the terminal itself holds the loop until the other program ends; that is not
-        // waiting for the disk but handing over the terminal, as in MC.
-        const std::filesystem::path where = now.where;
-
-        panels.tend(scripted(body + paused(said.get("handbook", "pause")))
-                        .here()
-                        .then([&panels, where](std::filesystem::path script) {
-                            HandEvent handed{cooked(script, where)};
-
-                            bool taken = false;
-
-                            try {
-                                taken = panels.trigger(handed);
-                            } catch (const std::exception& why) {
-                                cleared(script);
-
-                                failed(*panels.modals_, why.what());
-
-                                return;
-                            }
-
-                            cleared(script);
-
-                            if (!taken) {
-                                failed(*panels.modals_, "The screen has no terminal to hand the command to.");
-
-                                return;
-                            }
-
-                            panels.revisit(where);
-                        })
-                        .recover([&panels](const std::exception& why) { failed(*panels.modals_, why.what()); }),
-                    {});
+        Commands::handed(panels, body, now.where);
 
         return;
     }

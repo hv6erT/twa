@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "talcite/button.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
@@ -24,6 +25,7 @@
 #include "twa/help.hpp"
 #include "twa/panel.hpp"
 #include "twa/panels.hpp"
+#include "twa/preferences.hpp"
 #include "twa/settings.hpp"
 #include "twa/treedialog.hpp"
 #include "twa/treeview.hpp"
@@ -1325,3 +1327,59 @@ TRIAL("Tree: Browse… in Go to chooses the folder the panel goes to") {
     ought(pressed(one, talcite::ui::Code::enter));
     ought(stood(loop, *one.left(), base / "inny"));
 }
+
+namespace {
+
+// The first button with this text under the node, or null.
+talcite::ui::Button* button_named(talcite::ui::Node& under, const std::string& text) {
+    if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Button* found = button_named(*under.children()[at], text); found != nullptr) return found;
+
+    return nullptr;
+}
+
+}
+
+// The tree settings reach every tree on the screen, whichever way they change: OK in the Options
+// window as much as Alt+.; before, Options changed the panels and left the tree beside them as it
+// was until the next start.
+TRIAL("Tree: Options and Alt+. change the hidden folders and the figure of the tree too") {
+    twa::Settings settings{nooked("twa-drzewo-opcje") / "settings.json"};
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    (void)one.render({{0, 0}, {100, 30}});
+
+    ought(!one.tree()->hidden());
+    ought(one.tree()->dynamic());
+
+    if (auto* item = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get())) item->pick();
+
+    auto* options = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
+
+    ought(options != nullptr);
+
+    if (options == nullptr) return;
+
+    settings.set("panel", "hidden", true);
+    settings.set("panel", "tree", std::string{"static"});
+    options->revert();
+
+    const std::shared_ptr<talcite::ui::Node> window = options->shared_from_this();
+
+    if (talcite::ui::Button* ok = button_named(*window, "OK"); ok != nullptr) ok->pick();
+
+    ought(one.modals()->current() == nullptr);
+    ought(one.left()->hidden());
+    ought(one.tree()->hidden());
+    ought(!one.tree()->dynamic());
+
+    ought(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
+    ought(!one.left()->hidden());
+    ought(!one.tree()->hidden());
+}
+

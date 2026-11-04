@@ -292,11 +292,7 @@ void Panels::treed(const TreeEvent& what) {
 // Command > Directory tree: the tree in a window, on the active panel's folder. Enter sends the
 // active panel to the folder under the cursor and closes the window.
 void Panels::open_tree() {
-    const auto view = std::make_shared<TreeView>(tree_);
-
-    view->keys(twigs_);
-    view->dynamic(settings_.get<std::string>("panel", "tree") != "static");
-    view->hidden(settings_.get<bool>("panel", "hidden"));
+    const auto view = fresh_tree();
 
     if (!active_->computer() && !active_->where().empty()) {
         tree_->known(active_->where());
@@ -367,11 +363,7 @@ talcite::Promise<std::optional<std::string>> Panels::browsing(std::string typed,
 // The tree in a window choosing a place for what keeps `rest` after it (`choosing`), its cursor on
 // `folder`. The tree has the keys, the navigation and the hidden folders of the screen's trees.
 talcite::Promise<std::optional<std::filesystem::path>> Panels::chosen_place(std::filesystem::path folder, std::filesystem::path rest) {
-    const auto view = std::make_shared<TreeView>(tree_);
-
-    view->keys(twigs_);
-    view->dynamic(settings_.get<std::string>("panel", "tree") != "static");
-    view->hidden(settings_.get<bool>("panel", "hidden"));
+    const auto view = fresh_tree();
 
     if (!folder.empty()) {
         tree_->known(folder);
@@ -415,12 +407,8 @@ talcite::Promise<std::optional<std::string>> Panels::browsing_program(std::strin
 // or a folder. The programs of every folder the tree shows are read on the pool when it asks
 // (`listed_programs`).
 talcite::Promise<std::optional<std::filesystem::path>> Panels::chosen_program(std::filesystem::path start) {
-    const auto view = std::make_shared<TreeView>(tree_);
+    const auto view = fresh_tree();
     const std::weak_ptr<TreeView> weak = view;
-
-    view->keys(twigs_);
-    view->dynamic(settings_.get<std::string>("panel", "tree") != "static");
-    view->hidden(settings_.get<bool>("panel", "hidden"));
 
     view->keep(view->on<ListingEvent>([this, weak](ListingEvent& what) {
         if (const auto kept = weak.lock()) listed_programs(kept, what.folder());
@@ -522,6 +510,36 @@ TreeDialog* Panels::tree_dialog(const TreeView* view) const {
         if (const auto window = each.lock(); window && view != nullptr && window->view().get() == view) return window.get();
 
     return nullptr;
+}
+
+// A new tree for a window over the screen's tree of folders, with the screen's keys and its tree
+// settings (`treed` keeps them in step afterwards).
+std::shared_ptr<TreeView> Panels::fresh_tree() const {
+    const auto made = std::make_shared<TreeView>(tree_);
+
+    made->keys(twigs_);
+    made->dynamic(settings_.get<std::string>("panel", "tree") != "static");
+    made->hidden(settings_.get<bool>("panel", "hidden"));
+
+    return made;
+}
+
+// The tree settings in every tree on the screen: the one in a panel and both tree windows, when
+// open. The start, the Options window and Alt+. all go through here, so that no tree keeps an old
+// setting until the next start.
+void Panels::treed(const Settings& from) {
+    const bool dynamic = from.get<std::string>("panel", "tree") != "static";
+    const bool hidden = from.get<bool>("panel", "hidden");
+
+    tree_view_->dynamic(dynamic);
+    tree_view_->hidden(hidden);
+
+    for (const std::weak_ptr<TreeDialog>& each : {tree_window_, place_window_}) {
+        if (const auto window = each.lock()) {
+            window->view()->dynamic(dynamic);
+            window->view()->hidden(hidden);
+        }
+    }
 }
 
 // The panel beside the tree, the one the tree follows and sends: the other side's.

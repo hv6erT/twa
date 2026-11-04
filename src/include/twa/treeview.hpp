@@ -86,6 +86,8 @@ public:
 
     void hidden(bool given);
 
+    [[nodiscard]] bool hidden() const;
+
     void enter();
 
     [[nodiscard]] bool entered() const;

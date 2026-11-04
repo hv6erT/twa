@@ -225,6 +225,9 @@ public:
     [[nodiscard]] bool dynamic() const { return dynamic_; }
 
     // Whether hidden folders stand in the figure.
+    [[nodiscard]] bool hidden() const { return hidden_; }
+
+    // Lets hidden folders into the figure, or keeps them out.
     void hidden(bool given) {
         if (hidden_ == given) return;
 
@@ -1070,6 +1073,9 @@ bool TreeView::dynamic() const { return kept_->grove->dynamic(); }
 
 // Whether hidden folders stand in the figure.
 void TreeView::hidden(bool given) { kept_->grove->hidden(given); }
+
+// Whether hidden folders stand in the figure.
+bool TreeView::hidden() const { return kept_->grove->hidden(); }
 
 // The focus goes to the figure.
 void TreeView::enter() { kept_->grove->focus(); }

@@ -222,8 +222,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     // menus" in MC) goes to the bar. The panel does not know the settings: it gets the values.
     sizes(sizes_of(settings_));
 
-    tree_view_->dynamic(settings_.get<std::string>("panel", "tree") != "static");
-    tree_view_->hidden(settings_.get<bool>("panel", "hidden"));
+    treed(settings_);
 
     for (const std::shared_ptr<Panel>& one : {left_, right_}) {
         one->sort(settled(settings_));
@@ -2351,6 +2350,8 @@ void Panels::open_options(std::string section) {
             one->columns(now.get<std::vector<std::string>>("panel", "columns"),
                          now.get<std::vector<std::string>>("shelf", "columns"));
         }
+
+        treed(now);
 
         menubar_->dropdown(now.get<bool>("appearance", "dropdown"));
         shareroom_->autostart(now.get<bool>("share", "autostart"));

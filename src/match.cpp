@@ -352,9 +352,13 @@ std::optional<double> counted(const Recognition& ours, const Candidate& theirs) 
     return share * (static_cast<int>(asked) == whole ? 1.0 : partly);
 }
 
-// Whether the candidate carries an id the recognition carries too: the same database and the same
-// value. Such a candidate is the item itself, whatever its title says.
+// Whether the candidate carries an id the recognition carries too: the same kind, the same
+// database and the same value. Such a candidate is the item itself, whatever its title says. The
+// kind counts as in `alike`: TMDB numbers films and series separately, so a film with id 1399 and
+// the series with id 1399 are two works.
 bool identical(const Recognition& ours, const Candidate& theirs) {
+    if (theirs.card.identity.kind != ours.identity.kind) return false;
+
     const auto* ids = theirs.card.description.get<std::map<std::string, std::string>>(Trait::ids);
 
     if (ids == nullptr) return false;

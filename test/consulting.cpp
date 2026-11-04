@@ -17,6 +17,7 @@
 #include "talcite/menu.hpp"
 #include "talcite/menuitem.hpp"
 #include "twa/codecs.hpp"
+#include "twa/lang.hpp"
 #include "twa/panels.hpp"
 #include "twa/paths.hpp"
 #include "twa/settings.hpp"
@@ -768,6 +769,37 @@ TRIAL("Screen: HandEvent without a listener says in a window there is no termina
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "no terminal"); }));
     ought(awaited(loop, [before] { return scripted() == before; }));
     ought(heard.shown.empty());
+
+    unbooked();
+}
+
+// The message about a missing terminal is the program's own, in its language, as for the command
+// line: the user menu hands its commands over the same way.
+TRIAL("Screen: without a terminal the user menu says so in the program's language") {
+    twa::Settings settings;
+
+    booked(R"({"commands": [{"key": "a", "text": "Always", "run": ["echo x"]}]})");
+
+    talcite::Loop loop;
+
+    const Bundled polish{"pl-PL"};
+
+    same(outcome(loop, twa::Lang::instance().read("pl-PL")), std::string{});
+
+    {
+        twa::ui::Panels one{settings};
+
+        (void)one.render({{0, 0}, {80, 24}});
+
+        ought(menued(loop, one));
+
+        talcite::ui::KeyEvent letter = keyed(U'a');
+
+        ought(one.dispatch(letter));
+        ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Ekran nie ma terminala"); }));
+    }
+
+    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 
     unbooked();
 }
