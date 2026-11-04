@@ -133,7 +133,9 @@ void Panels::Postroom::known(std::vector<share::Box> boxes) {
     if (const auto open = open_.lock()) open->refreshed(shown());
 
     for (const share::Box& one : boxes_)
-        if (one.news && one.course == share::Course::agreed && mail::flows(one.kind, mail::Side::there)) return sync(one.id, false);
+        if (one.news && one.course == share::Course::agreed && mail::flows(one.kind, mail::Side::there)) queued(one.id, Why::news);
+
+    next();
 }
 
 // An event from the daemon: "boxes" brings a new list; "fetches" reports the pending fetch, which
@@ -226,7 +228,8 @@ void Panels::Postroom::done(BoxesDialog::Answer answer) {
 
     if (answer.act == Act::close) return close(answer.id);
 
-    sync(answer.id, true);
+    queued(answer.id, Why::forced);
+    next();
 }
 
 // A new box: our end is the folder in the active panel; the friend, the direction and the kinds of
@@ -346,21 +349,28 @@ void Panels::Postroom::close(const std::string& id) {
 
 // A panel entered a folder, or twa wrote something into it. A box that flows to us surveys
 // itself; a box that flows from us tells the friend. The list of boxes comes from the daemon; while
-// we do not have it, and it was once non-empty, we ask for it first.
+// we do not have it, and it was once non-empty, we ask for it first, once at a time. Only a list
+// we got counts as having it (`known`): a refusal or a silent daemon leaves the next look to ask
+// again. A look that comes while the question is out is dropped; when the list comes, the boxes
+// with news survey themselves anyway.
 void Panels::Postroom::looked(const stdfs::path& where, bool written) {
     if (!listed_) {
-        if (!panels_.settings_.get<bool>("share", "boxes")) return;
+        if (listing_ || !panels_.settings_.get<bool>("share", "boxes")) return;
 
-        listed_ = true;
+        listing_ = true;
 
         panels_.tend(asked("boxes")
                          .here()
                          .then([this, where, written](const share::Answer& got) {
-                             if (got.ok) known(boxes_of(talcite::json::member(*got.ok, "boxes")));
+                             listing_ = false;
+
+                             if (!got.ok) return;
+
+                             known(boxes_of(talcite::json::member(*got.ok, "boxes")));
 
                              looked(where, written);
                          })
-                         .recover([](const std::exception&) {}),
+                         .recover([this](const std::exception&) { listing_ = false; }),
                      {});
 
         return;
@@ -372,23 +382,37 @@ void Panels::Postroom::looked(const stdfs::path& where, bool written) {
         if (written && mail::flows(one.kind, mail::Side::here))
             panels_.tend(asked("news-box", Object{{"box", Value{one.id}}}).then([](const share::Answer&) {}).recover([](const std::exception&) {}), {});
 
-        if (!written && mail::flows(one.kind, mail::Side::there)) return sync(one.id, false);
+        if (!written && mail::flows(one.kind, mail::Side::there)) queued(one.id, Why::news);
     }
+
+    next();
 }
 
-// Ends the current survey or delivery, so that the next one may start.
-void Panels::Postroom::finished() { busy_ = false; }
+// Ends the current survey or delivery, and lets the next queued box start.
+void Panels::Postroom::finished() {
+    turns_.finished();
 
-// Survey: the friend's forest, then the comparison and the approval dialog. Unless the user asked
-// for it, a problem stays silent, and no differences open nothing.
-void Panels::Postroom::sync(const std::string& id, bool forced) {
-    if (busy_) return;
+    next();
+}
+
+// Puts a box in the queue of surveys, the same one as the local mailboxes' (`Turns`): `news` when
+// the box itself has something new or was looked at, `forced` when the person asked for it.
+void Panels::Postroom::queued(const std::string& id, Why why) { turns_.queued(id, why); }
+
+// Survey of the next queued box, unless one is in progress: the friend's forest, then the
+// comparison and the approval dialog. Unless the person asked for it, a problem stays silent, and
+// no differences open nothing. A box that is gone meanwhile is skipped.
+void Panels::Postroom::next() {
+    const std::optional<std::pair<std::string, Why>> turn = turns_.next();
+
+    if (!turn) return;
+
+    const std::string id = turn->first;
+    const bool forced = turn->second == Why::forced;
 
     const auto found = std::find_if(boxes_.begin(), boxes_.end(), [&id](const share::Box& one) { return one.id == id; });
 
-    if (found == boxes_.end()) return;
-
-    busy_ = true;
+    if (found == boxes_.end()) return finished();
 
     const share::Box box = *found;
 

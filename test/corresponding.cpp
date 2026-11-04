@@ -410,6 +410,40 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
 
     while (taking.top() != nullptr) taking.panels.modals()->close();
 
+    // Sync now from the list surveys the box at once, by the queue of turns: the window comes for
+    // what still waits (the runnable file left unticked above), and with nothing new a sentence
+    // says so.
+    taking.boxes(loop);
+
+    ought(awaited(loop, [&taking] { return taking.says("ready"); }));
+
+    picked(taking.top(), "Sync now");
+
+    ought(awaited(loop, [&taking] {
+        return dynamic_cast<twa::ui::SyncDialog*>(taking.top()) != nullptr || taking.says("nothing new from the friend");
+    }));
+
+#ifndef _WIN32
+    // While that window stands the box's turn runs; an entry into the box meanwhile waits in the
+    // queue instead of being lost, and its turn comes when this one ends.
+    taking.panels.visit(taking.panels.left(), taken.parent_path());
+
+    ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
+
+    taking.panels.visit(taking.panels.left(), taken);
+
+    ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken; }));
+
+    picked(taking.top(), "Not now");
+
+    ought(awaited(loop, [&taking] { return dynamic_cast<twa::ui::SyncDialog*>(taking.top()) == nullptr; }));
+    ought(taking.showing<twa::ui::SyncDialog>(loop));
+
+    picked(taking.top(), "Not now");
+#endif
+
+    while (taking.top() != nullptr) taking.panels.modals()->close();
+
     taking.boxes(loop);
 
     ought(awaited(loop, [&taking] { return taking.says("ready"); }));

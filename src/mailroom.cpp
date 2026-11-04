@@ -95,42 +95,28 @@ void Panels::Mailroom::looked(const std::filesystem::path& where, Why why) {
     if (why == Why::arrival || why == Why::written) panels_.postroom_->looked(where, why == Why::written);
 }
 
-// Puts a mailbox in the queue, at the front when `first` is set. A mailbox already queued keeps
-// its place and takes the stronger of the two reasons. Reasons go from the weakest: `refresh`
-// only counts what waits; `arrival` and `written` (a write through twa) ask according to the
-// mode; `rest` asks, after "by itself" has carried what it may, about what the mode left behind;
-// `forced` always asks, also in "manually" mode and after "Not now".
-void Panels::Mailroom::queued(const std::string& name, Why why, bool first) {
-    for (auto& [waiting, reason] : queue_) {
-        if (waiting != name) continue;
-
-        reason = std::max(reason, why);
-
-        return;
-    }
-
-    if (first) queue_.emplace_front(name, why);
-    else queue_.emplace_back(name, why);
-}
+// Puts a mailbox in the queue (`Turns`), at the front when `first` is set. Reasons go from the
+// weakest: `refresh` only counts what waits; `arrival` and `written` (a write through twa) ask
+// according to the mode; `rest` asks, after "by itself" has carried what it may, about what the
+// mode left behind; `forced` always asks, also in "manually" mode and after "Not now".
+void Panels::Mailroom::queued(const std::string& name, Why why, bool first) { turns_.queued(name, why, first); }
 
 // Starts the survey of the next queued mailbox unless one is in progress. A mailbox that no
 // longer exists is skipped.
 void Panels::Mailroom::next() {
-    if (busy_ || queue_.empty()) return;
+    const std::optional<std::pair<std::string, Why>> turn = turns_.next();
 
-    const auto [name, why] = queue_.front();
+    if (!turn) return;
 
-    queue_.pop_front();
+    const auto [name, why] = *turn;
 
     const std::optional<mail::Mailbox> box = named(name);
 
     if (!box) {
-        next();
+        finished();
 
         return;
     }
-
-    busy_ = true;
 
     panels_.tend(posted(*box)
                      .then([box = *box](mail::Post made) {
@@ -154,7 +140,7 @@ void Panels::Mailroom::next() {
 
 // Ends the current turn and lets the next queued mailbox start.
 void Panels::Mailroom::finished() {
-    busy_ = false;
+    turns_.finished();
 
     next();
 }

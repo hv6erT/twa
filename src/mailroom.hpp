@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <deque>
 #include <filesystem>
 #include <map>
 #include <optional>
@@ -15,6 +14,7 @@
 #include "twa/hooked.hpp"
 #include "twa/mailbox.hpp"
 #include "twa/panels.hpp"
+#include "turns.hpp"
 
 namespace twa::ui {
 
@@ -60,8 +60,7 @@ private:
     void carried(const CarriedEvent& what);
 
     Panels& panels_;
-    std::deque<std::pair<std::string, Why>> queue_;
-    bool busy_ = false;
+    Turns<Why> turns_;
     std::map<std::string, std::size_t> waiting_;
     std::map<std::string, std::vector<mail::Difference>> declined_;
     std::optional<mail::Survey> dropping_;

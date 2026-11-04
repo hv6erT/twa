@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -14,6 +15,7 @@
 #include "twa/link.hpp"
 #include "twa/mailbox.hpp"
 #include "twa/panels.hpp"
+#include "turns.hpp"
 
 namespace twa::ui {
 
@@ -29,6 +31,8 @@ public:
 
 private:
     class Handover;
+
+    enum class Why : std::uint8_t { news, forced };
 
     struct Pending {
         std::string fetch;
@@ -55,7 +59,9 @@ private:
 
     void close(const std::string& id);
 
-    void sync(const std::string& id, bool forced);
+    void queued(const std::string& id, Why why);
+
+    void next();
 
     void compared(share::Box box, const talcite::json::Value& forest, bool forced);
 
@@ -75,7 +81,8 @@ private:
     std::vector<share::Box> boxes_;
     std::map<std::string, std::string> names_;
     bool listed_ = false;
-    bool busy_ = false;
+    bool listing_ = false;
+    Turns<Why> turns_;
     std::optional<Pending> pending_;
     std::weak_ptr<BoxesDialog> open_;
 };
