@@ -12,7 +12,7 @@
 #include "talcite/form.hpp"
 #include "talcite/list.hpp"
 #include "talcite/node.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/hooked.hpp"
 
 namespace twa::ui {

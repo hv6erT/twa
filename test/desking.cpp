@@ -13,7 +13,7 @@
 
 namespace {
 
-using talcite::View;
+using talcite::Snapshot;
 using talcite::ui::Size;
 
 // A node that wants a fixed three rows, however much it is given. Without one there is no way to
@@ -52,7 +52,7 @@ TRIAL("Desk: the bottom children take their height first, the top one gets the r
 
     top.children().add(desk);
 
-    const View made = top.render({{0, 0}, {40, 10}});
+    const Snapshot made = top.render({{0, 0}, {40, 10}});
 
     // The two bottom bars take one row each, counting from the bottom; the top one gets eight
     // although it wants one, because the rest belongs to it by right: it is the content. The
@@ -88,7 +88,7 @@ TRIAL("Desk: the bottom children take no more than there is, the top one gets ze
 
     top.children().add(desk);
 
-    const View made = top.render({{0, 0}, {40, 2}});
+    const Snapshot made = top.render({{0, 0}, {40, 2}});
 
     same(tall->area().at.y, 0);
     same(tall->area().size.high, 2);
@@ -129,7 +129,7 @@ TRIAL("Bar: with a role it fills the whole row, without one it stays transparent
 
     top.children().add(band);
 
-    const View painted = top.render({{0, 0}, {10, 1}});
+    const Snapshot painted = top.render({{0, 0}, {10, 1}});
 
     same(read(painted, 0), std::string{"ab"});
     same(painted.at({0, 0}).style.background, navy.background);
@@ -144,7 +144,7 @@ TRIAL("Bar: with a role it fills the whole row, without one it stays transparent
 
     other.children().add(plain);
 
-    const View bare = other.render({{0, 0}, {10, 1}});
+    const Snapshot bare = other.render({{0, 0}, {10, 1}});
 
     ought(bare.at({5, 0}).style.background != navy.background);
 }

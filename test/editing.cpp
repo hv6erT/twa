@@ -13,7 +13,7 @@
 namespace {
 
 using talcite::Bytes;
-using talcite::View;
+using talcite::Snapshot;
 
 }
 
@@ -31,7 +31,7 @@ TRIAL("Editing: the status line spans the full width, the content below it") {
     one->await("/dom/plik.txt");
     one->show("/dom/plik.txt", talcite::bytes("abc\ndef\n"));
 
-    const View made = top.render({{0, 0}, {40, 5}});
+    const Snapshot made = top.render({{0, 0}, {40, 5}});
 
     const std::string said = read(made, 0);
 
@@ -94,7 +94,7 @@ TRIAL("Editing: loading starts clean, clear releases the document") {
 
     one->clear();
 
-    const View made = top.render({{0, 0}, {40, 5}});
+    const Snapshot made = top.render({{0, 0}, {40, 5}});
 
     same(read(made, 0), std::string{""});
     same(read(made, 1), std::string{""});
@@ -117,7 +117,7 @@ TRIAL("Editing: awaiting shows a frame, arrival for another path is ignored") {
     ought(one->awaiting());
     same(top.focused_node(), static_cast<talcite::ui::Node*>(one.get()));
 
-    View made = top.render({{0, 0}, {40, 5}});
+    Snapshot made = top.render({{0, 0}, {40, 5}});
 
     ought(read(made, 0).starts_with("plik.txt   loading"));
     ought(read(made, 1).find("plik.txt") != std::string::npos);

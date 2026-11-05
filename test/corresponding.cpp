@@ -93,7 +93,7 @@ struct Screen {
 
     // Whether the screen, drawn at 120x34, shows the text anywhere.
     [[nodiscard]] bool says(const std::string& what) {
-        const talcite::View made = panels.render({{0, 0}, {120, 34}});
+        const talcite::Snapshot made = panels.render({{0, 0}, {120, 34}});
 
         return anywhere(made, what);
     }

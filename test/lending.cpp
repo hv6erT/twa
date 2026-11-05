@@ -610,7 +610,7 @@ TRIAL("Sharing windows: they fit in 80 columns in every language") {
 
             desk.modals->open(window);
 
-            const talcite::View shown = desk.render({{0, 0}, {80, 25}});
+            const talcite::Snapshot shown = desk.render({{0, 0}, {80, 25}});
 
             std::vector<std::string> wanted = texts;
 

@@ -10,7 +10,7 @@
 
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/about.hpp"
 #include "twa/candidatesdialog.hpp"
 #include "twa/carddialog.hpp"
@@ -57,7 +57,7 @@ struct Shown : talcite::ui::Root {
     }
 
     // The screen as drawn now.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, size}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, size}); }
 };
 
 // The options window over the given settings, with the skins and languages found on the disk.
@@ -73,7 +73,7 @@ std::shared_ptr<twa::ui::CardDialog> carded(const twa::shelf::Item& item, const 
 }
 
 // The columns where the character stands in the row.
-std::vector<int> columns(const talcite::View& seen, int y, char32_t letter) {
+std::vector<int> columns(const talcite::Snapshot& seen, int y, char32_t letter) {
     std::vector<int> made;
 
     for (int x = 0; x < seen.size().wide; ++x)
@@ -83,7 +83,7 @@ std::vector<int> columns(const talcite::View& seen, int y, char32_t letter) {
 }
 
 // The column where the text begins in the row, cell by cell, or -1.
-int column_of(const talcite::View& seen, int y, const std::u32string& text) {
+int column_of(const talcite::Snapshot& seen, int y, const std::u32string& text) {
     for (int x = 0; x + static_cast<int>(text.size()) <= seen.size().wide; ++x) {
         bool same = true;
 
@@ -97,7 +97,7 @@ int column_of(const talcite::View& seen, int y, const std::u32string& text) {
 }
 
 // The first and last rows where a character of the window's (double) frame stands.
-std::pair<int, int> framed(const talcite::View& seen) {
+std::pair<int, int> framed(const talcite::Snapshot& seen) {
     int top = -1;
     int bottom = -1;
 
@@ -111,7 +111,7 @@ std::pair<int, int> framed(const talcite::View& seen) {
 }
 
 // The first row containing the text, or -1.
-int line_of(const talcite::View& seen, const std::string& text) {
+int line_of(const talcite::Snapshot& seen, const std::string& text) {
     for (int y = 0; y < seen.size().high; ++y)
         if (read(seen, y).find(text) != std::string::npos) return y;
 
@@ -120,7 +120,7 @@ int line_of(const talcite::View& seen, const std::string& text) {
 
 // Whether the text stands centered in the row between the edges of the frame (║): the gaps on the
 // left and on the right differ by at most one cell.
-bool centered(const talcite::View& seen, int y, char32_t first, char32_t last) {
+bool centered(const talcite::Snapshot& seen, int y, char32_t first, char32_t last) {
     const std::vector<int> edges = columns(seen, y, U'║');
 
     if (edges.size() < 2) return false;
@@ -151,7 +151,7 @@ TRIAL("Options: a short page without a bar, choices in one column, buttons cente
 
     Shown stage{options(settings), {100, 30}};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'█').empty());
 
@@ -187,7 +187,7 @@ TRIAL("Options: a long page on a small screen has a bar by the frame") {
 
     Shown stage{window, {80, 12}};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     int bar = -1;
 
@@ -209,7 +209,7 @@ TRIAL("About: the name and the tabs centered, a thick stroke under the tab shown
 
     Shown stage{std::make_shared<twa::ui::About>(), {100, 30}};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(centered(seen, line_of(seen, "Twilight Archivist"), U'T', U't'));
 
@@ -226,7 +226,7 @@ TRIAL("About: the name and the tabs centered, a thick stroke under the tab shown
 
     ought(pressed(stage, talcite::ui::Code::right));
 
-    const talcite::View films = stage.seen();
+    const talcite::Snapshot films = stage.seen();
     const std::vector<int> moved = columns(films, tabs + 1, U'━');
 
     ought(!moved.empty());
@@ -317,7 +317,7 @@ TRIAL("Plan: the window as tall as the plan, a bar only for a long one") {
 
     Shown stage{std::make_shared<twa::ui::ReviewDialog>(defaults(), plan), {100, 30}};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     const auto [top, bottom] = framed(seen);
 
@@ -329,7 +329,7 @@ TRIAL("Plan: the window as tall as the plan, a bar only for a long one") {
 
     Shown long_plan{std::make_shared<twa::ui::ReviewDialog>(defaults(), plan), {100, 30}};
 
-    const talcite::View full = long_plan.seen();
+    const talcite::Snapshot full = long_plan.seen();
 
     bool bar = false;
 
@@ -364,7 +364,7 @@ TRIAL("History leaves the menu and key rows free, help has a bar only for a long
     const auto barred = [](int high) {
         Shown help{std::make_shared<twa::ui::Help>(), {100, high}};
 
-        const talcite::View seen = help.seen();
+        const talcite::Snapshot seen = help.seen();
 
         for (int y = 0; y < seen.size().high; ++y)
             if (!columns(seen, y, U'█').empty()) return true;
@@ -397,7 +397,7 @@ TRIAL("Card: a small screen gives the content, a tall one the page without a bar
 
     Shown tall{carded(item, on), {100, 80}};
 
-    const talcite::View seen = tall.seen();
+    const talcite::Snapshot seen = tall.seen();
 
     for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'█').empty());
 
@@ -421,7 +421,7 @@ TRIAL("Card: traits stand in sections under separators") {
 
     Shown card{carded(item, on), {100, 120}};
 
-    const talcite::View seen = card.seen();
+    const talcite::Snapshot seen = card.seen();
 
     const int identity = line_of(seen, "─ Identity ─");
     const int original = line_of(seen, "Original title");
@@ -486,7 +486,7 @@ TRIAL("Options: labels and controls stand in the same columns on every page") {
                                       std::pair{"metadata", U"Posters and covers"}, std::pair{"share", U"Start at login"}}) {
         window->show(page);
 
-        const talcite::View seen = stage.seen();
+        const talcite::Snapshot seen = stage.seen();
 
         int row = -1;
 
@@ -527,7 +527,7 @@ TRIAL("F1: the library windows open the help at the Libraries chapter") {
         ought(pressed(stage, talcite::ui::Code::f1));
         ought(dynamic_cast<twa::ui::Help*>(stage.modals->current()) != nullptr);
 
-        const talcite::View seen = stage.seen();
+        const talcite::Snapshot seen = stage.seen();
 
         ought(line_of(seen, "Libraries") > 0);
         ought(line_of(seen, "A library is a folder with a hidden .twa folder inside") > line_of(seen, "Libraries"));
@@ -565,7 +565,7 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
     ought(pressed(stage, talcite::ui::Code::f1));
     ought(dynamic_cast<twa::ui::Help*>(stage.modals->current()) != nullptr);
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(line_of(seen, "Restore the default of the setting") > 0);
     ought(line_of(seen, "Function keys") < 0);
@@ -586,7 +586,7 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
 
     // The plan chapter says, below its keys, how the work goes from the looking through the
     // library to the result, then what its sections mean.
-    const talcite::View chapter = planned.seen();
+    const talcite::Snapshot chapter = planned.seen();
 
     ought(line_of(chapter, "The library is looked through") > line_of(chapter, "Plan window"));
     ought(line_of(chapter, "The list has sections.") > line_of(chapter, "The library is looked through"));
@@ -597,7 +597,7 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
     std::vector<std::string> last;
 
     for (int page = 0; page < 20; ++page) {
-        const talcite::View seen = planned.seen();
+        const talcite::Snapshot seen = planned.seen();
 
         std::vector<std::string> now;
 

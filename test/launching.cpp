@@ -22,7 +22,7 @@
 #include "talcite/menuitem.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/tick.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/event.hpp"
 #include "twa/openwithdialog.hpp"
 #include "twa/preferences.hpp"
@@ -197,7 +197,7 @@ TRIAL("Opening: Enter on a file opens it in the default program, on a folder ent
     // Enter is the key of every step into a folder: it leaves no tip in the hint line.
     ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Open · Enter"));
 
-    const talcite::View shown = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {100, 30}});
 
     int row = -1;
 
@@ -504,7 +504,7 @@ TRIAL("Opening: a type without a program opens Open with…, and the program pic
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
 
-    const talcite::View shown = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(shown, "The system has no default program for .xyz files."));
     ought(anywhere(shown, "Notatnik"));
@@ -672,7 +672,7 @@ TRIAL("Options: the Programs page changes, removes and adds programs, written by
 
     same(options()->shown(), std::string{"programs"});
 
-    talcite::View shown = one.render({{0, 0}, {100, 30}});
+    talcite::Snapshot shown = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(shown, ".mkv"));
     ought(anywhere(shown, "VLC"));
@@ -885,7 +885,7 @@ TRIAL("Open with: Browse… chooses a program in a tree of folders and programs"
 
     ought(awaited(loop, [tree, &folder] { return tree->view()->file() == std::optional<stdfs::path>{folder / "edytor.bat"}; }));
 
-    talcite::View shown = one.render({{0, 0}, {100, 30}});
+    talcite::Snapshot shown = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(shown, "Choose a program"));
     ought(anywhere(shown, "─podkatalog"));
@@ -1140,7 +1140,7 @@ TRIAL("Opening: Open and Open with… from Info, by a click and by the keys") {
 
     // The spot of Open on the screen.
     const auto spot = [&one]() {
-        const talcite::View shown = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot shown = one.render({{0, 0}, {100, 30}});
 
         for (int y = 0; y < shown.size().high; ++y) {
             const std::string line = read(shown, y);

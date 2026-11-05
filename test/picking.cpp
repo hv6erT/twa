@@ -12,7 +12,7 @@
 #include "talcite/listitem.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/event.hpp"
 #include "twa/setting.hpp"
 #include "twa/settings.hpp"
@@ -20,7 +20,7 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-using talcite::View;
+using talcite::Snapshot;
 
 using Words = std::vector<std::string>;
 
@@ -149,7 +149,7 @@ TRIAL("Picker: Space switches, Ctrl+arrows move, Enter keeps the order of what i
 
     same(rows(*window), (Words{"+name", "+size", "+written", "-title", "-year"}));
 
-    const View shown = sheet.render({{0, 0}, {80, 24}});
+    const Snapshot shown = sheet.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "[x] Modify time"));
     ought(anywhere(shown, "[ ] Title"));

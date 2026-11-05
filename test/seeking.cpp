@@ -11,12 +11,12 @@
 #include "talcite/root.hpp"
 #include "talcite/tick.hpp"
 #include "talcite/modals.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 
 #include "proving.hpp"
 #include "stage.hpp"
 
-using talcite::View;
+using talcite::Snapshot;
 using twa::ui::FindDialog;
 using twa::ui::Sought;
 
@@ -71,7 +71,7 @@ talcite::ui::Tick* tick(talcite::ui::Node& under, const std::string& text) {
 TRIAL("Search: the F7 window has a field and four switches, Enter confirms, chosen hands back the intent") {
     Stage stage{FindDialog::Mode::find};
 
-    const View shown = stage.render({{0, 0}, {80, 24}});
+    const Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Search"));
     ought(anywhere(shown, "Enter search string:"));
@@ -126,7 +126,7 @@ TRIAL("Search: the F4 window has a replacement field and all, opens with what wa
 
     Stage stage{FindDialog::Mode::replace, was};
 
-    const View shown = stage.render({{0, 0}, {80, 24}});
+    const Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Replace"));
     ought(anywhere(shown, "Enter replacement string:"));

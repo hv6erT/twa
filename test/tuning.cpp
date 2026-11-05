@@ -8,7 +8,7 @@
 
 #include "talcite/event.hpp"
 #include "talcite/root.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/event.hpp"
 #include "twa/settings.hpp"
 #include "twa/skins.hpp"
@@ -16,7 +16,7 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-using talcite::View;
+using talcite::Snapshot;
 using twa::ui::Setting;
 using twa::ui::SettingEvent;
 
@@ -377,12 +377,12 @@ TRIAL("Setting: a long label wraps in its column, and the control keeps its plac
 
     top.children().add(short_one);
 
-    const View first = top.render({{0, 0}, {60, 3}});
+    const Snapshot first = top.render({{0, 0}, {60, 3}});
 
     top.children().clear();
     top.children().add(long_one);
 
-    const View second = top.render({{0, 0}, {60, 3}});
+    const Snapshot second = top.render({{0, 0}, {60, 3}});
 
     const int control = 1 + twa::ui::labels_wide + twa::ui::controls_gap;
 
@@ -589,7 +589,7 @@ TRIAL("Setting: a concealed one shows dots, while the value stays plain for savi
 
     top.children().add(key);
 
-    View shown = top.render({{0, 0}, {60, 1}});
+    Snapshot shown = top.render({{0, 0}, {60, 1}});
 
     ought(!anywhere(shown, "abc123"));
     ought(anywhere(shown, "••••••"));

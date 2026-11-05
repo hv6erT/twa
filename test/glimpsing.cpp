@@ -17,7 +17,7 @@
 #include "talcite/menuitem.hpp"
 #include "talcite/root.hpp"
 #include "talcite/seam.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "image.hpp"
 #include "tagger.hpp"
 #include "twa/infoview.hpp"
@@ -294,7 +294,7 @@ TRIAL("Quick view: a piece of music shows its tags") {
 
     ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {80, 24}}), "Track: 3/12"); }));
 
-    const talcite::View shown = top.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot shown = top.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Jednego serca"));
     ought(anywhere(shown, "Czesław Niemen"));
@@ -432,7 +432,7 @@ TRIAL("Quick view: a shelf item is a poster and a card") {
 
     ought(view->carded());
 
-    const talcite::View shown = top.render({{0, 0}, {60, 30}});
+    const talcite::Snapshot shown = top.render({{0, 0}, {60, 30}});
 
     ought(anywhere(shown, "Heat (1995)"));
     ought(anywhere(shown, "Michael Mann"));
@@ -708,14 +708,14 @@ TRIAL("Info: a shelf item's head stands beside its poster") {
     view->look(what);
 
     ought(awaited(loop, [&] {
-        const talcite::View shown = top.render({{0, 0}, {100, 40}});
+        const talcite::Snapshot shown = top.render({{0, 0}, {100, 40}});
 
         const std::size_t at = row(shown, "Michael Mann").find("Directors");
 
         return at != std::string::npos && at > 20;
     }));
 
-    const talcite::View shown = top.render({{0, 0}, {100, 40}});
+    const talcite::Snapshot shown = top.render({{0, 0}, {100, 40}});
     const std::string head = row(shown, "Heat");
 
     ought(head.find("Heat") != std::string::npos && head.find("Heat") > 20);

@@ -94,7 +94,7 @@ TRIAL("Records: the list is as tall as its rows, and a line keeps its row while 
 
     same(one.wants({40, 20}).high, 6);
 
-    const talcite::View made = one.render({{0, 0}, {40, 6}});
+    const talcite::Snapshot made = one.render({{0, 0}, {40, 6}});
 
     ought(read(made, 4).find("first") != std::string::npos);
 

@@ -266,7 +266,7 @@ TRIAL("Quick view: the card stands beside the poster, then the plot and the cast
 
     view->look(what);
 
-    const talcite::View shown = top.render({{0, 0}, {100, 40}});
+    const talcite::Snapshot shown = top.render({{0, 0}, {100, 40}});
 
     ought(anywhere(shown, "A Los Angeles Crime Saga"));
     ought(row(shown, "Al Pacino").find("Val Kilmer") != std::string::npos);
@@ -275,7 +275,7 @@ TRIAL("Quick view: the card stands beside the poster, then the plot and the cast
 
     view->poster()->hold(portrait());
 
-    const talcite::View postered = top.render({{0, 0}, {100, 40}});
+    const talcite::Snapshot postered = top.render({{0, 0}, {100, 40}});
     const std::string director = row(postered, "Michael Mann");
 
     ought(director.find("Director") != std::string::npos);
@@ -293,7 +293,7 @@ TRIAL("Quick view: the card stands beside the poster, then the plot and the cast
 
     view->card()->first(0);
 
-    const talcite::View top_of = top.render({{0, 0}, {44, 40}});
+    const talcite::Snapshot top_of = top.render({{0, 0}, {44, 40}});
 
     ought(anywhere(top_of, "Library item"));
     ought(row(top_of, "Al Pacino").find("Val Kilmer") == std::string::npos);

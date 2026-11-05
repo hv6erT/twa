@@ -40,7 +40,7 @@ constexpr std::chrono::seconds patience{10};
 
 // A row of the view as text: cells without a letter (the second half of a wide character) are
 // skipped, and trailing spaces are cut, since a frame, if there is one, stands at the end anyway.
-std::string read(const talcite::View& one, int y) {
+std::string read(const talcite::Snapshot& one, int y) {
     std::string made;
 
     for (int x = 0; x < one.size().wide; ++x)
@@ -52,7 +52,7 @@ std::string read(const talcite::View& one, int y) {
 }
 
 // Whether the text appears in any row of the view.
-bool anywhere(const talcite::View& one, std::string_view said) { return !row(one, said).empty(); }
+bool anywhere(const talcite::Snapshot& one, std::string_view said) { return !row(one, said).empty(); }
 
 // What the source reads in the address (`Source::linked`), waited for; nothing when the address is
 // not the source's.
@@ -120,7 +120,7 @@ std::string peeked(const std::filesystem::path& where) {
 #endif
 
 // The first row that contains the text, or an empty string when there is none.
-std::string row(const talcite::View& one, std::string_view said) {
+std::string row(const talcite::Snapshot& one, std::string_view said) {
     for (int y = 0; y < one.size().high; ++y)
         if (std::string made = read(one, y); made.find(said) != std::string::npos) return made;
 
@@ -140,7 +140,7 @@ struct Listed {
 // The mark is one character between two spaces; the meter between the tick and the mark is
 // whatever stands there, as long as it holds no letter or digit (its segments, or the unknown glyph
 // of a bare skin).
-std::optional<Listed> found_listed(const talcite::View& one, std::string_view box, std::string_view name) {
+std::optional<Listed> found_listed(const talcite::Snapshot& one, std::string_view box, std::string_view name) {
     for (int y = 0; y < one.size().high; ++y) {
         const std::string made = read(one, y);
 
@@ -175,14 +175,14 @@ std::optional<Listed> found_listed(const talcite::View& one, std::string_view bo
 
 // The row of the plan window that shows the tick `box`, then the meter, then any mark, then `name`
 // from its start (`found_listed`), or an empty string when there is none.
-std::string listed(const talcite::View& one, std::string_view box, std::string_view name) {
+std::string listed(const talcite::Snapshot& one, std::string_view box, std::string_view name) {
     const std::optional<Listed> found = found_listed(one, box, name);
 
     return found ? found->row : std::string{};
 }
 
 // The mark of that row, or an empty string when there is none.
-std::string marked(const talcite::View& one, std::string_view box, std::string_view name) {
+std::string marked(const talcite::Snapshot& one, std::string_view box, std::string_view name) {
     const std::optional<Listed> found = found_listed(one, box, name);
 
     return found ? found->mark : std::string{};
@@ -192,7 +192,7 @@ std::string marked(const talcite::View& one, std::string_view box, std::string_v
 // there are: a segment is a cell of the meter's lit glyph (`lit`) or its empty one (`empty`), lit
 // when it has the lit glyph and is not faint, as the mono skin draws the empty ones (in Unicode
 // both glyphs are the same). Nothing when no row has both.
-std::optional<std::pair<int, int>> metered(const talcite::View& one, std::string_view said, char32_t lit, char32_t empty) {
+std::optional<std::pair<int, int>> metered(const talcite::Snapshot& one, std::string_view said, char32_t lit, char32_t empty) {
     for (int y = 0; y < one.size().high; ++y) {
         if (read(one, y).find(said) == std::string::npos) continue;
 

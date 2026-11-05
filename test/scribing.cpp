@@ -25,8 +25,8 @@
 #include "talcite/menuitem.hpp"
 #include "talcite/message.hpp"
 #include "talcite/shape.hpp"
+#include "talcite/snapshot.hpp"
 #include "talcite/tick.hpp"
-#include "talcite/view.hpp"
 #include "twa/event.hpp"
 #include "talcite/frame.hpp"
 #include "talcite/window.hpp"
@@ -41,7 +41,7 @@
 #include "stage.hpp"
 #include "strokes.hpp"
 
-using talcite::View;
+using talcite::Snapshot;
 using twa::ui::EditScreen;
 
 namespace {
@@ -188,7 +188,7 @@ TRIAL("Editor: edit reads the file in the background, F2 saves and sends SavedEv
     ought(edited(loop, one));
     ought(one.draft()->editor()->focused());
 
-    View made = one.render({{0, 0}, {80, 24}});
+    Snapshot made = one.render({{0, 0}, {80, 24}});
 
     ought(read(made, 1).starts_with("plik.txt"));
     same(read(made, 2), std::string{"abc"});
@@ -925,7 +925,7 @@ TRIAL("Editor: the length in the frame before the file arrives") {
     one.edit(where / "plik.txt");
     ought(one.draft()->awaiting());
 
-    View shown = one.render({{0, 0}, {80, 24}});
+    Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(!anywhere(shown, "3 B"));
 
@@ -2002,7 +2002,7 @@ TRIAL("Editor: icons and a corner marker on a window that is not full, a full on
     pair(loop, one);
 
     const talcite::ui::Skin& look = one.skin();
-    const View made = one.render({{0, 0}, {80, 24}});
+    const Snapshot made = one.render({{0, 0}, {80, 24}});
 
     same(made.at({54, 2}).letter, U'[');
     same(made.at({55, 2}).letter, look.glyph("twa.editor.window.full"));
@@ -2017,7 +2017,7 @@ TRIAL("Editor: icons and a corner marker on a window that is not full, a full on
 
     one.fullscreen();
 
-    const View whole = one.render({{0, 0}, {80, 24}});
+    const Snapshot whole = one.render({{0, 0}, {80, 24}});
 
     ought(whole.at({55, 2}).letter != look.glyph("twa.editor.window.full") ||
           whole.at({54, 2}).letter != U'[');
@@ -2185,7 +2185,7 @@ TRIAL("Editor: icons in the frame's color, the marker in the mode's color and no
                                 {"twa.editor.frame.active", tinted(20)},
                                 {"twa.editor.frame.drag", tinted(30)}}});
 
-    View made = one.render({{0, 0}, {80, 24}});
+    Snapshot made = one.render({{0, 0}, {80, 24}});
 
     ought(made.at({58, 2}).style == tinted(20));
     ought(made.at({61, 17}).style == tinted(30));
@@ -2237,7 +2237,7 @@ TRIAL("Editor: a full window has icons in the menu bar row") {
 
     const talcite::ui::Skin& look = one.skin();
 
-    View made = one.render({{0, 0}, {80, 24}});
+    Snapshot made = one.render({{0, 0}, {80, 24}});
 
     same(made.at({74, 0}).letter, U'[');
     same(made.at({75, 0}).letter, look.glyph("twa.editor.window.full"));
@@ -2403,7 +2403,7 @@ TRIAL("Editor: tune builds the menus and the key bar from the current language")
 
     one.tune(one.skin());
 
-    const View shown = one.render({{0, 0}, {80, 24}});
+    const Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Plik"));
     ought(anywhere(shown, "Wyjdź"));
@@ -2452,7 +2452,7 @@ TRIAL("Editor: the status line says what an action did and under which key") {
         ought(pressed(one, U'W'));
         ought(pressed(one, U'F'));
 
-        const talcite::View seen = one.render({{0, 0}, {80, 24}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {80, 24}});
 
         ought(anywhere(seen, one.full() ? "Full screen: on" : "Full screen: off"));
         ought(!anywhere(seen, "Full screen: on ·") && !anywhere(seen, "Full screen: off ·"));

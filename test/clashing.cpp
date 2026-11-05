@@ -45,7 +45,7 @@ struct Stage : talcite::ui::Root {
     }
 
     // Renders the whole screen.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {80, 24}}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {80, 24}}); }
 };
 
 // A picture stream of the codec and size.
@@ -180,7 +180,7 @@ TRIAL("Clash window: a better file is recommended, but Enter stands on Skip outs
 
     stage.modals->open(window);
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "The folder “Filmy” already has a file named “Heat (1995).mkv”."));
     ought(anywhere(seen, "NEW from Pobrane"));
@@ -206,7 +206,7 @@ TRIAL("Clash window: in a library Enter stands on the recommendation, and Esc le
 
     stage.modals->open(window);
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     same(standing(stage), std::string{"▲ Replace"});
     ought(anywhere(seen, "the file there goes to the library's trash"));
@@ -426,7 +426,7 @@ TRIAL("Clash window: a file and a folder offer no Replace") {
 
     stage.modals->open(window);
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "The folder “Filmy” already has a folder named “Heat (1995).mkv”."));
     ought(anywhere(seen, "A file and a folder: neither can replace the other."));

@@ -250,7 +250,7 @@ struct Stage : Timed, talcite::ui::Root {
     }
 
     // Renders the whole screen.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {100, 30}}); }
 
     // Lets the time pass that the window waits for the cursor to rest, and calls what is due.
     void rested(std::chrono::milliseconds much = std::chrono::milliseconds{300}) {
@@ -348,7 +348,7 @@ TRIAL("Candidates: the list beside the card, details when the cursor rests, Ente
 
     stage.modals->open(window);
 
-    const talcite::View first = stage.seen();
+    const talcite::Snapshot first = stage.seen();
 
     ought(anywhere(first, "Choose: Solaris (2002)"));
     ought(anywhere(first, "CANDIDATES · 3"));
@@ -430,7 +430,7 @@ public:
 };
 
 // The width of the window's double frame on the screen.
-int framed_wide(const talcite::View& seen) {
+int framed_wide(const talcite::Snapshot& seen) {
     for (int y = 0; y < seen.size().high; ++y) {
         const std::string line = read(seen, y);
 
@@ -490,7 +490,7 @@ TRIAL("Candidates: the address of the source is a link to the candidate's page")
 
     ought(shows(loop, stage, "TMDB  themoviedb.org/movie/Solaris"));
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     bool linked = false;
 
@@ -521,14 +521,14 @@ TRIAL("Candidates: the window grows with the screen, the description scrolls by 
 
     ought(shows(loop, stage, "zdanie1 "));
 
-    const talcite::View small = stage.render({{0, 0}, {80, 24}});
-    const talcite::View large = stage.render({{0, 0}, {120, 36}});
+    const talcite::Snapshot small = stage.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot large = stage.render({{0, 0}, {120, 36}});
 
     same(framed_wide(small), 78);
     ought(framed_wide(large) > 100);
 
     // No word is cut at the end of a line: every one stands whole on the screen.
-    const talcite::View seen = stage.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot seen = stage.render({{0, 0}, {80, 24}});
 
     for (int y = 0; y < seen.size().high; ++y) {
         const std::string line = read(seen, y);
@@ -545,7 +545,7 @@ TRIAL("Candidates: the window grows with the screen, the description scrolls by 
 
     ought(pressed(stage, talcite::ui::Code::pagedown));
 
-    const talcite::View down = stage.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot down = stage.render({{0, 0}, {80, 24}});
 
     ought(!anywhere(down, "zdanie1 "));
     ought(metered(down, "2002") == std::optional{std::pair{4, 5}});
@@ -728,7 +728,7 @@ TRIAL("Candidates: without sources only the list, an empty list cannot be picked
     stage.rested();
     settled(loop, 5);
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(!anywhere(seen, "Search:"));
     ought(button(*window, "Search") == nullptr);
@@ -767,7 +767,7 @@ TRIAL("Candidates: the kind in a mixed list, the count of a series' episodes") {
 
     stage.modals->open(window);
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "Series 1967"));
     ought(anywhere(seen, "Movie  2012"));
@@ -805,7 +805,7 @@ TRIAL("Candidates: offers under their own heading, the card says what they do, E
 
         stage.modals->open(window);
 
-        const talcite::View seen = stage.seen();
+        const talcite::Snapshot seen = stage.seen();
 
         ought(anywhere(seen, "OTHER WAYS"));
         ought(anywhere(seen, "Keep the guess"));
@@ -930,7 +930,7 @@ namespace {
 
 // Whether the poster's frame says there is no poster, rather than the word with the dots of one on
 // its way (the window has other dots: "Fetching details…").
-bool posterless(const talcite::View& seen) { return anywhere(seen, "no poster"); }
+bool posterless(const talcite::Snapshot& seen) { return anywhere(seen, "no poster"); }
 
 }
 
@@ -1148,7 +1148,7 @@ TRIAL("Candidates: a link shows what it points at, from a source the list leaves
 
     ought(shows(loop, stage, "FROM THE LINK"));
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "Wskazany 949"));
     ought(metered(seen, "Wskazany 949") == std::optional{std::pair{5, 5}});
@@ -1382,7 +1382,7 @@ TRIAL("Recognize as: the item under the cursor follows what was entered, alone i
 
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
 
-    const talcite::View asked = one.render({{0, 0}, {120, 30}});
+    const talcite::Snapshot asked = one.render({{0, 0}, {120, 30}});
 
     ought(anywhere(asked, "Recognize as"));
     ought(anywhere(asked, "nagranie.mkv"));
@@ -1418,7 +1418,7 @@ TRIAL("Recognize as: the item under the cursor follows what was entered, alone i
 
     same(plan->plan().placements.size(), std::size_t{1});
 
-    const talcite::View shown = one.render({{0, 0}, {120, 30}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {120, 30}});
 
     ought(anywhere(shown, "Carry out 1"));
     ought(row(shown, "[x]").find("nagranie.mkv") != std::string::npos);
@@ -1485,7 +1485,7 @@ TRIAL("Recognize as: an album with its artist, several or no items, outside a li
 
         ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
 
-        const talcite::View asked = one.render({{0, 0}, {120, 30}});
+        const talcite::Snapshot asked = one.render({{0, 0}, {120, 30}});
 
         ought(anywhere(asked, native("Band/album")));
         ought(anywhere(asked, "Artist:"));

@@ -12,7 +12,7 @@
 #include "talcite/fs.hpp"
 #include "talcite/grid.hpp"
 #include "talcite/modals.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "dialogs.hpp"

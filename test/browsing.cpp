@@ -65,7 +65,7 @@ bool spelled_in(const stdfs::path& folder, const stdfs::path& name) {
     return false;
 }
 
-using talcite::View;
+using talcite::Snapshot;
 using talcite::fs::Entry;
 using talcite::fs::Kind;
 
@@ -148,7 +148,7 @@ TRIAL("Panel: rows as in MC, a slash before a folder, UP--DIR and SUB-DIR") {
     const auto one = shown(top, {made("obraz", Kind::folder), made("plik.txt", Kind::file, 1234,
                                                                    dated(2020, 6, 7, 8, 9))});
 
-    const View view = top.render({{0, 0}, {40, 10}});
+    const Snapshot view = top.render({{0, 0}, {40, 10}});
 
     const std::string first = read(view, 2);
     const std::string second = read(view, 3);
@@ -182,7 +182,7 @@ TRIAL("Panel: the size fits in seven cells, bytes, then K, M, G") {
         shown(top, {made("a", Kind::file, 9999999), made("b", Kind::file, 12345678),
                     made("c", Kind::file, 123456789012ULL)});
 
-    const View view = top.render({{0, 0}, {40, 10}});
+    const Snapshot view = top.render({{0, 0}, {40, 10}});
 
     ought(read(view, 3).find("9999999") != std::string::npos);
     ought(read(view, 4).find("12056K") != std::string::npos);
@@ -200,7 +200,7 @@ TRIAL("Panel: a time in the current year shows the hour, an older one the year")
     const auto one = shown(top, {made("a", Kind::file, 1, dated(year, 1, 5, 3, 4)),
                                  made("b", Kind::file, 1, dated(year - 3, 12, 31, 23, 59))});
 
-    const View view = top.render({{0, 0}, {40, 10}});
+    const Snapshot view = top.render({{0, 0}, {40, 10}});
 
     ought(read(view, 3).find("Jan  5 03:04") != std::string::npos);
     ought(read(view, 4).find("Dec 31  " + std::to_string(year - 3)) != std::string::npos);
@@ -233,7 +233,7 @@ TRIAL("Panel: a file time in local time, with the summer time of that moment") {
                                  made("b", Kind::file, 1, at(year, 1, 5, 8, 9)),
                                  made("c", Kind::file, 1, at(year - 1, 12, 31, 23, 30))});
 
-    const View view = top.render({{0, 0}, {40, 10}});
+    const Snapshot view = top.render({{0, 0}, {40, 10}});
 
     const std::string summer = read(view, 3);
     const std::string winter = read(view, 4);
@@ -276,7 +276,7 @@ TRIAL("Panel: executable and stale link come before the extension, as in MC") {
 
     const auto one = shown(top, {program, hanging}, "/");
 
-    const View view = top.render({{0, 0}, {40, 10}});
+    const Snapshot view = top.render({{0, 0}, {40, 10}});
 
     // skrypt.sh has a source-code extension, but the executable bit comes before the extension. The
     // first row is `..`.
@@ -309,7 +309,7 @@ TRIAL("Panel: the name role by kind and by extension") {
                                  made("skrot", Kind::link), made("zwykly.xyz", Kind::file)},
                            "/");
 
-    const View view = top.render({{0, 0}, {40, 10}});
+    const Snapshot view = top.render({{0, 0}, {40, 10}});
 
     // The order: `..`, the folder, then the files by name, paczka.TAR before skrot before
     // zwykly.xyz.
@@ -346,7 +346,7 @@ TRIAL("Panel: an entry waiting in the queue is dimmed, and marking it withdraws 
 
     // The row where the name stands.
     const auto line_of = [&top](const std::string& name) {
-        const View view = top.render({{0, 0}, {40, 10}});
+        const Snapshot view = top.render({{0, 0}, {40, 10}});
 
         for (int y = 0; y < view.size().high; ++y)
             if (read(view, y).find(name) != std::string::npos) return y;
@@ -481,7 +481,7 @@ TRIAL("Panel: the active panel title takes twa.panel.focus.title, the passive on
     // The title /dom stands somewhere in the middle of the top edge. The cell with the slash is looked
     // up, because the edge is made of multibyte characters and a position in the string is not a
     // column number.
-    const View first = top.render({{0, 0}, {40, 10}});
+    const Snapshot first = top.render({{0, 0}, {40, 10}});
 
     int x = 0;
 
@@ -506,7 +506,7 @@ TRIAL("Panel: the status line below the rule shows the current entry, UP--DIR, /
 
     const auto one = shown(top, {made("kat", Kind::folder), made("plik", Kind::file), link});
 
-    View view = top.render({{0, 0}, {40, 10}});
+    Snapshot view = top.render({{0, 0}, {40, 10}});
 
     same(read(view, 7), std::string{"├──────────────────────────────────────┤"});
     same(read(view, 8), std::string{"│UP--DIR                               │"});
@@ -800,7 +800,7 @@ TRIAL("Panel: columns from the settings, from the card on a shelf, unknown ones 
 
     one->hold(stdfs::path{"/dom"}, entries);
 
-    View view = top.render({{0, 0}, {60, 10}});
+    Snapshot view = top.render({{0, 0}, {60, 10}});
 
     ought(read(view, 1).find("Name") != std::string::npos);
     ought(read(view, 1).find("Size") != std::string::npos);
@@ -893,7 +893,7 @@ TRIAL("Panel: a row shows what the memory of the library says until its item com
               std::map<stdfs::path, twa::shelf::Identity>{{talcite::fs::from_string("Heat (1995)"), remembered}});
     one->lensed();
 
-    View view = top.render({{0, 0}, {60, 10}});
+    Snapshot view = top.render({{0, 0}, {60, 10}});
 
     ought(read(view, 3).find("Gorączka") != std::string::npos);
     ought(read(view, 3).find("1995") != std::string::npos);
@@ -1087,7 +1087,7 @@ TRIAL("Panel: the rule takes the panel role, the status line twa.panel.status") 
     top.skin(talcite::ui::Skin{
         {{"twa.panel", still}, {"twa.panel.focus", lit}, {"twa.panel.status", said}}});
 
-    View view = top.render({{0, 0}, {40, 10}});
+    Snapshot view = top.render({{0, 0}, {40, 10}});
 
     same(view.at({5, 7}).style.foreground.red, static_cast<std::uint8_t>(10));
     same(view.at({1, 8}).style.foreground.red, static_cast<std::uint8_t>(70));
@@ -1683,7 +1683,7 @@ TRIAL("Panel: during a reading Stop takes the place of Filter…, which comes ba
     one->reading(std::string{"dalej"});
     one->narrow();
 
-    View seen = top.render({{0, 0}, {60, 12}});
+    Snapshot seen = top.render({{0, 0}, {60, 12}});
 
     ought(anywhere(seen, "[ Stop ]"));
     ought(!anywhere(seen, "[ Filter… ]"));
@@ -2023,7 +2023,7 @@ TRIAL("Screen: F3 on a file sends ViewEvent with the path, the panels stay, F10 
     same(asked[0], where / "plik.txt");
     ought(one.left()->table()->focused());
 
-    const View made = one.render({{0, 0}, {80, 24}});
+    const Snapshot made = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(made, "Left  File"));
     ought(read(made, 23).find("View") != std::string::npos);
@@ -2090,7 +2090,7 @@ TRIAL("Screen: a folder that cannot be read gives a message and leaves the panel
     ought(awaited(loop, [&] { return one.modals()->current() != nullptr; }));
     same(one.left()->where(), where);
 
-    View made = one.render({{0, 0}, {80, 24}});
+    Snapshot made = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(made, "Error"));
     ought(anywhere(made, "Cannot change directory to"));
@@ -2175,7 +2175,7 @@ TRIAL("Screen: Sort order offers the orders by the card in a library, and Year s
 
     sort->pick();
 
-    View shown = one.render({{0, 0}, {80, 24}});
+    Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     for (const char* said : {"Name", "Modify time", "Unsorted", "[< OK >]"}) ought(anywhere(shown, said));
 
@@ -2249,7 +2249,7 @@ TRIAL("Screen: Sort order from a side's menu sets the order of that panel alone"
     ought(one.modals()->current() != nullptr);
 
     // OK is the default button (with arrow brackets), Cancel a plain one, as in Midnight Commander.
-    const View shown = one.render({{0, 0}, {80, 24}});
+    const Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Sort order"));
     ought(anywhere(shown, "[< OK >]"));
@@ -2560,7 +2560,7 @@ TRIAL("Screen: the quick filter goes on to the Filter window by Tab or by Filter
 
     ought(!fields.empty() && fields.front()->text() == "*he*");
 
-    const View shown = one.render({{0, 0}, {100, 30}});
+    const Snapshot shown = one.render({{0, 0}, {100, 30}});
 
     ought(!anywhere(shown, "[ Filter… ]"));
     ought(!anywhere(shown, "Filter: he"));
@@ -2659,7 +2659,7 @@ int after_of(const std::string& line, std::string_view said) {
 }
 
 // The row of the screen holding a text; -1 when none does.
-int line_of(const talcite::View& one, std::string_view said) {
+int line_of(const talcite::Snapshot& one, std::string_view said) {
     for (int y = 0; y < one.size().high; ++y)
         if (read(one, y).find(said) != std::string::npos) return y;
 
@@ -2695,7 +2695,7 @@ TRIAL("Screen: the Filter window keeps its labels and values in two columns, the
 
     filter->pick();
 
-    const View shown = one.render({{0, 0}, {100, 36}});
+    const Snapshot shown = one.render({{0, 0}, {100, 36}});
 
     const std::string named = row(shown, "Pattern:");
     const int frame = column_of(named, "\xE2\x95\x91");
@@ -2772,7 +2772,7 @@ TRIAL("Screen: the Filter window keeps its labels and values in two columns, the
 
     other->pick();
 
-    const View plain = one.render({{0, 0}, {100, 36}});
+    const Snapshot plain = one.render({{0, 0}, {100, 36}});
     const std::string pattern = row(plain, "Pattern:");
 
     same(column_of(pattern, "Pattern:"), column_of(pattern, "\xE2\x95\x91") + 3);
@@ -2816,7 +2816,7 @@ TRIAL("Screen: in a library the Filter window asks the card and sifts as it chan
 
     if (window == nullptr) return;
 
-    View shown = one.render({{0, 0}, {100, 36}});
+    Snapshot shown = one.render({{0, 0}, {100, 36}});
 
     for (const char* said : {"From the card", "in order", "target taken", "Genres:", "any", "Years:", "Running time:", "Age rating:",
                              "Matches 4 of 4", "[ Clear ]"})
@@ -3228,7 +3228,7 @@ TRIAL("Screen: F5 shows its progress in the hint line, and Esc on a question end
     // the bar stands at 8 of 32, not at one entry of two.
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "7 B of 30 B"); }));
 
-    const View told = one.render({{0, 0}, {80, 24}});
+    const Snapshot told = one.render({{0, 0}, {80, 24}});
 
     ought(read(told, 21).find("Copying 2/2") != std::string::npos);
     ought(read(told, 21).find("25%") != std::string::npos);
@@ -3450,7 +3450,7 @@ TRIAL("Screen: Stop asks, No goes on, Yes drops the waiting jobs and ends the ru
     pressed(one, U'x', talcite::ui::Mods{.ctrl = true});
     pressed(one, U'a');
 
-    View asked = one.render({{0, 0}, {80, 24}});
+    Snapshot asked = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(asked, "Stop the running file operation?"));
     ought(anywhere(asked, "Dropped from the queue as well: 1"));
@@ -3511,7 +3511,7 @@ TRIAL("Screen: F10 while jobs run names them, Cancel goes on, Stop and quit ends
 
     pressed(one, talcite::ui::Code::f10);
 
-    const View asked = one.render({{0, 0}, {80, 24}});
+    const Snapshot asked = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(asked, "Quit twa?"));
     ought(anywhere(asked, "• copying 2 items into “cel” — now 1 of 2"));
@@ -3577,7 +3577,7 @@ TRIAL("Screen: Stop and quit lets the entry under way finish and starts no other
     ought(awaited(loop, [&one, &where] { return !one.left()->queued(where / "a.txt") && one.left()->busy(where / "a.txt"); }));
 
     pressed(one, talcite::ui::Code::f10);
-    { const View dbg = one.render({{0, 0}, {80, 24}}); for (int y = 0; y < 24; ++y) std::fprintf(stderr, "%s\n", read(dbg, y).c_str()); }
+    { const Snapshot dbg = one.render({{0, 0}, {80, 24}}); for (int y = 0; y < 24; ++y) std::fprintf(stderr, "%s\n", read(dbg, y).c_str()); }
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "• copying 2 items into “cel” — now 1 of 2"));
 
     pressed(one, U'S');
@@ -3627,7 +3627,7 @@ TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing targ
     pressed(one, talcite::ui::Code::f5);
     ought(one.modals()->current() != nullptr);
 
-    const View asked = one.render({{0, 0}, {80, 24}});
+    const Snapshot asked = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(asked, "Copy file \"plik.txt\" to:"));
 
@@ -4299,7 +4299,7 @@ TRIAL("Screen: a clash shows both files, Skip skips, Replace replaces one, the r
     // new one, seven for the old. One more entry waits, so the window asks about the rest too.
     ought(clashed_over(loop, one, "a.txt"));
 
-    View asked = one.render({{0, 0}, {80, 24}});
+    Snapshot asked = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(asked, "The folder “cel” already has a file named “a.txt”."));
     ought(anywhere(asked, "NEW from twa-kolejka"));
@@ -4461,7 +4461,7 @@ TRIAL("Screen: Cancel beside the bar stops the running job, and the next one sta
     }
 
     // The hint line, one row above the command line, ends with the label.
-    const View shown = one.render({{0, 0}, {80, 24}});
+    const Snapshot shown = one.render({{0, 0}, {80, 24}});
     const std::string line = read(shown, 21);
 
     ought(line.find("[Cancel]") != std::string::npos);
@@ -5045,7 +5045,7 @@ TRIAL("Screen: F1 in the clash window opens the help at the chapter of the clash
 
     pressed(one, talcite::ui::Code::f1);
 
-    const View seen = one.render({{0, 0}, {80, 24}});
+    const Snapshot seen = one.render({{0, 0}, {80, 24}});
     const auto* help = dynamic_cast<twa::ui::Help*>(one.modals()->current());
 
     // How the descriptions wrap depends on the width beside the table of contents, which is wider
@@ -6080,7 +6080,7 @@ TRIAL("Panel: a reading that takes a while is said in the status line with Stop,
 
     ought(turning(at) != turning(at + 1));
 
-    View seen = one.render({{0, 0}, {80, 24}});
+    Snapshot seen = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(seen, turning(at) + " Reading “twa-odczyt”…"));
     ought(anywhere(seen, "[ Stop ]"));

@@ -10,7 +10,7 @@
 #include "talcite/ascii.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/fs.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 
 namespace twa {
 

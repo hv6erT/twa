@@ -860,12 +860,12 @@ TRIAL("Framing: copies dropped into a season come in under the code alone, both 
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {120, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {120, 30}});
 
         return anywhere(seen, "Drop in 1 >") && !anywhere(seen, "computing");
     }));
 
-    const talcite::View seen = one.render({{0, 0}, {120, 30}});
+    const talcite::Snapshot seen = one.render({{0, 0}, {120, 30}});
 
     ought(anywhere(seen, "2 files: "));
     ought(anywhere(seen, "1670 (2023) · season 2 · 2 episodes"));
@@ -922,7 +922,7 @@ TRIAL("Framing: on screen a file the series lacks says so, and Keep the guess pu
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {110, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {110, 30}});
 
         return anywhere(seen, "Drop in 1 · 1 waiting") && !anywhere(seen, "computing");
     }));

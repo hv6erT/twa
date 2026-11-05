@@ -14,7 +14,7 @@
 #include "talcite/fs.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/pty.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/settings.hpp"
@@ -39,7 +39,7 @@ constexpr talcite::ui::Mods ctrl{.ctrl = true};
 constexpr talcite::ui::Size screen{80, 24};
 
 // The screen drawn once, as the terminal would show it.
-talcite::View drawn(twa::ui::Panels& one) { return one.render({{0, 0}, screen}); }
+talcite::Snapshot drawn(twa::ui::Panels& one) { return one.render({{0, 0}, screen}); }
 
 // Turns the loop, drawing the screen, until the text appears on it.
 bool shows(talcite::Loop& loop, twa::ui::Panels& one, std::string_view said) {
@@ -135,7 +135,7 @@ TRIAL("Terminal: a command goes to the shell under the panels, and the keys come
     ought(shows(loop, one, "twa-42"));
     ought(returned(loop, one));
 
-    const talcite::View seen = drawn(one);
+    const talcite::Snapshot seen = drawn(one);
 
     // At 24 rows: the panels end on row 17, the hint line is row 18, the terminal rows 19 to 21, the
     // command line row 22 and the key bar row 23.
@@ -190,7 +190,7 @@ TRIAL("Terminal: the shell follows the panel without a word, and the panel follo
         ought(shows(loop, one, "walked-in"));
         ought(returned(loop, one));
 
-        const talcite::View seen = drawn(one);
+        const talcite::Snapshot seen = drawn(one);
 
         same(read(seen, 20), talcite::fs::to_string(where / "inner"));
         same(read(seen, 21), std::string{"walked-in"});
@@ -391,7 +391,7 @@ TRIAL("Terminal: while a command runs, a new line waits on the command line and 
     ought(one.modals()->current() != nullptr);
     ought(!quitted);
 
-    const talcite::View asked = drawn(one);
+    const talcite::Snapshot asked = drawn(one);
 
     ought(anywhere(asked, "• a command in the terminal"));
     ought(anywhere(asked, "The command in the terminal ends."));

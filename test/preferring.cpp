@@ -22,7 +22,7 @@
 #include "talcite/modals.hpp"
 #include "talcite/select.hpp"
 #include "talcite/span.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/event.hpp"
 #include "twa/lang.hpp"
 #include "twa/setting.hpp"
@@ -39,7 +39,7 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-using talcite::View;
+using talcite::Snapshot;
 using twa::ui::Preferences;
 
 namespace {
@@ -153,7 +153,7 @@ std::string squeezed(const talcite::ui::Node& under) {
 }
 
 // The first row of the screen that holds the text, or -1.
-int line_of(const View& shown, const std::string& text) {
+int line_of(const Snapshot& shown, const std::string& text) {
     for (int y = 0; y < shown.size().high; ++y)
         if (read(shown, y).find(text) != std::string::npos) return y;
 
@@ -199,7 +199,7 @@ twa::ui::Setting<std::string>* setting(talcite::ui::Node& under, const std::vect
 }
 
 // The ellipses on the screen, cell by cell.
-int ellipses(const View& shown) {
+int ellipses(const Snapshot& shown) {
     int made = 0;
 
     for (int y = 0; y < shown.size().high; ++y)
@@ -249,7 +249,7 @@ int resting(const talcite::ui::Node& under) {
 }
 
 // The row of the screen that holds the TMDB key, or an empty text.
-std::string keyline(const View& shown) {
+std::string keyline(const Snapshot& shown) {
     for (int y = 0; y < shown.size().high; ++y)
         if (const std::string row = read(shown, y); row.find("TMDB") != std::string::npos) return row;
 
@@ -299,7 +299,7 @@ TRIAL("Options: sections in file order, opening on appearance") {
     same(sections.back(), std::string{"keys"});
     same(stage.window->shown(), std::string{"appearance"});
 
-    const View shown = stage.render({{0, 0}, {80, 24}});
+    const Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Options"));
     ought(anywhere(shown, "Skin"));
@@ -319,7 +319,7 @@ TRIAL("Options: the panel in a library on the libraries page, the keys pages und
 
     stage.window->show("libraries");
 
-    View shown = stage.render({{0, 0}, {80, 40}});
+    Snapshot shown = stage.render({{0, 0}, {80, 40}});
 
     ought(!anywhere(shown, "Add…"));
     ought(!anywhere(shown, "No libraries yet"));
@@ -592,7 +592,7 @@ TRIAL("Options: Find shows matches from all sections, Esc clears, then closes") 
 
     same(stage.window->found(), std::string{"lang"});
 
-    View shown = stage.render({{0, 0}, {80, 24}});
+    Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Matches"));
     ought(headed(*stage.window, "Appearance"));
@@ -638,7 +638,7 @@ TRIAL("Options: Find searches the terms and the keys, narrows the pages, says wh
 
     stage.window->find("theme");
 
-    View shown = stage.render({{0, 0}, {80, 24}});
+    Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     ought(headed(*stage.window, "Appearance"));
     ought(anywhere(shown, "Skin"));
@@ -706,7 +706,7 @@ TRIAL("Options: a key on the keys page stands as dots, Find does not give it awa
 
     stage.window->show("keys");
 
-    View shown = stage.render({{0, 0}, {80, 24}});
+    Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Keys"));
     ought(anywhere(shown, "TMDB"));
@@ -738,7 +738,7 @@ TRIAL("Options: the window does not change its height between pages") {
 
     // The rows of the window's upper edge and of its buttons on the page shown now.
     const auto edges = [&stage] {
-        const View shown = stage.render({{0, 0}, {80, 24}});
+        const Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
         int top = -1;
         int buttons = -1;
@@ -775,7 +775,7 @@ TRIAL("Options: the row of a key says whether one is stored") {
 
     stage.window->show("keys");
 
-    View shown = stage.render({{0, 0}, {80, 24}});
+    Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     ought(keyline(shown).find("none") != std::string::npos);
     ought(keyline(shown).find("saved") == std::string::npos);
@@ -873,7 +873,7 @@ TRIAL("Options: a page longer than the window scrolls with the focus, the button
 
     stage.window->show("panel");
 
-    View shown = stage.render({{0, 0}, {80, 12}});
+    Snapshot shown = stage.render({{0, 0}, {80, 12}});
 
     ought(anywhere(shown, "Show hidden files"));
     ought(!anywhere(shown, "Executables first"));
@@ -971,7 +971,7 @@ TRIAL("Options: in every language the texts fit on every page") {
         for (const std::string& section : stage.window->sections()) {
             stage.window->show(section);
 
-            const View shown = stage.render({{0, 0}, {80, 24}});
+            const Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
             if (ellipses(shown) > resting(*stage.window))
                 ::proving::fell(__FILE__, __LINE__, code + ": cut text on page " + section + ": " + row(shown, "…"));
@@ -1017,7 +1017,7 @@ TRIAL("Options: in every language the texts fit on every page") {
 
                     same(one->which(), std::optional<std::size_t>{at});
 
-                    const View picked = stage.render({{0, 0}, {80, 24}});
+                    const Snapshot picked = stage.render({{0, 0}, {80, 24}});
 
                     if (ellipses(picked) > resting(*stage.window))
                         ::proving::fell(__FILE__, __LINE__,
@@ -1057,7 +1057,7 @@ TRIAL("Options: languages on the list under their own names") {
 
     Stage nameless{settings};
 
-    const View shown = nameless.render({{0, 0}, {80, 24}});
+    const Snapshot shown = nameless.render({{0, 0}, {80, 24}});
 
     std::filesystem::remove(twa::Lang::where() / "xx-XX.json", why);
 
@@ -1076,7 +1076,7 @@ TRIAL("Options: languages of descriptions under their own names") {
 
     stage.window->show("metadata");
 
-    View shown = stage.render({{0, 0}, {80, 24}});
+    Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Українська (uk-UA)"));
     ought(anywhere(shown, "English (en-US)"));
@@ -1126,7 +1126,7 @@ TRIAL("Options: the hint line tells the default of the focused setting") {
 
     if (glyphs == nullptr || colors == nullptr) return;
 
-    View shown = stage.render({{0, 0}, {80, 24}});
+    Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, plain));
 
@@ -1167,7 +1167,7 @@ TRIAL("Options: a number tells its range in the hint, and the focused label is l
 
     stage.window->show("panel");
 
-    View shown = stage.render({{0, 0}, {80, 24}});
+    Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     const int heading = line_of(shown, "Windows that pop up by themselves");
     const int guard = line_of(shown, "Ignore keys for");
@@ -1229,7 +1229,7 @@ TRIAL("Options: the page shown is marked on the list, and Find says what it is f
 
     Stage stage{settings};
 
-    View shown = stage.render({{0, 0}, {80, 24}});
+    Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Find…"));
 
@@ -1260,7 +1260,7 @@ TRIAL("Options: the keys page has a field for every action, and OK writes it und
 
     stage.window->show("shortcuts.panels");
 
-    const View shown = stage.render({{0, 0}, {80, 40}});
+    const Snapshot shown = stage.render({{0, 0}, {80, 40}});
 
     ought(anywhere(shown, "Copy"));
     ought(anywhere(shown, "Ins, Ctrl+T"));
@@ -1325,7 +1325,7 @@ TRIAL("Options: auto shows its key beside the field, an action without a key a d
 
     // The screen row of the setting, on a screen tall enough for the whole page.
     const auto line = [&stage](const twa::ui::Setting<std::string>& one) {
-        const View shown = stage.render({{0, 0}, {100, 200}});
+        const Snapshot shown = stage.render({{0, 0}, {100, 200}});
         const std::optional<talcite::ui::Area> there = one.screen_area();
 
         return there.has_value() ? read(shown, there->at.y) : std::string{};
@@ -1385,7 +1385,7 @@ TRIAL("Options: keys that cannot be read get a mark, the hint says why, and OK w
     ought(!stage.window->changed());
     same(stage.window->shown(), std::string{"shortcuts.panels"});
 
-    View shown = stage.render({{0, 0}, {80, 40}});
+    Snapshot shown = stage.render({{0, 0}, {80, 40}});
 
     ought(anywhere(shown, "These keys cannot be read: auto"));
     ought(anywhere(shown, "!"));
@@ -1482,7 +1482,7 @@ TRIAL("Options: the keys page has the panels, the editor and the viewer, each ch
 
     stage.window->show("shortcuts.panels");
 
-    View shown = stage.render({{0, 0}, {80, 100}});
+    Snapshot shown = stage.render({{0, 0}, {80, 100}});
 
     // The list of pages groups the three under one heading, which is no page of its own.
     ought(anywhere(shown, "Shortcuts"));

@@ -143,7 +143,7 @@ bool judged(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& a
 }
 
 // The screen row that carries the text, or empty when there is none.
-std::string line_with(const talcite::View& seen, const std::string& said) {
+std::string line_with(const talcite::Snapshot& seen, const std::string& said) {
     for (int y = 0; y < seen.size().high; ++y)
         if (const std::string one = read(seen, y); one.find(said) != std::string::npos) return one;
 
@@ -376,7 +376,7 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
 
     same(source->calls.load(), asked);
 
-    const talcite::View seen = one.render({{0, 0}, {140, 30}});
+    const talcite::Snapshot seen = one.render({{0, 0}, {140, 30}});
     const twa::ui::Panel& left = *one.left();
 
     same(left.judgment(root / "Heat (1995)")->verdict, Verdict::tidy);
@@ -402,7 +402,7 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
 
     stand(one, root / "matrix.mkv");
 
-    const talcite::View proposing = one.render({{0, 0}, {140, 30}});
+    const talcite::Snapshot proposing = one.render({{0, 0}, {140, 30}});
 
     ought(anywhere(proposing, sign(left, "proposed") + " " + metering(left, 4) + " TMDB; Alt+T to approve; → "));
 
@@ -617,7 +617,7 @@ TRIAL("Lens: the status line says what a verdict rests on, what Alt+T does and w
 
     ought(anywhere(told("a.mkv"), waits + " from the file name, unchecked; Alt+T to approve; → A (2000)"));
     ought(anywhere(told("b.mkv"), waits + " from the file name, the NFO file, unchecked; Alt+T to approve; in place"));
-    const talcite::View medium = told("c.mkv");
+    const talcite::Snapshot medium = told("c.mkv");
 
     ought(anywhere(medium, sign(left, "proposed") + " " + metering(left, 3) + " TMDB; Alt+T to approve; in place"));
     ought(anywhere(told("d.mkv"), sign(left, "unknown") + " the name tells nothing; Alt+T asks the sources"));
@@ -625,13 +625,13 @@ TRIAL("Lens: the status line says what a verdict rests on, what Alt+T does and w
     ought(anywhere(told("f.mkv"), waits + " another version is in the library; Alt+T shows the plan"));
     ought(anywhere(told("g.mkv"), waits + " Plex plays at most 8 parts; Alt+T shows the plan"));
 
-    const talcite::View folder = told("Worek");
+    const talcite::Snapshot folder = told("Worek");
 
     ought(anywhere(folder, sign(left, "certain") + " approved"));
     ought(!anywhere(folder, "X (2001)"));
 
     // The candidates of an item inside a folder are not the folder's, so the row does not count them.
-    const talcite::View bin = told("Kosz");
+    const talcite::Snapshot bin = told("Kosz");
 
     ought(anywhere(bin, waits + " Alt+T to choose"));
     ought(!anywhere(bin, "candidates:"));

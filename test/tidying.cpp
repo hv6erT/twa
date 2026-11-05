@@ -129,7 +129,7 @@ struct Stage : talcite::ui::Root {
     }
 
     // The screen as it looks now.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {100, 30}}); }
 };
 
 // The first button with the given label in the tree, or null.
@@ -190,7 +190,7 @@ bool approved_by(talcite::Loop& loop, twa::ui::Panels& one, char32_t key) {
     if (!pressed(one, key)) return false;
 
     return awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "[x]") && !anywhere(seen, "computing");
     });
@@ -280,7 +280,7 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     ought(stdfs::exists(where / ".twa" / "library.json"));
     same(one.libraries().size(), std::size_t{1});
 
-    const talcite::View plan = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "Carry out 0 · 1 waiting >"));
     ought(!listed(plan, "[ ]", native("Alien (1979).mkv")).empty());
@@ -311,7 +311,7 @@ TRIAL("Tidy up: Alt+T founds a library, the plan moves the film, and a message t
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    const talcite::View again = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot again = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(again, "Tidy and approved: 1 (hidden)"));
     ought(!anywhere(again, "To approve ("));
@@ -402,7 +402,7 @@ TRIAL("Tidy up: in a folder of the library the window lists that folder, and car
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    const talcite::View seen = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(seen, "Tidy up: twa-porzadek-katalog" + std::string(1, static_cast<char>(stdfs::path::preferred_separator)) + "Kolekcja"));
     ought(anywhere(seen, "Alien.1979.1080p.mkv"));
@@ -450,7 +450,7 @@ TRIAL("Tidy up: a folder of books gets a message, not a library") {
 
     // A message without boxes: the title on the frame, the text right below it, and no Midnight
     // Commander frame inside.
-    const talcite::View told = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot told = one.render({{0, 0}, {100, 30}});
 
     int title = -1;
 
@@ -505,7 +505,7 @@ TRIAL("Tidy up: a folder of music founds a music library, the plan names the tra
 
     if (known) same(static_cast<int>(known->realm), static_cast<int>(Realm::music));
 
-    const talcite::View plan = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot plan = one.render({{0, 0}, {100, 30}});
 
     // An album whose folder stays shows the folder, and the pane how many tracks it carries.
     ought(anywhere(plan, "Carry out 0 · 1 waiting >"));
@@ -686,7 +686,7 @@ stdfs::path filmed(talcite::Loop& loop, twa::ui::Panels& one, std::string_view n
 
 // The cell where the text starts on the screen: its row and its column, counted in characters, not
 // in bytes, since the hint line holds an ellipsis before Cancel. A row of -1 when it is nowhere.
-talcite::ui::Spot spot_of(const talcite::View& seen, std::string_view said) {
+talcite::ui::Spot spot_of(const talcite::Snapshot& seen, std::string_view said) {
     for (int y = 0; y < seen.size().high; ++y) {
         const std::string line = read(seen, y);
         const std::size_t at = line.find(said);
@@ -724,7 +724,7 @@ TRIAL("Tidy up: the library is looked through in the background, and the plan wi
     ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
     ought(one.modals()->current() == nullptr);
 
-    const talcite::View seen = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(seen, "Looking through twa-porzadek-w-tle…"));
     ought(anywhere(seen, "[Cancel]"));
@@ -838,7 +838,7 @@ TRIAL("Tidy up: the history window breaks off no looking") {
     for (int round = 0; round < 2; ++round) {
         ought(opened(loop, one));
 
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         planned = planned || dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr;
         told = told || anywhere(seen, "No history yet.");
@@ -997,7 +997,7 @@ struct Chronicle : talcite::ui::Root {
     }
 
     // The screen as it looks now.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {100, 30}}); }
 };
 
 // A finished history entry with the given number, cause, steps and item boundaries.
@@ -1089,7 +1089,7 @@ Plan retraced() {
 TRIAL("Plan: undo speaks in its own groups, and the unknown ones are things that are gone") {
     Stage stage{retraced()};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "To undo (1)"));
     ought(anywhere(seen, "Gone (1)"));
@@ -1140,7 +1140,7 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
     ought(pressed(one, U'U'));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    const talcite::View plan = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "Undo entry 1: Tidy up, items: 1"));
     ought(!anywhere(plan, "To undo ("));
@@ -1202,7 +1202,7 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
     (void)one.render({{0, 0}, {100, 30}});
     ought(pressed(one, talcite::ui::Code::down));
 
-    const talcite::View plan = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "Carry out 0 · 2 waiting >"));
     ought(!listed(plan, "[ ]", "heat.1995.mkv").empty());
@@ -1223,7 +1223,7 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
 
     if (trash != nullptr) trash->pick();
 
-    const talcite::View chosen = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot chosen = one.render({{0, 0}, {100, 30}});
 
     ought(!listed(chosen, "[x]", "heat.1995.mkv").empty());
     ought(anywhere(chosen, "Carry out 1 · 1 waiting >"));
@@ -1267,7 +1267,7 @@ TRIAL("Tidy up: another version of a film in its folder asks, and joins beside t
     (void)one.render({{0, 0}, {100, 30}});
     ought(pressed(one, talcite::ui::Code::down));
 
-    const talcite::View plan = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "Carry out 0 · 2 waiting >"));
     ought(!listed(plan, "[ ]", "Heat (1995).mkv").empty());
@@ -1290,12 +1290,12 @@ TRIAL("Tidy up: another version of a film in its folder asks, and joins beside t
     }
 
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return !listed(seen, "[x]", "Heat (1995).mkv").empty() && !anywhere(seen, "computing");
     }));
 
-    const talcite::View chosen = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot chosen = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(chosen, "beside the old one"));
     ought(anywhere(chosen, native("Beside Heat (1995)/Heat (1995).mkv as Heat (1995) - 2.mkv")));
@@ -1382,7 +1382,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     ought(redo_pressed(one));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    const talcite::View redo = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot redo = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(redo, "Redo entry 2: Undid entry 1"));
     ought(!anywhere(redo, "To redo ("));
@@ -1406,7 +1406,7 @@ TRIAL("Undo and redo: Ctrl+Z and Ctrl+Y go through the plan window, and a new ti
     ought(undo_pressed(one));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    const talcite::View back = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot back = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(back, "Undo entry 3: Redid what entry 2 undid"));
     ought(!listed(back, "[x]", native("Alien (1979)/Alien (1979).mkv")).empty());
@@ -1574,7 +1574,7 @@ TRIAL("Undo: a file changed since the entry waits for a confirmation in the wind
     ought(undo_pressed(one));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    const talcite::View shown = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {100, 30}});
 
     ought(!anywhere(shown, "To undo ("));
     ought(!listed(shown, "[ ]", native("Alien (1979)/Alien (1979).mkv")).empty());
@@ -1621,7 +1621,7 @@ TRIAL("History: the window shows entries and steps, and the buttons return the c
     {
         Chronicle stage{chronicled()};
 
-        const talcite::View seen = stage.seen();
+        const talcite::Snapshot seen = stage.seen();
 
         ought(anywhere(seen, "History: filmy"));
         ought(anywhere(seen, "Tidy up, items: 2 (unfinished)"));
@@ -2055,7 +2055,7 @@ TRIAL("Question: the title on the frame, no boxes inside") {
     ought(pressed(one, talcite::ui::Code::f8));
     ought(opened(loop, one));
 
-    const talcite::View asked = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot asked = one.render({{0, 0}, {100, 30}});
 
     int title = -1;
 
@@ -2214,7 +2214,7 @@ TRIAL("Plan: an album shows its artist, the doubts from the tags and its one NFO
 
     search.sources = {talcite::Seam<twa::shelf::Source>{std::make_shared<Pictured>()}};
 
-    const talcite::View seen = seen_in(made, search);
+    const talcite::Snapshot seen = seen_in(made, search);
 
     ought(anywhere(seen, "Pink Floyd — The Wall (1979) — approved"));
 

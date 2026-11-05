@@ -51,7 +51,7 @@ namespace {
 namespace stdfs = std::filesystem;
 
 // The first row of the screen that holds the text, or -1.
-int line_where(const talcite::View& seen, const std::string& text) {
+int line_where(const talcite::Snapshot& seen, const std::string& text) {
     for (int y = 0; y < seen.size().high; ++y)
         if (read(seen, y).find(text) != std::string::npos) return y;
 
@@ -59,7 +59,7 @@ int line_where(const talcite::View& seen, const std::string& text) {
 }
 
 // Whether the row holds nothing inside the window's double frame: an empty row of the window.
-bool blank_inside(const talcite::View& seen, int y) {
+bool blank_inside(const talcite::Snapshot& seen, int y) {
     const std::string row = read(seen, y);
     const std::string side = "\u2551";
     const std::size_t left = row.find(side);
@@ -136,7 +136,7 @@ struct Stage : talcite::ui::Root {
     }
 
     // The stage rendered at 140x30.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {140, 30}}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {140, 30}}); }
 
     // Walks down the list, through the choices open under an item, until the text shows.
     bool walked(std::string_view text) {
@@ -493,7 +493,7 @@ Tidied tidied(talcite::Loop& loop, twa::ui::Panels& one) {
     if (!pressed(one, U't', talcite::ui::Mods{.alt = true})) return made;
 
     made.planned = awaited(loop, [&one, &made] {
-        const talcite::View seen = one.render({{0, 0}, {140, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {140, 30}});
 
         if (anywhere(seen, "asking the sources")) made.asked = true;
 
@@ -509,7 +509,7 @@ bool approved_here(talcite::Loop& loop, twa::ui::Panels& one) {
     if (!pressed(one, U' ')) return false;
 
     return awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {140, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {140, 30}});
 
         return anywhere(seen, "[x]") && !anywhere(seen, "computing");
     });
@@ -529,7 +529,7 @@ TRIAL("Plan: source troubles stand above the list, each with its own sentence") 
                        Hitch{"Wikidata", SourceTrouble::Why::broken, "Refused.", talcite::net::TlsTrouble::Why::ciphers,
                              "query.wikidata.org"}})};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "TMDB was not asked: there is no key; it goes in Options → Keys."));
     ought(anywhere(seen, "Atrapa refused the key."));
@@ -561,7 +561,7 @@ TRIAL("Plan: source troubles stand above the list, each with its own sentence") 
     ought(anywhere(seen, "║Inna does not answer"));
 
     // On a narrow screen the sentence wraps instead of being cut off.
-    const talcite::View narrow = stage.render({{0, 0}, {50, 30}});
+    const talcite::Snapshot narrow = stage.render({{0, 0}, {50, 30}});
 
     int ends = 0;
 
@@ -576,7 +576,7 @@ TRIAL("Plan: source troubles stand above the list, each with its own sentence") 
 
     Stage calm{drawn({doubtful("zodiac.mkv", "Zodiac", 2007)})};
 
-    const talcite::View quiet = calm.seen();
+    const talcite::Snapshot quiet = calm.seen();
 
     ought(!anywhere(quiet, "key"));
     ought(!anywhere(quiet, "does not answer"));
@@ -640,7 +640,7 @@ TRIAL("Plan: the row says why nothing decides") {
 
     ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "asking the sources") && !anywhere(stage.seen(), "computing"); }));
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(listed(seen, "[ ]", "zodiac.mkv").find("nothing fits well · asked “Zodiac” 2007") != std::string::npos);
     ought(listed(seen, "[ ]", "solaris.mkv").find("several fit · asked “Solaris”") != std::string::npos);
@@ -665,7 +665,7 @@ TRIAL("Plan: the candidate in the pane has no needless parentheses, a choice out
         return stage.seen();
     };
 
-    const talcite::View same_title = described(movie("Solaris", std::nullopt, "1", "Solaris"), 0);
+    const talcite::Snapshot same_title = described(movie("Solaris", std::nullopt, "1", "Solaris"), 0);
 
     ought(anywhere(same_title, "Solaris — from TMDB"));
     ought(!anywhere(same_title, "(Solaris"));
@@ -686,7 +686,7 @@ TRIAL("Plan: the candidate in the pane has no needless parentheses, a choice out
 
     ought(anywhere(described(blank, 0), "Solaris (1972) — from TMDB"));
 
-    const talcite::View beyond = described(movie("Solaris", 1972, "1"), 3);
+    const talcite::Snapshot beyond = described(movie("Solaris", 1972, "1"), 3);
 
     ought(anywhere(beyond, "Iks (2001) · recognized from the file name"));
     ought(!anywhere(beyond, "Solaris"));
@@ -747,7 +747,7 @@ TRIAL("Tidy up: the window asks in the background, and Abort leaves the items un
     // The queries still parked at the source do not hold the window back.
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Ask again (5)"); }));
 
-    const talcite::View plan = one.render({{0, 0}, {140, 30}});
+    const talcite::Snapshot plan = one.render({{0, 0}, {140, 30}});
 
     ought(anywhere(plan, "not asked, aborted"));
     ought(!anywhere(plan, "asking the sources"));
@@ -825,7 +825,7 @@ TRIAL("Tidy up: after the answer the plan names the candidate") {
     ought(got.planned);
     same(source->calls.load(), 1);
 
-    const talcite::View plan = one.render({{0, 0}, {140, 30}});
+    const talcite::Snapshot plan = one.render({{0, 0}, {140, 30}});
 
     ought(anywhere(plan, "Carry out 0 · 1 waiting >"));
     // Only the candidate knows the year, so the year is no evidence: the title and the kind carry
@@ -1074,7 +1074,7 @@ TRIAL("Tidy up: the window keeps its keys when the answers take away the Abort i
     source->released();
 
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {140, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {140, 30}});
 
         return !anywhere(seen, "Abort") && anywhere(seen, "Cancel");
     }));
@@ -1190,7 +1190,7 @@ TRIAL("Tidy up: execution fetches descriptions and posters, and the message says
         std::string said;
 
         ought(awaited(loop, [&one, &said] {
-            const talcite::View seen = one.render({{0, 0}, {140, 30}});
+            const talcite::Snapshot seen = one.render({{0, 0}, {140, 30}});
 
             if (!anywhere(seen, "Tidied up 1 of 1 item.")) return false;
 
@@ -1284,7 +1284,7 @@ TRIAL("Tidy up: Cancel during descriptions carries out nothing") {
     std::string said;
 
     ought(awaited(loop, [&one, &said] {
-        const talcite::View seen = one.render({{0, 0}, {140, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {140, 30}});
 
         if (!anywhere(seen, "Stopped after 0 of")) return false;
 
@@ -1354,7 +1354,7 @@ TRIAL("Tidy up: the run goes in the background, and its result comes in the plan
 
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Tidied up 1 of 1 item."); }));
 
-    const talcite::View shown = one.render({{0, 0}, {140, 30}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {140, 30}});
 
     ought(one.modals()->current() == window);
     ought(anywhere(shown, "Gorączka"));
@@ -1481,7 +1481,7 @@ TRIAL("Tidy up music: a cover by default, and the message talks about covers") {
         std::string said;
 
         ought(awaited(loop, [&one, &said] {
-            const talcite::View seen = one.render({{0, 0}, {140, 30}});
+            const talcite::Snapshot seen = one.render({{0, 0}, {140, 30}});
 
             if (!anywhere(seen, "Tidied up 1 of 1 item.")) return false;
 

@@ -10,7 +10,7 @@
 
 #include "talcite/event.hpp"
 #include "talcite/root.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/lang.hpp"
 
 namespace twa::ui {

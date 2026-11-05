@@ -6,9 +6,9 @@
 
 #include "talcite/grid.hpp"
 #include "talcite/node.hpp"
+#include "talcite/snapshot.hpp"
 #include "talcite/span.hpp"
 #include "talcite/status.hpp"
-#include "talcite/view.hpp"
 
 namespace twa::ui {
 

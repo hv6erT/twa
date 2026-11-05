@@ -20,7 +20,7 @@
 #include "talcite/menuitem.hpp"
 #include "talcite/modal.hpp"
 #include "talcite/root.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/codecs.hpp"
 #include "twa/help.hpp"
 #include "twa/panel.hpp"
@@ -285,7 +285,7 @@ TRIAL("Tree: the dynamic figure, Up and Down beside, Left up, Right down, hidden
 
     same(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "a" / "x", base / "a" / "y", base / "b"}));
 
-    const talcite::View drawn = top.render({{0, 0}, {60, 12}});
+    const talcite::Snapshot drawn = top.render({{0, 0}, {60, 12}});
 
     ought(anywhere(drawn, talcite::fs::to_string(base)));
     ought(anywhere(drawn, "├─a"));
@@ -371,7 +371,7 @@ TRIAL("Tree: choosing a program, the programs of a folder stand as leaves after 
 
     same(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "a" / "x", base / "a" / "y", base / "b", base / "prog"}));
 
-    const talcite::View drawn = top.render({{0, 0}, {60, 12}});
+    const talcite::Snapshot drawn = top.render({{0, 0}, {60, 12}});
 
     ought(anywhere(drawn, "├ b"));
     ought(anywhere(drawn, "└ prog"));
@@ -648,7 +648,7 @@ TRIAL("Tree: a click chooses the folder, a double click enters it") {
 
     view->select(base / "a");
 
-    const talcite::View drawn = top.render({{0, 0}, {60, 12}});
+    const talcite::Snapshot drawn = top.render({{0, 0}, {60, 12}});
 
     // The frame's top line, then the folder above, a, x, y and b.
     ought(read(drawn, 5).find('b') != std::string::npos);
@@ -725,7 +725,7 @@ TRIAL("Tree: the wheel moves the cursor through the rows without opening a folde
     ought(top.dispatch(up));
     same(view->selected(), base / "a" / "x");
 
-    const talcite::View drawn = top.render({{0, 0}, {60, 12}});
+    const talcite::Snapshot drawn = top.render({{0, 0}, {60, 12}});
 
     int row = -1;
 
@@ -769,7 +769,7 @@ TRIAL("Tree: Left > Tree follows the right panel, Enter sends it, the keys of th
     ought(one.active() == one.right());
     same(one.tree()->selected(), base);
 
-    const talcite::View shown = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Rescan"));
     ought(anywhere(shown, "Forget"));
@@ -978,7 +978,7 @@ TRIAL("Tree: the window closes with its button and field 10, and the key bar is 
     ought(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) != nullptr);
     ought(bar().find("10Close") != std::string::npos);
 
-    const talcite::View seen = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot seen = one.render({{0, 0}, {80, 24}});
 
     int row = -1;
     int column = -1;
@@ -1181,7 +1181,7 @@ TRIAL("Tree: Browse… in F6 chooses the folder in a tree, and a new name stays 
 
     same(tree->view()->selected(), base / "kat");
 
-    const talcite::View seen = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot seen = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(seen, "Choose a place"));
     ought(anywhere(seen, "nowy.txt"));
@@ -1260,7 +1260,7 @@ TRIAL("Tree: Esc leaves the field as it was, F7 makes a folder the tree chooses"
     same(one.modals()->current(), static_cast<talcite::ui::Modal*>(tree));
 
     // Choose, clicked.
-    const talcite::View seen = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot seen = one.render({{0, 0}, {80, 24}});
 
     int row = -1;
     int column = -1;

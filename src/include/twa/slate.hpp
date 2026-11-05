@@ -10,9 +10,9 @@
 #include "talcite/bytes.hpp"
 #include "talcite/frame.hpp"
 #include "talcite/node.hpp"
+#include "talcite/snapshot.hpp"
 #include "talcite/span.hpp"
 #include "talcite/timer.hpp"
-#include "talcite/view.hpp"
 #include "twa/hooked.hpp"
 
 namespace twa::ui {

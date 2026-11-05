@@ -64,7 +64,7 @@ talcite::ui::Menu* unfolded(const talcite::ui::Menubar& bar) {
     return one != nullptr && one->opened() ? one : nullptr;
 }
 
-using talcite::View;
+using talcite::Snapshot;
 
 // Writes a skin file `name` with the given content to the folder of user skins.
 void planted(const std::string& name, const std::string& what) {
@@ -167,7 +167,7 @@ TRIAL("Screen: menu bar at the top, panels in the middle, command line, key bar 
     one.left()->hold("/lewy", {});
     one.right()->hold("/prawy", {});
 
-    const View made = one.render({{0, 0}, {80, 24}});
+    const Snapshot made = one.render({{0, 0}, {80, 24}});
 
     // Row 0: menu titles.
     const std::string top = read(made, 0);
@@ -622,7 +622,7 @@ TRIAL("Screen: Mkdir from the File menu opens the folder name window") {
     ought(one.modals()->current() == nullptr);
 }
 
-// `View` and `Edit` in the menu open the viewer and the editor, not just switch the key bar. A
+// View and Edit in the menu open the viewer and the editor, not just switch the key bar. A
 // trial that checked only the texts would not notice items that promise a viewer they never open.
 TRIAL("Screen: View and Edit from the File menu open the viewer and the editor") {
     twa::Settings settings;
@@ -733,7 +733,7 @@ TRIAL("Screen: Options from the menu opens the window on appearance, Esc and OK 
 
     ought(one.modals()->current() != nullptr);
 
-    const View shown = one.render({{0, 0}, {80, 24}});
+    const Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Options"));
     ought(anywhere(shown, "Appearance"));
@@ -1197,7 +1197,7 @@ TRIAL("Screen: the memory of a library gives the titles at once, and the scan co
 
     ought(awaited(loop, [&next, &where] { return next.left()->where() == where && !next.left()->entries().empty(); }));
 
-    const View held = next.render({{0, 0}, {120, 20}});
+    const Snapshot held = next.render({{0, 0}, {120, 20}});
 
     ought(next.left()->shelving());
     ought(next.left()->items().empty());
@@ -1354,7 +1354,7 @@ TRIAL("Screen: New library from the Library submenu founds the library, and noth
 
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::FoundingDialog*>(one.modals()->current()) != nullptr; }));
 
-    const View shown = one.render({{0, 0}, {100, 40}});
+    const Snapshot shown = one.render({{0, 0}, {100, 40}});
 
     ought(anywhere(shown, "New library"));
     ought(anywhere(shown, "What is here"));
@@ -1455,7 +1455,7 @@ TRIAL("Screen: Library settings change the library, Forget and Restore keep its 
 
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::LibraryDialog*>(one.modals()->current()) != nullptr; }));
 
-    const View shown = one.render({{0, 0}, {100, 40}});
+    const Snapshot shown = one.render({{0, 0}, {100, 40}});
 
     ought(anywhere(shown, "Library settings"));
     ought(anywhere(shown, "Films · founded "));
@@ -1510,7 +1510,7 @@ TRIAL("Screen: Library settings change the library, Forget and Restore keep its 
 
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::FoundingDialog*>(one.modals()->current()) != nullptr; }));
 
-    const View restoring = one.render({{0, 0}, {100, 40}});
+    const Snapshot restoring = one.render({{0, 0}, {100, 40}});
 
     ought(anywhere(restoring, "Restore library"));
     ought(anywhere(restoring, "A forgotten library is here. History entries: 1."));
@@ -1741,7 +1741,7 @@ TRIAL("Screen: Card from the Command menu and Alt+C open the item's card, and af
 
     ought(one.modals()->current() != nullptr);
 
-    View shown = one.render({{0, 0}, {80, 24}});
+    Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Card"));
     ought(anywhere(shown, "Movie"));
@@ -1976,7 +1976,7 @@ TRIAL("Screen: OK with another language rebuilds the menu, the key bar and the p
 
     same(twa::Lang::instance().code(), std::string{"xx-PL"});
 
-    View shown = one.render({{0, 0}, {80, 24}});
+    Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Lewy"));
     ought(anywhere(shown, "Wyjdź"));
@@ -2193,7 +2193,7 @@ TRIAL("Screen: in every shipped language the column headers fit") {
 
         ought(turned(loop, *one.left(), where));
 
-        const View shown = one.render({{0, 0}, {240, 24}});
+        const Snapshot shown = one.render({{0, 0}, {240, 24}});
 
         if (anywhere(shown, "…")) ::proving::fell(__FILE__, __LINE__, code + ": " + row(shown, "…"));
 
@@ -2261,7 +2261,7 @@ TRIAL("Screen: a header with the sort order fits and does not touch its neighbor
 
                 ought(turned(loop, *one.left(), where));
 
-                const View shown = one.render({{0, 0}, {120, 24}});
+                const Snapshot shown = one.render({{0, 0}, {120, 24}});
 
                 if (anywhere(shown, "…")) ::proving::fell(__FILE__, __LINE__, code + ": " + row(shown, "…"));
             }
@@ -2355,7 +2355,7 @@ TRIAL("Screen: in a library's subfolder New library is dimmed and the settings a
 
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::LibraryDialog*>(one.modals()->current()) != nullptr; }));
 
-    const View shown = one.render({{0, 0}, {100, 40}});
+    const Snapshot shown = one.render({{0, 0}, {100, 40}});
 
     ought(anywhere(shown, talcite::fs::to_string(where)));
     ought(!stdfs::exists(where / "Seriale" / ".twa"));
@@ -2370,7 +2370,7 @@ TRIAL("Screen: columns from the settings from the start, before the first folder
 
     twa::ui::Panels one{settings};
 
-    const View shown = one.render({{0, 0}, {80, 24}});
+    const Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Year"));
     ought(!anywhere(shown, "Size"));

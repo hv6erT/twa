@@ -16,7 +16,7 @@
 #include "talcite/menubar.hpp"
 #include "talcite/menuitem.hpp"
 #include "talcite/modals.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/help.hpp"
 #include "twa/lang.hpp"
 #include "twa/panel.hpp"
@@ -75,7 +75,7 @@ void doubled(talcite::ui::Root& top, talcite::ui::Spot at) {
 }
 
 // The screen row whose left half contains the text, or -1.
-int line_of(const talcite::View& shown, std::string_view said) {
+int line_of(const talcite::Snapshot& shown, std::string_view said) {
     for (int y = 0; y < shown.size().high; ++y)
         if (const std::string row = read(shown, y); row.substr(0, 40).find(said) != std::string::npos) return y;
 
@@ -279,7 +279,7 @@ TRIAL("Mouse: the right button marks, dragging marks a range, Ctrl+click toggles
 
     ought(stood(loop, *one.left(), base));
 
-    const talcite::View shown = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     const int a = line_of(shown, "a.txt");
     const int c = line_of(shown, "c.txt");
@@ -355,7 +355,7 @@ TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves th
     ought(stood(loop, *one.left(), base));
     ought(stood(loop, *one.right(), few));
 
-    talcite::View shown = one.render({{0, 0}, {80, 24}});
+    talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     twa::ui::Panel& left = *one.left();
 
@@ -446,11 +446,11 @@ TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves th
     ought(left.marked().empty());
 
     // Without the bar the columns are as wide: every row reads the same up to the side.
-    const talcite::View barred = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot barred = one.render({{0, 0}, {80, 24}});
 
     left.scrollbar(false);
 
-    const talcite::View plain = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot plain = one.render({{0, 0}, {80, 24}});
 
     for (int y = list.at.y; y < list.at.y + list.size.high; ++y)
         for (int x = whole.at.x; x < side; ++x) same(plain.at({x, y}).letter, barred.at({x, y}).letter);
@@ -502,7 +502,7 @@ TRIAL("Mouse: a double click in a panel opens the clicked row") {
 
     ought(stood(loop, *one.left(), base));
 
-    talcite::View shown = one.render({{0, 0}, {80, 24}});
+    talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     // The column header: nothing.
     const int head = line_of(shown, "Name");
@@ -573,7 +573,7 @@ TRIAL("Mouse: a double click in This computer enters the place") {
 
     ought(awaited(loop, [&one] { return one.left()->computer() && !one.left()->places().empty(); }));
 
-    const talcite::View shown = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     // The first place row: right below the header.
     const int head = line_of(shown, "Name");
@@ -599,7 +599,7 @@ TRIAL("Mouse: [✕] on the frame closes help") {
     ought(one.dispatch(open));
     ought(one.modals()->current() != nullptr);
 
-    const talcite::View shown = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     int x = -1;
     int y = -1;
@@ -648,7 +648,7 @@ TRIAL("Mouse: a header click sorts, a second reverses, the direction mark is in 
 
     ought(stood(loop, *one.left(), base));
 
-    talcite::View shown = one.render({{0, 0}, {80, 24}});
+    talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     const int head = line_of(shown, "Name");
 
@@ -715,7 +715,7 @@ TRIAL("Mouse: a header click in This computer does not sort") {
 
     ought(awaited(loop, [&one] { return one.left()->computer() && !one.left()->places().empty(); }));
 
-    const talcite::View shown = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
     const int head = line_of(shown, "Name");
 
     ought(head > 0);
@@ -751,7 +751,7 @@ TRIAL("Filter: what it lets through on the bottom edge, and a click there opens 
 
     one.left()->filter(twa::ui::Filter{"*.mkv", true, false});
 
-    talcite::View shown = one.render({{0, 0}, {80, 24}});
+    talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "1 of 3 · *.mkv"));
     ought(!anywhere(shown, "[*.mkv]"));

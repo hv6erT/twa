@@ -9,12 +9,12 @@
 #include "talcite/list.hpp"
 #include "talcite/root.hpp"
 #include "talcite/modals.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 
 #include "proving.hpp"
 #include "stage.hpp"
 
-using talcite::View;
+using talcite::Snapshot;
 using twa::ui::Roster;
 
 namespace {
@@ -52,7 +52,7 @@ talcite::ui::List* listed(talcite::ui::Node& under) {
 TRIAL("Screen list: titles, cursor on the shown screen, Enter returns its number") {
     Stage stage{{"Panels", "Edit: /tmp/plik.txt", "View: /tmp/obraz.png"}, 1};
 
-    const View made = stage.render({{0, 0}, {80, 24}});
+    const Snapshot made = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(made, "Screens"));
     ought(anywhere(made, "Panels"));

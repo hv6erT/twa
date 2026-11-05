@@ -138,7 +138,7 @@ struct Screen {
 
     // The whole screen as text, one row per line.
     [[nodiscard]] std::string seen() {
-        const talcite::View made = panels.render({{0, 0}, {120, 34}});
+        const talcite::Snapshot made = panels.render({{0, 0}, {120, 34}});
 
         std::string text;
 

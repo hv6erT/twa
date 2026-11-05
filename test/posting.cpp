@@ -144,7 +144,7 @@ void picked(twa::ui::Panels& one, const std::string& text) {
 
 // The panels rendered at 120x34, as text with one line per row.
 std::string screen(twa::ui::Panels& one) {
-    const talcite::View made = one.render({{0, 0}, {120, 34}});
+    const talcite::Snapshot made = one.render({{0, 0}, {120, 34}});
 
     std::string all;
 

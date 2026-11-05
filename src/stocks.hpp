@@ -12,9 +12,9 @@
 #include "talcite/event.hpp"
 #include "talcite/gauge.hpp"
 #include "talcite/node.hpp"
+#include "talcite/snapshot.hpp"
 #include "talcite/span.hpp"
 #include "talcite/timer.hpp"
-#include "talcite/view.hpp"
 #include "twa/setting.hpp"
 #include "twa/stocks.hpp"
 

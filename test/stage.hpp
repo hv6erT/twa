@@ -19,25 +19,25 @@
 #include "talcite/node.hpp"
 #include "talcite/promise.hpp"
 #include "talcite/root.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/source.hpp"
 #include "twa/store.hpp"
 
-[[nodiscard]] std::string read(const talcite::View& one, int y);
+[[nodiscard]] std::string read(const talcite::Snapshot& one, int y);
 
-[[nodiscard]] bool anywhere(const talcite::View& one, std::string_view said);
+[[nodiscard]] bool anywhere(const talcite::Snapshot& one, std::string_view said);
 
 [[nodiscard]] bool pictured(talcite::ui::Node& under);
 
 [[nodiscard]] std::optional<std::vector<twa::shelf::Candidate>> linked_by(twa::shelf::Source& one, std::string_view address, twa::shelf::Kind wanted);
 
-[[nodiscard]] std::string row(const talcite::View& one, std::string_view said);
+[[nodiscard]] std::string row(const talcite::Snapshot& one, std::string_view said);
 
-[[nodiscard]] std::string listed(const talcite::View& one, std::string_view box, std::string_view name);
+[[nodiscard]] std::string listed(const talcite::Snapshot& one, std::string_view box, std::string_view name);
 
-[[nodiscard]] std::string marked(const talcite::View& one, std::string_view box, std::string_view name);
+[[nodiscard]] std::string marked(const talcite::Snapshot& one, std::string_view box, std::string_view name);
 
-[[nodiscard]] std::optional<std::pair<int, int>> metered(const talcite::View& one, std::string_view said, char32_t lit = U'\u25AC',
+[[nodiscard]] std::optional<std::pair<int, int>> metered(const talcite::Snapshot& one, std::string_view said, char32_t lit = U'\u25AC',
                                                          char32_t empty = U'\u25AC');
 
 [[nodiscard]] std::string native(std::string_view relative);

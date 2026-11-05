@@ -20,7 +20,7 @@
 #include "talcite/row.hpp"
 #include "talcite/shape.hpp"
 #include "talcite/skin.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/lang.hpp"
 #include "twa/shortcuts.hpp"
 #include "contents.hpp"

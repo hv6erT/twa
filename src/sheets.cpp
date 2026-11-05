@@ -11,7 +11,7 @@
 #include <vector>
 
 #include "talcite/fs.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/lang.hpp"
 #include "mediawords.hpp"
 #include "tagged.hpp"

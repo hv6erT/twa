@@ -211,7 +211,7 @@ struct Stage : talcite::ui::Root {
     }
 
     // Renders the whole screen.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {100, 30}}); }
 };
 
 // Collects the nodes of type `T` under `under`, the node itself included, in tree order.
@@ -248,7 +248,7 @@ void clicked(talcite::ui::Node& window, const std::string& text) {
 }
 
 // The screen line holding the text, or -1.
-int line_of(const talcite::View& seen, const std::string& text) {
+int line_of(const talcite::Snapshot& seen, const std::string& text) {
     for (int y = 0; y < seen.size().high; ++y)
         if (read(seen, y).find(text) != std::string::npos) return y;
 
@@ -331,7 +331,7 @@ TRIAL("Plan window: sections, a cursor that passes over the headings, the tidy o
 
     Stage stage{by_hand({heat, alien, ran})};
 
-    talcite::View seen = stage.seen();
+    talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "To approve (1) · ticked 0"));
     ought(anywhere(seen, "To move (1) · ticked 1"));
@@ -367,7 +367,7 @@ TRIAL("Plan window: sections, a cursor that passes over the headings, the tidy o
 namespace {
 
 // Whether nothing on the screen is asked about or computed any more.
-bool settled_in(const talcite::View& seen) { return !anywhere(seen, "asking the sources") && !anywhere(seen, "computing"); }
+bool settled_in(const talcite::Snapshot& seen) { return !anywhere(seen, "asking the sources") && !anywhere(seen, "computing"); }
 
 }
 
@@ -405,7 +405,7 @@ TRIAL("Plan window: tidying up a folder lists its items, widens to the whole lib
 
     ought(asked == std::vector<std::string>{"alien", "ran"});
 
-    talcite::View seen = stage.seen();
+    talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "Tidy up: " + folder));
     ought(anywhere(seen, "Alien.1979.mkv"));
@@ -519,7 +519,7 @@ TRIAL("Plan window: in a folder, rows go by their paths from it and the pane say
 
     Stage stage{std::move(plan)};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
     const std::string separator(1, static_cast<char>(stdfs::path::preferred_separator));
 
     ought(anywhere(seen, "Heat.1995.1080p" + separator));
@@ -562,7 +562,7 @@ TRIAL("Plan window: in a folder, Abort and Ask again keep to what the list shows
 
     ought(awaited(loop, [&source] { return source->waiting().size() == 2; }));
 
-    talcite::View seen = stage.seen();
+    talcite::Snapshot seen = stage.seen();
 
     const int wide = line_of(seen, "Whole library: ");
 
@@ -620,7 +620,7 @@ TRIAL("Plan window: widened while the first preparation runs, every item is aske
 
     Stage stage{std::move(plan), searched(source)};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
     const int wide = line_of(seen, "Whole library: ");
 
     ought(wide > 0);
@@ -659,7 +659,7 @@ TRIAL("Plan window: an item to fill in stands in its own section and says what i
 
     Stage stage{by_hand({gattaca, ran})};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "To fill in from the sources (1) · ticked 1"));
     ought(anywhere(seen, "Tidy and approved: 1 (hidden)"));
@@ -669,7 +669,7 @@ TRIAL("Plan window: an item to fill in stands in its own section and says what i
 
     ought(pressed(stage, U' '));
 
-    const talcite::View unticked = stage.seen();
+    const talcite::Snapshot unticked = stage.seen();
 
     ought(anywhere(unticked, "To fill in from the sources (1) · ticked 0"));
     ought(anywhere(unticked, "approved · stays as it is"));
@@ -699,7 +699,7 @@ TRIAL("Plan window: Space and a click on the tick approve, Carry out hands the p
 
     // The second item: a click on its name moves the cursor there and ticks nothing; a click on
     // its tick ticks it.
-    talcite::View seen = stage.seen();
+    talcite::Snapshot seen = stage.seen();
 
     const int y = line_of(seen, "Heat.1995.mkv");
 
@@ -813,7 +813,7 @@ TRIAL("Plan window: Enter offers the candidates and the window's offers, which d
 
     if (window == nullptr) return;
 
-    talcite::View seen = stage.seen();
+    talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "Describe it by hand…"));
     ought(anywhere(seen, "Keep the guess: Heat (1995)"));
@@ -987,7 +987,7 @@ TRIAL("Plan window: undo shows where things go back and ticks only what is ready
 
     Stage stage{by_hand({back, gone}, Cause::undo)};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "To undo (1)"));
     ought(anywhere(seen, "Gone (1)"));
@@ -1028,7 +1028,7 @@ TRIAL("Plan window: each row has the mark of how it stands, and the name and the
 
     Stage stage{by_hand({jesse, alien, matrix, taken}), std::nullopt, twa::skins::read("mono").get()};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     same(marked(seen, "[ ]", name.substr(0, 20)), std::string{"?"});
     same(marked(seen, "[x]", "Alien.mkv"), std::string{"+"});
@@ -1099,7 +1099,7 @@ TRIAL("Plan window: the arrow right unfolds an item's files under it, the arrow 
 
     Stage stage{drawn_from(root), std::nullopt, twa::skins::read("mono").get()};
 
-    talcite::View seen = stage.seen();
+    talcite::Snapshot seen = stage.seen();
 
     ought(!listed(seen, "[ ]", native("Alien.1979.1080p.BluRay/")).empty());
     ought(anywhere(seen, "→ 3 files · stays where it is"));
@@ -1171,7 +1171,7 @@ TRIAL("Plan window: Space on a file approves its item, whose files give way to o
 
     ought(pressed(stage, U' '));
 
-    talcite::View seen = stage.seen();
+    talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "Carry out 1 >"));
     ought(!anywhere(seen, "Alien (1979).en.srt"));
@@ -1228,7 +1228,7 @@ TRIAL("Plan window: undoing unfolds an item's files, and Space on a file ticks t
 
     Stage stage{by_hand({back}, Cause::undo)};
 
-    const auto counted = [](const talcite::View& seen, const std::string& text) {
+    const auto counted = [](const talcite::Snapshot& seen, const std::string& text) {
         int made = 0;
 
         for (int y = 0; y < seen.size().high; ++y)
@@ -1287,12 +1287,12 @@ TRIAL("Plan window: the headings, the key line and the buttons fit in 80 columns
 
         ought(awaited(loop, [&source] { return !source->waiting().empty(); }));
 
-        const talcite::View shown = stage.render({{0, 0}, {80, 24}});
+        const talcite::Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
         // The list may be longer than the room: its end is looked at too.
         (void)pressed(stage, talcite::ui::Code::end);
 
-        const talcite::View ended = stage.render({{0, 0}, {80, 24}});
+        const talcite::Snapshot ended = stage.render({{0, 0}, {80, 24}});
 
         const std::string carry = twa::filled(said.get("plan", "carry", "text"), {"2"});
 
@@ -1316,7 +1316,7 @@ TRIAL("Plan window: the headings, the key line and the buttons fit in 80 columns
 
             Stage narrowed{std::move(folder)};
 
-            const talcite::View one = narrowed.render({{0, 0}, {80, 24}});
+            const talcite::Snapshot one = narrowed.render({{0, 0}, {80, 24}});
 
             for (const std::string& each : {twa::filled(said.get("review", "section", "tidy"), {"1", "1"}),
                                             twa::filled(said.get("review", "scope", "folder"), {"Ran (1985)"}),
@@ -1356,7 +1356,7 @@ TRIAL("Plan window: one section has no heading, the meter and the reason are mar
     ought(source->released("stalker"));
     ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "asking the sources") && !anywhere(stage.seen(), "computing"); }));
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(!anywhere(seen, "To approve ("));
     ought(anywhere(seen, "Space approve · Enter decide · +/- all · F1 help"));
@@ -1373,7 +1373,7 @@ TRIAL("Plan window: one section has no heading, the meter and the reason are mar
     // the row is drawn in its own roles.
     ought(pressed(stage, talcite::ui::Code::down));
 
-    const talcite::View below = stage.seen();
+    const talcite::Snapshot below = stage.seen();
 
     int y = 0;
 

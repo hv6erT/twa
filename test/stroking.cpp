@@ -13,7 +13,7 @@
 #include "talcite/event.hpp"
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/lang.hpp"
 #include "twa/preferences.hpp"
 #include "twa/setting.hpp"
@@ -32,7 +32,7 @@
 // from there; one the action has already can be neither. Time is a manual clock.
 namespace {
 
-using talcite::View;
+using talcite::Snapshot;
 using twa::ui::Act;
 using twa::ui::StrokeDialog;
 
@@ -129,7 +129,7 @@ void clicked(Bench& bench, talcite::ui::Spot where, talcite::ui::Mouse which, ta
 }
 
 // The cell of the first appearance of the text on the screen.
-std::optional<talcite::ui::Spot> spot_of(const View& shown, std::string_view said) {
+std::optional<talcite::ui::Spot> spot_of(const Snapshot& shown, std::string_view said) {
     for (int y = 0; y < shown.size().high; ++y) {
         const std::string row = read(shown, y);
         const std::size_t at = row.find(said);
@@ -142,7 +142,7 @@ std::optional<talcite::ui::Spot> spot_of(const View& shown, std::string_view sai
 
 // The cell inside the frame of the recording window: on the word of waiting.
 talcite::ui::Spot in_frame(Bench& bench) {
-    const View shown = bench.render({{0, 0}, {80, 40}});
+    const Snapshot shown = bench.render({{0, 0}, {80, 40}});
     const std::optional<talcite::ui::Spot> found = spot_of(shown, twa::Lang::instance().get("stroke", "waiting"));
 
     ought(found.has_value());
@@ -165,7 +165,7 @@ TRIAL("Options: [+] after a field of keys, or Ctrl+K in it, opens the recording 
 
     Bench bench{settings};
 
-    const View shown = bench.render({{0, 0}, {80, 40}});
+    const Snapshot shown = bench.render({{0, 0}, {80, 40}});
 
     std::optional<talcite::ui::Spot> plus;
 

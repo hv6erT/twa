@@ -29,7 +29,7 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-using talcite::View;
+using talcite::Snapshot;
 using talcite::fs::Entry;
 using talcite::fs::Kind;
 using twa::Handbook;
@@ -463,7 +463,7 @@ TRIAL("Screen: F2 without a handbook shows a message with the path") {
 
     ought(menued(loop, one));
 
-    const View made = one.render({{0, 0}, {80, 24}});
+    const Snapshot made = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(made, "Cannot read the user menu"));
     ought(anywhere(made, "handbook.json"));
@@ -528,7 +528,7 @@ TRIAL("Screen: F2 opens the list of commands that fit the scene and stands on th
 
     ought(menued(loop, one));
 
-    const View made = one.render({{0, 0}, {80, 24}});
+    const Snapshot made = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(made, "User menu"));
     ought(anywhere(made, "a  Always"));
@@ -660,7 +660,7 @@ TRIAL("Screen: Enter runs the current command, and ask asks in a window before t
     // The question window, titled Parameter, with the text from the macro.
     ought(one.modals()->current() != nullptr);
 
-    View made = one.render({{0, 0}, {80, 24}});
+    Snapshot made = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(made, "Parameter"));
     ought(anywhere(made, "Whom"));

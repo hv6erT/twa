@@ -23,7 +23,7 @@
 #include "talcite/pixels.hpp"
 #include "talcite/seam.hpp"
 #include "talcite/shape.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "talcite/viewer.hpp"
 #include "twa/event.hpp"
 #include "twa/help.hpp"
@@ -34,7 +34,7 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-using talcite::View;
+using talcite::Snapshot;
 using twa::ui::ViewScreen;
 
 namespace {
@@ -179,7 +179,7 @@ TRIAL("Preview: view reads in the background, shows text with the MC bar, F10 an
     ought(one.preview()->awaiting());
     ought(one.preview()->focused());
 
-    View made = one.render({{0, 0}, {80, 24}});
+    Snapshot made = one.render({{0, 0}, {80, 24}});
 
     ought(read(made, 0).starts_with("plik.txt   loading"));
 
@@ -291,7 +291,7 @@ TRIAL("Preview: show displays bytes under a title, without reading the disk") {
     ought(!one.preview()->awaiting());
     ought(one.preview()->viewer()->focused());
 
-    const View made = one.render({{0, 0}, {80, 24}});
+    const Snapshot made = one.render({{0, 0}, {80, 24}});
 
     ought(read(made, 0).starts_with("Echo file"));
     same(read(made, 1), std::string{"hello"});
@@ -434,7 +434,7 @@ TRIAL("Preview: text shows its length in the frame after the header, lines in th
     ought(one.preview()->awaiting());
     same(one.preview()->where(), where / "dlugi.txt");
 
-    View shown = one.render({{0, 0}, {80, 24}});
+    Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(!anywhere(shown, "KB"));
 
@@ -542,7 +542,7 @@ TRIAL("Preview: dimensions in the frame before the pixels arrive; the bar follow
 
     ought(one.preview()->awaiting());
 
-    View shown;
+    Snapshot shown;
 
     (void)awaited(loop, [&] {
         shown = one.render({{0, 0}, {80, 24}});
@@ -798,7 +798,7 @@ TRIAL("Preview: tune builds the key bar from the current language, the one that 
 
     one.tune(one.skin());
 
-    View shown = one.render({{0, 0}, {80, 24}});
+    Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Pomoc"));
     ought(anywhere(shown, "Zawiń"));

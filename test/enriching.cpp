@@ -23,8 +23,8 @@
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
 #include "talcite/seam.hpp"
+#include "talcite/snapshot.hpp"
 #include "talcite/tls.hpp"
-#include "talcite/view.hpp"
 #include "twa/candidatesdialog.hpp"
 #include "twa/card.hpp"
 #include "twa/codecs.hpp"
@@ -307,7 +307,7 @@ struct Stage : talcite::ui::Root {
     }
 
     // Renders the stage and returns what it shows.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {100, 30}}); }
 };
 
 // Collects every node of type T in the tree under `under`, the node itself included.
@@ -703,7 +703,7 @@ talcite::ui::Tick* tick(talcite::ui::Node& under, const std::string& text) {
 void picked(talcite::Loop& loop, Stage& stage) {
     ought(candidates(loop, stage) != nullptr);
     ought(awaited(loop, [&stage] {
-        const talcite::View shown = stage.seen();
+        const talcite::Snapshot shown = stage.seen();
 
         return anywhere(shown, "Michael Mann") && (pictured(*stage.modals->current()) || anywhere(shown, "no poster"));
     }));
@@ -1487,7 +1487,7 @@ TRIAL("Episodes: the titles changed in the window go to the NFO files of their e
 
     if (window == nullptr) return;
 
-    const talcite::View shown = stage.seen();
+    const talcite::Snapshot shown = stage.seen();
 
     ought(anywhere(shown, "Lügen"));
     ought(anywhere(shown, "Vergangenheit"));
@@ -1630,7 +1630,7 @@ TRIAL("Episodes: a single root without a number stays with the first episode of 
 
     if (window == nullptr) return;
 
-    const talcite::View shown = stage.seen();
+    const talcite::Snapshot shown = stage.seen();
     std::size_t lines = 0;
 
     for (int y = 0; y < 30; ++y)
@@ -1827,7 +1827,7 @@ TRIAL("Card: the buttons fit in 80 columns in every language") {
 
             Stage stage{one, shelved(tree), searched(source), images()};
 
-            const talcite::View shown = stage.render({{0, 0}, {80, 24}});
+            const talcite::Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
             std::vector<std::string> wanted{said.get("card", "write", "text"), said.get("card", "online", "text"),
                                             said.get("dialog", "cancel", "text")};
@@ -1841,7 +1841,7 @@ TRIAL("Card: the buttons fit in 80 columns in every language") {
 
             Stage describing{one, shelved(tree), searched(source), images(), twa::ui::CardDialog::Purpose::describing};
 
-            const talcite::View described = describing.render({{0, 0}, {80, 24}});
+            const talcite::Snapshot described = describing.render({{0, 0}, {80, 24}});
 
             for (const std::string& each : {said.get("card", "use", "text"), said.get("card", "online", "text"),
                                             said.get("dialog", "cancel", "text")})

@@ -13,7 +13,7 @@
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/loop.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/event.hpp"
 #include "twa/handbook.hpp"
 #include "twa/settings.hpp"
@@ -150,7 +150,7 @@ TRIAL("Command line: the arrows walk the panel, and Enter runs the line in the p
 
     typed(one, "echo hi");
 
-    const talcite::View shown = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     ought(row(shown, "echo hi").find(talcite::fs::to_string(where.filename()) + "> echo hi") != std::string::npos);
 

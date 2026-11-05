@@ -108,7 +108,7 @@ struct Alone : talcite::ui::Root {
     }
 
     // The screen as it looks now.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {80, 24}}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {80, 24}}); }
 };
 
 }

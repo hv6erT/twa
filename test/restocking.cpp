@@ -504,11 +504,11 @@ TRIAL("Hint line: the tray lays its parts out from the right") {
 
     same(tray->wants({40, 1}).wide, 7);
 
-    const talcite::View wide = tray->render({{0, 0}, {10, 1}});
+    const talcite::Snapshot wide = tray->render({{0, 0}, {10, 1}});
 
     same(read(wide, 0), std::string{"   aaa  bb"});
 
-    const talcite::View narrow = tray->render({{0, 0}, {4, 1}});
+    const talcite::Snapshot narrow = tray->render({{0, 0}, {4, 1}});
 
     same(read(narrow, 0), std::string{"  bb"});
 

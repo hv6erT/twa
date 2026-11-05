@@ -214,7 +214,7 @@ Outcome tidied(talcite::Loop& loop, twa::ui::Panels& one) {
     Outcome made = Outcome::none;
 
     (void)awaited(loop, [&one, &made] {
-        const talcite::View seen = one.render({{0, 0}, {140, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {140, 30}});
 
         if (anywhere(seen, question)) made = Outcome::asked;
         else if (dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr) made = Outcome::planned;
@@ -322,7 +322,7 @@ TRIAL("Certain items alone: a question the first time, Carry out moves the certa
 
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
 
-    const talcite::View plan = one.render({{0, 0}, {140, 30}});
+    const talcite::Snapshot plan = one.render({{0, 0}, {140, 30}});
 
     ought(anywhere(plan, "Carry out 0 · 1 waiting >"));
     ought(!anywhere(plan, "To move ("));
@@ -379,7 +379,7 @@ TRIAL("Certain items alone: in a folder only its certain items go, and Show give
 
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
 
-    const talcite::View plan = one.render({{0, 0}, {140, 30}});
+    const talcite::Snapshot plan = one.render({{0, 0}, {140, 30}});
 
     ought(anywhere(plan, "Tidy up: twa-pewne-katalog" + std::string(1, static_cast<char>(stdfs::path::preferred_separator)) + "Kolekcja"));
     ought(anywhere(plan, "solaris.mkv"));
@@ -732,7 +732,7 @@ TRIAL("Certain items alone: Cancel leaves neither the sentence about the rest no
     ought(pressed(one, U'c'));
     ought(told(loop, one, "Stopped after"));
 
-    const talcite::View seen = one.render({{0, 0}, {140, 30}});
+    const talcite::Snapshot seen = one.render({{0, 0}, {140, 30}});
 
     ought(!anywhere(seen, "Waiting for a decision"));
     ought(button(*one.modals()->current(), "Show") == nullptr);

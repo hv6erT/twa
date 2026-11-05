@@ -15,7 +15,7 @@
 #include "talcite/ascii.hpp"
 #include "talcite/encoding.hpp"
 #include "talcite/share.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/convention.hpp"
 #include "twa/lang.hpp"
 #include "twa/sizes.hpp"

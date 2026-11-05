@@ -6,8 +6,8 @@
 
 #include "talcite/event.hpp"
 #include "talcite/field.hpp"
+#include "talcite/snapshot.hpp"
 #include "talcite/span.hpp"
-#include "talcite/view.hpp"
 #include "twa/panels.hpp"
 
 namespace twa::ui {

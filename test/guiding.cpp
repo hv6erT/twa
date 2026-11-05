@@ -21,7 +21,7 @@
 #include "talcite/json.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/modals.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/codecs.hpp"
 #include "twa/lang.hpp"
 #include "twa/panels.hpp"
@@ -32,10 +32,10 @@
 
 namespace {
 
-using talcite::View;
+using talcite::Snapshot;
 
 // Every row of a frame as text.
-std::vector<std::string> whole(const View& one) {
+std::vector<std::string> whole(const Snapshot& one) {
     std::vector<std::string> made;
 
     for (int y = 0; y < one.size().high; ++y) made.push_back(read(one, y));
@@ -95,7 +95,7 @@ bool anywhere(const std::vector<std::string>& these, const std::string& said) {
 
 // The column of the thin line between the table of contents and the chapter in a row of the
 // window, counted from the screen's left edge; -1 in a row without the window.
-int parted(const View& shown, int y) {
+int parted(const Snapshot& shown, int y) {
     int edge = 0;
 
     while (edge < shown.size().wide && shown.at({edge, y}).letter != U'\u2551') ++edge;
@@ -525,7 +525,7 @@ TRIAL("Help: the rest of a description stands under its start") {
 
     (void)helped(one, {wide, 40});
 
-    const View shown = one.render({{0, 0}, {wide, 40}});
+    const Snapshot shown = one.render({{0, 0}, {wide, 40}});
 
     const std::string& move = twa::Lang::instance().get("help", "move");
     const std::string first = move.substr(0, move.find(' '));
@@ -579,7 +579,7 @@ TRIAL("Help: the rest of a description stands under its start") {
 
     (void)helped(narrow, {64, 40});
 
-    const View small = narrow.render({{0, 0}, {64, 40}});
+    const Snapshot small = narrow.render({{0, 0}, {64, 40}});
 
     int key = -1;
 
@@ -643,7 +643,7 @@ TRIAL("Help: Chinese and Japanese break between characters, with no closing char
             help.show(chapter);
 
             for (int page = 0; page < 30; ++page) {
-                const View shown = one.render({{0, 0}, {100, 40}});
+                const Snapshot shown = one.render({{0, 0}, {100, 40}});
 
                 for (int y = 1; y < 39; ++y) {
                     const int edge = parted(shown, y);

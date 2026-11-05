@@ -22,7 +22,7 @@
 #include "talcite/root.hpp"
 #include "talcite/select.hpp"
 #include "talcite/modals.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/card.hpp"
 #include "twa/codecs.hpp"
 #include "twa/settings.hpp"
@@ -31,7 +31,7 @@
 #include "proving.hpp"
 #include "stage.hpp"
 
-using talcite::View;
+using talcite::Snapshot;
 using twa::shelf::Actor;
 using twa::shelf::Item;
 using twa::shelf::Cut;
@@ -194,7 +194,7 @@ TRIAL("Card: one page with the card, the view follows the focus, and value witho
 
     Stage stage{film, shelved(tree)};
 
-    View shown = stage.render({{0, 0}, {80, 24}});
+    Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
     ought(anywhere(shown, "Card"));
     ought(anywhere(shown, "Movie"));
@@ -284,7 +284,7 @@ TRIAL("Card: on a small screen the window fits the room and Tab scrolls the page
 
     Stage stage{filmed(tree), shelved(tree)};
 
-    View shown = stage.render({{0, 0}, {80, 14}});
+    Snapshot shown = stage.render({{0, 0}, {80, 14}});
 
     ought(anywhere(shown, "Title"));
     ought(anywhere(shown, "Write"));
@@ -297,7 +297,7 @@ TRIAL("Card: on a small screen the window fits the room and Tab scrolls the page
 
     Stage without{nowhere, shelved(tree)};
 
-    const View told = without.render({{0, 0}, {80, 14}});
+    const Snapshot told = without.render({{0, 0}, {80, 14}});
 
     ought(anywhere(told, "This kind has no NFO file"));
     ought(anywhere(told, "Write"));
@@ -735,7 +735,7 @@ TRIAL("Card: the line of versions, parts and extras") {
 
     Stage small{item, shelved(tree)};
 
-    const View told = small.render({{0, 0}, {80, 14}});
+    const Snapshot told = small.render({{0, 0}, {80, 14}});
 
     ought(anywhere(told, "Extras: 3"));
     ought(anywhere(told, "This kind has no NFO file"));
@@ -743,7 +743,7 @@ TRIAL("Card: the line of versions, parts and extras") {
 
     Stage plain{filmed(tree), shelved(tree)};
 
-    const View bare = plain.render({{0, 0}, {80, 24}});
+    const Snapshot bare = plain.render({{0, 0}, {80, 24}});
 
     ought(!anywhere(bare, "Versions:"));
     ought(!anywhere(bare, "Extras:"));
@@ -773,7 +773,7 @@ TRIAL("Card: the line of versions, parts and extras") {
 
     Stage single{extra, shelved(tree)};
 
-    const View one = single.render({{0, 0}, {80, 24}});
+    const Snapshot one = single.render({{0, 0}, {80, 24}});
 
     ought(anywhere(one, "Extras: 1"));
     ought(!anywhere(one, "Versions:"));
@@ -784,7 +784,7 @@ TRIAL("Card: the line of versions, parts and extras") {
 
     Stage tiny{item, shelved(tree)};
 
-    const View cramped = tiny.render({{0, 0}, {80, 11}});
+    const Snapshot cramped = tiny.render({{0, 0}, {80, 11}});
 
 
     ought(anywhere(cramped, "This kind has no NFO file"));

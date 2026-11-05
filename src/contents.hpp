@@ -10,8 +10,8 @@
 #include "talcite/list.hpp"
 #include "talcite/listitem.hpp"
 #include "talcite/node.hpp"
+#include "talcite/snapshot.hpp"
 #include "talcite/span.hpp"
-#include "talcite/view.hpp"
 
 namespace twa::ui {
 

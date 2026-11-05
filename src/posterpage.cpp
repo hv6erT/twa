@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 
 // A page of text with a poster in its upper left corner, the way a book sets a plate into its
 // text: the poster stands one cell in from the corner and goes with the text when it is scrolled,

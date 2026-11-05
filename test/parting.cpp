@@ -161,7 +161,7 @@ struct Stage : talcite::ui::Root {
     }
 
     // Renders the whole screen.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {100, 30}}); }
 };
 
 }

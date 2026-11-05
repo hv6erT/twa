@@ -22,8 +22,8 @@
 #include "talcite/meta.hpp"
 #include "talcite/root.hpp"
 #include "talcite/seam.hpp"
+#include "talcite/snapshot.hpp"
 #include "talcite/unpack.hpp"
-#include "talcite/view.hpp"
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
 #include "twa/panels.hpp"
@@ -1034,7 +1034,7 @@ talcite::ui::Field* field_in(talcite::ui::Node& under) {
 }
 
 // The row of the screen with the text and the column where the text starts, cell by cell.
-std::optional<talcite::ui::Spot> spot_of(const talcite::View& seen, std::string_view line, std::string_view text) {
+std::optional<talcite::ui::Spot> spot_of(const talcite::Snapshot& seen, std::string_view line, std::string_view text) {
     for (int y = 0; y < seen.size().high; ++y) {
         const std::string row = read(seen, y);
 
@@ -1174,7 +1174,7 @@ TRIAL("Info: Up, Down and Enter choose a button, and so does a click") {
     same(about.back(), base / "notatki.txt");
 
     // The chosen button is drawn in its own role.
-    const talcite::View seen = shown.top.render({{0, 0}, {100, 40}});
+    const talcite::Snapshot seen = shown.top.render({{0, 0}, {100, 40}});
     const std::optional<talcite::ui::Spot> chosen = spot_of(seen, "Modified", "[Change…]");
 
     ought(chosen.has_value());

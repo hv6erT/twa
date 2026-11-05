@@ -26,7 +26,7 @@
 #include "talcite/menu.hpp"
 #include "talcite/menuitem.hpp"
 #include "talcite/table.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "talcite/term.hpp"
 #include "talcite/picture.hpp"
 #include "talcite/seam.hpp"

@@ -480,7 +480,7 @@ TRIAL("Two copies: the clash window says the other version comes with it") {
 
     modals->open(window);
 
-    const talcite::View seen = top.render({{0, 0}, {120, 40}});
+    const talcite::Snapshot seen = top.render({{0, 0}, {120, 40}});
 
     ought(!listed(seen, "[ ]", "heat.1995.a.mkv").empty());
     ought(!listed(seen, "[x]", "heat.1995.b.mkv").empty());
@@ -492,7 +492,7 @@ TRIAL("Two copies: the clash window says the other version comes with it") {
     ought(top.dispatch(enter));
     ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "comes to the folder"); }));
 
-    const talcite::View asked = top.render({{0, 0}, {120, 40}});
+    const talcite::Snapshot asked = top.render({{0, 0}, {120, 40}});
 
     ought(anywhere(asked, "ALSO NEW"));
     ought(anywhere(asked, "from twa-dwie-kopie-okno-dl"));

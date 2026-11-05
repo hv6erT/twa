@@ -380,7 +380,7 @@ struct Shown : talcite::ui::Root {
     }
 
     // Renders the stage and returns what it shows.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {120, 30}}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {120, 30}}); }
 };
 
 }
@@ -1102,7 +1102,7 @@ TRIAL("Series: the plan window tells of the series' episodes and clashes") {
 
     Shown stage{plan(film(root))};
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(anywhere(seen, "Carry out 0 · 1 waiting >"));
     ought(!listed(seen, "[ ]", native("Show (2005)/")).empty());

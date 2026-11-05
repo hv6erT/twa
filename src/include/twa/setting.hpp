@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "talcite/node.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/hooked.hpp"
 #include "twa/settings.hpp"
 

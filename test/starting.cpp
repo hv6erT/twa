@@ -499,7 +499,7 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
     // The cursor is on the deepest place holding the focus path: the library, not home or the disk.
     ought(one->place() != nullptr && one->place()->where == films.where);
 
-    const talcite::View view = top.render({{0, 0}, {40, 10}});
+    const talcite::Snapshot view = top.render({{0, 0}, {40, 10}});
 
     ought(anywhere(view, "This computer"));
     ought(anywhere(view, "/Home"));
@@ -692,7 +692,7 @@ TRIAL("Panel: This computer, volume names, the same path twice, the color of an 
                        [](const Place& each) { return each.group == Place::Group::library; }),
          std::ptrdiff_t{1});
 
-    const talcite::View view = top.render({{0, 0}, {60, 12}});
+    const talcite::Snapshot view = top.render({{0, 0}, {60, 12}});
 
     ought(!anywhere(view, "/dev/sda1"));
     ought(anywhere(view, "/media/usb  Dane"));
@@ -889,7 +889,7 @@ TRIAL("Screen: Esc abandons waiting for a place") {
     one.arrive(one.left(), base);
 
     // A panel that holds nothing yet says where it is going and that it is reading.
-    const talcite::View waiting = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot waiting = one.render({{0, 0}, {100, 30}});
 
     // The title holds the full path: in the frame, a long Windows temporary path does not fit.
     same(one.left()->title(), talcite::fs::to_string(base));

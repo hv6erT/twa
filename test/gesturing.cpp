@@ -9,7 +9,7 @@
 
 #include "talcite/event.hpp"
 #include "talcite/loop.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/panels.hpp"
 #include "twa/settings.hpp"
 
@@ -45,7 +45,7 @@ struct Bench {
 };
 
 // The screen row whose left half holds the text, or -1.
-int line_of(const talcite::View& shown, std::string_view said) {
+int line_of(const talcite::Snapshot& shown, std::string_view said) {
     for (int y = 0; y < shown.size().high; ++y)
         if (read(shown, y).substr(0, 40).find(said) != std::string::npos) return y;
 
@@ -135,7 +135,7 @@ TRIAL("Mouse: by default the right button and Ctrl+Click mark, a left click only
 
     stood(loop, one, bench.base);
 
-    const talcite::View shown = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
     const int a = line_of(shown, "a.txt");
     const int b = line_of(shown, "b.txt");
     const int c = line_of(shown, "c.txt");
@@ -174,7 +174,7 @@ TRIAL("Mouse: the right button given to Open opens, and neither marks nor paints
 
     stood(loop, one, bench.base);
 
-    const talcite::View shown = one.render({{0, 0}, {80, 24}});
+    const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
     const int a = line_of(shown, "a.txt");
     const int c = line_of(shown, "c.txt");
     const int folder = line_of(shown, "/kat");
@@ -215,7 +215,7 @@ TRIAL("Mouse: a double click only opens while Open has it; the middle button can
 
     stood(loop, one, bench.base);
 
-    talcite::View shown = one.render({{0, 0}, {80, 24}});
+    talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
     const int folder = line_of(shown, "/kat");
     const int a = line_of(shown, "a.txt");
 

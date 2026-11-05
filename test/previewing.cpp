@@ -21,7 +21,7 @@
 namespace {
 
 using talcite::Bytes;
-using talcite::View;
+using talcite::Snapshot;
 
 // A source in memory that behaves like a file: it gives as much as asked for, from the given byte,
 // through a promise, because that is how `File::read` reads; the windows come back through the
@@ -110,7 +110,7 @@ TRIAL("Preview: empty before the announcement, a frame after it, lines after the
 
     top.children().add(one);
 
-    View made = top.render({{0, 0}, {40, 8}});
+    Snapshot made = top.render({{0, 0}, {40, 8}});
 
     same(read(made, 0), std::string{""});
     same(read(made, 1), std::string{""});
@@ -157,7 +157,7 @@ TRIAL("Preview: a head with the source gives lines in the first frame, without a
     one->await("/dom/plik.txt", twa::ui::Head{head, text.size()});
     one->show("/dom/plik.txt", fed(text), twa::ui::Head{head, text.size()});
 
-    const View made = top.render({{0, 0}, {40, 8}});
+    const Snapshot made = top.render({{0, 0}, {40, 8}});
 
     same(read(made, 1), std::string{"pierwszy"});
     ought(one->viewer()->at().has_value());
@@ -221,7 +221,7 @@ TRIAL("Preview: the status line tells where we are") {
 
     texted(loop, top, *one, "/dom/plik.txt", "pierwszy\ndrugi\ntrzeci\n");
 
-    const View made = top.render({{0, 0}, {40, 8}});
+    const Snapshot made = top.render({{0, 0}, {40, 8}});
 
     ought(read(made, 0).starts_with("plik.txt   1/"));
     ought(read(made, 0).ends_with("0/22  0%"));
@@ -249,7 +249,7 @@ TRIAL("Preview: the status line follows scrolling") {
 
     ought(top.dispatch(down));
 
-    const View made = top.render({{0, 0}, {40, 8}});
+    const Snapshot made = top.render({{0, 0}, {40, 8}});
 
     same(read(made, 1), std::string{"wiersz 1"});
     ought(read(made, 0).starts_with("dlugi.txt   2/"));
@@ -282,7 +282,7 @@ TRIAL("Preview: clear releases the source and clears the status line") {
 
     const int was = asked;
 
-    const View made = top.render({{0, 0}, {40, 8}});
+    const Snapshot made = top.render({{0, 0}, {40, 8}});
 
     same(asked, was);
     same(read(made, 0), std::string{""});
@@ -308,7 +308,7 @@ TRIAL("Preview: roles: twa.status on the status line, twa.viewer on the content"
 
     texted(loop, top, *one, "/dom/plik.txt", "abc\n");
 
-    const View made = top.render({{0, 0}, {40, 8}});
+    const Snapshot made = top.render({{0, 0}, {40, 8}});
 
     same(made.at({0, 0}).style.foreground.red, static_cast<std::uint8_t>(10));
     same(made.at({0, 1}).style.foreground.red, static_cast<std::uint8_t>(40));
@@ -342,7 +342,7 @@ TRIAL("Preview: an image from bytes with a seam shows format and size in the sta
     same(one->format(), talcite::Format::png);
     ought(one->focusable());
 
-    View made = top.render({{0, 0}, {40, 8}});
+    Snapshot made = top.render({{0, 0}, {40, 8}});
 
     same(read(made, 0), std::string{"obraz.png   PNG 4x2"});
     ought(one->image()->busy());
@@ -410,7 +410,7 @@ TRIAL("Preview: await with a header writes the dimensions or the length in the f
 
     ought(one->awaiting());
 
-    View made = top.render({{0, 0}, {40, 8}});
+    Snapshot made = top.render({{0, 0}, {40, 8}});
 
     ought(anywhere(made, "640x480"));
     ought(!anywhere(made, "KB"));
@@ -469,7 +469,7 @@ TRIAL("Preview: animation: Space pauses, the arrows step with a pause") {
 
     ought(!one->image()->play());
 
-    View made = top.render({{0, 0}, {40, 8}});
+    Snapshot made = top.render({{0, 0}, {40, 8}});
 
     ought(read(made, 0).find("GIF 3x3") != std::string::npos);
     ought(read(made, 0).find("/3") != std::string::npos);

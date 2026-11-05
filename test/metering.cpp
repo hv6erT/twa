@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/plan.hpp"
 #include "batch.hpp"
 #include "looking.hpp"

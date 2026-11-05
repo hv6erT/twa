@@ -121,7 +121,7 @@ struct Ground {
 };
 
 // The first row of the screen with the text, or -1.
-int line_of(const talcite::View& seen, std::string_view text) {
+int line_of(const talcite::Snapshot& seen, std::string_view text) {
     for (int y = 0; y < seen.size().high; ++y)
         if (read(seen, y).find(text) != std::string::npos) return y;
 
@@ -129,7 +129,7 @@ int line_of(const talcite::View& seen, std::string_view text) {
 }
 
 // The first column of the row where the text stands, cell by cell, or -1.
-int column_of(const talcite::View& seen, int y, std::u32string_view text) {
+int column_of(const talcite::Snapshot& seen, int y, std::u32string_view text) {
     for (int x = 0; x + static_cast<int>(text.size()) <= seen.size().wide; ++x) {
         std::size_t at = 0;
 
@@ -773,7 +773,7 @@ TRIAL("Drop in: a film the library holds elsewhere byte for byte does not come, 
 
     modals->open(std::make_shared<twa::ui::ReviewDialog>(defaults(), plan));
 
-    const talcite::View seen = top.render({{0, 0}, {100, 40}});
+    const talcite::Snapshot seen = top.render({{0, 0}, {100, 40}});
 
     ought(anywhere(seen, "Drop in 1 · 1 waiting >"));
     ought(!listed(seen, "[ ]", "Heat (1995).mkv").empty());
@@ -984,7 +984,7 @@ TRIAL("Drop in: another version waits for an answer, which places it or skips it
 
     modals->open(window);
 
-    const talcite::View seen = top.render({{0, 0}, {120, 40}});
+    const talcite::Snapshot seen = top.render({{0, 0}, {120, 40}});
 
     ought(anywhere(seen, "Drop in 0 · 1 waiting >"));
     ought(!listed(seen, "[ ]", "heat.1995.1080p.mkv").empty());
@@ -1016,7 +1016,7 @@ TRIAL("Drop in: another version waits for an answer, which places it or skips it
     ought(awaited(loop, [&top] { return !anywhere(top.render({{0, 0}, {120, 40}}), "computing"); }));
     ought(has(window->plan().placements.front().steps, Trashed{pathed("Heat (1995)/Heat (1995).mkv")}));
 
-    const talcite::View instead = top.render({{0, 0}, {120, 40}});
+    const talcite::Snapshot instead = top.render({{0, 0}, {120, 40}});
 
     ought(anywhere(instead, native("In place of Heat (1995)/Heat (1995).mkv, the old one to the trash")));
     ought(!listed(instead, "[x]", "heat.1995.1080p.mkv").empty());
@@ -1174,7 +1174,7 @@ TRIAL("Drop in: tracks at the seats an album already fills are asked about in th
 
     modals->open(window);
 
-    const talcite::View seen = top.render({{0, 0}, {120, 40}});
+    const talcite::Snapshot seen = top.render({{0, 0}, {120, 40}});
 
     ought(anywhere(seen, "already in the album: 2"));
     ought(!listed(seen, "[ ]", "Album (1999)").empty());
@@ -1184,7 +1184,7 @@ TRIAL("Drop in: tracks at the seats an album already fills are asked about in th
     ought(top.dispatch(enter));
     ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "The album already has track 1 of disc 1"); }));
 
-    const talcite::View asked_seen = top.render({{0, 0}, {120, 40}});
+    const talcite::Snapshot asked_seen = top.render({{0, 0}, {120, 40}});
 
     ought(anywhere(asked_seen, "01 - Song.mp3"));
     ought(anywhere(asked_seen, "Rest of the album (1):"));
@@ -1217,7 +1217,7 @@ TRIAL("Drop in: tracks at the seats an album already fills are asked about in th
     ought(has(one.steps, Trashed{pathed("Album (1999)/01 - Song.mp3")}));
     ought(has(one.steps, Trashed{pathed("Album (1999)/02 - Other.mp3")}));
 
-    const talcite::View after = top.render({{0, 0}, {120, 40}});
+    const talcite::Snapshot after = top.render({{0, 0}, {120, 40}});
 
     ought(!listed(after, "[x]", "Album (1999)").empty());
     ought(anywhere(after, "clashes answered"));
@@ -1262,7 +1262,7 @@ TRIAL("Drop in: episodes a season holds are asked about in the clash window") {
     ought(top.dispatch(enter));
     ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "The series already has episode S01E01"); }));
 
-    const talcite::View asked_seen = top.render({{0, 0}, {120, 40}});
+    const talcite::Snapshot asked_seen = top.render({{0, 0}, {120, 40}});
 
     ought(anywhere(asked_seen, "Rest of the series (1):"));
     ought(anywhere(asked_seen, "Keep both is for Plex only"));
@@ -1612,7 +1612,7 @@ TRIAL("Drop in: the history window shows the brought files") {
     ought(pressed(top, talcite::ui::Code::tab));
     ought(pressed(top, talcite::ui::Code::right));
 
-    const talcite::View seen = top.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot seen = top.render({{0, 0}, {100, 30}});
 
     ought(anywhere(seen, "Drop in, items: 1"));
 
@@ -1662,7 +1662,7 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
 
-    const talcite::View plan = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot plan = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(plan, "Drop into:"));
     ought(anywhere(plan, "Drop in 0 · 1 waiting >"));
@@ -1679,7 +1679,7 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "· decided") && !anywhere(seen, "computing");
     }));
@@ -1690,7 +1690,7 @@ TRIAL("Drop in: F5 into a library opens the plan, a decision puts the film in pl
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Dropped in 1 of 1 item."); }));
     ought(dynamic_cast<twa::ui::OutcomeDialog*>(one.modals()->current()) != nullptr);
 
-    const talcite::View result = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot result = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(result, "═ Drop-in result: twa-wrzut-ekran-lib"));
     ought(anywhere(result, "from “twa-wrzut-ekran-dl” · 1 of 1"));
@@ -1748,7 +1748,7 @@ TRIAL("Drop in: quitting while it runs waits for it, and it ends safely") {
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "· decided") && !anywhere(seen, "computing");
     }));
@@ -1818,7 +1818,7 @@ TRIAL("Drop in: what came loses its mark, what stayed outside keeps it") {
     // Space approves the first row, Heat, as its name says.
     ought(pressed(one, U' '));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "Drop in 1 · 1 waiting >") && !anywhere(seen, "computing");
     }));
@@ -1873,14 +1873,14 @@ TRIAL("Drop in: the result window decides on the rest, and its drop-in joins the
     // Heat approved, Zodiac left unticked.
     ought(pressed(one, U' '));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "Drop in 1 · 1 waiting >") && !anywhere(seen, "computing");
     }));
     ought(pressed(one, U'd'));
     ought(showing<twa::ui::OutcomeDialog>(loop, one));
 
-    const talcite::View first = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot first = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(first, "Dropped in 1 of 1 item."));
     ought(anywhere(first, "Outside the library: 1 (left unticked 1)."));
@@ -1900,7 +1900,7 @@ TRIAL("Drop in: the result window decides on the rest, and its drop-in joins the
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 1 waiting >"); }));
     ought(pressed(one, U' '));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "Drop in 1 >") && !anywhere(seen, "computing");
     }));
@@ -1911,7 +1911,7 @@ TRIAL("Drop in: the result window decides on the rest, and its drop-in joins the
     ought(dynamic_cast<twa::ui::OutcomeDialog*>(one.modals()->current()) == window);
     ought(there(ground.root / "Zodiac (2007)" / "Zodiac (2007).mkv"));
 
-    const talcite::View second = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot second = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(second, "Dropped in 2 of 2 items in 2 drop-ins."));
     ought(!anywhere(second, "Outside the library"));
@@ -1958,7 +1958,7 @@ TRIAL("Drop in: a file of the rest gone from the disk no longer counts to the re
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 2 waiting >"); }));
     ought(pressed(one, U' '));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "Drop in 1 · 1 waiting >") && !anywhere(seen, "computing");
     }));
@@ -2039,7 +2039,7 @@ TRIAL("Drop in: the result window tells an item skipped at its taken place, as t
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 1 waiting >"); }));
     ought(pressed(one, U' '));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "Drop in 1 >") && !anywhere(seen, "computing");
     }));
@@ -2050,7 +2050,7 @@ TRIAL("Drop in: the result window tells an item skipped at its taken place, as t
     ought(pressed(one, U'd'));
     ought(showing<twa::ui::OutcomeDialog>(loop, one));
 
-    const talcite::View result = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot result = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(result, "Dropped in 0 of 1 item."));
     ought(anywhere(result, "Outside the library: 1 (skipped 1)."));
@@ -2136,7 +2136,7 @@ TRIAL("Drop in: the result window undoes F6 back to the folder, or tells why the
         ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 1 waiting >"); }));
         ought(pressed(one, U' '));
         ought(awaited(loop, [&one] {
-            const talcite::View seen = one.render({{0, 0}, {100, 30}});
+            const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
             return anywhere(seen, "Drop in 1 >") && !anywhere(seen, "computing");
         }));
@@ -2175,7 +2175,7 @@ TRIAL("Drop in: the result window undoes F6 back to the folder, or tells why the
     ought(pressed(one, U'U'));
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Undone: 1."); }));
 
-    const talcite::View result = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot result = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(result, "Not back where they came from: 1 — in the library's trash."));
     ought(anywhere(result, "could not go back to"));
@@ -2222,7 +2222,7 @@ TRIAL("Drop in: Ctrl+Z after F6 without a way back says beforehand the file goes
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {110, 30}}), "Drop in 0 · 1 waiting >"); }));
     ought(pressed(one, U' '));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {110, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {110, 30}});
 
         return anywhere(seen, "Drop in 1 >") && !anywhere(seen, "computing");
     }));
@@ -2293,7 +2293,7 @@ TRIAL("Drop in: Enter on an item of the rest plans it alone") {
     // Heat approved, Ronin and Zodiac left unticked.
     ought(pressed(one, U' '));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "Drop in 1 · 2 waiting >") && !anywhere(seen, "computing");
     }));
@@ -2349,7 +2349,7 @@ TRIAL("Drop in: the result window undoes the ticked items and leaves the rest of
     ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {100, 30}}), "Drop in 0 · 2 waiting >"); }));
     ought(pressed(one, U'+'));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "Drop in 2 >") && !anywhere(seen, "computing");
     }));
@@ -2371,7 +2371,7 @@ TRIAL("Drop in: the result window undoes the ticked items and leaves the rest of
     ought(there(ground.root / "Heat (1995)" / "Heat (1995).mkv"));
     ought(there(ground.down / "Zodiac (2007).mkv"));
 
-    const talcite::View after = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot after = one.render({{0, 0}, {100, 30}});
 
     ought(row(after, "in the library's trash").find("Zodiac (2007)") != std::string::npos);
     ought(anywhere(after, "· 2 of 2 · 1 undone"));
@@ -2804,14 +2804,14 @@ TRIAL("Queue: a plan carried out while a copy runs waits behind it, and goes aft
     ought(awaited(loop, [&one] { return !anywhere(one.render({{0, 0}, {120, 30}}), "computing"); }));
     ought(pressed(one, U' '));
     ought(awaited(loop, [&one] {
-        const talcite::View now = one.render({{0, 0}, {120, 30}});
+        const talcite::Snapshot now = one.render({{0, 0}, {120, 30}});
 
         return anywhere(now, "Drop in 1") && !anywhere(now, "computing");
     }));
     ought(pressed(one, U'd'));
     ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
 
-    const talcite::View waiting = one.render({{0, 0}, {120, 30}});
+    const talcite::Snapshot waiting = one.render({{0, 0}, {120, 30}});
 
     ought(anywhere(waiting, "Copying 1/1"));
     ought(anywhere(waiting, "+1 waiting"));
@@ -2891,7 +2891,7 @@ TRIAL("Queue: drop-ins one after another into one library end in one result wind
         ought(awaited(loop, [&one] { return !anywhere(one.render({{0, 0}, {120, 30}}), "computing"); }));
         ought(pressed(one, U' '));
         ought(awaited(loop, [&one] {
-            const talcite::View now = one.render({{0, 0}, {120, 30}});
+            const talcite::Snapshot now = one.render({{0, 0}, {120, 30}});
 
             return anywhere(now, "Drop in 1") && !anywhere(now, "computing");
         }));
@@ -2915,7 +2915,7 @@ TRIAL("Queue: drop-ins one after another into one library end in one result wind
 
     ought(window != nullptr && window->droppings().size() == 2);
 
-    const talcite::View result = one.render({{0, 0}, {120, 30}});
+    const talcite::Snapshot result = one.render({{0, 0}, {120, 30}});
 
     ought(anywhere(result, "Dropped in 2 of 2 items in 2 drop-ins."));
 
@@ -3049,7 +3049,7 @@ TRIAL("Queue: a copy rests while a plan the person asked for is counted, and goe
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&one] {
-        const talcite::View now = one.render({{0, 0}, {160, 30}});
+        const talcite::Snapshot now = one.render({{0, 0}, {160, 30}});
 
         return anywhere(now, "Copying 1/1") && anywhere(now, "waits for the plan");
     }));
@@ -3302,7 +3302,7 @@ TRIAL("Drop in: what the queue moves away or already brings in is not taken agai
     ought(awaited(loop, [&one] { return !anywhere(one.render({{0, 0}, {120, 30}}), "computing"); }));
     ought(pressed(one, U' '));
     ought(awaited(loop, [&one] {
-        const talcite::View now = one.render({{0, 0}, {120, 30}});
+        const talcite::Snapshot now = one.render({{0, 0}, {120, 30}});
 
         return anywhere(now, "Drop in 1") && !anywhere(now, "computing");
     }));
@@ -3546,7 +3546,7 @@ TRIAL("Drop in: the window ticks nothing, and Space approves a row, which then g
 
     modals->open(std::make_shared<twa::ui::ReviewDialog>(defaults(), plan));
 
-    const talcite::View seen = top.render({{0, 0}, {100, 40}});
+    const talcite::Snapshot seen = top.render({{0, 0}, {100, 40}});
 
     ought(anywhere(seen, "Drop in 0 · 4 waiting >"));
     ought(!listed(seen, "[ ]", native("Alien (1979)/")).empty());
@@ -3565,12 +3565,12 @@ TRIAL("Drop in: the window ticks nothing, and Space approves a row, which then g
 
     ought(pressed(top, U' '));
     ought(awaited(loop, [&top] {
-        const talcite::View now = top.render({{0, 0}, {100, 40}});
+        const talcite::Snapshot now = top.render({{0, 0}, {100, 40}});
 
         return anywhere(now, native("Goes to: Alien (1979)/")) && !anywhere(now, "computing");
     }));
 
-    const talcite::View after = top.render({{0, 0}, {100, 40}});
+    const talcite::Snapshot after = top.render({{0, 0}, {100, 40}});
 
     ought(anywhere(after, "Drop in 1 · 3 waiting >"));
     ought(listed(after, "[x]", native("Alien (1979)/")).find("approved") != std::string::npos);
@@ -3611,7 +3611,7 @@ TRIAL("Drop in: with a source a candidate taken in the window gives the NFO its 
 
     // The window opens while the source is still asked; its sure answer ticks the row by itself.
     ought(awaited(loop, [&one] {
-        const talcite::View now = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot now = one.render({{0, 0}, {100, 30}});
 
         return anywhere(now, "Drop in 1 >") && !anywhere(now, "computing");
     }));
@@ -3671,7 +3671,7 @@ TRIAL("Drop in: Cancel before the run leaves the item outside, not carried out, 
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(awaited(loop, [&one] {
-        const talcite::View now = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot now = one.render({{0, 0}, {100, 30}});
 
         return anywhere(now, "Drop in 1 >") && !anywhere(now, "computing");
     }));
@@ -3685,7 +3685,7 @@ TRIAL("Drop in: Cancel before the run leaves the item outside, not carried out, 
 
     ought(showing<twa::ui::OutcomeDialog>(loop, one));
 
-    const talcite::View result = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot result = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(result, "Stopped after 0 of 1 item."));
     ought(anywhere(result, "Outside the library: 1 (not carried out 1)."));
@@ -3737,14 +3737,14 @@ TRIAL("Drop in: an NFO without the source's details is told as a gap") {
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(awaited(loop, [&one] {
-        const talcite::View now = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot now = one.render({{0, 0}, {100, 30}});
 
         return anywhere(now, "Drop in 1 >") && !anywhere(now, "computing");
     }));
     ought(pressed(one, U'd'));
     ought(showing<twa::ui::OutcomeDialog>(loop, one));
 
-    const talcite::View result = one.render({{0, 0}, {100, 30}});
+    const talcite::Snapshot result = one.render({{0, 0}, {100, 30}});
 
     ought(anywhere(result, "Dropped in 1 of 1 item."));
     ought(anywhere(result, "NFO without source details: 1"));
@@ -3785,7 +3785,7 @@ TRIAL("Drop in: what the sources recognize with high confidence comes ticked, an
         ought(showing<twa::ui::ReviewDialog>(loop, one));
 
         ought(awaited(loop, [&one] {
-            const talcite::View now = one.render({{0, 0}, {100, 30}});
+            const talcite::Snapshot now = one.render({{0, 0}, {100, 30}});
 
             return anywhere(now, "Drop in 1 >") && !anywhere(now, "computing");
         }));
@@ -3923,7 +3923,7 @@ TRIAL("Drop in: F5 into a music library puts the album in place with track names
     ought(pressed(one, talcite::ui::Code::enter));
     ought(showing<twa::ui::ReviewDialog>(loop, one));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "· decided") && !anywhere(seen, "computing");
     }));
@@ -4156,7 +4156,7 @@ TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it an
 
     const auto seen = [&top] { return top.render({{0, 0}, {100, 40}}); };
 
-    const talcite::View folded = seen();
+    const talcite::Snapshot folded = seen();
 
     ought(anywhere(folded, "Drop in 0 · 4 waiting >"));
     ought(anywhere(folded, "Drop into: " + talcite::fs::to_string(ground.root.filename())));
@@ -4170,7 +4170,7 @@ TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it an
 
     ought(pressed(top, talcite::ui::Code::right));
 
-    const talcite::View unfolded = seen();
+    const talcite::Snapshot unfolded = seen();
 
     ought(row(unfolded, "Heat.1995.1080p").find("  Heat.1995.1080p") != std::string::npos);
     ought(anywhere(unfolded, "Rejs (1970)"));
@@ -4181,7 +4181,7 @@ TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it an
 
     ought(pressed(top, U' '));
     ought(awaited(loop, [&seen] {
-        const talcite::View now = seen();
+        const talcite::Snapshot now = seen();
 
         return anywhere(now, "Drop in 3 · 1 waiting >") && !anywhere(now, "computing");
     }));
@@ -4211,7 +4211,7 @@ TRIAL("Drop in: the window gathers a folder of things on one line, unfolds it an
     ought(!anywhere(seen(), "Heat.1995.1080p"));
 
     // A click on the folder's tick ticks all it holds.
-    const talcite::View now = seen();
+    const talcite::Snapshot now = seen();
     const int y = line_of(now, "Paczka");
 
     int x = 0;
@@ -4305,7 +4305,7 @@ TRIAL("Drop in: a folder of things unfolds and folds where it stands on the scre
     ought(!anywhere(seen(), "Heat.1995.1080p"));
 
     const auto stood = [&] {
-        const talcite::View now = seen();
+        const talcite::Snapshot now = seen();
 
         return line_of(now, "Paczka") == y && read(now, 4) == top_line && anywhere(now, from);
     };
@@ -4628,7 +4628,7 @@ TRIAL("Drop in: a film in its place shows its title and year while the next one 
     ought(pressed(one, talcite::ui::Code::down));
     ought(pressed(one, U' '));
     ought(awaited(loop, [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
 
         return anywhere(seen, "Drop in 2 >") && !anywhere(seen, "computing");
     }));
@@ -4641,7 +4641,7 @@ TRIAL("Drop in: a film in its place shows its title and year while the next one 
 
     // The row of Heat in the library: its name, then its title and its year in their columns.
     const auto described = [&one] {
-        const talcite::View seen = one.render({{0, 0}, {100, 30}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {100, 30}});
         const int y = line_of(seen, "/Heat (1995)");
 
         if (y < 0) return false;

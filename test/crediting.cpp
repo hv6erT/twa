@@ -27,7 +27,7 @@
 #include "talcite/picture.hpp"
 #include "talcite/root.hpp"
 #include "talcite/seam.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/event.hpp"
 #include "twa/help.hpp"
 #include "twa/lang.hpp"
@@ -50,7 +50,7 @@ namespace {
 // The text in one rectangle of the view as running text: the rows one after another, every run of
 // spaces as one space, and without the frame and scroll bar characters (U+2500 to U+259F), so a
 // sentence the help wrapped reads whole whatever the width.
-std::string flowed(const talcite::View& one, talcite::ui::Area where) {
+std::string flowed(const talcite::Snapshot& one, talcite::ui::Area where) {
     std::string made;
 
     for (int y = where.at.y; y < where.at.y + where.size.high; ++y) {
@@ -106,7 +106,7 @@ struct Stage : talcite::ui::Root {
     }
 
     // The screen as it is drawn now.
-    [[nodiscard]] talcite::View seen() { return render({{0, 0}, {100, 30}}); }
+    [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {100, 30}}); }
 };
 
 // A test logo: a 20×8 PNG, the top half in the TMDB color, the bottom half transparent.
@@ -155,7 +155,7 @@ struct Placed {
 };
 
 // The row between the edges of the window's frame (║), without the spaces at its ends.
-std::string trimmed(const talcite::View& seen, int y) {
+std::string trimmed(const talcite::Snapshot& seen, int y) {
     const std::string made = read(seen, y);
     const std::string_view edge = "║";
 
@@ -174,7 +174,7 @@ std::string trimmed(const talcite::View& seen, int y) {
 
 // Whether the caption "TMDB" stands alone on a row, which is the logo's stand-in: the table names
 // TMDB in a row with its data and address, and the sentence names it in a row of its own words.
-bool alone(const talcite::View& seen) {
+bool alone(const talcite::Snapshot& seen) {
     for (int y = 0; y < seen.size().high; ++y)
         if (trimmed(seen, y) == "TMDB") return true;
 
@@ -183,7 +183,7 @@ bool alone(const talcite::View& seen) {
 
 // The first row that holds the texts in this order, or -1: a row of the table of sources, with the
 // name, what the source gives, its license and its address side by side.
-int credited(const talcite::View& seen, const std::vector<std::string>& texts) {
+int credited(const talcite::Snapshot& seen, const std::vector<std::string>& texts) {
     for (int y = 0; y < seen.size().high; ++y) {
         const std::string made = read(seen, y);
 
@@ -211,7 +211,7 @@ int credited(const talcite::View& seen, const std::vector<std::string>& texts) {
 }
 
 // The first row of the screen with the text, or -1.
-int line_of(const talcite::View& seen, std::string_view text) {
+int line_of(const talcite::Snapshot& seen, std::string_view text) {
     for (int y = 0; y < seen.size().high; ++y)
         if (read(seen, y).find(text) != std::string::npos) return y;
 
@@ -219,7 +219,7 @@ int line_of(const talcite::View& seen, std::string_view text) {
 }
 
 // The cell where the text starts on the screen, the first such; nothing when it is not there.
-std::optional<talcite::ui::Spot> spotted(const talcite::View& seen, std::string_view text) {
+std::optional<talcite::ui::Spot> spotted(const talcite::Snapshot& seen, std::string_view text) {
     std::vector<char32_t> wanted;
 
     for (std::size_t at = 0; at < text.size();) wanted.push_back(talcite::utf8::decode(text, at));
@@ -305,7 +305,7 @@ TRIAL("About: the program first, the sources of films and of music on their own 
 
     Stage stage{{}};
 
-    const talcite::View program = stage.seen();
+    const talcite::Snapshot program = stage.seen();
 
     ought(anywhere(program, "About"));
     ought(anywhere(program, "Program"));
@@ -322,7 +322,7 @@ TRIAL("About: the program first, the sources of films and of music on their own 
 
     ought(pressed(stage, talcite::ui::Code::right));
 
-    const talcite::View films = stage.seen();
+    const talcite::Snapshot films = stage.seen();
 
     ought(credited(films, {"Source", "Data", "License", "Address"}) >= 0);
     ought(credited(films, {"TMDB", "plots and posters", "themoviedb.org"}) >= 0);
@@ -338,7 +338,7 @@ TRIAL("About: the program first, the sources of films and of music on their own 
 
     ought(pressed(stage, talcite::ui::Code::right));
 
-    const talcite::View music = stage.seen();
+    const talcite::Snapshot music = stage.seen();
 
     ought(credited(music, {"MusicBrainz", "albums and artists", "CC0", "musicbrainz.org"}) >= 0);
     ought(credited(music, {"genres", "CC BY-NC-SA"}) == credited(music, {"MusicBrainz"}) + 1);
@@ -374,7 +374,7 @@ TRIAL("About: the logo from the file stands between the table of films and the T
     ought(pressed(stage, talcite::ui::Code::right));
     ought(pictured(loop, stage));
 
-    const talcite::View seen = stage.seen();
+    const talcite::Snapshot seen = stage.seen();
 
     ought(!alone(seen));
 
@@ -418,7 +418,7 @@ TRIAL("About: without a file, with a broken file and without a decoder the capti
 
         settled(loop, 40);
 
-        const talcite::View seen = stage.seen();
+        const talcite::Snapshot seen = stage.seen();
 
         return all<talcite::ui::Image>(*stage.window).empty() && alone(seen) &&
                anywhere(seen, "This product uses the TMDB API but is not endorsed or certified by TMDB.");
@@ -670,7 +670,7 @@ TRIAL("About: every tab fits in 80×24 in every language, a row for each source"
 
         const auto failed = [&code](const std::string& what) { ::proving::fell(__FILE__, __LINE__, code + ": " + what); };
 
-        const talcite::View program = one.render({{0, 0}, {80, 24}});
+        const talcite::Snapshot program = one.render({{0, 0}, {80, 24}});
 
         for (const std::string& text : {said.get("about", "name"), said.get("about", "copyright"), said.get("about", "license"),
                                         said.get("about", "keys"), said.get("dialog", "ok", "text"),
@@ -680,7 +680,7 @@ TRIAL("About: every tab fits in 80×24 in every language, a row for each source"
         ought(pressed(one, talcite::ui::Code::right));
         ought(awaited(loop, [&one] { return all<talcite::ui::Image>(*one.modals()->current()).size() == 1; }));
 
-        const talcite::View films = one.render({{0, 0}, {80, 24}});
+        const talcite::Snapshot films = one.render({{0, 0}, {80, 24}});
 
         for (const auto& [id, license, address] : filmed)
             if (credited(films, {said.get("sources", id), said.get("about", "films", id), license, address}) < 0)
@@ -692,7 +692,7 @@ TRIAL("About: every tab fits in 80×24 in every language, a row for each source"
 
         ought(pressed(one, talcite::ui::Code::right));
 
-        const talcite::View music = one.render({{0, 0}, {80, 24}});
+        const talcite::Snapshot music = one.render({{0, 0}, {80, 24}});
 
         for (const auto& [id, license, address] : played)
             if (credited(music, {said.get("sources", id), said.get("about", "music", id), license, address}) < 0)
@@ -723,7 +723,7 @@ TRIAL("About: a narrow window keeps every text whole, in lines instead of column
     ought(pressed(stage, talcite::ui::Code::right));
 
     for (const int wide : {50, 30}) {
-        const talcite::View films = at(wide);
+        const talcite::Snapshot films = at(wide);
 
         for (const auto& [id, license, address] : filmed) {
             const int name = line_of(films, twa::Lang::instance().get("sources", id));
@@ -743,7 +743,7 @@ TRIAL("About: a narrow window keeps every text whole, in lines instead of column
 
     // A little narrower than the columns want, they hold: only the data column gives way, and its
     // text wraps under itself.
-    const talcite::View tight = at(72);
+    const talcite::Snapshot tight = at(72);
     const int wikidata = credited(tight, {"Wikidata", "titles,", "CC0", "wikidata.org"});
 
     for (const auto& [id, license, address] : filmed)
@@ -759,7 +759,7 @@ TRIAL("About: a narrow window keeps every text whole, in lines instead of column
     stage.skin(twa::skins::read("mono").get());
     stage.unicode(true);
 
-    const talcite::View narrow = at(30);
+    const talcite::Snapshot narrow = at(30);
 
     ought(anywhere(narrow, "change tabs") && anywhere(narrow, "closes"));
 
@@ -780,7 +780,7 @@ TRIAL("About: a narrow window keeps every text whole, in lines instead of column
     ought(anywhere(at(30), "Program"));
 
     // At fifty they do, a cell or more apart.
-    const talcite::View wider = at(50);
+    const talcite::Snapshot wider = at(50);
 
     ought(anywhere(wider, "Program") && anywhere(wider, "Films and series") && anywhere(wider, "Music"));
 }
@@ -810,7 +810,7 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
     // running text, a screen tall enough for the whole chapter holds every sentence whole. The
     // viewer knows its rectangle within the window; on the screen it begins where the chapter's
     // heading stands, and the window keeps that place on a lower screen too.
-    const talcite::View tall = one.render({{0, 0}, {132, 300}});
+    const talcite::Snapshot tall = one.render({{0, 0}, {132, 300}});
     const std::optional<talcite::ui::Spot> heading = spotted(tall, "Metadata sources");
 
     ought(heading.has_value());
@@ -846,7 +846,7 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
     std::string last;
 
     for (int page = 0; page < 100; ++page) {
-        const talcite::View seen = one.render({{0, 0}, {132, 50}});
+        const talcite::Snapshot seen = one.render({{0, 0}, {132, 50}});
         std::string text = flowed(seen, guide());
 
         if (text == last) break;
@@ -885,7 +885,7 @@ public:
 };
 
 // The address of the hyperlink the cell carries in the view, or nothing.
-std::string linked_at(const talcite::View& seen, talcite::ui::Spot where) {
+std::string linked_at(const talcite::Snapshot& seen, talcite::ui::Spot where) {
     const std::uint32_t mark = seen.at(where).link;
 
     for (const talcite::Hyperlink& one : seen.links())
@@ -895,7 +895,7 @@ std::string linked_at(const talcite::View& seen, talcite::ui::Spot where) {
 }
 
 // The cell where the text first stands on screen, or {-1, -1}.
-talcite::ui::Spot spot_of(const talcite::View& seen, const std::string& text) {
+talcite::ui::Spot spot_of(const talcite::Snapshot& seen, const std::string& text) {
     for (int y = 0; y < seen.size().high; ++y)
         if (const std::size_t at = read(seen, y).find(text); at != std::string::npos)
             return {talcite::measured(read(seen, y).substr(0, at)).wide, y};
@@ -914,7 +914,7 @@ TRIAL("About: the address of each source is a link to its page, so is the addres
 
     ought(pressed(stage, talcite::ui::Code::right));
 
-    const talcite::View films = stage.seen();
+    const talcite::Snapshot films = stage.seen();
 
     same(linked_at(films, spot_of(films, "themoviedb.org")), std::string{"https://themoviedb.org"});
     same(linked_at(films, spot_of(films, "tvmaze.com")), std::string{"https://tvmaze.com"});

@@ -18,7 +18,7 @@
 #include "talcite/node.hpp"
 #include "talcite/span.hpp"
 #include "talcite/tick.hpp"
-#include "talcite/view.hpp"
+#include "talcite/snapshot.hpp"
 #include "twa/hooked.hpp"
 #include "twa/order.hpp"
 
