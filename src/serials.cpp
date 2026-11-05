@@ -694,63 +694,50 @@ stdfs::path episode_version(const stdfs::path& root, const stdfs::path& target, 
     return made;
 }
 
-// A series from outside the library: each episode is brought to its place (`Brought`) with its
-// companions; a series folder also brings its own files (tvshow.nfo, posters) and the files of its
-// season folders. Folders missing from the library are created; those that exist take the new
-// files, while another file already in place simply stays. The videos that stay outside are told
-// (`Laid::strays`).
-//
-// An episode the season already holds, at its target or under another name ("1670 S02E01 -
-// Al-Inkluziw.mkv" for a dropped 01.mkv), is the same episode in another version, as a track at
-// its seat is for an album (albums.cpp, `met`): of the same bytes it is there already and only its
-// new companions come; otherwise it is a clash for the person (`Laid::contests`, the season and
-// the number as the seat), and the answer (`Placement::rulings`) gives the steps. Replace sends
-// the old video and the files named after it to the library's trash first, all but its NFO, which
-// takes the new video's name, unless the new one brings its own, and is completed like any; Keep
-// both, only in Plex, which alone shows versions of an episode, brings the new one under the name
-// given (the proposal when empty, `episode_version`), the old one renamed first when asked
-// (`displacing`); Skip, an answer still missing and Keep both elsewhere bring nothing of the
-// episode. A target taken by anything else is the episode's clash, as before.
-Laid fetched(const Library& on, const Placement& one, const Identity& show) {
-    const stdfs::path root = on.root;
+// A series from outside on its way into the library (`fetched`): what it claims there (`claimed`),
+// the episodes and companions it has taken care of (`handled`), the files it brings and the steps
+// that clear the way for them, and the folder listings, each read once.
+struct Fetching {
+    const Library& on;
+    stdfs::path root;
+    std::map<stdfs::path, Folder> listings{};
+    std::set<stdfs::path> claimed{};
+    std::set<stdfs::path> handled{};
+    std::vector<Brought> files{};
+    std::vector<Step> cleared{};
 
-    Laid made;
-    made.to = homed(show, on);
+    // Whether anything stands at `at` in the library, a broken link too.
+    [[nodiscard]] bool stands(const stdfs::path& at) const {
+        std::error_code why;
 
-    std::error_code why;
-
-    const auto stands = [&](const stdfs::path& at) { return stdfs::exists(stdfs::symlink_status(root / at, why)); };
-
-    if (kind_at(root / made.to, on) == Kind::movie) {
-        made.clashes.push_back(Clash{made.to, {one.from}});
-
-        return made;
+        return stdfs::exists(stdfs::symlink_status(root / at, why));
     }
 
-    std::map<stdfs::path, Folder> listings;
+    // Whether `at` is free: nothing stands there and nothing of this series is going there.
+    [[nodiscard]] bool free(const stdfs::path& at) const { return !claimed.contains(at) && !stands(at); }
 
-    const auto around = [&](const stdfs::path& folder) -> const Folder& {
+    // The listing of a folder, read the first time it is asked for.
+    [[nodiscard]] const Folder& around(const stdfs::path& folder) {
         auto found = listings.find(folder);
 
         if (found == listings.end()) found = listings.emplace(folder, listed(folder)).first;
 
         return found->second;
-    };
+    }
 
-    std::set<stdfs::path> claimed;
-    std::set<stdfs::path> handled;
-    std::vector<Brought> files;
-    std::vector<Step> cleared;
+    // A file brought to its place, which it claims.
+    void taken(Brought each) {
+        claimed.insert(each.at);
+        files.push_back(std::move(each));
+    }
 
-    for (const Part* part : ordered(one.parts)) {
-        const Identity episode = reparented(part->identity, show);
-        const stdfs::path season = season_at(made.to, show, season_number(*part), on);
-        const stdfs::path target =
-            season / talcite::fs::from_string(filed(episode, on, *part));
+    // One episode with its companions (`riding`, the video first), against the version the
+    // season holds (`rival`, with its companions `theirs`), if any; a clash or a contest goes to
+    // `made`.
+    void episode(const Placement& one, const Part& part, const stdfs::path& season, const stdfs::path& target, Laid& made) {
+        std::error_code why;
+
         const std::string stem = text(target.stem());
-
-        const auto free = [&](const stdfs::path& at) { return !claimed.contains(at) && !stands(at); };
-
         const bool folder = !stands(season) || stdfs::is_directory(root / season, why);
 
         // The version the season holds: at the target, or under another name with exactly this
@@ -761,24 +748,23 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
         if (folder && stands(target) && stdfs::is_regular_file(root / target, why) && film(target)) {
             rival = target;
         } else if (folder && free(target)) {
-            const Holding holding = holder(around(root / season), *part);
+            const Holding holding = holder(around(root / season), part);
 
             if (holding.same) rival = holding.same->lexically_relative(root);
             else overlapped = holding.covered;
         }
 
-        const std::vector<stdfs::path> theirs =
-            rival ? companions(root / *rival, around(root / season)) : std::vector<stdfs::path>{};
+        const std::vector<stdfs::path> theirs = rival ? companions(root / *rival, around(root / season)) : std::vector<stdfs::path>{};
 
         // What the old version takes away with it when replaced, by its path in the library.
         const auto leaving = [&](const stdfs::path& at) {
             return std::any_of(theirs.begin(), theirs.end(), [&](const stdfs::path& each) { return each.lexically_relative(root) == at; });
         };
 
-        std::vector<Brought> riding{Brought{part->from, target, false}};
+        std::vector<Brought> riding{Brought{part.from, target, false}};
 
-        for (const stdfs::path& companion : companions(part->from, around(part->from.parent_path())))
-            riding.push_back(Brought{companion, season / renamed(companion, part->from, stem), false});
+        for (const stdfs::path& companion : companions(part.from, around(part.from.parent_path())))
+            riding.push_back(Brought{companion, season / renamed(companion, part.from, stem), false});
 
         for (const Brought& each : riding) handled.insert(each.origin);
 
@@ -787,45 +773,39 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
                            });
 
         if (!clear) {
-            made.clashes.push_back(Clash{target, {part->from}});
+            made.clashes.push_back(Clash{target, {part.from}});
 
-            continue;
+            return;
         }
 
         if (!rival) {
-            for (Brought& each : riding) {
-                claimed.insert(each.at);
-                files.push_back(std::move(each));
-            }
+            for (Brought& each : riding) taken(std::move(each));
 
-            continue;
+            return;
         }
 
         // The same episode byte for byte: there already, and only what is new of it comes.
-        if (same_bytes(part->from, root / *rival)) {
+        if (same_bytes(part.from, root / *rival)) {
             for (std::size_t at = 1; at < riding.size(); ++at)
-                if (free(riding[at].at)) {
-                    claimed.insert(riding[at].at);
-                    files.push_back(std::move(riding[at]));
-                }
+                if (free(riding[at].at)) taken(std::move(riding[at]));
 
-            continue;
+            return;
         }
 
         Contest contest;
 
-        contest.incoming = part->from;
+        contest.incoming = part.from;
         contest.present = *rival;
         contest.at = target;
-        contest.disc = season_number(*part);
-        contest.number = *part->identity.number;
-        contest.suggested = on.layout == Layout::plex ? episode_version(root, target, part->from) : stdfs::path{};
+        contest.disc = season_number(part);
+        contest.number = *part.identity.number;
+        contest.suggested = on.layout == Layout::plex ? episode_version(root, target, part.from) : stdfs::path{};
 
         made.contests.push_back(contest);
 
         const Ruling* ruling = ruling_of(one, contest);
 
-        if (ruling == nullptr || ruling->way == Ruling::Way::skip || (ruling->way == Ruling::Way::both && on.layout != Layout::plex)) continue;
+        if (ruling == nullptr || ruling->way == Ruling::Way::skip || (ruling->way == Ruling::Way::both && on.layout != Layout::plex)) return;
 
         if (ruling->way == Ruling::Way::replace) {
             const bool noted = std::any_of(riding.begin(), riding.end(), [](const Brought& each) { return unicode::caseless(text(each.at.extension())) == ".nfo"; });
@@ -845,12 +825,9 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
             }
 
             for (Brought& each : riding)
-                if (!(stands(each.at) && !leaving(each.at) && each.at != *rival)) {
-                    claimed.insert(each.at);
-                    files.push_back(std::move(each));
-                }
+                if (!(stands(each.at) && !leaving(each.at) && each.at != *rival)) taken(std::move(each));
 
-            continue;
+            return;
         }
 
         // Keep both: the new one under the name given or proposed, its companions after it, the old
@@ -862,16 +839,15 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
 
         riding.front().at = named;
 
-        for (std::size_t at = 1; at < riding.size(); ++at) riding[at].at = season / renamed(riding[at].origin, part->from, fresh);
+        for (std::size_t at = 1; at < riding.size(); ++at) riding[at].at = season / renamed(riding[at].origin, part.from, fresh);
 
         for (Brought& each : riding)
-            if (free(each.at)) {
-                claimed.insert(each.at);
-                files.push_back(std::move(each));
-            }
+            if (free(each.at)) taken(std::move(each));
     }
 
-    const auto extras = [&](const stdfs::path& folder, const stdfs::path& into) {
+    // The files of a folder of the series that no episode took (tvshow.nfo, posters), into `into`,
+    // where nothing stands yet.
+    void extras(const stdfs::path& folder, const stdfs::path& into) {
         for (const Listed& each : around(folder).all) {
             if (!each.file || unseen(each.path) || handled.contains(each.path)) continue;
 
@@ -879,36 +855,74 @@ Laid fetched(const Library& on, const Placement& one, const Identity& show) {
 
             if (claimed.contains(at) || stands(at)) continue;
 
-            claimed.insert(at);
-            files.push_back(Brought{each.path, at, false});
+            taken(Brought{each.path, at, false});
         }
-    };
+    }
+};
+
+// A series from outside the library: each episode is brought to its place (`Brought`) with its
+// companions; a series folder also brings its own files (tvshow.nfo, posters) and the files of its
+// season folders. Folders missing from the library are created; those that exist take the new
+// files, while another file already in place simply stays. The videos that stay outside are told
+// (`Laid::strays`).
+//
+// An episode the season already holds, at its target or under another name ("1670 S02E01 -
+// Al-Inkluziw.mkv" for a dropped 01.mkv), is the same episode in another version, as a track at
+// its seat is for an album (albums.cpp, `met`): of the same bytes it is there already and only its
+// new companions come; otherwise it is a clash for the person (`Laid::contests`, the season and
+// the number as the seat), and the answer (`Placement::rulings`) gives the steps. Replace sends
+// the old video and the files named after it to the library's trash first, all but its NFO, which
+// takes the new video's name, unless the new one brings its own, and is completed like any; Keep
+// both, only in Plex, which alone shows versions of an episode, brings the new one under the name
+// given (the proposal when empty, `episode_version`), the old one renamed first when asked
+// (`displacing`); Skip, an answer still missing and Keep both elsewhere bring nothing of the
+// episode. A target taken by anything else is the episode's clash, as before.
+Laid fetched(const Library& on, const Placement& one, const Identity& show) {
+    Laid made;
+    made.to = homed(show, on);
+
+    Fetching fetching{on, on.root};
+
+    if (kind_at(on.root / made.to, on) == Kind::movie) {
+        made.clashes.push_back(Clash{made.to, {one.from}});
+
+        return made;
+    }
+
+    for (const Part* part : ordered(one.parts)) {
+        const Identity episode = reparented(part->identity, show);
+        const stdfs::path season = season_at(made.to, show, season_number(*part), on);
+        const stdfs::path target = season / talcite::fs::from_string(filed(episode, on, *part));
+
+        fetching.episode(one, *part, season, target, made);
+    }
 
     Library beside = on;
 
     beside.root = one.from.parent_path();
 
     if (home_at(one.from, beside)) {
-        extras(one.from, made.to);
+        fetching.extras(one.from, made.to);
 
-        for (const Listed& each : around(one.from).all)
+        for (const Listed& each : fetching.around(one.from).all)
             if (each.folder && !unseen(each.path))
-                if (const std::optional<int> season = season_of(each.path))
-                    extras(each.path, season_at(made.to, show, season, on));
+                if (const std::optional<int> season = season_of(each.path)) fetching.extras(each.path, season_at(made.to, show, season, on));
     }
 
     std::set<stdfs::path> needed;
 
-    for (const Brought& each : files)
-        for (stdfs::path up = each.at.parent_path(); !up.empty() && !stands(up); up = up.parent_path()) needed.insert(up);
+    for (const Brought& each : fetching.files)
+        for (stdfs::path up = each.at.parent_path(); !up.empty() && !fetching.stands(up); up = up.parent_path()) needed.insert(up);
 
-    if (stdfs::is_directory(one.from, why)) made.strays = strays_in(one.from, one.parts, files);
+    std::error_code why;
+
+    if (stdfs::is_directory(one.from, why)) made.strays = strays_in(one.from, one.parts, fetching.files);
 
     for (const stdfs::path& each : needed) made.steps.push_back(Made{each});
 
-    for (Step& each : cleared) made.steps.push_back(std::move(each));
+    for (Step& each : fetching.cleared) made.steps.push_back(std::move(each));
 
-    for (Brought& each : files) made.steps.push_back(std::move(each));
+    for (Brought& each : fetching.files) made.steps.push_back(std::move(each));
 
     return made;
 }

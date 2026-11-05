@@ -1298,6 +1298,19 @@ TRIAL("Series: an uncertain drop waits at its place or goes as it is, and a held
 
     ought(again.placements.front().contests.empty());
     ought(again.clashes.empty());
+
+    // Of its companions only what is new comes: a subtitle the season holds byte for byte stays.
+    put(ground.root, "Show (2005)/Season 01/Show S01E01.en.srt", "napisy");
+
+    const stdfs::path known = put(ground.down, "znowu/Show.2005.S01E01.mkv", "stary");
+
+    put(ground.down, "znowu/Show.2005.S01E01.en.srt", "napisy");
+    put(ground.down, "znowu/Show.2005.S01E01.pl.srt", "polskie");
+
+    const Plan companioned = approving(dropped(ground.quiet(), {known}, ground.root, false, coded()).get());
+
+    same(told(companioned.placements.front().steps, ground.down),
+         std::string{"@/znowu/Show.2005.S01E01.pl.srt => Show (2005)/Season 01/Show S01E01.pl.srt"});
 }
 
 // The answers about an episode the season holds in another version. Replace sends the old video and
