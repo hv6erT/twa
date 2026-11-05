@@ -1,6 +1,8 @@
 #include "twa/keydialog.hpp"
 
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "talcite/button.hpp"
 #include "talcite/column.hpp"
@@ -94,11 +96,22 @@ KeyDialog::KeyDialog(Invited invited, Reach reach, talcite::Seam<talcite::Clipbo
         rows->children().add({ranked({label("near"), told(kept.reach.near.empty() ? none : joined(kept.reach.near))}),
                               ranked({label("far"), told(kept.reach.far.empty() ? none : joined(kept.reach.far))})});
 
-        // The world: a router behind another address (CGNAT) lets nobody in; a closed port may.
+        // The world: a router behind another address (CGNAT) lets nobody in; a closed port may. A
+        // port asked for in the options and held by another program goes first: a forwarding on
+        // the router for it reaches nothing.
         const char* warned = kept.reach.shared ? "shared" : !kept.reach.door ? "no_door" : nullptr;
+        std::vector<std::string> warnings;
 
-        if (warned != nullptr) {
-            const auto warning = told(said.get("sharing", warned));
+        if (kept.reach.taken) {
+            const std::string port = std::to_string(*kept.reach.taken);
+
+            warnings.push_back(filled(said.get("sharing", "taken"), {port, port}));
+        }
+
+        if (warned != nullptr) warnings.push_back(said.get("sharing", warned));
+
+        for (const std::string& one : warnings) {
+            const auto warning = told(one);
 
             warning->role("twa.warning");
             warning->wrapped(true);

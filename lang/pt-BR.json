@@ -3101,6 +3101,7 @@
     "none": "nenhum",
     "shared": "O roteador recebeu um endereço que não é público (CGNAT ou um segundo roteador) — do mundo ninguém chega aqui.",
     "no_door": "O roteador não abriu uma porta — do mundo pode não funcionar.",
+    "taken": "A porta {} das opções está ocupada por outro programa, então o compartilhamento escuta em outra — um redirecionamento no roteador para {} não chega a nada.",
     "hint": "Na mesma rede basta a chave.",
     "no_where": "O serviço de compartilhamento não deu endereços.",
     "refused": "O compartilhamento recusou: {}",

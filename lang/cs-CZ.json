@@ -3101,6 +3101,7 @@
     "none": "žádné",
     "shared": "Router dostal adresu, která sama není veřejná (CGNAT nebo druhý router) — ze světa se sem nikdo nedostane.",
     "no_door": "Router neotevřel port — ze světa to nemusí fungovat.",
+    "taken": "Port {} z možností zabírá jiný program, takže sdílení naslouchá na jiném — přesměrování na routeru pro {} nikam nevede.",
     "hint": "Ve stejné síti stačí samotný klíč.",
     "no_where": "Služba sdílení nepodala adresy.",
     "refused": "Sdílení odmítlo: {}",

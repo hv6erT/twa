@@ -62,6 +62,8 @@ enum class Ending : std::uint8_t { finished, already, failed };
 
 [[nodiscard]] talcite::Command daemon_in(const std::filesystem::path& folder);
 
+[[nodiscard]] std::uint16_t port_of(const Settings& settings);
+
 [[nodiscard]] Ending served(Place place, codecs::Json json, Pace pace = {}, std::optional<Serving> serving = std::nullopt,
                            std::optional<Taking> taking = std::nullopt);
 

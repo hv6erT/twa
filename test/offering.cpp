@@ -10,6 +10,7 @@
 
 #include "talcite/button.hpp"
 #include "talcite/field.hpp"
+#include "talcite/listener.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/message.hpp"
 #include "talcite/select.hpp"
@@ -602,6 +603,33 @@ TRIAL("Sharing on screen: a key behind CGNAT warns that nobody gets in from outs
     ought(says(one, twa::share::spelled(key)));
     ought(says(one, "nobody gets here"));
     ought(!says(one, "did not open a port"));
+}
+
+// The port from the options is held by another program: the daemon shares on another one, and the
+// key window says that a forwarding on the router for the port asked for reaches nothing.
+TRIAL("Sharing on screen: a key warns when the port from the options was taken") {
+    talcite::Loop loop;
+
+    talcite::net::Listener squatter{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
+
+    const std::uint16_t held = squatter.mine().port();
+    const Film film = filmed("twa-ekran-port");
+    const Giving giving{film.root, Arranged{held}};
+    const auto [id, key] = giving.invited(proposed_for(film));
+    Desk desk{"twa-ekran-port-biurko"};
+
+    twa::ui::Panels one{desk.settings, coded()};
+
+    one.libraries(desk.known);
+
+    one.sharing_at(giving.runtime(), std::nullopt);
+
+    ought(shared(loop, one, U'i'));
+
+    picked(one, "Show key");
+
+    ought(showing<twa::ui::KeyDialog>(loop, one));
+    ought(says(one, "Port " + std::to_string(held) + " from the options is taken"));
 }
 
 // A download in progress shows in the list as "fetching"; "Stop" in the dialog ends it.

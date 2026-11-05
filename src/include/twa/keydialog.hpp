@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -25,6 +27,7 @@ struct Reach {
     bool known = false;
     bool shared = false;
     bool door = false;
+    std::optional<std::uint16_t> taken{};
 };
 
 class KeyDialog : public Hooked<talcite::ui::Form> {

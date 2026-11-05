@@ -361,6 +361,47 @@ TRIAL("Sharing: the daemon comes back on its port, and moves to a new one when i
     same(giving.address().port(), second);
 }
 
+// A port given outright (`share.port`) that another program holds does not stop sharing: the
+// daemon starts as without it, on the remembered port, and says which port it could not take, for
+// the key window to warn that a forwarding on the router for it reaches nothing. The options give
+// the port; zero, and a number that is no port, mean one the system gives.
+TRIAL("Sharing: a port from the options that is taken falls back and is told") {
+    const stdfs::path root = nooked("twa-dzielenie-port-zajety");
+
+    std::uint16_t remembered = 0;
+
+    {
+        const Giving giving{root};
+
+        remembered = giving.address().port();
+    }
+
+    talcite::net::Listener squatter{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
+
+    const std::uint16_t held = squatter.mine().port();
+    const Giving giving{root, Arranged{held}};
+
+    same(giving.address().port(), remembered);
+
+    const twa::share::Answer where = giving.asked("where");
+    const talcite::json::Value* place = where.ok ? talcite::json::member(*where.ok, "where") : nullptr;
+    const talcite::json::Value* taken = place != nullptr ? talcite::json::member(*place, "taken") : nullptr;
+
+    ought(taken != nullptr && taken->integer() != nullptr && *taken->integer() == held);
+
+    twa::Settings settings;
+
+    same(twa::share::port_of(settings), std::uint16_t{0});
+
+    settings.set("share", "port", 4000);
+
+    same(twa::share::port_of(settings), std::uint16_t{4000});
+
+    settings.set("share", "port", 70000);
+
+    same(twa::share::port_of(settings), std::uint16_t{0});
+}
+
 TRIAL("Sharing: pausing, a changed file and revoking act at once, during a session") {
     const Film film = filmed("twa-dzielenie-wtrakcie");
     const Giving giving{film.root};

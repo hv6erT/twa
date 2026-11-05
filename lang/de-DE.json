@@ -3037,6 +3037,7 @@
     "none": "keine",
     "shared": "Der Router hat eine Adresse bekommen, die selbst nicht öffentlich ist (CGNAT oder ein zweiter Router) — aus der Welt kommt niemand hierher.",
     "no_door": "Der Router hat keinen Port geöffnet — aus der Welt klappt es vielleicht nicht.",
+    "taken": "Port {} aus den Optionen belegt ein anderes Programm, daher lauscht die Freigabe auf einem anderen — eine Weiterleitung im Router für {} erreicht nichts.",
     "hint": "Im selben Netz genügt der Schlüssel allein.",
     "no_where": "Der Freigabedienst hat keine Adressen genannt.",
     "refused": "Die Freigabe hat abgelehnt: {}",

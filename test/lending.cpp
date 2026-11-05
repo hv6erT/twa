@@ -361,6 +361,17 @@ TRIAL("Sharing windows: the key window covers the key and copies a ready message
 
     ought(other.says("Could not copy"));
 
+    // A port from the options held by another program: a forwarding on the router for it reaches
+    // nothing, and the window says so.
+    Desk busy;
+    const auto moved = std::make_shared<twa::ui::KeyDialog>(
+        invited, twa::ui::Reach{{}, {"203.0.113.7:50000"}, true, false, true, std::uint16_t{4000}}, talcite::Seam<talcite::Clipboard>{});
+
+    busy.opened(moved);
+
+    ought(busy.says("Port 4000 from the options is taken"));
+    ought(!busy.says("The router did not open a port"));
+
     // An invitation without a scope only makes friends; no answer from the daemon, no addresses.
     invited.scope.clear();
 

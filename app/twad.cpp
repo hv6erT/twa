@@ -39,17 +39,18 @@ talcite::Seam<talcite::CipherProvider> ciphers() {
 #endif
 }
 
-// The address to listen on: IPv6 and IPv4 on one socket, found by opening a trial listener; on a
-// system without IPv6 (disabled in the kernel or on the adapter), IPv4 alone.
-talcite::net::Address everywhere() {
+// The address to listen on, at `port` (zero: one the system gives): IPv6 and IPv4 on one socket,
+// found by opening a trial listener; on a system without IPv6 (disabled in the kernel or on the
+// adapter), IPv4 alone.
+talcite::net::Address everywhere(std::uint16_t port) {
     try {
         talcite::net::Listener probe{talcite::net::Address::any(talcite::net::Family::six, 0)};
 
         probe.close();
 
-        return talcite::net::Address::any(talcite::net::Family::six, 0);
+        return talcite::net::Address::any(talcite::net::Family::six, port);
     } catch (const std::exception&) {
-        return talcite::net::Address::any(talcite::net::Family::four, 0);
+        return talcite::net::Address::any(talcite::net::Family::four, port);
     }
 }
 
@@ -87,7 +88,7 @@ int main() {
     place.autostart = settings.get<bool>("share", "autostart");
 
     const talcite::Seam<talcite::CipherProvider> cipher = ciphers();
-    const twa::share::Serving serving{twa::share::paced(cipher), cipher, everywhere(), twa::share::beacon_port,
+    const twa::share::Serving serving{twa::share::paced(cipher), cipher, everywhere(twa::share::port_of(settings)), twa::share::beacon_port,
                                       twa::share::routed(twa::codecs::Xml{talcite::adapters::pugixml::codec()})};
 
     twa::share::Taking taking{twa::share::paced(cipher), cipher};

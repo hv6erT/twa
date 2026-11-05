@@ -236,11 +236,20 @@ public:
         return Ending::finished;
     }
 
-    // The server on the port from the previous start while it is free, so that addresses given to
-    // takers keep working; otherwise on the one the system gives, remembered for next time. A port
-    // given explicitly is not remembered.
+    // The server on the port given explicitly (`share.port`, for a forwarding on the router). When
+    // another program holds that one, it is remembered as `taken_` and the server starts as without
+    // it: on the port from the previous start while it is free, so that addresses given to takers
+    // keep working; otherwise on the one the system gives, remembered for next time. A port given
+    // explicitly is not remembered.
     [[nodiscard]] Server started(Serving how) {
-        if (how.where.port() != 0) return Server{*this, std::move(how), json_, loop_};
+        if (how.where.port() != 0) {
+            try {
+                return Server{*this, how, json_, loop_};
+            } catch (const std::exception&) {
+                taken_ = how.where.port();
+                how.where.port(0);
+            }
+        }
 
         if (const std::optional<std::uint16_t> before = recalled_port(place_.state, json_).get()) {
             Serving there = how;
@@ -468,7 +477,13 @@ private:
         if (ask == "where") {
             if (!presence_) return {std::nullopt, "not-serving"};
 
-            return {Value{Object{{"where", presence_->where()}}}, {}};
+            Value where = presence_->where();
+
+            // The port asked for and held by another program, for the key window to say so.
+            if (Object* fields = where.object(); fields != nullptr && taken_)
+                fields->push_back(Member{"taken", Value{static_cast<std::int64_t>(*taken_)}});
+
+            return {Value{Object{{"where", std::move(where)}}}, {}};
         }
 
         if (ask == "invite") {
@@ -1019,6 +1034,7 @@ private:
     talcite::Loop& loop_;
 
     std::optional<Server> server_;
+    std::optional<std::uint16_t> taken_;
     std::optional<Presence> presence_;
     std::optional<Fetcher> fetcher_;
     Fetches fetches_;
@@ -1080,6 +1096,14 @@ talcite::Command daemon_in(const stdfs::path& folder) {
 #endif
 
     return made;
+}
+
+// The port the sharing server is to listen on (`share.port`), zero for one the system gives; a
+// number outside the ports is zero too.
+std::uint16_t port_of(const Settings& settings) {
+    const int given = settings.get<int>("share", "port");
+
+    return given > 0 && given <= 65535 ? static_cast<std::uint16_t>(given) : std::uint16_t{0};
 }
 
 // Runs the daemon until it ends: `Ending::already` when another copy runs, `Ending::failed` when it

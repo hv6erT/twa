@@ -3037,6 +3037,7 @@
     "none": "none",
     "shared": "The router got an address that is not public itself (CGNAT or a second router) — nobody gets here from the world.",
     "no_door": "The router did not open a port — from the world it may not work.",
+    "taken": "Port {} from the options is taken by another program, so sharing listens on another one — a forwarding on the router for {} reaches nothing.",
     "hint": "In the same network the key alone is enough.",
     "no_where": "The sharing service gave no addresses.",
     "refused": "Sharing refused: {}",
