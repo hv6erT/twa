@@ -207,6 +207,16 @@ bool same(const stdfs::path& left, const stdfs::path& right) {
     return made.has_value() && *made == ".";
 }
 
+// A path as the system writes it, for the user to read: with backslashes on Windows, also when it
+// arrived written with forward slashes (from a history entry file or from a portable name).
+std::string natively(const stdfs::path& one) {
+    stdfs::path made = one;
+
+    made.make_preferred();
+
+    return talcite::fs::to_string(made);
+}
+
 // "This computer": known folders, volumes, visited shares and libraries. The list is ready at once:
 // folders and roots are queries that do not wait for the volumes (`fs::roots`), and the details of
 // each volume and the availability of libraries arrive later, one by one (`detailed`), so a slow NAS

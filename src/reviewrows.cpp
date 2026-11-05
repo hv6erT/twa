@@ -42,15 +42,6 @@ namespace twa::ui {
 
 namespace {
 
-// A path as the system writes it.
-std::string spelled(const std::filesystem::path& one) {
-    std::filesystem::path made = one;
-
-    made.make_preferred();
-
-    return talcite::fs::to_string(made);
-}
-
 // The rows of an item's files in the plan window, without a new NFO: every item going to its place
 // gets one, so it says nothing (the history window shows it, `Recorded::files`).
 std::vector<talcite::ui::DiffRow> rows_of(const shelf::Plan& plan, const shelf::Placement& one) { return rowed(one, plan.cause, false); }
@@ -116,7 +107,7 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
 
     if (review.unplanned(item)) return alone(state("unplanned"), reason);
 
-    if (one.twin) return alone(filled(state("twin"), {spelled(one.twin->filename())}), aside);
+    if (one.twin) return alone(filled(state("twin"), {natively(one.twin->filename())}), aside);
 
     if (one.standing == shelf::Standing::clashing) return alone(state("taken"), reason);
 
@@ -195,7 +186,7 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
 
     // A dropped item waiting for approval that the library already holds at its place says so,
     // since approving it brings nothing.
-    if (dropping && one.present && !one.twin) joined(filled(said.get("plan", "row", "there"), {spelled(one.to)}), reason);
+    if (dropping && one.present && !one.twin) joined(filled(said.get("plan", "row", "there"), {natively(one.to)}), reason);
 
     // What the plan doubts about the item is why it waits, however sure it is of what it is.
     for (const shelf::Doubt doubt : one.doubts) {
@@ -288,7 +279,7 @@ std::string destined(const shelf::Plan& plan, const shelf::Placement& one, const
                 if (plan.cause == shelf::Cause::drop || !row.left.has_value() || row.left->text != row.right->text) {
                     made = filled(said.get("plan", "target"), {row.right->text});
 
-                    if (!scope.empty() && !shelf::meets(one.to, scope)) made += filled(said.get("plan", "outside"), {spelled(scope.filename())});
+                    if (!scope.empty() && !shelf::meets(one.to, scope)) made += filled(said.get("plan", "outside"), {natively(scope.filename())});
                 }
 
                 break;
@@ -300,7 +291,7 @@ std::string destined(const shelf::Plan& plan, const shelf::Placement& one, const
         if (const auto* wrote = std::get_if<shelf::Wrote>(&step); wrote != nullptr && !wrote->fresh) {
             ++refilled;
 
-            if (!shelf::episodic(one)) made += filled(said.get("plan", "nfo", "filled"), {spelled(wrote->at.filename())});
+            if (!shelf::episodic(one)) made += filled(said.get("plan", "nfo", "filled"), {natively(wrote->at.filename())});
         }
 
     if (shelf::episodic(one) && refilled > 0) made += filled(said.get("plan", "nfo", "refilled"), {std::to_string(refilled)});
@@ -351,7 +342,7 @@ std::string returned(const Review& review, std::size_t item) {
         return said.get("plan", expired ? "expired" : "vanished");
     }
 
-    if (one.standing == shelf::Standing::clashing) return filled(said.get("plan", "row", "clash"), {spelled(one.to)});
+    if (one.standing == shelf::Standing::clashing) return filled(said.get("plan", "row", "clash"), {natively(one.to)});
 
     std::string made = gone_back(plan, one).value_or(said.get("plan", "row", "gone"));
 
@@ -362,8 +353,8 @@ std::string returned(const Review& review, std::size_t item) {
     if (!one.stranded.empty()) {
         const shelf::Stranded& stray = one.stranded.front();
 
-        made += stray.why == shelf::Amiss::taken ? filled(said.get("plan", "stranded", "taken"), {spelled(stray.origin)})
-                                                 : filled(said.get("plan", "stranded", "gone"), {spelled(stray.home)});
+        made += stray.why == shelf::Amiss::taken ? filled(said.get("plan", "stranded", "taken"), {natively(stray.origin)})
+                                                 : filled(said.get("plan", "stranded", "gone"), {natively(stray.home)});
     }
 
     return made;
@@ -394,7 +385,7 @@ Inked worded(const Review& review, std::size_t item) {
     std::string is;
 
     if (one.twin) {
-        is = filled(said.get("review", "row", "twin"), {spelled(*one.twin)});
+        is = filled(said.get("review", "row", "twin"), {natively(*one.twin)});
     } else if (const std::optional<Decision>& made = review.decision(item); made && made->stays) {
         is = said.get("review", "row", "stays");
     } else if (const std::optional<shelf::Identity> shown = review.proposal(item)) {
@@ -539,14 +530,14 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item, const tal
 
     const std::vector<talcite::ui::DiffRow> files = rows_of(plan, one);
 
-    std::string name = spelled(one.from);
+    std::string name = natively(one.from);
 
     // A dropped thing lies outside the library, its path in full: when its first row does not name
     // where it lies (nothing is known about it and it is not brought, or the row makes a folder) it
     // goes by its name.
-    if (one.twin) name = spelled(one.from.filename());
+    if (one.twin) name = natively(one.from.filename());
     else if (!files.empty() && files.front().left.has_value()) name = files.front().left->text;
-    else if (plan.cause == shelf::Cause::drop) name = spelled(one.from.filename());
+    else if (plan.cause == shelf::Cause::drop) name = natively(one.from.filename());
 
     // An item made of several files pointed at one by one says how many, before the first of them,
     // so the row does not look like one file.
@@ -558,7 +549,7 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item, const tal
     if (review.narrowed() && one.from != plan.scope && twa::within(one.from, plan.scope)) {
         const bool folder = !name.empty() && (name.back() == '/' || name.back() == static_cast<char>(std::filesystem::path::preferred_separator));
 
-        name = spelled(one.from.lexically_relative(plan.scope)) + (folder ? std::string(1, name.back()) : std::string{});
+        name = natively(one.from.lexically_relative(plan.scope)) + (folder ? std::string(1, name.back()) : std::string{});
     }
 
     const std::string mark = mark_of(review, item);
@@ -595,7 +586,7 @@ talcite::ui::TableRow container_row(const Review& review, const std::filesystem:
     talcite::utf8::encode(skin.glyph(open ? "twa.plan.unfolded" : "twa.plan.folded"), mark);
 
     return {talcite::ui::TableCell{box, "twa.table.mark"}, talcite::ui::TableCell{}, talcite::ui::TableCell{mark, "twa.plan.group"},
-            talcite::ui::TableCell{spelled(folder.filename()), "twa.plan.group"},
+            talcite::ui::TableCell{natively(folder.filename()), "twa.plan.group"},
             talcite::ui::TableCell{filled(Lang::instance().get("review", "container", "row"), {counted_items(items.size()), std::to_string(ticked)}),
                                    "twa.hint"}};
 }
@@ -606,7 +597,7 @@ std::array<std::string, 5> container_pane(const Review& review, const std::files
                                           const std::vector<std::size_t>& items) {
     const Lang& said = Lang::instance();
 
-    return {spelled(folder.filename()) + " · " + counted_items(items.size()), filled(said.get("review", "pane", "from"), {spelled(folder)}),
+    return {natively(folder.filename()) + " · " + counted_items(items.size()), filled(said.get("review", "pane", "from"), {natively(folder)}),
             filled(said.get("review", "container", "ticked"), {std::to_string(ticked_of(review, items)), std::to_string(items.size())}), " ",
             said.get("review", "container", "keys")};
 }
@@ -623,7 +614,7 @@ std::string about_of(const Review& review, std::size_t item) {
         return review.section(item) == Section::ready && gone_back(plan, one) ? filled(said.get(branch(plan.cause), "went"), {returned(review, item)})
                                                                                : returned(review, item);
 
-    if (one.twin) return filled(said.get(plan.cause == shelf::Cause::drop ? "drop" : "plan", "twinned"), {spelled(*one.twin)});
+    if (one.twin) return filled(said.get(plan.cause == shelf::Cause::drop ? "drop" : "plan", "twinned"), {natively(*one.twin)});
 
     const std::string parts = parts_of(plan, one, said);
 
@@ -811,7 +802,7 @@ std::string fate_of(const Review& review, std::size_t item) {
 
     if (!review.choosing()) return " ";
 
-    if (one.standing == shelf::Standing::clashing) return filled(said.get("plan", "row", "clash"), {spelled(one.to)});
+    if (one.standing == shelf::Standing::clashing) return filled(said.get("plan", "row", "clash"), {natively(one.to)});
 
     if (review.section(item) == Section::tidy && !ticked)
         return one.print ? said.get("review", "pane", "revoking") : said.get("plan", "row", "stays");
@@ -828,7 +819,7 @@ std::string fate_of(const Review& review, std::size_t item) {
         // filled in and updated.
         if (nfos.size() == 1) {
             const shelf::Fill& only = nfos.front();
-            const std::string file = spelled(only.nfo.at.filename());
+            const std::string file = natively(only.nfo.at.filename());
 
             std::vector<shelf::Trait> traits;
 
@@ -854,7 +845,7 @@ std::string fate_of(const Review& review, std::size_t item) {
 
         // One poster is named; several are counted, with how many of them replace one twa put.
         if (posters.size() == 1) {
-            made += filled(said.get("plan", posters.front().superseded ? "poster_new" : "poster"), {spelled(posters.front().at.filename())});
+            made += filled(said.get("plan", posters.front().superseded ? "poster_new" : "poster"), {natively(posters.front().at.filename())});
         } else if (posters.size() > 1) {
             const auto replaced = std::count_if(posters.begin(), posters.end(), [](const shelf::Poster& each) { return each.superseded.has_value(); });
 
@@ -870,7 +861,7 @@ std::string fate_of(const Review& review, std::size_t item) {
     // A version another one takes the place of: to the library's trash when tidying, outside on a
     // drop, whatever its tick.
     if (const std::optional<std::size_t> by = review.replaced_by(item))
-        return filled(said.get("plan", "row", dropping ? "yields_outside" : "yields_trash"), {spelled(plan.placements[*by].from.filename())});
+        return filled(said.get("plan", "row", dropping ? "yields_outside" : "yields_trash"), {natively(plan.placements[*by].from.filename())});
 
     if (!ticked) return said.get("plan", "row", dropping ? "outside" : "stays");
 
@@ -883,8 +874,8 @@ std::string fate_of(const Review& review, std::size_t item) {
     const char* replacing = !one.coming ? "replace" : dropping ? "replace_outside" : "replace_coming";
 
     if (one.rival)
-        made = one.rivalry == shelf::Rivalry::replace ? filled(said.get("plan", "rival", replacing), {spelled(*one.rival)})
-                                                      : filled(said.get("plan", "rival", "version"), {spelled(*one.rival), video_of(one)});
+        made = one.rivalry == shelf::Rivalry::replace ? filled(said.get("plan", "rival", replacing), {natively(*one.rival)})
+                                                      : filled(said.get("plan", "rival", "version"), {natively(*one.rival), video_of(one)});
 
     if (!one.contests.empty()) made = met_said(one);
 

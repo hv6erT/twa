@@ -39,16 +39,6 @@ const char* branch(shelf::Cause cause) {
 
 namespace {
 
-// A path as the system writes it: on Windows with backslashes, also when it came written with
-// forward slashes (from a history entry file or from a portable name).
-std::string spelled(const std::filesystem::path& one) {
-    std::filesystem::path made = one;
-
-    made.make_preferred();
-
-    return talcite::fs::to_string(made);
-}
-
 // A diff row with both sides, their differences marked.
 talcite::ui::DiffRow paired(const std::string& left, const std::string& right) {
     auto [one, two] = talcite::ui::diffed(left, right);
@@ -69,7 +59,7 @@ std::filesystem::path moved_under(const std::filesystem::path& one, const std::f
 // A path written so that a folder ends with a separator: a file (NFO, poster) is told from a
 // folder by the media type of its extension, which an item's folder does not have.
 std::string named_as(const std::filesystem::path& one) {
-    return shelf::media(one) == shelf::Media::other ? spelled(one / "") : spelled(one);
+    return shelf::media(one) == shelf::Media::other ? natively(one / "") : natively(one);
 }
 
 // The row of something that leaves the tree: into the trash.
@@ -276,10 +266,10 @@ std::string video_of(const shelf::Placement& one) {
 
     for (const shelf::Step& step : one.steps) {
         if (const auto* file = std::get_if<shelf::Brought>(&step); file != nullptr && shelf::media(file->at) == shelf::Media::video)
-            made = spelled(file->at.filename());
+            made = natively(file->at.filename());
 
         if (const auto* moved = std::get_if<shelf::Moved>(&step); moved != nullptr && moved->from == one.from)
-            made = spelled(moved->to.filename());
+            made = natively(moved->to.filename());
     }
 
     return made;
@@ -296,7 +286,7 @@ std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one, bool
     const std::filesystem::path base = one.from.parent_path();
 
     const auto side = [&base](const std::filesystem::path& origin) {
-        return base.empty() ? spelled(origin.filename()) : spelled(origin.lexically_relative(base));
+        return base.empty() ? natively(origin.filename()) : natively(origin.lexically_relative(base));
     };
 
     // A folder is recognized by the steps, not by the disk, since the dialog does not read the disk:
@@ -314,11 +304,11 @@ std::vector<talcite::ui::DiffRow> brought_rows(const shelf::Placement& one, bool
             // A loose film starts with its video: the layout's folder shows in its path on the right.
             // In history, where there is no origin, the folder stands as a row, because the files
             // give only their names.
-            if (folder) made.push_back(paired(spelled(std::filesystem::path{talcite::fs::from_string(side(one.from))} / ""),
-                                              spelled(one.to / "")));
+            if (folder) made.push_back(paired(natively(std::filesystem::path{talcite::fs::from_string(side(one.from))} / ""),
+                                              natively(one.to / "")));
             else if (one.from.empty()) made.push_back(arrived(one.to / ""));
         } else if (const auto* file = std::get_if<shelf::Brought>(&step)) {
-            made.push_back(paired(side(file->origin), spelled(file->at)));
+            made.push_back(paired(side(file->origin), natively(file->at)));
         } else if (const auto* thrown = std::get_if<shelf::Trashed>(&step)) {
             // A mailbox delivery: an old version or a removed file goes to the entry's trash.
             made.push_back(gone(thrown->from));
@@ -347,12 +337,12 @@ std::string landing(const shelf::Placement& one, const std::vector<talcite::ui::
 
         const std::filesystem::path to = talcite::fs::from_string(row.right->text);
 
-        if (to.has_parent_path() && to.has_extension() && to.parent_path().filename() == to.stem()) return spelled(to.parent_path() / "");
+        if (to.has_parent_path() && to.has_extension() && to.parent_path().filename() == to.stem()) return natively(to.parent_path() / "");
 
         return row.right->text;
     }
 
-    return spelled(one.to);
+    return natively(one.to);
 }
 
 namespace {
@@ -388,8 +378,8 @@ talcite::ui::TableRow filed(const talcite::ui::DiffRow& row, std::size_t cells) 
 std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Cause cause, bool written) {
     // A film the library already holds: what was pointed at, beside the copy that stands there.
     if (one.twin)
-        return {talcite::ui::DiffRow{talcite::ui::DiffSide{spelled(one.from.filename()), {}, std::nullopt},
-                                     talcite::ui::DiffSide{spelled(*one.twin), {}, std::nullopt}}};
+        return {talcite::ui::DiffRow{talcite::ui::DiffSide{natively(one.from.filename()), {}, std::nullopt},
+                                     talcite::ui::DiffSide{natively(*one.twin), {}, std::nullopt}}};
 
     if (cause == shelf::Cause::drop) return brought_rows(one, written);
 
@@ -416,12 +406,12 @@ std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Caus
     std::vector<talcite::ui::DiffRow> made;
 
     if (main)
-        made.push_back(folder ? paired(spelled(one.from / ""), spelled(one.to / ""))
-                              : paired(spelled(one.from), spelled(one.to)));
+        made.push_back(folder ? paired(natively(one.from / ""), natively(one.to / ""))
+                              : paired(natively(one.from), natively(one.to)));
 
     // A series whose folder already stands in its place starts with that folder; otherwise the first
     // row would be a pack or an episode travelling into it.
-    if (!main && !one.parts.empty() && one.from == one.to) made.push_back(paired(spelled(one.from / ""), spelled(one.to / "")));
+    if (!main && !one.parts.empty() && one.from == one.to) made.push_back(paired(natively(one.from / ""), natively(one.to / "")));
 
     for (std::size_t at = 0; at < one.steps.size(); ++at) {
         if (main && at == *main) continue;
@@ -439,15 +429,15 @@ std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Caus
             if (main && folder && at > *main) from = moved_under(from, one.to, one.from);
             if (main && folder && at < *main) to = moved_under(to, one.from, one.to);
 
-            made.push_back(paired(spelled(from), spelled(to)));
+            made.push_back(paired(natively(from), natively(to)));
         } else if (const auto* trashed = std::get_if<shelf::Trashed>(&one.steps[at])) {
             made.push_back(gone(trashed->from));
         } else if (const auto* back = std::get_if<shelf::Returned>(&one.steps[at])) {
             // Undoing F6: the file goes back where it came from, outside the library.
-            made.push_back(paired(spelled(back->at), spelled(back->origin)));
+            made.push_back(paired(natively(back->at), natively(back->origin)));
         } else if (const auto* in = std::get_if<shelf::Brought>(&one.steps[at])) {
             // Redoing it: the file comes in again from there.
-            made.push_back(paired(spelled(in->origin), spelled(in->at)));
+            made.push_back(paired(natively(in->origin), natively(in->at)));
         } else if (const auto* wrote = std::get_if<shelf::Wrote>(&one.steps[at]); wrote != nullptr && wrote->fresh && written) {
             // An NFO being filled in already stands in the rows (it travels with the video or lies in
             // the folder); a new one arrives.
@@ -458,7 +448,7 @@ std::vector<talcite::ui::DiffRow> rowed(const shelf::Placement& one, shelf::Caus
     // An item whose only step is a new NFO gets a first row like any other: "stays".
     if (made.empty() || (!main && made.size() == 1 && !one.steps.empty() && std::holds_alternative<shelf::Wrote>(one.steps.back()) &&
                          one.steps.size() == 1))
-        made.insert(made.begin(), paired(spelled(one.from), spelled(one.from)));
+        made.insert(made.begin(), paired(natively(one.from), natively(one.from)));
 
     return made;
 }
@@ -481,7 +471,7 @@ talcite::ui::TableRow row_of(const Recorded& entry, const std::map<std::size_t, 
     if (const shelf::Seen* what = entry.seen(line.item)) {
         const char* key = what->how == shelf::Noticed::appeared ? "appeared" : what->how == shelf::Noticed::vanished ? "vanished" : "altered";
 
-        return {talcite::ui::TableCell{spelled(what->at), {}}, talcite::ui::TableCell{said.get("history", "seen", key), {}}};
+        return {talcite::ui::TableCell{natively(what->at), {}}, talcite::ui::TableCell{said.get("history", "seen", key), {}}};
     }
 
     const shelf::Placement one = entry.placement(line.item);

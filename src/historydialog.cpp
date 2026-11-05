@@ -22,6 +22,7 @@
 #include "talcite/time.hpp"
 #include "twa/lang.hpp"
 #include "twa/plan.hpp"
+#include "twa/places.hpp"
 
 #include "cells.hpp"
 #include "chronicle.hpp"
@@ -39,20 +40,6 @@
 // number (`reverting`, `returning`), and the screen does the undoing, through the plan window and
 // execution.
 namespace twa::ui {
-
-namespace {
-
-// The path as the system spells it: with backslashes on Windows, even when it arrived written with
-// forward slashes (from a history entry file or from a portable name).
-std::string spelled(const std::filesystem::path& one) {
-    std::filesystem::path made = one;
-
-    made.make_preferred();
-
-    return talcite::fs::to_string(made);
-}
-
-}
 
 // The number of items in an entry: from its item bounds, or, in an entry without them, one per step.
 std::size_t counted(const shelf::Entry& one) { return bounds(one).size(); }
@@ -239,7 +226,7 @@ struct HistoryDialog::Held {
 // Builds the history window for the library at `root`: the table of entries, the list of the
 // selected entry's items and the "Undo entry", "Return to this state" and "Close" buttons.
 HistoryDialog::HistoryDialog(std::vector<shelf::Entry> entries, std::filesystem::path root)
-    : Hooked<talcite::ui::Form>(filled(Lang::instance().get("history", "title"), {spelled(root.filename())})),
+    : Hooked<talcite::ui::Form>(filled(Lang::instance().get("history", "title"), {natively(root.filename())})),
       kept_(std::make_unique<Held>()) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;

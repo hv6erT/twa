@@ -23,6 +23,7 @@
 #include "talcite/time.hpp"
 #include "twa/lang.hpp"
 #include "twa/layout.hpp"
+#include "twa/places.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
 
@@ -72,20 +73,11 @@ Group group_of(const mail::Difference& one) {
     return one.change == mail::Change::fresh ? Group::fresh : Group::altered;
 }
 
-// A path as text, with the system's preferred separators.
-std::string spelled(const std::filesystem::path& one) {
-    std::filesystem::path made = one;
-
-    made.make_preferred();
-
-    return talcite::fs::to_string(made);
-}
-
 // The last part of a path, or the whole path when it has none (a root).
 std::string ended(const std::filesystem::path& one) {
     const std::filesystem::path name = one.filename();
 
-    return name.empty() ? spelled(one) : talcite::fs::to_string(name);
+    return name.empty() ? natively(one) : talcite::fs::to_string(name);
 }
 
 // One side of a row: path, size and time of change; nothing when the file is absent on that side.
@@ -98,7 +90,7 @@ std::optional<talcite::ui::DiffSide> side(const std::filesystem::path& at, const
 
     talcite::ui::DiffSide made;
 
-    made.text = std::string{source ? "" : "× "} + spelled(at) + "  " + cells::grouped(stamp->size) + "  " +
+    made.text = std::string{source ? "" : "× "} + natively(at) + "  " + cells::grouped(stamp->size) + "  " +
                 cells::stamped(stamp->changed, now);
 
     if (source) made.marked.push_back(talcite::ui::DiffSpan{0, made.text.size()});
@@ -245,7 +237,7 @@ struct SyncDialog::Held {
 
         const mail::Difference& one = survey.differences[differences[*at]];
 
-        std::string made = spelled(one.at);
+        std::string made = natively(one.at);
 
         if (one.risky) made += " — " + Lang::instance().get("mail", "runnable");
 
@@ -263,7 +255,7 @@ SyncDialog::SyncDialog(mail::Survey survey)
 
     kept.viewer = std::make_shared<talcite::ui::DiffViewer>();
     kept.viewer->role("twa.plan");
-    kept.viewer->titles(spelled(kept.survey.box.here), spelled(kept.survey.box.there));
+    kept.viewer->titles(natively(kept.survey.box.here), natively(kept.survey.box.there));
 
     const Held* mine = &kept;
 

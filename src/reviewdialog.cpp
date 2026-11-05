@@ -116,15 +116,6 @@ struct Way {
     std::optional<shelf::Collection> collection{};
 };
 
-// A path as the system writes it.
-std::string spelled(const std::filesystem::path& one) {
-    std::filesystem::path made = one;
-
-    made.make_preferred();
-
-    return talcite::fs::to_string(made);
-}
-
 // Where the video of a file that a drop into a series folder let go would stand as the episode it
 // was dropped as (`Placement::otherwise`), while it is a thing of its own; nothing for anything
 // else.
@@ -422,7 +413,7 @@ struct ReviewDialog::Held {
 
         // An item of a folder of things goes by its own name, under the folder's line and set in,
         // without the folders on the way to it.
-        if (one.container && made.size() > 3) made[3].text = "  " + spelled(review.plan().placements[one.item].from.filename());
+        if (one.container && made.size() > 3) made[3].text = "  " + natively(review.plan().placements[one.item].from.filename());
 
         return made;
     }
@@ -1208,7 +1199,7 @@ struct ReviewDialog::Held {
         const shelf::Placement& one = review.plan().placements[item];
 
         const auto asked = std::make_shared<Question>(said.get("review", "decide"),
-                                                      filled(said.get("review", "twin"), {spelled(one.from), spelled(*one.twin)}),
+                                                      filled(said.get("review", "twin"), {natively(one.from), natively(*one.twin)}),
                                                       false, std::vector<const char*>{"trash", "kept"});
 
         answered_by(asked, [this, item](const std::string& value) {
@@ -1690,7 +1681,7 @@ struct ReviewDialog::Held {
         // A file a drop into a series folder let go may still go there, as the episode it was
         // dropped as; that is the guess about it, not the one its name alone makes.
         if (const std::optional<std::filesystem::path> there = kept_at(one))
-            offer(Offered::framed, "framed", filled(said.get("review", "offer", "framed"), {spelled(*there)}));
+            offer(Offered::framed, "framed", filled(said.get("review", "offer", "framed"), {natively(*there)}));
         else if (one.recognition)
             offer(Offered::guessed, "guessed", filled(said.get("review", "offer", "guessed"), {entitled(one.recognition->identity)}));
 
@@ -2039,7 +2030,7 @@ struct ReviewDialog::Held {
 
         const std::filesystem::path name = plan.library.root.filename();
 
-        owner.title(filled(Lang::instance().get("plan", "title"), {spelled(review.narrowed() ? name / plan.scope : name)}));
+        owner.title(filled(Lang::instance().get("plan", "title"), {natively(review.narrowed() ? name / plan.scope : name)}));
     }
 
     // The keys under the pane; with one section in the list there is nothing to leap between, and
@@ -2068,8 +2059,8 @@ struct ReviewDialog::Held {
 
         if (review.choosing() && !plan.scope.empty()) {
             scoping = std::make_shared<talcite::ui::Choice>(
-                std::vector<std::string>{filled(said.get("review", "scope", "folder"), {spelled(plan.scope.filename())}),
-                                         filled(said.get("review", "scope", "library"), {spelled(plan.library.root.filename())})},
+                std::vector<std::string>{filled(said.get("review", "scope", "folder"), {natively(plan.scope.filename())}),
+                                         filled(said.get("review", "scope", "library"), {natively(plan.library.root.filename())})},
                 review.narrowed() ? 0 : 1);
 
             control_hooks.push_back(scoping->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
@@ -2237,7 +2228,7 @@ struct ReviewDialog::Held {
 ReviewDialog::ReviewDialog(const Store& settings, shelf::Plan plan, std::optional<shelf::Search> search,
                            talcite::Seam<talcite::ImageProvider> images, std::optional<Resumed> resumed)
     : Hooked<talcite::ui::Form>(filled(Lang::instance().get(plan.cause == shelf::Cause::drop ? "drop" : "plan", "title"),
-                                       {spelled(plan.library.root.filename())})),
+                                       {natively(plan.library.root.filename())})),
       kept_(std::make_unique<Held>(*this, settings, std::move(plan))) {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;

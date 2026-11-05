@@ -19,6 +19,7 @@
 #include "twa/places.hpp"
 
 #include "den.hpp"
+#include "journal.hpp"
 #include "text.hpp"
 
 // Synchronized folders, called mailboxes. A mailbox is a directory with a far end and a kind: a
@@ -86,17 +87,6 @@ Side other(Side one) { return one == Side::here ? Side::there : Side::here; }
 
 // The root directory of a mailbox on the given side.
 const stdfs::path& root_of(const Mailbox& box, Side side) { return side == Side::here ? box.here : box.there; }
-
-// A relative path for the ledger: the stored form, always with forward slashes, as in the history.
-std::string spelled(const stdfs::path& relative) {
-    std::string made = talcite::fs::stored(relative);
-
-#ifdef _WIN32
-    std::replace(made.begin(), made.end(), '\\', '/');
-#endif
-
-    return made;
-}
 
 // The same file on both sides, or at both moments: the size to the byte, the time within the
 // tolerance of the medium. FAT records time every two seconds, and FAT32 shifts everything by an
@@ -722,7 +712,7 @@ talcite::Promise<void> kept(Post post, Mailbox box, Ledger ledger) {
     Array records;
 
     for (const Record& one : ledger.records) {
-        Object record{{"at", Value{spelled(one.at)}}};
+        Object record{{"at", Value{shelf::spelled(one.at)}}};
 
         if (one.here) record.push_back(Member{"here", stamp_value(*one.here)});
         if (one.there) record.push_back(Member{"there", stamp_value(*one.there)});

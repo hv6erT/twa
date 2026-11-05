@@ -23,6 +23,7 @@
 #include "den.hpp"
 #include "drafts.hpp"
 #include "guarded.hpp"
+#include "journal.hpp"
 #include "lanes.hpp"
 #include "probes.hpp"
 #include "text.hpp"
@@ -60,18 +61,6 @@ constexpr std::size_t lanes = 4;
 constexpr std::int64_t version = 1;
 
 constexpr std::string_view file = "matches.json";
-
-// The key of the match memory has the same form as history paths, `fs::stored`, so a name that is
-// not UTF-8 does not break the writing of matches.json. Separators are always forward slashes.
-std::string spelled(const stdfs::path& relative) {
-    std::string made = talcite::fs::stored(relative);
-
-#ifdef _WIN32
-    std::replace(made.begin(), made.end(), '\\', '/');
-#endif
-
-    return made;
-}
 
 // A point in time as seconds since the epoch.
 std::int64_t seconds(std::chrono::system_clock::time_point when) {

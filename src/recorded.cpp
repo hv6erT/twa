@@ -8,6 +8,7 @@
 
 #include "den.hpp"
 #include "planrows.hpp"
+#include "twa/places.hpp"
 
 // An entry of the library history read as the items it moved, for the history window: the bounds
 // of its items are found once, and an item is put together from its steps only when its row is
@@ -16,18 +17,8 @@ namespace twa::ui {
 
 namespace {
 
-// The path as the system spells it: with backslashes on Windows, even when it arrived written with
-// forward slashes (from a history entry file or from a portable name).
-std::string spelled(const std::filesystem::path& one) {
-    std::filesystem::path made = one;
-
-    made.make_preferred();
-
-    return talcite::fs::to_string(made);
-}
-
 // One side of a diff row that shows just the path, spelled the system's way.
-talcite::ui::DiffSide side(const std::filesystem::path& one) { return talcite::ui::DiffSide{spelled(one), {}, {}}; }
+talcite::ui::DiffSide side(const std::filesystem::path& one) { return talcite::ui::DiffSide{natively(one), {}, {}}; }
 
 }
 
