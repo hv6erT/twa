@@ -498,7 +498,7 @@ void Panels::Subshell::marked(const talcite::ui::ShellMark& mark) {
         expected_.clear();
 
         const std::filesystem::path here = panels_.active_->where();
-        const std::filesystem::path there = (panels_.active_ == panels_.left_ ? panels_.right_ : panels_.left_)->where();
+        const std::filesystem::path there = panels_.opposite(panels_.active_)->where();
 
         if (!here.empty()) panels_.revisit(here);
 

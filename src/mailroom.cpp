@@ -411,7 +411,7 @@ void Panels::Mailroom::open_list() {
         const MailboxesDialog::Answer answer = *kept->answer();
 
         if (answer.act == MailboxesDialog::Answer::Act::fresh) {
-            const std::shared_ptr<Panel>& other = panels_.active_ == panels_.left_ ? panels_.right_ : panels_.left_;
+            const std::shared_ptr<Panel>& other = panels_.opposite(panels_.active_);
 
             if (panels_.active_->computer() || panels_.active_->where().empty()) {
                 failed(*panels_.modals_, Lang::instance().get("mail", "nowhere"));

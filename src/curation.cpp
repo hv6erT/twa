@@ -90,7 +90,7 @@ std::filesystem::path Panels::library_root() const {
         return spot != nullptr && spot->group == Place::Group::library ? spot->where : std::filesystem::path{};
     }
 
-    const std::optional<shelf::Library>& on = shelves_[active_ == right_ ? 1 : 0];
+    const std::optional<shelf::Library>& on = shelves_[side_of(active_)];
 
     return on.has_value() ? on->root : std::filesystem::path{};
 }
@@ -138,7 +138,7 @@ void Panels::open_founding(std::filesystem::path root, bool tidying) {
                 }
 
                 if (on.has_value()) {
-                    tell(active_ == right_ ? 1 : 0,
+                    tell(side_of(active_),
                          filled(Lang::instance().get("library", "inside"), {talcite::fs::to_string(on->root.filename())}));
 
                     return talcite::ready();
@@ -295,7 +295,7 @@ void Panels::open_removal(std::filesystem::path root) {
     if (root.empty()) return;
 
     if (engaged(root)) {
-        tell(active_ == right_ ? 1 : 0, filled(Lang::instance().get("library", "busy"), {talcite::fs::to_string(root.filename())}));
+        tell(side_of(active_), filled(Lang::instance().get("library", "busy"), {talcite::fs::to_string(root.filename())}));
 
         return;
     }

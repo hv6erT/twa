@@ -348,7 +348,7 @@ Panels::Panels(Settings& settings, codecs::Readers readers, std::vector<talcite:
     // Stop at the end of a panel's status line gives up the reading of that panel, as Esc does.
     keep(on<AbandonEvent>([this](AbandonEvent& what) {
         for (std::size_t side = 0; side < 2; ++side)
-            if (what.target() == (side == 1 ? right_ : left_).get()) (void)abandoned(side);
+            if (what.target() == panel_at(side).get()) (void)abandoned(side);
 
         return true;
     }));
@@ -702,7 +702,7 @@ bool Panels::look_out(Work which, std::filesystem::path root, std::string said) 
     Lookout& one = lookouts_->of(which);
 
     if (one.active) {
-        tell(active_ == right_ ? 1 : 0,
+        tell(side_of(active_),
              filled(Lang::instance().get("looking", "busy"), {talcite::fs::to_string(one.root.filename())}));
 
         return false;
@@ -756,7 +756,7 @@ bool Panels::engaged(const std::filesystem::path& root) const {
 bool Panels::busy_with(const std::filesystem::path& root) {
     if (!queue_->holds(root)) return false;
 
-    tell(active_ == right_ ? 1 : 0, filled(Lang::instance().get("library", "busy"), {talcite::fs::to_string(root.filename())}));
+    tell(side_of(active_), filled(Lang::instance().get("library", "busy"), {talcite::fs::to_string(root.filename())}));
 
     return true;
 }
@@ -825,7 +825,7 @@ bool Panels::held_back() {
 
     if (!std::all_of(chosen.begin(), chosen.end(), [&taken](const talcite::fs::Entry* one) { return taken.contains(one->where); })) return false;
 
-    tell(active_ == right_ ? 1 : 0, Lang::instance().get("queue", "held"));
+    tell(side_of(active_), Lang::instance().get("queue", "held"));
 
     return true;
 }
@@ -870,7 +870,7 @@ void Panels::revisit(const std::filesystem::path& folder) {
     if (folder.empty()) return;
 
     for (const std::shared_ptr<Panel>& one : {left_, right_})
-        if (!one->computer() && one->where() == folder) owe(one == right_ ? 1 : 0);
+        if (!one->computer() && one->where() == folder) owe(side_of(one));
 
     // The directory tree reads a folder it has read before again, so that a folder made, moved or
     // deleted by twa shows in it.
@@ -889,7 +889,7 @@ void Panels::owe(std::size_t side) {
 // the listening, giving up the old one, and This computer has none. The same folder keeps the
 // listening it has.
 void Panels::listen(std::size_t side) {
-    const std::shared_ptr<Panel>& one = side == 1 ? right_ : left_;
+    const std::shared_ptr<Panel>& one = panel_at(side);
 
     if (one->computer() || one->where().empty()) {
         hearings_[side].reset();
@@ -935,7 +935,7 @@ void Panels::heard(const std::filesystem::path& where, bool light) {
     for (const std::shared_ptr<Panel>& one : {left_, right_}) {
         if (one->computer() || one->where() != where) continue;
 
-        const std::size_t side = one == right_ ? 1 : 0;
+        const std::size_t side = side_of(one);
 
         if (light && begun_[side] == ended_[side]) relist(one);
         else owe(side);
@@ -959,6 +959,16 @@ void Panels::visited(std::size_t side, std::uint64_t which) {
     }),
          {});
 }
+
+// The side of a panel, the index of everything `Panels` keeps per side: 1 for the right panel and 0
+// for the left. One rule for every place that asks, so that no two count it differently.
+std::size_t Panels::side_of(const std::shared_ptr<Panel>& one) const { return one == right_ ? 1 : 0; }
+
+// The panel on `side`, by the rule of `side_of`: the right one for 1, the left one otherwise.
+const std::shared_ptr<Panel>& Panels::panel_at(std::size_t side) const { return side == 1 ? right_ : left_; }
+
+// The panel on the other side of `one`.
+const std::shared_ptr<Panel>& Panels::opposite(const std::shared_ptr<Panel>& one) const { return one == left_ ? right_ : left_; }
 
 // A reading of `target` (an empty path: This computer) begins on the panel of `side`; its number.
 // The previous reading of this panel is cancelled: dropping its promise stops its listing on the
@@ -1009,7 +1019,7 @@ void Panels::succeeded(std::size_t side, std::uint64_t which, bool elsewhere) {
 // (`Panel::reading`); while it already says so, it names the new folder at once. The end of the
 // wait takes it back (`landed`).
 void Panels::heading(std::size_t side, const std::filesystem::path& where) {
-    const std::shared_ptr<Panel>& one = side == 1 ? right_ : left_;
+    const std::shared_ptr<Panel>& one = panel_at(side);
     const std::filesystem::path name = where.filename();
     std::string named = talcite::fs::to_string(name.empty() ? where : name);
 
@@ -1020,7 +1030,7 @@ void Panels::heading(std::size_t side, const std::filesystem::path& where) {
     }
 
     heralds_[side] = schedule().after(heralding, [this, side, named = std::move(named)] {
-        (side == 1 ? right_ : left_)->reading(named);
+        panel_at(side)->reading(named);
     });
 }
 
@@ -1031,7 +1041,7 @@ void Panels::landed(std::size_t side) {
 
     heralds_[side].stop();
 
-    (side == 1 ? right_ : left_)->reading(std::nullopt);
+    panel_at(side)->reading(std::nullopt);
 }
 
 // Esc, or Stop in the status line: gives up the panel's wait for a remembered place or a share and
@@ -1042,7 +1052,7 @@ void Panels::landed(std::size_t side) {
 bool Panels::abandoned(std::size_t side) {
     if (!expected_[side] && begun_[side] == ended_[side]) return false;
 
-    const std::shared_ptr<Panel>& one = side == 1 ? right_ : left_;
+    const std::shared_ptr<Panel>& one = panel_at(side);
 
     arrivals_[side].reset();
     approaches_[side].reset();
@@ -1065,7 +1075,7 @@ bool Panels::abandoned(std::size_t side) {
 // fully once at the end of the job, instead of fully after every file, and the scan and the lens of
 // a library are not drawn anew after each film.
 void Panels::refresh_owed(std::size_t side) {
-    const std::shared_ptr<Panel>& one = side == 1 ? right_ : left_;
+    const std::shared_ptr<Panel>& one = panel_at(side);
 
     const bool waiting = shelf_busy(side) || hauling(side);
 
@@ -1100,7 +1110,7 @@ void Panels::relist_paced(std::size_t side) {
         relisted_[side] = now;
         relisting_[side].reset();
 
-        relist(side == 1 ? right_ : left_);
+        relist(panel_at(side));
 
         return;
     }
@@ -1123,7 +1133,7 @@ void Panels::relist_paced(std::size_t side) {
 // lens go on over the listing they started with.
 // Their result arrives as usual; the full reading they are owed comes after them (`rested`).
 void Panels::relist(const std::shared_ptr<Panel>& one) {
-    const std::size_t side = one == right_ ? 1 : 0;
+    const std::size_t side = side_of(one);
     const std::filesystem::path where = one->where();
 
     tell(side, {});
@@ -1224,7 +1234,7 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
         return;
     }
 
-    const std::size_t side = one == right_ ? 1 : 0;
+    const std::size_t side = side_of(one);
 
     // A sentence in the hint line is about one panel and goes away on that panel's next entry.
     tell(side, {});
@@ -1334,7 +1344,7 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 // count, since it may fail), and only after all of them are the containers weighed.
 void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path& where, const shelf::Library& on,
                   std::vector<talcite::fs::Entry> listed, std::uint64_t which, std::shared_ptr<shelf::Listings> listings) {
-    const std::size_t side = one == right_ ? 1 : 0;
+    const std::size_t side = side_of(one);
 
     one->shelving(true);
 
@@ -1361,7 +1371,7 @@ talcite::Promise<void> Panels::scanning(std::shared_ptr<Panel> one, std::filesys
     // screen: on a share, a portion of this size takes a fraction of a second.
     constexpr std::size_t portion = 24;
 
-    const std::size_t side = one == right_ ? 1 : 0;
+    const std::size_t side = side_of(one);
 
     codecs::Readers readers = readers_;
 
@@ -1557,7 +1567,7 @@ void Panels::memorized(const std::filesystem::path& root) {
 // lens reads the folders through the listings of the visit (`listings`), shared with the scan, and
 // the NFOs the memory knows unchanged from the memory.
 void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on, std::shared_ptr<shelf::Listings> listings) {
-    const std::size_t side = one == right_ ? 1 : 0;
+    const std::size_t side = side_of(one);
 
     lenses_[side].reset();
 
@@ -1608,7 +1618,7 @@ void Panels::lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::
 // disk. The next entry of this panel breaks off the look, and the sentence goes away like any hint.
 // With menu nothing is said, and the folder waits for New library... or Alt+U.
 void Panels::propose(const std::shared_ptr<Panel>& one) {
-    const std::size_t side = one == right_ ? 1 : 0;
+    const std::size_t side = side_of(one);
 
     proposals_[side].reset();
 
@@ -1682,7 +1692,7 @@ void Panels::rescan(const std::shared_ptr<Panel>& one) {
 
     if (inspections_.erase(where) > 0) std::erase(inspected_, where);
 
-    const std::optional<shelf::Library>& on = shelves_[one == right_ ? 1 : 0];
+    const std::optional<shelf::Library>& on = shelves_[side_of(one)];
 
     if (on.has_value() && !one->computer() && twa::within(where, on->root)) {
         reckonings_.erase(on->root.lexically_normal());
@@ -1718,7 +1728,7 @@ std::shared_ptr<shelf::Reckoning> Panels::reckoning_of(const std::filesystem::pa
 // details belongs to the same promise, so leaving "This computer" also cancels the questions about
 // drives that have not come back yet.
 void Panels::open_computer(const std::shared_ptr<Panel>& one, std::filesystem::path focus) {
-    const std::size_t side = one == right_ ? 1 : 0;
+    const std::size_t side = side_of(one);
 
     std::optional<talcite::Promise<void>>& kept = visits_[side];
 
@@ -1772,7 +1782,7 @@ void Panels::open_computer(const std::shared_ptr<Panel>& one, std::filesystem::p
 // line says why, until this panel's next entry. An entry the user made meanwhile wins: the answer
 // from the pool then comes too late and does nothing. Esc abandons the wait (`handle`).
 void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path where) {
-    const std::size_t side = one == right_ ? 1 : 0;
+    const std::size_t side = side_of(one);
 
     if (where.empty()) {
         arrivals_[side].reset();
@@ -1944,7 +1954,7 @@ void Panels::went_to(std::filesystem::path where) { recent(went_, std::move(wher
 // line says where we are connecting, because a server that is asleep or absent answers after
 // seconds. Esc abandons the wait, and an entry the user made meanwhile wins, as with `arrive`.
 void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share share) {
-    const std::size_t side = one == right_ ? 1 : 0;
+    const std::size_t side = side_of(one);
 
     approaches_[side].reset();
 
@@ -2039,7 +2049,7 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
 
         if (!got) return false;
 
-        const std::size_t side = one == right_ ? 1 : 0;
+        const std::size_t side = side_of(one);
 
         talcite::fs::Share given = share;
 
@@ -2147,7 +2157,7 @@ void Panels::open_about() { modals_->open(std::make_shared<About>(images_)); }
 // the file, not from the name.
 void Panels::open_card() {
     const shelf::Item* item = active_->item();
-    const std::size_t side = active_ == right_ ? 1 : 0;
+    const std::size_t side = side_of(active_);
 
     if (item == nullptr) {
         const talcite::fs::Entry* held = active_->current();
@@ -2516,7 +2526,7 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
 
     // Esc abandons the active panel's wait for a remembered place (`arrive`) and its reading still
     // running (`abandoned`).
-    if (what.key() == talcite::ui::Code::escape && !what.mods().alt && !what.mods().ctrl && abandoned(active_ == right_ ? 1 : 0))
+    if (what.key() == talcite::ui::Code::escape && !what.mods().alt && !what.mods().ctrl && abandoned(side_of(active_)))
         return true;
 
     if (const std::optional<Act> act = shortcuts_.struck(what.key()); act.has_value() && reachable(*act)) {
@@ -2528,10 +2538,10 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
     // Tab, with a view in place of the other panel, moves the focus into the view (to scroll the
     // preview, as in MC), and a second Tab returns to the panel whose cursor the view follows.
     if (what.key() == talcite::ui::Code::tab) {
-        const std::size_t other = active_ == right_ ? 0 : 1;
+        const std::size_t other = 1 - side_of(active_);
 
         if (looks_[other] == Look::listing) {
-            (other == 0 ? left_ : right_)->table()->focus();
+            panel_at(other)->table()->focus();
 
             return true;
         }
@@ -2666,8 +2676,8 @@ void Panels::look(std::size_t side, Look how) {
     if (side > 1 || looks_[side] == how) return;
 
     const std::size_t other = 1 - side;
-    const std::shared_ptr<Panel>& mine = side == 0 ? left_ : right_;
-    const std::shared_ptr<Panel>& theirs = side == 0 ? right_ : left_;
+    const std::shared_ptr<Panel>& mine = panel_at(side);
+    const std::shared_ptr<Panel>& theirs = panel_at(1 - side);
 
     if (how != Look::listing && looks_[other] != Look::listing) look(other, Look::listing);
 
@@ -2708,7 +2718,7 @@ void Panels::look(std::size_t side, Look how) {
 
 // A panel that is to get the focus, or content in front of the user, returns to its side.
 void Panels::shown(const std::shared_ptr<Panel>& one) {
-    const std::size_t side = one == left_ ? 0 : 1;
+    const std::size_t side = side_of(one);
 
     if (looks_[side] != Look::listing) look(side, Look::listing);
 }
@@ -2719,7 +2729,7 @@ void Panels::looked() {
     for (std::size_t side = 0; side < 2; ++side) {
         if (looks_[side] == Look::listing) continue;
 
-        const std::shared_ptr<Panel>& other = side == 0 ? right_ : left_;
+        const std::shared_ptr<Panel>& other = panel_at(1 - side);
 
         if (looks_[side] == Look::tree) {
             if (other->computer() || other->where().empty()) continue;
@@ -2754,7 +2764,7 @@ bool Panels::watched(const talcite::ui::Node& one) const {
 void Panels::tell(std::size_t side, std::string text) {
     hints_[side] = std::move(text);
 
-    if (side != (active_ == right_ ? 1 : 0)) return;
+    if (side != side_of(active_)) return;
 
     if (hints_[side].empty() && announcing_) return;
 
@@ -2781,7 +2791,7 @@ void Panels::announce(std::string text) {
 void Panels::retell() {
     announcing_ = false;
 
-    shown(hints_[active_ == right_ ? 1 : 0]);
+    shown(hints_[side_of(active_)]);
 }
 
 // Puts the text into the hint line: what the line says (`said_`), shown as soon as neither a prefix

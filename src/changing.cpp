@@ -180,7 +180,7 @@ void Panels::renamed(const std::filesystem::path& where, const std::string& name
     const stdfs::path target = where.parent_path() / talcite::fs::from_string(name);
 
     for (std::size_t side = 0; side < 2; ++side) {
-        const std::shared_ptr<Panel>& one = side == 0 ? left_ : right_;
+        const std::shared_ptr<Panel>& one = panel_at(side);
 
         if (!one->computer() && one->where() == where.parent_path()) renaming_[side] = target;
     }
@@ -204,7 +204,7 @@ void Panels::renamed_shown(std::size_t side) {
 
     if (!aim) return;
 
-    const std::shared_ptr<Panel>& one = side == 0 ? left_ : right_;
+    const std::shared_ptr<Panel>& one = panel_at(side);
 
     if (one->computer() || one->where() != aim->parent_path()) {
         aim.reset();

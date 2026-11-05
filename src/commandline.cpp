@@ -220,7 +220,7 @@ void Panels::Commands::submitted(Panels& panels) {
     const bool changing = line == "cd" || line.starts_with("cd ") || line.starts_with("cd\t");
 
     if (!line.empty() && !changing && panels.subshell_->busy()) {
-        panels.tell(panels.active_ == panels.right_ ? 1 : 0,
+        panels.tell(panels.side_of(panels.active_),
                     filled(Lang::instance().get("terminal", "busy"), {panels.shortcuts_.shown(Act::terminal)}));
 
         return;
@@ -243,7 +243,7 @@ void Panels::Commands::submitted(Panels& panels) {
     }
 
     if (panels.command_folder().empty()) {
-        panels.tell(panels.active_ == panels.right_ ? 1 : 0, Lang::instance().get("line", "folderless"));
+        panels.tell(panels.side_of(panels.active_), Lang::instance().get("line", "folderless"));
 
         return;
     }
@@ -365,7 +365,7 @@ void Panels::Commands::ran(Panels& panels, const std::string& line) {
 void Panels::Commands::handed(Panels& panels, const std::string& line, const std::filesystem::path& where) {
     const Lang& said = Lang::instance();
 
-    const std::filesystem::path there = (panels.active_ == panels.left_ ? panels.right_ : panels.left_)->where();
+    const std::filesystem::path there = panels.opposite(panels.active_)->where();
 
     panels.tend(scripted(line + "\n" + paused(said.get("handbook", "pause")))
                     .here()

@@ -465,6 +465,12 @@ private:
 
     void visited(std::size_t side, std::uint64_t which);
 
+    [[nodiscard]] std::size_t side_of(const std::shared_ptr<Panel>& one) const;
+
+    [[nodiscard]] const std::shared_ptr<Panel>& panel_at(std::size_t side) const;
+
+    [[nodiscard]] const std::shared_ptr<Panel>& opposite(const std::shared_ptr<Panel>& one) const;
+
     std::uint64_t entering(std::size_t side, const std::shared_ptr<Panel>& one, const std::filesystem::path& target);
 
     void succeeded(std::size_t side, std::uint64_t which, bool elsewhere);

@@ -396,7 +396,7 @@ void Panels::open_tidy(std::filesystem::path where, std::filesystem::path asked)
 void Panels::open_recognize() {
     if (active_->computer()) return;
 
-    const std::size_t side = active_ == right_ ? 1 : 0;
+    const std::size_t side = side_of(active_);
     const std::optional<shelf::Library>& on = shelves_[side];
     const talcite::fs::Entry* held = active_->current();
 
@@ -579,7 +579,7 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
                  std::erase_if(fresh, [&brought](const std::filesystem::path& one) { return brought.contains(one); });
 
                  if (fresh.empty()) {
-                     tell(from == right_ ? 1 : 0, Lang::instance().get("queue", "held"));
+                     tell(side_of(from), Lang::instance().get("queue", "held"));
 
                      return;
                  }
