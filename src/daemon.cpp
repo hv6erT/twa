@@ -18,6 +18,7 @@
 #include "talcite/login.hpp"
 #include "talcite/loop.hpp"
 #include "talcite/promise.hpp"
+#include "talcite/share.hpp"
 #include "twa/fetch.hpp"
 #include "twa/invitation.hpp"
 #include "twa/talk.hpp"
@@ -557,8 +558,7 @@ private:
         // Revoking wipes the word: a revoked invitation opens nothing, even if someone flips the flag.
         if (ask == "revoke") {
             one->revoked = true;
-            one->key.word.assign(one->key.word.size(), '\0');
-            one->key.word.clear();
+            talcite::fs::wiped(one->key.word);
         }
 
         if (ask == "extend") {
@@ -877,8 +877,7 @@ private:
 
         if (ask == "cancel-fetch") {
             one->cancelled = true;
-            one->key.word.assign(one->key.word.size(), '\0');
-            one->key.word.clear();
+            talcite::fs::wiped(one->key.word);
         }
 
         Value reply{Object{{"fetch", shown(*one)}}};

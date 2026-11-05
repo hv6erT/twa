@@ -14,6 +14,7 @@
 #include "talcite/address.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/random.hpp"
+#include "talcite/share.hpp"
 #include "twa/box.hpp"
 
 #include "den.hpp"
@@ -180,12 +181,6 @@ std::optional<std::vector<Wanted>> files_of(const Value* one) {
     }
 
     return made;
-}
-
-// Overwrites the word with zeros before emptying it, so that it does not linger in memory.
-void wiped(std::string& word) {
-    word.assign(word.size(), '\0');
-    word.clear();
 }
 
 }
@@ -421,7 +416,7 @@ void finished(Fetch& one) {
     one.done = true;
     one.trouble.clear();
 
-    wiped(one.key.word);
+    talcite::fs::wiped(one.key.word);
 }
 
 namespace {

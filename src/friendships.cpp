@@ -4,6 +4,7 @@
 #include <chrono>
 #include <utility>
 
+#include "talcite/share.hpp"
 #include "twa/fetch.hpp"
 #include "twa/invitation.hpp"
 #include "fields.hpp"
@@ -36,12 +37,6 @@ using talcite::json::Value;
 
 // The current time, in whole seconds.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
-
-// Overwrites a secret with zeros before emptying it, so that it does not linger in memory.
-void wiped(std::string& one) {
-    one.assign(one.size(), '\0');
-    one.clear();
-}
 
 // Overwrites secret bytes with zeros before emptying them.
 void wiped(talcite::Bytes& one) {
@@ -205,7 +200,7 @@ std::optional<Handled> Friendships::handled(const std::string& ask, const Value&
         const std::string id = one->id;
 
         wiped(one->secret);
-        wiped(one->key.word);
+        talcite::fs::wiped(one->key.word);
         std::erase_if(friends_, [&id](const Friend& each) { return each.id == id; });
         friended();
         herald_.parted(id);

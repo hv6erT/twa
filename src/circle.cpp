@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "talcite/random.hpp"
+#include "talcite/share.hpp"
 #include "twa/fetch.hpp"
 #include "twa/visit.hpp"
 
@@ -162,8 +163,7 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
                          told.insert(told.end(), taken.begin(), taken.end());
 
                          one->secret = friend_secret(id, mine, got.second.half);
-                         one->key.word.assign(one->key.word.size(), '\0');
-                         one->key.word.clear();
+                         talcite::fs::wiped(one->key.word);
                          one->reaches = remembered(one->reaches, told);
                          one->seen = now();
                          one->trouble.clear();
@@ -188,8 +188,7 @@ struct Circle::Held : std::enable_shared_from_this<Held> {
 
                          if (told || forsaken) {
                              one->refusal = told ? reason : std::string{"unreachable"};
-                             one->key.word.assign(one->key.word.size(), '\0');
-                             one->key.word.clear();
+                             talcite::fs::wiped(one->key.word);
                          } else {
                              one->trouble = reason;
                              self->next_try[id] = Clock::now() + self->pace.retry;
