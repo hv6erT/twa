@@ -641,154 +641,23 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
         hotkeyed(button->keys(), said.get(branch, key, "key"));
     }
 
-    // Search the web: candidates for the title and year from the fields, in the candidates dialog;
-    // the choice fetches the description from the source (unless the candidates dialog already has
-    // it) and puts it into the fields. Nothing goes to disk: only Write writes, so Cancel leaves the
-    // file as it was. A problem with the source is told in the status line.
     if (online)
         keep(online->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-            Held& mine = *kept_;
-
-            if (busy() || mine.seeking || mine.drawing) return true;
-
-            shelf::Identity wanted = mine.item.card.identity;
-
-            wanted.title = trimmed(mine.named->text());
-
-            if (const std::optional<shelf::Years> years = shelf::unyeared(mine.yeared->text())) wanted.years = *years;
-
-            mine.status->text(Lang::instance().get("card", "seeking"));
-
-            mine.seeking.emplace(
-                shelf::sought(*mine.search, wanted)
-                    .here()
-                    .then([this, wanted](std::vector<shelf::Ranked> found) {
-                        Held& self = *kept_;
-
-                        self.status->text({});
-
-                        talcite::ui::Modals* modals = layered(*this);
-
-                        // The promise is released in the last link, as in the plan window: released
-                        // at the start, it would take `recover` with it, and a problem with the
-                        // candidates dialog would leave the status line at "searching".
-                        if (modals == nullptr) {
-                            self.seeking.reset();
-
-                            return;
-                        }
-
-                        const auto dialog =
-                            std::make_shared<CandidatesDialog>(wanted, std::move(found), *self.search, self.images);
-                        const std::weak_ptr<CandidatesDialog> held = dialog;
-
-                        dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, held](talcite::ui::CloseEvent&) {
-                            const auto answered = held.lock();
-
-                            if (!answered) return false;
-
-                            const std::optional<CandidatesDialog::Answer> answer = answered->answer();
-
-                            if (!answer || answer->kind != CandidatesDialog::Answer::Kind::picked) return false;
-
-                            const shelf::Candidate one = answer->candidates[answer->chosen].candidate;
-
-                            if (answer->detail) {
-                                kept_->adopted(*answer->detail, answer->poster);
-
-                                return false;
-                            }
-
-                            kept_->status->text(Lang::instance().get("card", "fetching"));
-
-                            kept_->seeking.emplace(shelf::detailed(*kept_->search, one)
-                                                       .here()
-                                                       .then([this, brought = answer->poster](shelf::Candidate got) {
-                                                           kept_->seeking.reset();
-                                                           kept_->adopted(got, brought);
-                                                       })
-                                                       .recover([this](const std::exception& why) {
-                                                           kept_->seeking.reset();
-                                                           kept_->status->text(troubled(why, Lang::instance()));
-                                                       }));
-
-                            return false;
-                        }));
-
-                        modals->open(dialog);
-
-                        kept_->seeking.reset();
-                    })
-                    .recover([this](const std::exception& why) {
-                        kept_->seeking.reset();
-                        kept_->status->text(troubled(why, Lang::instance()));
-                    }));
+            sought_online();
 
             return true;
         }));
 
-    // Poster from file...: a window for the path of the picture, starting in the item's folder,
-    // where a picture usually lies; a relative path counts from there. The picture is read and
-    // checked at once (`drawn_from`), and only Write puts it in place.
     if (filed)
         keep(filed->on<talcite::ui::PickEvent>([this, filing](talcite::ui::PickEvent&) {
-            Held& mine = *kept_;
-
-            // While a description is on its way, its answer would come after the picture and take
-            // its place; one choice at a time.
-            if (busy() || mine.drawing || mine.seeking) return true;
-
-            talcite::ui::Modals* modals = layered(*this);
-
-            if (modals == nullptr) return true;
-
-            const Lang& said = Lang::instance();
-
-            const std::filesystem::path base =
-                shelf::media(mine.item.path) == shelf::Media::video ? mine.item.path.parent_path() : mine.item.path;
-
-            const auto asked = std::make_shared<Destination>(said.get("card", filing, "title"), said.get("card", "picture"),
-                                                             talcite::fs::to_string(base / ""), std::vector<std::filesystem::path>{});
-            const std::weak_ptr<Destination> held = asked;
-
-            asked->keep(asked->on<talcite::ui::CloseEvent>([this, held, base](talcite::ui::CloseEvent&) {
-                const auto answered = held.lock();
-
-                if (answered && answered->changed()) kept_->drawn_from(base / talcite::fs::from_string(answered->value()));
-
-                return false;
-            }));
-
-            modals->open(asked);
+            filed_picture(filing);
 
             return true;
         }));
 
-    // The episodes window writes episode NFOs of its own, so the card stays as it is; it only learns
-    // that the disk changed, for the panel to look again.
     if (listed)
         keep(listed->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
-            Held& mine = *kept_;
-
-            // A description or a picture on its way would answer over the episodes window.
-            if (busy() || mine.seeking || mine.drawing) return true;
-
-            talcite::ui::Modals* modals = layered(*this);
-
-            if (modals == nullptr) return true;
-
-            const auto asked = std::make_shared<EpisodesDialog>(mine.item, mine.on, codecs::Readers{mine.codec});
-            const std::weak_ptr<EpisodesDialog> held = asked;
-
-            asked->keep(asked->on<talcite::ui::CloseEvent>([this, held](talcite::ui::CloseEvent&) {
-                const auto answered = held.lock();
-
-                if (answered && answered->changed()) kept_->changed = true;
-
-                return false;
-            }));
-
-            modals->open(asked);
+            listed_episodes();
 
             return true;
         }));
@@ -831,6 +700,150 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 }
 
 CardDialog::~CardDialog() = default;
+
+// Search the web: candidates for the title and year from the fields, in the candidates dialog;
+// the choice fetches the description from the source (unless the candidates dialog already has
+// it) and puts it into the fields. Nothing goes to disk: only Write writes, so Cancel leaves the
+// file as it was. A problem with the source is told in the status line.
+void CardDialog::sought_online() {
+    Held& mine = *kept_;
+
+    if (busy() || mine.seeking || mine.drawing) return;
+
+    shelf::Identity wanted = mine.item.card.identity;
+
+    wanted.title = trimmed(mine.named->text());
+
+    if (const std::optional<shelf::Years> years = shelf::unyeared(mine.yeared->text())) wanted.years = *years;
+
+    mine.status->text(Lang::instance().get("card", "seeking"));
+
+    mine.seeking.emplace(
+        shelf::sought(*mine.search, wanted)
+            .here()
+            .then([this, wanted](std::vector<shelf::Ranked> found) {
+                Held& self = *kept_;
+
+                self.status->text({});
+
+                talcite::ui::Modals* modals = layered(*this);
+
+                // The promise is released in the last link, as in the plan window: released
+                // at the start, it would take `recover` with it, and a problem with the
+                // candidates dialog would leave the status line at "searching".
+                if (modals == nullptr) {
+                    self.seeking.reset();
+
+                    return;
+                }
+
+                const auto dialog =
+                    std::make_shared<CandidatesDialog>(wanted, std::move(found), *self.search, self.images);
+                const std::weak_ptr<CandidatesDialog> held = dialog;
+
+                dialog->keep(dialog->on<talcite::ui::CloseEvent>([this, held](talcite::ui::CloseEvent&) {
+                    const auto answered = held.lock();
+
+                    if (!answered) return false;
+
+                    const std::optional<CandidatesDialog::Answer> answer = answered->answer();
+
+                    if (!answer || answer->kind != CandidatesDialog::Answer::Kind::picked) return false;
+
+                    const shelf::Candidate one = answer->candidates[answer->chosen].candidate;
+
+                    if (answer->detail) {
+                        kept_->adopted(*answer->detail, answer->poster);
+
+                        return false;
+                    }
+
+                    kept_->status->text(Lang::instance().get("card", "fetching"));
+
+                    kept_->seeking.emplace(shelf::detailed(*kept_->search, one)
+                                               .here()
+                                               .then([this, brought = answer->poster](shelf::Candidate got) {
+                                                   kept_->seeking.reset();
+                                                   kept_->adopted(got, brought);
+                                               })
+                                               .recover([this](const std::exception& why) {
+                                                   kept_->seeking.reset();
+                                                   kept_->status->text(troubled(why, Lang::instance()));
+                                               }));
+
+                    return false;
+                }));
+
+                modals->open(dialog);
+
+                kept_->seeking.reset();
+            })
+            .recover([this](const std::exception& why) {
+                kept_->seeking.reset();
+                kept_->status->text(troubled(why, Lang::instance()));
+            }));
+}
+
+// Poster from file...: a window for the path of the picture, starting in the item's folder,
+// where a picture usually lies; a relative path counts from there. The picture is read and
+// checked at once (`drawn_from`), and only Write puts it in place.
+void CardDialog::filed_picture(const char* filing) {
+    Held& mine = *kept_;
+
+    // While a description is on its way, its answer would come after the picture and take
+    // its place; one choice at a time.
+    if (busy() || mine.drawing || mine.seeking) return;
+
+    talcite::ui::Modals* modals = layered(*this);
+
+    if (modals == nullptr) return;
+
+    const Lang& said = Lang::instance();
+
+    const std::filesystem::path base =
+        shelf::media(mine.item.path) == shelf::Media::video ? mine.item.path.parent_path() : mine.item.path;
+
+    const auto asked = std::make_shared<Destination>(said.get("card", filing, "title"), said.get("card", "picture"),
+                                                     talcite::fs::to_string(base / ""), std::vector<std::filesystem::path>{});
+    const std::weak_ptr<Destination> held = asked;
+
+    asked->keep(asked->on<talcite::ui::CloseEvent>([this, held, base](talcite::ui::CloseEvent&) {
+        const auto answered = held.lock();
+
+        if (answered && answered->changed()) kept_->drawn_from(base / talcite::fs::from_string(answered->value()));
+
+        return false;
+    }));
+
+    modals->open(asked);
+}
+
+// The episodes window writes episode NFOs of its own, so the card stays as it is; it only learns
+// that the disk changed, for the panel to look again.
+void CardDialog::listed_episodes() {
+    Held& mine = *kept_;
+
+    // A description or a picture on its way would answer over the episodes window.
+    if (busy() || mine.seeking || mine.drawing) return;
+
+    talcite::ui::Modals* modals = layered(*this);
+
+    if (modals == nullptr) return;
+
+    const auto asked = std::make_shared<EpisodesDialog>(mine.item, mine.on, codecs::Readers{mine.codec});
+    const std::weak_ptr<EpisodesDialog> held = asked;
+
+    asked->keep(asked->on<talcite::ui::CloseEvent>([this, held](talcite::ui::CloseEvent&) {
+        const auto answered = held.lock();
+
+        if (answered && answered->changed()) kept_->changed = true;
+
+        return false;
+    }));
+
+    modals->open(asked);
+}
+
 
 // The card from the fields: the identity from the identity fields (the kind, number and parent
 // stay, since the place on the shelf tells them, not the dialog), the description from the traits

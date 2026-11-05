@@ -43,6 +43,12 @@ public:
 private:
     struct Held;
 
+    void sought_online();
+
+    void filed_picture(const char* filing);
+
+    void listed_episodes();
+
     std::unique_ptr<Held> kept_;
 };
 
