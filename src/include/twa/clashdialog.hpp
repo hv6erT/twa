@@ -67,6 +67,8 @@ public:
 
     [[nodiscard]] std::optional<Answer> answer() const;
 
+    [[nodiscard]] static std::optional<Answer::Way> kept_better(const shelf::Weighing& weighing);
+
 private:
     struct Held;
 

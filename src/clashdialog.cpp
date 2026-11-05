@@ -862,18 +862,16 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
 
     const Setting& how = kept.setting;
 
+    // The window recommends what keep the better would do (`kept_better`), and where that is not
+    // clear but both are worth having, Keep both: two identical files are one, two apart are two,
+    // and a better new one that loses on something still has its place beside the old.
     if (!how.kinds) {
-        switch (kept.verdict.way) {
-            case Weighing::Way::identical:
-            case Weighing::Way::equal: kept.recommended = Answer::Way::skip; break;
-            case Weighing::Way::apart: kept.recommended = Answer::Way::both; break;
-            case Weighing::Way::better:
-                if (kept.verdict.side == Side::present) kept.recommended = Answer::Way::skip;
-                else kept.recommended = kept.verdict.against.empty() ? Answer::Way::replace : Answer::Way::both;
+        const Weighing& verdict = kept.verdict;
+        const bool rival = verdict.way == Weighing::Way::better && verdict.side != Side::present && !verdict.against.empty();
 
-                break;
-            case Weighing::Way::facts: break;
-        }
+        if (verdict.way == Weighing::Way::identical) kept.recommended = Answer::Way::skip;
+        else if (verdict.way == Weighing::Way::apart || rival) kept.recommended = Answer::Way::both;
+        else kept.recommended = kept_better(verdict);
     }
 
     // Where Keep both is not offered, it is not recommended either: the person decides.
@@ -1183,5 +1181,26 @@ void ClashDialog::chosen(Answer::Way way) {
 
 // The person's answer, or nothing when the window closed without one (Esc in the first step).
 std::optional<ClashDialog::Answer> ClashDialog::answer() const { return kept_->answer; }
+
+// What keep the better makes of a weighing: Skip when the two are equal or the file already there
+// is better, Replace when the new one is better and the old one leads on nothing; nothing when it
+// is not clear, and the person is asked. Copying, the clashes of an album and this window go by it
+// alike.
+std::optional<ClashDialog::Answer::Way> ClashDialog::kept_better(const shelf::Weighing& weighing) {
+    switch (weighing.way) {
+        case shelf::Weighing::Way::equal: return Answer::Way::skip;
+        case shelf::Weighing::Way::better:
+            if (weighing.side == shelf::Side::present) return Answer::Way::skip;
+
+            if (weighing.against.empty()) return Answer::Way::replace;
+
+            return std::nullopt;
+        case shelf::Weighing::Way::identical:
+        case shelf::Weighing::Way::apart:
+        case shelf::Weighing::Way::facts: return std::nullopt;
+    }
+
+    return std::nullopt;
+}
 
 }

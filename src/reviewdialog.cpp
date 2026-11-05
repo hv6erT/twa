@@ -1431,28 +1431,10 @@ struct ReviewDialog::Held {
         if (deciding) chose(round.item);
     }
 
-    // What keep the better says about a clash: Replace when the new file is better and the old one
-    // leads on nothing, Skip when they are equal or the old one is better; nothing when it is not
+    // What keep the better says about a clash (`ClashDialog::kept_better`); nothing when it is not
     // clear, and the window asks.
     [[nodiscard]] static std::optional<ClashDialog::Answer::Way> kept_better(const Both& both) {
-        using Way = ClashDialog::Answer::Way;
-
-        const shelf::Weighing weighing = shelf::judged(both.incoming, both.present, same_of(both));
-
-        switch (weighing.way) {
-            case shelf::Weighing::Way::equal: return Way::skip;
-            case shelf::Weighing::Way::better:
-                if (weighing.side == shelf::Side::present) return Way::skip;
-
-                if (weighing.against.empty()) return Way::replace;
-
-                break;
-            case shelf::Weighing::Way::identical:
-            case shelf::Weighing::Way::apart:
-            case shelf::Weighing::Way::facts: break;
-        }
-
-        return std::nullopt;
+        return ClashDialog::kept_better(shelf::judged(both.incoming, both.present, same_of(both)));
     }
 
     // The clash window for the clash of the round at hand, over the plan window: a track at the

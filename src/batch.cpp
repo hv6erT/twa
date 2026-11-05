@@ -707,17 +707,7 @@ void Panels::Batch::decided(const Task& task, const Facing& facing) {
     } else if (rest_ == Rest::same && repeated_ && !(kinds && *repeated_ == Way::replace)) {
         way = *repeated_;
     } else if (rest_ == Rest::better && !kinds) {
-        switch (weighing.way) {
-            case shelf::Weighing::Way::equal: way = Way::skip; break;
-            case shelf::Weighing::Way::better:
-                if (weighing.side == shelf::Side::present) way = Way::skip;
-                else if (weighing.against.empty()) way = Way::replace;
-
-                break;
-            case shelf::Weighing::Way::identical:
-            case shelf::Weighing::Way::apart:
-            case shelf::Weighing::Way::facts: break;
-        }
+        way = ClashDialog::kept_better(weighing);
     }
 
     if (!way) {

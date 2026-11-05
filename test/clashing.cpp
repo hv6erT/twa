@@ -146,6 +146,33 @@ std::string standing(talcite::ui::Root& top) {
 // Outside a library a better new file is recommended (▲ on Replace), but Replace is final, so Enter
 // stands on Skip, and the window says why. The comparison lights the better side and the verdict
 // names its grounds.
+// Keep the better, as copying, the clashes of an album and the window weigh it alike: equal files and
+// a better one already there are skipped, a new one better in everything replaces, and anything
+// less clear is asked.
+TRIAL("Clash rule: keep the better skips the equal and the worse, replaces only a clear winner") {
+    using Way = ClashDialog::Answer::Way;
+    using twa::shelf::Weighing;
+
+    const auto kept = [](Weighing::Way way, twa::shelf::Side side, bool losing) {
+        Weighing made;
+
+        made.way = way;
+        made.side = side;
+
+        if (losing) made.against.push_back(twa::shelf::Ground::resolution);
+
+        return ClashDialog::kept_better(made);
+    };
+
+    ought(kept(Weighing::Way::equal, twa::shelf::Side::neither, false) == std::optional{Way::skip});
+    ought(kept(Weighing::Way::better, twa::shelf::Side::present, false) == std::optional{Way::skip});
+    ought(kept(Weighing::Way::better, twa::shelf::Side::incoming, false) == std::optional{Way::replace});
+    ought(!kept(Weighing::Way::better, twa::shelf::Side::incoming, true).has_value());
+    ought(!kept(Weighing::Way::identical, twa::shelf::Side::neither, false).has_value());
+    ought(!kept(Weighing::Way::apart, twa::shelf::Side::neither, false).has_value());
+    ought(!kept(Weighing::Way::facts, twa::shelf::Side::neither, false).has_value());
+}
+
 TRIAL("Clash window: a better file is recommended, but Enter stands on Skip outside a library") {
     Stage stage;
 
@@ -189,6 +216,19 @@ TRIAL("Clash window: in a library Enter stands on the recommendation, and Esc le
 
 // A worse new file: Skip is recommended and Enter stands on it. Other material (a cut of its own):
 // Keep both… is, and Enter opens the names.
+// A new file better in its picture but worse in its sound wins, yet loses on something: keep the
+// better cannot say Replace, and the window recommends Keep both, so neither is lost.
+TRIAL("Clash window: Keep both for a better file that loses on something") {
+    Stage stage;
+
+    const twa::shelf::Look mixed = film("Heat (1995).mkv", 20'000'000'000, 170, {picture("hevc", 3840, 2160), voice("ac3", 2)});
+    const twa::shelf::Look present = film("Heat (1995).mkv", 9'000'000'000, 170, {picture("h264", 1920, 1080), voice("truehd", 8)});
+
+    stage.modals->open(std::make_shared<ClashDialog>(copying(), mixed, present, std::nullopt, taken()));
+
+    same(standing(stage), std::string{"▲ Keep both…"});
+}
+
 TRIAL("Clash window: Skip for a worse file, Keep both for other material") {
     {
         Stage stage;
