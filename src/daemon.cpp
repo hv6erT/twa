@@ -515,27 +515,35 @@ private:
 
         if (std::optional<Handled> mine = friendships_.handled(ask, asked)) return std::move(*mine);
 
-        Invitation* one = invitation(asked);
+        if (std::optional<Handled> mine = invitation_handled(ask, asked)) return std::move(*mine);
 
+        return {std::nullopt, "unknown-ask"};
+    }
+
+    // The answer to a request about one invitation (`invitation`): its log a page at a time, its
+    // key, forgetting, pausing, resuming, revoking and extending it; nothing for another request.
+    [[nodiscard]] std::optional<Handled> invitation_handled(const std::string& ask, const Value& asked) {
         if (ask != "key" && ask != "pause" && ask != "resume" && ask != "revoke" && ask != "extend" && ask != "forget" &&
             ask != "invitation-log")
-            return {std::nullopt, "unknown-ask"};
+            return std::nullopt;
 
-        if (one == nullptr) return {std::nullopt, "unknown"};
+        Invitation* one = invitation(asked);
+
+        if (one == nullptr) return Handled{std::nullopt, "unknown"};
 
         // The log a page at a time: the summaries carry only its newest line.
         if (ask == "invitation-log") {
             const Value* from = talcite::json::member(asked, "from");
 
-            if (from != nullptr && (from->integer() == nullptr || *from->integer() < 0)) return {std::nullopt, "bad"};
+            if (from != nullptr && (from->integer() == nullptr || *from->integer() < 0)) return Handled{std::nullopt, "bad"};
 
-            return {logged(*one, from != nullptr ? static_cast<std::size_t>(*from->integer()) : 0), {}};
+            return Handled{logged(*one, from != nullptr ? static_cast<std::size_t>(*from->integer()) : 0), {}};
         }
 
         if (ask == "key") {
-            if (one->revoked || one->key.word.empty()) return {std::nullopt, "revoked"};
+            if (one->revoked || one->key.word.empty()) return Handled{std::nullopt, "revoked"};
 
-            return {Value{Object{{"invitation", shown(*one)}, {"key", Value{spelled(one->key)}}}}, {}};
+            return Handled{Value{Object{{"invitation", shown(*one)}, {"key", Value{spelled(one->key)}}}}, {}};
         }
 
         if (ask == "forget") {
@@ -545,11 +553,11 @@ private:
 
             changed();
 
-            return {Value{Object{}}, {}};
+            return Handled{Value{Object{}}, {}};
         }
 
         // Revoked stays revoked: pausing, resuming and extending no longer touch it.
-        if (one->revoked && ask != "revoke") return {std::nullopt, "revoked"};
+        if (one->revoked && ask != "revoke") return Handled{std::nullopt, "revoked"};
 
         if (ask == "pause") one->paused = true;
 
@@ -565,7 +573,7 @@ private:
             const Value* until = talcite::json::member(asked, "until");
 
             if (until == nullptr || (until->type() != talcite::json::Type::null && until->integer() == nullptr))
-                return {std::nullopt, "bad"};
+                return Handled{std::nullopt, "bad"};
 
             one->limits.until = until->integer() != nullptr
                                     ? std::optional{std::chrono::sys_seconds{std::chrono::seconds{*until->integer()}}}
@@ -576,7 +584,7 @@ private:
 
         changed();
 
-        return {std::move(reply), {}};
+        return Handled{std::move(reply), {}};
     }
 
     // Answers one request from a caller. Box requests whose answer depends on a friend are answered
