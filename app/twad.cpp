@@ -5,11 +5,13 @@
 #include "talcite/digest.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/listener.hpp"
+#include "talcite/patience.hpp"
 #include "talcite/seam.hpp"
 #include "twa/codecs.hpp"
 #include "twa/daemon.hpp"
 #include "twa/paths.hpp"
 #include "twa/porter.hpp"
+#include "twa/scout.hpp"
 #include "twa/settings.hpp"
 #include "twa/wire.hpp"
 
@@ -25,7 +27,8 @@
 // `served`; at login the same program starts again as long as something is active. Takers connect on
 // every address of this computer (IPv6 and IPv4 on one socket), the handshake is CPace over the
 // shared word, and the ciphers come from the system; a beacon on a known port answers on the local
-// network, and `routed` opens the port on the router (PCP, NAT-PMP, UPnP IGD). The daemon also
+// network, and `routed` opens the port on the router (PCP, NAT-PMP, UPnP IGD); when the router
+// gives no external address, `scouted` asks the discovery servers (STUN). The daemon also
 // downloads: jobs from twa run in the background, one after another, with resumption. Exit code:
 // 0 - finished, 1 - another copy is already running, 2 - could not start.
 namespace {
@@ -92,6 +95,10 @@ int main() {
                                       twa::share::routed(twa::codecs::Xml{talcite::adapters::pugixml::codec()})};
 
     serving.limit = twa::share::limit_of(settings);
+
+    // The discovery servers are asked for the public address only when the router gives none; a
+    // round over all of them gets five seconds.
+    serving.scout = twa::share::scouted(twa::share::discovery_of(settings), talcite::net::Patience{5000});
 
     twa::share::Taking taking{twa::share::paced(cipher), cipher};
 

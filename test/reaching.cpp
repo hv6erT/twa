@@ -1,6 +1,7 @@
 #include "presence.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <exception>
@@ -15,14 +16,17 @@
 #include <vector>
 
 #include "talcite/address.hpp"
+#include "talcite/bytes.hpp"
 #include "talcite/beacon.hpp"
 #include "talcite/json.hpp"
 #include "talcite/router.hpp"
 #include "talcite/trouble.hpp"
+#include "talcite/udp.hpp"
 #include "twa/codecs.hpp"
 #include "twa/daemon.hpp"
 #include "twa/link.hpp"
 #include "twa/porter.hpp"
+#include "twa/scout.hpp"
 #include "twa/visit.hpp"
 #include "twa/wire.hpp"
 
@@ -32,9 +36,10 @@
 #include "text.hpp"
 
 // The daemon's presence on the network: addresses near and far, the beacon with the labels of
-// active invitations, and the port on the router, through a stand-in doorman that counts requests.
-// talcite tests the real router code against fake PCP, NAT-PMP and UPnP routers; here we check when
-// the daemon asks, renews and takes the port down.
+// active invitations, the port on the router through a stand-in doorman that counts requests, and
+// the public address through a stand-in lookout. talcite tests the real router and STUN code
+// against fake routers and servers; here we check when the daemon asks, renews and takes the port
+// down, when it asks the discovery servers, and that the scout reads a STUN server's answer.
 
 namespace {
 
@@ -136,6 +141,67 @@ private:
     talcite::net::Opening last_;
 };
 
+// A test lookout: tells an address as the public one or fails, and counts the questions.
+class Lookout : public Scout {
+public:
+    // A lookout that tells `told`.
+    explicit Lookout(talcite::net::Address told) : seen_(std::move(told)) {}
+
+    // Records the question and tells the address, or fails while `failing` is set.
+    [[nodiscard]] talcite::Promise<talcite::net::Address> seen() override {
+        const std::scoped_lock hold{guard_};
+
+        ++asked_;
+
+        if (failing_)
+            return talcite::failed<talcite::net::Address>(std::make_exception_ptr(talcite::Trouble{"The servers are silent."}));
+
+        return talcite::ready(talcite::net::Address(seen_));
+    }
+
+    // Makes the next questions fail, or succeed again.
+    void failing(bool given) {
+        const std::scoped_lock hold{guard_};
+
+        failing_ = given;
+    }
+
+    // How many questions were asked.
+    [[nodiscard]] int asks() const {
+        const std::scoped_lock hold{guard_};
+
+        return asked_;
+    }
+
+private:
+    mutable std::mutex guard_;
+    talcite::net::Address seen_;
+    bool failing_ = false;
+    int asked_ = 0;
+};
+
+// A STUN Binding success response to `asked` (its transaction number) that tells `ip`:`port` in an
+// XOR-MAPPED-ADDRESS attribute, as RFC 5389 has it.
+talcite::Bytes stun_answer(const talcite::Bytes& asked, std::array<std::uint8_t, 4> ip, std::uint16_t port) {
+    const std::array<std::uint8_t, 4> cookie{0x21, 0x12, 0xA4, 0x42};
+    const auto xored = static_cast<std::uint16_t>(port ^ 0x2112);
+
+    std::vector<std::uint8_t> made{0x01, 0x01, 0x00, 0x0C, cookie[0], cookie[1], cookie[2], cookie[3]};
+
+    for (std::size_t at = 8; at < 20 && at < asked.size(); ++at) made.push_back(std::to_integer<std::uint8_t>(asked[at]));
+
+    made.insert(made.end(), {0x00, 0x20, 0x00, 0x08, 0x00, 0x01, static_cast<std::uint8_t>(xored >> 8),
+                             static_cast<std::uint8_t>(xored & 0xFF)});
+
+    for (std::size_t at = 0; at < 4; ++at) made.push_back(static_cast<std::uint8_t>(ip[at] ^ cookie[at]));
+
+    talcite::Bytes bytes;
+
+    for (const std::uint8_t one : made) bytes.push_back(static_cast<std::byte>(one));
+
+    return bytes;
+}
+
 // Waits for a condition the daemon's loop will meet, at most for `longest`.
 template <typename Test>
 bool soon(Test test, std::chrono::milliseconds longest = patience) {
@@ -188,7 +254,7 @@ TRIAL("Presence: addresses near and far") {
         at("fe80::1%2"),    at("fd12::5"),   at("2001:db8::7"),  at("ff02::1"),     at("192.168.1.20"), at("2001:db8::8%3"),
         at("172.15.0.1"),   at("172.31.255.1"), at("100.63.0.1")};
 
-    const Reachable seen = reachable(mine, 4321, std::nullopt);
+    const Reachable seen = reachable(mine, 4321, std::nullopt, std::nullopt);
 
     std::vector<std::string> near;
     std::vector<std::string> far;
@@ -205,7 +271,7 @@ TRIAL("Presence: addresses near and far") {
     const talcite::net::Opening open{talcite::net::Opener::pcp, talcite::net::Carrier::tcp, 4321, at("203.0.113.7", 50000),
                                      std::chrono::seconds{7200}};
 
-    const Reachable routed = reachable({at("192.168.1.20")}, 4321, open);
+    const Reachable routed = reachable({at("192.168.1.20")}, 4321, open, std::nullopt);
 
     same(routed.far.size(), std::size_t{1});
     ought(!routed.far.empty() && routed.far.front().spelled() == "203.0.113.7:50000");
@@ -214,10 +280,51 @@ TRIAL("Presence: addresses near and far") {
     const talcite::net::Opening carrier{talcite::net::Opener::pcp, talcite::net::Carrier::tcp, 4321, at("100.70.1.2", 50000),
                                         std::chrono::seconds{7200}};
 
-    const Reachable behind = reachable({}, 4321, carrier);
+    const Reachable behind = reachable({}, 4321, carrier, std::nullopt);
 
     ought(behind.far.empty());
     ought(behind.shared);
+}
+
+// The address the discovery servers see counts only when the router gave no external address: with
+// the server's port, since the port they see belongs to the scout's own socket, and only when it is
+// public. An opening without an external address leaves room for it too.
+TRIAL("Presence: the address from the discovery servers counts only without one from the router") {
+    const std::optional<talcite::net::Address> seen{at("203.0.113.9", 61000)};
+
+    const auto spelled = [](const Reachable& one) {
+        std::vector<std::string> made;
+
+        for (const auto& each : one.far) made.push_back(each.spelled());
+
+        return made;
+    };
+
+    same(spelled(reachable({at("192.168.1.20")}, 4321, std::nullopt, seen)), (std::vector<std::string>{"203.0.113.9:4321"}));
+
+    // Twice, from this computer and from the servers: once.
+    same(spelled(reachable({at("203.0.113.9")}, 4321, std::nullopt, seen)), (std::vector<std::string>{"203.0.113.9:4321"}));
+
+    const talcite::net::Opening open{talcite::net::Opener::pcp, talcite::net::Carrier::tcp, 4321, at("198.51.100.4", 50000),
+                                     std::chrono::seconds{7200}};
+
+    same(spelled(reachable({}, 4321, open, seen)), (std::vector<std::string>{"198.51.100.4:50000"}));
+
+    const talcite::net::Opening carrier{talcite::net::Opener::pcp, talcite::net::Carrier::tcp, 4321, at("100.70.1.2", 50000),
+                                        std::chrono::seconds{7200}};
+
+    const Reachable behind = reachable({}, 4321, carrier, seen);
+
+    ought(behind.far.empty());
+    ought(behind.shared);
+
+    const talcite::net::Opening blind{talcite::net::Opener::upnp, talcite::net::Carrier::tcp, 4321, talcite::net::Address{},
+                                      std::chrono::seconds{7200}};
+
+    same(spelled(reachable({}, 4321, blind, seen)), (std::vector<std::string>{"203.0.113.9:4321"}));
+
+    ought(reachable({}, 4321, std::nullopt, at("10.1.2.3", 61000)).far.empty());
+    ought(reachable({}, 4321, std::nullopt, talcite::net::Address{}).far.empty());
 }
 
 TRIAL("Presence: the beacon answers with the server port only to the label of an active invitation") {
@@ -442,4 +549,140 @@ TRIAL("Presence: a daemon without a server knows no addresses") {
 
     static_cast<void>(link->asked("quit").timeout(patience).get());
     static_cast<void>(ended.wait_for(patience));
+}
+
+// Without a router that maps ports, the discovery servers tell the public address: not before
+// anything is active, then once, and not again on every turn of the daemon.
+TRIAL("Presence: without an address from the router, the discovery servers tell the public one") {
+    const Film film = filmed("twa-obecnosc-stun");
+    const auto lookout = std::make_shared<Lookout>(at("203.0.113.9", 61000));
+    const Giving giving{film.root, Arranged{.scout = lookout}};
+
+    std::this_thread::sleep_for(100ms);
+
+    same(lookout->asks(), 0);
+
+    const auto [id, key] = giving.invited(proposed_for(film));
+    const std::string seen = "203.0.113.9:" + std::to_string(giving.address().port());
+
+    ought(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), seen); }));
+    same(lookout->asks(), 1);
+
+    std::this_thread::sleep_for(200ms);
+
+    same(lookout->asks(), 1);
+}
+
+// A router that maps ports comes first: while it is being asked and once it gave its external
+// address, the discovery servers are not asked; after a refusal they are, and the router's address
+// takes the place of theirs when it comes.
+TRIAL("Presence: the discovery servers are asked only when the router gives no address") {
+    const Film film = filmed("twa-obecnosc-stun-router");
+    const auto doorman = std::make_shared<Doorman>(at("198.51.100.4", 50000), std::chrono::seconds{7200});
+    const auto lookout = std::make_shared<Lookout>(at("203.0.113.9", 61000));
+
+    {
+        const Giving giving{film.root, Arranged{.porter = doorman, .scout = lookout}};
+
+        const auto [id, key] = giving.invited(proposed_for(film));
+
+        ought(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), "198.51.100.4:50000"); }));
+
+        std::this_thread::sleep_for(200ms);
+
+        same(lookout->asks(), 0);
+    }
+
+    doorman->failing(true);
+
+    const Giving giving{film.root, Arranged{.porter = doorman, .retry = 300ms, .scout = lookout}};
+
+    const auto [id, key] = giving.invited(proposed_for(film));
+    const std::string seen = "203.0.113.9:" + std::to_string(giving.address().port());
+
+    ought(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), seen); }));
+    ought(lookout->asks() >= 1);
+
+    doorman->failing(false);
+
+    ought(soon([&] {
+        const std::vector<std::string> far = texts(talcite::json::member(where(giving), "far"));
+
+        return contains(far, "198.51.100.4:50000") && !contains(far, seen);
+    }));
+}
+
+// Discovery servers that do not tell: a trouble event, no address from them, and a new question
+// after a pause.
+TRIAL("Presence: a discovery failure is a trouble and a new question after a pause") {
+    const Film film = filmed("twa-obecnosc-stun-cisza");
+    const auto lookout = std::make_shared<Lookout>(at("203.0.113.9", 61000));
+
+    lookout->failing(true);
+
+    const Giving giving{film.root, Arranged{.retry = 200ms, .scout = lookout}};
+
+    const auto [id, key] = giving.invited(proposed_for(film));
+
+    std::optional<Value> trouble;
+
+    for (int each = 0; each < 50 && !trouble; ++each) {
+        const Value one = giving.link().told().timeout(patience).get();
+
+        if (text_of(talcite::json::member(one, "event")) == "trouble") trouble = one;
+    }
+
+    ought(trouble && text_of(talcite::json::member(*trouble, "what")).find("The servers are silent.") != std::string::npos);
+    ought(trouble && text_of(talcite::json::member(*trouble, "what")).find("discovery") != std::string::npos);
+
+    ought(soon([&] { return lookout->asks() >= 2; }));
+
+    lookout->failing(false);
+
+    const std::string seen = "203.0.113.9:" + std::to_string(giving.address().port());
+
+    ought(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), seen); }));
+}
+
+// The program's scout against a STUN server on this computer: the names are "name:port" (a bare
+// name gets the STUN port), the ones that cannot be a server are skipped, and the address comes
+// from the server's answer. No servers, no scout; no server that can be found, or none that
+// answers, is a trouble.
+TRIAL("Presence: the scout asks a STUN server and reads the address it sees") {
+    ought(scouted({}, talcite::net::Patience{500}) == nullptr);
+
+    const talcite::net::Udp server{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
+    const std::string named = "127.0.0.1:" + std::to_string(server.mine().port());
+
+    auto answered = std::async(std::launch::async, [server] {
+        const talcite::net::Datagram asked = server.receive(1500, talcite::net::Patience{5000}).get();
+
+        server.send(asked.from, stun_answer(asked.bytes, {203, 0, 113, 9}, 61000), talcite::net::Patience{1000}).get();
+    });
+
+    const std::shared_ptr<Scout> scout = scouted({"", "[::1", "nowhere:0", "nowhere:x", named}, talcite::net::Patience{3000});
+
+    ought(scout != nullptr);
+
+    if (!scout) return;
+
+    same(scout->seen().timeout(patience).get().spelled(), std::string{"203.0.113.9:61000"});
+
+    answered.get();
+
+    threw(static_cast<void>(scouted({"", "a:0", "[::1"}, talcite::net::Patience{500})->seen().timeout(patience).get()));
+
+    const talcite::net::Udp silent{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
+    std::string why;
+
+    try {
+        static_cast<void>(scouted({"127.0.0.1:" + std::to_string(silent.mine().port())}, talcite::net::Patience{300})
+                              ->seen()
+                              .timeout(patience)
+                              .get());
+    } catch (const std::exception& one) {
+        why = one.what();
+    }
+
+    same(why, std::string{"No discovery server answered."});
 }

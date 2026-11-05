@@ -23,7 +23,8 @@ struct Reachable {
 };
 
 [[nodiscard]] Reachable reachable(const std::vector<talcite::net::Address>& mine, std::uint16_t port,
-                                  const std::optional<talcite::net::Opening>& door);
+                                  const std::optional<talcite::net::Opening>& door,
+                                  const std::optional<talcite::net::Address>& seen);
 
 class Presence {
 public:

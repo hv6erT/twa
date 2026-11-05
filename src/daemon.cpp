@@ -1128,6 +1128,16 @@ std::uint64_t limit_of(const Settings& settings) {
     return given > 0 ? static_cast<std::uint64_t>(given) * 1024 : 0;
 }
 
+// The discovery servers (`share.discovery`) that tell the public address when the router gives
+// none; settings that cannot be read give none.
+std::vector<std::string> discovery_of(const Settings& settings) {
+    try {
+        return settings.get<std::vector<std::string>>("share", "discovery");
+    } catch (const std::exception&) {
+        return {};
+    }
+}
+
 // Runs the daemon until it ends: `Ending::already` when another copy runs, `Ending::failed` when it
 // could not start, otherwise `Ending::finished`.
 Ending served(Place place, codecs::Json json, Pace pace, std::optional<Serving> serving, std::optional<Taking> taking) {

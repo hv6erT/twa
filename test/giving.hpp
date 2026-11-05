@@ -21,6 +21,7 @@
 #include "twa/invitation.hpp"
 #include "twa/link.hpp"
 #include "twa/porter.hpp"
+#include "twa/scout.hpp"
 #include "twa/visit.hpp"
 #include "twa/wire.hpp"
 
@@ -48,6 +49,7 @@ struct Arranged {
     bool taking = false;
     std::chrono::milliseconds forsaken{twa::share::Pace{}.forsaken};
     std::uint64_t limit = 0;
+    std::shared_ptr<twa::share::Scout> scout{};
 };
 
 class Standing {

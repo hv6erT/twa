@@ -12,7 +12,7 @@
 #include "twa/wire.hpp"
 
 // The daemon's presence on the network. The server only listens; for the receiving side to find it,
-// three more things are needed, and all three live here:
+// more things are needed, and all of them live here:
 //
 // - A beacon on the local network. It answers a question about the label of an active invitation
 //   with the server's port (`beacon_tag`, `beaconed`), so on the same network the key alone is
@@ -23,6 +23,9 @@
 //   opening is retried after a pause (`Pace::retry`), since the router may have only just woken up.
 // - The addresses of this computer, refreshed every minute: a laptop changes networks, and the
 //   invitation window has to show the addresses that work now.
+//
+// - The public address from the discovery servers (`Scout`, STUN), when the router gave no external
+//   address of its own: a router without port mapping, where the port may be forwarded by hand.
 //
 // Everything runs on the daemon loop's thread: continuations come back through on(loop), and on every
 // turn the daemon passes in the labels of active invitations and takes back "something changed" and
@@ -41,6 +44,8 @@ using Clock = std::chrono::steady_clock;
 constexpr std::chrono::seconds door_lasting{7200};
 
 constexpr std::chrono::seconds rescanning{60};
+
+constexpr std::chrono::seconds rescouting{600};
 
 constexpr std::chrono::milliseconds closing{3000};
 
@@ -74,9 +79,10 @@ std::string_view opener_name(talcite::net::Opener one) {
 // Sorts this computer's addresses, with the server's port set, into near and far, without
 // duplicates; IPv6 scope numbers are cleared. The router's external address counts as far when it
 // is public; otherwise `shared` is set: the router got an external address that is not public
-// itself (CGNAT, or a second router on the way).
+// itself (CGNAT, or a second router on the way). Only without an external address from the router
+// does the address the discovery servers `seen` count, with the server's port and when public.
 Reachable reachable(const std::vector<talcite::net::Address>& mine, std::uint16_t port,
-                    const std::optional<talcite::net::Opening>& door) {
+                    const std::optional<talcite::net::Opening>& door, const std::optional<talcite::net::Address>& seen) {
     Reachable made;
 
     for (talcite::net::Address one : mine) {
@@ -94,6 +100,12 @@ Reachable reachable(const std::vector<talcite::net::Address>& mine, std::uint16_
     if (door && door->outside.held()) {
         if (span_of(door->outside) == Span::far) kept_once(made.far, door->outside);
         else made.shared = true;
+    } else if (seen && seen->held()) {
+        talcite::net::Address one = *seen;
+
+        one.port(port);
+
+        if (span_of(one) == Span::far) kept_once(made.far, one);
     }
 
     return made;
@@ -102,7 +114,7 @@ Reachable reachable(const std::vector<talcite::net::Address>& mine, std::uint16_
 struct Presence::Held : std::enable_shared_from_this<Held> {
     // Starts the beacon when the setup asks for one; a beacon that cannot listen becomes a trouble.
     Held(const Serving& how, std::uint16_t port_given, codecs::Json json_given, Pace pace_given, talcite::Loop& loop_given)
-        : porter(how.porter), port(port_given), json(std::move(json_given)), pace(pace_given), loop(loop_given) {
+        : porter(how.porter), scout(how.scout), port(port_given), json(std::move(json_given)), pace(pace_given), loop(loop_given) {
         if (!how.beacon) return;
 
         try {
@@ -237,7 +249,59 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
                                 }));
     }
 
+    // Asks the discovery servers for the public address while something is active and the router
+    // gave no external address: not before the first scan of this computer's addresses, and not
+    // while the router is still being asked. Again when the addresses change, every ten minutes,
+    // and after a failure once `Pace::retry` has passed.
+    void sought(bool wanted) {
+        if (!scout || !wanted || seeking || !scanned_at || door_busy) return;
+
+        if (door && door->outside.held()) return;
+
+        if (sought_for == mine && Clock::now() < sought_at) return;
+
+        seeking = true;
+        sought_for = mine;
+
+        const std::weak_ptr<Held> weak = weak_from_this();
+
+        seen_flight.emplace(scout->seen()
+                                .on(loop)
+                                .then([weak](const talcite::net::Address& one) {
+                                    if (const std::shared_ptr<Held> self = weak.lock()) self->found(one);
+                                })
+                                .recover([weak](const std::exception& why) {
+                                    if (const std::shared_ptr<Held> self = weak.lock()) self->unfound(why);
+                                }));
+    }
+
+    // Records the address the discovery servers see, and asks again in ten minutes.
+    void found(const talcite::net::Address& one) {
+        seeking = false;
+        sought_at = Clock::now() + rescouting;
+
+        if (!seen || !(*seen == one)) {
+            seen = one;
+            changed = true;
+        }
+    }
+
+    // Records a failed question as a trouble, forgets the old address and asks again after
+    // `Pace::retry`.
+    void unfound(const std::exception& why) {
+        seeking = false;
+        sought_at = Clock::now() + pace.retry;
+
+        if (seen) {
+            seen.reset();
+            changed = true;
+        }
+
+        troubles.push_back(std::string{"The discovery servers did not tell the address: "} + why.what());
+    }
+
     std::shared_ptr<Porter> porter;
+    std::shared_ptr<Scout> scout;
     std::uint16_t port;
     codecs::Json json;
     Pace pace;
@@ -256,22 +320,30 @@ struct Presence::Held : std::enable_shared_from_this<Held> {
     std::optional<Clock::time_point> scanned_at;
     std::optional<talcite::Promise<void>> scan_flight;
 
+    std::optional<talcite::net::Address> seen;
+    bool seeking = false;
+    std::vector<talcite::net::Address> sought_for;
+    Clock::time_point sought_at{};
+    std::optional<talcite::Promise<void>> seen_flight;
+
     bool changed = false;
     std::vector<std::string> troubles;
 };
 
 // Presence on the network beyond the listening socket itself: a beacon with the labels of active
-// invitations, a router port while anything is active, and this computer's addresses. All of it
-// is used from the daemon loop's thread.
+// invitations, a router port while anything is active, this computer's addresses and the public
+// address from the discovery servers. All of it is used from the daemon loop's thread.
 Presence::Presence(const Serving& how, std::uint16_t port, codecs::Json json, Pace pace, talcite::Loop& loop)
     : held_(std::make_shared<Held>(how, port, std::move(json), pace, loop)) {}
 
-// One turn of the daemon: brings the beacon, the router port and the addresses up to date with the
-// active labels. True when what `where` reports has changed since the last call.
+// One turn of the daemon: brings the beacon, the router port and the addresses (the public one
+// too) up to date with the active labels. True when what `where` reports has changed since the
+// last call.
 bool Presence::synced(const std::set<std::string>& labels) {
     held_->beaconed(labels);
     held_->doored(!labels.empty());
     held_->scanned();
+    held_->sought(!labels.empty());
 
     return std::exchange(held_->changed, false);
 }
@@ -279,7 +351,7 @@ bool Presence::synced(const std::set<std::string>& labels) {
 // Where the server can be reached, as JSON: the port, the beacon's port, the near and far addresses,
 // the router opening and whether the external address is shared.
 Value Presence::where() const {
-    const Reachable seen = reachable(held_->mine, held_->port, held_->door);
+    const Reachable seen = reachable(held_->mine, held_->port, held_->door, held_->seen);
 
     Value door{};
 
