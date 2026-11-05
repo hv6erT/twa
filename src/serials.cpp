@@ -332,15 +332,12 @@ std::vector<const Part*> ordered(const std::vector<Part>& parts) {
     return made;
 }
 
-// The folder with the inner path appended; an inner "." is the folder itself.
-stdfs::path joined(const stdfs::path& folder, const stdfs::path& inner) { return inner == "." ? folder : folder / inner; }
-
 // Takes a path as it is at the moment of a step back to today's disk, undoing the folder moves
 // planned before it, newest first. A moved folder itself comes out under its old name with nothing
 // appended.
 stdfs::path earlier(stdfs::path relative, const std::vector<Moved>& shifts) {
     for (auto one = shifts.rbegin(); one != shifts.rend(); ++one)
-        if (const std::optional<stdfs::path> inner = twa::inside(relative, one->to)) relative = joined(one->from, *inner);
+        if (const std::optional<stdfs::path> carried = twa::moved_along(relative, one->to, one->from)) relative = *carried;
 
     return relative;
 }
@@ -350,7 +347,7 @@ stdfs::path earlier(stdfs::path relative, const std::vector<Moved>& shifts) {
 // it is compared with the series folder.
 stdfs::path later(stdfs::path relative, const std::vector<Moved>& shifts) {
     for (const Moved& one : shifts)
-        if (const std::optional<stdfs::path> inner = twa::inside(relative, one.from)) relative = joined(one.to, *inner);
+        if (const std::optional<stdfs::path> carried = twa::moved_along(relative, one.from, one.to)) relative = *carried;
 
     return relative;
 }

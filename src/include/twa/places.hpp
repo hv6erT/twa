@@ -48,6 +48,9 @@ struct Place {
 
 [[nodiscard]] std::string natively(const std::filesystem::path& one);
 
+[[nodiscard]] std::optional<std::filesystem::path> moved_along(const std::filesystem::path& at, const std::filesystem::path& from,
+                                                               const std::filesystem::path& to);
+
 [[nodiscard]] std::string refusal(talcite::fs::Refused why, const talcite::fs::Share& one, const std::string& told);
 
 }

@@ -1903,11 +1903,9 @@ stdfs::path carried_along(const stdfs::path& start, const std::vector<Step>& ste
     for (const Step& step : steps) {
         const auto* moved = std::get_if<Moved>(&step);
 
-        if (moved == nullptr || !twa::within(at, moved->from)) continue;
+        if (moved == nullptr) continue;
 
-        const stdfs::path rest = at.lexically_relative(moved->from);
-
-        at = rest == "." ? moved->to : moved->to / rest;
+        if (const std::optional<stdfs::path> carried = twa::moved_along(at, moved->from, moved->to)) at = *carried;
     }
 
     return at;

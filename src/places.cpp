@@ -217,6 +217,19 @@ std::string natively(const stdfs::path& one) {
     return talcite::fs::to_string(made);
 }
 
+// Where `at` stands after its folder or an ancestor moved from `from` to `to`: the moved place
+// itself is `to`, what lies under it lies under `to` the same way; nothing when `at` is not inside
+// `from`. Inside is by the rule of `inside`, so on Windows a difference of letter case does not
+// count. Every chain of planned moves (a plan's steps, the folder moves of a series, an entry
+// undone) carries a path by this one step.
+std::optional<stdfs::path> moved_along(const stdfs::path& at, const stdfs::path& from, const stdfs::path& to) {
+    const std::optional<stdfs::path> inner = inside(at, from);
+
+    if (!inner) return std::nullopt;
+
+    return *inner == "." ? to : to / *inner;
+}
+
 // "This computer": known folders, volumes, visited shares and libraries. The list is ready at once:
 // folders and roots are queries that do not wait for the volumes (`fs::roots`), and the details of
 // each volume and the availability of libraries arrive later, one by one (`detailed`), so a slow NAS

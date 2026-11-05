@@ -1145,8 +1145,8 @@ talcite::Promise<stdfs::path> standing_after(stdfs::path where, stdfs::path root
     return talcite::run(talcite::io(), [where = std::move(where), root = std::move(root), steps = std::move(steps)]() mutable {
         for (const Step& step : steps)
             if (const auto* moved = std::get_if<Moved>(&step); moved != nullptr)
-                if (const std::optional<stdfs::path> inner = twa::inside(where, root / moved->from))
-                    where = *inner == "." ? root / moved->to : root / moved->to / *inner;
+                if (const std::optional<stdfs::path> carried = twa::moved_along(where, root / moved->from, root / moved->to))
+                    where = *carried;
 
         std::error_code why;
 

@@ -241,6 +241,18 @@ TRIAL("Places: inside gives the path from the folder, by one rule") {
 #endif
 }
 
+// A path carried through a planned move: the moved folder itself becomes the target, what lies
+// under it lies under the target the same way, and anything outside stays out.
+TRIAL("Places: a path moves along with its folder, and only inside it") {
+    using std::optional;
+
+    same(twa::moved_along(stdfs::path{"Heat"} / "Heat.mkv", stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}),
+         optional{stdfs::path{"Heat (1995)"} / "Heat.mkv"});
+    same(twa::moved_along(stdfs::path{"Heat"}, stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}), optional{stdfs::path{"Heat (1995)"}});
+    ought(!twa::moved_along(stdfs::path{"Heatwave"}, stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}).has_value());
+    ought(!twa::moved_along(stdfs::path{"Inny"} / "Heat", stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}).has_value());
+}
+
 // The language from the list closest to the wanted one: the same tag, or else the same language.
 TRIAL("Language: the nearest from the list") {
     const std::vector<std::string> known{"en-US", "pl-PL", "en-GB"};
