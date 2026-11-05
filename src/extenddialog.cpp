@@ -28,13 +28,16 @@ struct ExtendDialog::Held {
     std::shared_ptr<Hint> until;
     std::shared_ptr<talcite::ui::Button> extend;
 
-    std::optional<std::optional<std::chrono::sys_seconds>> made;
+    std::optional<std::optional<std::chrono::seconds>> made;
 
-    // The end the chosen period gives, or nothing for no end.
+    // The chosen period, or nothing for no end.
+    [[nodiscard]] std::optional<std::chrono::seconds> period() const { return periods[valid->which().value_or(usual_period)].lasting; }
+
+    // The end the chosen period gives counted from `now`, or nothing for no end.
     [[nodiscard]] std::optional<std::chrono::sys_seconds> chosen() const {
-        const Period& lasting = periods[valid->which().value_or(usual_period)];
+        const std::optional<std::chrono::seconds> lasting = period();
 
-        return lasting.lasting ? std::optional<std::chrono::sys_seconds>{now + *lasting.lasting} : std::nullopt;
+        return lasting ? std::optional<std::chrono::sys_seconds>{now + *lasting} : std::nullopt;
     }
 
     // The hint beside the list: when the invitation will end.
@@ -88,7 +91,7 @@ ExtendDialog::ExtendDialog(const std::string& name, std::optional<std::chrono::s
     keep(buttons.act->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const auto held = shared_from_this();
 
-        kept_->made = kept_->chosen();
+        kept_->made = kept_->period();
         close();
 
         return true;
@@ -105,9 +108,10 @@ ExtendDialog::ExtendDialog(const std::string& name, std::optional<std::chrono::s
 
 ExtendDialog::~ExtendDialog() = default;
 
-// The new end the user chose (an empty inner value: no end), or nothing when the window was
-// cancelled.
-std::optional<std::optional<std::chrono::sys_seconds>> ExtendDialog::until() const { return kept_->made; }
+// The period the user chose (an empty inner value: no end), or nothing when the window was
+// cancelled. The period, not the end: the end is counted from the moment the extension goes to the
+// daemon, while the moment the window shows the end by (`now`) may be that of the last list.
+std::optional<std::optional<std::chrono::seconds>> ExtendDialog::lasting() const { return kept_->made; }
 
 // Puts the focus on Extend once the window stands on the stack, so that Enter extends by the
 // period shown: Extend…, Enter, Enter is a week from now.

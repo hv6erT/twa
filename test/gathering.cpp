@@ -399,7 +399,7 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
     ought(pressed(desk, talcite::ui::Code::enter));
 
     ought(heard.invitations.size() == 2 && heard.invitations.back().act == InvitationsPage::Answer::Act::extend &&
-          heard.invitations.back().until == std::optional<std::chrono::sys_seconds>{noon + 24h * 7});
+          heard.invitations.back().lasting == std::optional<std::chrono::seconds>{24h * 7});
 
     // No end at all.
     picked(*window, "Extend…");
@@ -407,7 +407,7 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
     all<talcite::ui::Select>(*desk.modals->current()).front()->which(4);
     picked(*desk.modals->current(), "Extend");
 
-    ought(heard.invitations.size() == 3 && !heard.invitations.back().until.has_value());
+    ought(heard.invitations.size() == 3 && !heard.invitations.back().lasting.has_value());
 
     // A day, from now; Cancel says nothing.
     picked(*window, "Extend…");
@@ -415,7 +415,7 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
     all<talcite::ui::Select>(*desk.modals->current()).front()->which(1);
     picked(*desk.modals->current(), "Extend");
 
-    ought(heard.invitations.size() == 4 && heard.invitations.back().until == std::optional<std::chrono::sys_seconds>{noon + 24h});
+    ought(heard.invitations.size() == 4 && heard.invitations.back().lasting == std::optional<std::chrono::seconds>{24h});
 
     picked(*window, "Extend…");
     picked(*desk.modals->current(), "Cancel");

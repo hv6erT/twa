@@ -16,7 +16,7 @@ public:
 
     ~ExtendDialog() override;
 
-    [[nodiscard]] std::optional<std::optional<std::chrono::sys_seconds>> until() const;
+    [[nodiscard]] std::optional<std::optional<std::chrono::seconds>> lasting() const;
 
     void ready();
 

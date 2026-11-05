@@ -22,7 +22,7 @@ public:
         Act act = Act::key;
         std::string id;
         std::string name;
-        std::optional<std::chrono::sys_seconds> until;
+        std::optional<std::chrono::seconds> lasting;
     };
 
     explicit InvitationsPage(const Seen& seen);

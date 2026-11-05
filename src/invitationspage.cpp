@@ -227,7 +227,7 @@ InvitationsPage::InvitationsPage(const Seen& seen) : kept_(std::make_unique<Held
         return true;
     }));
 
-    // Extending asks for how long, counted from now.
+    // Extending asks for how long; the room counts the period from the moment it sends it.
     keep(kept.extend->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
         const share::Invitation* one = kept_->current();
         talcite::ui::Modals* modals = layered(*this);
@@ -242,7 +242,7 @@ InvitationsPage::InvitationsPage(const Seen& seen) : kept_(std::make_unique<Held
         asking->keep(asking->on<talcite::ui::CloseEvent>([this, weak, id, name](talcite::ui::CloseEvent&) {
             const auto kept = weak.lock();
 
-            if (kept && kept->until()) (void)trigger(InvitationEvent{Answer{Answer::Act::extend, id, name, *kept->until()}});
+            if (kept && kept->lasting()) (void)trigger(InvitationEvent{Answer{Answer::Act::extend, id, name, *kept->lasting()}});
 
             return false;
         }));

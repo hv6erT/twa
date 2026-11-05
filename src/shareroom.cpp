@@ -339,7 +339,7 @@ void Panels::Shareroom::settled(talcite::Promise<share::Answer> asking, std::str
 }
 
 // A deed on an invitation: Share opens the Share window; Show key the key window; the others go
-// to the daemon (extending to the end chosen, or to none).
+// to the daemon (extending by the period chosen, counted from now, or to no end).
 void Panels::Shareroom::invitation_done(InvitationsPage::Answer answer) {
     using Act = InvitationsPage::Answer::Act;
 
@@ -380,7 +380,9 @@ void Panels::Shareroom::invitation_done(InvitationsPage::Answer answer) {
 
     if (answer.act == Act::extend) {
         deed("extend", "extended");
-        with.push_back(talcite::json::Member{"until", answer.until ? Value{static_cast<std::int64_t>(answer.until->time_since_epoch().count())} : Value{}});
+        const std::optional<std::chrono::sys_seconds> until = answer.lasting ? std::optional{now() + *answer.lasting} : std::nullopt;
+
+        with.push_back(talcite::json::Member{"until", until ? Value{static_cast<std::int64_t>(until->time_since_epoch().count())} : Value{}});
     }
 
     settled(asked(ask, std::move(with)), filled(said.get("invitations", "told", told), {answer.name}));
