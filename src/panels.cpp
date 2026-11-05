@@ -960,6 +960,50 @@ void Panels::visited(std::size_t side, std::uint64_t which) {
          {});
 }
 
+// A reading of `target` (an empty path: This computer) begins on the panel of `side`; its number.
+// The previous reading of this panel is cancelled: dropping its promise stops its listing on the
+// pool. The number is assigned before that: its `finally` comes once its work has stopped and must
+// see that it is not the newest. A reading of the place shown is everything a refresh asks for; an
+// entry elsewhere settles what this place is owed only once it succeeds (`succeeded`), since after
+// a failure or Esc the panel stays here. A refresh of the folder shown that this entry cancels is
+// still owed to that folder, should the entry fail.
+std::uint64_t Panels::entering(std::size_t side, const std::shared_ptr<Panel>& one, const std::filesystem::path& target) {
+    const bool here = target.empty() ? one->computer() : !one->computer() && one->where() == target;
+
+    if (begun_[side] != ended_[side] && reading_[side] == one->where() && !one->computer() && !here) again_[side] = true;
+
+    const std::uint64_t which = ++begun_[side];
+
+    reading_[side] = target;
+
+    if (here) {
+        again_[side] = false;
+        owed_[side] = false;
+    }
+
+    visits_[side].reset();
+    proposals_[side].reset();
+
+    return which;
+}
+
+// The reading `which` of the panel of `side` came: the work of the place the panel showed until
+// now ends, the shelf scan of a library, its lens and its scales included, and after an entry
+// `elsewhere` so does what that place was owed. A refresh keeps the requests made while it ran: it
+// may have read the place before the change they announce.
+void Panels::succeeded(std::size_t side, std::uint64_t which, bool elsewhere) {
+    held_[side] = which;
+
+    scans_[side].reset();
+    lenses_[side].reset();
+    scales_[side].reset();
+
+    if (elsewhere) {
+        again_[side] = false;
+        owed_[side] = false;
+    }
+}
+
 // The panel goes to `where`: a reading of another folder, or the wait for a remembered place or a
 // share. Once that has taken a while (`heralding`), the panel's status line says so with Stop
 // (`Panel::reading`); while it already says so, it names the new folder at once. The end of the
@@ -1204,28 +1248,9 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
 
     for (const auto& [root, kept] : memories_) held.insert(root);
 
-    // The previous reading of this panel is cancelled: dropping its promise stops its listing on
-    // the pool. The number is assigned before that: its `finally` comes once its work has stopped
-    // and must see that it is not the newest. A reading of the folder shown is everything a refresh
-    // asks for; an entry elsewhere settles what this folder is owed only once it succeeds, since
-    // after a failure or Esc the panel stays here. A refresh of the folder shown that this entry
-    // cancels is still owed to that folder, should the entry fail.
-    if (begun_[side] != ended_[side] && reading_[side] == one->where() && !one->computer() && where != one->where())
-        again_[side] = true;
-
-    const std::uint64_t which = ++begun_[side];
-
-    reading_[side] = where;
-
-    if (one->where() == where && !one->computer()) {
-        again_[side] = false;
-        owed_[side] = false;
-    }
-
     hauled_[side] = queue_->finished();
 
-    kept.reset();
-    proposals_[side].reset();
+    const std::uint64_t which = entering(side, one, where);
 
     kept.emplace(
         shelf::found(where, json)
@@ -1245,20 +1270,7 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
                 // ask.
                 const bool arrived = one->computer() || one->where() != where;
 
-                // The work of the folder the panel showed until now ends here, now that the new one
-                // takes its place, and after an entry elsewhere so does what that folder was owed.
-                // A refresh keeps the requests made while it ran: it may have read the folder
-                // before the change they announce.
-                held_[side] = which;
-
-                scans_[side].reset();
-                lenses_[side].reset();
-                scales_[side].reset();
-
-                if (arrived) {
-                    again_[side] = false;
-                    owed_[side] = false;
-                }
+                succeeded(side, which, arrived);
 
                 shelves_[side] = made.on;
 
@@ -1710,39 +1722,14 @@ void Panels::open_computer(const std::shared_ptr<Panel>& one, std::filesystem::p
 
     std::optional<talcite::Promise<void>>& kept = visits_[side];
 
-    // As in `visit`: a refresh of the folder shown that this cancels stays owed to it.
-    if (begun_[side] != ended_[side] && reading_[side] == one->where() && !one->computer()) again_[side] = true;
-
-    const std::uint64_t which = ++begun_[side];
-
-    reading_[side].clear();
-
-    if (one->computer()) {
-        again_[side] = false;
-        owed_[side] = false;
-    }
-
-    kept.reset();
-    proposals_[side].reset();
+    const std::uint64_t which = entering(side, one, {});
 
     const std::weak_ptr<Panel> weak = one;
 
     kept.emplace(places(libraries_, shares_)
                      .here()
                      .then([this, one, side, weak, focus, which](std::vector<Place> got) {
-                         // As in `visit`: the work of the folder left behind ends once the places
-                         // are there, the shelf scan of a library included, and so does what that
-                         // folder was owed; a refresh of This computer keeps its requests.
-                         held_[side] = which;
-
-                         scans_[side].reset();
-                         lenses_[side].reset();
-                         scales_[side].reset();
-
-                         if (!one->computer()) {
-                             again_[side] = false;
-                             owed_[side] = false;
-                         }
+                         succeeded(side, which, !one->computer());
 
                          shelves_[side].reset();
 
@@ -1799,18 +1786,14 @@ void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path whe
     if (!one->computer() && one->where().empty()) one->expect(where);
     else heading(side, where);
 
-    const std::uint64_t which = begun_[side];
-
     arrivals_[side].reset();
 
-    expected_[side] = true;
+    const std::uint64_t which = awaiting(side);
 
     arrivals_[side].emplace(reached(where)
                                 .here()
                                 .then([this, one, side, which, where](std::filesystem::path found) {
-                                    expected_[side] = false;
-
-                                    if (begun_[side] != which) return;
+                                    if (!awaited(side, which)) return;
 
                                     if (found.empty()) open_computer(one, where);
                                     else visit(one, found);
@@ -1825,13 +1808,28 @@ void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path whe
                                 .recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
 }
 
+// The panel of `side` begins to wait for a way to a place (a remembered place, a share, a login):
+// the hint line and Esc know it waits. The number of the reading the wait belongs to: an entry the
+// user makes meanwhile is a newer one, and then the answer comes too late (`awaited`).
+std::uint64_t Panels::awaiting(std::size_t side) {
+    expected_[side] = true;
+
+    return begun_[side];
+}
+
+// The wait of the panel of `side` ends with an answer or a failure; whether the wait still belongs
+// to the panel's latest reading, so the answer may act.
+bool Panels::awaited(std::size_t side, std::uint64_t which) {
+    expected_[side] = false;
+
+    return begun_[side] == which;
+}
+
 // A way to a place that failed instead of answering: the panel stops waiting and the sentence about
 // waiting goes away, as with an answer. A message appears only when this is still the panel's
 // latest way.
 void Panels::stranded(std::size_t side, std::uint64_t which, const std::exception& why) {
-    expected_[side] = false;
-
-    if (begun_[side] != which) return;
+    if (!awaited(side, which)) return;
 
     tell(side, {});
 
@@ -1947,12 +1945,12 @@ void Panels::went_to(std::filesystem::path where) { recent(went_, std::move(wher
 // seconds. Esc abandons the wait, and an entry the user made meanwhile wins, as with `arrive`.
 void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share share) {
     const std::size_t side = one == right_ ? 1 : 0;
-    const std::uint64_t which = begun_[side];
 
     approaches_[side].reset();
 
     tell(side, filled(Lang::instance().get("share", "reaching"), {talcite::fs::written(share)}));
-    expected_[side] = true;
+
+    const std::uint64_t which = awaiting(side);
 
     // The end of the wait: the panel's sentence about it goes away.
     const auto waited = [this, side] { tell(side, {}); };
@@ -1960,9 +1958,7 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
     if (share.name.empty()) {
         approaches_[side].emplace(talcite::fs::shares(share).here().then(
             [this, one, side, which, share, waited](talcite::fs::Offered got) {
-                expected_[side] = false;
-
-                if (begun_[side] != which) return;
+                if (!awaited(side, which)) return;
 
                 waited();
 
@@ -1981,9 +1977,7 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
     } else {
         approaches_[side].emplace(talcite::fs::reach(share).here().then(
             [this, one, side, which, share, waited](talcite::fs::Reached got) {
-                expected_[side] = false;
-
-                if (begun_[side] != which) return;
+                if (!awaited(side, which)) return;
 
                 waited();
 
@@ -2046,7 +2040,6 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
         if (!got) return false;
 
         const std::size_t side = one == right_ ? 1 : 0;
-        const std::uint64_t which = begun_[side];
 
         talcite::fs::Share given = share;
 
@@ -2055,15 +2048,14 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
         approaches_[side].reset();
 
         tell(side, filled(Lang::instance().get("share", "reaching"), {talcite::fs::written(given)}));
-        expected_[side] = true;
+
+        const std::uint64_t which = awaiting(side);
 
         approaches_[side].emplace(
             talcite::fs::connect(share, std::move(got->user), std::move(got->password), got->remember)
                 .here()
                 .then([this, one, side, which, given](talcite::fs::Reached made) {
-                    expected_[side] = false;
-
-                    if (begun_[side] != which) return;
+                    if (!awaited(side, which)) return;
 
                     tell(side, {});
 

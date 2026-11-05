@@ -465,6 +465,14 @@ private:
 
     void visited(std::size_t side, std::uint64_t which);
 
+    std::uint64_t entering(std::size_t side, const std::shared_ptr<Panel>& one, const std::filesystem::path& target);
+
+    void succeeded(std::size_t side, std::uint64_t which, bool elsewhere);
+
+    std::uint64_t awaiting(std::size_t side);
+
+    bool awaited(std::size_t side, std::uint64_t which);
+
     void heading(std::size_t side, const std::filesystem::path& where);
 
     void landed(std::size_t side);
