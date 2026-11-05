@@ -90,12 +90,6 @@ public:
 
     void aborted() override;
 
-    [[nodiscard]] const std::vector<std::filesystem::path>& entries() const override { return none_; }
-
-    void withdrawn(const std::filesystem::path&) override {}
-
-    void released() override {}
-
     [[nodiscard]] std::filesystem::path library() const override;
 
     [[nodiscard]] std::string described() const override;
@@ -110,7 +104,6 @@ private:
     Panels& panels_;
     std::shared_ptr<Walk> walk_;
     std::uint64_t number_ = 0;
-    std::vector<std::filesystem::path> none_;
 };
 
 class Panels::Revert : public Panels::Job, public std::enable_shared_from_this<Panels::Revert> {
@@ -121,12 +114,6 @@ public:
     void begin(std::shared_ptr<Meter> meter) override;
 
     void aborted() override;
-
-    [[nodiscard]] const std::vector<std::filesystem::path>& entries() const override { return none_; }
-
-    void withdrawn(const std::filesystem::path&) override {}
-
-    void released() override {}
 
     [[nodiscard]] std::filesystem::path library() const override;
 
@@ -141,7 +128,6 @@ private:
 
     Panels& panels_;
     std::shared_ptr<Walk> walk_;
-    std::vector<std::filesystem::path> none_;
 };
 
 void refreshed(Panels& panels, const std::filesystem::path& root);

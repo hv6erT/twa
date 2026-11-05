@@ -21,12 +21,6 @@ public:
 
     void aborted() override;
 
-    [[nodiscard]] const std::vector<std::filesystem::path>& entries() const override { return none_; }
-
-    void withdrawn(const std::filesystem::path&) override {}
-
-    void released() override {}
-
     [[nodiscard]] std::filesystem::path library() const override { return {}; }
 
     [[nodiscard]] std::string described() const override;
@@ -47,7 +41,6 @@ private:
     std::optional<mail::Listing> remote_;
     std::string box_;
     std::shared_ptr<shelf::Tally> tally_ = std::make_shared<shelf::Tally>();
-    std::vector<std::filesystem::path> none_;
 };
 
 }

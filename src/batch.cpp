@@ -235,6 +235,21 @@ std::vector<Weight> summed(const std::vector<Weight>& each) {
 // library names its root (`library`), so the library takes no second plan meanwhile.
 Panels::Job::~Job() = default;
 
+// The entries the job names: none for a job that works on a library or a mailbox as a whole (a
+// return, an undo, a delivery), which dims nothing in the panels.
+const std::vector<std::filesystem::path>& Panels::Job::entries() const {
+    static const std::vector<std::filesystem::path> none;
+
+    return none;
+}
+
+// An entry the person took back out of the job before its turn; a job without entries has none to
+// give up.
+void Panels::Job::withdrawn(const std::filesystem::path&) {}
+
+// The entries stop waiting dimmed; a job without entries has nothing to release.
+void Panels::Job::released() {}
+
 // Whether the job takes its entries (`entries`) away from where they lie, moving or deleting them,
 // until it ends; a job that only copies does not.
 bool Panels::Job::taking() const { return false; }

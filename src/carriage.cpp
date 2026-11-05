@@ -77,6 +77,22 @@ std::vector<std::filesystem::path> origins(const shelf::Plan& plan) {
     return made;
 }
 
+// The meter of history entries undone one by one, newest first (a return, an undo): it counts the
+// entries under `word`, each by `sizes` of what it undoes (at least one, `Meter::sums`), and the
+// items of the entry under way by the tally.
+void chained(Meter& meter, std::shared_ptr<shelf::Tally> tally, const char* word, const std::vector<std::size_t>& sizes) {
+    meter.tally = std::move(tally);
+    meter.word = word;
+    meter.many = sizes.size();
+    meter.at = 0;
+
+    std::vector<Weight> each;
+
+    for (const std::size_t one : sizes) each.push_back(Weight{0, std::max<std::uintmax_t>(one, 1)});
+
+    meter.sums = summed(each);
+}
+
 // Whether something of `these` lies in the entry the person pointed at, or is it.
 bool touches(const std::vector<std::filesystem::path>& these, const std::filesystem::path& pointed) {
     return std::any_of(these.begin(), these.end(), [&pointed](const std::filesystem::path& one) { return within(one, pointed); });
@@ -669,16 +685,11 @@ void Panels::landed(const std::filesystem::path& where, const shelf::Identity& i
 // The job's turn has come: the meter counts the entries under the word of the return, each by the
 // count of its steps (`Meter::sums`), which its undoing mirrors, and the walk begins.
 void Panels::Return::begin(std::shared_ptr<Meter> meter) {
-    meter->tally = walk_->tally;
-    meter->word = "return";
-    meter->many = walk_->later.size();
-    meter->at = 0;
+    std::vector<std::size_t> sizes;
 
-    std::vector<Weight> each;
+    for (const shelf::Entry& one : walk_->later) sizes.push_back(one.steps.size());
 
-    for (const shelf::Entry& one : walk_->later) each.push_back(Weight{0, std::max<std::uintmax_t>(one.steps.size(), 1)});
-
-    meter->sums = summed(each);
+    chained(*meter, walk_->tally, "return", sizes);
 
     walk_->meter = std::move(meter);
 
@@ -813,16 +824,11 @@ std::string Panels::Revert::described() const {
 void Panels::Revert::begin(std::shared_ptr<Meter> meter) {
     if (const auto window = walk_->window.lock()) window->reverting(true);
 
-    meter->tally = walk_->tally;
-    meter->word = "undo";
-    meter->many = walk_->chosen.size();
-    meter->at = 0;
+    std::vector<std::size_t> sizes;
 
-    std::vector<Weight> each;
+    for (const Reverting& one : walk_->chosen) sizes.push_back(one.parts.size());
 
-    for (const Reverting& one : walk_->chosen) each.push_back(Weight{0, std::max<std::uintmax_t>(one.parts.size(), 1)});
-
-    meter->sums = summed(each);
+    chained(*meter, walk_->tally, "undo", sizes);
 
     walk_->meter = std::move(meter);
 

@@ -48,11 +48,11 @@ public:
 
     virtual void aborted() = 0;
 
-    [[nodiscard]] virtual const std::vector<std::filesystem::path>& entries() const = 0;
+    [[nodiscard]] virtual const std::vector<std::filesystem::path>& entries() const;
 
-    virtual void withdrawn(const std::filesystem::path& one) = 0;
+    virtual void withdrawn(const std::filesystem::path& one);
 
-    virtual void released() = 0;
+    virtual void released();
 
     [[nodiscard]] virtual std::filesystem::path library() const = 0;
 
