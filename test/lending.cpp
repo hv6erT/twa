@@ -303,8 +303,9 @@ TRIAL("Sharing windows: an invitation takes the chosen kinds, validity and alpha
 }
 
 // The key window keeps the key covered until Show, and Show turns into Hide. Copy puts a ready
-// message on the clipboard: with the address from the world when the router opened the port, with
-// the key alone otherwise; the last row says it was copied, or what to do without a clipboard.
+// message on the clipboard: with the address from the world when the router opened the port or the
+// port from the options is held, with the key alone otherwise; the last row says it was copied, or
+// what to do without a clipboard.
 TRIAL("Sharing windows: the key window covers the key and copies a ready message") {
     twa::ui::Invited invited;
 
@@ -371,6 +372,41 @@ TRIAL("Sharing windows: the key window covers the key and copies a ready message
 
     ought(busy.says("Port 4000 from the options is taken"));
     ought(!busy.says("The router did not open a port"));
+
+    // The port from the options held, an address from the world and no port from the router: the
+    // window says the address works once that port is forwarded by hand, and Copy gives it. Without
+    // an address from the world, or behind CGNAT, it stays as before.
+    Desk forwarded;
+    const auto handmade = std::make_shared<twa::ui::KeyDialog>(
+        invited, twa::ui::Reach{{}, {"203.0.113.9:9418"}, true, false, false, std::nullopt, std::uint16_t{9418}},
+        talcite::Seam<talcite::Clipboard>{});
+
+    forwarded.opened(handmade);
+
+    ought(forwarded.says("The address works if port 9418"));
+    ought(!forwarded.says("may not work"));
+    same(handmade->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k, address 203.0.113.9:9418"});
+
+    Desk nowhere;
+    const auto unseen = std::make_shared<twa::ui::KeyDialog>(
+        invited, twa::ui::Reach{{}, {}, true, false, false, std::nullopt, std::uint16_t{9418}}, talcite::Seam<talcite::Clipboard>{});
+
+    nowhere.opened(unseen);
+
+    ought(nowhere.says("may not work"));
+    ought(!nowhere.says("The address works"));
+    same(unseen->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k"});
+
+    Desk carried;
+    const auto behind = std::make_shared<twa::ui::KeyDialog>(
+        invited, twa::ui::Reach{{}, {"203.0.113.9:9418"}, true, true, false, std::nullopt, std::uint16_t{9418}},
+        talcite::Seam<talcite::Clipboard>{});
+
+    carried.opened(behind);
+
+    ought(carried.says("nobody gets here"));
+    ought(!carried.says("The address works"));
+    same(behind->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k"});
 
     // An invitation without a scope only makes friends; no answer from the daemon, no addresses.
     invited.scope.clear();

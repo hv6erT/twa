@@ -354,6 +354,13 @@ TRIAL("Sharing: the daemon comes back on its port, and moves to a new one when i
         const Giving giving{root, Arranged{given}};
 
         same(giving.address().port(), given);
+
+        // The port held as asked: `where` says so, for the key window to tell about forwarding it.
+        const twa::share::Answer where = giving.asked("where");
+        const talcite::json::Value* place = where.ok ? talcite::json::member(*where.ok, "where") : nullptr;
+        const talcite::json::Value* fixed = place != nullptr ? talcite::json::member(*place, "fixed") : nullptr;
+
+        ought(fixed != nullptr && fixed->integer() != nullptr && *fixed->integer() == given);
     }
 
     const Giving giving{root};
@@ -388,6 +395,7 @@ TRIAL("Sharing: a port from the options that is taken falls back and is told") {
     const talcite::json::Value* taken = place != nullptr ? talcite::json::member(*place, "taken") : nullptr;
 
     ought(taken != nullptr && taken->integer() != nullptr && *taken->integer() == held);
+    ought(place != nullptr && talcite::json::member(*place, "fixed") == nullptr);
 
     twa::Settings settings;
 

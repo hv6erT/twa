@@ -3101,6 +3101,7 @@
     "none": "brak",
     "shared": "Router dostał adres, który sam nie jest publiczny (CGNAT albo drugi router) — ze świata nikt tu nie wejdzie.",
     "no_door": "Router nie otworzył portu — ze świata może nie zadziałać.",
+    "forwarded": "Router nie otworzył portu. Adres zadziała, jeśli na routerze przekierujesz port {} na ten komputer.",
     "taken": "Port {} z opcji zajmuje inny program, więc udostępnianie słucha na innym — przekierowanie na routerze dla {} nigdzie nie trafi.",
     "hint": "W tej samej sieci wystarczy sam klucz.",
     "no_where": "Usługa udostępniania nie podała adresów.",

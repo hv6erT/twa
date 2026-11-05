@@ -6391,6 +6391,34 @@ TRIAL("Screen: a change made outside twa shows by itself") {
     ought(awaited(loop, [&one] { return !listed(*one.left(), "z-inny.txt"); }));
 }
 
+// The folder is watched before it is read: a file made the moment the panel shows a folder it has
+// just entered shows by itself, every time, with no gap between the reading and the listening.
+TRIAL("Screen: a change right after entering a folder shows by itself") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path root = nooked("twa-wejscie-zmiana");
+
+    for (int round = 0; round < 50; ++round) {
+        const stdfs::path where = root / ("k" + std::to_string(round));
+
+        std::error_code why;
+
+        stdfs::create_directories(where, why);
+
+        one.visit(one.left(), where);
+
+        ought(turned(loop, *one.left(), where));
+
+        std::ofstream{where / "nowy.txt"} << "x";
+
+        ought(awaited(loop, [&one] { return listed(*one.left(), "nowy.txt"); }));
+    }
+}
+
 // While a copy waits on a clash, a change in the folder of the other panel still shows: the panel
 // hears its folder whatever the queue does.
 TRIAL("Screen: while a copy waits on a question, the other folder still shows its changes") {

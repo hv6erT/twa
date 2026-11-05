@@ -3037,6 +3037,7 @@
     "none": "geen",
     "shared": "De router kreeg een adres dat zelf niet openbaar is (CGNAT of een tweede router) — uit de wereld komt hier niemand.",
     "no_door": "De router heeft geen poort geopend — uit de wereld werkt het misschien niet.",
+    "forwarded": "De router heeft geen poort geopend. Het adres werkt als poort {} op de router naar deze computer wordt doorgestuurd.",
     "taken": "Poort {} uit de opties is bezet door een ander programma, dus delen luistert op een andere — een doorsturing op de router voor {} bereikt niets.",
     "hint": "In hetzelfde netwerk is de sleutel alleen genoeg.",
     "no_where": "De deeldienst gaf geen adressen.",

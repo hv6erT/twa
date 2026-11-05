@@ -3101,6 +3101,7 @@
     "none": "aucune",
     "shared": "Le routeur a reçu une adresse qui n’est pas publique (CGNAT ou un second routeur) — depuis le monde, personne n’arrive ici.",
     "no_door": "Le routeur n’a pas ouvert de port — depuis le monde, cela peut ne pas marcher.",
+    "forwarded": "Le routeur n’a pas ouvert de port. L’adresse marche si le port {} est redirigé sur le routeur vers cet ordinateur.",
     "taken": "Le port {} des options est pris par un autre programme, le partage écoute donc sur un autre — une redirection du routeur pour {} n’atteint rien.",
     "hint": "Dans le même réseau, la clé seule suffit.",
     "no_where": "Le service de partage n'a pas donné d'adresses.",

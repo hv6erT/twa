@@ -22,6 +22,7 @@
 #include "talcite/desktop.hpp"
 #include "talcite/field.hpp"
 #include "talcite/form.hpp"
+#include "talcite/fs.hpp"
 #include "talcite/keybar.hpp"
 #include "talcite/layer.hpp"
 #include "talcite/menubar.hpp"
@@ -505,9 +506,9 @@ private:
 
     void owe(std::size_t side);
 
-    void listen(std::size_t side);
+    void listen(std::size_t side, talcite::fs::Watch watch);
 
-    [[nodiscard]] talcite::Promise<void> listened(std::filesystem::path where);
+    [[nodiscard]] talcite::Promise<void> listened(std::filesystem::path where, talcite::fs::Watch watch);
 
     void heard(const std::filesystem::path& where, bool light);
 

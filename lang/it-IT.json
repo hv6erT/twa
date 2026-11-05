@@ -3101,6 +3101,7 @@
     "none": "nessuno",
     "shared": "Il router ha ricevuto un indirizzo che non è pubblico (CGNAT o un secondo router) — dal mondo nessuno arriva qui.",
     "no_door": "Il router non ha aperto una porta — dal mondo potrebbe non funzionare.",
+    "forwarded": "Il router non ha aperto una porta. L’indirizzo funziona se la porta {} è inoltrata sul router a questo computer.",
     "taken": "La porta {} delle opzioni è occupata da un altro programma, quindi la condivisione ascolta su un’altra: un inoltro sul router per {} non raggiunge nulla.",
     "hint": "Nella stessa rete basta la chiave.",
     "no_where": "Il servizio di condivisione non ha dato indirizzi.",

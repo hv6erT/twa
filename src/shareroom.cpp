@@ -62,7 +62,8 @@ std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>
 
 // What the daemon knows of the ways in (`where`): the addresses in this network and from the world,
 // whether the router's address is itself public, whether the router opened a port, and the port
-// asked for in the options when another program holds it. Without an answer nothing is known.
+// asked for in the options, when another program holds it or when the server holds it. Without an
+// answer nothing is known.
 Reach reach_from(const Value* where) {
     Reach made;
 
@@ -71,6 +72,7 @@ Reach reach_from(const Value* where) {
     const Value* shared = talcite::json::member(*where, "shared");
     const Value* door = talcite::json::member(*where, "door");
     const Value* taken = talcite::json::member(*where, "taken");
+    const Value* fixed = talcite::json::member(*where, "fixed");
 
     made.known = true;
     made.near = texts_of(talcite::json::member(*where, "near"));
@@ -80,6 +82,9 @@ Reach reach_from(const Value* where) {
 
     if (taken != nullptr && taken->integer() != nullptr && *taken->integer() > 0 && *taken->integer() <= 65535)
         made.taken = static_cast<std::uint16_t>(*taken->integer());
+
+    if (fixed != nullptr && fixed->integer() != nullptr && *fixed->integer() > 0 && *fixed->integer() <= 65535)
+        made.fixed = static_cast<std::uint16_t>(*fixed->integer());
 
     return made;
 }

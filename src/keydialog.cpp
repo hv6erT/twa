@@ -53,9 +53,12 @@ struct KeyDialog::Held {
     std::shared_ptr<talcite::ui::Button> show;
     std::shared_ptr<talcite::ui::Span> status;
 
-    // Whether the other side can come from the world: the router gave a public address and opened
-    // the port.
-    [[nodiscard]] bool open() const { return reach.known && !reach.shared && reach.door && !reach.far.empty(); }
+    // Whether the other side can come from the world: there is a public address, and the router
+    // opened the port or the port asked for in the options is held, which a person may have
+    // forwarded on the router by hand.
+    [[nodiscard]] bool open() const {
+        return reach.known && !reach.shared && !reach.far.empty() && (reach.door || reach.fixed);
+    }
 };
 
 // Builds the window for the key of `invited`, with the addresses of `reach`; Copy puts the message
@@ -96,10 +99,10 @@ KeyDialog::KeyDialog(Invited invited, Reach reach, talcite::Seam<talcite::Clipbo
         rows->children().add({ranked({label("near"), told(kept.reach.near.empty() ? none : joined(kept.reach.near))}),
                               ranked({label("far"), told(kept.reach.far.empty() ? none : joined(kept.reach.far))})});
 
-        // The world: a router behind another address (CGNAT) lets nobody in; a closed port may. A
-        // port asked for in the options and held by another program goes first: a forwarding on
-        // the router for it reaches nothing.
-        const char* warned = kept.reach.shared ? "shared" : !kept.reach.door ? "no_door" : nullptr;
+        // The world: a router behind another address (CGNAT) lets nobody in; a closed port may,
+        // and with the port from the options and a public address it does once that port is
+        // forwarded by hand. A port asked for in the options and held by another program goes
+        // first: a forwarding on the router for it reaches nothing.
         std::vector<std::string> warnings;
 
         if (kept.reach.taken) {
@@ -108,7 +111,12 @@ KeyDialog::KeyDialog(Invited invited, Reach reach, talcite::Seam<talcite::Clipbo
             warnings.push_back(filled(said.get("sharing", "taken"), {port, port}));
         }
 
-        if (warned != nullptr) warnings.push_back(said.get("sharing", warned));
+        if (kept.reach.shared)
+            warnings.push_back(said.get("sharing", "shared"));
+        else if (!kept.reach.door)
+            warnings.push_back(kept.reach.fixed && !kept.reach.far.empty()
+                                   ? filled(said.get("sharing", "forwarded"), {std::to_string(*kept.reach.fixed)})
+                                   : said.get("sharing", "no_door"));
 
         for (const std::string& one : warnings) {
             const auto warning = told(one);

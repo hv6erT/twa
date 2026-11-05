@@ -23,6 +23,7 @@
 #include "twa/keydialog.hpp"
 #include "twa/porter.hpp"
 #include "twa/reviewdialog.hpp"
+#include "twa/scout.hpp"
 #include "twa/sharingdialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
@@ -182,6 +183,37 @@ public:
 private:
     talcite::net::Address outside_;
 };
+
+// Discovery servers that see this computer at the given address, at once and always.
+class Lookout : public twa::share::Scout {
+public:
+    explicit Lookout(talcite::net::Address told) : told_(std::move(told)) {}
+
+    // Tells the address at once.
+    [[nodiscard]] talcite::Promise<talcite::net::Address> seen() override { return talcite::ready(talcite::net::Address(told_)); }
+
+private:
+    talcite::net::Address told_;
+};
+
+// Waits, within the patience, until the daemon reports `one` among the addresses from the world.
+bool told_far(const Giving& giving, const std::string& one) {
+    const auto until = std::chrono::steady_clock::now() + patience;
+
+    while (std::chrono::steady_clock::now() < until) {
+        const twa::share::Answer got = giving.asked("where");
+        const talcite::json::Value* where = got.ok ? talcite::json::member(*got.ok, "where") : nullptr;
+        const talcite::json::Value* far = where != nullptr ? talcite::json::member(*where, "far") : nullptr;
+
+        if (far != nullptr && far->array() != nullptr)
+            for (const talcite::json::Value& each : *far->array())
+                if (text_of(&each) == one) return true;
+
+        std::this_thread::sleep_for(20ms);
+    }
+
+    return false;
+}
 
 // Waits, within the patience, until the daemon reports an open door in its whereabouts.
 bool opened_door(const Giving& giving) {
@@ -630,6 +662,45 @@ TRIAL("Sharing on screen: a key warns when the port from the options was taken")
 
     ought(showing<twa::ui::KeyDialog>(loop, one));
     ought(says(one, "Port " + std::to_string(held) + " from the options is taken"));
+}
+
+// The port from the options held and a router that opens no port: the address the discovery
+// servers see shows from the world with that port, and the key window says it works once the port
+// is forwarded on the router by hand.
+TRIAL("Sharing on screen: a key with the port from the options tells to forward it") {
+    talcite::Loop loop;
+
+    std::uint16_t given = 0;
+
+    {
+        talcite::net::Listener probe{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
+
+        given = probe.mine().port();
+
+        probe.close();
+    }
+
+    const std::string far = "203.0.113.9:" + std::to_string(given);
+    const Film film = filmed("twa-ekran-przekierowanie");
+    const Giving giving{film.root, Arranged{.fixed = given, .scout = std::make_shared<Lookout>(talcite::net::Address{"203.0.113.9", 61000})}};
+    const auto [id, key] = giving.invited(proposed_for(film));
+    Desk desk{"twa-ekran-przekierowanie-biurko"};
+
+    ought(told_far(giving, far));
+
+    twa::ui::Panels one{desk.settings, coded()};
+
+    one.libraries(desk.known);
+
+    one.sharing_at(giving.runtime(), std::nullopt);
+
+    ought(shared(loop, one, U'i'));
+
+    picked(one, "Show key");
+
+    ought(showing<twa::ui::KeyDialog>(loop, one));
+    ought(says(one, far));
+    ought(says(one, "The address works if port " + std::to_string(given)));
 }
 
 // A download in progress shows in the list as "fetching"; "Stop" in the dialog ends it.

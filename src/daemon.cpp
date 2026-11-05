@@ -236,15 +236,19 @@ public:
         return Ending::finished;
     }
 
-    // The server on the port given explicitly (`share.port`, for a forwarding on the router). When
-    // another program holds that one, it is remembered as `taken_` and the server starts as without
-    // it: on the port from the previous start while it is free, so that addresses given to takers
-    // keep working; otherwise on the one the system gives, remembered for next time. A port given
-    // explicitly is not remembered.
+    // The server on the port given explicitly (`share.port`, for a forwarding on the router), then
+    // remembered as `fixed_`. When another program holds that one, it is remembered as `taken_` and
+    // the server starts as without it: on the port from the previous start while it is free, so
+    // that addresses given to takers keep working; otherwise on the one the system gives,
+    // remembered for next time. A port given explicitly is not remembered.
     [[nodiscard]] Server started(Serving how) {
         if (how.where.port() != 0) {
             try {
-                return Server{*this, how, json_, loop_};
+                Server made{*this, how, json_, loop_};
+
+                fixed_ = how.where.port();
+
+                return made;
             } catch (const std::exception&) {
                 taken_ = how.where.port();
                 how.where.port(0);
@@ -479,9 +483,13 @@ private:
 
             Value where = presence_->where();
 
-            // The port asked for and held by another program, for the key window to say so.
-            if (Object* fields = where.object(); fields != nullptr && taken_)
-                fields->push_back(Member{"taken", Value{static_cast<std::int64_t>(*taken_)}});
+            // The port asked for and held by another program, or the one asked for and held, for
+            // the key window to say so.
+            if (Object* fields = where.object(); fields != nullptr) {
+                if (taken_) fields->push_back(Member{"taken", Value{static_cast<std::int64_t>(*taken_)}});
+
+                if (fixed_) fields->push_back(Member{"fixed", Value{static_cast<std::int64_t>(*fixed_)}});
+            }
 
             return {Value{Object{{"where", std::move(where)}}}, {}};
         }
@@ -1049,6 +1057,7 @@ private:
 
     std::optional<Server> server_;
     std::optional<std::uint16_t> taken_;
+    std::optional<std::uint16_t> fixed_;
     std::optional<Presence> presence_;
     std::optional<Fetcher> fetcher_;
     Fetches fetches_;

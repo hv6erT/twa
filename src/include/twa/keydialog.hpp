@@ -28,6 +28,7 @@ struct Reach {
     bool shared = false;
     bool door = false;
     std::optional<std::uint16_t> taken{};
+    std::optional<std::uint16_t> fixed{};
 };
 
 class KeyDialog : public Hooked<talcite::ui::Form> {
