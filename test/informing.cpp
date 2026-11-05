@@ -292,7 +292,7 @@ TRIAL("Info: UTF-16 and UTF-8 by their marks, ASCII, an eight-bit text, and a bi
         same(little->letters, (std::vector<char32_t>{U'ł', U'\U0001F600'}));
     }
 
-    const std::optional<twa::ui::Prose> big = read_whole(std::string_view{"\xFE\xFF\0A\x01B", 6});
+    const std::optional<twa::ui::Prose> big = read_whole(std::string_view{"\xFE\xFF\0A\x01" "B", 6});
 
     ought(big.has_value() && big->coding == twa::ui::Coding::utf16be && big->characters == 2);
 

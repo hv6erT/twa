@@ -38,12 +38,6 @@ using talcite::json::Value;
 // The current time, in whole seconds.
 std::chrono::sys_seconds now() { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }
 
-// Overwrites secret bytes with zeros before emptying them.
-void wiped(talcite::Bytes& one) {
-    std::fill(one.begin(), one.end(), std::byte{0});
-    one.clear();
-}
-
 }
 
 // A friend as twa sees it: the description plus the bond and, for an agreed friend, the fingerprint.
@@ -96,7 +90,7 @@ void Friendships::unfriended(const std::string& id) {
 
     if (one == nullptr) return;
 
-    wiped(one->secret);
+    talcite::fs::wiped(one->secret);
     std::erase_if(friends_, [&id](const Friend& each) { return each.id == id; });
     friended();
     herald_.parted(id);
@@ -199,7 +193,7 @@ std::optional<Handled> Friendships::handled(const std::string& ask, const Value&
         Friend gone = *one;
         const std::string id = one->id;
 
-        wiped(one->secret);
+        talcite::fs::wiped(one->secret);
         talcite::fs::wiped(one->key.word);
         std::erase_if(friends_, [&id](const Friend& each) { return each.id == id; });
         friended();
