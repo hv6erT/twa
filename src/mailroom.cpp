@@ -16,7 +16,6 @@
 #include "talcite/fs.hpp"
 #include "talcite/message.hpp"
 #include "talcite/promise.hpp"
-#include "twa/codecs.hpp"
 #include "twa/lang.hpp"
 #include "twa/shelf.hpp"
 #include "twa/mailboxdialog.hpp"
@@ -26,7 +25,6 @@
 
 #include "delivery.hpp"
 #include "dialogs.hpp"
-#include "libraries.hpp"
 #include "menus.hpp"
 #include "messages.hpp"
 #include "postroom.hpp"
@@ -65,15 +63,8 @@ Panels::Mailroom::Mailroom(Panels& panels) : panels_(panels) {
     }));
 }
 
-// The post office for the mailboxes: their state folder next to the settings file, the JSON codec
-// and the trash period of histories outside libraries. The libraries come from the disk, for each
-// mailbox (`posted`).
-mail::Post Panels::Mailroom::post() const {
-    return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", {}, codecs::json(), trash_period(panels_.settings_)};
-}
-
 // The post office for one mailbox, with the libraries its ends lie in (`mail::shelved`).
-talcite::Promise<mail::Post> Panels::Mailroom::posted(const mail::Mailbox& box) const { return mail::shelved(post(), box); }
+talcite::Promise<mail::Post> Panels::Mailroom::posted(const mail::Mailbox& box) const { return mail::shelved(mail::post_of(panels_.settings_), box); }
 
 // The mailbox with this name from the settings, or nothing when it has since been closed.
 std::optional<mail::Mailbox> Panels::Mailroom::named(const std::string& name) const {
@@ -381,7 +372,7 @@ void Panels::Mailroom::carried(const CarriedEvent& what) {
     const mail::Ledger ledger = mail::received(survey, what.entry());
     const std::string name = survey.box.name;
 
-    panels_.tend(mail::kept(post(), survey.box, ledger)
+    panels_.tend(mail::kept(mail::post_of(panels_.settings_), survey.box, ledger)
                      .here()
                      .then([this, name] {
                          queued(name, Why::refresh);
@@ -472,7 +463,7 @@ void Panels::Mailroom::edit(mail::Mailbox box, bool known) {
         if (kept->closed()) {
             marked(made, 0);
 
-            panels_.tend(mail::forgotten(post(), made).here().recover([](const std::exception&) {}), {});
+            panels_.tend(mail::forgotten(mail::post_of(panels_.settings_), made).here().recover([](const std::exception&) {}), {});
 
             return false;
         }

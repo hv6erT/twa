@@ -20,6 +20,7 @@
 
 #include "den.hpp"
 #include "journal.hpp"
+#include "libraries.hpp"
 #include "text.hpp"
 #include "worded.hpp"
 
@@ -206,6 +207,13 @@ std::optional<Kind> kind_named(std::string_view said) { return tabled_value(kind
 
 // The settings word for a mailbox mode.
 std::string_view word(Mode one) { return tabled_word(modes, one).value_or(modes.front().second); }
+
+// The post office for the mailboxes, from the settings: their state folder next to the settings
+// file, the JSON codec and the program's trash period (`trash_period`), for histories outside
+// libraries. The libraries come from the disk, for each mailbox (`shelved`).
+Post post_of(const Settings& settings) {
+    return Post{settings.where().parent_path() / "mailboxes", {}, codecs::json(), trash_period(settings)};
+}
 
 // The mailboxes from the settings: a list of maps, like the libraries. An entry without a name or
 // an end, or with a word we do not know, is dropped: a mailbox with half its data would do

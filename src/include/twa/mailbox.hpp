@@ -121,6 +121,8 @@ struct Delivery {
 
 [[nodiscard]] std::vector<Mailbox> mailboxes(const Settings& settings);
 
+[[nodiscard]] Post post_of(const Settings& settings);
+
 void set_mailboxes(Settings& settings, const std::vector<Mailbox>& these);
 
 [[nodiscard]] Mailbox fresh(std::filesystem::path here, std::filesystem::path there, Kind kind);

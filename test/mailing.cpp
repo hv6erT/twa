@@ -585,6 +585,20 @@ TRIAL("Mailbox: settings both ways, a broken entry drops out") {
     ought(!settings.changed("mailboxes"));
 }
 
+TRIAL("Mailbox: the post office lies next to the settings, with the program's trash period") {
+    const stdfs::path root = nooked("twa-skrzynka-poczta");
+
+    twa::Settings settings{root / "ustawienia" / "settings.json"};
+
+    settings.set("shelf", "trash_days", 12);
+
+    const Post post = post_of(settings);
+
+    same(post.folder, root / "ustawienia" / "mailboxes");
+    ought(post.shelves.empty());
+    same(post.keep.count(), std::chrono::days{12}.count());
+}
+
 TRIAL("Mailbox: mailboxes touching a place are its end and what lies under it") {
     const std::vector<Mailbox> all{Mailbox{"a", "/laptop/skrzynka", "/nas/filmy", Kind::sending, Mode::asking, {}, false},
                                    Mailbox{"b", "/inne", "/jeszcze", Kind::both, Mode::asking, {}, false}};

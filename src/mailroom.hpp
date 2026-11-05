@@ -31,8 +31,6 @@ public:
 private:
     class Handover;
 
-    [[nodiscard]] mail::Post post() const;
-
     [[nodiscard]] talcite::Promise<mail::Post> posted(const mail::Mailbox& box) const;
 
     [[nodiscard]] std::optional<mail::Mailbox> named(const std::string& name) const;

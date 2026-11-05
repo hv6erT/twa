@@ -43,8 +43,6 @@ private:
 
     [[nodiscard]] talcite::Promise<share::Answer> asked(std::string ask, talcite::json::Object with = {});
 
-    [[nodiscard]] mail::Post post() const;
-
     [[nodiscard]] std::vector<FriendBox> shown() const;
 
     [[nodiscard]] mail::Mailbox mailbox(const share::Box& one) const;

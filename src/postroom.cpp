@@ -6,7 +6,6 @@
 
 #include "talcite/fs.hpp"
 #include "talcite/message.hpp"
-#include "twa/codecs.hpp"
 #include "twa/fetch.hpp"
 #include "twa/sharing.hpp"
 #include "twa/sieve.hpp"
@@ -16,7 +15,6 @@
 #include "twa/wire.hpp"
 #include "twa/places.hpp"
 #include "delivery.hpp"
-#include "libraries.hpp"
 #include "messages.hpp"
 #include "shareroom.hpp"
 #include "sweep.hpp"
@@ -77,13 +75,6 @@ Panels::Postroom::Postroom(Panels& panels) : panels_(panels) {}
 // Sends a request to the daemon through the share room and promises its answer.
 talcite::Promise<share::Answer> Panels::Postroom::asked(std::string ask, Object with) {
     return panels_.shareroom_->asked(std::move(ask), std::move(with));
-}
-
-// The mail setup: the mailboxes folder next to the settings file, the JSON codec and the trash
-// period of histories outside libraries. The libraries come from the disk, for each box
-// (`mail::shelved`).
-mail::Post Panels::Postroom::post() const {
-    return mail::Post{panels_.settings_.where().parent_path() / "mailboxes", {}, codecs::json(), trash_period(panels_.settings_)};
 }
 
 // The box as the delivery knows it, with the far end named after the friend.
@@ -454,7 +445,7 @@ void Panels::Postroom::compared(share::Box box, const Value& forest, bool forced
 
     const mail::Mailbox mine = mailbox(box);
 
-    panels_.tend(mail::shelved(post(), mine)
+    panels_.tend(mail::shelved(mail::post_of(panels_.settings_), mine)
                      .then([mine](mail::Post sent) {
                          return mail::recalled(sent, mine).then([mine, sent](mail::Ledger ledger) {
                              return mail::listed(mine.here, mine.media).then([sent, ledger = std::move(ledger)](mail::Listing here) mutable {
