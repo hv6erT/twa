@@ -10,6 +10,8 @@
 #include "twa/lang.hpp"
 #include "twa/places.hpp"
 
+#include "messages.hpp"
+
 // Scanning what arrived over the network before it goes into place. The antivirus program is the
 // system's own (`talcite::scan`): on Windows the attachment service, which calls Defender or another
 // registered program and also records the mark of origin; on Linux ClamAV, when present. Files are
@@ -100,6 +102,21 @@ std::string flagged(const std::vector<stdfs::path>& infected) {
     for (const stdfs::path& one : infected) names += (names.empty() ? "" : ", ") + talcite::fs::to_string(one.filename());
 
     return filled(Lang::instance().get("sweep", "infected"), {names});
+}
+
+// The hint line after a scan: it says so when the scanner answered for no file, and is empty
+// otherwise.
+std::string unanswered(const Swept& got) {
+    return got.files > 0 && got.unanswered == got.files ? Lang::instance().get("sweep", "unanswered") : std::string{};
+}
+
+// The question asked before scanning `many` files when the setting says to ask: Yes scans, No goes
+// on without.
+std::shared_ptr<Question> sweep_asked(std::size_t many) {
+    const Lang& said = Lang::instance();
+
+    return std::make_shared<Question>(said.get("sweep", "title"), filled(said.counted(many, "sweep", "asked"), {std::to_string(many)}), false,
+                                      std::vector<const char*>{"yes", "no"});
 }
 
 // Whether any of the files is the root itself or lies under it.

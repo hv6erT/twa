@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -10,6 +11,8 @@
 #include "twa/settings.hpp"
 
 namespace twa::ui {
+
+class Question;
 
 enum class Sweeping : std::uint8_t { automatic, asking, off };
 
@@ -24,6 +27,10 @@ struct Swept {
 [[nodiscard]] talcite::Promise<Swept> swept(std::vector<std::filesystem::path> roots, std::string source);
 
 [[nodiscard]] std::string flagged(const std::vector<std::filesystem::path>& infected);
+
+[[nodiscard]] std::string unanswered(const Swept& got);
+
+[[nodiscard]] std::shared_ptr<Question> sweep_asked(std::size_t many);
 
 [[nodiscard]] bool holds(const std::filesystem::path& root, const std::vector<std::filesystem::path>& files);
 

@@ -580,10 +580,7 @@ void Panels::Postroom::deliver(Pending pending) {
 
     if (how == Sweeping::automatic) return swept_deliver(std::move(pending), std::move(files));
 
-    const Lang& said = Lang::instance();
-    const auto question = std::make_shared<Question>(said.get("sweep", "title"),
-                                                     filled(said.counted(files.size(), "sweep", "asked"), {std::to_string(files.size())}), false,
-                                                     std::vector<const char*>{"yes", "no"});
+    const std::shared_ptr<Question> question = sweep_asked(files.size());
     const std::weak_ptr<Question> weak = question;
 
     question->keep(question->on<talcite::ui::CloseEvent>([this, weak, pending, files](talcite::ui::CloseEvent&) {
@@ -618,8 +615,7 @@ void Panels::Postroom::swept_deliver(Pending pending, std::vector<stdfs::path> f
                              return one.from == mail::Side::there && holds(staging / one.at, got.infected);
                          });
 
-                         panels_.announce(got.files > 0 && got.unanswered == got.files ? Lang::instance().get("sweep", "unanswered")
-                                                                                         : std::string{});
+                         panels_.announce(unanswered(got));
 
                          if (!got.infected.empty()) failed(*panels_.modals_, flagged(got.infected));
 

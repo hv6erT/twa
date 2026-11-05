@@ -66,6 +66,14 @@ TRIAL("Scan: the message names the dangerous files by name") {
     ought(said.find(talcite::fs::to_string(stdfs::path{"a"} / "Heat.mkv")) == std::string::npos);
 }
 
+// The hint line speaks only when the scanner answered for none of the files: a scan of nothing,
+// or one with some answers, says nothing there.
+TRIAL("Scan: the hint line tells only when no file got an answer") {
+    ought(!unanswered(Swept{{}, 3, 3}).empty());
+    ought(unanswered(Swept{{}, 3, 2}).empty());
+    ought(unanswered(Swept{{}, 0, 0}).empty());
+}
+
 TRIAL("Scan: files under the roots one by one, a dangerous one by name, no answer without a scanner") {
 #ifndef _WIN32
     const stdfs::path root = nooked("twa-skan-pliki");

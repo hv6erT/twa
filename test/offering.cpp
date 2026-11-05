@@ -860,5 +860,20 @@ TRIAL("Sharing on screen: a download with a file the antivirus flagged as danger
     picked(one, "Into the library");
 
     ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+
+    // Scanning after a question: the question comes first, and its first button, the one Enter
+    // takes, is Yes, which scans.
+    desk.settings.set("share", "scan", std::string{"ask"});
+
+    while (one.modals()->current() != nullptr) one.modals()->close();
+
+    ought(shared(loop, one, U'r'));
+    ought(awaited(loop, [&one] { return says(one, "done"); }));
+
+    picked(one, "Into the library");
+
+    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Question*>(one.modals()->current()) != nullptr; }));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one] { return says(one, "flagged: Heat.srt"); }));
 #endif
 }

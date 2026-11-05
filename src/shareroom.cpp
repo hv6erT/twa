@@ -660,10 +660,7 @@ void Panels::Shareroom::guarded(shelf::Library library, std::vector<stdfs::path>
 
     if (how == Sweeping::automatic) return swept_drop(std::move(library), std::move(these));
 
-    const Lang& said = Lang::instance();
-    const auto question = std::make_shared<Question>(said.get("sweep", "title"),
-                                                     filled(said.counted(these.size(), "sweep", "asked"), {std::to_string(these.size())}), false,
-                                                     std::vector<const char*>{"yes", "no"});
+    const std::shared_ptr<Question> question = sweep_asked(these.size());
     const std::weak_ptr<Question> weak = question;
 
     question->keep(question->on<talcite::ui::CloseEvent>([this, weak, library, these](talcite::ui::CloseEvent&) {
@@ -693,8 +690,7 @@ void Panels::Shareroom::swept_drop(shelf::Library library, std::vector<stdfs::pa
                          for (const stdfs::path& one : these)
                              if (!holds(one, got.infected)) kept.push_back(one);
 
-                         panels_.announce(got.files > 0 && got.unanswered == got.files ? Lang::instance().get("sweep", "unanswered")
-                                                                                         : std::string{});
+                         panels_.announce(unanswered(got));
 
                          if (!kept.empty()) (void)panels_.open_drop(library, kept, library.root, true);
 
