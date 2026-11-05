@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <span>
@@ -14,6 +15,8 @@
 namespace twa::shelf {
 
 [[nodiscard]] talcite::Bytes slurped(const std::filesystem::path& where);
+
+[[nodiscard]] talcite::Bytes glimpsed(const std::filesystem::path& where, std::uintmax_t at, std::uintmax_t much);
 
 struct Suffix {
     Bonus kind = Bonus::other;

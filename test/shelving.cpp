@@ -182,6 +182,38 @@ stdfs::path planted(const Tree& tree, const Identity& one, const Library& on, st
 
 // --- Tables -----------------------------------------------------------------------------------
 
+// A whole file and a piece of it, read on the pool the same way; a file that is not there is
+// refused with its path, whatever reads it.
+TRIAL("Shelf: a file is read whole or from a place, and a missing one says its path") {
+    const Tree tree;
+    const stdfs::path file = tree.root / "plik.bin";
+
+    {
+        std::ofstream out{file, std::ios::binary};
+
+        out << "abcdefghij";
+    }
+
+    same(talcite::text(slurped(file)), std::string{"abcdefghij"});
+    same(talcite::text(glimpsed(file, 3, 4)), std::string{"defg"});
+    same(talcite::text(glimpsed(file, 8, 5)), std::string{"ij"});
+
+    const stdfs::path missing = tree.root / "brak.nfo";
+    const std::string told = "Cannot read the file: " + talcite::fs::to_string(missing) + ".";
+
+    for (const bool whole : {true, false}) {
+        std::string said;
+
+        try {
+            (void)(whole ? slurped(missing) : glimpsed(missing, 0, 4));
+        } catch (const std::exception& why) {
+            said = why.what();
+        }
+
+        same(said, told);
+    }
+}
+
 TRIAL("Shelf: the convention table knows all five layouts in full") {
     const auto row = [](Layout layout, std::string_view name, bool ranged, std::string_view poster, std::string_view thumb,
                         Seasoned seasons, std::string_view specials) {

@@ -32,23 +32,40 @@
 
 namespace twa::shelf {
 
+namespace {
+
+// The trouble of a file that cannot be opened or read, by its path.
+std::runtime_error unreadable(const std::filesystem::path& where) {
+    return std::runtime_error{"Cannot read the file: " + talcite::fs::to_string(where) + "."};
+}
+
 #ifdef _WIN32
-// Reads a whole file. The shelf scan and folder recognition run in the pool, so they may wait for
-// the disk; `Nfo` itself knows nothing of the disk.
+using Handle = std::unique_ptr<void, decltype(&CloseHandle)>;
+
+// The file opened for reading. The shelf scan and folder recognition run in the pool, so they may
+// wait for the disk; `Nfo` itself knows nothing of the disk.
 //
 // On Windows the file is opened with `FILE_SHARE_DELETE` rather than through `std::ifstream`, which
 // shares only reading and writing: a safe write (`Rewrite`, a file beside it renamed over this
-// name) hitting the file we are reading would be refused. Forgetting a library would then fail
-// whenever a visit read library.json at the moment of the write. Linux replaces a file being read
-// without asking, so the problem never shows there.
-talcite::Bytes slurped(const std::filesystem::path& where) {
+// name) or a media server writing beside it, hitting the file we are reading, would be refused.
+// Forgetting a library would then fail whenever a visit read library.json at the moment of the
+// write. Linux replaces a file being read without asking, so the problem never shows there.
+Handle opened(const std::filesystem::path& where) {
     const HANDLE one = CreateFileW(where.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 
-    if (one == INVALID_HANDLE_VALUE)
-        throw std::runtime_error{"Cannot read the NFO file: " + talcite::fs::to_string(where) + "."};
+    if (one == INVALID_HANDLE_VALUE) throw unreadable(where);
 
-    const std::unique_ptr<void, decltype(&CloseHandle)> closed{one, &CloseHandle};
+    return Handle{one, &CloseHandle};
+}
+#endif
+
+}
+
+#ifdef _WIN32
+// Reads a whole file (`opened`).
+talcite::Bytes slurped(const std::filesystem::path& where) {
+    const Handle one = opened(where);
 
     talcite::Bytes made;
     std::array<std::byte, 65536> part{};
@@ -56,13 +73,41 @@ talcite::Bytes slurped(const std::filesystem::path& where) {
     for (;;) {
         DWORD got = 0;
 
-        if (ReadFile(one, part.data(), static_cast<DWORD>(part.size()), &got, nullptr) == 0)
-            throw std::runtime_error{"Cannot read the NFO file: " + talcite::fs::to_string(where) + "."};
+        if (ReadFile(one.get(), part.data(), static_cast<DWORD>(part.size()), &got, nullptr) == 0) throw unreadable(where);
 
         if (got == 0) break;
 
         made.insert(made.end(), part.begin(), part.begin() + got);
     }
+
+    return made;
+}
+
+// The bytes of a file from `at`, at most `much` (`opened`).
+talcite::Bytes glimpsed(const std::filesystem::path& where, std::uintmax_t at, std::uintmax_t much) {
+    const Handle one = opened(where);
+
+    LARGE_INTEGER offset{};
+    offset.QuadPart = static_cast<LONGLONG>(at);
+
+    if (SetFilePointerEx(one.get(), offset, nullptr, FILE_BEGIN) == 0) throw unreadable(where);
+
+    talcite::Bytes made(static_cast<std::size_t>(much));
+    std::size_t filled = 0;
+
+    while (filled < made.size()) {
+        DWORD got = 0;
+
+        const auto wanted = static_cast<DWORD>(std::min<std::size_t>(made.size() - filled, 1U << 20U));
+
+        if (ReadFile(one.get(), made.data() + filled, wanted, &got, nullptr) == 0) throw unreadable(where);
+
+        if (got == 0) break;
+
+        filled += got;
+    }
+
+    made.resize(filled);
 
     return made;
 }
@@ -72,11 +117,28 @@ talcite::Bytes slurped(const std::filesystem::path& where) {
 talcite::Bytes slurped(const std::filesystem::path& where) {
     std::ifstream input{where, std::ios::binary};
 
-    if (!input) throw std::runtime_error{"Cannot read the NFO file: " + talcite::fs::to_string(where) + "."};
+    if (!input) throw unreadable(where);
 
     const std::string held{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 
     return talcite::bytes(held);
+}
+
+// The bytes of a file from `at`, at most `much`.
+talcite::Bytes glimpsed(const std::filesystem::path& where, std::uintmax_t at, std::uintmax_t much) {
+    std::ifstream input{where, std::ios::binary};
+
+    if (!input) throw unreadable(where);
+
+    input.seekg(static_cast<std::streamoff>(at));
+
+    talcite::Bytes made(static_cast<std::size_t>(much));
+
+    input.read(reinterpret_cast<char*>(made.data()), static_cast<std::streamsize>(made.size()));
+
+    made.resize(static_cast<std::size_t>(input.gcount()));
+
+    return made;
 }
 #endif
 

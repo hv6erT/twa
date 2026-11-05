@@ -5,17 +5,11 @@
 #include <chrono>
 #include <cstddef>
 #include <exception>
-#include <fstream>
 #include <memory>
 #include <set>
-#include <stdexcept>
 #include <string_view>
 #include <system_error>
 #include <utility>
-
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
 #include "talcite/digest.hpp"
 #include "talcite/fs.hpp"
@@ -76,63 +70,6 @@ constexpr std::array<std::pair<Approval::Way, std::string_view>, 3> ways{{
 
 // A point in time as seconds since the epoch.
 std::int64_t seconds(stdfs::file_time_type when) { return clocked(when).time_since_epoch().count(); }
-
-#ifdef _WIN32
-// The bytes of a file from `at`, at most `much`. The file is opened sharing reading, writing and
-// deletion, as `slurped` does, so that a media server writing beside it or a safe rename over it is
-// never refused because twa reads.
-talcite::Bytes glimpsed(const stdfs::path& where, std::uintmax_t at, std::uintmax_t much) {
-    const HANDLE one = CreateFileW(where.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                                   OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-
-    if (one == INVALID_HANDLE_VALUE) throw std::runtime_error{"Cannot read the file: " + talcite::fs::to_string(where) + "."};
-
-    const std::unique_ptr<void, decltype(&CloseHandle)> closed{one, &CloseHandle};
-
-    LARGE_INTEGER offset{};
-    offset.QuadPart = static_cast<LONGLONG>(at);
-
-    if (SetFilePointerEx(one, offset, nullptr, FILE_BEGIN) == 0)
-        throw std::runtime_error{"Cannot read the file: " + talcite::fs::to_string(where) + "."};
-
-    talcite::Bytes made(static_cast<std::size_t>(much));
-    std::size_t filled = 0;
-
-    while (filled < made.size()) {
-        DWORD got = 0;
-
-        const auto wanted = static_cast<DWORD>(std::min<std::size_t>(made.size() - filled, 1U << 20U));
-
-        if (ReadFile(one, made.data() + filled, wanted, &got, nullptr) == 0)
-            throw std::runtime_error{"Cannot read the file: " + talcite::fs::to_string(where) + "."};
-
-        if (got == 0) break;
-
-        filled += got;
-    }
-
-    made.resize(filled);
-
-    return made;
-}
-#else
-// The bytes of a file from `at`, at most `much`.
-talcite::Bytes glimpsed(const stdfs::path& where, std::uintmax_t at, std::uintmax_t much) {
-    std::ifstream input{where, std::ios::binary};
-
-    if (!input) throw std::runtime_error{"Cannot read the file: " + talcite::fs::to_string(where) + "."};
-
-    input.seekg(static_cast<std::streamoff>(at));
-
-    talcite::Bytes made(static_cast<std::size_t>(much));
-
-    input.read(reinterpret_cast<char*>(made.data()), static_cast<std::streamsize>(made.size()));
-
-    made.resize(static_cast<std::size_t>(input.gcount()));
-
-    return made;
-}
-#endif
 
 // The first of the entries in byte order of their names, or nothing for none. The order the system
 // lists a folder in may change; the bytes of the names do not.
