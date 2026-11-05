@@ -1686,7 +1686,6 @@
     },
     "described": "{} · erkannt aus {}",
     "clash": "Ziel belegt: {}",
-    "stranger": "Nicht erkannt — bleibt, wo es ist",
     "done": {
       "one": "Aufgeräumt: {} von {} Eintrag.",
       "other": "Aufgeräumt: {} von {} Einträgen."
@@ -1699,9 +1698,7 @@
     "films": "Aufräumen geht vorerst nur in Film- und Musikbibliotheken.",
     "expired": "Nach Ablauf der Aufbewahrungsdauer aus dem Papierkorb entfernt",
     "vanished": "Es ist nicht mehr auf der Festplatte",
-    "matching": "Abgleich {} von {}…",
     "matched": "{} — von {}",
-    "picked": "{} — von {}, von Hand gewählt",
     "undecided": "{} · Kandidaten von {}: {}, keiner entscheidet",
     "hitch": {
       "keyless": "{} wurde nicht gefragt: Es fehlt der Schlüssel; er wird unter Optionen → Schlüssel eingetragen.",
@@ -1709,14 +1706,6 @@
       "broken": "{} antwortet nicht — die Einträge bleiben, wie von der Festplatte erkannt.",
       "answered": "{} antwortete mit HTTP-Fehler {} — die Einträge bleiben bei der Erkennung von der Festplatte.",
       "secured": "{}: {} Die Einträge bleiben, wie von der Festplatte erkannt."
-    },
-    "rejected": "{} · keiner der Kandidaten von {} — von Hand gewählt",
-    "reason": {
-      "none": "in den Quellen nicht gefunden",
-      "feeble": "nichts passt gut",
-      "close": "mehrere passen: {}",
-      "fits": "passt gut: {}",
-      "rejected": "keiner der Kandidaten"
     },
     "target": "Ziel: {}",
     "outside": " — außerhalb von {}",
@@ -1759,7 +1748,6 @@
       "mixed": " · Plex braucht alle Teile im selben Format",
       "discord": " · die Titel sind sich beim Album uneinig",
       "unlike": " · die Tags widersprechen dem Ordnernamen",
-      "yearless": " · im Namen fehlt das Jahr",
       "expired": " · nach der Aufbewahrungsdauer aus dem Papierkorb entfernt",
       "altered": " · Datei seitdem geändert",
       "season": " · Staffel geraten, kein Code S01E05 in den Namen",
@@ -1804,11 +1792,8 @@
       "search": "anderer Titel…",
       "bin": "in den Papierkorb der Bibliothek",
       "version": "neben der alten",
-      "version_note": "als weitere Version",
       "replace": "anstelle der alten",
-      "replace_note": "die alte kommt in den Papierkorb",
       "skip": "überspringen",
-      "skip_note": "nichts geschieht",
       "own": "selbst eingeben…"
     },
     "file": {
@@ -1833,7 +1818,6 @@
     },
     "library": {
       "row": "Neue Bibliothek: {}",
-      "laid": "Aufbau: {}",
       "about": "Dieser Ordner ist gerade zur Bibliothek geworden, und ihr Aufbau ist eine Annahme des Programms. Ein anderer Aufbau unten beginnt das Aufräumen damit neu.",
       "kept": "Die Bibliothek behält den Aufbau {}.",
       "again": "Das Aufräumen beginnt neu mit dem Aufbau {}."
@@ -2269,7 +2253,6 @@
     },
     "fetching": "Details werden geholt…",
     "searching": "Suche…",
-    "widening": "Alle Quellen werden gefragt…",
     "empty": "Keine Kandidaten für diesen Titel.",
     "directed": "Regie: {}",
     "minutes": "{} Min.",

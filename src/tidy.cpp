@@ -540,7 +540,7 @@ void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
 // In every other case, and at any obstacle in recognizing the target, the ordinary queue. The pool
 // tells whether the target is a directory and whether it lies in a library.
 void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving) {
-    const Batch::Action action = moving ? Batch::Action::move : Batch::Action::copy;
+    const Operation action = moving ? Operation::move : Operation::copy;
     const std::shared_ptr<Panel> from = active_;
 
     if (these.empty() || settings_.get<std::string>("shelf", "drop") != "place") {
@@ -910,7 +910,7 @@ void Panels::furnished(ReviewDialog& dialog, std::vector<std::filesystem::path> 
     dialog.keep_in_phase(plain->on<talcite::ui::PickEvent>([this, held, these, into, moving](talcite::ui::PickEvent&) {
         if (const auto kept = held.lock()) kept->close();
 
-        Batch::start(*this, moving ? Batch::Action::move : Batch::Action::copy, these, into);
+        Batch::start(*this, moving ? Operation::move : Operation::copy, these, into);
 
         return true;
     }));

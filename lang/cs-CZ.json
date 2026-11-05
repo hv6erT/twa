@@ -1704,7 +1704,6 @@
     },
     "described": "{} · rozpoznáno z {}",
     "clash": "Cíl obsazen: {}",
-    "stranger": "Nerozpoznáno — zůstává na místě",
     "done": {
       "one": "Uspořádáno {} z {} položky.",
       "few": "Uspořádáno {} z {} položek.",
@@ -1719,9 +1718,7 @@
     "films": "Uspořádání zatím funguje jen pro knihovny filmů a hudby.",
     "expired": "Odstraněno z koše po uplynutí doby uchování",
     "vanished": "Na disku už není",
-    "matching": "Porovnávání {} z {}…",
     "matched": "{} — z {}",
-    "picked": "{} — z {}, vybráno ručně",
     "undecided": "{} · kandidáti z {}: {}, žádný nerozhoduje",
     "hitch": {
       "keyless": "{} nebylo dotázáno: chybí klíč; zadává se v Nastavení → Klíče.",
@@ -1729,14 +1726,6 @@
       "broken": "{} neodpovídá — položky zůstávají rozpoznané jen z disku.",
       "answered": "{} odpověděl chybou HTTP {} — položky zůstaly u rozpoznání z disku.",
       "secured": "{}: {} Položky zůstávají rozpoznané jen z disku."
-    },
-    "rejected": "{} · žádný z kandidátů z {} — vybráno ručně",
-    "reason": {
-      "none": "ve zdrojích nenalezeno",
-      "feeble": "nic dobře nesedí",
-      "close": "sedí několik: {}",
-      "fits": "dobře sedí: {}",
-      "rejected": "žádný z kandidátů"
     },
     "target": "Přesune se do: {}",
     "outside": " — mimo {}",
@@ -1781,7 +1770,6 @@
       "mixed": " · Plex vyžaduje všechny části ve stejném formátu",
       "discord": " · skladby se neshodují v albu",
       "unlike": " · štítky říkají něco jiného než název složky",
-      "yearless": " · v názvu chybí rok",
       "expired": " · odstraněno z koše po uplynutí doby uchování",
       "altered": " · soubor se od té doby změnil",
       "season": " · řada odhadnuta, v názvech chybí kód S01E05",
@@ -1827,11 +1815,8 @@
       "search": "jiný název…",
       "bin": "do koše knihovny",
       "version": "vedle starého",
-      "version_note": "jako jiná verze",
       "replace": "místo starého",
-      "replace_note": "starý jde do koše",
       "skip": "přeskočení",
-      "skip_note": "nic se nestane",
       "own": "zadat sám…"
     },
     "file": {
@@ -1857,7 +1842,6 @@
     },
     "library": {
       "row": "Nová knihovna: {}",
-      "laid": "rozvržení: {}",
       "about": "Tato složka se právě stala knihovnou a její rozvržení je odhad programu. Jiné rozvržení níže spustí s ním úklid znovu.",
       "kept": "Knihovna si ponechá rozvržení {}.",
       "again": "Úklid začne znovu s rozvržením {}."
@@ -2304,7 +2288,6 @@
     },
     "fetching": "Stahování podrobností…",
     "searching": "Hledání…",
-    "widening": "Dotaz na všechny zdroje…",
     "empty": "Pro tento název žádní kandidáti.",
     "directed": "Režie: {}",
     "minutes": "{} min",

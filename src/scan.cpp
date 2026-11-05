@@ -51,9 +51,6 @@ namespace stdfs = std::filesystem;
 
 // --- Recognition ------------------------------------------------------------------------------
 
-// The kind of media a file is, judged by its extension.
-Media mediated(const stdfs::path& one) { return media(one); }
-
 // An entry that recognition asks about: its path, its kind and the listing of its contents, each
 // read at most once. Recognizing a film directory asks about its contents several times
 // (`seriesish`, `holds` twice, and the scan looking for the video in `first`), and on a network
@@ -161,7 +158,7 @@ bool holds(const Visited& folder, Media wanted) {
 
     for (const Visited::Seen& one : folder.seen()) {
         if (!one.entry.is_regular_file(why)) continue;
-        if (mediated(one.entry.path()) == wanted) return true;
+        if (media(one.entry.path()) == wanted) return true;
     }
 
     return false;
@@ -179,7 +176,7 @@ const Visited::Seen* first(const Visited& folder, Media wanted) {
     std::vector<const Visited::Seen*> found;
 
     for (const Visited::Seen& one : folder.seen())
-        if (one.entry.is_regular_file(why) && mediated(one.entry.path()) == wanted) found.push_back(&one);
+        if (one.entry.is_regular_file(why) && media(one.entry.path()) == wanted) found.push_back(&one);
 
     std::sort(found.begin(), found.end(),
               [](const Visited::Seen* left, const Visited::Seen* right) { return left->name < right->name; });
@@ -202,7 +199,7 @@ std::vector<stdfs::path> films_of(const Visited& folder) {
     std::vector<stdfs::path> made;
 
     for (const Visited::Seen& one : folder.seen())
-        if (one.entry.is_regular_file(why) && !unseen(one.entry.path()) && mediated(one.entry.path()) == Media::video &&
+        if (one.entry.is_regular_file(why) && !unseen(one.entry.path()) && media(one.entry.path()) == Media::video &&
             !extra(one.entry.path()))
             made.push_back(one.entry.path());
 
@@ -440,7 +437,7 @@ std::optional<Identity> filmed(const Visited& one, std::size_t depth, const Abov
             return validated(built(Kind::movie, told.title, {told.years.from, std::nullopt}));
         }
 
-        if (mediated(path) != Media::video) return std::nullopt;
+        if (media(path) != Media::video) return std::nullopt;
 
         // A loose episode ("Breaking.Bad.S01E01.Pilot.mkv"): the series comes from what precedes
         // the code.
@@ -467,7 +464,7 @@ std::optional<Identity> filmed(const Visited& one, std::size_t depth, const Abov
         return validated(within(Kind::season, {}, *count, *above));
     }
 
-    if (mediated(path) != Media::video) return std::nullopt;
+    if (media(path) != Media::video) return std::nullopt;
 
     if (above->kind == Kind::movie) return above;
 
@@ -538,7 +535,7 @@ std::optional<Identity> played(const Visited& one, std::size_t depth, const Abov
     const stdfs::path& path = one.path();
     const std::string name = text(path.filename());
 
-    if (!one.folder()) return mediated(path) == Media::audio ? track_of(one, up) : std::nullopt;
+    if (!one.folder()) return media(path) == Media::audio ? track_of(one, up) : std::nullopt;
 
     // A disc of an album is not an item; its tracks belong to the album above (`Above`).
     if (depth >= 2 && disc_of(name))
@@ -566,7 +563,7 @@ std::optional<Identity> read(const Visited& one, std::size_t depth, const Above&
     const std::string stem = text(path.stem());
 
     if (depth == 1) {
-        if (folder || mediated(path) != Media::book) return std::nullopt;
+        if (folder || media(path) != Media::book) return std::nullopt;
 
         const Named told = titled(stem);
 
@@ -581,7 +578,7 @@ std::optional<Identity> read(const Visited& one, std::size_t depth, const Above&
         return validated(built(Kind::cycle, told.title, told.years, text(path.parent_path().filename())));
     }
 
-    if (mediated(path) != Media::book) return std::nullopt;
+    if (media(path) != Media::book) return std::nullopt;
 
     if (depth == 2) {
         const Named told = titled(stem);
@@ -702,7 +699,7 @@ const Voted& Above::voted(const Visited& album) const {
         std::vector<stdfs::path> files;
 
         for (const Visited::Seen& one : album.seen())
-            if (one.entry.is_regular_file(why) && mediated(one.entry.path()) == Media::audio) files.push_back(one.entry.path());
+            if (one.entry.is_regular_file(why) && media(one.entry.path()) == Media::audio) files.push_back(one.entry.path());
 
         const std::vector<std::pair<int, stdfs::path>> discs = disc_folders(album);
 
@@ -710,7 +707,7 @@ const Voted& Above::voted(const Visited& album) const {
             const Visited disc{folder, talcite::fs::Kind::folder};
 
             for (const Visited::Seen& one : disc.seen())
-                if (one.entry.is_regular_file(why) && mediated(one.entry.path()) == Media::audio) files.push_back(one.entry.path());
+                if (one.entry.is_regular_file(why) && media(one.entry.path()) == Media::audio) files.push_back(one.entry.path());
         }
 
         std::sort(files.begin(), files.end(), [](const stdfs::path& left, const stdfs::path& right) { return text(left) < text(right); });
@@ -1258,7 +1255,7 @@ void composed(Item& item, const Visited& folder) {
 
     for (const Visited::Seen& one : folder.seen()) {
         if (one.entry.is_regular_file(why)) {
-            if (mediated(one.entry.path()) == Media::video)
+            if (media(one.entry.path()) == Media::video)
                 if (const std::optional<Bonus> kind = bonus(one.entry.path())) item.extras.push_back(Extra{one.entry.path(), *kind});
 
             continue;
@@ -1273,7 +1270,7 @@ void composed(Item& item, const Visited& folder) {
         std::vector<stdfs::path> inside;
 
         for (const stdfs::directory_entry& each : stdfs::directory_iterator{one.entry.path(), why})
-            if (each.is_regular_file(why) && mediated(each.path()) == Media::video) inside.push_back(each.path());
+            if (each.is_regular_file(why) && media(each.path()) == Media::video) inside.push_back(each.path());
 
         std::sort(inside.begin(), inside.end(), [](const stdfs::path& left, const stdfs::path& right) { return text(left) < text(right); });
 
@@ -1324,7 +1321,7 @@ std::optional<Recognition> recognition(const stdfs::path& path, const Library& o
     const stdfs::path relative = path.lexically_relative(on.root);
     const auto depth = static_cast<std::size_t>(std::distance(relative.begin(), relative.end()));
 
-    bagged = bagged && !folder && depth == 2 && mediated(path) == Media::video;
+    bagged = bagged && !folder && depth == 2 && media(path) == Media::video;
 
     // In a bag a file speaks by its base, without the version label and the part mark:
     // "Heat (1995) - 2009 Remaster" is "Heat" from 1995, not "Heat (1995)" from 2009.

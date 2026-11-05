@@ -581,7 +581,6 @@ private:
     std::optional<std::size_t> recalled_;
     std::string draft_;
     std::array<std::shared_ptr<Scales>, 2> scales_;
-    std::optional<talcite::Promise<void>> inspection_;
     std::optional<talcite::Promise<void>> founding_;
     std::optional<talcite::Promise<void>> curating_;
     std::optional<talcite::Promise<void>> tidying_;

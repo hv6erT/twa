@@ -1704,7 +1704,6 @@
     },
     "described": "{} · reconnu d'après {}",
     "clash": "Cible occupée : {}",
-    "stranger": "Non reconnu — reste où il est",
     "done": {
       "one": "Rangé : {} sur {} élément.",
       "many": "Rangés : {} sur {} d’éléments.",
@@ -1719,9 +1718,7 @@
     "films": "Le rangement ne fonctionne pour l'instant que dans les filmothèques et les bibliothèques musicales.",
     "expired": "Supprimé de la corbeille après la durée de conservation",
     "vanished": "Il n'est plus sur le disque",
-    "matching": "Correspondance {} sur {}…",
     "matched": "{} — de {}",
-    "picked": "{} — de {}, choisi à la main",
     "undecided": "{} · candidats de {} : {}, aucun ne l'emporte",
     "hitch": {
       "keyless": "{} n'a pas été interrogé : la clé manque ; elle se saisit dans Options → Clés.",
@@ -1729,14 +1726,6 @@
       "broken": "{} ne répond pas — les éléments restent tels que reconnus sur le disque.",
       "answered": "{} a répondu par l’erreur HTTP {} — les éléments restent tels que reconnus sur le disque.",
       "secured": "{} : {} Les éléments restent tels que reconnus sur le disque."
-    },
-    "rejected": "{} · aucun des candidats de {} — choisi à la main",
-    "reason": {
-      "none": "introuvable dans les sources",
-      "feeble": "rien ne correspond bien",
-      "close": "plusieurs correspondent : {}",
-      "fits": "correspond bien : {}",
-      "rejected": "aucun des candidats"
     },
     "target": "Va dans : {}",
     "outside": " — hors de {}",
@@ -1781,7 +1770,6 @@
       "mixed": " · Plex exige toutes les parties dans un même format",
       "discord": " · les pistes ne s'accordent pas sur l'album",
       "unlike": " · les étiquettes contredisent le nom du dossier",
-      "yearless": " · pas d’année dans le nom",
       "expired": " · supprimé de la corbeille après la durée de conservation",
       "altered": " · fichier modifié depuis",
       "season": " · saison devinée, pas de code S01E05 dans les noms",
@@ -1827,11 +1815,8 @@
       "search": "autre titre…",
       "bin": "dans la corbeille de la bibliothèque",
       "version": "à côté de l'ancien",
-      "version_note": "comme autre version",
       "replace": "à la place de l'ancien",
-      "replace_note": "l'ancien va à la corbeille",
       "skip": "ignorer",
-      "skip_note": "rien ne se passe",
       "own": "le saisir soi-même…"
     },
     "file": {
@@ -1857,7 +1842,6 @@
     },
     "library": {
       "row": "Nouvelle bibliothèque : {}",
-      "laid": "disposition : {}",
       "about": "Ce dossier vient de devenir une bibliothèque, et sa disposition est une supposition du programme. Une autre disposition ci-dessous recommence le rangement avec elle.",
       "kept": "La bibliothèque garde la disposition {}.",
       "again": "Le rangement recommence avec la disposition {}."
@@ -2304,7 +2288,6 @@
     },
     "fetching": "Récupération des détails…",
     "searching": "Recherche…",
-    "widening": "Interrogation de toutes les sources…",
     "empty": "Aucun candidat pour ce titre.",
     "directed": "Réalisé par {}",
     "minutes": "{} min",

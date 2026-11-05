@@ -185,7 +185,7 @@ void Panels::renamed(const std::filesystem::path& where, const std::string& name
         if (!one->computer() && one->where() == where.parent_path()) renaming_[side] = target;
     }
 
-    Batch::start(*this, Batch::Action::move, {where}, target);
+    Batch::start(*this, Operation::move, {where}, target);
 }
 
 // A change of the time, the permissions or the attributes, on the pool; the panels standing in the

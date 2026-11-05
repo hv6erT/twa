@@ -1704,7 +1704,6 @@
     },
     "described": "{} · reconhecido por {}",
     "clash": "Destino ocupado: {}",
-    "stranger": "Não reconhecido — fica onde está",
     "done": {
       "one": "Organizado: {} de {} item.",
       "many": "Organizados: {} de {} de itens.",
@@ -1719,9 +1718,7 @@
     "films": "Por enquanto a organização só funciona em videotecas e bibliotecas de música.",
     "expired": "Removido da lixeira após o período de retenção",
     "vanished": "Não está mais no disco",
-    "matching": "Comparando {} de {}…",
     "matched": "{} — de {}",
-    "picked": "{} — de {}, escolhido à mão",
     "undecided": "{} · candidatos de {}: {}, nenhum decide",
     "hitch": {
       "keyless": "{} não foi consultado: falta a chave; ela é inserida em Opções → Chaves.",
@@ -1729,14 +1726,6 @@
       "broken": "{} não responde — os itens ficam como reconhecidos no disco.",
       "answered": "{} respondeu com o erro HTTP {} — os itens ficam como reconhecidos no disco.",
       "secured": "{}: {} Os itens ficam como reconhecidos no disco."
-    },
-    "rejected": "{} · nenhum dos candidatos de {} — escolhido à mão",
-    "reason": {
-      "none": "não encontrado nas fontes",
-      "feeble": "nada combina bem",
-      "close": "vários combinam: {}",
-      "fits": "combina bem: {}",
-      "rejected": "nenhum dos candidatos"
     },
     "target": "Vai para: {}",
     "outside": " — fora de {}",
@@ -1781,7 +1770,6 @@
       "mixed": " · O Plex exige todas as partes no mesmo formato",
       "discord": " · as faixas discordam sobre o álbum",
       "unlike": " · as etiquetas não batem com o nome da pasta",
-      "yearless": " · o nome não tem ano",
       "expired": " · removido da lixeira após o período de retenção",
       "altered": " · arquivo alterado desde então",
       "season": " · temporada presumida, os nomes não têm código S01E05",
@@ -1827,11 +1815,8 @@
       "search": "outro título…",
       "bin": "para a lixeira da biblioteca",
       "version": "ao lado do antigo",
-      "version_note": "como outra versão",
       "replace": "no lugar do antigo",
-      "replace_note": "o antigo vai para a lixeira",
       "skip": "pular",
-      "skip_note": "nada acontece",
       "own": "digitar você mesmo…"
     },
     "file": {
@@ -1857,7 +1842,6 @@
     },
     "library": {
       "row": "Nova biblioteca: {}",
-      "laid": "estrutura: {}",
       "about": "Esta pasta acabou de virar uma biblioteca, e a estrutura é um palpite do programa. Outra estrutura abaixo recomeça a organização com ela.",
       "kept": "A biblioteca mantém a estrutura {}.",
       "again": "A organização recomeça com a estrutura {}."
@@ -2304,7 +2288,6 @@
     },
     "fetching": "Obtendo detalhes…",
     "searching": "Buscando…",
-    "widening": "Consultando todas as fontes…",
     "empty": "Nenhum candidato para este título.",
     "directed": "Dirigido por {}",
     "minutes": "{} min",

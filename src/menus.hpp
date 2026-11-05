@@ -54,9 +54,9 @@ struct Panels::Menus {
 
     static void erasing(Panels& panels, const std::vector<const talcite::fs::Entry*>& targets, bool asking);
 
-    static void carrying(Panels& panels, Batch::Action action);
+    static void carrying(Panels& panels, Operation action);
 
-    static void carrying(Panels& panels, Batch::Action action, const std::vector<const talcite::fs::Entry*>& targets,
+    static void carrying(Panels& panels, Operation action, const std::vector<const talcite::fs::Entry*>& targets,
                          const std::filesystem::path& here, const std::filesystem::path& to);
 
     static void viewing(Panels& panels);

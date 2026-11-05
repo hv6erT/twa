@@ -658,7 +658,7 @@ void Panels::Menus::erasing(Panels& panels, const std::vector<const talcite::fs:
     const std::vector<std::filesystem::path> these = pathed(targets);
 
     if (!asking) {
-        Batch::start(panels, Batch::Action::erase, these, {});
+        Batch::start(panels, Operation::erase, these, {});
 
         return;
     }
@@ -673,7 +673,7 @@ void Panels::Menus::erasing(Panels& panels, const std::vector<const talcite::fs:
     asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, these, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
-        if (one && one->changed() && one->value() == "yes") Batch::start(panels, Batch::Action::erase, these, {});
+        if (one && one->changed() && one->value() == "yes") Batch::start(panels, Operation::erase, these, {});
 
         return false;
     }));
@@ -691,7 +691,7 @@ void Panels::Menus::erasing(Panels& panels, const std::vector<const talcite::fs:
 // comes first, so that Enter does not surprise. What the queue still has is not carried again
 // (`held_back`): marks on it alone give a word in the hint line instead of a window. Browse...
 // beside the field chooses the place in the directory tree (`browsing`).
-void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
+void Panels::Menus::carrying(Panels& panels, Operation action) {
     if (panels.held_back()) return;
 
     const std::shared_ptr<Panel>& other =
@@ -704,7 +704,7 @@ void Panels::Menus::carrying(Panels& panels, Batch::Action action) {
 // directory tree carry the folder under its cursor, to the folder of the panel beside by default.
 // The hint about a library's plan speaks of the library a panel stands in at `to`, by the rule of
 // `ahead`.
-void Panels::Menus::carrying(Panels& panels, Batch::Action action, const std::vector<const talcite::fs::Entry*>& targets,
+void Panels::Menus::carrying(Panels& panels, Operation action, const std::vector<const talcite::fs::Entry*>& targets,
                              const std::filesystem::path& here, const std::filesystem::path& to) {
     if (targets.empty()) return;
 
@@ -761,7 +761,7 @@ void Panels::Menus::carrying(Panels& panels, Batch::Action action, const std::ve
         const auto one = weak.lock();
 
         if (one && one->changed())
-            panels.delivered(these, here / talcite::fs::from_string(one->value()), action == Batch::Action::move);
+            panels.delivered(these, here / talcite::fs::from_string(one->value()), action == Operation::move);
 
         return false;
     }));
@@ -948,8 +948,8 @@ void Panels::Menus::acted(Panels& one, Act act) {
         case Act::menu: one.open_user_menu(); return;
         case Act::view: viewing(one); return;
         case Act::edit: editing(one); return;
-        case Act::copy: carrying(one, Batch::Action::copy); return;
-        case Act::move: carrying(one, Batch::Action::move); return;
+        case Act::copy: carrying(one, Operation::copy); return;
+        case Act::move: carrying(one, Operation::move); return;
         case Act::mkdir: making(one); return;
         case Act::erase: erasing(one); return;
         // The same as the menu bar's own key: it toggles the bar. Focusing a menu instead would

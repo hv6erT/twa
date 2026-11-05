@@ -1704,7 +1704,6 @@
     },
     "described": "{} · reconocido por {}",
     "clash": "Destino ocupado: {}",
-    "stranger": "No reconocido — se queda donde está",
     "done": {
       "one": "Ordenado: {} de {} elemento.",
       "many": "Ordenados: {} de {} de elementos.",
@@ -1719,9 +1718,7 @@
     "films": "Por ahora la ordenación funciona solo en videotecas y bibliotecas de música.",
     "expired": "Eliminado de la papelera tras el periodo de conservación",
     "vanished": "Ya no está en el disco",
-    "matching": "Comparando {} de {}…",
     "matched": "{} — de {}",
-    "picked": "{} — de {}, elegido a mano",
     "undecided": "{} · candidatos de {}: {}, ninguno decide",
     "hitch": {
       "keyless": "No se consultó {}: falta la clave; se introduce en Opciones → Claves.",
@@ -1729,14 +1726,6 @@
       "broken": "{} no responde — los elementos quedan como se reconocieron en el disco.",
       "answered": "{} respondió con el error HTTP {}: los elementos quedan como se reconocieron en el disco.",
       "secured": "{}: {} Los elementos quedan como se reconocieron en el disco."
-    },
-    "rejected": "{} · ninguno de los candidatos de {} — elegido a mano",
-    "reason": {
-      "none": "no encontrado en las fuentes",
-      "feeble": "nada encaja bien",
-      "close": "encajan varios: {}",
-      "fits": "encaja bien: {}",
-      "rejected": "ninguno de los candidatos"
     },
     "target": "Va a: {}",
     "outside": " — fuera de {}",
@@ -1781,7 +1770,6 @@
       "mixed": " · Plex exige todas las partes en el mismo formato",
       "discord": " · las pistas no coinciden en el álbum",
       "unlike": " · las etiquetas no coinciden con el nombre de la carpeta",
-      "yearless": " · el nombre no tiene año",
       "expired": " · eliminado de la papelera tras el periodo de conservación",
       "altered": " · archivo modificado desde entonces",
       "season": " · temporada supuesta, los nombres no tienen código S01E05",
@@ -1827,11 +1815,8 @@
       "search": "otro título…",
       "bin": "a la papelera de la biblioteca",
       "version": "junto al antiguo",
-      "version_note": "como otra versión",
       "replace": "en lugar del antiguo",
-      "replace_note": "el antiguo va a la papelera",
       "skip": "omitir",
-      "skip_note": "no pasa nada",
       "own": "escribirlo a mano…"
     },
     "file": {
@@ -1857,7 +1842,6 @@
     },
     "library": {
       "row": "Biblioteca nueva: {}",
-      "laid": "estructura: {}",
       "about": "Esta carpeta acaba de convertirse en biblioteca, y su estructura es una suposición del programa. Otra estructura de abajo vuelve a empezar la organización con ella.",
       "kept": "La biblioteca conserva la estructura {}.",
       "again": "La organización vuelve a empezar con la estructura {}."
@@ -2304,7 +2288,6 @@
     },
     "fetching": "Obteniendo detalles…",
     "searching": "Buscando…",
-    "widening": "Consultando todas las fuentes…",
     "empty": "Sin candidatos para este título.",
     "directed": "Dirigida por {}",
     "minutes": "{} min",

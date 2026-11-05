@@ -1686,7 +1686,6 @@
     },
     "described": "{} · recognized from {}",
     "clash": "Target taken: {}",
-    "stranger": "Not recognized — stays where it is",
     "done": {
       "one": "Tidied up {} of {} item.",
       "other": "Tidied up {} of {} items."
@@ -1699,9 +1698,7 @@
     "films": "Tidying up works for film and music libraries only for now.",
     "expired": "Removed from the trash after the trash period",
     "vanished": "It is no longer on disk",
-    "matching": "Matching {} of {}…",
     "matched": "{} — from {}",
-    "picked": "{} — from {}, chosen by hand",
     "undecided": "{} · candidates from {}: {}, none decides",
     "hitch": {
       "keyless": "{} was not asked: there is no key; it goes in Options → Keys.",
@@ -1709,14 +1706,6 @@
       "broken": "{} does not answer — the items stay as recognized from disk.",
       "answered": "{} answered with HTTP error {} — the items stay as recognized from disk.",
       "secured": "{}: {} The items stay as recognized from disk."
-    },
-    "rejected": "{} · none of the candidates from {} — chosen by hand",
-    "reason": {
-      "none": "not found in the sources",
-      "feeble": "nothing fits well",
-      "close": "several fit: {}",
-      "fits": "fits well: {}",
-      "rejected": "none of the candidates"
     },
     "target": "Goes to: {}",
     "outside": " — outside {}",
@@ -1759,7 +1748,6 @@
       "mixed": " · Plex needs every part in one format",
       "discord": " · the tracks disagree on the album",
       "unlike": " · the tags disagree with the folder name",
-      "yearless": " · no year in the name",
       "expired": " · removed from the trash after the trash period",
       "altered": " · file changed since then",
       "season": " · season guessed, no S01E05 code in the names",
@@ -1804,11 +1792,8 @@
       "search": "another title…",
       "bin": "to the library's trash",
       "version": "beside the old one",
-      "version_note": "as another version",
       "replace": "in place of the old one",
-      "replace_note": "the old one goes to the trash",
       "skip": "skip",
-      "skip_note": "nothing happens",
       "own": "enter it yourself…"
     },
     "file": {
@@ -1833,7 +1818,6 @@
     },
     "library": {
       "row": "New library: {}",
-      "laid": "layout: {}",
       "about": "This folder became a library just now, and its layout is the program's guess. Another layout below starts tidying up anew with it.",
       "kept": "The library keeps the layout {}.",
       "again": "Tidying up starts anew with the layout {}."
@@ -2269,7 +2253,6 @@
     },
     "fetching": "Fetching details…",
     "searching": "Searching…",
-    "widening": "Asking every source…",
     "empty": "No candidates for this title.",
     "directed": "Directed by {}",
     "minutes": "{} min",

@@ -1704,7 +1704,6 @@
     },
     "described": "{} · riconosciuto da {}",
     "clash": "Destinazione occupata: {}",
-    "stranger": "Non riconosciuto — resta dov'è",
     "done": {
       "one": "Riordinato: {} di {} elemento.",
       "many": "Riordinati: {} di {} di elementi.",
@@ -1719,9 +1718,7 @@
     "films": "Per ora il riordino funziona solo nelle videoteche e nelle biblioteche musicali.",
     "expired": "Rimosso dal cestino dopo il periodo di conservazione",
     "vanished": "Non è più sul disco",
-    "matching": "Confronto {} di {}…",
     "matched": "{} — da {}",
-    "picked": "{} — da {}, scelto a mano",
     "undecided": "{} · candidati da {}: {}, nessuno decide",
     "hitch": {
       "keyless": "{} non è stato interpellato: manca la chiave; si inserisce in Opzioni → Chiavi.",
@@ -1729,14 +1726,6 @@
       "broken": "{} non risponde — le voci restano come riconosciute dal disco.",
       "answered": "{} ha risposto con l’errore HTTP {}: le voci restano come riconosciute dal disco.",
       "secured": "{}: {} Le voci restano come riconosciute dal disco."
-    },
-    "rejected": "{} · nessuno dei candidati da {} — scelto a mano",
-    "reason": {
-      "none": "non trovato nelle fonti",
-      "feeble": "niente corrisponde bene",
-      "close": "ne corrispondono diversi: {}",
-      "fits": "corrisponde bene: {}",
-      "rejected": "nessuno dei candidati"
     },
     "target": "Va in: {}",
     "outside": " — fuori da {}",
@@ -1781,7 +1770,6 @@
       "mixed": " · Plex vuole tutte le parti nello stesso formato",
       "discord": " · le tracce non concordano sull'album",
       "unlike": " · i tag non corrispondono al nome della cartella",
-      "yearless": " · nel nome manca l’anno",
       "expired": " · rimosso dal cestino dopo il periodo di conservazione",
       "altered": " · file modificato da allora",
       "season": " · stagione supposta, nei nomi manca il codice S01E05",
@@ -1827,11 +1815,8 @@
       "search": "altro titolo…",
       "bin": "nel cestino della libreria",
       "version": "accanto al vecchio",
-      "version_note": "come altra versione",
       "replace": "al posto del vecchio",
-      "replace_note": "il vecchio va nel cestino",
       "skip": "salta",
-      "skip_note": "non succede nulla",
       "own": "inseriscilo tu…"
     },
     "file": {
@@ -1857,7 +1842,6 @@
     },
     "library": {
       "row": "Nuova libreria: {}",
-      "laid": "struttura: {}",
       "about": "Questa cartella è appena diventata una libreria, e la sua struttura è un'ipotesi del programma. Un'altra struttura qui sotto ricomincia il riordino con essa.",
       "kept": "La libreria mantiene la struttura {}.",
       "again": "Il riordino ricomincia con la struttura {}."
@@ -2304,7 +2288,6 @@
     },
     "fetching": "Recupero dei dettagli…",
     "searching": "Ricerca…",
-    "widening": "Interrogazione di tutte le fonti…",
     "empty": "Nessun candidato per questo titolo.",
     "directed": "Regia di {}",
     "minutes": "{} min",

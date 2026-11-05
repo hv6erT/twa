@@ -304,10 +304,10 @@ void Meter::cleared() {
 }
 
 // The word of the operation in `Lang`, for the menus and the drop that build their questions.
-const char* Panels::Batch::key(Action one) { return worded(one); }
+const char* Panels::Batch::key(Operation one) { return worded(one); }
 
 // A job over `these`. Erasing has no target, so the source folder stands in for it.
-Panels::Batch::Batch(Panels& panels, Action action, std::vector<std::filesystem::path> these, std::filesystem::path to)
+Panels::Batch::Batch(Panels& panels, Operation action, std::vector<std::filesystem::path> these, std::filesystem::path to)
     : panels_(panels), action_(action), these_(std::move(these)), to_(std::move(to)) {
     if (!these_.empty()) from_ = these_.front().parent_path();
 
@@ -315,14 +315,14 @@ Panels::Batch::Batch(Panels& panels, Action action, std::vector<std::filesystem:
     // one of them out before the job's turn.
     plural_ = these_.size() > 1;
 
-    if (action_ == Action::erase) {
+    if (action_ == Operation::erase) {
         to_ = from_;
         into_ = true;
     }
 }
 
 // Puts a job into the queue; it starts when the jobs before it have ended.
-void Panels::Batch::start(Panels& panels, Action action, std::vector<std::filesystem::path> these,
+void Panels::Batch::start(Panels& panels, Operation action, std::vector<std::filesystem::path> these,
                           std::filesystem::path to) {
     if (these.empty()) return;
 
@@ -349,7 +349,7 @@ void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
 
     weigh();
 
-    if (action_ == Action::erase) {
+    if (action_ == Operation::erase) {
         for (std::size_t at = 0; at < these_.size(); ++at) tasks_.push_back(Task{these_[at], {}, at});
 
         step();
@@ -452,7 +452,7 @@ void Panels::Batch::withdrawn(const std::filesystem::path& one) {
 }
 
 // Moving and deleting take the job's entries away until the job ends.
-bool Panels::Batch::taking() const { return action_ != Action::copy; }
+bool Panels::Batch::taking() const { return action_ != Operation::copy; }
 
 // The job in a sentence of the question before quitting: a single entry by its name, several by
 // their count and the folder they go into (or are deleted from).
@@ -462,7 +462,7 @@ std::string Panels::Batch::described() const {
 
     if (!plural_ && !these_.empty()) return filled(said.get("leave", one), {talcite::fs::to_string(these_.front().filename())});
 
-    const char* many = action_ == Action::copy ? "copies" : action_ == Action::move ? "moves" : "erases";
+    const char* many = action_ == Operation::copy ? "copies" : action_ == Operation::move ? "moves" : "erases";
 
     return filled(said.counted(these_.size(), "leave", many), {std::to_string(these_.size()), folder_named(to_)});
 }
@@ -551,7 +551,7 @@ void Panels::Batch::step() {
     meter_->at = task.top;
     meter_->inner = task.inner;
 
-    if (action_ == Action::erase) {
+    if (action_ == Operation::erase) {
         act(task.from, {}, talcite::fs::Conflict::fail);
 
         return;
@@ -693,7 +693,7 @@ void Panels::Batch::faced(const Task& task, const Facing& facing) {
 // moving, the source folder goes when the last of its entries has left it. Such a task carries a
 // part of the job's entry, so the bar does not follow its operation (`Meter::inner`).
 void Panels::Batch::merged(const Task& task, const Paths& inside) {
-    if (action_ == Action::move) tasks_.push_front(Task{task.from, {}, task.top, true, true});
+    if (action_ == Operation::move) tasks_.push_front(Task{task.from, {}, task.top, true, true});
 
     for (auto one = inside.rbegin(); one != inside.rend(); ++one) tasks_.push_front(Task{*one, task.to / one->filename(), task.top, false, true});
 
@@ -716,7 +716,7 @@ void Panels::Batch::decided(const Task& task, const Facing& facing) {
     std::optional<Way> way;
 
     if (!kinds && identical_ && weighing.way == shelf::Weighing::Way::identical) {
-        if (action_ == Action::move) ++twins_;
+        if (action_ == Operation::move) ++twins_;
 
         way = Way::skip;
     } else if (rest_ == Rest::same && repeated_ && !(kinds && *repeated_ == Way::replace)) {
@@ -759,7 +759,7 @@ void Panels::Batch::asked(const Task& task, const Facing& facing) {
 
     ClashDialog::Setting setting;
 
-    setting.place = action_ == Action::move ? ClashDialog::Place::move : ClashDialog::Place::copy;
+    setting.place = action_ == Operation::move ? ClashDialog::Place::move : ClashDialog::Place::copy;
     setting.title = said.get(key(action_), "title");
 
     if (these_.size() > 1) setting.counter = std::to_string(task.top + 1) + "/" + std::to_string(these_.size());
@@ -860,11 +860,11 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
 
     const auto self = shared_from_this();
 
-    talcite::Promise<void> what = action_ == Action::erase ? talcite::fs::erase(from)
-                                  : action_ == Action::move ? talcite::fs::move(from, to, how)
+    talcite::Promise<void> what = action_ == Operation::erase ? talcite::fs::erase(from)
+                                  : action_ == Operation::move ? talcite::fs::move(from, to, how)
                                                             : talcite::fs::copy(from, to, how);
 
-    const std::filesystem::path touched = action_ == Action::erase ? from.parent_path() : to.parent_path();
+    const std::filesystem::path touched = action_ == Operation::erase ? from.parent_path() : to.parent_path();
 
     // The meter reads the progress of the chain, which follows the operation's own. It lets go of the
     // chain when the operation settles: an ended chain would count as a whole entry on top of the
@@ -972,7 +972,7 @@ void Panels::Batch::finish() {
     // of asks for consent to the sync.
     panels_.mailroom_->looked(from_, Mailroom::Why::written);
 
-    if (action_ != Action::erase) panels_.mailroom_->looked(into_ ? to_ : to_.parent_path(), Mailroom::Why::written);
+    if (action_ != Operation::erase) panels_.mailroom_->looked(into_ ? to_ : to_.parent_path(), Mailroom::Why::written);
 
     panels_.queue_->ended();
 }

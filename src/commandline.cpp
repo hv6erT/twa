@@ -37,12 +37,6 @@ namespace {
 // The most commands the line remembers.
 constexpr std::size_t remembered = 50;
 
-// The number of characters in UTF-8 text, for the field's cursor, which counts characters.
-std::size_t counted(const std::string& said) {
-    return static_cast<std::size_t>(
-        std::count_if(said.begin(), said.end(), [](char one) { return (static_cast<unsigned char>(one) & 0xc0) != 0x80; }));
-}
-
 // One word for the shell, quoted only when it needs it: a name of letters, digits and the usual
 // punctuation of file names goes in as it is, the way a person types it, and anything else in the
 // shell's quotes (`quoted`), so that a space or an asterisk does not split or expand it. The usual
@@ -278,7 +272,6 @@ void Panels::Commands::recalled(Panels& panels, bool older) {
     }
 
     panels.command_->text(now);
-    panels.command_->cursor(counted(now));
 
     if (now.empty()) panels.active_->table()->focus();
     else panels.command_->focus();

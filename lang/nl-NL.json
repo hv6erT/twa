@@ -1686,7 +1686,6 @@
     },
     "described": "{} · herkend aan {}",
     "clash": "Doel bezet: {}",
-    "stranger": "Niet herkend — blijft waar het is",
     "done": {
       "one": "{} van {} item opgeruimd.",
       "other": "{} van {} items opgeruimd."
@@ -1699,9 +1698,7 @@
     "films": "Opruimen werkt voorlopig alleen in film- en muziekbibliotheken.",
     "expired": "Na de bewaartermijn uit de prullenbak verwijderd",
     "vanished": "Het staat niet meer op schijf",
-    "matching": "Vergelijken: {} van {}…",
     "matched": "{} — van {}",
-    "picked": "{} — van {}, met de hand gekozen",
     "undecided": "{} · kandidaten van {}: {}, geen ervan beslist",
     "hitch": {
       "keyless": "{} is niet gevraagd: de sleutel ontbreekt; die wordt ingevoerd bij Opties → Sleutels.",
@@ -1709,14 +1706,6 @@
       "broken": "{} antwoordt niet — de items blijven zoals herkend van schijf.",
       "answered": "{} antwoordde met HTTP-fout {} — de items blijven zoals herkend van de schijf.",
       "secured": "{}: {} De items blijven zoals herkend van schijf."
-    },
-    "rejected": "{} · geen van de kandidaten van {} — met de hand gekozen",
-    "reason": {
-      "none": "niet gevonden in de bronnen",
-      "feeble": "niets past goed",
-      "close": "meerdere passen: {}",
-      "fits": "past goed: {}",
-      "rejected": "geen van de kandidaten"
     },
     "target": "Gaat naar: {}",
     "outside": " — buiten {}",
@@ -1759,7 +1748,6 @@
       "mixed": " · Plex wil alle delen in hetzelfde formaat",
       "discord": " · de nummers zijn het niet eens over het album",
       "unlike": " · de tags spreken de mapnaam tegen",
-      "yearless": " · geen jaartal in de naam",
       "expired": " · na de bewaartermijn uit de prullenbak verwijderd",
       "altered": " · bestand sindsdien gewijzigd",
       "season": " · seizoen geraden, geen code S01E05 in de namen",
@@ -1804,11 +1792,8 @@
       "search": "andere titel…",
       "bin": "naar de prullenbak van de bibliotheek",
       "version": "naast het oude",
-      "version_note": "als andere versie",
       "replace": "in plaats van het oude",
-      "replace_note": "het oude gaat naar de prullenbak",
       "skip": "overslaan",
-      "skip_note": "er gebeurt niets",
       "own": "zelf invoeren…"
     },
     "file": {
@@ -1833,7 +1818,6 @@
     },
     "library": {
       "row": "Nieuwe bibliotheek: {}",
-      "laid": "indeling: {}",
       "about": "Deze map is zojuist een bibliotheek geworden, en de indeling is een gok van het programma. Een andere indeling hieronder begint het opruimen daarmee opnieuw.",
       "kept": "De bibliotheek houdt de indeling {}.",
       "again": "Het opruimen begint opnieuw met de indeling {}."
@@ -2269,7 +2253,6 @@
     },
     "fetching": "Details ophalen…",
     "searching": "Zoeken…",
-    "widening": "Alle bronnen worden gevraagd…",
     "empty": "Geen kandidaten voor deze titel.",
     "directed": "Regie: {}",
     "minutes": "{} min",

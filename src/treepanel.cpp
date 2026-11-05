@@ -265,7 +265,7 @@ void Panels::treed(const TreeEvent& what) {
         case Twig::copy:
         case Twig::move: {
             const talcite::fs::Entry entry = folder_entry(folder);
-            const Batch::Action action = what.act() == Twig::copy ? Batch::Action::copy : Batch::Action::move;
+            const Operation action = what.act() == Twig::copy ? Operation::copy : Operation::move;
 
             Menus::carrying(*this, action, {&entry}, folder.parent_path(), active_->where());
 

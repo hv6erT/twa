@@ -79,14 +79,12 @@ private:
 
 class Panels::Batch : public Panels::Job, public std::enable_shared_from_this<Panels::Batch> {
 public:
-    using Action = Operation;
+    [[nodiscard]] static const char* key(Operation one);
 
-    [[nodiscard]] static const char* key(Action one);
-
-    static void start(Panels& panels, Action action, std::vector<std::filesystem::path> these,
+    static void start(Panels& panels, Operation action, std::vector<std::filesystem::path> these,
                       std::filesystem::path to);
 
-    Batch(Panels& panels, Action action, std::vector<std::filesystem::path> these, std::filesystem::path to);
+    Batch(Panels& panels, Operation action, std::vector<std::filesystem::path> these, std::filesystem::path to);
 
     void begin(std::shared_ptr<Meter> meter) override;
 
@@ -107,7 +105,7 @@ public:
     void closing() override;
 
 private:
-    enum class Told : std::uint8_t { ask, always, never };
+    enum class Told : std::uint8_t { ask, always };
 
     struct Task {
         std::filesystem::path from;
@@ -150,7 +148,7 @@ private:
     void finish();
 
     Panels& panels_;
-    Action action_;
+    Operation action_;
     std::vector<std::filesystem::path> these_;
     std::filesystem::path from_;
     std::filesystem::path to_;

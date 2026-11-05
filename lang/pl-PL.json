@@ -1704,7 +1704,6 @@
     },
     "described": "{} · rozpoznane z {}",
     "clash": "Miejsce zajęte: {}",
-    "stranger": "Nie rozpoznano — zostaje na miejscu",
     "done": {
       "one": "Uporządkowano {} z {} pozycji.",
       "few": "Uporządkowano {} z {} pozycji.",
@@ -1719,9 +1718,7 @@
     "films": "Porządkowanie działa na razie tylko dla bibliotek filmów i muzyki.",
     "expired": "Usunięte z kosza po okresie przechowywania",
     "vanished": "Tego już nie ma na dysku",
-    "matching": "Dopasowywanie {} z {}…",
     "matched": "{} — z {}",
-    "picked": "{} — z {}, wybór ręczny",
     "undecided": "{} · kandydaci z {}: {}, żaden nie rozstrzyga",
     "hitch": {
       "keyless": "{} nie było pytane: brak klucza; wpisuje się go w Opcje → Klucze.",
@@ -1729,14 +1726,6 @@
       "broken": "{} nie odpowiada — pozycje zostały na rozpoznaniu z dysku.",
       "answered": "{} odpowiada błędem HTTP {} — pozycje zostały na rozpoznaniu z dysku.",
       "secured": "{}: {} Pozycje zostały na rozpoznaniu z dysku."
-    },
-    "rejected": "{} · żaden z kandydatów {} — wybór ręczny",
-    "reason": {
-      "none": "brak w źródłach",
-      "feeble": "nic nie pasuje dobrze",
-      "close": "pasuje kilka: {}",
-      "fits": "pasuje dobrze: {}",
-      "rejected": "żaden z kandydatów"
     },
     "target": "Trafi do: {}",
     "outside": " — poza {}",
@@ -1781,7 +1770,6 @@
       "mixed": " · Plex chce wszystkich części w jednym formacie",
       "discord": " · utwory mają niezgodne znaczniki albumu",
       "unlike": " · znaczniki mówią co innego niż nazwa katalogu",
-      "yearless": " · w nazwie nie ma roku",
       "expired": " · usunięte z kosza po okresie przechowywania",
       "altered": " · plik zmieniony od tamtej pory",
       "season": " · sezon zgadnięty, w nazwach nie ma kodu S01E05",
@@ -1827,11 +1815,8 @@
       "search": "inny tytuł…",
       "bin": "do kosza biblioteki",
       "version": "obok starego",
-      "version_note": "jako inna wersja",
       "replace": "w miejsce starego",
-      "replace_note": "stary trafia do kosza",
       "skip": "pominięcie",
-      "skip_note": "nic się nie dzieje",
       "own": "wpisz sam…"
     },
     "file": {
@@ -1857,7 +1842,6 @@
     },
     "library": {
       "row": "Nowa biblioteka: {}",
-      "laid": "układ: {}",
       "about": "Ten folder przed chwilą stał się biblioteką, a jego układ to przypuszczenie programu. Inny układ poniżej zaczyna z nim porządkowanie od nowa.",
       "kept": "Biblioteka zostaje w układzie {}.",
       "again": "Porządkowanie zacznie się od nowa w układzie {}."
@@ -2304,7 +2288,6 @@
     },
     "fetching": "Pobieranie szczegółów…",
     "searching": "Szukanie…",
-    "widening": "Pytanie wszystkich źródeł…",
     "empty": "Brak kandydatów dla tego tytułu.",
     "directed": "Reżyseria: {}",
     "minutes": "{} min",
