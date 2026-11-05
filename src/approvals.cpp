@@ -284,7 +284,7 @@ void migrated(Ledger& into, const stdfs::path& root, const codecs::Json& codec, 
     if (entries == nullptr || entries->object() == nullptr) return;
 
     for (const JsonMember& one : *entries->object()) {
-        const std::string* chosen = text_of(one.value, "chosen");
+        const std::string* chosen = member_text(one.value, "chosen");
         const std::optional<std::int64_t> size = number_of(one.value, "size");
         const std::optional<std::int64_t> changed = number_of(one.value, "written");
         const JsonValue* listed = talcite::json::member(one.value, "candidates");
@@ -304,10 +304,10 @@ void migrated(Ledger& into, const stdfs::path& root, const codecs::Json& codec, 
         if (each || static_cast<std::int64_t>(now) != *size || seconds(touched) != *changed) continue;
 
         for (const JsonValue& candidate : *listed->array()) {
-            const std::string* source = text_of(candidate, "source");
-            const std::string* id = text_of(candidate, "id");
-            const std::string* title = text_of(candidate, "title");
-            const std::string* kind = text_of(candidate, "kind");
+            const std::string* source = member_text(candidate, "source");
+            const std::string* id = member_text(candidate, "id");
+            const std::string* title = member_text(candidate, "title");
+            const std::string* kind = member_text(candidate, "kind");
 
             if (source == nullptr || id == nullptr || title == nullptr || kind == nullptr || *source + ":" + *id != *chosen) continue;
 
@@ -323,7 +323,7 @@ void migrated(Ledger& into, const stdfs::path& root, const codecs::Json& codec, 
 
             if (const std::optional<std::int64_t> year = number_of(candidate, "year")) made.card.identity.years.from = static_cast<int>(*year);
 
-            if (const std::string* original = text_of(candidate, "original"); original != nullptr && !original->empty())
+            if (const std::string* original = member_text(candidate, "original"); original != nullptr && !original->empty())
                 made.card.description.set(Trait::original, *original);
 
             if (const std::optional<std::string> print = prints.of(root, from)) into.approvals.insert_or_assign(*print, std::move(made));
@@ -482,7 +482,7 @@ Prints Prints::recalled(const stdfs::path& root, const codecs::Json& codec) {
     for (const JsonMember& one : *marks->object()) {
         const std::optional<std::int64_t> size = number_of(one.value, "size");
         const std::optional<std::int64_t> written = number_of(one.value, "written");
-        const std::string* print = text_of(one.value, "print");
+        const std::string* print = member_text(one.value, "print");
 
         if (size && written && print != nullptr && !print->empty()) made.marks_.emplace(one.name, Mark{*size, *written, *print});
     }
@@ -668,7 +668,7 @@ JsonValue approval_value(const Approval& one) {
 // An approval read back from its JSON form; nothing when its way is unknown, or when it follows
 // something and lacks the source, id, title or a known kind.
 std::optional<Approval> approval_from(const JsonValue& one) {
-    const std::string* way = text_of(one, "way");
+    const std::string* way = member_text(one, "way");
 
     if (way == nullptr) return std::nullopt;
 
@@ -681,10 +681,10 @@ std::optional<Approval> approval_from(const JsonValue& one) {
 
     if (made.way != Approval::Way::follows) return made;
 
-    const std::string* source = text_of(one, "source");
-    const std::string* id = text_of(one, "id");
-    const std::string* title = text_of(one, "title");
-    const std::string* kind = text_of(one, "kind");
+    const std::string* source = member_text(one, "source");
+    const std::string* id = member_text(one, "id");
+    const std::string* title = member_text(one, "title");
+    const std::string* kind = member_text(one, "kind");
 
     if (source == nullptr || id == nullptr || title == nullptr || kind == nullptr) return std::nullopt;
 
@@ -697,13 +697,13 @@ std::optional<Approval> approval_from(const JsonValue& one) {
     made.card.identity.kind = *known;
     made.card.identity.title = *title;
 
-    if (const std::string* by = text_of(one, "by")) made.card.identity.by = *by;
+    if (const std::string* by = member_text(one, "by")) made.card.identity.by = *by;
 
     if (const std::optional<std::int64_t> from = number_of(one, "from")) made.card.identity.years.from = static_cast<int>(*from);
 
     if (const std::optional<std::int64_t> to = number_of(one, "to")) made.card.identity.years.to = static_cast<int>(*to);
 
-    if (const std::string* original = text_of(one, "original"); original != nullptr && !original->empty())
+    if (const std::string* original = member_text(one, "original"); original != nullptr && !original->empty())
         made.card.description.set(Trait::original, *original);
 
     if (const JsonValue* ids = talcite::json::member(one, "ids"); ids != nullptr && ids->object() != nullptr) {

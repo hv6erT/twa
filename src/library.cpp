@@ -117,8 +117,8 @@ std::optional<Claimed> claimed(const stdfs::path& root, const codecs::Json& code
     try {
         const Value told = codec.decoded(slurped(where));
 
-        const std::string* realmed = text_of(told, "realm");
-        const std::string* shaped = text_of(told, "layout");
+        const std::string* realmed = member_text(told, "realm");
+        const std::string* shaped = member_text(told, "layout");
 
         if (realmed == nullptr || shaped == nullptr) return std::nullopt;
 
@@ -132,7 +132,7 @@ std::optional<Claimed> claimed(const stdfs::path& root, const codecs::Json& code
         // `tidy` word counts as missing too, and so does a trash period or a period of checking the
         // sources again that is not a count of days.
         const Value* described = talcite::json::member(told, "described");
-        const std::string* tidied = text_of(told, "tidy");
+        const std::string* tidied = member_text(told, "tidy");
         const std::optional<std::int64_t> days = number_of(told, "trash_days");
         const std::optional<std::int64_t> recheck = number_of(told, "recheck_days");
         const std::optional<std::int64_t> born = number_of(told, "created");

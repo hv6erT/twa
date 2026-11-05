@@ -19,6 +19,7 @@
 #include "approvals.hpp"
 #include "den.hpp"
 #include "drafts.hpp"
+#include "fields.hpp"
 #include "guarded.hpp"
 #include "probes.hpp"
 #include "serials.hpp"
@@ -91,13 +92,6 @@ std::optional<std::int64_t> number_of(const Value& one, std::string_view name) {
     return *got->integer();
 }
 
-// The string member `name` of a JSON object, or an empty string.
-std::string text_of(const Value& one, std::string_view name) {
-    const Value* got = talcite::json::member(one, name);
-
-    return got != nullptr && got->string() != nullptr ? *got->string() : std::string{};
-}
-
 // The episode cache of the library at `root`; empty when the file is missing, broken or of another
 // version. A season whose number is not a number is skipped.
 Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
@@ -127,7 +121,7 @@ Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
         Show show;
 
         show.asked = number_of(one.value, "asked").value_or(0);
-        show.language = text_of(one.value, "language");
+        show.language = twa::text_of(talcite::json::member(one.value, "language"));
 
         if (const std::optional<std::int64_t> from = number_of(one.value, "from")) show.years.from = static_cast<int>(*from);
         if (const std::optional<std::int64_t> to = number_of(one.value, "to")) show.years.to = static_cast<int>(*to);
@@ -141,12 +135,12 @@ Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
             for (const talcite::json::Member& each : *seasons->object()) {
                 Season season;
 
-                season.tongue = text_of(each.value, "tongue");
+                season.tongue = twa::text_of(talcite::json::member(each.value, "tongue"));
 
                 if (const Value* listed = talcite::json::member(each.value, "episodes"); listed != nullptr && listed->array() != nullptr)
                     for (const Value& episode : *listed->array())
                         if (const std::optional<std::int64_t> number = number_of(episode, "number"))
-                            season.episodes[static_cast<int>(*number)] = Aired{text_of(episode, "title"), text_of(episode, "original")};
+                            season.episodes[static_cast<int>(*number)] = Aired{twa::text_of(talcite::json::member(episode, "title")), twa::text_of(talcite::json::member(episode, "original"))};
 
                 try {
                     show.seasons[std::stoi(each.name)] = std::move(season);

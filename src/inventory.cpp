@@ -134,7 +134,7 @@ std::optional<Image> read_image(const talcite::json::Value& one) {
     Image made;
 
     for (const talcite::json::Value& piece : *pieces->array()) {
-        const std::string* at = text_of(piece, "at");
+        const std::string* at = member_text(piece, "at");
         const std::optional<std::int64_t> size = number_of(piece, "size");
         const std::optional<std::int64_t> changed = number_of(piece, "changed");
 

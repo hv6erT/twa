@@ -278,7 +278,7 @@ using Order = std::array<Scheme, 6>;
 }
 
 // A value as text: a string trimmed, a number in decimal.
-[[nodiscard]] std::string text_of(const Value& one) {
+[[nodiscard]] std::string told_text(const Value& one) {
     if (const std::string* said = std::get_if<std::string>(&one)) return trimmed(*said);
 
     return std::to_string(std::get<std::int64_t>(one));
@@ -289,7 +289,7 @@ using Order = std::array<Scheme, 6>;
     std::vector<std::string> made;
 
     for (const Value* one : values(told, want))
-        if (std::string said = text_of(*one); !said.empty() && std::find(made.begin(), made.end(), said) == made.end())
+        if (std::string said = told_text(*one); !said.empty() && std::find(made.begin(), made.end(), said) == made.end())
             made.push_back(std::move(said));
 
     return made;
@@ -333,7 +333,7 @@ struct Counted {
     if (const std::int64_t* number = std::get_if<std::int64_t>(found.front()))
         return {*number > 0 && *number < 1000000 ? std::optional<int>{static_cast<int>(*number)} : std::nullopt, {}};
 
-    const std::string said = text_of(*found.front());
+    const std::string said = told_text(*found.front());
     std::size_t at = 0;
     Counted made;
 
@@ -358,7 +358,7 @@ struct Counted {
 
     if (found.empty()) return std::nullopt;
 
-    const std::string said = text_of(*found.front());
+    const std::string said = told_text(*found.front());
 
     if (said.size() < 4 || !std::all_of(said.begin(), said.begin() + 4, [](char one) { return one >= '0' && one <= '9'; }))
         return std::nullopt;
@@ -378,7 +378,7 @@ struct Counted {
 
     if (const std::int64_t* number = std::get_if<std::int64_t>(found.front())) return *number != 0;
 
-    const std::string said = talcite::ascii::lowered(text_of(*found.front()));
+    const std::string said = talcite::ascii::lowered(told_text(*found.front()));
 
     return said == "1" || said == "true" || said == "yes";
 }
@@ -449,7 +449,7 @@ struct Counted {
                 continue;
             }
 
-            const std::string said = text_of(one.value);
+            const std::string said = told_text(one.value);
 
             put(row.scheme == Scheme::id3v2 ? genre_of(said) : said);
         }

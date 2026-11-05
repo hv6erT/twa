@@ -202,12 +202,12 @@ std::optional<Trace> trace_of(const Value& one) {
 // A step read back from its JSON record, or nothing when the record is incomplete or of an unknown
 // kind.
 std::optional<Step> stepped(const Value& one) {
-    const std::string* kind = text_of(one, "kind");
+    const std::string* kind = member_text(one, "kind");
 
     if (kind == nullptr) return std::nullopt;
 
     const auto path_of = [&one](std::string_view name) -> std::optional<stdfs::path> {
-        const std::string* got = text_of(one, name);
+        const std::string* got = member_text(one, name);
 
         if (got == nullptr || got->empty()) return std::nullopt;
 
@@ -237,7 +237,7 @@ std::optional<Step> stepped(const Value& one) {
 
         if (at && origin && home) return Returned{*at, *origin, *home, trace_of(one)};
     } else if (*kind == "approved") {
-        const std::string* print = text_of(one, "print");
+        const std::string* print = member_text(one, "print");
         const auto at = path_of("at");
 
         if (print == nullptr || print->empty() || !at) return std::nullopt;
@@ -260,7 +260,7 @@ std::optional<Step> stepped(const Value& one) {
 
         return made;
     } else if (*kind == "seen") {
-        const std::string* how = text_of(one, "how");
+        const std::string* how = member_text(one, "how");
         const auto at = path_of("at");
 
         if (how != nullptr && at) {
@@ -283,9 +283,9 @@ Value missed_value(const Missed& one) {
 
 // A missed item read back from its JSON record, or nothing when the record is incomplete.
 std::optional<Missed> missed_of(const Value& one) {
-    const std::string* at = text_of(one, "at");
-    const std::string* why = text_of(one, "why");
-    const std::string* detail = text_of(one, "detail");
+    const std::string* at = member_text(one, "at");
+    const std::string* why = member_text(one, "why");
+    const std::string* detail = member_text(one, "detail");
 
     if (at == nullptr || at->empty() || why == nullptr) return std::nullopt;
 
@@ -594,7 +594,7 @@ talcite::Bytes coded(const codecs::Json& codec, const talcite::json::Value& valu
 }
 
 // The text of a member, or `nullptr` when it is missing or not a string.
-const std::string* text_of(const talcite::json::Value& one, std::string_view name) {
+const std::string* member_text(const talcite::json::Value& one, std::string_view name) {
     const talcite::json::Value* got = talcite::json::member(one, name);
 
     if (got == nullptr) return nullptr;
@@ -666,7 +666,7 @@ talcite::json::Value written(const Entry& one) {
 std::optional<Entry> read_entry(const talcite::json::Value& one) {
     const std::optional<std::int64_t> number = number_of(one, "number");
     const std::optional<std::int64_t> when = number_of(one, "when");
-    const std::string* cause = text_of(one, "cause");
+    const std::string* cause = member_text(one, "cause");
     const talcite::json::Value* steps = talcite::json::member(one, "steps");
 
     if (!number || *number <= 0 || !when || cause == nullptr || steps == nullptr || steps->array() == nullptr)
@@ -722,7 +722,7 @@ std::optional<Entry> read_entry(const talcite::json::Value& one) {
         made.reverts = static_cast<std::uint64_t>(*reverts);
     }
 
-    if (const std::string* ended = text_of(one, "ended"); ended != nullptr)
+    if (const std::string* ended = member_text(one, "ended"); ended != nullptr)
         made.ended = unword(endings, *ended).value_or(Ended::done);
 
     return made;

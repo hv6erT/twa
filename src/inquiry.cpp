@@ -154,17 +154,6 @@ struct Remembered {
 
 using Memory = std::map<std::string, Remembered>;
 
-// The string member `name`, or null when it is missing or not a string.
-const std::string* text_of(const Value& one, std::string_view name) {
-    const Value* got = talcite::json::member(one, name);
-
-    if (got == nullptr) return nullptr;
-
-    const std::string* made = got->string();
-
-    return made;
-}
-
 // The integer member `name`, or nothing when it is missing or not an integer.
 std::optional<std::int64_t> number_of(const Value& one, std::string_view name) {
     const Value* got = talcite::json::member(one, name);
@@ -217,10 +206,10 @@ Value written(const Candidate& one) {
 // A candidate from a memory entry, the reverse of `written`. An entry without source, id, title or a
 // known kind gives nothing.
 std::optional<Candidate> read(const Value& one) {
-    const std::string* source = text_of(one, "source");
-    const std::string* id = text_of(one, "id");
-    const std::string* title = text_of(one, "title");
-    const std::string* kind = text_of(one, "kind");
+    const std::string* source = member_text(one, "source");
+    const std::string* id = member_text(one, "id");
+    const std::string* title = member_text(one, "title");
+    const std::string* kind = member_text(one, "kind");
 
     if (source == nullptr || id == nullptr || title == nullptr || kind == nullptr) return std::nullopt;
 
@@ -237,7 +226,7 @@ std::optional<Candidate> read(const Value& one) {
 
     if (const std::optional<std::int64_t> year = number_of(one, "year")) made.card.identity.years.from = static_cast<int>(*year);
 
-    if (const std::string* original = text_of(one, "original")) made.card.description.set(Trait::original, *original);
+    if (const std::string* original = member_text(one, "original")) made.card.description.set(Trait::original, *original);
 
     if (const std::optional<std::int64_t> minutes = number_of(one, "runtime"); minutes && *minutes > 0)
         made.card.description.set(Trait::runtime, std::chrono::minutes{*minutes});
@@ -250,7 +239,7 @@ std::optional<Candidate> read(const Value& one) {
                 made.seasons[*season] = static_cast<int>(*each.value.integer());
         }
 
-    if (const std::string* poster = text_of(one, "poster")) made.poster = *poster;
+    if (const std::string* poster = member_text(one, "poster")) made.poster = *poster;
 
     if (const Value* ids = talcite::json::member(one, "ids"); ids != nullptr && ids->object() != nullptr) {
         std::map<std::string, std::string> listed;
@@ -276,9 +265,9 @@ Value written(const Collection& one) {
 // A collection from a memory entry, the reverse of `written`; one without source, id or name gives
 // nothing, and a film that cannot be read drops out.
 std::optional<Collection> collection_read(const Value& one) {
-    const std::string* source = text_of(one, "source");
-    const std::string* id = text_of(one, "id");
-    const std::string* name = text_of(one, "name");
+    const std::string* source = member_text(one, "source");
+    const std::string* id = member_text(one, "id");
+    const std::string* name = member_text(one, "name");
 
     if (source == nullptr || id == nullptr || name == nullptr) return std::nullopt;
 
@@ -332,7 +321,7 @@ Memory recalled(const stdfs::path& root, const codecs::Json& codec) {
         for (const Value& each : *listed->array())
             if (std::optional<Candidate> candidate = read(each)) kept.candidates.push_back(std::move(*candidate));
 
-        if (const std::string* chosen = text_of(one.value, "chosen")) kept.chosen = *chosen;
+        if (const std::string* chosen = member_text(one.value, "chosen")) kept.chosen = *chosen;
 
         if (const std::optional<std::int64_t> lasted = number_of(one.value, "lasted"); lasted && *lasted > 0) kept.lasted = lasted;
 

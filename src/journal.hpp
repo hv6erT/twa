@@ -51,7 +51,7 @@ enum class Settling : std::uint8_t { known, started, all };
 
 [[nodiscard]] talcite::Bytes coded(const codecs::Json& codec, const talcite::json::Value& value);
 
-[[nodiscard]] const std::string* text_of(const talcite::json::Value& one, std::string_view name);
+[[nodiscard]] const std::string* member_text(const talcite::json::Value& one, std::string_view name);
 
 [[nodiscard]] std::optional<std::int64_t> number_of(const talcite::json::Value& one, std::string_view name);
 

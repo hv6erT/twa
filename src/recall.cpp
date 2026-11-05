@@ -63,8 +63,8 @@ JsonValue identity_value(const Identity& one) {
 
 // An identity read back; nothing without a known kind or a title, or with a parent like that.
 std::optional<Identity> identity_from(const JsonValue& one) {
-    const std::string* kind = text_of(one, "kind");
-    const std::string* title = text_of(one, "title");
+    const std::string* kind = member_text(one, "kind");
+    const std::string* title = member_text(one, "title");
 
     if (kind == nullptr || title == nullptr) return std::nullopt;
 
@@ -77,7 +77,7 @@ std::optional<Identity> identity_from(const JsonValue& one) {
     made.kind = *known;
     made.title = *title;
 
-    if (const std::string* by = text_of(one, "by")) made.by = *by;
+    if (const std::string* by = member_text(one, "by")) made.by = *by;
 
     if (const std::optional<std::int64_t> from = number_of(one, "from")) made.years.from = static_cast<int>(*from);
 
@@ -102,7 +102,7 @@ std::optional<Identity> identity_from(const JsonValue& one) {
 
 // A row read back; nothing when a part is missing.
 std::optional<Recalled> row_from(const JsonValue& one) {
-    const std::string* name = text_of(one, "name");
+    const std::string* name = member_text(one, "name");
     const std::optional<std::int64_t> modified = number_of(one, "modified");
     const std::optional<std::int64_t> size = number_of(one, "size");
     const JsonValue* identity = talcite::json::member(one, "identity");
@@ -176,7 +176,7 @@ Recall read_recall(const stdfs::path& file, const codecs::Json& codec) {
 
     if (const JsonValue* folders = talcite::json::member(*read, "folders"); folders != nullptr && folders->array() != nullptr)
         for (const JsonValue& folder : *folders->array()) {
-            const std::string* at = text_of(folder, "at");
+            const std::string* at = member_text(folder, "at");
             const JsonValue* rows = talcite::json::member(folder, "rows");
 
             if (at == nullptr || rows == nullptr || rows->array() == nullptr) continue;
@@ -191,11 +191,11 @@ Recall read_recall(const stdfs::path& file, const codecs::Json& codec) {
 
     if (const JsonValue* notes = talcite::json::member(*read, "notes"); notes != nullptr && notes->array() != nullptr)
         for (const JsonValue& note : *notes->array()) {
-            const std::string* at = text_of(note, "at");
-            const std::string* folder = text_of(note, "folder");
+            const std::string* at = member_text(note, "at");
+            const std::string* folder = member_text(note, "folder");
             const std::optional<std::int64_t> size = number_of(note, "size");
             const std::optional<std::int64_t> written = number_of(note, "written");
-            const std::string* bytes = text_of(note, "bytes");
+            const std::string* bytes = member_text(note, "bytes");
 
             if (at == nullptr || folder == nullptr || !size || *size < 0 || !written || bytes == nullptr) continue;
 
