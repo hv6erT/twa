@@ -13,6 +13,8 @@ namespace twa::shelf {
 
 [[nodiscard]] std::filesystem::path den_of(const std::filesystem::path& root);
 
+[[nodiscard]] std::filesystem::path description_of(const std::filesystem::path& root);
+
 [[nodiscard]] talcite::Promise<void> put(std::filesystem::path where, talcite::Bytes what);
 
 [[nodiscard]] std::optional<talcite::json::Value> document(const std::filesystem::path& where, const codecs::Json& codec,

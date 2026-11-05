@@ -48,13 +48,16 @@ constexpr std::array<Marker, 4> markers{{
     {".nomedia", ""},
 }};
 
+// The name of the library's description in `.twa`.
+constexpr std::string_view description = "library.json";
+
 // The parts of `.twa` that belong to the library, and who writes them: the description and the
 // markers here; the history, its locks, journals, inventory, kept versions, trash, sweep stamp and
 // clock (history.cpp); the match memory (inquiry.cpp) with the ledger of approvals and the file
 // prints (approvals.cpp); the memory of aired episodes (aired.cpp); the reports of plans
 // (reviewdialog.cpp). A new file of the library goes on this list, or erasing leaves it behind.
 constexpr std::array<std::string_view, 13> parts{{
-    "library.json",
+    description,
     "history",
     "locks",
     "inventory.json",
@@ -107,7 +110,7 @@ Value described(const Library& one, bool forgotten, std::chrono::sys_seconds cre
 std::optional<Claimed> claimed(const stdfs::path& root, const codecs::Json& codec) {
     std::error_code why;
 
-    const stdfs::path where = den_of(root) / "library.json";
+    const stdfs::path where = description_of(root);
 
     if (!stdfs::is_regular_file(where, why)) return std::nullopt;
 
@@ -154,7 +157,7 @@ std::optional<Claimed> claimed(const stdfs::path& root, const codecs::Json& code
 // Writes the library description to library.json in its twa directory.
 talcite::Promise<void> declared(const Library& one, bool forgotten, std::chrono::sys_seconds created,
                                 const codecs::Json& codec) {
-    return put(den_of(one.root) / "library.json", coded(codec, described(one, forgotten, created)));
+    return put(description_of(one.root), coded(codec, described(one, forgotten, created)));
 }
 
 // Writes the exclusion files of the media servers into the twa directory, one after another.
@@ -208,6 +211,9 @@ bool marker(const stdfs::path& name) {
 
 }
 
+// The library's description in the twa directory of `root`.
+std::filesystem::path description_of(const std::filesystem::path& root) { return den_of(root) / description; }
+
 // A library is a directory with `.twa`. The search goes up from the given directory, and the
 // deepest one wins. A forgotten library does not hide the one it lies in: the search goes on as if
 // it were not there.
@@ -239,7 +245,7 @@ talcite::Promise<Den> surveyed(stdfs::path root, codecs::Json codec) {
     return talcite::run(talcite::io(), [root = std::move(root), codec]() -> Den {
         std::error_code why;
 
-        if (!stdfs::is_regular_file(den_of(root) / "library.json", why)) return Den{};
+        if (!stdfs::is_regular_file(description_of(root), why)) return Den{};
 
         const std::optional<Claimed> got = claimed(root, codec);
 

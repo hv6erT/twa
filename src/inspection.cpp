@@ -15,6 +15,7 @@
 #include "talcite/seam.hpp"
 #include "twa/codecs.hpp"
 #include "twa/nfo.hpp"
+#include "den.hpp"
 #include "probes.hpp"
 #include "unwanted.hpp"
 
@@ -119,9 +120,9 @@ Inspection inspected(const stdfs::path& root, codecs::Xml codec,
 
     // Whether the entry is a `.twa` folder; one with a description marks a library at `folder`.
     const auto denned = [&](const stdfs::directory_entry& one, const stdfs::path& folder, int level) {
-        if (one.path().filename() != stdfs::path{".twa"}) return false;
+        if (one.path().filename() != den_of(folder).filename()) return false;
 
-        if (level > 0 && !made.below && stdfs::is_regular_file(one.path() / "library.json", why)) made.below = folder;
+        if (level > 0 && !made.below && stdfs::is_regular_file(description_of(folder), why)) made.below = folder;
 
         return true;
     };
