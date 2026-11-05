@@ -41,6 +41,7 @@ struct Serving {
     talcite::net::Address where;
     std::optional<std::uint16_t> beacon{};
     std::shared_ptr<Porter> porter{};
+    std::uint64_t limit = 0;
 };
 
 struct Taking {
@@ -63,6 +64,8 @@ enum class Ending : std::uint8_t { finished, already, failed };
 [[nodiscard]] talcite::Command daemon_in(const std::filesystem::path& folder);
 
 [[nodiscard]] std::uint16_t port_of(const Settings& settings);
+
+[[nodiscard]] std::uint64_t limit_of(const Settings& settings);
 
 [[nodiscard]] Ending served(Place place, codecs::Json json, Pace pace = {}, std::optional<Serving> serving = std::nullopt,
                            std::optional<Taking> taking = std::nullopt);

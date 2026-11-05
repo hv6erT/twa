@@ -40,6 +40,7 @@
 #include "talcite/share.hpp"
 #include "talcite/tick.hpp"
 #include "twa/codecs.hpp"
+#include "twa/daemon.hpp"
 #include "twa/layout.hpp"
 #include "twa/about.hpp"
 #include "twa/help.hpp"
@@ -2351,6 +2352,7 @@ void Panels::open_options(std::string section) {
         menubar_->dropdown(now.get<bool>("appearance", "dropdown"));
         shareroom_->autostart(now.get<bool>("share", "autostart"));
         shareroom_->sieved(share::sieve_of(now));
+        shareroom_->limited(share::limit_of(now));
 
         subshell_->followed();
         subshell_->tuned();

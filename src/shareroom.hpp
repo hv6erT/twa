@@ -33,6 +33,8 @@ public:
 
     void sieved(share::Sieve sieve);
 
+    void limited(std::uint64_t bytes);
+
     [[nodiscard]] talcite::Promise<share::Answer> asked(std::string ask, talcite::json::Object with = {});
 
 private:

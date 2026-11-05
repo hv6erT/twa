@@ -44,7 +44,8 @@
 // before a piece we check that the file has the same size and time as in the forest. A changed
 // file is refused, because pieces of the old and the new content would not add up to anything.
 //
-// The invitation's speed limit (bytes per second) is a pause after each packet, within one session.
+// The invitation's speed limit (bytes per second) is a pause after each packet, within one session;
+// the limit of all sending together (`Serving::limit`, `share.limit`) is one more, across sessions.
 //
 // Friends. In a conversation on an invitation that allows it, the taker can ask for friendship
 // (`befriend`): each side contributes half of the shared secret, and the sharer saves the friend
@@ -282,10 +283,24 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
     std::vector<std::string> troubles;
     bool failing = false;
     bool closed = false;
+    std::chrono::steady_clock::time_point free_at{};
 
     // Keeps the keeper, the serving settings, the JSON codec and the loop everything runs on.
     Held(Keeper& given, Serving serving, codecs::Json coder, talcite::Loop& on)
         : keeper(given), how(std::move(serving)), json(std::move(coder)), loop(on) {}
+
+    // The pause after a packet of `much` bytes that keeps all sending together to the speed limit
+    // (`Serving::limit`): each packet takes its turn after those before it, whoever they went to.
+    [[nodiscard]] std::chrono::milliseconds reserved(std::size_t much) {
+        if (how.limit == 0) return std::chrono::milliseconds{0};
+
+        const auto now = std::chrono::steady_clock::now();
+        const auto lasting = std::chrono::duration<double>{static_cast<double>(much) / static_cast<double>(how.limit)};
+
+        free_at = std::max(now, free_at) + std::chrono::duration_cast<std::chrono::steady_clock::duration>(lasting);
+
+        return std::chrono::ceil<std::chrono::milliseconds>(free_at - now);
+    }
 
     // The session with this number, or null when it has ended.
     std::shared_ptr<Visitor> visitor(int number) {
@@ -995,9 +1010,11 @@ struct Server::Held : std::enable_shared_from_this<Server::Held> {
                                                                    {"sha256", Value{hexed(got.first)}}},
                                                             got.second);
 
-                if (speed == 0) return std::move(sent).then([] { return true; });
+                // The invitation's own limit and the one of all sending together: the longer pause.
+                const std::chrono::milliseconds own{speed == 0 ? 0 : static_cast<std::int64_t>(much * 1000 / speed)};
+                const std::chrono::milliseconds pause = std::max(own, self->reserved(much));
 
-                const auto pause = std::chrono::milliseconds{static_cast<std::int64_t>(much * 1000 / speed)};
+                if (pause <= std::chrono::milliseconds{0}) return std::move(sent).then([] { return true; });
 
                 return std::move(sent).then([pause] { return talcite::later(pause); }).then([] { return true; });
             })
@@ -1026,6 +1043,9 @@ std::size_t Server::visiting() const { return held_->visitors.size(); }
 
 // The troubles gathered since the last call; the list is emptied.
 std::vector<std::string> Server::troubles() { return std::exchange(held_->troubles, {}); }
+
+// A new limit of all sending together, in bytes per second (zero: none), from the next packet on.
+void Server::limited(std::uint64_t bytes) { held_->how.limit = bytes; }
 
 // Stops listening and ends every session; calling it again does nothing.
 void Server::close() {

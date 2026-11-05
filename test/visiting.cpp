@@ -486,6 +486,57 @@ TRIAL("Sharing: the file limit, the kinds from the invitation and the speed") {
     ought(std::chrono::steady_clock::now() - started >= 450ms);
 }
 
+// The speed limit of all sending together (`share.limit`): a daemon that starts with one keeps to
+// it across sessions, and a limit sent to a running daemon (`limit`) holds from the next packet on.
+// The options give it in KB/s.
+TRIAL("Sharing: the speed limit of all sending together, at the start and sent later") {
+    const Film film = filmed("twa-dzielenie-limit");
+
+    // Two sessions at once, a packet each: at four mebibytes a second together, the second waits
+    // for the first, so both take at least half a second, not a quarter.
+    {
+        const Giving giving{film.root, Arranged{.limit = 4u << 20}};
+        const auto [id, key] = giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 2, std::nullopt}));
+        const Visit first = giving.visit(key).timeout(patience).get();
+        const Visit second = giving.visit(key, "komputer-bartka").timeout(patience).get();
+
+        same(first.opened().timeout(patience).get().size(), std::size_t{2});
+        same(second.opened().timeout(patience).get().size(), std::size_t{2});
+
+        const auto started = std::chrono::steady_clock::now();
+
+        talcite::Promise<talcite::Bytes> one = first.read(0, 0, 1u << 20);
+        talcite::Promise<talcite::Bytes> two = second.read(0, 0, 1u << 20);
+
+        same(text(std::move(one).timeout(patience).get()), film.video.substr(0, 1u << 20));
+        same(text(std::move(two).timeout(patience).get()), film.video.substr(0, 1u << 20));
+        ought(std::chrono::steady_clock::now() - started >= 450ms);
+    }
+
+    const Giving giving{film.root};
+
+    ought(giving.asked("limit", talcite::json::Object{{"bytes", talcite::json::Value{std::int64_t{4} << 20}}}).ok.has_value());
+    same(giving.asked("limit", talcite::json::Object{{"bytes", talcite::json::Value{std::int64_t{-1}}}}).error, std::string{"bad"});
+
+    const auto [id, key] = giving.invited(proposed_for(film));
+    const Visit visit = giving.visit(key).timeout(patience).get();
+
+    same(visit.opened().timeout(patience).get().size(), std::size_t{2});
+
+    const auto started = std::chrono::steady_clock::now();
+
+    same(text(visit.read(0, 0, 2u << 20).timeout(patience).get()), film.video.substr(0, 2u << 20));
+    ought(std::chrono::steady_clock::now() - started >= 450ms);
+
+    twa::Settings settings;
+
+    same(twa::share::limit_of(settings), std::uint64_t{0});
+
+    settings.set("share", "limit", 500);
+
+    same(twa::share::limit_of(settings), std::uint64_t{500 * 1024});
+}
+
 namespace {
 
 // A sharer faked by the trial: greeting, agreement and channel as the real one, then answers laid

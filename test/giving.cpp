@@ -130,6 +130,7 @@ Serving serving_for(const Arranged& arranged) {
 
     how.beacon = arranged.beacon;
     how.porter = arranged.porter;
+    how.limit = arranged.limit;
 
     return how;
 }

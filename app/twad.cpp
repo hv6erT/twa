@@ -88,8 +88,10 @@ int main() {
     place.autostart = settings.get<bool>("share", "autostart");
 
     const talcite::Seam<talcite::CipherProvider> cipher = ciphers();
-    const twa::share::Serving serving{twa::share::paced(cipher), cipher, everywhere(twa::share::port_of(settings)), twa::share::beacon_port,
+    twa::share::Serving serving{twa::share::paced(cipher), cipher, everywhere(twa::share::port_of(settings)), twa::share::beacon_port,
                                       twa::share::routed(twa::codecs::Xml{talcite::adapters::pugixml::codec()})};
+
+    serving.limit = twa::share::limit_of(settings);
 
     twa::share::Taking taking{twa::share::paced(cipher), cipher};
 

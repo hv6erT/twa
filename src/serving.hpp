@@ -78,6 +78,8 @@ public:
 
     [[nodiscard]] std::vector<std::string> troubles();
 
+    void limited(std::uint64_t bytes);
+
     void close();
 
 private:

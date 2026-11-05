@@ -727,6 +727,18 @@ void Panels::Shareroom::sieved(share::Sieve sieve) {
     panels_.tend(link_->asked("sieve", fields != nullptr ? *fields : Object{}).timeout(patience).then([](const share::Answer&) {}).recover([](const std::exception&) {}), {});
 }
 
+// The speed limit of all sending from the settings, sent to a running daemon like the sieve; a new
+// daemon reads it itself.
+void Panels::Shareroom::limited(std::uint64_t bytes) {
+    if (!link_ || !link_->held()) return;
+
+    panels_.tend(link_->asked("limit", Object{{"bytes", Value{static_cast<std::int64_t>(bytes)}}})
+                     .timeout(patience)
+                     .then([](const share::Answer&) {})
+                     .recover([](const std::exception&) {}),
+                 {});
+}
+
 // "Invite a friend...": an invitation without a scope that allows becoming friends, for a week and
 // for one computer, and the window with the key, as when sharing.
 void Panels::Shareroom::invite_friend() {

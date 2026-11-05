@@ -47,6 +47,7 @@ struct Arranged {
     std::chrono::milliseconds retry{300'000};
     bool taking = false;
     std::chrono::milliseconds forsaken{twa::share::Pace{}.forsaken};
+    std::uint64_t limit = 0;
 };
 
 class Standing {

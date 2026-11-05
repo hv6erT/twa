@@ -515,6 +515,20 @@ private:
             return {Value{Object{}}, {}};
         }
 
+        // The speed limit was changed in twa (`bytes` a second, zero for none): the next packet
+        // keeps to it.
+        if (ask == "limit") {
+            const Value* bytes = talcite::json::member(asked, "bytes");
+
+            if (bytes == nullptr || bytes->integer() == nullptr || *bytes->integer() < 0) return {std::nullopt, "bad"};
+
+            if (!server_) return {std::nullopt, "not-serving"};
+
+            server_->limited(static_cast<std::uint64_t>(*bytes->integer()));
+
+            return {Value{Object{}}, {}};
+        }
+
         // The start-at-login setting was changed in twa: the entry catches up on the next turn.
         if (ask == "autostart") {
             const Value* on = talcite::json::member(asked, "on");
@@ -1104,6 +1118,14 @@ std::uint16_t port_of(const Settings& settings) {
     const int given = settings.get<int>("share", "port");
 
     return given > 0 && given <= 65535 ? static_cast<std::uint16_t>(given) : std::uint16_t{0};
+}
+
+// The speed limit of all sending together (`share.limit`, in KB/s), in bytes per second; zero, and
+// a number below zero, mean none.
+std::uint64_t limit_of(const Settings& settings) {
+    const int given = settings.get<int>("share", "limit");
+
+    return given > 0 ? static_cast<std::uint64_t>(given) * 1024 : 0;
 }
 
 // Runs the daemon until it ends: `Ending::already` when another copy runs, `Ending::failed` when it
