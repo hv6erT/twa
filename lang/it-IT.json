@@ -1173,6 +1173,7 @@
     "record": "Ctrl+K registra una scorciatoia",
     "range": "da {} a {}",
     "unlimited": "illimitato",
+    "automatic": "automatico",
     "unit": {
       "ms": {
         "one": "ms",
@@ -1420,6 +1421,10 @@
       "port": "Porta",
       "limit": "Limite di velocità (KB/s)",
       "discovery": "Server di rilevamento",
+      "restart": "Porta e server valgono al prossimo avvio della condivisione.",
+      "network": {
+        "title": "Rete"
+      },
       "autostart": "Avvia all’accesso",
       "scan": "Analizza in arrivo",
       "blocked": "Mai accettare i file",
@@ -3432,7 +3437,10 @@
         "autostart": "demone, sfondo, accesso, avvio",
         "scan": "antivirus, defender, clamav, malware, virus",
         "blocked": "estensioni, programmi, script, filtro, exe",
-        "largest": "dimensione, limite, gigabyte, scaricare"
+        "largest": "dimensione, limite, gigabyte, scaricare",
+        "port": "router, firewall, inoltro, tcp",
+        "limit": "velocità, banda, invio, limite",
+        "discovery": "stun, nat, indirizzo pubblico, internet"
       },
       "keys": {
         "tmdb": "chiave api, token, account, password, themoviedb"

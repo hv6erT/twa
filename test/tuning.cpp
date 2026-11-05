@@ -61,7 +61,7 @@ TRIAL("Setting: it is born with the current value and knows the built-in one") {
     const auto port = std::make_shared<Setting<int>>(settings, "Port", std::vector<std::string>{"share", "port"});
 
     same(port->value(), 7000);
-    same(port->plain(), 9418);
+    same(port->plain(), 0);
     ought(port->differs());
 }
 
@@ -229,7 +229,7 @@ TRIAL("Setting: a change from the keyboard or from the program notifies with the
     pressed(other, talcite::ui::Code::end);
     typed(other, "1");
 
-    same(port->value(), 94181);
+    same(port->value(), 1);
     same(other.heard.size(), std::size_t{1});
 
     // A key that changes nothing does not notify.
@@ -263,7 +263,7 @@ TRIAL("Setting: a number keeps to its range, and a letter does not enter the fie
     const std::string shown = read(top.render({{0, 0}, {60, 1}}), 0);
 
     ought(shown.find("655359") != std::string::npos);
-    same(port->fallback(), std::string{"9418"});
+    same(port->fallback(), std::string{"0"});
 }
 
 // A range below zero lets a minus in front of the digits. A field that holds no number (empty, a

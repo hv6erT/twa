@@ -1164,6 +1164,7 @@
     "record": "Ctrl+K records a shortcut",
     "range": "from {} to {}",
     "unlimited": "no limit",
+    "automatic": "automatic",
     "unit": {
       "ms": {
         "one": "ms",
@@ -1406,6 +1407,10 @@
       "port": "Port",
       "limit": "Speed limit (KB/s)",
       "discovery": "Discovery servers",
+      "restart": "Port and servers take effect when sharing starts again.",
+      "network": {
+        "title": "Network"
+      },
       "autostart": "Start at login to share",
       "scan": "Scan incoming files",
       "blocked": "Never accept files named",
@@ -3365,7 +3370,10 @@
         "autostart": "daemon, background, login, boot, startup",
         "scan": "antivirus, defender, clamav, malware, virus",
         "blocked": "extensions, programs, scripts, filter, exe",
-        "largest": "size, limit, gigabytes, download"
+        "largest": "size, limit, gigabytes, download",
+        "port": "router, firewall, forwarding, tcp",
+        "limit": "speed, bandwidth, throttle, upload",
+        "discovery": "stun, nat, public address, internet"
       },
       "keys": {
         "tmdb": "api key, token, account, password, themoviedb"

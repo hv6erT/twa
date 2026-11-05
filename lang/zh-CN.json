@@ -1155,6 +1155,7 @@
     "record": "Ctrl+K 录制快捷键",
     "range": "{}–{}",
     "unlimited": "不限",
+    "automatic": "自动",
     "unit": {
       "ms": {
         "other": "ms"
@@ -1392,6 +1393,10 @@
       "port": "端口",
       "limit": "速度限制 (KB/s)",
       "discovery": "发现服务器",
+      "restart": "端口和服务器将在共享重新启动后生效。",
+      "network": {
+        "title": "网络"
+      },
       "autostart": "共享时随系统启动",
       "scan": "扫描传入的文件",
       "blocked": "永不接受的文件名",
@@ -3298,7 +3303,10 @@
         "autostart": "守护进程，后台，登录，开机",
         "scan": "杀毒，defender，clamav，恶意软件，病毒",
         "blocked": "扩展名，程序，脚本，筛选，exe",
-        "largest": "大小，上限，千兆字节，下载"
+        "largest": "大小，上限，千兆字节，下载",
+        "port": "路由器, 防火墙, 端口转发, tcp",
+        "limit": "速度, 带宽, 上传, 限速",
+        "discovery": "stun, nat, 公网地址, 互联网"
       },
       "keys": {
         "tmdb": "api 密钥，令牌，账户，密码，themoviedb"

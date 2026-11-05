@@ -66,6 +66,8 @@ private:
 
     void checked();
 
+    void remarked();
+
     void hinted();
 
     [[nodiscard]] bool readable();

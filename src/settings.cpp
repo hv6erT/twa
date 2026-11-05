@@ -203,7 +203,7 @@ constexpr const char* plain_text = R"({
       "*.wsf", "*.hta", "*.msi", "*.lnk", "*.jar", "*.sh", "*.app", "*.dmg"
     ],
     "largest": 0,
-    "port": 9418,
+    "port": 0,
     "discovery": [
       "stun.l.google.com:19302",
       "stun.cloudflare.com:3478",

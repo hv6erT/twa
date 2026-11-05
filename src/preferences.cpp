@@ -10,7 +10,9 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <span>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -89,7 +91,7 @@ namespace twa::ui {
 
 namespace {
 
-enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys, heading, stocks, programs };
+enum class Kind : std::uint8_t { flag, number, secret, choice, list, keys, heading, remark, stocks, programs };
 
 // One row of the table of pages: the key in the section, the type, and what the type needs: a range
 // for a number, a list of values with labels for a choice, a dictionary for a word list (without a
@@ -111,7 +113,10 @@ enum class Offered : std::uint8_t {
 // of the sources (`Kind::stocks`) are no setting but a part of the page with their own heading and
 // buttons (stocks.cpp), shown only when some source keeps a base; the programs of kinds of files
 // (`Kind::programs`) are one list of rows (assignments.cpp). A number may have a unit after
-// its field (`unit`, a key under settings.unit) and a zero that means no limit (`limitless`).
+// its field (`unit`, a key under settings.unit) and a word for a zero that means something of its
+// own (`zero`, a key under settings: "no limit", "automatic"). A remark (`Kind::remark`, its text
+// under settings.<section>.<key>) shows only while the draft of a setting that takes effect when
+// sharing starts again (`restarts`) differs from what the settings hold.
 struct Entry {
     std::string_view key;
     Kind kind;
@@ -120,7 +125,8 @@ struct Entry {
     Offered offered = Offered::none;
     std::string_view inner = {};
     std::string_view unit = {};
-    bool limitless = false;
+    std::string_view zero = {};
+    bool restarts = false;
 };
 
 // A block of one page: the page it stands on (`page`, its title and description under
@@ -380,7 +386,14 @@ std::vector<Page> tabled() {
         {"share", "share", {{"autostart", Kind::flag}, {"scan", Kind::choice, 0, 0, Offered::scans}}},
         {"share",
          "share",
-         {{"incoming", Kind::heading}, {"blocked", Kind::list}, {"largest", Kind::number, 0, 100000, Offered::none, {}, "gb", true}}},
+         {{"incoming", Kind::heading}, {"blocked", Kind::list}, {"largest", Kind::number, 0, 100000, Offered::none, {}, "gb", "unlimited"}}},
+        {"share",
+         "share",
+         {{"network", Kind::heading},
+          {"port", Kind::number, 0, 65535, Offered::none, {}, {}, "automatic", true},
+          {"limit", Kind::number, 0, 10000000, Offered::none, {}, {}, "unlimited"},
+          {"discovery", Kind::list, 0, 0, Offered::none, {}, {}, {}, true},
+          {"restart", Kind::remark}}},
         {"keys", "keys", {{"tmdb", Kind::secret}}},
     };
 }
@@ -561,6 +574,14 @@ bool recording(talcite::ui::Node& near, const std::vector<Keyed<Action>>& fields
 }
 }
 
+// The settings that take effect when sharing starts again, by type, and the remarks that say so
+// while their draft differs from what the settings hold (`Preferences::remarked`).
+struct Restarting {
+    std::vector<std::shared_ptr<Setting<int>>> numbers;
+    std::vector<std::shared_ptr<Setting<std::vector<std::string>>>> lists;
+    std::vector<std::shared_ptr<Remark>> remarks;
+};
+
 struct Preferences::Held {
     const Settings& settings;
 
@@ -576,6 +597,7 @@ struct Preferences::Held {
     Knob* aimed = nullptr;
 
     Keyboards keyed;
+    Restarting restarting;
     std::map<const Knob*, std::string> warned;
     std::map<const Knob*, std::string> chorded;
     std::vector<std::size_t> hits;
@@ -624,6 +646,15 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
                 continue;
             }
 
+            if (one.kind == Kind::remark) {
+                const auto said_here = std::make_shared<Remark>(said.get("settings", page.section, std::string{one.key}));
+
+                kept_->restarting.remarks.push_back(said_here);
+                kept_->all.push_back(Made{page.page, page.section, std::string{one.key}, {}, said_here});
+
+                continue;
+            }
+
             if (one.kind == Kind::programs) {
                 kept_->all.push_back(Made{page.page, page.section, std::string{one.key}, labeled(said, page, one),
                                           std::make_shared<Assignments>(settings)});
@@ -645,6 +676,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
             switch (one.kind) {
                 case Kind::heading: break;
+                case Kind::remark: break;
                 case Kind::stocks: break;
                 case Kind::programs: break;
                 case Kind::flag: node = made<bool>(settings, page, one, label); break;
@@ -655,7 +687,9 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
                     if (!one.unit.empty()) shaped->unit(std::string{one.unit});
 
-                    if (one.limitless) shaped->zero(said.get("settings", "unlimited"));
+                    if (!one.zero.empty()) shaped->zero(said.get("settings", std::string{one.zero}));
+
+                    if (one.restarts) kept_->restarting.numbers.push_back(shaped);
 
                     node = shaped;
                     break;
@@ -680,6 +714,8 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
                     auto [values, labels] = offered(one.offered, offers);
 
                     shaped->options(std::move(values), std::move(labels));
+
+                    if (one.restarts) kept_->restarting.lists.push_back(shaped);
 
                     node = shaped;
                     break;
@@ -926,6 +962,7 @@ Preferences::Preferences(const Settings& settings, Offers offers) : kept_(std::m
 
     keep(on<SettingEvent>([this](SettingEvent&) {
         checked();
+        remarked();
         hinted();
 
         return false;
@@ -1054,6 +1091,28 @@ void Preferences::checked() {
     checked_keys(kept_->keyed.editor, kept_->warned, kept_->chorded);
     checked_keys(kept_->keyed.viewer, kept_->warned, kept_->chorded);
     checked_keys(kept_->keyed.tree, kept_->warned, kept_->chorded);
+}
+
+// The remarks about settings that take effect when sharing starts again: shown while the draft of
+// any of them differs from what the settings hold.
+void Preferences::remarked() {
+    const Restarting& kept = kept_->restarting;
+    const Settings& from = kept_->settings;
+
+    // Whether the draft of the setting differs from what the settings hold.
+    const auto moved = [&from](const auto& one) {
+        std::vector<std::string_view> road;
+
+        for (const std::string& part : one->road()) road.emplace_back(part);
+
+        using Value = std::decay_t<decltype(one->value())>;
+
+        return one->value() != from.template get<Value>(std::span<const std::string_view>{road});
+    };
+
+    const bool differs = std::any_of(kept.numbers.begin(), kept.numbers.end(), moved) || std::any_of(kept.lists.begin(), kept.lists.end(), moved);
+
+    for (const std::shared_ptr<Remark>& one : kept.remarks) one->shown(differs);
 }
 
 // The hint line for the focused setting: why it has an exclamation mark, when it has one, or what

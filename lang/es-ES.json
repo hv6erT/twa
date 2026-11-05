@@ -1173,6 +1173,7 @@
     "record": "Ctrl+K graba un atajo",
     "range": "de {} a {}",
     "unlimited": "sin límite",
+    "automatic": "automático",
     "unit": {
       "ms": {
         "one": "ms",
@@ -1420,6 +1421,10 @@
       "port": "Puerto",
       "limit": "Límite de velocidad (KB/s)",
       "discovery": "Servidores de descubrimiento",
+      "restart": "El puerto y los servidores se aplican cuando se vuelve a iniciar el uso compartido.",
+      "network": {
+        "title": "Red"
+      },
       "autostart": "Iniciar con la sesión",
       "scan": "Analizar lo que llega",
       "blocked": "Nunca aceptar archivos",
@@ -3432,7 +3437,10 @@
         "autostart": "demonio, segundo plano, inicio de sesión, arranque",
         "scan": "antivirus, defender, clamav, malware, virus",
         "blocked": "extensiones, programas, scripts, filtro, exe",
-        "largest": "tamaño, límite, gigabytes, descargar"
+        "largest": "tamaño, límite, gigabytes, descargar",
+        "port": "router, cortafuegos, redirección, tcp",
+        "limit": "velocidad, ancho de banda, subida, límite",
+        "discovery": "stun, nat, dirección pública, internet"
       },
       "keys": {
         "tmdb": "clave api, token, cuenta, contraseña, themoviedb"

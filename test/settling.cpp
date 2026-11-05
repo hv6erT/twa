@@ -155,7 +155,7 @@ TRIAL("Settings: the built-in value is there before anyone saved anything") {
 
     fresh(loop, one);
 
-    same(one.get<int>("share", "port"), 9418);
+    same(one.get<int>("share", "port"), 0);
     same(one.get<std::string>("appearance", "skin"), std::string{"twilight-dark"});
     same(one.get<bool>("panel", "hidden"), false);
     same(one.get<std::vector<std::string>>("panel", "columns").size(), std::size_t{3});
@@ -204,7 +204,7 @@ TRIAL("Settings: set overrides, plain still returns the built-in value") {
     one.set("share", "port", 5000);
 
     same(one.get<int>("share", "port"), 5000);
-    same(one.plain<int>("share", "port"), 9418);
+    same(one.plain<int>("share", "port"), 0);
 }
 
 TRIAL("Settings: changed tells a touched value from an untouched one") {
@@ -224,7 +224,7 @@ TRIAL("Settings: changed tells a touched value from an untouched one") {
     one.reset("share", "port");
 
     ought(!one.changed("share", "port"));
-    same(one.get<int>("share", "port"), 9418);
+    same(one.get<int>("share", "port"), 0);
 }
 
 TRIAL("Settings: reset without arguments drops all changes") {
@@ -269,7 +269,7 @@ TRIAL("Settings: a value of the wrong type in the file gives way to the built-in
 
     ought(reread(loop, one));
 
-    same(one.get<int>("share", "port"), 9418);
+    same(one.get<int>("share", "port"), 0);
     same(one.get<bool>("panel", "hidden"), true);
 }
 

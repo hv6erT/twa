@@ -1155,6 +1155,7 @@
     "record": "Ctrl+K로 단축키 기록",
     "range": "{}~{}",
     "unlimited": "무제한",
+    "automatic": "자동",
     "unit": {
       "ms": {
         "other": "ms"
@@ -1392,6 +1393,10 @@
       "port": "포트",
       "limit": "속도 제한(KB/s)",
       "discovery": "탐색 서버",
+      "restart": "포트와 서버는 공유를 다시 시작할 때 적용됩니다.",
+      "network": {
+        "title": "네트워크"
+      },
       "autostart": "공유 중 로그인 시 시작",
       "scan": "받는 파일 검사",
       "blocked": "받지 않을 파일 이름",
@@ -3298,7 +3303,10 @@
         "autostart": "데몬, 백그라운드, 로그인, 시작",
         "scan": "백신, defender, clamav, 악성 코드, 바이러스",
         "blocked": "확장자, 프로그램, 스크립트, 필터, exe",
-        "largest": "크기, 한도, 기가바이트, 다운로드"
+        "largest": "크기, 한도, 기가바이트, 다운로드",
+        "port": "라우터, 방화벽, 포트 포워딩, tcp",
+        "limit": "속도, 대역폭, 업로드, 제한",
+        "discovery": "stun, nat, 공인 주소, 인터넷"
       },
       "keys": {
         "tmdb": "api 키, 토큰, 계정, 비밀번호, themoviedb"

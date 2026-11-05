@@ -1164,6 +1164,7 @@
     "record": "Strg+K nimmt ein Tastenkürzel auf",
     "range": "von {} bis {}",
     "unlimited": "unbegrenzt",
+    "automatic": "automatisch",
     "unit": {
       "ms": {
         "one": "ms",
@@ -1406,6 +1407,10 @@
       "port": "Port",
       "limit": "Geschwindigkeitsgrenze (KB/s)",
       "discovery": "Erkennungsserver",
+      "restart": "Port und Server gelten, sobald die Freigabe neu startet.",
+      "network": {
+        "title": "Netzwerk"
+      },
       "autostart": "Beim Anmelden starten",
       "scan": "Eingänge prüfen",
       "blocked": "Nie annehmen",
@@ -3365,7 +3370,10 @@
         "autostart": "Dienst, Hintergrund, Anmeldung, Systemstart",
         "scan": "Virenschutz, defender, clamav, Schadsoftware, Virus",
         "blocked": "Endungen, Programme, Skripte, Filter, exe",
-        "largest": "Größe, Grenze, Gigabyte, herunterladen"
+        "largest": "Größe, Grenze, Gigabyte, herunterladen",
+        "port": "Router, Firewall, Weiterleitung, tcp",
+        "limit": "Geschwindigkeit, Bandbreite, Upload, Drossel",
+        "discovery": "stun, nat, öffentliche Adresse, Internet"
       },
       "keys": {
         "tmdb": "API-Schlüssel, Token, Konto, Passwort, themoviedb"

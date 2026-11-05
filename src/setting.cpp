@@ -944,6 +944,53 @@ void Heading::paint(talcite::Canvas& onto) const {
     for (int x = after; x < end; ++x) onto.put({x, 0}, across, rule);
 }
 
+// A remark on a page, under the settings it speaks of: one or more rows of wrapped text after the
+// margin, in the role of a hint, shown only while the page has something to say (`shown`); hidden,
+// it takes no room.
+Remark::Remark(std::string text) {
+    const auto said = std::make_shared<talcite::ui::Span>(std::move(text));
+
+    said->role("twa.hint");
+    said->wrapped(true);
+
+    children().add(said);
+}
+
+// Shows or hides the remark; the page lays out anew.
+void Remark::shown(bool on) {
+    if (shown_ == on) return;
+
+    shown_ = on;
+
+    changed();
+}
+
+// A remark is no setting: nothing to write.
+void Remark::apply(Settings&) const {}
+
+// Nor anything to bring back.
+void Remark::revert(const Settings&) {}
+
+// Nothing while hidden; shown, the rows its text wraps to within the grid of the settings, after
+// the margin.
+talcite::ui::Size Remark::wants(talcite::ui::Size room) const {
+    if (!shown_ || children().empty()) return {};
+
+    const int wide = std::max(std::min(room.wide, settings_wide) - 1, 0);
+
+    return {room.wide, children().front()->wants({wide, room.high}).high};
+}
+
+// The text after the margin, as wide as the grid of the settings.
+void Remark::layout(talcite::ui::Size given) {
+    if (children().empty()) return;
+
+    children().front()->arrange({{1, 0}, {std::max(std::min(given.wide, settings_wide) - 1, 0), shown_ ? given.high : 0}});
+}
+
+// One child: the text.
+int Remark::capacity() const { return 1; }
+
 template class Setting<bool>;
 template class Setting<int>;
 template class Setting<std::string>;

@@ -504,6 +504,56 @@ TRIAL("Options: numbers from the page table have their range") {
 
 }
 
+// The network block of the sharing page: the port, automatic at zero, the speed limit, none at
+// zero, and the discovery servers. A remark under them says that the port and the servers take
+// effect when sharing starts again, but only while their draft differs from what the settings hold.
+TRIAL("Options: the network block, and a changed port or server list says it waits for sharing") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    stage.window->show("share");
+
+    const auto seen = [&stage] { return stage.render({{0, 0}, {100, 40}}); };
+
+    ought(line_of(seen(), "Network") > 0);
+    ought(line_of(seen(), "automatic") == line_of(seen(), "Port"));
+    ought(line_of(seen(), "Speed limit (KB/s)") > 0);
+    ought(line_of(seen(), "Discovery servers") > 0);
+
+    auto* remark = found<twa::ui::Remark>(*stage.window, [](const twa::ui::Remark&) { return true; });
+    auto* port = found<twa::ui::Setting<int>>(*stage.window, [](const twa::ui::Setting<int>& one) {
+        return one.road() == std::vector<std::string>{"share", "port"};
+    });
+    auto* servers = found<twa::ui::Setting<std::vector<std::string>>>(*stage.window, [](const twa::ui::Setting<std::vector<std::string>>& one) {
+        return one.road() == std::vector<std::string>{"share", "discovery"};
+    });
+
+    ought(remark != nullptr && port != nullptr && servers != nullptr);
+
+    if (remark == nullptr || port == nullptr || servers == nullptr) return;
+
+    const std::string waits = "Port and servers take effect";
+
+    ought(!remark->shown());
+    ought(line_of(seen(), waits) < 0);
+    same(remark->wants({80, 10}).high, 0);
+
+    port->value(4000);
+
+    ought(remark->shown());
+    ought(line_of(seen(), waits) > line_of(seen(), "Discovery servers"));
+
+    port->value(0);
+
+    ought(!remark->shown());
+    same(remark->wants({80, 10}).high, 0);
+
+    servers->value({"stun.example.org:3478"});
+
+    ought(remark->shown());
+}
+
 // Posters and covers are fetched as the options say (metadata.pictures), on by default; the plan
 // window has no tick of its own for them. The flag stands on the metadata page, and a value taken
 // off in the store comes back off on confirmation.

@@ -1173,6 +1173,7 @@
     "record": "Ctrl+K enregistre un raccourci",
     "range": "de {} à {}",
     "unlimited": "sans limite",
+    "automatic": "automatique",
     "unit": {
       "ms": {
         "one": "ms",
@@ -1420,6 +1421,10 @@
       "port": "Port",
       "limit": "Limite de vitesse (Ko/s)",
       "discovery": "Serveurs de découverte",
+      "restart": "Le port et les serveurs s’appliquent au prochain démarrage du partage.",
+      "network": {
+        "title": "Réseau"
+      },
       "autostart": "Démarrer à l’ouverture",
       "scan": "Analyser ce qui arrive",
       "blocked": "Noms jamais acceptés",
@@ -3432,7 +3437,10 @@
         "autostart": "démon, arrière-plan, connexion, démarrage",
         "scan": "antivirus, defender, clamav, logiciel malveillant, virus",
         "blocked": "extensions, programmes, scripts, filtre, exe",
-        "largest": "taille, limite, gigaoctets, télécharger"
+        "largest": "taille, limite, gigaoctets, télécharger",
+        "port": "routeur, pare-feu, redirection, tcp",
+        "limit": "vitesse, bande passante, envoi, débit",
+        "discovery": "stun, nat, adresse publique, internet"
       },
       "keys": {
         "tmdb": "clé api, jeton, compte, mot de passe, themoviedb"

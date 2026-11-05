@@ -1164,6 +1164,7 @@
     "record": "Ctrl+K neemt een sneltoets op",
     "range": "van {} tot {}",
     "unlimited": "onbeperkt",
+    "automatic": "automatisch",
     "unit": {
       "ms": {
         "one": "ms",
@@ -1406,6 +1407,10 @@
       "port": "Poort",
       "limit": "Snelheidslimiet (KB/s)",
       "discovery": "Detectieservers",
+      "restart": "Poort en servers gelden zodra delen opnieuw start.",
+      "network": {
+        "title": "Netwerk"
+      },
       "autostart": "Starten bij aanmelden",
       "scan": "Binnenkomst scannen",
       "blocked": "Geweigerde namen",
@@ -3365,7 +3370,10 @@
         "autostart": "daemon, achtergrond, aanmelden, opstarten",
         "scan": "antivirus, defender, clamav, malware, virus",
         "blocked": "extensies, programma's, scripts, filter, exe",
-        "largest": "grootte, limiet, gigabytes, downloaden"
+        "largest": "grootte, limiet, gigabytes, downloaden",
+        "port": "router, firewall, doorsturen, tcp",
+        "limit": "snelheid, bandbreedte, uploaden, limiet",
+        "discovery": "stun, nat, openbaar adres, internet"
       },
       "keys": {
         "tmdb": "api-sleutel, token, account, wachtwoord, themoviedb"

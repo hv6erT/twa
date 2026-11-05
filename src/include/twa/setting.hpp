@@ -53,6 +53,29 @@ private:
     std::string text_;
 };
 
+class Remark final : public Knob {
+public:
+    explicit Remark(std::string text);
+
+    void shown(bool on);
+
+    [[nodiscard]] bool shown() const { return shown_; }
+
+    void apply(Settings& into) const override;
+
+    void revert(const Settings& from) override;
+
+    [[nodiscard]] talcite::ui::Size wants(talcite::ui::Size room) const override;
+
+    [[nodiscard]] int capacity() const override;
+
+protected:
+    void layout(talcite::ui::Size given) override;
+
+private:
+    bool shown_ = false;
+};
+
 template <typename T>
 class Setting : public Knob {
 public:
