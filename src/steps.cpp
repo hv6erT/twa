@@ -409,13 +409,13 @@ talcite::Promise<Outcome> carried_out(const Context& on, const Step& step, std::
 // item to fill in that is the series it stands in its place as (`Lacking::identity`), whatever the
 // source calls it now.
 Cards::Cards(const Plan& plan, const Placement& placement) : card_(placement.described) {
-    const bool picked = placement.chosen && *placement.chosen < placement.candidates.size();
+    const Candidate* picked = candidate_of(placement);
 
-    if (!card_ && picked) card_ = placement.candidates[*placement.chosen].candidate.card;
+    if (!card_ && picked != nullptr) card_ = picked->card;
 
-    if (!card_ || (!picked && !placement.lacking) || !episodic(placement)) return;
+    if (!card_ || (picked == nullptr && !placement.lacking) || !episodic(placement)) return;
 
-    const Identity show = placement.lacking ? placement.lacking->identity : adopted(placement.candidates[*placement.chosen].candidate);
+    const Identity show = placement.lacking ? placement.lacking->identity : adopted(*picked);
 
     captions_.emplace();
 

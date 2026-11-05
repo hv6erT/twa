@@ -197,7 +197,7 @@ Spotted spotted(const shelf::Plan& plan, const std::filesystem::path& relative) 
 // the disk says, else its name (a file's without the extension, a folder's whole, since a folder
 // name like "Mr. Robot" has no extension to drop).
 shelf::Identity known_as(const shelf::Placement& one) {
-    if (one.chosen && *one.chosen < one.candidates.size()) return one.candidates[*one.chosen].candidate.card.identity;
+    if (const shelf::Candidate* followed = shelf::candidate_of(one)) return followed->card.identity;
 
     if (one.recognition) return one.recognition->identity;
 

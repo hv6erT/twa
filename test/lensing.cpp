@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -226,6 +227,29 @@ TRIAL("Lens: judged gives the verdict, candidates, destination, identity of the 
     same(made[3].from, stdfs::path{"Lost.S01E01.mkv"});
     same(made[3].to, stdfs::path{"Lost (2004)"});
     same(made[3].verdict, Verdict::certain);
+}
+
+// The candidate an item follows: the chosen one, and none when nothing is chosen or the number
+// lies outside the list; through a changeable item it can be changed in place.
+TRIAL("Lens: the candidate an item follows is the chosen one, within the list") {
+    Placement one;
+
+    one.candidates = {Ranked{movie("Solaris", 1972, "593", "Solaris"), 0.85}, Ranked{movie("Solaris", 2002, "2103", "Solaris"), 0.85}};
+
+    ought(candidate_of(std::as_const(one)) == nullptr);
+
+    one.chosen = 1;
+
+    ought(candidate_of(std::as_const(one)) == &one.candidates[1].candidate);
+
+    candidate_of(one)->poster = "plakat.jpg";
+
+    same(one.candidates[1].candidate.poster, std::string{"plakat.jpg"});
+
+    one.chosen = 2;
+
+    ought(candidate_of(std::as_const(one)) == nullptr);
+    ought(candidate_of(one) == nullptr);
 }
 
 // The verdict says why an item waits: a copy, another version and a doubt before anything else,

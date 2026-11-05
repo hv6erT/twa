@@ -46,13 +46,6 @@ namespace {
 // gets one, so it says nothing (the history window shows it, `Recorded::files`).
 std::vector<talcite::ui::DiffRow> rows_of(const shelf::Plan& plan, const shelf::Placement& one) { return rowed(one, plan.cause, false); }
 
-// The candidate the plan follows for an item, or null.
-const shelf::Candidate* followed_by(const shelf::Placement& one) {
-    if (!one.chosen || *one.chosen >= one.candidates.size()) return nullptr;
-
-    return &one.candidates[*one.chosen].candidate;
-}
-
 // The name of a source in words.
 std::string source_named(const std::string& id, const Lang& said) { return said.get("sources", id); }
 
@@ -170,7 +163,7 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
         case Asking::none: break;
     }
 
-    if (const shelf::Candidate* by = followed_by(one); by != nullptr) {
+    if (const shelf::Candidate* by = shelf::candidate_of(one); by != nullptr) {
         joined(source_named(by->source, said), "twa.review.source");
     } else if (review.asking(item) == Asking::answered) {
         const std::vector<shelf::Ranked>& heard = review.offered(item);
@@ -212,7 +205,7 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
         return first;
     }
 
-    if (!dropping && one.steps.empty() && (one.recognition || followed_by(one) != nullptr)) joined(state("inplace"), aside);
+    if (!dropping && one.steps.empty() && (one.recognition || shelf::candidate_of(one) != nullptr)) joined(state("inplace"), aside);
 
     return made;
 }
@@ -430,7 +423,7 @@ Sureness sureness_of(const Review& review, std::size_t item) {
 
     if (!level) return {};
 
-    return {shelf::approved(one) || followed_by(one) != nullptr ? Ground::source : Ground::name, *level};
+    return {shelf::approved(one) || shelf::candidate_of(one) != nullptr ? Ground::source : Ground::name, *level};
 }
 
 }
@@ -643,7 +636,7 @@ std::string about_of(const Review& review, std::size_t item) {
             return filled(said.get("review", "pane", "approved"), {entitled(*shown)}) + parts;
     }
 
-    if (const shelf::Candidate* by = followed_by(one); by != nullptr) {
+    if (const shelf::Candidate* by = shelf::candidate_of(one); by != nullptr) {
         if (shelf::handmade(*by)) return filled(said.get("plan", "entered"), {entitled(*by)}) + parts;
 
         return filled(said.get("plan", "matched"), {entitled(*by), whence_of(*by, said)}) + parts;

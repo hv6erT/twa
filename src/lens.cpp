@@ -46,7 +46,7 @@ talcite::Promise<Plan> reckoned(Library on, codecs::Readers readers, Search sear
 // version and a doubt come first, since approving does not settle them. An item the plan knows
 // nothing about, but for which the sources gave candidates, waits for a choice too.
 Verdict verdict(const Placement& one) {
-    const bool chosen = one.chosen && *one.chosen < one.candidates.size();
+    const bool chosen = candidate_of(one) != nullptr;
 
     switch (one.standing) {
         case Standing::tidy: return Verdict::tidy;
@@ -82,6 +82,17 @@ const Ruling* ruling_of(const Placement& one, const Contest& contest) {
     return found == one.rulings.end() ? nullptr : &*found;
 }
 
+// The candidate the item follows (`Placement::chosen`), or null when it follows none: nothing is
+// chosen, or the number lies outside the list.
+const Candidate* candidate_of(const Placement& one) {
+    return one.chosen && *one.chosen < one.candidates.size() ? &one.candidates[*one.chosen].candidate : nullptr;
+}
+
+// The same for an item that may change, so the candidate can take what the sources add to it.
+Candidate* candidate_of(Placement& one) {
+    return one.chosen && *one.chosen < one.candidates.size() ? &one.candidates[*one.chosen].candidate : nullptr;
+}
+
 // One row per place of each item: its verdict, the identity it follows (the chosen or the deciding
 // candidate, in the language from the settings), how many candidates it has, where it would go and
 // whether it moves at all, and what the verdict rests on: the proposing source and how sure the plan
@@ -99,9 +110,9 @@ std::vector<Judgment> judged(const Plan& plan) {
         each.to = one.to;
         each.moves = !one.steps.empty();
 
-        if (one.chosen && *one.chosen < one.candidates.size()) {
-            each.identity = one.candidates[*one.chosen].candidate.card.identity;
-            each.source = one.candidates[*one.chosen].candidate.source;
+        if (const Candidate* followed = candidate_of(one)) {
+            each.identity = followed->card.identity;
+            each.source = followed->source;
             each.confidence = confidence(one);
         }
 

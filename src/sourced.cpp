@@ -351,14 +351,12 @@ std::vector<std::string> keys_of(const Placement& one) {
         carded(made, one.approval->card);
     }
 
-    if (one.chosen && *one.chosen < one.candidates.size()) {
-        const Candidate& followed = one.candidates[*one.chosen].candidate;
+    if (const Candidate* followed = candidate_of(one)) {
+        if (!followed->id.empty()) added(made, followed->source + ":" + followed->id);
 
-        if (!followed.id.empty()) added(made, followed.source + ":" + followed.id);
+        for (const std::string& also : followed->also) added(made, also);
 
-        for (const std::string& also : followed.also) added(made, also);
-
-        carded(made, followed.card);
+        carded(made, followed->card);
     }
 
     if (one.recognition)

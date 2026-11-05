@@ -291,6 +291,10 @@ void forget(Reckoning& kept, const std::filesystem::path& item);
 
 [[nodiscard]] const Ruling* ruling_of(const Placement& one, const Contest& contest);
 
+[[nodiscard]] const Candidate* candidate_of(const Placement& one);
+
+[[nodiscard]] Candidate* candidate_of(Placement& one);
+
 [[nodiscard]] std::vector<Judgment> judged(const Plan& plan);
 
 [[nodiscard]] bool meets(const std::filesystem::path& one, const std::filesystem::path& other);

@@ -220,7 +220,7 @@ std::vector<Asked> chosen_of(const Plan& plan, const Sourcing& memory, const Rec
 
         Asked asked{at, std::move(ids)};
 
-        if (one.chosen && *one.chosen < one.candidates.size()) asked.followed = one.candidates[*one.chosen].candidate;
+        if (const Candidate* followed = candidate_of(one)) asked.followed = *followed;
 
         if (one.recognition) {
             asked.identity = one.recognition->identity;

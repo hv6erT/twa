@@ -1752,7 +1752,8 @@ struct ReviewDialog::Held {
                 const shelf::Placement& other = *one.otherwise;
 
                 Decision made;
-                made.follows = other.candidates[*other.chosen].candidate;
+                if (const shelf::Candidate* framed = shelf::candidate_of(other)) made.follows = *framed;
+
                 made.offered = std::move(listed);
 
                 decided(item, std::move(made));
@@ -1848,7 +1849,7 @@ struct ReviewDialog::Held {
         shelf::Item given;
 
         if (const std::optional<Decision>& made = review.decision(item); made && made->follows) given.card = made->follows->card;
-        else if (one.chosen && *one.chosen < one.candidates.size()) given.card = one.candidates[*one.chosen].candidate.card;
+        else if (const shelf::Candidate* followed = shelf::candidate_of(one)) given.card = followed->card;
         else if (one.recognition) given.card.identity = one.recognition->identity;
         else given.card.identity.title = talcite::fs::to_string(one.from.stem());
 

@@ -728,7 +728,7 @@ Wrote noted(const Placement& placement, const stdfs::path& video, const Folder& 
 
 // The identity the item follows now: that of the chosen candidate, or of the recognition.
 std::optional<Identity> identity_of(const Placement& one) {
-    if (one.chosen && *one.chosen < one.candidates.size()) return adopted(one.candidates[*one.chosen].candidate);
+    if (const Candidate* followed = candidate_of(one)) return adopted(*followed);
 
     if (one.recognition) return one.recognition->identity;
 
@@ -2510,7 +2510,7 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
 Placement redrawn(const Library& on, Placement given, Listings* listings) {
     const stdfs::path root = on.root;
 
-    const bool candidate = given.chosen && *given.chosen < given.candidates.size();
+    const bool candidate = candidate_of(given) != nullptr;
     const std::optional<Identity> identity = identity_of(given);
 
     // Following a candidate writes its description into the NFO, but not when the item only keeps
@@ -2552,7 +2552,7 @@ Placement redrawn(const Library& on, Placement given, Listings* listings) {
     // (`renumbered`). A series from outside that leaves videos behind has that doubt
     // (`Doubt::strays`).
     if (identity->kind == Kind::series) {
-        renumbered(given, candidate ? given.candidates[*given.chosen].candidate.seasons : std::map<int, int>{});
+        renumbered(given, candidate ? candidate_of(given)->seasons : std::map<int, int>{});
 
         Laid laid = remembered(on, given, *identity);
 
@@ -3722,7 +3722,7 @@ std::optional<Confidence> confidence(const Placement& one) {
 
     if (approved(one)) return Confidence::full;
 
-    const bool chosen = one.chosen && *one.chosen < one.candidates.size();
+    const bool chosen = candidate_of(one) != nullptr;
 
     if (chosen && one.confirmed) return Confidence::full;
 

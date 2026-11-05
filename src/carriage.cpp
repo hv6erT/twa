@@ -452,7 +452,7 @@ Dropping Panels::Carriage::dropping(const std::optional<shelf::Entry>& entry) co
         }
 
         if (!one.as_is) {
-            if (one.chosen && *one.chosen < one.candidates.size()) item.what = entitled(one.candidates[*one.chosen].candidate.card.identity);
+            if (const shelf::Candidate* followed = shelf::candidate_of(one)) item.what = entitled(followed->card.identity);
             else if (one.recognition) item.what = entitled(one.recognition->identity);
         }
 

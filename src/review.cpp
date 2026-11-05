@@ -107,7 +107,7 @@ Review::Review(shelf::Plan plan) : plan_(std::make_shared<const shelf::Plan>(std
             Decision made;
 
             if (one.approval->way == shelf::Approval::Way::stays) made.stays = true;
-            else if (one.chosen && *one.chosen < one.candidates.size()) made.follows = one.candidates[*one.chosen].candidate;
+            else if (const shelf::Candidate* followed = shelf::candidate_of(one)) made.follows = *followed;
 
             mine.decision = std::move(made);
             mine.ticked = one.standing != shelf::Standing::clashing && !shelf::disputed(one);
@@ -386,7 +386,7 @@ std::optional<shelf::Identity> Review::proposal(std::size_t item) const {
         return mine.decision->follows->card.identity;
     }
 
-    if (one.chosen && *one.chosen < one.candidates.size()) return one.candidates[*one.chosen].candidate.card.identity;
+    if (const shelf::Candidate* followed = shelf::candidate_of(one)) return followed->card.identity;
 
     if (one.recognition) return one.recognition->identity;
 
@@ -823,14 +823,13 @@ shelf::Plan Review::chosen(bool pictured, const std::optional<shelf::Search>& se
 
         shelf::Placement carried = one;
 
-        const bool follows = carried.chosen && *carried.chosen < carried.candidates.size();
+        const shelf::Candidate* follows = shelf::candidate_of(carried);
 
         carried.standing = shelf::Standing::certain;
-        carried.pictured = pictured && search && follows && ((mine.decision && !mine.decision->brought) || shelf::approved(one)) &&
-                           (shelf::picturable(*search, carried.candidates[*carried.chosen].candidate) || shelf::episodic(one));
+        carried.pictured = pictured && search && follows != nullptr && ((mine.decision && !mine.decision->brought) || shelf::approved(one)) &&
+                           (shelf::picturable(*search, *follows) || shelf::episodic(one));
 
-        if (follows && shelf::handmade(carried.candidates[*carried.chosen].candidate))
-            carried.described = carried.candidates[*carried.chosen].candidate.card;
+        if (follows != nullptr && shelf::handmade(*follows)) carried.described = follows->card;
 
         if (mine.decision && !mine.decision->brought && carried.print && carried.approval)
             carried.steps.push_back(
@@ -962,7 +961,7 @@ Decision Review::proposed(std::size_t item) const {
 
     Decision made;
 
-    if (one.chosen && *one.chosen < one.candidates.size()) made.follows = one.candidates[*one.chosen].candidate;
+    if (const shelf::Candidate* followed = shelf::candidate_of(one)) made.follows = *followed;
     else made.follows = shelf::handmade(one.recognition->identity);
 
     return made;

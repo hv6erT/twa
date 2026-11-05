@@ -203,14 +203,12 @@ talcite::Promise<void> kept(const stdfs::path& root, const Memory& memory, const
         .finally([one] { one.drop(); });
 }
 
-// The candidate a series item follows, or null when the item follows none or is not a series. The
-// candidate number is always within the list: `chosen` and matching make sure of that.
+// The candidate a series item follows (`candidate_of`), or null when the item follows none or is
+// not a series.
 const Candidate* followed(const Placement& one) {
-    if (!one.chosen) return nullptr;
+    const Candidate* made = candidate_of(one);
 
-    const Candidate& made = one.candidates[*one.chosen].candidate;
-
-    return made.card.identity.kind == Kind::series ? &made : nullptr;
+    return made != nullptr && made->card.identity.kind == Kind::series ? made : nullptr;
 }
 
 // The candidate's source (`source_named`), or null when the program does not have it.
@@ -318,7 +316,7 @@ void placed_by_sizes(Run& run) {
     for (Placement& one : run.plan.placements) {
         if (followed(one) == nullptr) continue;
 
-        Candidate& chosen = one.candidates[*one.chosen].candidate;
+        Candidate& chosen = *candidate_of(one);
 
         if (const auto known = run.memory.find(keyed(chosen)); chosen.seasons.empty() && known != run.memory.end())
             chosen.seasons = known->second.sizes;
@@ -481,7 +479,7 @@ talcite::Promise<Plan> aired(Plan plan, Search search, codecs::Json codec, std::
 
                     if (known == run->memory.end() && !counted_across(one)) continue;
 
-                    Candidate& chosen = one.candidates[*one.chosen].candidate;
+                    Candidate& chosen = *candidate_of(one);
 
                     renumbered(one, chosen.seasons);
 

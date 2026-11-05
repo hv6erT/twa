@@ -65,13 +65,6 @@ struct Readying {
 using Held = std::shared_ptr<Readying>;
 using Weak = std::weak_ptr<Readying>;
 
-// The chosen candidate of the item, or null when none is chosen.
-const Candidate* candidate_of(const Placement& one) {
-    if (!one.chosen || *one.chosen >= one.candidates.size()) return nullptr;
-
-    return &one.candidates[*one.chosen].candidate;
-}
-
 // Whether the item has an NFO step: the only `Wrote` the plan makes.
 bool noting(const Placement& one) {
     return std::any_of(one.steps.begin(), one.steps.end(), [](const Step& step) { return std::holds_alternative<Wrote>(step); });
@@ -216,7 +209,8 @@ talcite::Promise<void> chaptered(const Held& ready, std::size_t at) {
                         part.told = true;
                     }
 
-                    if (!got.poster.empty()) mine.candidates[*mine.chosen].candidate.season_posters[season] = got.poster;
+                    if (Candidate* followed = candidate_of(mine); followed != nullptr && !got.poster.empty())
+                        followed->season_posters[season] = got.poster;
                 })
                 .recover([](const std::exception&) {});
         });
@@ -252,11 +246,10 @@ talcite::Promise<void> detailing(const Held& ready, std::size_t at) {
                        if (!held) return;
 
                        Placement& mine = held->plan.placements[at];
-                       Candidate& followed = mine.candidates[*mine.chosen].candidate;
 
-                       if (!got.poster.empty()) {
-                           followed.poster = got.poster;
-                           followed.pictured = got.pictured;
+                       if (Candidate* followed = candidate_of(mine); followed != nullptr && !got.poster.empty()) {
+                           followed->poster = got.poster;
+                           followed->pictured = got.pictured;
                        }
 
                        mine.described = std::move(got.card);

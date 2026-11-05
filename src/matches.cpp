@@ -135,8 +135,9 @@ bool turning(const Placement& one, const Change& change) {
 
     const Placement& other = *one.otherwise;
 
-    return wanted != nullptr && other.chosen && *other.chosen < other.candidates.size() &&
-           keyed(*wanted) == keyed(other.candidates[*other.chosen].candidate);
+    const Candidate* followed = candidate_of(other);
+
+    return wanted != nullptr && followed != nullptr && keyed(*wanted) == keyed(*followed);
 }
 
 // The item drawn the other way (`Placement::otherwise`), with the way it was drawn kept as its
