@@ -13,6 +13,7 @@
 #include "twa/match.hpp"
 #include "twa/places.hpp"
 
+#include "cells.hpp"
 #include "den.hpp"
 #include "recorded.hpp"
 #include "serials.hpp"
@@ -152,14 +153,13 @@ std::string entitled(const shelf::Candidate& one) {
         original != nullptr && *original != one.card.identity.title)
         inside = *original;
 
-    if (one.card.identity.years.from.has_value()) {
+    if (const std::string years = cells::years_of(one.card.identity.years); !years.empty()) {
         if (!inside.empty()) inside += ", ";
 
-        inside += std::to_string(*one.card.identity.years.from);
+        inside += years;
     }
 
-    const std::string title =
-        one.card.identity.by.empty() ? one.card.identity.title : one.card.identity.by + " — " + one.card.identity.title;
+    const std::string title = cells::authored(one.card.identity);
 
     return inside.empty() ? title : title + " (" + inside + ")";
 }

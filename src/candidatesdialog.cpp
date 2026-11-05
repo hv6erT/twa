@@ -35,6 +35,7 @@
 #include "twa/layout.hpp"
 #include "twa/source.hpp"
 
+#include "cells.hpp"
 #include "dialogs.hpp"
 #include "matchwords.hpp"
 #include "meter.hpp"
@@ -748,13 +749,7 @@ struct CandidatesDialog::Held final : Carding {
         if (const std::string* original = card.description.get<std::string>(shelf::Trait::original); original != nullptr && *original != identity.title)
             facts_line.push_back(*original);
 
-        if (identity.years.from) {
-            std::string years = std::to_string(*identity.years.from);
-
-            if (identity.years.to && *identity.years.to != *identity.years.from) years += "–" + std::to_string(*identity.years.to);
-
-            facts_line.push_back(years);
-        }
+        if (const std::string years = cells::years_of(identity.years); !years.empty()) facts_line.push_back(years);
 
         // A film or a series says which it is, and a series how many episodes its source counts.
         if (identity.kind == shelf::Kind::movie || identity.kind == shelf::Kind::series)

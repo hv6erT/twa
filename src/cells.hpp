@@ -57,6 +57,10 @@ private:
 
 [[nodiscard]] std::string grouped(std::uintmax_t much);
 
+[[nodiscard]] std::string years_of(const shelf::Years& one);
+
+[[nodiscard]] std::string authored(const shelf::Identity& one);
+
 
 [[nodiscard]] std::chrono::sys_seconds localized(std::chrono::sys_seconds when);
 

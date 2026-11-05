@@ -16,6 +16,7 @@
 #include "twa/match.hpp"
 #include "twa/places.hpp"
 
+#include "cells.hpp"
 #include "dialogs.hpp"
 #include "meter.hpp"
 #include "names.hpp"
@@ -430,17 +431,9 @@ Sureness sureness_of(const Review& review, std::size_t item) {
 
 // An identity in words: the title with the years, an album with its artist before the title.
 std::string entitled(const shelf::Identity& one) {
-    std::string made = one.by.empty() ? one.title : one.by + " — " + one.title;
+    const std::string years = cells::years_of(one.years);
 
-    if (one.years.from) {
-        made += " (" + std::to_string(*one.years.from);
-
-        if (one.years.to && *one.years.to != *one.years.from) made += "–" + std::to_string(*one.years.to);
-
-        made += ")";
-    }
-
-    return made;
+    return years.empty() ? cells::authored(one) : cells::authored(one) + " (" + years + ")";
 }
 
 // What the sources were asked: the title in the language's quotation marks, and the year after it.

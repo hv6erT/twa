@@ -18,6 +18,21 @@
 
 namespace twa::ui::cells {
 
+// The years of an identity as the screen says them: "2006", or "2001–2004" with an end other than
+// the start; nothing without a year. Names on disk write the range with a plain hyphen
+// (`ranged`), since a file name keeps to ASCII punctuation.
+std::string years_of(const shelf::Years& one) {
+    if (!one.from) return {};
+
+    if (one.to && *one.to != *one.from) return std::to_string(*one.from) + "–" + std::to_string(*one.to);
+
+    return std::to_string(*one.from);
+}
+
+// The title with its author before it, as an album has: "Pink Floyd — The Wall"; the title alone
+// without one.
+std::string authored(const shelf::Identity& one) { return one.by.empty() ? one.title : one.by + " — " + one.title; }
+
 // A number with thousands separators, like size_trunc_sep in Midnight Commander: 1,234,567. Both
 // the panel footer and the screen's overwrite dialog use it.
 std::string grouped(std::uintmax_t much) {

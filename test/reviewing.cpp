@@ -165,6 +165,33 @@ void echoed(Review& review) {
 // approved and in place, which the window hides. An approval taken back counts as none, and an NFO
 // with a database id counts as one. Undoing sorts by the plan's standings. The sections stay with
 // the plan the review came with, whatever happens to the items later.
+// An identity and a candidate in words: an album's artist before the title, and the years, a range
+// only when the end differs from the start, with an en dash as on the rest of the screen.
+TRIAL("Review: an identity and a candidate name their author and their years") {
+    twa::shelf::Identity show;
+
+    show.title = "Lost";
+    show.years = {2004, 2010};
+
+    same(twa::ui::entitled(show), std::string{"Lost (2004–2010)"});
+
+    show.years = {2004, 2004};
+
+    same(twa::ui::entitled(show), std::string{"Lost (2004)"});
+
+    show.years = {};
+
+    same(twa::ui::entitled(show), std::string{"Lost"});
+
+    twa::shelf::Candidate album;
+
+    album.card.identity.title = "The Wall";
+    album.card.identity.by = "Pink Floyd";
+    album.card.identity.years = {1979, 1980};
+
+    same(twa::ui::entitled(album), std::string{"Pink Floyd — The Wall (1979–1980)"});
+}
+
 TRIAL("Review: sections by approval when tidying, by standing when undoing") {
     Placement guessed = item("Heat.1995.mkv", "Heat", 1995, "Heat (1995)/Heat (1995).mkv", Standing::doubtful);
     Placement moving = item("Alien.mkv", "Alien", 1979, "Alien (1979)/Alien (1979).mkv", Standing::certain);
