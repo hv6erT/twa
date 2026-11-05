@@ -1,14 +1,18 @@
 #include "sweep.hpp"
 
 #include <algorithm>
+#include <array>
 #include <exception>
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "talcite/fs.hpp"
 #include "talcite/scan.hpp"
 #include "twa/lang.hpp"
 #include "twa/places.hpp"
+
+#include "worded.hpp"
 
 #include "messages.hpp"
 
@@ -71,16 +75,14 @@ talcite::Promise<Swept> scanned(std::shared_ptr<const Files> files, std::size_t 
 // How incoming files are scanned with the system's antivirus, read from `share.scan`: "off" turns
 // scanning off, "ask" asks first, and anything else (or a missing setting) scans automatically.
 Sweeping sweeping_of(const Settings& settings) {
+    static constexpr std::array<std::pair<Sweeping, std::string_view>, 3> words{
+        {{Sweeping::automatic, "auto"}, {Sweeping::asking, "ask"}, {Sweeping::off, "off"}}};
+
     try {
-        const std::string said = settings.get<std::string>("share", "scan");
-
-        if (said == "off") return Sweeping::off;
-
-        if (said == "ask") return Sweeping::asking;
+        return tabled_value(words, settings.get<std::string>("share", "scan")).value_or(Sweeping::automatic);
     } catch (const std::exception&) {
+        return Sweeping::automatic;
     }
-
-    return Sweeping::automatic;
 }
 
 // Scans every file under the roots. The result lists the files judged dangerous, the number of

@@ -21,6 +21,7 @@
 #include "den.hpp"
 #include "journal.hpp"
 #include "text.hpp"
+#include "worded.hpp"
 
 // Synchronized folders, called mailboxes. A mailbox is a directory with a far end and a kind: a
 // sending box carries from itself to the far end, a receiving one from the far end to itself, a
@@ -62,25 +63,6 @@ constexpr std::array<std::pair<Kind, std::string_view>, 3> kinds{
 
 constexpr std::array<std::pair<Mode, std::string_view>, 3> modes{
     {{Mode::own, "own"}, {Mode::asking, "ask"}, {Mode::manual, "manual"}}};
-
-// The enum value for a word in one of the tables above, or nothing when the word is unknown.
-template <typename Enum, std::size_t Much>
-std::optional<Enum> parsed(const std::array<std::pair<Enum, std::string_view>, Much>& table, std::string_view said) {
-    for (const auto& [one, name] : table)
-        if (name == said) return one;
-
-    return std::nullopt;
-}
-
-// The word for an enum value in one of the tables above; the first word when the value is not
-// there.
-template <typename Enum, std::size_t Much>
-std::string_view named(const std::array<std::pair<Enum, std::string_view>, Much>& table, Enum which) {
-    for (const auto& [one, name] : table)
-        if (one == which) return name;
-
-    return table.front().second;
-}
 
 // The opposite side of a mailbox.
 Side other(Side one) { return one == Side::here ? Side::there : Side::here; }
@@ -217,13 +199,13 @@ talcite::Promise<void> pruned(const stdfs::path& root, std::span<const Choice> c
 }
 
 // The settings word for a mailbox kind.
-std::string_view word(Kind one) { return named(kinds, one); }
+std::string_view word(Kind one) { return tabled_word(kinds, one).value_or(kinds.front().second); }
 
 // The mailbox kind for a settings word, or nothing when the word is unknown.
-std::optional<Kind> kind_named(std::string_view said) { return parsed(kinds, said); }
+std::optional<Kind> kind_named(std::string_view said) { return tabled_value(kinds, said); }
 
 // The settings word for a mailbox mode.
-std::string_view word(Mode one) { return named(modes, one); }
+std::string_view word(Mode one) { return tabled_word(modes, one).value_or(modes.front().second); }
 
 // The mailboxes from the settings: a list of maps, like the libraries. An entry without a name or
 // an end, or with a word we do not know, is dropped: a mailbox with half its data would do
@@ -241,8 +223,8 @@ std::vector<Mailbox> mailboxes(const Settings& settings) {
         const std::optional<std::string> name = field("name");
         const std::optional<std::string> here = field("here");
         const std::optional<std::string> there = field("there");
-        const std::optional<Kind> kind = parsed(kinds, field("kind").value_or(""));
-        const std::optional<Mode> mode = parsed(modes, field("mode").value_or(""));
+        const std::optional<Kind> kind = tabled_value(kinds, field("kind").value_or(""));
+        const std::optional<Mode> mode = tabled_value(modes, field("mode").value_or(""));
 
         if (!name || name->empty() || !here || here->empty() || !there || there->empty() || !kind || !mode) continue;
 

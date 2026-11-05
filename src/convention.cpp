@@ -2,6 +2,10 @@
 
 #include <array>
 #include <stdexcept>
+#include <string_view>
+#include <utility>
+
+#include "worded.hpp"
 
 // Shelf layouts: the table, and the words under which layouts and realms appear in the settings.
 // Kept apart from the shelf because NFO needs them too (`Nfo::layout`, `Nfo::describe`), and NFO
@@ -23,6 +27,15 @@ constexpr std::array<Convention, 5> conventioned{{
     {Layout::neutral, "neutral", false, "-poster", "-thumb", Seasoned::inside, "Specials"},
 }};
 
+// The words under which realms are stored in the settings.
+constexpr std::array<std::pair<Realm, std::string_view>, 3> realm_words{
+    {{Realm::film, "film"}, {Realm::music, "music"}, {Realm::book, "book"}}};
+
+// The words for how Alt+U tidies up a library: "plan" always opens the plan window, "certain" runs
+// the certain moves by itself and leaves the rest waiting in the plan window. The words are the
+// same in the settings and in library.json.
+constexpr std::array<std::pair<Tidy, std::string_view>, 2> tidy_words{{{Tidy::plan, "plan"}, {Tidy::certain, "certain"}}};
+
 }
 
 // All five conventions, in the order of the table.
@@ -36,26 +49,10 @@ std::span<const Realm> realms() {
 }
 
 // The word under which a realm is stored in the settings.
-std::string_view name_of(Realm one) {
-    switch (one) {
-        case Realm::film:
-            return "film";
-        case Realm::music:
-            return "music";
-        case Realm::book:
-            return "book";
-    }
-
-    return "";
-}
+std::string_view name_of(Realm one) { return tabled_word(realm_words, one).value_or(""); }
 
 // The realm stored under the word, or nothing for an unknown word.
-std::optional<Realm> realm(std::string_view name) {
-    for (const Realm one : realms())
-        if (name_of(one) == name) return one;
-
-    return std::nullopt;
-}
+std::optional<Realm> realm(std::string_view name) { return tabled_value(realm_words, name); }
 
 // The layout stored under the word, or nothing for an unknown word.
 std::optional<Layout> layout(std::string_view name) {
@@ -73,17 +70,10 @@ const Convention& convention(Layout one) {
     throw std::invalid_argument("twa::shelf::convention: unknown layout");
 }
 
-// The word for how Alt+U tidies up a library: "plan" always opens the plan window, "certain" runs
-// the certain moves by itself and leaves the rest waiting in the plan window. The words are the
-// same in the settings and in library.json.
-std::string_view name_of(Tidy one) { return one == Tidy::certain ? "certain" : "plan"; }
+// The word for how Alt+U tidies up a library (`tidy_words`); a value outside the table is "plan".
+std::string_view name_of(Tidy one) { return tabled_word(tidy_words, one).value_or("plan"); }
 
 // The tidying mode stored under the word, or nothing for an unknown word.
-std::optional<Tidy> tidy(std::string_view name) {
-    for (const Tidy one : {Tidy::plan, Tidy::certain})
-        if (name_of(one) == name) return one;
-
-    return std::nullopt;
-}
+std::optional<Tidy> tidy(std::string_view name) { return tabled_value(tidy_words, name); }
 
 }

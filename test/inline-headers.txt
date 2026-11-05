@@ -4,4 +4,5 @@ src/lanes.hpp
 src/pathtree.hpp
 src/recent.hpp
 src/turns.hpp
+src/worded.hpp
 test/tagger.hpp

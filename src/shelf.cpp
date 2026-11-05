@@ -14,6 +14,8 @@
 
 #include "talcite/fs.hpp"
 
+#include "worded.hpp"
+
 // Shelves: the shelf a path lies on among those given, the kind of media by extension, and the
 // weight of an item's folder. Nothing here touches the disk
 // directly: the weight goes through `talcite::fs`, like everything the loop thread orders. Parsing
@@ -144,20 +146,10 @@ constexpr std::array<std::pair<Media, std::string_view>, 7> tags{{{Media::video,
 }
 
 // The kind of a file as a word, for storage (mailboxes, invitations) and for talk between computers.
-std::string_view media_word(Media one) {
-    for (const auto& [which, said] : tags)
-        if (which == one) return said;
-
-    return "other";
-}
+std::string_view media_word(Media one) { return tabled_word(tags, one).value_or("other"); }
 
 // The kind of media named by a word from `media_word`; an unknown word gives nothing.
-std::optional<Media> media_named(std::string_view said) {
-    for (const auto& [which, name] : tags)
-        if (name == said) return which;
-
-    return std::nullopt;
-}
+std::optional<Media> media_named(std::string_view said) { return tabled_value(tags, said); }
 
 // The weight of an item's folder: all regular files in it, recursively (video, posters, NFO,
 // subtitles, extras). That is what size means to someone moving a film to another disk. Links are
