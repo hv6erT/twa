@@ -397,7 +397,9 @@ void InfoView::rested() {
     }));
 }
 
-// Starts the reading for a new thing: the volume and the owner always, then by what it is.
+// Starts the reading for a new thing: the volume and the owner always, then by what it is: the
+// folder a panel stands in, an item of a library, a folder, a film or a song, a document with a
+// description, or a text.
 void InfoView::began() {
     InfoState& kept = *state_;
 
@@ -416,35 +418,11 @@ void InfoView::began() {
                              })
                              .recover([](const std::exception&) {}));
 
-    const auto owners = [this](const talcite::fs::Entry& one) {
-        if (one.owner) {
-            state_->owned.emplace(talcite::fs::owner(*one.owner)
-                                      .here()
-                                      .then([this](std::string got) {
-                                          state_->owner = std::move(got);
-
-                                          told();
-                                      })
-                                      .recover([](const std::exception&) {}));
-        }
-
-        if (one.group) {
-            state_->grouped.emplace(talcite::fs::group(*one.group)
-                                        .here()
-                                        .then([this](std::string got) {
-                                            state_->group = std::move(got);
-
-                                            told();
-                                        })
-                                        .recover([](const std::exception&) {}));
-        }
-    };
-
     if (what.upward) {
         kept.entered.emplace(talcite::fs::entry(where)
                                  .here()
-                                 .then([this, owners](talcite::fs::Entry got) {
-                                     owners(got);
+                                 .then([this](talcite::fs::Entry got) {
+                                     owned(got);
                                      state_->folder = std::move(got);
 
                                      told();
@@ -457,72 +435,9 @@ void InfoView::began() {
         return;
     }
 
-    if (what.entry) owners(*what.entry);
+    if (what.entry) owned(*what.entry);
 
-    if (what.item) {
-        const shelf::Item& item = *what.item;
-        const bool boxed = what.entry && what.entry->kind == talcite::fs::Kind::folder;
-
-        if (boxed) folder_of(item.path, !item.size);
-
-        if (!item.poster.empty() && images_.bound()) {
-            kept.drawn.emplace(drawn(item.poster, images_)
-                                   .here()
-                                   .then([this](talcite::Figure figure) {
-                                       poster_->hold(std::move(figure));
-                                       poster_->play(true);
-                                   })
-                                   .recover([](const std::exception&) {}));
-        }
-
-        if (item.card.identity.kind == shelf::Kind::series) {
-            kept.seriesing = true;
-            kept.series.emplace(seriesed(item).recover([this](const std::exception&) {
-                state_->seriesing = false;
-
-                told();
-            }));
-        }
-
-        if (item.card.identity.kind == shelf::Kind::album) {
-            kept.singing = true;
-            kept.sung.emplace(sung(item.path).recover([this](const std::exception&) {
-                state_->singing = false;
-
-                told();
-            }));
-        }
-
-        const shelf::Media media = item.content.empty() ? shelf::Media::other : shelf::media(item.content);
-
-        if (media == shelf::Media::video || media == shelf::Media::audio) {
-            kept.reading = true;
-            kept.looked.emplace(shelf::looked(item.content, readers_.meta)
-                                    .here()
-                                    .then([this](shelf::Look got) {
-                                        state_->look = std::move(got);
-                                        state_->reading = false;
-
-                                        told();
-                                    })
-                                    .recover([this](const std::exception&) {
-                                        state_->reading = false;
-
-                                        told();
-                                    }));
-        }
-
-        if (media == shelf::Media::audio && item.card.identity.kind == shelf::Kind::track) {
-            kept.singing = true;
-            kept.sung.emplace(sung(item.content.parent_path()).recover([this](const std::exception&) {
-                state_->singing = false;
-
-                told();
-            }));
-        }
-
-        return;
-    }
+    if (what.item) return item_began(*what.item, what.entry && what.entry->kind == talcite::fs::Kind::folder);
 
     if (!what.entry) return;
 
@@ -540,70 +455,144 @@ void InfoView::began() {
     const shelf::Media media = shelf::media(one.where);
 
     if (media == shelf::Media::video || media == shelf::Media::audio) {
-        kept.reading = true;
-        kept.looked.emplace(shelf::looked(one.where, readers_.meta)
-                                .here()
-                                .then([this](shelf::Look got) {
-                                    state_->look = std::move(got);
-                                    state_->reading = false;
+        looked_at(one.where);
 
-                                    told();
-                                })
-                                .recover([this](const std::exception&) {
-                                    state_->reading = false;
-
-                                    told();
-                                }));
-
-        if (media == shelf::Media::audio) {
-            kept.singing = true;
-            kept.sung.emplace(sung(one.where.parent_path()).recover([this](const std::exception&) {
-                state_->singing = false;
-
-                told();
-            }));
-        }
+        if (media == shelf::Media::audio) sung_in(one.where.parent_path());
 
         return;
     }
 
-    if (documented(one.where) && readers_.meta.bound()) {
-        kept.reading = true;
-        kept.looked.emplace(readers_.meta.described(one.where)
-                                .here()
-                                .then([this, where](talcite::meta::Description got) {
-                                    shelf::Look made;
+    if (documented(one.where) && readers_.meta.bound()) return described_at(one.where);
 
-                                    made.name = where;
-                                    made.told = std::move(got);
-                                    state_->look = std::move(made);
-                                    state_->reading = false;
+    prosed(one.where);
+}
 
-                                    told();
-                                })
-                                .recover([this](const std::exception&) {
-                                    state_->reading = false;
+// The names of the entry's owner and group, each when the entry has one, asked on the pool.
+void InfoView::owned(const talcite::fs::Entry& one) {
+    if (one.owner) {
+        state_->owned.emplace(talcite::fs::owner(*one.owner)
+                                  .here()
+                                  .then([this](std::string got) {
+                                      state_->owner = std::move(got);
 
-                                    told();
-                                }));
-
-        return;
+                                      told();
+                                  })
+                                  .recover([](const std::exception&) {}));
     }
 
-    kept.reading = true;
-    kept.looked.emplace(prose_of(one.where)
-                            .here()
-                            .then([this](std::optional<Prose> got) {
-                                state_->prose = std::move(got);
-                                state_->reading = false;
+    if (one.group) {
+        state_->grouped.emplace(talcite::fs::group(*one.group)
+                                    .here()
+                                    .then([this](std::string got) {
+                                        state_->group = std::move(got);
 
-                                told();
-                            })
-                            .recover([this](const std::exception&) {
-                                state_->reading = false;
+                                        told();
+                                    })
+                                    .recover([](const std::exception&) {}));
+    }
+}
 
-                                told();
-                            }));
+// An item of a library: its folder when it has one of its own (`boxed`), its poster, a series' or
+// an album's own reading, the streams of its film or song, and the album of a single track.
+void InfoView::item_began(const shelf::Item& item, bool boxed) {
+    InfoState& kept = *state_;
+
+    if (boxed) folder_of(item.path, !item.size);
+
+    if (!item.poster.empty() && images_.bound()) {
+        kept.drawn.emplace(drawn(item.poster, images_)
+                               .here()
+                               .then([this](talcite::Figure figure) {
+                                   poster_->hold(std::move(figure));
+                                   poster_->play(true);
+                               })
+                               .recover([](const std::exception&) {}));
+    }
+
+    if (item.card.identity.kind == shelf::Kind::series) {
+        kept.seriesing = true;
+        kept.series.emplace(seriesed(item).recover([this](const std::exception&) {
+            state_->seriesing = false;
+
+            told();
+        }));
+    }
+
+    if (item.card.identity.kind == shelf::Kind::album) sung_in(item.path);
+
+    const shelf::Media media = item.content.empty() ? shelf::Media::other : shelf::media(item.content);
+
+    if (media == shelf::Media::video || media == shelf::Media::audio) looked_at(item.content);
+
+    if (media == shelf::Media::audio && item.card.identity.kind == shelf::Kind::track) sung_in(item.content.parent_path());
+}
+
+// The streams of a film or a song (`shelf::looked`), read on the pool.
+void InfoView::looked_at(const std::filesystem::path& one) {
+    state_->reading = true;
+    state_->looked.emplace(shelf::looked(one, readers_.meta)
+                               .here()
+                               .then([this](shelf::Look got) {
+                                   state_->look = std::move(got);
+                                   state_->reading = false;
+
+                                   told();
+                               })
+                               .recover([this](const std::exception&) {
+                                   state_->reading = false;
+
+                                   told();
+                               }));
+}
+
+// The album in a folder (`sung`), read on the pool.
+void InfoView::sung_in(const std::filesystem::path& folder) {
+    state_->singing = true;
+    state_->sung.emplace(sung(folder).recover([this](const std::exception&) {
+        state_->singing = false;
+
+        told();
+    }));
+}
+
+// The description of a document the reader of metadata knows (a PDF and its kin).
+void InfoView::described_at(const std::filesystem::path& one) {
+    state_->reading = true;
+    state_->looked.emplace(readers_.meta.described(one)
+                               .here()
+                               .then([this, one](talcite::meta::Description got) {
+                                   shelf::Look made;
+
+                                   made.name = one;
+                                   made.told = std::move(got);
+                                   state_->look = std::move(made);
+                                   state_->reading = false;
+
+                                   told();
+                               })
+                               .recover([this](const std::exception&) {
+                                   state_->reading = false;
+
+                                   told();
+                               }));
+}
+
+// The sums of a text (`prose_of`), read on the pool.
+void InfoView::prosed(const std::filesystem::path& one) {
+    state_->reading = true;
+    state_->looked.emplace(prose_of(one)
+                               .here()
+                               .then([this](std::optional<Prose> got) {
+                                   state_->prose = std::move(got);
+                                   state_->reading = false;
+
+                                   told();
+                               })
+                               .recover([this](const std::exception&) {
+                                   state_->reading = false;
+
+                                   told();
+                               }));
 }
 
 // What a folder holds, read on the pool, and its size, weighed as a separate job, since a large

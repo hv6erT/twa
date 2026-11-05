@@ -601,6 +601,35 @@ TRIAL("Info: the file and its volume") {
     ought(one.info()->text().find("a.txt") == std::string::npos);
 }
 
+#ifndef _WIN32
+// A file in Info names its owner and group as the system knows them, not by their numbers, once the
+// names came from the pool.
+TRIAL("Info: a file names its owner and group") {
+    talcite::Loop loop;
+    talcite::ui::Root top;
+
+    const auto view = std::make_shared<twa::ui::InfoView>(twa::codecs::Readers{}, talcite::Seam<talcite::ImageProvider>{});
+
+    top.children().add(view);
+
+    talcite::fs::Entry entry;
+
+    entry.where = "/etc/hostname";
+    entry.kind = talcite::fs::Kind::file;
+    entry.reach = talcite::fs::Kind::file;
+    entry.owner = 0;
+    entry.group = 0;
+
+    twa::ui::Pointed what;
+
+    what.entry = entry;
+
+    view->look(what);
+
+    ought(awaited(loop, [&view] { return view->text().find("root / root") != std::string::npos; }));
+}
+#endif
+
 // A shelf item in Info: the folder, then the item with its title and what it is made of.
 TRIAL("Info: a shelf item shows its folder, its title and its contents") {
     talcite::Loop loop;

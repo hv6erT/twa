@@ -79,6 +79,18 @@ private:
 
     void began();
 
+    void owned(const talcite::fs::Entry& one);
+
+    void item_began(const shelf::Item& item, bool boxed);
+
+    void looked_at(const std::filesystem::path& one);
+
+    void sung_in(const std::filesystem::path& folder);
+
+    void described_at(const std::filesystem::path& one);
+
+    void prosed(const std::filesystem::path& one);
+
     void counted_from(const Pointed& what);
 
     [[nodiscard]] talcite::Promise<std::vector<shelf::Item>> scanned_root(shelf::Library library);

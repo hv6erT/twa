@@ -568,6 +568,31 @@ TRIAL("Info: a piece of music shows its tags and its album") {
     settled(loop);
 }
 
+// An album of a library in Info: its folder read as an album, with its tracks, as a single track
+// shows the album it belongs to.
+TRIAL("Info: an album item shows its tracks") {
+    talcite::Loop loop;
+
+    const stdfs::path folder = nooked("twa-info-album-item") / "Nagrania";
+
+    put(folder / "01 - Jeden.mp3", id3("Nagrania", "Czesław Niemen", "1/2", "Jednego serca"));
+    put(folder / "02 - Dwa.mp3", id3("Nagrania", "Czesław Niemen", "2/2", "Dziwny jest ten świat"));
+
+    twa::shelf::Item album;
+
+    album.card.identity.kind = twa::shelf::Kind::album;
+    album.card.identity.title = "Nagrania";
+    album.path = folder;
+
+    Shown shown{loop, faked()};
+
+    ought(shown.looked(folder, album));
+    ought(awaited(loop, [&shown] { return shown.text().find("Album  2 tracks") != std::string::npos; }));
+    ought(shown.text().find("Dziwny jest ten świat") != std::string::npos);
+
+    settled(loop);
+}
+
 // A PDF document through the real tag reader: its information, the most common page drawn with
 // its paper, how many sizes and pages, which pages carry text, the fonts and the form.
 TRIAL("Info: a PDF document shows its information, its pages and its fonts") {
