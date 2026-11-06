@@ -26,6 +26,7 @@
 #include "mediawords.hpp"
 #include "planrows.hpp"
 #include "sheets.hpp"
+#include "shelfwords.hpp"
 #include "tagged.hpp"
 #include "text.hpp"
 
@@ -354,20 +355,6 @@ void rights_facts(Facts& into, const talcite::fs::Entry& one, bool changing) {
         if (std::abs(small - size.first) <= 2 && std::abs(large - size.second) <= 2) return std::string{name};
 
     return {};
-}
-
-// The key of what made a history entry, in the words of Info.
-[[nodiscard]] const char* cause_key(shelf::Cause one) {
-    switch (one) {
-        case shelf::Cause::tidy: return "tidy";
-        case shelf::Cause::undo: return "undo";
-        case shelf::Cause::redo: return "redo";
-        case shelf::Cause::drop: return "drop";
-        case shelf::Cause::outside: return "outside";
-        case shelf::Cause::sync: return "sync";
-    }
-
-    return "tidy";
 }
 
 // A field of the description by its key, without regard to case, and its text; empty when none.
@@ -1914,7 +1901,7 @@ void library_facts(Facts& into, const Census& census, const shelf::Library& libr
         std::vector<std::string> parts{many(*census.entries, "info", "entries")};
 
         if (census.last && census.last_cause)
-            parts.push_back(filled(word("last"), {dated(*census.last).substr(0, 10), word("cause", cause_key(*census.last_cause))}));
+            parts.push_back(filled(word("last"), {dated(*census.last).substr(0, 10), cause_name(Lang::instance(), *census.last_cause)}));
 
         fact(into, word("history"), inked(joined(parts)));
     }

@@ -319,6 +319,17 @@ private:
 
     [[nodiscard]] static bool unpacked(Act act);
 
+    [[nodiscard]] static bool binnable(Act act);
+
+    void open_bin();
+
+    void binned(const std::shared_ptr<Panel>& one, const std::filesystem::path& where, const shelf::Library& on,
+                std::vector<talcite::fs::Entry> entries, std::vector<shelf::Binned> bins);
+
+    void leave_bin(const std::shared_ptr<Panel>& one);
+
+    void restore_binned();
+
     void open_unpack();
 
     void unpack_asked(std::size_t side, talcite::archive::Archive archive, std::filesystem::path to);
@@ -643,6 +654,7 @@ private:
     std::array<std::filesystem::path, 2> reading_;
     std::array<std::optional<talcite::Promise<void>>, 2> hearings_;
     std::array<std::filesystem::path, 2> heeded_;
+    std::array<std::filesystem::path, 2> bin_back_;
     std::array<bool, 2> expected_{};
     std::array<talcite::ui::Timer, 2> heralds_;
     std::array<std::string, 2> hints_;

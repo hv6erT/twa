@@ -31,6 +31,7 @@
 #include "twa/places.hpp"
 #include "twa/settings.hpp"
 #include "bars.hpp"
+#include "cells.hpp"
 #include "commandline.hpp"
 #include "dialogs.hpp"
 #include "filterdialog.hpp"
@@ -511,10 +512,11 @@ void Panels::Menus::library_menu(talcite::ui::Menu& one, Panels& panels, const s
 
     // Each command in the order of the list, with where it can be used and what it does; a null key
     // is a separator.
-    constexpr std::array<Item, 12> items{{
+    constexpr std::array<Item, 13> items{{
         {"found", std::nullopt, true, false, true, [](Panels& one) { one.open_founding(); }},
         {"initialize", std::nullopt, false, true, true, [](Panels& one) { one.open_library(); }},
         {"history", std::nullopt, false, true, false, [](Panels& one) { one.open_history(); }},
+        {"trash", std::nullopt, false, true, false, [](Panels& one) { one.open_bin(); }},
         {nullptr, std::nullopt, false, false, false, nullptr},
         {"tidy", Act::tidy, true, true, false, [](Panels& one) { one.open_tidy(); }},
         {"recognize", std::nullopt, false, true, false, [](Panels& one) { one.open_recognize(); }},
@@ -642,10 +644,17 @@ void Panels::Menus::making(Panels& panels, const std::filesystem::path& base, st
 
 // F8: the question as in Midnight Commander (Delete file or Delete directory with the name, or
 // Delete 3 files?), then the erasing queue. In a library the question can be switched off
-// (shelf.confirm_erase in the options, on by default); outside a library it is always asked. What
-// the queue still has is not erased (`held_back`).
+// (shelf.confirm_erase in the options, on by default); outside a library it is always asked, and
+// in the library's trash it says that nothing comes back (`erasing_binned`). What the queue still
+// has is not erased (`held_back`).
 void Panels::Menus::erasing(Panels& panels) {
     if (panels.held_back()) return;
+
+    if (panels.active()->bin() != nullptr) {
+        erasing_binned(panels, panels.targets());
+
+        return;
+    }
 
     erasing(panels, panels.targets(), !panels.active()->shelved() || panels.settings_.get<bool>("shelf", "confirm_erase"));
 }
@@ -667,6 +676,29 @@ void Panels::Menus::erasing(Panels& panels, const std::vector<const talcite::fs:
 
     // A yes/no question in the error colors, the way Midnight Commander asks before deleting.
     const auto asked = std::make_shared<Question>(said.get("erase", "title"), phrased("erase", targets), true,
+                                                  std::vector<const char*>{"yes", "no"});
+    const std::weak_ptr<Question> weak = asked;
+
+    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, these, weak](talcite::ui::CloseEvent&) {
+        const auto one = weak.lock();
+
+        if (one && one->changed() && one->value() == "yes") Batch::start(panels, Operation::erase, these, {});
+
+        return false;
+    }));
+
+    panels.modals()->open(asked);
+}
+
+// F8 in the library's trash: always asked, since what goes from there is gone for good, by the
+// names of the first things and how many more (`cells::items`), and then the erasing queue.
+void Panels::Menus::erasing_binned(Panels& panels, const std::vector<const talcite::fs::Entry*>& targets) {
+    if (targets.empty()) return;
+
+    const std::vector<std::filesystem::path> these = pathed(targets);
+    const Lang& said = Lang::instance();
+
+    const auto asked = std::make_shared<Question>(said.get("erase", "title"), filled(said.get("bin", "erase"), {cells::items(these)}), true,
                                                   std::vector<const char*>{"yes", "no"});
     const std::weak_ptr<Question> weak = asked;
 
@@ -942,13 +974,15 @@ void Panels::Menus::labelled(Panels& one) {
 // after every visit.
 //
 // The File menu follows the same truth: its actions on files, and the selections, go dim on This
-// computer, and in an archive what would change it (`unpacked`). Not by `reachable`, which also
-// asks for the focus in the table: while a menu is open the focus is in the menu, and the item must
-// still work. In an archive F5 extracts, and its field says so.
+// computer, in an archive what would change it (`unpacked`), and in the library's trash what would
+// make or edit things there (`binnable`). Not by `reachable`, which also asks for the focus in the
+// table: while a menu is open the focus is in the menu, and the item must still work. In an archive
+// F5 extracts, and in the trash F6 restores, and their fields say so.
 void Panels::Menus::governed(Panels& one) {
     for (const Filed& each : one.filed_)
         if (const auto held = each.item.lock())
-            held->enabled(!one.active()->computer() && (one.active()->inside() == nullptr || (each.act && unpacked(*each.act))));
+            held->enabled(!one.active()->computer() && (one.active()->inside() == nullptr || (each.act && unpacked(*each.act))) &&
+                          (one.active()->bin() == nullptr || !each.act || binnable(*each.act)));
 
     // The Library submenu of each panel follows where that panel stands, and its hint names the
     // library the panel stands in. An archive is no library and holds none: all of it goes dim.
@@ -981,6 +1015,8 @@ void Panels::Menus::governed(Panels& one) {
             item->enabled(one.reachable(*act));
 
             if (*act == Act::copy) item->text(Lang::instance().get("keybar", one.active()->inside() != nullptr ? "unpack" : "copy"));
+
+            if (*act == Act::move) item->text(Lang::instance().get("keybar", one.active()->bin() != nullptr ? "restore" : "move"));
         }
     }
 }
@@ -1007,7 +1043,11 @@ void Panels::Menus::acted(Panels& one, Act act) {
         case Act::view: viewing(one); return;
         case Act::edit: editing(one); return;
         case Act::copy: carrying(one, Operation::copy); return;
-        case Act::move: carrying(one, Operation::move); return;
+        case Act::move:
+            if (one.active()->bin() != nullptr) one.restore_binned();
+            else carrying(one, Operation::move);
+
+            return;
         case Act::mkdir: making(one); return;
         case Act::erase: erasing(one); return;
         // The same as the menu bar's own key: it toggles the bar. Focusing a menu instead would
@@ -1140,6 +1180,15 @@ void Panels::Menus::taught(Panels& one, Act act, std::size_t said) {
                                                       filled(said.get("tips", "panels", "narrow", "keys"), {said.get("panel", "filter", "text")})}));
 
         one.tip_narrows_ = true;
+
+        return;
+    }
+
+    // In the library's trash F6 restores and F8 deletes for good, and the tip says so.
+    if ((act == Act::move || act == Act::erase) && one.active()->bin() != nullptr) {
+        const Lang& said = Lang::instance();
+
+        one.tip(filled(said.get("tips", "taught"), {said.get("bin", act == Act::move ? "restoring" : "deleting"), one.shortcuts_.shown(act)}));
 
         return;
     }

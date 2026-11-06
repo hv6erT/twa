@@ -71,6 +71,9 @@ std::string told(const shelf::Entry& one) {
         case shelf::Cause::sync:
             made = filled(said.get("history", "sync"), {std::to_string(counted(one))});
             break;
+        case shelf::Cause::restore:
+            made = filled(said.get("history", "restore"), {std::to_string(counted(one))});
+            break;
     }
 
     if (!one.finished) made += said.get("history", "unfinished");

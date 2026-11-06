@@ -70,6 +70,10 @@
       "text": "Bibliotheekgeschiedenis…",
       "key": "h"
     },
+    "trash": {
+      "text": "Prullenbak van bibliotheek…",
+      "key": "r"
+    },
     "tidy": {
       "text": "Opruimen…",
       "key": "O",
@@ -296,6 +300,7 @@
     "copy": "Kopieer",
     "unpack": "Uitpak",
     "move": "HernVpl",
+    "restore": "Terug",
     "mkdir": "NwMap",
     "delete": "Wissen",
     "pull": "Balk",
@@ -574,7 +579,8 @@
     "cancel": "Annuleren",
     "held": "Dit staat al in de wachtrij.",
     "resting": "wacht op het plan",
-    "starting": "Voorbereiden…"
+    "starting": "Voorbereiden…",
+    "restore": "Terugzetten {}/{}"
   },
   "looking": {
     "tidy": "Bibliotheek {} doorzoeken…",
@@ -582,7 +588,8 @@
     "recognize": "Herkennen: {}…",
     "undo": "Zoeken wat ongedaan te maken in {}…",
     "redo": "Zoeken wat opnieuw te doen in {}…",
-    "busy": "Bibliotheek {} wordt nog doorzocht."
+    "busy": "Bibliotheek {} wordt nog doorzocht.",
+    "restore": "Zoeken wat terug te zetten in {}…"
   },
   "copy": {
     "title": "Kopiëren",
@@ -1928,6 +1935,38 @@
       "tidy": "Al waar de vermelding ze bracht; niets te doen."
     }
   },
+  "restore": {
+    "title": "Terugzetten uit de prullenbak van {}",
+    "after": "Na terugzetten",
+    "certain": "Terug te zetten ({})",
+    "tidy": "Niets meer over ({})",
+    "unknown": "Verdwenen ({})",
+    "carry": {
+      "text": "Terugzetten: {}",
+      "key": "T"
+    },
+    "went": "Gaat terug naar: {}",
+    "done": {
+      "one": "{} van {} item teruggezet.",
+      "other": "{} van {} items teruggezet."
+    },
+    "none": "Niets om terug te zetten.",
+    "about": {
+      "ready": "Ze gaan terug naar waar ze in de bibliotheek waren.",
+      "unknown": "Niet meer in de prullenbak.",
+      "tidy": "Er is niets meer in om terug te zetten."
+    }
+  },
+  "bin": {
+    "title": "Prullenbak van {}",
+    "cause": "Oorzaak",
+    "stays": "Blijft",
+    "none": "De prullenbak van {} is leeg.",
+    "erase": "Definitief uit de prullenbak verwijderen: {}?\nDit kan niet ongedaan worden gemaakt.",
+    "soon": "binnenkort",
+    "restoring": "Terugzetten uit de prullenbak",
+    "deleting": "Definitief verwijderen"
+  },
   "review": {
     "column": "Wat het is",
     "season": " · seizoen {}",
@@ -2134,7 +2173,8 @@
       "appeared": "verschenen",
       "vanished": "verdwenen",
       "altered": "gewijzigd"
-    }
+    },
+    "restore": "Teruggezet uit de prullenbak, items: {}"
   },
   "recognize": {
     "ask": "Opruimen voorstellen",
@@ -2717,7 +2757,8 @@
       "redo": "opnieuw",
       "drop": "inworp",
       "outside": "wijzigingen buiten twa",
-      "sync": "postbus"
+      "sync": "postbus",
+      "restore": "terugzetten"
     },
     "hours": "{} u",
     "total": "Totaal",

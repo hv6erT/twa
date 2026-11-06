@@ -462,21 +462,22 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
             ought(working != nullptr && working->enabled());
         }
 
-        // The Library submenu: founding, settings and history; tidying up, recognizing and the
-        // card; undo and redo; removal; each with its letter and, where it has one, its key.
+        // The Library submenu: founding, settings, history and the trash; tidying up, recognizing
+        // and the card; undo and redo; removal; each with its letter and, where it has one, its
+        // key.
         const talcite::ui::Menu& list = deeper->menu();
 
-        same(list.children().many(), std::size_t{12});
+        same(list.children().many(), std::size_t{13});
 
-        for (const std::size_t at : {3, 7, 10})
+        for (const std::size_t at : {4, 8, 11})
             ought(dynamic_cast<const talcite::ui::MenuSeparator*>(list.children()[at].get()) != nullptr);
 
         for (const auto& [at, text, key, hint] :
              {std::tuple{0, "New library…", U'e', ""}, std::tuple{1, "Library settings…", U'L', ""},
-              std::tuple{2, "Library history…", U'h', ""}, std::tuple{4, "Tidy up…", U'T', "Alt+T"},
-              std::tuple{5, "Recognize as…", U'g', ""}, std::tuple{6, "Card…", U'C', "Alt+C"},
-              std::tuple{8, "Undo", U'n', "Ctrl+Z"}, std::tuple{9, "Redo", U'R', "Ctrl+Y"},
-              std::tuple{11, "Remove library…", U'm', ""}}) {
+              std::tuple{2, "Library history…", U'h', ""}, std::tuple{3, "Library trash…", U'a', ""},
+              std::tuple{5, "Tidy up…", U'T', "Alt+T"}, std::tuple{6, "Recognize as…", U'g', ""},
+              std::tuple{7, "Card…", U'C', "Alt+C"}, std::tuple{9, "Undo", U'n', "Ctrl+Z"},
+              std::tuple{10, "Redo", U'R', "Ctrl+Y"}, std::tuple{12, "Remove library…", U'm', ""}}) {
             const auto* item = dynamic_cast<const talcite::ui::MenuItem*>(list.children()[static_cast<std::size_t>(at)].get());
 
             ought(item != nullptr);

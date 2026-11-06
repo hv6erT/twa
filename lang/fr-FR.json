@@ -70,6 +70,10 @@
       "text": "Historique de la bibliothèque…",
       "key": "H"
     },
+    "trash": {
+      "text": "Corbeille de la bibliothèque…",
+      "key": "C"
+    },
     "tidy": {
       "text": "Ranger…",
       "key": "R",
@@ -298,6 +302,7 @@
     "copy": "Copier",
     "unpack": "Extraire",
     "move": "RenDép",
+    "restore": "Restaur",
     "mkdir": "CréRép",
     "delete": "Suppr",
     "pull": "Barre",
@@ -581,7 +586,8 @@
     "cancel": "Annuler",
     "held": "Ces éléments sont déjà dans la file.",
     "resting": "attend le plan",
-    "starting": "Préparation…"
+    "starting": "Préparation…",
+    "restore": "Restauration {}/{}"
   },
   "looking": {
     "tidy": "Examen de la bibliothèque {}…",
@@ -589,7 +595,8 @@
     "recognize": "Reconnaissance : {}…",
     "undo": "Recherche de ce qu'il faut annuler dans {}…",
     "redo": "Recherche de ce qu'il faut rétablir dans {}…",
-    "busy": "La bibliothèque {} est encore en cours d'examen."
+    "busy": "La bibliothèque {} est encore en cours d'examen.",
+    "restore": "Recherche de ce qu’il faut restaurer dans {}…"
   },
   "copy": {
     "title": "Copier",
@@ -1958,6 +1965,39 @@
       "tidy": "Déjà là où l'entrée les avait mis ; rien à faire."
     }
   },
+  "restore": {
+    "title": "Restaurer depuis la corbeille de {}",
+    "after": "Après la restauration",
+    "certain": "À restaurer ({})",
+    "tidy": "Plus rien ({})",
+    "unknown": "Disparus ({})",
+    "carry": {
+      "text": "Restaurer : {}",
+      "key": "R"
+    },
+    "went": "Revient à : {}",
+    "done": {
+      "one": "Restauré : {} sur {} élément.",
+      "many": "Restaurés : {} sur {} d’éléments.",
+      "other": "Restaurés : {} sur {} éléments."
+    },
+    "none": "Rien à restaurer.",
+    "about": {
+      "ready": "Ils retournent là où ils étaient dans la bibliothèque.",
+      "unknown": "Plus dans la corbeille.",
+      "tidy": "Il n’y reste rien à restaurer."
+    }
+  },
+  "bin": {
+    "title": "Corbeille de {}",
+    "cause": "Cause",
+    "stays": "Reste",
+    "none": "La corbeille de {} est vide.",
+    "erase": "Supprimer définitivement de la corbeille : {} ?\nC’est irréversible.",
+    "soon": "bientôt",
+    "restoring": "Restaurer depuis la corbeille",
+    "deleting": "Supprimer définitivement"
+  },
   "review": {
     "column": "Ce que c'est",
     "season": " · saison {}",
@@ -2170,7 +2210,8 @@
       "appeared": "apparu",
       "vanished": "disparu",
       "altered": "modifié"
-    }
+    },
+    "restore": "Restauré depuis la corbeille, éléments : {}"
   },
   "recognize": {
     "ask": "Proposer de ranger",
@@ -2761,7 +2802,8 @@
       "redo": "rétablissement",
       "drop": "dépôt",
       "outside": "changements hors de twa",
-      "sync": "boîte"
+      "sync": "boîte",
+      "restore": "restauration"
     },
     "hours": "{} h",
     "total": "Total",

@@ -402,6 +402,8 @@ struct Rechecks {
 
 [[nodiscard]] talcite::Promise<Plan> reversed(History history, Entry entry);
 
+[[nodiscard]] talcite::Promise<Plan> restored(History history, std::vector<std::filesystem::path> picked);
+
 struct Shortage {
     std::uintmax_t needed = 0;
     std::uintmax_t free = 0;

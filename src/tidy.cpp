@@ -116,11 +116,17 @@ talcite::Promise<Sought> hunted(shelf::History history, std::shared_ptr<const st
     });
 }
 
-// The candidates, newest first. Undo takes actions (tidying up, drop-ins and redos) and skips undos
-// (a second Ctrl+Z does not redo) and changes from outside twa (they have no reversal). Redo takes
-// only the undos at the tail of the history, those made after the last action, as in an editor: a
-// new action cuts off the branch of redos. It skips redos, because a redone undo has an empty plan,
-// and undoing a redo is already Ctrl+Z.
+// Whether a thing lies in the library: under its root, but not in twa's own folder there, whose
+// trash holds what is no longer in the library. F5 from the trash into the library is a drop in.
+bool held_in(const std::filesystem::path& one, const shelf::Library& on) {
+    return twa::within(one, on.root) && !twa::within(one, shelf::den_of(on.root));
+}
+
+// The candidates, newest first. Undo takes actions (tidying up, drop-ins, restorings from the trash
+// and redos) and skips undos (a second Ctrl+Z does not redo) and changes from outside twa (they
+// have no reversal). Redo takes only the undos at the tail of the history, those made after the
+// last action, as in an editor: a new action cuts off the branch of redos. It skips redos, because
+// a redone undo has an empty plan, and undoing a redo is already Ctrl+Z.
 std::vector<std::size_t> candidates(const std::vector<shelf::Entry>& list, bool again) {
     std::vector<std::size_t> made;
 
@@ -128,7 +134,8 @@ std::vector<std::size_t> candidates(const std::vector<shelf::Entry>& list, bool 
 
     if (again)
         for (std::size_t at = list.size(); at > 0; --at)
-            if (list[at - 1].cause == shelf::Cause::tidy || list[at - 1].cause == shelf::Cause::drop) {
+            if (list[at - 1].cause == shelf::Cause::tidy || list[at - 1].cause == shelf::Cause::drop ||
+                list[at - 1].cause == shelf::Cause::restore) {
                 floor = at;
 
                 break;
@@ -138,7 +145,8 @@ std::vector<std::size_t> candidates(const std::vector<shelf::Entry>& list, bool 
         const shelf::Cause cause = list[at - 1].cause;
 
         if (again ? cause == shelf::Cause::undo
-                  : cause == shelf::Cause::tidy || cause == shelf::Cause::drop || cause == shelf::Cause::redo)
+                  : cause == shelf::Cause::tidy || cause == shelf::Cause::drop || cause == shelf::Cause::redo ||
+                        cause == shelf::Cause::restore)
             made.push_back(at - 1);
     }
 
@@ -536,10 +544,11 @@ void Panels::recognized(shelf::Plan plan, shelf::Identity identity) {
 }
 
 // F5 and F6 into a library. When the `shelf.drop` setting says "put in place", the target is a
-// directory in a film library, and no source lies in that library, a drop-in with a plan takes the
-// place of copying, without what another drop-in in the queue already brings in (`Queue::brought`).
-// In every other case, and at any obstacle in recognizing the target, the ordinary queue. The pool
-// tells whether the target is a directory and whether it lies in a library.
+// directory in a film library, and no source lies in that library (`held_in`: its trash does not
+// count), a drop-in with a plan takes the place of copying, without what another drop-in in the
+// queue already brings in (`Queue::brought`). In every other case, and at any obstacle in
+// recognizing the target, the ordinary queue. The pool tells whether the target is a directory and
+// whether it lies in a library.
 void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem::path to, bool moving) {
     const Operation action = moving ? Operation::move : Operation::copy;
     const std::shared_ptr<Panel> from = active_;
@@ -562,7 +571,7 @@ void Panels::delivered(std::vector<std::filesystem::path> these, std::filesystem
              .then([this, these, to, moving, action, from](std::optional<shelf::Library> on) {
                  const bool outside =
                      on.has_value() && std::none_of(these.begin(), these.end(), [&on](const std::filesystem::path& one) {
-                         return twa::within(one, on->root);
+                         return held_in(one, *on);
                      });
 
                  if (!outside || !shelf::tidies(on->realm)) {
@@ -619,7 +628,7 @@ talcite::Promise<std::string> Panels::forewarned(std::vector<std::filesystem::pa
 std::string Panels::ahead(const shelf::Library& on, const std::vector<std::filesystem::path>& these) {
     if (!shelf::tidies(on.realm)) return {};
 
-    if (std::any_of(these.begin(), these.end(), [&on](const std::filesystem::path& one) { return twa::within(one, on.root); })) return {};
+    if (std::any_of(these.begin(), these.end(), [&on](const std::filesystem::path& one) { return held_in(one, on); })) return {};
 
     return filled(Lang::instance().get("drop", "ahead"), {talcite::fs::to_string(on.root.filename())});
 }

@@ -11,13 +11,14 @@
 #include "talcite/fs.hpp"
 #include "talcite/table.hpp"
 #include "twa/order.hpp"
+#include "twa/history.hpp"
 #include "twa/places.hpp"
 #include "twa/plan.hpp"
 #include "twa/shelf.hpp"
 
 namespace twa::ui::cells {
 
-enum class Column : std::uint8_t { name, size, modified, title, year, genre, runtime, rated, state };
+enum class Column : std::uint8_t { name, size, modified, title, year, genre, runtime, rated, state, cause, stays };
 
 struct Seen {
     const shelf::Judgment* judgment = nullptr;
@@ -25,6 +26,8 @@ struct Seen {
     char32_t mark = 0;
     std::string role;
     bool queued = false;
+    const shelf::Binned* binned = nullptr;
+    std::optional<std::chrono::sys_seconds> fades{};
 };
 
 [[nodiscard]] std::vector<std::string> names();

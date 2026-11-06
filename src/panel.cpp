@@ -207,6 +207,16 @@ cells::Seen seen(const Panel& one, const Entry& entry, const shelf::Item* item) 
     made.remembered = item == nullptr ? one.remembered(entry.where) : nullptr;
     made.queued = one.busy(entry.where);
 
+    // At the top of the trash each entry's folder tells what made it and until when the trash
+    // keeps it; a period of zero keeps it for good.
+    if (const Bin* bin = one.bin(); bin != nullptr && one.bin_top()) {
+        if (const auto found = bin->entries.find(entry.where); found != bin->entries.end()) {
+            made.binned = &found->second;
+
+            if (bin->keep.count() > 0) made.fades = found->second.when + bin->keep;
+        }
+    }
+
     std::string name;
 
     if (made.judgment != nullptr) name = sign_of(made.judgment->verdict);
@@ -497,7 +507,7 @@ Panel::Panel(stdfs::path where)
         if (computer_) return false;
 
         const std::optional<std::size_t> at = table_->column_under(what.where());
-        const std::vector<cells::Column> laid = cells::picked(shelved_ ? shelf_columns_ : columns_);
+        const std::vector<cells::Column> laid = cells::picked(keyed());
 
         if (!at.has_value() || *at >= laid.size()) return false;
 
@@ -616,6 +626,8 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     inside_.reset();
     membered_.clear();
 
+    if (bin_ && !twa::within(where, bin_->top)) bin_.reset();
+
     held(std::move(where), std::move(given), std::move(items), std::move(remembered));
 }
 
@@ -634,6 +646,7 @@ void Panel::hold(Inside given) {
     std::vector<Entry> listed;
 
     membered_.clear();
+    bin_.reset();
 
     for (const std::size_t at : archive.within(given.inner)) {
         const talcite::archive::Member& one = archive.members()[at];
@@ -670,6 +683,24 @@ const talcite::archive::Member* Panel::member(const stdfs::path& where) const {
     const auto found = membered_.find(where);
 
     return found == membered_.end() ? nullptr : &inside_->archive.members()[found->second];
+}
+
+// The library's trash the panel stands in (`Bin`), given before its content: the folder of the
+// trash, the library's name, each entry's folder with what made it and when, and how long the
+// trash keeps things. At the top of the trash the rows are the entries' folders, with their cause,
+// moment and the time left (`keyed`), and the title names the trash, not the folder of twa. A
+// content outside the trash ends it (`hold`).
+void Panel::bin(std::optional<Bin> given) { bin_ = std::move(given); }
+
+// Whether the panel stands at the top of a library's trash, among the folders of its entries.
+bool Panel::bin_top() const { return bin_ && twa::same(where_, bin_->top); }
+
+// The columns the rows have now: those of the trash at its top, those of a shelf on a shelf, and
+// the plain ones anywhere else.
+std::vector<std::string> Panel::keyed() const {
+    if (bin_top()) return {"name", "cause", "written", "stays"};
+
+    return shelved_ ? shelf_columns_ : columns_;
 }
 
 // What both kinds of content have in common: the path, the entries, the cursor, the marks and the
@@ -963,6 +994,7 @@ void Panel::hold(std::vector<Place> given, const stdfs::path& focus) {
     lens_due_ = false;
     where_.clear();
     inside_.reset();
+    bin_.reset();
     membered_.clear();
     computer_ = true;
     shelved_ = false;
@@ -1151,10 +1183,19 @@ void Panel::waiting(std::size_t much) {
     if (!computer_ && !where_.empty()) entitle();
 }
 
-// Sets the title: the path, with the waiting count before it. The frame cuts a long path on the
-// right, and how much waits must always stay visible.
+// Sets the title: the path, or in a library's trash its name and the path below it, with the
+// waiting count before it. The frame cuts a long path on the right, and how much waits must always
+// stay visible.
 void Panel::entitle() {
     std::string made = talcite::fs::to_string(where_);
+
+    if (bin_) {
+        const std::optional<stdfs::path> below = twa::inside(where_, bin_->top);
+
+        made = filled(Lang::instance().get("bin", "title"), {bin_->library});
+
+        if (below && *below != ".") made += ": " + talcite::fs::to_string(*below);
+    }
 
     if (waiting_ > 0) made = filled(Lang::instance().get("mail", "waiting"), {std::to_string(waiting_)}) + " " + made;
 
@@ -1307,7 +1348,7 @@ void Panel::sift_to(const Standing& was, Keep keep) {
     // The columns are computed on every sift, because the directory may have become a shelf or
     // stopped being one. A row looks its item up when it is painted, a hash by path for each row on
     // the screen, so an item a scan brings shows on the next paint without a sift (`shelved`).
-    const auto rows = std::make_shared<const cells::Rows>(cells::picked(shelved_ ? shelf_columns_ : columns_));
+    const auto rows = std::make_shared<const cells::Rows>(cells::picked(keyed()));
 
     table_->columns(rows->headers());
 
@@ -1856,7 +1897,7 @@ void Panel::layout(talcite::ui::Size given) {
     paced();
 
     if (!computer_) {
-        const std::vector<cells::Column> laid = cells::picked(shelved_ ? shelf_columns_ : columns_);
+        const std::vector<cells::Column> laid = cells::picked(keyed());
 
         std::vector<talcite::ui::TableColumn> heads = cells::Rows{laid}.headers();
 

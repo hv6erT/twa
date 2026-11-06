@@ -70,6 +70,10 @@
       "text": "Historial de la biblioteca…",
       "key": "H"
     },
+    "trash": {
+      "text": "Papelera de la biblioteca…",
+      "key": "P"
+    },
     "tidy": {
       "text": "Ordenar…",
       "key": "O",
@@ -298,6 +302,7 @@
     "copy": "Copiar",
     "unpack": "Extraer",
     "move": "RenMov",
+    "restore": "Restaur",
     "mkdir": "CrDir",
     "delete": "Borrar",
     "pull": "Barra",
@@ -581,7 +586,8 @@
     "cancel": "Cancelar",
     "held": "Esto ya está en la cola.",
     "resting": "espera al plan",
-    "starting": "Preparando…"
+    "starting": "Preparando…",
+    "restore": "Restaurando {}/{}"
   },
   "looking": {
     "tidy": "Revisando la biblioteca {}…",
@@ -589,7 +595,8 @@
     "recognize": "Reconociendo: {}…",
     "undo": "Buscando qué deshacer en {}…",
     "redo": "Buscando qué rehacer en {}…",
-    "busy": "Aún se está revisando la biblioteca {}."
+    "busy": "Aún se está revisando la biblioteca {}.",
+    "restore": "Buscando qué restaurar en {}…"
   },
   "copy": {
     "title": "Copiar",
@@ -1958,6 +1965,39 @@
       "tidy": "Ya están donde los llevó la entrada; nada que hacer."
     }
   },
+  "restore": {
+    "title": "Restaurar desde la papelera de {}",
+    "after": "Tras restaurar",
+    "certain": "Por restaurar ({})",
+    "tidy": "No queda nada ({})",
+    "unknown": "Desaparecidos ({})",
+    "carry": {
+      "text": "Restaurar: {}",
+      "key": "R"
+    },
+    "went": "Vuelve a: {}",
+    "done": {
+      "one": "Restaurado: {} de {} elemento.",
+      "many": "Restaurados: {} de {} de elementos.",
+      "other": "Restaurados: {} de {} elementos."
+    },
+    "none": "Nada que restaurar.",
+    "about": {
+      "ready": "Vuelven a donde estaban en la biblioteca.",
+      "unknown": "Ya no están en la papelera.",
+      "tidy": "No queda nada en ella que restaurar."
+    }
+  },
+  "bin": {
+    "title": "Papelera de {}",
+    "cause": "Causa",
+    "stays": "Queda",
+    "none": "La papelera de {} está vacía.",
+    "erase": "¿Borrar para siempre de la papelera: {}?\nNo se puede deshacer.",
+    "soon": "pronto",
+    "restoring": "Restaurar desde la papelera",
+    "deleting": "Borrar para siempre"
+  },
   "review": {
     "column": "Qué es",
     "season": " · temporada {}",
@@ -2170,7 +2210,8 @@
       "appeared": "apareció",
       "vanished": "desapareció",
       "altered": "cambió"
-    }
+    },
+    "restore": "Restaurado desde la papelera, elementos: {}"
   },
   "recognize": {
     "ask": "Proponer ordenar",
@@ -2761,7 +2802,8 @@
       "redo": "rehacer",
       "drop": "entrega",
       "outside": "cambios fuera de twa",
-      "sync": "buzón"
+      "sync": "buzón",
+      "restore": "restauración"
     },
     "hours": "{} h",
     "total": "Total",

@@ -70,6 +70,10 @@
       "text": "Library history…",
       "key": "h"
     },
+    "trash": {
+      "text": "Library trash…",
+      "key": "a"
+    },
     "tidy": {
       "text": "Tidy up…",
       "key": "T",
@@ -296,6 +300,7 @@
     "copy": "Copy",
     "unpack": "Unpack",
     "move": "RenMov",
+    "restore": "Restore",
     "mkdir": "Mkdir",
     "delete": "Delete",
     "pull": "PullDn",
@@ -574,7 +579,8 @@
     "cancel": "Cancel",
     "held": "These are in the queue already.",
     "resting": "waits for the plan",
-    "starting": "Getting ready…"
+    "starting": "Getting ready…",
+    "restore": "Restoring {}/{}"
   },
   "looking": {
     "tidy": "Looking through {}…",
@@ -582,7 +588,8 @@
     "recognize": "Looking up {}…",
     "undo": "Looking for what to undo in {}…",
     "redo": "Looking for what to redo in {}…",
-    "busy": "Still looking through {}."
+    "busy": "Still looking through {}.",
+    "restore": "Looking for what to restore in {}…"
   },
   "copy": {
     "title": "Copy",
@@ -1928,6 +1935,38 @@
       "tidy": "Already where the entry took them; nothing to do."
     }
   },
+  "restore": {
+    "title": "Restore from the trash of {}",
+    "after": "After restoring",
+    "certain": "To restore ({})",
+    "tidy": "Nothing left ({})",
+    "unknown": "Gone ({})",
+    "carry": {
+      "text": "Restore {}",
+      "key": "R"
+    },
+    "went": "Goes back to: {}",
+    "done": {
+      "one": "Restored {} of {} item.",
+      "other": "Restored {} of {} items."
+    },
+    "none": "Nothing to restore.",
+    "about": {
+      "ready": "They go back where they were in the library.",
+      "unknown": "No longer in the trash.",
+      "tidy": "Nothing is left in it to restore."
+    }
+  },
+  "bin": {
+    "title": "Trash of {}",
+    "cause": "Cause",
+    "stays": "Left",
+    "none": "The trash of {} is empty.",
+    "erase": "Delete for good from the trash: {}?\nThis cannot be undone.",
+    "soon": "soon",
+    "restoring": "Restore from the trash",
+    "deleting": "Delete for good"
+  },
   "review": {
     "column": "What it is",
     "season": " · season {}",
@@ -2134,7 +2173,8 @@
       "appeared": "appeared",
       "vanished": "vanished",
       "altered": "changed"
-    }
+    },
+    "restore": "Restored from the trash, items: {}"
   },
   "recognize": {
     "ask": "Suggest tidying up",
@@ -2717,7 +2757,8 @@
       "redo": "redo",
       "drop": "drop",
       "outside": "changes outside twa",
-      "sync": "mailbox"
+      "sync": "mailbox",
+      "restore": "restoring"
     },
     "hours": "{} h",
     "total": "Total",

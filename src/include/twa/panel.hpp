@@ -25,6 +25,7 @@
 #include "talcite/table.hpp"
 #include "talcite/timer.hpp"
 #include "twa/gesture.hpp"
+#include "twa/history.hpp"
 #include "twa/hooked.hpp"
 #include "twa/layout.hpp"
 #include "twa/marks.hpp"
@@ -49,6 +50,13 @@ struct Inside {
     [[nodiscard]] const Inside& outermost() const { return above ? above->outermost() : *this; }
 
     [[nodiscard]] std::filesystem::path location() const { return inner.empty() ? place : place / inner; }
+};
+
+struct Bin {
+    std::filesystem::path top;
+    std::string library;
+    std::map<std::filesystem::path, shelf::Binned> entries;
+    std::chrono::days keep{};
 };
 
 struct Pointed {
@@ -98,6 +106,12 @@ public:
     void hold(std::vector<Place> given, const std::filesystem::path& focus = {});
 
     void hold(Inside given);
+
+    void bin(std::optional<Bin> given);
+
+    [[nodiscard]] const Bin* bin() const { return bin_ ? &*bin_ : nullptr; }
+
+    [[nodiscard]] bool bin_top() const;
 
     [[nodiscard]] const Inside* inside() const { return inside_ ? &*inside_ : nullptr; }
 
@@ -305,6 +319,8 @@ private:
 
     void sift();
 
+    [[nodiscard]] std::vector<std::string> keyed() const;
+
     void resorted();
 
     [[nodiscard]] Standing standing() const;
@@ -339,6 +355,7 @@ private:
 
     std::filesystem::path where_;
     std::optional<Inside> inside_;
+    std::optional<Bin> bin_;
     std::unordered_map<std::filesystem::path, std::size_t, PathHash> membered_;
     std::filesystem::path library_root_;
     std::vector<talcite::fs::Entry> whole_;

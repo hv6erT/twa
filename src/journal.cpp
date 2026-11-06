@@ -52,13 +52,14 @@ constexpr int version = 1;
 constexpr std::byte separator{0x1E};
 
 // The words that stand for causes, misses, notices and endings in the history files.
-constexpr std::array<std::pair<Cause, std::string_view>, 6> causes{{
+constexpr std::array<std::pair<Cause, std::string_view>, 7> causes{{
     {Cause::tidy, "tidy"},
     {Cause::undo, "undo"},
     {Cause::redo, "redo"},
     {Cause::drop, "drop"},
     {Cause::outside, "outside"},
     {Cause::sync, "sync"},
+    {Cause::restore, "restore"},
 }};
 
 constexpr std::array<std::pair<Amiss, std::string_view>, 3> amisses{{

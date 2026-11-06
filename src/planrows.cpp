@@ -34,6 +34,7 @@ const char* branch(shelf::Cause cause) {
         case shelf::Cause::undo: return "undo";
         case shelf::Cause::redo: return "redo";
         case shelf::Cause::drop: return "drop";
+        case shelf::Cause::restore: return "restore";
         default: return "plan";
     }
 }

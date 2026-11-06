@@ -70,6 +70,10 @@
       "text": "Bibliotheksverlauf…",
       "key": "v"
     },
+    "trash": {
+      "text": "Papierkorb der Bibliothek…",
+      "key": "P"
+    },
     "tidy": {
       "text": "Aufräumen…",
       "key": "A",
@@ -296,6 +300,7 @@
     "copy": "Kopier",
     "unpack": "Entpack",
     "move": "UmbVer",
+    "restore": "Zurück",
     "mkdir": "NeuVz",
     "delete": "Lösch",
     "pull": "Leiste",
@@ -574,7 +579,8 @@
     "cancel": "Abbrechen",
     "held": "Das steht schon in der Warteschlange.",
     "resting": "wartet auf den Plan",
-    "starting": "Vorbereitung…"
+    "starting": "Vorbereitung…",
+    "restore": "Wiederherstellen {}/{}"
   },
   "looking": {
     "tidy": "Bibliothek {} wird durchsucht…",
@@ -582,7 +588,8 @@
     "recognize": "Erkennen: {}…",
     "undo": "Rückgängigmachen in {} wird geplant…",
     "redo": "Wiederholen in {} wird geplant…",
-    "busy": "Bibliothek {} wird noch durchsucht."
+    "busy": "Bibliothek {} wird noch durchsucht.",
+    "restore": "Wiederherstellen in {} wird geplant…"
   },
   "copy": {
     "title": "Kopieren",
@@ -1928,6 +1935,38 @@
       "tidy": "Schon dort, wohin der Eintrag sie brachte; nichts zu tun."
     }
   },
+  "restore": {
+    "title": "Aus dem Papierkorb von {} wiederherstellen",
+    "after": "Nach dem Wiederherstellen",
+    "certain": "Wiederherzustellen ({})",
+    "tidy": "Nichts übrig ({})",
+    "unknown": "Verschwunden ({})",
+    "carry": {
+      "text": "Wiederherstellen: {}",
+      "key": "W"
+    },
+    "went": "Geht zurück nach: {}",
+    "done": {
+      "one": "Wiederhergestellt: {} von {} Eintrag.",
+      "other": "Wiederhergestellt: {} von {} Einträgen."
+    },
+    "none": "Nichts wiederherzustellen.",
+    "about": {
+      "ready": "Sie kehren dorthin zurück, wo sie in der Bibliothek waren.",
+      "unknown": "Nicht mehr im Papierkorb.",
+      "tidy": "Darin ist nichts mehr wiederherzustellen."
+    }
+  },
+  "bin": {
+    "title": "Papierkorb von {}",
+    "cause": "Ursache",
+    "stays": "Bleibt",
+    "none": "Der Papierkorb von {} ist leer.",
+    "erase": "Endgültig aus dem Papierkorb löschen: {}?\nDas lässt sich nicht rückgängig machen.",
+    "soon": "bald",
+    "restoring": "Aus dem Papierkorb wiederherstellen",
+    "deleting": "Endgültig löschen"
+  },
   "review": {
     "column": "Was es ist",
     "season": " · Staffel {}",
@@ -2134,7 +2173,8 @@
       "appeared": "aufgetaucht",
       "vanished": "verschwunden",
       "altered": "geändert"
-    }
+    },
+    "restore": "Aus dem Papierkorb wiederhergestellt, Einträge: {}"
   },
   "recognize": {
     "ask": "Aufräumen vorschlagen",
@@ -2717,7 +2757,8 @@
       "redo": "Wiederholen",
       "drop": "Einwurf",
       "outside": "Änderungen außerhalb von twa",
-      "sync": "Postfach"
+      "sync": "Postfach",
+      "restore": "Wiederherstellen"
     },
     "hours": "{} h",
     "total": "Insgesamt",

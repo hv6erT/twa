@@ -14,6 +14,7 @@
 #include "talcite/fs.hpp"
 #include "twa/lang.hpp"
 #include "twa/sizes.hpp"
+#include "shelfwords.hpp"
 #include "text.hpp"
 
 namespace twa::ui::cells {
@@ -65,6 +66,7 @@ struct Columned {
     const char* header;
     int wide;
     talcite::ui::Justify justify;
+    const char* section = "panel";
 };
 
 constexpr std::array<Columned, 9> columned{{
@@ -79,9 +81,20 @@ constexpr std::array<Columned, 9> columned{{
     {"state", Column::state, "lens", 1, talcite::ui::Justify::left},
 }};
 
+// The columns of the library's trash at its top, beside the name and the time: what made the
+// entry and how long the trash still keeps it. `picked` knows them, but `names` does not, so no
+// list in the options offers them.
+constexpr std::array<Columned, 2> bin_columned{{
+    {"cause", Column::cause, "cause", 13, talcite::ui::Justify::left, "bin"},
+    {"stays", Column::stays, "stays", 14, talcite::ui::Justify::right, "bin"},
+}};
+
 // The table entry of a column; the name column if the column is somehow missing.
 const Columned& entry_of(Column one) {
     for (const Columned& each : columned)
+        if (each.column == one) return each;
+
+    for (const Columned& each : bin_columned)
         if (each.column == one) return each;
 
     return columned.front();
@@ -523,9 +536,13 @@ std::vector<std::string> names() {
 std::vector<Column> picked(const std::vector<std::string>& keys) {
     std::vector<Column> made;
 
-    for (const std::string& key : keys)
+    for (const std::string& key : keys) {
         for (const Columned& each : columned)
             if (each.key == key) made.push_back(each.column);
+
+        for (const Columned& each : bin_columned)
+            if (each.key == key) made.push_back(each.column);
+    }
 
     if (made.empty()) made = {Column::name, Column::size, Column::modified};
 
@@ -541,9 +558,9 @@ Rows::Rows(std::vector<Column> these)
       subdir_(Lang::instance().get("panel", "subdir")),
       now_(localized(std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()))) {}
 
-// The order a click on a column header gives: every column has one. Name, size and time sort the
-// entries on the disk, as in Midnight Commander; the card columns and the state of the lens sort the
-// shelf items by what the column shows (`carded`).
+// The order a click on a column header gives: every column but those of the trash has one. Name,
+// size and time sort the entries on the disk, as in Midnight Commander; the card columns and the
+// state of the lens sort the shelf items by what the column shows (`carded`).
 std::optional<Order> order_of(Column one) {
     switch (one) {
         case Column::name: return Order::name;
@@ -555,6 +572,8 @@ std::optional<Order> order_of(Column one) {
         case Column::runtime: return Order::runtime;
         case Column::rated: return Order::rated;
         case Column::state: return Order::state;
+        case Column::cause:
+        case Column::stays: return std::nullopt;
     }
 
     return std::nullopt;
@@ -569,7 +588,7 @@ std::vector<talcite::ui::TableColumn> Rows::headers() const {
     for (const Column one : these_) {
         const Columned& each = entry_of(one);
 
-        made.push_back(talcite::ui::TableColumn{said.get("panel", each.header), each.wide, each.justify});
+        made.push_back(talcite::ui::TableColumn{said.get(each.section, each.header), each.wide, each.justify});
     }
 
     return made;
@@ -617,6 +636,25 @@ talcite::ui::TableRow Rows::row(const Entry& one, const shelf::Item* item, bool 
                 if (!up && seen.mark != 0) talcite::utf8::encode(seen.mark, mark);
 
                 made.push_back(talcite::ui::TableCell{std::move(mark), up ? std::string{} : seen.role});
+                break;
+            }
+            case Column::cause:
+                made.push_back(talcite::ui::TableCell{
+                    !up && seen.binned != nullptr && seen.binned->cause ? cause_name(Lang::instance(), *seen.binned->cause) : std::string{}, {}});
+                break;
+            case Column::stays: {
+                // A period already over says that the next sweep takes the entry, which runs once a
+                // day; a period of zero keeps it for good.
+                const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
+                std::string stays;
+
+                if (!up && seen.binned != nullptr)
+                    stays = !seen.fades       ? Lang::instance().get("library", "forever")
+                            : *seen.fades > now ? left(*seen.fades, now)
+                                                : Lang::instance().get("bin", "soon");
+
+                made.push_back(talcite::ui::TableCell{std::move(stays), {}});
                 break;
             }
             case Column::title:

@@ -70,6 +70,10 @@
       "text": "Historie knihovny…",
       "key": "H"
     },
+    "trash": {
+      "text": "Koš knihovny…",
+      "key": "š"
+    },
     "tidy": {
       "text": "Uspořádat…",
       "key": "U",
@@ -298,6 +302,7 @@
     "copy": "Kopie",
     "unpack": "Rozbal",
     "move": "Přesun",
+    "restore": "Obnovit",
     "mkdir": "NovSlož",
     "delete": "Smazat",
     "pull": "Lišta",
@@ -581,7 +586,8 @@
     "cancel": "Zrušit",
     "held": "Tyto položky už jsou ve frontě.",
     "resting": "čeká na plán",
-    "starting": "Příprava…"
+    "starting": "Příprava…",
+    "restore": "Obnovování {}/{}"
   },
   "looking": {
     "tidy": "Procházení knihovny {}…",
@@ -589,7 +595,8 @@
     "recognize": "Rozpoznávání: {}…",
     "undo": "Hledání toho, co vrátit v knihovně {}…",
     "redo": "Hledání toho, co zopakovat v knihovně {}…",
-    "busy": "Knihovna {} se ještě prochází."
+    "busy": "Knihovna {} se ještě prochází.",
+    "restore": "Hledání toho, co obnovit v knihovně {}…"
   },
   "copy": {
     "title": "Kopírování",
@@ -1958,6 +1965,39 @@
       "tidy": "Už jsou tam, kam je vzal záznam; není co dělat."
     }
   },
+  "restore": {
+    "title": "Obnovení z koše knihovny {}",
+    "after": "Po obnovení",
+    "certain": "K obnovení ({})",
+    "tidy": "Nic nezbylo ({})",
+    "unknown": "Zmizelé ({})",
+    "carry": {
+      "text": "Obnovit {}",
+      "key": "O"
+    },
+    "went": "Vrací se do: {}",
+    "done": {
+      "one": "Obnoveno {} z {} položky.",
+      "few": "Obnoveno {} z {} položek.",
+      "other": "Obnoveno {} z {} položek."
+    },
+    "none": "Není co obnovit.",
+    "about": {
+      "ready": "Vrátí se tam, kde v knihovně byly.",
+      "unknown": "V koši už nejsou.",
+      "tidy": "Nic v něm k obnovení nezbylo."
+    }
+  },
+  "bin": {
+    "title": "Koš knihovny {}",
+    "cause": "Příčina",
+    "stays": "Zbývá",
+    "none": "Koš knihovny {} je prázdný.",
+    "erase": "Smazat natrvalo z koše: {}?\nTo nelze vrátit zpět.",
+    "soon": "brzy",
+    "restoring": "Obnovit z koše",
+    "deleting": "Smazat natrvalo"
+  },
   "review": {
     "column": "Co to je",
     "season": " · série {}",
@@ -2170,7 +2210,8 @@
       "appeared": "objevilo se",
       "vanished": "zmizelo",
       "altered": "změnilo se"
-    }
+    },
+    "restore": "Obnoveno z koše, položky: {}"
   },
   "recognize": {
     "ask": "Navrhnout uspořádání",
@@ -2761,7 +2802,8 @@
       "redo": "znovu",
       "drop": "vhození",
       "outside": "změny mimo twa",
-      "sync": "schránka"
+      "sync": "schránka",
+      "restore": "obnovení z koše"
     },
     "hours": "{} h",
     "total": "Celkem",

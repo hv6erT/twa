@@ -1,7 +1,9 @@
 #include "twa/plan.hpp"
 #include "twa/places.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -320,6 +322,45 @@ std::optional<Undone> undone(const History& history, const Entry& entry, const S
     return std::nullopt;
 }
 
+// What goes back from the trash for one thing picked there: `from` lies in an entry's trash, `to`
+// is its place in the library, both relative to the root. Where nothing stands at the place, the
+// thing goes there whole, after the folders above it that are missing are made; a folder whose
+// place holds a folder goes back thing by thing into it, and anything else standing at a place is
+// a clash.
+void returned(const stdfs::path& root, const stdfs::path& from, const stdfs::path& to, Placement& into,
+              std::vector<Clash>& clashes) {
+    std::error_code why;
+
+    const stdfs::file_status there = stdfs::symlink_status(root / to, why);
+
+    if (!stdfs::exists(there)) {
+        std::vector<stdfs::path> missing;
+
+        for (stdfs::path up = to.parent_path(); !up.empty() && !stdfs::exists(stdfs::symlink_status(root / up, why)); up = up.parent_path())
+            missing.push_back(up);
+
+        for (auto at = missing.rbegin(); at != missing.rend(); ++at) into.steps.push_back(Made{*at});
+
+        into.steps.push_back(Moved{from, to});
+
+        return;
+    }
+
+    if (stdfs::is_directory(there) && stdfs::is_directory(stdfs::symlink_status(root / from, why))) {
+        std::vector<stdfs::path> names;
+
+        for (const auto& one : stdfs::directory_iterator{root / from, why}) names.push_back(one.path().filename());
+
+        std::sort(names.begin(), names.end());
+
+        for (const stdfs::path& name : names) returned(root, from / name, to / name, into, clashes);
+
+        return;
+    }
+
+    clashes.push_back(Clash{to, {from}});
+}
+
 }
 
 // Undoing is a plan computed against today's disk, from the end of the entry, with one plan
@@ -446,6 +487,79 @@ talcite::Promise<Plan> reversed(History history, Entry entry) {
             if (placement.standing == Standing::doubtful) placement.doubts.push_back(Doubt::altered);
 
             if (placement.standing == Standing::unknown && expired) placement.doubts.push_back(Doubt::expired);
+
+            made.placements.push_back(std::move(placement));
+        }
+
+        return made;
+    });
+}
+
+// Restoring what the person picked in the library's trash (absolute paths): each thing picked
+// goes back to the place in the library it was sent to the trash from, the path under its entry's
+// folder in .twa/trash, as one placement. An entry's folder picked whole gives each thing in it.
+// A thing that lies inside another one picked goes with it, and what lies outside the trash is no
+// part of the plan. The plan is computed against today's disk (`returned`): clashing when
+// something stands in the way, certain when something goes back, tidy when nothing is left to go
+// (an empty folder).
+talcite::Promise<Plan> restored(History history, std::vector<std::filesystem::path> picked) {
+    return talcite::run(talcite::io(), [history = std::move(history), picked = std::move(picked)]() -> Plan {
+        const stdfs::path root = history.root();
+        const stdfs::path bin = den_of({}) / "trash";
+
+        Plan made;
+        made.library.root = root;
+        made.cause = Cause::restore;
+
+        std::vector<stdfs::path> things;
+
+        for (const stdfs::path& one : picked) {
+            const std::optional<stdfs::path> relative = twa::inside(one, root);
+
+            if (!relative) continue;
+
+            const std::optional<stdfs::path> binned = twa::inside(*relative, bin);
+
+            if (!binned || *binned == "." || binned->empty()) continue;
+
+            if (std::distance(binned->begin(), binned->end()) > 1) {
+                things.push_back(relative->lexically_normal());
+
+                continue;
+            }
+
+            std::error_code why;
+            std::vector<stdfs::path> inner;
+
+            for (const auto& each : stdfs::directory_iterator{root / *relative, why}) inner.push_back((*relative / each.path().filename()).lexically_normal());
+
+            std::sort(inner.begin(), inner.end());
+
+            things.insert(things.end(), inner.begin(), inner.end());
+        }
+
+        std::sort(things.begin(), things.end());
+        things.erase(std::unique(things.begin(), things.end()), things.end());
+
+        std::erase_if(things, [&things](const stdfs::path& one) {
+            return std::any_of(things.begin(), things.end(), [&one](const stdfs::path& other) { return other != one && twa::within(one, other); });
+        });
+
+        for (const stdfs::path& one : things) {
+            const stdfs::path inner = *twa::inside(one, bin);
+            const stdfs::path to = inner.lexically_relative(*inner.begin());
+
+            Placement placement;
+            placement.from = one;
+            placement.to = to;
+
+            const std::size_t clashed = made.clashes.size();
+
+            returned(root, one, to, placement, made.clashes);
+
+            placement.standing = made.clashes.size() > clashed ? Standing::clashing
+                                 : placement.steps.empty()     ? Standing::tidy
+                                                               : Standing::certain;
 
             made.placements.push_back(std::move(placement));
         }

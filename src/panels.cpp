@@ -62,6 +62,7 @@
 #include "batch.hpp"
 #include "cells.hpp"
 #include "commandline.hpp"
+#include "den.hpp"
 #include "journal.hpp"
 #include "libraries.hpp"
 #include "looking.hpp"
@@ -1288,6 +1289,7 @@ void Panels::visit_folder(const std::shared_ptr<Panel>& one, std::filesystem::pa
         std::optional<shelf::Library> on;
         std::shared_ptr<const shelf::Recall> kept;
         talcite::fs::Watch watch;
+        std::optional<std::vector<shelf::Binned>> bins{};
     };
 
     const codecs::Json json = codecs::json();
@@ -1327,6 +1329,19 @@ void Panels::visit_folder(const std::shared_ptr<Panel>& one, std::filesystem::pa
                     return Read{std::move(made), on, std::move(kept), watch};
                 });
             })
+            // A folder of the library's trash also reads what the history says of its entries
+            // (`Panels::binned`).
+            .then([where, json](Read made) -> talcite::Promise<Read> {
+                if (!made.on || !twa::within(where, shelf::den_of(made.on->root) / "trash")) return talcite::ready(std::move(made));
+
+                const std::filesystem::path root = made.on->root;
+
+                return shelf::History{root, json}.binned().then([made = std::move(made)](std::vector<shelf::Binned> bins) mutable {
+                    made.bins = std::move(bins);
+
+                    return std::move(made);
+                });
+            })
             .here()
             .then([this, one, where, side, which](Read made) {
                 // Entering another folder, not refreshing the same one: only then does a mailbox
@@ -1354,18 +1369,28 @@ void Panels::visit_folder(const std::shared_ptr<Panel>& one, std::filesystem::pa
                 learnt(where, made.entries);
 
                 one->library_root(made.on ? made.on->root : std::filesystem::path{});
-                one->hold(where, std::move(made.entries), made.on ? std::optional{std::move(interim)} : std::nullopt, std::move(remembered));
 
-                renamed_shown(side);
+                // The library's trash holds no shelf: nothing there is scanned or judged.
+                if (made.bins) {
+                    binned(one, where, *made.on, std::move(made.entries), std::move(*made.bins));
 
-                // The scan and the lens of this visit read each folder once, through one store.
-                const auto listings = std::make_shared<shelf::Listings>();
+                    renamed_shown(side);
+                } else {
+                    bin_back_[side].clear();
 
-                if (made.on) scan(one, where, *made.on, listed, which, listings);
+                    one->hold(where, std::move(made.entries), made.on ? std::optional{std::move(interim)} : std::nullopt, std::move(remembered));
 
-                lens(one, made.on, listings);
+                    renamed_shown(side);
 
-                if (!made.on) propose(one);
+                    // The scan and the lens of this visit read each folder once, through one store.
+                    const auto listings = std::make_shared<shelf::Listings>();
+
+                    if (made.on) scan(one, where, *made.on, listed, which, listings);
+
+                    lens(one, made.on, listings);
+
+                    if (!made.on) propose(one);
+                }
 
                 // A network share we have been in is then listed in "This computer"; otherwise,
                 // after leaving it, there would be no way back without typing the path.
@@ -1391,14 +1416,21 @@ void Panels::visit_folder(const std::shared_ptr<Panel>& one, std::filesystem::pa
             }));
 }
 
-// Entering a place, whatever it is: This computer (an empty path: `..` from a root, a refresh and a
+// Entering a place, whatever it is: back out of the library's trash (`..` at its top, which would
+// lead into the folder of twa), This computer (an empty path: `..` from a root, a refresh and a
 // step along the trail arrive here the same way as any entry, and the cursor stays on the place we
 // came from), the same place of the archive the panel stands in again (a refresh: the outermost
 // archive is opened again, since its file may have changed), a place in one of the levels of that
 // archive (the deepest level it lies in: a folder there is walked without the disk, an archive
-// inside it is gone down into), a path through an archive's file (asked of the disk first: a
-// folder may have such a name too), or a folder.
+// inside it is gone down into), a path through an archive's file (asked of the disk first: a folder
+// may have such a name too), or a folder.
 void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path where) {
+    if (const Bin* bin = one->bin(); bin != nullptr && twa::same(where, bin->top.parent_path())) {
+        leave_bin(one);
+
+        return;
+    }
+
     if (where.empty()) {
         const Place* spot = one->place();
 
@@ -2626,6 +2658,13 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
     if (what.key() == talcite::ui::Code::escape && !what.mods().alt && !what.mods().ctrl && abandoned(side_of(active_)))
         return true;
 
+    // Esc in the library's trash leads back where the panel stood before it (`leave_bin`).
+    if (what.key() == talcite::ui::Code::escape && !what.mods().alt && !what.mods().ctrl && active_->bin() != nullptr) {
+        leave_bin(active_);
+
+        return true;
+    }
+
     if (const std::optional<Act> act = shortcuts_.struck(what.key()); act.has_value() && reachable(*act)) {
         Menus::did(*this, *act);
 
@@ -2659,7 +2698,8 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
 // Whether the action can run now. Those that work on the entries of a panel need the focus in its
 // table: the command line keeps its characters (+, - and * are typed there) and its keys. Those
 // that work on files have nothing to work on in This computer, which is why the key bar dims them
-// there (`Menus::governed`). In an archive only those that read work (`unpacked`).
+// there (`Menus::governed`). In an archive only those that read work (`unpacked`), in the library's
+// trash only those that read it, restore or delete for good (`binnable`).
 bool Panels::reachable(Act act) const {
     // The directory tree has keys of its own for its folders; the panel's actions on files would
     // reach the panel beside it unseen.
@@ -2676,6 +2716,8 @@ bool Panels::reachable(Act act) const {
         }
 
     if (active_->inside() != nullptr && !unpacked(act)) return false;
+
+    if (active_->bin() != nullptr && !binnable(act)) return false;
 
     switch (act) {
         case Act::open:

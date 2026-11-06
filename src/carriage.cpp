@@ -53,6 +53,7 @@ const char* worded(shelf::Cause cause) {
         case shelf::Cause::undo: return "undo";
         case shelf::Cause::redo: return "redo";
         case shelf::Cause::sync: return "mail";
+        case shelf::Cause::restore: return "restore";
         case shelf::Cause::outside: return "tidy";
     }
 

@@ -31,6 +31,23 @@ std::string trash_phrase(const Lang& said, int days) {
     return filled(said.counted(static_cast<std::uint64_t>(days), "library", "days"), {std::to_string(days)});
 }
 
+// What made a history entry, in the words of Info: tidying, a drop, an undo and the rest.
+std::string cause_name(const Lang& said, shelf::Cause one) {
+    const char* key = "tidy";
+
+    switch (one) {
+        case shelf::Cause::tidy: key = "tidy"; break;
+        case shelf::Cause::undo: key = "undo"; break;
+        case shelf::Cause::redo: key = "redo"; break;
+        case shelf::Cause::drop: key = "drop"; break;
+        case shelf::Cause::outside: key = "outside"; break;
+        case shelf::Cause::sync: key = "sync"; break;
+        case shelf::Cause::restore: key = "restore"; break;
+    }
+
+    return said.get("info", "cause", key);
+}
+
 // So many history entries.
 std::string entries_phrase(const Lang& said, std::size_t many) {
     return filled(said.counted(many, "library", "entries"), {std::to_string(many)});

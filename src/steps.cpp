@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <exception>
 #include <map>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -141,11 +142,25 @@ talcite::Promise<Outcome> made(Context on, Made step) {
     co_return came(std::move(step));
 }
 
-// A move or rename inside the library, never over something that stands.
+// A move or rename inside the library, never over something that stands. A move into twa's own
+// folder (an undo sending a thing back to the trash) first makes the folders on its way there,
+// which the trash may have lost since; a move out of the trash removes the folders it leaves empty
+// there, up to the trash itself, so that the trash holds only what is still in it.
 talcite::Promise<Outcome> shifted(Context on, Moved step) {
-    const stdfs::path to = on.history.root() / step.to;
+    const stdfs::path root = on.history.root();
+    const stdfs::path to = root / step.to;
 
-    co_await talcite::fs::rename(on.history.root() / step.from, to);
+    if (inside_den(step.to)) co_await talcite::fs::make_folder(to.parent_path());
+
+    co_await talcite::fs::rename(root / step.from, to);
+
+    if (twa::beneath(step.from, den_of({}) / "trash"))
+        co_await talcite::run(talcite::io(), [bin = den_of(root) / "trash", up = (root / step.from).parent_path()] {
+            std::error_code why;
+
+            for (stdfs::path at = up; at != bin && twa::within(at, bin); at = at.parent_path())
+                if (!stdfs::remove(at, why)) break;
+        });
 
     co_return came(left(std::move(step), to));
 }

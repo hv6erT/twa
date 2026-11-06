@@ -70,6 +70,10 @@
       "text": "Histórico da biblioteca…",
       "key": "H"
     },
+    "trash": {
+      "text": "Lixeira da biblioteca…",
+      "key": "x"
+    },
     "tidy": {
       "text": "Organizar…",
       "key": "O",
@@ -298,6 +302,7 @@
     "copy": "Copiar",
     "unpack": "Extrair",
     "move": "RenMov",
+    "restore": "Restaur",
     "mkdir": "CrDir",
     "delete": "Exclui",
     "pull": "Barra",
@@ -581,7 +586,8 @@
     "cancel": "Cancelar",
     "held": "Isto já está na fila.",
     "resting": "aguarda o plano",
-    "starting": "Preparando…"
+    "starting": "Preparando…",
+    "restore": "Restaurando {}/{}"
   },
   "looking": {
     "tidy": "Examinando a biblioteca {}…",
@@ -589,7 +595,8 @@
     "recognize": "Reconhecendo: {}…",
     "undo": "Procurando o que desfazer em {}…",
     "redo": "Procurando o que refazer em {}…",
-    "busy": "A biblioteca {} ainda está sendo examinada."
+    "busy": "A biblioteca {} ainda está sendo examinada.",
+    "restore": "Procurando o que restaurar em {}…"
   },
   "copy": {
     "title": "Copiar",
@@ -1958,6 +1965,39 @@
       "tidy": "Já estão onde a entrada os levou; nada a fazer."
     }
   },
+  "restore": {
+    "title": "Restaurar da lixeira de {}",
+    "after": "Depois de restaurar",
+    "certain": "A restaurar ({})",
+    "tidy": "Nada restou ({})",
+    "unknown": "Sumiram ({})",
+    "carry": {
+      "text": "Restaurar: {}",
+      "key": "R"
+    },
+    "went": "Volta para: {}",
+    "done": {
+      "one": "Restaurado: {} de {} item.",
+      "many": "Restaurados: {} de {} de itens.",
+      "other": "Restaurados: {} de {} itens."
+    },
+    "none": "Nada a restaurar.",
+    "about": {
+      "ready": "Voltam para onde estavam na biblioteca.",
+      "unknown": "Não estão mais na lixeira.",
+      "tidy": "Não restou nada nela para restaurar."
+    }
+  },
+  "bin": {
+    "title": "Lixeira de {}",
+    "cause": "Causa",
+    "stays": "Resta",
+    "none": "A lixeira de {} está vazia.",
+    "erase": "Excluir para sempre da lixeira: {}?\nIsso não pode ser desfeito.",
+    "soon": "em breve",
+    "restoring": "Restaurar da lixeira",
+    "deleting": "Excluir para sempre"
+  },
   "review": {
     "column": "O que é",
     "season": " · temporada {}",
@@ -2170,7 +2210,8 @@
       "appeared": "apareceu",
       "vanished": "sumiu",
       "altered": "mudou"
-    }
+    },
+    "restore": "Restaurado da lixeira, itens: {}"
   },
   "recognize": {
     "ask": "Sugerir organizar",
@@ -2761,7 +2802,8 @@
       "redo": "refazer",
       "drop": "entrada",
       "outside": "mudanças fora do twa",
-      "sync": "caixa"
+      "sync": "caixa",
+      "restore": "restauração"
     },
     "hours": "{} h",
     "total": "Total",

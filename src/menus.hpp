@@ -54,6 +54,8 @@ struct Panels::Menus {
 
     static void erasing(Panels& panels, const std::vector<const talcite::fs::Entry*>& targets, bool asking);
 
+    static void erasing_binned(Panels& panels, const std::vector<const talcite::fs::Entry*>& targets);
+
     static void carrying(Panels& panels, Operation action);
 
     static void unpacking(Panels& panels, const Inside& in, const std::vector<const talcite::fs::Entry*>& targets, const std::filesystem::path& to);

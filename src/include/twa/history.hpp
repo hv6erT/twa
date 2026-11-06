@@ -102,7 +102,7 @@ struct Approved {
 
 using Step = std::variant<Made, Moved, Wrote, Trashed, Seen, Brought, Approved, Returned>;
 
-enum class Cause : std::uint8_t { tidy, undo, redo, drop, outside, sync };
+enum class Cause : std::uint8_t { tidy, undo, redo, drop, outside, sync, restore };
 
 enum class Amiss : std::uint8_t { taken, gone, refused };
 
@@ -128,6 +128,14 @@ struct Entry {
     Ended ended = Ended::done;
 
     friend bool operator==(const Entry&, const Entry&) = default;
+};
+
+struct Binned {
+    std::uint64_t number = 0;
+    std::chrono::sys_seconds when{};
+    std::optional<Cause> cause{};
+
+    friend bool operator==(const Binned&, const Binned&) = default;
 };
 
 struct Address {
@@ -180,6 +188,8 @@ public:
     [[nodiscard]] std::filesystem::path kept(const Entry& entry, const std::filesystem::path& at) const;
 
     [[nodiscard]] std::filesystem::path trash(const Entry& entry, const std::filesystem::path& at) const;
+
+    [[nodiscard]] talcite::Promise<std::vector<Binned>> binned() const;
 
     [[nodiscard]] talcite::Promise<std::size_t> swept(std::chrono::days keep, Often how = Often::always);
 

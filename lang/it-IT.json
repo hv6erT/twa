@@ -70,6 +70,10 @@
       "text": "Cronologia della biblioteca…",
       "key": "C"
     },
+    "trash": {
+      "text": "Cestino della biblioteca…",
+      "key": "e"
+    },
     "tidy": {
       "text": "Riordina…",
       "key": "R",
@@ -298,6 +302,7 @@
     "copy": "Copia",
     "unpack": "Estrai",
     "move": "RinSpo",
+    "restore": "Riprist",
     "mkdir": "CreaDir",
     "delete": "Elimin",
     "pull": "Barra",
@@ -581,7 +586,8 @@
     "cancel": "Annulla",
     "held": "Questi elementi sono già in coda.",
     "resting": "attende il piano",
-    "starting": "Preparazione…"
+    "starting": "Preparazione…",
+    "restore": "Ripristino {}/{}"
   },
   "looking": {
     "tidy": "Esame della biblioteca {}…",
@@ -589,7 +595,8 @@
     "recognize": "Identificazione: {}…",
     "undo": "Ricerca di cosa annullare in {}…",
     "redo": "Ricerca di cosa ripristinare in {}…",
-    "busy": "La biblioteca {} è ancora in esame."
+    "busy": "La biblioteca {} è ancora in esame.",
+    "restore": "Ricerca di cosa ripristinare in {}…"
   },
   "copy": {
     "title": "Copia",
@@ -1958,6 +1965,39 @@
       "tidy": "Già dove li aveva portati la voce; niente da fare."
     }
   },
+  "restore": {
+    "title": "Ripristina dal cestino di {}",
+    "after": "Dopo il ripristino",
+    "certain": "Da ripristinare ({})",
+    "tidy": "Non resta nulla ({})",
+    "unknown": "Spariti ({})",
+    "carry": {
+      "text": "Ripristina: {}",
+      "key": "R"
+    },
+    "went": "Torna a: {}",
+    "done": {
+      "one": "Ripristinato: {} di {} elemento.",
+      "many": "Ripristinati: {} di {} di elementi.",
+      "other": "Ripristinati: {} di {} elementi."
+    },
+    "none": "Niente da ripristinare.",
+    "about": {
+      "ready": "Tornano dov’erano nella biblioteca.",
+      "unknown": "Non più nel cestino.",
+      "tidy": "Non vi resta nulla da ripristinare."
+    }
+  },
+  "bin": {
+    "title": "Cestino di {}",
+    "cause": "Causa",
+    "stays": "Resta",
+    "none": "Il cestino di {} è vuoto.",
+    "erase": "Eliminare per sempre dal cestino: {}?\nNon si può annullare.",
+    "soon": "a breve",
+    "restoring": "Ripristina dal cestino",
+    "deleting": "Elimina per sempre"
+  },
   "review": {
     "column": "Che cos'è",
     "season": " · stagione {}",
@@ -2170,7 +2210,8 @@
       "appeared": "comparso",
       "vanished": "scomparso",
       "altered": "modificato"
-    }
+    },
+    "restore": "Ripristinato dal cestino, elementi: {}"
   },
   "recognize": {
     "ask": "Proponi il riordino",
@@ -2761,7 +2802,8 @@
       "redo": "ripeti",
       "drop": "inserimento",
       "outside": "modifiche fuori da twa",
-      "sync": "casella"
+      "sync": "casella",
+      "restore": "ripristino"
     },
     "hours": "{} h",
     "total": "Totale",

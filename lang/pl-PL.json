@@ -70,6 +70,10 @@
       "text": "Historia biblioteki…",
       "key": "H"
     },
+    "trash": {
+      "text": "Kosz biblioteki…",
+      "key": "z"
+    },
     "tidy": {
       "text": "Uporządkuj…",
       "key": "U",
@@ -298,6 +302,7 @@
     "copy": "Kopiuj",
     "unpack": "Rozpakuj",
     "move": "ZmNazw",
+    "restore": "Przywróć",
     "mkdir": "UtwKat",
     "delete": "Usuń",
     "pull": "MenuGł",
@@ -581,7 +586,8 @@
     "cancel": "Anuluj",
     "held": "To już jest w kolejce.",
     "resting": "czeka na plan",
-    "starting": "Przygotowanie…"
+    "starting": "Przygotowanie…",
+    "restore": "Przywracanie {}/{}"
   },
   "looking": {
     "tidy": "Przeglądanie biblioteki {}…",
@@ -589,7 +595,8 @@
     "recognize": "Rozpoznawanie: {}…",
     "undo": "Szukanie tego, co cofnąć w bibliotece {}…",
     "redo": "Szukanie tego, co ponowić w bibliotece {}…",
-    "busy": "Biblioteka {} jest jeszcze przeglądana."
+    "busy": "Biblioteka {} jest jeszcze przeglądana.",
+    "restore": "Szukanie tego, co przywrócić w bibliotece {}…"
   },
   "copy": {
     "title": "Kopiowanie",
@@ -1958,6 +1965,39 @@
       "tidy": "Już są tam, gdzie zabrał je wpis; nic do zrobienia."
     }
   },
+  "restore": {
+    "title": "Przywracanie z kosza biblioteki {}",
+    "after": "Po przywróceniu",
+    "certain": "Do przywrócenia ({})",
+    "tidy": "Nic nie zostało ({})",
+    "unknown": "Zniknęły ({})",
+    "carry": {
+      "text": "Przywróć {}",
+      "key": "P"
+    },
+    "went": "Wraca na miejsce: {}",
+    "done": {
+      "one": "Przywrócono {} z {} pozycji.",
+      "few": "Przywrócono {} z {} pozycji.",
+      "many": "Przywrócono {} z {} pozycji."
+    },
+    "none": "Nie ma czego przywracać.",
+    "about": {
+      "ready": "Wrócą tam, gdzie były w bibliotece.",
+      "unknown": "Nie ma ich już w koszu.",
+      "tidy": "Nic w nim nie zostało do przywrócenia."
+    }
+  },
+  "bin": {
+    "title": "Kosz biblioteki {}",
+    "cause": "Przyczyna",
+    "stays": "Zostaje",
+    "none": "Kosz biblioteki {} jest pusty.",
+    "erase": "Usunąć na zawsze z kosza: {}?\nTego nie da się cofnąć.",
+    "soon": "wkrótce",
+    "restoring": "Przywróć z kosza",
+    "deleting": "Usuń na zawsze"
+  },
   "review": {
     "column": "Co to jest",
     "season": " · sezon {}",
@@ -2170,7 +2210,8 @@
       "appeared": "pojawiło się",
       "vanished": "zniknęło",
       "altered": "zmieniło się"
-    }
+    },
+    "restore": "Przywrócono z kosza, pozycje: {}"
   },
   "recognize": {
     "ask": "Proponuj porządkowanie",
@@ -2761,7 +2802,8 @@
       "redo": "ponowienie",
       "drop": "wrzucenie",
       "outside": "zmiany spoza twa",
-      "sync": "skrzynka"
+      "sync": "skrzynka",
+      "restore": "przywrócenie"
     },
     "hours": "{} h",
     "total": "Łącznie",

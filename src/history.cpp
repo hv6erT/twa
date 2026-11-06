@@ -911,6 +911,52 @@ stdfs::path History::trash(const Entry& entry, const stdfs::path& at) const {
     return den_of(kept_->root) / "trash" / std::to_string(entry.number) / at;
 }
 
+// What lies in the library's trash, one folder per entry, newest first: the entry's number, its
+// moment and its cause. A folder without a readable entry is dated by its own change time and has
+// no cause, as the sweep counts it (`swept`). The trash of an open entry is left out, since its
+// execution or its recovery may still need it; so are folders whose name is no number.
+talcite::Promise<std::vector<Binned>> History::binned() const {
+    return talcite::run(talcite::io(), [root = kept_->root, codec = kept_->codec] {
+        std::vector<Binned> made;
+
+        std::error_code why;
+
+        for (const auto& one : stdfs::directory_iterator{den_of(root) / "trash", why}) {
+            const std::string name = talcite::fs::to_string(one.path().filename());
+
+            if (name.empty() || !std::all_of(name.begin(), name.end(), [](char each) { return each >= '0' && each <= '9'; }))
+                continue;
+
+            std::error_code bad;
+
+            if (!one.is_directory(bad)) continue;
+
+            Binned found;
+
+            try {
+                found.number = std::stoull(name);
+            } catch (const std::exception&) {
+                continue;
+            }
+
+            if (const std::optional<Entry> got = header_at(root, codec, found.number)) {
+                if (!got->finished) continue;
+
+                found.when = got->when;
+                found.cause = got->cause;
+            } else {
+                found.when = changed_at(one.path()).value_or(std::chrono::sys_seconds{});
+            }
+
+            made.push_back(found);
+        }
+
+        std::sort(made.begin(), made.end(), [](const Binned& one, const Binned& other) { return one.number > other.number; });
+
+        return made;
+    });
+}
+
 // The trash and the kept versions of an entry older than `keep` go for good; the entry itself
 // stays, and its steps that need them can no longer be undone. The age counts from the moment of
 // the entry; a directory without a readable entry counts from its own change time, so that an
