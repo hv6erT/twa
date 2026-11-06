@@ -83,6 +83,30 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
     return where;
 }
 
+// Writes a large file of `much` bytes of one letter under `root`, a mebibyte at a time, and gives
+// its path. No trial then holds the whole file in memory: in a 32-bit program under the address
+// sanitizer, whose quarantine keeps what was freed, one block of 64 MiB need not be found.
+stdfs::path bulky(const stdfs::path& root, const std::string& relative, std::size_t much) {
+    const stdfs::path where = root / pathed(relative);
+
+    std::error_code why;
+
+    stdfs::create_directories(where.parent_path(), why);
+
+    std::ofstream out{where, std::ios::binary};
+    const std::string piece(std::size_t{1} << 20, 'x');
+
+    for (std::size_t left = much; left > 0;) {
+        const std::size_t now = std::min(left, piece.size());
+
+        out.write(piece.data(), static_cast<std::streamsize>(now));
+
+        left -= now;
+    }
+
+    return where;
+}
+
 // The whole contents of a file; empty when it cannot be read.
 std::string inside(const stdfs::path& where) {
     std::ifstream input{where, std::ios::binary};
@@ -3012,7 +3036,7 @@ TRIAL("Queue: a copy rests while a plan the person asked for is counted, and goe
 
     put(ground.down, "Heat (1995).mkv", "wideo");
     put(ground.down, "Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
-    put(ground.down, "zwykly.bin", std::string(64 << 20, 'x'));
+    bulky(ground.down, "zwykly.bin", std::size_t{64} << 20);
 
     const std::string library = talcite::fs::to_string(ground.root.filename());
 
@@ -3111,7 +3135,7 @@ TRIAL("Queue: quitting while a copy rests for a plan lets the copy go on to its 
 
     put(ground.down, "Heat (1995).mkv", "wideo");
     put(ground.down, "Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
-    put(ground.down, "zwykly.bin", std::string(64 << 20, 'x'));
+    bulky(ground.down, "zwykly.bin", std::size_t{64} << 20);
 
     const auto reader = std::make_shared<Holding>();
 
@@ -3189,7 +3213,7 @@ TRIAL("Queue: Cancel stops a copy that rests, and it does not go on when the pla
 
     put(ground.down, "Heat (1995).mkv", "wideo");
     put(ground.down, "Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
-    put(ground.down, "zwykly.bin", std::string(64 << 20, 'x'));
+    bulky(ground.down, "zwykly.bin", std::size_t{64} << 20);
 
     const auto reader = std::make_shared<Holding>();
 

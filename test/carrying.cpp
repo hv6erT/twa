@@ -1,6 +1,7 @@
 #include "twa/plan.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -70,6 +71,30 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
     stdfs::create_directories(where.parent_path(), why);
 
     std::ofstream{where, std::ios::binary} << content;
+
+    return where;
+}
+
+// Writes a large file of `much` bytes of one letter under `root`, a mebibyte at a time, and gives
+// its path. No trial then holds the whole file in memory: in a 32-bit program under the address
+// sanitizer, whose quarantine keeps what was freed, one block of 64 MiB need not be found.
+stdfs::path bulky(const stdfs::path& root, const std::string& relative, std::size_t much) {
+    const stdfs::path where = root / pathed(relative);
+
+    std::error_code why;
+
+    stdfs::create_directories(where.parent_path(), why);
+
+    std::ofstream out{where, std::ios::binary};
+    const std::string piece(std::size_t{1} << 20, 'x');
+
+    for (std::size_t left = much; left > 0;) {
+        const std::size_t now = std::min(left, piece.size());
+
+        out.write(piece.data(), static_cast<std::streamsize>(now));
+
+        left -= now;
+    }
 
     return where;
 }
@@ -1064,7 +1089,7 @@ TRIAL("Execution: Abort in the middle of a copy closes the entry as aborted") {
     const stdfs::path root = nooked("twa-wykonanie-przerwij");
     const stdfs::path outside = nooked("twa-wykonanie-przerwij-zewnatrz");
 
-    put(outside, "big.mkv", std::string(std::size_t{64} << 20, 'x'));
+    bulky(outside, "big.mkv", std::size_t{64} << 20);
     put(outside, "small.mkv", "s");
     put(root, "a.mkv", "a");
 
@@ -1104,7 +1129,7 @@ TRIAL("Execution: giving up in the middle of a copy closes the entry in the back
     const stdfs::path root = nooked("twa-wykonanie-rezygnacja");
     const stdfs::path outside = nooked("twa-wykonanie-rezygnacja-zewnatrz");
 
-    put(outside, "big.mkv", std::string(std::size_t{64} << 20, 'x'));
+    bulky(outside, "big.mkv", std::size_t{64} << 20);
     put(root, "a.mkv", "a");
 
     History history = chronicle(root);

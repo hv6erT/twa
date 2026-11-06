@@ -491,7 +491,9 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
 
     ought(stdfs::exists(video));
     ought(pair.taker.asked("forget-fetch", Object{{"fetch", Value{id}}}).ok.has_value());
-    ought(eventually([&arrived] { return !stdfs::exists(arrived); }));
+    // Asked as twa asks: on Windows a file being deleted while a handle to it is still open is
+    // refused to `stdfs::exists`, which throws, while for talcite it is already gone.
+    ought(eventually([&arrived] { return !talcite::fs::exists(arrived).get(); }));
     ought(stdfs::exists(video));
 
     // Closing at the taker's: the mailbox disappears at the sharer's too.
