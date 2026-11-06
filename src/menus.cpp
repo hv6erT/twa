@@ -454,7 +454,7 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
         ->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
             const std::size_t said = panels.messages_;
 
-            panels.shown(panel);
+            panels.fronted(panel);
             panel->table()->focus();
             panels.open_destination();
             taught(panels, Act::destination, said);
@@ -544,7 +544,7 @@ void Panels::Menus::library_menu(talcite::ui::Menu& one, Panels& panels, const s
         panels.menu_hooks_.push_back(made->on<talcite::ui::PickEvent>([&panels, panel, done = each.done, act = each.act](talcite::ui::PickEvent&) {
             const std::size_t said = panels.messages_;
 
-            panels.shown(panel);
+            panels.fronted(panel);
             panel->table()->focus();
             done(panels);
 
@@ -1065,7 +1065,7 @@ void Panels::Menus::acted(Panels& one, Act act) {
         case Act::right: {
             const std::shared_ptr<Panel> side = act == Act::left ? one.left() : one.right();
 
-            one.shown(side);
+            one.fronted(side);
             side->table()->focus();
 
             one.visit(side, {});

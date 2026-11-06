@@ -13,6 +13,8 @@
 #include "talcite/snapshot.hpp"
 #include "twa/lang.hpp"
 
+#include "pacing.hpp"
+
 namespace twa::ui {
 
 namespace {
@@ -95,7 +97,7 @@ void Looking::beating() {
     if (beat_.active()) return;
 
     if (talcite::ui::Root* const top = root())
-        beat_ = top->schedule().every(std::chrono::milliseconds{100}, [this, idle] {
+        beat_ = top->schedule().every(progress_beat, [this, idle] {
             if (!idle()) return;
 
             beat_.stop();

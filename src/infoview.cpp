@@ -24,6 +24,7 @@
 #include "infosheet.hpp"
 #include "lanes.hpp"
 #include "loading.hpp"
+#include "pacing.hpp"
 #include "posterpage.hpp"
 #include "prose.hpp"
 #include "tagged.hpp"
@@ -81,12 +82,6 @@ namespace {
 
 // How often the turning glyph turns while something is counted.
 constexpr std::chrono::milliseconds pacing{100};
-
-// How long the cursor rests on a thing before Info asks the disk about it.
-constexpr std::chrono::milliseconds resting{250};
-
-// How many entries of a library's root the census scans in one pool job, as the panel does.
-constexpr std::size_t portion = 24;
 
 // What the census needs of one video: its entry (the size) and what the tag reader says of it (the
 // picture), without the listing of its folder, which tells only the subtitles beside it; nothing
@@ -379,18 +374,19 @@ void InfoView::noted() {
     if (what.entry && what.entry->reach == talcite::fs::Kind::folder) kept.folder = what.entry;
 }
 
-// The disk is asked only once the cursor has rested on the thing for a moment (`resting`): the
-// arrows passing down a list must not send the weighing of a folder, the census of a library and
-// the reading of a video to the disk for every row they cross. On a network share those requests
-// queue at the server before the other panel's own, and that panel stops getting its folders.
-// Inside an archive there is nothing to ask the disk: the archive told everything (`told`).
+// The disk is asked only once the cursor has rested on the thing for a moment (`cursor_resting`):
+// the arrows passing down a list must not send the weighing of a folder, the census of a library
+// and the reading of a video to the disk for every row they cross. On a network share those
+// requests queue at the server before the other panel's own, and that panel stops getting its
+// folders. Inside an archive there is nothing to ask the disk: the archive told everything
+// (`told`).
 void InfoView::rested() {
     InfoState& kept = *state_;
 
     if (!kept.live || kept.pointed.archived) return;
 
     kept.resting = true;
-    kept.rest.emplace(talcite::later(resting).here().then([this] {
+    kept.rest.emplace(talcite::later(cursor_resting).here().then([this] {
         state_->resting = false;
 
         began();
@@ -702,8 +698,8 @@ talcite::Promise<std::vector<shelf::Item>> InfoView::scanned_root(shelf::Library
 
     std::vector<shelf::Item> made;
 
-    for (std::size_t at = 0; at < listed->size(); at += portion) {
-        const std::size_t end = std::min(at + portion, listed->size());
+    for (std::size_t at = 0; at < listed->size(); at += scan_portion) {
+        const std::size_t end = std::min(at + scan_portion, listed->size());
 
         std::vector<talcite::fs::Entry> these(listed->begin() + static_cast<std::ptrdiff_t>(at), listed->begin() + static_cast<std::ptrdiff_t>(end));
 

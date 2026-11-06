@@ -68,6 +68,7 @@
 #include "mailroom.hpp"
 #include "menus.hpp"
 #include "messages.hpp"
+#include "pacing.hpp"
 #include "postroom.hpp"
 #include "prompts.hpp"
 #include "recent.hpp"
@@ -568,7 +569,7 @@ std::filesystem::path Panels::folder_of(const Panel& one) {
 void Panels::unbidden(const std::shared_ptr<talcite::ui::Modal>& one) {
     modals_->open(one);
 
-    const int lasting = std::clamp(settings_.get<int>("panel", "guard"), 0, 5000);
+    const int lasting = std::clamp(settings_.get<int>("panel", "guard"), 0, guard_most);
 
     if (lasting == 0) return;
 
@@ -791,7 +792,7 @@ void Panels::hauled() {
     if (const auto item = halting_.lock()) item->enabled(queue_->busy());
 
     // A job has ended, or the queue stopped: the full reading each panel is owed may go now
-    // (`hauling`).
+    // (`haul_unseen`).
     for (std::size_t side = 0; side < 2; ++side) rested(side);
 
     // Quitting waited for the queue (`quit`).
@@ -931,13 +932,12 @@ void Panels::listen(std::size_t side, talcite::fs::Watch watch) {
 
 // Listens to the folder through talcite (inotify, ReadDirectoryChangesW, or looking in on a share
 // whose system does not tell), batch by batch, on the loop. After a batch it waits a moment
-// (`settling`): the changes that come meanwhile, the growing file of a copy above all, wait in the
-// watch and come as one batch, so a stream of them reads the folder at most once in that time
-// instead of without a break. The watch comes from the visit, set up before the reading; without
-// one (its setup failed) it is set up here. A folder that cannot be watched simply is not: the
-// request fails and the panel stays as it is, refreshed by twa's own work.
+// (`watch_settling`): the changes that come meanwhile, the growing file of a copy above all, wait
+// in the watch and come as one batch, so a stream of them reads the folder at most once in that
+// time instead of without a break. The watch comes from the visit, set up before the reading;
+// without one (its setup failed) it is set up here. A folder that cannot be watched simply is not:
+// the request fails and the panel stays as it is, refreshed by twa's own work.
 talcite::Promise<void> Panels::listened(std::filesystem::path where, talcite::fs::Watch watch) {
-    constexpr std::chrono::milliseconds settling{500};
 
     if (!watch.held()) watch = co_await talcite::fs::watch(where).here();
 
@@ -946,7 +946,7 @@ talcite::Promise<void> Panels::listened(std::filesystem::path where, talcite::fs
 
         heard(where, got);
 
-        co_await talcite::later(settling).here();
+        co_await talcite::later(watch_settling).here();
     }
 }
 
@@ -990,7 +990,7 @@ void Panels::visited(std::size_t side, std::uint64_t which) {
 
     ended_[side] = which;
 
-    landed(side);
+    waited_out(side);
 
     if (!again_[side] && !owed_[side]) return;
 
@@ -1057,7 +1057,7 @@ void Panels::succeeded(std::size_t side, std::uint64_t which, bool elsewhere) {
 // The panel goes to `where`: a reading of another folder, or the wait for a remembered place or a
 // share. Once that has taken a while (`heralding`), the panel's status line says so with Stop
 // (`Panel::reading`); while it already says so, it names the new folder at once. The end of the
-// wait takes it back (`landed`).
+// wait takes it back (`waited_out`).
 void Panels::heading(std::size_t side, const std::filesystem::path& where) {
     const std::shared_ptr<Panel>& one = panel_at(side);
     const std::filesystem::path name = where.filename();
@@ -1076,7 +1076,7 @@ void Panels::heading(std::size_t side, const std::filesystem::path& where) {
 
 // A wait of the panel may have ended: when no reading runs and no place is awaited, the status
 // line no longer says that the panel goes anywhere, and what would have said it does not come.
-void Panels::landed(std::size_t side) {
+void Panels::waited_out(std::size_t side) {
     if (expected_[side] || begun_[side] != ended_[side]) return;
 
     heralds_[side].stop();
@@ -1110,8 +1110,8 @@ bool Panels::abandoned(std::size_t side) {
 }
 
 // What a panel with no reading running is owed: with refresh requests and the shelf work of its
-// folder still running, or the queue at work in the middle of a job (`hauling`), a reading of the
-// listing alone, at most twice a second (`relist_paced`), which leaves the full one owed;
+// folder still running, or the queue at work in the middle of a job (`haul_unseen`), a reading of
+// the listing alone, at most twice a second (`relist_paced`), which leaves the full one owed;
 // otherwise, with requests or with the full reading owed once the shelf work and the job are over,
 // the full reading. So a copy of a thousand files reads the folders it fills twice a second and
 // fully once at the end of the job, instead of fully after every file, and the scan and the lens of
@@ -1119,7 +1119,7 @@ bool Panels::abandoned(std::size_t side) {
 void Panels::refresh_owed(std::size_t side) {
     const std::shared_ptr<Panel>& one = panel_at(side);
 
-    const bool waiting = shelf_busy(side) || hauling(side);
+    const bool waiting = shelf_busy(side) || haul_unseen(side);
 
     if (again_[side] && waiting) {
         again_[side] = false;
@@ -1136,7 +1136,7 @@ void Panels::refresh_owed(std::size_t side) {
 // Whether the queue is in the middle of a job that the panel's last full reading has not seen the
 // end of: a job that ended since (the count of finished jobs) has earned the panel one full
 // reading.
-bool Panels::hauling(std::size_t side) const { return queue_->busy() && queue_->finished() == hauled_[side]; }
+bool Panels::haul_unseen(std::size_t side) const { return queue_->busy() && queue_->finished() == hauled_[side]; }
 
 // A reading of the listing alone, but not sooner than half a second after the last one: a later
 // request in that time waits for the end of the half second, and the requests that came meanwhile
@@ -1162,7 +1162,7 @@ void Panels::relist_paced(std::size_t side) {
     relisting_[side] = talcite::later(std::chrono::ceil<std::chrono::milliseconds>(pace - since))
                            .here()
                            .then([this, alive = std::weak_ptr<int>{life_}, side] {
-                               if (alive.expired() || (!shelf_busy(side) && !hauling(side))) return;
+                               if (alive.expired() || (!shelf_busy(side) && !haul_unseen(side))) return;
 
                                again_[side] = true;
 
@@ -1464,10 +1464,6 @@ void Panels::scan(const std::shared_ptr<Panel>& one, const std::filesystem::path
 talcite::Promise<void> Panels::scanning(std::shared_ptr<Panel> one, std::filesystem::path where, shelf::Library on,
                                         std::shared_ptr<const std::vector<talcite::fs::Entry>> listed, std::uint64_t which,
                                         std::shared_ptr<shelf::Listings> listings) {
-    // The rows of every portion after the first, and the fewest of the first, which is the whole
-    // screen: on a share, a portion of this size takes a fraction of a second.
-    constexpr std::size_t portion = 24;
-
     const std::size_t side = side_of(one);
 
     codecs::Readers readers = readers_;
@@ -1485,7 +1481,9 @@ talcite::Promise<void> Panels::scanning(std::shared_ptr<Panel> one, std::filesys
     std::vector<shelf::Item> all;
     std::map<std::filesystem::path, shelf::Noted> notes;
 
-    std::size_t much = std::max(one->high(), portion);
+    // The rows of every portion after the first (`scan_portion`), and the fewest of the first,
+    // which is the whole screen: on a share, a portion of this size takes a fraction of a second.
+    std::size_t much = std::max(one->high(), scan_portion);
 
     while (!left.empty()) {
         std::vector<talcite::fs::Entry> these;
@@ -1516,7 +1514,7 @@ talcite::Promise<void> Panels::scanning(std::shared_ptr<Panel> one, std::filesys
 
         one->shelved(std::move(got.items));
 
-        much = portion;
+        much = scan_portion;
     }
 
     std::sort(all.begin(), all.end(), [](const shelf::Item& left, const shelf::Item& right) {
@@ -1910,7 +1908,7 @@ void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path whe
                                                           {talcite::fs::to_string(where)}));
                                     }
 
-                                    landed(side);
+                                    waited_out(side);
                                 })
                                 .recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
 }
@@ -1940,7 +1938,7 @@ void Panels::stranded(std::size_t side, std::uint64_t which, const std::exceptio
 
     tell(side, {});
 
-    landed(side);
+    waited_out(side);
 
     failed(*modals_, why.what());
 }
@@ -2079,7 +2077,7 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
                     pick_share(one, share, std::move(got.names));
                 }
 
-                landed(side);
+                waited_out(side);
             }).recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
     } else {
         approaches_[side].emplace(talcite::fs::reach(share).here().then(
@@ -2092,7 +2090,7 @@ void Panels::approach(const std::shared_ptr<Panel>& one, talcite::fs::Share shar
                 else if (got.refused != talcite::fs::Refused::none) failed(*modals_, refusal(got.refused, share, got.told));
                 else arrive(one, got.where);
 
-                landed(side);
+                waited_out(side);
             }).recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
     }
 }
@@ -2178,7 +2176,7 @@ void Panels::ask_login(const std::shared_ptr<Panel>& one, talcite::fs::Share sha
                         arrive(one, made.where);
                     }
 
-                    landed(side);
+                    waited_out(side);
                 })
                 .recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
 
@@ -2818,7 +2816,7 @@ void Panels::look(std::size_t side, Look how) {
 }
 
 // A panel that is to get the focus, or content in front of the user, returns to its side.
-void Panels::shown(const std::shared_ptr<Panel>& one) {
+void Panels::fronted(const std::shared_ptr<Panel>& one) {
     const std::size_t side = side_of(one);
 
     if (looks_[side] != Look::listing) look(side, Look::listing);
@@ -2871,7 +2869,7 @@ void Panels::tell(std::size_t side, std::string text) {
 
     announcing_ = false;
 
-    shown(hints_[side]);
+    hint_said(hints_[side]);
 }
 
 // A message for the whole screen in the hint line, not about one panel (a mailbox, a sweep). An
@@ -2885,21 +2883,21 @@ void Panels::announce(std::string text) {
 
     announcing_ = true;
 
-    shown(text);
+    hint_said(text);
 }
 
 // The hint line again speaks for the active panel; a message for the whole screen gives way.
 void Panels::retell() {
     announcing_ = false;
 
-    shown(hints_[side_of(active_)]);
+    hint_said(hints_[side_of(active_)]);
 }
 
 // Puts the text into the hint line: what the line says (`said_`), shown as soon as neither a prefix
 // nor a tip covers it (`relined`). Something to say, not an empty line, is news: it ends the tip at
 // once, since a message weighs more than a reminder of a key, and it is counted (`messages_`), so
 // an action that spoke for itself gets no tip after it (`Menus::taught`).
-void Panels::shown(const std::string& text) {
+void Panels::hint_said(const std::string& text) {
     said_ = text;
 
     if (!text.empty()) {

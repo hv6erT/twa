@@ -34,6 +34,7 @@
 #include "archives.hpp"
 #include "cells.hpp"
 #include "messages.hpp"
+#include "pacing.hpp"
 #include "troubles.hpp"
 
 // Operations on files. Like Midnight Commander, a job does not do everything at once and does not
@@ -1361,7 +1362,7 @@ void Underway::beating() {
     if (beat_.active()) return;
 
     if (talcite::ui::Root* const top = root())
-        beat_ = top->schedule().every(std::chrono::milliseconds{100}, [this] {
+        beat_ = top->schedule().every(progress_beat, [this] {
             if (!meter_->running()) beat_.stop();
         });
 }

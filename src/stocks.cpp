@@ -14,6 +14,7 @@
 #include "talcite/root.hpp"
 #include "talcite/row.hpp"
 #include "twa/lang.hpp"
+#include "pacing.hpp"
 #include "text.hpp"
 
 // Local bases of the sources that keep one (the IMDb data sets): their state on the Metadata page
@@ -171,7 +172,7 @@ void Stocks::beating() {
     if (beat_.active()) return;
 
     if (talcite::ui::Root* const top = root())
-        beat_ = top->schedule().every(std::chrono::milliseconds{100}, [this] {
+        beat_ = top->schedule().every(progress_beat, [this] {
             if (!restocks_->now.has_value()) beat_.stop();
         });
 }
@@ -266,7 +267,7 @@ void Restocking::beating() {
     if (beat_.active()) return;
 
     if (talcite::ui::Root* const top = root())
-        beat_ = top->schedule().every(std::chrono::milliseconds{100}, [this] {
+        beat_ = top->schedule().every(progress_beat, [this] {
             if (!restocks_->now.has_value()) beat_.stop();
         });
 }

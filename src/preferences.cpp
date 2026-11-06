@@ -49,6 +49,7 @@
 #include "query.hpp"
 #include "sights.hpp"
 #include "assignments.hpp"
+#include "pacing.hpp"
 #include "stocks.hpp"
 #include "strokes.hpp"
 #include "text.hpp"
@@ -336,7 +337,7 @@ std::vector<Page> tabled() {
           {"units", Kind::choice, 0, 0, Offered::units},
           {"prefixes", Kind::choice, 0, 0, Offered::prefixes},
           {"tree", Kind::choice, 0, 0, Offered::trees}}},
-        {"panel", "panel", {{"popups", Kind::heading}, {"guard", Kind::number, 0, 5000, Offered::none, {}, "ms"}}},
+        {"panel", "panel", {{"popups", Kind::heading}, {"guard", Kind::number, 0, guard_most, Offered::none, {}, "ms"}}},
         {"panel",
          "terminal",
          {{"pane", Kind::heading},

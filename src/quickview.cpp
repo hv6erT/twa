@@ -16,6 +16,7 @@
 #include "archives.hpp"
 #include "loading.hpp"
 #include "infosheet.hpp"
+#include "pacing.hpp"
 #include "posterpage.hpp"
 #include "sheets.hpp"
 #include "text.hpp"
@@ -23,11 +24,6 @@
 namespace twa::ui {
 
 namespace {
-
-// How long the cursor rests on a thing before the quick view asks the disk about it, as Info waits:
-// the arrows passing down a list must not send a reading, a decoding of a poster or the weighing of
-// a folder to the disk for every row they cross.
-constexpr std::chrono::milliseconds resting{250};
 
 // The size of a folder tree, one folder at a time, in one loop: only the folders still to read are
 // kept, not the whole tree, which under a drive or a share root runs to millions of entries (a chain
@@ -221,7 +217,7 @@ void QuickView::filed(const std::filesystem::path& where) {
     preview_->await(where);
     hold(preview_);
 
-    loading_.emplace(talcite::later(resting)
+    loading_.emplace(talcite::later(cursor_resting)
                          .then([where] { return headed(where); })
                          .here()
                          .then([this, where](Headed got) {
@@ -276,7 +272,7 @@ void QuickView::shelved(const shelf::Item& item, const std::optional<shelf::Judg
 
     if (item.poster.empty() || !images_.bound()) return;
 
-    loading_.emplace(talcite::later(resting)
+    loading_.emplace(talcite::later(cursor_resting)
                          .then([poster = item.poster, images = images_] { return drawn(poster, images); })
                          .here()
                          .then([this](talcite::Figure figure) {
@@ -314,7 +310,7 @@ void QuickView::tracked(const std::filesystem::path& where, std::chrono::sys_sec
     const codecs::Meta meta = readers_.meta;
     const talcite::Seam<talcite::ImageProvider> images = images_;
 
-    loading_.emplace(talcite::later(resting)
+    loading_.emplace(talcite::later(cursor_resting)
                          .then([meta, where] { return meta.described(where); })
                          .here()
                          .then([this, where, meta, images](talcite::meta::Description told) -> talcite::Promise<void> {
@@ -381,7 +377,7 @@ void QuickView::foldered(const std::filesystem::path& where, std::chrono::sys_se
     const codecs::Xml xml = readers_.xml;
 
     loading_.emplace(
-        talcite::later(resting)
+        talcite::later(cursor_resting)
             .then([where] { return talcite::fs::list(where); })
             .then([where, xml](std::vector<talcite::fs::Entry> listed) -> talcite::Promise<Contents> {
                 Contents made;

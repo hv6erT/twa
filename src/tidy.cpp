@@ -39,6 +39,7 @@
 #include "looking.hpp"
 #include "menus.hpp"
 #include "messages.hpp"
+#include "pacing.hpp"
 #include "planrows.hpp"
 #include "prompts.hpp"
 #include "searches.hpp"
@@ -738,7 +739,6 @@ void Panels::outside_watched(const std::filesystem::path& root) {
 // the files of the rest are looked at again. A folder that cannot be listened to is looked at only
 // when the rest is decided on.
 talcite::Promise<void> Panels::outside_listened(std::filesystem::path root, std::filesystem::path folder) {
-    constexpr std::chrono::milliseconds settling{500};
 
     talcite::fs::Watch watch = co_await talcite::fs::watch(folder).here();
 
@@ -747,7 +747,7 @@ talcite::Promise<void> Panels::outside_listened(std::filesystem::path root, std:
 
         outside_checked(root);
 
-        co_await talcite::later(settling).here();
+        co_await talcite::later(watch_settling).here();
     }
 }
 

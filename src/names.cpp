@@ -337,7 +337,7 @@ std::optional<int> part_ending(std::string& title) {
 // title after the " - " as it stands (`spaced_title`), and a " - part2" at its end is the file's
 // part (`part_ending`), so that what twa wrote reads back as it was written. Anything else is a
 // release name, whose separators are dots and dashes (`untailed`).
-void entitled(std::string_view rest, Episodic& made) {
+void episode_titled(std::string_view rest, Episodic& made) {
     constexpr std::string_view spaced = " - ";
 
     if (!rest.starts_with(spaced)) {
@@ -356,7 +356,7 @@ void entitled(std::string_view rest, Episodic& made) {
 
 }
 
-// Finds S02E05 or 2x05 anywhere in the stem. The title is what follows (`entitled`), and what
+// Finds S02E05 or 2x05 anywhere in the stem. The title is what follows (`episode_titled`), and what
 // precedes stays in `before`, where a scene-style name carries the series. A file with several
 // episodes has more after the code: S01E01E02, S01E01-E02, S01E01-02; the last of them is
 // `through`. A letter from a to d right after the number names a part of one episode in several
@@ -426,7 +426,7 @@ std::optional<Episodic> episodic(std::string_view stem) {
 
         if (on < stem.size() && lettered(stem[on])) continue;
 
-        entitled(stem.substr(on), made);
+        episode_titled(stem.substr(on), made);
         made.before = std::string{stem.substr(0, at)};
 
         return made;

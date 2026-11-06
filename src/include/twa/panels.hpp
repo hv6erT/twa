@@ -126,7 +126,7 @@ public:
 
     void look(std::size_t side, Look how);
 
-    void shown(const std::shared_ptr<Panel>& one);
+    void fronted(const std::shared_ptr<Panel>& one);
 
     [[nodiscard]] const std::shared_ptr<QuickView>& quick() const { return quick_; }
 
@@ -357,7 +357,7 @@ private:
     void tell(std::size_t side, std::string text);
     void announce(std::string text);
     void retell();
-    void shown(const std::string& text);
+    void hint_said(const std::string& text);
     void tip(std::string text);
     void outlived();
     void prefixing(talcite::ui::Key key);
@@ -512,7 +512,7 @@ private:
 
     void heading(std::size_t side, const std::filesystem::path& where);
 
-    void landed(std::size_t side);
+    void waited_out(std::size_t side);
 
     bool abandoned(std::size_t side);
 
@@ -532,7 +532,7 @@ private:
 
     void relist_paced(std::size_t side);
 
-    [[nodiscard]] bool hauling(std::size_t side) const;
+    [[nodiscard]] bool haul_unseen(std::size_t side) const;
 
     void owe(std::size_t side);
 

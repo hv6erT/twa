@@ -134,8 +134,8 @@ talcite::Promise<void> sheeted(const Sheet& one, codecs::Xml xml, shelf::Layout 
 
 // Writes the sheets one after another, from `at`. Each one's ending is noted on the main thread in
 // `outcome`, and a failed one does not stop the rest.
-talcite::Promise<void> entitled(std::shared_ptr<const std::vector<Sheet>> sheets, std::size_t at, codecs::Xml xml,
-                                shelf::Layout layout, std::shared_ptr<Outcome> outcome) {
+talcite::Promise<void> sheets_written(std::shared_ptr<const std::vector<Sheet>> sheets, std::size_t at, codecs::Xml xml,
+                                      shelf::Layout layout, std::shared_ptr<Outcome> outcome) {
     if (at >= sheets->size()) return talcite::ready();
 
     const std::string name = talcite::fs::to_string((*sheets)[at].nfo.filename());
@@ -148,7 +148,7 @@ talcite::Promise<void> entitled(std::shared_ptr<const std::vector<Sheet>> sheets
 
             if (outcome->missed.empty()) outcome->missed = filled(said.get("episodes", "missed"), {name, explained(why, said)});
         })
-        .then([sheets, at, xml, layout, outcome] { return entitled(sheets, at + 1, xml, layout, outcome); });
+        .then([sheets, at, xml, layout, outcome] { return sheets_written(sheets, at + 1, xml, layout, outcome); });
 }
 
 }
@@ -440,7 +440,7 @@ EpisodesDialog::EpisodesDialog(shelf::Item series, shelf::Library library, codec
 
         mine.status->text(Lang::instance().get("episodes", "writing"));
 
-        mine.writing.emplace(entitled(sheets, 0, mine.readers.xml, mine.library.layout, outcome)
+        mine.writing.emplace(sheets_written(sheets, 0, mine.readers.xml, mine.library.layout, outcome)
                                  .here()
                                  .then([weak, sheets, outcome] {
                                      const auto self = weak.lock();

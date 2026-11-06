@@ -242,7 +242,7 @@ void Panels::seek_archive(const std::shared_ptr<Panel>& one, std::filesystem::pa
                                     if (way) open_archive(one, way->file, way->inner);
                                     else visit_folder(one, where);
 
-                                    landed(side);
+                                    waited_out(side);
                                 })
                                 .recover([this, side, which](const std::exception& why) { stranded(side, which, why); }));
 }
@@ -279,7 +279,7 @@ void Panels::fetch(const std::shared_ptr<Panel>& one, std::filesystem::path entr
                                  .then([this, side, which, then, entry](std::filesystem::path file) {
                                      if (!awaited(side, which)) return;
 
-                                     landed(side);
+                                     waited_out(side);
 
                                      switch (then) {
                                          case Fetch::view: view(std::move(file), entry); return;
@@ -291,7 +291,7 @@ void Panels::fetch(const std::shared_ptr<Panel>& one, std::filesystem::path entr
                                      if (!awaited(side, which)) return;
 
                                      tell(side, {});
-                                     landed(side);
+                                     waited_out(side);
 
                                      failed(*modals_, filled(Lang::instance().get("archive", "failed"), {name}) + "\n" + why.what());
                                  }));
@@ -327,7 +327,7 @@ void Panels::open_unpack() {
                                  .then([this, side, which, to](talcite::archive::Archive archive) {
                                      if (!awaited(side, which)) return;
 
-                                     landed(side);
+                                     waited_out(side);
 
                                      unpack_asked(side, std::move(archive), to);
                                  })
@@ -335,7 +335,7 @@ void Panels::open_unpack() {
                                      if (!awaited(side, which)) return;
 
                                      tell(side, {});
-                                     landed(side);
+                                     waited_out(side);
 
                                      failed(*modals_, filled(Lang::instance().get("archive", "unopened"), {talcite::fs::to_string(file)}) + "\n" + why.what());
                                  }));
