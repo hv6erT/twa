@@ -1050,32 +1050,25 @@ std::optional<Serial> serial(const stdfs::path& path, const Library& on, const c
     }
 }
 
-// Gathering into items. Things about the same series (`akin`) form one item; the title comes from
-// the series folder when there is one, since a person has already named it, and the year from
-// whoever knows it. Things from outside the library also look for a series that stands in it under
-// the name from the layout and join it. An item starts at the series folder (first the one that
-// already stands in its place), and without one at the first thing. The recognition is certain when
-// we know the year or the series already has a folder under the name from the layout; otherwise it
-// awaits confirmation. What the series folder's tvshow.nfo says (`Serial::noted`) goes with the
-// item: its ids, which approve it, and the certainty. An uncertain drop-in goes thing by thing,
-// because each lands as it is. The recognition knows the episodes the item holds (`held_in`), for
-// comparing with the counts of a source. An item with a season guessed from a sequence of names has
-// that doubt (`Doubt::season_guessed`), and so waits for confirmation however certain its series
-// is.
-std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bool outside) {
+namespace {
+
+// Things about one series (`akin`): the series as they name it, whether its folder is among them
+// (`homed`), and the things themselves.
+struct Bunch {
+    Identity show;
+    bool homed = false;
+    std::vector<Serial> members;
+};
+
+// The things in bunches by series, in the order of their paths. The title comes from the series
+// folder when there is one, since a person has already named it, and the year from whoever knows
+// it. The bunches are found by the key of their title (`keyed`), in the order they formed: what
+// `akin` asks of the title is asked once for each thing, not again for every bunch. A bunch keeps
+// its key, since the title a folder gives it is akin to the one it had.
+std::vector<Bunch> bunched(std::vector<Serial> found) {
     std::sort(found.begin(), found.end(), [](const Serial& left, const Serial& right) { return left.path < right.path; });
 
-    struct Group {
-        Identity show;
-        bool homed = false;
-        std::vector<Serial> members;
-    };
-
-    std::vector<Group> groups;
-
-    // The groups by the key of their title (`keyed`), in the order they formed: what `akin` asks
-    // of the title is asked once for each thing, not again for every group. A group keeps its key,
-    // since the title a folder gives it is akin to the one it had.
+    std::vector<Bunch> groups;
     std::map<std::string, std::vector<std::size_t>> keys;
 
     for (Serial& one : found) {
@@ -1093,7 +1086,7 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
 
         if (at == groups.end()) {
             same.push_back(groups.size());
-            groups.push_back(Group{one.show, one.home, {}});
+            groups.push_back(Bunch{one.show, one.home, {}});
             at = std::prev(groups.end());
         } else if (one.home && !at->homed) {
             at->show.title = one.show.title;
@@ -1107,92 +1100,136 @@ std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bo
         at->members.push_back(std::move(one));
     }
 
+    return groups;
+}
+
+// A bunch from outside the library takes the series that stands among the root's folders under the
+// name from the layout, when it is akin to one.
+void shelved_joined(std::vector<Bunch>& groups, const Library& on) {
+    std::vector<Identity> shelved;
+
+    for (const Listed& one : listed(on.root).all) {
+        if (!one.folder) continue;
+
+        const std::optional<Identity> known = guessed(one.path, on);
+
+        if (known && known->kind == Kind::series && homed(*known, on) == one.path.filename()) shelved.push_back(*known);
+    }
+
+    for (Bunch& group : groups)
+        for (const Identity& one : shelved)
+            if (akin(group.show, one)) {
+                group.show = one;
+
+                break;
+            }
+}
+
+// A path as the placement gives it: as it is for a drop from outside, relative to the root else.
+stdfs::path seen_from(const stdfs::path& one, const stdfs::path& root, bool outside) {
+    return outside ? one : one.lexically_relative(root);
+}
+
+// The recognition of a bunch: certain when we know the year or the series already has its folder
+// under the name from the layout (`to`), awaiting confirmation otherwise. What the series folder's
+// tvshow.nfo says (`home`, when there is one) goes with it: its ids approve it, as an NFO's ids
+// approve a film.
+Recognition recognized_bunch(const Bunch& group, const Serial* home, const stdfs::path& root, const stdfs::path& to) {
+    std::error_code why;
+
+    Recognition known;
+    known.identity = group.show;
+    known.certainty = group.show.years.from || stdfs::is_directory(root / to, why) ? Certainty::high : Certainty::fair;
+
+    if (home != nullptr && home->noted) {
+        known.ids = home->noted->ids;
+
+        for (const Evidence one : home->noted->evidence)
+            if (one == Evidence::nfo || one == Evidence::ids) known.evidence.push_back(one);
+
+        if (home->noted->certainty == Certainty::high) known.certainty = Certainty::high;
+    }
+
+    return known;
+}
+
+// One item of a bunch (`show`), starting at `first`, with the parts of the members under the
+// bunch's series. The series is named by the folder name when the item starts at a folder, of a
+// series or of a pack. The item knows the episodes it holds (`held_in`), and a season guessed from
+// a sequence of names is its doubt.
+Placement placed_bunch(const Serial& first, std::span<const Serial> members, const Recognition& known,
+                       const Identity& show, const stdfs::path& root, bool outside) {
+    std::error_code why;
+
+    Placement one;
+    one.from = seen_from(first.path, root, outside);
+    one.recognition = known;
+    one.recognition->evidence.insert(one.recognition->evidence.begin(), stdfs::is_directory(first.path, why) ? Evidence::folder : Evidence::name);
+
+    for (const Serial& member : members)
+        for (const Part& part : member.parts) {
+            Part kept = part;
+
+            kept.from = seen_from(part.from, root, outside);
+            kept.identity = reparented(part.identity, show);
+
+            one.parts.push_back(std::move(kept));
+        }
+
+    one.recognition->held = held_in(one.parts);
+
+    if (std::any_of(one.parts.begin(), one.parts.end(), [](const Part& part) { return part.guessed; }))
+        one.doubts.push_back(Doubt::season_guessed);
+
+    return one;
+}
+
+}
+
+// Gathering into items. Things about the same series (`akin`) form one item; the title comes from
+// the series folder when there is one, since a person has already named it, and the year from
+// whoever knows it. Things from outside the library also look for a series that stands in it under
+// the name from the layout and join it. An item starts at the series folder (first the one that
+// already stands in its place), and without one at the first thing. The recognition is certain when
+// we know the year or the series already has a folder under the name from the layout; otherwise it
+// awaits confirmation. What the series folder's tvshow.nfo says (`Serial::noted`) goes with the
+// item: its ids, which approve it, and the certainty. An uncertain drop-in goes thing by thing,
+// because each lands as it is. The recognition knows the episodes the item holds (`held_in`), for
+// comparing with the counts of a source. An item with a season guessed from a sequence of names has
+// that doubt (`Doubt::season_guessed`), and so waits for confirmation however certain its series
+// is.
+std::vector<Placement> gathered(std::vector<Serial> found, const Library& on, bool outside) {
+    std::vector<Bunch> groups = bunched(std::move(found));
+
     const stdfs::path root = on.root;
 
     // Only a drop that brings a series looks among the root's folders: each costs a recognition.
-    if (outside && !groups.empty()) {
-        std::vector<Identity> shelved;
-
-        for (const Listed& one : listed(root).all) {
-            if (!one.folder) continue;
-
-            const std::optional<Identity> known = guessed(one.path, on);
-
-            if (known && known->kind == Kind::series && homed(*known, on) == one.path.filename()) shelved.push_back(*known);
-        }
-
-        for (Group& group : groups)
-            for (const Identity& one : shelved)
-                if (akin(group.show, one)) {
-                    group.show = one;
-
-                    break;
-                }
-    }
+    if (outside && !groups.empty()) shelved_joined(groups, on);
 
     std::vector<Placement> made;
 
-    for (const Group& group : groups) {
+    for (const Bunch& group : groups) {
         const stdfs::path to = homed(group.show, on);
 
-        const auto where = [&](const stdfs::path& one) { return outside ? one : one.lexically_relative(root); };
-
-        auto home = std::find_if(group.members.begin(), group.members.end(),
-                                 [&](const Serial& one) { return one.home && where(one.path) == to; });
+        auto home = std::find_if(group.members.begin(), group.members.end(), [&](const Serial& one) {
+            return one.home && seen_from(one.path, root, outside) == to;
+        });
 
         if (home == group.members.end())
             home = std::find_if(group.members.begin(), group.members.end(), [](const Serial& one) { return one.home; });
 
-        std::error_code why;
-
-        Recognition known;
-        known.identity = group.show;
-        known.certainty = group.show.years.from || stdfs::is_directory(root / to, why) ? Certainty::high : Certainty::fair;
-
-        // What the series folder's tvshow.nfo says goes with the whole item: its ids approve it,
-        // as an NFO's ids approve a film.
-        if (home != group.members.end() && home->noted) {
-            known.ids = home->noted->ids;
-
-            for (const Evidence one : home->noted->evidence)
-                if (one == Evidence::nfo || one == Evidence::ids) known.evidence.push_back(one);
-
-            if (home->noted->certainty == Certainty::high) known.certainty = Certainty::high;
-        }
-
-        // The series is named by the folder name when the item starts at a folder, of a series or
-        // of a pack.
-        const auto placement = [&](const Serial& first, std::span<const Serial> members) {
-            Placement one;
-            one.from = where(first.path);
-            one.recognition = known;
-            one.recognition->evidence.insert(one.recognition->evidence.begin(), stdfs::is_directory(first.path, why) ? Evidence::folder : Evidence::name);
-
-            for (const Serial& member : members)
-                for (const Part& part : member.parts) {
-                    Part kept = part;
-
-                    kept.from = where(part.from);
-                    kept.identity = reparented(part.identity, group.show);
-
-                    one.parts.push_back(std::move(kept));
-                }
-
-            one.recognition->held = held_in(one.parts);
-
-            if (std::any_of(one.parts.begin(), one.parts.end(), [](const Part& part) { return part.guessed; }))
-                one.doubts.push_back(Doubt::season_guessed);
-
-            return one;
-        };
+        const Serial* const house = home != group.members.end() ? &*home : nullptr;
+        const Recognition known = recognized_bunch(group, house, root, to);
 
         if (outside && known.certainty != Certainty::high) {
-            for (const Serial& member : group.members) made.push_back(placement(member, std::span{&member, 1}));
+            for (const Serial& member : group.members)
+                made.push_back(placed_bunch(member, std::span{&member, 1}, known, group.show, root, outside));
 
             continue;
         }
 
-        made.push_back(placement(home != group.members.end() ? *home : group.members.front(), group.members));
+        made.push_back(placed_bunch(house != nullptr ? *house : group.members.front(), group.members, known,
+                                    group.show, root, outside));
     }
 
     return made;

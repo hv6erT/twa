@@ -395,6 +395,8 @@ void Panels::Subshell::started(Shell made) {
     folder_ = shell_->command.where;
     aimed_ = folder_;
     ready_ = !integrated();
+    stepped_ = false;
+    prompting_ = false;
     lent_ = false;
     ran_ = false;
     automatic_ = false;
@@ -428,6 +430,8 @@ void Panels::Subshell::ended(const talcite::Exit& exit) {
     lent_ = false;
     ran_ = false;
     ready_ = false;
+    stepped_ = false;
+    prompting_ = false;
     owed_ = false;
     automatic_ = false;
 
@@ -477,7 +481,9 @@ void Panels::Subshell::ended(const talcite::Exit& exit) {
 // has ended: the panels are read again after a command, since it may have changed them, the keys
 // of a command sent from the command line come back to the panels, the whole screen it got by
 // itself goes back under them, and the shell gets what waited for it: the step after the panel, the
-// next command.
+// next command, once the prompt is drawn to its end (the place of the input). That end after the
+// key of a step also means the step is over: the shell has drawn its prompt again, which every
+// shell with the key does, and what waited behind the step goes now.
 void Panels::Subshell::marked(const talcite::ui::ShellMark& mark) {
     if (mark.kind == talcite::ui::Marked::output) {
         ran_ = true;
@@ -485,9 +491,19 @@ void Panels::Subshell::marked(const talcite::ui::ShellMark& mark) {
         return;
     }
 
+    if (mark.kind == talcite::ui::Marked::input) {
+        prompting_ = false;
+        stepped_ = false;
+
+        pump();
+
+        return;
+    }
+
     if (mark.kind != talcite::ui::Marked::prompt) return;
 
     ready_ = true;
+    prompting_ = true;
 
     const bool returned = lent_;
 
@@ -556,12 +572,16 @@ void Panels::Subshell::switched(bool alternate) {
 
 // Gives the shell what waits for it, in order, as far as it can take it now: a step to a folder
 // only at its prompt, a command when it waits at its prompt with nothing else running. A step
-// writes its folder on the pool first, and what comes after it waits until the key has gone.
+// writes its folder on the pool first, and what comes after it waits until the key has gone and
+// the shell has drawn its prompt again (`stepped_`). A command sent while the shell still takes
+// the step would have the prompt of the step taken for its own end, and its keys would come back
+// to the panels while it runs. Nothing goes while a prompt is being drawn (`prompting_`), so the
+// end of the prompt that follows a key is always the shell's answer to it.
 void Panels::Subshell::pump() {
     while (!inbox_.empty() && terminal_ && terminal_->running() && !steering_) {
         Input& next = inbox_.front();
 
-        if (integrated() && (!ready_ || lent_ || !terminal_->idle())) return;
+        if (integrated() && (!ready_ || prompting_ || lent_ || stepped_ || !terminal_->idle())) return;
 
         if (!next.step()) {
             const std::string line = next.command ? invoked(shell_ ? shell_->dialect : Dialect::other, *next.command) : std::move(next.line);
@@ -587,7 +607,8 @@ void Panels::Subshell::pump() {
 }
 
 // Sends the shell to the folder. cmd gets an ordinary `cd /d`; the shells with a key of twa's read
-// the folder from a file, written on the pool, and the key goes once it is written.
+// the folder from a file, written on the pool, and the key goes once it is written. Until the shell
+// draws its prompt again after the key (`marked`), nothing else goes to it.
 void Panels::Subshell::aim(std::filesystem::path where) {
     if (!shell_ || !terminal_) return;
 
@@ -614,7 +635,11 @@ void Panels::Subshell::aim(std::filesystem::path where) {
                         .then([this, alive = std::weak_ptr<int>{life_}, key] {
                             if (alive.expired()) return;
 
-                            if (terminal_ && terminal_->running()) terminal_->send(key);
+                            if (!terminal_ || !terminal_->running()) return;
+
+                            terminal_->send(key);
+
+                            stepped_ = true;
                         })
                         .recover([this, alive = std::weak_ptr<int>{life_}](const std::exception&) {
                             if (alive.expired() || expected_.empty()) return;

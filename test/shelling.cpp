@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -101,6 +102,29 @@ void shelled(twa::Settings& made, const std::string& shell) {
     made.set("terminal", "shell", shell);
     made.set("panel", "guard", 0);
 }
+
+// The user's own zsh files in `where` for the life of the trial (`ZDOTDIR`), then as they were.
+class Zdotted {
+public:
+    // Points ZDOTDIR at `where`, keeping what it was.
+    explicit Zdotted(const stdfs::path& where) {
+        if (const char* had = std::getenv("ZDOTDIR"); had != nullptr) was_ = had;
+
+        ::setenv("ZDOTDIR", talcite::fs::to_string(where).c_str(), 1);
+    }
+
+    // Gives ZDOTDIR back.
+    ~Zdotted() {
+        if (was_) ::setenv("ZDOTDIR", was_->c_str(), 1);
+        else ::unsetenv("ZDOTDIR");
+    }
+
+    Zdotted(const Zdotted&) = delete;
+    Zdotted& operator=(const Zdotted&) = delete;
+
+private:
+    std::optional<std::string> was_;
+};
 
 #endif
 
@@ -208,6 +232,58 @@ TRIAL("Terminal: the shell follows the panel without a word, and the panel follo
 
         (void)outcome(loop, one.parted());
     }
+}
+
+// A command typed while the shell still takes the step after the panel waits until the shell has
+// drawn its prompt again: that prompt is the end of the step, not of the command, so the keys stay
+// with the command while it runs. The user's own hook on a change of folder (zsh's `chpwd`) makes
+// the step take a second here, as a slow hook does.
+TRIAL("Terminal: a command typed while the shell takes the panel's step waits for the step") {
+    if (!talcite::Pty::supported() || !installed("zsh")) return;
+
+    const stdfs::path own = nooked("twa-terminal-slow-step-home");
+
+    std::ofstream{own / ".zshrc"} << "chpwd() { sleep 1 }\n";
+
+    const Zdotted dotted{own};
+
+    twa::Settings settings;
+
+    shelled(settings, "zsh");
+
+    talcite::Loop loop;
+
+    const stdfs::path where = nooked("twa-terminal-slow-step");
+
+    stdfs::create_directories(where / "inner");
+
+    twa::ui::Panels one{settings};
+
+    opened(loop, one, where);
+
+    one.start_shell();
+
+    entered(one, "echo ready''-five");
+
+    ought(shows(loop, one, "ready-five"));
+    ought(returned(loop, one));
+
+    one.visit(one.left(), where / "inner");
+
+    ought(awaited(loop, [&one, &where] { return one.left()->where() == where / "inner"; }));
+
+    entered(one, "echo began''-here; sleep 1; pwd; echo walked''-in");
+
+    ought(shows(loop, one, "began-here"));
+    ought(!one.left()->table()->focused());
+    ought(returned(loop, one));
+
+    const talcite::Snapshot seen = drawn(one);
+
+    same(read(seen, 20), talcite::fs::to_string(where / "inner"));
+    same(read(seen, 21), std::string{"walked-in"});
+
+    (void)outcome(loop, one.parted());
 }
 
 // Ctrl+O shows the terminal over the whole screen with the shell's prompt, and back; Ctrl+X O gives

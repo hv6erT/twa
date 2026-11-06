@@ -121,6 +121,8 @@ private:
     std::filesystem::path aimed_;
     bool fallback_ = false;
     bool steering_ = false;
+    bool stepped_ = false;
+    bool prompting_ = false;
     bool ready_ = false;
     bool lent_ = false;
     bool ran_ = false;

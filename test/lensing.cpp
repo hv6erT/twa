@@ -1292,3 +1292,25 @@ TRIAL("Lens: a series folder is described by its tvshow.nfo, whose ids approve i
     same(named.to, stdfs::path{"Better Call Saul (2015)"});
     same(at("zagubieni").to, stdfs::path{"Lost (2004)"});
 }
+
+// The ids of a tvshow.nfo make the series certain even when nobody knows its year and no folder
+// stands under its name from the layout.
+TRIAL("Lens: a series whose tvshow.nfo has ids but no year is certain") {
+    const stdfs::path root = nooked("twa-soczewka-serial-id-bez-roku");
+    const Library on = film(root);
+
+    put(root, "zagubieni/Season 01/Lost S01E01.mkv");
+    put(root, "zagubieni/tvshow.nfo", "<tvshow><title>Lost</title><uniqueid type=\"tvdb\">73739</uniqueid></tvshow>");
+
+    const Plan lens = reckoned(on, xml(), Search{}, twa::codecs::json()).get();
+
+    same(lens.placements.size(), std::size_t{1});
+
+    if (lens.placements.empty()) return;
+
+    const Placement& told = lens.placements.front();
+
+    ought(!told.recognition->identity.years.from);
+    ought(told.recognition->certainty == Certainty::high);
+    ought(approved(told));
+}
