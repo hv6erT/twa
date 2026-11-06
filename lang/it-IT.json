@@ -444,14 +444,6 @@
       "text": "Salta",
       "key": "l"
     },
-    "trash": {
-      "text": "Nel cestino",
-      "key": "n"
-    },
-    "kept": {
-      "text": "Tieni",
-      "key": "T"
-    },
     "browse": {
       "text": "Sfoglia…",
       "key": "f"
@@ -656,12 +648,17 @@
       "folder": "La cartella «{}» contiene già una cartella chiamata «{}».",
       "version": "La cartella «{}» ha già un’altra versione di questo film: «{}».",
       "coming": "Nella cartella «{}» arriva con lui un’altra versione di questo film: «{}».",
+      "beside": "La cartella «{}» contiene due file di questo film; l’altro è «{}».",
+      "copy": "Questo film è nella libreria una seconda volta: «{}».",
       "track": "L’album ha già la traccia {} del disco {}: «{}».",
       "episode": "La serie ha già l'episodio {}: «{}»."
     },
     "incoming": "NUOVO",
     "present": "ESISTENTE",
     "coming": "ANCHE NUOVO",
+    "also": "ANCHE ESISTENTE",
+    "this_copy": "QUESTA COPIA",
+    "other_copy": "L’ALTRA",
     "from": "da {}",
     "in": "in {}",
     "shelved": "nella libreria",
@@ -737,6 +734,9 @@
       "replace_episode": "Sostituisci: il vecchio episodio e i suoi sottotitoli vanno nel cestino della libreria, il suo NFO passa al nuovo; la voce si può annullare.",
       "replace_coming": "Sostituisci: l’altra versione va nel cestino della libreria; la voce si può annullare.",
       "replace_outside": "Sostituisci: l’altra versione resta fuori dalla libreria e questa prende il suo posto.",
+      "replace_copy": "Sostituisci: questa copia resta e l’altra va nel cestino della libreria; la voce si può annullare.",
+      "trash": "Nel cestino: questa copia va nel cestino della libreria; la voce si può annullare.",
+      "copies": "Mantieni entrambe: restano entrambe le copie, nulla va nel cestino.",
       "both": "Mantieni entrambi: il nuovo file arriva come «{}»; entrambi i nomi si possono ancora cambiare.",
       "skip": "Salta: qui non cambia nulla.",
       "skip_move": "Salta: non cambia nulla e il nuovo file resta dov’è.",
@@ -761,6 +761,14 @@
     "skip": {
       "text": "Salta",
       "key": "l"
+    },
+    "trash": {
+      "text": "Nel cestino",
+      "key": "N"
+    },
+    "copies": {
+      "text": "Mantieni entrambe",
+      "key": "a"
     },
     "abort": {
       "text": "Interrompi",
@@ -1958,7 +1966,6 @@
       "many": "{} di file: {}",
       "other": "{} file: {}"
     },
-    "decide": "Decisione",
     "hidden": "Riordinati e approvati: {} (nascosti)",
     "section": {
       "approve": "Da approvare ({}) · spuntati {}",
@@ -2101,7 +2108,6 @@
       "tidy_one": "Spazio approva · Invio decidi · +/- tutto · F1 aiuto",
       "plain_one": "Spazio spunta · F1 aiuto"
     },
-    "twin": "{} è una copia identica di {}.",
     "close": "Chiudere il piano senza eseguire nulla? Ciò che vi è stato deciso andrà perso.",
     "container": {
       "items": {

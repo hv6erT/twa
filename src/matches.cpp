@@ -122,6 +122,45 @@ std::vector<std::string> ordered(const Search& search) {
     return made;
 }
 
+// The person's answer about a copy of another film (`Placement::twin`), from the window of the
+// clash: both stay (`kept`), or this copy stays and the other goes to the library's trash in its
+// place (`replacing`). A copy that stays stays as it is, with nothing to do. The other copy becomes
+// the copy of this one, with its video to the trash as its only step, and is computed anew with it
+// (`fresh`); without an item that holds it, nothing goes. The other copy's other videos, if it has
+// versions, stay: only what this one copies goes.
+void copies_kept(Plan& plan, std::size_t item, Twinned how, std::set<std::size_t>& fresh) {
+    Placement& one = plan.placements[item];
+
+    const std::filesystem::path theirs = *one.twin;
+
+    std::optional<std::filesystem::path> mine;
+
+    for (const Step& step : one.steps)
+        if (const auto* gone = std::get_if<Trashed>(&step); gone != nullptr && !mine) mine = gone->from;
+
+    if (how == Twinned::replacing && mine) {
+        const auto holder = std::find_if(plan.placements.begin(), plan.placements.end(), [&theirs](const Placement& each) {
+            return !each.twin && !each.from.empty() && meets(theirs, each.from);
+        });
+
+        if (holder != plan.placements.end()) {
+            holder->twin = *mine;
+            holder->to = holder->from;
+            holder->steps = {Trashed{theirs}};
+            holder->rival.reset();
+            holder->coming.reset();
+
+            fresh.insert(static_cast<std::size_t>(holder - plan.placements.begin()));
+        }
+    }
+
+    one.twin.reset();
+    one.steps.clear();
+    one.to = one.from;
+
+    fresh.insert(item);
+}
+
 // Whether a change turns an item with another way to be drawn (`Placement::otherwise`) to that way:
 // a dropped file the series' source does not know, a thing of its own now, turns back to the
 // episode when the change follows the series that way follows; as an episode it turns into a thing
@@ -200,13 +239,20 @@ talcite::Promise<Plan> chosen(Plan plan, std::size_t placement, std::optional<st
 // place, so what stood at the old one or came to it with another item says nothing any more. Then
 // the clashes and standings of the plan, asking the disk only about the changed items, and a series
 // that follows a candidate takes the years and episode titles from the source. An item with another
-// way to be drawn turns to it first when the change asks for what that way follows (`turning`).
+// way to be drawn turns to it first when the change asks for what that way follows (`turning`). An
+// answer about a copy of another film (`twinned`) only says which copies stay (`copies_kept`).
 talcite::Promise<Plan> drawn(Plan plan, std::vector<Change> changes, Search search, codecs::Json codec) {
     Plan made = co_await talcite::run(talcite::io(), [plan = std::move(plan), changes = std::move(changes)]() mutable -> Plan {
         std::set<std::size_t> fresh;
 
         for (Change& change : changes) {
             if (change.item >= plan.placements.size()) throw std::out_of_range{"There is no such placement in the plan."};
+
+            if (change.twinned) {
+                if (plan.placements[change.item].twin) copies_kept(plan, change.item, *change.twinned, fresh);
+
+                continue;
+            }
 
             if (change.chosen && *change.chosen >= change.candidates.size())
                 throw std::out_of_range{"There is no such candidate for the placement."};

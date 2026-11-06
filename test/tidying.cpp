@@ -132,6 +132,17 @@ struct Stage : talcite::ui::Root {
     [[nodiscard]] talcite::Snapshot seen() { return render({{0, 0}, {100, 30}}); }
 };
 
+// The first button whose text ends with `text`, or null: a recommended button carries a mark before
+// its word.
+talcite::ui::Button* ended(talcite::ui::Node& under, const std::string& text) {
+    if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text().ends_with(text)) return mine;
+
+    for (std::size_t at = 0; at < under.children().many(); ++at)
+        if (talcite::ui::Button* found = ended(*under.children()[at], text); found != nullptr) return found;
+
+    return nullptr;
+}
+
 // The first button with the given label in the tree, or null.
 talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     if (auto* mine = dynamic_cast<talcite::ui::Button*>(&under); mine != nullptr && mine->text() == text) return mine;
@@ -1171,8 +1182,8 @@ TRIAL("Undo: the button after tidying up undoes the entry through the plan windo
 }
 
 // A copy of a film already in the library waits for a decision, unticked, the pane says where the
-// other copy lies, and Enter asks whether it goes to the library's trash: "To the trash" ticks it and
-// sends it there.
+// other copy lies, and Enter opens the window of the clash about the copy, which recommends the
+// trash for the same bytes: "To the trash" ticks it and sends it there.
 TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticked") {
     twa::Settings settings;
 
@@ -1213,11 +1224,13 @@ TRIAL("Tidy up: a byte-for-byte copy of a film goes to the trash only when ticke
 
     // Enter asks; to the trash ticks it.
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(said_in(loop, one, "is an identical copy of"));
+    ought(said_in(loop, one, "This film lies in the library a second time"));
+    ought(said_in(loop, one, "The same file: the bytes match."));
 
-    // The question is held while its button closes it, as the key path holds it in the program.
+    // The window is held while its button closes it, as the key path holds it in the program. The
+    // recommended button carries a mark before its word.
     const auto asked = one.modals()->current()->shared_from_this();
-    talcite::ui::Button* trash = button(*asked, "To the trash");
+    talcite::ui::Button* trash = ended(*asked, "To the trash");
 
     ought(trash != nullptr);
 

@@ -444,14 +444,6 @@
       "text": "Pular",
       "key": "u"
     },
-    "trash": {
-      "text": "Para a lixeira",
-      "key": "x"
-    },
-    "kept": {
-      "text": "Manter",
-      "key": "M"
-    },
     "browse": {
       "text": "Navegar…",
       "key": "e"
@@ -656,12 +648,17 @@
       "folder": "A pasta “{}” já tem uma pasta chamada “{}”.",
       "version": "A pasta “{}” já tem outra versão deste filme: “{}”.",
       "coming": "Para a pasta “{}” vai com ele outra versão deste filme: “{}”.",
+      "beside": "A pasta “{}” contém dois arquivos deste filme; o outro é “{}”.",
+      "copy": "Este filme está na biblioteca pela segunda vez: “{}”.",
       "track": "O álbum já tem a faixa {} do disco {}: “{}”.",
       "episode": "A série já tem o episódio {}: “{}”."
     },
     "incoming": "NOVO",
     "present": "EXISTENTE",
     "coming": "TAMBÉM NOVO",
+    "also": "TAMBÉM EXISTENTE",
+    "this_copy": "ESTA CÓPIA",
+    "other_copy": "A OUTRA",
     "from": "de {}",
     "in": "em {}",
     "shelved": "na biblioteca",
@@ -737,6 +734,9 @@
       "replace_episode": "Substituir: o episódio antigo e suas legendas vão para a lixeira da biblioteca, seu NFO passa para o novo; a entrada pode ser desfeita.",
       "replace_coming": "Substituir: a outra versão vai para a lixeira da biblioteca; a entrada pode ser desfeita.",
       "replace_outside": "Substituir: a outra versão fica fora da biblioteca e esta toma o seu lugar.",
+      "replace_copy": "Substituir: esta cópia fica e a outra vai para a lixeira da biblioteca; a entrada pode ser desfeita.",
+      "trash": "Para a lixeira: esta cópia vai para a lixeira da biblioteca; a entrada pode ser desfeita.",
+      "copies": "Manter ambas: as duas cópias ficam, nada vai para a lixeira.",
       "both": "Manter ambos: o arquivo novo chega como “{}”; os dois nomes ainda podem mudar.",
       "skip": "Pular: nada muda aqui.",
       "skip_move": "Pular: nada muda, e o arquivo novo fica onde está.",
@@ -761,6 +761,14 @@
     "skip": {
       "text": "Pular",
       "key": "u"
+    },
+    "trash": {
+      "text": "Para a lixeira",
+      "key": "P"
+    },
+    "copies": {
+      "text": "Manter ambas",
+      "key": "a"
     },
     "abort": {
       "text": "Abortar",
@@ -1958,7 +1966,6 @@
       "many": "{} de arquivos: {}",
       "other": "{} arquivos: {}"
     },
-    "decide": "Decisão",
     "hidden": "Organizados e aprovados: {} (ocultos)",
     "section": {
       "approve": "A aprovar ({}) · marcados {}",
@@ -2101,7 +2108,6 @@
       "tidy_one": "Espaço aprovar · Enter decidir · +/- tudo · F1 ajuda",
       "plain_one": "Espaço marcar · F1 ajuda"
     },
-    "twin": "{} é uma cópia idêntica de {}.",
     "close": "Fechar o plano sem executar nada? O que foi decidido nele se perderá.",
     "container": {
       "items": {

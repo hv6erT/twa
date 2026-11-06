@@ -444,14 +444,6 @@
       "text": "Passer",
       "key": "P"
     },
-    "trash": {
-      "text": "À la corbeille",
-      "key": "r"
-    },
-    "kept": {
-      "text": "Garder",
-      "key": "G"
-    },
     "browse": {
       "text": "Parcourir…",
       "key": "c"
@@ -656,12 +648,17 @@
       "folder": "Le dossier « {} » contient déjà un dossier nommé « {} ».",
       "version": "Le dossier « {} » contient déjà une autre version de ce film : « {} ».",
       "coming": "Dans le dossier « {} » arrive avec lui une autre version de ce film : « {} ».",
+      "beside": "Le dossier « {} » contient deux fichiers de ce film ; l’autre est « {} ».",
+      "copy": "Ce film se trouve une deuxième fois dans la bibliothèque : « {} ».",
       "track": "L’album a déjà la piste {} du disque {} : « {} ».",
       "episode": "La série a déjà l’épisode {} : « {} »."
     },
     "incoming": "NOUVEAU",
     "present": "EXISTANT",
     "coming": "AUSSI NOUVEAU",
+    "also": "AUSSI EXISTANT",
+    "this_copy": "CETTE COPIE",
+    "other_copy": "L’AUTRE",
     "from": "de {}",
     "in": "dans {}",
     "shelved": "dans la bibliothèque",
@@ -737,6 +734,9 @@
       "replace_episode": "Remplacer : l’ancien épisode et ses sous-titres vont dans la corbeille de la bibliothèque, son NFO passe au nouveau ; l’entrée peut être annulée.",
       "replace_coming": "Remplacer : l’autre version part dans la corbeille de la bibliothèque ; l’entrée peut être annulée.",
       "replace_outside": "Remplacer : l’autre version reste hors de la bibliothèque, et celle-ci prend sa place.",
+      "replace_copy": "Remplacer : cette copie reste, l’autre va dans la corbeille de la bibliothèque ; l’entrée peut être annulée.",
+      "trash": "À la corbeille : cette copie va dans la corbeille de la bibliothèque ; l’entrée peut être annulée.",
+      "copies": "Garder les deux : les deux copies restent, rien ne va à la corbeille.",
       "both": "Garder les deux : le nouveau fichier arrive sous « {} » ; les deux noms peuvent encore changer.",
       "skip": "Passer : rien ne change ici.",
       "skip_move": "Passer : rien ne change, et le nouveau fichier reste où il est.",
@@ -761,6 +761,14 @@
     "skip": {
       "text": "Passer",
       "key": "P"
+    },
+    "trash": {
+      "text": "À la corbeille",
+      "key": "c"
+    },
+    "copies": {
+      "text": "Garder les deux",
+      "key": "a"
     },
     "abort": {
       "text": "Abandonner",
@@ -1958,7 +1966,6 @@
       "many": "{} de fichiers : {}",
       "other": "{} fichiers : {}"
     },
-    "decide": "Décision",
     "hidden": "Rangés et approuvés : {} (masqués)",
     "section": {
       "approve": "À approuver ({}) · cochés {}",
@@ -2101,7 +2108,6 @@
       "tidy_one": "Espace approuver · Entrée décider · +/- tout · F1 aide",
       "plain_one": "Espace cocher · F1 aide"
     },
-    "twin": "{} est une copie identique de {}.",
     "close": "Fermer le plan sans rien exécuter ? Ce qui y a été décidé sera perdu.",
     "container": {
       "items": {

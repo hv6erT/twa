@@ -444,14 +444,6 @@
       "text": "Pomiń",
       "key": "m"
     },
-    "trash": {
-      "text": "Do kosza",
-      "key": "k"
-    },
-    "kept": {
-      "text": "Zostaw",
-      "key": "Z"
-    },
     "browse": {
       "text": "Przeglądaj…",
       "key": "e"
@@ -656,12 +648,17 @@
       "folder": "W folderze „{}” jest już folder „{}”.",
       "version": "W folderze „{}” jest już inna wersja tego filmu: „{}”.",
       "coming": "Do folderu „{}” trafia razem z nim inna wersja tego filmu: „{}”.",
+      "beside": "W folderze „{}” są dwa pliki tego filmu; drugi to „{}”.",
+      "copy": "Ten film leży w bibliotece drugi raz: „{}”.",
       "track": "W albumie jest już utwór {} z płyty {}: „{}”.",
       "episode": "Serial ma już odcinek {}: „{}”."
     },
     "incoming": "NOWY",
     "present": "OBECNY",
     "coming": "TEŻ NOWY",
+    "also": "TEŻ OBECNY",
+    "this_copy": "TA KOPIA",
+    "other_copy": "DRUGA",
     "from": "z {}",
     "in": "w {}",
     "shelved": "w bibliotece",
@@ -737,6 +734,9 @@
       "replace_episode": "Zastąp: stary odcinek i jego napisy idą do kosza biblioteki, jego NFO przechodzi na nowy; wpis da się cofnąć.",
       "replace_coming": "Zastąp: tamta wersja trafi do kosza biblioteki; wpis da się cofnąć.",
       "replace_outside": "Zastąp: tamta wersja zostanie poza biblioteką, a ta zajmie jej miejsce.",
+      "replace_copy": "Zastąp: ta kopia zostaje, a druga trafi do kosza biblioteki; wpis da się cofnąć.",
+      "trash": "Do kosza: ta kopia trafi do kosza biblioteki; wpis da się cofnąć.",
+      "copies": "Zachowaj obie: obie kopie zostają, nic nie trafia do kosza.",
       "both": "Zachowaj oba: nowy plik przyjdzie jako „{}”; obie nazwy można jeszcze zmienić.",
       "skip": "Pomiń: nic się tu nie zmieni.",
       "skip_move": "Pomiń: nic się nie zmieni, a nowy plik zostanie tam, gdzie jest.",
@@ -761,6 +761,14 @@
     "skip": {
       "text": "Pomiń",
       "key": "m"
+    },
+    "trash": {
+      "text": "Do kosza",
+      "key": "D"
+    },
+    "copies": {
+      "text": "Zachowaj obie",
+      "key": "a"
     },
     "abort": {
       "text": "Przerwij",
@@ -1958,7 +1966,6 @@
       "few": "{} pliki: {}",
       "many": "{} plików: {}"
     },
-    "decide": "Decyzja",
     "hidden": "Uporządkowane i zatwierdzone: {} (ukryte)",
     "section": {
       "approve": "Do zatwierdzenia ({}) · zaznaczone {}",
@@ -2101,7 +2108,6 @@
       "tidy_one": "Spacja zatwierdź · Enter zdecyduj · +/- wszystko · F1 pomoc",
       "plain_one": "Spacja zaznacz · F1 pomoc"
     },
-    "twin": "„{}” jest identyczną kopią pliku {}.",
     "close": "Zamknąć plan bez wykonania? To, co w nim rozstrzygnięto, przepadnie.",
     "container": {
       "items": {

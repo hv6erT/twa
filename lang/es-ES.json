@@ -444,14 +444,6 @@
       "text": "Omitir",
       "key": "m"
     },
-    "trash": {
-      "text": "A la papelera",
-      "key": "a"
-    },
-    "kept": {
-      "text": "Conservar",
-      "key": "n"
-    },
     "browse": {
       "text": "Examinar…",
       "key": "E"
@@ -656,12 +648,17 @@
       "folder": "La carpeta «{}» ya tiene una carpeta llamada «{}».",
       "version": "La carpeta «{}» ya tiene otra versión de esta película: «{}».",
       "coming": "A la carpeta «{}» va con él otra versión de esta película: «{}».",
+      "beside": "La carpeta «{}» contiene dos archivos de esta película; el otro es «{}».",
+      "copy": "Esta película está en la biblioteca por segunda vez: «{}».",
       "track": "El álbum ya tiene la pista {} del disco {}: «{}».",
       "episode": "La serie ya tiene el episodio {}: «{}»."
     },
     "incoming": "NUEVO",
     "present": "EXISTENTE",
     "coming": "TAMBIÉN NUEVO",
+    "also": "TAMBIÉN EXISTENTE",
+    "this_copy": "ESTA COPIA",
+    "other_copy": "LA OTRA",
     "from": "de {}",
     "in": "en {}",
     "shelved": "en la biblioteca",
@@ -737,6 +734,9 @@
       "replace_episode": "Reemplazar: el episodio antiguo y sus subtítulos van a la papelera de la biblioteca, su NFO pasa al nuevo; la entrada se puede deshacer.",
       "replace_coming": "Reemplazar: la otra versión va a la papelera de la biblioteca; la entrada se puede deshacer.",
       "replace_outside": "Reemplazar: la otra versión se queda fuera de la biblioteca y esta ocupa su lugar.",
+      "replace_copy": "Reemplazar: esta copia se queda y la otra va a la papelera de la biblioteca; la entrada se puede deshacer.",
+      "trash": "A la papelera: esta copia va a la papelera de la biblioteca; la entrada se puede deshacer.",
+      "copies": "Conservar ambas: las dos copias se quedan, nada va a la papelera.",
       "both": "Conservar ambos: el archivo nuevo llega como «{}»; aún se pueden cambiar los dos nombres.",
       "skip": "Omitir: aquí no cambia nada.",
       "skip_move": "Omitir: no cambia nada y el archivo nuevo se queda donde está.",
@@ -761,6 +761,14 @@
     "skip": {
       "text": "Omitir",
       "key": "m"
+    },
+    "trash": {
+      "text": "A la papelera",
+      "key": "A"
+    },
+    "copies": {
+      "text": "Conservar ambas",
+      "key": "o"
     },
     "abort": {
       "text": "Abortar",
@@ -1958,7 +1966,6 @@
       "many": "{} de archivos: {}",
       "other": "{} archivos: {}"
     },
-    "decide": "Decisión",
     "hidden": "Ordenados y aprobados: {} (ocultos)",
     "section": {
       "approve": "Por aprobar ({}) · marcados {}",
@@ -2101,7 +2108,6 @@
       "tidy_one": "Espacio aprobar · Intro decidir · +/- todo · F1 ayuda",
       "plain_one": "Espacio marcar · F1 ayuda"
     },
-    "twin": "{} es una copia idéntica de {}.",
     "close": "¿Cerrar el plan sin ejecutar nada? Lo decidido en él se perderá.",
     "container": {
       "items": {

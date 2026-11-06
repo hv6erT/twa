@@ -895,9 +895,9 @@ TRIAL("Plan window: a description by hand is the item's decision") {
     ought(anywhere(stage.seen(), "Gorączka (1995) — entered by hand"));
 }
 
-// A copy of another film asks whether it goes to the trash, and the answer ticks it or not; another
-// version opens the clash window, with What is it… in place of Abort, and an answer computes the
-// item anew.
+// A copy of another film opens the clash window of a copy, with To the trash, Replace, Keep both
+// and Skip, and To the trash ticks it; another version opens the clash window, with What is it… in
+// place of Abort, and an answer computes the item anew.
 TRIAL("Plan window: a copy asks about the trash, another version asks beside or in its place") {
     talcite::Loop loop;
 
@@ -913,8 +913,12 @@ TRIAL("Plan window: a copy asks about the trash, another version asks beside or 
 
     ought(pressed(stage, talcite::ui::Code::enter));
 
-    ought(dynamic_cast<twa::ui::Question*>(stage.modals->current()) != nullptr);
-    ought(anywhere(stage.seen(), "is an identical copy of"));
+    ought(awaited(loop, [&stage] { return dynamic_cast<twa::ui::ClashDialog*>(stage.modals->current()) != nullptr; }));
+    ought(anywhere(stage.seen(), "This film lies in the library a second time"));
+    ought(anywhere(stage.seen(), "THIS COPY"));
+    ought(anywhere(stage.seen(), "Keep both"));
+    ought(!anywhere(stage.seen(), "Keep both…"));
+    ought(!anywhere(stage.seen(), "What is it…"));
 
     clicked(*stage.modals->current(), "To the trash");
 
@@ -932,6 +936,29 @@ TRIAL("Plan window: a copy asks about the trash, another version asks beside or 
 
     ought(anywhere(stage.seen(), "computing…"));
     ought(anywhere(stage.seen(), "Carry out 2 >"));
+}
+
+// Keep both in the clash window of a copy answers at once, with no step for the names: both copies
+// stay where they lie, and the item is computed anew.
+TRIAL("Plan window: Keep both in the window of a copy asks for no names") {
+    talcite::Loop loop;
+
+    Placement copy = item("Heat.kopia.mkv", "Heat", 1995, "", Standing::doubtful);
+
+    copy.twin = pathed("Heat (1995)/Heat (1995).mkv");
+
+    Stage stage{by_hand({copy})};
+
+    ought(pressed(stage, talcite::ui::Code::enter));
+
+    ought(awaited(loop, [&stage] { return dynamic_cast<twa::ui::ClashDialog*>(stage.modals->current()) != nullptr; }));
+
+    if (stage.modals->current() == nullptr) return;
+
+    clicked(*stage.modals->current(), "Keep both");
+
+    ought(dynamic_cast<twa::ui::ReviewDialog*>(stage.modals->current()) != nullptr);
+    ought(anywhere(stage.seen(), "Being computed"));
 }
 
 // Esc closes a window where nothing was done at once; after a tick it asks, and No keeps the window

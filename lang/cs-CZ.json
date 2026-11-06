@@ -444,14 +444,6 @@
       "text": "Přeskočit",
       "key": "k"
     },
-    "trash": {
-      "text": "Do koše",
-      "key": "D"
-    },
-    "kept": {
-      "text": "Ponechat",
-      "key": "n"
-    },
     "browse": {
       "text": "Procházet…",
       "key": "h"
@@ -656,12 +648,17 @@
       "folder": "Ve složce „{}“ už je složka „{}“.",
       "version": "Ve složce „{}“ už je jiná verze tohoto filmu: „{}“.",
       "coming": "Do složky „{}“ s ním míří jiná verze tohoto filmu: „{}“.",
+      "beside": "Složka „{}“ obsahuje dva soubory tohoto filmu; druhý je „{}“.",
+      "copy": "Tento film je v knihovně podruhé: „{}“.",
       "track": "Album už má skladbu {} z disku {}: „{}“.",
       "episode": "Seriál už má epizodu {}: „{}“."
     },
     "incoming": "NOVÝ",
     "present": "STÁVAJÍCÍ",
     "coming": "TAKÉ NOVÝ",
+    "also": "TAKÉ STÁVAJÍCÍ",
+    "this_copy": "TATO KOPIE",
+    "other_copy": "DRUHÁ",
     "from": "z {}",
     "in": "v {}",
     "shelved": "v knihovně",
@@ -737,6 +734,9 @@
       "replace_episode": "Nahradit: stará epizoda a její titulky jdou do koše knihovny, její NFO přejde na novou; záznam lze vrátit.",
       "replace_coming": "Nahradit: druhá verze půjde do koše knihovny; záznam lze vrátit.",
       "replace_outside": "Nahradit: druhá verze zůstane mimo knihovnu a tato zaujme její místo.",
+      "replace_copy": "Nahradit: tato kopie zůstane a druhá půjde do koše knihovny; záznam lze vrátit zpět.",
+      "trash": "Do koše: tato kopie půjde do koše knihovny; záznam lze vrátit zpět.",
+      "copies": "Ponechat obě: obě kopie zůstanou, nic nepůjde do koše.",
       "both": "Ponechat oba: nový soubor přijde jako „{}“; obě jména lze ještě změnit.",
       "skip": "Přeskočit: nic se tu nezmění.",
       "skip_move": "Přeskočit: nic se nezmění a nový soubor zůstane, kde je.",
@@ -761,6 +761,14 @@
     "skip": {
       "text": "Přeskočit",
       "key": "k"
+    },
+    "trash": {
+      "text": "Do koše",
+      "key": "D"
+    },
+    "copies": {
+      "text": "Ponechat obě",
+      "key": "n"
     },
     "abort": {
       "text": "Přerušit",
@@ -1958,7 +1966,6 @@
       "few": "{} soubory: {}",
       "other": "{} souborů: {}"
     },
-    "decide": "Rozhodnutí",
     "hidden": "Uspořádané a schválené: {} (skryté)",
     "section": {
       "approve": "Ke schválení ({}) · označeno {}",
@@ -2101,7 +2108,6 @@
       "tidy_one": "Mezerník schválit · Enter rozhodnout · +/- vše · F1 pomoc",
       "plain_one": "Mezerník označit · F1 nápověda"
     },
-    "twin": "{} je shodná kopie souboru {}.",
     "close": "Zavřít plán bez provedení? Co se v něm rozhodlo, bude ztraceno.",
     "container": {
       "items": {

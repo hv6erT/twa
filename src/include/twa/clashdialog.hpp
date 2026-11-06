@@ -17,10 +17,10 @@ class ClashDialog : public Hooked<talcite::ui::Form> {
 public:
     enum class Place : std::uint8_t { copy, move, library };
 
-    enum class There : std::uint8_t { stands, comes, comes_from_outside };
+    enum class There : std::uint8_t { stands, comes, comes_from_outside, beside };
 
     struct Answer {
-        enum class Way : std::uint8_t { replace, both, skip, abort, identity };
+        enum class Way : std::uint8_t { replace, both, skip, abort, identity, trash };
         enum class Rest : std::uint8_t { ask, same, better };
 
         Way way = Way::skip;
@@ -58,6 +58,8 @@ public:
         std::size_t remaining = 0;
         There present = There::stands;
         std::string present_from{};
+        bool copy = false;
+        bool swappable = true;
     };
 
     ClashDialog(Setting setting, shelf::Look incoming, shelf::Look present, std::optional<bool> same,

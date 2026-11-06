@@ -408,6 +408,48 @@ bool disc_image(std::string_view name, bool folder) {
 
 namespace {
 
+// Whether a version's label is a number, as twa numbers a version beside one that stands ("2").
+bool numeral(std::string_view label) {
+    return !label.empty() && std::all_of(label.begin(), label.end(), [](char one) { return one >= '0' && one <= '9'; });
+}
+
+// The words a system or a person writes into the name of a copy, in twa's languages.
+constexpr std::array<std::string_view, 13> copy_words{
+    {"copy", "kopia", "kopie", "copie", "copia", "cópia", "копия", "копія", "コピー", "복사본", "副本", "kopya", "kopi"}};
+
+// What is left of a label once its digits, its separators and the words of a copy go: the words of
+// two downloads of one film ("Bajeczki24, oglądaj za darmo_2026-11-01_15-20-58-copy") are the same,
+// and so are a file's and its copy's (none at all).
+std::string skeleton(std::string_view label) {
+    std::vector<std::string> words;
+    std::string word;
+
+    const auto ended = [&words, &word] {
+        if (word.empty()) return;
+
+        const std::string low = unicode::caseless(word);
+
+        if (std::find(copy_words.begin(), copy_words.end(), low) == copy_words.end()) words.push_back(low);
+
+        word.clear();
+    };
+
+    for (const char one : label) {
+        const auto byte = static_cast<unsigned char>(one);
+
+        if (byte >= 0x80 || (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z')) word += one;
+        else ended();
+    }
+
+    ended();
+
+    std::string made;
+
+    for (const std::string& each : words) made += (made.empty() ? "" : " ") + each;
+
+    return made;
+}
+
 // The key that groups videos of one film: the base, without regard to case.
 std::string keyed(const Sliced& one) { return unicode::caseless(one.base); }
 
@@ -427,18 +469,24 @@ bool plainly(const Sliced& one) {
 // Versions and parts of one film. The videos in a folder are divided by their base (`sliced`): one
 // base is one film, however many videos there are. A part is a part only among siblings: within one
 // label the numbers must run 1 to n without gaps or repeats, n >= 2, and a tag that names the count
-// ("1 z 2") must name n. Otherwise the marker goes back
-// into the name: with an explicit base as a label ("cd2"), with a guessed one as part of the base,
-// because a lone "Part 2" is a piece of the title. A lone part with a guessed base whose word is
-// never a piece of a title ("Potop.1974.CZĘŚĆ.1", `plainly`) stays a part: the guessed base is
-// replaced by the film's name, and without its number the part would pass for the whole film, so a
-// second part arriving later would find its name taken. Two videos that would end up with the same name
-// (label, part and extension) cannot be told apart, so each then goes on its own. A label counts
-// with an explicit base or with a Plex edition, which is explicit by itself. The only version of a
-// film keeps its label only when the label says what the version is (`descriptive`: "1080p",
-// "Wersja reżyserska"), since there is no other version to tell it from; the rest is what a site
-// or a copy left in the name ("Bajeczki24, oglądaj za darmo", "copy") and goes. A Plex edition and
-// the word of a part that went back into the name ("cd2") stay.
+// ("1 z 2") must name n. Otherwise the marker goes back into the name: with an explicit base as a
+// label ("cd2"), with a guessed one as part of the base, because a lone "Part 2" is a piece of the
+// title. A lone part with a guessed base whose word is never a piece of a title
+// ("Potop.1974.CZĘŚĆ.1", `plainly`) stays a part: the guessed base is replaced by the film's name,
+// and without its number the part would pass for the whole film, so a second part arriving later
+// would find its name taken. Two videos that would end up with the same name (label, part and
+// extension) cannot be told apart, so each then goes on its own. A label counts with an explicit
+// base or with a Plex edition, which is explicit by itself. The only version of a film keeps its
+// label only when the label says what the version is (`descriptive`: "1080p", "Wersja reżyserska"),
+// since there is no other version to tell it from; the rest is what a site or a copy left in the
+// name ("Bajeczki24, oglądaj za darmo", "copy") and goes. A Plex edition and the word of a part
+// that went back into the name ("cd2") stay. Among several versions each label stays, since it
+// tells them apart, but versions with an explicit base whose labels name nothing (no number either,
+// as twa numbers a version) and are the same once digits and the words of a copy go (`skeleton`),
+// in files of one type, are no versions: two downloads of one film, or a file and its copy. The one
+// without a label stays, else the first by name, as the film without a label when it is then the
+// only version, and each other goes on its own under the same base, so that the plan asks which of
+// them the library takes (the clash window).
 std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::string_view folder) {
     struct Sorted {
         std::filesystem::path video;
@@ -517,8 +565,14 @@ std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::st
 
     std::map<std::string, Group> found;
     std::vector<std::string> order;
+    std::map<std::filesystem::path, std::string> idle;
 
     for (const Sorted& one : all) {
+        if (one.sliced.told && !one.sliced.part && !one.sliced.edition && !one.pieced && !descriptive(one.sliced.label) &&
+            !numeral(one.sliced.label))
+            idle.emplace(one.video,
+                         skeleton(one.sliced.label) + "\x1f" + unicode::caseless(talcite::fs::to_string(one.video.extension())));
+
         const std::string key = keyed(one.sliced);
         auto [where, fresh] = found.try_emplace(key);
 
@@ -537,6 +591,34 @@ std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::st
     for (const std::string& key : order) {
         Group& one = found[key];
 
+        std::map<std::string, std::vector<Member>> twins;
+
+        for (const Member& each : one.members)
+            if (const auto idled = idle.find(each.video); idled != idle.end()) twins[idled->second].push_back(each);
+
+        std::vector<Group> alone;
+
+        for (auto& [shape, videos] : twins) {
+            if (videos.size() < 2) continue;
+
+            std::sort(videos.begin(), videos.end(), [](const Member& left, const Member& right) {
+                return std::tuple{!left.label.empty(), unicode::caseless(talcite::fs::to_string(left.video.filename()))} <
+                       std::tuple{!right.label.empty(), unicode::caseless(talcite::fs::to_string(right.video.filename()))};
+            });
+
+            std::set<std::filesystem::path> gone;
+
+            for (auto at = videos.begin() + 1; at != videos.end(); ++at) {
+                gone.insert(at->video);
+                alone.push_back(Group{one.base, one.told, {Member{at->video, {}, std::nullopt}}});
+            }
+
+            std::erase_if(one.members, [&gone](const Member& each) { return gone.contains(each.video); });
+        }
+
+        if (!alone.empty() && one.members.size() == 1 && idle.contains(one.members.front().video))
+            one.members.front().label.clear();
+
         std::set<std::string> names;
         bool apart = false;
 
@@ -553,12 +635,15 @@ std::vector<Group> grouped(std::span<const std::filesystem::path> films, std::st
             });
 
             made.push_back(std::move(one));
+            made.insert(made.end(), std::make_move_iterator(alone.begin()), std::make_move_iterator(alone.end()));
 
             continue;
         }
 
         for (const Member& each : one.members)
             made.push_back(Group{talcite::fs::to_string(each.video.stem()), false, {Member{each.video, {}, std::nullopt}}});
+
+        made.insert(made.end(), std::make_move_iterator(alone.begin()), std::make_move_iterator(alone.end()));
     }
 
     return made;

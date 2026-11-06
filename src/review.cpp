@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <variant>
 
 #include "twa/match.hpp"
 
@@ -545,6 +546,25 @@ void Review::skipped(std::size_t item) {
     touched(item);
 }
 
+// The person's answer about a copy of another film (`Placement::twin`) from the window of the
+// clash: both copies stay, or this one stays and the other goes to the trash in its place. This one
+// loses its tick, since nothing of it goes now; the other one gets it once the plan comes back with
+// it as the copy (`drawn`), since the person asked for that. The plan is computed anew with the
+// answer.
+void Review::twinned(std::size_t item, shelf::Twinned how) {
+    Item& mine = items_[item];
+    const shelf::Placement& one = plan_->placements[item];
+
+    if (!one.twin) return;
+
+    mine.spoken = true;
+    mine.ticked = false;
+    mine.twinned = how;
+    mine.replacing = how == shelf::Twinned::replacing ? one.twin : std::nullopt;
+
+    touched(item);
+}
+
 // The candidates the decision window offers for an item: the list a decision was chosen from, else
 // what the sources answered in the window, else what the plan came with.
 const std::vector<shelf::Ranked>& Review::offered(std::size_t item) const {
@@ -714,6 +734,27 @@ bool Review::drawn(std::uint64_t token, shelf::Plan made) {
     // Nor can another version go beside a leader that stays, which the new plan may name anew.
     for (std::size_t at = 0; at < items_.size(); ++at)
         if (follows(at) && !items_[*leader(at)].ticked) items_[at].ticked = false;
+
+    // An answer about a copy is spent once the plan computed with it is here; the other copy that
+    // goes to the trash in this one's place goes ticked.
+    for (Item& mine : items_) {
+        if (!mine.twinned || mine.drawn != mine.wanted) continue;
+
+        if (mine.replacing)
+            for (std::size_t at = 0; at < items_.size(); ++at) {
+                const shelf::Placement& other = plan_->placements[at];
+
+                if (other.twin && std::any_of(other.steps.begin(), other.steps.end(), [&mine](const shelf::Step& step) {
+                        const auto* gone = std::get_if<shelf::Trashed>(&step);
+
+                        return gone != nullptr && gone->from == *mine.replacing;
+                    }))
+                    items_[at].ticked = true;
+            }
+
+        mine.twinned.reset();
+        mine.replacing.reset();
+    }
 
     flying_.reset();
 
@@ -907,6 +948,7 @@ shelf::Change Review::change_of(std::size_t item) const {
     made.versioned = mine.versioned;
     made.displaced = mine.displaced;
     made.rulings = mine.rulings;
+    made.twinned = mine.twinned;
 
     if (mine.decision && !mine.decision->brought) {
         made.candidates = !mine.decision->offered.empty() ? mine.decision->offered : mine.heard ? *mine.heard : mine.had;

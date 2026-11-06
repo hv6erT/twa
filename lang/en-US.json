@@ -442,14 +442,6 @@
       "text": "Skip",
       "key": "S"
     },
-    "trash": {
-      "text": "To the trash",
-      "key": "T"
-    },
-    "kept": {
-      "text": "Keep it",
-      "key": "K"
-    },
     "browse": {
       "text": "Browse…",
       "key": "B"
@@ -644,12 +636,17 @@
       "folder": "The folder “{}” already has a folder named “{}”.",
       "version": "The folder “{}” already holds another version of this film: “{}”.",
       "coming": "Another version of this film comes to the folder “{}” with it: “{}”.",
+      "beside": "The folder “{}” holds two files of this film; the other is “{}”.",
+      "copy": "This film lies in the library a second time: “{}”.",
       "track": "The album already has track {} of disc {}: “{}”.",
       "episode": "The series already has episode {}: “{}”."
     },
     "incoming": "NEW",
     "present": "THERE",
     "coming": "ALSO NEW",
+    "also": "ALSO THERE",
+    "this_copy": "THIS COPY",
+    "other_copy": "THE OTHER",
     "from": "from {}",
     "in": "in {}",
     "shelved": "in the library",
@@ -725,6 +722,9 @@
       "replace_episode": "Replace: the old episode and its subtitles go to the library's trash, its NFO passes to the new one; the entry can be undone.",
       "replace_coming": "Replace: the other version goes to the library's trash; the entry can be undone.",
       "replace_outside": "Replace: the other version stays outside the library, and this one takes its place.",
+      "replace_copy": "Replace: this copy stays, and the other one goes to the library’s trash; the entry can be undone.",
+      "trash": "To the trash: this copy goes to the library’s trash; the entry can be undone.",
+      "copies": "Keep both: both copies stay, nothing goes to the trash.",
       "both": "Keep both: the new file comes in as “{}”; both names can still be changed.",
       "skip": "Skip: nothing changes here.",
       "skip_move": "Skip: nothing changes, and the new file stays where it is.",
@@ -749,6 +749,14 @@
     "skip": {
       "text": "Skip",
       "key": "S"
+    },
+    "trash": {
+      "text": "To the trash",
+      "key": "T"
+    },
+    "copies": {
+      "text": "Keep both",
+      "key": "e"
     },
     "abort": {
       "text": "Abort",
@@ -1927,7 +1935,6 @@
       "one": "{} file: {}",
       "other": "{} files: {}"
     },
-    "decide": "Decision",
     "hidden": "Tidy and approved: {} (hidden)",
     "section": {
       "approve": "To approve ({}) · ticked {}",
@@ -2067,7 +2074,6 @@
       "tidy_one": "Space approve · Enter decide · +/- all · F1 help",
       "plain_one": "Space tick · F1 help"
     },
-    "twin": "{} is an identical copy of {}.",
     "close": "Close the plan without carrying anything out? What was decided in it will be lost.",
     "container": {
       "items": {

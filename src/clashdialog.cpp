@@ -580,14 +580,15 @@ std::string coded(const ClashDialog::Episode& one) {
 }
 
 // The `Lang` key of what Replace does: deletes the file there for good, or in a library sends it to
-// the library's trash; another version that comes with the new file goes to the trash too, or,
-// coming from outside, stays outside.
+// the library's trash; another version that comes with the new file, or one that stands beside it
+// in its folder, goes to the trash too, or, coming from outside, stays outside.
 const char* replacing(const ClashDialog::Setting& setting) {
     if (setting.place != ClashDialog::Place::library) return "replace";
 
     switch (setting.present) {
         case ClashDialog::There::stands: return "replace_library";
-        case ClashDialog::There::comes: return "replace_coming";
+        case ClashDialog::There::comes:
+        case ClashDialog::There::beside: return "replace_coming";
         case ClashDialog::There::comes_from_outside: return "replace_outside";
     }
 
@@ -649,6 +650,7 @@ struct ClashDialog::Held {
             case Answer::Way::skip: return "skip";
             case Answer::Way::abort: return "abort";
             case Answer::Way::identity: return "identity";
+            case Answer::Way::trash: return "trash";
         }
 
         return "skip";
@@ -667,12 +669,18 @@ struct ClashDialog::Held {
 
         switch (*way) {
             case Answer::Way::replace:
-                text = said.get("clash", "about", setting.episode ? "replace_episode" : replacing(setting));
+                text = said.get("clash", "about", setting.copy ? "replace_copy" : setting.episode ? "replace_episode" : replacing(setting));
 
                 if (setting.seat && (!recommended || *recommended == Answer::Way::replace)) text += " " + said.get("clash", "about", "doubled");
 
                 break;
             case Answer::Way::both:
+                if (setting.copy) {
+                    text = said.get("clash", "about", "copies");
+
+                    break;
+                }
+
                 text = filled(said.get("clash", "about",
                                        setting.seat      ? "both_track"
                                        : setting.episode ? "both_episode"
@@ -683,6 +691,7 @@ struct ClashDialog::Held {
             case Answer::Way::skip: text = said.get("clash", "about", setting.place == Place::move ? "skip_move" : "skip"); break;
             case Answer::Way::abort: text = said.get("clash", "about", "abort"); break;
             case Answer::Way::identity: text = said.get("clash", "about", "identity"); break;
+            case Answer::Way::trash: text = said.get("clash", "about", "trash"); break;
         }
 
         if (recommended && *recommended != *way) {
@@ -877,14 +886,25 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
     // Where Keep both is not offered, it is not recommended either: the person decides.
     if (!how.versions && kept.recommended == Answer::Way::both) kept.recommended.reset();
 
-    // The sentence of the clash: another version of a film, there or coming with the new file, a
-    // track at the seat the album already fills, an episode the season already holds (and why Keep
-    // both is dim, when it is), or a name taken.
-    const char* versioned = how.present == There::stands ? "version" : "coming";
+    // Of a film and its copy in the library, an identical copy is best in the trash; otherwise the
+    // person decides.
+    if (how.copy) {
+        if (kept.verdict.way == Weighing::Way::identical) kept.recommended = Answer::Way::trash;
+        else kept.recommended.reset();
+    }
+
+    // The sentence of the clash: another version of a film, there, coming with the new file or
+    // standing beside it in its folder, a track at the seat the album already fills, an episode the
+    // season already holds (and why Keep both is dim, when it is), or a name taken.
+    const char* versioned = how.copy                        ? "copy"
+                            : how.present == There::stands ? "version"
+                            : how.present == There::beside ? "beside"
+                                                           : "coming";
 
     std::string sentence =
         how.seat ? filled(said.get("clash", "lead", "track"), {std::to_string(how.seat->number), std::to_string(how.seat->disc), kept.theirs_original()})
         : how.episode ? filled(said.get("clash", "lead", "episode"), {coded(*how.episode), kept.theirs_original()})
+        : how.copy ? filled(said.get("clash", "lead", versioned), {how.target})
         : how.place == Place::library && how.naming.film ? filled(said.get("clash", "lead", versioned), {how.target, kept.theirs_original()})
                                                          : filled(said.get("clash", "lead", kept.theirs.folder ? "folder" : "file"), {how.target, kept.theirs_original()});
 
@@ -898,16 +918,24 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
     Said verdict = how.kinds ? Said{"·", "twa.clash.said", said.get("clash", "verdict", "kinds")} : verdict_said(kept.verdict, kept.mine, kept.theirs, how.place);
 
     // The other side is the file there, or the version that comes with the new file, from where it
-    // comes.
-    const bool coming = how.present != There::stands;
+    // comes. Two files that stand in one folder both stand in the library.
+    const bool beside = how.present == There::beside;
+    const bool coming = how.present != There::stands && !beside;
 
-    const std::string where = coming                         ? filled(said.get("clash", "from"), {how.present_from})
-                              : how.place == Place::library ? said.get("clash", "shelved")
-                                                            : filled(said.get("clash", "in"), {how.target});
+    const std::string where = coming                                   ? filled(said.get("clash", "from"), {how.present_from})
+                              : beside || how.place == Place::library ? said.get("clash", "shelved")
+                                                                      : filled(said.get("clash", "in"), {how.target});
 
-    body()->children().add(std::make_shared<Ledger>(said.get("clash", "incoming"), filled(said.get("clash", "from"), {how.source}),
-                                                    said.get("clash", coming ? "coming" : "present"), where,
-                                                    lines_of(kept.mine, kept.theirs, same, how.kinds), std::move(verdict)));
+    // A film and its copy in the library: this copy and the other one, each in its folder.
+    if (how.copy)
+        body()->children().add(std::make_shared<Ledger>(said.get("clash", "this_copy"), filled(said.get("clash", "in"), {how.source}),
+                                                        said.get("clash", "other_copy"), filled(said.get("clash", "in"), {how.present_from}),
+                                                        lines_of(kept.mine, kept.theirs, same, how.kinds), std::move(verdict)));
+    else
+        body()->children().add(std::make_shared<Ledger>(said.get("clash", beside ? "present" : "incoming"),
+                                                        beside ? said.get("clash", "shelved") : filled(said.get("clash", "from"), {how.source}),
+                                                        said.get("clash", beside ? "also" : coming ? "coming" : "present"), where,
+                                                        lines_of(kept.mine, kept.theirs, same, how.kinds), std::move(verdict)));
     body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
     // The lower part: one height for both steps.
@@ -1069,21 +1097,26 @@ void ClashDialog::choices() {
 
     std::vector<Answer::Way> ways;
 
+    // A film and its copy in the library: To the trash, Replace, Keep both, Skip.
+    if (held.setting.copy) ways.push_back(Answer::Way::trash);
+
     if (!held.setting.kinds) ways.push_back(Answer::Way::replace);
 
     ways.push_back(Answer::Way::both);
     ways.push_back(Answer::Way::skip);
 
-    ways.push_back(held.setting.place == Place::library ? Answer::Way::identity : Answer::Way::abort);
+    if (!held.setting.copy) ways.push_back(held.setting.place == Place::library ? Answer::Way::identity : Answer::Way::abort);
 
     // Enter stands on the recommendation when it can be undone, otherwise on Skip.
     const bool final = held.recommended == Answer::Way::replace && held.setting.place != Place::library;
     const Answer::Way standing = held.recommended && !final ? *held.recommended : Answer::Way::skip;
 
     for (const Answer::Way way : ways) {
-        const auto made = buttoned_as(*this, "clash", Held::worded(way));
+        const auto made = buttoned_as(*this, "clash", held.setting.copy && way == Answer::Way::both ? "copies" : Held::worded(way));
 
         if (way == Answer::Way::both && !held.setting.versions) made->enabled(false);
+
+        if (way == Answer::Way::replace && held.setting.copy && !held.setting.swappable) made->enabled(false);
 
         if (way == standing) held.stand = made;
 
@@ -1164,9 +1197,10 @@ void ClashDialog::names() {
     Held::poised(*held.incoming);
 }
 
-// A choice closes the window with its answer; Keep both… opens the second step instead.
+// A choice closes the window with its answer; Keep both… opens the second step instead, except for
+// a film and its copy, where both stay under the names they have.
 void ClashDialog::chosen(Answer::Way way) {
-    if (way == Answer::Way::both) {
+    if (way == Answer::Way::both && !kept_->setting.copy) {
         names();
 
         return;

@@ -442,14 +442,6 @@
       "text": "Überspringen",
       "key": "p"
     },
-    "trash": {
-      "text": "In den Papierkorb",
-      "key": "P"
-    },
-    "kept": {
-      "text": "Behalten",
-      "key": "B"
-    },
     "browse": {
       "text": "Durchsuchen…",
       "key": "D"
@@ -644,12 +636,17 @@
       "folder": "Im Ordner „{}“ gibt es bereits einen Ordner „{}“.",
       "version": "Im Ordner „{}“ liegt schon eine andere Version dieses Films: „{}“.",
       "coming": "In den Ordner „{}“ kommt mit ihm eine andere Version dieses Films: „{}“.",
+      "beside": "Der Ordner „{}“ enthält zwei Dateien dieses Films; die andere ist „{}“.",
+      "copy": "Dieser Film liegt ein zweites Mal in der Bibliothek: „{}“.",
       "track": "Das Album hat schon Titel {} von CD {}: „{}“.",
       "episode": "Die Serie hat schon Episode {}: „{}“."
     },
     "incoming": "NEU",
     "present": "VORHANDEN",
     "coming": "AUCH NEU",
+    "also": "AUCH VORHANDEN",
+    "this_copy": "DIESE KOPIE",
+    "other_copy": "DIE ANDERE",
     "from": "aus {}",
     "in": "in {}",
     "shelved": "in der Bibliothek",
@@ -725,6 +722,9 @@
       "replace_episode": "Ersetzen: Die alte Episode und ihre Untertitel kommen in den Papierkorb der Bibliothek, ihr NFO geht an die neue; der Eintrag lässt sich rückgängig machen.",
       "replace_coming": "Ersetzen: Die andere Version kommt in den Papierkorb der Bibliothek; der Eintrag lässt sich rückgängig machen.",
       "replace_outside": "Ersetzen: Die andere Version bleibt außerhalb der Bibliothek, und diese nimmt ihren Platz ein.",
+      "replace_copy": "Ersetzen: Diese Kopie bleibt, die andere kommt in den Papierkorb der Bibliothek; der Eintrag lässt sich rückgängig machen.",
+      "trash": "In den Papierkorb: Diese Kopie kommt in den Papierkorb der Bibliothek; der Eintrag lässt sich rückgängig machen.",
+      "copies": "Beide behalten: Beide Kopien bleiben, nichts kommt in den Papierkorb.",
       "both": "Beide behalten: Die neue Datei kommt als „{}“; beide Namen lassen sich noch ändern.",
       "skip": "Überspringen: Hier ändert sich nichts.",
       "skip_move": "Überspringen: Nichts ändert sich, und die neue Datei bleibt, wo sie ist.",
@@ -749,6 +749,14 @@
     "skip": {
       "text": "Überspringen",
       "key": "p"
+    },
+    "trash": {
+      "text": "In den Papierkorb",
+      "key": "I"
+    },
+    "copies": {
+      "text": "Beide behalten",
+      "key": "e"
     },
     "abort": {
       "text": "Abbruch",
@@ -1927,7 +1935,6 @@
       "one": "{} Datei: {}",
       "other": "{} Dateien: {}"
     },
-    "decide": "Entscheidung",
     "hidden": "Aufgeräumt und bestätigt: {} (ausgeblendet)",
     "section": {
       "approve": "Zu bestätigen ({}) · angehakt {}",
@@ -2067,7 +2074,6 @@
       "tidy_one": "Leer bestätigen · Enter wählen · +/- alle · F1 Hilfe",
       "plain_one": "Leertaste anhaken · F1 Hilfe"
     },
-    "twin": "{} ist eine identische Kopie von {}.",
     "close": "Den Plan schließen, ohne etwas auszuführen? Was darin entschieden wurde, geht verloren.",
     "container": {
       "items": {

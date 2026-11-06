@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <optional>
@@ -89,6 +90,8 @@ public:
 
     void skipped(std::size_t item);
 
+    void twinned(std::size_t item, shelf::Twinned how);
+
     [[nodiscard]] const std::optional<shelf::Rivalry>& rivalry(std::size_t item) const { return items_[item].rivalry; }
 
     void ruled(std::size_t item, std::vector<shelf::Ruling> given);
@@ -151,6 +154,8 @@ private:
         std::vector<shelf::Ranked> had{};
         std::optional<std::size_t> followed{};
         std::optional<shelf::Approval> before{};
+        std::optional<shelf::Twinned> twinned{};
+        std::optional<std::filesystem::path> replacing{};
         std::uint64_t wanted = 0;
         std::uint64_t drawn = 0;
         std::uint64_t flying = 0;

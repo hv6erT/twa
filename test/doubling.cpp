@@ -241,6 +241,166 @@ TRIAL("Two copies: dropped in together, the better one goes to its place and onl
     ought(follower.suggested.parent_path() == pathed("Heat (1995)"));
 }
 
+// Two downloads of one film whose names differ only by what the site left in them are no versions:
+// the first by name goes to its place under the layout's name alone, and the other one faces it
+// and waits for an answer from the clash window, without a label made of the noise.
+TRIAL("Two copies: names that differ only by noise make two copies, not two versions") {
+    const Ground ground{"twa-dwie-kopie-szum"};
+
+    const std::string noise = " - Bajeczki24, ogl\xC4\x85" "daj za darmo_2026-11-01_";
+    const stdfs::path first = put(ground.down, "Heat (1995)" + noise + "15-20-58-copy.mkv", "1080");
+    const stdfs::path second = put(ground.down, "Heat (1995)" + noise + "19-14-40-copy.mkv", "1080");
+
+    const Plan plan = heated(ground, {second, first});
+
+    same(plan.placements.size(), std::size_t{2});
+    ought(plan.clashes.empty());
+
+    const Placement& leader = plan.placements[item_of(plan, first)];
+    const Placement& follower = plan.placements[item_of(plan, second)];
+
+    ought(!leader.rival.has_value());
+    ought(has(leader.steps, Brought{first, pathed("Heat (1995)/Heat (1995).mkv"), false}));
+    ought(follower.standing == Standing::doubtful);
+    same(follower.rival, std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+    ought(follower.coming == std::optional<Coming>{Coming{first, first}});
+    ought(talcite::fs::to_string(follower.suggested).find("Bajeczki24") == std::string::npos);
+}
+
+// Tidying up a film folder that holds a file and its copy under names that differ only by noise:
+// the first by name takes the layout's name, and the other one faces it and waits for an answer.
+TRIAL("Two copies: a folder with a film and its copy under noisy names asks when tidied up") {
+    const Ground ground{"twa-dwie-kopie-szum-porzadek"};
+
+    const std::string noise = " - Bajeczki24, ogl\xC4\x85" "daj za darmo_2026-11-01_";
+
+    put(ground.root, "Heat (1995)/Heat (1995)" + noise + "15-20-58-copy.mkv", "1080");
+    put(ground.root, "Heat (1995)/Heat (1995)" + noise + "19-14-40-copy.mkv", "1080");
+
+    const Plan plan = planned(ground.on, readers()).get();
+
+    const std::string stem = "Heat (1995)/Heat (1995)" + noise;
+    const std::size_t leader = item_of(plan, pathed(stem + "15-20-58-copy.mkv"));
+    const std::size_t follower = item_of(plan, pathed(stem + "19-14-40-copy.mkv"));
+
+    same(plan.placements.size(), std::size_t{2});
+    ought(plan.clashes.empty());
+
+    if (leader >= plan.placements.size() || follower >= plan.placements.size()) return;
+
+    ought(!plan.placements[leader].rival.has_value());
+    ought(has(plan.placements[leader].steps, Moved{pathed(stem + "15-20-58-copy.mkv"), pathed("Heat (1995)/Heat (1995).mkv")}));
+    ought(plan.placements[follower].standing == Standing::doubtful);
+    same(plan.placements[follower].rival, std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+    ought(plan.placements[follower].coming.has_value());
+
+    // A file beside its copy made by the system: the word of a copy is noise too.
+    const Ground copied{"twa-dwie-kopie-kopia-porzadek"};
+
+    // Of a film's size, so that the copies of the library would find them too, were they not files
+    // of one film in one folder.
+    const std::string film(2u << 20, 'x');
+
+    put(copied.root, "Heat (1995)/Heat (1995).mkv", film);
+    put(copied.root, "Heat (1995)/Heat (1995) - kopia.mkv", film);
+
+    const Plan again = planned(copied.on, readers()).get();
+    const std::size_t copy = item_of(again, pathed("Heat (1995)/Heat (1995) - kopia.mkv"));
+
+    same(again.placements.size(), std::size_t{2});
+
+    if (copy < again.placements.size()) {
+        same(again.placements[copy].rival, std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+        ought(!again.placements[copy].twin.has_value());
+    }
+}
+
+// The clash window of a film and its copy in one folder says that the folder holds two files of
+// the film, both in the library, and what Replace does: the other one goes to the library's trash.
+TRIAL("Two copies: the clash window of a film and its copy in one folder says both stand there") {
+    talcite::Loop loop;
+
+    const Ground ground{"twa-dwie-kopie-szum-okno"};
+
+    const std::string noise = " - Bajeczki24, ogl\xC4\x85" "daj za darmo_2026-11-01_";
+
+    put(ground.root, "Heat (1995)/Heat (1995)" + noise + "15-20-58-copy.mkv", "1080");
+    put(ground.root, "Heat (1995)/Heat (1995)" + noise + "19-14-40-copy.mkv", "1080");
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    const auto window = std::make_shared<twa::ui::ReviewDialog>(defaults(), planned(ground.on, readers()).get());
+
+    modals->open(window);
+
+    (void)top.render({{0, 0}, {120, 40}});
+
+    // Enter on the row that waits for its answer, below the first copy's.
+    talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::down}};
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(top.dispatch(down));
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "holds two files"); }));
+
+    const talcite::Snapshot asked = top.render({{0, 0}, {120, 40}});
+
+    ought(anywhere(asked, "The folder \xE2\x80\x9CHeat (1995)\xE2\x80\x9D holds two files of this film"));
+    ought(anywhere(asked, "ALSO THERE"));
+    ought(!anywhere(asked, "ALSO NEW"));
+    ought(anywhere(asked, "in the library"));
+    ought(anywhere(asked, "The same file: the bytes match."));
+}
+
+// A film the library holds twice, byte for byte, in two folders: the copy waits as a copy for the
+// trash. Replace from its clash window keeps it and sends the other one to the trash in its place,
+// ticked; Keep both keeps both, and nothing goes.
+TRIAL("Two copies: a film held twice answers Replace and Keep both from the clash window") {
+    for (const bool replacing : {true, false}) {
+        const Ground ground{replacing ? "twa-kopie-zamiast" : "twa-kopie-obie"};
+
+        const std::string bytes(2u << 20, 'x');
+
+        put(ground.root, "Heat (1995)/Heat (1995).mkv", bytes);
+        put(ground.root, "Heat kopia/Heat (1995).mkv", bytes);
+
+        Review review{planned(ground.on, readers()).get()};
+
+        const std::size_t copy = item_of(review.plan(), pathed("Heat kopia"));
+        const std::size_t kept = item_of(review.plan(), pathed("Heat (1995)"));
+
+        ought(copy < review.plan().placements.size());
+        ought(kept < review.plan().placements.size());
+
+        if (copy >= review.plan().placements.size() || kept >= review.plan().placements.size()) return;
+
+        same(review.plan().placements[copy].twin, std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+
+        review.twinned(copy, replacing ? Twinned::replacing : Twinned::kept);
+
+        computed(review);
+
+        const Plan& now = review.plan();
+
+        ought(!now.placements[copy].twin.has_value());
+        ought(now.placements[copy].steps.empty());
+
+        if (replacing) {
+            same(now.placements[kept].twin, std::optional<stdfs::path>{pathed("Heat kopia/Heat (1995).mkv")});
+            ought(has(now.placements[kept].steps, Trashed{pathed("Heat (1995)/Heat (1995).mkv")}));
+            ought(review.ticked(kept));
+        } else {
+            ought(!now.placements[kept].twin.has_value());
+            ought(!has(now.placements[kept].steps, Trashed{pathed("Heat (1995)/Heat (1995).mkv")}));
+        }
+    }
+}
+
 // When neither copy is better, the first by name goes to its place, and the other one asks.
 TRIAL("Two copies: of one quality, the first by name goes to its place") {
     const Ground ground{"twa-dwie-kopie-rowne"};

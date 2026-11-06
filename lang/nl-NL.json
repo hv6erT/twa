@@ -442,14 +442,6 @@
       "text": "Overslaan",
       "key": "v"
     },
-    "trash": {
-      "text": "Naar de prullenbak",
-      "key": "u"
-    },
-    "kept": {
-      "text": "Bewaren",
-      "key": "B"
-    },
     "browse": {
       "text": "Bladeren…",
       "key": "l"
@@ -644,12 +636,17 @@
       "folder": "De map ‘{}’ heeft al een map met de naam ‘{}’.",
       "version": "De map ‘{}’ heeft al een andere versie van deze film: ‘{}’.",
       "coming": "Naar de map ‘{}’ gaat er een andere versie van deze film mee: ‘{}’.",
+      "beside": "De map ‘{}’ bevat twee bestanden van deze film; het andere is ‘{}’.",
+      "copy": "Deze film staat een tweede keer in de bibliotheek: ‘{}’.",
       "track": "Het album heeft al nummer {} van schijf {}: ‘{}’.",
       "episode": "De serie heeft al aflevering {}: ‘{}’."
     },
     "incoming": "NIEUW",
     "present": "AANWEZIG",
     "coming": "OOK NIEUW",
+    "also": "OOK AANWEZIG",
+    "this_copy": "DEZE KOPIE",
+    "other_copy": "DE ANDERE",
     "from": "uit {}",
     "in": "in {}",
     "shelved": "in de bibliotheek",
@@ -725,6 +722,9 @@
       "replace_episode": "Vervangen: de oude aflevering en haar ondertitels gaan naar de prullenbak van de bibliotheek, haar NFO gaat over op de nieuwe; de vermelding kan ongedaan worden gemaakt.",
       "replace_coming": "Vervangen: de andere versie gaat naar de prullenbak van de bibliotheek; de vermelding kan ongedaan worden.",
       "replace_outside": "Vervangen: de andere versie blijft buiten de bibliotheek en deze neemt haar plaats in.",
+      "replace_copy": "Vervangen: deze kopie blijft en de andere gaat naar de prullenbak van de bibliotheek; de vermelding kan ongedaan worden gemaakt.",
+      "trash": "Naar prullenbak: deze kopie gaat naar de prullenbak van de bibliotheek; de vermelding kan ongedaan worden gemaakt.",
+      "copies": "Beide houden: beide kopieën blijven, niets gaat naar de prullenbak.",
       "both": "Beide houden: het nieuwe bestand komt binnen als ‘{}’; beide namen kunnen nog veranderen.",
       "skip": "Overslaan: hier verandert niets.",
       "skip_move": "Overslaan: er verandert niets en het nieuwe bestand blijft waar het is.",
@@ -749,6 +749,14 @@
     "skip": {
       "text": "Overslaan",
       "key": "O"
+    },
+    "trash": {
+      "text": "Naar prullenbak",
+      "key": "N"
+    },
+    "copies": {
+      "text": "Beide houden",
+      "key": "e"
     },
     "abort": {
       "text": "Afbreken",
@@ -1927,7 +1935,6 @@
       "one": "{} bestand: {}",
       "other": "{} bestanden: {}"
     },
-    "decide": "Beslissing",
     "hidden": "Opgeruimd en goedgekeurd: {} (verborgen)",
     "section": {
       "approve": "Goed te keuren ({}) · aangevinkt {}",
@@ -2067,7 +2074,6 @@
       "tidy_one": "Spatie goedkeuren · Enter beslissen · +/- alles · F1 hulp",
       "plain_one": "Spatie aanvinken · F1 hulp"
     },
-    "twin": "{} is een identieke kopie van {}.",
     "close": "Het plan sluiten zonder iets uit te voeren? Wat erin beslist is, gaat verloren.",
     "container": {
       "items": {

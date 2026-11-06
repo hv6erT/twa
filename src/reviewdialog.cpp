@@ -1193,20 +1193,6 @@ struct ReviewDialog::Held {
         chose(item);
     }
 
-    // The question about a copy of another film: to the trash, or keep it.
-    void twinned(std::size_t item) {
-        const Lang& said = Lang::instance();
-        const shelf::Placement& one = review.plan().placements[item];
-
-        const auto asked = std::make_shared<Question>(said.get("review", "decide"),
-                                                      filled(said.get("review", "twin"), {natively(one.from), natively(*one.twin)}),
-                                                      false, std::vector<const char*>{"trash", "kept"});
-
-        answered_by(asked, [this, item](const std::string& value) {
-            if ((value == "trash") != review.ticked(item)) toggled(item);
-        });
-    }
-
     // The file an item brings as the new version of a film at its place: from outside on a drop,
     // otherwise the item itself.
     [[nodiscard]] std::filesystem::path incoming_of(const shelf::Placement& one) const {
@@ -1220,12 +1206,13 @@ struct ReviewDialog::Held {
         return plan.library.root / one.from;
     }
 
-    // Both files of a clash, read on the pool before its window opens, and the names taken in the
-    // folder of the one there.
+    // Both files of a clash, read on the pool before its window opens, the names taken in the
+    // folder of the one there, and whether the two hold the same bytes (only for one size).
     struct Both {
         shelf::Look incoming;
         shelf::Look present;
         std::vector<std::string> taken;
+        std::optional<bool> same;
     };
 
     // Both sides of a clash and the names taken in the folders given, on the pool (their entries,
@@ -1237,6 +1224,9 @@ struct ReviewDialog::Held {
 
         made.incoming = co_await shelf::looked(mine, meta);
         made.present = co_await shelf::looked(theirs, meta);
+
+        if (made.incoming.size == made.present.size)
+            made.same = co_await talcite::run(talcite::io(), [mine, theirs] { return shelf::same_bytes(mine, theirs); });
 
         for (const std::filesystem::path& folder : folders) {
             try {
@@ -1270,10 +1260,107 @@ struct ReviewDialog::Held {
         return made;
     }
 
-    // Whether the bytes of two files of one size may still be the same: the plan compared them, so
-    // a clash of one size is of other bytes; of two sizes nothing needs telling.
-    [[nodiscard]] static std::optional<bool> same_of(const Both& both) {
-        return both.incoming.size == both.present.size ? std::optional{false} : std::nullopt;
+    // Whether the bytes of two files of one size are the same, as read with them: a film and its
+    // copy face each other in a clash too; of two sizes nothing needs telling.
+    [[nodiscard]] static std::optional<bool> same_of(const Both& both) { return both.same; }
+
+    // The window of the clash about a copy of another film (`Placement::twin`): both copies
+    // compared, read on the pool first. To the trash ticks the copy, Replace keeps it and sends the
+    // other copy to the trash in its place, Keep both keeps both, Skip takes the tick off, and Esc
+    // decides nothing. Replace waits for the item that holds the other copy; without one it is dim.
+    void twinned(std::size_t item) {
+        const shelf::Plan& plan = review.plan();
+        const shelf::Placement& one = plan.placements[item];
+
+        std::filesystem::path mine = plan.library.root / one.from;
+
+        for (const shelf::Step& step : one.steps)
+            if (const auto* gone = std::get_if<shelf::Trashed>(&step)) {
+                mine = plan.library.root / gone->from;
+
+                break;
+            }
+
+        const bool held = std::any_of(plan.placements.begin(), plan.placements.end(), [&one](const shelf::Placement& each) {
+            return !each.twin && !each.from.empty() && shelf::meets(*one.twin, each.from);
+        });
+
+        rivalling = both_read(mine, plan.library.root / *one.twin, search ? search->meta : codecs::Meta{}, {})
+                        .here()
+                        .then([this, item, mine, held, alive = std::weak_ptr<int>{life}](Both both) {
+                            if (alive.expired()) return;
+
+                            copied_about(item, mine, std::move(both), held);
+                        })
+                        .recover([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
+                            if (!alive.expired()) noted(why.what());
+                        });
+    }
+
+    // Opens the window of the clash about a copy (`twinned`) over the plan window, and takes its
+    // answer.
+    void copied_about(std::size_t item, const std::filesystem::path& mine, Both both, bool held) {
+        const Lang& said = Lang::instance();
+        const shelf::Plan& plan = review.plan();
+        const shelf::Placement& one = plan.placements[item];
+
+        ClashDialog::Setting setting;
+
+        setting.place = ClashDialog::Place::library;
+        setting.copy = true;
+        setting.swappable = held;
+        setting.title = filled(said.get("clash", "title"), {talcite::fs::to_string(plan.library.root.filename())});
+        setting.counter = talcite::fs::to_string(mine.parent_path().filename());
+        setting.source = talcite::fs::to_string(mine.parent_path().filename());
+        setting.target = natively(*one.twin);
+        setting.present_from = talcite::fs::to_string(one.twin->parent_path().filename());
+        setting.proposed = talcite::fs::to_string(mine.filename());
+
+        const std::optional<bool> same = same_of(both);
+        const auto window = std::make_shared<ClashDialog>(std::move(setting), std::move(both.incoming), std::move(both.present), same,
+                                                          std::vector<std::string>{});
+        const std::weak_ptr<ClashDialog> weak = window;
+
+        window->keep(window->on<talcite::ui::CloseEvent>([this, weak, item, alive = std::weak_ptr<int>{life}](talcite::ui::CloseEvent&) {
+            const auto kept = weak.lock();
+
+            if (!kept || alive.expired()) return false;
+
+            if (const std::optional<ClashDialog::Answer> answer = kept->answer()) settled_copy(item, answer->way);
+
+            return false;
+        }));
+
+        if (talcite::ui::Modals* modals = layered(owner)) modals->open(window);
+    }
+
+    // The answer of the clash window about a copy: the tick for To the trash and Skip, a new plan
+    // for Replace and Keep both.
+    void settled_copy(std::size_t item, ClashDialog::Answer::Way way) {
+        using Way = ClashDialog::Answer::Way;
+
+        switch (way) {
+            case Way::trash:
+                if (!review.ticked(item)) toggled(item);
+
+                return;
+            case Way::skip:
+                if (review.ticked(item)) toggled(item);
+
+                return;
+            case Way::replace:
+            case Way::both:
+                review.twinned(item, way == Way::replace ? shelf::Twinned::replacing : shelf::Twinned::kept);
+
+                touched = true;
+
+                redrawn();
+                refreshed();
+
+                return;
+            case Way::abort:
+            case Way::identity: return;
+        }
     }
 
     // The window of the clash about another version of a film at an item's place (`ClashDialog`):
@@ -1315,7 +1402,9 @@ struct ReviewDialog::Held {
                             for (const std::string& each : coming)
                                 if (std::find(both.taken.begin(), both.taken.end(), each) == both.taken.end()) both.taken.push_back(each);
 
-                            asked_about(item, std::move(both.incoming), std::move(both.present), std::move(both.taken));
+                            const std::optional<bool> same = same_of(both);
+
+                            asked_about(item, std::move(both.incoming), std::move(both.present), std::move(both.taken), same);
                         })
                         .recover([this, alive = std::weak_ptr<int>{life}](const std::exception& why) {
                             if (!alive.expired()) noted(why.what());
@@ -1533,7 +1622,8 @@ struct ReviewDialog::Held {
     }
 
     // Opens the clash window over the plan window with both sides read, and takes its answer.
-    void asked_about(std::size_t item, shelf::Look incoming, shelf::Look present, std::vector<std::string> taken) {
+    void asked_about(std::size_t item, shelf::Look incoming, shelf::Look present, std::vector<std::string> taken,
+                     std::optional<bool> same) {
         const Lang& said = Lang::instance();
         const shelf::Plan& plan = review.plan();
         const shelf::Placement& one = plan.placements[item];
@@ -1553,13 +1643,15 @@ struct ReviewDialog::Held {
         setting.naming.folder = talcite::fs::to_string(folder.filename());
         setting.proposed = talcite::fs::to_string((one.suggested.empty() ? incoming.name : one.suggested).filename());
 
-        // Another version that comes with the item, from outside on a drop.
+        // Another version that comes with the item, from outside on a drop, or one that stands in
+        // the same folder when tidying up.
         if (one.coming) {
-            setting.present = plan.cause == shelf::Cause::drop ? ClashDialog::There::comes_from_outside : ClashDialog::There::comes;
+            setting.present = plan.cause == shelf::Cause::drop ? ClashDialog::There::comes_from_outside
+                              : one.from.parent_path() == folder ? ClashDialog::There::beside
+                                                                 : ClashDialog::There::comes;
             setting.present_from = talcite::fs::to_string(one.coming->file.parent_path().filename());
         }
 
-        const std::optional<bool> same = incoming.size == present.size ? std::optional{false} : std::nullopt;
         const std::string proposed = setting.proposed;
         const std::string original = talcite::fs::to_string(one.rival->filename());
 
@@ -1608,7 +1700,8 @@ struct ReviewDialog::Held {
                                  answer.present == original ? std::string{} : answer.present);
 
                 break;
-            case Way::abort: return;
+            case Way::abort:
+            case Way::trash: return;
         }
 
         touched = true;

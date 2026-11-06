@@ -33,6 +33,8 @@ enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unli
 
 enum class Rivalry : std::uint8_t { version, replace };
 
+enum class Twinned : std::uint8_t { kept, replacing };
+
 enum class Verdict : std::uint8_t { tidy, certain, proposed, guessed, choosing, copy, version, doubted, unknown, clashing };
 
 struct Shelving;
@@ -334,6 +336,7 @@ struct Change {
     std::string displaced{};
     std::vector<Ruling> rulings{};
     bool brought = false;
+    std::optional<Twinned> twinned{};
 };
 
 [[nodiscard]] talcite::Promise<Plan> ruled(Plan plan, std::size_t placement, std::vector<Ruling> rulings);

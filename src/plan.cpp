@@ -1150,6 +1150,8 @@ void twinned(const Library& on, Plan& plan) {
 // only copy. `videos` gives each item's videos by its source, with the sizes the drawing found
 // (a drawing kept from an earlier plan keeps them, so an unchanged library is not asked again); a
 // series is not among them. A size gone stale can only hide a copy: equal bytes are always read.
+// Two items from one folder of the library are files of one film that `grouped` set apart; they
+// face each other in the window of the clash (`hosted`), not as copies.
 void duplicated(const Library& on, Plan& plan, const std::map<stdfs::path, std::vector<Reckoning::Sized>>& videos) {
     struct Video {
         std::size_t item = 0;
@@ -1185,7 +1187,11 @@ void duplicated(const Library& on, Plan& plan, const std::map<stdfs::path, std::
             for (std::size_t two = one + 1; two < all.size(); ++two) {
                 if (unwanted()) return;
 
-                if (all[one].item == all[two].item || !same_bytes(all[one].at, all[two].at)) continue;
+                const stdfs::path& folder = plan.placements[all[one].item].from.parent_path();
+
+                if (all[one].item == all[two].item || (!folder.empty() && folder == plan.placements[all[two].item].from.parent_path()) ||
+                    !same_bytes(all[one].at, all[two].at))
+                    continue;
 
                 for (const auto& [mine, theirs] : {std::pair{one, two}, std::pair{two, one}}) {
                     const std::pair key{all[mine].item, all[theirs].item};
@@ -1834,14 +1840,19 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
 // goes to the library's trash together with the files the item would cover. Only a film that is
 // certain (by recognition or by the person's candidate) is looked at, since the folder's name is
 // the film's; and only one that would move into the folder, not a folder moved as a whole, which
-// would have to be merged, nor a folder that holds several films. Called once for a fresh item; one
-// with a rival is left as it is.
+// would have to be merged, nor a folder that holds several films. A video that lies in the folder
+// already faces another video there only when the folder holds nothing but files of this one film
+// that `grouped` set apart (a film and its copy, two downloads), and only one under the film's
+// name, then even one of the same bytes: the window of the clash says so. Called once for a fresh
+// item; one with a rival is left as it is.
 void hosted(const Library& on, Placement& one) {
     const stdfs::path& root = on.root;
 
     std::error_code why;
 
-    if (one.rival || one.twin || one.steps.empty() || one.from.parent_path() == one.to) return;
+    if (one.rival || one.twin || one.steps.empty()) return;
+
+    const bool inside = one.from.parent_path() == one.to;
 
     if (!one.chosen && (!one.recognition || standing_of(*one.recognition) != Standing::certain)) return;
 
@@ -1860,20 +1871,33 @@ void hosted(const Library& on, Placement& one) {
 
     const Moved film = std::get<Moved>(*main);
     const std::vector<stdfs::path> there = films_in(listed(root / one.to));
+    const std::vector<Group> groups = grouped(there, text(one.to.filename()));
 
-    if (there.empty() || grouped(there, text(one.to.filename())).size() != 1) return;
+    if (there.empty()) return;
+
+    if (!inside && groups.size() != 1) return;
+
+    if (inside && (groups.size() < 2 || std::any_of(groups.begin(), groups.end(), [&groups](const Group& each) {
+                       return unicode::caseless(each.base) != unicode::caseless(groups.front().base);
+                   })))
+        return;
 
     // The rival is a video named after the film as the layout names it, the one under exactly the
     // film's name first; a video named otherwise may be another film put there, so that stays a
-    // clash, and so does a video of the same bytes.
+    // clash, and so does a video of the same bytes coming from elsewhere. In the folder only the
+    // video under exactly the film's name stands in the way: the others go elsewhere themselves,
+    // and when they meet at one place, they face each other as versions arriving together.
     const std::string stem = text(film.to.stem());
+    const stdfs::path own = (root / one.from).lexically_normal();
 
     std::optional<stdfs::path> rival;
 
     for (const stdfs::path& each : there)
-        if (each.filename() == film.to.filename() || (!rival && text(each.stem()).starts_with(stem))) rival = each;
+        if (each.lexically_normal() != own &&
+            (each.filename() == film.to.filename() || (!inside && !rival && text(each.stem()).starts_with(stem))))
+            rival = each;
 
-    if (!rival || same_bytes(root / one.from, *rival)) return;
+    if (!rival || (!inside && same_bytes(root / one.from, *rival))) return;
 
     one.rival = rival->lexically_relative(root);
 
