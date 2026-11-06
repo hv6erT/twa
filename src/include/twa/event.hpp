@@ -34,12 +34,16 @@ private:
 
 class ViewEvent : public talcite::ui::Event {
 public:
-    explicit ViewEvent(std::filesystem::path where) : where_(std::move(where)) {}
+    explicit ViewEvent(std::filesystem::path where, std::filesystem::path seen = {})
+        : where_(std::move(where)), seen_(seen.empty() ? where_ : std::move(seen)) {}
 
     [[nodiscard]] const std::filesystem::path& where() const { return where_; }
 
+    [[nodiscard]] const std::filesystem::path& seen() const { return seen_; }
+
 private:
     std::filesystem::path where_;
+    std::filesystem::path seen_;
 };
 
 class OutputEvent : public talcite::ui::Event {

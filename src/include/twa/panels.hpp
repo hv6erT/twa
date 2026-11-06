@@ -288,7 +288,7 @@ private:
 
     void restyle();
 
-    void view(std::filesystem::path where);
+    void view(std::filesystem::path where, std::filesystem::path seen = {});
 
     void edit(std::filesystem::path where);
 

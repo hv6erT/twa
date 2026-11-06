@@ -276,13 +276,13 @@ void Panels::fetch(const std::shared_ptr<Panel>& one, std::filesystem::path entr
 
     fetchings_[side].emplace(fetched(in->archive, member->name)
                                  .here()
-                                 .then([this, side, which, then](std::filesystem::path file) {
+                                 .then([this, side, which, then, entry](std::filesystem::path file) {
                                      if (!awaited(side, which)) return;
 
                                      landed(side);
 
                                      switch (then) {
-                                         case Fetch::view: view(std::move(file)); return;
+                                         case Fetch::view: view(std::move(file), entry); return;
                                          case Fetch::open: open_file(std::move(file)); return;
                                          case Fetch::open_with: open_file_with(std::move(file), {}); return;
                                      }

@@ -264,7 +264,7 @@ struct Program::Held {
             return filled(said.get("screens", "edit"), {talcite::fs::to_string(edit_screen->draft()->where())});
 
         if (&one == view_screen.get())
-            return filled(said.get("screens", "view"), {talcite::fs::to_string(view_screen->preview()->where())});
+            return filled(said.get("screens", "view"), {talcite::fs::to_string(view_screen->seen())});
 
         return said.get("screens", "panels");
     }
@@ -488,7 +488,7 @@ struct Program::Held {
 
         // F3 on a file and the output of a handbook command both go to the viewer.
         heard.push_back(one.on<ViewEvent>([this](ViewEvent& what) {
-            opened_view_screen().view(what.where());
+            opened_view_screen().view(what.where(), what.seen());
 
             return true;
         }));

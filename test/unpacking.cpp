@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "talcite/archive.hpp"
+#include "talcite/bytes.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/keybar.hpp"
@@ -29,6 +30,7 @@
 #include "twa/event.hpp"
 #include "twa/panel.hpp"
 #include "twa/settings.hpp"
+#include "twa/viewscreen.hpp"
 
 #include "archives.hpp"
 #include "prompts.hpp"
@@ -392,7 +394,8 @@ TRIAL("Screen: in an archive what would change it goes dim, and F5 says Unpack")
 }
 
 // F3 on a member takes it out into a folder of its own in twa's scratch folder, in the system's
-// temporary folder, and the viewer gets that file; the scratch folder goes when the program parts.
+// temporary folder, and the viewer gets that file, named by its path through the archive; the
+// scratch folder goes when the program parts.
 TRIAL("Screen: F3 on a member takes it out and views it; the scratch folder goes at parting") {
     twa::Settings settings;
 
@@ -401,9 +404,11 @@ TRIAL("Screen: F3 on a member takes it out and views it; the scratch folder goes
     twa::ui::Panels one{settings};
 
     std::vector<stdfs::path> asked;
+    std::vector<stdfs::path> seen;
 
-    const talcite::ui::Hook heard = one.on<twa::ui::ViewEvent>([&asked](twa::ui::ViewEvent& what) {
+    const talcite::ui::Hook heard = one.on<twa::ui::ViewEvent>([&asked, &seen](twa::ui::ViewEvent& what) {
         asked.push_back(what.where());
+        seen.push_back(what.seen());
 
         return true;
     });
@@ -423,6 +428,7 @@ TRIAL("Screen: F3 on a member takes it out and views it; the scratch folder goes
 
     same(got.filename(), stdfs::path{"a.txt"});
     same(read_file(got), std::string{"aaa"});
+    same(seen.front(), where / "paczka.zip" / "a.txt");
     same(scratch.parent_path(), (talcite::fs::temp() / "x").parent_path());
     ought(talcite::fs::to_string(scratch.filename()).starts_with("twa-"));
 
@@ -721,20 +727,22 @@ TRIAL("Screen: an archive inside an archive is entered as a level below, and .. 
     ought(awaited(loop, [&where] { return read_file(where / "cel" / "a.txt") == "aaa"; }));
     ought(awaited(loop, [&one] { return !one.hauling(); }));
 
+    // Within the levels in memory every step lands at once, without the disk and without a turn of
+    // the loop: down into a folder of the inner archive, up to its root, up into the outer one.
     aimed(*one.left(), "docs");
 
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper / "docs"); }));
+    ought(showing(*one.left(), deeper / "docs"));
 
     one.left()->table()->which(0);
 
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper); }));
+    ought(showing(*one.left(), deeper));
 
     one.left()->table()->which(0);
 
     ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &file] { return showing(*one.left(), file / "a"); }));
+    ought(showing(*one.left(), file / "a"));
     ought(one.left()->inside()->above == nullptr);
     same(one.left()->current()->where.filename(), stdfs::path{"wew.tar"});
 
@@ -817,4 +825,39 @@ TRIAL("Archives: the way through a path, the nearest folder and the folder of it
     same(twa::archives::apart("Filmy.TAR.GZ"), stdfs::path{"Filmy"});
     same(twa::archives::apart("kopia.tgz"), stdfs::path{"kopia"});
     same(twa::archives::apart(".zip"), stdfs::path{".zip"});
+}
+
+// A file shown in place of another (a member of an archive viewed from its copy) is named by that
+// other path, in the list of screens and in the message when it cannot be opened; an output and
+// leaving forget the name.
+TRIAL("Viewer: a file shown in place of another is named by that other path") {
+    talcite::Loop loop;
+
+    twa::ui::ViewScreen one;
+
+    const stdfs::path where = laid("twa-archiwum-nazwa", "paczka.tar", usual());
+    const stdfs::path seen = where / "paczka.tar" / "a.txt";
+
+    one.view(where / "obok.txt", seen);
+
+    same(one.seen(), seen);
+
+    one.show("Run", talcite::bytes("x"));
+
+    same(one.seen(), stdfs::path{"Run"});
+
+    one.view(where / "nie-ma.txt", seen);
+
+    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    ought(anywhere(one.render({{0, 0}, {160, 24}}), talcite::fs::to_string(seen)));
+
+    one.modals()->close();
+    one.view(where / "obok.txt");
+
+    same(one.seen(), where / "obok.txt");
+
+    one.view(where / "obok.txt", seen);
+    one.leave();
+
+    ought(one.seen().empty());
 }

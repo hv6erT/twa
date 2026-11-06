@@ -245,10 +245,14 @@ void ViewScreen::tune(const talcite::ui::Skin& worn) {
 // not ask whether the slate still waits for this file; there is no other way for it not to, and no
 // leave during reading ends with a "Cannot open" window. We cancel before the slate foretells the
 // new file. The test: a file that cannot be opened, right after it a good one; no message appears.
-void ViewScreen::view(std::filesystem::path where) {
+// A file shown in place of another (a member of an archive, taken out into a scratch folder) is
+// named by that other path (`seen`) in the list of screens and in the message.
+void ViewScreen::view(std::filesystem::path where, std::filesystem::path seen) {
     if (preview_->where() == where) return;
 
     viewing_.reset();
+
+    seen_ = seen.empty() ? where : std::move(seen);
 
     preview_->await(where);
     keybar_hooks_ = laid(*this);
@@ -274,11 +278,11 @@ void ViewScreen::view(std::filesystem::path where) {
 
                 keybar_hooks_ = laid(*this);
             })
-            .recover([this, where](const std::exception&) {
+            .recover([this](const std::exception&) {
                 preview_->clear();
                 keybar_hooks_ = laid(*this);
 
-                const auto told = failed(*modals_, filled(Lang::instance().get("error", "open"), {talcite::fs::to_string(where)}));
+                const auto told = failed(*modals_, filled(Lang::instance().get("error", "open"), {talcite::fs::to_string(seen_)}));
 
                 told->keep(told->on<talcite::ui::CloseEvent>([this](talcite::ui::CloseEvent&) {
                     if (!preview_->where().empty()) return false;
@@ -300,6 +304,8 @@ void ViewScreen::view(std::filesystem::path where) {
 void ViewScreen::show(std::string title, talcite::Bytes what) {
     viewing_.reset();
 
+    seen_.clear();
+
     preview_->announce(title);
     preview_->show(talcite::fs::from_string(title), std::move(what));
 
@@ -307,11 +313,16 @@ void ViewScreen::show(std::string title, talcite::Bytes what) {
     preview_->focus();
 }
 
+// What the screen shows, by the path a person knows it by: the one `view` was given to name it, or
+// the path of the content, or the title of an output.
+std::filesystem::path ViewScreen::seen() const { return seen_.empty() ? preview_->where() : seen_; }
+
 // F3 and F10: lets go of the content (the preview holds an open file) and sends `DoneEvent`. The
 // screen does not take itself off a list, since it does not know it is on one. The viewer has
 // nothing to ask about, so it always leaves: it never sends `StayEvent`.
 void ViewScreen::leave() {
     viewing_.reset();
+    seen_.clear();
     preview_->clear();
     keybar_hooks_ = laid(*this);
 

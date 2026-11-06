@@ -859,9 +859,10 @@ bool Panels::held_back() {
 void Panels::yielded() { queue_->rested(!leaving_ && (lookouts_->library.active || lookouts_->drop.active)); }
 
 // F3 on a file: the viewer is a separate screen the panels do not know, so we say what the user
-// wants to view, and whoever holds the screens creates and shows the viewer.
-void Panels::view(std::filesystem::path where) {
-    ViewEvent what{std::move(where)};
+// wants to view, and whoever holds the screens creates and shows the viewer. A member of an
+// archive is viewed from its copy (`where`) under its path through the archive (`seen`).
+void Panels::view(std::filesystem::path where, std::filesystem::path seen) {
+    ViewEvent what{std::move(where), std::move(seen)};
 
     (void)trigger(what);
 }

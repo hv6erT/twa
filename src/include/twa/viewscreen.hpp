@@ -22,7 +22,9 @@ class ViewScreen : public Screen {
 public:
     explicit ViewScreen(talcite::Seam<talcite::ImageProvider> images = {});
 
-    void view(std::filesystem::path where);
+    void view(std::filesystem::path where, std::filesystem::path seen = {});
+
+    [[nodiscard]] std::filesystem::path seen() const;
 
     void show(std::string title, talcite::Bytes what);
 
@@ -56,6 +58,7 @@ private:
     std::shared_ptr<Preview> preview_;
     Hooks keybar_hooks_;
     std::optional<talcite::Promise<void>> viewing_;
+    std::filesystem::path seen_;
 };
 
 }
