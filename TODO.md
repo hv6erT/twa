@@ -112,8 +112,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **Próba „Terminal: the shell follows the panel without a word, and the panel follows the
   shell”** (shelling.cpp, zsh) padła raz na trzy przebiegi pliku (30.10, równolegle z talcite-test):
   w wierszu 20 stało „walked-in” zamiast folderu z `pwd` — wiersze przesunięte o jeden. Sama 8/8.
-- [ ] **Próba „Screen: a change made outside twa shows by itself”** padła raz w pełnym przebiegu
-  (29.10, `z-nowy.txt` nie pojawił się w czasie), sama i w całym `browsing.cpp` przechodzi.
 - [ ] **UBSan w `promise.cpp`** (talcite): 9 uwag „invalid vptr … `_Sp_counted_ptr_inplace`” przy
   przebiegu całego pliku, nie samej próby — prawdziwy błąd czy fałszywy alarm.
 - [ ] **Tytuł odcinka w nawiasie okrągłym** — „Chrzciny (1080p)” zostaje z nawiasem (kwadratowy
@@ -152,8 +150,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   powie, czy system nie zrywa kopii długo stojącej w wywołaniu zwrotnym.
 - [ ] **`~Queue` → `unpaced`** bez próby: zniknięcie ekranu w trakcie wrzucenia ma anulować pracę
   (cykl zadanie ↔ wspólny węzeł w Carriage/Return/Delivery).
-- [ ] **Próba „Screen: a change made outside twa shows by itself”** raz nie doczekała zmiany przy
-  pełnym przebiegu pod obciążeniem (sama 3/3).
 
 ## Z polowania (c362)
 
@@ -166,11 +162,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Drobne
 
-- [ ] **Przedłużenie liczone od chwili listy, nie od teraz** (invitationspage.cpp: `ExtendDialog`
-  dostaje `seen.now`): okno udostępniania otwarte dłużej przedłuża o tyle mniej, a próba
-  offering.cpp „the invitation list pauses, resumes and revokes” raz padła pod obciążeniem (dolna
-  granica `asked_at + 24h` liczona po otwarciu okna). Do decyzji: zegar przy otwarciu okna i
-  granica w próbie sprzed otwarcia.
 
 - [ ] **Próba Anuluj w połowie kopii wrzucenia** (okno wyniku, c368): pozycja przerwana w trakcie
   kopiowania ma być „niewykonana”, nie „pominięta: odmowa” (`Carriage::dropping`, gałąź
