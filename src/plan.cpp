@@ -1533,32 +1533,54 @@ bool spelled_otherwise(const stdfs::path& root, const Placement& one, std::map<s
     return false;
 }
 
-// The standings of a drop. An approved item (`approved`) goes to its place from the layout, and is
-// certain. One waiting for approval keeps the place the layout gives what it is proposed to be, as
-// doubtful, so that its rows show what approving it does, clashes and other versions included;
-// only when the person brings it in as it is (`Placement::brought`) does it go, under its own name,
-// into the folder pointed at, which is also the only way in for a thing nothing is known about. A
-// clash: any target already stands on disk, or two things a carry-out would bring (the certain and
-// the brought) aim at the same one; one waiting for approval finds a place taken by those, but takes
-// it from nobody.
-//
-// What only the disk tells (a series' episode clashes, what stands where a film goes, the files an
-// item brings as it is, whether each target stands) is asked anew for every item, or, after choices
-// about some items (`fresh`), for those; the others take it from their findings, which hold what
-// the last settling learned.
-void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fresh) {
-    const stdfs::path root = plan.library.root;
+// A settling in progress, of a drop (`settle_dropped`) or of tidying up (`settle`): the plan, which
+// items ask the disk anew (`fresh`, or all), what each item wants to stand as, its own clashes (a
+// series' episodes), which items are series, the video each film follows when versions meet, the
+// items whose versions came together and were drawn anew, the targets grouped by their key,
+// whether each item's targets stand on disk, and which items clash or find their target taken.
+struct Standings {
+    // A settling of `given` with nothing known yet, asking anew what `asked` says.
+    Standings(Plan& given, const std::optional<std::set<std::size_t>>& asked)
+        : plan(given), fresh(asked), wanted(given.placements.size(), Standing::unknown), own(given.placements.size()),
+          serials(given.placements.size(), false), videos(given.placements.size()), stands(given.placements.size()),
+          clashing(given.placements.size(), false), blocked(given.placements.size(), false) {}
 
-    const auto asks = [&plan, &fresh](std::size_t at) { return !fresh || fresh->contains(at) || !plan.placements[at].findings; };
+    // Whether the item asks the disk now: every item without choices made (`fresh`), the items the
+    // choices were about, and any item without findings yet. The others take what the disk said
+    // from their findings, which hold what the last settling learned.
+    [[nodiscard]] bool asks(std::size_t at) const { return !fresh || fresh->contains(at) || !plan.placements[at].findings; }
 
-    std::vector<Standing> wanted(plan.placements.size(), Standing::unknown);
-    std::vector<std::vector<Clash>> own(plan.placements.size());
+    // Whether the item looks at its targets anew: one that asks, or one drawn anew because its
+    // versions came together.
+    [[nodiscard]] bool looked_anew(std::size_t at) const { return asks(at) || anew.contains(at); }
+
+    Plan& plan;
+    const std::optional<std::set<std::size_t>>& fresh;
+    std::vector<Standing> wanted;
+    std::vector<std::vector<Clash>> own;
+    std::vector<bool> serials;
+    std::vector<std::optional<stdfs::path>> videos;
+    std::set<std::size_t> anew;
+    std::map<std::string, Aimed> aimed;
+    std::vector<std::vector<bool>> stands;
+    std::vector<bool> clashing;
+    std::vector<bool> blocked;
+};
+
+// What each item wants to stand as, and the steps that go with it. An approved item (`approved`)
+// goes to its place from the layout and is certain. One waiting for approval keeps the place the
+// layout gives what it is proposed to be, as doubtful, so that its rows show what approving it
+// does; only when the person brings it in as it is (`Placement::brought`) does it go, under its
+// own name, into the folder pointed at, which is also the only way in for a thing nothing is known
+// about. A film the library already holds byte for byte (`twinned`) brings nothing.
+void wished(Standings& now) {
+    Plan& plan = now.plan;
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         Placement& one = plan.placements[at];
-        const bool asked = asks(at);
+        const bool asked = now.asks(at);
+        Standing& wanted = now.wanted[at];
 
-        // A film the library already holds byte for byte (`twinned`) brings nothing.
         if (one.twin) {
             one.present = true;
             one.steps.clear();
@@ -1568,12 +1590,12 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
         // series may have none, when the places of all its episodes are taken, and its clashes say
         // so below. Anything else with a recognition waits as doubtful; without one, a thing that
         // cannot be arranged stays unknown, whatever candidate it follows.
-        if (settles(one)) wanted[at] = Standing::certain;
-        else if (one.recognition) wanted[at] = Standing::doubtful;
+        if (settles(one)) wanted = Standing::certain;
+        else if (one.recognition) wanted = Standing::doubtful;
 
         // What goes to its place from the layout: the certain, and what waits for approval unless it
         // is brought in as it is.
-        const bool arranged = wanted[at] == Standing::certain || (wanted[at] == Standing::doubtful && !one.brought);
+        const bool arranged = wanted == Standing::certain || (wanted == Standing::doubtful && !one.brought);
 
         // A series knows the clashes of its episodes; it already has its steps from `redrawn`. The
         // episodes a season holds in another version are the person's to settle (`contests`), as
@@ -1581,10 +1603,10 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
         if (arranged && serialized(one) && asked) {
             const Laid& laid = remembered(plan.library, one, *identity_of(one));
 
-            own[at] = laid.clashes;
+            now.own[at] = laid.clashes;
             one.contests = laid.contests;
         } else if (arranged && serialized(one)) {
-            own[at] = one.findings->own;
+            now.own[at] = one.findings->own;
         }
 
         // A film goes to its place from the layout, where the library may already hold it (`faced`):
@@ -1599,14 +1621,14 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
 
         // A thing the library already holds is in order once approved, and a copy at once; one
         // waiting for approval stays doubtful, approving it brings nothing.
-        if (one.present) wanted[at] = one.twin || wanted[at] == Standing::certain ? Standing::tidy : Standing::doubtful;
-        else if (disputed(one)) wanted[at] = Standing::doubtful;
+        if (one.present) wanted = one.twin || wanted == Standing::certain ? Standing::tidy : Standing::doubtful;
+        else if (disputed(one)) wanted = Standing::doubtful;
 
-        if (asked && one.brought && wanted[at] != Standing::certain && wanted[at] != Standing::tidy && !disputed(one)) as_is(one, plan.into);
+        if (asked && one.brought && wanted != Standing::certain && wanted != Standing::tidy && !disputed(one)) as_is(one, plan.into);
 
         // A thing nothing is known about has no place from the layout, whatever candidate it
         // follows: it comes in only as it is.
-        if (asked && wanted[at] == Standing::unknown && !one.brought) {
+        if (asked && wanted == Standing::unknown && !one.brought) {
             one.to.clear();
             one.steps.clear();
         }
@@ -1614,35 +1636,42 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
         for (Step& step : one.steps)
             if (auto* file = std::get_if<Brought>(&step)) file->moved = plan.moving;
     }
+}
 
-    // Versions of one film that come to one place: the better one goes there, and each other one
-    // faces it as another version at its place (`arrived_together`). What it changed is asked about
-    // anew, and stands as an item drawn so would: waiting for an answer about the version it faces.
+// Versions of one film that come to one place: the better one goes there, and each other one faces
+// it as another version at its place (`arrived_together`). What it changed is asked about anew
+// (`Standings::anew`), and stands as an item drawn so would: waiting for an answer about the
+// version it faces.
+void rejoined(Standings& now) {
+    Plan& plan = now.plan;
+
     std::vector<bool> taking(plan.placements.size(), false);
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at)
-        taking[at] = wanted[at] == Standing::certain || (wanted[at] == Standing::doubtful && !plan.placements[at].brought);
+        taking[at] = now.wanted[at] == Standing::certain || (now.wanted[at] == Standing::doubtful && !plan.placements[at].brought);
 
     std::vector<std::optional<stdfs::path>> videos(plan.placements.size());
 
-    const std::set<std::size_t> anew = arrived_together(plan.library, plan, taking, true, videos);
+    now.anew = arrived_together(plan.library, plan, taking, true, videos);
 
-    for (const std::size_t at : anew) {
+    for (const std::size_t at : now.anew) {
         const Placement& one = plan.placements[at];
 
-        if (settles(one)) wanted[at] = Standing::certain;
-        else if (one.recognition) wanted[at] = Standing::doubtful;
+        if (settles(one)) now.wanted[at] = Standing::certain;
+        else if (one.recognition) now.wanted[at] = Standing::doubtful;
 
-        if (disputed(one)) wanted[at] = Standing::doubtful;
+        if (disputed(one)) now.wanted[at] = Standing::doubtful;
     }
+}
 
-    const auto looked_anew = [&asks, &anew](std::size_t at) { return asks(at) || anew.contains(at); };
-
-    // Targets are grouped by a key without case and Unicode form: "Heat (1995)" and "heat (1995)"
-    // are one folder on Windows and macOS, and a library is often shared with them over the network,
-    // so two such targets are a clash on Linux too.
-    std::map<std::string, Aimed> aimed;
-    std::vector<std::vector<bool>> stands(plan.placements.size());
+// Where the items aim, grouped by a key without case and Unicode form: "Heat (1995)" and "heat
+// (1995)" are one folder on Windows and macOS, and a library is often shared with them over the
+// network, so two such targets are a clash on Linux too. Whether each target stands on disk is
+// asked, or taken from the item's findings; a film's own folder waiting for it does not stand in
+// its way (`awaiting`).
+void aimed_at(Standings& now) {
+    Plan& plan = now.plan;
+    const stdfs::path& root = plan.library.root;
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         const std::vector<stdfs::path> all = targets(plan.placements[at]);
@@ -1655,23 +1684,21 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
             else if (std::holds_alternative<Brought>(step)) files.push_back(true);
         }
 
-        // Whether each target stands on disk: asked, or as the item's findings remember it. A
-        // film's own folder waiting for it does not stand in its way (`awaiting`).
-        if (looked_anew(at)) {
+        if (now.looked_anew(at)) {
             for (std::size_t index = 0; index < all.size(); ++index) {
                 std::error_code why;
 
                 const bool folder = index < files.size() && !files[index];
                 const bool there = stdfs::exists(stdfs::symlink_status(root / all[index], why));
 
-                stands[at].push_back(there && !(folder && awaiting(plan.library, plan.placements[at], all[index])));
+                now.stands[at].push_back(there && !(folder && awaiting(plan.library, plan.placements[at], all[index])));
             }
         } else {
-            stands[at] = plan.placements[at].findings->stands;
+            now.stands[at] = plan.placements[at].findings->stands;
         }
 
         for (std::size_t index = 0; index < all.size(); ++index) {
-            Aimed& slot = aimed[unicode::caseless(text(all[index]))];
+            Aimed& slot = now.aimed[unicode::caseless(text(all[index]))];
 
             if (slot.which.empty()) {
                 slot.where = all[index];
@@ -1682,16 +1709,21 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
             slot.filed = slot.filed || (index < files.size() && files[index]);
         }
     }
+}
 
-    std::vector<bool> clashing(plan.placements.size(), false);
+// The clashes of a drop, anew: the items' own (a series' episodes), another version that cannot
+// stand beside the one it faces, and a target that stands on disk or that two things a carry-out
+// would bring aim at. One waiting for approval finds a place taken by those, but takes it from
+// nobody; a place the item itself clears first (a version that replaces the old file, or the old
+// one renamed) is not taken.
+void crowded_out(Standings& now) {
+    Plan& plan = now.plan;
 
     plan.clashes.clear();
 
-    for (std::vector<Clash>& some : own)
+    for (std::vector<Clash>& some : now.own)
         for (const Clash& one : some) plan.clashes.push_back(one);
 
-    // A place the item itself clears first (a version that replaces the old file, or the old one
-    // renamed) is not taken.
     const auto clears = [&plan](std::size_t at, const stdfs::path& where) {
         const std::string key = unicode::caseless(text(where));
 
@@ -1699,18 +1731,17 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
                            [&key](const Step& step) { return clearing(step, key); });
     };
 
-    // Another version that cannot stand beside the one it faces finds its place taken by it.
     for (std::size_t at = 0; at < plan.placements.size(); ++at)
         if (const Placement& one = plan.placements[at]; one.coming && !one.rival) {
-            clashing[at] = true;
+            now.clashing[at] = true;
             plan.clashes.push_back(Clash{one.to, {one.from}});
         }
 
-    for (const auto& [key, slot] : aimed) {
+    for (const auto& [key, slot] : now.aimed) {
         const std::vector<std::size_t>& which = slot.which;
 
         // The target as its first item spells it, which is the spelling the disk is asked about.
-        const std::vector<bool>& first = stands[which.front()];
+        const std::vector<bool>& first = now.stands[which.front()];
         const bool there = slot.index < first.size() && first[slot.index];
 
         const bool stood = there && !std::all_of(which.begin(), which.end(), [&](std::size_t at) { return clears(at, slot.where); });
@@ -1725,49 +1756,74 @@ void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fres
         // as they are. One waiting for approval takes the place from nobody, it only finds it taken,
         // on disk or by one of those; so two of them never block each other's approval. Versions of
         // one film that come together share the place (`beside`).
-        const auto carried = [&](std::size_t at) { return wanted[at] == Standing::certain || plan.placements[at].brought; };
+        const auto carried = [&](std::size_t at) { return now.wanted[at] == Standing::certain || plan.placements[at].brought; };
 
         for (const std::size_t at : which) {
             const bool crowded = std::any_of(which.begin(), which.end(), [&](std::size_t other) { return other != at && carried(other) && !beside(plan.placements[at], plan.placements[other]); });
 
-            if (clashing[at] || !(stood || crowded)) continue;
+            if (now.clashing[at] || !(stood || crowded)) continue;
 
-            clashing[at] = true;
+            now.clashing[at] = true;
             plan.clashes.push_back(Clash{plan.placements[at].to, {plan.placements[at].from}});
         }
     }
+}
 
-    // A target under another spelling on disk is taken (`spelled_otherwise`), as when tidying up;
-    // a series adds to its folder, and its episodes know their own clashes, and a film the library
-    // already holds goes nowhere.
+// A target under another spelling on disk is taken (`spelled_otherwise`), as when tidying up; a
+// series adds to its folder, and its episodes know their own clashes, and a film the library
+// already holds goes nowhere.
+void misspelled(Standings& now) {
+    Plan& plan = now.plan;
+
     std::map<stdfs::path, Folder> listings;
-    std::vector<bool> blocked(plan.placements.size(), false);
 
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         const Placement& one = plan.placements[at];
 
         if (one.steps.empty() || one.to.empty() || one.present || serialized(one)) continue;
 
-        blocked[at] = looked_anew(at) ? spelled_otherwise(root, one, listings) : one.findings->blocked;
+        now.blocked[at] = now.looked_anew(at) ? spelled_otherwise(plan.library.root, one, listings) : one.findings->blocked;
 
-        if (blocked[at] && !clashing[at]) {
-            clashing[at] = true;
+        if (now.blocked[at] && !now.clashing[at]) {
+            now.clashing[at] = true;
             plan.clashes.push_back(Clash{one.to, {one.from}});
         }
     }
+}
 
-    // A series from which nothing will come, because every episode's place is taken, is a clash.
-    //
-    // Doubts are told, not weighed, unlike when tidying up: a dropped thing's doubts speak of its
-    // source (tags that name the album otherwise than its folder, videos a series leaves behind
-    // outside), which the drop leaves as it is, while what comes in is what the person approved.
+// The standings themselves, and the findings of the items that looked anew. A series from which
+// nothing will come, because every episode's place is taken, is a clash. Doubts are told, not
+// weighed, unlike when tidying up: a dropped thing's doubts speak of its source (tags that name the
+// album otherwise than its folder, videos a series leaves behind outside), which the drop leaves as
+// it is, while what comes in is what the person approved.
+void stood_down(Standings& now) {
+    Plan& plan = now.plan;
+
     for (std::size_t at = 0; at < plan.placements.size(); ++at) {
         Placement& one = plan.placements[at];
 
-        one.standing = clashing[at] || (one.steps.empty() && !own[at].empty()) ? Standing::clashing : wanted[at];
+        one.standing = now.clashing[at] || (one.steps.empty() && !now.own[at].empty()) ? Standing::clashing : now.wanted[at];
 
-        if (looked_anew(at)) one.findings = std::make_shared<const Findings>(Findings{std::move(own[at]), blocked[at], std::move(stands[at])});
+        if (now.looked_anew(at))
+            one.findings = std::make_shared<const Findings>(Findings{std::move(now.own[at]), now.blocked[at], std::move(now.stands[at])});
     }
+}
+
+// The standings of a drop: what each item wants (`wished`), its versions that came together
+// (`rejoined`), where everything aims (`aimed_at`), the clashes (`crowded_out`, `misspelled`), and
+// the standing it gets (`stood_down`). What only the disk tells (a series' episode clashes, what
+// stands where a film goes, the files an item brings as it is, whether each target stands) is
+// asked anew for every item, or, after choices about some items (`fresh`), for those; the others
+// take it from their findings, which hold what the last settling learned.
+void settle_dropped(Plan& plan, const std::optional<std::set<std::size_t>>& fresh) {
+    Standings now{plan, fresh};
+
+    wished(now);
+    rejoined(now);
+    aimed_at(now);
+    crowded_out(now);
+    misspelled(now);
+    stood_down(now);
 }
 
 // A loose film whose folder from the layout already stands with another version of the same film in
@@ -2339,9 +2395,153 @@ bool beside(const Placement& one, const Placement& other) {
 
 }
 
-// The clashes and standings of the whole plan, anew. An item with steps collides with another when
-// both aim at the same place, or when its target is taken by something else. The disk tells a whole
-// folder from a loose film: an item from a folder has the folder as its source.
+namespace {
+
+// The series of a tidy-up know the clashes of their episodes and already have their steps from
+// `redrawn`; a taken series folder is not a clash, because the series adds to it. Every other item
+// that asks the disk learns whether another version of its film stands where it goes (`hosted`).
+void own_found(const Library& on, Standings& now) {
+    for (std::size_t at = 0; at < now.plan.placements.size(); ++at) {
+        Placement& one = now.plan.placements[at];
+
+        if (!serialized(one)) {
+            if (now.asks(at)) hosted(on, one);
+
+            continue;
+        }
+
+        now.own[at] = now.asks(at) ? remembered(on, one, *identity_of(one)).clashes : one.findings->own;
+        now.serials[at] = true;
+    }
+}
+
+// Versions of one film that come to one place: the better one goes there, and each other one faces
+// it as another version at its place (`arrived_together`). An item this changed is asked about anew
+// (`Standings::anew`), and one that comes alone again may meet a version standing at its place.
+void versions_met(const Library& on, Standings& now) {
+    Plan& plan = now.plan;
+
+    std::vector<bool> taking(plan.placements.size(), false);
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        taking[at] = !plan.placements[at].steps.empty();
+
+        if (!now.asks(at)) now.videos[at] = plan.placements[at].findings->video;
+    }
+
+    now.anew = arrived_together(on, plan, taking, false, now.videos);
+
+    for (const std::size_t at : now.anew) hosted(on, plan.placements[at]);
+}
+
+// Where the items of a tidy-up aim, grouped by a key without case and Unicode form, as in a drop. A
+// copy on its way to the trash (`duplicated`) aims nowhere.
+void targets_grouped(Standings& now) {
+    Plan& plan = now.plan;
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
+        if (plan.placements[at].steps.empty() || plan.placements[at].twin) continue;
+
+        Aimed& slot = now.aimed[unicode::caseless(text(plan.placements[at].to))];
+
+        if (slot.which.empty()) slot.where = plan.placements[at].to;
+
+        slot.which.push_back(at);
+    }
+}
+
+// The clashes of a tidy-up, anew. Another version that cannot stand beside the one it faces finds
+// its place taken by it. Every item aiming at a place clashes when what it moves onto stands
+// already (asked, or as its findings remember it; a target that stands on disk under another
+// spelling is taken too, `spelled_otherwise`), and with any other aiming there, save versions of
+// one film that come together (`beside`). The series' own clashes come last.
+void clashes_found(const Library& on, Standings& now) {
+    Plan& plan = now.plan;
+    const stdfs::path& root = on.root;
+
+    plan.clashes.clear();
+
+    std::map<stdfs::path, Folder> listings;
+
+    for (std::size_t at = 0; at < plan.placements.size(); ++at)
+        if (plan.placements[at].coming && !plan.placements[at].rival) now.clashing[at] = true;
+
+    for (const auto& [key, slot] : now.aimed) {
+        const std::vector<std::size_t>& which = slot.which;
+
+        bool stood = false;
+
+        for (const std::size_t at : which) {
+            std::error_code why;
+
+            const Placement& one = plan.placements[at];
+
+            if (now.serials[at]) continue;
+
+            if (!now.looked_anew(at)) now.blocked[at] = one.findings->blocked;
+            else if (one.rival) now.blocked[at] = crowding(root, one, plan.readers.listings.get());
+            else now.blocked[at] = taken(root, one, stdfs::is_directory(root / one.from, why), plan.readers.listings.get()) || spelled_otherwise(root, one, listings);
+
+            if (now.blocked[at]) stood = true;
+        }
+
+        Clash clash;
+        clash.at = slot.where;
+
+        for (const std::size_t at : which) {
+            const bool crowded = std::any_of(which.begin(), which.end(), [&](std::size_t other) {
+                return other != at && !beside(plan.placements[at], plan.placements[other]);
+            });
+
+            now.clashing[at] = now.clashing[at] || stood || crowded;
+
+            if (now.clashing[at]) clash.from.push_back(plan.placements[at].from);
+        }
+
+        if (!clash.from.empty()) plan.clashes.push_back(std::move(clash));
+    }
+
+    for (const std::vector<Clash>& some : now.own)
+        for (const Clash& one : some) plan.clashes.push_back(one);
+}
+
+// The standings of a tidy-up, and the findings of the items that looked anew. A copy of another
+// film waits for the person's tick before it goes to the trash. Only what is approved settles: in
+// its place it is in order, with something to do it is certain. A drop asks more (`settles`),
+// since what comes from outside needs an identity to have a place at all. An item with doubts is at
+// best to confirm; a drop only tells them (`settle_dropped`).
+void standings_given(Standings& now) {
+    for (std::size_t at = 0; at < now.plan.placements.size(); ++at) {
+        Placement& one = now.plan.placements[at];
+
+        if (now.looked_anew(at)) one.findings = std::make_shared<const Findings>(Findings{now.own[at], now.blocked[at], {}, now.videos[at]});
+
+        if (one.twin) {
+            one.standing = Standing::doubtful;
+
+            continue;
+        }
+
+        const bool assented = approved(one);
+
+        if (!one.recognition && !one.chosen && !assented) one.standing = Standing::unknown;
+        else if (one.steps.empty()) one.standing = !now.own[at].empty() ? Standing::clashing : assented ? Standing::tidy : Standing::doubtful;
+        else if (now.clashing[at]) one.standing = Standing::clashing;
+        else if (one.rival) one.standing = Standing::doubtful;
+        else one.standing = assented ? Standing::certain : Standing::doubtful;
+
+        if (!one.doubts.empty() && (one.standing == Standing::tidy || one.standing == Standing::certain)) one.standing = Standing::doubtful;
+    }
+}
+
+}
+
+// The clashes and standings of the whole plan, anew (a drop's by `settle_dropped`): the series' own
+// clashes and other versions standing where films go (`own_found`), versions that came together
+// (`versions_met`), the targets (`targets_grouped`), the clashes (`clashes_found`) and the
+// standings (`standings_given`). An item with steps collides with another when both aim at the
+// same place, or when its target is taken by something else. The disk tells a whole folder from a
+// loose film: an item from a folder has the folder as its source.
 //
 // Standing: nothing becomes certain or in order without approval (`approved`: by the person, kept
 // by the ledger, or an NFO with a database id). Without a recognition, a chosen candidate or an
@@ -2365,159 +2565,163 @@ void settle(const Library& on, Plan& plan, const std::optional<std::set<std::siz
         return;
     }
 
+    Standings now{plan, fresh};
+
+    own_found(on, now);
+    versions_met(on, now);
+    targets_grouped(now);
+    clashes_found(on, now);
+    standings_given(now);
+}
+
+namespace {
+
+// An album goes to its new place with the same track names, and following a candidate (`noting`)
+// it adds album.nfo in the album folder; one that already stands is filled in, like a film's NFO.
+Placement redrawn_album(const Library& on, Placement given, const Identity& identity, bool noting, Listings* listings) {
+    Placement made = arranged(on, std::move(given), identity, listings);
+
+    if (noting) {
+        const Folder around = listed(on.root / made.from);
+        const bool there = std::any_of(around.all.begin(), around.all.end(), [](const Listed& one) { return one.low == "album.nfo"; });
+
+        made.steps.push_back(Wrote{made.to / "album.nfo", !there});
+    }
+
+    return made;
+}
+
+// A series has the steps of its episodes, in the library and from outside it, and following a
+// candidate (`noting`), at the end, the NFO steps of the series, seasons and episodes, like a film.
+// Episodes numbered across the series take their seasons from the candidate's counts first
+// (`renumbered`). A series from outside that leaves videos behind has that doubt (`Doubt::strays`).
+Placement redrawn_series(const Library& on, Placement given, const Identity& identity, bool noting) {
+    const Candidate* candidate = candidate_of(given);
+
+    renumbered(given, candidate != nullptr ? candidate->seasons : std::map<int, int>{});
+
+    Laid laid = remembered(on, given, identity);
+
+    std::erase(given.doubts, Doubt::strays);
+
+    if (!laid.strays.empty()) given.doubts.push_back(Doubt::strays);
+
+    if (noting)
+        for (Wrote& one : described(on, given, identity, laid)) laid.steps.push_back(std::move(one));
+
+    given.to = std::move(laid.to);
+    given.steps = std::move(laid.steps);
+
+    return given;
+}
+
+// A dropped item has its source outside the library, so an absolute path. Without a video to
+// arrange it by, it stays without steps, and only `settle` lays it down as it is, when the person
+// brings it in so. A folder with discs in subfolders, with no film on top, is a film on discs, as
+// when tidying. Following a candidate (`noting`) a film writes its NFO.
+Placement redrawn_outside(const Library& on, Placement given, const Identity& identity, bool noting) {
+    const std::vector<Member> members = members_of(given.from, given.along);
+
+    given.to.clear();
+    given.steps.clear();
+
+    if (std::error_code why; members.empty() && stdfs::is_directory(given.from, why)) {
+        const Folder around = listed(given.from);
+        const std::vector<Disc> found = films_in(around).empty() ? discs(given.from) : std::vector<Disc>{};
+
+        if (!found.empty() && identity.kind == Kind::movie) {
+            Placement fresh = brought_discs(given.from, found, identity, on);
+
+            given.to = std::move(fresh.to);
+            given.steps = std::move(fresh.steps);
+            given.doubts = std::move(fresh.doubts);
+
+            if (noting) given.steps.push_back(noted(given, found.front().video, around, true, identity, on));
+
+            return given;
+        }
+    }
+
+    if (members.empty()) return given;
+
+    std::error_code why;
+
+    const bool folder = stdfs::is_directory(given.from, why);
+    const Folder around = folder ? listed(given.from) : listed(given.from.parent_path());
+
+    Placement fresh = laid(given.from, members, around, identity, on);
+
+    given.to = std::move(fresh.to);
+    given.steps = std::move(fresh.steps);
+    given.doubts = std::move(fresh.doubts);
+
+    if (noting && identity.kind == Kind::movie) given.steps.push_back(noted(given, members.front().video, around, folder, identity, on));
+
+    return given;
+}
+
+// A film in the library: the disk tells whether its source is a whole folder or a loose film (with
+// the versions and parts that go along), and gives the listing for the companions; discs in
+// subfolders count only in a folder with no film on top, as when drawing the plan. The description
+// from a source goes into the NFO only following a candidate (`noting`): a recognition from disk
+// has nothing to add. A film on discs writes its NFO under the layout's name in the film folder,
+// like any other.
+Placement redrawn_inside(const Library& on, Placement given, const Identity& identity, bool noting) {
     const stdfs::path root = on.root;
+    const stdfs::path at = root / given.from;
 
-    const auto asks = [&plan, &fresh](std::size_t at) { return !fresh || fresh->contains(at) || !plan.placements[at].findings; };
+    std::error_code why;
 
-    // A series knows the clashes of its episodes and already has its steps from `redrawn`; a taken
-    // series folder is not a clash, because the series adds to it.
-    std::vector<std::vector<Clash>> own(plan.placements.size());
-    std::vector<bool> serials(plan.placements.size(), false);
+    const bool folder = stdfs::is_directory(at, why);
+    const Folder around = folder ? listed(at) : listed(at.parent_path());
 
-    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
-        Placement& one = plan.placements[at];
+    std::vector<Member> members;
 
-        if (!serialized(one)) {
-            if (asks(at)) hosted(on, one);
+    if (folder) {
+        if (const std::vector<Group> groups = grouped(films_in(around), text(at.filename())); groups.size() == 1) members = groups.front().members;
+    } else {
+        std::vector<stdfs::path> films{at};
 
-            continue;
-        }
+        for (const stdfs::path& one : given.along) films.push_back(root / one);
 
-        own[at] = asks(at) ? remembered(on, one, *identity_of(one)).clashes : one.findings->own;
-        serials[at] = true;
+        for (const Group& group : grouped(films, text(at.parent_path().filename())))
+            if (std::any_of(group.members.begin(), group.members.end(), [&at](const Member& one) { return one.video == at; }))
+                members = group.members;
     }
 
-    // Versions of one film that come to one place: the better one goes there, and each other one
-    // faces it as another version at its place (`arrived_together`). An item this changed is asked
-    // about anew, and one that comes alone again may meet a version standing at its place.
-    std::vector<bool> taking(plan.placements.size(), false);
+    const std::vector<Disc> found = folder && members.empty() && films_in(around).empty() ? discs(at) : std::vector<Disc>{};
 
-    std::vector<std::optional<stdfs::path>> videos(plan.placements.size());
+    Placement fresh = !found.empty() ? disced(root, at, found, identity, on)
+                      : folder       ? boxed(root, at, members, around, identity, on)
+                                     : loose(root, members, around, identity, on);
 
-    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
-        taking[at] = !plan.placements[at].steps.empty();
+    given.to = std::move(fresh.to);
+    given.steps = std::move(fresh.steps);
 
-        if (!asks(at)) videos[at] = plan.placements[at].findings->video;
-    }
+    const std::optional<stdfs::path> video = !members.empty() ? std::optional{members.front().video}
+                                             : !found.empty() ? std::optional{found.front().video}
+                                                              : std::nullopt;
 
-    const std::set<std::size_t> anew = arrived_together(on, plan, taking, false, videos);
+    if (noting && video && identity.kind == Kind::movie) given.steps.push_back(noted(given, *video, around, folder, identity, on));
 
-    for (const std::size_t at : anew) hosted(on, plan.placements[at]);
+    return given;
+}
 
-    const auto looked_anew = [&asks, &anew](std::size_t at) { return asks(at) || anew.contains(at); };
-
-    std::map<std::string, Aimed> aimed;
-
-    // A copy on its way to the trash (`duplicated`) aims nowhere.
-    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
-        if (plan.placements[at].steps.empty() || plan.placements[at].twin) continue;
-
-        Aimed& slot = aimed[unicode::caseless(text(plan.placements[at].to))];
-
-        if (slot.which.empty()) slot.where = plan.placements[at].to;
-
-        slot.which.push_back(at);
-    }
-
-    std::vector<bool> clashing(plan.placements.size(), false);
-
-    plan.clashes.clear();
-
-    // A target that stands on disk under another spelling is taken too (`spelled_otherwise`).
-    std::map<stdfs::path, Folder> listings;
-
-    // Whether what an item moves onto stands already: asked, or as its findings remember it.
-    std::vector<bool> blocked(plan.placements.size(), false);
-
-    // Another version that cannot stand beside the one it faces finds its place taken by it.
-    for (std::size_t at = 0; at < plan.placements.size(); ++at)
-        if (plan.placements[at].coming && !plan.placements[at].rival) clashing[at] = true;
-
-    for (const auto& [key, slot] : aimed) {
-        const stdfs::path& to = slot.where;
-        const std::vector<std::size_t>& which = slot.which;
-
-        bool stood = false;
-
-        for (const std::size_t at : which) {
-            std::error_code why;
-
-            const Placement& one = plan.placements[at];
-
-            if (serials[at]) continue;
-
-            if (!looked_anew(at)) blocked[at] = one.findings->blocked;
-            else if (one.rival) blocked[at] = crowding(root, one, plan.readers.listings.get());
-            else blocked[at] = taken(root, one, stdfs::is_directory(root / one.from, why), plan.readers.listings.get()) || spelled_otherwise(root, one, listings);
-
-            if (blocked[at]) stood = true;
-        }
-
-        // Every item aiming here clashes when the place stands, and with any other aiming here,
-        // save versions of one film that come together (`beside`).
-        Clash clash;
-        clash.at = to;
-
-        for (const std::size_t at : which) {
-            const bool crowded = std::any_of(which.begin(), which.end(), [&](std::size_t other) {
-                return other != at && !beside(plan.placements[at], plan.placements[other]);
-            });
-
-            clashing[at] = clashing[at] || stood || crowded;
-
-            if (clashing[at]) clash.from.push_back(plan.placements[at].from);
-        }
-
-        if (!clash.from.empty()) plan.clashes.push_back(std::move(clash));
-    }
-
-    for (const std::vector<Clash>& some : own)
-        for (const Clash& one : some) plan.clashes.push_back(one);
-
-    for (std::size_t at = 0; at < plan.placements.size(); ++at) {
-        Placement& one = plan.placements[at];
-
-        if (looked_anew(at)) one.findings = std::make_shared<const Findings>(Findings{own[at], blocked[at], {}, videos[at]});
-
-        // A copy of another film waits for the person's tick before it goes to the trash.
-        if (one.twin) {
-            one.standing = Standing::doubtful;
-
-            continue;
-        }
-
-        // Only what is approved settles: in its place it is in order, with something to do it is
-        // certain. A drop asks more (`settles`), since what comes from outside needs an identity to
-        // have a place at all.
-        const bool assented = approved(one);
-
-        if (!one.recognition && !one.chosen && !assented) one.standing = Standing::unknown;
-        else if (one.steps.empty()) one.standing = !own[at].empty() ? Standing::clashing : assented ? Standing::tidy : Standing::doubtful;
-        else if (clashing[at]) one.standing = Standing::clashing;
-        else if (one.rival) one.standing = Standing::doubtful;
-        else one.standing = assented ? Standing::certain : Standing::doubtful;
-
-        // An item with doubts is at best to confirm; a drop only tells them (`settle_dropped`).
-        if (!one.doubts.empty() && (one.standing == Standing::tidy || one.standing == Standing::certain))
-            one.standing = Standing::doubtful;
-    }
 }
 
 // The item's place and steps anew, for the identity the plan follows now: the chosen candidate's or
-// the recognition's. The disk tells whether the source is a whole folder or a loose film, and gives
-// the listing for the companions; an album reads its folders through `listings`, when the caller
-// has them. An item without any identity has nowhere to go.
+// the recognition's, by its kind (`redrawn_album`, `redrawn_series`) or by where its source lies
+// (`redrawn_outside` the library, `redrawn_inside` it). An album reads its folders through
+// `listings`, when the caller has them. An item without any identity has nowhere to go. Following
+// a candidate writes its description into the NFO, but not when the item only keeps an approval
+// from the ledger: its NFO was written when the person approved it. A decision taken anew is
+// `confirmed`, and writes. A dropped item (its source outside the library) brings files the
+// library does not have yet, so it writes even under a kept approval: the episodes a drop adds to
+// an approved series have no NFO, nor has a season they open.
 Placement redrawn(const Library& on, Placement given, Listings* listings) {
-    const stdfs::path root = on.root;
-
     const bool candidate = candidate_of(given) != nullptr;
     const std::optional<Identity> identity = identity_of(given);
 
-    // Following a candidate writes its description into the NFO, but not when the item only keeps
-    // an approval from the ledger: its NFO was written when the person approved it. A decision taken
-    // anew is `confirmed`, and writes. A dropped item (its source outside the library) brings files
-    // the library does not have yet, so it writes even under a kept approval: the episodes a drop
-    // adds to an approved series have no NFO, nor has a season they open.
     const bool kept = given.approval && given.approval->way == Approval::Way::follows && !given.confirmed && !given.from.is_absolute();
     const bool noting = candidate && on.described && !kept;
 
@@ -2530,135 +2734,13 @@ Placement redrawn(const Library& on, Placement given, Listings* listings) {
         return given;
     }
 
-    // An album goes to its new place with the same track names, and following a candidate it adds
-    // album.nfo in the album folder; one that already stands is filled in, like a film's NFO.
-    if (identity->kind == Kind::album) {
-        Placement made = arranged(on, std::move(given), *identity, listings);
+    if (identity->kind == Kind::album) return redrawn_album(on, std::move(given), *identity, noting, listings);
 
-        if (noting) {
-            const Folder around = listed(root / made.from);
-            const bool there = std::any_of(around.all.begin(), around.all.end(),
-                                           [](const Listed& one) { return one.low == "album.nfo"; });
+    if (identity->kind == Kind::series) return redrawn_series(on, std::move(given), *identity, noting);
 
-            made.steps.push_back(Wrote{made.to / "album.nfo", !there});
-        }
+    if (given.from.is_absolute()) return redrawn_outside(on, std::move(given), *identity, noting);
 
-        return made;
-    }
-
-    // A series has the steps of its episodes, in the library and from outside it, and following a
-    // candidate, at the end, the NFO steps of the series, seasons and episodes, like a film.
-    // Episodes numbered across the series take their seasons from the candidate's counts first
-    // (`renumbered`). A series from outside that leaves videos behind has that doubt
-    // (`Doubt::strays`).
-    if (identity->kind == Kind::series) {
-        renumbered(given, candidate ? candidate_of(given)->seasons : std::map<int, int>{});
-
-        Laid laid = remembered(on, given, *identity);
-
-        std::erase(given.doubts, Doubt::strays);
-
-        if (!laid.strays.empty()) given.doubts.push_back(Doubt::strays);
-
-        if (noting)
-            for (Wrote& one : described(on, given, *identity, laid)) laid.steps.push_back(std::move(one));
-
-        given.to = std::move(laid.to);
-        given.steps = std::move(laid.steps);
-
-        return given;
-    }
-
-    // A dropped item has its source outside the library, so an absolute path. Without a video to
-    // arrange it by, it stays without steps, and only `settle` lays it down as it is, when the person
-    // brings it in so.
-    if (given.from.is_absolute()) {
-        const std::vector<Member> members = members_of(given.from, given.along);
-
-        given.to.clear();
-        given.steps.clear();
-
-        // A folder with discs in subfolders, with no film on top, as when tidying.
-        if (std::error_code why; members.empty() && stdfs::is_directory(given.from, why)) {
-            const Folder around = listed(given.from);
-            const std::vector<Disc> found = films_in(around).empty() ? discs(given.from) : std::vector<Disc>{};
-
-            if (!found.empty() && identity->kind == Kind::movie) {
-                Placement fresh = brought_discs(given.from, found, *identity, on);
-
-                given.to = std::move(fresh.to);
-                given.steps = std::move(fresh.steps);
-                given.doubts = std::move(fresh.doubts);
-
-                if (noting)
-                    given.steps.push_back(noted(given, found.front().video, around, true, *identity, on));
-
-                return given;
-            }
-        }
-
-        if (members.empty()) return given;
-
-        std::error_code why;
-
-        const bool folder = stdfs::is_directory(given.from, why);
-        const Folder around = folder ? listed(given.from) : listed(given.from.parent_path());
-
-        Placement fresh = laid(given.from, members, around, *identity, on);
-
-        given.to = std::move(fresh.to);
-        given.steps = std::move(fresh.steps);
-        given.doubts = std::move(fresh.doubts);
-
-        if (noting && identity->kind == Kind::movie)
-            given.steps.push_back(noted(given, members.front().video, around, folder, *identity, on));
-
-        return given;
-    }
-
-    const stdfs::path at = root / given.from;
-
-    std::error_code why;
-
-    const bool folder = stdfs::is_directory(at, why);
-    const Folder around = folder ? listed(at) : listed(at.parent_path());
-
-    std::vector<Member> members;
-
-    if (folder) {
-        if (const std::vector<Group> groups = grouped(films_in(around), text(at.filename())); groups.size() == 1)
-            members = groups.front().members;
-    } else {
-        std::vector<stdfs::path> films{at};
-
-        for (const stdfs::path& one : given.along) films.push_back(root / one);
-
-        for (const Group& group : grouped(films, text(at.parent_path().filename())))
-            if (std::any_of(group.members.begin(), group.members.end(), [&at](const Member& one) { return one.video == at; }))
-                members = group.members;
-    }
-
-    // Discs in subfolders, only in a folder with no film on top, as when drawing the plan.
-    const std::vector<Disc> found = folder && members.empty() && films_in(around).empty() ? discs(at) : std::vector<Disc>{};
-
-    Placement fresh = !found.empty() ? disced(root, at, found, *identity, on)
-                      : folder       ? boxed(root, at, members, around, *identity, on)
-                                     : loose(root, members, around, *identity, on);
-
-    given.to = std::move(fresh.to);
-    given.steps = std::move(fresh.steps);
-
-    // The description from a source goes into the NFO only following a candidate: a recognition from
-    // disk has nothing to add. A film on discs writes its NFO under the layout's name in the film
-    // folder, like any other.
-    const std::optional<stdfs::path> video = !members.empty() ? std::optional{members.front().video}
-                                             : !found.empty() ? std::optional{found.front().video}
-                                                              : std::nullopt;
-
-    if (noting && video && identity->kind == Kind::movie)
-        given.steps.push_back(noted(given, *video, around, folder, *identity, on));
-
-    return given;
+    return redrawn_inside(on, std::move(given), *identity, noting);
 }
 
 // The NFO steps of an item that stands in its place, as the plan sets them up after the moves, each
@@ -3409,16 +3491,222 @@ Placement alone(const Library& on, const stdfs::path& one, std::vector<stdfs::pa
     return redrawn(on, std::move(made));
 }
 
+namespace {
+
+// A music drop: every folder pointed at that is an album goes to its place from the layout with its
+// tracks; a folder of albums (an artist folder) gives its albums and loose tracks as items of their
+// own; the rest (a loose track, a folder with nothing to recognize) can only be brought in as it
+// is, into the folder pointed at.
+void dropped_music(Plan& made, const Library& on, const std::vector<stdfs::path>& these, const codecs::Readers& readers) {
+    std::vector<stdfs::path> containers;
+
+    for (const stdfs::path& one : these) {
+        std::optional<Placement> album = dropped_album(one, on, readers);
+
+        std::error_code why;
+
+        if (!album && stdfs::is_directory(one, why)) {
+            std::vector<Placement> inside;
+
+            albums_inside(one, on, readers, 0, inside);
+
+            // Loose tracks alone do not make a folder of things: such a folder comes in as it is.
+            if (std::any_of(inside.begin(), inside.end(), [](const Placement& each) { return each.recognition.has_value(); })) {
+                containers.push_back(one);
+
+                for (Placement& each : inside) made.placements.push_back(redrawn(on, std::move(each)));
+
+                continue;
+            }
+        }
+
+        if (!album) {
+            Placement placement;
+            placement.from = one;
+
+            album = std::move(placement);
+        }
+
+        made.placements.push_back(redrawn(on, std::move(*album)));
+    }
+
+    std::sort(made.placements.begin(), made.placements.end(), [](const Placement& left, const Placement& right) { return left.from < right.from; });
+
+    contained(made, containers);
+
+    settle(on, made);
+}
+
+// The listing of a folder of a drop, read once: `folders` keeps the ones read.
+const Folder& listed_once(std::map<stdfs::path, Folder>& folders, const stdfs::path& folder) {
+    auto found = folders.find(folder);
+
+    if (found == folders.end()) found = folders.emplace(folder, listed(folder)).first;
+
+    return found->second;
+}
+
+// What a film drop points at, sorted: a folder of things gives what it holds in its place, and goes
+// to `containers`; a folder that is a season of the series the drop goes into (`frame`,
+// `framed_folder`) stays one thing and is found in `seasons`; anything else is itself.
+std::vector<stdfs::path> sorted_drop(const std::vector<stdfs::path>& these, const Library& on, const std::optional<Frame>& frame,
+                                     const std::set<stdfs::path>& apart, std::map<stdfs::path, Serial>& seasons,
+                                     std::vector<stdfs::path>& containers) {
+    std::vector<stdfs::path> sorted;
+
+    for (const stdfs::path& one : these) {
+        std::vector<stdfs::path> inside;
+
+        std::error_code why;
+
+        if (frame && stdfs::is_directory(one, why))
+            if (std::optional<Serial> season = framed_folder(one, *frame)) {
+                seasons.emplace(one, std::move(*season));
+                sorted.push_back(one);
+
+                continue;
+            }
+
+        if (stdfs::is_directory(one, why)) sorted_in(one, on, true, 0, apart, inside);
+
+        if (inside.empty() || (inside.size() == 1 && inside.front() == one)) {
+            sorted.push_back(one);
+
+            continue;
+        }
+
+        containers.push_back(one);
+        sorted.insert(sorted.end(), inside.begin(), inside.end());
+    }
+
+    std::sort(sorted.begin(), sorted.end());
+
+    return sorted;
+}
+
+// What travels with another film of a drop and is no item of its own: the companions of every film
+// (`riding`), and the versions and parts of one film pointed at together, which the first carries
+// (`along`), with their companions too.
+struct Riding {
+    std::set<stdfs::path> riding;
+    std::map<stdfs::path, std::vector<stdfs::path>> along;
+};
+
+// The riders of the films among `sorted` (see `Riding`), the folders' listings read once into
+// `folders`.
+Riding ridden(const std::vector<stdfs::path>& sorted, std::map<stdfs::path, Folder>& folders) {
+    Riding made;
+
+    for (const stdfs::path& one : sorted)
+        if (film(one))
+            for (const stdfs::path& companion : companions(one, listed_once(folders, one.parent_path()))) made.riding.insert(companion);
+
+    std::map<stdfs::path, std::vector<stdfs::path>> beside;
+
+    for (const stdfs::path& one : sorted)
+        if (film(one) && !made.riding.contains(one)) beside[one.parent_path()].push_back(one);
+
+    for (const auto& [folder, films] : beside)
+        for (const Group& group : grouped(films, text(folder.filename()))) {
+            for (std::size_t at = 1; at < group.members.size(); ++at) {
+                made.along[group.members.front().video].push_back(group.members[at].video);
+                made.riding.insert(group.members[at].video);
+
+                for (const stdfs::path& companion : companions(group.members[at].video, listed_once(folders, folder))) made.riding.insert(companion);
+            }
+        }
+
+    return made;
+}
+
+// The items of a film drop, in `made`: every thing of `sorted` that rides with no other. A series
+// (a series folder, a season pack or an episode) is recognized just as if it lay in the root, and
+// is assembled into items only together with the rest; in a series the drop goes into (`frame`) a
+// video named by an episode code, or by a number in a known season, is an episode of it
+// (`framed`), and loose videos that gave no episode one by one may still make a sequence in its
+// season (`sequence_framed`). What is left goes by itself (`alone`), with what rides along.
+void recognized_in(Plan& made, const Library& on, const std::vector<stdfs::path>& sorted, const Riding& rides,
+                   std::map<stdfs::path, Serial>& seasons, const std::optional<Frame>& frame, const codecs::Readers& readers) {
+    std::vector<Serial> serials;
+    std::vector<stdfs::path> unnamed;
+
+    const auto with = [&rides](const stdfs::path& one) {
+        const auto found = rides.along.find(one);
+
+        return found != rides.along.end() ? found->second : std::vector<stdfs::path>{};
+    };
+
+    for (const stdfs::path& one : sorted) {
+        if (unwanted()) throw talcite::Cancelled{};
+
+        if (rides.riding.contains(one)) continue;
+
+        if (const auto season = seasons.find(one); season != seasons.end()) {
+            serials.push_back(std::move(season->second));
+
+            continue;
+        }
+
+        Library above = on;
+
+        above.root = one.parent_path();
+
+        if (std::optional<Serial> found = serial(one, above, readers.xml, readers.recall.get(), readers.listings.get())) {
+            serials.push_back(std::move(*found));
+
+            continue;
+        }
+
+        if (std::error_code why; frame && film(one) && stdfs::is_regular_file(one, why)) {
+            if (std::optional<Serial> found = framed(one, *frame)) {
+                serials.push_back(std::move(*found));
+
+                continue;
+            }
+
+            unnamed.push_back(one);
+
+            continue;
+        }
+
+        made.placements.push_back(alone(on, one, with(one), readers));
+    }
+
+    if (frame)
+        if (std::optional<Serial> found = sequence_framed(unnamed, *frame)) {
+            std::erase_if(unnamed, [&found](const stdfs::path& one) {
+                return std::any_of(found->parts.begin(), found->parts.end(), [&one](const Part& part) { return part.from == one; });
+            });
+
+            serials.push_back(std::move(*found));
+        }
+
+    for (const stdfs::path& one : unnamed) made.placements.push_back(alone(on, one, with(one), readers));
+
+    for (Placement& one : gathered(std::move(serials), on, true)) {
+        if (frame && one.recognition && framing(one.recognition->identity, *frame)) framed_in(one, *frame);
+
+        // What follows the code in a dropped file's name is no title twa can trust ("-copy", what
+        // is left of a release name): an episode brought in takes its title only from the source
+        // (`aired`), and without one its name is the code alone.
+        for (Part& part : one.parts) part.identity.title.clear();
+
+        made.placements.push_back(redrawn(on, std::move(one)));
+    }
+}
+
+}
+
 // The drop plan, on the pool: every thing pointed at, with its recognition (a loose film or a
 // folder with one film) and its place from the layout; as it is only what the person brings so
 // (`settle_dropped`). A file that is a companion of another film pointed at in the same folder
-// travels with it and is not a separate item. A folder pointed at that is not one thing but holds
-// films or series in its folders, at any depth (a folder of things, `sorted_in`), gives each of
-// them as an item, as if it had been pointed at itself, marked with that folder
+// travels with it and is not a separate item (`ridden`). A folder pointed at that is not one thing
+// but holds films or series in its folders, at any depth (a folder of things, `sorted_in`), gives
+// each of them as an item, as if it had been pointed at itself, marked with that folder
 // (`Placement::container`); the folders on the way and whatever else lies in them stay behind. With
 // nothing found inside, the folder stays one item, which can only be brought in as it is. A folder
 // the person said holds separate films (`apart`) is never one series. Music the same way, with
-// albums and loose tracks. Writes nothing.
+// albums and loose tracks (`dropped_music`). Writes nothing.
 talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs::path into, bool moving,
                                codecs::Readers readers, std::set<stdfs::path> apart) {
     return talcite::run(talcite::io(), [on = std::move(on), these = std::move(these), into = std::move(into), moving,
@@ -3434,198 +3722,22 @@ talcite::Promise<Plan> dropped(Library on, std::vector<stdfs::path> these, stdfs
 
         made.into = !relative || *relative == "." ? stdfs::path{} : *relative;
 
-        // Music: every folder pointed at that is an album goes to its place from the layout with
-        // its tracks; a folder of albums (an artist folder) gives its albums and loose tracks as
-        // items of their own; the rest (a loose track, a folder with nothing to recognize) can only
-        // be brought in as it is, into the folder pointed at.
         if (on.realm == Realm::music) {
-            std::vector<stdfs::path> containers;
-
-            for (const stdfs::path& one : these) {
-                std::optional<Placement> album = dropped_album(one, on, readers);
-
-                std::error_code why;
-
-                if (!album && stdfs::is_directory(one, why)) {
-                    std::vector<Placement> inside;
-
-                    albums_inside(one, on, readers, 0, inside);
-
-                    // Loose tracks alone do not make a folder of things: such a folder comes in as
-                    // it is.
-                    if (std::any_of(inside.begin(), inside.end(), [](const Placement& each) { return each.recognition.has_value(); })) {
-                        containers.push_back(one);
-
-                        for (Placement& each : inside) made.placements.push_back(redrawn(on, std::move(each)));
-
-                        continue;
-                    }
-                }
-
-                if (!album) {
-                    Placement placement;
-                    placement.from = one;
-
-                    album = std::move(placement);
-                }
-
-                made.placements.push_back(redrawn(on, std::move(*album)));
-            }
-
-            std::sort(made.placements.begin(), made.placements.end(),
-                      [](const Placement& left, const Placement& right) { return left.from < right.from; });
-
-            contained(made, containers);
-
-            settle(on, made);
+            dropped_music(made, on, these, readers);
 
             return made;
         }
 
-        std::map<stdfs::path, Folder> folders;
-
-        const auto around = [&folders](const stdfs::path& folder) -> const Folder& {
-            auto found = folders.find(folder);
-
-            if (found == folders.end()) found = folders.emplace(folder, listed(folder)).first;
-
-            return found->second;
-        };
-
-        // The series the drop goes into, when the folder pointed at lies in a series folder: a
-        // video named by an episode code, or by a number in a known season, is an episode of that
-        // series (`framed`), and so are the videos of a folder named as a season or a disc
-        // (`framed_folder`).
+        // The series the drop goes into, when the folder pointed at lies in a series folder.
         const std::optional<Frame> frame = frame_of(on, made.into, readers.xml);
 
         std::map<stdfs::path, Serial> seasons;
-
-        // A folder of things gives what it holds in its place; a folder that is a season of the
-        // series the drop goes into stays one thing.
         std::vector<stdfs::path> containers;
-        std::vector<stdfs::path> sorted;
+        std::map<stdfs::path, Folder> folders;
 
-        for (const stdfs::path& one : these) {
-            std::vector<stdfs::path> inside;
+        const std::vector<stdfs::path> sorted = sorted_drop(these, on, frame, apart, seasons, containers);
 
-            std::error_code why;
-
-            if (frame && stdfs::is_directory(one, why))
-                if (std::optional<Serial> season = framed_folder(one, *frame)) {
-                    seasons.emplace(one, std::move(*season));
-                    sorted.push_back(one);
-
-                    continue;
-                }
-
-            if (stdfs::is_directory(one, why)) sorted_in(one, on, true, 0, apart, inside);
-
-            if (inside.empty() || (inside.size() == 1 && inside.front() == one)) {
-                sorted.push_back(one);
-
-                continue;
-            }
-
-            containers.push_back(one);
-            sorted.insert(sorted.end(), inside.begin(), inside.end());
-        }
-
-        std::sort(sorted.begin(), sorted.end());
-
-        std::set<stdfs::path> riding;
-        std::map<stdfs::path, std::vector<stdfs::path>> along;
-
-        for (const stdfs::path& one : sorted)
-            if (film(one))
-                for (const stdfs::path& companion : companions(one, around(one.parent_path()))) riding.insert(companion);
-
-        // Versions and parts of one film pointed at together travel as one item: the first carries the
-        // rest, and the rest are not separate items.
-        std::map<stdfs::path, std::vector<stdfs::path>> beside;
-
-        for (const stdfs::path& one : sorted)
-            if (film(one) && !riding.contains(one)) beside[one.parent_path()].push_back(one);
-
-        for (const auto& [folder, films] : beside)
-            for (const Group& group : grouped(films, text(folder.filename()))) {
-                for (std::size_t at = 1; at < group.members.size(); ++at) {
-                    along[group.members.front().video].push_back(group.members[at].video);
-                    riding.insert(group.members[at].video);
-
-                    for (const stdfs::path& companion : companions(group.members[at].video, around(folder))) riding.insert(companion);
-                }
-            }
-
-        std::vector<Serial> serials;
-        std::vector<stdfs::path> unnamed;
-
-        for (const stdfs::path& one : sorted) {
-            if (unwanted()) throw talcite::Cancelled{};
-
-            if (riding.contains(one)) continue;
-
-            if (const auto season = seasons.find(one); season != seasons.end()) {
-                serials.push_back(std::move(season->second));
-
-                continue;
-            }
-
-            // A series (a series folder, a season pack or an episode) is recognized just as if it lay
-            // in the root, and is assembled into items only together with the rest.
-            Library above = on;
-
-            above.root = one.parent_path();
-
-            if (std::optional<Serial> found = serial(one, above, readers.xml, readers.recall.get(), readers.listings.get())) {
-                serials.push_back(std::move(*found));
-
-                continue;
-            }
-
-            if (std::error_code why; frame && film(one) && stdfs::is_regular_file(one, why)) {
-                if (std::optional<Serial> found = framed(one, *frame)) {
-                    serials.push_back(std::move(*found));
-
-                    continue;
-                }
-
-                unnamed.push_back(one);
-
-                continue;
-            }
-
-            const auto found = along.find(one);
-
-            made.placements.push_back(alone(on, one, found != along.end() ? found->second : std::vector<stdfs::path>{}, readers));
-        }
-
-        // Loose videos that gave no episode one by one may still make a sequence in the season the
-        // drop goes into (`sequence_framed`); what is left goes by itself.
-        if (frame)
-            if (std::optional<Serial> found = sequence_framed(unnamed, *frame)) {
-                std::erase_if(unnamed, [&found](const stdfs::path& one) {
-                    return std::any_of(found->parts.begin(), found->parts.end(), [&one](const Part& part) { return part.from == one; });
-                });
-
-                serials.push_back(std::move(*found));
-            }
-
-        for (const stdfs::path& one : unnamed) {
-            const auto found = along.find(one);
-
-            made.placements.push_back(alone(on, one, found != along.end() ? found->second : std::vector<stdfs::path>{}, readers));
-        }
-
-        for (Placement& one : gathered(std::move(serials), on, true)) {
-            if (frame && one.recognition && framing(one.recognition->identity, *frame)) framed_in(one, *frame);
-
-            // What follows the code in a dropped file's name is no title twa can trust ("-copy",
-            // what is left of a release name): an episode brought in takes its title only from the
-            // source (`aired`), and without one its name is the code alone.
-            for (Part& part : one.parts) part.identity.title.clear();
-
-            made.placements.push_back(redrawn(on, std::move(one)));
-        }
+        recognized_in(made, on, sorted, ridden(sorted, folders), seasons, frame, readers);
 
         contained(made, containers);
 

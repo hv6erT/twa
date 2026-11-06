@@ -43,6 +43,10 @@ public:
 private:
     struct Held;
 
+    void bodied(const Store& settings, bool picturing);
+
+    void buttoned(bool describing, bool picturing);
+
     void sought_online();
 
     void filed_picture(const char* filing);

@@ -172,121 +172,421 @@ talcite::Promise<void> pruned(std::vector<std::pair<stdfs::path, stdfs::path>> m
     }
 }
 
-// The execution itself. First abandoned entries are closed, so that nothing counted below stands on
-// an entry nobody will finish; then the library is walked once, for the changes made outside twa,
-// and the trash is swept when its day has come. Approvals learn what they replace. Then the certain
-// placements, one by one, in an entry opened with the intents of all their steps. The first missed
-// step ends its placement, because the steps inside a folder already refer to its new place; what
-// came about stays in the entry and can be undone. After a tidy-up placement the folders it emptied
-// go to the trash, each clutter file and folder as a step added to the placement. Abort stops
-// before the next placement. At the end the entry is closed, as aborted after an Abort, the
-// inventory takes in what it touched, the prints learn where the approved items now stand, and the
-// memory of the sources learns which works were asked. When no placement started, there is no
-// entry.
+// Before the placements: abandoned entries are closed, so that nothing counted below stands on an
+// entry nobody will finish; the library is walked once, for the changes made outside twa; and the
+// trash is swept when its day has come, by the library's own period (from its description) or the
+// program's. A recovery, a description or a sweep that fails stops nothing.
+talcite::Promise<void> prepared(std::shared_ptr<Run> run) {
+    try {
+        (void)co_await run->history.recovered();
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+
+    (void)co_await run->history.noticed(co_await surveyed(run->history.root()));
+
+    std::chrono::days keep = run->keep;
+
+    try {
+        const std::optional<Library> own = co_await found(run->history.root(), run->history.codec());
+
+        if (own && twa::same(own->root, run->history.root()) && own->trash_days) keep = std::chrono::days{*own->trash_days};
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+
+    if (keep.count() <= 0) co_return;
+
+    try {
+        (void)co_await run->history.swept(keep, Often::daily);
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+}
+
+// An approval replaces the one in force when the entry opens, read from the ledger now, so that
+// undoing brings back exactly what this execution replaced, whatever the plan saw. Without an
+// approval among the steps of the placements carried out (`chosen`) the ledger is not read.
+talcite::Promise<void> reapproved(std::shared_ptr<Run> run, std::vector<std::size_t> chosen) {
+    std::vector<Placement>& places = run->plan.placements;
+
+    const bool approving = std::any_of(chosen.begin(), chosen.end(), [&places](std::size_t at) {
+        return std::any_of(places[at].steps.begin(), places[at].steps.end(), [](const Step& step) { return std::holds_alternative<Approved>(step); });
+    });
+
+    if (!approving) co_return;
+
+    const Ledger now = co_await talcite::run(talcite::io(), [root = run->history.root(), codec = run->history.codec()] {
+        return ledgered(root, codec).whole;
+    });
+
+    for (const std::size_t at : chosen)
+        for (Step& step : places[at].steps)
+            if (auto* one = std::get_if<Approved>(&step)) {
+                const Approval* found = now.find(one->print);
+
+                one->before = found != nullptr ? std::optional{*found} : std::nullopt;
+            }
+}
+
+// The weight of every step of the placements carried out, so that the bar counts the whole plan by
+// its bytes, not each file on its own (`Tally::weighed`). Weights that cannot be read come back
+// empty, and the tally counts as before.
+talcite::Promise<std::vector<std::vector<Tally::Weight>>> weighted(std::shared_ptr<Run> run, std::vector<std::size_t> chosen) {
+    std::vector<std::vector<Tally::Weight>> weights;
+
+    try {
+        weights = co_await talcite::run(talcite::io(), [run, chosen] { return weights_of(run->plan, chosen); });
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+        weights.clear();
+    }
+
+    if (weights.size() != chosen.size()) co_return std::vector<std::vector<Tally::Weight>>{};
+
+    Tally::Weight all;
+
+    for (const std::vector<Tally::Weight>& each : weights)
+        for (const Tally::Weight& one : each) all = summed(all, one);
+
+    run->tally->weighed(all);
+
+    co_return weights;
+}
+
+// A drop-in keeps, with every file it brings, the folder it was dropped from: undoing F6 sends the
+// file back and makes again under it the folders F6 removed, never above it. That is the folder of
+// what the person pointed at, or of the folder of things the item was found in, the bound of what
+// F6 removes (`pruned`).
+void homed(Plan& plan, const std::vector<std::size_t>& chosen) {
+    if (plan.cause != Cause::drop) return;
+
+    for (const std::size_t at : chosen) {
+        Placement& one = plan.placements[at];
+        const stdfs::path home = (one.container.empty() ? one.from : one.container).parent_path();
+
+        for (Step& step : one.steps)
+            if (auto* in = std::get_if<Brought>(&step); in != nullptr && in->home.empty()) in->home = home;
+    }
+}
+
+// What the whole execution gathers from its placements for after them: the files moved out of the
+// folders F6 prunes (with the bound of each), the approved items' new places, what twa wrote of the
+// items from their sources (`Learnt`, by the items' keys), and the weight already behind the bar.
+struct Gathered {
+    std::vector<std::pair<stdfs::path, stdfs::path>> moved;
+    std::vector<stdfs::path> placed;
+    std::vector<std::pair<std::vector<std::string>, Learnt>> learnt;
+    Tally::Weight behind;
+};
+
+// What the steps of one placement did: how the placement ended, the steps that came about (for
+// taking them back), the folders something moved out of, the NFOs written, the posters put, and the
+// files brought in by moving, with the bound of what F6 removes.
+struct Walked {
+    Tally::Ending ending;
+    std::vector<std::pair<Address, Step>> came;
+    std::set<stdfs::path> emptied;
+    std::vector<stdfs::path> noted;
+    std::vector<stdfs::path> pictured;
+    std::vector<std::pair<stdfs::path, stdfs::path>> carried;
+};
+
+// The steps of the placement number `placement` (of those carried out), one after another, each
+// recorded in the entry after it. The first missed step ends the placement, because the steps
+// inside a folder already refer to its new place. The step that runs counts by the share of its
+// operation; once over, it is behind (for a watched copy as soon as its watch ends,
+// `Tally::unwatched`), so the bar never steps back. The NFO of an item to fill in takes the
+// source's newer values of the fields that changed (`Fill::replaced`); any other only fills in.
+talcite::Promise<Walked> walked(std::shared_ptr<Run> run, const Context& on, History::Writing& writing, std::size_t placement,
+                                const Placement& one, const Cards& cards, const std::vector<Tally::Weight>* weights, Tally::Weight behind) {
+    Walked made;
+    Tally::Weight passed = behind;
+
+    for (std::size_t step = 0; step < one.steps.size(); ++step) {
+        const Step& wanted = one.steps[step];
+
+        if (weights != nullptr) run->tally->stepping(passed, (*weights)[step]);
+
+        std::optional<std::vector<Card>> mine;
+        std::map<std::string, std::vector<Trait>> replaced;
+
+        if (const auto* nfo = std::get_if<Wrote>(&wanted)) {
+            mine = cards.of(nfo->at);
+
+            if (one.lacking)
+                for (const Fill& each : one.lacking->nfos)
+                    if (each.nfo.at == nfo->at) replaced = each.replaced;
+        }
+
+        const Outcome got = co_await performed(on, wanted, std::move(mine), std::move(replaced));
+
+        if (weights != nullptr) {
+            passed = summed(passed, (*weights)[step]);
+
+            run->tally->stepping(passed, {});
+        }
+
+        co_await recorded(writing, Address{placement, step}, got);
+
+        if (got.result == Result::done) {
+            made.ending.stepped = true;
+            made.came.emplace_back(Address{placement, step}, got.step);
+        }
+
+        if (got.result == Result::missed) {
+            made.ending.missed = got.missed.why;
+            made.ending.detail = got.missed.detail;
+
+            break;
+        }
+
+        if (const auto* nfo = std::get_if<Wrote>(&wanted)) made.noted.push_back(nfo->at);
+
+        if (got.result != Result::done) continue;
+
+        if (const auto* shift = std::get_if<Moved>(&got.step); shift != nullptr && inside_incoming(shift->from)) made.pictured.push_back(shift->to);
+
+        if (const auto* shift = std::get_if<Moved>(&got.step); shift != nullptr && !inside_den(shift->from))
+            if (const stdfs::path up = shift->from.parent_path(); !up.empty()) made.emptied.insert(up);
+
+        // In a folder of things the folders on the way to the item go too, when emptied.
+        if (const auto* in = std::get_if<Brought>(&got.step); in != nullptr && in->moved)
+            made.carried.emplace_back(in->origin, one.container.empty() ? one.from : one.container);
+    }
+
+    co_return made;
+}
+
+// A placement comes in whole or not at all: after a missed step what it did so far is taken back,
+// from the end (`reversal`), each reverse an intent of the placement like the clutter, written
+// ahead in the journal. A replacement whose new file the system refused gets its old one back from
+// the trash. When every reverse came about, the placement changed nothing, and its steps and their
+// reverses become idle, as a later record of the same step overrides an earlier one: the entry
+// holds none of it, so neither its undo nor the result window finds anything of the item to take
+// back. When a reverse is missed, all of it stays in the entry, true to the disk. Nothing of the
+// placement counts as done after that: no folder it emptied, no NFO or poster to learn from, no
+// source folder to prune.
+talcite::Promise<void> reversed(std::shared_ptr<Run> run, const Context& on, History::Writing& writing, std::size_t placement, Walked& made) {
+    std::vector<Address> undid;
+    bool whole = true;
+
+    for (auto done = made.came.rbegin(); done != made.came.rend(); ++done) {
+        const std::vector<Step> back = co_await talcite::run(talcite::io(), [history = run->history, entry = writing.entry(), step = done->second] {
+            return reversal(history, entry, step);
+        });
+
+        for (const Step& each : back) {
+            const Address where = co_await writing.added(placement, each);
+            const Outcome got = co_await performed(on, each, std::nullopt);
+
+            co_await recorded(writing, where, got);
+
+            if (got.result == Result::missed) whole = false;
+            else if (got.result == Result::done) undid.push_back(where);
+        }
+    }
+
+    if (whole) {
+        for (const auto& [where, step] : made.came) co_await writing.idle(where);
+
+        for (const Address& where : undid) co_await writing.idle(where);
+
+        made.ending.stepped = false;
+    }
+
+    made.emptied.clear();
+    made.noted.clear();
+    made.pictured.clear();
+    made.carried.clear();
+}
+
+// Folders that have emptied: after a tidy-up placement, every folder something moved out of goes to
+// the trash when nothing but clutter is left in it. The execution decides, not the plan: the plan
+// does not know which placements the user will tick, so an artist folder whose last ticked album
+// moved out shows up only on disk. The steps go to that placement, so undoing takes the folder out
+// of the trash before what moved out of it comes back.
+talcite::Promise<void> cleared(std::shared_ptr<Run> run, const Context& on, History::Writing& writing, std::size_t placement, Walked& made) {
+    if (run->plan.cause != Cause::tidy) co_return;
+
+    for (const stdfs::path& folder : made.emptied) {
+        const auto junk = co_await talcite::run(talcite::io(), [root = run->history.root(), folder] { return clutter(root, folder); });
+
+        if (!junk) continue;
+
+        for (const stdfs::path& each : *junk) {
+            const Address where = co_await writing.added(placement, Trashed{each});
+            const Outcome got = co_await performed(on, Trashed{each}, std::nullopt);
+
+            co_await recorded(writing, where, got);
+
+            if (got.result == Result::done) made.ending.stepped = true;
+        }
+    }
+}
+
+// What twa wrote of an item from its source (`learnt`): the fields of each NFO it wrote as the
+// cards have them, by scope (a series' seasons and episodes apart), and the posters it put with the
+// addresses they came from (`Placement::posted`), read back from the disk now. Its memory lets a
+// later check of the sources tell the source's values from someone's. Nothing for an item without
+// keys or without anything written, and nothing when the disk cannot be read back.
+talcite::Promise<void> learned(std::shared_ptr<Run> run, const Placement& one, const Cards& cards, const Walked& made, Gathered& into) {
+    std::vector<std::string> ids = keys_of(one);
+
+    if (ids.empty() || (made.noted.empty() && made.pictured.empty())) co_return;
+
+    std::vector<std::pair<stdfs::path, std::vector<Card>>> written;
+
+    for (const stdfs::path& at : made.noted)
+        if (std::optional<std::vector<Card>> told = cards.of(at); told && !told->empty()) written.emplace_back(at, std::move(*told));
+
+    std::vector<Posted> put;
+
+    for (const stdfs::path& at : made.pictured)
+        for (const Posted& each : one.posted)
+            if (each.at == at) put.push_back(each);
+
+    try {
+        Learnt told = co_await talcite::run(talcite::io(), [root = run->history.root(), xml = run->codec, layout = run->plan.library.layout, written, put] {
+            Learnt read;
+
+            for (const auto& [at, these] : written)
+                for (const auto& [field, digest] : sourced_in(slurped(root / at), these, layout, xml)) read.fields[field] = digest;
+
+            for (const Posted& each : put) {
+                read.posters.push_back(digest_of(slurped(root / each.at)));
+                read.addresses[scope_of(each.season)] = each.address;
+            }
+
+            return read;
+        });
+
+        into.learnt.emplace_back(std::move(ids), std::move(told));
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+}
+
+// One placement carried out: its steps (`walked`), what a missed step did taken back (`reversed`),
+// the clutter of the folders it emptied (`cleared`), and what it wrote learnt (`learned`). The
+// whole placement is behind afterwards, the steps a miss left out too: the bar goes on from where
+// the next placement starts.
+talcite::Promise<void> placed_out(std::shared_ptr<Run> run, const Context& on, History::Writing& writing, std::size_t placement,
+                                  std::size_t at, const std::vector<Tally::Weight>* weights, Gathered& into) {
+    const Placement& one = run->plan.placements[at];
+    const Cards cards{run->plan, one};
+
+    co_await writing.started(placement);
+
+    Walked made = co_await walked(run, on, writing, placement, one, cards, weights, into.behind);
+
+    if (made.ending.missed) co_await reversed(run, on, writing, placement, made);
+
+    into.moved.insert(into.moved.end(), made.carried.begin(), made.carried.end());
+
+    co_await cleared(run, on, writing, placement, made);
+
+    if (approved(one) && !made.ending.missed) into.placed.push_back(one.to.empty() ? one.from : one.to);
+
+    co_await learned(run, one, cards, made, into);
+
+    if (weights != nullptr) {
+        for (const Tally::Weight& each : *weights) into.behind = summed(into.behind, each);
+
+        run->tally->stepping(into.behind, {});
+    }
+
+    run->tally->ended(at, made.ending);
+    run->tally->done.fetch_add(1);
+}
+
+// After the entry is closed: the inventory takes in what it touched (one that cannot be saved now
+// is brought up to date by the next execution, which finds this entry missing from it); the
+// approved items' prints learn their new places (`reprinted`), so that their approvals reach them
+// at once, in the lens too; and the memory of the sources (`Sourcing`) learns that the works whose
+// details came before the execution (`Placement::sourced`) were asked now, so tidying up does not
+// offer to fill in from them again what they did not have until the library's period passes, and
+// what twa wrote of them (`learnt`). Whatever cannot be written now is done again later or only
+// offered again; none of it fails the execution.
+talcite::Promise<void> remembered(std::shared_ptr<Run> run, Entry made, Gathered gathered) {
+    try {
+        co_await run->history.inventoried(made);
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+
+    if (!gathered.placed.empty()) {
+        try {
+            co_await reprinted(run->history.root(), std::move(gathered.placed), run->history.codec());
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (const std::exception&) {
+        }
+    }
+
+    std::vector<std::vector<std::string>> asked;
+
+    for (const Placement& one : run->plan.placements)
+        if (!one.sourced.empty()) asked.push_back(one.sourced);
+
+    if (asked.empty() && gathered.learnt.empty()) co_return;
+
+    try {
+        const stdfs::path root = run->history.root();
+        const codecs::Json codec = run->history.codec();
+        const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
+        const Sourcing memory = co_await talcite::run(talcite::io(), [root, codec, asked, learnt = std::move(gathered.learnt), now] {
+            Sourcing kept = Sourcing::recalled(root, codec);
+
+            for (const std::vector<std::string>& ids : asked) kept.checked(ids, now);
+
+            for (const auto& [ids, what] : learnt) kept.learnt(ids, what);
+
+            return kept;
+        });
+
+        co_await memory.kept(root, codec);
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception&) {
+    }
+}
+
+// The execution itself: what comes before the placements (`prepared`), then the certain placements
+// one by one (`placed_out`), in an entry opened with the intents of all their steps, after the
+// approvals learnt what they replace (`reapproved`), the steps were weighed (`weighted`) and a
+// drop-in's files their home (`homed`). Abort stops before the next placement. At the end the
+// source folders F6 emptied go (`pruned`), the entry is closed, as aborted after an Abort, and what
+// the execution touched is remembered (`remembered`). When no placement started, there is no entry.
 talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
     try {
         if (run->tally->halted.load()) co_return std::nullopt;
 
-        // A recovery that fails stops nothing: the abandoned entries wait for the next execution.
-        try {
-            (void)co_await run->history.recovered();
-        } catch (const talcite::Cancelled&) {
-            throw;
-        } catch (const std::exception&) {
-        }
-
-        (void)co_await run->history.noticed(co_await surveyed(run->history.root()));
-
-        // The library's own trash period, from its description, wins over the program's.
-        std::chrono::days keep = run->keep;
-
-        try {
-            const std::optional<Library> own = co_await found(run->history.root(), run->history.codec());
-
-            if (own && twa::same(own->root, run->history.root()) && own->trash_days) keep = std::chrono::days{*own->trash_days};
-        } catch (const talcite::Cancelled&) {
-            throw;
-        } catch (const std::exception&) {
-        }
-
-        if (keep.count() > 0) {
-            try {
-                (void)co_await run->history.swept(keep, Often::daily);
-            } catch (const talcite::Cancelled&) {
-                throw;
-            } catch (const std::exception&) {
-            }
-        }
-
-        std::vector<Placement>& places = run->plan.placements;
+        co_await prepared(run);
 
         std::vector<std::size_t> chosen;
 
-        for (std::size_t at = 0; at < places.size(); ++at)
-            if (places[at].standing == Standing::certain) chosen.push_back(at);
+        for (std::size_t at = 0; at < run->plan.placements.size(); ++at)
+            if (run->plan.placements[at].standing == Standing::certain) chosen.push_back(at);
 
         if (chosen.empty() || run->tally->halted.load()) co_return std::nullopt;
 
-        // An approval replaces the one in force when the entry opens, read from the ledger now, so
-        // that undoing brings back exactly what this execution replaced, whatever the plan saw.
-        const bool approving = std::any_of(chosen.begin(), chosen.end(), [&places](std::size_t at) {
-            return std::any_of(places[at].steps.begin(), places[at].steps.end(),
-                               [](const Step& step) { return std::holds_alternative<Approved>(step); });
-        });
+        co_await reapproved(run, chosen);
 
-        if (approving) {
-            const Ledger now = co_await talcite::run(talcite::io(), [root = run->history.root(), codec = run->history.codec()] {
-                return ledgered(root, codec).whole;
-            });
+        const std::vector<std::vector<Tally::Weight>> weights = co_await weighted(run, chosen);
 
-            for (const std::size_t at : chosen)
-                for (Step& step : places[at].steps)
-                    if (auto* one = std::get_if<Approved>(&step)) {
-                        const Approval* found = now.find(one->print);
-
-                        one->before = found != nullptr ? std::optional{*found} : std::nullopt;
-                    }
-        }
-
-        // The weight of every step, so that the bar counts the whole plan by its bytes, not each
-        // file on its own (`Tally::weighed`). Without the weights the tally counts as before.
-        std::vector<std::vector<Tally::Weight>> weights;
-
-        try {
-            weights = co_await talcite::run(talcite::io(), [run, chosen] { return weights_of(run->plan, chosen); });
-        } catch (const talcite::Cancelled&) {
-            throw;
-        } catch (const std::exception&) {
-            weights.clear();
-        }
-
-        const bool weighing = weights.size() == chosen.size();
-
-        if (weighing) {
-            Tally::Weight all;
-
-            for (const std::vector<Tally::Weight>& each : weights)
-                for (const Tally::Weight& one : each) all = summed(all, one);
-
-            run->tally->weighed(all);
-        }
-
-        // A drop-in keeps, with every file it brings, the folder it was dropped from: undoing F6
-        // sends the file back and makes again under it the folders F6 removed, never above it.
-        // That is the folder of what the person pointed at, or of the folder of things the item was
-        // found in, the bound of what F6 removes (`pruned`).
-        if (run->plan.cause == Cause::drop)
-            for (const std::size_t at : chosen) {
-                Placement& one = places[at];
-                const stdfs::path home = (one.container.empty() ? one.from : one.container).parent_path();
-
-                for (Step& step : one.steps)
-                    if (auto* in = std::get_if<Brought>(&step); in != nullptr && in->home.empty()) in->home = home;
-            }
+        homed(run->plan, chosen);
 
         std::vector<std::vector<Step>> planned;
 
-        for (const std::size_t at : chosen) planned.push_back(places[at].steps);
+        for (const std::size_t at : chosen) planned.push_back(run->plan.placements[at].steps);
 
         run->writing = co_await run->history.opened(run->plan.cause, run->plan.reverts, std::move(planned));
 
@@ -294,210 +594,15 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
         const Context on{run->history, writing.entry(), run->tally, run->codec, run->plan.library.layout};
 
-        std::vector<std::pair<stdfs::path, stdfs::path>> moved;
-        std::vector<stdfs::path> placed;
-        std::vector<std::pair<std::vector<std::string>, Learnt>> learnt;
-        Tally::Weight behind;
+        Gathered gathered;
 
         for (std::size_t placement = 0; placement < chosen.size(); ++placement) {
             if (run->tally->halted.load()) break;
 
-            const Placement& one = places[chosen[placement]];
-            const Cards cards{run->plan, one};
-
-            co_await writing.started(placement);
-
-            std::set<stdfs::path> emptied;
-            std::vector<stdfs::path> noted;
-            std::vector<stdfs::path> pictured;
-            std::vector<std::pair<stdfs::path, stdfs::path>> carried;
-            std::vector<std::pair<Address, Step>> came;
-
-            Tally::Weight passed = behind;
-            Tally::Ending ending;
-
-            for (std::size_t step = 0; step < one.steps.size(); ++step) {
-                const Step& wanted = one.steps[step];
-
-                // The step that runs now counts by the share of its operation; once over, it is
-                // behind (for a watched copy as soon as its watch ends, `Tally::unwatched`), so the
-                // bar never steps back.
-                if (weighing) run->tally->stepping(passed, weights[placement][step]);
-
-                std::optional<std::vector<Card>> mine;
-                std::map<std::string, std::vector<Trait>> replaced;
-
-                // The NFO of an item to fill in takes the source's newer values of the fields that
-                // changed (`Fill::replaced`); any other only fills in.
-                if (const auto* nfo = std::get_if<Wrote>(&wanted)) {
-                    mine = cards.of(nfo->at);
-
-                    if (one.lacking)
-                        for (const Fill& each : one.lacking->nfos)
-                            if (each.nfo.at == nfo->at) replaced = each.replaced;
-                }
-
-                const Outcome got = co_await performed(on, wanted, std::move(mine), std::move(replaced));
-
-                if (weighing) {
-                    passed = summed(passed, weights[placement][step]);
-
-                    run->tally->stepping(passed, {});
-                }
-
-                co_await recorded(writing, Address{placement, step}, got);
-
-                if (got.result == Result::done) {
-                    ending.stepped = true;
-                    came.emplace_back(Address{placement, step}, got.step);
-                }
-
-                if (got.result == Result::missed) {
-                    ending.missed = got.missed.why;
-                    ending.detail = got.missed.detail;
-
-                    break;
-                }
-
-                if (const auto* nfo = std::get_if<Wrote>(&wanted)) noted.push_back(nfo->at);
-
-                if (got.result != Result::done) continue;
-
-                if (const auto* shift = std::get_if<Moved>(&got.step); shift != nullptr && inside_incoming(shift->from)) pictured.push_back(shift->to);
-
-                if (const auto* shift = std::get_if<Moved>(&got.step); shift != nullptr && !inside_den(shift->from))
-                    if (const stdfs::path up = shift->from.parent_path(); !up.empty()) emptied.insert(up);
-
-                // In a folder of things the folders on the way to the item go too, when emptied.
-                if (const auto* in = std::get_if<Brought>(&got.step); in != nullptr && in->moved)
-                    carried.emplace_back(in->origin, one.container.empty() ? one.from : one.container);
-            }
-
-            // A placement comes in whole or not at all: after a missed step what it did so far is
-            // taken back, from the end (`reversal`), each reverse an intent of the placement like
-            // the clutter below, written ahead in the journal. A replacement whose new file the
-            // system refused gets its old one back from the trash. When every reverse came about,
-            // the placement changed nothing, and its steps and their reverses become idle, as a
-            // later record of the same step overrides an earlier one: the entry holds none of it,
-            // so neither its undo nor the result window finds anything of the item to take back.
-            // When a reverse is missed, all of it stays in the entry, true to the disk. Nothing of
-            // the placement counts as done after that: no folder it emptied, no NFO or poster to
-            // learn from, no source folder to prune.
-            if (ending.missed) {
-                std::vector<Address> undid;
-                bool whole = true;
-
-                for (auto done = came.rbegin(); done != came.rend(); ++done) {
-                    const std::vector<Step> back =
-                        co_await talcite::run(talcite::io(), [history = run->history, entry = writing.entry(), step = done->second] {
-                            return reversal(history, entry, step);
-                        });
-
-                    for (const Step& each : back) {
-                        const Address where = co_await writing.added(placement, each);
-                        const Outcome got = co_await performed(on, each, std::nullopt);
-
-                        co_await recorded(writing, where, got);
-
-                        if (got.result == Result::missed) whole = false;
-                        else if (got.result == Result::done) undid.push_back(where);
-                    }
-                }
-
-                if (whole) {
-                    for (const auto& [where, step] : came) co_await writing.idle(where);
-
-                    for (const Address& where : undid) co_await writing.idle(where);
-
-                    ending.stepped = false;
-                }
-
-                emptied.clear();
-                noted.clear();
-                pictured.clear();
-                carried.clear();
-            }
-
-            moved.insert(moved.end(), carried.begin(), carried.end());
-
-            // Folders that have emptied: after a tidy-up placement, every folder something moved out
-            // of goes to the trash when nothing but clutter is left in it. The execution decides, not
-            // the plan: the plan does not know which placements the user will tick, so an artist
-            // folder whose last ticked album moved out shows up only on disk. The steps go to that
-            // placement, so undoing takes the folder out of the trash before what moved out of it
-            // comes back.
-            if (run->plan.cause == Cause::tidy) {
-                for (const stdfs::path& folder : emptied) {
-                    const auto junk = co_await talcite::run(talcite::io(), [root = run->history.root(), folder] { return clutter(root, folder); });
-
-                    if (!junk) continue;
-
-                    for (const stdfs::path& each : *junk) {
-                        const Address where = co_await writing.added(placement, Trashed{each});
-                        const Outcome got = co_await performed(on, Trashed{each}, std::nullopt);
-
-                        co_await recorded(writing, where, got);
-
-                        if (got.result == Result::done) ending.stepped = true;
-                    }
-                }
-            }
-
-            if (approved(one) && !ending.missed) placed.push_back(one.to.empty() ? one.from : one.to);
-
-            // What twa wrote of an item from its source (`learnt`): the fields of each NFO it wrote
-            // as the cards have them, by scope (a series' seasons and episodes apart), and the
-            // posters it put with the addresses they came from (`Placement::posted`), read back
-            // from the disk now. Its memory lets a later check of the sources tell the source's
-            // values from someone's.
-            if (std::vector<std::string> ids = keys_of(one); !ids.empty() && (!noted.empty() || !pictured.empty())) {
-                std::vector<std::pair<stdfs::path, std::vector<Card>>> written;
-
-                for (const stdfs::path& at : noted)
-                    if (std::optional<std::vector<Card>> told = cards.of(at); told && !told->empty()) written.emplace_back(at, std::move(*told));
-
-                std::vector<Posted> put;
-
-                for (const stdfs::path& at : pictured)
-                    for (const Posted& each : one.posted)
-                        if (each.at == at) put.push_back(each);
-
-                try {
-                    Learnt made = co_await talcite::run(
-                        talcite::io(), [root = run->history.root(), xml = run->codec, layout = run->plan.library.layout, written, put] {
-                            Learnt told;
-
-                            for (const auto& [at, these] : written)
-                                for (const auto& [field, digest] : sourced_in(slurped(root / at), these, layout, xml)) told.fields[field] = digest;
-
-                            for (const Posted& each : put) {
-                                told.posters.push_back(digest_of(slurped(root / each.at)));
-                                told.addresses[scope_of(each.season)] = each.address;
-                            }
-
-                            return told;
-                        });
-
-                    learnt.emplace_back(std::move(ids), std::move(made));
-                } catch (const talcite::Cancelled&) {
-                    throw;
-                } catch (const std::exception&) {
-                }
-            }
-
-            // The whole placement is behind, the steps a miss left out too: the bar goes on from
-            // where the next placement starts.
-            if (weighing) {
-                for (const Tally::Weight& each : weights[placement]) behind = summed(behind, each);
-
-                run->tally->stepping(behind, {});
-            }
-
-            run->tally->ended(chosen[placement], ending);
-            run->tally->done.fetch_add(1);
+            co_await placed_out(run, on, writing, placement, chosen[placement], weights.empty() ? nullptr : &weights[placement], gathered);
         }
 
-        if (run->plan.moving) co_await pruned(std::move(moved));
+        if (run->plan.moving) co_await pruned(std::move(gathered.moved));
 
         std::optional<Entry> made = co_await writing.closed(run->tally->halted.load() ? Ended::aborted : Ended::done);
 
@@ -505,59 +610,7 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
         if (!made) co_return std::nullopt;
 
-        // An inventory that cannot be saved now is brought up to date by the next execution, which
-        // finds this entry missing from it.
-        try {
-            co_await run->history.inventoried(*made);
-        } catch (const talcite::Cancelled&) {
-            throw;
-        } catch (const std::exception&) {
-        }
-
-        // The approved items' prints at their new places (`reprinted`), so that their approvals
-        // reach them at once, in the lens too; prints that cannot be kept now are read by the next
-        // tidy-up.
-        if (!placed.empty()) {
-            try {
-                co_await reprinted(run->history.root(), std::move(placed), run->history.codec());
-            } catch (const talcite::Cancelled&) {
-                throw;
-            } catch (const std::exception&) {
-            }
-        }
-
-        // What the sources said (`Sourcing`): the works whose details came before the execution
-        // (`Placement::sourced`) were asked now, so tidying up does not offer to fill in from them
-        // again what they did not have, until the library's period passes; and what twa wrote of
-        // them (`learnt`). A memory that cannot be written now only makes tidying up offer them
-        // again and treat what it wrote as someone's.
-        std::vector<std::vector<std::string>> asked;
-
-        for (const Placement& one : places)
-            if (!one.sourced.empty()) asked.push_back(one.sourced);
-
-        if (!asked.empty() || !learnt.empty()) {
-            try {
-                const stdfs::path root = run->history.root();
-                const codecs::Json codec = run->history.codec();
-                const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-
-                const Sourcing memory = co_await talcite::run(talcite::io(), [root, codec, asked, learnt, now] {
-                    Sourcing made = Sourcing::recalled(root, codec);
-
-                    for (const std::vector<std::string>& ids : asked) made.checked(ids, now);
-
-                    for (const auto& [ids, what] : learnt) made.learnt(ids, what);
-
-                    return made;
-                });
-
-                co_await memory.kept(root, codec);
-            } catch (const talcite::Cancelled&) {
-                throw;
-            } catch (const std::exception&) {
-            }
-        }
+        co_await remembered(run, *made, std::move(gathered));
 
         co_return made;
     } catch (const talcite::Cancelled&) {

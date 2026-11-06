@@ -531,6 +531,42 @@ TRIAL("Card: Write saves the description from the web") {
     ought(written.find("Warner Bros., Inc.") != std::string::npos);
 }
 
+// A field the person emptied takes its trait out of the NFO; the traits left alone stay there.
+TRIAL("Card: Write takes an emptied trait out of the NFO") {
+    talcite::Loop loop;
+
+    const Tree tree{"twa-karta-oprozniona"};
+    const stdfs::path nfo = tree.root / "Heat (1995)" / "movie.nfo";
+
+    {
+        Stage stage{filmed(tree), shelved(tree), std::nullopt};
+
+        clicked(*stage.window, "Write");
+
+        ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
+    }
+
+    ought(tree.slurped(nfo).find("<mpaa>R</mpaa>") != std::string::npos);
+
+    Stage stage{filmed(tree), shelved(tree), std::nullopt};
+
+    std::vector<talcite::ui::Field*> fields;
+
+    gathered(*stage.window, fields);
+
+    for (talcite::ui::Field* one : fields)
+        if (one->text() == "R") one->text("");
+
+    clicked(*stage.window, "Write");
+
+    ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
+
+    const std::string written = tree.slurped(nfo);
+
+    ought(written.find("<mpaa>") == std::string::npos);
+    ought(written.find("Stary zarys.") != std::string::npos);
+}
+
 // The screen gives the card a search from the current settings when it has sources; without them
 // the card has no button.
 TRIAL("Card: a screen with sources gives the card a web search in the language from the settings") {

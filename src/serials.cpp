@@ -434,59 +434,57 @@ bool home_at(const stdfs::path& folder, const Library& on) {
     return known && known->kind == Kind::series;
 }
 
-// A series in the library. A series folder that does not stand under the name from the layout is
-// renamed, unless that name is taken, and then its content is added to that folder. A folder with
-// the episodes of one season (in the series, or a pack in the root) moves whole to the season's
-// place when that place is free; otherwise its episodes move one by one. An episode takes its
-// companions along; its target, or the target of one of them, taken by something else is a clash
-// of that episode. A folder everything has left goes to the trash, together with its empty
-// subfolders, deepest first.
-Laid tidied(const Library& on, const Placement& one, const Identity& show) {
-    const stdfs::path root = on.root;
+// A series being tidied up (`tidied`): the library, the moves of whole folders decided so far
+// (`shifts`, through which `earlier` and `later` read a path), the targets already claimed, the
+// folders that move whole, and the listings read once. Whether something stands, is a folder or
+// is the same file is asked of the disk as it is before the shifts.
+struct Shifting {
+    // A tidy-up of a series in `given`, with nothing decided yet.
+    explicit Shifting(const Library& given) : on(given), root(given.root) {}
 
-    Laid made;
-    made.to = homed(show, on);
+    // Whether something stands at `at`.
+    [[nodiscard]] bool stands(const stdfs::path& at) const {
+        std::error_code why;
 
-    const stdfs::path& to = made.to;
+        return stdfs::exists(stdfs::symlink_status(root / earlier(at, shifts), why));
+    }
 
-    std::error_code why;
+    // Whether a folder stands at `at`.
+    [[nodiscard]] bool folder_at(const stdfs::path& at) const {
+        std::error_code why;
 
+        return stdfs::is_directory(stdfs::symlink_status(root / earlier(at, shifts), why));
+    }
+
+    // Whether the two paths are one file.
+    [[nodiscard]] bool same(const stdfs::path& left, const stdfs::path& right) const {
+        std::error_code why;
+
+        return stdfs::equivalent(root / earlier(left, shifts), root / earlier(right, shifts), why);
+    }
+
+    // The listing of a folder of the library, read once.
+    const Folder& around(const stdfs::path& folder) {
+        auto found = listings.find(folder);
+
+        if (found == listings.end()) found = listings.emplace(folder, listed(root / folder)).first;
+
+        return found->second;
+    }
+
+    const Library& on;
+    stdfs::path root;
     std::vector<Moved> shifts;
     std::set<stdfs::path> claimed;
-    std::set<stdfs::path> sources;
     std::set<stdfs::path> whole;
+    std::map<stdfs::path, Folder> listings;
+};
 
-    const auto stands = [&](const stdfs::path& at) {
-        return stdfs::exists(stdfs::symlink_status(root / earlier(at, shifts), why));
-    };
-    const auto folder_at = [&](const stdfs::path& at) {
-        return stdfs::is_directory(stdfs::symlink_status(root / earlier(at, shifts), why));
-    };
-    const auto same = [&](const stdfs::path& left, const stdfs::path& right) {
-        return stdfs::equivalent(root / earlier(left, shifts), root / earlier(right, shifts), why);
-    };
-
-    const bool standing = stands(to);
-
-    std::optional<stdfs::path> home;
-
-    if (!one.from.empty() && home_at(root / one.from, on)) home = one.from;
-
-    if (home && *home != to && (!standing || same(*home, to))) {
-        shifts.push_back(Moved{*home, to});
-        whole.insert(*home);
-    }
-
-    const bool renamed_home = !shifts.empty();
-
-    // A file or a film in the place of the series folder blocks the whole series; seasons are not
-    // added to a film.
-    if (standing && !renamed_home && (!folder_at(to) || kind_at(root / to, on) == Kind::movie)) {
-        made.clashes.push_back(Clash{to, {one.from}});
-
-        return made;
-    }
-
+// A folder with the episodes of one season (in the series, or a pack in the root) moves whole to
+// the season's place when that place is free; otherwise its episodes move one by one. Only a
+// folder whose name says it is a season moves whole; a second folder of the same series is not a
+// season, even if it holds the episodes of one.
+void seasons_shifted(Shifting& now, const Placement& one, const Identity& show, const std::optional<stdfs::path>& home, const stdfs::path& to) {
     std::map<stdfs::path, std::vector<const Part*>> held;
 
     for (const Part& part : one.parts) held[part.from.parent_path()].push_back(&part);
@@ -494,116 +492,123 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
     for (const auto& [folder, parts] : held) {
         if (folder.empty() || (home && folder == *home) || folder == to) continue;
 
-        // Only a folder whose name says it is a season moves whole; a second folder of the same
-        // series is not a season, even if it holds the episodes of one.
         const stdfs::path above = folder.parent_path();
-        const bool fitting = ((home && above == *home) || above == to || above.empty()) &&
-                             season_named(text(folder.filename())).has_value();
+        const bool fitting = ((home && above == *home) || above == to || above.empty()) && season_named(text(folder.filename())).has_value();
         const int season = season_number(*parts.front());
         const bool single = std::all_of(parts.begin(), parts.end(), [season](const Part* each) { return season_number(*each) == season; });
 
         if (!fitting || !single) continue;
 
-        const stdfs::path target = season_at(to, show, season, on);
-        const stdfs::path current = later(folder, shifts);
+        const stdfs::path target = season_at(to, show, season, now.on);
+        const stdfs::path current = later(folder, now.shifts);
 
         if (current == target) continue;
 
-        if (!stands(target) || same(current, target)) {
-            shifts.push_back(Moved{current, target});
-            whole.insert(folder);
+        if (!now.stands(target) || now.same(current, target)) {
+            now.shifts.push_back(Moved{current, target});
+            now.whole.insert(folder);
         }
     }
+}
 
-    std::map<stdfs::path, Folder> listings;
-
-    const auto around = [&](const stdfs::path& folder) -> const Folder& {
-        auto found = listings.find(folder);
-
-        if (found == listings.end()) found = listings.emplace(folder, listed(root / folder)).first;
-
-        return found->second;
-    };
-
+// The moves of the episodes, one by one, for those whose folder does not move whole: the season
+// folders they need, the moves themselves (an episode takes its companions along), and every file
+// that leaves its folder (`gone`). A target taken by something else, the episode's or one of its
+// companions', is a clash of that episode.
+struct Moving {
     std::vector<Step> moves;
     std::set<stdfs::path> needed;
     std::set<stdfs::path> gone;
+};
+
+// The moves of the episodes of `one` into the series folder `to` (see `Moving`), the clashes into
+// `clashes`.
+Moving episodes_moved(Shifting& now, const Placement& one, const Identity& show, const stdfs::path& to, std::vector<Clash>& clashes) {
+    Moving made;
 
     for (const Part* part : ordered(one.parts)) {
         const Identity episode = reparented(part->identity, show);
-        const stdfs::path season = season_at(to, show, season_number(*part), on);
-        const stdfs::path current = later(part->from, shifts);
-        const stdfs::path target =
-            season / talcite::fs::from_string(filed(episode, on, *part));
+        const stdfs::path season = season_at(to, show, season_number(*part), now.on);
+        const stdfs::path current = later(part->from, now.shifts);
+        const stdfs::path target = season / talcite::fs::from_string(filed(episode, now.on, *part));
 
         if (current == target) continue;
 
-        const auto free = [&](const stdfs::path& from, const stdfs::path& at) {
-            return !claimed.contains(at) && (!stands(at) || same(from, at));
+        const auto free = [&now](const stdfs::path& from, const stdfs::path& at) {
+            return !now.claimed.contains(at) && (!now.stands(at) || now.same(from, at));
         };
 
-        bool clear = free(current, target) && (!stands(season) || folder_at(season));
+        bool clear = free(current, target) && (!now.stands(season) || now.folder_at(season));
 
-        const stdfs::path video = root / part->from;
+        const stdfs::path video = now.root / part->from;
         const std::string stem = text(target.stem());
 
         std::vector<Moved> riding;
         std::vector<stdfs::path> origins{part->from};
 
-        for (const stdfs::path& companion : companions(video, around(part->from.parent_path()))) {
-            const stdfs::path from = later(companion.lexically_relative(root), shifts);
+        for (const stdfs::path& companion : companions(video, now.around(part->from.parent_path()))) {
+            const stdfs::path from = later(companion.lexically_relative(now.root), now.shifts);
             const stdfs::path at = season / renamed(companion, video, stem);
 
             clear = clear && free(from, at);
             riding.push_back(Moved{from, at});
-            origins.push_back(companion.lexically_relative(root));
+            origins.push_back(companion.lexically_relative(now.root));
         }
 
         if (!clear) {
-            made.clashes.push_back(Clash{target, {part->from}});
+            clashes.push_back(Clash{target, {part->from}});
 
             continue;
         }
 
-        if (!stands(season)) needed.insert(season);
+        if (!now.stands(season)) made.needed.insert(season);
 
-        claimed.insert(target);
-        moves.push_back(Moved{current, target});
+        now.claimed.insert(target);
+        made.moves.push_back(Moved{current, target});
 
         for (Moved& each : riding) {
-            claimed.insert(each.to);
-            moves.push_back(std::move(each));
+            now.claimed.insert(each.to);
+            made.moves.push_back(std::move(each));
         }
 
         if (target.parent_path() != current.parent_path())
-            for (const stdfs::path& each : origins) gone.insert(each);
+            for (const stdfs::path& each : origins) made.gone.insert(each);
     }
 
-    // A folder emptied completely: every file in it leaves, and every subfolder moves whole or is
-    // emptied too. Returns the empty subfolders for the trash, deepest first. A link stays, so a
-    // folder holding one will not become empty.
-    const auto emptied = [&](const auto& self, const stdfs::path& folder, std::vector<stdfs::path>& trash) -> bool {
-        for (const stdfs::directory_entry& each : stdfs::directory_iterator{root / folder, why}) {
-            const stdfs::path relative = each.path().lexically_relative(root);
+    return made;
+}
 
-            if (each.is_symlink(why)) return false;
+// Whether the folder empties completely: every file in it leaves (`gone`), and every subfolder
+// moves whole or empties too. The empty subfolders go into `trash`, deepest first. A link stays,
+// so a folder holding one will not become empty.
+bool emptied(const Shifting& now, const stdfs::path& folder, const std::set<stdfs::path>& gone, std::vector<stdfs::path>& trash) {
+    std::error_code why;
 
-            if (each.is_directory(why)) {
-                if (whole.contains(relative)) continue;
-                if (!self(self, relative, trash)) return false;
-            } else if (!gone.contains(relative)) {
-                return false;
-            }
+    for (const stdfs::directory_entry& each : stdfs::directory_iterator{now.root / folder, why}) {
+        const stdfs::path relative = each.path().lexically_relative(now.root);
+
+        if (each.is_symlink(why)) return false;
+
+        if (each.is_directory(why)) {
+            if (now.whole.contains(relative)) continue;
+            if (!emptied(now, relative, gone, trash)) return false;
+        } else if (!gone.contains(relative)) {
+            return false;
         }
+    }
 
-        trash.push_back(folder);
+    trash.push_back(folder);
 
-        return true;
-    };
+    return true;
+}
 
-    // The candidates for emptying are the folders something left and the folders in the root that
-    // hold episodes: a second folder of the same series goes to the trash whole when nothing stays in
-    // it. The series folder, where everything happens, is not a candidate.
+// The folders everything has left, for the trash, with their empty subfolders, deepest first. The
+// candidates are the folders something left and the folders in the root that hold episodes: a
+// second folder of the same series goes to the trash whole when nothing stays in it. The series
+// folder `to`, where everything happens, is not a candidate.
+std::vector<stdfs::path> swept_out(const Shifting& now, const Placement& one, const stdfs::path& to, const std::set<stdfs::path>& gone) {
+    std::set<stdfs::path> sources;
+
     for (const stdfs::path& each : gone)
         if (const stdfs::path folder = each.parent_path(); !folder.empty()) sources.insert(folder);
 
@@ -613,24 +618,66 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
     std::vector<stdfs::path> trash;
 
     for (const stdfs::path& folder : sources) {
-        if (later(folder, shifts) == to) continue;
+        if (later(folder, now.shifts) == to) continue;
 
         std::vector<stdfs::path> some;
 
-        if (emptied(emptied, folder, some))
+        if (emptied(now, folder, gone, some))
             for (const stdfs::path& each : some)
                 if (std::find(trash.begin(), trash.end(), each) == trash.end()) trash.push_back(each);
     }
 
+    return trash;
+}
+
+// A series in the library. A series folder that does not stand under the name from the layout is
+// renamed, unless that name is taken, and then its content is added to that folder; a file or a
+// film in its place blocks the whole series, since seasons are not added to a film. Then the season
+// folders move whole where they can (`seasons_shifted`), the other episodes one by one
+// (`episodes_moved`), and a folder everything has left goes to the trash, together with its empty
+// subfolders, deepest first (`swept_out`).
+Laid tidied(const Library& on, const Placement& one, const Identity& show) {
+    Shifting now{on};
+
+    Laid made;
+    made.to = homed(show, on);
+
+    const stdfs::path& to = made.to;
+
+    const bool standing = now.stands(to);
+
+    std::optional<stdfs::path> home;
+
+    if (!one.from.empty() && home_at(now.root / one.from, on)) home = one.from;
+
+    if (home && *home != to && (!standing || now.same(*home, to))) {
+        now.shifts.push_back(Moved{*home, to});
+        now.whole.insert(*home);
+    }
+
+    const bool renamed_home = !now.shifts.empty();
+
+    if (standing && !renamed_home && (!now.folder_at(to) || kind_at(now.root / to, on) == Kind::movie)) {
+        made.clashes.push_back(Clash{to, {one.from}});
+
+        return made;
+    }
+
+    seasons_shifted(now, one, show, home, to);
+
+    Moving moving = episodes_moved(now, one, show, to, made.clashes);
+
+    const std::vector<stdfs::path> trash = swept_out(now, one, to, moving.gone);
+
     if (!standing && !renamed_home) made.steps.push_back(Made{to});
 
-    for (const Moved& each : shifts) made.steps.push_back(each);
+    for (const Moved& each : now.shifts) made.steps.push_back(each);
 
-    for (const stdfs::path& each : needed) made.steps.push_back(Made{each});
+    for (const stdfs::path& each : moving.needed) made.steps.push_back(Made{each});
 
-    for (Step& each : moves) made.steps.push_back(std::move(each));
+    for (Step& each : moving.moves) made.steps.push_back(std::move(each));
 
-    for (const stdfs::path& each : trash) made.steps.push_back(Trashed{later(each, shifts)});
+    for (const stdfs::path& each : trash) made.steps.push_back(Trashed{later(each, now.shifts)});
 
     return made;
 }

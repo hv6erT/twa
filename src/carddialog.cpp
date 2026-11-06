@@ -416,6 +416,25 @@ struct CardDialog::Held {
                                 status->text(explained(why, Lang::instance()));
                             }));
     }
+
+    // A writing that did not end, with the reason in the status line. When the NFO stands but the
+    // picture did not arrive (`noted`), the dialog stays with the reason, and a second writing does
+    // not retry it, since the picture field is unticked and a picture from a file is let go.
+    void missed(bool noted, const Worded& words, const std::exception& why) {
+        if (noted) {
+            changed = true;
+            drawn.reset();
+
+            if (poster) poster->ticked(false);
+
+            pictured(false);
+        }
+
+        const std::string told = explained(why, Lang::instance());
+
+        status->text(noted ? filled(Lang::instance().get("card", words.missed), {told}) : told);
+        writing.reset();
+    }
 };
 
 namespace {
@@ -497,30 +516,15 @@ std::shared_ptr<talcite::ui::Grid> paged(const Lines& lines, const std::vector<s
 
 }
 
-// Builds the dialog for the item: the identity fields, a field for every trait the kind has, the
-// status and sources lines, the poster field when it can be used, and Write, Search the web and
-// Cancel. The settings give the clipboard keys of the editors (the plot and the cast), the same as
-// in the editor; the dialog reads them once and keeps no hold on the settings.
-//
-// A dialog that only describes (`Purpose::describing`, the plan window's "Describe by hand") writes
-// nothing: its first button takes the card from the fields as the answer (`described`) and closes,
-// and the NFO is written when the plan is carried out. It has no picture field and no episodes,
-// since those go to the disk at once.
-CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library library, codecs::Xml codec,
-                       std::optional<shelf::Search> search, talcite::Seam<talcite::ImageProvider> images, Purpose purpose)
-    : Hooked<talcite::ui::Form>(Lang::instance().get("card", "title")), kept_(std::make_unique<Held>()) {
+// The fields and the body of the card: the identity fields (the title, the year or years, the
+// author when the kind has one), a field for every trait the kind has in the order of the rules
+// table, the heading with what the item is made of, the page in a scroller, the status line, the
+// sources line of a card that searches the web, and, when `picturing`, the tick of the picture.
+// The settings give the clipboard keys of the editors (the plot and the cast), the same as in the
+// editor; the dialog reads them once and keeps no hold on the settings.
+void CardDialog::bodied(const Store& settings, bool picturing) {
     const Lang& said = Lang::instance();
     const Keys<Deed> keys = Keys<Deed>::read(settings);
-
-    kept_->item = std::move(item);
-    kept_->on = std::move(library);
-    kept_->codec = std::move(codec);
-    kept_->images = std::move(images);
-    kept_->purpose = purpose;
-
-    const bool describing = purpose == Purpose::describing;
-
-    if (search && !search->sources.empty()) kept_->search = std::move(search);
 
     const shelf::Identity& who = kept_->item.card.identity;
     const shelf::Nature& nature = shelf::nature(who.kind);
@@ -531,10 +535,8 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     if (nature.by) kept_->by = std::make_shared<talcite::ui::Field>(48, who.by);
 
-    // The trait fields in the order of the rules table, only for the traits the kind has.
     for (const Rule& rule : shelf::rules())
-        if (shelf::has(rule.kinds, who.kind))
-            kept_->slots.push_back(std::make_shared<Slot>(rule, kept_->item.card.description, said, keys));
+        if (shelf::has(rule.kinds, who.kind)) kept_->slots.push_back(std::make_shared<Slot>(rule, kept_->item.card.description, said, keys));
 
     Lines lines;
 
@@ -550,8 +552,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
     // `Form` counts the room from the bottom).
     const auto heading = std::make_shared<Hint>(said.get("kind", nature.name) + " · " + talcite::fs::to_string(kept_->item.path.filename()));
 
-    const auto scrolled =
-        std::make_shared<talcite::ui::Scroll>(talcite::ui::Axis::vertical, talcite::ui::ScrollShape{true, true});
+    const auto scrolled = std::make_shared<talcite::ui::Scroll>(talcite::ui::Axis::vertical, talcite::ui::ScrollShape{true, true});
 
     scrolled->children().add(paged(lines, kept_->slots, said));
 
@@ -559,8 +560,6 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     // The width is up to eighty columns with a gap from the edges: the scroller wants the full
     // width, so without a limit the card would stretch across the whole screen of a wide terminal.
-    const bool picturing =
-        !describing && kept_->images.bound() && (who.kind == shelf::Kind::movie || who.kind == shelf::Kind::album);
     const std::string made_of = composition(kept_->item);
     // Below the status, for a card that searches the web, two rows for "Sources:" with addresses.
     const int below = (picturing ? 3 : 2) + (kept_->search ? 2 : 0);
@@ -583,9 +582,7 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     body()->children().add(heading);
 
-    if (!made_of.empty()) {
-        body()->children().add(std::make_shared<Hint>(made_of));
-    }
+    if (!made_of.empty()) body()->children().add(std::make_shared<Hint>(made_of));
 
     body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
     body()->children().add(bounded);
@@ -606,9 +603,17 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
         hotkeyed(kept_->poster->keys(), said.get("card", tick, "key"));
     }
+}
 
-    spare(*this);
-    keep(helpful(*this, "card"));
+// The buttons of the card: Write (Use when `describing`), Search the web for a card that searches,
+// the picture from a file when `picturing`, the episodes of a series, and Cancel, each with its
+// key. Without a place for the NFO (a kind without NFO) or without an XML provider there is no
+// writing: the button is disabled, and the status line says why, so the user does not guess. A
+// picture from a file would wait for a Write that cannot come, so its button goes dim too. A
+// dialog that only describes needs neither.
+void CardDialog::buttoned(bool describing, bool picturing) {
+    const Lang& said = Lang::instance();
+    const shelf::Identity& who = kept_->item.card.identity;
 
     const char* first = describing ? "use" : "write";
 
@@ -664,10 +669,6 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
     kept_->write->primary(true);
 
-    // Without a place for the NFO (a kind without NFO) or without an XML provider there is no
-    // writing: the button is disabled, and the status line says why, so the user does not guess. A
-    // picture from a file would wait for a Write that cannot come, so its button goes dim too. A
-    // dialog that only describes needs neither.
     if (!describing && kept_->item.nfo.empty()) {
         kept_->write->enabled(false);
         kept_->status->text(said.get("card", "nowhere"));
@@ -689,6 +690,38 @@ CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library l
 
         return true;
     }));
+}
+
+// Builds the dialog for the item: its fields and body (`bodied`) and its buttons (`buttoned`), and
+// Esc, which closes it unless it is busy. The picture field is there when the kind has a poster or
+// a cover and the dialog has a decoder.
+//
+// A dialog that only describes (`Purpose::describing`, the plan window's "Describe by hand") writes
+// nothing: its first button takes the card from the fields as the answer (`described`) and closes,
+// and the NFO is written when the plan is carried out. It has no picture field and no episodes,
+// since those go to the disk at once.
+CardDialog::CardDialog(const Store& settings, shelf::Item item, shelf::Library library, codecs::Xml codec,
+                       std::optional<shelf::Search> search, talcite::Seam<talcite::ImageProvider> images, Purpose purpose)
+    : Hooked<talcite::ui::Form>(Lang::instance().get("card", "title")), kept_(std::make_unique<Held>()) {
+    kept_->item = std::move(item);
+    kept_->on = std::move(library);
+    kept_->codec = std::move(codec);
+    kept_->images = std::move(images);
+    kept_->purpose = purpose;
+
+    const bool describing = purpose == Purpose::describing;
+
+    if (search && !search->sources.empty()) kept_->search = std::move(search);
+
+    const shelf::Kind kind = kept_->item.card.identity.kind;
+    const bool picturing = !describing && kept_->images.bound() && (kind == shelf::Kind::movie || kind == shelf::Kind::album);
+
+    bodied(settings, picturing);
+
+    spare(*this);
+    keep(helpful(*this, "card"));
+
+    buttoned(describing, picturing);
 
     keep(on<talcite::ui::KeyEvent>([this](talcite::ui::KeyEvent& what) {
         if (what.key().code() != talcite::ui::Code::escape) return false;
@@ -878,6 +911,69 @@ shelf::Card CardDialog::value() const {
     return made;
 }
 
+namespace {
+
+// Opens the rewrite, writes the bytes into it and seals it; dropping what is left is the caller's.
+talcite::Promise<void> sealed(const Rewrite& put, talcite::Bytes bytes) {
+    return put.open().then([put, bytes = std::move(bytes)] { return put.write(bytes); }).then([put] {
+        return put.seal();
+    });
+}
+
+// The card into the NFO at `where`: the file read when it is there, the card described over it, the
+// traits the person emptied dropped (`forgotten`), and the result written through `rewrite`.
+talcite::Promise<void> carded(const std::filesystem::path& where, const Rewrite& rewrite, const codecs::Xml& codec,
+                              const shelf::Card& card, shelf::Layout layout, const std::vector<Trait>& forgotten) {
+    return talcite::fs::exists(where)
+        .then([where](bool there) -> talcite::Promise<talcite::Bytes> {
+            if (there) return talcite::fs::read(where);
+
+            return talcite::ready(talcite::Bytes{});
+        })
+        .then([codec, card, layout, forgotten](talcite::Bytes got) {
+            shelf::Nfo one{codec};
+
+            if (!got.empty()) one.bytes(got);
+
+            one.describe(card, layout);
+
+            for (const Trait trait : forgotten) one.drop(trait);
+
+            return one.bytes();
+        })
+        .then([rewrite](talcite::Bytes made) { return sealed(rewrite, std::move(made)); });
+}
+
+// The picture from a file, checked when it was chosen, written beside the NFO like the NFO.
+talcite::Promise<void> drawn_put(const shelf::Item& item, shelf::Layout layout, const std::string& ending,
+                                 talcite::Bytes bytes) {
+    const Rewrite put{postered(item, layout, ending), Rewrite::Way::automatic};
+
+    return sealed(put, std::move(bytes)).finally([put] { put.drop(); });
+}
+
+// The candidate's poster after the NFO: downloaded unless the candidates window brought it
+// (`brought`), checked as a picture, and written like the NFO, through `Rewrite`.
+talcite::Promise<void> poster_put(const shelf::Search& search, const shelf::Candidate& wanted,
+                                  std::optional<talcite::Bytes> brought, talcite::Seam<talcite::ImageProvider> images,
+                                  const shelf::Item& item, shelf::Layout layout) {
+    const auto aside = std::make_shared<std::optional<Rewrite>>();
+
+    return (brought ? talcite::ready(*brought) : shelf::posted(search, wanted))
+        .then([images, item, layout, aside](talcite::Bytes got) {
+            const std::string ending = shelf::proven(got, images);
+
+            aside->emplace(postered(item, layout, ending), Rewrite::Way::automatic);
+
+            return sealed(**aside, std::move(got));
+        })
+        .finally([aside] {
+            if (*aside) (*aside)->drop();
+        });
+}
+
+}
+
 // Writing: the card is checked at once, on the main thread, so that an error in a field costs not a
 // single read; then the promise. Reading the existing file is inside it, not at the dialog's
 // opening: the dialog opens without the disk, and the file may have changed since the scan saw it.
@@ -945,60 +1041,16 @@ void CardDialog::write() {
     kept_->status->text(said.get("card", filed ? words.placing : wanted ? words.busy : "writing"));
 
     kept_->writing.emplace(
-        talcite::fs::exists(where)
-            .then([where](bool there) -> talcite::Promise<talcite::Bytes> {
-                if (there) return talcite::fs::read(where);
-
-                return talcite::ready(talcite::Bytes{});
-            })
-            .then([codec, card, layout, forgotten](talcite::Bytes got) {
-                shelf::Nfo one{codec};
-
-                if (!got.empty()) one.bytes(got);
-
-                one.describe(card, layout);
-
-                for (const Trait trait : forgotten) one.drop(trait);
-
-                return one.bytes();
-            })
-            .then([rewrite](talcite::Bytes made) {
-                return rewrite.open().then([rewrite, made] { return rewrite.write(made); });
-            })
-            .then([rewrite] { return rewrite.seal(); })
+        carded(where, rewrite, codec, card, layout, forgotten)
             .then([noted, filed, wanted, brought, search = kept_->search, images = kept_->images, item = kept_->item,
                    layout]() -> talcite::Promise<void> {
                 *noted = true;
 
-                // The picture from a file, checked when it was chosen, is written like the NFO.
-                if (filed) {
-                    const Rewrite put{postered(item, layout, filed->ending), Rewrite::Way::automatic};
-
-                    return put.open()
-                        .then([put, bytes = filed->bytes] { return put.write(bytes); })
-                        .then([put] { return put.seal(); })
-                        .finally([put] { put.drop(); });
-                }
+                if (filed) return drawn_put(item, layout, filed->ending, filed->bytes);
 
                 if (!wanted) return talcite::ready();
 
-                // The poster after the NFO: downloaded unless the candidates window brought it,
-                // checked, and written like the NFO, through `Rewrite`.
-                const auto aside = std::make_shared<std::optional<Rewrite>>();
-
-                return (brought ? talcite::ready(*brought) : shelf::posted(*search, *wanted))
-                    .then([images, item, layout, aside](talcite::Bytes got) {
-                        const std::string ending = shelf::proven(got, images);
-
-                        aside->emplace(postered(item, layout, ending), Rewrite::Way::automatic);
-
-                        const Rewrite put = **aside;
-
-                        return put.open().then([put, got] { return put.write(got); }).then([put] { return put.seal(); });
-                    })
-                    .finally([aside] {
-                        if (*aside) (*aside)->drop();
-                    });
+                return poster_put(*search, *wanted, brought, images, item, layout);
             })
             .here()
             .then([weak] {
@@ -1011,26 +1063,7 @@ void CardDialog::write() {
                 self->close();
             })
             .recover([weak, noted, words](const std::exception& why) {
-                const auto self = weak.lock();
-
-                if (!self) return;
-
-                // The NFO stands but the picture did not arrive: the dialog stays with the reason, and
-                // a second writing does not retry it, since the picture field is unticked and a picture
-                // from a file is let go.
-                if (*noted) {
-                    self->kept_->changed = true;
-                    self->kept_->drawn.reset();
-
-                    if (self->kept_->poster) self->kept_->poster->ticked(false);
-
-                    self->kept_->pictured(false);
-                }
-
-                const std::string told = explained(why, Lang::instance());
-
-                self->kept_->status->text(*noted ? filled(Lang::instance().get("card", words.missed), {told}) : told);
-                self->kept_->writing.reset();
+                if (const auto self = weak.lock()) self->kept_->missed(*noted, words, why);
             })
             // Whatever the ending, a write that did not seal leaves nothing beside the NFO; a sealed
             // one has nothing left to drop.

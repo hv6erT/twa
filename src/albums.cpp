@@ -500,111 +500,217 @@ Placement arranged(const Library& on, Placement given, const Identity& album, Li
     return laid(on, std::move(given), album, listed(on.root, listings), listings);
 }
 
+namespace {
+
+// An album meeting the one the library holds at its place (`met`): the library's root and readers,
+// the tracks standing there by their seats (disc and number), the tracks coming in by their
+// sources, the track each companion coming in belongs to, which brought files meet the same bytes
+// (by the index of their step), and the clash each file in one answers to.
+struct Meeting {
+    stdfs::path root;
+    const codecs::Readers& readers;
+    std::map<std::pair<int, int>, stdfs::path> seated;
+    std::map<stdfs::path, Identity> coming;
+    std::map<stdfs::path, stdfs::path> ridden;
+    std::vector<bool> there;
+    std::map<stdfs::path, std::size_t> clashed;
+};
+
+// What the album `one` meets in the library: the tracks standing in the album by their seats (of
+// two on one seat, a duplicate already, the first by name), the tracks it brings, and their
+// companions.
+Meeting met_with(const Library& on, const codecs::Readers& readers, const Placement& one) {
+    Meeting made{on.root, readers, {}, {}, {}, std::vector<bool>(one.steps.size(), false), {}};
+
+    std::vector<Part> standing = parts_of(on.root / one.to, {}, on, readers);
+
+    std::sort(standing.begin(), standing.end(), [](const Part& left, const Part& right) { return left.from < right.from; });
+
+    for (const Part& part : standing)
+        if (const auto seat = seat_of(part.identity)) made.seated.emplace(*seat, part.from.lexically_relative(on.root));
+
+    for (const Part& part : one.parts) made.coming.emplace(part.from, part.identity);
+
+    for (const auto& [track, identity] : made.coming)
+        for (const stdfs::path& rider : riders_of(track, readers.listings.get())) made.ridden.emplace(rider, track);
+
+    return made;
+}
+
+// What every brought file of one kind (the tracks, or everything else) meets: nothing, the same
+// bytes, or a clash for the person (`Placement::contests`). A track meets the track at its seat,
+// whatever its name; any file meets what stands where it lands. A companion of a track in a clash
+// follows that track and is not asked about.
+void contested(Meeting& now, Placement& one, bool tracks) {
+    std::error_code why;
+
+    for (std::size_t at = 0; at < one.steps.size(); ++at) {
+        const auto* brought = std::get_if<Brought>(&one.steps[at]);
+
+        if (brought == nullptr || (media(brought->origin) == Media::audio) != tracks) continue;
+
+        if (const auto rider = now.ridden.find(brought->origin); rider != now.ridden.end() && now.clashed.contains(rider->second)) continue;
+
+        Contest made;
+
+        made.incoming = brought->origin;
+        made.at = brought->at;
+
+        if (const auto found = now.coming.find(brought->origin); found != now.coming.end())
+            if (const auto seat = seat_of(found->second))
+                if (const auto taken = now.seated.find(*seat); taken != now.seated.end()) {
+                    made.present = taken->second;
+                    made.disc = seat->first;
+                    made.number = seat->second;
+                }
+
+        if (made.present.empty() && stdfs::is_regular_file(now.root / brought->at, why)) made.present = brought->at;
+
+        if (made.present.empty()) continue;
+
+        if (same_bytes(brought->origin, now.root / made.present)) {
+            now.there[at] = true;
+
+            continue;
+        }
+
+        made.suggested = beside(now.root, brought->at, one.steps, now.readers.listings.get());
+        now.clashed.emplace(brought->origin, one.contests.size());
+        one.contests.push_back(std::move(made));
+    }
+}
+
+// The clash a brought file answers to: its own, or its track's; nothing when it is in none.
+std::optional<std::size_t> owner_of(const Meeting& now, const Brought& brought) {
+    if (const auto own = now.clashed.find(brought.origin); own != now.clashed.end()) return own->second;
+
+    if (const auto rider = now.ridden.find(brought.origin); rider != now.ridden.end() && now.clashed.contains(rider->second))
+        return now.clashed.at(rider->second);
+
+    return std::nullopt;
+}
+
+// Whether a file stands where a step brings one.
+bool covering(const stdfs::path& root, const stdfs::path& at) {
+    std::error_code why;
+
+    return stdfs::is_regular_file(root / at, why);
+}
+
+// Replace: the old file goes to the library's trash first (once, when two tracks come in for one
+// seat), and the old track's companions follow the new track's name, or go to the trash too when
+// the new one brings its own under that name; a companion that lands on a file of other bytes sends
+// that file to the trash. Whether the brought file still comes in (one that meets its own bytes
+// does not).
+bool replaced_by(const Meeting& now, const Placement& one, const Contest& contest, bool own, const Brought& brought, std::vector<Step>& made) {
+    std::error_code why;
+
+    if (!own) {
+        if (!covering(now.root, brought.at)) return true;
+
+        if (same_bytes(brought.origin, now.root / brought.at)) return false;
+
+        made.push_back(Trashed{brought.at});
+
+        return true;
+    }
+
+    const bool gone = std::any_of(made.begin(), made.end(), [&contest](const Step& each) {
+        const auto* thrown = std::get_if<Trashed>(&each);
+
+        return thrown != nullptr && thrown->from == contest.present;
+    });
+
+    if (!gone) made.push_back(Trashed{contest.present});
+
+    const std::string stem = text(contest.at.stem());
+    const std::vector<stdfs::path> riders =
+        media(contest.present) == Media::audio ? riders_of(now.root / contest.present, now.readers.listings.get()) : std::vector<stdfs::path>{};
+
+    for (const stdfs::path& rider : riders) {
+        const stdfs::path from = rider.lexically_relative(now.root);
+        const stdfs::path to = contest.at.parent_path() / renamed(rider, now.root / contest.present, stem);
+
+        const bool brings = std::any_of(one.steps.begin(), one.steps.end(), [&to](const Step& each) {
+            const auto* file = std::get_if<Brought>(&each);
+
+            return file != nullptr && unicode::caseless(text(file->at)) == unicode::caseless(text(to));
+        });
+
+        if (unicode::caseless(text(from)) == unicode::caseless(text(to))) continue;
+
+        if (brings) made.push_back(Trashed{from});
+        else if (!stdfs::exists(now.root / to, why)) made.push_back(Moved{from, to});
+    }
+
+    return true;
+}
+
+// Keep both: the new file under the name given (the proposal when empty), its companions after it,
+// and the old one renamed first when the person gave it a new name (`displacing`). Whether the
+// brought file still comes in (a companion that meets its own bytes under its new name does not).
+bool kept_both(const Meeting& now, const Contest& contest, const Ruling& ruling, bool own, Brought& brought, std::vector<Step>& made) {
+    const stdfs::path named = ruling.named.empty() ? contest.suggested : contest.at.parent_path() / talcite::fs::from_string(ruling.named);
+
+    if (own) {
+        for (Step& moved : displacing(now.root, ruling.displaced, contest.present)) made.push_back(std::move(moved));
+
+        brought.at = named;
+
+        return true;
+    }
+
+    brought.at = named.parent_path() / renamed(brought.origin, contest.incoming, text(named.stem()));
+
+    return !(covering(now.root, brought.at) && same_bytes(brought.origin, now.root / brought.at));
+}
+
+// An NFO the album gets is filled in when one stands there or arrives.
+void freshened(const stdfs::path& root, std::vector<Step>& made) {
+    std::error_code why;
+
+    for (Step& step : made)
+        if (auto* wrote = std::get_if<Wrote>(&step))
+            wrote->fresh = !stdfs::exists(root / wrote->at, why) && std::none_of(made.begin(), made.end(), [&wrote](const Step& each) {
+                const auto* file = std::get_if<Brought>(&each);
+
+                return file != nullptr && file->at == wrote->at;
+            });
+}
+
+}
+
 // An album dropped in where the library already holds one at its place: the two merge, as folders
 // do in Explorer. What is new comes in; a file that is there with the same bytes, and a folder that
 // already stands, are left out, and when nothing is left the album is present (`present`). A track
 // coming in meets the track standing at its seat, the same disc and number, read from the tags
 // (`Plan::readers`) or the names, whatever its name and extension: FLAC against MP3 is the same
 // track. Such a track, and any other file that would land on one of other bytes (a cover, a
-// booklet), is a clash for the person (`Placement::contests`), with the name it would keep beside
-// the old one (`beside`). A track's companions follow its answer and are never asked about
-// themselves.
+// booklet), is a clash for the person (`Placement::contests`, `contested`), with the name it would
+// keep beside the old one (`beside`). A track's companions follow its answer and are never asked
+// about themselves.
 //
-// The answers (`Placement::rulings`) give the steps: Replace sends the old file to the library's
-// trash first, and the old track's companions follow the new track's name, or go to the trash too
-// when the new one brings its own; Keep both brings the new file under the name given (the
-// proposal when empty), its companions after it, and renames the old one first when the person gave
-// it a new name (`displacing`); Skip, and a clash still unanswered, bring nothing of the file. No
-// music server knows versions of a track, so both stay as a duplicate in the album; the clash
-// window says so.
+// The answers (`Placement::rulings`) give the steps: Replace (`replaced_by`), Keep both
+// (`kept_both`); Skip, and a clash still unanswered, bring nothing of the file. No music server
+// knows versions of a track, so both stay as a duplicate in the album; the clash window says so.
 void met(const Library& on, const codecs::Readers& readers, Placement& one) {
-    const stdfs::path& root = on.root;
-
     std::error_code why;
 
     one.contests.clear();
 
-    if (one.to.empty() || !stdfs::is_directory(root / one.to, why)) return;
+    if (one.to.empty() || !stdfs::is_directory(on.root / one.to, why)) return;
 
-    // The tracks standing in the album by their seats; of two on one seat (a duplicate already)
-    // the first by name.
-    std::vector<Part> standing = parts_of(root / one.to, {}, on, readers);
+    Meeting now = met_with(on, readers, one);
 
-    std::sort(standing.begin(), standing.end(), [](const Part& left, const Part& right) { return left.from < right.from; });
-
-    std::map<std::pair<int, int>, stdfs::path> seated;
-
-    for (const Part& part : standing)
-        if (const auto seat = seat_of(part.identity)) seated.emplace(*seat, part.from.lexically_relative(root));
-
-    std::map<stdfs::path, Identity> coming;
-
-    for (const Part& part : one.parts) coming.emplace(part.from, part.identity);
-
-    // The track each companion coming in belongs to.
-    std::map<stdfs::path, stdfs::path> ridden;
-
-    for (const auto& [track, identity] : coming)
-        for (const stdfs::path& rider : riders_of(track, readers.listings.get())) ridden.emplace(rider, track);
-
-    // What every brought file meets: nothing, the same bytes, or a clash, by the index of its step.
-    std::vector<bool> there(one.steps.size(), false);
-    std::map<stdfs::path, std::size_t> clashed;
-
-    const auto meeting = [&](bool tracks) {
-        for (std::size_t at = 0; at < one.steps.size(); ++at) {
-            const auto* brought = std::get_if<Brought>(&one.steps[at]);
-
-            if (brought == nullptr || (media(brought->origin) == Media::audio) != tracks) continue;
-
-            // A companion of a track in a clash follows that track.
-            if (const auto rider = ridden.find(brought->origin); rider != ridden.end() && clashed.contains(rider->second)) continue;
-
-            Contest made;
-
-            made.incoming = brought->origin;
-            made.at = brought->at;
-
-            if (const auto found = coming.find(brought->origin); found != coming.end())
-                if (const auto seat = seat_of(found->second))
-                    if (const auto taken = seated.find(*seat); taken != seated.end()) {
-                        made.present = taken->second;
-                        made.disc = seat->first;
-                        made.number = seat->second;
-                    }
-
-            if (made.present.empty() && stdfs::is_regular_file(root / brought->at, why)) made.present = brought->at;
-
-            if (made.present.empty()) continue;
-
-            if (same_bytes(brought->origin, root / made.present)) {
-                there[at] = true;
-
-                continue;
-            }
-
-            made.suggested = beside(root, brought->at, one.steps, readers.listings.get());
-            clashed.emplace(brought->origin, one.contests.size());
-            one.contests.push_back(std::move(made));
-        }
-    };
-
-    meeting(true);
-    meeting(false);
-
-    // Whether a file of other bytes stands where a step brings one.
-    const auto covering = [&root](const stdfs::path& at) {
-        std::error_code why;
-
-        return stdfs::is_regular_file(root / at, why);
-    };
+    contested(now, one, true);
+    contested(now, one, false);
 
     std::vector<Step> made;
 
     for (std::size_t at = 0; at < one.steps.size(); ++at) {
         Step step = one.steps[at];
 
-        if (const auto* folder = std::get_if<Made>(&step); folder != nullptr && stdfs::is_directory(root / folder->at, why)) continue;
+        if (const auto* folder = std::get_if<Made>(&step); folder != nullptr && stdfs::is_directory(now.root / folder->at, why)) continue;
 
         auto* brought = std::get_if<Brought>(&step);
 
@@ -614,15 +720,10 @@ void met(const Library& on, const codecs::Readers& readers, Placement& one) {
             continue;
         }
 
-        // The clash the file answers to: its own, or its track's.
-        std::optional<std::size_t> owner;
-
-        if (const auto own = clashed.find(brought->origin); own != clashed.end()) owner = own->second;
-        else if (const auto rider = ridden.find(brought->origin); rider != ridden.end() && clashed.contains(rider->second))
-            owner = clashed.at(rider->second);
+        const std::optional<std::size_t> owner = owner_of(now, *brought);
 
         if (!owner) {
-            if (!there[at]) made.push_back(std::move(step));
+            if (!now.there[at]) made.push_back(std::move(step));
 
             continue;
         }
@@ -633,74 +734,13 @@ void met(const Library& on, const codecs::Readers& readers, Placement& one) {
 
         if (ruling == nullptr || ruling->way == Ruling::Way::skip) continue;
 
-        if (ruling->way == Ruling::Way::replace) {
-            if (own) {
-                // Two tracks coming in for one seat send the old one to the trash once.
-                const bool gone = std::any_of(made.begin(), made.end(), [&contest](const Step& each) {
-                    const auto* thrown = std::get_if<Trashed>(&each);
+        const bool coming = ruling->way == Ruling::Way::replace ? replaced_by(now, one, contest, own, *brought, made)
+                                                                 : kept_both(now, contest, *ruling, own, *brought, made);
 
-                    return thrown != nullptr && thrown->from == contest.present;
-                });
-
-                if (!gone) made.push_back(Trashed{contest.present});
-
-                // The old track's companions go with the new track's name, or to the trash when
-                // the new track brings its own under that name.
-                const std::string stem = text(contest.at.stem());
-                const std::vector<stdfs::path> riders =
-                    media(contest.present) == Media::audio ? riders_of(root / contest.present, readers.listings.get()) : std::vector<stdfs::path>{};
-
-                for (const stdfs::path& rider : riders) {
-                    const stdfs::path from = rider.lexically_relative(root);
-                    const stdfs::path to = contest.at.parent_path() / renamed(rider, root / contest.present, stem);
-
-                    const bool brings = std::any_of(one.steps.begin(), one.steps.end(), [&to](const Step& each) {
-                        const auto* file = std::get_if<Brought>(&each);
-
-                        return file != nullptr && unicode::caseless(text(file->at)) == unicode::caseless(text(to));
-                    });
-
-                    if (unicode::caseless(text(from)) == unicode::caseless(text(to))) continue;
-
-                    if (brings) made.push_back(Trashed{from});
-                    else if (!stdfs::exists(root / to, why)) made.push_back(Moved{from, to});
-                }
-            } else if (covering(brought->at)) {
-                if (same_bytes(brought->origin, root / brought->at)) continue;
-
-                made.push_back(Trashed{brought->at});
-            }
-
-            made.push_back(std::move(step));
-
-            continue;
-        }
-
-        // Keep both: the new file under its name, its companions after it, the old one renamed
-        // first.
-        const stdfs::path named = ruling->named.empty() ? contest.suggested : contest.at.parent_path() / talcite::fs::from_string(ruling->named);
-
-        if (own) {
-            for (Step& moved : displacing(root, ruling->displaced, contest.present)) made.push_back(std::move(moved));
-
-            brought->at = named;
-        } else {
-            brought->at = named.parent_path() / renamed(brought->origin, contest.incoming, text(named.stem()));
-
-            if (covering(brought->at) && same_bytes(brought->origin, root / brought->at)) continue;
-        }
-
-        made.push_back(std::move(step));
+        if (coming) made.push_back(std::move(step));
     }
 
-    // An NFO the album gets is filled in when one stands there or arrives.
-    for (Step& step : made)
-        if (auto* wrote = std::get_if<Wrote>(&step))
-            wrote->fresh = !stdfs::exists(root / wrote->at, why) && std::none_of(made.begin(), made.end(), [&wrote](const Step& each) {
-                const auto* file = std::get_if<Brought>(&each);
-
-                return file != nullptr && file->at == wrote->at;
-            });
+    freshened(now.root, made);
 
     const bool bringing = std::any_of(made.begin(), made.end(), [](const Step& step) { return std::holds_alternative<Brought>(step); });
 
