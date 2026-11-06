@@ -74,7 +74,8 @@ std::string unopened(const std::filesystem::path& file, const std::exception& wh
 }
 
 // Open on the active panel's entry: a place, a folder and `..` are entered, a file is opened. An
-// archive's file is entered as a folder; a file inside an archive is taken out first (`fetch`).
+// archive's file is entered as a folder, also one inside an archive; any other file inside an
+// archive is taken out first (`fetch`).
 void Panels::open_entry() {
     if (active_->computer()) {
         active_->pick();
@@ -92,6 +93,15 @@ void Panels::open_entry() {
         active_->pick();
 
         return;
+    }
+
+    // An archive inside an archive is entered too, as a level below (`descend_archive`).
+    if (const talcite::archive::Member* member = active_->member(held->where); member != nullptr && talcite::archive::format_of(held->where)) {
+        if (member->refusal == talcite::archive::Refusal::none) {
+            visit(active_, held->where);
+
+            return;
+        }
     }
 
     if (active_->inside() != nullptr) {

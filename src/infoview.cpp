@@ -881,7 +881,8 @@ void InfoView::told() {
     Facts facts;
 
     if (kept.live && what.archived) {
-        archive_facts(facts, what.archived->archive, what.upward || !what.entry ? nullptr : &*what.entry, what.member ? &*what.member : nullptr, skin);
+        archive_facts(facts, what.archived->archive, what.archived->place, what.upward || !what.entry ? nullptr : &*what.entry,
+                      what.member ? &*what.member : nullptr, skin);
     } else if (kept.live) {
         // A shelf item tells first what it is and what it holds, its video in one short section;
         // where it lies (its folder, or its file, and the volume) comes after that, briefly.

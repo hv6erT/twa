@@ -898,11 +898,12 @@ void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& o
 }
 
 // The section of a place inside an archive, from the archive alone, without the disk: on `..` the
-// archive (its file, its format, the files it holds, that it is read only), on a member its name,
-// its sizes (the packed one too) and its time, and why no extraction takes it when none does. A
-// file that can be taken out has Open and Open with…, which take it out first; nothing changes.
-void archive_facts(Facts& into, const talcite::archive::Archive& archive, const talcite::fs::Entry* one, const talcite::archive::Member* member,
-                   const talcite::ui::Skin& skin) {
+// archive (its name in `place`, its format, the files it holds, that it is read only), on a member
+// its name, its sizes (the packed one too) and its time, and why no extraction takes it when none
+// does. A file that can be taken out has Open and Open with…, which take it out first; nothing
+// changes.
+void archive_facts(Facts& into, const talcite::archive::Archive& archive, const std::filesystem::path& place, const talcite::fs::Entry* one,
+                   const talcite::archive::Member* member, const talcite::ui::Skin& skin) {
     const Lang& said = Lang::instance();
 
     if (one == nullptr || member == nullptr) {
@@ -910,7 +911,7 @@ void archive_facts(Facts& into, const talcite::archive::Archive& archive, const 
 
         ruled(into, word("section", "archive"), {}, skin);
 
-        fact(into, word("name"), inked(talcite::fs::to_string(archive.where().filename()), "twa.info.strong"));
+        fact(into, word("name"), inked(talcite::fs::to_string(place.filename()), "twa.info.strong"));
         fact(into, word("packing"), inked(archives::named(archive.format())));
         fact(into, word("contents"), inked(filled(said.counted(many, "quick", "files"), {cells::grouped(many)})));
         fact(into, word("access"), inked(said.get("archive", "readonly")));

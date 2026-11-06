@@ -43,6 +43,12 @@ namespace twa::ui {
 struct Inside {
     talcite::archive::Archive archive;
     std::filesystem::path inner;
+    std::filesystem::path place;
+    std::shared_ptr<const Inside> above;
+
+    [[nodiscard]] const Inside& outermost() const { return above ? above->outermost() : *this; }
+
+    [[nodiscard]] std::filesystem::path location() const { return inner.empty() ? place : place / inner; }
 };
 
 struct Pointed {
@@ -91,7 +97,7 @@ public:
 
     void hold(std::vector<Place> given, const std::filesystem::path& focus = {});
 
-    void hold(talcite::archive::Archive archive, std::filesystem::path inner);
+    void hold(Inside given);
 
     [[nodiscard]] const Inside* inside() const { return inside_ ? &*inside_ : nullptr; }
 

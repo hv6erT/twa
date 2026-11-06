@@ -552,7 +552,7 @@ std::filesystem::path Panels::command_folder() const {
 std::filesystem::path Panels::folder_of(const Panel& one) {
     if (one.computer()) return {};
 
-    if (const Inside* in = one.inside(); in != nullptr) return in->archive.where().parent_path();
+    if (const Inside* in = one.inside(); in != nullptr) return in->outermost().archive.where().parent_path();
 
     return one.where();
 }
@@ -913,7 +913,7 @@ void Panels::owe(std::size_t side) {
 // listens to the folder that holds the archive's file, which tells when the file changes.
 void Panels::listen(std::size_t side, talcite::fs::Watch watch) {
     const std::shared_ptr<Panel>& one = panel_at(side);
-    const std::filesystem::path folder = one->inside() != nullptr ? one->inside()->archive.where().parent_path() : one->where();
+    const std::filesystem::path folder = one->inside() != nullptr ? one->inside()->outermost().archive.where().parent_path() : one->where();
 
     if (one->computer() || folder.empty()) {
         hearings_[side].reset();
@@ -963,7 +963,7 @@ void Panels::heard(const std::filesystem::path& where, const std::vector<talcite
         const std::size_t side = side_of(one);
 
         if (const Inside* in = one->inside(); in != nullptr) {
-            const std::filesystem::path& file = in->archive.where();
+            const std::filesystem::path& file = in->outermost().archive.where();
 
             const bool touched = std::any_of(got.begin(), got.end(), [&file, &where](const talcite::fs::Change& each) {
                 return each.kind == talcite::fs::Change::Kind::overflow || each.where == file || each.was == file || each.where == where;
@@ -1392,10 +1392,11 @@ void Panels::visit_folder(const std::shared_ptr<Panel>& one, std::filesystem::pa
 
 // Entering a place, whatever it is: This computer (an empty path: `..` from a root, a refresh and a
 // step along the trail arrive here the same way as any entry, and the cursor stays on the place we
-// came from), a folder of the archive the panel stands in (walked without the disk), the same
-// place of that archive again (a refresh: the archive is opened again, since its file may have
-// changed), a path through an archive's file (asked of the disk first: a folder may have such a
-// name too), or a folder.
+// came from), the same place of the archive the panel stands in again (a refresh: the outermost
+// archive is opened again, since its file may have changed), a place in one of the levels of that
+// archive (the deepest level it lies in: a folder there is walked without the disk, an archive
+// inside it is gone down into), a path through an archive's file (asked of the disk first: a
+// folder may have such a name too), or a folder.
 void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path where) {
     if (where.empty()) {
         const Place* spot = one->place();
@@ -1405,11 +1406,21 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
         return;
     }
 
-    if (const Inside* in = one->inside(); in != nullptr && twa::within(where, in->archive.where())) {
-        std::filesystem::path inner = archives::inner_of(in->archive.where(), where);
+    if (const Inside* in = one->inside(); in != nullptr && where == one->location()) {
+        const Inside& top = in->outermost();
 
-        if (where == one->location()) open_archive(one, in->archive.where(), std::move(inner));
-        else walk_archive(one, std::move(inner));
+        open_archive(one, top.archive.where(), archives::inner_of(top.place, where));
+
+        return;
+    }
+
+    for (const Inside* level = one->inside(); level != nullptr; level = level->above.get()) {
+        if (!twa::within(where, level->place)) continue;
+
+        std::filesystem::path rest = archives::inner_of(level->place, where);
+
+        if (archives::packed_in(level->archive, rest)) descend_archive(one, *level, std::move(rest));
+        else walk_archive(one, *level, std::move(rest));
 
         return;
     }

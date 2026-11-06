@@ -38,7 +38,8 @@
 // Archives in the panels: entered as read-only folders, their members viewed and opened through
 // twa's scratch folder, extracted by F5 and by File > Unpack…, with what an extraction leaves out
 // told at its end. The archives are built here byte by byte: tar, and ZIP with stored members, so
-// that no unpacker is needed and every name is the one the trial means.
+// that no unpacker is needed and every name is the one the trial means; an archive inside an
+// archive is a level below.
 
 namespace {
 
@@ -278,7 +279,7 @@ TRIAL("Archive panel: the members of a folder, under the path through the archiv
 
     twa::ui::Panel one;
 
-    one.hold(archive, {});
+    one.hold(twa::ui::Inside{archive, {}, file, nullptr});
 
     same(one.location(), file);
     ought(one.where().empty());
@@ -291,7 +292,7 @@ TRIAL("Archive panel: the members of a folder, under the path through the archiv
     ought(one.member(file / "a.txt") != nullptr && one.member(file / "a.txt")->size == 3);
     ought(one.pointed().archived.has_value());
 
-    one.hold(archive, "docs");
+    one.hold(twa::ui::Inside{archive, "docs", file, nullptr});
 
     same(one.location(), file / "docs");
     same(one.entries().size(), std::size_t{2});
@@ -647,9 +648,136 @@ TRIAL("Screen: an archive written anew while the panel stands in it is opened ag
     ought(awaited(loop, [&one] { return row_of(*one.left(), "nowy.txt").has_value(); }));
 }
 
+// An outer ZIP holding a tar in its folder `a`, beside a file at its root: the tar holds `usual`,
+// or, `newer`, a file more in its folder.
+std::vector<Packed> nested(bool newer = false) {
+    std::vector<Packed> inner = usual();
+
+    if (newer) inner.push_back({"docs/nowy.txt", "nowy"});
+
+    return {{"a/", ""}, {"a/wew.tar", tar_of(inner)}, {"x.txt", "x"}};
+}
+
+// The files in the folder, how many.
+std::size_t counted_in(const stdfs::path& folder) {
+    std::error_code why;
+    std::size_t made = 0;
+
+    for (stdfs::directory_iterator at{folder, why}, end; !why && at != end; at.increment(why)) ++made;
+
+    return made;
+}
+
+// An archive inside an archive is a level below: Enter on it enters it (it is taken out once), a
+// member there is viewed and extracted as any other, `..` at its root leads back onto its file in
+// the outer archive, and entering it again takes nothing out anew.
+TRIAL("Screen: an archive inside an archive is entered as a level below, and .. leads back onto it") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    std::vector<stdfs::path> asked;
+
+    const talcite::ui::Hook heard = one.on<twa::ui::ViewEvent>([&asked](twa::ui::ViewEvent& what) {
+        asked.push_back(what.where());
+
+        return true;
+    });
+
+    const stdfs::path where = laid("twa-archiwum-w-archiwum", "paczka.zip", nested());
+    const stdfs::path file = where / "paczka.zip";
+    const stdfs::path deeper = file / "a" / "wew.tar";
+
+    opened(loop, one, where);
+    entered(loop, one, where, "paczka.zip");
+
+    aimed(*one.left(), "a");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &file] { return showing(*one.left(), file / "a"); }));
+
+    aimed(*one.left(), "wew.tar");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper); }));
+    ought(one.left()->inside()->above != nullptr);
+    same(one.left()->entries().size(), std::size_t{3});
+    same(one.left()->pointed().state, std::string{"TAR archive · read only · 2 files"});
+
+    aimed(*one.left(), "a.txt");
+
+    ought(pressed(one, talcite::ui::Code::f3));
+    ought(awaited(loop, [&asked] { return !asked.empty(); }));
+    same(read_file(asked.front()), std::string{"aaa"});
+
+    const stdfs::path scratch = asked.front().parent_path().parent_path();
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&where] { return read_file(where / "cel" / "a.txt") == "aaa"; }));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    aimed(*one.left(), "docs");
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper / "docs"); }));
+
+    one.left()->table()->which(0);
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper); }));
+
+    one.left()->table()->which(0);
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &file] { return showing(*one.left(), file / "a"); }));
+    ought(one.left()->inside()->above == nullptr);
+    same(one.left()->current()->where.filename(), stdfs::path{"wew.tar"});
+
+    const std::size_t copies = counted_in(scratch);
+
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper); }));
+    same(counted_in(scratch), copies);
+}
+
+// A path through an archive inside an archive is a place too, and the outer file written anew opens
+// every level again, the panel staying where it stood.
+TRIAL("Screen: a path through an archive inside an archive is entered, and follows the outer file") {
+    twa::Settings settings;
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = laid("twa-archiwum-glebiej", "paczka.zip", nested());
+    const stdfs::path deeper = where / "paczka.zip" / "a" / "wew.tar";
+
+    opened(loop, one, where);
+
+    one.visit(one.left(), deeper / "docs");
+
+    ought(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper / "docs"); }));
+    ought(!row_of(*one.left(), "nowy.txt").has_value());
+
+    put(where / "paczka.zip.tmp", zip_of(nested(true)));
+
+    std::error_code why;
+
+    stdfs::rename(where / "paczka.zip.tmp", where / "paczka.zip", why);
+
+    ought(!why);
+    ought(awaited(loop, [&one] { return row_of(*one.left(), "nowy.txt").has_value(); }));
+    same(one.left()->location(), deeper / "docs");
+}
+
 // The way to a place through an archive: which parts of a path have an archive's name, which of
-// them the disk says is the file, the folder inside it, the nearest folder an archive holds, and
-// the name of the folder of its own.
+// them the disk says is the file, the folder inside it, the archive inside an archive a path goes
+// through, the nearest folder an archive holds, and the name of the folder of its own.
 TRIAL("Archives: the way through a path, the nearest folder and the folder of its own") {
     const stdfs::path where = laid("twa-archiwum-droga", "paczka.tar", usual());
     const stdfs::path file = where / "paczka.tar";
@@ -675,6 +803,15 @@ TRIAL("Archives: the way through a path, the nearest folder and the folder of it
     same(twa::archives::nearest(archive, stdfs::path{"docs"} / "c.txt"), stdfs::path{"docs"});
     same(twa::archives::nearest(archive, stdfs::path{"docs"} / "nic" / "dalej"), stdfs::path{"docs"});
     ought(twa::archives::nearest(archive, "nic").empty());
+
+    put(where / "w.zip", zip_of(nested()));
+
+    const talcite::archive::Archive outer = talcite::archive::opened(where / "w.zip", {}).get();
+
+    same(twa::archives::packed_in(outer, stdfs::path{"a"} / "wew.tar" / "docs"), std::optional<stdfs::path>{stdfs::path{"a"} / "wew.tar"});
+    ought(!twa::archives::packed_in(outer, "a").has_value());
+    ought(!twa::archives::packed_in(outer, "x.txt").has_value());
+    ought(!twa::archives::packed_in(outer, stdfs::path{"nic"} / "y.tar").has_value());
 
     same(twa::archives::apart("Filmy.zip"), stdfs::path{"Filmy"});
     same(twa::archives::apart("Filmy.TAR.GZ"), stdfs::path{"Filmy"});

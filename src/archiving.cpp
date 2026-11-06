@@ -57,10 +57,11 @@ bool Panels::unpacked(Act act) {
 }
 
 // Opens the archive `file` on the pool and shows its folder `inner` (or the nearest one it still
-// holds), the way a folder is entered (`visit_folder`): one promise per panel, a reading number,
-// the herald when it takes a while, Esc. Before the reading the folder that holds the file is
-// watched, unless it already is. A file that is no archive, or a damaged one, leaves the panel
-// where it was with a message.
+// holds), going down into the archives inside it that `inner` goes through (`descended`), the way a
+// folder is entered (`visit_folder`): one promise per panel, a reading number, the herald when it
+// takes a while, Esc. Before the reading the folder that holds the file is watched, unless it
+// already is. A file that is no archive, or a damaged one, leaves the panel where it was with a
+// message.
 void Panels::open_archive(const std::shared_ptr<Panel>& one, std::filesystem::path file, std::filesystem::path inner) {
     const std::size_t side = side_of(one);
     const std::filesystem::path where = inner.empty() ? file : file / inner;
@@ -86,50 +87,129 @@ void Panels::open_archive(const std::shared_ptr<Panel>& one, std::filesystem::pa
                 });
             })
             .here()
-            .then([this, one, side, which, where, inner](std::pair<talcite::fs::Watch, talcite::archive::Archive> made) {
-                succeeded(side, which, one->computer() || one->location() != where);
-
-                shelves_[side].reset();
-
-                one->library_root({});
-                one->hold(made.second, archives::nearest(made.second, inner));
-
-                listen(side, std::move(made.first));
-
-                Menus::governed(*this);
-
-                placed();
-
-                if (one == active_) subshell_->followed();
+            .then([this, file, inner](std::pair<talcite::fs::Watch, talcite::archive::Archive> made) {
+                return descended(Inside{std::move(made.second), {}, file, nullptr}, inner).then([watch = made.first](Inside got) {
+                    return std::pair{watch, std::move(got)};
+                });
             })
-            .recover([this, file](const std::exception& why) {
-                failed(*modals_, filled(Lang::instance().get("archive", "unopened"), {talcite::fs::to_string(file)}) + "\n" + why.what());
+            .here()
+            .then([this, one, which, where](std::pair<talcite::fs::Watch, Inside> made) {
+                arrived_archive(one, which, where, std::move(made.second), std::move(made.first));
+            })
+            .recover([this, where](const std::exception& why) {
+                failed(*modals_, filled(Lang::instance().get("archive", "unopened"), {talcite::fs::to_string(where)}) + "\n" + why.what());
             })
             .finally([this, alive = std::weak_ptr<int>{life_}, side, which] {
                 if (!alive.expired()) visited(side, which);
             }));
 }
 
-// Goes to the folder `inner` of the archive the panel stands in, or to the nearest one it holds,
-// without the disk: the archive is in memory. It still counts as a reading of the panel, which ends
-// at once, so that one still running (the archive opened again) gives way to it.
-void Panels::walk_archive(const std::shared_ptr<Panel>& one, std::filesystem::path inner) {
-    const Inside* in = one->inside();
-
-    if (in == nullptr) return;
-
-    talcite::archive::Archive archive = in->archive;
-
+// Goes from a level of the archive the panel stands in down through the archive inside it that
+// `rest` goes through, as a reading of the panel: the inner archive is taken out (or found taken
+// out before, `copied`) and opened on the pool, so Enter on an archive inside an archive enters
+// it. The folder that holds the outermost file stays the one listened to.
+void Panels::descend_archive(const std::shared_ptr<Panel>& one, Inside level, std::filesystem::path rest) {
     const std::size_t side = side_of(one);
-    const std::filesystem::path landing = archives::nearest(archive, std::move(inner));
+    const std::filesystem::path where = rest.empty() ? level.place : level.place / rest;
+
+    tell(side, {});
+    heading(side, where);
+
+    const std::uint64_t which = entering(side, one, where);
+
+    visits_[side].emplace(descended(std::move(level), std::move(rest))
+                              .here()
+                              .then([this, one, which, where](Inside got) { arrived_archive(one, which, where, std::move(got), {}); })
+                              .recover([this, where](const std::exception& why) {
+                                  failed(*modals_, filled(Lang::instance().get("archive", "unopened"), {talcite::fs::to_string(where)}) + "\n" + why.what());
+                              })
+                              .finally([this, alive = std::weak_ptr<int>{life_}, side, which] {
+                                  if (!alive.expired()) visited(side, which);
+                              }));
+}
+
+// A reading of an archive came: the panel shows the level it reached, without a library, and
+// listens to the folder of the outermost file (with `watch` when the reading set one up).
+void Panels::arrived_archive(const std::shared_ptr<Panel>& one, std::uint64_t which, const std::filesystem::path& where, Inside got,
+                             talcite::fs::Watch watch) {
+    const std::size_t side = side_of(one);
+
+    succeeded(side, which, one->computer() || one->location() != where);
+
+    shelves_[side].reset();
+
+    one->library_root({});
+    one->hold(std::move(got));
+
+    listen(side, std::move(watch));
+
+    Menus::governed(*this);
+
+    placed();
+
+    if (one == active_) subshell_->followed();
+}
+
+// The level an archive's path `rest` leads to from `level`: down through every archive inside the
+// archive that the path goes through (`archives::packed_in`), each taken out and opened in turn,
+// to the deepest folder that is there. Each level keeps the one above it, and the path through
+// which it is seen. The work on the disk goes to the pool; the levels are built on the loop.
+talcite::Promise<Inside> Panels::descended(Inside level, std::filesystem::path rest) {
+    for (;;) {
+        const std::optional<std::filesystem::path> packed = archives::packed_in(level.archive, rest);
+
+        if (!packed) {
+            level.inner = archives::nearest(level.archive, rest);
+
+            co_return level;
+        }
+
+        const std::filesystem::path file = co_await copied(level.archive, *packed).here();
+
+        talcite::archive::Archive deeper = co_await talcite::archive::opened(file, readers_.unpacking).here();
+
+        const std::filesystem::path below = archives::inner_of(level.place / *packed, level.place / rest);
+        const std::filesystem::path place = level.place / *packed;
+
+        level.inner = packed->parent_path();
+
+        Inside next{std::move(deeper), {}, place, std::make_shared<const Inside>(std::move(level))};
+
+        level = std::move(next);
+        rest = below;
+    }
+}
+
+// The file of the archive `member` inside `archive`, taken out into the scratch folder: once per
+// archive and member in a session, so that walking out of an inner archive and back in does not
+// take it out again. The archive is kept with its copy: a newer reading of the outer archive (its
+// file changed) is another archive and takes its member out anew.
+talcite::Promise<std::filesystem::path> Panels::copied(talcite::archive::Archive archive, std::filesystem::path member) {
+    for (const Copied& one : copies_)
+        if (&one.from.members() == &archive.members() && one.member == member) return talcite::ready(std::filesystem::path(one.file));
+
+    return fetched(archive, member).here().then([this, archive, member](std::filesystem::path file) {
+        copies_.push_back(Copied{archive, member, file});
+
+        return file;
+    });
+}
+
+// Goes to the folder `inner` of a level of the archive the panel stands in, or to the nearest one
+// it holds, without the disk: the level is in memory. It still counts as a reading of the panel,
+// which ends at once, so that one still running (the archive opened again) gives way to it.
+void Panels::walk_archive(const std::shared_ptr<Panel>& one, Inside level, std::filesystem::path inner) {
+    const std::size_t side = side_of(one);
+
+    level.inner = archives::nearest(level.archive, std::move(inner));
 
     tell(side, {});
 
-    const std::uint64_t which = entering(side, one, landing.empty() ? archive.where() : archive.where() / landing);
+    const std::uint64_t which = entering(side, one, level.location());
 
     succeeded(side, which, true);
 
-    one->hold(std::move(archive), landing);
+    one->hold(std::move(level));
 
     Menus::governed(*this);
 
@@ -307,7 +387,7 @@ void Panels::unpack_asked(std::size_t side, talcite::archive::Archive archive, s
         std::filesystem::path target = here / talcite::fs::from_string(one->answer()->to);
 
         if (!one->answer()->apart) {
-            Batch::unpack(*this, archive, these, target);
+            Batch::unpack(*this, archive, archive.where(), these, target);
 
             return false;
         }
@@ -316,7 +396,7 @@ void Panels::unpack_asked(std::size_t side, talcite::archive::Archive archive, s
 
         tend(talcite::fs::make_folder(target)
                  .here()
-                 .then([this, archive, these, target] { Batch::unpack(*this, archive, these, target); })
+                 .then([this, archive, these, target] { Batch::unpack(*this, archive, archive.where(), these, target); })
                  .recover([this, target](const std::exception& why) {
                      failed(*modals_, filled(Lang::instance().get("error", "make"), {talcite::fs::to_string(target)}) + "\n" + why.what());
                  }),

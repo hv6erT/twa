@@ -619,20 +619,23 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     held(std::move(where), std::move(given), std::move(items), std::move(remembered));
 }
 
-// A folder of an archive as the panel's content, read only: `inner` is the folder within the
-// archive, the empty path its root. The entries are its members, under the path through the
-// archive's file (C:\Films\extras.zip\menu), so the title, the trail, `..` and the cursor on the
-// folder we came out of work as in any folder, and leaving the archive at its root puts the cursor
-// on the archive's file. `where` is empty here: no folder on the disk stands behind the entries,
-// and whatever works on the folder of the panel has nothing to work on; `location` gives the path.
-void Panel::hold(talcite::archive::Archive archive, stdfs::path inner) {
-    const stdfs::path where = inner.empty() ? archive.where() : archive.where() / inner;
+// A folder of an archive as the panel's content, read only: `inner` of the given level is the
+// folder within the archive, the empty path its root, and `place` the path through which the
+// archive is seen: its file, or for an archive inside another one the path through the outer one
+// (C:\Films\extras.zip\menu\more.tar). The entries are its members under that path, so the
+// title, the trail, `..` and the cursor on the folder we came out of work as in any folder, and
+// leaving an archive at its root puts the cursor on the archive's file. `where` is empty here: no
+// folder on the disk stands behind the entries, and whatever works on the folder of the panel has
+// nothing to work on; `location` gives the path.
+void Panel::hold(Inside given) {
+    const stdfs::path where = given.location();
+    const talcite::archive::Archive& archive = given.archive;
 
-    std::vector<Entry> given;
+    std::vector<Entry> listed;
 
     membered_.clear();
 
-    for (const std::size_t at : archive.within(inner)) {
+    for (const std::size_t at : archive.within(given.inner)) {
         const talcite::archive::Member& one = archive.members()[at];
 
         Entry made;
@@ -645,12 +648,12 @@ void Panel::hold(talcite::archive::Archive archive, stdfs::path inner) {
         made.rights = one.rights.value_or(stdfs::perms::unknown);
 
         membered_.insert_or_assign(made.where, at);
-        given.push_back(std::move(made));
+        listed.push_back(std::move(made));
     }
 
-    inside_ = Inside{std::move(archive), std::move(inner)};
+    inside_ = std::move(given);
 
-    held(where, std::move(given), std::nullopt, {});
+    held(where, std::move(listed), std::nullopt, {});
 }
 
 // The member of the archive under the cursor, or null outside an archive and on `..`.

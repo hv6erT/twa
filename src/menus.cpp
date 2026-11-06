@@ -708,14 +708,15 @@ void Panels::Menus::carrying(Panels& panels, Operation action) {
 
 // F5 in an archive: the marked members, or the one under the cursor, are extracted, in the window
 // of a copy titled Unpacking, the field starting with the folder of the other panel. A relative
-// path typed there is taken from the folder that holds the archive's file, where Browse... starts
-// too. The job extracts in the queue as a copy carries (`Batch::unpack`).
+// path typed there is taken from the folder that holds the (outermost) archive's file, where
+// Browse... starts too. The job extracts in the queue as a copy carries (`Batch::unpack`).
 void Panels::Menus::unpacking(Panels& panels, const Inside& in, const std::vector<const talcite::fs::Entry*>& targets,
                               const std::filesystem::path& to) {
     if (targets.empty()) return;
 
     const std::vector<std::filesystem::path> these = pathed(targets);
-    const std::filesystem::path here = in.archive.where().parent_path();
+    const std::filesystem::path here = in.outermost().archive.where().parent_path();
+    const std::filesystem::path place = in.place;
     const talcite::archive::Archive archive = in.archive;
 
     const Lang& said = Lang::instance();
@@ -735,10 +736,10 @@ void Panels::Menus::unpacking(Panels& panels, const Inside& in, const std::vecto
         return true;
     }));
 
-    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, these, here, archive, weak](talcite::ui::CloseEvent&) {
+    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, these, here, place, archive, weak](talcite::ui::CloseEvent&) {
         const auto one = weak.lock();
 
-        if (one && one->changed()) Batch::unpack(panels, archive, these, here / talcite::fs::from_string(one->value()));
+        if (one && one->changed()) Batch::unpack(panels, archive, place, these, here / talcite::fs::from_string(one->value()));
 
         return false;
     }));

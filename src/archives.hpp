@@ -32,6 +32,8 @@ struct Way {
 
 [[nodiscard]] std::filesystem::path inner_of(const std::filesystem::path& file, const std::filesystem::path& where);
 
+[[nodiscard]] std::optional<std::filesystem::path> packed_in(const talcite::archive::Archive& archive, const std::filesystem::path& inner);
+
 [[nodiscard]] std::filesystem::path nearest(const talcite::archive::Archive& archive, std::filesystem::path inner);
 
 }

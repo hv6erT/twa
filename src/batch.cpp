@@ -115,14 +115,14 @@ constexpr int barred = 16;
 
 // The weights of entries of an archive, by the rule of `weighed`, from the archive alone: a member
 // file its bytes, a folder the bytes of the files under it plus a step for each member under it and
-// one for itself. The entries lie in one folder of the archive, so one pass over the members finds
-// each member's entry by the first part of its name below that folder.
-[[nodiscard]] Weights weighed_in(const talcite::archive::Archive& archive, const Paths& these) {
+// one for itself. The entries lie in one folder of the archive, seen through `place`, so one pass
+// over the members finds each member's entry by the first part of its name below that folder.
+[[nodiscard]] Weights weighed_in(const talcite::archive::Archive& archive, const std::filesystem::path& place, const Paths& these) {
     Weights made(these.size(), Weight{0, 1});
 
     if (these.empty()) return made;
 
-    const std::filesystem::path folder = archives::inner_of(archive.where(), these.front().parent_path());
+    const std::filesystem::path folder = archives::inner_of(place, these.front().parent_path());
 
     std::map<std::filesystem::path, std::size_t> index;
 
@@ -345,10 +345,11 @@ void Meter::cleared() {
 const char* Panels::Batch::key(Operation one) { return worded(one); }
 
 // A job over `these`. Erasing has no target, so the source folder stands in for it. A copy out of
-// an archive (`archive`) has the members' paths through the archive's file as its entries.
+// an archive (`archive`) has the members' paths through `place` (the path through which the
+// archive is seen: its file, or the path through an outer archive) as its entries.
 Panels::Batch::Batch(Panels& panels, Operation action, std::vector<std::filesystem::path> these, std::filesystem::path to,
-                     talcite::archive::Archive archive)
-    : panels_(panels), action_(action), archive_(std::move(archive)), these_(std::move(these)), to_(std::move(to)) {
+                     talcite::archive::Archive archive, std::filesystem::path place)
+    : panels_(panels), action_(action), archive_(std::move(archive)), place_(std::move(place)), these_(std::move(these)), to_(std::move(to)) {
     if (!these_.empty()) from_ = these_.front().parent_path();
 
     // Several entries go into the target as a folder; this holds also when Insert has taken all but
@@ -370,12 +371,13 @@ void Panels::Batch::start(Panels& panels, Operation action, std::vector<std::fil
 }
 
 // Puts a job into the queue that extracts `these`, members of the archive by their paths through
-// its file, to `to`, as a copy carries files: the same questions about the target, the same bar.
-void Panels::Batch::unpack(Panels& panels, talcite::archive::Archive archive, std::vector<std::filesystem::path> these,
-                           std::filesystem::path to) {
+// `place`, to `to`, as a copy carries files: the same questions about the target, the same bar.
+void Panels::Batch::unpack(Panels& panels, talcite::archive::Archive archive, std::filesystem::path place,
+                           std::vector<std::filesystem::path> these, std::filesystem::path to) {
     if (these.empty() || !archive.held()) return;
 
-    panels.queue_->add(std::make_shared<Batch>(panels, Operation::copy, std::move(these), std::move(to), std::move(archive)));
+    panels.queue_->add(
+        std::make_shared<Batch>(panels, Operation::copy, std::move(these), std::move(to), std::move(archive), std::move(place)));
 }
 
 // The word of the job in `Lang`: the operation's, or "unpack" for a copy out of an archive.
@@ -440,7 +442,7 @@ void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
 void Panels::Batch::weigh() {
     // An archive knows its members' sizes: nothing to ask the pool.
     if (archive_.held()) {
-        weights_ = weighed_in(archive_, these_);
+        weights_ = weighed_in(archive_, place_, these_);
 
         resummed();
 
@@ -637,7 +639,7 @@ void Panels::Batch::step() {
         return;
     }
 
-    panels_.tend(looked_at(task, panels_.readers_.meta, archive_)
+    panels_.tend(looked_at(task, panels_.readers_.meta, archive_, place_)
                      .here()
                      .then([self, task](const Facing& facing) {
                          if (self->over_) return;
@@ -694,7 +696,8 @@ struct Panels::Batch::Facing {
 // Looks at the target of the task on the pool; see `Facing`. A member of an archive is looked at in
 // the archive, without the disk: it is never the target itself, a folder's entries are its members,
 // and what the clash window says of it is its name, size and time, since its content lies packed.
-talcite::Promise<Panels::Batch::Facing> Panels::Batch::looked_at(Task task, codecs::Meta meta, talcite::archive::Archive archive) {
+talcite::Promise<Panels::Batch::Facing> Panels::Batch::looked_at(Task task, codecs::Meta meta, talcite::archive::Archive archive,
+                                                                  std::filesystem::path place) {
     Facing made;
 
     const talcite::fs::Entry theirs = co_await talcite::fs::entry(task.to);
@@ -704,7 +707,7 @@ talcite::Promise<Panels::Batch::Facing> Panels::Batch::looked_at(Task task, code
     made.there = true;
 
     if (archive.held()) {
-        const std::filesystem::path inner = archives::inner_of(archive.where(), task.from);
+        const std::filesystem::path inner = archives::inner_of(place, task.from);
         const std::optional<std::size_t> at = archive.found(inner);
 
         if (!at) throw std::runtime_error("The archive has no such member.");
@@ -956,7 +959,7 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
     const auto left = std::make_shared<std::vector<talcite::archive::Member>>();
 
     talcite::Promise<void> what =
-        archive_.held()                 ? archive_.extracted({talcite::archive::Pick{archives::inner_of(archive_.where(), from), to}}, how)
+        archive_.held()                 ? archive_.extracted({talcite::archive::Pick{archives::inner_of(place_, from), to}}, how)
                                               .then([left](std::vector<talcite::archive::Member> got) { *left = std::move(got); })
         : action_ == Operation::erase ? talcite::fs::erase(from)
         : action_ == Operation::move  ? talcite::fs::move(from, to, how)

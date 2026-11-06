@@ -129,6 +129,29 @@ std::filesystem::path inner_of(const std::filesystem::path& file, const std::fil
     return !made || *made == "." ? std::filesystem::path{} : *made;
 }
 
+// The member of the archive that `inner` goes through as through an archive of its own: the first
+// part of the path, from the root down, that is a file of the archive with an archive's name.
+// Nothing when the path keeps to the archive's folders (or leaves them for what it does not hold).
+std::optional<std::filesystem::path> packed_in(const talcite::archive::Archive& archive, const std::filesystem::path& inner) {
+    std::filesystem::path made;
+
+    for (const std::filesystem::path& part : inner) {
+        made /= part;
+
+        const std::optional<std::size_t> at = archive.found(made);
+
+        if (!at) return std::nullopt;
+
+        if (archive.members()[*at].kind == talcite::fs::Kind::file) {
+            if (talcite::archive::format_of(made)) return made;
+
+            return std::nullopt;
+        }
+    }
+
+    return std::nullopt;
+}
+
 // The deepest folder of the archive that `inner` is or lies in: the folder itself when the archive
 // holds it, otherwise the nearest one above it, up to the root. A path into a folder the archive
 // does not hold (any more) lands where it can.

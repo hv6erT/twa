@@ -299,7 +299,15 @@ private:
 
     void open_archive(const std::shared_ptr<Panel>& one, std::filesystem::path file, std::filesystem::path inner);
 
-    void walk_archive(const std::shared_ptr<Panel>& one, std::filesystem::path inner);
+    void descend_archive(const std::shared_ptr<Panel>& one, Inside level, std::filesystem::path rest);
+
+    void arrived_archive(const std::shared_ptr<Panel>& one, std::uint64_t which, const std::filesystem::path& where, Inside got, talcite::fs::Watch watch);
+
+    [[nodiscard]] talcite::Promise<Inside> descended(Inside level, std::filesystem::path rest);
+
+    [[nodiscard]] talcite::Promise<std::filesystem::path> copied(talcite::archive::Archive archive, std::filesystem::path member);
+
+    void walk_archive(const std::shared_ptr<Panel>& one, Inside level, std::filesystem::path inner);
 
     void seek_archive(const std::shared_ptr<Panel>& one, std::filesystem::path where);
 
@@ -599,6 +607,14 @@ private:
     std::array<std::optional<talcite::Promise<void>>, 2> fetchings_;
     std::filesystem::path scratch_;
     std::uint64_t fetches_ = 0;
+
+    struct Copied {
+        talcite::archive::Archive from;
+        std::filesystem::path member;
+        std::filesystem::path file;
+    };
+
+    std::vector<Copied> copies_;
     std::vector<std::filesystem::path> shares_;
     std::vector<std::filesystem::path> libraries_;
     std::vector<std::filesystem::path> went_;
