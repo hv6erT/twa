@@ -107,8 +107,10 @@ void Panels::reread(const std::filesystem::path& root) {
 // computer. A folder that already is a library opens its settings instead, and a folder inside a
 // library in use gets none of its own: a library inside a library would take items from the one it
 // lies in. What the folder looks like comes from the session's memory of looks when the panels
-// have already looked at it (`inspections_`), otherwise from the pool.
+// have already looked at it (`inspections_`), otherwise from the pool. An archive gets none.
 void Panels::open_founding(std::filesystem::path root, bool tidying) {
+    if (root.empty() && active_->inside() != nullptr) return;
+
     if (root.empty() && active_->computer()) {
         const Place* spot = active_->place();
 

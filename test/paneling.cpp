@@ -554,12 +554,12 @@ TRIAL("Screen: File has the key bar's actions, and the hint carries their key") 
 
     const talcite::ui::Menu& menu = *one.menubar()->menus()[1];
 
-    same(menu.children().many(), std::size_t{17});
+    same(menu.children().many(), std::size_t{18});
 
     const auto* open = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[0].get());
     const auto* with = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[1].get());
     const auto* first = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[3].get());
-    const auto* last = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[16].get());
+    const auto* last = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[17].get());
 
     ought(open != nullptr && with != nullptr && first != nullptr && last != nullptr);
     same(open->text(), std::string{"Open"});
@@ -574,23 +574,29 @@ TRIAL("Screen: File has the key bar's actions, and the hint carries their key") 
 
     // The separators stand after opening, after the key-bar actions and after the selections.
     ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[2].get()) != nullptr);
-    ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[11].get()) != nullptr);
-    ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[15].get()) != nullptr);
+    ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[12].get()) != nullptr);
+    ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[16].get()) != nullptr);
 
-    const auto* stop = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[10].get());
+    const auto* unpack = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[7].get());
+
+    ought(unpack != nullptr);
+    same(unpack->text(), std::string{"Unpack…"});
+    same(unpack->hint(), std::string{});
+
+    const auto* stop = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[11].get());
 
     ought(stop != nullptr);
     same(stop->text(), std::string{"Stop file operations"});
     same(stop->hint(), std::string{"Ctrl+X A"});
     ought(!stop->enabled());
 
-    const auto* paste = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[7].get());
+    const auto* paste = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[8].get());
 
     ought(paste != nullptr);
     same(paste->text(), std::string{"Paste files"});
     same(paste->hint(), std::string{"Ctrl+V"});
 
-    const auto* mkdir = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[8].get());
+    const auto* mkdir = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[9].get());
 
     ought(mkdir != nullptr);
     same(mkdir->text(), std::string{"Mkdir"});
@@ -607,7 +613,7 @@ TRIAL("Screen: Mkdir from the File menu opens the folder name window") {
     (void)one.render({{0, 0}, {80, 24}});
 
     auto* mkdir =
-        dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[8].get());
+        dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[9].get());
 
     ought(mkdir != nullptr);
 
@@ -694,7 +700,7 @@ TRIAL("Screen: Quit from the File menu announces the end of the program") {
     (void)one.render({{0, 0}, {80, 24}});
 
     auto* leaving =
-        dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[16].get());
+        dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[17].get());
 
     ought(leaving != nullptr);
 

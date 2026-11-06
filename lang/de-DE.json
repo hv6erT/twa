@@ -145,6 +145,10 @@
       "text": "Umbenennen oder verschieben",
       "key": "U"
     },
+    "unpack": {
+      "text": "Entpacken…",
+      "key": "E"
+    },
     "paste": {
       "text": "Dateien einfügen",
       "key": "D"
@@ -290,6 +294,7 @@
     "view": "Ansich",
     "edit": "Bearb",
     "copy": "Kopier",
+    "unpack": "Entpack",
     "move": "UmbVer",
     "mkdir": "NeuVz",
     "delete": "Lösch",
@@ -349,6 +354,7 @@
     "make": "Kann das Verzeichnis „{}“ nicht anlegen",
     "erase": "Kann „{}“ nicht löschen",
     "copy": "Kann „{}“ nicht kopieren",
+    "unpack": "„{}“ kann nicht entpackt werden",
     "move": "Kann „{}“ nicht verschieben",
     "save": "Kann „{}“ nicht schreiben",
     "handbook": "Kann das Benutzermenü „{}“ nicht lesen",
@@ -532,11 +538,16 @@
     "ending": "Beenden…",
     "waiting": "Halte sicher an: {}.\nDer laufende Eintrag wird fertig oder zurückgenommen, dann schließt sich twa.",
     "copy": "Kopieren von „{}”",
+    "unpack": "Entpacken von „{}“",
     "move": "Verschieben von „{}”",
     "erase": "Löschen von „{}”",
     "copies": {
       "one": "Kopieren von {} Eintrag nach „{}”",
       "other": "Kopieren von {} Einträgen nach „{}”"
+    },
+    "unpacks": {
+      "one": "Entpacken von {} Eintrag nach „{}”",
+      "other": "Entpacken von {} Einträgen nach „{}”"
     },
     "moves": {
       "one": "Verschieben von {} Eintrag nach „{}”",
@@ -555,6 +566,7 @@
   },
   "queue": {
     "copy": "Kopieren {}/{}",
+    "unpack": "Entpacken {}/{}",
     "move": "Verschieben {}/{}",
     "erase": "Löschen {}/{}",
     "tidy": "Aufräumen {}/{}",
@@ -588,6 +600,30 @@
       "one": "{} Datei kopieren nach:",
       "other": "{} Dateien kopieren nach:"
     }
+  },
+  "unpack": {
+    "title": "Entpacken",
+    "file": "Datei „{}“ entpacken nach:",
+    "directory": "Verzeichnis „{}“ entpacken nach:",
+    "many": {
+      "one": "{} Datei entpacken nach:",
+      "other": "{} Dateien entpacken nach:"
+    },
+    "archive": {
+      "one": "Archiv „{}“ ({} Datei) entpacken nach:",
+      "other": "Archiv „{}“ ({} Dateien) entpacken nach:"
+    },
+    "apart": {
+      "text": "In einen eigenen Ordner „{}“",
+      "key": "e"
+    },
+    "refused": {
+      "one": "{} Datei ausgelassen:",
+      "other": "{} Dateien ausgelassen:"
+    },
+    "more": "…und {} weitere",
+    "none": "Entpacken… wirkt auf das ZIP-, tar- oder tar.gz-Archiv unter dem Cursor.",
+    "empty": "Das Archiv ist leer."
   },
   "move": {
     "title": "Verschieben",
@@ -2544,6 +2580,7 @@
   "info": {
     "title": "Info",
     "size": "Größe",
+    "packed": "Gepackt",
     "modified": "Geändert",
     "accessed": "Zugriff",
     "rights": "Rechte",
@@ -2554,6 +2591,9 @@
     "share": "Freigabe",
     "volume": "Laufwerk",
     "format": "Dateisystem",
+    "packing": "Format",
+    "access": "Zugriff",
+    "refused": "Nicht entpackt",
     "free": "Freier Speicher",
     "space": "{} frei von {} ({} %)",
     "name": "Name",
@@ -2691,6 +2731,7 @@
     "section": {
       "file": "Datei",
       "folder": "Ordner",
+      "archive": "Archiv",
       "item": "Bibliothekseintrag",
       "picture": "Bild",
       "sound": "Ton",
@@ -3526,6 +3567,24 @@
     "others": "andere",
     "octal": "Oktal:",
     "bad": "Schreiben Sie bis zu vier Oktalziffern, etwa 0644."
+  },
+  "archive": {
+    "state": "{}-Archiv · schreibgeschützt · {}",
+    "files": {
+      "one": "{} Datei",
+      "other": "{} Dateien"
+    },
+    "readonly": "schreibgeschützt",
+    "skipped": "{} · nicht entpackbar: {}",
+    "refused": {
+      "unsafe": "unsicherer Pfad",
+      "encrypted": "verschlüsselt",
+      "method": "unbekanntes Kompressionsverfahren",
+      "link": "Verknüpfung"
+    },
+    "failed": "„{}“ konnte nicht entpackt werden",
+    "unopened": "Das Archiv „{}“ kann nicht geöffnet werden",
+    "quick": "Eine Datei in einem Archiv. F3 entpackt und zeigt sie, Enter öffnet sie."
   },
   "flags": {
     "title": "Attribute",

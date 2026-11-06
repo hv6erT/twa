@@ -9,9 +9,12 @@
 #include <deque>
 #include <exception>
 #include <filesystem>
+#include <iterator>
+#include <map>
 #include <memory>
 #include <numeric>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -28,6 +31,7 @@
 #include "twa/places.hpp"
 #include "twa/shelf.hpp"
 #include "twa/sizes.hpp"
+#include "archives.hpp"
 #include "cells.hpp"
 #include "messages.hpp"
 #include "troubles.hpp"
@@ -107,6 +111,40 @@ constexpr int barred = 16;
                     return weighed(these, at + 1, std::move(made));
                 });
         });
+}
+
+// The weights of entries of an archive, by the rule of `weighed`, from the archive alone: a member
+// file its bytes, a folder the bytes of the files under it plus a step for each member under it and
+// one for itself. The entries lie in one folder of the archive, so one pass over the members finds
+// each member's entry by the first part of its name below that folder.
+[[nodiscard]] Weights weighed_in(const talcite::archive::Archive& archive, const Paths& these) {
+    Weights made(these.size(), Weight{0, 1});
+
+    if (these.empty()) return made;
+
+    const std::filesystem::path folder = archives::inner_of(archive.where(), these.front().parent_path());
+
+    std::map<std::filesystem::path, std::size_t> index;
+
+    for (std::size_t at = 0; at < these.size(); ++at) index.emplace(these[at].filename(), at);
+
+    for (const talcite::archive::Member& each : archive.members()) {
+        const std::filesystem::path below = folder.empty() ? each.name : each.name.lexically_relative(folder);
+
+        if (below.empty() || *below.begin() == "..") continue;
+
+        const auto found = index.find(*below.begin());
+
+        if (found == index.end()) continue;
+
+        Weight& sum = made[found->second];
+
+        if (std::next(below.begin()) != below.end()) ++sum.steps;
+
+        if (each.kind == talcite::fs::Kind::file) sum.bytes += each.size;
+    }
+
+    return made;
 }
 
 // What a weight counts for the share: bytes and steps for carrying, steps alone for deleting. A sum
@@ -306,9 +344,11 @@ void Meter::cleared() {
 // The word of the operation in `Lang`, for the menus and the drop that build their questions.
 const char* Panels::Batch::key(Operation one) { return worded(one); }
 
-// A job over `these`. Erasing has no target, so the source folder stands in for it.
-Panels::Batch::Batch(Panels& panels, Operation action, std::vector<std::filesystem::path> these, std::filesystem::path to)
-    : panels_(panels), action_(action), these_(std::move(these)), to_(std::move(to)) {
+// A job over `these`. Erasing has no target, so the source folder stands in for it. A copy out of
+// an archive (`archive`) has the members' paths through the archive's file as its entries.
+Panels::Batch::Batch(Panels& panels, Operation action, std::vector<std::filesystem::path> these, std::filesystem::path to,
+                     talcite::archive::Archive archive)
+    : panels_(panels), action_(action), archive_(std::move(archive)), these_(std::move(these)), to_(std::move(to)) {
     if (!these_.empty()) from_ = these_.front().parent_path();
 
     // Several entries go into the target as a folder; this holds also when Insert has taken all but
@@ -329,6 +369,18 @@ void Panels::Batch::start(Panels& panels, Operation action, std::vector<std::fil
     panels.queue_->add(std::make_shared<Batch>(panels, action, std::move(these), std::move(to)));
 }
 
+// Puts a job into the queue that extracts `these`, members of the archive by their paths through
+// its file, to `to`, as a copy carries files: the same questions about the target, the same bar.
+void Panels::Batch::unpack(Panels& panels, talcite::archive::Archive archive, std::vector<std::filesystem::path> these,
+                           std::filesystem::path to) {
+    if (these.empty() || !archive.held()) return;
+
+    panels.queue_->add(std::make_shared<Batch>(panels, Operation::copy, std::move(these), std::move(to), std::move(archive)));
+}
+
+// The word of the job in `Lang`: the operation's, or "unpack" for a copy out of an archive.
+const char* Panels::Batch::word() const { return archive_.held() ? "unpack" : worded(action_); }
+
 // The job's turn has come. The meter is the queue's, the one the hint line reads; the job writes
 // its count into it and sends the pool to weigh the entries, remembering which weighed entry each
 // of its entries is (`origin_`), since Insert may take entries out while the pool weighs. A target
@@ -339,6 +391,7 @@ void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
     meter_ = std::move(meter);
 
     meter_->doing = action_;
+    meter_->word = archive_.held() ? word() : nullptr;
     meter_->now.reset();
     meter_->at = 0;
     meter_->many = these_.size();
@@ -385,6 +438,15 @@ void Panels::Batch::begin(std::shared_ptr<Meter> meter) {
 // listings, so it is short beside the copying, and the bar counts entries until it answers. A walk
 // that fails leaves the count by entries; the job does not depend on it.
 void Panels::Batch::weigh() {
+    // An archive knows its members' sizes: nothing to ask the pool.
+    if (archive_.held()) {
+        weights_ = weighed_in(archive_, these_);
+
+        resummed();
+
+        return;
+    }
+
     const std::weak_ptr<Batch> weak = weak_from_this();
 
     // Weakly, because the job holds this promise: a strong hold would tie the two together.
@@ -458,11 +520,11 @@ bool Panels::Batch::taking() const { return action_ != Operation::copy; }
 // their count and the folder they go into (or are deleted from).
 std::string Panels::Batch::described() const {
     const Lang& said = Lang::instance();
-    const char* one = worded(action_);
+    const char* one = word();
 
     if (!plural_ && !these_.empty()) return filled(said.get("leave", one), {talcite::fs::to_string(these_.front().filename())});
 
-    const char* many = action_ == Operation::copy ? "copies" : action_ == Operation::move ? "moves" : "erases";
+    const char* many = archive_.held() ? "unpacks" : action_ == Operation::copy ? "copies" : action_ == Operation::move ? "moves" : "erases";
 
     return filled(said.counted(these_.size(), "leave", many), {std::to_string(these_.size()), folder_named(to_)});
 }
@@ -575,7 +637,7 @@ void Panels::Batch::step() {
         return;
     }
 
-    panels_.tend(looked_at(task, panels_.readers_.meta)
+    panels_.tend(looked_at(task, panels_.readers_.meta, archive_)
                      .here()
                      .then([self, task](const Facing& facing) {
                          if (self->over_) return;
@@ -629,8 +691,10 @@ struct Panels::Batch::Facing {
     std::vector<std::string> taken;
 };
 
-// Looks at the target of the task on the pool; see `Facing`.
-talcite::Promise<Panels::Batch::Facing> Panels::Batch::looked_at(Task task, codecs::Meta meta) {
+// Looks at the target of the task on the pool; see `Facing`. A member of an archive is looked at in
+// the archive, without the disk: it is never the target itself, a folder's entries are its members,
+// and what the clash window says of it is its name, size and time, since its content lies packed.
+talcite::Promise<Panels::Batch::Facing> Panels::Batch::looked_at(Task task, codecs::Meta meta, talcite::archive::Archive archive) {
     Facing made;
 
     const talcite::fs::Entry theirs = co_await talcite::fs::entry(task.to);
@@ -638,6 +702,33 @@ talcite::Promise<Panels::Batch::Facing> Panels::Batch::looked_at(Task task, code
     if (theirs.kind == talcite::fs::Kind::none) co_return made;
 
     made.there = true;
+
+    if (archive.held()) {
+        const std::filesystem::path inner = archives::inner_of(archive.where(), task.from);
+        const std::optional<std::size_t> at = archive.found(inner);
+
+        if (!at) throw std::runtime_error("The archive has no such member.");
+
+        const talcite::archive::Member& mine = archive.members()[*at];
+
+        if (mine.kind == talcite::fs::Kind::folder && theirs.kind == talcite::fs::Kind::folder) {
+            made.folders = true;
+
+            for (const std::size_t each : archive.within(inner)) made.inside.push_back(task.from / archive.members()[each].name.filename());
+
+            co_return made;
+        }
+
+        const std::vector<talcite::fs::Entry> there = co_await listed_in(task.to.parent_path());
+
+        for (const talcite::fs::Entry& one : there) made.taken.push_back(talcite::fs::to_string(one.where.filename()));
+
+        made.incoming = shelf::Look{task.from.filename(), mine.size, mine.modified, std::nullopt, {}, mine.kind == talcite::fs::Kind::folder};
+        made.present = co_await shelf::looked(theirs, paths_of(there), meta);
+
+        co_return made;
+    }
+
     made.itself = co_await talcite::fs::equivalent(task.from, task.to);
 
     if (made.itself) co_return made;
@@ -760,7 +851,7 @@ void Panels::Batch::asked(const Task& task, const Facing& facing) {
     ClashDialog::Setting setting;
 
     setting.place = action_ == Operation::move ? ClashDialog::Place::move : ClashDialog::Place::copy;
-    setting.title = said.get(key(action_), "title");
+    setting.title = said.get(word(), "title");
 
     if (these_.size() > 1) setting.counter = std::to_string(task.top + 1) + "/" + std::to_string(these_.size());
 
@@ -860,9 +951,16 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
 
     const auto self = shared_from_this();
 
-    talcite::Promise<void> what = action_ == Operation::erase ? talcite::fs::erase(from)
-                                  : action_ == Operation::move ? talcite::fs::move(from, to, how)
-                                                            : talcite::fs::copy(from, to, how);
+    // What an extraction leaves out (unsafe, encrypted, links, unknown methods) comes back from the
+    // pool here, and the end of the job tells it (`told_refused`).
+    const auto left = std::make_shared<std::vector<talcite::archive::Member>>();
+
+    talcite::Promise<void> what =
+        archive_.held()                 ? archive_.extracted({talcite::archive::Pick{archives::inner_of(archive_.where(), from), to}}, how)
+                                              .then([left](std::vector<talcite::archive::Member> got) { *left = std::move(got); })
+        : action_ == Operation::erase ? talcite::fs::erase(from)
+        : action_ == Operation::move  ? talcite::fs::move(from, to, how)
+                                      : talcite::fs::copy(from, to, how);
 
     const std::filesystem::path touched = action_ == Operation::erase ? from.parent_path() : to.parent_path();
 
@@ -871,10 +969,12 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
     // ones behind it, and the job and the chain would hold each other.
     meter_->now = paced(std::move(what))
                       .here()
-                      .then([self] {
+                      .then([self, left] {
                           if (self->over_) return;
 
                           self->meter_->now.reset();
+
+                          self->refused_.insert(self->refused_.end(), left->begin(), left->end());
 
                           self->step();
                       })
@@ -906,7 +1006,7 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
 
     const Lang& said = Lang::instance();
 
-    const std::string text = filled(said.get("error", key(action_)), {talcite::fs::to_string(where)}) + "\n" + why;
+    const std::string text = filled(said.get("error", word()), {talcite::fs::to_string(where)}) + "\n" + why;
 
     const auto self = shared_from_this();
     const auto asked = std::make_shared<Question>(said.get("error", "title"), text, true,
@@ -966,15 +1066,37 @@ void Panels::Batch::finish() {
 
     if (twins_ > 0) panels_.announce(filled(Lang::instance().get("clash", "twins"), {std::to_string(twins_)}));
 
+    told_refused();
+
     panels_.revisit(from_);
 
     // Tells the mailroom about both folders: a mailbox that twa dropped files into or took them out
     // of asks for consent to the sync.
-    panels_.mailroom_->looked(from_, Mailroom::Why::written);
+    if (!archive_.held()) panels_.mailroom_->looked(from_, Mailroom::Why::written);
 
     if (action_ != Operation::erase) panels_.mailroom_->looked(into_ ? to_ : to_.parent_path(), Mailroom::Why::written);
 
     panels_.queue_->ended();
+}
+
+// At the end of an extraction, the members it left out, each with the reason, in a window: someone
+// who unpacked an archive must learn that a part of it did not come out, and why. A long list ends
+// with how many more there were.
+void Panels::Batch::told_refused() {
+    constexpr std::size_t most = 12;
+
+    if (refused_.empty()) return;
+
+    const Lang& said = Lang::instance();
+
+    std::string text = filled(said.counted(refused_.size(), "unpack", "refused"), {std::to_string(refused_.size())});
+
+    for (std::size_t at = 0; at < refused_.size() && at < most; ++at)
+        text += "\n" + filled(said.get("archive", "skipped"), {refused_[at].stored, archives::refused(refused_[at].refusal)});
+
+    if (refused_.size() > most) text += "\n" + filled(said.get("unpack", "more"), {std::to_string(refused_.size() - most)});
+
+    (void)noted(*panels_.modals_, said.get("unpack", "title"), text, nullptr);
 }
 
 // An empty queue over the screen's jobs.
@@ -1332,7 +1454,7 @@ std::string Underway::said(bool weighed) const {
     } else {
         const auto [now, whole] = reached(meter);
 
-        made = filled(words.get("queue", worded(*meter.doing)), {std::to_string(now), std::to_string(whole)});
+        made = filled(words.get("queue", meter.word != nullptr ? meter.word : worded(*meter.doing)), {std::to_string(now), std::to_string(whole)});
 
         if (weighed && *meter.doing != Operation::erase)
             if (const auto bytes = borne(meter))

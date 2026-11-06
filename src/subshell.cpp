@@ -243,15 +243,16 @@ void Panels::Subshell::lend() {
 
 // The active panel stands in another folder, or another panel became active: the shell goes after
 // it, when it follows and waits at its prompt; otherwise it is owed the step until its next prompt.
-// This computer and a folder whose name a shell cannot read leave it where it is.
+// This computer and a folder whose name a shell cannot read leave it where it is. In an archive it
+// goes to the folder that holds the archive's file (`folder_of`).
 void Panels::Subshell::followed() {
     if (!here() || !following()) return;
 
     const std::shared_ptr<Panel>& one = panels_.active_;
 
-    if (one->computer() || one->where().empty()) return;
+    const std::filesystem::path want = folder_of(*one);
 
-    const std::filesystem::path want = one->where();
+    if (want.empty()) return;
 
     if (!terminal_ || !terminal_->running() || !ready_) {
         owed_ = true;
@@ -541,7 +542,7 @@ void Panels::Subshell::moved(const std::string& folder) {
 
     const std::shared_ptr<Panel>& one = panels_.active_;
 
-    if (!one->computer() && same(one->where(), at)) return;
+    if (const std::filesystem::path held = folder_of(*one); !held.empty() && same(held, at)) return;
 
     panels_.visit(one, at);
 }

@@ -13,6 +13,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "talcite/archive.hpp"
 #include "talcite/button.hpp"
 #include "talcite/event.hpp"
 #include "talcite/frame.hpp"
@@ -39,6 +40,11 @@
 
 namespace twa::ui {
 
+struct Inside {
+    talcite::archive::Archive archive;
+    std::filesystem::path inner;
+};
+
 struct Pointed {
     std::optional<talcite::fs::Entry> entry;
     std::optional<shelf::Item> item;
@@ -50,6 +56,8 @@ struct Pointed {
     std::vector<shelf::Verdict> verdicts{};
     std::shared_ptr<const std::vector<shelf::Item>> items{};
     bool scanning = false;
+    std::optional<Inside> archived{};
+    std::optional<talcite::archive::Member> member{};
 };
 
 struct Tally {
@@ -73,13 +81,23 @@ public:
 
     [[nodiscard]] std::string tidied_by() const;
 
-    [[nodiscard]] const std::filesystem::path& where() const { return where_; }
+    [[nodiscard]] const std::filesystem::path& where() const { return inside_ ? nowhere_ : where_; }
+
+    [[nodiscard]] const std::filesystem::path& location() const { return where_; }
 
     void hold(std::filesystem::path where, std::vector<talcite::fs::Entry> given,
               std::optional<std::vector<shelf::Item>> items = std::nullopt,
               std::map<std::filesystem::path, shelf::Identity> remembered = {});
 
     void hold(std::vector<Place> given, const std::filesystem::path& focus = {});
+
+    void hold(talcite::archive::Archive archive, std::filesystem::path inner);
+
+    [[nodiscard]] const Inside* inside() const { return inside_ ? &*inside_ : nullptr; }
+
+    [[nodiscard]] const talcite::archive::Member* member() const;
+
+    [[nodiscard]] const talcite::archive::Member* member(const std::filesystem::path& where) const;
 
     void shelve(std::vector<shelf::Item> items);
 
@@ -276,6 +294,9 @@ private:
         std::vector<std::size_t> rows;
     };
 
+    void held(std::filesystem::path where, std::vector<talcite::fs::Entry> given, std::optional<std::vector<shelf::Item>> items,
+              std::map<std::filesystem::path, shelf::Identity> remembered);
+
     void sift();
 
     void resorted();
@@ -308,7 +329,11 @@ private:
 
     void paced();
 
+    inline static const std::filesystem::path nowhere_{};
+
     std::filesystem::path where_;
+    std::optional<Inside> inside_;
+    std::unordered_map<std::filesystem::path, std::size_t, PathHash> membered_;
     std::filesystem::path library_root_;
     std::vector<talcite::fs::Entry> whole_;
     std::vector<std::size_t> shown_;

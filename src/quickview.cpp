@@ -13,6 +13,7 @@
 #include "twa/history.hpp"
 #include "twa/lang.hpp"
 #include "twa/sizes.hpp"
+#include "archives.hpp"
 #include "loading.hpp"
 #include "infosheet.hpp"
 #include "posterpage.hpp"
@@ -135,6 +136,15 @@ bool QuickView::blank() const { return holder_->children().many() > 0 && holder_
 // `PointedEvent` for a lens result and for sizing, while the cursor stays put); the sheet, on the
 // other hand, is compared by its text, since the card may have changed.
 void QuickView::look(const Pointed& what) {
+    // A member of an archive is no file to read: the view names it and says how to see it, and on
+    // `..` what the archive is.
+    if (what.archived) {
+        if (what.upward || !what.entry) emptied({}, archives::stated(what.archived->archive));
+        else emptied(talcite::fs::to_string(what.entry->where.filename()), Lang::instance().get("archive", "quick"));
+
+        return;
+    }
+
     if (what.item.has_value()) {
         shelved(*what.item, what.judgment);
 

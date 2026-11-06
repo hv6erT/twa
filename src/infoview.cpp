@@ -383,10 +383,11 @@ void InfoView::noted() {
 // arrows passing down a list must not send the weighing of a folder, the census of a library and
 // the reading of a video to the disk for every row they cross. On a network share those requests
 // queue at the server before the other panel's own, and that panel stops getting its folders.
+// Inside an archive there is nothing to ask the disk: the archive told everything (`told`).
 void InfoView::rested() {
     InfoState& kept = *state_;
 
-    if (!kept.live) return;
+    if (!kept.live || kept.pointed.archived) return;
 
     kept.resting = true;
     kept.rest.emplace(talcite::later(resting).here().then([this] {
@@ -879,7 +880,9 @@ void InfoView::told() {
 
     Facts facts;
 
-    if (kept.live) {
+    if (kept.live && what.archived) {
+        archive_facts(facts, what.archived->archive, what.upward || !what.entry ? nullptr : &*what.entry, what.member ? &*what.member : nullptr, skin);
+    } else if (kept.live) {
         // A shelf item tells first what it is and what it holds, its video in one short section;
         // where it lies (its folder, or its file, and the volume) comes after that, briefly.
         Facts place;

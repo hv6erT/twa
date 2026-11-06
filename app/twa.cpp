@@ -118,15 +118,15 @@ int main(int count, char** given) {
         talcite::Seam<twa::shelf::Source>{twa::sources::listenbrainz::source(fetcher, twa::codecs::json())},
         talcite::Seam<twa::shelf::Source>{twa::sources::wikipedia::source(fetcher, twa::codecs::json())}};
 
-    // The XML parser, the tag reader (with the unpacker for PDF streams), the image decoder and the
-    // sources come in through seams here and only here. The panels read NFO files and music tags,
-    // the preview shows images and tidying asks the sources, but whether pugixml, stb, TMDB or
-    // TVmaze stands behind them is known only to whoever assembles the program. `Program` passes
-    // them on without knowing them.
+    // The XML parser, the tag reader (with the unpacker for PDF streams), the unpacker of the
+    // archives the panels enter, the image decoder and the sources come in through seams here and
+    // only here. The panels read NFO files and music tags, the preview shows images and tidying
+    // asks the sources, but whether pugixml, miniz, stb, TMDB or TVmaze stands behind them is known
+    // only to whoever assembles the program. `Program` passes them on without knowing them.
     twa::ui::Program program{term,
                              settings,
                              twa::codecs::Readers{twa::codecs::Xml{talcite::adapters::pugixml::codec()},
-                                                  twa::codecs::Meta{talcite::adapters::tags::provider(unpacking)}},
+                                                  twa::codecs::Meta{talcite::adapters::tags::provider(unpacking)}, unpacking},
                              talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()},
                              talcite::clipboard(),
                              std::move(sources),

@@ -53,8 +53,11 @@ std::string trimmed_name(std::string typed) {
 }
 
 // A change asked from Info: Recognize as... and the card act on the item under the active panel's
-// cursor, which is what Info shows; the rest opens its small window for the entry Info shows.
+// cursor, which is what Info shows; the rest opens its small window for the entry Info shows. Of a
+// member of an archive only opening is asked.
 void Panels::info_changed(Change what, const Pointed& pointed) {
+    if (pointed.archived && (what == Change::recognize || what == Change::card)) return;
+
     if (what == Change::recognize) {
         open_recognize();
 
@@ -68,6 +71,16 @@ void Panels::info_changed(Change what, const Pointed& pointed) {
     }
 
     if (!pointed.entry) return;
+
+    // In an archive Open and Open with… take the member out first, and nothing else changes: the
+    // archive is read only.
+    if (pointed.archived) {
+        if (active_->inside() == nullptr || (what != Change::open && what != Change::open_with)) return;
+
+        fetch(active_, pointed.entry->where, what == Change::open ? Fetch::open : Fetch::open_with);
+
+        return;
+    }
 
     // Open and Open with… go the way of the panel's keys (opening.cpp).
     if (what == Change::open) {

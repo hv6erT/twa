@@ -145,6 +145,10 @@
       "text": "Renomear ou mover",
       "key": "R"
     },
+    "unpack": {
+      "text": "Extrair…",
+      "key": "t"
+    },
     "paste": {
       "text": "Colar arquivos",
       "key": "l"
@@ -292,6 +296,7 @@
     "view": "Ver",
     "edit": "Editar",
     "copy": "Copiar",
+    "unpack": "Extrair",
     "move": "RenMov",
     "mkdir": "CrDir",
     "delete": "Exclui",
@@ -351,6 +356,7 @@
     "make": "Não é possível criar o diretório “{}”",
     "erase": "Não é possível excluir “{}”",
     "copy": "Não é possível copiar “{}”",
+    "unpack": "Não é possível extrair “{}”",
     "move": "Não é possível mover “{}”",
     "save": "Não é possível gravar “{}”",
     "handbook": "Não é possível ler o menu do usuário “{}”",
@@ -535,12 +541,18 @@
     "ending": "Saindo…",
     "waiting": "Interrompendo com segurança: {}.\nO item em curso termina ou é desfeito; depois o twa fecha.",
     "copy": "cópia de “{}”",
+    "unpack": "extração de “{}”",
     "move": "movimentação de “{}”",
     "erase": "exclusão de “{}”",
     "copies": {
       "one": "cópia de {} item para “{}”",
       "many": "cópia de {} de itens para “{}”",
       "other": "cópia de {} itens para “{}”"
+    },
+    "unpacks": {
+      "one": "extração de {} item para “{}”",
+      "many": "extração de {} de itens para “{}”",
+      "other": "extração de {} itens para “{}”"
     },
     "moves": {
       "one": "movimentação de {} item para “{}”",
@@ -561,6 +573,7 @@
   },
   "queue": {
     "copy": "Copiando {}/{}",
+    "unpack": "Extraindo {}/{}",
     "move": "Movendo {}/{}",
     "erase": "Excluindo {}/{}",
     "tidy": "Organizando {}/{}",
@@ -595,6 +608,33 @@
       "many": "Copiar {} de arquivos para:",
       "other": "Copiar {} arquivos para:"
     }
+  },
+  "unpack": {
+    "title": "Extração",
+    "file": "Extrair o arquivo “{}” para:",
+    "directory": "Extrair o diretório “{}” para:",
+    "many": {
+      "one": "Extrair {} arquivo para:",
+      "many": "Extrair {} de arquivos para:",
+      "other": "Extrair {} arquivos para:"
+    },
+    "archive": {
+      "one": "Extrair o arquivo compactado “{}” ({} arquivo) para:",
+      "many": "Extrair o arquivo compactado “{}” ({} de arquivos) para:",
+      "other": "Extrair o arquivo compactado “{}” ({} arquivos) para:"
+    },
+    "apart": {
+      "text": "Em uma pasta própria “{}”",
+      "key": "p"
+    },
+    "refused": {
+      "one": "{} arquivo deixado de fora:",
+      "many": "{} de arquivos deixados de fora:",
+      "other": "{} arquivos deixados de fora:"
+    },
+    "more": "…e mais {}",
+    "none": "Extrair… age sobre o arquivo ZIP, tar ou tar.gz sob o cursor.",
+    "empty": "O arquivo compactado está vazio."
   },
   "move": {
     "title": "Mover",
@@ -2584,6 +2624,7 @@
   "info": {
     "title": "Informações",
     "size": "Tamanho",
+    "packed": "Compactado",
     "modified": "Modificado",
     "accessed": "Acessado",
     "rights": "Permissões",
@@ -2594,6 +2635,9 @@
     "share": "Compartilhamento",
     "volume": "Volume",
     "format": "Sistema de arquivos",
+    "packing": "Formato",
+    "access": "Acesso",
+    "refused": "Não extraído",
     "free": "Espaço livre",
     "space": "{} livres de {} ({}%)",
     "name": "Nome",
@@ -2731,6 +2775,7 @@
     "section": {
       "file": "Arquivo",
       "folder": "Pasta",
+      "archive": "Arquivo compactado",
       "item": "Item da biblioteca",
       "picture": "Imagem",
       "sound": "Som",
@@ -3600,6 +3645,25 @@
     "others": "outros",
     "octal": "Octal:",
     "bad": "Escreva até quatro dígitos octais, como 0644."
+  },
+  "archive": {
+    "state": "Arquivo {} · somente leitura · {}",
+    "files": {
+      "one": "{} arquivo",
+      "many": "{} arquivos",
+      "other": "{} arquivos"
+    },
+    "readonly": "somente leitura",
+    "skipped": "{} · não pode ser extraído: {}",
+    "refused": {
+      "unsafe": "caminho inseguro",
+      "encrypted": "criptografado",
+      "method": "método de compressão desconhecido",
+      "link": "link"
+    },
+    "failed": "Não foi possível extrair “{}”",
+    "unopened": "Não é possível abrir o arquivo compactado “{}”",
+    "quick": "Um arquivo dentro de um arquivo compactado. F3 o extrai e mostra, Enter o abre."
   },
   "flags": {
     "title": "Atributos",

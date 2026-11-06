@@ -145,6 +145,10 @@
       "text": "Renommer ou déplacer",
       "key": "R"
     },
+    "unpack": {
+      "text": "Extraire…",
+      "key": "x"
+    },
     "paste": {
       "text": "Coller les fichiers",
       "key": "o"
@@ -292,6 +296,7 @@
     "view": "Voir",
     "edit": "Modif",
     "copy": "Copier",
+    "unpack": "Extraire",
     "move": "RenDép",
     "mkdir": "CréRép",
     "delete": "Suppr",
@@ -351,6 +356,7 @@
     "make": "Impossible de créer le répertoire « {} »",
     "erase": "Impossible de supprimer « {} »",
     "copy": "Impossible de copier « {} »",
+    "unpack": "Impossible d’extraire « {} »",
     "move": "Impossible de déplacer « {} »",
     "save": "Impossible d'écrire « {} »",
     "handbook": "Impossible de lire le menu utilisateur « {} »",
@@ -535,12 +541,18 @@
     "ending": "Fermeture…",
     "waiting": "Arrêt en toute sécurité : {}.\nL’élément en cours se termine ou est annulé, puis twa se ferme.",
     "copy": "copie de « {} »",
+    "unpack": "extraction de « {} »",
     "move": "déplacement de « {} »",
     "erase": "suppression de « {} »",
     "copies": {
       "one": "copie de {} élément vers « {} »",
       "many": "copie de {} d’éléments vers « {} »",
       "other": "copie de {} éléments vers « {} »"
+    },
+    "unpacks": {
+      "one": "extraction de {} élément vers « {} »",
+      "many": "extraction de {} d’éléments vers « {} »",
+      "other": "extraction de {} éléments vers « {} »"
     },
     "moves": {
       "one": "déplacement de {} élément vers « {} »",
@@ -561,6 +573,7 @@
   },
   "queue": {
     "copy": "Copie {}/{}",
+    "unpack": "Extraction {}/{}",
     "move": "Déplacement {}/{}",
     "erase": "Suppression {}/{}",
     "tidy": "Rangement {}/{}",
@@ -595,6 +608,33 @@
       "many": "Copier {} de fichiers vers :",
       "other": "Copier {} fichiers vers :"
     }
+  },
+  "unpack": {
+    "title": "Extraction",
+    "file": "Extraire le fichier « {} » vers :",
+    "directory": "Extraire le répertoire « {} » vers :",
+    "many": {
+      "one": "Extraire {} fichier vers :",
+      "many": "Extraire {} de fichiers vers :",
+      "other": "Extraire {} fichiers vers :"
+    },
+    "archive": {
+      "one": "Extraire l’archive « {} » ({} fichier) vers :",
+      "many": "Extraire l’archive « {} » ({} de fichiers) vers :",
+      "other": "Extraire l’archive « {} » ({} fichiers) vers :"
+    },
+    "apart": {
+      "text": "Dans un dossier à part « {} »",
+      "key": "d"
+    },
+    "refused": {
+      "one": "{} fichier laissé de côté :",
+      "many": "{} de fichiers laissés de côté :",
+      "other": "{} fichiers laissés de côté :"
+    },
+    "more": "…et {} de plus",
+    "none": "Extraire… agit sur l’archive ZIP, tar ou tar.gz sous le curseur.",
+    "empty": "L’archive est vide."
   },
   "move": {
     "title": "Déplacer",
@@ -2584,6 +2624,7 @@
   "info": {
     "title": "Infos",
     "size": "Taille",
+    "packed": "Compressé",
     "modified": "Modifié",
     "accessed": "Accédé",
     "rights": "Droits",
@@ -2594,6 +2635,9 @@
     "share": "Partage",
     "volume": "Volume",
     "format": "Système de fichiers",
+    "packing": "Format",
+    "access": "Accès",
+    "refused": "Non extrait",
     "free": "Espace libre",
     "space": "{} libres sur {} ({} %)",
     "name": "Nom",
@@ -2731,6 +2775,7 @@
     "section": {
       "file": "Fichier",
       "folder": "Dossier",
+      "archive": "Archive",
       "item": "Élément de la bibliothèque",
       "picture": "Image",
       "sound": "Son",
@@ -3600,6 +3645,25 @@
     "others": "autres",
     "octal": "Octal :",
     "bad": "Écrivez jusqu’à quatre chiffres octaux, comme 0644."
+  },
+  "archive": {
+    "state": "Archive {} · lecture seule · {}",
+    "files": {
+      "one": "{} fichier",
+      "many": "{} fichiers",
+      "other": "{} fichiers"
+    },
+    "readonly": "lecture seule",
+    "skipped": "{} · impossible à extraire : {}",
+    "refused": {
+      "unsafe": "chemin dangereux",
+      "encrypted": "chiffré",
+      "method": "méthode de compression inconnue",
+      "link": "lien"
+    },
+    "failed": "Impossible d’extraire « {} »",
+    "unopened": "Impossible d’ouvrir l’archive « {} »",
+    "quick": "Un fichier dans une archive. F3 l’extrait et l’affiche, Entrée l’ouvre."
   },
   "flags": {
     "title": "Attributs",

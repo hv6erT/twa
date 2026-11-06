@@ -56,6 +56,8 @@ struct Panels::Menus {
 
     static void carrying(Panels& panels, Operation action);
 
+    static void unpacking(Panels& panels, const Inside& in, const std::vector<const talcite::fs::Entry*>& targets, const std::filesystem::path& to);
+
     static void carrying(Panels& panels, Operation action, const std::vector<const talcite::fs::Entry*>& targets,
                          const std::filesystem::path& here, const std::filesystem::path& to);
 

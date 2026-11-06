@@ -145,6 +145,10 @@
       "text": "Renombrar o mover",
       "key": "R"
     },
+    "unpack": {
+      "text": "Extraer…",
+      "key": "x"
+    },
     "paste": {
       "text": "Pegar archivos",
       "key": "P"
@@ -292,6 +296,7 @@
     "view": "Ver",
     "edit": "Editar",
     "copy": "Copiar",
+    "unpack": "Extraer",
     "move": "RenMov",
     "mkdir": "CrDir",
     "delete": "Borrar",
@@ -351,6 +356,7 @@
     "make": "No se puede crear el directorio «{}»",
     "erase": "No se puede borrar «{}»",
     "copy": "No se puede copiar «{}»",
+    "unpack": "No se puede extraer «{}»",
     "move": "No se puede mover «{}»",
     "save": "No se puede escribir «{}»",
     "handbook": "No se puede leer el menú de usuario «{}»",
@@ -535,12 +541,18 @@
     "ending": "Saliendo…",
     "waiting": "Deteniendo con seguridad: {}.\nEl elemento en curso termina o se deshace; luego twa se cierra.",
     "copy": "copia de «{}»",
+    "unpack": "extracción de «{}»",
     "move": "traslado de «{}»",
     "erase": "borrado de «{}»",
     "copies": {
       "one": "copia de {} elemento a «{}»",
       "many": "copia de {} de elementos a «{}»",
       "other": "copia de {} elementos a «{}»"
+    },
+    "unpacks": {
+      "one": "extracción de {} elemento a «{}»",
+      "many": "extracción de {} de elementos a «{}»",
+      "other": "extracción de {} elementos a «{}»"
     },
     "moves": {
       "one": "traslado de {} elemento a «{}»",
@@ -561,6 +573,7 @@
   },
   "queue": {
     "copy": "Copiando {}/{}",
+    "unpack": "Extrayendo {}/{}",
     "move": "Moviendo {}/{}",
     "erase": "Borrando {}/{}",
     "tidy": "Ordenando {}/{}",
@@ -595,6 +608,33 @@
       "many": "Copiar {} de archivos a:",
       "other": "Copiar {} archivos a:"
     }
+  },
+  "unpack": {
+    "title": "Extracción",
+    "file": "Extraer el archivo «{}» en:",
+    "directory": "Extraer el directorio «{}» en:",
+    "many": {
+      "one": "Extraer {} archivo en:",
+      "many": "Extraer {} de archivos en:",
+      "other": "Extraer {} archivos en:"
+    },
+    "archive": {
+      "one": "Extraer el archivo comprimido «{}» ({} archivo) en:",
+      "many": "Extraer el archivo comprimido «{}» ({} de archivos) en:",
+      "other": "Extraer el archivo comprimido «{}» ({} archivos) en:"
+    },
+    "apart": {
+      "text": "En una carpeta propia «{}»",
+      "key": "p"
+    },
+    "refused": {
+      "one": "Se omitió {} archivo:",
+      "many": "Se omitieron {} de archivos:",
+      "other": "Se omitieron {} archivos:"
+    },
+    "more": "…y {} más",
+    "none": "Extraer… funciona con el archivo ZIP, tar o tar.gz bajo el cursor.",
+    "empty": "El archivo comprimido está vacío."
   },
   "move": {
     "title": "Mover",
@@ -2584,6 +2624,7 @@
   "info": {
     "title": "Información",
     "size": "Tamaño",
+    "packed": "Comprimido",
     "modified": "Modificado",
     "accessed": "Accedido",
     "rights": "Permisos",
@@ -2594,6 +2635,9 @@
     "share": "Recurso compartido",
     "volume": "Volumen",
     "format": "Sistema de archivos",
+    "packing": "Formato",
+    "access": "Acceso",
+    "refused": "No se extrae",
     "free": "Espacio libre",
     "space": "{} libres de {} ({} %)",
     "name": "Nombre",
@@ -2731,6 +2775,7 @@
     "section": {
       "file": "Archivo",
       "folder": "Carpeta",
+      "archive": "Archivo comprimido",
       "item": "Elemento de la biblioteca",
       "picture": "Imagen",
       "sound": "Sonido",
@@ -3600,6 +3645,25 @@
     "others": "otros",
     "octal": "Octal:",
     "bad": "Escriba hasta cuatro cifras octales, como 0644."
+  },
+  "archive": {
+    "state": "Archivo {} · solo lectura · {}",
+    "files": {
+      "one": "{} archivo",
+      "many": "{} archivos",
+      "other": "{} archivos"
+    },
+    "readonly": "solo lectura",
+    "skipped": "{} · no se puede extraer: {}",
+    "refused": {
+      "unsafe": "ruta insegura",
+      "encrypted": "cifrado",
+      "method": "método de compresión desconocido",
+      "link": "enlace"
+    },
+    "failed": "No se pudo extraer «{}»",
+    "unopened": "No se puede abrir el archivo comprimido «{}»",
+    "quick": "Un archivo dentro de un archivo comprimido. F3 lo extrae y lo muestra, Intro lo abre."
   },
   "flags": {
     "title": "Atributos",

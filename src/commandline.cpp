@@ -289,9 +289,9 @@ void Panels::Commands::inserted(Panels& panels, const std::string& text) {
 }
 
 // Alt+Enter: the name under the cursor into the line, with a space after it, as in Midnight
-// Commander. This computer has no names to give.
+// Commander. This computer has no names to give, and an archive none a command could use.
 void Panels::Commands::named(Panels& panels) {
-    if (panels.active_->computer()) return;
+    if (panels.active_->computer() || panels.active_->inside() != nullptr) return;
 
     const talcite::fs::Entry* one = panels.active_->current();
 
@@ -338,7 +338,7 @@ void Panels::Commands::changed(Panels& panels, std::string_view where) {
     else if (wanted.starts_with("~/") || wanted.starts_with("~\\")) path = home / talcite::fs::from_string(wanted.substr(2));
     else path = talcite::fs::from_string(wanted);
 
-    if (path.is_relative() && (panels.active_->computer() || panels.active_->where().empty())) path = home / path;
+    if (path.is_relative() && (panels.active_->computer() || panels.active_->location().empty())) path = home / path;
 
     panels.steer_to(talcite::fs::to_string(path));
 }

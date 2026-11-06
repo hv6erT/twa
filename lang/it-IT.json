@@ -145,6 +145,10 @@
       "text": "Rinomina o sposta",
       "key": "R"
     },
+    "unpack": {
+      "text": "Estrai…",
+      "key": "t"
+    },
     "paste": {
       "text": "Incolla i file",
       "key": "n"
@@ -292,6 +296,7 @@
     "view": "Vedi",
     "edit": "Modif.",
     "copy": "Copia",
+    "unpack": "Estrai",
     "move": "RinSpo",
     "mkdir": "CreaDir",
     "delete": "Elimin",
@@ -351,6 +356,7 @@
     "make": "Impossibile creare la directory «{}»",
     "erase": "Impossibile eliminare «{}»",
     "copy": "Impossibile copiare «{}»",
+    "unpack": "Impossibile estrarre «{}»",
     "move": "Impossibile spostare «{}»",
     "save": "Impossibile scrivere «{}»",
     "handbook": "Impossibile leggere il menu utente «{}»",
@@ -535,12 +541,18 @@
     "ending": "Chiusura…",
     "waiting": "Interruzione sicura: {}.\nL’elemento in corso finisce o viene annullato, poi twa si chiude.",
     "copy": "copia di «{}»",
+    "unpack": "estrazione di «{}»",
     "move": "spostamento di «{}»",
     "erase": "eliminazione di «{}»",
     "copies": {
       "one": "copia di {} elemento in «{}»",
       "many": "copia di {} di elementi in «{}»",
       "other": "copia di {} elementi in «{}»"
+    },
+    "unpacks": {
+      "one": "estrazione di {} elemento in «{}»",
+      "many": "estrazione di {} di elementi in «{}»",
+      "other": "estrazione di {} elementi in «{}»"
     },
     "moves": {
       "one": "spostamento di {} elemento in «{}»",
@@ -561,6 +573,7 @@
   },
   "queue": {
     "copy": "Copia {}/{}",
+    "unpack": "Estrazione {}/{}",
     "move": "Spostamento {}/{}",
     "erase": "Eliminazione {}/{}",
     "tidy": "Riordino {}/{}",
@@ -595,6 +608,33 @@
       "many": "Copia {} di file in:",
       "other": "Copia {} file in:"
     }
+  },
+  "unpack": {
+    "title": "Estrazione",
+    "file": "Estrarre il file «{}» in:",
+    "directory": "Estrarre la directory «{}» in:",
+    "many": {
+      "one": "Estrarre {} file in:",
+      "many": "Estrarre {} di file in:",
+      "other": "Estrarre {} file in:"
+    },
+    "archive": {
+      "one": "Estrarre l’archivio «{}» ({} file) in:",
+      "many": "Estrarre l’archivio «{}» ({} di file) in:",
+      "other": "Estrarre l’archivio «{}» ({} file) in:"
+    },
+    "apart": {
+      "text": "In una cartella a parte «{}»",
+      "key": "c"
+    },
+    "refused": {
+      "one": "Tralasciato {} file:",
+      "many": "Tralasciati {} di file:",
+      "other": "Tralasciati {} file:"
+    },
+    "more": "…e altri {}",
+    "none": "Estrai… agisce sull’archivio ZIP, tar o tar.gz sotto il cursore.",
+    "empty": "L’archivio è vuoto."
   },
   "move": {
     "title": "Sposta",
@@ -2584,6 +2624,7 @@
   "info": {
     "title": "Informazioni",
     "size": "Dimensione",
+    "packed": "Compresso",
     "modified": "Modificato",
     "accessed": "Accesso",
     "rights": "Permessi",
@@ -2594,6 +2635,9 @@
     "share": "Condivisione",
     "volume": "Volume",
     "format": "File system",
+    "packing": "Formato",
+    "access": "Accesso",
+    "refused": "Non estratto",
     "free": "Spazio libero",
     "space": "{} liberi su {} ({}%)",
     "name": "Nome",
@@ -2731,6 +2775,7 @@
     "section": {
       "file": "File",
       "folder": "Cartella",
+      "archive": "Archivio",
       "item": "Voce della libreria",
       "picture": "Immagine",
       "sound": "Audio",
@@ -3600,6 +3645,25 @@
     "others": "altri",
     "octal": "Ottale:",
     "bad": "Scrivi fino a quattro cifre ottali, come 0644."
+  },
+  "archive": {
+    "state": "Archivio {} · sola lettura · {}",
+    "files": {
+      "one": "{} file",
+      "many": "{} file",
+      "other": "{} file"
+    },
+    "readonly": "sola lettura",
+    "skipped": "{} · non estraibile: {}",
+    "refused": {
+      "unsafe": "percorso non sicuro",
+      "encrypted": "cifrato",
+      "method": "metodo di compressione sconosciuto",
+      "link": "collegamento"
+    },
+    "failed": "Impossibile estrarre «{}»",
+    "unopened": "Impossibile aprire l’archivio «{}»",
+    "quick": "Un file in un archivio. F3 lo estrae e lo mostra, Invio lo apre."
   },
   "flags": {
     "title": "Attributi",

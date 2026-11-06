@@ -20,6 +20,7 @@
 #include "twa/lang.hpp"
 #include "twa/sizes.hpp"
 
+#include "archives.hpp"
 #include "cells.hpp"
 #include "matchwords.hpp"
 #include "mediawords.hpp"
@@ -894,6 +895,45 @@ void file_facts(Facts& into, const talcite::fs::Entry& one, const std::string& o
     fact(into, word("links"), inked(one.links > 1 ? std::to_string(one.links) : std::string{}));
 
     if (one.target) fact(into, word("target"), inked(talcite::fs::to_string(*one.target)));
+}
+
+// The section of a place inside an archive, from the archive alone, without the disk: on `..` the
+// archive (its file, its format, the files it holds, that it is read only), on a member its name,
+// its sizes (the packed one too) and its time, and why no extraction takes it when none does. A
+// file that can be taken out has Open and Open with…, which take it out first; nothing changes.
+void archive_facts(Facts& into, const talcite::archive::Archive& archive, const talcite::fs::Entry* one, const talcite::archive::Member* member,
+                   const talcite::ui::Skin& skin) {
+    const Lang& said = Lang::instance();
+
+    if (one == nullptr || member == nullptr) {
+        const std::size_t many = archives::files(archive);
+
+        ruled(into, word("section", "archive"), {}, skin);
+
+        fact(into, word("name"), inked(talcite::fs::to_string(archive.where().filename()), "twa.info.strong"));
+        fact(into, word("packing"), inked(archives::named(archive.format())));
+        fact(into, word("contents"), inked(filled(said.counted(many, "quick", "files"), {cells::grouped(many)})));
+        fact(into, word("access"), inked(said.get("archive", "readonly")));
+
+        return;
+    }
+
+    const bool file = member->kind == talcite::fs::Kind::file;
+
+    ruled(into, word("section", file ? "file" : "folder"), {}, skin);
+
+    fact(into, word("name"), inked(talcite::fs::to_string(one->where.filename()), "twa.info.strong"));
+
+    if (file && member->refusal == talcite::archive::Refusal::none) into.push_back(Said{{}, true, inked(" "), {Change::open, Change::open_with}});
+
+    if (file) {
+        fact(into, word("size"), inked(weighed(member->size)));
+        fact(into, word("packed"), inked(weighed(member->packed)));
+    }
+
+    fact(into, word("modified"), inked(dated(member->modified)));
+
+    if (member->refusal != talcite::archive::Refusal::none) fact(into, word("refused"), inked(archives::refused(member->refusal)));
 }
 
 // The section of a folder: its name, its size once it is weighed, what it holds once it is read,

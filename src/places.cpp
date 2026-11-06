@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/archive.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/share.hpp"
 #include "twa/codecs.hpp"
@@ -294,20 +295,30 @@ talcite::Promise<std::vector<Place>> places(std::vector<stdfs::path> libraries, 
         });
 }
 
-// The nearest existing folder: the given one, and when it is gone, the ones above it in turn, up to
-// the root of the volume. A volume that is not there at all (a disconnected share, a removed USB
-// stick) gives an empty path, which means "This computer". A link counts as a folder; where it leads
-// only reading it will tell.
-talcite::Promise<stdfs::path> reached(stdfs::path where) {
+namespace {
+
+// The walk of `reached` from `where` upwards, for the place `asked`.
+talcite::Promise<stdfs::path> reaching(stdfs::path where, stdfs::path asked) {
     if (where.empty()) return talcite::ready(stdfs::path{});
 
-    return talcite::fs::kind(where).then([where](talcite::fs::Kind told) {
+    return talcite::fs::kind(where).then([where, asked](talcite::fs::Kind told) {
         if (told == talcite::fs::Kind::folder || told == talcite::fs::Kind::link)
             return talcite::ready(stdfs::path(where));
 
-        return reached(above(where));
+        if (told == talcite::fs::Kind::file && talcite::archive::format_of(where).has_value()) return talcite::ready(stdfs::path(asked));
+
+        return reaching(above(where), asked);
     });
 }
+
+}
+
+// The nearest existing folder: the given one, and when it is gone, the ones above it in turn, up to
+// the root of the volume. A volume that is not there at all (a disconnected share, a removed USB
+// stick) gives an empty path, which means "This computer". A link counts as a folder; where it leads
+// only reading it will tell. A place inside an archive whose file is there is reached as it was
+// asked: which folder of the archive is still there only opening the archive will tell.
+talcite::Promise<stdfs::path> reached(stdfs::path where) { return reaching(where, where); }
 
 // The details of one place, on the pool: for a volume or a share, the label, the file system, the
 // space and what stands behind the letter; for a library, whether its root exists and what its

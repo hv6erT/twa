@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "talcite/archive.hpp"
 #include "talcite/desktop.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
@@ -72,7 +73,8 @@ std::string unopened(const std::filesystem::path& file, const std::exception& wh
 
 }
 
-// Open on the active panel's entry: a place, a folder and `..` are entered, a file is opened.
+// Open on the active panel's entry: a place, a folder and `..` are entered, a file is opened. An
+// archive's file is entered as a folder; a file inside an archive is taken out first (`fetch`).
 void Panels::open_entry() {
     if (active_->computer()) {
         active_->pick();
@@ -92,16 +94,35 @@ void Panels::open_entry() {
         return;
     }
 
+    if (active_->inside() != nullptr) {
+        fetch(active_, held->where, Fetch::open);
+
+        return;
+    }
+
+    if (held->reach == talcite::fs::Kind::file && talcite::archive::format_of(held->where)) {
+        open_archive(active_, held->where, {});
+
+        return;
+    }
+
     open_file(held->where);
 }
 
-// Open with... on the active panel's entry, any but `..`; This computer has no files.
+// Open with... on the active panel's entry, any but `..`; This computer has no files. A file inside
+// an archive is taken out first (`fetch`), and a folder there is no file to open.
 void Panels::open_entry_with() {
     if (active_->computer()) return;
 
     const talcite::fs::Entry* held = active_->current();
 
     if (held == nullptr || active_->upward()) return;
+
+    if (active_->inside() != nullptr) {
+        fetch(active_, held->where, Fetch::open_with);
+
+        return;
+    }
 
     open_file_with(held->where, {});
 }

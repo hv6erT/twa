@@ -26,11 +26,13 @@
 #include "twa/lang.hpp"
 #include "cells.hpp"
 #include "dialogs.hpp"
+#include "hotkey.hpp"
 #include "text.hpp"
 
-// The small windows that ask for one thing: a text (`Prompt`), a place with a history
-// (`Destination`), a pattern with its switches (`Pattern`), consent to tidy without the plan
-// (`Unshown`), and a field with a word inside it while it is empty (`Prompted`).
+// The small windows that ask for one thing: a text (`Prompt`), where an archive goes
+// (`UnpackPrompt`), a place with a history (`Destination`), a pattern with its switches
+// (`Pattern`), consent to tidy without the plan (`Unshown`), and a field with a word inside it
+// while it is empty (`Prompted`).
 namespace twa::ui {
 
 namespace {
@@ -111,6 +113,51 @@ void Prompt::browsed(const std::optional<std::string>& place) {
 
 // The cursor of the field at the character `at`: the rename puts it before the extension.
 void Prompt::cursor_at(std::size_t at) { field_->cursor(at); }
+
+// File > Unpack...: where the archive goes, with Browse... beside the field, and whether into a
+// folder of its own under the archive's name (`apart`, ticked when `split`: the archive's root
+// holds more than a single folder, which would otherwise scatter over the target). The question
+// names the archive and how many files it holds. OK with an empty field answers nothing.
+UnpackPrompt::UnpackPrompt(const std::string& archive, std::size_t files, const std::string& apart, const std::string& given, bool split)
+    : Hooked<talcite::ui::Form>(Lang::instance().get("unpack", "title")), field_(std::make_shared<talcite::ui::Field>(50, given)) {
+    const Lang& said = Lang::instance();
+    Okayed buttons = okayed(*this, said);
+
+    keep(std::move(buttons.heard));
+
+    apart_ = std::make_shared<talcite::ui::Tick>(filled(said.get("unpack", "apart", "text"), {apart}), split);
+
+    hotkeyed(apart_->keys(), said.get("unpack", "apart", "key"));
+
+    const std::shared_ptr<talcite::ui::Button> browse = keyed(said, "dialog", "browse");
+
+    body()->children().add(std::make_shared<talcite::ui::Span>(filled(said.counted(files, "unpack", "archive"), {archive, std::to_string(files)})));
+    body()->children().add(beside(field_, browse));
+    body()->children().add(apart_);
+
+    keep(browse->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        (void)trigger(BrowseEvent{field_->text()});
+
+        return true;
+    }));
+
+    keep(buttons.ok->on<talcite::ui::PickEvent>([this](talcite::ui::PickEvent&) {
+        const auto kept = shared_from_this();
+
+        if (!field_->text().empty()) answer_ = Unpacked{field_->text(), apart_->ticked()};
+
+        close();
+
+        return true;
+    }));
+}
+
+// Back from the tree, as in `Prompt::browsed`.
+void UnpackPrompt::browsed(const std::optional<std::string>& place) {
+    if (place) field_->text(*place);
+
+    field_->focus();
+}
 
 // The "go to" window: one field with a history, the places typed most recently under the arrow,
 // newest on top, like the field histories of Midnight Commander. The field starts with the active

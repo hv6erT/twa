@@ -145,6 +145,10 @@
       "text": "Přejmenovat nebo přesunout",
       "key": "m"
     },
+    "unpack": {
+      "text": "Rozbalit…",
+      "key": "b"
+    },
     "paste": {
       "text": "Vložit soubory",
       "key": "l"
@@ -292,6 +296,7 @@
     "view": "Zobraz",
     "edit": "Upravit",
     "copy": "Kopie",
+    "unpack": "Rozbal",
     "move": "Přesun",
     "mkdir": "NovSlož",
     "delete": "Smazat",
@@ -351,6 +356,7 @@
     "make": "Nelze vytvořit složku „{}“",
     "erase": "Nelze smazat „{}“",
     "copy": "Nelze zkopírovat „{}“",
+    "unpack": "Nelze rozbalit „{}“",
     "move": "Nelze přesunout „{}“",
     "save": "Nelze zapsat „{}“",
     "handbook": "Nelze načíst uživatelskou nabídku „{}“",
@@ -535,12 +541,18 @@
     "ending": "Ukončování…",
     "waiting": "Bezpečně přerušuji: {}.\nRozpracovaná položka se dokončí nebo vrátí, pak se twa zavře.",
     "copy": "kopírování „{}”",
+    "unpack": "rozbalování „{}“",
     "move": "přesouvání „{}”",
     "erase": "mazání „{}”",
     "copies": {
       "one": "kopírování {} položky do „{}”",
       "few": "kopírování {} položek do „{}”",
       "other": "kopírování {} položek do „{}”"
+    },
+    "unpacks": {
+      "one": "rozbalování {} položky do „{}”",
+      "few": "rozbalování {} položek do „{}”",
+      "other": "rozbalování {} položek do „{}”"
     },
     "moves": {
       "one": "přesouvání {} položky do „{}”",
@@ -561,6 +573,7 @@
   },
   "queue": {
     "copy": "Kopírování {}/{}",
+    "unpack": "Rozbalení {}/{}",
     "move": "Přesouvání {}/{}",
     "erase": "Mazání {}/{}",
     "tidy": "Uspořádávání {}/{}",
@@ -595,6 +608,33 @@
       "few": "Kopírovat {} soubory do:",
       "other": "Kopírovat {} souborů do:"
     }
+  },
+  "unpack": {
+    "title": "Rozbalení",
+    "file": "Rozbalit soubor „{}“ do:",
+    "directory": "Rozbalit složku „{}“ do:",
+    "many": {
+      "one": "Rozbalit {} soubor do:",
+      "few": "Rozbalit {} soubory do:",
+      "other": "Rozbalit {} souborů do:"
+    },
+    "archive": {
+      "one": "Rozbalit archiv „{}“ ({} soubor) do:",
+      "few": "Rozbalit archiv „{}“ ({} soubory) do:",
+      "other": "Rozbalit archiv „{}“ ({} souborů) do:"
+    },
+    "apart": {
+      "text": "Do vlastní složky „{}“",
+      "key": "v"
+    },
+    "refused": {
+      "one": "Vynechán {} soubor:",
+      "few": "Vynechány {} soubory:",
+      "other": "Vynecháno {} souborů:"
+    },
+    "more": "…a dalších {}",
+    "none": "Rozbalit… pracuje s archivem ZIP, tar nebo tar.gz pod kurzorem.",
+    "empty": "Archiv je prázdný."
   },
   "move": {
     "title": "Přesun",
@@ -2584,6 +2624,7 @@
   "info": {
     "title": "Informace",
     "size": "Velikost",
+    "packed": "Zabaleno",
     "modified": "Změněno",
     "accessed": "Otevřeno",
     "rights": "Práva",
@@ -2594,6 +2635,9 @@
     "share": "Sdílená složka",
     "volume": "Svazek",
     "format": "Systém souborů",
+    "packing": "Formát",
+    "access": "Přístup",
+    "refused": "Nerozbaluje se",
     "free": "Volné místo",
     "space": "{} volných z {} ({} %)",
     "name": "Název",
@@ -2731,6 +2775,7 @@
     "section": {
       "file": "Soubor",
       "folder": "Složka",
+      "archive": "Archiv",
       "item": "Položka knihovny",
       "picture": "Obraz",
       "sound": "Zvuk",
@@ -3600,6 +3645,25 @@
     "others": "ostatní",
     "octal": "Osmičkově:",
     "bad": "Napište až čtyři osmičkové číslice, např. 0644."
+  },
+  "archive": {
+    "state": "Archiv {} · jen pro čtení · {}",
+    "files": {
+      "one": "{} soubor",
+      "few": "{} soubory",
+      "other": "{} souborů"
+    },
+    "readonly": "jen pro čtení",
+    "skipped": "{} · nelze rozbalit: {}",
+    "refused": {
+      "unsafe": "nebezpečná cesta",
+      "encrypted": "zašifrováno",
+      "method": "neznámá metoda komprese",
+      "link": "odkaz"
+    },
+    "failed": "„{}“ se nepodařilo rozbalit",
+    "unopened": "Archiv „{}“ nelze otevřít",
+    "quick": "Soubor v archivu. F3 jej rozbalí a zobrazí, Enter jej otevře."
   },
   "flags": {
     "title": "Atributy",

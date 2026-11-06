@@ -3374,7 +3374,7 @@ stdfs::path queued(talcite::Loop& loop, twa::ui::Panels& one, twa::Settings& set
 
 // The Stop item of the File menu.
 const talcite::ui::MenuItem* stopping(const twa::ui::Panels& one) {
-    return dynamic_cast<const talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[10].get());
+    return dynamic_cast<const talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[11].get());
 }
 
 }

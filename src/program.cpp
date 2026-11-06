@@ -639,7 +639,7 @@ struct Program::Held {
             };
 
             for (const auto& [panel, side] : {std::pair{one.left(), "left"}, std::pair{one.right(), "right"}}) {
-                session.set(side, "where", talcite::fs::stored(panel->where()));
+                session.set(side, "where", talcite::fs::stored(panel->location()));
                 session.set(side, "trail", texts(panel->trail(), 30));
                 session.set(side, "filter", panel->filter().pattern);
                 session.set(side, "files", panel->filter().only);

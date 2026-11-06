@@ -295,6 +295,28 @@ private:
     void open_help();
     void open_computer(const std::shared_ptr<Panel>& one, std::filesystem::path focus = {});
 
+    void visit_folder(const std::shared_ptr<Panel>& one, std::filesystem::path where);
+
+    void open_archive(const std::shared_ptr<Panel>& one, std::filesystem::path file, std::filesystem::path inner);
+
+    void walk_archive(const std::shared_ptr<Panel>& one, std::filesystem::path inner);
+
+    void seek_archive(const std::shared_ptr<Panel>& one, std::filesystem::path where);
+
+    enum class Fetch : std::uint8_t { view, open, open_with };
+
+    void fetch(const std::shared_ptr<Panel>& one, std::filesystem::path entry, Fetch then);
+
+    [[nodiscard]] talcite::Promise<std::filesystem::path> fetched(talcite::archive::Archive archive, std::filesystem::path inner);
+
+    [[nodiscard]] static bool unpacked(Act act);
+
+    void open_unpack();
+
+    void unpack_asked(std::size_t side, talcite::archive::Archive archive, std::filesystem::path to);
+
+    [[nodiscard]] static std::filesystem::path folder_of(const Panel& one);
+
     void lens(const std::shared_ptr<Panel>& one, const std::optional<shelf::Library>& on, std::shared_ptr<shelf::Listings> listings);
 
     void scan(const std::shared_ptr<Panel>& one, const std::filesystem::path& where, const shelf::Library& on,
@@ -510,7 +532,7 @@ private:
 
     [[nodiscard]] talcite::Promise<void> listened(std::filesystem::path where, talcite::fs::Watch watch);
 
-    void heard(const std::filesystem::path& where, bool light);
+    void heard(const std::filesystem::path& where, const std::vector<talcite::fs::Change>& got);
 
     void founding(std::filesystem::path root, shelf::Inspection guess, bool tidying);
 
@@ -573,6 +595,10 @@ private:
     std::deque<std::filesystem::path> inspected_;
     std::array<std::optional<talcite::Promise<void>>, 2> arrivals_;
     std::array<std::optional<talcite::Promise<void>>, 2> approaches_;
+    std::array<std::optional<talcite::Promise<void>>, 2> seekings_;
+    std::array<std::optional<talcite::Promise<void>>, 2> fetchings_;
+    std::filesystem::path scratch_;
+    std::uint64_t fetches_ = 0;
     std::vector<std::filesystem::path> shares_;
     std::vector<std::filesystem::path> libraries_;
     std::vector<std::filesystem::path> went_;
@@ -642,7 +668,13 @@ private:
     std::weak_ptr<talcite::ui::MenuItem> halting_;
     bool leaving_ = false;
     std::weak_ptr<talcite::ui::Layer> ending_;
-    std::vector<std::weak_ptr<talcite::ui::MenuItem>> filed_;
+
+    struct Filed {
+        std::weak_ptr<talcite::ui::MenuItem> item;
+        std::optional<Act> act;
+    };
+
+    std::vector<Filed> filed_;
 
     struct Shelved {
         std::weak_ptr<talcite::ui::MenuItem> item;

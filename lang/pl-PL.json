@@ -145,6 +145,10 @@
       "text": "Zmień nazwę lub przenieś",
       "key": "Z"
     },
+    "unpack": {
+      "text": "Rozpakuj…",
+      "key": "j"
+    },
     "paste": {
       "text": "Wklej pliki",
       "key": "l"
@@ -292,6 +296,7 @@
     "view": "Podgląd",
     "edit": "Edycja",
     "copy": "Kopiuj",
+    "unpack": "Rozpakuj",
     "move": "ZmNazw",
     "mkdir": "UtwKat",
     "delete": "Usuń",
@@ -351,6 +356,7 @@
     "make": "Nie można utworzyć katalogu „{}”",
     "erase": "Nie można usunąć „{}”",
     "copy": "Nie można skopiować „{}”",
+    "unpack": "Nie można rozpakować „{}”",
     "move": "Nie można przenieść „{}”",
     "save": "Nie można zapisać „{}”",
     "handbook": "Nie można wczytać menu użytkownika „{}”",
@@ -535,12 +541,18 @@
     "ending": "Kończenie…",
     "waiting": "Przerywam bezpiecznie: {}.\nBieżąca pozycja dokończy się albo cofnie, potem twa się zamknie.",
     "copy": "kopiowanie „{}”",
+    "unpack": "rozpakowywanie „{}”",
     "move": "przenoszenie „{}”",
     "erase": "usuwanie „{}”",
     "copies": {
       "one": "kopiowanie {} pozycji do „{}”",
       "few": "kopiowanie {} pozycji do „{}”",
       "many": "kopiowanie {} pozycji do „{}”"
+    },
+    "unpacks": {
+      "one": "rozpakowywanie {} pozycji do „{}”",
+      "few": "rozpakowywanie {} pozycji do „{}”",
+      "many": "rozpakowywanie {} pozycji do „{}”"
     },
     "moves": {
       "one": "przenoszenie {} pozycji do „{}”",
@@ -561,6 +573,7 @@
   },
   "queue": {
     "copy": "Kopiowanie {}/{}",
+    "unpack": "Rozpakowanie {}/{}",
     "move": "Przenoszenie {}/{}",
     "erase": "Usuwanie {}/{}",
     "tidy": "Porządkowanie {}/{}",
@@ -595,6 +608,33 @@
       "few": "Skopiować {} pliki do:",
       "many": "Skopiować {} plików do:"
     }
+  },
+  "unpack": {
+    "title": "Rozpakowanie",
+    "file": "Rozpakować plik „{}” do:",
+    "directory": "Rozpakować katalog „{}” do:",
+    "many": {
+      "one": "Rozpakować {} plik do:",
+      "few": "Rozpakować {} pliki do:",
+      "many": "Rozpakować {} plików do:"
+    },
+    "archive": {
+      "one": "Rozpakować archiwum „{}” ({} plik) do:",
+      "few": "Rozpakować archiwum „{}” ({} pliki) do:",
+      "many": "Rozpakować archiwum „{}” ({} plików) do:"
+    },
+    "apart": {
+      "text": "Do osobnego folderu „{}”",
+      "key": "f"
+    },
+    "refused": {
+      "one": "Pominięto {} plik:",
+      "few": "Pominięto {} pliki:",
+      "many": "Pominięto {} plików:"
+    },
+    "more": "…i jeszcze {}",
+    "none": "Rozpakuj… działa na archiwum ZIP, tar lub tar.gz pod kursorem.",
+    "empty": "Archiwum jest puste."
   },
   "move": {
     "title": "Przenoszenie",
@@ -2584,6 +2624,7 @@
   "info": {
     "title": "Informacje",
     "size": "Rozmiar",
+    "packed": "Spakowany",
     "modified": "Zmieniony",
     "accessed": "Otwierany",
     "rights": "Prawa",
@@ -2594,6 +2635,9 @@
     "share": "Udział",
     "volume": "Nośnik",
     "format": "System plików",
+    "packing": "Format",
+    "access": "Dostęp",
+    "refused": "Pomijany",
     "free": "Wolne miejsce",
     "space": "{} wolne z {} ({}%)",
     "name": "Nazwa",
@@ -2731,6 +2775,7 @@
     "section": {
       "file": "Plik",
       "folder": "Katalog",
+      "archive": "Archiwum",
       "item": "Pozycja biblioteki",
       "picture": "Obraz",
       "sound": "Dźwięk",
@@ -3600,6 +3645,25 @@
     "others": "inni",
     "octal": "Ósemkowo:",
     "bad": "Wpisz do czterech cyfr ósemkowych, np. 0644."
+  },
+  "archive": {
+    "state": "Archiwum {} · tylko do odczytu · {}",
+    "files": {
+      "one": "{} plik",
+      "few": "{} pliki",
+      "many": "{} plików"
+    },
+    "readonly": "tylko do odczytu",
+    "skipped": "{} · nie do rozpakowania: {}",
+    "refused": {
+      "unsafe": "niebezpieczna ścieżka",
+      "encrypted": "zaszyfrowany",
+      "method": "nieznana metoda kompresji",
+      "link": "dowiązanie"
+    },
+    "failed": "Nie rozpakowano „{}”",
+    "unopened": "Nie można otworzyć archiwum „{}”",
+    "quick": "Plik w archiwum. F3 rozpakuje go i pokaże, Enter otworzy."
   },
   "flags": {
     "title": "Atrybuty",

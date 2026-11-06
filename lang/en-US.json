@@ -145,6 +145,10 @@
       "text": "Rename or Move",
       "key": "R"
     },
+    "unpack": {
+      "text": "Unpack…",
+      "key": "n"
+    },
     "paste": {
       "text": "Paste files",
       "key": "P"
@@ -290,6 +294,7 @@
     "view": "View",
     "edit": "Edit",
     "copy": "Copy",
+    "unpack": "Unpack",
     "move": "RenMov",
     "mkdir": "Mkdir",
     "delete": "Delete",
@@ -349,6 +354,7 @@
     "make": "Cannot create directory \"{}\"",
     "erase": "Cannot remove \"{}\"",
     "copy": "Cannot copy \"{}\"",
+    "unpack": "Cannot extract \"{}\"",
     "move": "Cannot move \"{}\"",
     "save": "Cannot write \"{}\"",
     "handbook": "Cannot read the user menu \"{}\"",
@@ -532,11 +538,16 @@
     "ending": "Quitting…",
     "waiting": "Stopping safely: {}.\nThe current item finishes or is taken back, then twa closes.",
     "copy": "copying “{}”",
+    "unpack": "extracting “{}”",
     "move": "moving “{}”",
     "erase": "deleting “{}”",
     "copies": {
       "one": "copying {} item into “{}”",
       "other": "copying {} items into “{}”"
+    },
+    "unpacks": {
+      "one": "extracting {} item into “{}”",
+      "other": "extracting {} items into “{}”"
     },
     "moves": {
       "one": "moving {} item into “{}”",
@@ -555,6 +566,7 @@
   },
   "queue": {
     "copy": "Copying {}/{}",
+    "unpack": "Unpacking {}/{}",
     "move": "Moving {}/{}",
     "erase": "Deleting {}/{}",
     "tidy": "Tidying up {}/{}",
@@ -588,6 +600,30 @@
       "one": "Copy {} file to:",
       "other": "Copy {} files to:"
     }
+  },
+  "unpack": {
+    "title": "Unpacking",
+    "file": "Extract file \"{}\" to:",
+    "directory": "Extract directory \"{}\" to:",
+    "many": {
+      "one": "Extract {} file to:",
+      "other": "Extract {} files to:"
+    },
+    "archive": {
+      "one": "Extract the archive “{}” ({} file) to:",
+      "other": "Extract the archive “{}” ({} files) to:"
+    },
+    "apart": {
+      "text": "Into a folder of its own “{}”",
+      "key": "f"
+    },
+    "refused": {
+      "one": "Left out {} file:",
+      "other": "Left out {} files:"
+    },
+    "more": "…and {} more",
+    "none": "Unpack… works on the ZIP, tar or tar.gz archive under the cursor.",
+    "empty": "The archive is empty."
   },
   "move": {
     "title": "Move",
@@ -2544,6 +2580,7 @@
   "info": {
     "title": "Info",
     "size": "Size",
+    "packed": "Packed",
     "modified": "Modified",
     "accessed": "Accessed",
     "rights": "Rights",
@@ -2554,6 +2591,9 @@
     "share": "Share",
     "volume": "Volume",
     "format": "File system",
+    "packing": "Format",
+    "access": "Access",
+    "refused": "Not extracted",
     "free": "Free space",
     "space": "{} free of {} ({}%)",
     "name": "Name",
@@ -2691,6 +2731,7 @@
     "section": {
       "file": "File",
       "folder": "Folder",
+      "archive": "Archive",
       "item": "Library item",
       "picture": "Picture",
       "sound": "Sound",
@@ -3526,6 +3567,24 @@
     "others": "others",
     "octal": "Octal:",
     "bad": "Write up to four octal digits, as 0644."
+  },
+  "archive": {
+    "state": "{} archive · read only · {}",
+    "files": {
+      "one": "{} file",
+      "other": "{} files"
+    },
+    "readonly": "read only",
+    "skipped": "{} · cannot be extracted: {}",
+    "refused": {
+      "unsafe": "unsafe path",
+      "encrypted": "encrypted",
+      "method": "unknown compression method",
+      "link": "link"
+    },
+    "failed": "Could not extract “{}”",
+    "unopened": "Cannot open the archive “{}”",
+    "quick": "A file in an archive. F3 extracts and shows it, Enter opens it."
   },
   "flags": {
     "title": "Attributes",

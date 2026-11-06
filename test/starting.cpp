@@ -763,11 +763,11 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
     };
 
     // Open opens the place; Open with... and the actions on files have nothing to work on.
-    for (const std::size_t at : {1, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14}) ought(!live(at));
+    for (const std::size_t at : {1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15}) ought(!live(at));
 
     ought(live(0));
-    ought(!live(10));
-    ought(live(16));
+    ought(!live(11));
+    ought(live(17));
 
     // F7 and F2 on This computer open nothing.
     (void)pressed(one, talcite::ui::Code::f7);
@@ -778,7 +778,7 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
 
     for (std::size_t at = 1; at <= 7; ++at) ought(items[at]->enabled());
 
-    for (const std::size_t at : {0, 1, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14}) ought(live(at));
+    for (const std::size_t at : {0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15}) ought(live(at));
 
     ought(pressed(one, talcite::ui::Code::tab));
 
@@ -798,7 +798,7 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
 
     for (std::size_t at = 1; at <= 7; ++at) ought(items[at]->enabled());
 
-    for (const std::size_t at : {0, 1, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14}) ought(live(at));
+    for (const std::size_t at : {0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15}) ought(live(at));
 
     ought(placed > before);
 }

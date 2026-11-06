@@ -590,7 +590,7 @@ std::string unspaced(std::string_view typed) {
 // F7: asks for the name of a new folder, relative to the active panel (an absolute one works too,
 // since `/` knows what to do with it). The spaces at the end of a name are cut off (`unspaced`).
 void Panels::Menus::making(Panels& panels) {
-    if (panels.active()->computer()) return;
+    if (panels.active()->computer() || panels.active()->inside() != nullptr) return;
 
     making(panels, panels.active()->where());
 }
@@ -697,7 +697,53 @@ void Panels::Menus::carrying(Panels& panels, Operation action) {
     const std::shared_ptr<Panel>& other =
         panels.active() == panels.left() ? panels.right() : panels.left();
 
+    if (const Inside* in = panels.active()->inside(); in != nullptr) {
+        if (action == Operation::copy) unpacking(panels, *in, panels.targets(), other->where());
+
+        return;
+    }
+
     carrying(panels, action, panels.targets(), panels.active()->where(), other->where());
+}
+
+// F5 in an archive: the marked members, or the one under the cursor, are extracted, in the window
+// of a copy titled Unpacking, the field starting with the folder of the other panel. A relative
+// path typed there is taken from the folder that holds the archive's file, where Browse... starts
+// too. The job extracts in the queue as a copy carries (`Batch::unpack`).
+void Panels::Menus::unpacking(Panels& panels, const Inside& in, const std::vector<const talcite::fs::Entry*>& targets,
+                              const std::filesystem::path& to) {
+    if (targets.empty()) return;
+
+    const std::vector<std::filesystem::path> these = pathed(targets);
+    const std::filesystem::path here = in.archive.where().parent_path();
+    const talcite::archive::Archive archive = in.archive;
+
+    const Lang& said = Lang::instance();
+
+    const auto asked = std::make_shared<Prompt>(said.get("unpack", "title"), phrased("unpack", targets), talcite::fs::to_string(to), true);
+    const std::weak_ptr<Prompt> weak = asked;
+
+    asked->keep(asked->on<BrowseEvent>([&panels, here, weak](BrowseEvent& what) {
+        panels.tend(panels.browsing(what.typed(), here, true)
+                        .here()
+                        .then([weak](std::optional<std::string> got) {
+                            if (const auto one = weak.lock()) one->browsed(got);
+                        })
+                        .recover([](const std::exception&) {}),
+                    {});
+
+        return true;
+    }));
+
+    asked->keep(asked->on<talcite::ui::CloseEvent>([&panels, these, here, archive, weak](talcite::ui::CloseEvent&) {
+        const auto one = weak.lock();
+
+        if (one && one->changed()) Batch::unpack(panels, archive, these, here / talcite::fs::from_string(one->value()));
+
+        return false;
+    }));
+
+    panels.modals()->open(asked);
 }
 
 // The same for given entries lying in `here`, the field starting with `to`: F5 and F6 of the
@@ -772,11 +818,14 @@ void Panels::Menus::carrying(Panels& panels, Operation action, const std::vector
 // F3 on a file: the viewer, a separate screen, so the panels only say which file (`ViewEvent`). On
 // a folder and on ".." nothing happens; Midnight Commander enters the folder then, which will come
 // with the rest of the folder operations. The key bar and the View item of the File menu share this
-// one entry point.
+// one entry point. A file inside an archive is taken out first (`fetch`).
 void Panels::Menus::viewing(Panels& panels) {
     const talcite::fs::Entry* held = panels.active()->current();
 
-    if (held != nullptr && held->kind == talcite::fs::Kind::file) panels.view(held->where);
+    if (held == nullptr || held->kind != talcite::fs::Kind::file) return;
+
+    if (panels.active()->inside() != nullptr) panels.fetch(panels.active(), held->where, Fetch::view);
+    else panels.view(held->where);
 }
 
 // F4 on a file: the editor, a separate screen, so the panels only say which file (`EditEvent`). A
@@ -892,24 +941,27 @@ void Panels::Menus::labelled(Panels& one) {
 // after every visit.
 //
 // The File menu follows the same truth: its actions on files, and the selections, go dim on This
-// computer. Not by `reachable`, which also asks for the focus in the table: while a menu is open
-// the focus is in the menu, and the item must still work.
+// computer, and in an archive what would change it (`unpacked`). Not by `reachable`, which also
+// asks for the focus in the table: while a menu is open the focus is in the menu, and the item must
+// still work. In an archive F5 extracts, and its field says so.
 void Panels::Menus::governed(Panels& one) {
-    for (const std::weak_ptr<talcite::ui::MenuItem>& item : one.filed_)
-        if (const auto held = item.lock()) held->enabled(!one.active()->computer());
+    for (const Filed& each : one.filed_)
+        if (const auto held = each.item.lock())
+            held->enabled(!one.active()->computer() && (one.active()->inside() == nullptr || (each.act && unpacked(*each.act))));
 
     // The Library submenu of each panel follows where that panel stands, and its hint names the
-    // library the panel stands in.
+    // library the panel stands in. An archive is no library and holds none: all of it goes dim.
     for (std::size_t side = 0; side < 2; ++side) {
         const std::shared_ptr<Panel>& panel = side == 0 ? one.left() : one.right();
         const std::optional<shelf::Library>& on = one.shelves_[side];
 
         const bool computer = panel->computer();
         const bool inside = !computer && on.has_value();
+        const bool archived = panel->inside() != nullptr;
 
         for (const Shelved& each : one.shelved_[side])
             if (const auto held = each.item.lock())
-                held->enabled(computer ? each.computer : inside ? each.inside : each.outside);
+                held->enabled(!archived && (computer ? each.computer : inside ? each.inside : each.outside));
 
         if (const auto deeper = one.shelf_menus_[side].lock())
             deeper->hint(inside ? talcite::fs::to_string(on->root.filename()) : std::string{});
@@ -922,8 +974,13 @@ void Panels::Menus::governed(Panels& one) {
 
         const int number = static_cast<int>(item->keys().front().code()) - static_cast<int>(talcite::ui::Code::f1) + 1;
 
-        if (treed && one.twigs_.barred(number)) item->enabled(true);
-        else if (const std::optional<Act> act = one.shortcuts().barred(number)) item->enabled(one.reachable(*act));
+        if (treed && one.twigs_.barred(number)) {
+            item->enabled(true);
+        } else if (const std::optional<Act> act = one.shortcuts().barred(number)) {
+            item->enabled(one.reachable(*act));
+
+            if (*act == Act::copy) item->text(Lang::instance().get("keybar", one.active()->inside() != nullptr ? "unpack" : "copy"));
+        }
     }
 }
 
@@ -1103,20 +1160,21 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
     panels.filed_.clear();
 
     // Every item made here works on files or on the selection, so `governed` dims it on This
-    // computer; the Stop item is the exception and leaves the list again below.
-    const auto put = [&one, &said, &panels](const char* key, std::string hint = {}) {
+    // computer, and in an archive what would change it; the Stop item is the exception and leaves
+    // the list again below. The hint is the first key of the item's action.
+    const auto put = [&one, &said, &panels](const char* key, std::optional<Act> act) {
         const std::shared_ptr<talcite::ui::MenuItem> made =
-            itemed(said.get("file", key, "text"), said.get("file", key, "key"), std::move(hint));
+            itemed(said.get("file", key, "text"), said.get("file", key, "key"), act ? panels.shortcuts().shown(*act) : std::string{});
 
         one.children().add(made);
-        panels.filed_.push_back(made);
+        panels.filed_.push_back(Filed{made, act});
 
         return made;
     };
 
     // Opening, first as in the menus of file managers: Open works on This computer too, where it
     // opens the place, so it leaves the list of what `governed` dims; Open with... needs a file.
-    const std::shared_ptr<talcite::ui::MenuItem> opening = put("open", panels.shortcuts().shown(Act::open));
+    const std::shared_ptr<talcite::ui::MenuItem> opening = put("open", Act::open);
 
     panels.filed_.pop_back();
 
@@ -1125,7 +1183,7 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
 
         return true;
     }));
-    panels.menu_hooks_.push_back(put("open_with", panels.shortcuts().shown(Act::open_with))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("open_with", Act::open_with)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::open_with);
 
         return true;
@@ -1133,44 +1191,51 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
-    panels.menu_hooks_.push_back(put("view", panels.shortcuts().shown(Act::view))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("view", Act::view)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::view);
 
         return true;
     }));
-    panels.menu_hooks_.push_back(put("edit", panels.shortcuts().shown(Act::edit))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("edit", Act::edit)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::edit);
 
         return true;
     }));
-    panels.menu_hooks_.push_back(put("copy", panels.shortcuts().shown(Act::copy))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("copy", Act::copy)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::copy);
 
         return true;
     }));
-    panels.menu_hooks_.push_back(put("move", panels.shortcuts().shown(Act::move))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("move", Act::move)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::move);
 
         return true;
     }));
-    panels.menu_hooks_.push_back(put("paste", panels.shortcuts().shown(Act::paste))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    // Unpack... has no key of its own: it works on the archive under the cursor, and in an archive
+    // F5 does what it would.
+    panels.menu_hooks_.push_back(put("unpack", std::nullopt)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+        panels.open_unpack();
+
+        return true;
+    }));
+    panels.menu_hooks_.push_back(put("paste", Act::paste)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::paste);
 
         return true;
     }));
-    panels.menu_hooks_.push_back(put("mkdir", panels.shortcuts().shown(Act::mkdir))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("mkdir", Act::mkdir)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::mkdir);
 
         return true;
     }));
-    panels.menu_hooks_.push_back(put("delete", panels.shortcuts().shown(Act::erase))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("delete", Act::erase)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::erase);
 
         return true;
     }));
 
     // Stopping the file operations is live only while one runs (`Panels::hauled`).
-    const std::shared_ptr<talcite::ui::MenuItem> stopping = put("halt", panels.shortcuts().shown(Act::halt));
+    const std::shared_ptr<talcite::ui::MenuItem> stopping = put("halt", Act::halt);
 
     panels.filed_.pop_back();
 
@@ -1186,17 +1251,17 @@ void Panels::Menus::file_menu(talcite::ui::Menu& one, Panels& panels) {
 
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
 
-    panels.menu_hooks_.push_back(put("select", panels.shortcuts().shown(Act::select))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("select", Act::select)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::select);
 
         return true;
     }));
-    panels.menu_hooks_.push_back(put("unselect", panels.shortcuts().shown(Act::unselect))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("unselect", Act::unselect)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::unselect);
 
         return true;
     }));
-    panels.menu_hooks_.push_back(put("invert", panels.shortcuts().shown(Act::invert))->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
+    panels.menu_hooks_.push_back(put("invert", Act::invert)->on<talcite::ui::PickEvent>([&panels](talcite::ui::PickEvent&) {
         did(panels, Act::invert);
 
         return true;

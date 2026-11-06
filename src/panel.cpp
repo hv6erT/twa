@@ -22,6 +22,7 @@
 #include "twa/layout.hpp"
 #include "twa/lang.hpp"
 #include "twa/shortcuts.hpp"
+#include "archives.hpp"
 #include "cells.hpp"
 #include "journal.hpp"
 #include "meter.hpp"
@@ -375,7 +376,14 @@ Inked stated(const Panel& one, bool upward) {
 
     if (held == nullptr) return {};
 
-    if (upward && one.table()->which() == std::optional<std::size_t>{0}) return plainly(up_to(one));
+    // In an archive `..` tells what the archive is, that it is read only and how many files it
+    // holds; a member no extraction takes says why after its name.
+    if (upward && one.table()->which() == std::optional<std::size_t>{0})
+        return plainly(one.inside() != nullptr ? archives::stated(one.inside()->archive) : up_to(one));
+
+    if (const talcite::archive::Member* member = one.member(); member != nullptr && member->refusal != talcite::archive::Refusal::none)
+        return plainly(filled(Lang::instance().get("archive", "skipped"),
+                              {(held->kind == Kind::folder ? "/" : "") + talcite::fs::to_string(held->where.filename()), archives::refused(member->refusal)}));
 
     if (held->kind == Kind::link && held->target) return plainly("-> " + talcite::fs::to_string(*held->target));
 
@@ -605,6 +613,66 @@ Panel::Panel(stdfs::path where)
 // on an empty shelf and would hide everything outside a shelf.
 void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std::vector<shelf::Item>> items,
                  std::map<stdfs::path, shelf::Identity> remembered) {
+    inside_.reset();
+    membered_.clear();
+
+    held(std::move(where), std::move(given), std::move(items), std::move(remembered));
+}
+
+// A folder of an archive as the panel's content, read only: `inner` is the folder within the
+// archive, the empty path its root. The entries are its members, under the path through the
+// archive's file (C:\Films\extras.zip\menu), so the title, the trail, `..` and the cursor on the
+// folder we came out of work as in any folder, and leaving the archive at its root puts the cursor
+// on the archive's file. `where` is empty here: no folder on the disk stands behind the entries,
+// and whatever works on the folder of the panel has nothing to work on; `location` gives the path.
+void Panel::hold(talcite::archive::Archive archive, stdfs::path inner) {
+    const stdfs::path where = inner.empty() ? archive.where() : archive.where() / inner;
+
+    std::vector<Entry> given;
+
+    membered_.clear();
+
+    for (const std::size_t at : archive.within(inner)) {
+        const talcite::archive::Member& one = archive.members()[at];
+
+        Entry made;
+
+        made.where = where / one.name.filename();
+        made.kind = one.kind;
+        made.reach = one.kind;
+        made.size = one.size;
+        made.modified = one.modified;
+        made.rights = one.rights.value_or(stdfs::perms::unknown);
+
+        membered_.insert_or_assign(made.where, at);
+        given.push_back(std::move(made));
+    }
+
+    inside_ = Inside{std::move(archive), std::move(inner)};
+
+    held(where, std::move(given), std::nullopt, {});
+}
+
+// The member of the archive under the cursor, or null outside an archive and on `..`.
+const talcite::archive::Member* Panel::member() const {
+    if (upward() || current() == nullptr) return nullptr;
+
+    return member(current()->where);
+}
+
+// The member of the archive the panel stands in that is the entry at this path, or null.
+const talcite::archive::Member* Panel::member(const stdfs::path& where) const {
+    if (!inside_) return nullptr;
+
+    const auto found = membered_.find(where);
+
+    return found == membered_.end() ? nullptr : &inside_->archive.members()[found->second];
+}
+
+// What both kinds of content have in common: the path, the entries, the cursor, the marks and the
+// sift (see `hold`).
+void Panel::held(stdfs::path where, std::vector<Entry> given, std::optional<std::vector<shelf::Item>> items,
+                 std::map<stdfs::path, shelf::Identity> remembered) {
     const bool elsewhere = where != where_;
 
     // Where the cursor goes: in the same directory it stays on its entry; going up it stands on the
@@ -615,7 +683,7 @@ void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std:
     Standing was = elsewhere ? Standing{} : standing();
 
     if (elsewhere)
-        if (const std::optional<stdfs::path> below = inside(where_, where); below && *below != ".")
+        if (const std::optional<stdfs::path> below = twa::inside(where_, where); below && *below != ".")
             was.name = talcite::fs::to_string(*below->begin());
 
     // The lens speaks about the directory it was computed in: another directory starts without it,
@@ -891,6 +959,8 @@ void Panel::hold(std::vector<Place> given, const stdfs::path& focus) {
     remembered_.clear();
     lens_due_ = false;
     where_.clear();
+    inside_.reset();
+    membered_.clear();
     computer_ = true;
     shelved_ = false;
     shelving_ = false;
@@ -1749,6 +1819,12 @@ Pointed Panel::pointed() const {
     made.state = stated(*this, upward_).text;
     made.upward = upward();
     made.folder = where_;
+
+    // Inside an archive Info and Quick view take what the archive says of the member: its entry is
+    // no file on the disk.
+    if (inside_) made.archived = *inside_;
+
+    if (const talcite::archive::Member* one = member()) made.member = *one;
 
     if (const shelf::Judgment* judged = judgment(); judged != nullptr && made.item) made.judgment = *judged;
 

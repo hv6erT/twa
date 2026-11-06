@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "talcite/archive.hpp"
 #include "talcite/fs.hpp"
 #include "talcite/gauge.hpp"
 #include "talcite/node.hpp"
@@ -84,7 +85,11 @@ public:
     static void start(Panels& panels, Operation action, std::vector<std::filesystem::path> these,
                       std::filesystem::path to);
 
-    Batch(Panels& panels, Operation action, std::vector<std::filesystem::path> these, std::filesystem::path to);
+    static void unpack(Panels& panels, talcite::archive::Archive archive, std::vector<std::filesystem::path> these,
+                       std::filesystem::path to);
+
+    Batch(Panels& panels, Operation action, std::vector<std::filesystem::path> these, std::filesystem::path to,
+          talcite::archive::Archive archive = {});
 
     void begin(std::shared_ptr<Meter> meter) override;
 
@@ -117,7 +122,11 @@ private:
 
     struct Facing;
 
-    [[nodiscard]] static talcite::Promise<Facing> looked_at(Task task, codecs::Meta meta);
+    [[nodiscard]] static talcite::Promise<Facing> looked_at(Task task, codecs::Meta meta, talcite::archive::Archive archive);
+
+    [[nodiscard]] const char* word() const;
+
+    void told_refused();
 
     void weigh();
 
@@ -149,6 +158,8 @@ private:
 
     Panels& panels_;
     Operation action_;
+    talcite::archive::Archive archive_;
+    std::vector<talcite::archive::Member> refused_;
     std::vector<std::filesystem::path> these_;
     std::filesystem::path from_;
     std::filesystem::path to_;

@@ -71,6 +71,25 @@ private:
     bool changed_ = false;
 };
 
+struct Unpacked {
+    std::string to;
+    bool apart = false;
+};
+
+class UnpackPrompt : public Hooked<talcite::ui::Form> {
+public:
+    UnpackPrompt(const std::string& archive, std::size_t files, const std::string& apart, const std::string& given, bool split);
+
+    [[nodiscard]] const std::optional<Unpacked>& answer() const { return answer_; }
+
+    void browsed(const std::optional<std::string>& place);
+
+private:
+    std::shared_ptr<talcite::ui::Field> field_;
+    std::shared_ptr<talcite::ui::Tick> apart_;
+    std::optional<Unpacked> answer_;
+};
+
 class Destination : public Hooked<talcite::ui::Form> {
 public:
     Destination(std::string title, const std::string& prompt, const std::string& given,

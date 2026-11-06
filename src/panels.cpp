@@ -58,6 +58,7 @@
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 #include "twa/sizes.hpp"
+#include "archives.hpp"
 #include "batch.hpp"
 #include "cells.hpp"
 #include "commandline.hpp"
@@ -522,18 +523,38 @@ void Panels::departed() {
 // Starts the shell of the terminal under the panels, in the active panel's folder, or at home on
 // This computer. `Program` calls it once the panels stand where they start; until then, and without
 // it, commands take the whole screen.
-void Panels::start_shell() { subshell_->open(active_->computer() ? std::filesystem::path{} : active_->where()); }
+void Panels::start_shell() { subshell_->open(folder_of(*active_)); }
 
-// Before the program ends: the terminal's shell is hung up and its startup files are removed, on
-// the pool.
-talcite::Promise<void> Panels::parted() { return subshell_->parted(); }
+// Before the program ends: the terminal's shell is hung up and its startup files are removed, and
+// so is the folder of the members F3 and Enter took out of archives (a file a program still holds
+// open stays, on Windows), on the pool.
+talcite::Promise<void> Panels::parted() {
+    std::vector<talcite::Promise<void>> both;
+
+    both.push_back(subshell_->parted());
+
+    if (!scratch_.empty()) both.push_back(talcite::fs::erase(scratch_).recover([](const std::exception&) {}));
+
+    return talcite::all(std::move(both));
+}
 
 // The folder a command from the command line runs in: the shell's own when it does not follow the
-// panel, the active panel's otherwise; empty on This computer and when the shell has not told it.
+// panel, the active panel's otherwise (`folder_of`); empty on This computer and when the shell has
+// not told it.
 std::filesystem::path Panels::command_folder() const {
     if (const std::optional<std::filesystem::path> own = subshell_->folder()) return *own;
 
-    return active_->computer() ? std::filesystem::path{} : active_->where();
+    return folder_of(*active_);
+}
+
+// The folder on the disk a panel stands in, for a shell and a command: its own folder, the folder
+// that holds the archive's file in an archive, nothing on This computer.
+std::filesystem::path Panels::folder_of(const Panel& one) {
+    if (one.computer()) return {};
+
+    if (const Inside* in = one.inside(); in != nullptr) return in->archive.where().parent_path();
+
+    return one.where();
 }
 
 // Opens a window that comes by itself, not as the answer to a key: a question from the queue in the
@@ -888,21 +909,23 @@ void Panels::owe(std::size_t side) {
 // The panel on this side listens to the folder it shows (`listened`), so that a change made outside
 // twa shows by itself: a file another program copies in, deletes or renames. A new folder replaces
 // the listening, giving up the old one, with the `watch` its visit set up before reading it, and
-// This computer has none. The same folder keeps the listening it has.
+// This computer has none. The same folder keeps the listening it has. A panel in an archive
+// listens to the folder that holds the archive's file, which tells when the file changes.
 void Panels::listen(std::size_t side, talcite::fs::Watch watch) {
     const std::shared_ptr<Panel>& one = panel_at(side);
+    const std::filesystem::path folder = one->inside() != nullptr ? one->inside()->archive.where().parent_path() : one->where();
 
-    if (one->computer() || one->where().empty()) {
+    if (one->computer() || folder.empty()) {
         hearings_[side].reset();
         heeded_[side].clear();
 
         return;
     }
 
-    if (hearings_[side] && heeded_[side] == one->where()) return;
+    if (hearings_[side] && heeded_[side] == folder) return;
 
-    heeded_[side] = one->where();
-    hearings_[side] = listened(one->where(), std::move(watch)).recover([](const std::exception&) {});
+    heeded_[side] = folder;
+    hearings_[side] = listened(folder, std::move(watch)).recover([](const std::exception&) {});
 }
 
 // Listens to the folder through talcite (inotify, ReadDirectoryChangesW, or looking in on a share
@@ -920,9 +943,7 @@ talcite::Promise<void> Panels::listened(std::filesystem::path where, talcite::fs
     for (;;) {
         const std::vector<talcite::fs::Change> got = co_await watch.next().here();
 
-        const bool light = std::all_of(got.begin(), got.end(), [](const talcite::fs::Change& one) { return one.kind == talcite::fs::Change::Kind::modified; });
-
-        heard(where, light);
+        heard(where, got);
 
         co_await talcite::later(settling).here();
     }
@@ -932,12 +953,28 @@ talcite::Promise<void> Panels::listened(std::filesystem::path where, talcite::fs
 // (written to, grown), the listing alone is read again (`relist`), which keeps the shelf items:
 // a film being copied in changes its size many times, and each time a scan of the library would
 // start anew. Anything else (an entry came, went, was renamed, or the watch lost count) is a full
-// refresh. A reading under way takes a request instead and goes once it ends.
-void Panels::heard(const std::filesystem::path& where, bool light) {
-    for (const std::shared_ptr<Panel>& one : {left_, right_}) {
-        if (one->computer() || one->where() != where) continue;
+// refresh. A reading under way takes a request instead and goes once it ends. A panel in an
+// archive whose folder this is opens the archive again, but only when its file or the folder itself
+// is among the changes (or the watch lost count): the other files of the folder are nothing to it.
+void Panels::heard(const std::filesystem::path& where, const std::vector<talcite::fs::Change>& got) {
+    const bool light = std::all_of(got.begin(), got.end(), [](const talcite::fs::Change& one) { return one.kind == talcite::fs::Change::Kind::modified; });
 
+    for (const std::shared_ptr<Panel>& one : {left_, right_}) {
         const std::size_t side = side_of(one);
+
+        if (const Inside* in = one->inside(); in != nullptr) {
+            const std::filesystem::path& file = in->archive.where();
+
+            const bool touched = std::any_of(got.begin(), got.end(), [&file, &where](const talcite::fs::Change& each) {
+                return each.kind == talcite::fs::Change::Kind::overflow || each.where == file || each.was == file || each.where == where;
+            });
+
+            if (file.parent_path() == where && touched) owe(side);
+
+            continue;
+        }
+
+        if (one->computer() || one->where() != where) continue;
 
         if (light && begun_[side] == ended_[side]) relist(one);
         else owe(side);
@@ -980,9 +1017,9 @@ const std::shared_ptr<Panel>& Panels::opposite(const std::shared_ptr<Panel>& one
 // a failure or Esc the panel stays here. A refresh of the folder shown that this entry cancels is
 // still owed to that folder, should the entry fail.
 std::uint64_t Panels::entering(std::size_t side, const std::shared_ptr<Panel>& one, const std::filesystem::path& target) {
-    const bool here = target.empty() ? one->computer() : !one->computer() && one->where() == target;
+    const bool here = target.empty() ? one->computer() : !one->computer() && one->location() == target;
 
-    if (begun_[side] != ended_[side] && reading_[side] == one->where() && !one->computer() && !here) again_[side] = true;
+    if (begun_[side] != ended_[side] && reading_[side] == one->location() && !one->computer() && !here) again_[side] = true;
 
     const std::uint64_t which = ++begun_[side];
 
@@ -1058,13 +1095,15 @@ bool Panels::abandoned(std::size_t side) {
 
     arrivals_[side].reset();
     approaches_[side].reset();
+    seekings_[side].reset();
+    fetchings_[side].reset();
     visits_[side].reset();
 
     expected_[side] = false;
 
     visited(side, begun_[side]);
 
-    if (!one->computer() && one->where().empty()) open_computer(one, {});
+    if (!one->computer() && one->location().empty()) open_computer(one, {});
 
     return true;
 }
@@ -1090,7 +1129,7 @@ void Panels::refresh_owed(std::size_t side) {
         return;
     }
 
-    if (again_[side] || (owed_[side] && !waiting)) visit(one, one->where());
+    if (again_[side] || (owed_[side] && !waiting)) visit(one, one->location());
 }
 
 // Whether the queue is in the middle of a job that the panel's last full reading has not seen the
@@ -1135,6 +1174,13 @@ void Panels::relist_paced(std::size_t side) {
 // lens go on over the listing they started with.
 // Their result arrives as usual; the full reading they are owed comes after them (`rested`).
 void Panels::relist(const std::shared_ptr<Panel>& one) {
+    // An archive has no listing apart from itself: it is opened again whole.
+    if (one->inside() != nullptr) {
+        visit(one, one->location());
+
+        return;
+    }
+
     const std::size_t side = side_of(one);
     const std::filesystem::path where = one->where();
 
@@ -1225,24 +1271,14 @@ void Panels::restyle() {
 // previous reading at once, but the scan, the lens and the scales of the folder still on the panel
 // only once the new folder has been read: a folder that cannot be read, or Esc, leaves the panel
 // where it was, and that folder keeps its work.
-void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path where) {
-    // An empty path is "This computer": .. from a root, a refresh and a step along the trail arrive
-    // here the same way as any entry. The cursor stays on the place we came from.
-    if (where.empty()) {
-        const Place* spot = one->place();
-
-        open_computer(one, one->computer() ? (spot != nullptr ? spot->where : std::filesystem::path{}) : one->where());
-
-        return;
-    }
-
+void Panels::visit_folder(const std::shared_ptr<Panel>& one, std::filesystem::path where) {
     const std::size_t side = side_of(one);
 
     // A sentence in the hint line is about one panel and goes away on that panel's next entry.
     tell(side, {});
 
     // Going elsewhere is said once it takes a while; reading the folder shown again is not.
-    if (one->computer() || one->where() != where) heading(side, where);
+    if (one->computer() || one->location() != where) heading(side, where);
 
     std::optional<talcite::Promise<void>>& kept = visits_[side];
 
@@ -1294,7 +1330,7 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
             .then([this, one, where, side, which](Read made) {
                 // Entering another folder, not refreshing the same one: only then does a mailbox
                 // ask.
-                const bool arrived = one->computer() || one->where() != where;
+                const bool arrived = one->computer() || one->location() != where;
 
                 succeeded(side, which, arrived);
 
@@ -1352,6 +1388,39 @@ void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path wher
             .finally([this, alive = std::weak_ptr<int>{life_}, side, which] {
                 if (!alive.expired()) visited(side, which);
             }));
+}
+
+// Entering a place, whatever it is: This computer (an empty path: `..` from a root, a refresh and a
+// step along the trail arrive here the same way as any entry, and the cursor stays on the place we
+// came from), a folder of the archive the panel stands in (walked without the disk), the same
+// place of that archive again (a refresh: the archive is opened again, since its file may have
+// changed), a path through an archive's file (asked of the disk first: a folder may have such a
+// name too), or a folder.
+void Panels::visit(const std::shared_ptr<Panel>& one, std::filesystem::path where) {
+    if (where.empty()) {
+        const Place* spot = one->place();
+
+        open_computer(one, one->computer() ? (spot != nullptr ? spot->where : std::filesystem::path{}) : one->location());
+
+        return;
+    }
+
+    if (const Inside* in = one->inside(); in != nullptr && twa::within(where, in->archive.where())) {
+        std::filesystem::path inner = archives::inner_of(in->archive.where(), where);
+
+        if (where == one->location()) open_archive(one, in->archive.where(), std::move(inner));
+        else walk_archive(one, std::move(inner));
+
+        return;
+    }
+
+    if (!archives::through(where).empty()) {
+        seek_archive(one, std::move(where));
+
+        return;
+    }
+
+    visit_folder(one, std::move(where));
 }
 
 // The shelf scan of a library folder after its listing is shown: a promise of its own, so that a
@@ -1704,7 +1773,7 @@ void Panels::remember(const std::filesystem::path& where, const shelf::Inspectio
 // it lies in and the NFOs of the folder in the library's memory included, since whoever refreshes
 // wants what the disk says now.
 void Panels::rescan(const std::shared_ptr<Panel>& one) {
-    const std::filesystem::path where = one->where();
+    const std::filesystem::path where = one->location();
 
     if (inspections_.erase(where) > 0) std::erase(inspected_, where);
 
@@ -1809,7 +1878,7 @@ void Panels::arrive(const std::shared_ptr<Panel>& one, std::filesystem::path whe
         return;
     }
 
-    if (!one->computer() && one->where().empty()) one->expect(where);
+    if (!one->computer() && one->location().empty()) one->expect(where);
     else heading(side, where);
 
     arrivals_[side].reset();
@@ -1948,7 +2017,7 @@ void Panels::steer_to(std::string typed) {
 
     wanted.make_preferred();
 
-    if (wanted.is_relative() && !active_->where().empty()) wanted = active_->where() / wanted;
+    if (wanted.is_relative() && !active_->location().empty()) wanted = active_->location() / wanted;
 
     wanted = wanted.lexically_normal();
 
@@ -2527,8 +2596,9 @@ Panels::~Panels() { restocks_->now.reset(); }
 
 // F2: the user menu, in usermenu.cpp.
 void Panels::open_user_menu() {
-    // The user menu's commands run in the panel's folder; "This computer" is not a folder.
-    if (active_->computer()) return;
+    // The user menu's commands run in the panel's folder; "This computer" is not a folder, and an
+    // archive's members are no files its macros could name.
+    if (active_->computer() || active_->inside() != nullptr) return;
 
     UserMenu::open(*this);
 }
@@ -2579,7 +2649,7 @@ bool Panels::handle(talcite::ui::KeyEvent& what) {
 // Whether the action can run now. Those that work on the entries of a panel need the focus in its
 // table: the command line keeps its characters (+, - and * are typed there) and its keys. Those
 // that work on files have nothing to work on in This computer, which is why the key bar dims them
-// there (`Menus::governed`).
+// there (`Menus::governed`). In an archive only those that read work (`unpacked`).
 bool Panels::reachable(Act act) const {
     // The directory tree has keys of its own for its folders; the panel's actions on files would
     // reach the panel beside it unseen.
@@ -2594,6 +2664,8 @@ bool Panels::reachable(Act act) const {
             case Act::erase: return false;
             default: break;
         }
+
+    if (active_->inside() != nullptr && !unpacked(act)) return false;
 
     switch (act) {
         case Act::open:

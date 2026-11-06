@@ -295,9 +295,9 @@ shelf::Search searched(const Settings& settings, const std::vector<talcite::Seam
 // Tidy up for the active panel: for the folder it stands in, looked for from the library's root
 // when the panel knows it already, so the hint line names the library, not the folder.
 void Panels::open_tidy() {
-    // On "This computer" there is no library under the panel, and an empty path would look for one
-    // from the program's current directory.
-    if (active_->computer()) return;
+    // On "This computer" there is no library under the panel, nor in an archive, and an empty path
+    // would look for one from the program's current directory.
+    if (active_->computer() || active_->inside() != nullptr) return;
 
     const std::filesystem::path root = library_root();
     const std::filesystem::path here = active_->where();

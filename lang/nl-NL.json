@@ -145,6 +145,10 @@
       "text": "Hernoemen of verplaatsen",
       "key": "H"
     },
+    "unpack": {
+      "text": "Uitpakken…",
+      "key": "U"
+    },
     "paste": {
       "text": "Bestanden plakken",
       "key": "p"
@@ -290,6 +294,7 @@
     "view": "Bekijk",
     "edit": "Bewerk",
     "copy": "Kopieer",
+    "unpack": "Uitpak",
     "move": "HernVpl",
     "mkdir": "NwMap",
     "delete": "Wissen",
@@ -349,6 +354,7 @@
     "make": "Kan map “{}” niet aanmaken",
     "erase": "Kan “{}” niet verwijderen",
     "copy": "Kan “{}” niet kopiëren",
+    "unpack": "Kan ‘{}’ niet uitpakken",
     "move": "Kan “{}” niet verplaatsen",
     "save": "Kan “{}” niet schrijven",
     "handbook": "Kan gebruikersmenu “{}” niet lezen",
@@ -532,11 +538,16 @@
     "ending": "Afsluiten…",
     "waiting": "Veilig stoppen: {}.\nHet lopende item wordt afgemaakt of teruggedraaid, daarna sluit twa.",
     "copy": "kopiëren van „{}”",
+    "unpack": "uitpakken van ‘{}’",
     "move": "verplaatsen van „{}”",
     "erase": "verwijderen van „{}”",
     "copies": {
       "one": "kopiëren van {} item naar „{}”",
       "other": "kopiëren van {} items naar „{}”"
+    },
+    "unpacks": {
+      "one": "uitpakken van {} item naar „{}”",
+      "other": "uitpakken van {} items naar „{}”"
     },
     "moves": {
       "one": "verplaatsen van {} item naar „{}”",
@@ -555,6 +566,7 @@
   },
   "queue": {
     "copy": "Kopiëren {}/{}",
+    "unpack": "Uitpakken {}/{}",
     "move": "Verplaatsen {}/{}",
     "erase": "Verwijderen {}/{}",
     "tidy": "Opruimen {}/{}",
@@ -588,6 +600,30 @@
       "one": "{} bestand kopiëren naar:",
       "other": "{} bestanden kopiëren naar:"
     }
+  },
+  "unpack": {
+    "title": "Uitpakken",
+    "file": "Bestand ‘{}’ uitpakken naar:",
+    "directory": "Map ‘{}’ uitpakken naar:",
+    "many": {
+      "one": "{} bestand uitpakken naar:",
+      "other": "{} bestanden uitpakken naar:"
+    },
+    "archive": {
+      "one": "Archief ‘{}’ ({} bestand) uitpakken naar:",
+      "other": "Archief ‘{}’ ({} bestanden) uitpakken naar:"
+    },
+    "apart": {
+      "text": "In een eigen map ‘{}’",
+      "key": "m"
+    },
+    "refused": {
+      "one": "{} bestand overgeslagen:",
+      "other": "{} bestanden overgeslagen:"
+    },
+    "more": "…en nog {}",
+    "none": "Uitpakken… werkt op het ZIP-, tar- of tar.gz-archief onder de cursor.",
+    "empty": "Het archief is leeg."
   },
   "move": {
     "title": "Verplaatsen",
@@ -2544,6 +2580,7 @@
   "info": {
     "title": "Informatie",
     "size": "Grootte",
+    "packed": "Ingepakt",
     "modified": "Gewijzigd",
     "accessed": "Geopend",
     "rights": "Rechten",
@@ -2554,6 +2591,9 @@
     "share": "Share",
     "volume": "Volume",
     "format": "Bestandssysteem",
+    "packing": "Formaat",
+    "access": "Toegang",
+    "refused": "Niet uitgepakt",
     "free": "Vrije ruimte",
     "space": "{} vrij van {} ({}%)",
     "name": "Naam",
@@ -2691,6 +2731,7 @@
     "section": {
       "file": "Bestand",
       "folder": "Map",
+      "archive": "Archief",
       "item": "Bibliotheekitem",
       "picture": "Beeld",
       "sound": "Geluid",
@@ -3526,6 +3567,24 @@
     "others": "anderen",
     "octal": "Octaal:",
     "bad": "Schrijf tot vier octale cijfers, zoals 0644."
+  },
+  "archive": {
+    "state": "{}-archief · alleen-lezen · {}",
+    "files": {
+      "one": "{} bestand",
+      "other": "{} bestanden"
+    },
+    "readonly": "alleen-lezen",
+    "skipped": "{} · kan niet worden uitgepakt: {}",
+    "refused": {
+      "unsafe": "onveilig pad",
+      "encrypted": "versleuteld",
+      "method": "onbekende compressiemethode",
+      "link": "koppeling"
+    },
+    "failed": "‘{}’ kon niet worden uitgepakt",
+    "unopened": "Het archief ‘{}’ kan niet worden geopend",
+    "quick": "Een bestand in een archief. F3 pakt het uit en toont het, Enter opent het."
   },
   "flags": {
     "title": "Kenmerken",
