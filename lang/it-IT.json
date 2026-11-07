@@ -228,6 +228,11 @@
       "text": "Pannello su misura",
       "key": "P"
     },
+    "bare": {
+      "text": "Biblioteca come cartella",
+      "key": "m",
+      "title": "{} · come cartella"
+    },
     "format": {
       "text": "Formato elenco…",
       "key": "F"
@@ -1360,7 +1365,8 @@
         "lend": "Tasti al terminale",
         "open": "Apertura",
         "open_with": "Apertura con un programma",
-        "about": "Tasti dei pannelli; come scriverli: F1."
+        "about": "Tasti dei pannelli; come scriverli: F1.",
+        "bare": "Biblioteca come cartella"
       },
       "editor": {
         "title": "Editor",

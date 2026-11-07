@@ -228,6 +228,11 @@
       "text": "Panelisieren",
       "key": "P"
     },
+    "bare": {
+      "text": "Bibliothek als Ordner",
+      "key": "r",
+      "title": "{} · als Ordner"
+    },
     "format": {
       "text": "Listenformat…",
       "key": "L"
@@ -1342,7 +1347,8 @@
         "lend": "Tasten an das Terminal",
         "open": "Öffnen",
         "open_with": "Mit Programm öffnen",
-        "about": "Tasten der Panels. Schreibweise: F1."
+        "about": "Tasten der Panels. Schreibweise: F1.",
+        "bare": "Bibliothek als Ordner"
       },
       "editor": {
         "title": "Editor",

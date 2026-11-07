@@ -57,7 +57,8 @@ enum class Act : std::uint8_t {
     terminal,
     lend,
     open,
-    open_with
+    open_with,
+    bare
 };
 
 struct Chord {

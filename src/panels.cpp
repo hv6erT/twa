@@ -1214,7 +1214,7 @@ void Panels::relist(const std::shared_ptr<Panel>& one) {
                                   // The hint line was cleared with the refresh; a folder outside a
                                   // library says its proposal again, from what was looked at
                                   // before.
-                                  if (!one->shelved()) propose(one);
+                                  if (!one->shelved() && one->bare() == nullptr) propose(one);
 
                                   Menus::governed(*this);
 
@@ -1382,12 +1382,16 @@ void Panels::visit_folder(const std::shared_ptr<Panel>& one, std::filesystem::pa
 
                     renamed_shown(side);
 
+                    // A library shown as a folder is not scanned or judged (`Panel::bare`), and
+                    // gets no proposal either, since it is a library.
+                    const bool bare = made.on && one->bare() != nullptr;
+
                     // The scan and the lens of this visit read each folder once, through one store.
                     const auto listings = std::make_shared<shelf::Listings>();
 
-                    if (made.on) scan(one, where, *made.on, listed, which, listings);
+                    if (made.on && !bare) scan(one, where, *made.on, listed, which, listings);
 
-                    lens(one, made.on, listings);
+                    lens(one, bare ? std::nullopt : made.on, listings);
 
                     if (!made.on) propose(one);
                 }
@@ -2804,6 +2808,22 @@ void Panels::proposing() {
 // Where the sharing daemon lives, for trials; the program finds it by itself.
 void Panels::sharing_at(std::filesystem::path runtime, std::optional<talcite::Command> daemon) {
     shareroom_->at(std::move(runtime), std::move(daemon));
+}
+
+// Left/Right ▸ Library as a folder, and its action: the library the panel stands in is shown as a
+// plain folder (`Panel::bare`), or as a shelf again, and the folder is read anew. Only the showing
+// changes; F5, F6, F8 and the commands of the library work as before. Outside a library, in an
+// archive and in the library's trash there is nothing to switch.
+void Panels::bared(const std::shared_ptr<Panel>& one) {
+    const std::optional<shelf::Library>& on = shelves_[side_of(one)];
+
+    if (one->computer() || one->inside() != nullptr || one->bin() != nullptr || !on.has_value()) return;
+
+    one->bare(one->bare() != nullptr ? std::nullopt : std::optional{on->root});
+
+    visit(one, one->location());
+
+    Menus::governed(*this);
 }
 
 // The mode of a side: its box holds the panel, Quick view, Info or the directory tree. Only one

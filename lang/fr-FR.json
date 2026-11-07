@@ -228,6 +228,11 @@
       "text": "Panneau sur mesure",
       "key": "m"
     },
+    "bare": {
+      "text": "Bibliothèque comme dossier",
+      "key": "è",
+      "title": "{} · comme dossier"
+    },
     "format": {
       "text": "Format de liste…",
       "key": "F"
@@ -1360,7 +1365,8 @@
         "lend": "Touches au terminal",
         "open": "Ouverture",
         "open_with": "Ouverture avec un programme",
-        "about": "Touches des panneaux. Leur écriture : F1."
+        "about": "Touches des panneaux. Leur écriture : F1.",
+        "bare": "Bibliothèque comme dossier"
       },
       "editor": {
         "title": "Éditeur",

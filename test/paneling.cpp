@@ -403,7 +403,8 @@ TRIAL("Screen: with a menu unfolded a letter belongs to an item, not to a title"
     ought(unfolded(*one.menubar()) != one.menubar()->menus()[1].get());
 }
 
-// The `Left` and `Right` menus as in MC: five modes, a separator, four settings, a separator, three
+// The `Left` and `Right` menus as in MC: five modes, a separator, Library as a folder and four
+// settings, a separator, three
 // connections, a separator, and before Rescan the items of twa's own, This computer and Go to...,
 // with a separator. Above them all stands the Library submenu of that panel, with a separator. The
 // active letter from a separate `Lang` entry goes into the item's keys, and the hint tells the
@@ -420,13 +421,14 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
     for (const std::size_t which : {std::size_t{0}, std::size_t{4}}) {
         const talcite::ui::Menu& menu = *menus[which];
 
-        same(menu.children().many(), std::size_t{21});
+        same(menu.children().many(), std::size_t{22});
 
         const auto* deeper = dynamic_cast<const talcite::ui::Submenu*>(menu.children()[0].get());
         const auto* first = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[2].get());
-        const auto* computer = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[17].get());
-        const auto* destination = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[18].get());
-        const auto* last = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[20].get());
+        const auto* bare = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[8].get());
+        const auto* computer = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[18].get());
+        const auto* destination = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[19].get());
+        const auto* last = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[21].get());
 
         ought(deeper != nullptr && first != nullptr && last != nullptr && computer != nullptr && destination != nullptr);
 
@@ -439,7 +441,10 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         ought(first->keys().contains(talcite::ui::Key{U'g'}));
         ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[1].get()) != nullptr);
         ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[7].get()) != nullptr);
-        ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[19].get()) != nullptr);
+        ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[20].get()) != nullptr);
+
+        // Library as a folder carries its mark of the state, unchecked to start with.
+        ought(bare != nullptr && bare->text() == "Library as a folder" && bare->checked() == std::optional<bool>{false});
 
         same(computer->text(), std::string{"This computer"});
         same(computer->hint(), std::string{which == 0 ? "Alt+F1" : "Alt+F2"});
@@ -450,13 +455,13 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
 
         // Panelize, Listing format, Encoding and the three connections do nothing yet, so they
         // stand dimmed; the working items, Tree among them, stay live.
-        for (const std::size_t at : {6, 8, 11, 13, 14, 15}) {
+        for (const std::size_t at : {6, 9, 12, 14, 15, 16}) {
             const auto* dead = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[at].get());
 
             ought(dead != nullptr && !dead->enabled());
         }
 
-        for (const std::size_t at : {0, 2, 3, 4, 5, 9, 10, 17, 18, 20}) {
+        for (const std::size_t at : {0, 2, 3, 4, 5, 10, 11, 18, 19, 21}) {
             const auto* working = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[at].get());
 
             ought(working != nullptr && working->enabled());

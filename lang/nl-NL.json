@@ -228,6 +228,11 @@
       "text": "Als paneel",
       "key": "A"
     },
+    "bare": {
+      "text": "Bibliotheek als map",
+      "key": "m",
+      "title": "{} · als map"
+    },
     "format": {
       "text": "Lijstformaat…",
       "key": "L"
@@ -1342,7 +1347,8 @@
         "lend": "Toetsen naar de terminal",
         "open": "Openen",
         "open_with": "Openen met een programma",
-        "about": "Toetsen van de panelen; schrijfwijze: zie F1."
+        "about": "Toetsen van de panelen; schrijfwijze: zie F1.",
+        "bare": "Bibliotheek als map"
       },
       "editor": {
         "title": "Editor",

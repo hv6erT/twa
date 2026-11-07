@@ -620,13 +620,25 @@ Panel::Panel(stdfs::path where)
 // (`shown_`, places in `whole_`) on every paint, so replacing the entries replaces the whole
 // content. The items are an `optional`: nothing means "not a shelf", an empty vector means a shelf
 // on which the scan recognized nothing. Without this distinction `only` would have nothing to hide
-// on an empty shelf and would hide everything outside a shelf.
+// on an empty shelf and would hide everything outside a shelf. A library shown as a folder takes
+// no items (`bare`), and the trash and that showing end outside their folders.
 void Panel::hold(stdfs::path where, std::vector<Entry> given, std::optional<std::vector<shelf::Item>> items,
                  std::map<stdfs::path, shelf::Identity> remembered) {
     inside_.reset();
     membered_.clear();
 
     if (bin_ && !twa::within(where, bin_->top)) bin_.reset();
+
+    if (bare_ && !twa::within(where, *bare_)) bare_.reset();
+
+    // Shown as a folder, the library keeps nothing of the shelf, not even the marks of the lens
+    // from before, which a refresh of the same folder would otherwise keep.
+    if (bare_) {
+        items.reset();
+        remembered.clear();
+        judgments_.clear();
+        lens_due_ = false;
+    }
 
     held(std::move(where), std::move(given), std::move(items), std::move(remembered));
 }
@@ -691,6 +703,13 @@ const talcite::archive::Member* Panel::member(const stdfs::path& where) const {
 // moment and the time left (`keyed`), and the title names the trash, not the folder of twa. A
 // content outside the trash ends it (`hold`).
 void Panel::bin(std::optional<Bin> given) { bin_ = std::move(given); }
+
+// A library shown as a plain folder, from its root (`root`) down: the panel holds no shelf there,
+// whatever it is given, with the plain columns and no marks of the lens, and its title says so.
+// What happens to the files does not change: the library's plans and its history stay. Content
+// outside that library ends it (`hold`), as does This computer; nothing ends it inside an archive,
+// which holds no shelf anyway.
+void Panel::bare(std::optional<stdfs::path> root) { bare_ = std::move(root); }
 
 // Whether the panel stands at the top of a library's trash, among the folders of its entries.
 bool Panel::bin_top() const { return bin_ && twa::same(where_, bin_->top); }
@@ -995,6 +1014,7 @@ void Panel::hold(std::vector<Place> given, const stdfs::path& focus) {
     where_.clear();
     inside_.reset();
     bin_.reset();
+    bare_.reset();
     membered_.clear();
     computer_ = true;
     shelved_ = false;
@@ -1184,8 +1204,8 @@ void Panel::waiting(std::size_t much) {
 }
 
 // Sets the title: the path, or in a library's trash its name and the path below it, with the
-// waiting count before it. The frame cuts a long path on the right, and how much waits must always
-// stay visible.
+// waiting count before it, and with the sign of a library shown as a folder (`bare`). The frame
+// cuts a long path on the right, and how much waits must always stay visible.
 void Panel::entitle() {
     std::string made = talcite::fs::to_string(where_);
 
@@ -1195,6 +1215,8 @@ void Panel::entitle() {
         made = filled(Lang::instance().get("bin", "title"), {bin_->library});
 
         if (below && *below != ".") made += ": " + talcite::fs::to_string(*below);
+    } else if (bare_) {
+        made = filled(Lang::instance().get("panel", "bare", "title"), {made});
     }
 
     if (waiting_ > 0) made = filled(Lang::instance().get("mail", "waiting"), {std::to_string(waiting_)}) + " " + made;

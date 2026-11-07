@@ -228,6 +228,11 @@
       "text": "Painel sob medida",
       "key": "P"
     },
+    "bare": {
+      "text": "Biblioteca como pasta comum",
+      "key": "u",
+      "title": "{} · como pasta"
+    },
     "format": {
       "text": "Formato da lista…",
       "key": "F"
@@ -1360,7 +1365,8 @@
         "lend": "Teclas para o terminal",
         "open": "Abrir",
         "open_with": "Abrir com um programa",
-        "about": "Teclas dos painéis; como escrevê-las: F1."
+        "about": "Teclas dos painéis; como escrevê-las: F1.",
+        "bare": "Biblioteca como pasta comum"
       },
       "editor": {
         "title": "Editor",
