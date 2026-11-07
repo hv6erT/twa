@@ -1429,6 +1429,94 @@ TRIAL("Options: keys that cannot be read get a mark, the hint says why, and OK w
     same(settings.get<std::string>("shortcuts", "panels", "copy"), std::string{"F5, Ctrl+K"});
 }
 
+// A key the screen keeps for itself gets a mark like a key that cannot be read, and the hint names
+// the ones of the field that are the screen's: the panels' walking keys and Tab, the viewer's
+// scrolling keys, the tree's Enter. As the second key of a chord they are free, and so is Tab in
+// the viewer. OK waits until the field is fixed.
+TRIAL("Options: a key the screen keeps for itself gets a mark, the hint names it, and OK waits") {
+    twa::Settings settings;
+
+    Stage stage{settings};
+
+    stage.window->show("shortcuts.panels");
+
+    twa::ui::Setting<std::string>* all = keyed(stage, "all");
+    talcite::ui::Button* ok = button(*stage.window, twa::Lang::instance().get("dialog", "ok", "text"));
+
+    ought(all != nullptr && ok != nullptr);
+
+    if (all == nullptr || ok == nullptr) return;
+
+    all->value("F12, Up, Shift+End");
+    all->focus();
+
+    Snapshot shown = stage.render({{0, 0}, {80, 40}});
+
+    ought(anywhere(shown, "The panel's fixed keys cannot be shortcuts: Up, Shift+End"));
+    ought(!anywhere(shown, "cannot be read"));
+
+    pressed(stage, *ok);
+
+    ought(stage.modals->current() == stage.window.get());
+
+    all->value("Tab");
+    all->focus();
+
+    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "The panel's fixed keys cannot be shortcuts: Tab"));
+
+    all->value("Ctrl+X Up, Shift+Tab");
+    all->focus();
+
+    ought(!anywhere(stage.render({{0, 0}, {80, 40}}), "fixed keys"));
+
+    stage.window->show("shortcuts.viewer");
+
+    twa::ui::Setting<std::string>* quit = setting(*stage.window, {"shortcuts", "viewer", "quit"});
+
+    ought(quit != nullptr);
+
+    if (quit == nullptr) return;
+
+    quit->value("PgDn");
+    quit->focus();
+
+    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "The viewer's fixed keys cannot be shortcuts: PgDn"));
+
+    quit->value("Tab");
+    quit->focus();
+
+    ought(!anywhere(stage.render({{0, 0}, {80, 40}}), "fixed keys"));
+
+    stage.window->show("shortcuts.tree");
+
+    twa::ui::Setting<std::string>* rescan = setting(*stage.window, {"shortcuts", "tree", "rescan"});
+
+    ought(rescan != nullptr);
+
+    if (rescan == nullptr) return;
+
+    rescan->value("Enter");
+    rescan->focus();
+
+    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "The tree's fixed keys cannot be shortcuts: Enter"));
+
+    stage.window->show("appearance");
+
+    pressed(stage, *ok);
+
+    ought(stage.modals->current() == stage.window.get());
+    same(stage.window->shown(), std::string{"shortcuts.tree"});
+
+    rescan->value("F2");
+
+    pressed(stage, *ok);
+
+    ought(stage.modals->current() == nullptr);
+    same(settings.get<std::string>("shortcuts", "panels", "all"), std::string{"Ctrl+X Up, Shift+Tab"});
+    same(settings.get<std::string>("shortcuts", "viewer", "quit"), std::string{"Tab"});
+    same(settings.get<std::string>("shortcuts", "tree", "rescan"), std::string{"F2"});
+}
+
 // Two actions that want one key both get a mark, and each says who the other one is: the earlier
 // keeps the key. A clash is a warning, not an error, so OK still closes.
 TRIAL("Options: two actions with one key both get a mark, and the hint names the other") {

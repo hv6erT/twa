@@ -1259,6 +1259,9 @@
       }
     },
     "unread": "Ces touches sont illisibles : {}",
+    "fixed_panels": "Les touches fixes du panneau ne peuvent pas être des raccourcis : {}",
+    "fixed_viewer": "Les touches fixes de la visionneuse ne peuvent pas être des raccourcis : {}",
+    "fixed_tree": "Les touches fixes de l’arbre ne peuvent pas être des raccourcis : {}",
     "kept": "{} est aussi voulue par « {} » ; la touche reste ici",
     "lost": "{} reste à « {} », plus haut dans la liste",
     "damaged": {

@@ -97,6 +97,9 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] Cofanie z panelu (c499, c500): F5, F6 i zmiany z Info poza biblioteką, potem Ctrl+Z i Ctrl+Y
   (także z menu Lewy/Prawy → Biblioteka); kopia zmieniona po skopiowaniu zostaje, przeniesienie
   wraca, także z NAS-u na dysk; wpisy w %LOCALAPPDATA%\twa\.twa\history.
+- [ ] Stałe klawisze (c501): Opcje → Skróty, „Up” albo „Tab” w polu panelu → „!” i zdanie w dolnym
+  wierszu, OK czeka; nagranie ↑ kończy się od razu, Ustaw i Zastąp przygaszone; „Ctrl+X Up”
+  przechodzi; w Podglądzie PgDn odmówione, Tab nie; w Drzewie Enter odmówiony.
 
 ## Do zbadania
 
@@ -106,10 +109,9 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **Odcinek pod inną nazwą przy porządkowaniu serialu w bibliotece** (`tidied`): dalej
   kolizja; przy wrzucaniu od c388 pyta okno porównania.
 
-- [ ] **Klawisze stałe panelu w skrótach**: czy skrót z klawiszem, który bierze tabela albo panel
-  wcześniej (Tab, strzałki, Backspace, Esc — wpisany albo nagrany, c385), w ogóle działa, a jeśli
-  nie, czy strona Skróty ma o tym mówić. Litera działa tylko przy pustym wierszu poleceń
-  (`Commands::typed`).
+- [ ] **Edytor: skrót na klawiszu tekstu robi dwie rzeczy** (sprawdzone przy c501): czynność
+  przychodzi, a klawisz i tak idzie do dokumentu — „x” wpisuje x i otwiera pomoc, → przesuwa
+  kursor. Skrót bierze `on` na szczycie ekranu, po dokumencie (`struck` w strokes.cpp).
 
 - [ ] **Próba „Terminal: the shell follows the panel without a word, and the panel follows the
   shell”** (shelling.cpp, zsh) padła raz na trzy przebiegi pliku (30.10, równolegle z talcite-test):

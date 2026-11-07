@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -35,8 +36,12 @@ namespace twa::ui {
 // `Figure` whose `fetch` the widget calls later with the size it learns when painting.
 
 // The viewer's actions in the order of the settings (shortcuts.viewer), with the keys of their
-// key-bar labels in the preview section of the language file.
+// key-bar labels in the preview section of the language file. The keys that scroll, with Shift or
+// without, are the viewer's own.
 Board<Sight> board(Sight) {
+    static constexpr std::array<std::string_view, 12> own{
+        {"Up", "Down", "PgUp", "PgDn", "Home", "End", "Shift+Up", "Shift+Down", "Shift+PgUp", "Shift+PgDn", "Shift+Home", "Shift+End"}};
+
     static constexpr std::array<Bound<Sight>, 6> made{{
         {Sight::help, "help"},
         {Sight::quit, "quit"},
@@ -46,7 +51,7 @@ Board<Sight> board(Sight) {
         {Sight::first, "first"},
     }};
 
-    return {"viewer", made};
+    return {"viewer", made, own, "fixed_viewer"};
 }
 
 namespace {

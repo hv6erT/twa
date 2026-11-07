@@ -80,6 +80,8 @@ template <typename Action>
 struct Board {
     std::string_view branch;
     std::span<const Bound<Action>> rows;
+    std::span<const std::string_view> fixed = {};
+    const char* fixed_said = nullptr;
 };
 
 [[nodiscard]] Board<Act> board(Act);
@@ -120,6 +122,12 @@ public:
     [[nodiscard]] static bool automatic(Action act);
 
     [[nodiscard]] static bool readable(Action act, std::string_view written);
+
+    [[nodiscard]] static bool fixed(talcite::ui::Key pressed);
+
+    [[nodiscard]] static std::vector<std::string> fixed_in(std::string_view written);
+
+    [[nodiscard]] static std::string fixed_told(const std::vector<std::string>& keys);
 
     [[nodiscard]] static std::optional<std::vector<Chord>> parsed(std::string_view written);
 

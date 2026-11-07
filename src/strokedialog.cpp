@@ -90,6 +90,12 @@ public:
         shown();
     }
 
+    // Ends the recording now, without waiting for a second key: the window has seen that the first
+    // one can begin no shortcut.
+    void stop() {
+        if (listening_) ended();
+    }
+
     // What the frame shows from now on.
     void shown() {
         const Lang& said = Lang::instance();
@@ -353,12 +359,21 @@ void StrokeDialog<Action>::begin() {
 
 // The buttons and the warning after the frame caught something. While it listens only Cancel
 // works; once it is over, Set when the shortcut is free, Replace when others have it (they are
-// named with what they have), neither when the action has it already; Record again always. The
-// button that can be pressed is the primary one and takes the focus.
+// named with what they have), neither when the action has it already or the key is one of the
+// screen's own (`Keys::fixed`), which also ends the recording at once, since no chord may begin
+// with it; Record again always. The button that can be pressed is the primary one and takes the
+// focus.
 template <typename Action>
 void StrokeDialog<Action>::caught() {
     const Lang& said = Lang::instance();
     Held& kept = *kept_;
+
+    if (!kept.catcher->done() && kept.catcher->first().has_value() && !kept.catcher->then().has_value() &&
+        Keys<Action>::fixed(*kept.catcher->first())) {
+        kept.catcher->stop();
+
+        return;
+    }
 
     if (!kept.catcher->done()) {
         kept.set->enabled(false);
@@ -386,6 +401,15 @@ void StrokeDialog<Action>::caught() {
 
     kept.again->enabled(true);
     kept.warning->role("twa.setting.flag");
+
+    if (made.chord.has_value() && Keys<Action>::fixed(made.chord->first)) {
+        kept.set->enabled(false);
+        kept.replace->enabled(false);
+        kept.warning->text(Keys<Action>::fixed_told({written}));
+        kept.again->focus();
+
+        return;
+    }
 
     if (own) {
         kept.set->enabled(false);

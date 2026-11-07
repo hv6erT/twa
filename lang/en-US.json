@@ -1241,6 +1241,9 @@
       }
     },
     "unread": "These keys cannot be read: {}",
+    "fixed_panels": "The panel's fixed keys cannot be shortcuts: {}",
+    "fixed_viewer": "The viewer's fixed keys cannot be shortcuts: {}",
+    "fixed_tree": "The tree's fixed keys cannot be shortcuts: {}",
     "kept": "{} is also wanted by \"{}\"; the key stays here",
     "lost": "{} stays with \"{}\", which is higher on the list",
     "damaged": {

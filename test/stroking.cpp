@@ -287,6 +287,43 @@ TRIAL("Recording: a second key ends the chord at once, Esc and Tab are recorded,
     same(view.value(), std::string{"F3"});
 }
 
+// A key the panels keep for themselves ends the recording at once, without the pause: no chord may
+// begin with it. Set and Replace stay dim, the warning says why and Record again takes the focus.
+// As the second key of a chord the same key is free.
+TRIAL("Recording: a key the screen keeps ends at once and can be neither set nor replaced") {
+    twa::Settings settings;
+
+    Bench bench{settings};
+
+    twa::ui::Setting<std::string>& all = panel_field(bench, "all");
+    StrokeDialog<Act>& window = opened(bench, all);
+
+    struck(bench, "Shift+Up");
+
+    same(window.recorded(), std::string{"Shift+Up"});
+    ought(!pressable(bench, "set").enabled());
+    ought(!pressable(bench, "replace").enabled());
+    ought(pressable(bench, "again").focused());
+    ought(anywhere(bench.render({{0, 0}, {80, 40}}), "The panel's fixed keys cannot be shortcuts: Shift+Up"));
+
+    // Ended already: the next key goes to the focused button, not into the frame.
+    struck(bench, "Enter");
+
+    same(window.recorded(), std::string{});
+
+    struck(bench, "Ctrl+B");
+    struck(bench, "Up");
+
+    same(window.recorded(), std::string{"Ctrl+B Up"});
+    ought(pressable(bench, "set").enabled());
+    ought(!anywhere(bench.render({{0, 0}, {80, 40}}), "fixed keys"));
+
+    struck(bench, "Enter");
+
+    ought(recorder<Act>(bench) == nullptr);
+    same(all.value(), std::string{"Ctrl+A, Ctrl+B Up"});
+}
+
 // A key of another action: Set stays dim, Replace lights up and the warning names who has it;
 // Replace takes it from there and adds it here. One shortcut never belongs to two actions.
 TRIAL("Recording: a taken key offers only Replace, which takes it from the other action") {

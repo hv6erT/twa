@@ -4,7 +4,9 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -177,6 +179,57 @@ TRIAL("Shortcuts: of two actions with one key the earlier keeps it, and the clas
     ought(prefix.clashes().size() == 1 && prefix.clashes()[0].kept == Act::cut);
 }
 
+// Each screen keeps the keys its list or its text walks with: they begin no shortcut, so a value
+// with one is refused and the action keeps its built-in keys, as with a typo. Shift counts where
+// the screen takes the key with Shift too. Their written forms read back as they stand.
+TRIAL("Shortcuts: a screen's own keys begin no shortcut, and a value with one keeps the built-in keys") {
+    for (const char* own : {"Up", "Down", "PgUp", "PgDn", "Home", "End", "Shift+Up", "Shift+PgDn", "Shift+End", "Tab", "Up Q", "F12, Home"})
+        if (Shortcuts::readable(Act::all, own)) ::proving::fell(__FILE__, __LINE__, std::string{"panels take "} + own);
+
+    for (const char* free : {"Ctrl+X Up", "Shift+Tab", "Esc", "Backspace", "Left", "Right", "Enter", "Ctrl+Up", "Alt+Home", "Space"})
+        if (!Shortcuts::readable(Act::all, free)) ::proving::fell(__FILE__, __LINE__, std::string{"panels refuse "} + free);
+
+    same(Shortcuts::fixed_in("F12, Up, Shift+End, Ctrl+X Home"), (std::vector<std::string>{"Up", "Shift+End"}));
+    ought(Shortcuts::fixed_in("Upp").empty());
+    ought(Shortcuts::fixed(Key{Code::pagedown}));
+    ought(!Shortcuts::fixed(Key{Code::pagedown, ctrl}));
+
+    const Shortcuts built = Shortcuts::built();
+
+    same(with("all", "F12, Up").listed(Act::all), built.listed(Act::all));
+    same(with("quick", "Up Q").listed(Act::quick), built.listed(Act::quick));
+    ought(!with("quick", "Up Q").prefix(Key{Code::up}));
+
+    using Sights = twa::ui::Keys<twa::ui::Sight>;
+    using Deeds = twa::ui::Keys<twa::ui::Deed>;
+
+    ought(!Sights::readable(twa::ui::Sight::quit, "Home"));
+    ought(!Sights::readable(twa::ui::Sight::quit, "Shift+Down"));
+    ought(Sights::readable(twa::ui::Sight::quit, "Tab"));
+    ought(Sights::readable(twa::ui::Sight::quit, "Left"));
+
+    ought(!twa::ui::Twigs::readable(twa::ui::Twig::rescan, "Enter"));
+    ought(!twa::ui::Twigs::readable(twa::ui::Twig::rescan, "Shift+Left"));
+    ought(!twa::ui::Twigs::readable(twa::ui::Twig::rescan, "Tab"));
+    ought(twa::ui::Twigs::readable(twa::ui::Twig::rescan, "Ctrl+Up"));
+
+    ought(Deeds::readable(twa::ui::Deed::save, "Up"));
+    ought(Deeds::fixed_in("Up, Tab").empty());
+
+    const auto read_back = [](std::span<const std::string_view> written) {
+        for (const std::string_view one : written) {
+            const std::optional<Key> key = Key::from_string(one);
+
+            if (!key.has_value() || talcite::ui::to_string(*key) != one)
+                ::proving::fell(__FILE__, __LINE__, "a fixed key does not read back: " + std::string{one});
+        }
+    };
+
+    read_back(twa::ui::board(Act{}).fixed);
+    read_back(twa::ui::board(twa::ui::Sight{}).fixed);
+    read_back(twa::ui::board(twa::ui::Twig{}).fixed);
+}
+
 // The second key of a chord counts with Ctrl still held, as fingers stay on it; other keys after
 // the prefix do nothing.
 TRIAL("Shortcuts: after a prefix the key counts with or without Ctrl") {
@@ -269,6 +322,51 @@ TRIAL("Screen: a prefix from the settings waits, and its chord works") {
     ought(pressed(one, U'q'));
     ought(!one.prefixed());
     ought(one.look(1) == twa::ui::Look::quick);
+}
+
+// The walking keys stay the panel's even when the settings give them away: Down given to Mark all
+// still moves the cursor and marks nothing, the action answers to its built-in key, and Up as the
+// beginning of a chord does not wait for a second key.
+TRIAL("Screen: a walking key in the settings still walks, and the action keeps its built-in key") {
+    twa::Settings settings;
+
+    settings.set("shortcuts", "panels", "all", std::string{"Down"});
+    settings.set("shortcuts", "panels", "quick", std::string{"Up Q"});
+
+    talcite::Loop loop;
+
+    twa::ui::Panels one{settings};
+
+    const stdfs::path where = room();
+
+    std::ofstream{where / "drugi.txt"} << "abc";
+
+    one.visit(one.left(), where);
+    ought(awaited(loop, [&one, where] { return one.left()->where() == where && one.left()->entries().size() >= 2 && !one.left()->shelving(); }));
+
+    (void)one.render({{0, 0}, {80, 24}});
+
+    const std::optional<std::size_t> before = one.left()->table()->which();
+
+    ought(pressed(one, Code::down));
+    ought(one.left()->table()->which() != before);
+    ought(one.left()->marked().empty());
+
+    ought(pressed(one, Code::up));
+    ought(!one.prefixed());
+    same(one.left()->table()->which(), before);
+
+    const std::vector<Key> all = one.shortcuts().keys(Act::all);
+
+    ought(!all.empty());
+
+    if (all.empty()) return;
+
+    talcite::ui::KeyEvent marking{all.front()};
+
+    (void)one.dispatch(marking);
+
+    ought(!one.left()->marked().empty());
 }
 
 // The keys are read again on demand (`rekeyed`), as after OK in the options: the bar and the keys

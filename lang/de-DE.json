@@ -1241,6 +1241,9 @@
       }
     },
     "unread": "Diese Tasten sind nicht lesbar: {}",
+    "fixed_panels": "Feste Tasten des Panels können keine Tastenkürzel sein: {}",
+    "fixed_viewer": "Feste Tasten des Betrachters können keine Tastenkürzel sein: {}",
+    "fixed_tree": "Feste Tasten des Baums können keine Tastenkürzel sein: {}",
     "kept": "{} will auch „{}“; die Taste bleibt hier",
     "lost": "{} bleibt bei „{}“ (weiter oben in der Liste)",
     "damaged": {

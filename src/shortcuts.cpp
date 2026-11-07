@@ -150,17 +150,33 @@ std::optional<Strokes> split(std::string_view written) {
     return made;
 }
 
+// Whether the key is one of the screen's own (`Board::fixed`): the keys its list or its text walks
+// with, taken before any shortcut is looked up or taken from the screen by one.
+template <typename Action>
+bool pinned(talcite::ui::Key pressed) {
+    for (const std::string_view one : board(Action{}).fixed)
+        if (const std::optional<talcite::ui::Key> key = talcite::ui::Key::from_string(one); key && talcite::ui::alike(*key, pressed))
+            return true;
+
+    return false;
+}
+
 // The value of the action in the store, "auto" turned into the shortcut of the language, read into
-// chords and gestures; nothing when the value cannot be read.
+// chords and gestures; nothing when the value cannot be read or begins a chord with a key of the
+// screen's own, which would do nothing or take the key from the screen.
 template <typename Action>
 std::optional<Strokes> valued(const Bound<Action>& one, const std::string& written) {
-    if (written == "auto") {
-        if (one.section == nullptr) return std::nullopt;
+    std::optional<Strokes> made;
 
-        return split<Action>(Lang::instance().get(one.section, one.item, "shortcut"));
-    }
+    if (written != "auto") made = split<Action>(written);
+    else if (one.section != nullptr) made = split<Action>(Lang::instance().get(one.section, one.item, "shortcut"));
 
-    return split<Action>(written);
+    if (!made.has_value()) return std::nullopt;
+
+    for (const Chord& chord : made->chords)
+        if (pinned<Action>(chord.first)) return std::nullopt;
+
+    return made;
 }
 
 }
@@ -168,8 +184,12 @@ std::optional<Strokes> valued(const Bound<Action>& one, const std::string& writt
 // The panel screen's actions in the order of the settings. The order also decides clashes: of two
 // actions with the same key, the earlier one keeps it. The labels of the key bar are the names.
 // Opening comes last: Enter and Shift+Enter were no action before it, so a key someone already
-// gave to another action stays with that action.
+// gave to another action stays with that action. The keys that walk the list, with Shift those that
+// mark a range, and Tab, which goes to the other panel, are the panel's own.
 Board<Act> board(Act) {
+    static constexpr std::array<std::string_view, 13> own{
+        {"Up", "Down", "PgUp", "PgDn", "Home", "End", "Shift+Up", "Shift+Down", "Shift+PgUp", "Shift+PgDn", "Shift+Home", "Shift+End", "Tab"}};
+
     static constexpr std::array<Bound<Act>, 43> made{{
         {Act::help, "help"},
         {Act::menu, "menu"},
@@ -216,14 +236,19 @@ Board<Act> board(Act) {
         {Act::open_with, "open_with"},
     }};
 
-    return {"panels", made};
+    return {"panels", made, own, "fixed_panels"};
 }
 
 // The directory tree's actions in the order of the settings (shortcuts.tree), as in Midnight
 // Commander's tree: Rescan, Forget, the static or dynamic navigation, the operations on the folder
 // under the cursor, and the search. The labels of the key bar are the names under `keybar`, but for
-// the navigation, whose label says the mode the key switches to.
+// the navigation, whose label says the mode the key switches to. The keys that walk the tree, with
+// Shift or without, Enter, which chooses, and Tab, which leaves, are the tree's own.
 Board<Twig> board(Twig) {
+    static constexpr std::array<std::string_view, 19> own{{"Up", "Down", "PgUp", "PgDn", "Home", "End", "Left", "Right", "Enter",
+                                                          "Shift+Up", "Shift+Down", "Shift+PgUp", "Shift+PgDn", "Shift+Home",
+                                                          "Shift+End", "Shift+Left", "Shift+Right", "Shift+Enter", "Tab"}};
+
     static constexpr std::array<Bound<Twig>, 8> made{{
         {Twig::rescan, "rescan"},
         {Twig::forget, "forget"},
@@ -235,7 +260,7 @@ Board<Twig> board(Twig) {
         {Twig::search, "search"},
     }};
 
-    return {"tree", made};
+    return {"tree", made, own, "fixed_tree"};
 }
 
 // The built-in keys, with "auto" from the current language.
@@ -333,7 +358,46 @@ template <typename Action>
 bool Keys<Action>::readable(Action act, std::string_view written) {
     if (written == "auto") return automatic(act);
 
-    return parsed(written).has_value();
+    return parsed(written).has_value() && fixed_in(written).empty();
+}
+
+// Whether the key belongs to the screen itself and cannot begin a shortcut: in the panels the keys
+// that walk the list, with Shift the ones that mark a range, and Tab; in the viewer the keys that
+// scroll; in the tree its walking keys, Enter and Tab. A chord's second key may be one of them.
+template <typename Action>
+bool Keys<Action>::fixed(talcite::ui::Key pressed) {
+    return pinned<Action>(pressed);
+}
+
+// The screen's own keys that begin chords in the written form, as written, for the sentence that
+// says why the value is refused; nothing when the form does not read or holds none of them.
+template <typename Action>
+std::vector<std::string> Keys<Action>::fixed_in(std::string_view written) {
+    std::vector<std::string> made;
+
+    if (const std::optional<std::vector<Chord>> chords = parsed(written))
+        for (const Chord& one : *chords)
+            if (pinned<Action>(one.first)) made.push_back(talcite::ui::to_string(one.first));
+
+    return made;
+}
+
+// The sentence of the screen about its own keys, naming the ones given.
+template <typename Action>
+std::string Keys<Action>::fixed_told(const std::vector<std::string>& keys) {
+    const char* said = board(Action{}).fixed_said;
+
+    if (said == nullptr) return {};
+
+    std::string listed;
+
+    for (const std::string& one : keys) {
+        if (!listed.empty()) listed += ", ";
+
+        listed += one;
+    }
+
+    return filled(Lang::instance().get("settings", said), {listed});
 }
 
 // Reads the chords of the written form, also of the shortcuts in the language files: alternatives

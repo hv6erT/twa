@@ -1014,8 +1014,9 @@ Preferences::~Preferences() = default;
 namespace {
 
 // Checks the draft of one screen's keys, as that screen would read it (`drafted`): a field that
-// cannot be read and two actions that want one key get an exclamation mark, and `warned` says why.
-// Each field also gets the word beside it.
+// cannot be read, one that gives a key of the screen's own (`Keys::fixed`) and two actions that
+// want one key get an exclamation mark, and `warned` says why. Each field also gets the word beside
+// it.
 template <typename Action>
 void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*, std::string>& warned,
                   std::map<const Knob*, std::string>& chorded) {
@@ -1024,8 +1025,12 @@ void checked_keys(const std::vector<Keyed<Action>>& fields, std::map<const Knob*
     for (const Keyed<Action>& one : fields) {
         one.node->flagged(false);
 
-        if (!Keys<Action>::readable(one.act, one.node->value()))
-            warned[one.node.get()] = filled(said.get("settings", "unread"), {one.node->value()});
+        if (Keys<Action>::readable(one.act, one.node->value())) continue;
+
+        const std::vector<std::string> own = Keys<Action>::fixed_in(one.node->value());
+
+        warned[one.node.get()] =
+            own.empty() ? filled(said.get("settings", "unread"), {one.node->value()}) : Keys<Action>::fixed_told(own);
     }
 
     const Keys<Action> keys = drafted(fields);
