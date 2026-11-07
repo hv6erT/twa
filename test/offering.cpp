@@ -17,6 +17,7 @@
 #include "talcite/tick.hpp"
 #include "twa/acceptdialog.hpp"
 #include "twa/codecs.hpp"
+#include "twa/daemon.hpp"
 #include "twa/extenddialog.hpp"
 #include "twa/history.hpp"
 #include "twa/invitedialog.hpp"
@@ -27,6 +28,7 @@
 #include "twa/sharingdialog.hpp"
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
+#include "twa/talk.hpp"
 
 #include "giving.hpp"
 #include "messages.hpp"
@@ -975,4 +977,78 @@ TRIAL("Sharing on screen: a download with a file the antivirus flagged as danger
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&one] { return says(one, "flagged: Heat.srt"); }));
 #endif
+}
+
+// The daemon of an older twa, by hand: three requests on the connection, the list and the fetches
+// answered empty, anything else refused as unknown. What it was asked goes into `asked`.
+void answered(talcite::Promise<talcite::net::Stream> meeting, std::vector<std::string>& asked) {
+    const twa::share::Talk talk{std::move(meeting).get(), twa::codecs::json()};
+
+    for (int each = 0; each < 3; ++each) {
+        const std::optional<talcite::json::Value> question = talk.heard().timeout(patience).get();
+
+        if (!question) return;
+
+        const std::string ask = text_of(talcite::json::member(*question, "ask"));
+        const talcite::json::Value* number = talcite::json::member(*question, "id");
+
+        asked.push_back(ask);
+
+        talcite::json::Object answer{{"re", number != nullptr ? *number : talcite::json::Value{}}};
+
+        if (ask == "list") answer.push_back({"ok", talcite::json::Value{talcite::json::Object{{"invitations", talcite::json::Value{talcite::json::Array{}}}}}});
+        else if (ask == "fetches") answer.push_back({"ok", talcite::json::Value{talcite::json::Object{{"fetches", talcite::json::Value{talcite::json::Array{}}}}}});
+        else answer.push_back({"error", talcite::json::Value{"unknown-ask"}});
+
+        talk.said(talcite::json::Value{std::move(answer)}).timeout(patience).get();
+    }
+}
+
+// A daemon of an older twa, which does not know the part of friends and refuses it as an unknown
+// request: the sharing window still comes with the rest of the picture, and its page of friends is
+// empty (`Shareroom::gathered`). The daemon is stood in by the trial: a listener at the socket and
+// answers by hand, on a thread of its own.
+TRIAL("Sharing on screen: a daemon that does not know friends still gives the window") {
+    talcite::Loop loop;
+
+    const stdfs::path runtime = nooked("twa-ekran-bez-znajomych");
+
+    std::error_code why;
+
+    stdfs::create_directories(runtime, why);
+
+    const talcite::net::Listener gate{talcite::net::Address::local(talcite::fs::to_string(twa::share::socket_in(runtime)))};
+
+    auto meeting = gate.accept(patience);
+
+    Desk desk{"twa-ekran-bez-znajomych-biurko"};
+
+    twa::ui::Panels one{desk.settings, coded()};
+
+    one.sharing_at(runtime, std::nullopt);
+
+    std::vector<std::string> asked;
+
+    // A trial that fails still joins the thread: an answer that does not come in time ends it.
+    std::thread daemon{[&meeting, &asked] {
+        try {
+            answered(std::move(meeting), asked);
+        } catch (const std::exception&) {
+        }
+    }};
+
+    commanded(one, U'h');
+
+    const bool shown = showing<twa::ui::SharingDialog>(loop, one);
+
+    daemon.join();
+
+    ought(shown);
+
+    same(asked, (std::vector<std::string>{"list", "fetches", "friends"}));
+
+    (void)one.render({{0, 0}, {120, 34}});
+
+    ought(pressed(one, U'F'));
+    ought(soon_says(loop, one, "No friends yet"));
 }

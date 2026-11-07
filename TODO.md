@@ -138,16 +138,12 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **`Shareroom::linking_` bez próby rozstrzygającej** — dwa `linked()` naraz bez połączenia
   dawały dwa połączenia; dziś pokrywa to tylko statystycznie próba przyjęcia z przyjaźnią
   (friending.cpp). Potrzebny szew w łączeniu, który pozwoli próbie przytrzymać pierwsze.
-- [ ] **Pobłażliwość `gathered()` dla „friends"** — demon zawsze ma znajomych, więc gałąź pustej
-  części nie ma próby (dla „fetches" ma: demon bez pobierania).
 
 ## Z pierwszeństwa człowieka (c360)
 
 - [ ] **Pauza w `CopyFileExW`** (talcite copy.cpp, wywołanie zwrotne) sprawdzona tylko kompilacją
   MinGW; próba pausing.cpp „a copy of a large file rests between its pieces” na Windows (verify.py)
   powie, czy system nie zrywa kopii długo stojącej w wywołaniu zwrotnym.
-- [ ] **`~Queue` → `unpaced`** bez próby: zniknięcie ekranu w trakcie wrzucenia ma anulować pracę
-  (cykl zadanie ↔ wspólny węzeł w Carriage/Return/Delivery).
 
 ## Z polowania (c362)
 
@@ -159,12 +155,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   etykiet w `Scroll`, trafianie myszą w `List`, `list_at`/`list_whole_at`, `measured`/`tree_at`.
 
 ## Drobne
-
-
-- [ ] **Próba Anuluj w połowie kopii wrzucenia** (okno wyniku, c368): pozycja przerwana w trakcie
-  kopiowania ma być „niewykonana”, nie „pominięta: odmowa” (`Carriage::dropping`, gałąź
-  `halted`). Mutant tej gałęzi przeżywa: brak sposobu, by stale zatrzymać kopię wrzucenia
-  w połowie (kolejka ustępuje tylko planowi, a plan blokuje drugie wrzucenie).
 
 - [ ] **Okna wyniku przy wyjściu**: zadanie planu kończące się pod oknem „Kończenie…” otwiera swój
   wynik (`unbidden`) na chwilę przed końcem programu; do decyzji, czy w trakcie wyjścia go pomijać.

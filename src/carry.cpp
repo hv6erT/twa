@@ -631,17 +631,19 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 // of at once. The pool sets it and the loop reads it, hence the lock; `halted` is read under it, so
 // an Abort either finds the operation here or is seen before the operation is kept. The moment the
 // operation's work truly ends, also after it was cut short, is kept apart (`quiet`): a copy
-// cancelled in the middle still removes what it wrote, a moment later.
+// cancelled in the middle still removes what it wrote, a moment later. So is that of an operation
+// let go of at once, which began before the Abort came and may have written already.
 talcite::Promise<void> Tally::watched(talcite::Promise<void> now) {
+    auto [over, ending] = talcite::promised<void>();
+
+    talcite::SharedPromise<void> running = std::move(now).finally([ending = std::move(ending)]() mutable { (void)ending.value(); }).share();
+
     {
         const std::lock_guard<std::mutex> held{guard_};
 
+        working_ = std::move(over).share();
+
         if (!halted.load()) {
-            auto [over, ending] = talcite::promised<void>();
-
-            talcite::SharedPromise<void> running =
-                std::move(now).finally([ending = std::move(ending)]() mutable { (void)ending.value(); }).share();
-
             auto [stopped, stopping] = talcite::promised<void>();
 
             std::vector<talcite::Promise<void>> either;
@@ -651,7 +653,6 @@ talcite::Promise<void> Tally::watched(talcite::Promise<void> now) {
 
             now_ = std::move(running);
             stopping_.emplace(std::move(stopping));
-            working_ = std::move(over).share();
 
             return talcite::race(std::move(either));
         }

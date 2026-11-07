@@ -904,10 +904,11 @@ void Panels::Batch::answered(const Task& task, const ClashDialog::Answer& answer
     switch (answer.way) {
         case Way::replace: act(task.from, task.to, talcite::fs::Conflict::overwrite); return;
         case Way::skip: step(); return;
-        // What is it… stands only in a library's window; outside one, ending is all an answer
-        // without a way can mean.
+        // What is it… and To the trash stand only in a library's window; outside one, ending is
+        // all an answer without a way can mean.
         case Way::abort:
-        case Way::identity: finish(); return;
+        case Way::identity:
+        case Way::trash: finish(); return;
         case Way::both: kept(task, answer.incoming, answer.present); return;
     }
 }
@@ -1106,12 +1107,15 @@ void Panels::Batch::told_refused() {
 // An empty queue over the screen's jobs.
 Panels::Queue::Queue(Panels& panels) : panels_(panels) {}
 
-// The screen goes: the jobs let go of their work, so the screen's own hold on it is the last and
-// its going cancels the work.
+// The screen goes: the jobs let go of their work and the meter of the step it reads, so the
+// screen's own hold on the work is the last and its going cancels the work. The step holds its job,
+// and the job the meter: without that the three would keep one another.
 Panels::Queue::~Queue() {
     if (running_) running_->unpaced();
 
     for (const std::shared_ptr<Job>& one : waiting_) one->unpaced();
+
+    meter_->now.reset();
 }
 
 // The queue yields to the person (`on`), or goes on: the running job rests, and a job that starts

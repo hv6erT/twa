@@ -472,6 +472,36 @@ TRIAL("Execution: halt cancels the operation the tally watches") {
     ought(again.stop().wait(std::chrono::seconds{5}));
 }
 
+// An operation watched after the Abort is let go of at once, but it began before the Abort and its
+// work may still go on, removing what it wrote: `quiet` waits for it, here until the producer lets
+// go of its settle, so the step reads the disk only after that.
+TRIAL("Execution: quiet waits for an operation let go of at once after the halt") {
+    Tally tally;
+
+    tally.halt();
+
+    auto [late, settle] = talcite::promised<void>();
+
+    threw(tally.watched(std::move(late)).get());
+    ought(settle.stop().wait(std::chrono::seconds{5}));
+
+    std::atomic<bool> calmed{false};
+
+    talcite::Promise<void> calm = tally.quiet().then([&calmed] { calmed.store(true); });
+
+    std::this_thread::sleep_for(std::chrono::milliseconds{50});
+
+    ought(!calmed.load());
+
+    {
+        const talcite::Settle<void> gone = std::move(settle);
+    }
+
+    std::move(calm).get();
+
+    ought(calmed.load());
+}
+
 // Only certain items are carried out; the user raises doubtful, clashing and unknown ones to
 // certain. `halted` stops before the first item, and no entry is created, since nothing happened. A
 // plan without certain items does not create one either.

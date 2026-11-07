@@ -3263,6 +3263,237 @@ TRIAL("Queue: Cancel stops a copy that rests, and it does not go on when the pla
     settled(loop, 60);
 }
 
+// The screen going away mid-copy (`~Queue`) lets go of the work: a copy that rests for a plan is
+// cancelled, talcite removes what it wrote under its own name, and the file stays only where it
+// was.
+TRIAL("Queue: a copy that rests for a plan is cancelled when the screen goes away") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-kolejka-ustep-koniec"};
+    const stdfs::path aside = nooked("twa-kolejka-ustep-koniec-cel");
+
+    put(ground.down, "Heat (1995).mkv", "wideo");
+    put(ground.down, "Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
+    bulky(ground.down, "zwykly.bin", std::size_t{64} << 20);
+
+    const auto reader = std::make_shared<Holding>();
+
+    auto one = std::make_unique<twa::ui::Panels>(settings, twa::codecs::Xml{reader});
+
+    const Freed<Holding> freed{reader};
+
+    one->visit(one->left(), ground.down);
+    one->visit(one->right(), ground.root);
+
+    ought(turned(loop, *one->left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one->right()->where() == ground.root; }));
+
+    (void)one->render({{0, 0}, {120, 30}});
+
+    one->left()->table()->which(1);
+
+    ought(pressed(*one, talcite::ui::Code::f5));
+    ought(pressed(*one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&reader] { return reader->reached(); }));
+
+    one->visit(one->right(), aside);
+
+    ought(awaited(loop, [&one, &aside] { return one->right()->where() == aside; }));
+
+    one->left()->table()->which(3);
+
+    ought(pressed(*one, talcite::ui::Code::f5));
+    ought(pressed(*one, talcite::ui::Code::enter));
+    // The copy writes under a name of its own (`.part`) until it ends.
+    ought(awaited(loop, [&one, &aside] {
+        return anywhere(one->render({{0, 0}, {160, 30}}), "waits for the plan") && !stdfs::is_empty(aside);
+    }));
+    ought(one->hauling());
+
+    one.reset();
+
+    ought(awaited(loop, [&aside] { return stdfs::is_empty(aside); }));
+
+    settled(loop, 60);
+
+    ought(stdfs::is_empty(aside));
+    same(stdfs::file_size(ground.down / "zwykly.bin"), std::uintmax_t{64 << 20});
+}
+
+// The same for a drop-in under way (`Carriage`): the screen going away cancels it while it rests
+// before its copy. The film's place in the library, held for it, goes, and the entry of the history
+// ends as cut, with the folder the drop-in made as its step.
+TRIAL("Queue: a drop-in that rests for a plan is cancelled when the screen goes away") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-kolejka-wrzut-koniec"};
+    const stdfs::path held = ground.root / "Heat (1995)" / "Heat (1995).mkv";
+
+    bulky(ground.down, "Heat (1995).mkv", std::size_t{64} << 20);
+    put(ground.down, "Ronin (1998).mkv", "wideo");
+    put(ground.down, "Ronin (1998).nfo", "<movie><title>Ronin</title><year>1998</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
+
+    const auto reader = std::make_shared<Holding>();
+
+    auto one = std::make_unique<twa::ui::Panels>(settings, twa::codecs::Xml{reader});
+
+    const Freed<Holding> freed{reader};
+
+    one->visit(one->left(), ground.down);
+    one->visit(one->right(), ground.root);
+
+    ought(turned(loop, *one->left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one->right()->where() == ground.root; }));
+
+    (void)one->render({{0, 0}, {120, 30}});
+
+    // The left panel: `..`, Heat (1995).mkv, Ronin (1998).mkv, Ronin (1998).nfo. Heat goes first.
+    one->left()->table()->which(1);
+
+    ought(pressed(*one, talcite::ui::Code::f5));
+    ought(pressed(*one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, *one));
+    ought(awaited(loop, [&one] { return !anywhere(one->render({{0, 0}, {120, 30}}), "computing"); }));
+    ought(pressed(*one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::Snapshot now = one->render({{0, 0}, {120, 30}});
+
+        return anywhere(now, "Drop in 1") && !anywhere(now, "computing");
+    }));
+    ought(pressed(*one, U'd'));
+    ought(one->modals()->current() == nullptr);
+
+    // Ronin's plan, which the reader holds, makes the drop-in of Heat rest.
+    one->left()->table()->which(2);
+
+    ought(pressed(*one, talcite::ui::Code::f5));
+    ought(pressed(*one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &reader, &held] {
+        const talcite::Snapshot now = one->render({{0, 0}, {160, 30}});
+
+        return reader->reached() && anywhere(now, "Bringing in 1/1") && anywhere(now, "waits for the plan") && stdfs::exists(held);
+    }));
+    ought(one->hauling());
+
+    one.reset();
+
+    ought(awaited(loop, [&held] { return !stdfs::exists(held); }));
+
+    settled(loop, 60);
+
+    const std::vector<Entry> all = chronicle(ground.root).entries().get();
+
+    same(all.size(), std::size_t{1});
+
+    if (all.empty()) return;
+
+    ought(all.front().finished);
+    same(all.front().ended, Ended::cut);
+    same(all.front().steps.size(), std::size_t{1});
+    ought(!stdfs::exists(held));
+    same(stdfs::file_size(ground.down / "Heat (1995).mkv"), std::uintmax_t{64 << 20});
+}
+
+// Cancel in the middle of a drop-in's copy, here while it rests for a plan: the copy is cut short,
+// the folder made for the film is taken back, and the result window tells the film as not carried
+// out, not as skipped, since nothing refused it (`Carriage::dropping`).
+TRIAL("Queue: Cancel cuts a drop-in short in its copy, and the film is not carried out") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-kolejka-wrzut-stop"};
+    const stdfs::path held = ground.root / "Heat (1995)" / "Heat (1995).mkv";
+
+    bulky(ground.down, "Heat (1995).mkv", std::size_t{64} << 20);
+    put(ground.down, "Ronin (1998).mkv", "wideo");
+    put(ground.down, "Ronin (1998).nfo", "<movie><title>Ronin</title><year>1998</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
+
+    const auto reader = std::make_shared<Holding>();
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{reader}};
+
+    const Freed<Holding> freed{reader};
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    // The left panel: `..`, Heat (1995).mkv, Ronin (1998).mkv, Ronin (1998).nfo. Heat goes first.
+    one.left()->table()->which(1);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return !anywhere(one.render({{0, 0}, {120, 30}}), "computing"); }));
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::Snapshot now = one.render({{0, 0}, {120, 30}});
+
+        return anywhere(now, "Drop in 1") && !anywhere(now, "computing");
+    }));
+    ought(pressed(one, U'd'));
+    ought(one.modals()->current() == nullptr);
+
+    // Ronin's plan, which the reader holds, makes the drop-in of Heat rest in its copy.
+    one.left()->table()->which(2);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &reader, &held] {
+        const talcite::Snapshot now = one.render({{0, 0}, {160, 30}});
+
+        return reader->reached() && anywhere(now, "Bringing in 1/1") && anywhere(now, "waits for the plan") && stdfs::exists(held);
+    }));
+
+    // The Cancel of the drop-in is the one after its bar on the hint line, the mouse's way to it.
+    const talcite::Snapshot hint = one.render({{0, 0}, {160, 30}});
+    const std::string line = row(hint, "Bringing in 1/1");
+    const std::size_t bar = line.find("Bringing in 1/1");
+    const std::size_t cancel = line.find("[Cancel]", bar);
+
+    ought(cancel != std::string::npos);
+
+    int y = 0;
+
+    while (y < hint.size().high && read(hint, y) != line) ++y;
+
+    talcite::ui::ClickEvent click{{static_cast<int>(talcite::measured(line.substr(0, cancel)).wide) + 1, y}, talcite::ui::Mouse::left};
+
+    ought(one.dispatch(click));
+    ought(showing<twa::ui::OutcomeDialog>(loop, one));
+
+    const talcite::Snapshot result = one.render({{0, 0}, {120, 30}});
+
+    ought(anywhere(result, "Stopped after 0 of 1 item."));
+    ought(!row(result, "not carried out").empty());
+    ought(!anywhere(result, "skipped"));
+    ought(!stdfs::exists(ground.root / "Heat (1995)"));
+
+    one.modals()->close();
+    reader->let_go();
+
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+
+    one.modals()->close();
+
+    settled(loop, 60);
+}
+
 // What the queue still has is not taken again. An entry a job moves away (F6 under way) is not
 // deleted by F8 nor toggled by Insert, and the hint line says it is in the queue already; a film
 // another drop-in brings into the library (F5, waiting behind the move) is not planned again, so a
