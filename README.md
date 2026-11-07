@@ -13,11 +13,12 @@ twa runs on Windows (7 to 11), Linux, FreeBSD and macOS, in any terminal.
 File manager
 - Two panels with the familiar keys: F3 view, F4 edit, F5 copy, F6 rename or move, F7 make a
   directory, F8 delete, F9 menu, F10 quit, Tab to the other panel, Insert to mark.
-- Quick view and info panels, sorting, filters, "This computer" (Alt+F1, Alt+F2) with known
-  folders, drives and network shares, and Ctrl+G to go to any path, including SMB shares. Quick
-  view shows a piece of music by its tags and cover, and a folder by what it holds and its size.
-- A viewer for text, hex and images; pictures are drawn in real pixels with sixel where the
-  terminal supports it, and with block characters elsewhere.
+- Quick view, info and directory tree panels, sorting, filters, "This computer" (Alt+F1, Alt+F2)
+  with known folders, drives and network shares, and Ctrl+G to go to any path, including SMB
+  shares. Quick view shows a piece of music by its tags and cover, and a folder by what it holds
+  and its size.
+- A viewer for text, hex and images; pictures are drawn in real pixels with sixel or the kitty
+  graphics protocol where the terminal supports one, and with block characters elsewhere.
 - An editor with several windows, search and replace (also with regular expressions), undo and a
   safe save mode that writes beside the file, then renames.
 - A command line, as in Midnight Commander: what is typed over the panels goes into it, Enter
@@ -133,7 +134,9 @@ licenses in `share/doc/twa/`. On Windows, `CMakePresets.json` has presets for Vi
 
 `scripts/verify.py` builds twa and talcite with their tests and runs both, plainly and under
 sanitizers, on Windows (MSVC, found by itself, no Developer Command Prompt needed), Linux and
-macOS. It needs Python 3.8+ (standard library only), CMake 3.21+ and a compiler; Ninja is used
+macOS. Started from a Developer Command Prompt, it uses that console's compiler instead, which is
+the 32-bit one in the default prompt; the x64 Native Tools prompt or a plain console builds
+64-bit. It needs Python 3.8+ (standard library only), CMake 3.21+ and a compiler; Ninja is used
 when it is there.
 
 ```sh
@@ -175,9 +178,10 @@ Windows tests on Linux.
 
 ## Status
 
-twa is at version 0.1.0. Some menu items (Tree, Panelize, Listing format, Encoding and the FTP,
-Shell and SFTP links) are not implemented yet. The macOS build has not been tested on a real Mac,
-and the packages are not signed.
+This is the first public alpha, 0.1.0-alpha: expect rough edges, and keep a backup of a library
+before its first tidy-up. Some menu items (Panelize, Listing format, Encoding and the FTP, Shell
+and SFTP links) are not implemented yet. The macOS build has not been tested on a real Mac, and
+the packages are not signed.
 
 ## License
 

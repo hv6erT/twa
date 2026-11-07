@@ -12,7 +12,8 @@
 // The watch of the trial runner (proving.cpp): a trial that runs longer than the limit is named in
 // the output and ends the run, so that a hang on some system says which trial it was instead of
 // holding the run until the verify script gives up. The trial starts this program again with a one
-// second limit and asks it for the one trial below, which sleeps only then.
+// second limit and asks it for the one trial below, which sleeps only then. On Windows the watch
+// writes the stacks of the threads before it ends the run, bare and named.
 
 using namespace std::chrono_literals;
 
@@ -37,6 +38,10 @@ TRIAL("Proving: the watch names a hung trial and ends the run") {
 
     ought(said.find("  HUNG  Proving: a trial that oversleeps when asked\n") != std::string::npos);
     ought(said.find("Passed") == std::string::npos);
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__) || defined(_M_IX86) || defined(__i386__))
+    ought(said.find("\n        thread ") != std::string::npos);
+    ought(said.find("\n        the same, named:\n") != std::string::npos);
+#endif
     same(got.exit.code, 3);
     ought(std::chrono::steady_clock::now() - began < 4s);
 }

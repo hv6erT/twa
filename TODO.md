@@ -5,29 +5,26 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Windows (MSVC) — do potwierdzenia następnym `verify.py`
 
-Przebieg 7.11 18:49 potwierdził: Child: stop…, F5 z oknem sporu, Proposal… Tab, Apart… plan
-window, writing settings…, pauza w `CopyFileExW`, c382 (Child: without inheritance, Future: four
-thousand…, Schannel protocol_version) i brak C4033. Zawieszenia na końcu tym razem nie było.
+Przebieg 7.11 22:21 (kod po c506): twa 1892/1893, talcite 2381/2384, adaptery 121/121. Od 1.11
+16:46 każdy przebieg jest 32-bitowy (HostX86/x86): verify.py bierze kompilator z konsoli, gdy `cl`
+jest na ścieżce, a domyślny Developer Command Prompt jest x86. Wydania są 64-bitowe. Następny
+przebieg najlepiej ze zwykłej konsoli albo z „x64 Native Tools Command Prompt” — porównanie z x86
+rozstrzygnie dwie pozycje niżej.
 
-- [ ] **ASan pod MSVC: brak pamięci** — proces ASan jest 32-bitowy, a fetching.cpp czytał 24 MB
-  całe do napisu, który rośnie przez podwajanie; 7.11 przerwało to cały przebieg twa pod ASan.
-  Od c504 próby porównują plik kawałkami (`holds`). Do potwierdzenia, że przebieg ASan twa
-  dochodzi do końca.
-- [ ] **Kitty w talcite** (placing.cpp, od przebiegu 6.11; 1.11 jeszcze zielone): pikseli
-  zastąpionego obrazu trzyma ktoś poza `Term` („2 holding, not only in Term”). Od c504 próba mówi
-  też, co trzyma arkusz korzenia i czy pełna klatka je puszcza — odczytać z następnego przebiegu.
-  Podejrzane zmiany: 4c99e08 i 4e3ab9a (arkusz korzenia z klatki na klatkę).
-- [ ] **Cofanie z panelu: długa ścieżka** — na Windows folder tymczasowy leży głęboko, wiersz
-  „Goes away from: …” był ucięty na końcu. Od c504 słowa wiersza tracą środek, nie koniec,
-  a próby czytają słowa i nazwę folderu. Do potwierdzenia.
-- [ ] **„Queue: a drop-in that rests for a plan is cancelled…”** rzucała „Odmowa dostępu” z
-  `exists` na pliku czekającym na usunięcie. Od c504 próba pyta z kodem błędu (`gone`). Do
-  potwierdzenia.
-- [ ] **Zawieszenie na końcu przebiegu prób** (mniej więcej co drugi przebieg spod `verify.py`, VS
-  i wyjście do pliku): proces nie kończy się po ostatniej próbie. Od c398–c399 strażnik w
-  proving.cpp wypisuje po 20 s surowe stosy wątków i kończy TerminateProcess — odczytać je
-  z `release-twa.log` przebiegu, w którym się zdarzy (podejrzenie: blokada loadera przy
-  odłączaniu DLL).
+- [ ] **ASan pod MSVC: brak pamięci** — 22:21 znowu (24 MB w `sharing::ladder`, giving.cpp:61,
+  po próbach pobierania). To przestrzeń adresowa procesu 32-bitowego z ASan; przebieg x64 z 30.10
+  przeszedł cały (1729/1729). Do potwierdzenia przebiegiem x64.
+- [ ] **Kitty w talcite** (placing.cpp, od przebiegu 6.11; 1.11 jeszcze zielone, też x86): pikseli
+  zastąpionego obrazu trzyma ktoś poza `Term` („2 holding, not only in Term, the root's sheet keeps
+  8, a whole frame keeps them, the loop's posts keep them”): ani `Term`, ani arkusz korzenia, ani
+  posty pętli. Na Linuksie także 32-bitowo (GCC -m32) przechodzi. Od c507 próba podaje też, ilu
+  trzymało piksele po pierwszej klatce i po podmianie (na Linuksie 3 i 2). Podejrzane zmiany:
+  4c99e08 i 4e3ab9a (arkusz korzenia z klatki na klatkę).
+- [ ] **Zawieszenie na końcu przebiegu prób** (mniej więcej co drugi przebieg, x64 i x86): proces
+  nie kończy się po ostatniej próbie. Stosów nie było nigdy, bo od 1.11 przebiegi są 32-bitowe, a
+  strażnik pisał je tylko na x64 (więc wniosek z c399 o `SymInitialize` był chybiony). Od c507
+  pisze je i na x86: łańcuch ramek, słowa ze stosu wyglądające na powroty, potem przez dbghelp
+  (`StackWalk64`) z nazwami. Odczytać z `release-twa.log`.
 - [ ] **macOS: `Desktop::applications_for`** (c391) nieskompilowane — pierwsza budowa na macOS.
 
 ## Do sprawdzenia na żywo (Hubert)
@@ -117,7 +114,9 @@ thousand…, Schannel protocol_version) i brak C4033. Zawieszenia na końcu tym 
 - [ ] **Próba talcite „Scout: someone else's response is not accepted”** (scouting.cpp) padła raz
   w pełnym przebiegu 7.11 („Timed out.” po 6 s) i raz na 80 przebiegów pliku pod obciążeniem; 0 na 60
   bez obciążenia. Powtórzenia idą z tym samym numerem transakcji, więc to nie zgubiona odpowiedź na
-  wcześniejsze pytanie; do ustalenia, czy czeka serwer próby, czy zwiadowca.
+  wcześniejsze pytanie; do ustalenia, czy czeka serwer próby, czy zwiadowca. W nocy 7.11 120
+  przebiegów samej próby i 60 całego pliku pod obciążeniem bez porażki (z sondą: prośba zawsze od
+  zwiadowcy tej próby); na Windows 22:21 przeszła.
 
 ## Wydajność (z planu nocnego 2.11)
 
@@ -139,6 +138,8 @@ thousand…, Schannel protocol_version) i brak C4033. Zawieszenia na końcu tym 
   etykiet w `Scroll`, trafianie myszą w `List`, `list_at`/`list_whole_at`, `measured`/`tree_at`.
 
 ## Po wydaniu 0.1.0 (decyzja 7.11)
+
+Kolejność po wydaniu alfy (Hubert, 7.11): najpierw talcite.next, potem powrót do twa.
 
 - [ ] **talcite `Editor::paint` nadpisuje `marks()`** zaznaczeniem i blokiem — nikt z zewnątrz nie
   położy na edytorze własnych znaczników. Zmiana publicznego nagłówka, z makietą API.

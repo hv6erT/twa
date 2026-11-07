@@ -14,6 +14,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -96,7 +97,7 @@ std::chrono::seconds longest() {
     return std::chrono::seconds{seconds > 0 ? seconds : 300};
 }
 
-#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__) || defined(_M_IX86) || defined(__i386__))
 
 // One loaded module of the program: where it lies and its name.
 struct Loaded {
@@ -127,7 +128,7 @@ std::vector<Loaded> loaded() {
 
         (void)K32GetModuleBaseNameA(self, one, name, MAX_PATH);
 
-        made.push_back(Loaded{reinterpret_cast<DWORD64>(about.lpBaseOfDll), about.SizeOfImage, name});
+        made.push_back(Loaded{static_cast<DWORD64>(reinterpret_cast<std::uintptr_t>(about.lpBaseOfDll)), about.SizeOfImage, name});
     }
 
     return made;
@@ -149,6 +150,73 @@ std::string placed(const std::vector<Loaded>& modules, DWORD64 at) {
     return made;
 }
 
+// Reads `size` bytes of the program's own memory at `at`; false where nothing is mapped there.
+bool fetched(DWORD64 at, void* into, std::size_t size) {
+    SIZE_T got = 0;
+
+    return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(static_cast<std::uintptr_t>(at)), into, size, &got) &&
+           got == size;
+}
+
+#if defined(_M_IX86) || defined(__i386__)
+
+// The return addresses of a stopped thread, at most 32, along the chain of frame pointers (EBP):
+// 32-bit code has no tables to unwind by. The system's libraries keep the chain; the program's own
+// optimized code may not, and then the chain skips or ends early, so `scanned` adds what the stack
+// holds.
+std::vector<DWORD64> unwound(const CONTEXT& context) {
+    std::vector<DWORD64> made{context.Eip};
+    DWORD64 frame = context.Ebp;
+
+    for (int depth = 1; depth < 32 && frame != 0; ++depth) {
+        DWORD pair[2] = {};
+
+        if (!fetched(frame, pair, sizeof(pair)) || pair[1] == 0) break;
+
+        made.push_back(pair[1]);
+
+        if (pair[0] <= frame) break;
+
+        frame = pair[0];
+    }
+
+    return made;
+}
+
+// Whether the code just before `at` is a call (E8 with four bytes; FF /2 with two, three, six or
+// seven bytes), so that `at` may be where one returns.
+bool called(DWORD64 at) {
+    unsigned char before[7] = {};
+
+    if (at < sizeof(before) || !fetched(at - sizeof(before), before, sizeof(before))) return false;
+
+    const auto indirect = [&](std::size_t op) { return before[op] == 0xFF && (before[op + 1] & 0x38) == 0x10; };
+
+    return before[2] == 0xE8 || indirect(0) || indirect(1) || indirect(4) || indirect(5);
+}
+
+// The words on the top 8 KiB of a stopped thread's stack that point into a loaded module just
+// after a call, at most 40: the return addresses among them, with some left over from earlier
+// calls. It needs no tables and no frame pointers, so it holds where the chain does not.
+std::vector<DWORD64> scanned(const CONTEXT& context, const std::vector<Loaded>& modules) {
+    std::vector<DWORD64> made;
+
+    for (DWORD64 at = context.Esp; at < context.Esp + 8192 && made.size() < 40; at += sizeof(DWORD)) {
+        DWORD word = 0;
+
+        if (!fetched(at, &word, sizeof(word))) break;
+
+        const bool inside = std::any_of(modules.begin(), modules.end(),
+                                        [&](const Loaded& one) { return word >= one.base && word < one.base + one.size; });
+
+        if (inside && called(word)) made.push_back(word);
+    }
+
+    return made;
+}
+
+#else
+
 // The return addresses of a stopped thread, at most 32, unwound by the tables of the code itself
 // (RtlLookupFunctionEntry, RtlVirtualUnwind), as the system unwinds an exception, with no help of
 // dbghelp: a leaf function without a table returns through the address on top of its stack.
@@ -163,9 +231,8 @@ std::vector<DWORD64> unwound(CONTEXT context) {
 
         if (function == nullptr) {
             DWORD64 back = 0;
-            SIZE_T got = 0;
 
-            if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(context.Rsp), &back, sizeof(back), &got) || got != sizeof(back)) break;
+            if (!fetched(context.Rsp, &back, sizeof(back))) break;
 
             context.Rip = back;
             context.Rsp += sizeof(back);
@@ -182,10 +249,20 @@ std::vector<DWORD64> unwound(CONTEXT context) {
     return made;
 }
 
-// The stacks the watch wrote: every other thread with its return addresses.
+// On 64-bit Windows the tables give the whole stack, and nothing needs scanning.
+std::vector<DWORD64> scanned(const CONTEXT&, const std::vector<Loaded>&) {
+    return {};
+}
+
+#endif
+
+// The stacks the watch wrote: every other thread with its return addresses, the words that look
+// like ones (`scanned`, 32-bit only), and its registers, from which dbghelp walks it again.
 struct Told {
     DWORD id = 0;
     std::vector<DWORD64> frames;
+    std::vector<DWORD64> found;
+    CONTEXT context{};
 };
 
 // Writes every other thread of the program with its stack as module and offset, at once, and
@@ -220,13 +297,21 @@ std::vector<Told> threads_told() {
 
         context.ContextFlags = CONTEXT_FULL;
 
-        Told one{entry.th32ThreadID, {}};
+        Told one{entry.th32ThreadID, {}, {}, {}};
 
-        if (GetThreadContext(thread, &context)) one.frames = unwound(context);
+        if (GetThreadContext(thread, &context)) {
+            one.frames = unwound(context);
+            one.found = scanned(context, modules);
+            one.context = context;
+        }
 
         std::fprintf(stdout, "        thread %lu\n", static_cast<unsigned long>(one.id));
 
         for (const DWORD64 at : one.frames) std::fprintf(stdout, "          %s\n", placed(modules, at).c_str());
+
+        if (!one.found.empty()) std::fprintf(stdout, "          found on the stack:\n");
+
+        for (const DWORD64 at : one.found) std::fprintf(stdout, "          %s\n", placed(modules, at).c_str());
 
         std::fflush(stdout);
         CloseHandle(thread);
@@ -239,8 +324,62 @@ std::vector<Told> threads_told() {
     return made;
 }
 
+// One address as module, function and offset where dbghelp knows the function, written as a line.
+void name_told(HANDLE self, DWORD64 at) {
+    alignas(SYMBOL_INFO) char room[sizeof(SYMBOL_INFO) + 256] = {};
+    auto* symbol = reinterpret_cast<SYMBOL_INFO*>(room);
+
+    symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+    symbol->MaxNameLen = 255;
+
+    IMAGEHLP_MODULE64 module{};
+
+    module.SizeOfStruct = sizeof(module);
+
+    const char* name = SymGetModuleInfo64(self, at, &module) ? module.ModuleName : "?";
+    DWORD64 offset = 0;
+
+    if (SymFromAddr(self, at, &offset, symbol))
+        std::fprintf(stdout, "          %s!%s+0x%llx\n", name, symbol->Name, static_cast<unsigned long long>(offset));
+    else
+        std::fprintf(stdout, "          %s ?\n", name);
+}
+
+#if defined(_M_IX86) || defined(__i386__)
+
+// The stack of a stopped 32-bit thread walked by dbghelp (StackWalk64), at most 48 frames: with the
+// symbol file it knows the frames without a frame pointer, which the chain in `unwound` skips.
+std::vector<DWORD64> walked(HANDLE self, const Told& one) {
+    std::vector<DWORD64> made;
+    const HANDLE thread = OpenThread(THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, one.id);
+
+    if (thread == nullptr) return made;
+
+    CONTEXT context = one.context;
+    STACKFRAME64 frame{};
+
+    frame.AddrPC.Offset = context.Eip;
+    frame.AddrPC.Mode = AddrModeFlat;
+    frame.AddrFrame.Offset = context.Ebp;
+    frame.AddrFrame.Mode = AddrModeFlat;
+    frame.AddrStack.Offset = context.Esp;
+    frame.AddrStack.Mode = AddrModeFlat;
+
+    while (made.size() < 48 && StackWalk64(IMAGE_FILE_MACHINE_I386, self, thread, &frame, &context, nullptr, SymFunctionTableAccess64,
+                                           SymGetModuleBase64, nullptr) &&
+           frame.AddrPC.Offset != 0)
+        made.push_back(frame.AddrPC.Offset);
+
+    CloseHandle(thread);
+
+    return made;
+}
+
+#endif
+
 // The frames written before, now with the names of functions where dbghelp knows them (exports of
-// the system's libraries, and the program's own with its symbol file).
+// the system's libraries, and the program's own with its symbol file). A 32-bit stack is walked
+// again by dbghelp, and the words found on it are named after the walk.
 void threads_named(const std::vector<Told>& all) {
     const HANDLE self = GetCurrentProcess();
 
@@ -253,25 +392,17 @@ void threads_named(const std::vector<Told>& all) {
     for (const Told& one : all) {
         std::fprintf(stdout, "        thread %lu\n", static_cast<unsigned long>(one.id));
 
-        for (const DWORD64 at : one.frames) {
-            alignas(SYMBOL_INFO) char room[sizeof(SYMBOL_INFO) + 256] = {};
-            auto* symbol = reinterpret_cast<SYMBOL_INFO*>(room);
+#if defined(_M_IX86) || defined(__i386__)
+        const std::vector<DWORD64> frames = one.frames.empty() ? one.frames : walked(self, one);
+#else
+        const std::vector<DWORD64>& frames = one.frames;
+#endif
 
-            symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
-            symbol->MaxNameLen = 255;
+        for (const DWORD64 at : frames) name_told(self, at);
 
-            IMAGEHLP_MODULE64 module{};
+        if (!one.found.empty()) std::fprintf(stdout, "          found on the stack:\n");
 
-            module.SizeOfStruct = sizeof(module);
-
-            const char* name = SymGetModuleInfo64(self, at, &module) ? module.ModuleName : "?";
-            DWORD64 offset = 0;
-
-            if (SymFromAddr(self, at, &offset, symbol))
-                std::fprintf(stdout, "          %s!%s+0x%llx\n", name, symbol->Name, static_cast<unsigned long long>(offset));
-            else
-                std::fprintf(stdout, "          %s ?\n", name);
-        }
+        for (const DWORD64 at : one.found) name_told(self, at);
 
         std::fflush(stdout);
     }
@@ -303,8 +434,8 @@ DWORD WINAPI told_apart(LPVOID) {
 // deadline) would otherwise hold the run until the outer timeout of the verify script, two hours,
 // and the log would not say which trial it was; on Windows the log even ended several trials
 // earlier, with the rest still in the buffer. The watch names the trial, flushes, and ends the
-// program at once (`ended`): an orderly exit would wait for the hung work. On 64-bit Windows it
-// writes the stacks of the other threads first (`told_apart`), from a thread of its own, given
+// program at once (`ended`): an orderly exit would wait for the hung work. On Windows (x64 and x86)
+// it writes the stacks of the other threads first (`told_apart`), from a thread of its own, given
 // twenty seconds, since naming the functions may wait for what hung.
 class Watch {
 public:
@@ -348,7 +479,7 @@ private:
                 std::fprintf(stdout, "  HUNG  %s\n        still running after %d s\n", named_.c_str(),
                              static_cast<int>(limit_.count()));
                 std::fflush(stdout);
-#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__))
+#if defined(_WIN32) && (defined(_M_X64) || defined(__x86_64__) || defined(_M_IX86) || defined(__i386__))
                 if (const HANDLE telling = CreateThread(nullptr, 0, told_apart, nullptr, 0, nullptr); telling != nullptr) {
                     (void)WaitForSingleObject(telling, 20000);
                     CloseHandle(telling);

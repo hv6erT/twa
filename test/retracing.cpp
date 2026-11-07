@@ -50,18 +50,19 @@ void put(const stdfs::path& where, const std::string& text) {
 // The panels' history at `root`, as the program keeps it.
 History kept_at(const stdfs::path& root) { return History{root, twa::codecs::json()}; }
 
-// The entries of the panels' history at `root`, once the last one has closed: an entry closes in
-// the background after its operation ends.
-std::vector<Entry> closed_at(talcite::Loop& loop, const stdfs::path& root, std::size_t many) {
+// The entries of the panels' history at `root`, once the last one has closed and the queue of the
+// panels `one` has let go of its job: an entry closes in the background after its operation ends,
+// and the job ends after that; Ctrl+Z or Ctrl+Y pressed in between finds the history busy.
+std::vector<Entry> closed_at(talcite::Loop& loop, const twa::ui::Panels& one, const stdfs::path& root, std::size_t many) {
     std::vector<Entry> made;
 
-    (void)awaited(loop, [&made, &root, many] {
+    (void)awaited(loop, [&made, &one, &root, many] {
         made = kept_at(root).entries().get();
 
-        if (made.size() != many) return false;
+        if (made.size() != many || one.hauling()) return false;
 
-        for (const Entry& one : made)
-            if (!one.finished) return false;
+        for (const Entry& each : made)
+            if (!each.finished) return false;
 
         return true;
     });
@@ -282,7 +283,7 @@ TRIAL("Panel history: F5 of a folder is an entry with the copy and its pieces") 
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&to] { return stdfs::exists(to / "Heat" / "Heat.nfo"); }));
 
-    const std::vector<Entry> all = closed_at(loop, root, 1);
+    const std::vector<Entry> all = closed_at(loop, one, root, 1);
 
     same(all.size(), std::size_t{1});
 
@@ -350,7 +351,7 @@ TRIAL("Panel history: F6 is an entry of a move, and Replace marks the copy that 
     ought(pressed(one, U'R'));
     ought(awaited(loop, [&to] { return peeked(to / "b.txt") == "nowe b"; }));
 
-    const std::vector<Entry> all = closed_at(loop, root, 2);
+    const std::vector<Entry> all = closed_at(loop, one, root, 2);
 
     same(all.size(), std::size_t{2});
 
@@ -425,7 +426,7 @@ TRIAL("Panel history: a time set from Info is an entry with the time before and 
 
     ought(pressed(one, talcite::ui::Code::enter));
 
-    const std::vector<Entry> all = closed_at(loop, root, 1);
+    const std::vector<Entry> all = closed_at(loop, one, root, 1);
 
     same(all.size(), std::size_t{1});
 
@@ -565,7 +566,7 @@ TRIAL("Undo from the panels: Ctrl+Z after F5 takes the copy away through the pla
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
-    ought(closed_at(loop, root, 1).size() == 1);
+    ought(closed_at(loop, one, root, 1).size() == 1);
 
     ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
     ought(says(loop, one, "Undo: Copy, items: 1 → ", to));
@@ -576,7 +577,7 @@ TRIAL("Undo from the panels: Ctrl+Z after F5 takes the copy away through the pla
 
     same(peeked(from / "a.txt"), std::string{"treść"});
 
-    const std::vector<Entry> all = closed_at(loop, root, 2);
+    const std::vector<Entry> all = closed_at(loop, one, root, 2);
 
     ought(all.size() == 2 && all.back().cause == Cause::undo && all.back().reverts == all.front().number);
 }
@@ -602,7 +603,7 @@ TRIAL("Undo from the panels: a copy that changed since stays as it is") {
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
-    ought(closed_at(loop, root, 1).size() == 1);
+    ought(closed_at(loop, one, root, 1).size() == 1);
 
     put(to / "a.txt", "inna treść, dłuższa");
 
@@ -638,13 +639,13 @@ TRIAL("Undo from the panels: F6 goes back with Ctrl+Z and again with Ctrl+Y") {
     ought(pressed(one, talcite::ui::Code::f6));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
-    ought(closed_at(loop, root, 1).size() == 1);
+    ought(closed_at(loop, one, root, 1).size() == 1);
 
     ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
     ought(says(loop, one, "Undo: Move, items: 1 → ", to));
     ought(pressed(one, U'U'));
     ought(awaited(loop, [&from, &to] { return stdfs::exists(from / "a.txt") && !stdfs::exists(to / "a.txt"); }));
-    ought(closed_at(loop, root, 2).size() == 2);
+    ought(closed_at(loop, one, root, 2).size() == 2);
 
     one.modals()->close();
 
@@ -653,7 +654,7 @@ TRIAL("Undo from the panels: F6 goes back with Ctrl+Z and again with Ctrl+Y") {
     ought(pressed(one, U'R'));
     ought(awaited(loop, [&from, &to] { return !stdfs::exists(from / "a.txt") && stdfs::exists(to / "a.txt"); }));
 
-    const std::vector<Entry> all = closed_at(loop, root, 3);
+    const std::vector<Entry> all = closed_at(loop, one, root, 3);
 
     ought(all.size() == 3 && all.back().cause == Cause::redo);
 }
@@ -743,7 +744,7 @@ TRIAL("Undo from the panels: what changed stays in its own section beside what g
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt") && stdfs::exists(to / "b.txt"); }));
-    ought(closed_at(loop, root, 1).size() == 1);
+    ought(closed_at(loop, one, root, 1).size() == 1);
 
     put(to / "b.txt", "drugi, zmieniony");
 
@@ -779,7 +780,7 @@ TRIAL("Undo from the panels: a move whose old place is taken stays") {
     ought(pressed(one, talcite::ui::Code::f6));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
-    ought(closed_at(loop, root, 1).size() == 1);
+    ought(closed_at(loop, one, root, 1).size() == 1);
 
     put(from / "a.txt", "nowy na starym miejscu");
 
@@ -869,7 +870,7 @@ TRIAL("Undo from the panels: a copy changed while the window stands is not taken
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
-    ought(closed_at(loop, root, 1).size() == 1);
+    ought(closed_at(loop, one, root, 1).size() == 1);
 
     ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
     ought(says(loop, one, "Goes away from: ", to));
@@ -904,13 +905,13 @@ TRIAL("Undo from the panels: Ctrl+Y copies again what Ctrl+Z took away") {
     ought(pressed(one, talcite::ui::Code::f5));
     ought(pressed(one, talcite::ui::Code::enter));
     ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
-    ought(closed_at(loop, root, 1).size() == 1);
+    ought(closed_at(loop, one, root, 1).size() == 1);
 
     ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
     ought(says(loop, one, "Goes away from: ", to));
     ought(pressed(one, U'U'));
     ought(awaited(loop, [&to] { return !stdfs::exists(to / "a.txt"); }));
-    ought(closed_at(loop, root, 2).size() == 2);
+    ought(closed_at(loop, one, root, 2).size() == 2);
 
     one.modals()->close();
 
