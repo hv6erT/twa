@@ -26,12 +26,13 @@
 // works.
 //
 // An action is a name (`Deed`), not a function: the menu, the bar and the key say the same name,
-// and one place does it (`did`). The bar handles the bar's keys (`KeyBar` binds them itself); one
-// handler on top of the screen takes the rest (`struck`), and a chord of two steps waits in
-// `EditScreen::foresee` (`chorded`). The clipboard keys are ordinary actions too: the talcite
-// editor binds no key to its methods (`copy`, `cut`, `paste`), so Ctrl+Ins, Shift+Del and Shift+Ins
-// are only the defaults in the settings, and a key taken away there stops working. The plot and the
-// cast in the card are editors outside this screen; `clipping` gives them the same clipboard keys.
+// and one place does it (`did`). The bar handles the bar's keys (`KeyBar` binds them itself); the
+// screen takes the rest that nobody below took (`struck`), so a key the text took never does an
+// action as well, and a chord of two steps waits in `EditScreen::foresee` (`chorded`). The
+// clipboard keys are ordinary actions too: the talcite editor binds no key to its methods (`copy`,
+// `cut`, `paste`), so Ctrl+Ins, Shift+Del and Shift+Ins are only the defaults in the settings, and
+// a key taken away there stops working. The plot and the cast in the card are editors outside this
+// screen; `clipping` gives them the same clipboard keys, which can be none of the text's own.
 namespace twa::ui {
 
 namespace {
@@ -86,8 +87,14 @@ constexpr std::array<Stroke, 30> table{{
 
 // The editor's actions in the order of the settings, with the keys of their key-bar labels in the
 // edit section of the language file; the order also decides clashes. F9 toggles the menu bar, which
-// mcedit's menu does not list, so it is here and not in the table.
+// mcedit's menu does not list, so it is here and not in the table. What the text takes is the
+// editor's own (`talcite::ui::Editor::handle`): letters without Ctrl and Alt, Enter, Backspace and
+// the keys that move, with any modifiers, and Delete but with Shift, which is Cut.
 Board<Deed> board(Deed) {
+    static constexpr std::array<std::string_view, 4> own{{"Del", "Ctrl+Del", "Alt+Del", "Ctrl+Alt+Del"}};
+    static constexpr std::array<Code, 10> loose{{Code::enter, Code::backspace, Code::left, Code::right, Code::up, Code::down,
+                                                 Code::pageup, Code::pagedown, Code::home, Code::end}};
+
     static constexpr std::array<Bound<Deed>, 25> made{{
         {Deed::open, "open"},
         {Deed::save, "save"},
@@ -116,7 +123,7 @@ Board<Deed> board(Deed) {
         {Deed::pull, "pull"},
     }};
 
-    return {"editor", made};
+    return {"editor", made, own, "fixed_editor", true, loose};
 }
 
 // The whole table of editor actions.

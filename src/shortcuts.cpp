@@ -150,11 +150,21 @@ std::optional<Strokes> split(std::string_view written) {
     return made;
 }
 
-// Whether the key is one of the screen's own (`Board::fixed`): the keys its list or its text walks
-// with, taken before any shortcut is looked up or taken from the screen by one.
+// Whether the key is one of the screen's own: the keys its list or its text walks with, taken
+// before any shortcut is looked up or taken from the screen by one. They are written out one by one
+// (`Board::fixed`); where the screen types, a letter without Ctrl and Alt is its own too
+// (`Board::letters`), and a key it takes with any modifiers is given by its code (`Board::loose`).
 template <typename Action>
 bool pinned(talcite::ui::Key pressed) {
-    for (const std::string_view one : board(Action{}).fixed)
+    const Board<Action> made = board(Action{});
+    const talcite::ui::Mods mods = pressed.mods();
+
+    if (made.letters && pressed.letter() != 0 && !mods.ctrl && !mods.alt) return true;
+
+    if (std::find(made.loose.begin(), made.loose.end(), pressed.code()) != made.loose.end() && pressed.code() != talcite::ui::Code::none)
+        return true;
+
+    for (const std::string_view one : made.fixed)
         if (const std::optional<talcite::ui::Key> key = talcite::ui::Key::from_string(one); key && talcite::ui::alike(*key, pressed))
             return true;
 
@@ -363,7 +373,8 @@ bool Keys<Action>::readable(Action act, std::string_view written) {
 
 // Whether the key belongs to the screen itself and cannot begin a shortcut: in the panels the keys
 // that walk the list, with Shift the ones that mark a range, and Tab; in the viewer the keys that
-// scroll; in the tree its walking keys, Enter and Tab. A chord's second key may be one of them.
+// scroll; in the tree its walking keys, Enter and Tab; in the editor what the text takes. A chord's
+// second key may be one of them.
 template <typename Action>
 bool Keys<Action>::fixed(talcite::ui::Key pressed) {
     return pinned<Action>(pressed);

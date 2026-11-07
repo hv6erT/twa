@@ -385,11 +385,6 @@ EditScreen::EditScreen(const Settings& settings, talcite::Seam<talcite::Clipboar
         return true;
     }));
 
-    // Keys outside the bar come from the table of actions, with one handler on top of the screen
-    // instead of a separate one on the sheet of every window.
-    keep(held.top->on<talcite::ui::KeyEvent>(
-        [this](talcite::ui::KeyEvent& what) { return struck(*this, kept_->keys, what); }));
-
     (void)held.opened();
 
     held.menu_hooks = penned(*this);
@@ -426,6 +421,14 @@ const Settings& EditScreen::settings() const { return kept_->settings; }
 
 // The keys the screen takes before the focus: a chord of two steps from the settings (`chorded`).
 bool EditScreen::foresee(talcite::ui::KeyEvent& what) { return chorded(*this, kept_->keys, what, kept_->waiting); }
+
+// The keys nobody below took: an action from the table of the settings (`struck`), one place for
+// the sheets of all windows. A key the text took never gets here, so it does not do an action too.
+bool EditScreen::handle(talcite::ui::KeyEvent& what) {
+    if (struck(*this, kept_->keys, what)) return true;
+
+    return Root::handle(what);
+}
 
 // After the options are confirmed: the skin from the program (the same one the panels wear, so the
 // editor does not read it) and what the screen takes from the settings: menus dropping down on F9,

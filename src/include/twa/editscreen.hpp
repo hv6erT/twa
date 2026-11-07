@@ -75,6 +75,8 @@ public:
 protected:
     [[nodiscard]] bool foresee(talcite::ui::KeyEvent& what) override;
 
+    bool handle(talcite::ui::KeyEvent& what) override;
+
 private:
     struct Held;
 

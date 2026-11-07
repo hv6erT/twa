@@ -1262,6 +1262,7 @@
     "fixed_panels": "I tasti fissi del pannello non possono essere scorciatoie: {}",
     "fixed_viewer": "I tasti fissi del visualizzatore non possono essere scorciatoie: {}",
     "fixed_tree": "I tasti fissi dell’albero non possono essere scorciatoie: {}",
+    "fixed_editor": "I tasti fissi dell’editor non possono essere scorciatoie: {}",
     "kept": "{} è voluto anche da «{}»; il tasto resta qui",
     "lost": "{} resta a «{}», più in alto nell'elenco",
     "damaged": {

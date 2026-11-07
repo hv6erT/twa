@@ -1262,6 +1262,7 @@
     "fixed_panels": "Pevné klávesy panelu nemohou být zkratkami: {}",
     "fixed_viewer": "Pevné klávesy prohlížeče nemohou být zkratkami: {}",
     "fixed_tree": "Pevné klávesy stromu nemohou být zkratkami: {}",
+    "fixed_editor": "Pevné klávesy editoru nemohou být zkratkami: {}",
     "kept": "{} chce také „{}“; klávesa zůstává zde",
     "lost": "{} zůstává u „{}“, protože stojí v seznamu výš",
     "damaged": {

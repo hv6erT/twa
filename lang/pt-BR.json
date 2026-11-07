@@ -1262,6 +1262,7 @@
     "fixed_panels": "As teclas fixas do painel não podem ser atalhos: {}",
     "fixed_viewer": "As teclas fixas do visualizador não podem ser atalhos: {}",
     "fixed_tree": "As teclas fixas da árvore não podem ser atalhos: {}",
+    "fixed_editor": "As teclas fixas do editor não podem ser atalhos: {}",
     "kept": "{} também é desejada por “{}”; a tecla fica aqui",
     "lost": "{} fica com “{}”, que está acima na lista",
     "damaged": {

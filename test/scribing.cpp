@@ -154,6 +154,49 @@ TRIAL("Editor: menu hints are the keys from the table of actions") {
                                           "S-Ins", "F7", "S-F7", "F4", "M-l", "", "", "", "", "", "", ""}));
 }
 
+// An action comes only for a key the text did not take, so a key never does two things: Help on a
+// letter is refused and the letter is typed, Help on Tab, which the text leaves, opens Help and
+// changes nothing in the text, and the built-in keys keep working.
+TRIAL("Editor: a shortcut comes only for a key the text leaves, and a letter stays the text's") {
+    talcite::Loop loop;
+
+    const stdfs::path where = nook();
+
+    twa::Settings settings;
+
+    settings.set("shortcuts", "editor", "help", std::string{"x"});
+
+    {
+        EditScreen one{settings};
+
+        one.edit(where / "plik.txt");
+
+        ought(edited(loop, one));
+
+        typed(one, "x");
+
+        ought(one.modals()->current() == nullptr);
+        ought(one.draft()->editor()->dirty());
+        same(one.draft()->editor()->cursor(), std::size_t{1});
+
+        ought(pressed(one, talcite::ui::Code::f1));
+        ought(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
+    }
+
+    settings.set("shortcuts", "editor", "help", std::string{"Tab"});
+
+    EditScreen one{settings};
+
+    one.edit(where / "plik.txt");
+
+    ought(edited(loop, one));
+    ought(pressed(one, talcite::ui::Code::right));
+    ought(pressed(one, talcite::ui::Code::tab));
+    ought(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
+    same(one.draft()->editor()->cursor(), std::size_t{1});
+    ought(!one.draft()->editor()->dirty());
+}
+
 TRIAL("Editor: edit reads the file in the background, F2 saves and sends SavedEvent, F10 sends DoneEvent") {
     twa::Settings settings;
 

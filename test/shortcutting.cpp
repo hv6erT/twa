@@ -213,8 +213,17 @@ TRIAL("Shortcuts: a screen's own keys begin no shortcut, and a value with one ke
     ought(!twa::ui::Twigs::readable(twa::ui::Twig::rescan, "Tab"));
     ought(twa::ui::Twigs::readable(twa::ui::Twig::rescan, "Ctrl+Up"));
 
-    ought(Deeds::readable(twa::ui::Deed::save, "Up"));
-    ought(Deeds::fixed_in("Up, Tab").empty());
+    // The editor's own are what its text takes: letters without Ctrl and Alt, Enter, Backspace and
+    // the moving keys with any modifiers, and Delete but with Shift.
+    for (const char* own : {"x", "Shift+X", "Space", "Enter", "Ctrl+Enter", "Backspace", "Up", "Ctrl+Up", "Alt+Home", "Shift+End",
+                            "Ctrl+Shift+Left", "Del", "Ctrl+Del", "Alt+Del"})
+        if (Deeds::readable(twa::ui::Deed::save, own)) ::proving::fell(__FILE__, __LINE__, std::string{"the editor takes "} + own);
+
+    for (const char* free : {"Shift+Del", "Ctrl+X Up", "Tab", "Esc", "Ins", "Ctrl+U", "Alt+R", "Ctrl+Space", "F12"})
+        if (!Deeds::readable(twa::ui::Deed::save, free)) ::proving::fell(__FILE__, __LINE__, std::string{"the editor refuses "} + free);
+
+    same(Deeds::fixed_in("F12, x, Ctrl+Home"), (std::vector<std::string>{talcite::ui::to_string(Key{U'x'}), "Ctrl+Home"}));
+    ought(Shortcuts::readable(Act::all, "Ctrl+Up"));
 
     const auto read_back = [](std::span<const std::string_view> written) {
         for (const std::string_view one : written) {

@@ -1431,8 +1431,8 @@ TRIAL("Options: keys that cannot be read get a mark, the hint says why, and OK w
 
 // A key the screen keeps for itself gets a mark like a key that cannot be read, and the hint names
 // the ones of the field that are the screen's: the panels' walking keys and Tab, the viewer's
-// scrolling keys, the tree's Enter. As the second key of a chord they are free, and so is Tab in
-// the viewer. OK waits until the field is fixed.
+// scrolling keys, the editor's letters and moving keys, the tree's Enter. As the second key of a
+// chord they are free, and so is Tab in the viewer. OK waits until the field is fixed.
 TRIAL("Options: a key the screen keeps for itself gets a mark, the hint names it, and OK waits") {
     twa::Settings settings;
 
@@ -1486,6 +1486,26 @@ TRIAL("Options: a key the screen keeps for itself gets a mark, the hint names it
     quit->focus();
 
     ought(!anywhere(stage.render({{0, 0}, {80, 40}}), "fixed keys"));
+
+    stage.window->show("shortcuts.editor");
+
+    twa::ui::Setting<std::string>* save = setting(*stage.window, {"shortcuts", "editor", "save"});
+
+    ought(save != nullptr);
+
+    if (save == nullptr) return;
+
+    save->value("F2, x, Ctrl+Home");
+    save->focus();
+
+    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "The editor's fixed keys cannot be shortcuts: X, Ctrl+Home"));
+
+    save->value("F2, Shift+Del X");
+    save->focus();
+
+    ought(!anywhere(stage.render({{0, 0}, {80, 40}}), "fixed keys"));
+
+    save->value("F2");
 
     stage.window->show("shortcuts.tree");
 

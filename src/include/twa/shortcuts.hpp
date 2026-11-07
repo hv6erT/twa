@@ -82,6 +82,8 @@ struct Board {
     std::span<const Bound<Action>> rows;
     std::span<const std::string_view> fixed = {};
     const char* fixed_said = nullptr;
+    bool letters = false;
+    std::span<const talcite::ui::Code> loose = {};
 };
 
 [[nodiscard]] Board<Act> board(Act);

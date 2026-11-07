@@ -1262,6 +1262,7 @@
     "fixed_panels": "Las teclas fijas del panel no pueden ser atajos: {}",
     "fixed_viewer": "Las teclas fijas del visor no pueden ser atajos: {}",
     "fixed_tree": "Las teclas fijas del árbol no pueden ser atajos: {}",
+    "fixed_editor": "Las teclas fijas del editor no pueden ser atajos: {}",
     "kept": "{} también la quiere «{}»; la tecla se queda aquí",
     "lost": "{} se queda con «{}», que está más arriba en la lista",
     "damaged": {

@@ -1262,6 +1262,7 @@
     "fixed_panels": "Stałe klawisze panelu nie mogą być skrótami: {}",
     "fixed_viewer": "Stałe klawisze podglądu nie mogą być skrótami: {}",
     "fixed_tree": "Stałe klawisze drzewa nie mogą być skrótami: {}",
+    "fixed_editor": "Stałe klawisze edytora nie mogą być skrótami: {}",
     "kept": "{} ma też „{}”; klawisz zostaje tutaj",
     "lost": "{} zostaje przy „{}”, bo stoi wyżej na liście",
     "damaged": {

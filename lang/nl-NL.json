@@ -1244,6 +1244,7 @@
     "fixed_panels": "Vaste toetsen van het paneel kunnen geen sneltoetsen zijn: {}",
     "fixed_viewer": "Vaste toetsen van de viewer kunnen geen sneltoetsen zijn: {}",
     "fixed_tree": "Vaste toetsen van de boom kunnen geen sneltoetsen zijn: {}",
+    "fixed_editor": "Vaste toetsen van de editor kunnen geen sneltoetsen zijn: {}",
     "kept": "{} wil ook “{}”; de toets blijft hier",
     "lost": "{} blijft bij “{}”, dat hoger in de lijst staat",
     "damaged": {
