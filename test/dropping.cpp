@@ -121,6 +121,16 @@ bool there(const stdfs::path& where) {
     return stdfs::exists(stdfs::symlink_status(where, why));
 }
 
+// Whether nothing stands at the path any more. On Windows a file deleted while someone still holds
+// it lingers as pending deletion, and the system refuses to say anything about it; that is not
+// gone yet, and asking without an error code would throw. A missing path may come with its own
+// error code, which says just that.
+bool gone(const stdfs::path& where) {
+    std::error_code why;
+
+    return !stdfs::exists(stdfs::symlink_status(where, why)) && (!why || why == std::errc::no_such_file_or_directory);
+}
+
 // A library in the trials folder, with `.twa`, and beside it a folder of "downloads".
 struct Ground {
     stdfs::path root;
@@ -3473,13 +3483,13 @@ TRIAL("Queue: a drop-in that rests for a plan is cancelled when the screen goes 
     ought(awaited(loop, [&one, &reader, &held] {
         const talcite::Snapshot now = one->render({{0, 0}, {160, 30}});
 
-        return reader->reached() && anywhere(now, "Bringing in 1/1") && anywhere(now, "waits for the plan") && stdfs::exists(held);
+        return reader->reached() && anywhere(now, "Bringing in 1/1") && anywhere(now, "waits for the plan") && !gone(held);
     }));
     ought(one->hauling());
 
     one.reset();
 
-    ought(awaited(loop, [&held] { return !stdfs::exists(held); }));
+    ought(awaited(loop, [&held] { return gone(held); }));
 
     settled(loop, 60);
 
@@ -3492,7 +3502,7 @@ TRIAL("Queue: a drop-in that rests for a plan is cancelled when the screen goes 
     ought(all.front().finished);
     same(all.front().ended, Ended::cut);
     same(all.front().steps.size(), std::size_t{1});
-    ought(!stdfs::exists(held));
+    ought(gone(held));
     same(stdfs::file_size(ground.down / "Heat (1995).mkv"), std::uintmax_t{64 << 20});
 }
 

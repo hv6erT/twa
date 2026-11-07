@@ -571,7 +571,9 @@ bool assembled(const shelf::Plan& plan, const shelf::Placement& one) {
 // The row of an item: its tick, the meter of how sure twa is of it (`sureness_of`), the mark of how
 // it stands (`mark_of`) with the glyph from the skin, turning at the beat while the item is asked
 // about or computed, its name as it lies now, and its words (`worded`) with their reasons in the
-// tone of the mark. Undoing and redoing have no meter: what goes back is not recognized anew.
+// tone of the mark. Undoing and redoing have no meter: what goes back is not recognized anew. The
+// words of an undo from the panels name a whole folder; too long, they lose its middle, so the
+// verb and the folder's own name stay.
 talcite::ui::TableRow item_row(const Review& review, std::size_t item, const talcite::ui::Skin& skin, std::size_t beat) {
     const shelf::Plan& plan = review.plan();
     const shelf::Placement& one = plan.placements[item];
@@ -608,7 +610,8 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item, const tal
 
     return {talcite::ui::TableCell{box_of(review, item), "twa.table.mark"},
             talcite::ui::TableCell{meter.text, {}, false, talcite::ui::Elide::none, meter.marks}, talcite::ui::TableCell{sign, role},
-            talcite::ui::TableCell{name, {}}, talcite::ui::TableCell{words.text, {}, false, talcite::ui::Elide::none, words.marks}};
+            talcite::ui::TableCell{name, {}},
+            talcite::ui::TableCell{words.text, {}, false, plan.panel ? talcite::ui::Elide::middle : talcite::ui::Elide::none, words.marks}};
 }
 
 // How many items a folder of things holds, in words.

@@ -1661,8 +1661,8 @@ TRIAL("Series: picking a candidate in the window gives the episode titles") {
 // The cache keeps the years of a running series for a week, then asks the source again; for a
 // finished one it does not ask any more. A cache from another version is an empty cache. A halt
 // stops the questions about episodes. Two files of the same episode under different titles from
-// disk get the same title from the source, and only then do they clash.
-TRIAL("Series: the cache of a running series' years, a halt, and a clash from the source's titles") {
+// disk clash by their code, before the source and after it gives them one title.
+TRIAL("Series: the cache of a running series' years, a halt, and a clash of one episode's two files") {
     const auto aged = [](const stdfs::path& root) {
         const stdfs::path where = root / ".twa" / "episodes.json";
         const std::string was = inside(where);
@@ -1728,8 +1728,8 @@ TRIAL("Series: the cache of a running series' years, a halt, and a clash from th
 
     same(stopped->aired.load(), 1);
 
-    // Two releases of the same episode with different titles from disk: the clash comes only from the
-    // source's title.
+    // Two releases of the same episode with different titles from disk: one episode, so a clash,
+    // with the source's title and without it.
     const stdfs::path twins = nooked("twa-seriale-zrodlo-kolizja");
 
     put(twins, "Dark.S01E01.Alpha.mkv");
@@ -1737,11 +1737,71 @@ TRIAL("Series: the cache of a running series' years, a halt, and a clash from th
 
     const auto source = std::make_shared<Showing>(std::vector<Candidate>{show_candidate("7", "Dark", 2017)});
 
-    same(plan(film(twins)).clashes.size(), std::size_t{0});
+    same(plan(film(twins)).clashes.size(), std::size_t{1});
 
     const Plan clashing = matched(plan(film(twins)), shown(source), twa::codecs::json()).get();
 
     same(clashing.clashes.size(), std::size_t{1});
+}
+
+// A second file of an episode under another name than the one in place is the episode's clash at
+// the place of the file in place, not a second copy beside it; when neither stands in place, the
+// first in order keeps the episode. A file of two episodes overlaps each of them, while two parts
+// of one episode do not overlap.
+TRIAL("Series: a second file of an episode under another name is a clash at the keeper's place") {
+    const stdfs::path root = nooked("twa-seriale-dwa-pliki");
+
+    put(root, "Show (2005)/Season 01/Show S01E01.mkv");
+    put(root, "Show (2005)/Season 01/Show S01E03 - Pilot.mkv", "ten");
+    put(root, "Show (2005)/Season 01/Show.2005.S01E03.720p.mkv", "drugi");
+    put(root, "Show (2005)/Season 01/Show.2005.S01E04.mkv");
+
+    const Plan made = plan(film(root));
+    const Placement* show = at(made, "Show (2005)");
+
+    ought(show != nullptr);
+
+    if (show == nullptr) return;
+
+    same(told(show->steps), std::string{"Show (2005)/Season 01/Show.2005.S01E04.mkv -> Show (2005)/Season 01/Show S01E04.mkv"});
+    same(made.clashes.size(), std::size_t{1});
+
+    if (made.clashes.size() == 1) {
+        same(slashed(made.clashes.front().at), std::string{"Show (2005)/Season 01/Show S01E03 - Pilot.mkv"});
+        ought(made.clashes.front().from == std::vector<stdfs::path>{pathed("Show (2005)/Season 01/Show.2005.S01E03.720p.mkv")});
+    }
+
+    const stdfs::path loose = nooked("twa-seriale-dwa-pliki-luzem");
+
+    put(loose, "Show (2005)/Season 01/Show.2005.S01E02.mkv");
+    put(loose, "Show (2005)/Season 01/Show.2005.S01E02-E03.mkv");
+    put(loose, "Show (2005)/Season 01/Show.2005.S01E03.Final.mkv");
+
+    const Plan both = plan(film(loose));
+    const Placement* other = at(both, "Show (2005)");
+
+    ought(other != nullptr);
+
+    if (other == nullptr) return;
+
+    // By order of number and name the file of two episodes comes first and keeps both.
+    same(told(other->steps), std::string{"Show (2005)/Season 01/Show.2005.S01E02-E03.mkv -> Show (2005)/Season 01/Show S01E02-E03.mkv"});
+    same(both.clashes.size(), std::size_t{2});
+
+    // Two parts of one episode are no clash: each is a piece of its own.
+    const stdfs::path pieces = nooked("twa-seriale-dwa-pliki-czesci");
+
+    put(pieces, "Show (2005)/Season 01/Show S01E05 - part1.mkv");
+    put(pieces, "Show (2005)/Season 01/Show.2005.S01E05b.mkv");
+
+    const Plan parted = plan(film(pieces));
+    const Placement* halves = at(parted, "Show (2005)");
+
+    ought(halves != nullptr);
+    ought(parted.clashes.empty());
+
+    if (halves != nullptr)
+        same(told(halves->steps), std::string{"Show (2005)/Season 01/Show.2005.S01E05b.mkv -> Show (2005)/Season 01/Show S01E05 - part2.mkv"});
 }
 
 // A series directory with a Jellyfin or Plex tag ([tvdbid-...], {tvdb-...}) is a layout directory:

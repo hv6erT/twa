@@ -521,18 +521,74 @@ struct Moving {
     std::set<stdfs::path> gone;
 };
 
+// An episode the series keeps after the tidy-up: its season, its numbers and its piece, and where
+// its video will stand.
+struct Kept {
+    int season = 0;
+    int number = 0;
+    int through = 0;
+    std::optional<int> piece{};
+    stdfs::path at{};
+};
+
+// What a part keeps of its episode at `at`, or nothing for a part without a number.
+std::optional<Kept> kept_of(const Part& part, const stdfs::path& at) {
+    if (!part.identity.number) return std::nullopt;
+
+    const int number = *part.identity.number;
+
+    return Kept{season_number(part), number, part.identity.through.value_or(number), part.piece, at};
+}
+
+// Whether two kept episodes overlap, as `holder` reads a season: the same season, numbers that
+// meet, and the same piece or a whole on either side.
+bool overlapping(const Kept& one, const Kept& other) {
+    if (one.season != other.season || one.through < other.number || other.through < one.number) return false;
+
+    return !(one.piece && other.piece && one.piece != other.piece);
+}
+
 // The moves of the episodes of `one` into the series folder `to` (see `Moving`), the clashes into
-// `clashes`.
+// `clashes`. Two videos of one episode under different names ("Show S01E03 - Pilot.mkv" in place
+// and "Show.S01E03.720p.mkv" beside it) do not both stay: the one in place keeps the episode,
+// otherwise the first in order, and the other is a clash at the keeper's place, as when both want
+// one name.
 Moving episodes_moved(Shifting& now, const Placement& one, const Identity& show, const stdfs::path& to, std::vector<Clash>& clashes) {
     Moving made;
 
-    for (const Part* part : ordered(one.parts)) {
-        const Identity episode = reparented(part->identity, show);
+    const std::vector<const Part*> parts = ordered(one.parts);
+
+    std::vector<Kept> keeping;
+
+    const auto target_of = [&](const Part& part) {
+        const Identity episode = reparented(part.identity, show);
+        const stdfs::path season = season_at(to, show, season_number(part), now.on);
+
+        return season / talcite::fs::from_string(filed(episode, now.on, part));
+    };
+
+    for (const Part* part : parts)
+        if (const stdfs::path target = target_of(*part); later(part->from, now.shifts) == target)
+            if (const std::optional<Kept> kept = kept_of(*part, target)) keeping.push_back(*kept);
+
+    for (const Part* part : parts) {
         const stdfs::path season = season_at(to, show, season_number(*part), now.on);
         const stdfs::path current = later(part->from, now.shifts);
-        const stdfs::path target = season / talcite::fs::from_string(filed(episode, now.on, *part));
+        const stdfs::path target = target_of(*part);
 
         if (current == target) continue;
+
+        const std::optional<Kept> mine = kept_of(*part, target);
+
+        if (mine) {
+            const auto held = std::find_if(keeping.begin(), keeping.end(), [&mine](const Kept& each) { return overlapping(each, *mine); });
+
+            if (held != keeping.end()) {
+                clashes.push_back(Clash{held->at, {part->from}});
+
+                continue;
+            }
+        }
 
         const auto free = [&now](const stdfs::path& from, const stdfs::path& at) {
             return !now.claimed.contains(at) && (!now.stands(at) || now.same(from, at));
@@ -562,6 +618,8 @@ Moving episodes_moved(Shifting& now, const Placement& one, const Identity& show,
         }
 
         if (!now.stands(season)) made.needed.insert(season);
+
+        if (mine) keeping.push_back(*mine);
 
         now.claimed.insert(target);
         made.moves.push_back(Moved{current, target});

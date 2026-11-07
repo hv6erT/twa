@@ -3,33 +3,32 @@
 Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione, schodzi z listy
 (ślad zostaje w historii zmian i w CLAUDE.md).
 
-## Windows (MSVC) — przebiegi 30.10 i poprawki c381, c382, do potwierdzenia następnym `verify.py`
+## Windows (MSVC) — do potwierdzenia następnym `verify.py`
 
-- [ ] **Child: stop also asks what the program started to end** — przebieg 30.10 11:28: rodzic kończy
-  się 0xC000013A po 2–10 ms, wnuk śpi dalej: Ctrl-Break doszedł, ale nie do wnuka. c383: rodzic
-  podaje numer wnuka dopiero, gdy wnuk ruszył (zapisał plik, `noted`) — proces, który jeszcze ładuje
-  biblioteki, nie bierze zdarzeń konsoli. Jeśli dalej pada, przyczyna jest inna.
-- [ ] **ASan pod MSVC: brak pamięci** (30.10 11:28) — twa-test i talcite-test padły z „AddressSanitizer:
-  out of memory … 0x30 bytes” w różnych próbach (foreseeing, promise), choć ten sam kod przeszedł
-  w 10:49. Wygląda na pamięć całej maszyny w tej chwili; do potwierdzenia następnym przebiegiem.
-- [ ] **„Screen: F5 copies to the other panel's folder…”** — okno sporu nie przyszło w czasie
-  (release 30.10 11:28). Przyczyna w próbie, poprawiona w c503: pierwsza kopia jeszcze trwała, gdy
-  próba zmieniała źródło, więc doszła już zmieniona i druga nie miała o co pytać. Do potwierdzenia.
-- [ ] **„Proposal: the inactive panel's sentence waits for Tab”** (lensing.cpp:819) — po Tab zdanie nie
-  przychodzi na Windows; przyczyna niejasna (w przebiegach 30.10 przeszła).
+Przebieg 7.11 18:49 potwierdził: Child: stop…, F5 z oknem sporu, Proposal… Tab, Apart… plan
+window, writing settings…, pauza w `CopyFileExW`, c382 (Child: without inheritance, Future: four
+thousand…, Schannel protocol_version) i brak C4033. Zawieszenia na końcu tym razem nie było.
+
+- [ ] **ASan pod MSVC: brak pamięci** — proces ASan jest 32-bitowy, a fetching.cpp czytał 24 MB
+  całe do napisu, który rośnie przez podwajanie; 7.11 przerwało to cały przebieg twa pod ASan.
+  Od c504 próby porównują plik kawałkami (`holds`). Do potwierdzenia, że przebieg ASan twa
+  dochodzi do końca.
+- [ ] **Kitty w talcite** (placing.cpp, od przebiegu 6.11; 1.11 jeszcze zielone): pikseli
+  zastąpionego obrazu trzyma ktoś poza `Term` („2 holding, not only in Term”). Od c504 próba mówi
+  też, co trzyma arkusz korzenia i czy pełna klatka je puszcza — odczytać z następnego przebiegu.
+  Podejrzane zmiany: 4c99e08 i 4e3ab9a (arkusz korzenia z klatki na klatkę).
+- [ ] **Cofanie z panelu: długa ścieżka** — na Windows folder tymczasowy leży głęboko, wiersz
+  „Goes away from: …” był ucięty na końcu. Od c504 słowa wiersza tracą środek, nie koniec,
+  a próby czytają słowa i nazwę folderu. Do potwierdzenia.
+- [ ] **„Queue: a drop-in that rests for a plan is cancelled…”** rzucała „Odmowa dostępu” z
+  `exists` na pliku czekającym na usunięcie. Od c504 próba pyta z kodem błędu (`gone`). Do
+  potwierdzenia.
 - [ ] **Zawieszenie na końcu przebiegu prób** (mniej więcej co drugi przebieg spod `verify.py`, VS
   i wyjście do pliku): proces nie kończy się po ostatniej próbie. Od c398–c399 strażnik w
   proving.cpp wypisuje po 20 s surowe stosy wątków i kończy TerminateProcess — odczytać je
-  z `release-twa.log` następnego przebiegu (podejrzenie: blokada loadera przy odłączaniu DLL).
-- [ ] **Niestabilne próby**: „Apart: in the panels the plan window comes again with the films”
-  (parting.cpp:340, drugie okno planu nie przyszło w czasie) i „Screen: writing settings with
-  a damaged file ends with a message” (paneling.cpp:2451). Osobno nie powtórzyły się (7.11:
-  90 przebiegów pod obciążeniem i 40), więc czekają na następną porażkę w pełnym przebiegu.
+  z `release-twa.log` przebiegu, w którym się zdarzy (podejrzenie: blokada loadera przy
+  odłączaniu DLL).
 - [ ] **macOS: `Desktop::applications_for`** (c391) nieskompilowane — pierwsza budowa na macOS.
-- [ ] c382 do potwierdzenia: ASan pod MSVC bez zawieszenia w „Child: without inheritance…” (wnuk
-  dostaje PATH z biblioteką ASan, a brak biblioteki to kod zamiast okna systemu), czas „Future:
-  four thousand planned moves…” pod sanitizerem do 20 s, Schannel protocol_version jako
-  0x80090302 na Windows 11.
 
 ## Do sprawdzenia na żywo (Hubert)
 
@@ -109,8 +108,9 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **Odmowa przeniesienia z Downloads na NAS** (wpis 142, 30.10: First Blood, Sicario, The
   Outrun; pliki nie były otwarte): od c386 okno wyniku i historia podają słowa systemu — przy
   następnej odmowie odczytać je stamtąd.
-- [ ] **Odcinek pod inną nazwą przy porządkowaniu serialu w bibliotece** (`tidied`): dalej
-  kolizja; przy wrzucaniu od c388 pyta okno porównania.
+- [ ] **Dwa pliki jednego odcinka przy porządkowaniu**: od c504 drugi plik odcinka jest sporem
+  także pod inną nazwą. Okno porównania jak przy wrzucaniu: makieta przeglady/makieta-dwa-pliki-
+  odcinka.html przyjęta 7.11 (z kolumnami TEN PLIK / DRUGI także w oknie dwóch plików filmu).
 
 - [ ] **Soczewka** — znaki stanu w bibliotece na NAS-ie nadal ok. 11 s (c316: co zostało w soczewce).
 
@@ -124,12 +124,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **libstdc++: trzy pytania o plik** tam, gdzie MSVC i libc++ pytają raz (`directory_entry`
   pamięta tylko typ) — dotyczy budowy GCC z dystrybucji; wydania idą przez libc++.
 
-## Z pierwszeństwa człowieka (c360)
-
-- [ ] **Pauza w `CopyFileExW`** (talcite copy.cpp, wywołanie zwrotne) sprawdzona tylko kompilacją
-  MinGW; próba pausing.cpp „a copy of a large file rests between its pieces” na Windows (verify.py)
-  powie, czy system nie zrywa kopii długo stojącej w wywołaniu zwrotnym.
-
 ## Z polowania (c362)
 
 - [ ] Bez decyzji, następna runda: okno planu — pamięć wierszy (reviewrows, 10×/s), `chosen()` bez
@@ -138,12 +132,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   nagłówki panelu na klatkę, `remembered_` nieuporządkowane; talcite: posty `Settle`, `Pool::hired`
   pod blokadą, trzy kopie agendy (Real, ManualClock, Timers — publiczny clock.hpp), zawijanie
   etykiet w `Scroll`, trafianie myszą w `List`, `list_at`/`list_whole_at`, `measured`/`tree_at`.
-
-## Drobne
-
-- [ ] MSVC C4033: korutyna `failing` w talcite `test/promise.cpp` kończy teraz `co_return`
-  z wartością, która rzuca (c496) — do potwierdzenia w następnym `verify.py`, że ostrzeżenia
-  już nie ma.
 
 ## Po wydaniu 0.1.0 (decyzja 7.11)
 

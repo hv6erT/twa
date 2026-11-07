@@ -502,6 +502,27 @@ bool shows(talcite::Loop& loop, twa::ui::Panels& one, const std::string& text) {
     return awaited(loop, [&one, &text] { return anywhere(one.render({{0, 0}, {140, 40}}), text); });
 }
 
+// Turns the loop, drawing the screen, until a row of the plan window says where a thing goes: the
+// words and, on the same row after them, the folder's own name. A long path loses its middle there
+// (the temporary folder on Windows lies deep under the user's folder), so the trial does not ask
+// for the whole of it.
+bool says(talcite::Loop& loop, twa::ui::Panels& one, const std::string& words, const stdfs::path& folder) {
+    const std::string name = talcite::fs::to_string(folder.filename());
+
+    return awaited(loop, [&one, &words, &name] {
+        const talcite::Snapshot shown = one.render({{0, 0}, {140, 40}});
+
+        for (int y = 0; y < shown.size().high; ++y) {
+            const std::string row = read(shown, y);
+            const std::size_t at = row.find(words);
+
+            if (at != std::string::npos && row.find(name, at + words.size()) != std::string::npos) return true;
+        }
+
+        return false;
+    });
+}
+
 // The panels over two folders, with the history of the panels at `root` and the left panel active
 // in `from`, its cursor on `name`.
 bool staged(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& root, const stdfs::path& from, const stdfs::path& to,
@@ -548,7 +569,7 @@ TRIAL("Undo from the panels: Ctrl+Z after F5 takes the copy away through the pla
 
     ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
     ought(shows(loop, one, "Undo: Copy, items: 1 → " + talcite::fs::to_string(to)));
-    ought(shows(loop, one, "Goes away from: " + talcite::fs::to_string(to)));
+    ought(says(loop, one, "Goes away from: ", to));
     ought(shows(loop, one, "They go back to how they were before the operation."));
     ought(pressed(one, U'U'));
     ought(awaited(loop, [&to] { return !stdfs::exists(to / "a.txt"); }));
@@ -851,7 +872,7 @@ TRIAL("Undo from the panels: a copy changed while the window stands is not taken
     ought(closed_at(loop, root, 1).size() == 1);
 
     ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
-    ought(shows(loop, one, "Goes away from: " + talcite::fs::to_string(to)));
+    ought(says(loop, one, "Goes away from: ", to));
 
     put(to / "a.txt", "zmieniona w międzyczasie");
 
@@ -886,7 +907,7 @@ TRIAL("Undo from the panels: Ctrl+Y copies again what Ctrl+Z took away") {
     ought(closed_at(loop, root, 1).size() == 1);
 
     ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
-    ought(shows(loop, one, "Goes away from: " + talcite::fs::to_string(to)));
+    ought(says(loop, one, "Goes away from: ", to));
     ought(pressed(one, U'U'));
     ought(awaited(loop, [&to] { return !stdfs::exists(to / "a.txt"); }));
     ought(closed_at(loop, root, 2).size() == 2);
@@ -895,7 +916,7 @@ TRIAL("Undo from the panels: Ctrl+Y copies again what Ctrl+Z took away") {
 
     ought(pressed(one, U'y', talcite::ui::Mods{.ctrl = true}));
     ought(shows(loop, one, "Redo: Copy, items: 1 → " + talcite::fs::to_string(to)));
-    ought(shows(loop, one, "Copied again to: " + talcite::fs::to_string(to)));
+    ought(says(loop, one, "Copied again to: ", to));
     ought(pressed(one, U'R'));
     ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
 

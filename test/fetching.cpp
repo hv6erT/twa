@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -47,6 +48,27 @@ std::string inside(const stdfs::path& where) {
     std::ifstream in{where, std::ios::binary};
 
     return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+}
+
+// Whether the file holds exactly `expected`, read in pieces of a megabyte. A file of tens of
+// megabytes read whole into a string grows it by doubling, and the 32-bit process of
+// AddressSanitizer on Windows finds no free run of addresses that long.
+bool holds(const stdfs::path& where, std::string_view expected) {
+    std::ifstream in{where, std::ios::binary};
+    std::string piece(std::size_t{1} << 20, '\0');
+    std::size_t at = 0;
+
+    while (in) {
+        in.read(piece.data(), static_cast<std::streamsize>(piece.size()));
+
+        const auto got = static_cast<std::size_t>(in.gcount());
+
+        if (got > expected.size() - at || std::string_view{piece}.substr(0, got) != expected.substr(at, got)) return false;
+
+        at += got;
+    }
+
+    return at == expected.size();
 }
 
 // The unsigned number in the named field of an object, or 0.
@@ -500,7 +522,9 @@ TRIAL("Downloads: resuming after the daemon's end from the first unverified byte
         ought(taker.reached(id, "done", 6));
     }
 
-    same(inside(fetched_into(library, id) / "Heat.mkv"), big);
+    ought(holds(fetched_into(library, id) / "Heat.mkv", big));
+    ought(!holds(fetched_into(library, id) / "Heat.mkv", big + "x"));
+    ought(!holds(fetched_into(library, id) / "Heat.mkv", big.substr(1)));
 
     // The sharer sent the whole once, plus at most one piece interrupted in flight.
     const std::optional<Invitation> after = giving.invitation(invitation);
@@ -541,7 +565,7 @@ TRIAL("Downloads: a file deleted at the taker's between starts arrives from zero
         ought(taker.reached(id, "done", 6));
     }
 
-    same(inside(fetched_into(library, id) / "Heat.mkv"), big);
+    ought(holds(fetched_into(library, id) / "Heat.mkv", big));
 }
 
 // A file changed at the source in the middle, here to something shorter than what has already
@@ -571,7 +595,7 @@ TRIAL("Downloads: a file changed at the source arrives in its new form") {
     stdfs::last_write_time(film.folder / "Heat.mkv", stdfs::last_write_time(film.folder / "Heat.mkv") + 5s);
 
     ought(taker.reached(id, "done", 3));
-    same(inside(fetched_into(library, id) / "Heat.mkv"), changed);
+    ought(holds(fetched_into(library, id) / "Heat.mkv", changed));
 }
 
 // Revoked at the sharer's in the middle: a lasting refusal at once (without waiting for the pause
@@ -674,7 +698,7 @@ TRIAL("Downloads: a file empty when listed and written meanwhile does not arrive
 
     ought(taker.reached(id, "done"));
     same(inside(fetched_into(library, id) / "Heat.en.srt"), std::string{"1\n00:00:01,000 --> 00:00:02,000\nHeat\n"});
-    same(inside(fetched_into(library, id) / "Heat.mkv"), ladder(8u << 20));
+    ought(holds(fetched_into(library, id) / "Heat.mkv", ladder(8u << 20)));
 }
 
 TRIAL("Downloads: pause, stop and forget") {
