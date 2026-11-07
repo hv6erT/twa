@@ -1052,3 +1052,88 @@ TRIAL("Sharing on screen: a daemon that does not know friends still gives the wi
     ought(pressed(one, U'F'));
     ought(soon_says(loop, one, "No friends yet"));
 }
+
+// What the stand-in daemon saw: the asks on the first connection, and whether a second came.
+struct Linking {
+    std::vector<std::string> asks;
+    bool again = false;
+};
+
+// The stand-in daemon for requests made in one turn of the screen: it takes the first connection
+// and hears up to two asks on it, answering none, then waits a moment for a second connection.
+void linked_once(const talcite::net::Listener& gate, talcite::Promise<talcite::net::Stream> meeting, Linking& seen) {
+    const twa::share::Talk talk{std::move(meeting).get(), twa::codecs::json()};
+
+    for (int each = 0; each < 2; ++each) {
+        try {
+            const std::optional<talcite::json::Value> question = talk.heard().timeout(1s).get();
+
+            if (!question) break;
+
+            seen.asks.push_back(text_of(talcite::json::member(*question, "ask")));
+        } catch (const std::exception&) {
+            break;
+        }
+    }
+
+    try {
+        (void)gate.accept(300ms).get();
+
+        seen.again = true;
+    } catch (const std::exception&) {
+    }
+}
+
+// Requests made while the connection to the daemon is being made wait for that one (`linking_`):
+// opening the sharing window and sharing a file in one turn of the screen, before the first
+// connection is made, reach the daemon once, both on one connection.
+TRIAL("Sharing on screen: two requests before the connection is made share one connection") {
+    talcite::Loop loop;
+
+    const stdfs::path runtime = nooked("twa-ekran-jedno-polaczenie");
+    const stdfs::path folder = nooked("twa-ekran-jedno-polaczenie-pliki");
+
+    std::error_code why;
+
+    stdfs::create_directories(runtime, why);
+
+    written(folder / "Heat (1995).mkv", "wideo");
+
+    const talcite::net::Listener gate{talcite::net::Address::local(talcite::fs::to_string(twa::share::socket_in(runtime)))};
+
+    Desk desk{"twa-ekran-jedno-polaczenie-biurko"};
+
+    twa::ui::Panels one{desk.settings, coded()};
+
+    one.sharing_at(runtime, std::nullopt);
+    one.visit(one.left(), folder);
+
+    ought(turned(loop, *one.left(), folder));
+
+    one.left()->table()->which(1);
+
+    Linking seen;
+
+    std::thread daemon{[&gate, &seen, meeting = gate.accept(patience)]() mutable {
+        try {
+            linked_once(gate, std::move(meeting), seen);
+        } catch (const std::exception&) {
+        }
+    }};
+
+    // No turn of the loop between the two: the first connection cannot be made meanwhile.
+    commanded(one, U'h');
+    commanded(one, U'a');
+
+    const bool inviting = dynamic_cast<twa::ui::InviteDialog*>(one.modals()->current()) != nullptr;
+
+    if (inviting) picked(one, "Share");
+
+    settled(loop, 30);
+
+    daemon.join();
+
+    ought(inviting);
+    same(seen.asks, (std::vector<std::string>{"list", "invite"}));
+    ought(!seen.again);
+}

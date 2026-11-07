@@ -1143,16 +1143,18 @@ void Panels::Queue::add(std::shared_ptr<Job> one) {
 }
 
 // The running job has ended; the next one in line takes its place, and a result window that waited
-// for the job may come (`Panels::due`). The job calls this as the last thing it does, and it is
-// still held by the continuation that called it.
+// for the job may come (`Panels::due`). It comes before the queue says it is idle
+// (`Panels::hauled`), which after Stop and quit ends the program: so it still finds twa waiting to
+// quit, and does not come at all (`unbidden`). The job calls this as the last thing it does, and it
+// is still held by the continuation that called it.
 void Panels::Queue::ended() {
     running_.reset();
     ++finished_;
 
     next();
 
-    panels_.hauled();
     panels_.due();
+    panels_.hauled();
 }
 
 // Stops everything: the waiting jobs are dropped, their entries waiting no longer, and the running
@@ -1163,13 +1165,14 @@ void Panels::Queue::halt() {
 
     if (const std::shared_ptr<Job> one = running_) one->aborted();
 
-    panels_.hauled();
     panels_.due();
+    panels_.hauled();
 }
 
 // The program is to end: the waiting jobs are dropped, as by Stop, and the running one closes
 // safely (`Job::closing`). Until it has ended the queue starts nothing: a job that joins meanwhile
-// is dropped when it would start (`next`). The local copy keeps the job alive while it ends.
+// is dropped when it would start (`next`). The local copy keeps the job alive while it ends. As
+// after a job's end (`ended`), a result window may come before the queue says it is idle.
 void Panels::Queue::closing() {
     dropped();
 
@@ -1179,8 +1182,8 @@ void Panels::Queue::closing() {
         one->closing();
     }
 
-    panels_.hauled();
     panels_.due();
+    panels_.hauled();
 }
 
 // The waiting jobs leave the queue, their entries waiting no longer.

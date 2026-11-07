@@ -110,6 +110,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 - [ ] **Cofanie operacji z panelu** (F5, F6, zmiany z Info: nazwa, czas, uprawnienia, atrybuty)
   przez Ctrl+Z, także poza biblioteką — gdzie trzymać historię poza `.twa`. Najpierw makieta (29.10).
+  Decyzje 7.11: Ctrl+Z bierze ostatnią operację w ogóle, gdziekolwiek była; plik nadpisany przez
+  Zastąp nie wraca (okno planu to mówi).
 - [ ] **Próba „Terminal: the shell follows the panel without a word, and the panel follows the
   shell”** (shelling.cpp, zsh) padła raz na trzy przebiegi pliku (30.10, równolegle z talcite-test):
   w wierszu 20 stało „walked-in” zamiast folderu z `pwd` — wiersze przesunięte o jeden. Sama 8/8,
@@ -128,16 +130,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Z przeglądu klas (makieta „Przegląd klas interfejsu”, 24.10)
 
-- [ ] **talcite `Editor::paint` nadpisuje `marks()`** zaznaczeniem i blokiem — nikt z zewnątrz nie
-  położy na edytorze własnych znaczników.
 - [ ] **Próba F5 z oknem sporu** raz nie doczekała okna przy obciążonej maszynie (c323, równolegle
   kompilacja MinGW); sama przechodzi 4/4 — czas oczekiwania `awaited`.
-
-## Z okna „Udostępnianie" (c359)
-
-- [ ] **`Shareroom::linking_` bez próby rozstrzygającej** — dwa `linked()` naraz bez połączenia
-  dawały dwa połączenia; dziś pokrywa to tylko statystycznie próba przyjęcia z przyjaźnią
-  (friending.cpp). Potrzebny szew w łączeniu, który pozwoli próbie przytrzymać pierwsze.
 
 ## Z pierwszeństwa człowieka (c360)
 
@@ -156,9 +150,11 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 
 ## Drobne
 
-- [ ] **Okna wyniku przy wyjściu**: zadanie planu kończące się pod oknem „Kończenie…” otwiera swój
-  wynik (`unbidden`) na chwilę przed końcem programu; do decyzji, czy w trakcie wyjścia go pomijać.
-
 - [ ] MSVC C4033: korutyna `failing` w talcite `test/promise.cpp` kończy teraz `co_return`
   z wartością, która rzuca (c496) — do potwierdzenia w następnym `verify.py`, że ostrzeżenia
   już nie ma.
+
+## Po wydaniu 0.1.0 (decyzja 7.11)
+
+- [ ] **talcite `Editor::paint` nadpisuje `marks()`** zaznaczeniem i blokiem — nikt z zewnątrz nie
+  położy na edytorze własnych znaczników. Zmiana publicznego nagłówka, z makietą API.

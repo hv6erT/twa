@@ -566,8 +566,12 @@ std::filesystem::path Panels::folder_of(const Panel& one) {
 // swallowed before the focus (`foresee`), and its buttons are dimmed, which also stops a click and
 // shows that the window is not listening yet. The moment counts from the first frame that shows the
 // window on top (`paint`), so a window that opened while another screen was in front waits until it
-// is seen. The button that had the focus gets it back when the guard is lifted.
+// is seen. The button that had the focus gets it back when the guard is lifted. While twa waits
+// to quit after Stop and quit (`leaving_`) nothing comes: the program ends a moment later, so the
+// window would only flash. The result of a plan stays in the library's history.
 void Panels::unbidden(const std::shared_ptr<talcite::ui::Modal>& one) {
+    if (leaving_) return;
+
     modals_->open(one);
 
     const int lasting = std::clamp(settings_.get<int>("panel", "guard"), 0, guard_most);

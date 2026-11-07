@@ -3494,6 +3494,87 @@ TRIAL("Queue: Cancel cuts a drop-in short in its copy, and the film is not carri
     settled(loop, 60);
 }
 
+// Stop and quit during a drop-in: the drop-in stops safely and its result window does not come,
+// since the program ends a moment later and the window would only flash; the result stays in the
+// library's history. The drop-in rests for a plan first, so it is still under way when F10 comes.
+TRIAL("Queue: quitting during a drop-in ends without its result window") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-kolejka-wrzut-wyjscie"};
+    const stdfs::path held = ground.root / "Heat (1995)" / "Heat (1995).mkv";
+
+    bulky(ground.down, "Heat (1995).mkv", std::size_t{64} << 20);
+    put(ground.down, "Ronin (1998).mkv", "wideo");
+    put(ground.down, "Ronin (1998).nfo", "<movie><title>Ronin</title><year>1998</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
+
+    const auto reader = std::make_shared<Holding>();
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{reader}};
+
+    const Freed<Holding> freed{reader};
+
+    int ended = 0;
+
+    const talcite::ui::Hook heard_quit = one.on<twa::ui::QuitEvent>([&ended](twa::ui::QuitEvent&) {
+        ++ended;
+
+        return true;
+    });
+
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    // The left panel: `..`, Heat (1995).mkv, Ronin (1998).mkv, Ronin (1998).nfo. Heat goes first.
+    one.left()->table()->which(1);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return !anywhere(one.render({{0, 0}, {120, 30}}), "computing"); }));
+    ought(pressed(one, U' '));
+    ought(awaited(loop, [&one] {
+        const talcite::Snapshot now = one.render({{0, 0}, {120, 30}});
+
+        return anywhere(now, "Drop in 1") && !anywhere(now, "computing");
+    }));
+    ought(pressed(one, U'd'));
+    ought(one.modals()->current() == nullptr);
+
+    one.left()->table()->which(2);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&one, &reader, &held] {
+        return reader->reached() && anywhere(one.render({{0, 0}, {160, 30}}), "waits for the plan") && stdfs::exists(held);
+    }));
+
+    ought(pressed(one, talcite::ui::Code::f10));
+    ought(pressed(one, U'S'));
+    ought(awaited(loop, [&ended] { return ended == 1; }));
+
+    settled(loop, 30);
+
+    ought(one.modals()->current() == nullptr);
+    ought(!chronicle(ground.root).entries().get().empty());
+
+    reader->let_go();
+
+    settled(loop, 60);
+
+    one.modals()->close();
+
+    settled(loop, 60);
+}
+
 // What the queue still has is not taken again. An entry a job moves away (F6 under way) is not
 // deleted by F8 nor toggled by Insert, and the hint line says it is in the queue already; a film
 // another drop-in brings into the library (F5, waiting behind the move) is not planned again, so a
