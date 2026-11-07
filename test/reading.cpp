@@ -225,7 +225,8 @@ TRIAL("Titles: the title of an episode loses its release tail") {
 // What is left of a release's tags torn from their brackets ("720p]" of "[720p]") is no episode
 // title, in a name with spaces and in one with dots, nor are tags alone in the spaced form twa
 // writes; a weak tag ("Web") and a number ("100") may be titles, and a title with a tag in its
-// words stays whole. A parenthesis or a bracket that a cut left open or closed goes from a title.
+// words stays whole. A parenthesis or a bracket that a cut left open or closed goes from a title,
+// and so do parentheses at the end that hold only tags.
 TRIAL("Titles: an episode title that is only the tags of a release is none") {
     same(untailed(" 720p]"), std::string{});
     same(untailed("720p]"), std::string{});
@@ -243,6 +244,14 @@ TRIAL("Titles: an episode title that is only the tags of a release is none") {
     same(spaced_title("Dama w woalce [720p]"), std::string{"Dama w woalce"});
     same(spaced_title("Dama w woalce]"), std::string{"Dama w woalce"});
     same(spaced_title("[Dama w woalce"), std::string{"Dama w woalce"});
+
+    // Parentheses at the end that hold only tags go; ones with words or a year stay.
+    same(untailed(" - Chrzciny (1080p)"), std::string{"Chrzciny"});
+    same(untailed(" - Chrzciny (1080p) (WEB-DL)"), std::string{"Chrzciny"});
+    same(spaced_title("Chrzciny (720p HDTV)"), std::string{"Chrzciny"});
+    same(spaced_title("Samotny Dom (cz\xC4\x99\xC5\x9B\xC4\x87 I)"), std::string{"Samotny Dom (cz\xC4\x99\xC5\x9B\xC4\x87 I)"});
+    same(spaced_title("Powr\xC3\xB3t (1990)"), std::string{"Powr\xC3\xB3t (1990)"});
+    same(spaced_title("(1080p)"), std::string{});
 
     ought(release_only("720p"));
     ought(release_only("720p]"));

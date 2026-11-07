@@ -1009,7 +1009,8 @@ TRIAL("Matching: at most four items in flight at once") {
 }
 
 // Abort while the sources are being asked does not wait for their answers: the questions in flight
-// are let go of, and the run ends with what it has, though no answer ever comes.
+// are let go of, and the run ends with what it has, though no answer ever comes; the questions
+// then stop.
 TRIAL("Matching: Abort ends the run without waiting for the questions in flight") {
     const stdfs::path root = nooked("twa-dopasowanie-przerwa-w-locie");
 
@@ -1041,7 +1042,10 @@ TRIAL("Matching: Abort ends the run without waiting for the questions in flight"
     ought(over->load());
     ought(tally->done.load() < std::size_t{6});
 
-    // The run ended only once the questions it let go of had truly stopped.
+    // The questions it let go of stop too. A source hears that through its hook on the question's
+    // stop, which talcite runs on the pool, so the stop may come a moment after the run's end.
+    while (source->parked() > 0 && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds{5});
+
     same(source->parked(), std::size_t{0});
 }
 

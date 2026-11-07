@@ -369,6 +369,11 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
 
     twa::ui::Panels one{settings, xml(), sourced(source)};
 
+    // In the skin of the marks, so that each state has a sign of its own (without it every mark
+    // is "?").
+    one.skin(twa::skins::read("mono").get());
+    one.unicode(true);
+
     one.visit(one.left(), root);
 
     ought(turned(loop, *one.left(), root));
@@ -555,6 +560,9 @@ TRIAL("Lens: the status line says what a verdict rests on, what Alt+T does and w
     founded(film(root), twa::codecs::json()).get();
 
     twa::ui::Panels one{settings, xml()};
+
+    one.skin(twa::skins::read("mono").get());
+    one.unicode(true);
 
     one.visit(one.left(), root);
 

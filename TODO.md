@@ -20,9 +20,10 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   i wyjście do pliku): proces nie kończy się po ostatniej próbie. Od c398–c399 strażnik w
   proving.cpp wypisuje po 20 s surowe stosy wątków i kończy TerminateProcess — odczytać je
   z `release-twa.log` następnego przebiegu (podejrzenie: blokada loadera przy odłączaniu DLL).
-- [ ] **Niestabilne próby**: „Friends: addresses and beacon…” (befriending.cpp:376, beacon UDP; znowu raz w pełnym przebiegu 2.11, potem 5× w porządku); „Apart: in the panels the plan window comes again with the films”
+- [ ] **Niestabilne próby**: „Apart: in the panels the plan window comes again with the films”
   (parting.cpp:340, drugie okno planu nie przyszło w czasie) i „Screen: writing settings with
-  a damaged file ends with a message” (paneling.cpp:2451).
+  a damaged file ends with a message” (paneling.cpp:2451). Osobno nie powtórzyły się (7.11:
+  90 przebiegów pod obciążeniem i 40), więc czekają na następną porażkę w pełnym przebiegu.
 - [ ] **macOS: `Desktop::applications_for`** (c391) nieskompilowane — pierwsza budowa na macOS.
 - [ ] c382 do potwierdzenia: ASan pod MSVC bez zawieszenia w „Child: without inheritance…” (wnuk
   dostaje PATH z biblioteką ASan, a brak biblioteki to kod zamiast okna systemu), czas „Future:
@@ -111,11 +112,8 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   przez Ctrl+Z, także poza biblioteką — gdzie trzymać historię poza `.twa`. Najpierw makieta (29.10).
 - [ ] **Próba „Terminal: the shell follows the panel without a word, and the panel follows the
   shell”** (shelling.cpp, zsh) padła raz na trzy przebiegi pliku (30.10, równolegle z talcite-test):
-  w wierszu 20 stało „walked-in” zamiast folderu z `pwd` — wiersze przesunięte o jeden. Sama 8/8.
-- [ ] **UBSan w `promise.cpp`** (talcite): 9 uwag „invalid vptr … `_Sp_counted_ptr_inplace`” przy
-  przebiegu całego pliku, nie samej próby — prawdziwy błąd czy fałszywy alarm.
-- [ ] **Tytuł odcinka w nawiasie okrągłym** — „Chrzciny (1080p)” zostaje z nawiasem (kwadratowy
-  schodzi).
+  w wierszu 20 stało „walked-in” zamiast folderu z `pwd` — wiersze przesunięte o jeden. Sama 8/8,
+  a 7.11 15/15.
 - [ ] **Soczewka** — znaki stanu w bibliotece na NAS-ie nadal ok. 11 s (c316: co zostało w soczewce).
 
 ## Wydajność (z planu nocnego 2.11)
@@ -171,9 +169,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **Okna wyniku przy wyjściu**: zadanie planu kończące się pod oknem „Kończenie…” otwiera swój
   wynik (`unbidden`) na chwilę przed końcem programu; do decyzji, czy w trakcie wyjścia go pomijać.
 
-- [ ] **Próby soczewki bez skórki** (lensing.cpp i inne, które porównują `sign(...)`): panel bez
-  skórki `mono` rysuje każdy znak jako „?”, więc „znak certain” i „znak clashing” są w próbie tym
-  samym; ubrać je w `mono`, jak „an item not judged yet turns” (c402).
-
-- [ ] MSVC C4033: korutyna `failing` w talcite `test/promise.cpp` kończy się bez `co_return` (zawsze
-  rzuca; ostrzeżenie zostaje).
+- [ ] MSVC C4033: korutyna `failing` w talcite `test/promise.cpp` kończy teraz `co_return`
+  z wartością, która rzuca (c496) — do potwierdzenia w następnym `verify.py`, że ostrzeżenia
+  już nie ma.
