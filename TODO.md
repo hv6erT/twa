@@ -114,6 +114,10 @@ thousand…, Schannel protocol_version) i brak C4033. Zawieszenia na końcu tym 
   następnej odmowie odczytać je stamtąd.
 
 - [ ] **Soczewka** — znaki stanu w bibliotece na NAS-ie nadal ok. 11 s (c316: co zostało w soczewce).
+- [ ] **Próba talcite „Scout: someone else's response is not accepted”** (scouting.cpp) padła raz
+  w pełnym przebiegu 7.11 („Timed out.” po 6 s) i raz na 80 przebiegów pliku pod obciążeniem; 0 na 60
+  bez obciążenia. Powtórzenia idą z tym samym numerem transakcji, więc to nie zgubiona odpowiedź na
+  wcześniejsze pytanie; do ustalenia, czy czeka serwer próby, czy zwiadowca.
 
 ## Wydajność (z planu nocnego 2.11)
 

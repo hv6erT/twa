@@ -523,8 +523,8 @@ TRIAL("Downloads: resuming after the daemon's end from the first unverified byte
     }
 
     ought(holds(fetched_into(library, id) / "Heat.mkv", big));
-    ought(!holds(fetched_into(library, id) / "Heat.mkv", big + "x"));
-    ought(!holds(fetched_into(library, id) / "Heat.mkv", big.substr(1)));
+    ought(!holds(fetched_into(library, id) / "Heat.mkv", std::string_view{big}.substr(0, big.size() - 1)));
+    ought(!holds(fetched_into(library, id) / "Heat.mkv", std::string_view{big}.substr(1)));
 
     // The sharer sent the whole once, plus at most one piece interrupted in flight.
     const std::optional<Invitation> after = giving.invitation(invitation);

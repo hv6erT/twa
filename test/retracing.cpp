@@ -568,7 +568,7 @@ TRIAL("Undo from the panels: Ctrl+Z after F5 takes the copy away through the pla
     ought(closed_at(loop, root, 1).size() == 1);
 
     ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
-    ought(shows(loop, one, "Undo: Copy, items: 1 → " + talcite::fs::to_string(to)));
+    ought(says(loop, one, "Undo: Copy, items: 1 → ", to));
     ought(says(loop, one, "Goes away from: ", to));
     ought(shows(loop, one, "They go back to how they were before the operation."));
     ought(pressed(one, U'U'));
@@ -641,7 +641,7 @@ TRIAL("Undo from the panels: F6 goes back with Ctrl+Z and again with Ctrl+Y") {
     ought(closed_at(loop, root, 1).size() == 1);
 
     ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
-    ought(shows(loop, one, "Undo: Move, items: 1 → " + talcite::fs::to_string(to)));
+    ought(says(loop, one, "Undo: Move, items: 1 → ", to));
     ought(pressed(one, U'U'));
     ought(awaited(loop, [&from, &to] { return stdfs::exists(from / "a.txt") && !stdfs::exists(to / "a.txt"); }));
     ought(closed_at(loop, root, 2).size() == 2);
@@ -649,7 +649,7 @@ TRIAL("Undo from the panels: F6 goes back with Ctrl+Z and again with Ctrl+Y") {
     one.modals()->close();
 
     ought(pressed(one, U'y', talcite::ui::Mods{.ctrl = true}));
-    ought(shows(loop, one, "Redo: Move, items: 1 → " + talcite::fs::to_string(to)));
+    ought(says(loop, one, "Redo: Move, items: 1 → ", to));
     ought(pressed(one, U'R'));
     ought(awaited(loop, [&from, &to] { return !stdfs::exists(from / "a.txt") && stdfs::exists(to / "a.txt"); }));
 
@@ -748,7 +748,7 @@ TRIAL("Undo from the panels: what changed stays in its own section beside what g
     put(to / "b.txt", "drugi, zmieniony");
 
     ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
-    ought(shows(loop, one, "Undo: Copy, items: 2 → " + talcite::fs::to_string(to)));
+    ought(says(loop, one, "Undo: Copy, items: 2 → ", to));
     ought(shows(loop, one, "To undo (1)"));
     ought(shows(loop, one, "Changed since (1)"));
     ought(pressed(one, U'U'));
@@ -915,7 +915,7 @@ TRIAL("Undo from the panels: Ctrl+Y copies again what Ctrl+Z took away") {
     one.modals()->close();
 
     ought(pressed(one, U'y', talcite::ui::Mods{.ctrl = true}));
-    ought(shows(loop, one, "Redo: Copy, items: 1 → " + talcite::fs::to_string(to)));
+    ought(says(loop, one, "Redo: Copy, items: 1 → ", to));
     ought(says(loop, one, "Copied again to: ", to));
     ought(pressed(one, U'R'));
     ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
