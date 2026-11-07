@@ -272,7 +272,15 @@ Refusal Review::refusal(std::size_t item) const {
 
     if (one.standing == shelf::Standing::clashing) return Refusal::taken;
 
-    if (shelf::disputed(one) && !resolved(item)) return one.rival ? Refusal::version : shelf::episodic(one) ? Refusal::episodes : Refusal::tracks;
+    // Of a series the episodes a season holds when dropping in, or the second files of one episode
+    // when tidying up.
+    if (shelf::disputed(one) && !resolved(item)) {
+        if (one.rival) return Refusal::version;
+
+        if (!shelf::episodic(one)) return Refusal::tracks;
+
+        return plan_->cause == shelf::Cause::tidy ? Refusal::doubled : Refusal::episodes;
+    }
 
     if (follows(item) && !items_[*leader(item)].ticked) return Refusal::leader;
 

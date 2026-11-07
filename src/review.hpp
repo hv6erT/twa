@@ -22,7 +22,7 @@ inline constexpr std::array<Section, 8> sections{Section::approve, Section::move
 
 enum class Asking : std::uint8_t { none, waiting, answered, aborted };
 
-enum class Refusal : std::uint8_t { none, nothing, taken, version, tracks, episodes, leader, busy, unplanned };
+enum class Refusal : std::uint8_t { none, nothing, taken, version, tracks, episodes, doubled, leader, busy, unplanned };
 
 struct Decision {
     std::optional<shelf::Candidate> follows{};

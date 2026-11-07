@@ -646,6 +646,7 @@
       "version": "De map ‘{}’ heeft al een andere versie van deze film: ‘{}’.",
       "coming": "Naar de map ‘{}’ gaat er een andere versie van deze film mee: ‘{}’.",
       "beside": "De map ‘{}’ bevat twee bestanden van deze film; het andere is ‘{}’.",
+      "beside_episode": "Het seizoen ‘{}’ bevat twee bestanden van aflevering {}; het andere is ‘{}’.",
       "copy": "Deze film staat een tweede keer in de bibliotheek: ‘{}’.",
       "track": "Het album heeft al nummer {} van schijf {}: ‘{}’.",
       "episode": "De serie heeft al aflevering {}: ‘{}’."
@@ -656,6 +657,8 @@
     "also": "OOK AANWEZIG",
     "this_copy": "DEZE KOPIE",
     "other_copy": "DE ANDERE",
+    "this_file": "DIT BESTAND",
+    "other_file": "HET ANDERE",
     "from": "uit {}",
     "in": "in {}",
     "shelved": "in de bibliotheek",
@@ -713,6 +716,9 @@
       "apart": "Ander materiaal: de speelduur verschilt {}.",
       "incoming": "Het nieuwe bestand is beter: {}.",
       "present": "Het aanwezige bestand is beter: {}.",
+      "this": "Dit bestand is beter: {}.",
+      "other": "Het andere bestand is beter: {}.",
+      "this_against": "Dit heeft echter: {}.",
       "against": "Het andere heeft wel: {}.",
       "kinds": "Een bestand en een map: geen van beide kan het andere vervangen.",
       "newer": "Het nieuwe bestand is nieuwer.",
@@ -723,16 +729,26 @@
       "newer_smaller": "Het nieuwe bestand is nieuwer en kleiner.",
       "older_larger": "Het nieuwe bestand is ouder en groter.",
       "older_smaller": "Het nieuwe bestand is ouder en kleiner.",
+      "this_newer": "Dit bestand is nieuwer.",
+      "this_older": "Dit bestand is ouder.",
+      "this_larger": "Dit bestand is groter.",
+      "this_smaller": "Dit bestand is kleiner.",
+      "this_newer_larger": "Dit bestand is nieuwer en groter.",
+      "this_newer_smaller": "Dit bestand is nieuwer en kleiner.",
+      "this_older_larger": "Dit bestand is ouder en groter.",
+      "this_older_smaller": "Dit bestand is ouder en kleiner.",
       "alike": "Beide hebben dezelfde grootte en datum."
     },
     "about": {
       "replace": "Vervangen: het aanwezige bestand verdwijnt voorgoed en het nieuwe neemt zijn plaats in.",
       "replace_library": "Vervangen: het aanwezige bestand gaat naar de prullenbak van de bibliotheek; de vermelding kan ongedaan worden.",
       "replace_episode": "Vervangen: de oude aflevering en haar ondertitels gaan naar de prullenbak van de bibliotheek, haar NFO gaat over op de nieuwe; de vermelding kan ongedaan worden gemaakt.",
+      "replace_beside_episode": "Vervangen: het andere bestand en zijn ondertitels gaan naar de prullenbak van de bibliotheek, en dit neemt zijn naam en NFO over; de vermelding kan ongedaan worden gemaakt.",
       "replace_coming": "Vervangen: de andere versie gaat naar de prullenbak van de bibliotheek; de vermelding kan ongedaan worden.",
       "replace_outside": "Vervangen: de andere versie blijft buiten de bibliotheek en deze neemt haar plaats in.",
       "replace_copy": "Vervangen: deze kopie blijft en de andere gaat naar de prullenbak van de bibliotheek; de vermelding kan ongedaan worden gemaakt.",
       "trash": "Naar prullenbak: deze kopie gaat naar de prullenbak van de bibliotheek; de vermelding kan ongedaan worden gemaakt.",
+      "trash_episode": "Naar prullenbak: dit bestand en zijn ondertitels gaan naar de prullenbak van de bibliotheek; de vermelding kan ongedaan worden gemaakt.",
       "copies": "Beide houden: beide kopieën blijven, niets gaat naar de prullenbak.",
       "both": "Beide houden: het nieuwe bestand komt binnen als ‘{}’; beide namen kunnen nog veranderen.",
       "skip": "Overslaan: hier verandert niets.",
@@ -745,6 +761,7 @@
       "doubled": "Beide houden zou een dubbel geven: geen muziekserver kent versies van een nummer.",
       "both_track": "Beide houden: het nieuwe bestand komt binnen als ‘{}’, een dubbel in het album: geen muziekserver kent versies van een nummer.",
       "both_episode": "Beide houden: het nieuwe bestand komt binnen als ‘{}’; Plex toont beide als versies van de aflevering.",
+      "both_beside_episode": "Beide houden: dit bestand gaat ‘{}’ heten; Plex toont beide als versies van de aflevering.",
       "no_versions": "Beide houden alleen in Plex: {} toont geen twee versies van een aflevering."
     },
     "replace": {
@@ -2062,6 +2079,7 @@
       "unplanned": "kon niet worden berekend",
       "contested": "al in het album: {}",
       "contested_series": "al in het seizoen: {}",
+      "doubled_series": "twee bestanden van een aflevering: {}",
       "ruled": "conflicten beantwoord"
     },
     "quoted": {
@@ -2093,6 +2111,7 @@
         "unplanned": "Het plan kon niet worden berekend: Enter beslist opnieuw.",
         "tracks": "Een deel staat al in het album: Enter zegt wat ermee moet.",
         "episodes": "Sommige afleveringen staan al in het seizoen: Enter zegt wat ermee te doen.",
+        "doubled": "Sommige afleveringen hebben twee bestanden in hun seizoen: Enter zegt wat ermee te doen.",
         "leader": "Hij gaat met een andere versie naar dezelfde plek: eerst moet die aangevinkt worden."
       },
       "waiting": "Wachten tot het plan berekend is…",

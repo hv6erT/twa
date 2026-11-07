@@ -2428,13 +2428,28 @@ void own_found(const Library& on, Standings& now) {
     for (std::size_t at = 0; at < now.plan.placements.size(); ++at) {
         Placement& one = now.plan.placements[at];
 
+        // Only a series has second files of an episode in a tidy-up; what follows something else
+        // now has none left from before.
         if (!serialized(one)) {
-            if (now.asks(at)) hosted(on, one);
+            if (now.asks(at)) {
+                hosted(on, one);
+                one.contests.clear();
+            }
 
             continue;
         }
 
-        now.own[at] = now.asks(at) ? remembered(on, one, *identity_of(one)).clashes : one.findings->own;
+        // The second files of an episode are the person's to settle (`contests`), as when dropping
+        // in.
+        if (now.asks(at)) {
+            const Laid& laid = remembered(on, one, *identity_of(one));
+
+            now.own[at] = laid.clashes;
+            one.contests = laid.contests;
+        } else {
+            now.own[at] = one.findings->own;
+        }
+
         now.serials[at] = true;
     }
 }
@@ -2533,7 +2548,8 @@ void clashes_found(const Library& on, Standings& now) {
 // film waits for the person's tick before it goes to the trash. Only what is approved settles: in
 // its place it is in order, with something to do it is certain. A drop asks more (`settles`),
 // since what comes from outside needs an identity to have a place at all. An item with doubts is at
-// best to confirm; a drop only tells them (`settle_dropped`).
+// best to confirm; a drop only tells them (`settle_dropped`). A series with a second file of an
+// episode still without an answer (`Placement::contests`) waits for it, as a doubtful one.
 void standings_given(Standings& now) {
     for (std::size_t at = 0; at < now.plan.placements.size(); ++at) {
         Placement& one = now.plan.placements[at];
@@ -2547,11 +2563,13 @@ void standings_given(Standings& now) {
         }
 
         const bool assented = approved(one);
+        const bool waiting = std::any_of(one.contests.begin(), one.contests.end(), [&one](const Contest& each) { return ruling_of(one, each) == nullptr; });
 
         if (!one.recognition && !one.chosen && !assented) one.standing = Standing::unknown;
-        else if (one.steps.empty()) one.standing = !now.own[at].empty() ? Standing::clashing : assented ? Standing::tidy : Standing::doubtful;
+        else if (one.steps.empty())
+            one.standing = !now.own[at].empty() ? Standing::clashing : assented && !waiting ? Standing::tidy : Standing::doubtful;
         else if (now.clashing[at]) one.standing = Standing::clashing;
-        else if (one.rival) one.standing = Standing::doubtful;
+        else if (one.rival || waiting) one.standing = Standing::doubtful;
         else one.standing = assented ? Standing::certain : Standing::doubtful;
 
         if (!one.doubts.empty() && (one.standing == Standing::tidy || one.standing == Standing::certain)) one.standing = Standing::doubtful;

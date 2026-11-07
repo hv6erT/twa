@@ -1479,7 +1479,8 @@ struct ReviewDialog::Held {
                 if (alive.expired()) co_return;
 
                 if (round.rest == Rest::better)
-                    if (const std::optional<Way> way = kept_better(both)) {
+                    if (const std::optional<Way> way =
+                            kept_better(both, review.plan().cause == shelf::Cause::tidy && shelf::episodic(review.plan().placements[round.item]))) {
                         round.given.push_back(ruling_for(contest, *way, {}, {}));
 
                         continue;
@@ -1521,9 +1522,23 @@ struct ReviewDialog::Held {
     }
 
     // What keep the better says about a clash (`ClashDialog::kept_better`); nothing when it is not
-    // clear, and the window asks.
-    [[nodiscard]] static std::optional<ClashDialog::Answer::Way> kept_better(const Both& both) {
-        return ClashDialog::kept_better(shelf::judged(both.incoming, both.present, same_of(both)));
+    // clear, and the window asks. Of two files of one episode in the library (`beside`), the same
+    // or the worse one goes to the trash, and of two equal ones the window asks: skipping would
+    // keep the duplicate.
+    [[nodiscard]] static std::optional<ClashDialog::Answer::Way> kept_better(const Both& both, bool beside) {
+        using Way = ClashDialog::Answer::Way;
+
+        const shelf::Weighing weighing = shelf::judged(both.incoming, both.present, same_of(both));
+
+        if (!beside) return ClashDialog::kept_better(weighing);
+
+        if (weighing.way == shelf::Weighing::Way::identical) return Way::trash;
+
+        if (weighing.way == shelf::Weighing::Way::better && weighing.side == shelf::Side::present) return Way::trash;
+
+        if (weighing.way == shelf::Weighing::Way::equal) return std::nullopt;
+
+        return ClashDialog::kept_better(weighing);
     }
 
     // The clash window for the clash of the round at hand, over the plan window: a track at the
@@ -1557,6 +1572,13 @@ struct ReviewDialog::Held {
             setting.versions = plan.library.layout == shelf::Layout::plex;
         } else if (contest.number) {
             setting.seat = ClashDialog::Seat{contest.disc.value_or(1), *contest.number};
+        }
+
+        // Two files of one episode when tidying up: both stand in the library, in the season named
+        // by its path there.
+        if (setting.episode && plan.cause == shelf::Cause::tidy) {
+            setting.present = ClashDialog::There::beside;
+            setting.target = natively(contest.at.parent_path());
         }
 
         const std::optional<bool> same = same_of(both);
@@ -1598,7 +1620,10 @@ struct ReviewDialog::Held {
         shelf::Ruling made;
 
         made.incoming = contest.incoming;
-        made.way = way == Way::replace ? shelf::Ruling::Way::replace : way == Way::both ? shelf::Ruling::Way::both : shelf::Ruling::Way::skip;
+        made.way = way == Way::replace ? shelf::Ruling::Way::replace
+                   : way == Way::both  ? shelf::Ruling::Way::both
+                   : way == Way::trash ? shelf::Ruling::Way::trash
+                                       : shelf::Ruling::Way::skip;
 
         if (made.way == shelf::Ruling::Way::both) {
             made.named = std::move(named);

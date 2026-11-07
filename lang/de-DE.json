@@ -646,6 +646,7 @@
       "version": "Im Ordner „{}“ liegt schon eine andere Version dieses Films: „{}“.",
       "coming": "In den Ordner „{}“ kommt mit ihm eine andere Version dieses Films: „{}“.",
       "beside": "Der Ordner „{}“ enthält zwei Dateien dieses Films; die andere ist „{}“.",
+      "beside_episode": "Die Staffel „{}“ enthält zwei Dateien der Episode {}; die andere ist „{}“.",
       "copy": "Dieser Film liegt ein zweites Mal in der Bibliothek: „{}“.",
       "track": "Das Album hat schon Titel {} von CD {}: „{}“.",
       "episode": "Die Serie hat schon Episode {}: „{}“."
@@ -656,6 +657,8 @@
     "also": "AUCH VORHANDEN",
     "this_copy": "DIESE KOPIE",
     "other_copy": "DIE ANDERE",
+    "this_file": "DIESE DATEI",
+    "other_file": "DIE ANDERE",
     "from": "aus {}",
     "in": "in {}",
     "shelved": "in der Bibliothek",
@@ -713,6 +716,9 @@
       "apart": "Anderes Material: Die Laufzeiten weichen um {} ab.",
       "incoming": "Die neue Datei ist besser: {}.",
       "present": "Die vorhandene Datei ist besser: {}.",
+      "this": "Diese Datei ist besser: {}.",
+      "other": "Die andere Datei ist besser: {}.",
+      "this_against": "Diese hat jedoch: {}.",
       "against": "Die andere hat allerdings: {}.",
       "kinds": "Eine Datei und ein Ordner: Keins kann das andere ersetzen.",
       "newer": "Die neue Datei ist neuer.",
@@ -723,16 +729,26 @@
       "newer_smaller": "Die neue Datei ist neuer und kleiner.",
       "older_larger": "Die neue Datei ist älter und größer.",
       "older_smaller": "Die neue Datei ist älter und kleiner.",
+      "this_newer": "Diese Datei ist neuer.",
+      "this_older": "Diese Datei ist älter.",
+      "this_larger": "Diese Datei ist größer.",
+      "this_smaller": "Diese Datei ist kleiner.",
+      "this_newer_larger": "Diese Datei ist neuer und größer.",
+      "this_newer_smaller": "Diese Datei ist neuer und kleiner.",
+      "this_older_larger": "Diese Datei ist älter und größer.",
+      "this_older_smaller": "Diese Datei ist älter und kleiner.",
       "alike": "Beide haben dieselbe Größe und dasselbe Datum."
     },
     "about": {
       "replace": "Ersetzen: Die vorhandene Datei wird endgültig gelöscht, die neue nimmt ihren Platz ein.",
       "replace_library": "Ersetzen: Die vorhandene Datei kommt in den Papierkorb der Bibliothek; der Eintrag lässt sich rückgängig machen.",
       "replace_episode": "Ersetzen: Die alte Episode und ihre Untertitel kommen in den Papierkorb der Bibliothek, ihr NFO geht an die neue; der Eintrag lässt sich rückgängig machen.",
+      "replace_beside_episode": "Ersetzen: Die andere Datei und ihre Untertitel kommen in den Papierkorb der Bibliothek, diese übernimmt ihren Namen und ihr NFO; der Eintrag lässt sich rückgängig machen.",
       "replace_coming": "Ersetzen: Die andere Version kommt in den Papierkorb der Bibliothek; der Eintrag lässt sich rückgängig machen.",
       "replace_outside": "Ersetzen: Die andere Version bleibt außerhalb der Bibliothek, und diese nimmt ihren Platz ein.",
       "replace_copy": "Ersetzen: Diese Kopie bleibt, die andere kommt in den Papierkorb der Bibliothek; der Eintrag lässt sich rückgängig machen.",
       "trash": "In den Papierkorb: Diese Kopie kommt in den Papierkorb der Bibliothek; der Eintrag lässt sich rückgängig machen.",
+      "trash_episode": "In den Papierkorb: Diese Datei und ihre Untertitel kommen in den Papierkorb der Bibliothek; der Eintrag lässt sich rückgängig machen.",
       "copies": "Beide behalten: Beide Kopien bleiben, nichts kommt in den Papierkorb.",
       "both": "Beide behalten: Die neue Datei kommt als „{}“; beide Namen lassen sich noch ändern.",
       "skip": "Überspringen: Hier ändert sich nichts.",
@@ -745,6 +761,7 @@
       "doubled": "Beide behalten ergäbe ein Duplikat: Kein Musikserver kennt Versionen eines Titels.",
       "both_track": "Beide behalten: Die neue Datei kommt als „{}“, ein Duplikat im Album: Kein Musikserver kennt Versionen eines Titels.",
       "both_episode": "Beide behalten: Die neue Datei kommt als „{}“; Plex zeigt beide als Versionen der Episode.",
+      "both_beside_episode": "Beide behalten: Diese Datei heißt dann „{}“; Plex zeigt beide als Versionen der Episode.",
       "no_versions": "Beide behalten nur in Plex: {} zeigt keine zwei Versionen einer Episode."
     },
     "replace": {
@@ -2062,6 +2079,7 @@
       "unplanned": "konnte nicht berechnet werden",
       "contested": "schon im Album: {}",
       "contested_series": "schon in der Staffel: {}",
+      "doubled_series": "zwei Dateien einer Episode: {}",
       "ruled": "Konflikte beantwortet"
     },
     "quoted": {
@@ -2093,6 +2111,7 @@
         "unplanned": "Sein Plan konnte nicht berechnet werden: Enter entscheidet neu.",
         "tracks": "Ein Teil ist schon im Album: Enter sagt, was damit geschieht.",
         "episodes": "Einige Episoden sind schon in der Staffel: Enter sagt, was mit ihnen geschieht.",
+        "doubled": "Einige Episoden haben zwei Dateien in ihrer Staffel: Enter sagt, was mit ihnen geschieht.",
         "leader": "Sie kommt mit einer anderen Version an dieselbe Stelle: zuerst muss jene markiert werden."
       },
       "waiting": "Warten auf die Berechnung des Plans…",

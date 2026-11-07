@@ -658,6 +658,7 @@
       "version": "Ve složce „{}“ už je jiná verze tohoto filmu: „{}“.",
       "coming": "Do složky „{}“ s ním míří jiná verze tohoto filmu: „{}“.",
       "beside": "Složka „{}“ obsahuje dva soubory tohoto filmu; druhý je „{}“.",
+      "beside_episode": "Řada „{}“ obsahuje dva soubory epizody {}; druhý je „{}“.",
       "copy": "Tento film je v knihovně podruhé: „{}“.",
       "track": "Album už má skladbu {} z disku {}: „{}“.",
       "episode": "Seriál už má epizodu {}: „{}“."
@@ -668,6 +669,8 @@
     "also": "TAKÉ STÁVAJÍCÍ",
     "this_copy": "TATO KOPIE",
     "other_copy": "DRUHÁ",
+    "this_file": "TENTO SOUBOR",
+    "other_file": "DRUHÝ",
     "from": "z {}",
     "in": "v {}",
     "shelved": "v knihovně",
@@ -725,6 +728,9 @@
       "apart": "Jiný materiál: délka se liší o {}.",
       "incoming": "Nový soubor je lepší: {}.",
       "present": "Stávající soubor je lepší: {}.",
+      "this": "Tento soubor je lepší: {}.",
+      "other": "Druhý soubor je lepší: {}.",
+      "this_against": "Tento má ovšem: {}.",
       "against": "Druhý má však: {}.",
       "kinds": "Soubor a složka: ani jedno nemůže nahradit druhé.",
       "newer": "Nový soubor je novější.",
@@ -735,16 +741,26 @@
       "newer_smaller": "Nový soubor je novější a menší.",
       "older_larger": "Nový soubor je starší a větší.",
       "older_smaller": "Nový soubor je starší a menší.",
+      "this_newer": "Tento soubor je novější.",
+      "this_older": "Tento soubor je starší.",
+      "this_larger": "Tento soubor je větší.",
+      "this_smaller": "Tento soubor je menší.",
+      "this_newer_larger": "Tento soubor je novější a větší.",
+      "this_newer_smaller": "Tento soubor je novější a menší.",
+      "this_older_larger": "Tento soubor je starší a větší.",
+      "this_older_smaller": "Tento soubor je starší a menší.",
       "alike": "Oba mají stejnou velikost i datum."
     },
     "about": {
       "replace": "Nahradit: stávající soubor nadobro zmizí a nový zaujme jeho místo.",
       "replace_library": "Nahradit: stávající soubor půjde do koše knihovny; záznam lze vrátit.",
       "replace_episode": "Nahradit: stará epizoda a její titulky jdou do koše knihovny, její NFO přejde na novou; záznam lze vrátit.",
+      "replace_beside_episode": "Nahradit: druhý soubor a jeho titulky jdou do koše knihovny a tento převezme jeho název a NFO; záznam lze vrátit zpět.",
       "replace_coming": "Nahradit: druhá verze půjde do koše knihovny; záznam lze vrátit.",
       "replace_outside": "Nahradit: druhá verze zůstane mimo knihovnu a tato zaujme její místo.",
       "replace_copy": "Nahradit: tato kopie zůstane a druhá půjde do koše knihovny; záznam lze vrátit zpět.",
       "trash": "Do koše: tato kopie půjde do koše knihovny; záznam lze vrátit zpět.",
+      "trash_episode": "Do koše: tento soubor a jeho titulky jdou do koše knihovny; záznam lze vrátit zpět.",
       "copies": "Ponechat obě: obě kopie zůstanou, nic nepůjde do koše.",
       "both": "Ponechat oba: nový soubor přijde jako „{}“; obě jména lze ještě změnit.",
       "skip": "Přeskočit: nic se tu nezmění.",
@@ -757,6 +773,7 @@
       "doubled": "Ponechat oba by nechalo duplikát: žádný hudební server nezná verze skladby.",
       "both_track": "Ponechat oba: nový soubor přijde jako „{}“, duplikát v albu: žádný hudební server nezná verze skladby.",
       "both_episode": "Ponechat obě: nový soubor přijde jako „{}“; Plex ukáže obě jako verze epizody.",
+      "both_beside_episode": "Ponechat oba: tento soubor dostane název „{}“; Plex ukáže oba jako verze epizody.",
       "no_versions": "Ponechat obě jen v Plexu: {} neukazuje dvě verze epizody."
     },
     "replace": {
@@ -2094,6 +2111,7 @@
       "unplanned": "nepodařilo se spočítat",
       "contested": "už v albu: {}",
       "contested_series": "už v řadě: {}",
+      "doubled_series": "dva soubory epizody: {}",
       "ruled": "spory zodpovězeny"
     },
     "quoted": {
@@ -2126,6 +2144,7 @@
         "unplanned": "Její plán se nepodařilo spočítat: Enter o ní rozhodne znovu.",
         "tracks": "Část už v albu je: Enter řekne, co s ní udělat.",
         "episodes": "Některé epizody už v řadě jsou: Enter řekne, co s nimi udělat.",
+        "doubled": "Některé epizody mají v řadě dva soubory: Enter řekne, co s nimi udělat.",
         "leader": "Míří na stejné místo jako jiná verze: nejdřív je třeba označit tu."
       },
       "waiting": "Čeká se na přepočet plánu…",

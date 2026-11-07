@@ -57,6 +57,24 @@ std::size_t ticked_in(const Review& review, Section one) {
                                                   [&review](std::size_t item) { return review.ticked(item); }));
 }
 
+// The codes of the episodes a series being tidied up holds twice ("S01E03, S01E05"), each once, as
+// the names write them.
+std::string doubled_codes(const shelf::Placement& one) {
+    const auto two = [](int number) { return (number < 10 ? "0" : "") + std::to_string(number); };
+
+    std::string made;
+
+    for (const shelf::Contest& each : one.contests) {
+        const std::string code = "S" + two(each.disc.value_or(1)) + "E" + two(each.number.value_or(0));
+
+        if (made.find(code) != std::string::npos) continue;
+
+        made += (made.empty() ? "" : ", ") + code;
+    }
+
+    return made;
+}
+
 // The `Lang` key of a section's heading when the window chooses.
 const char* section_key(const Review& review, Section one) {
     switch (one) {
@@ -117,9 +135,14 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
         return alone(state(coming ? "beside_coming" : "beside"), aside);
     }
 
+    if (!one.contests.empty() && review.resolved(item)) return alone(state("ruled"), aside);
+
+    // A series being tidied up names the episodes it holds twice, by their codes.
+    if (!one.contests.empty() && shelf::episodic(one) && review.plan().cause == shelf::Cause::tidy)
+        return alone(filled(state("doubled_series"), {doubled_codes(one)}), reason);
+
     if (!one.contests.empty())
-        return review.resolved(item) ? alone(state("ruled"), aside)
-                                     : alone(filled(state(shelf::episodic(one) ? "contested_series" : "contested"), {std::to_string(one.contests.size())}), reason);
+        return alone(filled(state(shelf::episodic(one) ? "contested_series" : "contested"), {std::to_string(one.contests.size())}), reason);
 
     // A version another one takes the place of (`Review::replaced_by`).
     if (review.replaced_by(item)) return alone(state("yields"), aside);
@@ -818,7 +841,8 @@ namespace {
 
 // What an album does with the tracks and files it meets at its place, by the answers: how many take
 // the place of the old ones, how many stay beside them, and how many are skipped, an unanswered one
-// among them; a series the same with the episodes its seasons hold.
+// among them; a series the same with the episodes its seasons hold, a second file of an episode
+// sent to the trash counted among those replaced.
 std::string met_said(const shelf::Placement& one) {
     std::size_t replaced = 0;
     std::size_t kept = 0;
@@ -828,7 +852,7 @@ std::string met_said(const shelf::Placement& one) {
         const shelf::Ruling* ruling = shelf::ruling_of(one, each);
 
         if (ruling == nullptr || ruling->way == shelf::Ruling::Way::skip) ++skipped;
-        else if (ruling->way == shelf::Ruling::Way::replace) ++replaced;
+        else if (ruling->way == shelf::Ruling::Way::replace || ruling->way == shelf::Ruling::Way::trash) ++replaced;
         else ++kept;
     }
 
@@ -1054,6 +1078,7 @@ std::string refusal_said(Refusal why) {
         case Refusal::version: return said.get("review", "pane", "refused", "version");
         case Refusal::tracks: return said.get("review", "pane", "refused", "tracks");
         case Refusal::episodes: return said.get("review", "pane", "refused", "episodes");
+        case Refusal::doubled: return said.get("review", "pane", "refused", "doubled");
         case Refusal::leader: return said.get("review", "pane", "refused", "leader");
         case Refusal::busy: return said.get("review", "pane", "refused", "busy");
         case Refusal::unplanned: return said.get("review", "pane", "refused", "unplanned");

@@ -511,11 +511,36 @@ void seasons_shifted(Shifting& now, const Placement& one, const Identity& show, 
     }
 }
 
+// The name a new version of an episode takes beside the one there, in the same season folder:
+// the episode's name with the label of the incoming file (`version_label`), " - 1080p", and a
+// number after the label while the name is taken. Plex shows files with one episode code in one
+// season folder as versions of the episode; the other layouts get no such answer (`Ruling::both`
+// is refused there, see `fetched`).
+stdfs::path episode_version(const stdfs::path& root, const stdfs::path& target, const stdfs::path& incoming) {
+    Look look;
+
+    look.name = incoming.filename();
+
+    const std::string stem = text(target.stem()) + " - " + version_label(look);
+    const std::string extension = text(target.extension());
+
+    std::error_code why;
+
+    stdfs::path made = target.parent_path() / talcite::fs::from_string(stem + extension);
+
+    for (int count = 2; stdfs::exists(root / made, why); ++count)
+        made = target.parent_path() / talcite::fs::from_string(stem + " " + std::to_string(count) + extension);
+
+    return made;
+}
+
 // The moves of the episodes, one by one, for those whose folder does not move whole: the season
-// folders they need, the moves themselves (an episode takes its companions along), and every file
-// that leaves its folder (`gone`). A target taken by something else, the episode's or one of its
+// folders they need, what goes to the trash or is renamed in place first to clear the way
+// (`cleared`), the moves themselves (an episode takes its companions along), and every file that
+// leaves its folder (`gone`). A target taken by something else, the episode's or one of its
 // companions', is a clash of that episode.
 struct Moving {
+    std::vector<Step> cleared;
     std::vector<Step> moves;
     std::set<stdfs::path> needed;
     std::set<stdfs::path> gone;
@@ -548,89 +573,219 @@ bool overlapping(const Kept& one, const Kept& other) {
     return !(one.piece && other.piece && one.piece != other.piece);
 }
 
-// The moves of the episodes of `one` into the series folder `to` (see `Moving`), the clashes into
-// `clashes`. Two videos of one episode under different names ("Show S01E03 - Pilot.mkv" in place
-// and "Show.S01E03.720p.mkv" beside it) do not both stay: the one in place keeps the episode,
-// otherwise the first in order, and the other is a clash at the keeper's place, as when both want
-// one name.
-Moving episodes_moved(Shifting& now, const Placement& one, const Identity& show, const stdfs::path& to, std::vector<Clash>& clashes) {
+// Whether two kept episodes are one and the same: the same season, numbers and piece. Only such
+// files are versions of one episode, which one can take the place of the other without costing
+// another episode.
+bool twinned(const Kept& one, const Kept& other) {
+    return one.season == other.season && one.number == other.number && one.through == other.through && one.piece == other.piece;
+}
+
+// One video of a series being tidied up: its part, where it stands now (after the folder moves),
+// where it goes, and the episode it keeps.
+struct Video {
+    const Part* part = nullptr;
+    stdfs::path current;
+    stdfs::path target;
+    std::optional<Kept> kept;
+};
+
+// The moves of the episodes of `one` into the series folder `to` (see `Moving`), the clashes and
+// the contests into `laid`. Two videos of one episode under different names ("Show S01E03 -
+// Pilot.mkv" in place and "Show.S01E03.720p.mkv" beside it) do not both stay as they are: the one
+// in place keeps the episode, otherwise the first in order. The other one, of exactly that episode,
+// is a contest for the person (`Laid::contests`, as in `fetched`), and its answer
+// (`Placement::rulings`) gives the steps: To the trash sends it and the files named after it to the
+// library's trash; Replace sends the keeper there instead, all but its NFO, which the other one
+// takes with the keeper's name, unless it brings its own; Keep both, only in Plex, gives it the
+// name given or proposed (`episode_version`), the keeper renamed first when asked; Skip, an answer
+// still missing and Keep both elsewhere leave it as it is. A video that only overlaps a kept one
+// (a file of two episodes) is a clash at the keeper's place.
+Moving episodes_moved(Shifting& now, const Placement& one, const Identity& show, const stdfs::path& to, Laid& laid) {
     Moving made;
 
-    const std::vector<const Part*> parts = ordered(one.parts);
+    std::vector<Video> shelves;
 
-    std::vector<Kept> keeping;
+    for (const Part* part : ordered(one.parts)) {
+        const Identity episode = reparented(part->identity, show);
+        const stdfs::path season = season_at(to, show, season_number(*part), now.on);
+        const stdfs::path target = season / talcite::fs::from_string(filed(episode, now.on, *part));
 
-    const auto target_of = [&](const Part& part) {
-        const Identity episode = reparented(part.identity, show);
-        const stdfs::path season = season_at(to, show, season_number(part), now.on);
+        shelves.push_back(Video{part, later(part->from, now.shifts), target, kept_of(*part, target)});
+    }
 
-        return season / talcite::fs::from_string(filed(episode, now.on, part));
+    // The keepers: first those in place, then the rest in order, each that meets none kept before.
+    // Each other one is the contest or the clash of the keeper it meets.
+    std::vector<std::size_t> keepers;
+    std::vector<std::pair<std::size_t, std::size_t>> others;
+
+    for (std::size_t at = 0; at < shelves.size(); ++at)
+        if (shelves[at].current == shelves[at].target && shelves[at].kept) keepers.push_back(at);
+
+    for (std::size_t at = 0; at < shelves.size(); ++at) {
+        const Video& each = shelves[at];
+
+        if (each.current == each.target && each.kept) continue;
+
+        const auto held = each.kept ? std::find_if(keepers.begin(), keepers.end(), [&](std::size_t kept) { return overlapping(*shelves[kept].kept, *each.kept); })
+                                    : keepers.end();
+
+        if (held == keepers.end()) keepers.push_back(at);
+        else others.emplace_back(at, *held);
+    }
+
+    // What the steps clearing the way take away: the places they free for the moves after them.
+    std::set<stdfs::path> vacated;
+
+    const auto free = [&now, &vacated](const stdfs::path& from, const stdfs::path& at) {
+        return !now.claimed.contains(at) && (!now.stands(at) || now.same(from, at) || vacated.contains(at));
     };
 
-    for (const Part* part : parts)
-        if (const stdfs::path target = target_of(*part); later(part->from, now.shifts) == target)
-            if (const std::optional<Kept> kept = kept_of(*part, target)) keeping.push_back(*kept);
+    // The files named after a video, where they stand now and where they stood before the moves.
+    const auto riders = [&now](const Video& each) {
+        std::vector<std::pair<stdfs::path, stdfs::path>> made;
 
-    for (const Part* part : parts) {
-        const stdfs::path season = season_at(to, show, season_number(*part), now.on);
-        const stdfs::path current = later(part->from, now.shifts);
-        const stdfs::path target = target_of(*part);
+        for (const stdfs::path& companion : companions(now.root / each.part->from, now.around(each.part->from.parent_path()))) {
+            const stdfs::path origin = companion.lexically_relative(now.root);
 
-        if (current == target) continue;
+            made.emplace_back(later(origin, now.shifts), origin);
+        }
 
-        const std::optional<Kept> mine = kept_of(*part, target);
+        return made;
+    };
 
-        if (mine) {
-            const auto held = std::find_if(keeping.begin(), keeping.end(), [&mine](const Kept& each) { return overlapping(each, *mine); });
+    // A video and the files named after it to the library's trash.
+    const auto trashed = [&](const Video& each, bool keep_nfo, const stdfs::path& nfo) {
+        made.cleared.push_back(Trashed{each.current});
+        vacated.insert(each.current);
+        made.gone.insert(each.part->from);
 
-            if (held != keeping.end()) {
-                clashes.push_back(Clash{held->at, {part->from}});
+        for (const auto& [current, origin] : riders(each)) {
+            const bool note = unicode::caseless(text(current.extension())) == ".nfo";
+
+            if (note && keep_nfo) {
+                if (current != nfo) {
+                    made.cleared.push_back(Moved{current, nfo});
+                    now.claimed.insert(nfo);
+                    made.gone.insert(origin);
+                }
 
                 continue;
             }
+
+            made.cleared.push_back(Trashed{current});
+            vacated.insert(current);
+            made.gone.insert(origin);
+        }
+    };
+
+    std::set<std::size_t> replaced;
+
+    for (const auto& [at, kept] : others) {
+        Video& each = shelves[at];
+        Video& keeper = shelves[kept];
+
+        if (!twinned(*keeper.kept, *each.kept)) {
+            laid.clashes.push_back(Clash{keeper.target, {each.part->from}});
+
+            continue;
         }
 
-        const auto free = [&now](const stdfs::path& from, const stdfs::path& at) {
-            return !now.claimed.contains(at) && (!now.stands(at) || now.same(from, at));
-        };
+        Contest contest;
+
+        contest.incoming = now.root / each.part->from;
+        contest.present = keeper.part->from;
+        contest.at = keeper.target;
+        contest.disc = each.kept->season;
+        contest.number = each.kept->number;
+        contest.suggested = now.on.layout == Layout::plex ? episode_version(now.root, keeper.target, now.root / each.part->from) : stdfs::path{};
+
+        laid.contests.push_back(contest);
+
+        const Ruling* ruling = ruling_of(one, contest);
+
+        if (ruling == nullptr || ruling->way == Ruling::Way::skip || (ruling->way == Ruling::Way::both && now.on.layout != Layout::plex)) continue;
+
+        if (ruling->way == Ruling::Way::trash) {
+            trashed(each, false, {});
+
+            continue;
+        }
+
+        if (ruling->way == Ruling::Way::replace) {
+            if (replaced.contains(kept)) continue;
+
+            const std::vector<std::pair<stdfs::path, stdfs::path>> own = riders(each);
+            const bool noted = std::any_of(own.begin(), own.end(), [](const auto& rider) { return unicode::caseless(text(rider.first.extension())) == ".nfo"; });
+
+            trashed(keeper, !noted, keeper.target.parent_path() / talcite::fs::from_string(text(keeper.target.stem()) + ".nfo"));
+            replaced.insert(kept);
+
+            each.target = keeper.target;
+            std::replace(keepers.begin(), keepers.end(), kept, at);
+
+            continue;
+        }
+
+        // Keep both: the second version under the name given or proposed, the keeper renamed in
+        // place first when the person gave it a new name and it stands in its place.
+        if (keeper.current == keeper.target)
+            for (Step& step : displacing(now.root, ruling->displaced, keeper.current)) {
+                if (const auto* moved = std::get_if<Moved>(&step)) {
+                    vacated.insert(moved->from);
+                    now.claimed.insert(moved->to);
+                }
+
+                made.cleared.push_back(std::move(step));
+            }
+
+        each.target = ruling->named.empty() ? contest.suggested : keeper.target.parent_path() / talcite::fs::from_string(ruling->named);
+        keepers.push_back(at);
+    }
+
+    std::sort(keepers.begin(), keepers.end());
+
+    for (const std::size_t at : keepers) {
+        const Video& each = shelves[at];
+        const Part* part = each.part;
+        const stdfs::path& current = each.current;
+        const stdfs::path& target = each.target;
+        const stdfs::path season = target.parent_path();
+
+        if (current == target) continue;
 
         bool clear = free(current, target) && (!now.stands(season) || now.folder_at(season));
 
-        const stdfs::path video = now.root / part->from;
         const std::string stem = text(target.stem());
 
         std::vector<Moved> riding;
         std::vector<stdfs::path> origins{part->from};
 
-        for (const stdfs::path& companion : companions(video, now.around(part->from.parent_path()))) {
-            const stdfs::path from = later(companion.lexically_relative(now.root), now.shifts);
-            const stdfs::path at = season / renamed(companion, video, stem);
+        for (const auto& [from, origin] : riders(each)) {
+            const stdfs::path into = season / renamed(now.root / origin, now.root / part->from, stem);
 
-            clear = clear && free(from, at);
-            riding.push_back(Moved{from, at});
-            origins.push_back(companion.lexically_relative(now.root));
+            clear = clear && free(from, into);
+            riding.push_back(Moved{from, into});
+            origins.push_back(origin);
         }
 
         if (!clear) {
-            clashes.push_back(Clash{target, {part->from}});
+            laid.clashes.push_back(Clash{target, {part->from}});
 
             continue;
         }
 
         if (!now.stands(season)) made.needed.insert(season);
 
-        if (mine) keeping.push_back(*mine);
-
         now.claimed.insert(target);
         made.moves.push_back(Moved{current, target});
 
-        for (Moved& each : riding) {
-            now.claimed.insert(each.to);
-            made.moves.push_back(std::move(each));
+        for (Moved& rider : riding) {
+            now.claimed.insert(rider.to);
+            made.moves.push_back(std::move(rider));
         }
 
         if (target.parent_path() != current.parent_path())
-            for (const stdfs::path& each : origins) made.gone.insert(each);
+            for (const stdfs::path& origin : origins) made.gone.insert(origin);
     }
 
     return made;
@@ -723,7 +878,7 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
 
     seasons_shifted(now, one, show, home, to);
 
-    Moving moving = episodes_moved(now, one, show, to, made.clashes);
+    Moving moving = episodes_moved(now, one, show, to, made);
 
     const std::vector<stdfs::path> trash = swept_out(now, one, to, moving.gone);
 
@@ -732,6 +887,8 @@ Laid tidied(const Library& on, const Placement& one, const Identity& show) {
     for (const Moved& each : now.shifts) made.steps.push_back(each);
 
     for (const stdfs::path& each : moving.needed) made.steps.push_back(Made{each});
+
+    for (Step& each : moving.cleared) made.steps.push_back(std::move(each));
 
     for (Step& each : moving.moves) made.steps.push_back(std::move(each));
 
@@ -772,29 +929,6 @@ Holding holder(const Folder& season, const Part& part) {
 
         if (exact && (!made.same || one.path < *made.same)) made.same = one.path;
     }
-
-    return made;
-}
-
-// The name a new version of an episode takes beside the one there, in the same season folder:
-// the episode's name with the label of the incoming file (`version_label`), " - 1080p", and a
-// number after the label while the name is taken. Plex shows files with one episode code in one
-// season folder as versions of the episode; the other layouts get no such answer (`Ruling::both`
-// is refused there, see `fetched`).
-stdfs::path episode_version(const stdfs::path& root, const stdfs::path& target, const stdfs::path& incoming) {
-    Look look;
-
-    look.name = incoming.filename();
-
-    const std::string stem = text(target.stem()) + " - " + version_label(look);
-    const std::string extension = text(target.extension());
-
-    std::error_code why;
-
-    stdfs::path made = target.parent_path() / talcite::fs::from_string(stem + extension);
-
-    for (int count = 2; stdfs::exists(root / made, why); ++count)
-        made = target.parent_path() / talcite::fs::from_string(stem + " " + std::to_string(count) + extension);
 
     return made;
 }
@@ -910,7 +1044,9 @@ struct Fetching {
 
         const Ruling* ruling = ruling_of(one, contest);
 
-        if (ruling == nullptr || ruling->way == Ruling::Way::skip || (ruling->way == Ruling::Way::both && on.layout != Layout::plex)) return;
+        if (ruling == nullptr || ruling->way == Ruling::Way::skip || ruling->way == Ruling::Way::trash ||
+            (ruling->way == Ruling::Way::both && on.layout != Layout::plex))
+            return;
 
         if (ruling->way == Ruling::Way::replace) {
             const bool noted = std::any_of(riding.begin(), riding.end(), [](const Brought& each) { return unicode::caseless(text(each.at.extension())) == ".nfo"; });
@@ -1697,9 +1833,11 @@ stdfs::path before_steps(const std::vector<Step>& steps, stdfs::path at) {
 
 // The NFO steps of a series. A series blocked as a whole (a file or a film in the place of its
 // folder) has none; an episode that stays because of a clash has no NFO of its own, and neither
-// does a season when none of its episodes goes. An NFO is new (`Wrote::fresh`) when nothing lies
-// at its path and no step brings anything there. For a path inside a folder being moved, the disk
-// is asked at the place before the move.
+// does a season when none of its episodes goes. A second file of an episode in the library
+// (`Laid::contests`) has none either: the episode's NFO is the keeper's, at its name, which passes
+// to the second file with that name on Replace. Each NFO comes once. An NFO is new
+// (`Wrote::fresh`) when nothing lies at its path and no step brings anything there. For a path
+// inside a folder being moved, the disk is asked at the place before the move.
 std::vector<Wrote> described(const Library& on, const Placement& one, const Identity& show, const Laid& laid) {
     std::vector<Wrote> made;
 
@@ -1713,6 +1851,22 @@ std::vector<Wrote> described(const Library& on, const Placement& one, const Iden
 
         nfo.replace_extension(".nfo");
         stuck.insert(nfo);
+    }
+
+    for (const Contest& contest : laid.contests) {
+        stdfs::path kept = contest.at;
+
+        kept.replace_extension(".nfo");
+
+        for (const Part& part : one.parts) {
+            if (part.from.is_absolute() || on.root / part.from != contest.incoming) continue;
+
+            stdfs::path own = season_at(laid.to, show, season_number(part), on) / talcite::fs::from_string(filed(reparented(part.identity, show), on, part));
+
+            own.replace_extension(".nfo");
+
+            if (own != kept) stuck.insert(own);
+        }
     }
 
     const auto arrives = [&laid](const stdfs::path& at) {
@@ -1737,11 +1891,14 @@ std::vector<Wrote> described(const Library& on, const Placement& one, const Iden
     for (const Caption& each : all)
         if (each.cards.front().identity.kind == Kind::episode && !stuck.contains(each.at)) going.insert(each.at.parent_path());
 
+    std::set<stdfs::path> written;
+
     for (const Caption& each : all) {
         const Kind kind = each.cards.front().identity.kind;
 
         if (kind == Kind::episode && stuck.contains(each.at)) continue;
         if (kind == Kind::season && !going.contains(each.at.parent_path())) continue;
+        if (!written.insert(each.at).second) continue;
 
         made.push_back(Wrote{each.at, !arrives(each.at) && !stands(each.at)});
     }

@@ -68,7 +68,7 @@ struct Contest {
 };
 
 struct Ruling {
-    enum class Way : std::uint8_t { replace, both, skip };
+    enum class Way : std::uint8_t { replace, both, skip, trash };
 
     std::filesystem::path incoming;
     Way way = Way::skip;

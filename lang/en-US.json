@@ -646,6 +646,7 @@
       "version": "The folder “{}” already holds another version of this film: “{}”.",
       "coming": "Another version of this film comes to the folder “{}” with it: “{}”.",
       "beside": "The folder “{}” holds two files of this film; the other is “{}”.",
+      "beside_episode": "The season “{}” holds two files of episode {}; the other is “{}”.",
       "copy": "This film lies in the library a second time: “{}”.",
       "track": "The album already has track {} of disc {}: “{}”.",
       "episode": "The series already has episode {}: “{}”."
@@ -656,6 +657,8 @@
     "also": "ALSO THERE",
     "this_copy": "THIS COPY",
     "other_copy": "THE OTHER",
+    "this_file": "THIS FILE",
+    "other_file": "THE OTHER",
     "from": "from {}",
     "in": "in {}",
     "shelved": "in the library",
@@ -713,6 +716,9 @@
       "apart": "Other material: the running times differ by {}.",
       "incoming": "The new file is better: {}.",
       "present": "The file there is better: {}.",
+      "this": "This file is better: {}.",
+      "other": "The other file is better: {}.",
+      "this_against": "This one has {}, though.",
       "against": "The other one has {}, though.",
       "kinds": "A file and a folder: neither can replace the other.",
       "newer": "The new file is newer.",
@@ -723,16 +729,26 @@
       "newer_smaller": "The new file is newer and smaller.",
       "older_larger": "The new file is older and larger.",
       "older_smaller": "The new file is older and smaller.",
+      "this_newer": "This file is newer.",
+      "this_older": "This file is older.",
+      "this_larger": "This file is larger.",
+      "this_smaller": "This file is smaller.",
+      "this_newer_larger": "This file is newer and larger.",
+      "this_newer_smaller": "This file is newer and smaller.",
+      "this_older_larger": "This file is older and larger.",
+      "this_older_smaller": "This file is older and smaller.",
       "alike": "Both have the same size and date."
     },
     "about": {
       "replace": "Replace: the file there is deleted for good and the new one takes its place.",
       "replace_library": "Replace: the file there goes to the library's trash; the entry can be undone.",
       "replace_episode": "Replace: the old episode and its subtitles go to the library's trash, its NFO passes to the new one; the entry can be undone.",
+      "replace_beside_episode": "Replace: the other file and its subtitles go to the library’s trash, and this one takes its name and NFO; the entry can be undone.",
       "replace_coming": "Replace: the other version goes to the library's trash; the entry can be undone.",
       "replace_outside": "Replace: the other version stays outside the library, and this one takes its place.",
       "replace_copy": "Replace: this copy stays, and the other one goes to the library’s trash; the entry can be undone.",
       "trash": "To the trash: this copy goes to the library’s trash; the entry can be undone.",
+      "trash_episode": "To the trash: this file and its subtitles go to the library’s trash; the entry can be undone.",
       "copies": "Keep both: both copies stay, nothing goes to the trash.",
       "both": "Keep both: the new file comes in as “{}”; both names can still be changed.",
       "skip": "Skip: nothing changes here.",
@@ -745,6 +761,7 @@
       "doubled": "Keep both would leave a duplicate: no music server knows versions of a track.",
       "both_track": "Keep both: the new file comes in as “{}”, a duplicate in the album: no music server knows versions of a track.",
       "both_episode": "Keep both: the new file comes in as “{}”; Plex shows both as versions of the episode.",
+      "both_beside_episode": "Keep both: this file is named “{}”; Plex shows both as versions of the episode.",
       "no_versions": "Keep both is for Plex only: {} does not show two versions of an episode."
     },
     "replace": {
@@ -2062,6 +2079,7 @@
       "unplanned": "could not be computed",
       "contested": "already in the album: {}",
       "contested_series": "already in the season: {}",
+      "doubled_series": "two files of an episode: {}",
       "ruled": "clashes answered"
     },
     "quoted": {
@@ -2093,6 +2111,7 @@
         "unplanned": "Its plan could not be computed: Enter decides it again.",
         "tracks": "Some of it is in the album already: Enter says what to do with it.",
         "episodes": "Some episodes are in the season already: Enter says what to do with them.",
+        "doubled": "Some episodes have two files in their season: Enter says what to do with them.",
         "leader": "It goes to the same place as another version: that one needs its tick first."
       },
       "waiting": "Waiting for the plan to be computed…",

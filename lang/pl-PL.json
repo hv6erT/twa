@@ -658,6 +658,7 @@
       "version": "W folderze „{}” jest już inna wersja tego filmu: „{}”.",
       "coming": "Do folderu „{}” trafia razem z nim inna wersja tego filmu: „{}”.",
       "beside": "W folderze „{}” są dwa pliki tego filmu; drugi to „{}”.",
+      "beside_episode": "W sezonie „{}” są dwa pliki odcinka {}; drugi to „{}”.",
       "copy": "Ten film leży w bibliotece drugi raz: „{}”.",
       "track": "W albumie jest już utwór {} z płyty {}: „{}”.",
       "episode": "Serial ma już odcinek {}: „{}”."
@@ -668,6 +669,8 @@
     "also": "TEŻ OBECNY",
     "this_copy": "TA KOPIA",
     "other_copy": "DRUGA",
+    "this_file": "TEN PLIK",
+    "other_file": "DRUGI",
     "from": "z {}",
     "in": "w {}",
     "shelved": "w bibliotece",
@@ -725,6 +728,9 @@
       "apart": "Inny materiał: czas trwania różni się o {}.",
       "incoming": "Nowy plik jest lepszy: {}.",
       "present": "Obecny plik jest lepszy: {}.",
+      "this": "Ten plik jest lepszy: {}.",
+      "other": "Drugi plik jest lepszy: {}.",
+      "this_against": "Ten ma jednak: {}.",
       "against": "Drugi ma jednak: {}.",
       "kinds": "Plik i folder: żadne nie zastąpi drugiego.",
       "newer": "Nowy plik jest nowszy.",
@@ -735,16 +741,26 @@
       "newer_smaller": "Nowy plik jest nowszy i mniejszy.",
       "older_larger": "Nowy plik jest starszy i większy.",
       "older_smaller": "Nowy plik jest starszy i mniejszy.",
+      "this_newer": "Ten plik jest nowszy.",
+      "this_older": "Ten plik jest starszy.",
+      "this_larger": "Ten plik jest większy.",
+      "this_smaller": "Ten plik jest mniejszy.",
+      "this_newer_larger": "Ten plik jest nowszy i większy.",
+      "this_newer_smaller": "Ten plik jest nowszy i mniejszy.",
+      "this_older_larger": "Ten plik jest starszy i większy.",
+      "this_older_smaller": "Ten plik jest starszy i mniejszy.",
       "alike": "Oba mają ten sam rozmiar i datę."
     },
     "about": {
       "replace": "Zastąp: obecny plik zniknie na dobre, a nowy zajmie jego miejsce.",
       "replace_library": "Zastąp: obecny plik trafi do kosza biblioteki; wpis da się cofnąć.",
       "replace_episode": "Zastąp: stary odcinek i jego napisy idą do kosza biblioteki, jego NFO przechodzi na nowy; wpis da się cofnąć.",
+      "replace_beside_episode": "Zastąp: drugi plik i jego napisy idą do kosza biblioteki, a ten bierze jego nazwę i NFO; wpis da się cofnąć.",
       "replace_coming": "Zastąp: tamta wersja trafi do kosza biblioteki; wpis da się cofnąć.",
       "replace_outside": "Zastąp: tamta wersja zostanie poza biblioteką, a ta zajmie jej miejsce.",
       "replace_copy": "Zastąp: ta kopia zostaje, a druga trafi do kosza biblioteki; wpis da się cofnąć.",
       "trash": "Do kosza: ta kopia trafi do kosza biblioteki; wpis da się cofnąć.",
+      "trash_episode": "Do kosza: ten plik i jego napisy idą do kosza biblioteki; wpis da się cofnąć.",
       "copies": "Zachowaj obie: obie kopie zostają, nic nie trafia do kosza.",
       "both": "Zachowaj oba: nowy plik przyjdzie jako „{}”; obie nazwy można jeszcze zmienić.",
       "skip": "Pomiń: nic się tu nie zmieni.",
@@ -757,6 +773,7 @@
       "doubled": "Zachowaj oba dałoby dubel: żaden serwer muzyki nie zna wersji utworu.",
       "both_track": "Zachowaj oba: nowy plik przyjdzie jako „{}”, dubel w albumie: żaden serwer muzyki nie zna wersji utworu.",
       "both_episode": "Zachowaj oba: nowy plik przyjdzie jako „{}”; Plex pokaże oba jako wersje odcinka.",
+      "both_beside_episode": "Zachowaj oba: ten plik dostanie nazwę „{}”; Plex pokaże oba jako wersje odcinka.",
       "no_versions": "Zachowaj oba tylko w Pleksie: {} nie pokazuje dwóch wersji odcinka."
     },
     "replace": {
@@ -2094,6 +2111,7 @@
       "unplanned": "nie dało się policzyć",
       "contested": "już w albumie: {}",
       "contested_series": "już w sezonie: {}",
+      "doubled_series": "dwa pliki odcinka: {}",
       "ruled": "spory rozstrzygnięte"
     },
     "quoted": {
@@ -2126,6 +2144,7 @@
         "unplanned": "Nie dało się policzyć jej planu: Enter rozstrzyga ją znowu.",
         "tracks": "Część jest już w albumie: Enter mówi, co z nią zrobić.",
         "episodes": "Część odcinków jest już w sezonie: Enter mówi, co z nimi zrobić.",
+        "doubled": "Niektóre odcinki mają w sezonie po dwa pliki: Enter mówi, co z nimi zrobić.",
         "leader": "Trafia w to samo miejsce co inna wersja: najpierw trzeba zaznaczyć tamtą."
       },
       "waiting": "Czekanie na przeliczenie planu…",

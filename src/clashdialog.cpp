@@ -535,10 +535,21 @@ std::string grounds_said(const std::vector<Ground>& grounds, const Look& winner,
     return made;
 }
 
-// The sentence of the weighing with its mark.
-Said verdict_said(const Weighing& verdict, const Look& mine, const Look& theirs, ClashDialog::Place place) {
+// The sentence of the weighing with its mark. Of two files that both stand in the library
+// (`beside`) neither is new: the sentences speak of this file and the other one.
+Said verdict_said(const Weighing& verdict, const Look& mine, const Look& theirs, ClashDialog::Place place, bool beside) {
     const Lang& said = Lang::instance();
-    const auto word = [&said](const char* key) { return said.get("clash", "verdict", key); };
+    const auto word = [&said, beside](const char* key) {
+        const std::string_view plain{key};
+        const bool own = plain == "incoming" || plain == "present" || plain.starts_with("newer") ||
+                         plain.starts_with("older") || plain == "larger" || plain == "smaller";
+
+        if (!beside || !own) return said.get("clash", "verdict", key);
+
+        const std::string mine = plain == "incoming" ? "this" : plain == "present" ? "other" : "this_" + std::string{plain};
+
+        return said.get("clash", "verdict", mine.c_str());
+    };
     switch (verdict.way) {
         case Weighing::Way::identical:
             return Said{"=", "twa.clash.good", word(place == ClashDialog::Place::move ? "identical_move" : "identical")};
@@ -554,7 +565,11 @@ Said verdict_said(const Weighing& verdict, const Look& mine, const Look& theirs,
 
             std::string text = filled(word(coming ? "incoming" : "present"), {grounds_said(verdict.grounds, winner, loser, 3)});
 
-            if (!verdict.against.empty()) text += " " + filled(word("against"), {grounds_said(verdict.against, loser, winner, 2)});
+            // What the loser has all the same: the other one's, or, beside, this file's when the
+            // other one wins.
+            const std::string against = beside && !coming ? said.get("clash", "verdict", "this_against") : word("against");
+
+            if (!verdict.against.empty()) text += " " + filled(against, {grounds_said(verdict.against, loser, winner, 2)});
 
             return Said{{}, "twa.clash.lead", text};
         }
@@ -669,7 +684,11 @@ struct ClashDialog::Held {
 
         switch (*way) {
             case Answer::Way::replace:
-                text = said.get("clash", "about", setting.copy ? "replace_copy" : setting.episode ? "replace_episode" : replacing(setting));
+                text = said.get("clash", "about",
+                                setting.copy                                                 ? "replace_copy"
+                                : setting.episode && setting.present == There::beside ? "replace_beside_episode"
+                                : setting.episode                                      ? "replace_episode"
+                                                                                       : replacing(setting));
 
                 if (setting.seat && (!recommended || *recommended == Answer::Way::replace)) text += " " + said.get("clash", "about", "doubled");
 
@@ -682,8 +701,9 @@ struct ClashDialog::Held {
                 }
 
                 text = filled(said.get("clash", "about",
-                                       setting.seat      ? "both_track"
-                                       : setting.episode ? "both_episode"
+                                       setting.seat                                          ? "both_track"
+                                       : setting.episode && setting.present == There::beside ? "both_beside_episode"
+                                       : setting.episode                                      ? "both_episode"
                                        : edition(incoming->text()) ? "both_edition"
                                                                    : "both"),
                               {incoming->text()});
@@ -691,7 +711,7 @@ struct ClashDialog::Held {
             case Answer::Way::skip: text = said.get("clash", "about", setting.place == Place::move ? "skip_move" : "skip"); break;
             case Answer::Way::abort: text = said.get("clash", "about", "abort"); break;
             case Answer::Way::identity: text = said.get("clash", "about", "identity"); break;
-            case Answer::Way::trash: text = said.get("clash", "about", "trash"); break;
+            case Answer::Way::trash: text = said.get("clash", "about", setting.copy ? "trash" : "trash_episode"); break;
         }
 
         if (recommended && *recommended != *way) {
@@ -886,6 +906,12 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
     // Where Keep both is not offered, it is not recommended either: the person decides.
     if (!how.versions && kept.recommended == Answer::Way::both) kept.recommended.reset();
 
+    // Of two files of one episode in the library, the one asked about goes to the trash when it is
+    // the same or the worse one: Skip would keep the duplicate.
+    if (how.episode && how.present == There::beside && kept.recommended == Answer::Way::skip &&
+        (kept.verdict.way == Weighing::Way::identical || (kept.verdict.way == Weighing::Way::better && kept.verdict.side == Side::present)))
+        kept.recommended = Answer::Way::trash;
+
     // Of a film and its copy in the library, an identical copy is best in the trash; otherwise the
     // person decides.
     if (how.copy) {
@@ -903,6 +929,8 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
 
     std::string sentence =
         how.seat ? filled(said.get("clash", "lead", "track"), {std::to_string(how.seat->number), std::to_string(how.seat->disc), kept.theirs_original()})
+        : how.episode && how.present == There::beside
+            ? filled(said.get("clash", "lead", "beside_episode"), {how.target, coded(*how.episode), kept.theirs_original()})
         : how.episode ? filled(said.get("clash", "lead", "episode"), {coded(*how.episode), kept.theirs_original()})
         : how.copy ? filled(said.get("clash", "lead", versioned), {how.target})
         : how.place == Place::library && how.naming.film ? filled(said.get("clash", "lead", versioned), {how.target, kept.theirs_original()})
@@ -915,10 +943,10 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
     lead->wrapped(true);
     body()->children().add(lead);
 
-    Said verdict = how.kinds ? Said{"·", "twa.clash.said", said.get("clash", "verdict", "kinds")} : verdict_said(kept.verdict, kept.mine, kept.theirs, how.place);
+    Said verdict = how.kinds ? Said{"·", "twa.clash.said", said.get("clash", "verdict", "kinds")} : verdict_said(kept.verdict, kept.mine, kept.theirs, how.place, how.present == There::beside);
 
     // The other side is the file there, or the version that comes with the new file, from where it
-    // comes. Two files that stand in one folder both stand in the library.
+    // comes. Two files that stand in one folder both stand in the library: this file and the other.
     const bool beside = how.present == There::beside;
     const bool coming = how.present != There::stands && !beside;
 
@@ -932,9 +960,9 @@ ClashDialog::ClashDialog(Setting setting, shelf::Look incoming, shelf::Look pres
                                                         said.get("clash", "other_copy"), filled(said.get("clash", "in"), {how.present_from}),
                                                         lines_of(kept.mine, kept.theirs, same, how.kinds), std::move(verdict)));
     else
-        body()->children().add(std::make_shared<Ledger>(said.get("clash", beside ? "present" : "incoming"),
+        body()->children().add(std::make_shared<Ledger>(said.get("clash", beside ? "this_file" : "incoming"),
                                                         beside ? said.get("clash", "shelved") : filled(said.get("clash", "from"), {how.source}),
-                                                        said.get("clash", beside ? "also" : coming ? "coming" : "present"), where,
+                                                        said.get("clash", beside ? "other_file" : coming ? "coming" : "present"), where,
                                                         lines_of(kept.mine, kept.theirs, same, how.kinds), std::move(verdict)));
     body()->children().add(std::make_shared<talcite::ui::Blank>(talcite::ui::Size{0, 1}));
 
@@ -1097,8 +1125,9 @@ void ClashDialog::choices() {
 
     std::vector<Answer::Way> ways;
 
-    // A film and its copy in the library: To the trash, Replace, Keep both, Skip.
-    if (held.setting.copy) ways.push_back(Answer::Way::trash);
+    // A film and its copy in the library: To the trash, Replace, Keep both, Skip; two files of one
+    // episode in the library the same, and What is it… after them.
+    if (held.setting.copy || (held.setting.episode && held.setting.present == There::beside)) ways.push_back(Answer::Way::trash);
 
     if (!held.setting.kinds) ways.push_back(Answer::Way::replace);
 

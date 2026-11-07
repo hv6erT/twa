@@ -732,7 +732,7 @@ void met(const Library& on, const codecs::Readers& readers, Placement& one) {
         const Ruling* ruling = ruling_of(one, contest);
         const bool own = contest.incoming == brought->origin;
 
-        if (ruling == nullptr || ruling->way == Ruling::Way::skip) continue;
+        if (ruling == nullptr || ruling->way == Ruling::Way::skip || ruling->way == Ruling::Way::trash) continue;
 
         const bool coming = ruling->way == Ruling::Way::replace ? replaced_by(now, one, contest, own, *brought, made)
                                                                  : kept_both(now, contest, *ruling, own, *brought, made);

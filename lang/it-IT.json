@@ -658,6 +658,7 @@
       "version": "La cartella «{}» ha già un’altra versione di questo film: «{}».",
       "coming": "Nella cartella «{}» arriva con lui un’altra versione di questo film: «{}».",
       "beside": "La cartella «{}» contiene due file di questo film; l’altro è «{}».",
+      "beside_episode": "La stagione «{}» contiene due file dell’episodio {}; l’altro è «{}».",
       "copy": "Questo film è nella libreria una seconda volta: «{}».",
       "track": "L’album ha già la traccia {} del disco {}: «{}».",
       "episode": "La serie ha già l'episodio {}: «{}»."
@@ -668,6 +669,8 @@
     "also": "ANCHE ESISTENTE",
     "this_copy": "QUESTA COPIA",
     "other_copy": "L’ALTRA",
+    "this_file": "QUESTO FILE",
+    "other_file": "L’ALTRO",
     "from": "da {}",
     "in": "in {}",
     "shelved": "nella libreria",
@@ -725,6 +728,9 @@
       "apart": "Altro materiale: le durate differiscono di {}.",
       "incoming": "Il nuovo file è migliore: {}.",
       "present": "Il file esistente è migliore: {}.",
+      "this": "Questo file è migliore: {}.",
+      "other": "L’altro file è migliore: {}.",
+      "this_against": "Questo ha però: {}.",
       "against": "L’altro però ha: {}.",
       "kinds": "Un file e una cartella: nessuno dei due può sostituire l’altro.",
       "newer": "Il nuovo file è più recente.",
@@ -735,16 +741,26 @@
       "newer_smaller": "Il nuovo file è più recente e più piccolo.",
       "older_larger": "Il nuovo file è più vecchio e più grande.",
       "older_smaller": "Il nuovo file è più vecchio e più piccolo.",
+      "this_newer": "Questo file è più recente.",
+      "this_older": "Questo file è più vecchio.",
+      "this_larger": "Questo file è più grande.",
+      "this_smaller": "Questo file è più piccolo.",
+      "this_newer_larger": "Questo file è più recente e più grande.",
+      "this_newer_smaller": "Questo file è più recente e più piccolo.",
+      "this_older_larger": "Questo file è più vecchio e più grande.",
+      "this_older_smaller": "Questo file è più vecchio e più piccolo.",
       "alike": "Entrambi hanno la stessa dimensione e la stessa data."
     },
     "about": {
       "replace": "Sostituisci: il file esistente viene eliminato per sempre e il nuovo prende il suo posto.",
       "replace_library": "Sostituisci: il file esistente va nel cestino della libreria; la voce si può annullare.",
       "replace_episode": "Sostituisci: il vecchio episodio e i suoi sottotitoli vanno nel cestino della libreria, il suo NFO passa al nuovo; la voce si può annullare.",
+      "replace_beside_episode": "Sostituisci: l’altro file e i suoi sottotitoli vanno nel cestino della libreria, e questo prende il suo nome e il suo NFO; la voce si può annullare.",
       "replace_coming": "Sostituisci: l’altra versione va nel cestino della libreria; la voce si può annullare.",
       "replace_outside": "Sostituisci: l’altra versione resta fuori dalla libreria e questa prende il suo posto.",
       "replace_copy": "Sostituisci: questa copia resta e l’altra va nel cestino della libreria; la voce si può annullare.",
       "trash": "Nel cestino: questa copia va nel cestino della libreria; la voce si può annullare.",
+      "trash_episode": "Nel cestino: questo file e i suoi sottotitoli vanno nel cestino della libreria; la voce si può annullare.",
       "copies": "Mantieni entrambe: restano entrambe le copie, nulla va nel cestino.",
       "both": "Mantieni entrambi: il nuovo file arriva come «{}»; entrambi i nomi si possono ancora cambiare.",
       "skip": "Salta: qui non cambia nulla.",
@@ -757,6 +773,7 @@
       "doubled": "Mantieni entrambi lascerebbe un doppione: nessun server musicale conosce versioni di una traccia.",
       "both_track": "Mantieni entrambi: il nuovo file arriva come «{}», un doppione nell’album: nessun server musicale conosce versioni di una traccia.",
       "both_episode": "Tieni entrambi: il nuovo file entra come «{}»; Plex mostra entrambi come versioni dell'episodio.",
+      "both_beside_episode": "Tieni entrambi: questo file si chiamerà «{}»; Plex mostra entrambi come versioni dell’episodio.",
       "no_versions": "Tieni entrambi solo in Plex: {} non mostra due versioni di un episodio."
     },
     "replace": {
@@ -2094,6 +2111,7 @@
       "unplanned": "non è stato possibile calcolarla",
       "contested": "già nell’album: {}",
       "contested_series": "già nella stagione: {}",
+      "doubled_series": "due file di un episodio: {}",
       "ruled": "conflitti risolti"
     },
     "quoted": {
@@ -2126,6 +2144,7 @@
         "unplanned": "Non è stato possibile calcolarne il piano: Invio decide di nuovo.",
         "tracks": "Una parte è già nell’album: Invio dice che cosa farne.",
         "episodes": "Alcuni episodi sono già nella stagione: Invio dice cosa farne.",
+        "doubled": "Alcuni episodi hanno due file nella loro stagione: Invio dice cosa farne.",
         "leader": "Va nello stesso posto di un'altra versione: prima va spuntata quella."
       },
       "waiting": "In attesa del calcolo del piano…",

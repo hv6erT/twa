@@ -20,6 +20,7 @@
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
 #include "talcite/seam.hpp"
+#include "talcite/select.hpp"
 #include "talcite/skin.hpp"
 #include "twa/codecs.hpp"
 #include "twa/history.hpp"
@@ -197,6 +198,13 @@ talcite::ui::Button* button(talcite::ui::Node& under, const std::string& text) {
     return nullptr;
 }
 
+// The selects under the node, in the order of the tree.
+void selects_in(talcite::ui::Node& under, std::vector<talcite::ui::Select*>& into) {
+    if (auto* mine = dynamic_cast<talcite::ui::Select*>(&under)) into.push_back(mine);
+
+    for (std::size_t at = 0; at < under.children().many(); ++at) selects_in(*under.children()[at], into);
+}
+
 // The text of an item's row, every cell of it.
 std::string row_of(const Review& review, std::size_t item) {
     const talcite::ui::Skin skin = twa::skins::read("mono").get();
@@ -316,7 +324,7 @@ TRIAL("Two copies: a folder with a film and its copy under noisy names asks when
 }
 
 // The clash window of a film and its copy in one folder says that the folder holds two files of
-// the film, both in the library, and what Replace does: the other one goes to the library's trash.
+// the film, both in the library: this file and the other one, neither of them new.
 TRIAL("Two copies: the clash window of a film and its copy in one folder says both stand there") {
     talcite::Loop loop;
 
@@ -351,10 +359,135 @@ TRIAL("Two copies: the clash window of a film and its copy in one folder says bo
     const talcite::Snapshot asked = top.render({{0, 0}, {120, 40}});
 
     ought(anywhere(asked, "The folder \xE2\x80\x9CHeat (1995)\xE2\x80\x9D holds two files of this film"));
-    ought(anywhere(asked, "ALSO THERE"));
+    ought(anywhere(asked, "THIS FILE"));
+    ought(anywhere(asked, "THE OTHER"));
+    ought(!anywhere(asked, "ALSO THERE"));
     ought(!anywhere(asked, "ALSO NEW"));
     ought(anywhere(asked, "in the library"));
     ought(anywhere(asked, "The same file: the bytes match."));
+}
+
+// Two files of one episode in a season, when tidying up: Enter on the series opens the clash
+// window, which says which season holds the episode twice and names the other file, compares this
+// file with the other one in their words, recommends To the trash for an identical second file,
+// and Enter, which stands on it, sends the file there.
+TRIAL("Two copies: the clash window of two files of one episode sends the second one to the trash") {
+    talcite::Loop loop;
+
+    const Ground ground{"twa-dwa-pliki-odcinka-okno"};
+
+    put(ground.root, "Show (2005)/Season 01/Show S01E03 - Pilot.mkv", "1080");
+    put(ground.root, "Show (2005)/Season 01/Show.2005.S01E03.720p.mkv", "1080");
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    const auto window = std::make_shared<twa::ui::ReviewDialog>(defaults(), planned(ground.on, readers()).get());
+
+    modals->open(window);
+
+    ought(anywhere(top.render({{0, 0}, {120, 40}}), "two files of an episode: S01E03"));
+
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "holds two files of episode"); }));
+
+    const talcite::Snapshot asked = top.render({{0, 0}, {120, 40}});
+
+    stdfs::path season = pathed("Show (2005)/Season 01");
+
+    season.make_preferred();
+
+    ought(anywhere(asked, "The season \xE2\x80\x9C" + talcite::fs::to_string(season) + "\xE2\x80\x9D holds two files of episode S01E03; "
+                          "the other is \xE2\x80\x9CShow S01E03 - Pilot.mkv\xE2\x80\x9D."));
+    ought(anywhere(asked, "THIS FILE"));
+    ought(anywhere(asked, "THE OTHER"));
+    ought(anywhere(asked, "The same file: the bytes match."));
+    ought(anywhere(asked, "To the trash: this file and its subtitles go to the library\xE2\x80\x99s trash"));
+
+    ought(anywhere(asked, "To the trash ] [ Replace ] [ Keep both\xE2\x80\xA6 ] [ Skip ] [ What is it\xE2\x80\xA6 ]"));
+
+    // Enter stands on the recommendation.
+    ought(top.dispatch(enter));
+
+    ought(awaited(loop, [&window] { return !window->plan().placements.empty() && !window->plan().placements.front().rulings.empty(); }));
+    ought(awaited(loop, [&top] { return !anywhere(top.render({{0, 0}, {120, 40}}), "computing"); }));
+
+    const Placement& one = window->plan().placements.front();
+
+    ought(has(one.steps, Trashed{pathed("Show (2005)/Season 01/Show.2005.S01E03.720p.mkv")}));
+    ought(!has(one.steps, Trashed{pathed("Show (2005)/Season 01/Show S01E03 - Pilot.mkv")}));
+
+    // Of two files that differ, the verdict says this file and the other one, not the new one.
+    const Ground apart{"twa-dwa-pliki-odcinka-okno-rozne"};
+
+    put(apart.root, "Show (2005)/Season 01/Show S01E03 - Pilot.mkv", "1080 dluzszy");
+    put(apart.root, "Show (2005)/Season 01/Show.2005.S01E03.720p.mkv", "720");
+
+    stdfs::last_write_time(apart.root / "Show (2005)" / "Season 01" / "Show.2005.S01E03.720p.mkv",
+                           stdfs::last_write_time(apart.root / "Show (2005)" / "Season 01" / "Show S01E03 - Pilot.mkv"));
+
+    const auto second = std::make_shared<twa::ui::ReviewDialog>(defaults(), planned(apart.on, readers()).get());
+
+    modals->open(second);
+
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "This file is smaller."); }));
+    ought(!anywhere(top.render({{0, 0}, {120, 40}}), "The new file"));
+}
+
+// Keep the better for the rest of a series' second files, when tidying up: the same or the worse
+// second file goes to the trash without asking, as To the trash would send it.
+TRIAL("Two copies: keep the better sends the rest of a series' identical second files to the trash") {
+    talcite::Loop loop;
+
+    const Ground ground{"twa-dwa-pliki-odcinka-lepszy"};
+
+    put(ground.root, "Show (2005)/Season 01/Show S01E03.mkv", "trzeci");
+    put(ground.root, "Show (2005)/Season 01/Show.2005.S01E03.720p.mkv", "trzeci");
+    put(ground.root, "Show (2005)/Season 01/Show S01E04.mkv", "czwarty");
+    put(ground.root, "Show (2005)/Season 01/Show.2005.S01E04.720p.mkv", "czwarty");
+
+    talcite::ui::Root top;
+
+    const auto modals = std::make_shared<talcite::ui::Modals>();
+
+    top.children().add(modals);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    const auto window = std::make_shared<twa::ui::ReviewDialog>(defaults(), planned(ground.on, readers()).get());
+
+    modals->open(window);
+    (void)top.render({{0, 0}, {120, 40}});
+
+    talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
+
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {120, 40}}), "holds two files of episode S01E03"); }));
+
+    std::vector<talcite::ui::Select*> rest;
+
+    selects_in(*modals->current(), rest);
+
+    ought(rest.size() == 1);
+
+    if (rest.size() != 1) return;
+
+    rest.front()->which(2);
+
+    ought(top.dispatch(enter));
+    ought(awaited(loop, [&window] { return !window->plan().placements.empty() && window->plan().placements.front().rulings.size() == 2; }));
+    ought(awaited(loop, [&top] { return !anywhere(top.render({{0, 0}, {120, 40}}), "computing"); }));
+
+    const Placement& one = window->plan().placements.front();
+
+    ought(has(one.steps, Trashed{pathed("Show (2005)/Season 01/Show.2005.S01E03.720p.mkv")}));
+    ought(has(one.steps, Trashed{pathed("Show (2005)/Season 01/Show.2005.S01E04.720p.mkv")}));
 }
 
 // A film the library holds twice, byte for byte, in two folders: the copy waits as a copy for the

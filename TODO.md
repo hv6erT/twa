@@ -102,15 +102,16 @@ thousand…, Schannel protocol_version) i brak C4033. Zawieszenia na końcu tym 
   przechodzi; w Podglądzie PgDn odmówione, Tab nie; w Drzewie Enter odmówiony. Edytor (c502): litera,
   Ctrl+Home i Del odmówione; Pomoc na Tab otwiera się bez zmiany w tekście; klawisze wbudowane
   (F2, Ctrl+U, Alt+R, Ctrl+Ins, Shift+Del, Shift+Ins) działają jak dotąd, także w karcie.
+- [ ] Dwa pliki jednego odcinka (c505): Uporządkuj w bibliotece z serialem, w którego sezonie leży
+  „… S01E03 - Tytuł.mkv” i drugi plik S01E03 — wiersz „dwa pliki odcinka: S01E03”, Enter → okno
+  porównania (TEN PLIK / DRUGI), Do kosza, Zastąp (NFO zostaje przy nazwie), w Pleksie Zachowaj
+  oba; Ctrl+Z po wykonaniu przywraca. Okno dwóch plików filmu w jednym folderze mówi „Ten plik…”.
 
 ## Do zbadania
 
 - [ ] **Odmowa przeniesienia z Downloads na NAS** (wpis 142, 30.10: First Blood, Sicario, The
   Outrun; pliki nie były otwarte): od c386 okno wyniku i historia podają słowa systemu — przy
   następnej odmowie odczytać je stamtąd.
-- [ ] **Dwa pliki jednego odcinka przy porządkowaniu**: od c504 drugi plik odcinka jest sporem
-  także pod inną nazwą. Okno porównania jak przy wrzucaniu: makieta przeglady/makieta-dwa-pliki-
-  odcinka.html przyjęta 7.11 (z kolumnami TEN PLIK / DRUGI także w oknie dwóch plików filmu).
 
 - [ ] **Soczewka** — znaki stanu w bibliotece na NAS-ie nadal ok. 11 s (c316: co zostało w soczewce).
 

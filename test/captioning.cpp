@@ -360,17 +360,42 @@ TRIAL("Series: NFO filled in, in a renamed directory and travelling with the vid
          std::string{"~ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo | ~ Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo"});
 }
 
-// An episode that stays behind because of a clash gets no NFO, and neither does its season when
-// nothing in it moves.
+// An episode that stays behind because of a clash (here its subtitles' place is taken) gets no
+// NFO, and neither does its season when nothing in it moves. A second file of an episode the
+// season holds writes no NFO of its own: the episode's NFO is the one in place, once.
 TRIAL("Series: an episode in a clash and its empty season get no NFO") {
     const stdfs::path root = nooked("twa-l9b2-kolizja");
 
     put(root, "Breaking.Bad.S01E01.mkv", "e1");
     put(root, "Breaking.Bad.S02E01.mkv", "e4");
-    put(root, "Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01.mkv", "inny");
+    put(root, "Breaking.Bad.S02E01.srt", "napisy");
+    put(root, "Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01.srt", "inne");
 
     same(notes(chose(shelf_of(root)).placements.front()),
          std::string{"+ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo"});
+
+    const stdfs::path twice = nooked("twa-l9b2-dwa-pliki");
+
+    put(twice, "Breaking.Bad.S01E01.mkv", "e1");
+    put(twice, "Breaking.Bad.S02E01.720p.mkv", "e4");
+    put(twice, "Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01 - Grilled.mkv", "inny");
+
+    same(notes(chose(shelf_of(twice)).placements.front()),
+         std::string{"+ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo"
+                     " | + Breaking Bad (2008-2013)/Season 02/season.nfo | + Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01 - Grilled.nfo"
+                     " | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo"});
+
+    // The second file under the episode's very name, once its own: one NFO all the same.
+    const stdfs::path same_name = nooked("twa-l9b2-dwa-pliki-nazwa");
+
+    put(same_name, "Breaking.Bad.S01E01.mkv", "e1");
+    put(same_name, "Breaking.Bad.S02E01.mkv", "e4");
+    put(same_name, "Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01.mkv", "inny");
+
+    same(notes(chose(shelf_of(same_name)).placements.front()),
+         std::string{"+ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo"
+                     " | + Breaking Bad (2008-2013)/Season 02/season.nfo | + Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01.nfo"
+                     " | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo"});
 }
 
 // A file or film in place of the series directory blocks the whole series, and then there is no NFO
