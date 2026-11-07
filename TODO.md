@@ -12,8 +12,9 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **ASan pod MSVC: brak pamięci** (30.10 11:28) — twa-test i talcite-test padły z „AddressSanitizer:
   out of memory … 0x30 bytes” w różnych próbach (foreseeing, promise), choć ten sam kod przeszedł
   w 10:49. Wygląda na pamięć całej maszyny w tej chwili; do potwierdzenia następnym przebiegiem.
-- [ ] **„Screen: F5 copies to the other panel's folder…”** (browsing.cpp:3539) — okno sporu nie
-  przyszło w czasie (release 30.10 11:28); ta sama próba co z c323 pod obciążeniem.
+- [ ] **„Screen: F5 copies to the other panel's folder…”** — okno sporu nie przyszło w czasie
+  (release 30.10 11:28). Przyczyna w próbie, poprawiona w c503: pierwsza kopia jeszcze trwała, gdy
+  próba zmieniała źródło, więc doszła już zmieniona i druga nie miała o co pytać. Do potwierdzenia.
 - [ ] **„Proposal: the inactive panel's sentence waits for Tab”** (lensing.cpp:819) — po Tab zdanie nie
   przychodzi na Windows; przyczyna niejasna (w przebiegach 30.10 przeszła).
 - [ ] **Zawieszenie na końcu przebiegu prób** (mniej więcej co drugi przebieg spod `verify.py`, VS
@@ -111,10 +112,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **Odcinek pod inną nazwą przy porządkowaniu serialu w bibliotece** (`tidied`): dalej
   kolizja; przy wrzucaniu od c388 pyta okno porównania.
 
-- [ ] **Próba „Terminal: the shell follows the panel without a word, and the panel follows the
-  shell”** (shelling.cpp, zsh) padła raz na trzy przebiegi pliku (30.10, równolegle z talcite-test):
-  w wierszu 20 stało „walked-in” zamiast folderu z `pwd` — wiersze przesunięte o jeden. Sama 8/8,
-  a 7.11 15/15.
 - [ ] **Soczewka** — znaki stanu w bibliotece na NAS-ie nadal ok. 11 s (c316: co zostało w soczewce).
 
 ## Wydajność (z planu nocnego 2.11)
@@ -126,11 +123,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   ok. 0,2 s. Lista korzenia przez `Listings`, gdy pokaże się na prawdziwym NAS-ie.
 - [ ] **libstdc++: trzy pytania o plik** tam, gdzie MSVC i libc++ pytają raz (`directory_entry`
   pamięta tylko typ) — dotyczy budowy GCC z dystrybucji; wydania idą przez libc++.
-
-## Z przeglądu klas (makieta „Przegląd klas interfejsu”, 24.10)
-
-- [ ] **Próba F5 z oknem sporu** raz nie doczekała okna przy obciążonej maszynie (c323, równolegle
-  kompilacja MinGW); sama przechodzi 4/4 — czas oczekiwania `awaited`.
 
 ## Z pierwszeństwa człowieka (c360)
 

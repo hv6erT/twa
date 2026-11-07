@@ -3639,10 +3639,13 @@ TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing targ
     ought(aim != nullptr);
     same(aim->text(), talcite::fs::to_string(where / "cel"));
 
+    // The entry shows in the right panel while the copy still runs, so the trial waits for the job
+    // to end: a source changed before the copy reads it would arrive whole, and the second copy
+    // would find its twin.
     pressed(one, talcite::ui::Code::enter);
     ought(one.modals()->current() == nullptr);
-    ought(awaited(loop, [&one] { return listed(*one.right(), "plik.txt"); }));
-    ought(stdfs::exists(where / "cel" / "plik.txt"));
+    ought(awaited(loop, [&one] { return listed(*one.right(), "plik.txt") && !one.hauling(); }));
+    same(inside(where / "cel" / "plik.txt"), std::string{"abc"});
     ought(stdfs::exists(where / "plik.txt"));
 
     // The second time the destination exists, and the source has changed meanwhile: the clash
