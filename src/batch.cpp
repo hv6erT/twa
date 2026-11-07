@@ -33,6 +33,7 @@
 #include "twa/sizes.hpp"
 #include "archives.hpp"
 #include "cells.hpp"
+#include "journal.hpp"
 #include "messages.hpp"
 #include "pacing.hpp"
 #include "troubles.hpp"
@@ -74,6 +75,46 @@ namespace {
 
 using Paths = std::vector<std::filesystem::path>;
 using Weights = std::vector<Weight>;
+
+// A step of the panels' history as it came about: a copy with the pieces it left at its place, a
+// move or rename with the trace of what it left there. Read on the pool.
+talcite::Promise<shelf::Step> made_of(shelf::Step intent) {
+    if (const auto* one = std::get_if<shelf::Copied>(&intent)) {
+        return shelf::pieces_at(one->at).then([copied = *one](shelf::Inventory pieces) mutable {
+            copied.pieces = std::move(pieces);
+
+            return shelf::Step{std::move(copied)};
+        });
+    }
+
+    if (const auto* one = std::get_if<shelf::Moved>(&intent))
+        return talcite::run(talcite::io(), [moved = *one] { return shelf::left(shelf::Step{moved}, moved.to); });
+
+    return talcite::ready(std::move(intent));
+}
+
+// One operation with its place in the panels' history (`book`): the intent of the step goes there
+// before `operate` starts it, what came about after it ends, and a refusal, with its reason, before
+// the failure goes on to the job. The operation is what the chain follows, so the bar moves with
+// its bytes. A cancelled operation writes no outcome: closing the entry settles it as not done.
+template <typename Operate>
+talcite::Promise<void> logged(std::shared_ptr<shelf::Logbook> book, std::size_t top, shelf::Step intent, std::filesystem::path place,
+                              Operate operate) {
+    const auto at = std::make_shared<std::optional<shelf::Address>>();
+
+    return book->intended(top, intent)
+        .then([at, operate = std::move(operate)](std::optional<shelf::Address> got) mutable {
+            *at = got;
+
+            return operate();
+        })
+        .then([book, at, intent] { return made_of(intent).then([book, at](shelf::Step made) { return book->done(*at, std::move(made)); }); })
+        .recover([book, at, place](const std::exception& why) {
+            const std::exception_ptr failure = std::current_exception();
+
+            return book->missed(*at, shelf::Missed{place, shelf::Amiss::refused, why.what()}).then([failure] { std::rethrow_exception(failure); });
+        });
+}
 
 // The width of the bar in the hint line, with its percentage: a nine-cell bar between brackets and
 // " 45%" beside it.
@@ -564,13 +605,35 @@ void Panels::Batch::settled() {
 void Panels::Batch::aborted() { finish(); }
 
 // The target is known: a folder means every entry goes under its own name, otherwise the single
-// entry takes the target's path. The tasks follow, one per entry, and the first step.
+// entry takes the target's path. The tasks follow, one per entry, and the first step; when the
+// panels keep a history, the job's entry in it is opened first (`shelf::Logbook`).
 void Panels::Batch::aimed(bool into) {
     into_ = into;
 
     for (std::size_t at = 0; at < these_.size(); ++at) tasks_.push_back(Task{these_[at], into_ ? to_ / these_[at].filename() : to_, at});
 
-    step();
+    if (panels_.panel_history_.empty()) {
+        step();
+
+        return;
+    }
+
+    const auto self = shared_from_this();
+
+    panels_.tend(shelf::Logbook::opened(shelf::History{panels_.panel_history_, codecs::json()},
+                                        action_ == Operation::move ? shelf::Cause::move : shelf::Cause::copy, these_.size())
+                     .here()
+                     .then([self](std::shared_ptr<shelf::Logbook> made) {
+                         if (self->over_) {
+                             self->panels_.tend(made->closed(shelf::Ended::aborted), {});
+
+                             return;
+                         }
+
+                         self->logbook_ = std::move(made);
+                         self->step();
+                     }),
+                 {});
 }
 
 // One step of the job: the next task, or the end. A task is an entry from the job's list or, when
@@ -591,8 +654,10 @@ void Panels::Batch::step() {
     // retried task and the tasks of a merged folder belong to the same entry.
     if (settling_ && (tasks_.empty() || tasks_.front().top != *settling_)) settled();
 
-    // A job closing ends between its entries (`closing`).
+    // A job closing ends between its entries (`closing`). Only a job out of tasks is whole.
     if (tasks_.empty() || (closing_ && !settling_)) {
+        whole_ = tasks_.empty();
+
         finish();
 
         return;
@@ -915,7 +980,8 @@ void Panels::Batch::answered(const Task& task, const ClashDialog::Answer& answer
 
 // Keeps both: the file there first takes its new name when the person gave it one, then the new
 // file comes under its own. Both renames refuse a name that has been taken in the meantime, and the
-// error window says so.
+// error window says so. The rename of the file there goes into the job's entry of the panels'
+// history too, so undoing the job gives it its name back.
 void Panels::Batch::kept(const Task& task, const std::string& incoming, const std::string& present) {
     const std::filesystem::path folder = task.to.parent_path();
     const std::filesystem::path aside = folder / talcite::fs::from_string(incoming);
@@ -927,8 +993,11 @@ void Panels::Batch::kept(const Task& task, const std::string& incoming, const st
     }
 
     const auto self = shared_from_this();
+    const std::filesystem::path renamed = folder / talcite::fs::from_string(present);
 
-    panels_.tend(talcite::fs::rename(task.to, folder / talcite::fs::from_string(present), talcite::fs::Conflict::fail)
+    const auto rename = [from = task.to, renamed] { return talcite::fs::rename(from, renamed, talcite::fs::Conflict::fail); };
+
+    panels_.tend((logbook_ ? logged(logbook_, task.top, shelf::Step{shelf::Moved{task.to, renamed}}, task.to, rename) : rename())
                      .here()
                      .then([self, task, aside] {
                          if (self->over_) return;
@@ -960,12 +1029,26 @@ void Panels::Batch::act(std::filesystem::path from, std::filesystem::path to, ta
     // pool here, and the end of the job tells it (`told_refused`).
     const auto left = std::make_shared<std::vector<talcite::archive::Member>>();
 
+    const auto operate = [archive = archive_, place = place_, action = action_, left, from, to, how]() -> talcite::Promise<void> {
+        if (archive.held())
+            return archive.extracted({talcite::archive::Pick{archives::inner_of(place, from), to}}, how)
+                .then([left](std::vector<talcite::archive::Member> got) { *left = std::move(got); });
+
+        if (action == Operation::erase) return talcite::fs::erase(from);
+
+        if (action == Operation::move) return talcite::fs::move(from, to, how);
+
+        return talcite::fs::copy(from, to, how);
+    };
+
+    // With a history of the panels, a copy, an extraction or a move goes into the job's entry.
     talcite::Promise<void> what =
-        archive_.held()                 ? archive_.extracted({talcite::archive::Pick{archives::inner_of(place_, from), to}}, how)
-                                              .then([left](std::vector<talcite::archive::Member> got) { *left = std::move(got); })
-        : action_ == Operation::erase ? talcite::fs::erase(from)
-        : action_ == Operation::move  ? talcite::fs::move(from, to, how)
-                                      : talcite::fs::copy(from, to, how);
+        !logbook_ || action_ == Operation::erase
+            ? operate()
+            : logged(logbook_, current_.top,
+                     action_ == Operation::move ? shelf::Step{shelf::Moved{from, to}}
+                                                : shelf::Step{shelf::Copied{from, to, {}, how == talcite::fs::Conflict::overwrite}},
+                     action_ == Operation::move ? from : to, operate);
 
     const std::filesystem::path touched = action_ == Operation::erase ? from.parent_path() : to.parent_path();
 
@@ -1049,8 +1132,9 @@ void Panels::Batch::troubled(const std::filesystem::path& where, const std::stri
 // in the hint line, since their sources stay where they were and someone would wonder why. The
 // source folder is read again: a move changes it, while a step refreshes only the folder it wrote
 // to (`Revisit` with `touched`), so the target already has its refresh and a second one would
-// repeat the same read. The queue hears last, because it may hand the meter to the next job at
-// once.
+// repeat the same read. The job's entry of the panels' history closes, as done when the job ran
+// out of tasks and as aborted otherwise. The queue hears last, because it may hand the meter to the
+// next job at once.
 void Panels::Batch::finish() {
     if (over_) return;
 
@@ -1068,6 +1152,8 @@ void Panels::Batch::finish() {
     weighing_.reset();
 
     if (meter_) meter_->now.reset();
+
+    if (logbook_) panels_.tend(std::exchange(logbook_, nullptr)->closed(whole_ ? shelf::Ended::done : shelf::Ended::aborted), {});
 
     if (twins_ > 0) panels_.announce(filled(Lang::instance().get("clash", "twins"), {std::to_string(twins_)}));
 

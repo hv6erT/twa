@@ -22,6 +22,7 @@
 #include "twa/clashdialog.hpp"
 #include "twa/codecs.hpp"
 #include "twa/panels.hpp"
+#include "deeds.hpp"
 
 namespace twa::ui {
 
@@ -180,6 +181,8 @@ private:
     std::vector<std::size_t> origin_;
     std::size_t begun_ = 0;
     std::optional<std::size_t> settling_;
+    std::shared_ptr<shelf::Logbook> logbook_;
+    bool whole_ = false;
     bool closing_ = false;
     bool over_ = false;
 };

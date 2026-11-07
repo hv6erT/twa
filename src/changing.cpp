@@ -13,9 +13,13 @@
 #include "talcite/encoding.hpp"
 #include "talcite/event.hpp"
 #include "talcite/fs.hpp"
+#include "twa/codecs.hpp"
+#include "twa/history.hpp"
 #include "twa/lang.hpp"
 
 #include "batch.hpp"
+#include "deeds.hpp"
+#include "facets.hpp"
 #include "menus.hpp"
 #include "messages.hpp"
 #include "prompts.hpp"
@@ -25,8 +29,9 @@
 // renames, with the clash window when the name is taken, and the panel's cursor following the
 // thing to its new name; the time, the permissions and the attributes at once, on the pool, with a
 // message when the system refuses; Recognize as... and the card through the windows of the
-// library. Each window is pinned to the thing it was opened for, not to the cursor. Nothing of it
-// goes into a history yet, as nothing of F5 and F6 does.
+// library. Each window is pinned to the thing it was opened for, not to the cursor. The name goes
+// into the panels' history as F6 does, and so does each of the other changes, as an entry of its
+// own (`shelf::Altered`).
 namespace twa::ui {
 
 namespace {
@@ -40,6 +45,36 @@ std::size_t characters(std::string_view text) {
     for (std::size_t at = 0; at < text.size(); at = talcite::cluster_after(text, at)) ++made;
 
     return made;
+}
+
+// A change from Info with its entry of the panels' history at `root`: the intent before it, its
+// outcome after it, and the entry closed, as aborted when the system refused. A cancelled change
+// leaves the entry open, for recovery to settle by the disk.
+talcite::Promise<void> logged_change(stdfs::path root, shelf::Altered change) {
+    const std::shared_ptr<shelf::Logbook> book = co_await shelf::Logbook::opened(shelf::History{root, codecs::json()}, shelf::Cause::info, 1);
+    const std::optional<shelf::Address> at = co_await book->intended(0, change);
+
+    std::exception_ptr failure;
+    std::string why;
+
+    try {
+        co_await shelf::refaceted(change.at, change.facet, change.after);
+    } catch (const talcite::Cancelled&) {
+        throw;
+    } catch (const std::exception& told) {
+        failure = std::current_exception();
+        why = told.what();
+    }
+
+    if (failure) {
+        co_await book->missed(at, shelf::Missed{change.at, shelf::Amiss::refused, why});
+        co_await book->closed(shelf::Ended::aborted);
+
+        std::rethrow_exception(failure);
+    }
+
+    co_await book->done(at, change);
+    co_await book->closed(shelf::Ended::done);
 }
 
 // A typed name without the spaces at its end, which Windows Explorer cannot handle and which are
@@ -128,10 +163,11 @@ void Panels::info_changed(Change what, const Pointed& pointed) {
             const auto asked = std::make_shared<Stamp>(said.get("stamp", "title"), filled(said.get("stamp", "prompt"), {name}), entry.modified);
             const std::weak_ptr<Stamp> weak = asked;
 
-            asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak, where = entry.where](talcite::ui::CloseEvent&) {
+            asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak, where = entry.where, before = entry.modified](talcite::ui::CloseEvent&) {
                 const auto one = weak.lock();
 
-                if (one && one->value()) altered(talcite::fs::modified(where, *one->value()), where, "time");
+                if (one && one->value())
+                    altered(shelf::Altered{where, shelf::Facet::time, shelf::faceted(before), shelf::faceted(*one->value())}, "time");
 
                 return false;
             }));
@@ -144,10 +180,11 @@ void Panels::info_changed(Change what, const Pointed& pointed) {
             const auto asked = std::make_shared<Rights>(said.get("rights", "title"), filled(said.get("rights", "prompt"), {name}), entry.rights);
             const std::weak_ptr<Rights> weak = asked;
 
-            asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak, where = entry.where](talcite::ui::CloseEvent&) {
+            asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak, where = entry.where, before = entry.rights](talcite::ui::CloseEvent&) {
                 const auto one = weak.lock();
 
-                if (one && one->value()) altered(talcite::fs::rights(where, *one->value()), where, "rights");
+                if (one && one->value())
+                    altered(shelf::Altered{where, shelf::Facet::rights, shelf::faceted(before), shelf::faceted(*one->value())}, "rights");
 
                 return false;
             }));
@@ -160,10 +197,12 @@ void Panels::info_changed(Change what, const Pointed& pointed) {
             const auto asked = std::make_shared<Flags>(said.get("flags", "title"), filled(said.get("flags", "prompt"), {name}), entry.attributes);
             const std::weak_ptr<Flags> weak = asked;
 
-            asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak, where = entry.where](talcite::ui::CloseEvent&) {
+            asked->keep(asked->on<talcite::ui::CloseEvent>([this, weak, where = entry.where, before = entry.attributes](talcite::ui::CloseEvent&) {
                 const auto one = weak.lock();
 
-                if (one && one->value()) altered(talcite::fs::attributes(where, *one->value()), where, "attributes");
+                if (one && one->value())
+                    altered(shelf::Altered{where, shelf::Facet::attributes, shelf::faceted(before), shelf::faceted(*one->value())},
+                            "attributes");
 
                 return false;
             }));
@@ -201,9 +240,15 @@ void Panels::renamed(const std::filesystem::path& where, const std::string& name
     Batch::start(*this, Operation::move, {where}, target);
 }
 
-// A change of the time, the permissions or the attributes, on the pool; the panels standing in the
-// folder read it again after it, and a refusal says what could not be set (`error.<what>`) and why.
-void Panels::altered(talcite::Promise<void> work, const std::filesystem::path& where, const char* what) {
+// A change of the time, the permissions or the attributes, on the pool, into the panels' history
+// when they keep one; the panels standing in the folder read it again after it, and a refusal says
+// what could not be set (`error.<what>`) and why.
+void Panels::altered(shelf::Altered change, const char* what) {
+    const std::filesystem::path where = change.at;
+
+    talcite::Promise<void> work =
+        panel_history_.empty() ? shelf::refaceted(change.at, change.facet, change.after) : logged_change(panel_history_, std::move(change));
+
     tend(std::move(work).here().recover([this, where, what](const std::exception& why) {
         failed(*modals_, filled(Lang::instance().get("error", what), {talcite::fs::to_string(where)}) + "\n" + why.what());
     }),

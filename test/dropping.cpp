@@ -3120,6 +3120,100 @@ TRIAL("Queue: a copy rests while a plan the person asked for is counted, and goe
     settled(loop, 60);
 }
 
+// A copy that goes into the panels' history rests for a plan as any other: its intent is in the
+// history before it starts, the bar stands still with the bytes, and the entry with the copy comes
+// once the plan window has come and the copy has ended.
+TRIAL("Queue: a copy kept in the panels' history rests for a plan, and its entry comes at its end") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const Ground ground{"twa-kolejka-ustep-historia"};
+    const stdfs::path aside = nooked("twa-kolejka-ustep-historia-cel");
+    const stdfs::path kept = nooked("twa-kolejka-ustep-historia-dziennik");
+
+    put(ground.down, "Heat (1995).mkv", "wideo");
+    put(ground.down, "Heat (1995).nfo", "<movie><title>Heat</title><year>1995</year><tag>" + std::string{Holding::mark} + "</tag></movie>");
+    bulky(ground.down, "zwykly.bin", std::size_t{64} << 20);
+
+    const auto reader = std::make_shared<Holding>();
+
+    twa::ui::Panels one{settings, twa::codecs::Xml{reader}};
+
+    const Freed<Holding> freed{reader};
+
+    one.panel_history_at(kept);
+    one.visit(one.left(), ground.down);
+    one.visit(one.right(), ground.root);
+
+    ought(turned(loop, *one.left(), ground.down));
+    ought(awaited(loop, [&one, &ground] { return one.right()->where() == ground.root; }));
+
+    (void)one.render({{0, 0}, {120, 30}});
+
+    one.left()->table()->which(1);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&reader] { return reader->reached(); }));
+
+    one.visit(one.right(), aside);
+
+    ought(awaited(loop, [&one, &aside] { return one.right()->where() == aside; }));
+
+    one.left()->table()->which(3);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+
+    const auto copied = [&one] {
+        const std::string line = row(one.render({{0, 0}, {160, 30}}), "Copying 1/1");
+        const std::size_t from = line.find("Copying 1/1 · ");
+        const std::size_t to = line.find(" of 64.0 MB");
+
+        return from == std::string::npos || to == std::string::npos ? std::string{} : line.substr(from, to - from);
+    };
+
+    ought(awaited(loop, [&one, &copied] { return anywhere(one.render({{0, 0}, {160, 30}}), "waits for the plan") && !copied().empty(); }));
+
+    settled(loop, 30);
+
+    const std::string rested = copied();
+
+    settled(loop, 30);
+
+    ought(rested != "Copying 1/1 · 64.0 MB");
+    same(copied(), rested);
+    ought(History{kept, twa::codecs::json()}.entries().get().size() == 1);
+
+    reader->let_go();
+
+    ought(showing<twa::ui::ReviewDialog>(loop, one));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    std::vector<Entry> all;
+
+    ought(awaited(loop, [&all, &kept] {
+        all = History{kept, twa::codecs::json()}.entries().get();
+
+        return all.size() == 1 && all.front().finished;
+    }));
+
+    if (all.size() != 1) return;
+
+    ought(all.front().cause == Cause::copy);
+
+    const auto* made = all.front().steps.empty() ? nullptr : std::get_if<Copied>(&all.front().steps.front());
+
+    ought(made != nullptr && made->at == aside / "zwykly.bin" && made->pieces.size() == 1 && made->pieces.front().size == (std::size_t{64} << 20));
+
+    one.modals()->close();
+
+    settled(loop, 60);
+}
+
 // Quitting does not wait for a plan the person asked for: a copy under way, resting for it, goes on
 // once the person has chosen Stop and quit, ends whole, and the program quits while the plan is
 // still being counted.

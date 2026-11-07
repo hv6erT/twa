@@ -79,6 +79,45 @@ struct Returned {
     friend bool operator==(const Returned&, const Returned&) = default;
 };
 
+struct Piece {
+    std::filesystem::path at;
+    std::uintmax_t size = 0;
+    std::chrono::sys_seconds changed{};
+    bool folder = false;
+
+    friend bool operator==(const Piece&, const Piece&) = default;
+};
+
+using Inventory = std::vector<Piece>;
+
+struct Copied {
+    std::filesystem::path origin;
+    std::filesystem::path at;
+    Inventory pieces{};
+    bool replaced = false;
+
+    friend bool operator==(const Copied&, const Copied&) = default;
+};
+
+struct Erased {
+    std::filesystem::path at;
+    std::filesystem::path origin;
+    Inventory pieces{};
+
+    friend bool operator==(const Erased&, const Erased&) = default;
+};
+
+enum class Facet : std::uint8_t { time, rights, attributes };
+
+struct Altered {
+    std::filesystem::path at;
+    Facet facet = Facet::time;
+    std::int64_t before = 0;
+    std::int64_t after = 0;
+
+    friend bool operator==(const Altered&, const Altered&) = default;
+};
+
 struct Approval {
     enum class Way : std::uint8_t { follows, stays, revoked };
 
@@ -100,9 +139,9 @@ struct Approved {
     friend bool operator==(const Approved&, const Approved&) = default;
 };
 
-using Step = std::variant<Made, Moved, Wrote, Trashed, Seen, Brought, Approved, Returned>;
+using Step = std::variant<Made, Moved, Wrote, Trashed, Seen, Brought, Approved, Returned, Copied, Erased, Altered>;
 
-enum class Cause : std::uint8_t { tidy, undo, redo, drop, outside, sync, restore };
+enum class Cause : std::uint8_t { tidy, undo, redo, drop, outside, sync, restore, copy, move, info };
 
 enum class Amiss : std::uint8_t { taken, gone, refused };
 
@@ -145,17 +184,6 @@ struct Address {
     friend auto operator<=>(const Address&, const Address&) = default;
 };
 
-struct Piece {
-    std::filesystem::path at;
-    std::uintmax_t size = 0;
-    std::chrono::sys_seconds changed{};
-    bool folder = false;
-
-    friend bool operator==(const Piece&, const Piece&) = default;
-};
-
-using Inventory = std::vector<Piece>;
-
 enum class Often : std::uint8_t { always, daily };
 
 [[nodiscard]] talcite::Promise<Inventory> surveyed(std::filesystem::path root);
@@ -192,6 +220,8 @@ public:
     [[nodiscard]] talcite::Promise<std::vector<Binned>> binned() const;
 
     [[nodiscard]] talcite::Promise<std::size_t> swept(std::chrono::days keep, Often how = Often::always);
+
+    [[nodiscard]] talcite::Promise<std::size_t> pruned(std::chrono::days keep);
 
 private:
     struct Held;

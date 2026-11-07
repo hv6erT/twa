@@ -111,7 +111,10 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] **Cofanie operacji z panelu** (F5, F6, zmiany z Info: nazwa, czas, uprawnienia, atrybuty)
   przez Ctrl+Z, także poza biblioteką — gdzie trzymać historię poza `.twa`. Najpierw makieta (29.10).
   Decyzje 7.11: Ctrl+Z bierze ostatnią operację w ogóle, gdziekolwiek była; plik nadpisany przez
-  Zastąp nie wraca (okno planu to mówi).
+  Zastąp nie wraca (okno planu to mówi); historia trzyma operacje przez okres kosza; F7 nie wchodzi.
+  Makieta przyjęta (przeglady/makieta-cofanie-z-panelu.html). Zapis gotowy (c499): historia paneli
+  w folderze stanu, wpisy przy F5, F6 i Info. Zostaje cofanie: Ctrl+Z i Ctrl+Y poza biblioteką,
+  okno planu, wykonanie, teksty.
 - [ ] **Próba „Terminal: the shell follows the panel without a word, and the panel follows the
   shell”** (shelling.cpp, zsh) padła raz na trzy przebiegi pliku (30.10, równolegle z talcite-test):
   w wierszu 20 stało „walked-in” zamiast folderu z `pwd` — wiersze przesunięte o jeden. Sama 8/8,

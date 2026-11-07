@@ -15,6 +15,8 @@ namespace twa::paths {
 
 [[nodiscard]] std::filesystem::path cached();
 
+[[nodiscard]] std::filesystem::path state();
+
 [[nodiscard]] std::filesystem::path shipped();
 
 [[nodiscard]] std::filesystem::path installed();

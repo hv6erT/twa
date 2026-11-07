@@ -140,6 +140,8 @@ public:
 
     void recall_at(std::filesystem::path folder);
 
+    void panel_history_at(std::filesystem::path root);
+
     [[nodiscard]] talcite::Promise<void> tree_kept();
 
     [[nodiscard]] bool prefixed() const { return prefixed_; }
@@ -409,7 +411,7 @@ private:
 
     void renamed(const std::filesystem::path& where, const std::string& name);
 
-    void altered(talcite::Promise<void> work, const std::filesystem::path& where, const char* what);
+    void altered(shelf::Altered change, const char* what);
 
     void renamed_shown(std::size_t side);
 
@@ -608,6 +610,7 @@ private:
     std::map<std::filesystem::path, shelf::Inspection> inspections_;
     std::map<std::filesystem::path, std::shared_ptr<shelf::Reckoning>> reckonings_;
     std::filesystem::path recall_folder_;
+    std::filesystem::path panel_history_;
     std::map<std::filesystem::path, std::shared_ptr<const shelf::Recall>> memories_;
     std::optional<talcite::Promise<void>> memorizing_;
     std::set<std::filesystem::path> memories_owed_;

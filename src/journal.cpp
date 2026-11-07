@@ -18,6 +18,7 @@
 #include "approvals.hpp"
 #include "clocks.hpp"
 #include "den.hpp"
+#include "facets.hpp"
 
 // The files of the history: an entry as JSON, and the journal of an entry still open.
 //
@@ -52,7 +53,7 @@ constexpr int version = 1;
 constexpr std::byte separator{0x1E};
 
 // The words that stand for causes, misses, notices and endings in the history files.
-constexpr std::array<std::pair<Cause, std::string_view>, 7> causes{{
+constexpr std::array<std::pair<Cause, std::string_view>, 10> causes{{
     {Cause::tidy, "tidy"},
     {Cause::undo, "undo"},
     {Cause::redo, "redo"},
@@ -60,6 +61,15 @@ constexpr std::array<std::pair<Cause, std::string_view>, 7> causes{{
     {Cause::outside, "outside"},
     {Cause::sync, "sync"},
     {Cause::restore, "restore"},
+    {Cause::copy, "copy"},
+    {Cause::move, "move"},
+    {Cause::info, "info"},
+}};
+
+constexpr std::array<std::pair<Facet, std::string_view>, 3> facets{{
+    {Facet::time, "time"},
+    {Facet::rights, "rights"},
+    {Facet::attributes, "attributes"},
 }};
 
 constexpr std::array<std::pair<Amiss, std::string_view>, 3> amisses{{
@@ -112,6 +122,41 @@ std::optional<Trace> trace_from(const Value& one) {
     if (!size || !changed || *size < 0) return std::nullopt;
 
     return Trace{static_cast<std::uintmax_t>(*size), std::chrono::sys_seconds{std::chrono::seconds{*changed}}};
+}
+
+// The pieces of a copy as JSON, each with its path under the copy (empty for a file copied alone),
+// its size, its change time in seconds and whether it is a folder, as the inventory writes them.
+Value pieces_value(const Inventory& pieces) {
+    Array made;
+
+    for (const Piece& one : pieces)
+        made.push_back(Value{Object{{"at", Value{spelled(one.at)}},
+                                    {"size", Value{static_cast<std::int64_t>(one.size)}},
+                                    {"changed", Value{static_cast<std::int64_t>(one.changed.time_since_epoch().count())}},
+                                    {"folder", Value{one.folder}}}});
+
+    return Value{std::move(made)};
+}
+
+// The pieces of a copy read back, or nothing when any of them is incomplete: a copy whose pieces
+// are not known in full must not be taken for an unchanged one.
+std::optional<Inventory> pieces_from(const Value* one) {
+    if (one == nullptr || one->array() == nullptr) return std::nullopt;
+
+    Inventory made;
+
+    for (const Value& piece : *one->array()) {
+        const std::string* at = member_text(piece, "at");
+        const std::optional<std::int64_t> size = number_of(piece, "size");
+        const std::optional<std::int64_t> changed = number_of(piece, "changed");
+
+        if (at == nullptr || !size || !changed || *size < 0) return std::nullopt;
+
+        made.push_back(Piece{at->empty() ? stdfs::path{} : unspelled(*at), static_cast<std::uintmax_t>(*size),
+                             std::chrono::sys_seconds{std::chrono::seconds{*changed}}, flag_of(piece, "folder")});
+    }
+
+    return made;
 }
 
 // The trace of what a step left on the disk, added to the step's record as "left" when the step
@@ -188,6 +233,35 @@ struct Encoder {
 
         return Value{std::move(made)};
     }
+
+    // A copy made from the panels (F5, or unpacking an archive): from where, to where, both
+    // absolute, the pieces it left there and whether it replaced what stood at its place.
+    Value operator()(const Copied& one) const {
+        return Value{Object{{"kind", Value{"copied"}},
+                            {"origin", Value{spelled(one.origin)}},
+                            {"at", Value{spelled(one.at)}},
+                            {"pieces", pieces_value(one.pieces)},
+                            {"replaced", Value{one.replaced}}}};
+    }
+
+    // A copy taken away again by an undo: where it stood, where it had been copied from, and the
+    // pieces it had, so that a redo copies it once more.
+    Value operator()(const Erased& one) const {
+        return Value{Object{{"kind", Value{"erased"}},
+                            {"at", Value{spelled(one.at)}},
+                            {"origin", Value{spelled(one.origin)}},
+                            {"pieces", pieces_value(one.pieces)}}};
+    }
+
+    // A time, the permissions or the attributes changed from Info: where, which of them, and the
+    // value before and after as numbers.
+    Value operator()(const Altered& one) const {
+        return Value{Object{{"kind", Value{"altered"}},
+                            {"at", Value{spelled(one.at)}},
+                            {"facet", Value{std::string{word(facets, one.facet)}}},
+                            {"before", Value{one.before}},
+                            {"after", Value{one.after}}}};
+    }
 };
 
 // The trace from a step's record. A record without one (an older history, a folder) or with a
@@ -260,6 +334,27 @@ std::optional<Step> stepped(const Value& one) {
         }
 
         return made;
+    } else if (*kind == "copied") {
+        const auto origin = path_of("origin");
+        const auto at = path_of("at");
+        std::optional<Inventory> pieces = pieces_from(talcite::json::member(one, "pieces"));
+
+        if (origin && at && pieces) return Copied{*origin, *at, std::move(*pieces), flag_of(one, "replaced")};
+    } else if (*kind == "erased") {
+        const auto at = path_of("at");
+        const auto origin = path_of("origin");
+        std::optional<Inventory> pieces = pieces_from(talcite::json::member(one, "pieces"));
+
+        if (at && origin && pieces) return Erased{*at, *origin, std::move(*pieces)};
+    } else if (*kind == "altered") {
+        const auto at = path_of("at");
+        const std::string* facet = member_text(one, "facet");
+        const std::optional<std::int64_t> before = number_of(one, "before");
+        const std::optional<std::int64_t> after = number_of(one, "after");
+
+        if (at && facet != nullptr && before && after) {
+            if (const std::optional<Facet> which = unword(facets, *facet)) return Altered{*at, *which, *before, *after};
+        }
     } else if (*kind == "seen") {
         const std::string* how = member_text(one, "how");
         const auto at = path_of("at");
@@ -551,6 +646,8 @@ stdfs::path landed(const stdfs::path& root, const Step& step) {
     if (const auto* one = std::get_if<Wrote>(&step)) return root / one->at;
     if (const auto* one = std::get_if<Brought>(&step)) return root / one->at;
     if (const auto* one = std::get_if<Returned>(&step)) return one->origin;
+    if (const auto* one = std::get_if<Copied>(&step)) return root / one->at;
+    if (const auto* one = std::get_if<Altered>(&step)) return root / one->at;
 
     return {};
 }
@@ -885,7 +982,9 @@ void journaled(Journal& into, const codecs::Json& codec, const talcite::Bytes& b
 // brought in or sent back out, a folder in place of a file) is marked, so that settling never takes
 // that thing for the step's work; a rename that only changes the case of a name meets its own
 // source there and is not marked. An NFO that stands is going to be completed, so the intent
-// carries its trace, and one that does not stand is written fresh.
+// carries its trace, and one that does not stand is written fresh. A copy from the panels whose
+// place is taken (it replaces) is marked as well, and so is a change from Info whose new value the
+// thing has already.
 Intent intended(const stdfs::path& root, Step step) {
     std::error_code why;
 
@@ -906,6 +1005,12 @@ Intent intended(const stdfs::path& root, Step step) {
         made.stood = stands(root / one->at);
         made.before = traced_at(root / one->at);
         one->fresh = !made.stood;
+    } else if (auto* one = std::get_if<Copied>(&made.step)) {
+        made.stood = stands(root / one->at);
+    } else if (auto* one = std::get_if<Altered>(&made.step)) {
+        const std::optional<std::int64_t> now = facet_at(root / one->at, one->facet);
+
+        made.stood = now && alike(one->facet, *now, one->after);
     }
 
     return made;
@@ -918,7 +1023,9 @@ Intent intended(const stdfs::path& root, Step step) {
 // leaves half a copy under the target's name; something gone back outside: it is gone from the
 // library and stands where it came from. A target that was taken when the intent was written
 // cannot tell the step's work from what stood there, so such an intent never counts as done; nor
-// does an approval, which leaves nothing on the disk, so the person approves that item again.
+// does an approval, which leaves nothing on the disk, so the person approves that item again. A
+// copy from the panels: it stands, as anything brought in; a copy taken away again: it is gone; a
+// change from Info: the thing has the new value.
 bool resolved(const stdfs::path& root, std::uint64_t number, const Intent& intent) {
     const stdfs::path den = den_of(root);
     const stdfs::path entry = stdfs::path{std::to_string(number)};
@@ -948,6 +1055,16 @@ bool resolved(const stdfs::path& root, std::uint64_t number, const Intent& inten
     if (const auto* one = std::get_if<Brought>(&intent.step)) return !intent.stood && stands(root / one->at);
 
     if (const auto* one = std::get_if<Returned>(&intent.step)) return !intent.stood && !stands(root / one->at) && stands(one->origin);
+
+    if (const auto* one = std::get_if<Copied>(&intent.step)) return !intent.stood && stands(root / one->at);
+
+    if (const auto* one = std::get_if<Erased>(&intent.step)) return !stands(root / one->at);
+
+    if (const auto* one = std::get_if<Altered>(&intent.step)) {
+        const std::optional<std::int64_t> now = facet_at(root / one->at, one->facet);
+
+        return !intent.stood && now && alike(one->facet, *now, one->after);
+    }
 
     return false;
 }
@@ -1026,6 +1143,9 @@ std::vector<stdfs::path> touched_by(const Entry& entry) {
         if (const auto* one = std::get_if<Trashed>(&step)) add(one->from);
         if (const auto* one = std::get_if<Brought>(&step)) add(one->at);
         if (const auto* one = std::get_if<Returned>(&step)) add(one->at);
+        if (const auto* one = std::get_if<Copied>(&step)) add(one->at);
+        if (const auto* one = std::get_if<Erased>(&step)) add(one->at);
+        if (const auto* one = std::get_if<Altered>(&step)) add(one->at);
     }
 
     return {made.begin(), made.end()};

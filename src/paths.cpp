@@ -104,6 +104,25 @@ stdfs::path cached() {
     return user();
 }
 
+// The folder for what the program keeps of this computer alone (the history of the panels):
+// %LOCALAPPDATA%\twa on Windows, which does not travel with a roaming profile, since paths of one
+// computer mean nothing on another; ~/Library/Application Support/twa on macOS; $XDG_STATE_HOME/twa
+// or ~/.local/state/twa elsewhere. Without those, the program's own folder (`user`).
+stdfs::path state() {
+#ifdef _WIN32
+    if (const std::wstring local = around(L"LOCALAPPDATA"); !local.empty()) return stdfs::path{local} / mine;
+#elif defined(__APPLE__)
+    if (const std::string home = around("HOME"); !home.empty())
+        return stdfs::path{home} / "Library" / "Application Support" / mine;
+#else
+    if (const std::string given = around("XDG_STATE_HOME"); !given.empty()) return stdfs::path{given} / mine;
+
+    if (const std::string home = around("HOME"); !home.empty()) return stdfs::path{home} / ".local" / "state" / mine;
+#endif
+
+    return user();
+}
+
 // The folder of the executable, where the files shipped with the program lie (lang/, skins/), like
 // /usr/share/mc next to mc. The path comes from the system, not from argv[0], which may be a bare
 // name found through PATH. Empty when the system does not tell.

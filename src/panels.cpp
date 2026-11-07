@@ -1578,6 +1578,24 @@ void Panels::recall_at(std::filesystem::path folder) {
     recall_folder_ = std::move(folder);
 }
 
+// Where the history of the panels lives (the program's state folder): what F5, F6 and Info change
+// outside the libraries goes there, for Ctrl+Z (`shelf::Logbook`). Empty, as in the trials, means
+// none: nothing is written. An entry left open by a crash is closed first, and entries older than
+// the program's trash period go, both in the background.
+void Panels::panel_history_at(std::filesystem::path root) {
+    panel_history_ = std::move(root);
+
+    if (panel_history_.empty()) return;
+
+    shelf::History history{panel_history_, codecs::json()};
+
+    tend(history.recovered()
+             .then([history, keep = trash_period(settings_)](const std::vector<shelf::Entry>&) mutable { return history.pruned(keep); })
+             .then([](std::size_t) {})
+             .recover([](const std::exception&) {}),
+         {});
+}
+
 // What the memory of the library says the rows of this folder are: the identity of every entry
 // whose date and size are the same as when the memory kept it, by name. An entry that has changed
 // since waits for the scan.

@@ -152,15 +152,20 @@ struct Program::Held {
     // The program's cache on this computer, where the panels keep the memory of the libraries
     // (`Panels::recall_at`); empty, as in the trials, means no memory.
     std::filesystem::path cache;
+
+    // The program's state folder on this computer, where the panels keep their history
+    // (`Panels::panel_history_at`); empty, as in the trials, means none.
+    std::filesystem::path state;
     std::optional<talcite::Promise<void>> noted;
     bool due = false;
 
     Held(talcite::Term& given, Settings& kept, codecs::Readers made, talcite::Seam<talcite::ImageProvider> seen,
          talcite::Seam<talcite::Clipboard> copied, std::vector<talcite::Seam<shelf::Source>> told,
-         std::vector<std::filesystem::path> wanted, std::filesystem::path cached)
+         std::vector<std::filesystem::path> wanted, std::filesystem::path cached, std::filesystem::path stated)
         : term(given), settings(kept), readers(std::move(made)), images(std::move(seen)), clipboard(std::move(copied)),
           sources(std::move(told)), session(kept.where().parent_path() / "state.json"), asked(std::move(wanted)),
-          cache(std::move(cached)) {}
+          cache(std::move(cached)),
+          state(std::move(stated)) {}
 
     // The skin from the settings, or the built-in one when that cannot be loaded. This is the only
     // place that swallows that failure, and the only one entitled to: there is nobody to abort the
@@ -459,6 +464,10 @@ struct Program::Held {
         // The memory of the libraries is a cache, not a setting: it lives with the program's cache.
         one.recall_at(cache.empty() ? std::filesystem::path{} : cache / "recall");
 
+        // What F5, F6 and Info change outside the libraries is kept for Ctrl+Z, in the state of
+        // this computer alone: paths of one computer mean nothing on another.
+        one.panel_history_at(state);
+
         // Colors and glyphs from the settings: the terminal is set from the store, not the other way
         // around.
         term.reconfigure(told(settings));
@@ -700,9 +709,9 @@ struct Program::Held {
 Program::Program(talcite::Term& term, Settings& settings, codecs::Readers readers,
                  talcite::Seam<talcite::ImageProvider> images, talcite::Seam<talcite::Clipboard> clipboard,
                  std::vector<talcite::Seam<shelf::Source>> sources, std::vector<std::filesystem::path> asked,
-                 std::filesystem::path cache)
+                 std::filesystem::path cache, std::filesystem::path state)
     : kept_(std::make_unique<Held>(term, settings, std::move(readers), std::move(images), std::move(clipboard),
-                                   std::move(sources), std::move(asked), std::move(cache))) {
+                                   std::move(sources), std::move(asked), std::move(cache), std::move(state))) {
     term.show(kept_->blank);
 
     kept_->begun();

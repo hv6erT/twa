@@ -131,7 +131,8 @@ int main(int count, char** given) {
                              talcite::clipboard(),
                              std::move(sources),
                              std::move(asked),
-                             twa::paths::cached()};
+                             twa::paths::cached(),
+                             twa::paths::state()};
 
     term.title("Twilight Archivist");
 

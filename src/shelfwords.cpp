@@ -31,7 +31,8 @@ std::string trash_phrase(const Lang& said, int days) {
     return filled(said.counted(static_cast<std::uint64_t>(days), "library", "days"), {std::to_string(days)});
 }
 
-// What made a history entry, in the words of Info: tidying, a drop, an undo and the rest.
+// What made a history entry, in the words of Info: tidying, a drop, an undo and the rest. An
+// operation from the panels never stands in a library's history; it would count as from outside.
 std::string cause_name(const Lang& said, shelf::Cause one) {
     const char* key = "tidy";
 
@@ -43,6 +44,9 @@ std::string cause_name(const Lang& said, shelf::Cause one) {
         case shelf::Cause::outside: key = "outside"; break;
         case shelf::Cause::sync: key = "sync"; break;
         case shelf::Cause::restore: key = "restore"; break;
+        case shelf::Cause::copy:
+        case shelf::Cause::move:
+        case shelf::Cause::info: key = "outside"; break;
     }
 
     return said.get("info", "cause", key);

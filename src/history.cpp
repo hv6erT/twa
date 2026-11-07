@@ -1025,6 +1025,39 @@ talcite::Promise<std::size_t> History::swept(std::chrono::days keep, Often how) 
     });
 }
 
+// Entries older than `keep` go for good, with their journals and locks, so that a history without
+// a library of its own (the panels') does not grow without end; zero keeps them all. An open entry
+// stays whatever its age, and so does one that cannot be read. A closed entry's journal and lock,
+// which recovery would remove later, go with it. Returns how many entries went.
+talcite::Promise<std::size_t> History::pruned(std::chrono::days keep) {
+    const std::shared_ptr<Held> held = kept_;
+    const stdfs::path root = held->root;
+    const codecs::Json codec = held->codec;
+
+    if (keep.count() <= 0) return talcite::ready(std::size_t{0});
+
+    return talcite::run(talcite::io(), [root, codec, keep]() -> std::size_t {
+        const auto now = std::chrono::system_clock::now();
+
+        std::size_t gone = 0;
+
+        for (const std::uint64_t number : numbers(root)) {
+            const std::optional<Entry> got = header_at(root, codec, number);
+
+            if (!got || !got->finished || now - got->when <= keep) continue;
+
+            std::error_code bad;
+
+            stdfs::remove(journal_file(root, number), bad);
+            stdfs::remove(lock_file(root, number), bad);
+
+            if (stdfs::remove(entry_file(root, number), bad)) ++gone;
+        }
+
+        return gone;
+    });
+}
+
 // --- Writing -------------------------------------------------------------------------------------
 
 // The entry as it was opened: its number, moment, cause and the number of the entry it reverts.
