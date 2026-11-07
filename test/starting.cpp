@@ -1334,7 +1334,7 @@ TRIAL("Program: each panel's sort order comes back from the state, and a change 
     ought(!one.right()->sort().reverse);
 
     // Sort order from the Right menu, Reverse ticked: the right panel alone changes.
-    auto* sorting = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().back()->children()[10].get());
+    auto* sorting = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().back()->children()[9].get());
 
     ought(sorting != nullptr);
 

@@ -330,8 +330,6 @@ private:
 
     void restore_binned();
 
-    void bared(const std::shared_ptr<Panel>& one);
-
     void open_unpack();
 
     void unpack_asked(std::size_t side, talcite::archive::Archive archive, std::filesystem::path to);
@@ -657,7 +655,6 @@ private:
     std::array<std::optional<talcite::Promise<void>>, 2> hearings_;
     std::array<std::filesystem::path, 2> heeded_;
     std::array<std::filesystem::path, 2> bin_back_;
-    std::array<std::weak_ptr<talcite::ui::MenuItem>, 2> bares_;
     std::array<bool, 2> expected_{};
     std::array<talcite::ui::Timer, 2> heralds_;
     std::array<std::string, 2> hints_;

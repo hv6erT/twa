@@ -423,23 +423,6 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
     }));
     put("panelize")->enabled(false);
     one.children().add(std::make_shared<talcite::ui::MenuSeparator>());
-
-    // The library this panel stands in, shown as a plain folder or as a shelf, with its mark of
-    // the state (`governed`).
-    const std::shared_ptr<talcite::ui::MenuItem> bare = put("bare", panels.shortcuts().shown(Act::bare));
-
-    bare->checked(false);
-    panels.bares_[at] = bare;
-
-    panels.menu_hooks_.push_back(bare->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
-        const std::size_t before = panels.messages_;
-
-        panels.bared(panel);
-        taught(panels, Act::bare, before);
-
-        return true;
-    }));
-
     put("format")->enabled(false);
 
     panels.menu_hooks_.push_back(put("sort")->on<talcite::ui::PickEvent>([&panels, panel](talcite::ui::PickEvent&) {
@@ -660,10 +643,10 @@ void Panels::Menus::making(Panels& panels, const std::filesystem::path& base, st
 }
 
 // F8: the question as in Midnight Commander (Delete file or Delete directory with the name, or
-// Delete 3 files?), then the erasing queue. In a library, also one shown as a folder, the question
-// can be switched off (shelf.confirm_erase in the options, on by default); outside a library it is
-// always asked, and in the library's trash it says that nothing comes back (`erasing_binned`). What
-// the queue still has is not erased (`held_back`).
+// Delete 3 files?), then the erasing queue. In a library the question can be switched off
+// (shelf.confirm_erase in the options, on by default); outside a library it is always asked, and
+// in the library's trash it says that nothing comes back (`erasing_binned`). What the queue still
+// has is not erased (`held_back`).
 void Panels::Menus::erasing(Panels& panels) {
     if (panels.held_back()) return;
 
@@ -673,7 +656,7 @@ void Panels::Menus::erasing(Panels& panels) {
         return;
     }
 
-    erasing(panels, panels.targets(), panels.active()->library_root().empty() || panels.settings_.get<bool>("shelf", "confirm_erase"));
+    erasing(panels, panels.targets(), !panels.active()->shelved() || panels.settings_.get<bool>("shelf", "confirm_erase"));
 }
 
 // The same for given entries, asking first when `asking`: F8 of the directory tree always asks
@@ -1017,12 +1000,6 @@ void Panels::Menus::governed(Panels& one) {
 
         if (const auto deeper = one.shelf_menus_[side].lock())
             deeper->hint(inside ? talcite::fs::to_string(on->root.filename()) : std::string{});
-
-        // A library can be shown as a folder where it is a library and nothing else (`bared`).
-        if (const auto bare = one.bares_[side].lock()) {
-            bare->enabled(inside && !archived && panel->bin() == nullptr);
-            bare->checked(panel->bare() != nullptr);
-        }
     }
 
     const bool treed = one.tree_focused() != nullptr;
@@ -1144,7 +1121,6 @@ void Panels::Menus::acted(Panels& one, Act act) {
         case Act::undo: one.undo_library(); return;
         case Act::redo: one.redo_library(); return;
         case Act::destination: one.open_destination(); return;
-        case Act::bare: one.bared(one.active()); return;
         // The quick search starts with its key, as Ctrl+S in Midnight Commander, since the letters
         // belong to the command line; the panel takes the focus back for it, should the line have
         // it. The line takes the name, the path and earlier commands.

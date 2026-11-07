@@ -109,10 +109,6 @@ public:
 
     void bin(std::optional<Bin> given);
 
-    void bare(std::optional<std::filesystem::path> root);
-
-    [[nodiscard]] const std::filesystem::path* bare() const { return bare_ ? &*bare_ : nullptr; }
-
     [[nodiscard]] const Bin* bin() const { return bin_ ? &*bin_ : nullptr; }
 
     [[nodiscard]] bool bin_top() const;
@@ -360,7 +356,6 @@ private:
     std::filesystem::path where_;
     std::optional<Inside> inside_;
     std::optional<Bin> bin_;
-    std::optional<std::filesystem::path> bare_;
     std::unordered_map<std::filesystem::path, std::size_t, PathHash> membered_;
     std::filesystem::path library_root_;
     std::vector<talcite::fs::Entry> whole_;

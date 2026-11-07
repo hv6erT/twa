@@ -228,11 +228,6 @@
       "text": "Do panelu",
       "key": "a"
     },
-    "bare": {
-      "text": "Biblioteka jako folder",
-      "key": "j",
-      "title": "{} · jako folder"
-    },
     "format": {
       "text": "Format wyświetlania…",
       "key": "r"
@@ -1365,8 +1360,7 @@
         "lend": "Klawisze do terminala",
         "open": "Otwarcie",
         "open_with": "Otwarcie programem",
-        "about": "Klawisze paneli. Jak je zapisywać, mówi F1.",
-        "bare": "Biblioteka jako folder"
+        "about": "Klawisze paneli. Jak je zapisywać, mówi F1."
       },
       "editor": {
         "title": "Edytor",

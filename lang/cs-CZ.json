@@ -228,11 +228,6 @@
       "text": "Zobrazit v panelu",
       "key": "Z"
     },
-    "bare": {
-      "text": "Knihovna jako složka",
-      "key": "ž",
-      "title": "{} · jako složka"
-    },
     "format": {
       "text": "Formát výpisu…",
       "key": "F"
@@ -1365,8 +1360,7 @@
         "lend": "Klávesy do terminálu",
         "open": "Otevření",
         "open_with": "Otevření v programu",
-        "about": "Klávesy panelů. Jak je zapsat, řekne F1.",
-        "bare": "Knihovna jako běžná složka"
+        "about": "Klávesy panelů. Jak je zapsat, řekne F1."
       },
       "editor": {
         "title": "Editor",

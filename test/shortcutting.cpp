@@ -92,9 +92,8 @@ TRIAL("Shortcuts: the built-in keys read in every language and clash nowhere") {
 
         const Shortcuts keys = Shortcuts::built();
 
-        // Showing a library as a folder has no key of its own, only its item in Left and Right.
         for (const Act act : Shortcuts::acts())
-            if (act != Act::bare && keys.chords(act).empty())
+            if (keys.chords(act).empty())
                 ::proving::fell(__FILE__, __LINE__, code + ": " + std::string{Shortcuts::name(act)} + " has no key");
 
         for (const Shortcuts::Clash& one : keys.clashes())

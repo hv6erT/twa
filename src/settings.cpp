@@ -122,8 +122,7 @@ constexpr const char* plain_text = R"({
       "terminal": "Ctrl+O",
       "lend": "Ctrl+X O",
       "open": "Enter, DoubleClick",
-      "open_with": "Shift+Enter, Ctrl+X Enter",
-      "bare": ""
+      "open_with": "Shift+Enter, Ctrl+X Enter"
     },
     "editor": {
       "open": "",

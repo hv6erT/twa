@@ -228,11 +228,6 @@
       "text": "Panel a medida",
       "key": "m"
     },
-    "bare": {
-      "text": "Biblioteca como carpeta",
-      "key": "a",
-      "title": "{} · como carpeta"
-    },
     "format": {
       "text": "Formato de lista…",
       "key": "F"
@@ -1365,8 +1360,7 @@
         "lend": "Teclas al terminal",
         "open": "Abrir",
         "open_with": "Abrir con un programa",
-        "about": "Teclas de los paneles; cómo escribirlas: F1.",
-        "bare": "Biblioteca como carpeta"
+        "about": "Teclas de los paneles; cómo escribirlas: F1."
       },
       "editor": {
         "title": "Editor",

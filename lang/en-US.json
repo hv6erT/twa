@@ -228,11 +228,6 @@
       "text": "Panelize",
       "key": "z"
     },
-    "bare": {
-      "text": "Library as a folder",
-      "key": "a",
-      "title": "{} · as a folder"
-    },
     "format": {
       "text": "Listing format…",
       "key": "L"
@@ -1347,8 +1342,7 @@
         "lend": "Keys to the terminal",
         "open": "Open",
         "open_with": "Open with a program",
-        "about": "Keys of the panels. F1 tells how to write them.",
-        "bare": "Library as a folder"
+        "about": "Keys of the panels. F1 tells how to write them."
       },
       "editor": {
         "title": "Editor",
