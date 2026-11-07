@@ -244,13 +244,14 @@ struct Encoder {
                             {"replaced", Value{one.replaced}}}};
     }
 
-    // A copy taken away again by an undo: where it stood, where it had been copied from, and the
-    // pieces it had, so that a redo copies it once more.
+    // A copy taken away again by an undo: where it stood, where it had been copied from, the
+    // pieces it had, so that a redo copies it once more, and whether it had replaced something.
     Value operator()(const Erased& one) const {
         return Value{Object{{"kind", Value{"erased"}},
                             {"at", Value{spelled(one.at)}},
                             {"origin", Value{spelled(one.origin)}},
-                            {"pieces", pieces_value(one.pieces)}}};
+                            {"pieces", pieces_value(one.pieces)},
+                            {"replaced", Value{one.replaced}}}};
     }
 
     // A time, the permissions or the attributes changed from Info: where, which of them, and the
@@ -345,7 +346,7 @@ std::optional<Step> stepped(const Value& one) {
         const auto origin = path_of("origin");
         std::optional<Inventory> pieces = pieces_from(talcite::json::member(one, "pieces"));
 
-        if (at && origin && pieces) return Erased{*at, *origin, std::move(*pieces)};
+        if (at && origin && pieces) return Erased{*at, *origin, std::move(*pieces), flag_of(one, "replaced")};
     } else if (*kind == "altered") {
         const auto at = path_of("at");
         const std::string* facet = member_text(one, "facet");

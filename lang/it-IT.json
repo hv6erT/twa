@@ -596,7 +596,9 @@
     "undo": "Ricerca di cosa annullare in {}…",
     "redo": "Ricerca di cosa ripristinare in {}…",
     "busy": "La biblioteca {} è ancora in esame.",
-    "restore": "Ricerca di cosa ripristinare in {}…"
+    "restore": "Ricerca di cosa ripristinare in {}…",
+    "undo_panel": "Ricerca dell'ultima operazione da annullare…",
+    "redo_panel": "Ricerca dell'ultima operazione da ripristinare…"
   },
   "copy": {
     "title": "Copia",
@@ -1078,7 +1080,7 @@
     "close": "Lascia il menu",
     "card": "Scheda della voce sotto il cursore",
     "tidy": "Riordina la biblioteca: prima il piano, poi gli spostamenti",
-    "undo": "Annulla l'ultima modifica della biblioteca",
+    "undo": "Annulla l'ultima modifica: in una biblioteca la sua ultima voce, altrove l'ultima operazione dai pannelli",
     "redo": "Ripristina ciò che è stato annullato",
     "destination": "Vai a un percorso, anche a una condivisione di rete",
     "sources": "Fonti di metadati",
@@ -1963,6 +1965,32 @@
       "ready": "Tornano dove li aveva portati la voce.",
       "unknown": "Non più sul disco.",
       "tidy": "Già dove li aveva portati la voce; niente da fare."
+    }
+  },
+  "panelundo": {
+    "title": "Annulla: {} · {}",
+    "copy": "Copia, elementi: {} → {}",
+    "move": "Spostamento, elementi: {} → {}",
+    "rename": "Rinomina: {} → {}",
+    "time": "Modifica dell’ora: {}",
+    "rights": "Modifica dei permessi: {}",
+    "attributes": "Modifica degli attributi: {}",
+    "changed": "Modificati da allora ({})",
+    "gone": "Sparisce da: {}",
+    "back": "Ritorna: {}",
+    "about": {
+      "ready": "Tornano com'erano prima dell'operazione.",
+      "replaced": "La copia sparisce; il file che ha sostituito non torna.",
+      "changed": "Modificato dopo l'operazione; resta com'è.",
+      "taken": "Al suo vecchio posto c'è altro; resta com'è."
+    }
+  },
+  "panelredo": {
+    "title": "Ripristina: {} · {}",
+    "again": "Copiato di nuovo in: {}",
+    "back": "Di nuovo: {}",
+    "about": {
+      "ready": "Tornano come dopo l'operazione."
     }
   },
   "restore": {

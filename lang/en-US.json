@@ -589,7 +589,9 @@
     "undo": "Looking for what to undo in {}…",
     "redo": "Looking for what to redo in {}…",
     "busy": "Still looking through {}.",
-    "restore": "Looking for what to restore in {}…"
+    "restore": "Looking for what to restore in {}…",
+    "undo_panel": "Looking for the last operation to undo…",
+    "redo_panel": "Looking for the last operation to redo…"
   },
   "copy": {
     "title": "Copy",
@@ -1065,7 +1067,7 @@
     "close": "Leave the menu",
     "card": "Card of the item under the cursor",
     "tidy": "Tidy up the library: a plan first, then the moves",
-    "undo": "Undo the latest change in the library",
+    "undo": "Undo the latest change: in a library its latest entry, elsewhere the latest operation from the panels",
     "redo": "Redo what was undone",
     "destination": "Go to a path, also a network share",
     "sources": "Metadata sources",
@@ -1933,6 +1935,32 @@
       "ready": "They go again where the entry took them.",
       "unknown": "No longer on disk.",
       "tidy": "Already where the entry took them; nothing to do."
+    }
+  },
+  "panelundo": {
+    "title": "Undo: {} · {}",
+    "copy": "Copy, items: {} → {}",
+    "move": "Move, items: {} → {}",
+    "rename": "Rename: {} → {}",
+    "time": "Time change: {}",
+    "rights": "Permissions change: {}",
+    "attributes": "Attributes change: {}",
+    "changed": "Changed since ({})",
+    "gone": "Goes away from: {}",
+    "back": "Back to: {}",
+    "about": {
+      "ready": "They go back to how they were before the operation.",
+      "replaced": "The copy goes away; the file it replaced does not come back.",
+      "changed": "Changed since the operation; it stays as it is.",
+      "taken": "Something else stands where it was; it stays as it is."
+    }
+  },
+  "panelredo": {
+    "title": "Redo: {} · {}",
+    "again": "Copied again to: {}",
+    "back": "Again: {}",
+    "about": {
+      "ready": "They become again what the operation made of them."
     }
   },
   "restore": {

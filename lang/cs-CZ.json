@@ -596,7 +596,9 @@
     "undo": "Hledání toho, co vrátit v knihovně {}…",
     "redo": "Hledání toho, co zopakovat v knihovně {}…",
     "busy": "Knihovna {} se ještě prochází.",
-    "restore": "Hledání toho, co obnovit v knihovně {}…"
+    "restore": "Hledání toho, co obnovit v knihovně {}…",
+    "undo_panel": "Hledání poslední operace k vrácení…",
+    "redo_panel": "Hledání poslední operace k opakování…"
   },
   "copy": {
     "title": "Kopírování",
@@ -1078,7 +1080,7 @@
     "close": "Opuštění nabídky",
     "card": "Karta položky pod kurzorem",
     "tidy": "Uspořádání knihovny: nejdřív plán, potom přesuny",
-    "undo": "Vrácení poslední změny v knihovně",
+    "undo": "Vrácení poslední změny: v knihovně jejího posledního záznamu, jinde poslední operace z panelů",
     "redo": "Opakování toho, co bylo vráceno",
     "destination": "Přechod na cestu, i na sdílenou síťovou složku",
     "sources": "Zdroje metadat",
@@ -1963,6 +1965,32 @@
       "ready": "Znovu se přesunou tam, kam je vzal záznam.",
       "unknown": "Na disku už nejsou.",
       "tidy": "Už jsou tam, kam je vzal záznam; není co dělat."
+    }
+  },
+  "panelundo": {
+    "title": "Vrátit: {} · {}",
+    "copy": "Kopírování, položek: {} → {}",
+    "move": "Přesun, položek: {} → {}",
+    "rename": "Přejmenování: {} → {}",
+    "time": "Změna času: {}",
+    "rights": "Změna oprávnění: {}",
+    "attributes": "Změna atributů: {}",
+    "changed": "Změněné od té doby ({})",
+    "gone": "Zmizí z: {}",
+    "back": "Vrátí se: {}",
+    "about": {
+      "ready": "Vrátí se do stavu před operací.",
+      "replaced": "Kopie zmizí; soubor, který nahradila, se nevrátí.",
+      "changed": "Od operace se změnil; zůstane, jak je.",
+      "taken": "Na původním místě je něco jiného; zůstane, jak je."
+    }
+  },
+  "panelredo": {
+    "title": "Opakovat: {} · {}",
+    "again": "Znovu zkopírováno do: {}",
+    "back": "Znovu: {}",
+    "about": {
+      "ready": "Vrátí se do stavu po operaci."
     }
   },
   "restore": {

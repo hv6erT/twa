@@ -589,7 +589,9 @@
     "undo": "Rückgängigmachen in {} wird geplant…",
     "redo": "Wiederholen in {} wird geplant…",
     "busy": "Bibliothek {} wird noch durchsucht.",
-    "restore": "Wiederherstellen in {} wird geplant…"
+    "restore": "Wiederherstellen in {} wird geplant…",
+    "undo_panel": "Letzter rückgängig zu machender Vorgang wird gesucht…",
+    "redo_panel": "Letzter zu wiederholender Vorgang wird gesucht…"
   },
   "copy": {
     "title": "Kopieren",
@@ -1065,7 +1067,7 @@
     "close": "Menü verlassen",
     "card": "Karte des Eintrags unter dem Cursor",
     "tidy": "Bibliothek aufräumen: erst der Plan, dann die Schritte",
-    "undo": "Die letzte Änderung in der Bibliothek rückgängig machen",
+    "undo": "Die letzte Änderung rückgängig machen: in einer Bibliothek ihren letzten Eintrag, sonst den letzten Vorgang aus den Panels",
     "redo": "Rückgängig Gemachtes wiederholen",
     "destination": "Zu einem Pfad gehen, auch zu einer Netzwerkfreigabe",
     "sources": "Metadatenquellen",
@@ -1933,6 +1935,32 @@
       "ready": "Sie kommen wieder dorthin, wohin der Eintrag sie brachte.",
       "unknown": "Nicht mehr auf der Platte.",
       "tidy": "Schon dort, wohin der Eintrag sie brachte; nichts zu tun."
+    }
+  },
+  "panelundo": {
+    "title": "Rückgängig: {} · {}",
+    "copy": "Kopieren, Einträge: {} → {}",
+    "move": "Verschieben, Einträge: {} → {}",
+    "rename": "Umbenennen: {} → {}",
+    "time": "Zeitänderung: {}",
+    "rights": "Änderung der Berechtigungen: {}",
+    "attributes": "Änderung der Attribute: {}",
+    "changed": "Seitdem geändert ({})",
+    "gone": "Verschwindet aus: {}",
+    "back": "Wird wieder: {}",
+    "about": {
+      "ready": "Sie kehren in den Zustand vor dem Vorgang zurück.",
+      "replaced": "Die Kopie verschwindet; die Datei, die sie ersetzt hat, kommt nicht zurück.",
+      "changed": "Seit dem Vorgang geändert; bleibt, wie es ist.",
+      "taken": "An der alten Stelle steht etwas anderes; bleibt, wie es ist."
+    }
+  },
+  "panelredo": {
+    "title": "Wiederholen: {} · {}",
+    "again": "Wieder kopiert nach: {}",
+    "back": "Wieder: {}",
+    "about": {
+      "ready": "Sie kehren in den Zustand nach dem Vorgang zurück."
     }
   },
   "restore": {

@@ -23,6 +23,7 @@
 #include "pathtree.hpp"
 #include "planrows.hpp"
 #include "serials.hpp"
+#include "shelfwords.hpp"
 
 // The words of the plan window over a review (`Review`): the headings of its sections, the row of
 // every item and the lines of the pane under the list. Pure functions of the review and of the
@@ -220,12 +221,19 @@ Inked state_of(const Review& review, std::size_t item, const std::string& reason
 // it. A decision makes the plan approve the item even while its tick is off, so the tick, not the
 // plan, tells whether it settles anything. A dropped copy of a film the library holds is in order:
 // nothing comes. An item to fill in is certain ticked, since something happens to it, and in order
-// unticked. Undoing and redoing mark by the verdict alone.
+// unticked. Undoing and redoing mark by the verdict alone; an undo from the panels, whose things
+// are not recognized at all, by how they stand.
 const char* mark_of(const Review& review, std::size_t item) {
     const shelf::Placement& one = review.plan().placements[item];
     const Section section = review.section(item);
     const bool ticked = review.ticked(item);
     const char* settled = one.steps.empty() ? "tidy" : "certain";
+
+    if (!review.choosing() && review.plan().panel)
+        return one.staying                                      ? "doubtful"
+               : one.standing == shelf::Standing::certain ? "certain"
+               : one.standing == shelf::Standing::unknown ? "unknown"
+                                                          : "tidy";
 
     if (!review.choosing()) return sign_of(shelf::verdict(one));
 
@@ -323,12 +331,64 @@ std::optional<std::string> gone_back(const shelf::Plan& plan, const shelf::Place
     return std::nullopt;
 }
 
+// The state of an item of an undo or redo from the panels: a copy goes away from its folder (or
+// comes again into it), a move goes back to its folder, a rename and a change from Info get their
+// other name or value back; what stays as it is, or has nothing to do, says where it lies.
+std::string panel_row(const shelf::Plan& plan, const shelf::Placement& one) {
+    const Lang& said = Lang::instance();
+    const bool again = plan.cause == shelf::Cause::redo;
+    const char* own = again ? "panelredo" : "panelundo";
+
+    if (one.standing == shelf::Standing::unknown) return said.get("plan", "vanished");
+
+    if (!one.staying)
+        for (const shelf::Step& step : one.steps) {
+            if (const auto* gone = std::get_if<shelf::Erased>(&step))
+                return filled(said.get("panelundo", "gone"), {natively(gone->at.parent_path())});
+
+            if (const auto* copy = std::get_if<shelf::Copied>(&step))
+                return filled(said.get("panelredo", "again"), {natively(copy->at.parent_path())});
+
+            if (const auto* moved = std::get_if<shelf::Moved>(&step)) {
+                if (moved->from.parent_path() == moved->to.parent_path())
+                    return filled(said.get(own, "back"), {talcite::fs::to_string(moved->to.filename())});
+
+                return filled(said.get(branch(plan.cause), "went"), {natively(moved->to.parent_path())});
+            }
+
+            if (const auto* change = std::get_if<shelf::Altered>(&step))
+                return filled(said.get(own, "back"), {facet_said(change->facet, change->after)});
+        }
+
+    return natively(one.from.parent_path());
+}
+
+// What an item of an undo or redo from the panels means, for the pane: what stays as it is says
+// why (it changed since, or its old place is taken); a copy going away that had replaced a file
+// says that the file does not come back; the rest goes back to how it was.
+std::string panel_about(const Review& review, std::size_t item) {
+    const Lang& said = Lang::instance();
+    const shelf::Plan& plan = review.plan();
+    const shelf::Placement& one = plan.placements[item];
+
+    if (one.staying) return said.get("panelundo", "about", *one.staying == shelf::Staying::taken ? "taken" : "changed");
+
+    if (review.section(item) != Section::ready) return panel_row(plan, one);
+
+    for (const shelf::Step& step : one.steps)
+        if (const auto* gone = std::get_if<shelf::Erased>(&step); gone != nullptr && gone->replaced) return said.get("panelundo", "about", "replaced");
+
+    return said.get(plan.cause == shelf::Cause::redo ? "panelredo" : "panelundo", "about", "ready");
+}
+
 // The state of an item of an undo or redo: where it goes back, or why it does not, or why it goes
-// to the library's trash instead.
+// to the library's trash instead. The panels' history says it in its own words (`panel_row`).
 std::string returned(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
     const shelf::Placement& one = plan.placements[item];
+
+    if (plan.panel) return panel_row(plan, one);
 
     if (one.standing == shelf::Standing::unknown) {
         const bool expired = std::find(one.doubts.begin(), one.doubts.end(), shelf::Doubt::expired) != one.doubts.end();
@@ -461,6 +521,7 @@ std::string headed(const Review& review, Section one) {
 
     switch (one) {
         case Section::ready: return filled(said.get(own, "certain"), {many});
+        case Section::stays: return filled(said.get("panelundo", "changed"), {many});
         case Section::clashing: return filled(said.get("plan", "clashing"), {many});
         case Section::unknown: return filled(said.get(own, "unknown"), {many});
         case Section::tidy: return filled(said.get(own, "tidy"), {many});
@@ -483,6 +544,7 @@ std::string meant(const Review& review, Section one) {
 
     switch (one) {
         case Section::ready: return said.get(own, "about", "ready");
+        case Section::stays: return said.get("panelundo", "about", "changed");
         case Section::clashing: return said.get("plan", "about", "clashing");
         case Section::unknown: return said.get(own, "about", "unknown");
         case Section::tidy: return said.get(own, "about", "tidy");
@@ -520,8 +582,8 @@ talcite::ui::TableRow item_row(const Review& review, std::size_t item, const tal
 
     // A dropped thing lies outside the library, its path in full: when its first row does not name
     // where it lies (nothing is known about it and it is not brought, or the row makes a folder) it
-    // goes by its name.
-    if (one.twin) name = natively(one.from.filename());
+    // goes by its name. So does a thing of an undo from the panels: its words say where it lies.
+    if (one.twin || plan.panel) name = natively(one.from.filename());
     else if (!files.empty() && files.front().left.has_value()) name = files.front().left->text;
     else if (plan.cause == shelf::Cause::drop) name = natively(one.from.filename());
 
@@ -595,6 +657,8 @@ std::string about_of(const Review& review, std::size_t item) {
     const Lang& said = Lang::instance();
     const shelf::Plan& plan = review.plan();
     const shelf::Placement& one = plan.placements[item];
+
+    if (!review.choosing() && plan.panel) return panel_about(review, item);
 
     if (!review.choosing())
         return review.section(item) == Section::ready && gone_back(plan, one) ? filled(said.get(branch(plan.cause), "went"), {returned(review, item)})

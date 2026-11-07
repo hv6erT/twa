@@ -94,6 +94,9 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
 - [ ] Nagrywanie skrótu (c385): [+] i Ctrl+K na stronie Skróty, klawisz sam po chwili, akord
   Ctrl+X coś, gest w ramce (prawy, Ctrl+klik, dwuklik), Zastąp przy zajętym; które klawisze
   terminal (Windows Terminal, konsola, Linux) w ogóle przepuszcza.
+- [ ] Cofanie z panelu (c499, c500): F5, F6 i zmiany z Info poza biblioteką, potem Ctrl+Z i Ctrl+Y
+  (także z menu Lewy/Prawy → Biblioteka); kopia zmieniona po skopiowaniu zostaje, przeniesienie
+  wraca, także z NAS-u na dysk; wpisy w %LOCALAPPDATA%\twa\.twa\history.
 
 ## Do zbadania
 
@@ -108,13 +111,6 @@ Lista rzeczy do zrobienia w twa i talcite, zanim wypadną z głowy. Co zrobione,
   nie, czy strona Skróty ma o tym mówić. Litera działa tylko przy pustym wierszu poleceń
   (`Commands::typed`).
 
-- [ ] **Cofanie operacji z panelu** (F5, F6, zmiany z Info: nazwa, czas, uprawnienia, atrybuty)
-  przez Ctrl+Z, także poza biblioteką — gdzie trzymać historię poza `.twa`. Najpierw makieta (29.10).
-  Decyzje 7.11: Ctrl+Z bierze ostatnią operację w ogóle, gdziekolwiek była; plik nadpisany przez
-  Zastąp nie wraca (okno planu to mówi); historia trzyma operacje przez okres kosza; F7 nie wchodzi.
-  Makieta przyjęta (przeglady/makieta-cofanie-z-panelu.html). Zapis gotowy (c499): historia paneli
-  w folderze stanu, wpisy przy F5, F6 i Info. Zostaje cofanie: Ctrl+Z i Ctrl+Y poza biblioteką,
-  okno planu, wykonanie, teksty.
 - [ ] **Próba „Terminal: the shell follows the panel without a word, and the panel follows the
   shell”** (shelling.cpp, zsh) padła raz na trzy przebiegi pliku (30.10, równolegle z talcite-test):
   w wierszu 20 stało „walked-in” zamiast folderu z `pwd` — wiersze przesunięte o jeden. Sama 8/8,

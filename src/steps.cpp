@@ -16,7 +16,9 @@
 #include "twa/rewrite.hpp"
 #include "twa/places.hpp"
 
+#include "deeds.hpp"
 #include "den.hpp"
+#include "facets.hpp"
 #include "pathtree.hpp"
 #include "serials.hpp"
 #include "sourced.hpp"
@@ -87,6 +89,12 @@ Missed failed_at(const Context& on, const Step& step) {
     if (const auto* one = std::get_if<Made>(&step)) return Missed{one->at, Amiss::refused};
 
     if (const auto* one = std::get_if<Wrote>(&step)) return Missed{one->at, Amiss::refused};
+
+    if (const auto* one = std::get_if<Copied>(&step)) return Missed{one->at, why_not(one->origin, one->at)};
+
+    if (const auto* one = std::get_if<Erased>(&step)) return Missed{one->at, stands(one->at) ? Amiss::refused : Amiss::gone};
+
+    if (const auto* one = std::get_if<Altered>(&step)) return Missed{one->at, stands(one->at) ? Amiss::refused : Amiss::gone};
 
     return Missed{std::get<Seen>(step).at, Amiss::refused};
 }
@@ -388,6 +396,57 @@ talcite::Promise<Outcome> returned(Context on, Returned step) {
     co_return came(left(std::move(step), to));
 }
 
+// A copy of the panels taken away by an undo, folder and all, while it is still exactly what was
+// copied: the plan found it so, and it is looked at once more right before, since the person may
+// have changed it while the plan window stood. A copy that changed meanwhile stays, as taken.
+talcite::Promise<Outcome> erased(Context on, Erased step) {
+    (void)on;
+
+    if (!same_pieces(co_await pieces_at(step.at), step.pieces)) co_return amiss(step.at, Amiss::taken);
+
+    co_await talcite::fs::erase(step.at);
+
+    co_return came(std::move(step));
+}
+
+// A copy of the panels made again by a redo, from its original, without overwriting. The tally
+// watches it, as a copy brought into a library, and a copy cut short reads its reason from the
+// disk once it has removed what it wrote.
+talcite::Promise<Outcome> copied(Context on, Copied step) {
+    std::exception_ptr failed;
+
+    {
+        const Watching watching{on.tally};
+
+        try {
+            co_await on.tally->watched(talcite::fs::copy(step.origin, step.at, talcite::fs::Conflict::fail));
+        } catch (const talcite::Cancelled&) {
+            throw;
+        } catch (...) {
+            failed = std::current_exception();
+        }
+    }
+
+    if (failed) {
+        co_await on.tally->quiet();
+
+        std::rethrow_exception(failed);
+    }
+
+    step.pieces = co_await pieces_at(step.at);
+
+    co_return came(std::move(step));
+}
+
+// A time, the permissions or the attributes set back (an undo) or again (a redo).
+talcite::Promise<Outcome> altered(Context on, Altered step) {
+    (void)on;
+
+    co_await refaceted(step.at, step.facet, step.after);
+
+    co_return came(std::move(step));
+}
+
 // The kind-specific work of one step; a `Seen` step has nothing to carry out and is missed as
 // refused, as is an NFO without a card to write from; an NFO takes the source's newer values of the
 // fields `replaced`. An approval changes nothing on the disk: the step in the entry is the
@@ -411,6 +470,12 @@ talcite::Promise<Outcome> carried_out(const Context& on, const Step& step, std::
     if (const auto* one = std::get_if<Returned>(&step)) return returned(on, *one);
 
     if (const auto* one = std::get_if<Approved>(&step)) return talcite::ready(came(*one));
+
+    if (const auto* one = std::get_if<Erased>(&step)) return erased(on, *one);
+
+    if (const auto* one = std::get_if<Copied>(&step)) return copied(on, *one);
+
+    if (const auto* one = std::get_if<Altered>(&step)) return altered(on, *one);
 
     return talcite::ready(amiss(std::get<Seen>(step).at, Amiss::refused));
 }
@@ -484,7 +549,9 @@ talcite::Promise<Outcome> performed(Context on, Step step, std::optional<std::ve
 // which takes a folder only while it is empty; `Wrote` drops a fresh NFO or brings back the version
 // kept before completing it; `Brought` goes back where it came from after F6 (`Returned`) and to
 // the trash after F5; `Returned` comes in again; `Approved` gives back the approval it replaced.
-// `Seen` has no reverse. Looks at the disk, so it runs on the pool.
+// In the panels' history a copy goes away again, a copy taken away comes again, and a time, the
+// permissions or the attributes get their other value back. `Seen` has no reverse. Looks at the
+// disk, so it runs on the pool.
 std::vector<Step> reversal(const History& history, const Entry& entry, const Step& done) {
     const stdfs::path& root = history.root();
 
@@ -504,6 +571,10 @@ std::vector<Step> reversal(const History& history, const Entry& entry, const Ste
         return {Moved{binned.lexically_relative(root), one->from}};
     }
 
+    // The panels' history has absolute places and no trash: a folder it made again goes away.
+    if (const auto* one = std::get_if<Made>(&done); one != nullptr && one->at.is_absolute())
+        return {Erased{one->at, {}, {Piece{{}, 0, {}, true}}, false}};
+
     if (const auto* one = std::get_if<Made>(&done)) return {Trashed{one->at}};
 
     if (const auto* one = std::get_if<Wrote>(&done)) {
@@ -521,6 +592,12 @@ std::vector<Step> reversal(const History& history, const Entry& entry, const Ste
     if (const auto* one = std::get_if<Returned>(&done)) return {Brought{one->origin, one->at, true, std::nullopt, one->home}};
 
     if (const auto* one = std::get_if<Approved>(&done)) return {Approved{one->print, one->at, one->after, one->before}};
+
+    if (const auto* one = std::get_if<Copied>(&done)) return {Erased{one->at, one->origin, one->pieces, one->replaced}};
+
+    if (const auto* one = std::get_if<Erased>(&done)) return {Copied{one->origin, one->at, one->pieces, false}};
+
+    if (const auto* one = std::get_if<Altered>(&done)) return {Altered{one->at, one->facet, one->after, one->before}};
 
     return {};
 }

@@ -45,7 +45,8 @@ namespace {
 // everything else waits for approval. An
 // approval decided just before the window (Recognize as..., `confirmed`) is the window's decision,
 // so its item waits for approval like any other, decided already. Undoing and redoing approve
-// nothing: the plan's standing sorts them.
+// nothing: the plan's standing sorts them, and what an undo from the panels leaves as it is stays
+// in a section of its own.
 Section sectioned(const shelf::Plan& plan, const shelf::Placement& one) {
     if (plan.cause == shelf::Cause::tidy || plan.cause == shelf::Cause::drop) {
         if (!shelf::approved(one) || (one.confirmed && one.approval)) return Section::approve;
@@ -54,6 +55,8 @@ Section sectioned(const shelf::Plan& plan, const shelf::Placement& one) {
 
         return one.lacking ? Section::fill : Section::tidy;
     }
+
+    if (one.staying) return Section::stays;
 
     switch (one.standing) {
         case shelf::Standing::certain:
@@ -98,6 +101,7 @@ Review::Review(shelf::Plan plan) : plan_(std::make_shared<const shelf::Plan>(std
             case Section::tidy: mine.ticked = true; break;
             case Section::ready: mine.ticked = one.standing == shelf::Standing::certain; break;
             case Section::approve:
+            case Section::stays:
             case Section::clashing:
             case Section::unknown: break;
         }

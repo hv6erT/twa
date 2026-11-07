@@ -596,7 +596,9 @@
     "undo": "Buscando qué deshacer en {}…",
     "redo": "Buscando qué rehacer en {}…",
     "busy": "Aún se está revisando la biblioteca {}.",
-    "restore": "Buscando qué restaurar en {}…"
+    "restore": "Buscando qué restaurar en {}…",
+    "undo_panel": "Buscando la última operación que deshacer…",
+    "redo_panel": "Buscando la última operación que rehacer…"
   },
   "copy": {
     "title": "Copiar",
@@ -1078,7 +1080,7 @@
     "close": "Salir del menú",
     "card": "Ficha del elemento bajo el cursor",
     "tidy": "Ordenar la biblioteca: primero el plan, luego los movimientos",
-    "undo": "Deshacer el último cambio en la biblioteca",
+    "undo": "Deshacer el último cambio: en una biblioteca su última entrada, fuera de ella la última operación de los paneles",
     "redo": "Rehacer lo deshecho",
     "destination": "Ir a una ruta, también a un recurso de red",
     "sources": "Fuentes de metadatos",
@@ -1963,6 +1965,32 @@
       "ready": "Vuelven a donde los llevó la entrada.",
       "unknown": "Ya no están en el disco.",
       "tidy": "Ya están donde los llevó la entrada; nada que hacer."
+    }
+  },
+  "panelundo": {
+    "title": "Deshacer: {} · {}",
+    "copy": "Copia, elementos: {} → {}",
+    "move": "Movimiento, elementos: {} → {}",
+    "rename": "Cambio de nombre: {} → {}",
+    "time": "Cambio de hora: {}",
+    "rights": "Cambio de permisos: {}",
+    "attributes": "Cambio de atributos: {}",
+    "changed": "Cambiados desde entonces ({})",
+    "gone": "Desaparece de: {}",
+    "back": "Recupera: {}",
+    "about": {
+      "ready": "Vuelven a como estaban antes de la operación.",
+      "replaced": "La copia desaparece; el archivo al que sustituyó no vuelve.",
+      "changed": "Ha cambiado desde la operación; se queda como está.",
+      "taken": "En su sitio anterior hay otra cosa; se queda como está."
+    }
+  },
+  "panelredo": {
+    "title": "Rehacer: {} · {}",
+    "again": "Se copia de nuevo a: {}",
+    "back": "De nuevo: {}",
+    "about": {
+      "ready": "Vuelven a como quedaron tras la operación."
     }
   },
   "restore": {

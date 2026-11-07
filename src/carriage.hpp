@@ -134,6 +134,7 @@ void refreshed(Panels& panels, const std::filesystem::path& root);
 
 [[nodiscard]] bool worth(const shelf::Plan& plan);
 
-[[nodiscard]] talcite::Promise<std::optional<shelf::Plan>> reversal(const shelf::History& history, const shelf::Entry& one);
+[[nodiscard]] talcite::Promise<std::optional<shelf::Plan>> reversal(const shelf::History& history, const shelf::Entry& one,
+                                                                    bool panel = false);
 
 }

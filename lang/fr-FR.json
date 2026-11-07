@@ -596,7 +596,9 @@
     "undo": "Recherche de ce qu'il faut annuler dans {}…",
     "redo": "Recherche de ce qu'il faut rétablir dans {}…",
     "busy": "La bibliothèque {} est encore en cours d'examen.",
-    "restore": "Recherche de ce qu’il faut restaurer dans {}…"
+    "restore": "Recherche de ce qu’il faut restaurer dans {}…",
+    "undo_panel": "Recherche de la dernière opération à annuler…",
+    "redo_panel": "Recherche de la dernière opération à rétablir…"
   },
   "copy": {
     "title": "Copier",
@@ -1078,7 +1080,7 @@
     "close": "Quitter le menu",
     "card": "Fiche de l'élément sous le curseur",
     "tidy": "Ranger la bibliothèque : d'abord le plan, puis les déplacements",
-    "undo": "Annuler la dernière modification de la bibliothèque",
+    "undo": "Annuler la dernière modification : dans une bibliothèque sa dernière entrée, ailleurs la dernière opération des panneaux",
     "redo": "Rétablir ce qui a été annulé",
     "destination": "Aller à un chemin, y compris un partage réseau",
     "sources": "Sources de métadonnées",
@@ -1963,6 +1965,32 @@
       "ready": "Ils retournent là où l'entrée les avait mis.",
       "unknown": "Plus sur le disque.",
       "tidy": "Déjà là où l'entrée les avait mis ; rien à faire."
+    }
+  },
+  "panelundo": {
+    "title": "Annuler : {} · {}",
+    "copy": "Copie, éléments : {} → {}",
+    "move": "Déplacement, éléments : {} → {}",
+    "rename": "Renommage : {} → {}",
+    "time": "Changement de date : {}",
+    "rights": "Changement des permissions : {}",
+    "attributes": "Changement des attributs : {}",
+    "changed": "Modifiés depuis ({})",
+    "gone": "Disparaît de : {}",
+    "back": "Retrouve : {}",
+    "about": {
+      "ready": "Ils reviennent à leur état d'avant l'opération.",
+      "replaced": "La copie disparaît ; le fichier qu'elle a remplacé ne revient pas.",
+      "changed": "Modifié depuis l'opération ; il reste tel quel.",
+      "taken": "Autre chose occupe son ancienne place ; il reste tel quel."
+    }
+  },
+  "panelredo": {
+    "title": "Rétablir : {} · {}",
+    "again": "Copié de nouveau vers : {}",
+    "back": "De nouveau : {}",
+    "about": {
+      "ready": "Ils reviennent à leur état d'après l'opération."
     }
   },
   "restore": {

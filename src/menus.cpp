@@ -485,7 +485,8 @@ void Panels::Menus::panel_menu(talcite::ui::Menu& one, Panels& panels, const std
 // then does what the same command does for the active panel, so the keys (Alt+T, Ctrl+Z, Alt+C) and
 // the items are one path. Which items can be used follows where the panel stands (`governed`):
 // outside a library New library... and Tidy up..., inside one everything but New library..., and
-// on This computer what acts on the place under the cursor.
+// on This computer what acts on the place under the cursor. Undo and Redo work everywhere: outside
+// a library on the history of the panels.
 void Panels::Menus::library_menu(talcite::ui::Menu& one, Panels& panels, const std::shared_ptr<Panel>& panel) {
     const Lang& said = Lang::instance();
     const std::size_t side = panel == panels.right() ? 1 : 0;
@@ -522,8 +523,8 @@ void Panels::Menus::library_menu(talcite::ui::Menu& one, Panels& panels, const s
         {"recognize", std::nullopt, false, true, false, [](Panels& one) { one.open_recognize(); }},
         {"card", Act::card, false, true, false, [](Panels& one) { one.open_card(); }},
         {nullptr, std::nullopt, false, false, false, nullptr},
-        {"undo", Act::undo, false, true, false, [](Panels& one) { one.undo_library(); }},
-        {"redo", Act::redo, false, true, false, [](Panels& one) { one.redo_library(); }},
+        {"undo", Act::undo, true, true, true, [](Panels& one) { one.undo_library(); }},
+        {"redo", Act::redo, true, true, true, [](Panels& one) { one.redo_library(); }},
         {nullptr, std::nullopt, false, false, false, nullptr},
         {"remove", std::nullopt, false, true, true, [](Panels& one) { one.open_removal(); }},
     }};

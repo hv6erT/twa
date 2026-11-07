@@ -596,7 +596,9 @@
     "undo": "Szukanie tego, co cofnąć w bibliotece {}…",
     "redo": "Szukanie tego, co ponowić w bibliotece {}…",
     "busy": "Biblioteka {} jest jeszcze przeglądana.",
-    "restore": "Szukanie tego, co przywrócić w bibliotece {}…"
+    "restore": "Szukanie tego, co przywrócić w bibliotece {}…",
+    "undo_panel": "Szukanie ostatniej operacji do cofnięcia…",
+    "redo_panel": "Szukanie ostatniej operacji do ponowienia…"
   },
   "copy": {
     "title": "Kopiowanie",
@@ -1078,7 +1080,7 @@
     "close": "Wyjście z menu",
     "card": "Karta pozycji pod wskazaniem",
     "tidy": "Uporządkowanie biblioteki: najpierw plan, potem przenosiny",
-    "undo": "Cofnięcie ostatniej zmiany w bibliotece",
+    "undo": "Cofnięcie ostatniej zmiany: w bibliotece jej ostatniego wpisu, poza nią ostatniej operacji z paneli",
     "redo": "Ponowienie tego, co cofnięto",
     "destination": "Przejdź do ścieżki, także do udziału sieciowego",
     "sources": "Źródła metadanych",
@@ -1963,6 +1965,32 @@
       "ready": "Trafią ponownie tam, gdzie zabrał je wpis.",
       "unknown": "Brak na dysku.",
       "tidy": "Już są tam, gdzie zabrał je wpis; nic do zrobienia."
+    }
+  },
+  "panelundo": {
+    "title": "Cofnij: {} · {}",
+    "copy": "Kopiowanie, pozycji: {} → {}",
+    "move": "Przenoszenie, pozycji: {} → {}",
+    "rename": "Zmiana nazwy: {} → {}",
+    "time": "Zmiana czasu: {}",
+    "rights": "Zmiana uprawnień: {}",
+    "attributes": "Zmiana atrybutów: {}",
+    "changed": "Zmienione od tamtej pory ({})",
+    "gone": "Znika z: {}",
+    "back": "Wraca: {}",
+    "about": {
+      "ready": "Wrócą do stanu sprzed operacji.",
+      "replaced": "Kopia zniknie; plik, który zastąpiła, nie wróci.",
+      "changed": "Zmienił się od operacji; zostaje, jak jest.",
+      "taken": "Na dawnym miejscu stoi coś innego; zostaje, jak jest."
+    }
+  },
+  "panelredo": {
+    "title": "Ponów: {} · {}",
+    "again": "Kopiowany ponownie do: {}",
+    "back": "Znów: {}",
+    "about": {
+      "ready": "Wrócą do stanu po operacji."
     }
   },
   "restore": {

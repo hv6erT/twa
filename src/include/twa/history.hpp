@@ -103,6 +103,7 @@ struct Erased {
     std::filesystem::path at;
     std::filesystem::path origin;
     Inventory pieces{};
+    bool replaced = false;
 
     friend bool operator==(const Erased&, const Erased&) = default;
 };

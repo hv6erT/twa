@@ -31,6 +31,8 @@ enum class Standing : std::uint8_t { tidy, certain, doubtful, unknown, clashing 
 
 enum class Doubt : std::uint8_t { parts_many, parts_mixed, tags_mixed, tags_unlike, altered, expired, season_guessed, strays };
 
+enum class Staying : std::uint8_t { changed, taken };
+
 enum class Rivalry : std::uint8_t { version, replace };
 
 enum class Twinned : std::uint8_t { kept, replacing };
@@ -162,6 +164,7 @@ struct Placement {
     std::filesystem::path context{};
     std::shared_ptr<const Placement> otherwise{};
     std::vector<Stranded> stranded{};
+    std::optional<Staying> staying{};
 };
 
 struct Clash {
@@ -193,6 +196,7 @@ struct Plan {
     std::set<std::filesystem::path> apart{};
     std::optional<std::filesystem::path> checked{};
     std::filesystem::path scope{};
+    bool panel = false;
 };
 
 struct Tally {
@@ -401,6 +405,8 @@ struct Rechecks {
                                                              std::chrono::days keep = std::chrono::days{0});
 
 [[nodiscard]] talcite::Promise<Plan> reversed(History history, Entry entry);
+
+[[nodiscard]] talcite::Promise<Plan> unwound(History history, Entry entry);
 
 [[nodiscard]] talcite::Promise<Plan> restored(History history, std::vector<std::filesystem::path> picked);
 

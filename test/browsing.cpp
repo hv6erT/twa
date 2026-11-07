@@ -6153,7 +6153,8 @@ TRIAL("Panel: a reading that takes a while is said in the status line with Stop,
 
 // Going to a remembered place (the start, Go to...): a panel that holds nothing yet says at once
 // where it goes, with its title and the reading line, since it has nothing else to show; a panel
-// that stands somewhere says it after 300 ms, as an entry does. The place's arrival takes it away.
+// that stands somewhere says it after 300 ms, as an entry does. The end of the reading, which
+// comes a turn after the rows may show, takes it away.
 TRIAL("Panel: going to a remembered place is said at once in an empty panel, after a while in one") {
     twa::Settings settings;
 
@@ -6177,7 +6178,7 @@ TRIAL("Panel: going to a remembered place is said at once in an empty panel, aft
     ought(left.reading());
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Reading “twa-pamiec”…"));
     ought(turned(loop, left, where));
-    ought(!left.reading());
+    ought(awaited(loop, [&left] { return !left.reading(); }));
 
     one.arrive(one.left(), where / "dalej");
 
@@ -6189,7 +6190,7 @@ TRIAL("Panel: going to a remembered place is said at once in an empty panel, aft
     ought(left.reading());
     ought(anywhere(one.render({{0, 0}, {80, 24}}), "Reading “dalej”…"));
     ought(turned(loop, left, where / "dalej"));
-    ought(!left.reading());
+    ought(awaited(loop, [&left] { return !left.reading(); }));
 }
 
 // --- Refreshing: the view stays, and a folder hears its changes --------------------------------

@@ -32,6 +32,7 @@
 #include "approvals.hpp"
 #include "batch.hpp"
 #include "carriage.hpp"
+#include "cells.hpp"
 #include "chronicle.hpp"
 #include "den.hpp"
 #include "dialogs.hpp"
@@ -89,31 +90,35 @@ std::filesystem::path scope_in(const shelf::Library& on, const std::filesystem::
 }
 
 // The result of looking for an entry to undo or redo. `running` marks an entry that a living owner
-// is still carrying out (in another window or on another computer).
+// is still carrying out (in another window or on another computer); `panel` an entry of the
+// history of the panels, looked for outside the libraries.
 struct Sought {
     bool library = false;
     std::optional<shelf::Plan> plan;
     shelf::Entry entry;
     bool running = false;
+    bool panel = false;
 };
 
 // Goes through the candidates in turn and takes the first whose plan has something to show. An
 // entry that is already fully undone gives an "all in order" plan, and the search goes on. An entry
 // still being carried out stops the search: it is the newest of what is left, and passing it over
-// would undo something older behind its back.
+// would undo something older behind its back. The history of the panels (`panel`) plans by its own
+// rules.
 talcite::Promise<Sought> hunted(shelf::History history, std::shared_ptr<const std::vector<shelf::Entry>> list,
-                                std::shared_ptr<const std::vector<std::size_t>> order, std::size_t at) {
-    if (at >= order->size()) return talcite::ready(Sought{true, std::nullopt, {}});
+                                std::shared_ptr<const std::vector<std::size_t>> order, std::size_t at, bool panel = false) {
+    if (at >= order->size()) return talcite::ready(Sought{true, std::nullopt, {}, false, panel});
 
     const shelf::Entry one = (*list)[(*order)[at]];
 
-    return reversal(history, one).then([history, list, order, at, one](std::optional<shelf::Plan> plan) -> talcite::Promise<Sought> {
-        if (!plan) return talcite::ready(Sought{true, std::nullopt, one, true});
+    return reversal(history, one, panel)
+        .then([history, list, order, at, one, panel](std::optional<shelf::Plan> plan) -> talcite::Promise<Sought> {
+            if (!plan) return talcite::ready(Sought{true, std::nullopt, one, true, panel});
 
-        if (worth(*plan)) return talcite::ready(Sought{true, std::move(*plan), one});
+            if (worth(*plan)) return talcite::ready(Sought{true, std::move(*plan), one, false, panel});
 
-        return hunted(history, list, order, at + 1);
-    });
+            return hunted(history, list, order, at + 1, panel);
+        });
 }
 
 // Whether a thing lies in the library: under its root, but not in twa's own folder there, whose
@@ -122,11 +127,18 @@ bool held_in(const std::filesystem::path& one, const shelf::Library& on) {
     return twa::within(one, on.root) && !twa::within(one, shelf::den_of(on.root));
 }
 
-// The candidates, newest first. Undo takes actions (tidying up, drop-ins, restorings from the trash
-// and redos) and skips undos (a second Ctrl+Z does not redo) and changes from outside twa (they
-// have no reversal). Redo takes only the undos at the tail of the history, those made after the
-// last action, as in an editor: a new action cuts off the branch of redos. It skips redos, because
-// a redone undo has an empty plan, and undoing a redo is already Ctrl+Z.
+// Whether an entry is an action of its own: tidying up, a drop-in, a restoring from the trash, or
+// an operation of the panels (a copy, a move, a change from Info).
+bool acted(shelf::Cause cause) {
+    return cause == shelf::Cause::tidy || cause == shelf::Cause::drop || cause == shelf::Cause::restore || cause == shelf::Cause::copy ||
+           cause == shelf::Cause::move || cause == shelf::Cause::info;
+}
+
+// The candidates, newest first. Undo takes actions (`acted`) and redos and skips undos (a second
+// Ctrl+Z does not redo) and changes from outside twa (they have no reversal). Redo takes only the
+// undos at the tail of the history, those made after the last action, as in an editor: a new
+// action cuts off the branch of redos. It skips redos, because a redone undo has an empty plan,
+// and undoing a redo is already Ctrl+Z.
 std::vector<std::size_t> candidates(const std::vector<shelf::Entry>& list, bool again) {
     std::vector<std::size_t> made;
 
@@ -134,8 +146,7 @@ std::vector<std::size_t> candidates(const std::vector<shelf::Entry>& list, bool 
 
     if (again)
         for (std::size_t at = list.size(); at > 0; --at)
-            if (list[at - 1].cause == shelf::Cause::tidy || list[at - 1].cause == shelf::Cause::drop ||
-                list[at - 1].cause == shelf::Cause::restore) {
+            if (acted(list[at - 1].cause)) {
                 floor = at;
 
                 break;
@@ -144,10 +155,7 @@ std::vector<std::size_t> candidates(const std::vector<shelf::Entry>& list, bool 
     for (std::size_t at = list.size(); at > floor; --at) {
         const shelf::Cause cause = list[at - 1].cause;
 
-        if (again ? cause == shelf::Cause::undo
-                  : cause == shelf::Cause::tidy || cause == shelf::Cause::drop || cause == shelf::Cause::redo ||
-                        cause == shelf::Cause::restore)
-            made.push_back(at - 1);
+        if (again ? cause == shelf::Cause::undo : acted(cause) || cause == shelf::Cause::redo) made.push_back(at - 1);
     }
 
     return made;
@@ -1124,39 +1132,51 @@ void Panels::redo_library() { retraced(true); }
 // Ctrl+Z and Ctrl+Y: the library under the active panel, its entries, and the first candidate whose
 // plan has something to show (`candidates`, `hunted`). The plan window always comes, with a title
 // saying which entry and from when, because Ctrl+Z out of habit can hit a tidying up from a week
-// ago. Outside a library the key does nothing; in a library with nothing to undo, a message. The
-// looking for the entry runs in the background, as a looking of the library, and not while a job of
-// the queue works on the library (`busy_with`).
+// ago. Outside a library, and on This computer, the history of the panels takes its place, when
+// the program keeps one: the last operation from the panels, wherever it was, with a title saying
+// what it was and when. With nothing to undo, a message. The looking for the entry runs in the
+// background, as a looking of the library (of the history's folder for the panels), and not while
+// a job of the queue works on the library (`busy_with`).
 void Panels::retraced(bool again) {
-    if (active_->computer()) return;
+    const bool computer = active_->computer();
 
-    const std::filesystem::path where = active_->where();
-    const std::filesystem::path known = library_root();
-    const std::filesystem::path root = known.empty() ? where : known;
+    if (computer && panel_history_.empty()) return;
+
+    const std::filesystem::path where = computer ? std::filesystem::path{} : active_->where();
+    const std::filesystem::path known = computer ? std::filesystem::path{} : library_root();
+    const bool panel = known.empty() && !panel_history_.empty();
+    const std::filesystem::path root = panel ? panel_history_ : known.empty() ? where : known;
     const codecs::Json json = codecs::json();
 
     if (busy_with(root)) return;
 
-    if (!look_out(Work::library, root,
-                  filled(Lang::instance().get("looking", again ? "redo" : "undo"), {talcite::fs::to_string(root.filename())})))
-        return;
+    const Lang& said = Lang::instance();
+    const std::string looking = panel ? said.get("looking", again ? "redo_panel" : "undo_panel")
+                                      : filled(said.get("looking", again ? "redo" : "undo"), {talcite::fs::to_string(root.filename())});
+
+    if (!look_out(Work::library, root, looking)) return;
+
+    talcite::Promise<std::optional<shelf::Library>> library =
+        computer ? talcite::ready(std::optional<shelf::Library>{}) : shelf::found(where, json);
 
     keep_looking(
         Work::library,
-        shelf::found(where, json)
-            .then([json, again](std::optional<shelf::Library> on) -> talcite::Promise<Sought> {
-                if (!on.has_value()) return talcite::ready(Sought{});
+        std::move(library)
+            .then([json, again, history = panel_history_](std::optional<shelf::Library> on) -> talcite::Promise<Sought> {
+                const bool panel = !on.has_value();
 
-                const shelf::History history{on->root, json};
+                if (panel && history.empty()) return talcite::ready(Sought{});
 
-                return history.entries().then([history, again](std::vector<shelf::Entry> list) {
+                const shelf::History kept{panel ? history : on->root, json};
+
+                return kept.entries().then([kept, again, panel](std::vector<shelf::Entry> list) {
                     const auto order = std::make_shared<const std::vector<std::size_t>>(candidates(list, again));
 
-                    return hunted(history, std::make_shared<const std::vector<shelf::Entry>>(std::move(list)), order, 0);
+                    return hunted(kept, std::make_shared<const std::vector<shelf::Entry>>(std::move(list)), order, 0, panel);
                 });
             })
             .here()
-            .then([this, again, where](Sought got) {
+            .then([this, again](Sought got) {
                 const Lang& said = Lang::instance();
 
                 if (!got.library) return;
@@ -1176,6 +1196,15 @@ void Panels::retraced(bool again) {
                 }
 
                 const shelf::Cause cause = got.plan->cause;
+
+                if (got.panel) {
+                    const std::chrono::sys_seconds now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+
+                    offered(std::move(*got.plan), filled(said.get(again ? "panelredo" : "panelundo", "title"),
+                                                         {again ? told_panel(got.entry) : told(got.entry), cells::ago(got.entry.when, now)}));
+
+                    return;
+                }
 
                 offered(std::move(*got.plan), filled(said.get(branch(cause), "title"),
                                                      {std::to_string(got.entry.number), told(got.entry)}));

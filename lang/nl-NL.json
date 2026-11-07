@@ -589,7 +589,9 @@
     "undo": "Zoeken wat ongedaan te maken in {}…",
     "redo": "Zoeken wat opnieuw te doen in {}…",
     "busy": "Bibliotheek {} wordt nog doorzocht.",
-    "restore": "Zoeken wat terug te zetten in {}…"
+    "restore": "Zoeken wat terug te zetten in {}…",
+    "undo_panel": "Zoeken naar de laatste bewerking om ongedaan te maken…",
+    "redo_panel": "Zoeken naar de laatste bewerking om opnieuw uit te voeren…"
   },
   "copy": {
     "title": "Kopiëren",
@@ -1065,7 +1067,7 @@
     "close": "Menu verlaten",
     "card": "Kaart van het item onder de cursor",
     "tidy": "Bibliotheek opruimen: eerst het plan, dan de verplaatsingen",
-    "undo": "De laatste wijziging in de bibliotheek ongedaan maken",
+    "undo": "De laatste wijziging ongedaan maken: in een bibliotheek de laatste stap, elders de laatste bewerking uit de panelen",
     "redo": "Het ongedaan gemaakte opnieuw uitvoeren",
     "destination": "Naar een pad gaan, ook een netwerkshare",
     "sources": "Metadatabronnen",
@@ -1933,6 +1935,32 @@
       "ready": "Ze gaan opnieuw naar waar de vermelding ze bracht.",
       "unknown": "Niet meer op schijf.",
       "tidy": "Al waar de vermelding ze bracht; niets te doen."
+    }
+  },
+  "panelundo": {
+    "title": "Ongedaan maken: {} · {}",
+    "copy": "Kopiëren, items: {} → {}",
+    "move": "Verplaatsen, items: {} → {}",
+    "rename": "Hernoemen: {} → {}",
+    "time": "Tijdwijziging: {}",
+    "rights": "Rechtenwijziging: {}",
+    "attributes": "Kenmerkwijziging: {}",
+    "changed": "Sindsdien gewijzigd ({})",
+    "gone": "Verdwijnt uit: {}",
+    "back": "Wordt weer: {}",
+    "about": {
+      "ready": "Ze worden weer zoals vóór de bewerking.",
+      "replaced": "De kopie verdwijnt; het bestand dat ze verving, komt niet terug.",
+      "changed": "Sinds de bewerking gewijzigd; het blijft zoals het is.",
+      "taken": "Op de oude plek staat iets anders; het blijft zoals het is."
+    }
+  },
+  "panelredo": {
+    "title": "Opnieuw: {} · {}",
+    "again": "Opnieuw gekopieerd naar: {}",
+    "back": "Weer: {}",
+    "about": {
+      "ready": "Ze worden weer zoals na de bewerking."
     }
   },
   "restore": {

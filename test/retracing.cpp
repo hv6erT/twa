@@ -24,7 +24,9 @@
 #include "deeds.hpp"
 #include "facets.hpp"
 #include "prompts.hpp"
+#include "shelfwords.hpp"
 
+#include "librarymenu.hpp"
 #include "proving.hpp"
 #include "stage.hpp"
 
@@ -491,4 +493,412 @@ TRIAL("Panel history: recovery settles an entry the crash left open by the disk"
 
     ought(copied != nullptr && copied->at == base / "kopia.txt");
     ought(altered != nullptr && altered->after == after);
+}
+
+namespace {
+
+// Whether the screen comes to show the text, within the patience of `awaited`.
+bool shows(talcite::Loop& loop, twa::ui::Panels& one, const std::string& text) {
+    return awaited(loop, [&one, &text] { return anywhere(one.render({{0, 0}, {140, 40}}), text); });
+}
+
+// The panels over two folders, with the history of the panels at `root` and the left panel active
+// in `from`, its cursor on `name`.
+bool staged(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& root, const stdfs::path& from, const stdfs::path& to,
+            const std::string& name) {
+    one.panel_history_at(root);
+
+    if (!stood(loop, one, one.left(), from)) return false;
+
+    one.visit(one.right(), to);
+
+    if (!awaited(loop, [&one, &to] { return one.right()->where() == to; })) return false;
+
+    one.left()->table()->focus();
+
+    (void)one.render({{0, 0}, {140, 40}});
+
+    return awaited(loop, [&one, &name] { return pointed(one.left(), name); });
+}
+
+}
+
+// Ctrl+Z outside a library undoes the last operation of the panels: the plan window says what it
+// was and when, the copy goes away from its folder, and the original stays.
+TRIAL("Undo from the panels: Ctrl+Z after F5 takes the copy away through the plan window") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path from = nooked("twa-cofnij-f5-skad");
+    const stdfs::path to = nooked("twa-cofnij-f5-dokad");
+    const stdfs::path root = nooked("twa-cofnij-f5");
+
+    put(from / "a.txt", "treść");
+
+    twa::ui::Panels one{settings};
+
+    ought(staged(loop, one, root, from, to, "a.txt"));
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
+    ought(closed_at(loop, root, 1).size() == 1);
+
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "Undo: Copy, items: 1 → " + talcite::fs::to_string(to)));
+    ought(shows(loop, one, "Goes away from: " + talcite::fs::to_string(to)));
+    ought(shows(loop, one, "They go back to how they were before the operation."));
+    ought(pressed(one, U'U'));
+    ought(awaited(loop, [&to] { return !stdfs::exists(to / "a.txt"); }));
+
+    same(peeked(from / "a.txt"), std::string{"treść"});
+
+    const std::vector<Entry> all = closed_at(loop, root, 2);
+
+    ought(all.size() == 2 && all.back().cause == Cause::undo && all.back().reverts == all.front().number);
+}
+
+// A copy that changed since it was made stays: the window lists it with why, and has nothing to
+// undo. Alone it needs no heading of its section, as in a library's undo window.
+TRIAL("Undo from the panels: a copy that changed since stays as it is") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path from = nooked("twa-cofnij-zmiana-skad");
+    const stdfs::path to = nooked("twa-cofnij-zmiana-dokad");
+    const stdfs::path root = nooked("twa-cofnij-zmiana");
+
+    put(from / "a.txt", "treść");
+
+    twa::ui::Panels one{settings};
+
+    ought(staged(loop, one, root, from, to, "a.txt"));
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
+    ought(closed_at(loop, root, 1).size() == 1);
+
+    put(to / "a.txt", "inna treść, dłuższa");
+
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "Changed since the operation; it stays as it is."));
+    ought(shows(loop, one, "Undo 0"));
+
+    one.modals()->close();
+
+    settled(loop, 30);
+
+    same(peeked(to / "a.txt"), std::string{"inna treść, dłuższa"});
+}
+
+// F6 undone goes back to its folder, and Ctrl+Y after the undo moves it once more.
+TRIAL("Undo from the panels: F6 goes back with Ctrl+Z and again with Ctrl+Y") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path from = nooked("twa-cofnij-f6-skad");
+    const stdfs::path to = nooked("twa-cofnij-f6-dokad");
+    const stdfs::path root = nooked("twa-cofnij-f6");
+
+    put(from / "a.txt", "treść");
+    put(from / "b.txt", "zostaje");
+
+    twa::ui::Panels one{settings};
+
+    ought(staged(loop, one, root, from, to, "a.txt"));
+    ought(pressed(one, talcite::ui::Code::f6));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
+    ought(closed_at(loop, root, 1).size() == 1);
+
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "Undo: Move, items: 1 → " + talcite::fs::to_string(to)));
+    ought(pressed(one, U'U'));
+    ought(awaited(loop, [&from, &to] { return stdfs::exists(from / "a.txt") && !stdfs::exists(to / "a.txt"); }));
+    ought(closed_at(loop, root, 2).size() == 2);
+
+    one.modals()->close();
+
+    ought(pressed(one, U'y', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "Redo: Move, items: 1 → " + talcite::fs::to_string(to)));
+    ought(pressed(one, U'R'));
+    ought(awaited(loop, [&from, &to] { return !stdfs::exists(from / "a.txt") && stdfs::exists(to / "a.txt"); }));
+
+    const std::vector<Entry> all = closed_at(loop, root, 3);
+
+    ought(all.size() == 3 && all.back().cause == Cause::redo);
+}
+
+// A time set from Info goes back with Ctrl+Z: the row says what it gets back.
+TRIAL("Undo from the panels: a time set from Info gets its earlier value back") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path base = nooked("twa-cofnij-czas");
+    const stdfs::path root = nooked("twa-cofnij-czas-historia");
+
+    put(base / "plik.txt", "treść");
+
+    const std::int64_t before = *facet_at(base / "plik.txt", Facet::time);
+    const std::int64_t after = before - 86'400 * 3;
+
+    {
+        const std::shared_ptr<Logbook> book = Logbook::opened(kept_at(root), Cause::info, 1).get();
+        const Step change = Altered{base / "plik.txt", Facet::time, before, after};
+        const std::optional<Address> at = book->intended(0, change).get();
+
+        refaceted(base / "plik.txt", Facet::time, after).get();
+        book->done(at, change).get();
+        book->closed(Ended::done).get();
+    }
+
+    twa::ui::Panels one{settings};
+
+    ought(staged(loop, one, root, base, base, "plik.txt"));
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "Undo: Time change: plik.txt"));
+    ought(shows(loop, one, "Back to: " + twa::ui::facet_said(Facet::time, before)));
+    ought(pressed(one, U'U'));
+    ought(awaited(loop, [&base, before] {
+        const std::optional<std::int64_t> now = facet_at(base / "plik.txt", Facet::time);
+
+        return now && alike(Facet::time, *now, before);
+    }));
+}
+
+// With nothing in the history of the panels, Ctrl+Z outside a library says so.
+TRIAL("Undo from the panels: with nothing to undo a message says so") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path base = nooked("twa-cofnij-nic");
+    const stdfs::path root = nooked("twa-cofnij-nic-historia");
+
+    put(base / "plik.txt", "treść");
+
+    twa::ui::Panels one{settings};
+
+    ought(staged(loop, one, root, base, base, "plik.txt"));
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "Nothing to undo."));
+}
+
+// Two files copied, one of them changed since: the window has both sections, each under its
+// heading, and undoes only the unchanged copy.
+TRIAL("Undo from the panels: what changed stays in its own section beside what goes") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path from = nooked("twa-cofnij-dwa-skad");
+    const stdfs::path to = nooked("twa-cofnij-dwa-dokad");
+    const stdfs::path root = nooked("twa-cofnij-dwa");
+
+    put(from / "a.txt", "pierwszy");
+    put(from / "b.txt", "drugi");
+
+    twa::ui::Panels one{settings};
+
+    ought(staged(loop, one, root, from, to, "a.txt"));
+
+    one.left()->mark(twa::ui::Filter{"*.txt", false}, true);
+
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt") && stdfs::exists(to / "b.txt"); }));
+    ought(closed_at(loop, root, 1).size() == 1);
+
+    put(to / "b.txt", "drugi, zmieniony");
+
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "Undo: Copy, items: 2 → " + talcite::fs::to_string(to)));
+    ought(shows(loop, one, "To undo (1)"));
+    ought(shows(loop, one, "Changed since (1)"));
+    ought(pressed(one, U'U'));
+    ought(awaited(loop, [&to] { return !stdfs::exists(to / "a.txt"); }));
+
+    settled(loop, 30);
+
+    same(peeked(to / "b.txt"), std::string{"drugi, zmieniony"});
+}
+
+// A moved file whose old place holds something else by now stays where it is, and says why.
+TRIAL("Undo from the panels: a move whose old place is taken stays") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path from = nooked("twa-cofnij-zajete-skad");
+    const stdfs::path to = nooked("twa-cofnij-zajete-dokad");
+    const stdfs::path root = nooked("twa-cofnij-zajete");
+
+    put(from / "a.txt", "przeniesiony");
+
+    twa::ui::Panels one{settings};
+
+    ought(staged(loop, one, root, from, to, "a.txt"));
+    ought(pressed(one, talcite::ui::Code::f6));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
+    ought(closed_at(loop, root, 1).size() == 1);
+
+    put(from / "a.txt", "nowy na starym miejscu");
+
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "Something else stands where it was; it stays as it is."));
+}
+
+// A copy that replaced a file says before it goes that the file it replaced does not come back.
+TRIAL("Undo from the panels: a copy that replaced a file says the file does not come back") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path from = nooked("twa-cofnij-zastap-skad");
+    const stdfs::path to = nooked("twa-cofnij-zastap-dokad");
+    const stdfs::path root = nooked("twa-cofnij-zastap");
+
+    put(from / "a.txt", "nowy");
+    put(to / "a.txt", "nowy");
+
+    {
+        const std::shared_ptr<Logbook> book = Logbook::opened(kept_at(root), Cause::copy, 1).get();
+        const Step copy = Copied{from / "a.txt", to / "a.txt", pieces_at(to / "a.txt").get(), true};
+
+        book->done(book->intended(0, copy).get(), copy).get();
+        book->closed(Ended::done).get();
+    }
+
+    twa::ui::Panels one{settings};
+
+    ought(staged(loop, one, root, from, to, "a.txt"));
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "The copy goes away; the file it replaced does not come back."));
+}
+
+// Outside a library the Library menu's Undo and Redo are live: the mouse reaches the panels'
+// history the way Ctrl+Z does.
+TRIAL("Undo from the panels: the Library menu's Undo and Redo are live outside a library") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path base = nooked("twa-cofnij-menu");
+    const stdfs::path root = nooked("twa-cofnij-menu-historia");
+
+    put(base / "plik.txt", "treść");
+
+    twa::ui::Panels one{settings};
+
+    ought(staged(loop, one, root, base, base, "plik.txt"));
+
+    talcite::ui::MenuItem* undo = library_item(one, LibraryItem::undo);
+    talcite::ui::MenuItem* redo = library_item(one, LibraryItem::redo);
+
+    ought(undo != nullptr && undo->enabled());
+    ought(redo != nullptr && redo->enabled());
+
+    if (undo == nullptr) return;
+
+    undo->pick();
+
+    ought(shows(loop, one, "Nothing to undo."));
+}
+
+// The copy is looked at once more right before it goes: changed while the plan window stood, it
+// stays, and the result says it was not undone.
+TRIAL("Undo from the panels: a copy changed while the window stands is not taken away") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path from = nooked("twa-cofnij-wtem-skad");
+    const stdfs::path to = nooked("twa-cofnij-wtem-dokad");
+    const stdfs::path root = nooked("twa-cofnij-wtem");
+
+    put(from / "a.txt", "treść");
+
+    twa::ui::Panels one{settings};
+
+    ought(staged(loop, one, root, from, to, "a.txt"));
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
+    ought(closed_at(loop, root, 1).size() == 1);
+
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "Goes away from: " + talcite::fs::to_string(to)));
+
+    put(to / "a.txt", "zmieniona w międzyczasie");
+
+    ought(pressed(one, U'U'));
+    ought(awaited(loop, [&one] { return !one.hauling(); }));
+
+    settled(loop, 30);
+
+    same(peeked(to / "a.txt"), std::string{"zmieniona w międzyczasie"});
+}
+
+// A copy taken away by Ctrl+Z comes again with Ctrl+Y, from its original.
+TRIAL("Undo from the panels: Ctrl+Y copies again what Ctrl+Z took away") {
+    twa::Settings settings;
+
+    settings.set("panel", "guard", 0);
+
+    talcite::Loop loop;
+
+    const stdfs::path from = nooked("twa-ponow-f5-skad");
+    const stdfs::path to = nooked("twa-ponow-f5-dokad");
+    const stdfs::path root = nooked("twa-ponow-f5");
+
+    put(from / "a.txt", "treść");
+
+    twa::ui::Panels one{settings};
+
+    ought(staged(loop, one, root, from, to, "a.txt"));
+    ought(pressed(one, talcite::ui::Code::f5));
+    ought(pressed(one, talcite::ui::Code::enter));
+    ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
+    ought(closed_at(loop, root, 1).size() == 1);
+
+    ought(pressed(one, U'z', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "Goes away from: " + talcite::fs::to_string(to)));
+    ought(pressed(one, U'U'));
+    ought(awaited(loop, [&to] { return !stdfs::exists(to / "a.txt"); }));
+    ought(closed_at(loop, root, 2).size() == 2);
+
+    one.modals()->close();
+
+    ought(pressed(one, U'y', talcite::ui::Mods{.ctrl = true}));
+    ought(shows(loop, one, "Redo: Copy, items: 1 → " + talcite::fs::to_string(to)));
+    ought(shows(loop, one, "Copied again to: " + talcite::fs::to_string(to)));
+    ought(pressed(one, U'R'));
+    ought(awaited(loop, [&to] { return stdfs::exists(to / "a.txt"); }));
+
+    same(peeked(to / "a.txt"), std::string{"treść"});
+    same(peeked(from / "a.txt"), std::string{"treść"});
 }

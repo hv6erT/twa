@@ -13,6 +13,8 @@ namespace twa::shelf {
 
 [[nodiscard]] talcite::Promise<Inventory> pieces_at(std::filesystem::path where);
 
+[[nodiscard]] bool same_pieces(const Inventory& one, const Inventory& two);
+
 class Logbook {
 public:
     [[nodiscard]] static talcite::Promise<std::shared_ptr<Logbook>> opened(History history, Cause cause, std::size_t placements);

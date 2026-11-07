@@ -1,4 +1,5 @@
 #include "carriage.hpp"
+#include "journal.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -105,26 +106,28 @@ bool touches(const std::vector<std::filesystem::path>& these, const std::filesys
 }
 
 // Whether a reversal plan has anything to show: something to do, something to decide (a file that
-// changed since the entry), or a clash that must be reported.
+// changed since the entry), a clash that must be reported, or, in the panels' history, a thing
+// that stays as it is and why.
 bool worth(const shelf::Plan& plan) {
     return std::any_of(plan.placements.begin(), plan.placements.end(), [](const shelf::Placement& one) {
         return one.standing == shelf::Standing::certain || one.standing == shelf::Standing::doubtful ||
-               one.standing == shelf::Standing::clashing;
+               one.standing == shelf::Standing::clashing || one.staying.has_value();
     });
 }
 
-// The plan for an entry: the reversal of an undo entry is a redo, of any other an undo. Nothing for
-// an open entry that a living owner is still carrying out: its execution is still changing the
-// disk the plan would be computed against.
-talcite::Promise<std::optional<shelf::Plan>> reversal(const shelf::History& history, const shelf::Entry& one) {
+// The plan for an entry: the reversal of an undo entry is a redo, of any other an undo, by the
+// rules of a library or, for the history of the panels (`panel`), by theirs (`shelf::unwound`).
+// Nothing for an open entry that a living owner is still carrying out: its execution is still
+// changing the disk the plan would be computed against.
+talcite::Promise<std::optional<shelf::Plan>> reversal(const shelf::History& history, const shelf::Entry& one, bool panel) {
     const bool again = one.cause == shelf::Cause::undo;
 
     talcite::Promise<bool> busy = one.finished ? talcite::ready(false) : history.running(one.number);
 
-    return std::move(busy).then([history, one, again](bool running) -> talcite::Promise<std::optional<shelf::Plan>> {
+    return std::move(busy).then([history, one, again, panel](bool running) -> talcite::Promise<std::optional<shelf::Plan>> {
         if (running) return talcite::ready(std::optional<shelf::Plan>{});
 
-        return shelf::reversed(history, one).then([again](shelf::Plan made) {
+        return (panel ? shelf::unwound(history, one) : shelf::reversed(history, one)).then([again](shelf::Plan made) {
             if (again) made.cause = shelf::Cause::redo;
 
             return std::optional<shelf::Plan>{std::move(made)};
@@ -398,6 +401,11 @@ void Panels::Carriage::ended(const std::optional<shelf::Entry>& entry) {
     }
 
     panels_.reread(root, entry ? entry->steps : std::vector<shelf::Step>{});
+
+    // The history of the panels lies outside every library: the panels in the folders its steps
+    // touched read them again.
+    if (plan_.panel && entry)
+        for (const std::filesystem::path& one : shelf::touched_by(*entry)) panels_.revisit(one.parent_path());
 
     if (entry) {
         CarriedEvent what{root, *entry};

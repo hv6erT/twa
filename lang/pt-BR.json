@@ -596,7 +596,9 @@
     "undo": "Procurando o que desfazer em {}…",
     "redo": "Procurando o que refazer em {}…",
     "busy": "A biblioteca {} ainda está sendo examinada.",
-    "restore": "Procurando o que restaurar em {}…"
+    "restore": "Procurando o que restaurar em {}…",
+    "undo_panel": "Procurando a última operação a desfazer…",
+    "redo_panel": "Procurando a última operação a refazer…"
   },
   "copy": {
     "title": "Copiar",
@@ -1078,7 +1080,7 @@
     "close": "Sair do menu",
     "card": "Ficha do item sob o cursor",
     "tidy": "Organizar a biblioteca: primeiro o plano, depois as movimentações",
-    "undo": "Desfazer a última alteração na biblioteca",
+    "undo": "Desfazer a última alteração: numa biblioteca a última entrada dela, fora dela a última operação dos painéis",
     "redo": "Refazer o que foi desfeito",
     "destination": "Ir para um caminho, inclusive um compartilhamento de rede",
     "sources": "Fontes de metadados",
@@ -1963,6 +1965,32 @@
       "ready": "Vão de novo para onde a entrada os levou.",
       "unknown": "Não estão mais no disco.",
       "tidy": "Já estão onde a entrada os levou; nada a fazer."
+    }
+  },
+  "panelundo": {
+    "title": "Desfazer: {} · {}",
+    "copy": "Cópia, itens: {} → {}",
+    "move": "Movimentação, itens: {} → {}",
+    "rename": "Renomeação: {} → {}",
+    "time": "Alteração da hora: {}",
+    "rights": "Alteração de permissões: {}",
+    "attributes": "Alteração de atributos: {}",
+    "changed": "Alterados desde então ({})",
+    "gone": "Some de: {}",
+    "back": "Recupera: {}",
+    "about": {
+      "ready": "Voltam a ficar como antes da operação.",
+      "replaced": "A cópia some; o arquivo que ela substituiu não volta.",
+      "changed": "Mudou desde a operação; fica como está.",
+      "taken": "No lugar antigo há outra coisa; fica como está."
+    }
+  },
+  "panelredo": {
+    "title": "Refazer: {} · {}",
+    "again": "Copiado de novo para: {}",
+    "back": "De novo: {}",
+    "about": {
+      "ready": "Voltam a ficar como depois da operação."
     }
   },
   "restore": {

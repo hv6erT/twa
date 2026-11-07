@@ -74,12 +74,51 @@ std::string told(const shelf::Entry& one) {
         case shelf::Cause::restore:
             made = filled(said.get("history", "restore"), {std::to_string(counted(one))});
             break;
+        case shelf::Cause::copy:
+        case shelf::Cause::move:
+        case shelf::Cause::info: made = told_panel(one); break;
     }
 
     if (!one.finished) made += said.get("history", "unfinished");
     else if (one.ended != shelf::Ended::done) made += said.get("history", "ended");
 
     return made;
+}
+
+// An operation of the panels in a sentence, for the title of its undo window and its entry: a copy
+// or a move by how many items and the folder they went into, a rename by both names, a change from
+// Info by what changed and of what. An undo of one (for a redo) is told as the operation it took
+// back. The folder made again before a move goes back says nothing of its own.
+std::string told_panel(const shelf::Entry& one) {
+    const Lang& said = Lang::instance();
+    const std::string many = std::to_string(counted(one));
+    const bool back = one.cause == shelf::Cause::undo;
+    const auto name = [](const std::filesystem::path& at) { return talcite::fs::to_string(at.filename()); };
+
+    for (const shelf::Step& step : one.steps) {
+        if (const auto* copy = std::get_if<shelf::Copied>(&step))
+            return filled(said.get("panelundo", "copy"), {many, natively(copy->at.parent_path())});
+
+        if (const auto* gone = std::get_if<shelf::Erased>(&step))
+            return filled(said.get("panelundo", "copy"), {many, natively(gone->at.parent_path())});
+
+        if (const auto* moved = std::get_if<shelf::Moved>(&step)) {
+            const std::filesystem::path from = back ? moved->to : moved->from;
+            const std::filesystem::path to = back ? moved->from : moved->to;
+
+            if (counted(one) == 1 && from.parent_path() == to.parent_path()) return filled(said.get("panelundo", "rename"), {name(from), name(to)});
+
+            return filled(said.get("panelundo", "move"), {many, natively(to.parent_path())});
+        }
+
+        if (const auto* change = std::get_if<shelf::Altered>(&step)) {
+            const char* key = change->facet == shelf::Facet::time ? "time" : change->facet == shelf::Facet::rights ? "rights" : "attributes";
+
+            return filled(said.get("panelundo", key), {name(change->at)});
+        }
+    }
+
+    return {};
 }
 
 struct HistoryDialog::Held {

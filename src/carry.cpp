@@ -99,7 +99,8 @@ std::uintmax_t copied(const Returned& one, const stdfs::path& root, const stdfs:
 }
 
 // The weights of the steps of the placements carried out (`chosen`), in their order, on the pool: a
-// file brought in or sent back weighs the bytes it copies (`copied`) and a step; every other step
+// file brought in or sent back weighs the bytes it copies (`copied`) and a step, and so does a copy
+// of the panels made again, by the bytes of its pieces; every other step
 // (a folder made, a rename within the library, an NFO written, a file to the trash) one step, since
 // it takes no time worth showing.
 std::vector<std::vector<Tally::Weight>> weights_of(const Plan& plan, const std::vector<std::size_t>& chosen) {
@@ -116,6 +117,8 @@ std::vector<std::vector<Tally::Weight>> weights_of(const Plan& plan, const std::
 
             if (const auto* brought = std::get_if<Brought>(&step)) bytes = copied(*brought, target, volumes);
             else if (const auto* back = std::get_if<Returned>(&step)) bytes = copied(*back, plan.library.root, target, volumes);
+            else if (const auto* again = std::get_if<Copied>(&step))
+                for (const Piece& piece : again->pieces) bytes += piece.folder ? 0 : piece.size;
 
             mine.push_back(Tally::Weight{bytes, 1});
         }
@@ -175,7 +178,8 @@ talcite::Promise<void> pruned(std::vector<std::pair<stdfs::path, stdfs::path>> m
 // Before the placements: abandoned entries are closed, so that nothing counted below stands on an
 // entry nobody will finish; the library is walked once, for the changes made outside twa; and the
 // trash is swept when its day has come, by the library's own period (from its description) or the
-// program's. A recovery, a description or a sweep that fails stops nothing.
+// program's. A recovery, a description or a sweep that fails stops nothing. The history of the
+// panels (`Plan::panel`) has no library to walk and no trash: only the recovery is its.
 talcite::Promise<void> prepared(std::shared_ptr<Run> run) {
     try {
         (void)co_await run->history.recovered();
@@ -183,6 +187,8 @@ talcite::Promise<void> prepared(std::shared_ptr<Run> run) {
         throw;
     } catch (const std::exception&) {
     }
+
+    if (run->plan.panel) co_return;
 
     (void)co_await run->history.noticed(co_await surveyed(run->history.root()));
 
@@ -564,7 +570,8 @@ talcite::Promise<void> remembered(std::shared_ptr<Run> run, Entry made, Gathered
 // approvals learnt what they replace (`reapproved`), the steps were weighed (`weighted`) and a
 // drop-in's files their home (`homed`). Abort stops before the next placement. At the end the
 // source folders F6 emptied go (`pruned`), the entry is closed, as aborted after an Abort, and what
-// the execution touched is remembered (`remembered`). When no placement started, there is no entry.
+// the execution touched is remembered (`remembered`), unless the history is the panels', which
+// remember nothing of a library. When no placement started, there is no entry.
 talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
     try {
         if (run->tally->halted.load()) co_return std::nullopt;
@@ -610,7 +617,7 @@ talcite::Promise<std::optional<Entry>> carrying(std::shared_ptr<Run> run) {
 
         if (!made) co_return std::nullopt;
 
-        co_await remembered(run, *made, std::move(gathered));
+        if (!run->plan.panel) co_await remembered(run, *made, std::move(gathered));
 
         co_return made;
     } catch (const talcite::Cancelled&) {

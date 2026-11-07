@@ -132,27 +132,6 @@ template <typename... Keys>
 // matters, not room in a column (`cells::instant`).
 [[nodiscard]] std::string dated(std::chrono::sys_seconds when) { return when == std::chrono::sys_seconds{} ? std::string{} : cells::instant(when); }
 
-// The permissions as in ls -l and in octal, as in MC's Info; empty when unknown.
-[[nodiscard]] std::string righted(std::filesystem::perms rights) {
-    using std::filesystem::perms;
-
-    if (rights == perms::unknown) return {};
-
-    const unsigned bits = static_cast<unsigned>(rights) & 07777u;
-
-    constexpr const char* letters = "rwxrwxrwx";
-
-    std::string made;
-
-    for (int at = 0; at < 9; ++at) made += (bits & (0400u >> at)) != 0 ? letters[at] : '-';
-
-    char octal[8] = {};
-
-    (void)std::snprintf(octal, sizeof octal, "%04o", bits);
-
-    return made + " (" + octal + ")";
-}
-
 // The exact size in bytes with thousands separated, and next to it the size as the panel writes it,
 // unless the two are the same.
 [[nodiscard]] std::string weighed(std::uintmax_t much) {
@@ -160,24 +139,6 @@ template <typename... Keys>
     const std::string brief = spoken(much);
 
     return brief == exact || brief == std::to_string(much) + " B" ? exact : exact + " (" + brief + ")";
-}
-
-// The attributes of a file where the system keeps no permissions (Windows): read-only, hidden and
-// system, or the word for none.
-[[nodiscard]] std::string attributed(const talcite::fs::Attributes& one) {
-    std::vector<std::string> made;
-
-    if (one.readonly) made.push_back(word("flag", "readonly"));
-    if (one.hidden) made.push_back(word("flag", "hidden"));
-    if (one.system) made.push_back(word("flag", "system"));
-
-    if (made.empty()) return word("flag", "none");
-
-    std::string joined_up;
-
-    for (const std::string& each : made) joined_up += (joined_up.empty() ? "" : ", ") + each;
-
-    return joined_up;
 }
 
 // The permissions where the system keeps them, else the attributes, each with its change when the

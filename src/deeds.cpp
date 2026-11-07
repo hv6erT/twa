@@ -1,11 +1,13 @@
 #include "deeds.hpp"
 
 #include <exception>
+#include <map>
 #include <utility>
 #include <vector>
 
 #include "talcite/fs.hpp"
 
+#include "clocks.hpp"
 #include "journal.hpp"
 
 // The history of the panels: what F5, F6 and Info changed outside the libraries goes into a history
@@ -45,6 +47,27 @@ talcite::Promise<Inventory> pieces_at(stdfs::path where) {
     }
 
     co_return made;
+}
+
+// Whether two pictures of a copy hold the same: the same files and folders under the same paths,
+// each file of the same size and write time. The times of the folders do not count: a copy does not
+// always keep them, and what is added or removed in a folder shows by its path anyway.
+bool same_pieces(const Inventory& one, const Inventory& two) {
+    std::map<stdfs::path, const Piece*> kept;
+
+    for (const Piece& piece : one) kept.emplace(piece.at, &piece);
+
+    if (kept.size() != two.size()) return false;
+
+    for (const Piece& piece : two) {
+        const auto found = kept.find(piece.at);
+
+        if (found == kept.end() || found->second->folder != piece.folder) return false;
+
+        if (!piece.folder && (found->second->size != piece.size || !simultaneous(found->second->changed, piece.changed))) return false;
+    }
+
+    return true;
 }
 
 // Opens an entry of `cause` in the history with `placements` places for the steps (one per thing
