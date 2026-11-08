@@ -21,6 +21,7 @@
 #include "twa/panels.hpp"
 #include "twa/settings.hpp"
 
+#include "clocks.hpp"
 #include "deeds.hpp"
 #include "facets.hpp"
 #include "prompts.hpp"
@@ -390,8 +391,7 @@ TRIAL("Panel history: a time set from Info is an entry with the time before and 
 
     put(base / "notatki.txt", "treść");
 
-    const std::chrono::sys_seconds before = std::chrono::floor<std::chrono::seconds>(
-        std::chrono::clock_cast<std::chrono::system_clock>(stdfs::last_write_time(base / "notatki.txt")));
+    const std::chrono::sys_seconds before = twa::clocked(stdfs::last_write_time(base / "notatki.txt"));
 
     twa::ui::Panels one{settings};
 

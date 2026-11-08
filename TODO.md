@@ -141,5 +141,10 @@ rozstrzygnie dwie pozycje niżej.
 
 Kolejność po wydaniu alfy (Hubert, 7.11): najpierw talcite.next, potem powrót do twa.
 
+- [ ] **Dwa ostrzeżenia Zig (clang) w budowie wydania** (7.11): twa `inquiry.hpp:40` — domyślne
+  `operator==` dla `Answer` jest niejawnie usunięte, bo `Recognition` nie ma `==` (nikt go nie
+  woła; albo usunąć deklarację, albo dać `Recognition` porównanie); talcite `collate.cpp:1371` —
+  `char16_t` do `char32_t` bez rzutowania (`marked(mark)`; dla znaków BMP bez zmiany znaczenia).
+
 - [ ] **talcite `Editor::paint` nadpisuje `marks()`** zaznaczeniem i blokiem — nikt z zewnątrz nie
   położy na edytorze własnych znaczników. Zmiana publicznego nagłówka, z makietą API.

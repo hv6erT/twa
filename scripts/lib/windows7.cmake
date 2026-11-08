@@ -8,10 +8,11 @@
 # and ucrtbase, which Windows 7 lacks without updates), and functions of system libraries that
 # appeared in Windows 8 or later and that the MinGW headers declare. The second list is incomplete
 # by nature: it catches what C++ code for the console, files, network and threads actually uses.
+# normaliz (NormalizeString, for the old console in talcite) is there since Vista.
 set(twa_windows7_libraries
     advapi32 bcrypt comctl32 comdlg32 crypt32 dbghelp dnsapi gdi32 iphlpapi kernel32 mpr msvcrt
-    mswsock ncrypt netapi32 ntdll ole32 oleaut32 powrprof psapi rpcrt4 secur32 setupapi shell32
-    shlwapi user32 userenv version winhttp wininet winmm ws2_32 wtsapi32)
+    mswsock ncrypt netapi32 normaliz ntdll ole32 oleaut32 powrprof psapi rpcrt4 secur32 setupapi
+    shell32 shlwapi user32 userenv version winhttp wininet winmm ws2_32 wtsapi32)
 
 set(twa_windows7_missing
     AddDllDirectory

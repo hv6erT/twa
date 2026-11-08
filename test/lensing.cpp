@@ -740,13 +740,15 @@ TRIAL("Lens: a music library has marks, and an artist folder takes the state of 
 
 // On `..` in a library the status line says where Enter leads, as on This computer, instead of
 // UP--DIR: out of the library from its root, to the library from a folder right under the root, and
-// deeper to the folder above, whose name is the item's. Outside a library it stays UP--DIR.
+// deeper to the folder above, whose name is the item's. Outside a library it stays UP--DIR. The
+// library lies in a folder of its own, since the trial goes up out of it: the temporary folder
+// itself may hold thousands of entries, and listing them could outlast the wait.
 TRIAL("Library: the status line on `..` says where Enter leads") {
     talcite::Loop loop;
 
     twa::Settings settings;
 
-    const stdfs::path root = nooked("twa-nadkat-biblioteka");
+    const stdfs::path root = nooked("twa-nadkat") / "twa-nadkat-biblioteka";
 
     put(root, "Heat (1995)/Heat (1995).mkv");
     put(root, "Heat (1995)/extras/making of.mkv");

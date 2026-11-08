@@ -3491,9 +3491,15 @@ TRIAL("Queue: a drop-in that rests for a plan is cancelled when the screen goes 
 
     ought(awaited(loop, [&held] { return gone(held); }));
 
-    settled(loop, 60);
+    // The entry closes in the background after the drop-in ends; a busy machine takes longer than a
+    // fixed number of turns.
+    std::vector<Entry> all;
 
-    const std::vector<Entry> all = chronicle(ground.root).entries().get();
+    (void)awaited(loop, [&all, &ground] {
+        all = chronicle(ground.root).entries().get();
+
+        return all.size() == 1 && all.front().finished;
+    });
 
     same(all.size(), std::size_t{1});
 

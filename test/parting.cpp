@@ -337,12 +337,13 @@ TRIAL("Apart: in the panels the plan window comes again with the films") {
 
     ought(pressed(one, talcite::ui::Code::enter));
 
-    ought(awaited(loop, [&one, first] { return planning(one) != nullptr && planning(one) != first; }));
+    // The new window is told by its plan, not by its address: the first one is gone by then, and
+    // the new one may take its place in memory (it does with libc++).
+    const std::vector<Kind> films{Kind::movie, Kind::movie, Kind::movie};
 
-    if (twa::ui::ReviewDialog* again = planning(one); again != nullptr) {
-        ought(kinds(again->plan()) == (std::vector<Kind>{Kind::movie, Kind::movie, Kind::movie}));
-        ought(again->plan().apart.contains(root / "Rambo"));
-    }
+    ought(awaited(loop, [&one, &films] { return planning(one) != nullptr && kinds(planning(one)->plan()) == films; }));
+
+    if (twa::ui::ReviewDialog* again = planning(one); again != nullptr) ought(again->plan().apart.contains(root / "Rambo"));
 }
 
 // A series made of numbered names is asked about collections too, and the memory keeps the answer;

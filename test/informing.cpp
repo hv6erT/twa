@@ -33,6 +33,7 @@
 
 #include "cells.hpp"
 #include "census.hpp"
+#include "clocks.hpp"
 #include "infosheet.hpp"
 #include "mediawords.hpp"
 #include "prompts.hpp"
@@ -1299,7 +1300,7 @@ TRIAL("Info: the name, the time and the permissions change from Info") {
     const std::optional<std::chrono::sys_seconds> wanted = twa::ui::cells::instant_of("2001-02-03 04:05:06");
 
     ought(awaited(loop, [&base, &wanted] {
-        return wanted && std::chrono::floor<std::chrono::seconds>(std::chrono::clock_cast<std::chrono::system_clock>(stdfs::last_write_time(base / "notatki-nowe.txt"))) == *wanted;
+        return wanted && twa::clocked(stdfs::last_write_time(base / "notatki-nowe.txt")) == *wanted;
     }));
 
     ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("2001-02-03 04:05:06") != std::string::npos; }));
