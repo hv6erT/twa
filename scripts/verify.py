@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Builds twa, talcite and talcite-adapters with their tests and runs them, plainly and under
-sanitizers.
+"""Builds twa, talcite (with tal, the core of talcite.next) and talcite-adapters with their tests
+and runs them, plainly and under sanitizers.
 
     python scripts/verify.py [options]
 
@@ -15,9 +15,10 @@ build folder, built anew only as far as something changed:
 Options:
     --configs=release,asan,tsan   which configurations (default: every one this host can build)
     --steps=configure,build,test  which steps, in this order (default: all of them)
-    --tests=twa,talcite,adapters  which test programs (default: all three); adapters are the
-                                  adapters twa builds on this system (CNG and Schannel on
-                                  Windows, libcrypto elsewhere), with their own vectors
+    --tests=twa,talcite,tal,adapters  which test programs (default: all four); tal is the core
+                                  of talcite.next, adapters are the adapters twa builds on this
+                                  system (CNG and Schannel on Windows, libcrypto elsewhere),
+                                  with their own vectors
     --out=<dir>                   where the build folders go (default: out/verify next to the sources)
     --logs=<dir>                  where the reports go (default: the TWA_VERIFY_LOGS environment
                                   variable when it is set, otherwise out/verify/logs)
@@ -57,7 +58,7 @@ SUPPRESSIONS = SOURCE / "scripts" / "tsan.supp"
 
 CONFIGS = ("release", "asan", "tsan")
 STEPS = ("configure", "build", "test")
-TESTS = {"twa": "twa-test", "talcite": "talcite-test", "adapters": "talcite-adapters-test"}
+TESTS = {"twa": "twa-test", "talcite": "talcite-test", "tal": "tal-test", "adapters": "talcite-adapters-test"}
 
 # What a sanitizer writes when it finds something; a report counts even when the test passes.
 REPORTS = re.compile(r"ERROR: AddressSanitizer|WARNING: ThreadSanitizer|runtime error:|SUMMARY: UndefinedBehaviorSanitizer")
