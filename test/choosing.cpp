@@ -43,7 +43,7 @@
 #include "image.hpp"
 
 #include "librarymenu.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 #include "xml.hpp"
 
@@ -350,68 +350,68 @@ TRIAL("Candidates: the list beside the card, details when the cursor rests, Ente
 
     const talcite::Snapshot first = stage.seen();
 
-    ought(anywhere(first, "Choose: Solaris (2002)"));
-    ought(anywhere(first, "CANDIDATES · 3"));
-    ought(row(first, "Solaris").find("2002") != std::string::npos);
-    ought(metered(first, "2002") == std::optional{std::pair{4, 5}});
-    ought(!anywhere(first, "%"));
+    OUGHT(anywhere(first, "Choose: Solaris (2002)"));
+    OUGHT(anywhere(first, "CANDIDATES · 3"));
+    OUGHT(row(first, "Solaris").find("2002") != std::string::npos);
+    OUGHT(metered(first, "2002") == std::optional{std::pair{4, 5}});
+    OUGHT(!anywhere(first, "%"));
 
-    ought(shows(loop, stage, "Directed by Reżyser 2103"));
-    ought(anywhere(stage.seen(), "Zarys 2103."));
-    ought(anywhere(stage.seen(), "2002 · Movie · 103 min"));
-    ought(metered(stage.seen(), "high confidence") == std::optional{std::pair{4, 5}});
-    ought(anywhere(stage.seen(), "TMDB"));
-    same(source->details.load(), 1);
+    OUGHT(shows(loop, stage, "Directed by Reżyser 2103"));
+    OUGHT(anywhere(stage.seen(), "Zarys 2103."));
+    OUGHT(anywhere(stage.seen(), "2002 · Movie · 103 min"));
+    OUGHT(metered(stage.seen(), "high confidence") == std::optional{std::pair{4, 5}});
+    OUGHT(anywhere(stage.seen(), "TMDB"));
+    SAME(source->details.load(), 1);
 
     // A move shows what the window knows at once, the original title among the facts, and waits.
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(anywhere(stage.seen(), "Солярис · 1972"));
-    ought(anywhere(stage.seen(), "Fetching details…"));
+    OUGHT(pressed(stage, talcite::ui::Code::down));
+    OUGHT(anywhere(stage.seen(), "Солярис · 1972"));
+    OUGHT(anywhere(stage.seen(), "Fetching details…"));
 
     settled(loop, 10);
     stage.rested(std::chrono::milliseconds{299});
     settled(loop, 10);
 
-    same(source->details.load(), 1);
+    SAME(source->details.load(), 1);
 
     // A walk past it asks nothing for what it passed: only where the cursor rests.
-    ought(pressed(stage, talcite::ui::Code::down));
+    OUGHT(pressed(stage, talcite::ui::Code::down));
 
     stage.rested();
 
-    ought(shows(loop, stage, "Directed by Reżyser 1398"));
-    same(source->details.load(), 2);
-    ought(!anywhere(stage.seen(), "Солярис"));
+    OUGHT(shows(loop, stage, "Directed by Reżyser 1398"));
+    SAME(source->details.load(), 2);
+    OUGHT(!anywhere(stage.seen(), "Солярис"));
 
-    ought(pressed(stage, talcite::ui::Code::up));
+    OUGHT(pressed(stage, talcite::ui::Code::up));
     stage.rested();
 
-    ought(shows(loop, stage, "Directed by Reżyser 593"));
-    same(source->details.load(), 3);
+    OUGHT(shows(loop, stage, "Directed by Reżyser 593"));
+    SAME(source->details.load(), 3);
 
     // Back where the details came, the card has them at once and asks nobody.
-    ought(pressed(stage, talcite::ui::Code::up));
-    ought(anywhere(stage.seen(), "Directed by Reżyser 2103"));
+    OUGHT(pressed(stage, talcite::ui::Code::up));
+    OUGHT(anywhere(stage.seen(), "Directed by Reżyser 2103"));
 
     stage.rested();
     settled(loop, 10);
 
-    same(source->details.load(), 3);
+    SAME(source->details.load(), 3);
 
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(pressed(stage, talcite::ui::Code::down));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
-    ought(stage.modals->current() == nullptr);
+    OUGHT(stage.modals->current() == nullptr);
 
     const std::optional<twa::ui::CandidatesDialog::Answer> answer = window->answer();
 
-    ought(answer.has_value());
-    ought(answer->kind == twa::ui::CandidatesDialog::Answer::Kind::picked);
-    same(answer->chosen, std::size_t{1});
-    same(answer->candidates.size(), std::size_t{3});
-    same(answer->candidates[1].candidate.id, std::string{"593"});
-    ought(answer->detail.has_value());
-    same(answer->detail->card.description.get<std::vector<std::string>>(Trait::director)->front(), std::string{"Reżyser 593"});
+    OUGHT(answer.has_value());
+    OUGHT(answer->kind == twa::ui::CandidatesDialog::Answer::Kind::picked);
+    SAME(answer->chosen, std::size_t{1});
+    SAME(answer->candidates.size(), std::size_t{3});
+    SAME(answer->candidates[1].candidate.id, std::string{"593"});
+    OUGHT(answer->detail.has_value());
+    SAME(answer->detail->card.description.get<std::vector<std::string>>(Trait::director)->front(), std::string{"Reżyser 593"});
 }
 
 namespace {
@@ -488,7 +488,7 @@ TRIAL("Candidates: the address of the source is a link to the candidate's page")
 
     stage.modals->open(window);
 
-    ought(shows(loop, stage, "TMDB  themoviedb.org/movie/Solaris"));
+    OUGHT(shows(loop, stage, "TMDB  themoviedb.org/movie/Solaris"));
 
     const talcite::Snapshot seen = stage.seen();
 
@@ -504,8 +504,8 @@ TRIAL("Candidates: the address of the source is a link to the candidate's page")
         linked = seen.at({x, y}).link != 0 && seen.at({x - 3, y}).link == 0;
     }
 
-    ought(linked);
-    ought(std::any_of(seen.links().begin(), seen.links().end(), [](const talcite::Hyperlink& one) {
+    OUGHT(linked);
+    OUGHT(std::any_of(seen.links().begin(), seen.links().end(), [](const talcite::Hyperlink& one) {
         return one.address == "https://www.themoviedb.org/movie/Solaris";
     }));
 }
@@ -519,13 +519,13 @@ TRIAL("Candidates: the window grows with the screen, the description scrolls by 
 
     stage.modals->open(std::make_shared<twa::ui::CandidatesDialog>(identity("Solaris", 2002), scored(solarises()), searched(source)));
 
-    ought(shows(loop, stage, "zdanie1 "));
+    OUGHT(shows(loop, stage, "zdanie1 "));
 
     const talcite::Snapshot small = stage.render({{0, 0}, {80, 24}});
     const talcite::Snapshot large = stage.render({{0, 0}, {120, 36}});
 
-    same(framed_wide(small), 78);
-    ought(framed_wide(large) > 100);
+    SAME(framed_wide(small), 78);
+    OUGHT(framed_wide(large) > 100);
 
     // No word is cut at the end of a line: every one stands whole on the screen.
     const talcite::Snapshot seen = stage.render({{0, 0}, {80, 24}});
@@ -536,26 +536,26 @@ TRIAL("Candidates: the window grows with the screen, the description scrolls by 
         for (std::size_t at = line.find("zdanie"); at != std::string::npos; at = line.find("zdanie", at + 1)) {
             const std::size_t end = line.find_first_not_of("zdanie0123456789", at);
 
-            ought(end != std::string::npos && (line[end] == ' ' || line.substr(end).starts_with("│") || line.substr(end).starts_with("█")));
+            OUGHT(end != std::string::npos && (line[end] == ' ' || line.substr(end).starts_with("│") || line.substr(end).starts_with("█")));
         }
     }
 
-    ought(anywhere(seen, "zdanie1 "));
-    ought(anywhere(seen, "Enter picks · PgDn scrolls the description"));
+    OUGHT(anywhere(seen, "zdanie1 "));
+    OUGHT(anywhere(seen, "Enter picks · PgDn scrolls the description"));
 
-    ought(pressed(stage, talcite::ui::Code::pagedown));
+    OUGHT(pressed(stage, talcite::ui::Code::pagedown));
 
     const talcite::Snapshot down = stage.render({{0, 0}, {80, 24}});
 
-    ought(!anywhere(down, "zdanie1 "));
-    ought(metered(down, "2002") == std::optional{std::pair{4, 5}});
-    ought(anywhere(down, "Directed by Reżyser 2103"));
+    OUGHT(!anywhere(down, "zdanie1 "));
+    OUGHT(metered(down, "2002") == std::optional{std::pair{4, 5}});
+    OUGHT(anywhere(down, "Directed by Reżyser 2103"));
 
-    ought(pressed(stage, talcite::ui::Code::pageup));
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "zdanie1 "));
+    OUGHT(pressed(stage, talcite::ui::Code::pageup));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "zdanie1 "));
 
-    ought(pressed(stage, talcite::ui::Code::tab));
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Description: ↑↓ PgUp PgDn scroll"));
+    OUGHT(pressed(stage, talcite::ui::Code::tab));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Description: ↑↓ PgUp PgDn scroll"));
 }
 
 // Details that arrive when the cursor already stands on another candidate go to the window's
@@ -575,31 +575,31 @@ TRIAL("Candidates: one question at a time, late details do not cover the candida
 
     stage.modals->open(window);
 
-    ought(awaited(loop, [&source] { return source->parked() == 1; }));
+    OUGHT(awaited(loop, [&source] { return source->parked() == 1; }));
 
     // The cursor rests on the second while the first is asked about: nothing more is asked yet.
-    ought(pressed(stage, talcite::ui::Code::down));
+    OUGHT(pressed(stage, talcite::ui::Code::down));
 
     stage.rested();
     settled(loop, 10);
 
-    same(source->parked(), std::size_t{1});
-    same(source->details.load(), 1);
-    ought(anywhere(stage.seen(), "Fetching details…"));
+    SAME(source->parked(), std::size_t{1});
+    SAME(source->details.load(), 1);
+    OUGHT(anywhere(stage.seen(), "Fetching details…"));
 
     // The first answer goes to memory, not onto the card, and the second is asked about then.
     source->released();
 
-    ought(awaited(loop, [&source] { return source->parked() == 1 && source->details.load() == 2; }));
-    ought(!anywhere(stage.seen(), "Reżyser 2103"));
+    OUGHT(awaited(loop, [&source] { return source->parked() == 1 && source->details.load() == 2; }));
+    OUGHT(!anywhere(stage.seen(), "Reżyser 2103"));
 
     source->released();
 
-    ought(shows(loop, stage, "Directed by Reżyser 593"));
+    OUGHT(shows(loop, stage, "Directed by Reżyser 593"));
 
-    ought(pressed(stage, talcite::ui::Code::up));
-    ought(anywhere(stage.seen(), "Directed by Reżyser 2103"));
-    same(source->details.load(), 2);
+    OUGHT(pressed(stage, talcite::ui::Code::up));
+    OUGHT(anywhere(stage.seen(), "Directed by Reżyser 2103"));
+    SAME(source->details.load(), 2);
 }
 
 namespace {
@@ -642,24 +642,24 @@ TRIAL("Candidates: details that ended cancelled are asked for again at the next 
 
     stage.modals->open(window);
 
-    ought(awaited(loop, [&source] { return source->details.load() == 1; }));
+    OUGHT(awaited(loop, [&source] { return source->details.load() == 1; }));
 
     settled(loop, 10);
 
-    same(source->details.load(), 1);
-    ought(!anywhere(stage.seen(), "The source does not answer"));
+    SAME(source->details.load(), 1);
+    OUGHT(!anywhere(stage.seen(), "The source does not answer"));
 
-    ought(pressed(stage, talcite::ui::Code::down));
-
-    stage.rested();
-
-    ought(awaited(loop, [&source] { return source->details.load() == 2; }));
-
-    ought(pressed(stage, talcite::ui::Code::up));
+    OUGHT(pressed(stage, talcite::ui::Code::down));
 
     stage.rested();
 
-    ought(awaited(loop, [&source] { return source->details.load() == 3; }));
+    OUGHT(awaited(loop, [&source] { return source->details.load() == 2; }));
+
+    OUGHT(pressed(stage, talcite::ui::Code::up));
+
+    stage.rested();
+
+    OUGHT(awaited(loop, [&source] { return source->details.load() == 3; }));
 }
 
 // "None of them" gives an answer without a candidate but with the list; Cancel and Esc give no
@@ -677,15 +677,15 @@ TRIAL("Candidates: None of them, Cancel and Esc") {
 
         talcite::ui::Button* none = button(*window, "None of them");
 
-        ought(none != nullptr);
+        OUGHT(none != nullptr);
 
         none->pick();
 
         const std::optional<twa::ui::CandidatesDialog::Answer> answer = window->answer();
 
-        ought(answer.has_value());
-        ought(answer->kind == twa::ui::CandidatesDialog::Answer::Kind::none);
-        same(answer->candidates.size(), std::size_t{2});
+        OUGHT(answer.has_value());
+        OUGHT(answer->kind == twa::ui::CandidatesDialog::Answer::Kind::none);
+        SAME(answer->candidates.size(), std::size_t{2});
     }
 
     {
@@ -696,9 +696,9 @@ TRIAL("Candidates: None of them, Cancel and Esc") {
         stage.modals->open(window);
         (void)stage.seen();
 
-        ought(pressed(stage, talcite::ui::Code::escape));
-        ought(stage.modals->current() == nullptr);
-        ought(!window->answer().has_value());
+        OUGHT(pressed(stage, talcite::ui::Code::escape));
+        OUGHT(stage.modals->current() == nullptr);
+        OUGHT(!window->answer().has_value());
     }
 
     Stage stage;
@@ -710,8 +710,8 @@ TRIAL("Candidates: None of them, Cancel and Esc") {
 
     clicked(*window, "Cancel");
 
-    ought(stage.modals->current() == nullptr);
-    ought(!window->answer().has_value());
+    OUGHT(stage.modals->current() == nullptr);
+    OUGHT(!window->answer().has_value());
 }
 
 // Without sources there is no search and no details: only the list and a pick from it. An empty
@@ -730,11 +730,11 @@ TRIAL("Candidates: without sources only the list, an empty list cannot be picked
 
     const talcite::Snapshot seen = stage.seen();
 
-    ought(!anywhere(seen, "Search:"));
-    ought(button(*window, "Search") == nullptr);
-    ought(!anywhere(seen, "Directed by"));
-    ought(!anywhere(seen, "Fetching"));
-    ought(!anywhere(seen, "does not answer"));
+    OUGHT(!anywhere(seen, "Search:"));
+    OUGHT(button(*window, "Search") == nullptr);
+    OUGHT(!anywhere(seen, "Directed by"));
+    OUGHT(!anywhere(seen, "Fetching"));
+    OUGHT(!anywhere(seen, "does not answer"));
 
     Stage empty;
 
@@ -742,12 +742,12 @@ TRIAL("Candidates: without sources only the list, an empty list cannot be picked
 
     empty.modals->open(nothing);
 
-    ought(anywhere(empty.seen(), "CANDIDATES · 0"));
-    ought(anywhere(empty.seen(), "No candidates for this title."));
-    ought(!button(*nothing, "Pick")->enabled());
+    OUGHT(anywhere(empty.seen(), "CANDIDATES · 0"));
+    OUGHT(anywhere(empty.seen(), "No candidates for this title."));
+    OUGHT(!button(*nothing, "Pick")->enabled());
 
-    ought(pressed(empty, talcite::ui::Code::enter));
-    ought(!nothing->answer().has_value());
+    OUGHT(pressed(empty, talcite::ui::Code::enter));
+    OUGHT(!nothing->answer().has_value());
 }
 
 // A list of films and series together says in each row which a candidate is; a list of one kind
@@ -769,13 +769,13 @@ TRIAL("Candidates: the kind in a mixed list, the count of a series' episodes") {
 
     const talcite::Snapshot seen = stage.seen();
 
-    ought(anywhere(seen, "Series 1967"));
-    ought(anywhere(seen, "Movie  2012"));
+    OUGHT(anywhere(seen, "Series 1967"));
+    OUGHT(anywhere(seen, "Movie  2012"));
 
-    ought(anywhere(seen, "2012 · Movie"));
-    ought(pressed(stage, talcite::ui::Code::down));
+    OUGHT(anywhere(seen, "2012 · Movie"));
+    OUGHT(pressed(stage, talcite::ui::Code::down));
 
-    ought(anywhere(stage.seen(), "1967 · Series · 18 episodes"));
+    OUGHT(anywhere(stage.seen(), "1967 · Series · 18 episodes"));
 
     Stage alone;
 
@@ -783,8 +783,8 @@ TRIAL("Candidates: the kind in a mixed list, the count of a series' episodes") {
 
     alone.modals->open(single);
 
-    ought(!anywhere(alone.seen(), "Movie  2002"));
-    ought(anywhere(alone.seen(), "2002 · Movie"));
+    OUGHT(!anywhere(alone.seen(), "Movie  2002"));
+    OUGHT(anywhere(alone.seen(), "2002 · Movie"));
 }
 
 // Offers stand under the candidates, under a heading of their own; the cursor goes from the last
@@ -807,34 +807,34 @@ TRIAL("Candidates: offers under their own heading, the card says what they do, E
 
         const talcite::Snapshot seen = stage.seen();
 
-        ought(anywhere(seen, "OTHER WAYS"));
-        ought(anywhere(seen, "Keep the guess"));
-        ought(anywhere(seen, "Describe by hand"));
-        ought(button(*window, "None of them") == nullptr);
-        ought(!anywhere(seen, "The item stays as recognized."));
+        OUGHT(anywhere(seen, "OTHER WAYS"));
+        OUGHT(anywhere(seen, "Keep the guess"));
+        OUGHT(anywhere(seen, "Describe by hand"));
+        OUGHT(button(*window, "None of them") == nullptr);
+        OUGHT(!anywhere(seen, "The item stays as recognized."));
 
-        ought(pressed(stage, talcite::ui::Code::down));
-        ought(pressed(stage, talcite::ui::Code::down));
-        ought(anywhere(stage.seen(), "The item stays as recognized."));
-        ought(anywhere(stage.seen(), "Enter takes this way"));
+        OUGHT(pressed(stage, talcite::ui::Code::down));
+        OUGHT(pressed(stage, talcite::ui::Code::down));
+        OUGHT(anywhere(stage.seen(), "The item stays as recognized."));
+        OUGHT(anywhere(stage.seen(), "Enter takes this way"));
 
-        ought(pressed(stage, talcite::ui::Code::up));
-        ought(!anywhere(stage.seen(), "The item stays as recognized."));
-        ought(pressed(stage, talcite::ui::Code::down));
+        OUGHT(pressed(stage, talcite::ui::Code::up));
+        OUGHT(!anywhere(stage.seen(), "The item stays as recognized."));
+        OUGHT(pressed(stage, talcite::ui::Code::down));
 
-        ought(pressed(stage, talcite::ui::Code::down));
-        ought(anywhere(stage.seen(), "A form for the whole description."));
-        ought(!anywhere(stage.seen(), "The item stays as recognized."));
+        OUGHT(pressed(stage, talcite::ui::Code::down));
+        OUGHT(anywhere(stage.seen(), "A form for the whole description."));
+        OUGHT(!anywhere(stage.seen(), "The item stays as recognized."));
 
-        ought(pressed(stage, talcite::ui::Code::enter));
-        ought(stage.modals->current() == nullptr);
+        OUGHT(pressed(stage, talcite::ui::Code::enter));
+        OUGHT(stage.modals->current() == nullptr);
 
         const std::optional<twa::ui::CandidatesDialog::Answer> answer = window->answer();
 
-        ought(answer.has_value());
-        ought(answer->kind == twa::ui::CandidatesDialog::Answer::Kind::offered);
-        same(answer->chosen, std::size_t{1});
-        same(answer->candidates.size(), std::size_t{2});
+        OUGHT(answer.has_value());
+        OUGHT(answer->kind == twa::ui::CandidatesDialog::Answer::Kind::offered);
+        SAME(answer->chosen, std::size_t{1});
+        SAME(answer->candidates.size(), std::size_t{2});
     }
 
     Stage stage;
@@ -845,17 +845,17 @@ TRIAL("Candidates: offers under their own heading, the card says what they do, E
 
     stage.modals->open(window);
 
-    ought(anywhere(stage.seen(), "A form for the whole description."));
-    ought(button(*window, "Pick")->enabled());
+    OUGHT(anywhere(stage.seen(), "A form for the whole description."));
+    OUGHT(button(*window, "Pick")->enabled());
 
     clicked(*window, "Pick");
 
     const std::optional<twa::ui::CandidatesDialog::Answer> answer = window->answer();
 
-    ought(answer.has_value());
-    ought(answer->kind == twa::ui::CandidatesDialog::Answer::Kind::offered);
-    same(answer->chosen, std::size_t{0});
-    ought(answer->candidates.empty());
+    OUGHT(answer.has_value());
+    OUGHT(answer->kind == twa::ui::CandidatesDialog::Answer::Kind::offered);
+    SAME(answer->chosen, std::size_t{0});
+    OUGHT(answer->candidates.empty());
 }
 
 // A search with another title: title and year from the fields above the list, Enter in a field
@@ -874,38 +874,38 @@ TRIAL("Candidates: a search with another title and year") {
 
     stage.modals->open(window);
 
-    ought(anywhere(stage.seen(), "Search:"));
+    OUGHT(anywhere(stage.seen(), "Search:"));
 
     // The list has the focus; the fields stand before it, so Shift+Tab goes to the year and to the
     // title, which holds the recognized title, and we replace it.
-    ought(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
-    ought(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+    OUGHT(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+    OUGHT(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
 
-    for (int one = 0; one < 10; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
+    for (int one = 0; one < 10; ++one) OUGHT(pressed(stage, talcite::ui::Code::backspace));
 
     typed(stage, "Stalker");
 
-    ought(pressed(stage, talcite::ui::Code::tab));
+    OUGHT(pressed(stage, talcite::ui::Code::tab));
 
     typed(stage, "19x79");
 
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(shows(loop, stage, "1398"));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(shows(loop, stage, "1398"));
 
     const std::vector<Identity> asked = source->asked();
 
-    same(asked.size(), std::size_t{1});
-    same(asked.front().title, std::string{"Stalker"});
-    same(asked.front().years.from, std::optional<int>{1979});
-    ought(!anywhere(stage.seen(), "Солярис"));
+    SAME(asked.size(), std::size_t{1});
+    SAME(asked.front().title, std::string{"Stalker"});
+    SAME(asked.front().years.from, std::optional<int>{1979});
+    OUGHT(!anywhere(stage.seen(), "Солярис"));
 
     clicked(*window, "Pick");
 
     const std::optional<twa::ui::CandidatesDialog::Answer> answer = window->answer();
 
-    ought(answer.has_value());
-    same(answer->candidates.front().candidate.id, std::string{"1398"});
-    same(answer->chosen, std::size_t{0});
+    OUGHT(answer.has_value());
+    SAME(answer->candidates.front().candidate.id, std::string{"1398"});
+    SAME(answer->chosen, std::size_t{0});
 
     // A trouble with the source: a sentence in the line of hints, and the list stays.
     const auto keyless = std::make_shared<Listed>(std::map<std::string, std::vector<Candidate>>{}, SourceTrouble::Why::keyless);
@@ -918,8 +918,8 @@ TRIAL("Candidates: a search with another title and year") {
 
     clicked(*refused, "Search");
 
-    ought(shows(loop, other, "This source needs a key"));
-    ought(metered(other.seen(), "1972") == std::optional{std::pair{3, 5}});
+    OUGHT(shows(loop, other, "This source needs a key"));
+    OUGHT(metered(other.seen(), "1972") == std::optional{std::pair{3, 5}});
 }
 
 namespace {
@@ -961,43 +961,43 @@ TRIAL("Candidates: a poster when the cursor rests, its frame meanwhile, from the
 
         // The first candidate (2002) has no poster address and no source has a picture for it: its
         // frame says so, without the dots of one on its way.
-        ought(posterless(stage.seen()));
+        OUGHT(posterless(stage.seen()));
 
         settled(loop, 10);
 
-        same(source->posters.load(), 0);
+        SAME(source->posters.load(), 0);
 
         // The second one has: while the cursor only passes it, nothing is asked; resting, it is.
-        ought(pressed(stage, talcite::ui::Code::down));
-        ought(anywhere(stage.seen(), "poster"));
-        ought(!posterless(stage.seen()));
-        ought(!pictured(*window));
+        OUGHT(pressed(stage, talcite::ui::Code::down));
+        OUGHT(anywhere(stage.seen(), "poster"));
+        OUGHT(!posterless(stage.seen()));
+        OUGHT(!pictured(*window));
 
-        ought(pressed(stage, talcite::ui::Code::up));
-        ought(pressed(stage, talcite::ui::Code::down));
+        OUGHT(pressed(stage, talcite::ui::Code::up));
+        OUGHT(pressed(stage, talcite::ui::Code::down));
 
         settled(loop, 10);
 
-        same(source->posters.load(), 0);
+        SAME(source->posters.load(), 0);
 
         stage.rested();
 
-        ought(awaited(loop, [&source, &window] { return source->posters.load() == 1 && pictured(*window); }));
+        OUGHT(awaited(loop, [&source, &window] { return source->posters.load() == 1 && pictured(*window); }));
 
-        ought(pressed(stage, talcite::ui::Code::up));
-
-        stage.rested();
-        settled(loop, 10);
-
-        ought(!pictured(*window));
-
-        ought(pressed(stage, talcite::ui::Code::down));
-        ought(pictured(*window));
+        OUGHT(pressed(stage, talcite::ui::Code::up));
 
         stage.rested();
         settled(loop, 10);
 
-        same(source->posters.load(), 1);
+        OUGHT(!pictured(*window));
+
+        OUGHT(pressed(stage, talcite::ui::Code::down));
+        OUGHT(pictured(*window));
+
+        stage.rested();
+        settled(loop, 10);
+
+        SAME(source->posters.load(), 1);
     }
 
     {
@@ -1010,9 +1010,9 @@ TRIAL("Candidates: a poster when the cursor rests, its frame meanwhile, from the
 
         stage.modals->open(window);
 
-        ought(awaited(loop, [&stage] { return posterless(stage.seen()); }));
-        ought(!pictured(*window));
-        same(source->posters.load(), 2);
+        OUGHT(awaited(loop, [&stage] { return posterless(stage.seen()); }));
+        OUGHT(!pictured(*window));
+        SAME(source->posters.load(), 2);
     }
 
     Stage stage;
@@ -1024,8 +1024,8 @@ TRIAL("Candidates: a poster when the cursor rests, its frame meanwhile, from the
     stage.rested();
     settled(loop, 10);
 
-    ought(!anywhere(stage.seen(), "poster"));
-    same(source->posters.load(), 2);
+    OUGHT(!anywhere(stage.seen(), "poster"));
+    SAME(source->posters.load(), 2);
 }
 
 // A poster whose server refused the handshake with a reason is a trouble with the source, not a
@@ -1050,8 +1050,8 @@ TRIAL("Candidates: a handshake refusal for a poster names the server") {
 
     stage.modals->open(window);
 
-    ought(shows(loop, stage, "does not belong to obrazy.test"));
-    ought(!pictured(*window));
+    OUGHT(shows(loop, stage, "does not belong to obrazy.test"));
+    OUGHT(!pictured(*window));
 }
 
 namespace {
@@ -1137,43 +1137,43 @@ TRIAL("Candidates: a link shows what it points at, from a source the list leaves
 
     stage.modals->open(window);
 
-    ought(anywhere(stage.seen(), "Search:"));
+    OUGHT(anywhere(stage.seen(), "Search:"));
 
-    ought(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
-    ought(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+    OUGHT(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+    OUGHT(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
 
-    for (int one = 0; one < 10; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
+    for (int one = 0; one < 10; ++one) OUGHT(pressed(stage, talcite::ui::Code::backspace));
 
     pasted(stage, "https://test.example/movie/949");
 
-    ought(shows(loop, stage, "FROM THE LINK"));
+    OUGHT(shows(loop, stage, "FROM THE LINK"));
 
     const talcite::Snapshot seen = stage.seen();
 
-    ought(anywhere(seen, "Wskazany 949"));
-    ought(metered(seen, "Wskazany 949") == std::optional{std::pair{5, 5}});
-    ought(anywhere(seen, "Directed by Reżyser 949"));
-    ought(anywhere(seen, "from the link · full confidence"));
-    ought(anywhere(seen, "A link to TMDB: the year does not matter here."));
-    ought(!anywhere(seen, "Солярис"));
+    OUGHT(anywhere(seen, "Wskazany 949"));
+    OUGHT(metered(seen, "Wskazany 949") == std::optional{std::pair{5, 5}});
+    OUGHT(anywhere(seen, "Directed by Reżyser 949"));
+    OUGHT(anywhere(seen, "from the link · full confidence"));
+    OUGHT(anywhere(seen, "A link to TMDB: the year does not matter here."));
+    OUGHT(!anywhere(seen, "Солярис"));
 
     const int details = source->details.load();
 
     stage.rested();
     settled(loop, 10);
 
-    same(source->details.load(), details);
+    SAME(source->details.load(), details);
 
     // Enter in the field searches the field again; the pick carries the one candidate.
     clicked(*window, "Pick");
 
     std::optional<twa::ui::CandidatesDialog::Answer> answer = window->answer();
 
-    ought(answer.has_value());
-    same(answer->candidates.size(), std::size_t{1});
-    same(answer->candidates.front().candidate.id, std::string{"949"});
-    ought(answer->candidates.front().candidate.pointed);
-    ought(answer->detail.has_value());
+    OUGHT(answer.has_value());
+    SAME(answer->candidates.size(), std::size_t{1});
+    SAME(answer->candidates.front().candidate.id, std::string{"949"});
+    OUGHT(answer->candidates.front().candidate.pointed);
+    OUGHT(answer->detail.has_value());
 
     // An IMDb address, the number alone, a series where a film is looked for, and an address of
     // nobody's.
@@ -1183,43 +1183,43 @@ TRIAL("Candidates: a link shows what it points at, from a source the list leaves
 
     other.modals->open(again);
 
-    ought(pressed(other, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
-    ought(pressed(other, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+    OUGHT(pressed(other, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+    OUGHT(pressed(other, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
 
-    for (int one = 0; one < 10; ++one) ought(pressed(other, talcite::ui::Code::backspace));
+    for (int one = 0; one < 10; ++one) OUGHT(pressed(other, talcite::ui::Code::backspace));
 
     pasted(other, "https://www.imdb.com/title/tt0069293/?ref_=nv");
 
-    ought(shows(loop, other, "FROM THE LINK"));
-    ought(anywhere(other.seen(), "Солярис · 1972"));
+    OUGHT(shows(loop, other, "FROM THE LINK"));
+    OUGHT(anywhere(other.seen(), "Солярис · 1972"));
 
-    for (int one = 0; one < 60; ++one) ought(pressed(other, talcite::ui::Code::backspace));
+    for (int one = 0; one < 60; ++one) OUGHT(pressed(other, talcite::ui::Code::backspace));
 
     typed(other, "tt0069293");
 
-    ought(pressed(other, talcite::ui::Code::enter));
-    ought(shows(loop, other, "Солярис · 1972"));
+    OUGHT(pressed(other, talcite::ui::Code::enter));
+    OUGHT(shows(loop, other, "Солярис · 1972"));
 
-    for (int one = 0; one < 60; ++one) ought(pressed(other, talcite::ui::Code::backspace));
+    for (int one = 0; one < 60; ++one) OUGHT(pressed(other, talcite::ui::Code::backspace));
 
     pasted(other, "test.example/tv/1396");
 
-    ought(shows(loop, other, "Wskazany 1396"));
-    ought(anywhere(other.seen(), "This is a series, while the item looks like a film."));
+    OUGHT(shows(loop, other, "Wskazany 1396"));
+    OUGHT(anywhere(other.seen(), "This is a series, while the item looks like a film."));
 
-    for (int one = 0; one < 60; ++one) ought(pressed(other, talcite::ui::Code::backspace));
+    for (int one = 0; one < 60; ++one) OUGHT(pressed(other, talcite::ui::Code::backspace));
 
     pasted(other, "https://nikt.example/film/1");
 
-    ought(shows(loop, other, "No source knows this link."));
-    ought(anywhere(other.seen(), "Wskazany 1396"));
+    OUGHT(shows(loop, other, "No source knows this link."));
+    OUGHT(anywhere(other.seen(), "Wskazany 1396"));
 
-    for (int one = 0; one < 60; ++one) ought(pressed(other, talcite::ui::Code::backspace));
+    for (int one = 0; one < 60; ++one) OUGHT(pressed(other, talcite::ui::Code::backspace));
 
     pasted(other, "test.example/movie/0");
 
-    ought(shows(loop, other, "No source knows what the link points at."));
-    ought(anywhere(other.seen(), "Wskazany 1396"));
+    OUGHT(shows(loop, other, "No source knows what the link points at."));
+    OUGHT(anywhere(other.seen(), "Wskazany 1396"));
 }
 
 // What counts as a link, and an IMDb address: the title page on imdb.com, also in another language,
@@ -1228,29 +1228,29 @@ TRIAL("Links: an IMDb title page in any language or the number, nothing on anoth
     const auto source = std::make_shared<Linking>(std::map<std::string, std::vector<Candidate>>{});
     const Search search = searched(source);
 
-    ought(linkish("tt0069293"));
-    ought(linkish("www.imdb.com/title/tt0069293"));
-    ought(linkish("themoviedb.org/movie/949"));
-    ought(linkish("https://example.org/a b"));
-    ought(!linkish("Solaris"));
-    ought(!linkish("Dr. Strangelove"));
-    ought(!linkish("tt123"));
+    OUGHT(linkish("tt0069293"));
+    OUGHT(linkish("www.imdb.com/title/tt0069293"));
+    OUGHT(linkish("themoviedb.org/movie/949"));
+    OUGHT(linkish("https://example.org/a b"));
+    OUGHT(!linkish("Solaris"));
+    OUGHT(!linkish("Dr. Strangelove"));
+    OUGHT(!linkish("tt123"));
 
     const std::optional<std::vector<Ranked>> spoken = followed(search, "https://www.IMDb.com/pl/title/tt0069293/?ref_=nv", Kind::movie).get();
 
-    ought(spoken.has_value() && spoken->size() == 1);
+    OUGHT(spoken.has_value() && spoken->size() == 1);
 
     if (spoken && !spoken->empty()) {
-        same(spoken->front().candidate.id, std::string{"593"});
-        ought(spoken->front().candidate.pointed);
+        SAME(spoken->front().candidate.id, std::string{"593"});
+        OUGHT(spoken->front().candidate.pointed);
     }
 
-    ought(followed(search, "m.imdb.com/title/tt0069293", Kind::movie).get().has_value());
-    ought(followed(search, "tt0069293", Kind::movie).get().has_value());
-    ought(!followed(search, "https://notimdb.com/title/tt0069293", Kind::movie).get().has_value());
-    ought(!followed(search, "https://example.org/?u=imdb.com/title/tt0069293", Kind::movie).get().has_value());
-    ought(!followed(search, "https://www.imdb.com/name/nm0000001/?x=/title/tt0069293", Kind::movie).get().has_value());
-    ought(!followed(search, "https://www.imdb.com/title/nm0000001/", Kind::movie).get().has_value());
+    OUGHT(followed(search, "m.imdb.com/title/tt0069293", Kind::movie).get().has_value());
+    OUGHT(followed(search, "tt0069293", Kind::movie).get().has_value());
+    OUGHT(!followed(search, "https://notimdb.com/title/tt0069293", Kind::movie).get().has_value());
+    OUGHT(!followed(search, "https://example.org/?u=imdb.com/title/tt0069293", Kind::movie).get().has_value());
+    OUGHT(!followed(search, "https://www.imdb.com/name/nm0000001/?x=/title/tt0069293", Kind::movie).get().has_value());
+    OUGHT(!followed(search, "https://www.imdb.com/title/nm0000001/", Kind::movie).get().has_value());
 }
 
 // A new search ends the one before it: a link still on its way when a search by title starts never
@@ -1271,49 +1271,49 @@ TRIAL("Candidates: a new search ends the one before, a link to a refused candida
 
     stage.modals->open(window);
 
-    ought(shows(loop, stage, "The source does not answer"));
+    OUGHT(shows(loop, stage, "The source does not answer"));
 
-    ought(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
-    ought(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+    OUGHT(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+    OUGHT(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
 
-    for (int one = 0; one < 10; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
+    for (int one = 0; one < 10; ++one) OUGHT(pressed(stage, talcite::ui::Code::backspace));
 
     source->holding = true;
 
     pasted(stage, "test.example/movie/949");
 
-    ought(awaited(loop, [&source] { return source->parked() == 1; }));
+    OUGHT(awaited(loop, [&source] { return source->parked() == 1; }));
 
-    for (int one = 0; one < 60; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
+    for (int one = 0; one < 60; ++one) OUGHT(pressed(stage, talcite::ui::Code::backspace));
 
     typed(stage, "Solaris");
 
-    ought(pressed(stage, talcite::ui::Code::tab));
+    OUGHT(pressed(stage, talcite::ui::Code::tab));
 
-    for (int one = 0; one < 10; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
+    for (int one = 0; one < 10; ++one) OUGHT(pressed(stage, talcite::ui::Code::backspace));
 
     typed(stage, "2002");
 
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(shows(loop, stage, "No candidates for this title."));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(shows(loop, stage, "No candidates for this title."));
 
     source->holding = false;
     source->released();
 
     settled(loop, 10);
 
-    ought(!anywhere(stage.seen(), "FROM THE LINK"));
-    ought(!anywhere(stage.seen(), "Wskazany 949"));
-    ought(anywhere(stage.seen(), "No candidates for this title."));
+    OUGHT(!anywhere(stage.seen(), "FROM THE LINK"));
+    OUGHT(!anywhere(stage.seen(), "Wskazany 949"));
+    OUGHT(anywhere(stage.seen(), "No candidates for this title."));
 
-    ought(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+    OUGHT(pressed(stage, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
 
-    for (int one = 0; one < 60; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
+    for (int one = 0; one < 60; ++one) OUGHT(pressed(stage, talcite::ui::Code::backspace));
 
     pasted(stage, "test.example/movie/2103");
 
-    ought(shows(loop, stage, "Directed by Reżyser 2103"));
-    ought(!anywhere(stage.seen(), "The source does not answer"));
+    OUGHT(shows(loop, stage, "Directed by Reżyser 2103"));
+    OUGHT(!anywhere(stage.seen(), "The source does not answer"));
 }
 
 namespace {
@@ -1338,11 +1338,11 @@ bool pointed_at(twa::ui::Panels& one, const stdfs::path& where) {
 void recognize_picked(twa::ui::Panels& one) {
     talcite::ui::MenuItem* wanted = library_item(one, LibraryItem::recognize);
 
-    ought(wanted != nullptr);
+    OUGHT(wanted != nullptr);
 
     if (wanted == nullptr) return;
 
-    same(wanted->text(), std::string{"Recognize as…"});
+    SAME(wanted->text(), std::string{"Recognize as…"});
 
     wanted->pick();
 }
@@ -1372,77 +1372,77 @@ TRIAL("Recognize as: the item under the cursor follows what was entered, alone i
 
     one.visit(one.left(), where);
 
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+    OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
     (void)one.render({{0, 0}, {120, 30}});
 
-    ought(pointed_at(one, where / "nagranie.mkv"));
+    OUGHT(pointed_at(one, where / "nagranie.mkv"));
 
     recognize_picked(one);
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
 
     const talcite::Snapshot asked = one.render({{0, 0}, {120, 30}});
 
-    ought(anywhere(asked, "Recognize as"));
-    ought(anywhere(asked, "nagranie.mkv"));
-    ought(anywhere(asked, "Title:"));
-    ought(anywhere(asked, "Movie"));
-    ought(!anywhere(asked, "Artist:"));
+    OUGHT(anywhere(asked, "Recognize as"));
+    OUGHT(anywhere(asked, "nagranie.mkv"));
+    OUGHT(anywhere(asked, "Title:"));
+    OUGHT(anywhere(asked, "Movie"));
+    OUGHT(!anywhere(asked, "Artist:"));
 
     // The title as it is known goes; without one, OK says so and the window stays.
     for (int at = 0; at < 20; ++at) (void)pressed(one, talcite::ui::Code::backspace);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr);
-    ought(anywhere(one.render({{0, 0}, {120, 30}}), "The title cannot be empty."));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {120, 30}}), "The title cannot be empty."));
 
     typed(one, "Wesele");
 
     // Tab goes to the kind, which stays a film, and on to the year, which takes only digits.
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, talcite::ui::Code::tab));
 
     for (int at = 0; at < 6; ++at) (void)pressed(one, talcite::ui::Code::backspace);
 
     typed(one, "dwa 2004");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
 
     const auto* plan = dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current());
 
-    ought(plan != nullptr);
+    OUGHT(plan != nullptr);
 
     if (plan == nullptr) return;
 
-    same(plan->plan().placements.size(), std::size_t{1});
+    SAME(plan->plan().placements.size(), std::size_t{1});
 
     const talcite::Snapshot shown = one.render({{0, 0}, {120, 30}});
 
-    ought(anywhere(shown, "Carry out 1"));
-    ought(row(shown, "[x]").find("nagranie.mkv") != std::string::npos);
-    ought(row(shown, "[x]").find("Wesele (2004) · decided") != std::string::npos);
+    OUGHT(anywhere(shown, "Carry out 1"));
+    OUGHT(row(shown, "[x]").find("nagranie.mkv") != std::string::npos);
+    OUGHT(row(shown, "[x]").find("Wesele (2004) · decided") != std::string::npos);
 
     const Placement& placed = plan->plan().placements.front();
 
-    ought(placed.chosen.has_value() && *placed.chosen < placed.candidates.size());
+    OUGHT(placed.chosen.has_value() && *placed.chosen < placed.candidates.size());
 
     if (placed.chosen && *placed.chosen < placed.candidates.size()) {
         const Candidate& taken = placed.candidates[*placed.chosen].candidate;
 
-        ought(handmade(taken));
-        same(taken.card.identity.title, std::string{"Wesele"});
-        ought(taken.card.identity.years.from == std::optional<int>{2004});
-        ought(taken.card.identity.kind == Kind::movie);
+        OUGHT(handmade(taken));
+        SAME(taken.card.identity.title, std::string{"Wesele"});
+        OUGHT(taken.card.identity.years.from == std::optional<int>{2004});
+        OUGHT(taken.card.identity.kind == Kind::movie);
     }
 
-    ought(pressed(one, U'o'));
-    ought(awaited(loop, [&where] { return stdfs::exists(where / "Wesele (2004)" / "Wesele (2004).mkv"); }));
-    ought(awaited(loop, [&where] { return stdfs::exists(where / "Wesele (2004)" / "Wesele (2004).nfo"); }));
-    ought(stdfs::exists(where / "Alien.1979.mkv"));
+    OUGHT(pressed(one, U'o'));
+    OUGHT(awaited(loop, [&where] { return stdfs::exists(where / "Wesele (2004)" / "Wesele (2004).mkv"); }));
+    OUGHT(awaited(loop, [&where] { return stdfs::exists(where / "Wesele (2004)" / "Wesele (2004).nfo"); }));
+    OUGHT(stdfs::exists(where / "Alien.1979.mkv"));
 
-    ought(awaited(loop, [&where] { return ledgered(where, twa::codecs::json()).whole.approvals.size() == 1; }));
+    OUGHT(awaited(loop, [&where] { return ledgered(where, twa::codecs::json()).whole.approvals.size() == 1; }));
 
     one.modals()->close();
 }
@@ -1475,50 +1475,50 @@ TRIAL("Recognize as: an album with its artist, several or no items, outside a li
 
         one.visit(one.left(), where);
 
-        ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+        OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
         (void)one.render({{0, 0}, {120, 30}});
 
-        ought(pointed_at(one, where / "Band"));
+        OUGHT(pointed_at(one, where / "Band"));
 
         recognize_picked(one);
 
-        ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
+        OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
 
         const talcite::Snapshot asked = one.render({{0, 0}, {120, 30}});
 
-        ought(anywhere(asked, native("Band/album")));
-        ought(anywhere(asked, "Artist:"));
-        ought(!anywhere(asked, "Kind:"));
+        OUGHT(anywhere(asked, native("Band/album")));
+        OUGHT(anywhere(asked, "Artist:"));
+        OUGHT(!anywhere(asked, "Kind:"));
 
         for (int at = 0; at < 20; ++at) (void)pressed(one, talcite::ui::Code::backspace);
 
         typed(one, "Nagrania");
 
-        ought(pressed(one, talcite::ui::Code::tab));
+        OUGHT(pressed(one, talcite::ui::Code::tab));
 
         for (int at = 0; at < 20; ++at) (void)pressed(one, talcite::ui::Code::backspace);
 
         typed(one, "Czesław Niemen");
 
-        ought(pressed(one, talcite::ui::Code::enter));
-        ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+        OUGHT(pressed(one, talcite::ui::Code::enter));
+        OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
 
         if (const auto* plan = dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()); plan != nullptr) {
-            same(plan->plan().placements.size(), std::size_t{1});
+            SAME(plan->plan().placements.size(), std::size_t{1});
 
             const Placement& placed = plan->plan().placements.front();
 
-            same(placed.from, stdfs::path{"Band"} / "album");
+            SAME(placed.from, stdfs::path{"Band"} / "album");
 
             if (placed.chosen && *placed.chosen < placed.candidates.size()) {
                 const Candidate& taken = placed.candidates[*placed.chosen].candidate;
 
-                ought(taken.card.identity.kind == Kind::album);
-                same(taken.card.identity.by, std::string{"Czesław Niemen"});
-                same(taken.card.identity.title, std::string{"Nagrania"});
+                OUGHT(taken.card.identity.kind == Kind::album);
+                SAME(taken.card.identity.by, std::string{"Czesław Niemen"});
+                SAME(taken.card.identity.title, std::string{"Nagrania"});
             } else {
-                ought(false);
+                OUGHT(false);
             }
         }
 
@@ -1550,42 +1550,42 @@ TRIAL("Recognize as: an album with its artist, several or no items, outside a li
 
         one.visit(one.left(), where);
 
-        ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+        OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
         (void)one.render({{0, 0}, {120, 30}});
 
-        ought(pointed_at(one, where / "Paczka"));
+        OUGHT(pointed_at(one, where / "Paczka"));
 
         recognize_picked(one);
 
-        ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "Paczka holds several items."); }));
+        OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {120, 30}}), "Paczka holds several items."); }));
 
         one.modals()->close();
 
         // A folder with no film in it is no item of the panel, though the plan takes it for a film:
         // it has no card, and the hint line says how to tell what it is.
-        ought(pointed_at(one, where / "Puste"));
-        ought(pressed(one, U'c', talcite::ui::Mods{.alt = true}));
-        ought(one.modals()->current() == nullptr);
-        ought(anywhere(one.render({{0, 0}, {120, 30}}), "Puste is not recognized. Left → Library → Recognize as… tells what it is."));
+        OUGHT(pointed_at(one, where / "Puste"));
+        OUGHT(pressed(one, U'c', talcite::ui::Mods{.alt = true}));
+        OUGHT(one.modals()->current() == nullptr);
+        OUGHT(anywhere(one.render({{0, 0}, {120, 30}}), "Puste is not recognized. Left → Library → Recognize as… tells what it is."));
 
         // A text file is nothing the plan places.
-        ought(pointed_at(one, where / "opis.txt"));
+        OUGHT(pointed_at(one, where / "opis.txt"));
 
         recognize_picked(one);
 
-        ought(awaited(loop, [&one] {
+        OUGHT(awaited(loop, [&one] {
             return anywhere(one.render({{0, 0}, {120, 30}}), "opis.txt is not a film, series or album to recognize.");
         }));
 
         one.modals()->close();
 
         // An identical copy of another film has nothing to be recognized as.
-        ought(pointed_at(one, where / "heat.1995.mkv"));
+        OUGHT(pointed_at(one, where / "heat.1995.mkv"));
 
         recognize_picked(one);
 
-        ought(awaited(loop, [&one] {
+        OUGHT(awaited(loop, [&one] {
             return anywhere(one.render({{0, 0}, {120, 30}}), "heat.1995.mkv is an identical copy of " + native("Heat (1995)/Heat (1995).mkv"));
         }));
 
@@ -1595,24 +1595,24 @@ TRIAL("Recognize as: an album with its artist, several or no items, outside a li
         // film is known as, not with the file's name. A folder there without a card belongs to the film and gets no hint.
         one.visit(one.left(), where / "Heat (1995)");
 
-        ought(awaited(loop, [&one, &where] {
+        OUGHT(awaited(loop, [&one, &where] {
             return one.left()->where() == where / "Heat (1995)" && !one.left()->entries().empty() && !one.left()->shelving();
         }));
 
-        ought(pointed_at(one, where / "Heat (1995)" / "Extras"));
-        ought(pressed(one, U'c', talcite::ui::Mods{.alt = true}));
-        ought(one.modals()->current() == nullptr);
-        ought(!anywhere(one.render({{0, 0}, {120, 30}}), "Extras is not recognized."));
+        OUGHT(pointed_at(one, where / "Heat (1995)" / "Extras"));
+        OUGHT(pressed(one, U'c', talcite::ui::Mods{.alt = true}));
+        OUGHT(one.modals()->current() == nullptr);
+        OUGHT(!anywhere(one.render({{0, 0}, {120, 30}}), "Extras is not recognized."));
 
-        ought(pointed_at(one, where / "Heat (1995)" / "Heat (1995).mkv"));
+        OUGHT(pointed_at(one, where / "Heat (1995)" / "Heat (1995).mkv"));
 
         recognize_picked(one);
 
-        ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
+        OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()) != nullptr; }));
 
         if (const auto* asked = dynamic_cast<twa::ui::IdentityDialog*>(one.modals()->current()); asked != nullptr) {
-            same(asked->value().title, std::string{"Heat"});
-            ought(asked->value().years.from == std::optional<int>{1995});
+            SAME(asked->value().title, std::string{"Heat"});
+            OUGHT(asked->value().years.from == std::optional<int>{1995});
         }
 
         one.modals()->close();
@@ -1627,12 +1627,12 @@ TRIAL("Recognize as: an album with its artist, several or no items, outside a li
 
         one.visit(one.left(), where);
 
-        ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+        OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
-        ought(pointed_at(one, where / "Alien (1979).mkv"));
+        OUGHT(pointed_at(one, where / "Alien (1979).mkv"));
 
         talcite::ui::MenuItem* wanted = library_item(one, LibraryItem::recognize);
 
-        ought(wanted != nullptr && !wanted->enabled());
+        OUGHT(wanted != nullptr && !wanted->enabled());
     }
 }

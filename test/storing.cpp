@@ -19,7 +19,7 @@
 #include <sys/stat.h>
 #endif
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 namespace {
 
@@ -79,16 +79,16 @@ TRIAL("Store: the lower layer gives the value, the upper one covers it, and the 
 
     one.lay(spare);
 
-    same(one.get<int>("panel", "width"), 80);
+    SAME(one.get<int>("panel", "width"), 80);
 
     one.set("panel", "width", 40);
 
-    same(one.get<int>("panel", "width"), 40);
-    same(one.plain<int>("panel", "width"), 80);
+    SAME(one.get<int>("panel", "width"), 40);
+    SAME(one.plain<int>("panel", "width"), 80);
 
     one.disk().write().get();
 
-    same(slurped(where), std::string{"{\n  \"panel\": {\n    \"width\": 40\n  }\n}\n"});
+    SAME(slurped(where), std::string{"{\n  \"panel\": {\n    \"width\": 40\n  }\n}\n"});
 
     stdfs::remove(where);
 }
@@ -101,18 +101,18 @@ TRIAL("Store: changed shows what was touched, and reset removes the deviation ra
 
     one.lay(spare);
 
-    ought(!one.changed("panel", "width"));
-    ought(one.has("panel", "width"));
+    OUGHT(!one.changed("panel", "width"));
+    OUGHT(one.has("panel", "width"));
 
     one.set("panel", "width", 40);
 
-    ought(one.changed("panel", "width"));
-    ought(!one.changed("panel", "rows"));
+    OUGHT(one.changed("panel", "width"));
+    OUGHT(!one.changed("panel", "rows"));
 
     one.reset("panel", "width");
 
-    ought(!one.changed("panel", "width"));
-    same(one.get<int>("panel", "width"), 80);
+    OUGHT(!one.changed("panel", "width"));
+    SAME(one.get<int>("panel", "width"), 80);
 }
 
 TRIAL("Store: reset without arguments removes all deviations and leaves the lower layer alone") {
@@ -125,11 +125,11 @@ TRIAL("Store: reset without arguments removes all deviations and leaves the lowe
 
     one.reset();
 
-    ought(!one.changed("panel", "width"));
-    ought(!one.changed("log", "level"));
+    OUGHT(!one.changed("panel", "width"));
+    OUGHT(!one.changed("log", "level"));
 
-    same(one.get<int>("panel", "width"), 80);
-    same(one.get<std::string>("log", "level"), std::string{"warned"});
+    SAME(one.get<int>("panel", "width"), 80);
+    SAME(one.get<std::string>("log", "level"), std::string{"warned"});
 }
 
 // A key missing from the lower layer is missing from the program: that is a programmer's mistake
@@ -140,21 +140,21 @@ TRIAL("Store: a key missing from the lower layer throws, and has denies it") {
 
     one.lay(spare);
 
-    ought(!one.has("panel", "nie-ma"));
+    OUGHT(!one.has("panel", "nie-ma"));
 
-    threw((void)one.get<int>("panel", "nie-ma"));
-    threw((void)one.plain<int>("panel", "nie-ma"));
+    THREW((void)one.get<int>("panel", "nie-ma"));
+    THREW((void)one.plain<int>("panel", "nie-ma"));
 
     // A stored foreign key does exist: it is most likely a setting of a newer version of the
     // program, and erasing it is not our business. There is still no default, so `plain` keeps
     // throwing.
     one.set("panel", "nie-ma", 1);
 
-    ought(one.has("panel", "nie-ma"));
+    OUGHT(one.has("panel", "nie-ma"));
 
-    same(one.get<int>("panel", "nie-ma"), 1);
+    SAME(one.get<int>("panel", "nie-ma"), 1);
 
-    threw((void)one.plain<int>("panel", "nie-ma"));
+    THREW((void)one.plain<int>("panel", "nie-ma"));
 }
 
 // A person writes the file, so a string may stand where a number belongs. Such an entry must not
@@ -178,15 +178,15 @@ TRIAL("Store: read returns the layer, and only take applies it") {
 
     const talcite::json::Value layer = disk.read().get();
 
-    same(one.get<int>("panel", "rows"), 25);
-    ought(!one.changed("panel", "rows"));
+    SAME(one.get<int>("panel", "rows"), 25);
+    OUGHT(!one.changed("panel", "rows"));
 
     one.disk().take(layer);
 
-    same(one.get<int>("panel", "rows"), 3);
+    SAME(one.get<int>("panel", "rows"), 3);
 
-    threw(one.disk().take(talcite::json::Value{42.0}));
-    same(one.get<int>("panel", "rows"), 3);
+    THREW(one.disk().take(talcite::json::Value{42.0}));
+    SAME(one.get<int>("panel", "rows"), 3);
 
     stdfs::remove(where);
 }
@@ -208,9 +208,9 @@ TRIAL("Store: a number outside int gives way to the lower layer, while a boundar
 
     one.disk().take(one.disk().read().get());
 
-    same(one.get<int>("panel", "width"), 80);
-    same(one.get<int>("panel", "rows"), 25);
-    same(one.get<int>("panel", "sort"), 2147483647);
+    SAME(one.get<int>("panel", "width"), 80);
+    SAME(one.get<int>("panel", "rows"), 25);
+    SAME(one.get<int>("panel", "sort"), 2147483647);
 
     stdfs::remove(where);
 }
@@ -230,12 +230,12 @@ TRIAL("Store: a value of the wrong type in the upper layer gives way to the lowe
 
     one.disk().take(one.disk().read().get());
 
-    same(one.get<int>("panel", "width"), 80);
-    same(one.get<int>("panel", "rows"), 3);
+    SAME(one.get<int>("panel", "width"), 80);
+    SAME(one.get<int>("panel", "rows"), 3);
 
     // The key is changed, although no value can be taken from it; otherwise the settings window
     // would show the default and silently overwrite what a person typed into the file by hand.
-    ought(one.changed("panel", "width"));
+    OUGHT(one.changed("panel", "width"));
 
     stdfs::remove(where);
 }
@@ -257,16 +257,16 @@ TRIAL("Store: text returns a reference into the document, not a string from else
     const std::string& again = one.text(level, Kept::Reach::whole);
     const std::string& other = one.text(sort, Kept::Reach::whole);
 
-    ought(&first == &again);
-    ought(&first != &other);
+    OUGHT(&first == &again);
+    OUGHT(&first != &other);
 
-    same(first, std::string{"warned"});
-    same(other, std::string{"name"});
+    SAME(first, std::string{"warned"});
+    SAME(other, std::string{"name"});
 
     one.set("log", "level", "told");
 
-    same(one.text(level, Kept::Reach::whole), std::string{"told"});
-    same(one.text(level, Kept::Reach::plain), std::string{"warned"});
+    SAME(one.text(level, Kept::Reach::whole), std::string{"told"});
+    SAME(one.text(level, Kept::Reach::plain), std::string{"warned"});
 }
 
 // A value that is not a string counts as absent for `text`: in the upper layer it gives way to the
@@ -282,9 +282,9 @@ TRIAL("Store: text skips a value that is not a string") {
     const std::array<std::string_view, 2> level{"log", "level"};
     const std::array<std::string_view, 2> keep{"log", "keep"};
 
-    same(one.text(level, Kept::Reach::whole), std::string{"warned"});
+    SAME(one.text(level, Kept::Reach::whole), std::string{"warned"});
 
-    threw((void)one.text(keep, Kept::Reach::whole));
+    THREW((void)one.text(keep, Kept::Reach::whole));
 }
 
 // A path with no parts does not compile at all; a static_assert guards that, which is stronger
@@ -297,15 +297,15 @@ TRIAL("Store: an empty part is not a path") {
 
     one.set("panel", "width", 40);
 
-    ought(!one.has("panel", ""));
-    ought(!one.changed(""));
+    OUGHT(!one.has("panel", ""));
+    OUGHT(!one.changed(""));
 
-    threw(one.set("panel", "", 1));
-    threw((void)one.get<int>("panel", ""));
+    THREW(one.set("panel", "", 1));
+    THREW((void)one.get<int>("panel", ""));
 
     one.reset("panel", "");
 
-    same(one.get<int>("panel", "width"), 40);
+    SAME(one.get<int>("panel", "width"), 40);
 }
 
 // A value rather than a branch may stand on the way; then the new shape wins, because it knows
@@ -318,7 +318,7 @@ TRIAL("Store: a value on the way gives way to a branch") {
     one.set("panel", 5);
     one.set("panel", "width", 40);
 
-    same(one.get<int>("panel", "width"), 40);
+    SAME(one.get<int>("panel", "width"), 40);
 }
 
 TRIAL("Store: loading overlays the upper layer rather than replacing it") {
@@ -339,8 +339,8 @@ TRIAL("Store: loading overlays the upper layer rather than replacing it") {
 
     one.disk().take(one.disk().read().get());
 
-    same(one.get<int>("panel", "width"), 60);
-    same(one.get<int>("panel", "rows"), 3);
+    SAME(one.get<int>("panel", "width"), 60);
+    SAME(one.get<int>("panel", "rows"), 3);
 
     stdfs::remove(where);
 }
@@ -354,10 +354,10 @@ TRIAL("Store: reading without a file throws and touches nothing") {
 
     one.set("panel", "width", 40);
 
-    ought(!stdfs::exists(one.disk().where()));
-    threw(one.disk().read().get());
+    OUGHT(!stdfs::exists(one.disk().where()));
+    THREW(one.disk().read().get());
 
-    same(one.get<int>("panel", "width"), 40);
+    SAME(one.get<int>("panel", "width"), 40);
 }
 
 TRIAL("Store: a broken file throws and touches nothing") {
@@ -375,10 +375,10 @@ TRIAL("Store: a broken file throws and touches nothing") {
 
     one.set("panel", "width", 40);
 
-    ought(stdfs::exists(one.disk().where()));
-    threw(one.disk().read().get());
+    OUGHT(stdfs::exists(one.disk().where()));
+    THREW(one.disk().read().get());
 
-    same(one.get<int>("panel", "width"), 40);
+    SAME(one.get<int>("panel", "width"), 40);
 
     stdfs::remove(where);
 }
@@ -400,11 +400,11 @@ TRIAL("Store: content that is not an object throws instead of inserting an empty
 
         one.set("panel", "width", 40);
 
-        threw(one.disk().read().get());
-        threw(one.lay(what));
+        THREW(one.disk().read().get());
+        THREW(one.lay(what));
 
-        same(one.keys().size(), std::size_t{1});
-        same(one.keys()[0], std::string{"panel.width"});
+        SAME(one.keys().size(), std::size_t{1});
+        SAME(one.keys()[0], std::string{"panel.width"});
 
         stdfs::remove(where);
     }
@@ -422,11 +422,11 @@ TRIAL("Store: the key listing joins both layers, returns only leaves and has no 
 
     const std::vector<std::string> made = one.keys();
 
-    same(made.size(), std::size_t{4});
-    same(made[0], std::string{"nowe.cos"});
-    same(made[1], std::string{"panel.sort"});
-    same(made[2], std::string{"panel.width"});
-    same(made[3], std::string{"pusty"});
+    SAME(made.size(), std::size_t{4});
+    SAME(made[0], std::string{"nowe.cos"});
+    SAME(made[1], std::string{"panel.sort"});
+    SAME(made[2], std::string{"panel.width"});
+    SAME(made[3], std::string{"pusty"});
 }
 
 TRIAL("Store: removing a key takes the empty branches with it") {
@@ -441,11 +441,11 @@ TRIAL("Store: removing a key takes the empty branches with it") {
 
     one.reset("log", "level");
 
-    ought(!one.changed("log", "level"));
+    OUGHT(!one.changed("log", "level"));
 
     one.disk().write().get();
 
-    same(slurped(where), std::string{"{\n  \"panel\": {\n    \"width\": 40\n  }\n}\n"});
+    SAME(slurped(where), std::string{"{\n  \"panel\": {\n    \"width\": 40\n  }\n}\n"});
 
     stdfs::remove(where);
 }
@@ -464,14 +464,14 @@ TRIAL("Store: where switches the file and leaves the content alone") {
 
     one.disk().where(second);
 
-    same(one.get<int>("panel", "width"), 40);
-    ought(one.disk().where() == second);
-    ought(!stdfs::exists(one.disk().where()));
+    SAME(one.get<int>("panel", "width"), 40);
+    OUGHT(one.disk().where() == second);
+    OUGHT(!stdfs::exists(one.disk().where()));
 
     one.disk().write().get();
 
-    ought(!stdfs::exists(first));
-    ought(stdfs::exists(second));
+    OUGHT(!stdfs::exists(first));
+    OUGHT(stdfs::exists(second));
 
     stdfs::remove(second);
 }
@@ -491,8 +491,8 @@ TRIAL("Store: no file beside is left after a save") {
 
     beside += ".new";
 
-    ought(!stdfs::exists(beside));
-    ought(stdfs::exists(where));
+    OUGHT(!stdfs::exists(beside));
+    OUGHT(stdfs::exists(where));
 
     Kept two{where, twa::codecs::json()};
 
@@ -500,7 +500,7 @@ TRIAL("Store: no file beside is left after a save") {
 
     two.disk().take(two.disk().read().get());
 
-    same(two.get<int>("panel", "width"), 40);
+    SAME(two.get<int>("panel", "width"), 40);
 
     stdfs::remove(where);
 }
@@ -520,13 +520,13 @@ TRIAL("Store: a failed save leaves no file beside") {
 
     one.set("panel", "width", 40);
 
-    threw(one.disk().write().get());
+    THREW(one.disk().write().get());
 
     stdfs::path beside = where;
 
     beside += ".new";
 
-    ought(!stdfs::exists(beside));
+    OUGHT(!stdfs::exists(beside));
 
     stdfs::remove_all(where, why);
 }
@@ -566,14 +566,14 @@ TRIAL("Store: an encoder refusal is a rejected promise, not an exception from th
         sync = true;
     }
 
-    ought(!sync);
-    ought(written.has_value());
+    OUGHT(!sync);
+    OUGHT(written.has_value());
 
-    if (written) threw(std::move(*written).get());
+    if (written) THREW(std::move(*written).get());
 
     std::error_code why;
 
-    ought(!stdfs::exists(where, why));
+    OUGHT(!stdfs::exists(where, why));
 }
 
 // Saves run one after another, in the order of calls. Forty saves started at once, each with a
@@ -603,7 +603,7 @@ TRIAL("Store: saves run in order and the last one stays on disk") {
 
     two.disk().take(two.disk().read().get());
 
-    same(two.get<int>("panel", "width"), 40);
+    SAME(two.get<int>("panel", "width"), 40);
 
     stdfs::remove(where);
 }
@@ -622,13 +622,13 @@ TRIAL("Store: a failed save does not stop the next one") {
 
     one.set("panel", "width", 40);
 
-    threw(one.disk().write().get());
+    THREW(one.disk().write().get());
 
     stdfs::remove_all(where, why);
 
     one.disk().write().get();
 
-    same(slurped(where).empty(), false);
+    SAME(slurped(where).empty(), false);
 
     stdfs::remove(where);
 }
@@ -644,9 +644,9 @@ TRIAL("Store: reading does not create the folder") {
 
     Kept one{where, twa::codecs::json()};
 
-    ought(!stdfs::exists(one.disk().where()));
-    threw(one.disk().read().get());
-    ought(!stdfs::exists(where.parent_path()));
+    OUGHT(!stdfs::exists(one.disk().where()));
+    THREW(one.disk().read().get());
+    OUGHT(!stdfs::exists(where.parent_path()));
 
     stdfs::remove_all(where.parent_path().parent_path(), why);
 }
@@ -667,7 +667,7 @@ TRIAL("Store: the folder is created on save") {
 
     one.disk().write().get();
 
-    ought(stdfs::exists(where));
+    OUGHT(stdfs::exists(where));
 
     stdfs::remove_all(where.parent_path().parent_path(), why);
 }
@@ -689,8 +689,8 @@ TRIAL("Store: the saved file cannot be read by just anyone") {
 
     struct stat told{};
 
-    same(::stat(where.c_str(), &told), 0);
-    same(told.st_mode & static_cast<::mode_t>(0077), static_cast<::mode_t>(0));
+    SAME(::stat(where.c_str(), &told), 0);
+    SAME(told.st_mode & static_cast<::mode_t>(0077), static_cast<::mode_t>(0));
 
     stdfs::remove(where);
 }
@@ -714,8 +714,8 @@ TRIAL("Store: an object in the file where a value belongs does not break the rea
 
     one.disk().take(one.disk().read().get());
 
-    same(one.get<int>("panel", "width"), 80);
-    same(one.get<std::string>("log", "level"), std::string{"warned"});
+    SAME(one.get<int>("panel", "width"), 80);
+    SAME(one.get<std::string>("log", "level"), std::string{"warned"});
 }
 
 // Without a JSON provider the store has nothing to read or write with: `read`, `write` and `lay`
@@ -733,7 +733,7 @@ TRIAL("Store: without a JSON provider the disk refuses with Unbound, while memor
 
     one.set("panel", "width", 40);
 
-    same(one.get<int>("panel", "width"), 40);
+    SAME(one.get<int>("panel", "width"), 40);
 
     bool amiss = false;
 
@@ -743,8 +743,8 @@ TRIAL("Store: without a JSON provider the disk refuses with Unbound, while memor
         amiss = true;
     }
 
-    ought(amiss);
-    ought(!stdfs::exists(one.disk().where()));
+    OUGHT(amiss);
+    OUGHT(!stdfs::exists(one.disk().where()));
 
     amiss = false;
 
@@ -754,7 +754,7 @@ TRIAL("Store: without a JSON provider the disk refuses with Unbound, while memor
         amiss = true;
     }
 
-    ought(amiss);
+    OUGHT(amiss);
 
     std::ofstream{where, std::ios::binary} << "{}";
 
@@ -766,7 +766,7 @@ TRIAL("Store: without a JSON provider the disk refuses with Unbound, while memor
         amiss = true;
     }
 
-    ought(amiss);
+    OUGHT(amiss);
 
     stdfs::remove(where, why);
 }

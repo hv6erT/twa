@@ -5,7 +5,7 @@
 #include <fstream>
 #include <memory>
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 using namespace twa::shelf;
@@ -33,27 +33,27 @@ TRIAL("Listings: a folder is read once per store, and a new store reads it anew"
 
     const std::shared_ptr<const Listing> first = visit.of(folder);
 
-    ought(holds(*first, "one.mkv"));
+    OUGHT(holds(*first, "one.mkv"));
 
     std::ofstream{folder / "two.mkv"} << "x";
 
-    ought(visit.of(folder) == first);
-    ought(visit.of(folder / ".") == first);
-    ought(!holds(*visit.of(folder), "two.mkv"));
-    ought(holds(*entries_of(folder, &visit), "one.mkv"));
-    ought(!holds(*entries_of(folder, &visit), "two.mkv"));
+    OUGHT(visit.of(folder) == first);
+    OUGHT(visit.of(folder / ".") == first);
+    OUGHT(!holds(*visit.of(folder), "two.mkv"));
+    OUGHT(holds(*entries_of(folder, &visit), "one.mkv"));
+    OUGHT(!holds(*entries_of(folder, &visit), "two.mkv"));
 
     Listings next;
 
-    ought(holds(*next.of(folder), "two.mkv"));
-    ought(holds(*entries_of(folder, nullptr), "two.mkv"));
-    ought(entries_of(folder, nullptr) != entries_of(folder, nullptr));
+    OUGHT(holds(*next.of(folder), "two.mkv"));
+    OUGHT(holds(*entries_of(folder, nullptr), "two.mkv"));
+    OUGHT(entries_of(folder, nullptr) != entries_of(folder, nullptr));
 }
 
 // A folder that cannot be read is an empty listing, as a scan reads it.
 TRIAL("Listings: a folder that is not there gives an empty listing") {
     Listings visit;
 
-    ought(visit.of(nooked("listings-gone") / "nothing")->empty());
-    ought(entries_of(nooked("listings-gone") / "nothing", nullptr)->empty());
+    OUGHT(visit.of(nooked("listings-gone") / "nothing")->empty());
+    OUGHT(entries_of(nooked("listings-gone") / "nothing", nullptr)->empty());
 }

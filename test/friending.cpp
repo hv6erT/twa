@@ -30,7 +30,7 @@
 #include "dialogs.hpp"
 #include "giving.hpp"
 #include "prompts.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 #include "xml.hpp"
 
@@ -153,15 +153,15 @@ struct Screen {
     // Picks an item of the Command menu by its letter: F9, C, then the letter.
     void commanded(char32_t letter) {
         (void)panels.render({{0, 0}, {120, 34}});
-        ought(pressed(panels, talcite::ui::Code::f9));
-        ought(pressed(panels, U'C'));
-        ought(pressed(panels, letter));
+        OUGHT(pressed(panels, talcite::ui::Code::f9));
+        OUGHT(pressed(panels, U'C'));
+        OUGHT(pressed(panels, letter));
     }
 
     // Shows a tab of the sharing window by its letter.
     void tabbed(char32_t letter) {
         (void)panels.render({{0, 0}, {120, 34}});
-        ought(pressed(panels, letter));
+        OUGHT(pressed(panels, letter));
         (void)panels.render({{0, 0}, {120, 34}});
     }
 
@@ -177,7 +177,7 @@ void switched(talcite::ui::Node& window, const std::string& text) {
     for (talcite::ui::Tick* one : all<talcite::ui::Tick>(window))
         if (one->text() == text) return one->pick();
 
-    ::proving::fell(__FILE__, __LINE__, "no switch " + text);
+    ::tal::testing::fell(__FILE__, __LINE__, "no switch " + text);
 }
 
 // A daemon that both shares and fetches.
@@ -221,31 +221,31 @@ TRIAL("Friends on screen: the friends page offers deeds that fit the bond and te
 
     desk.opened(window);
 
-    ought(desk.says("NAS · my computer"));
-    ought(desk.says("1 hour ago"));
-    ought(desk.says("Fingerprint: ABCD-EFGH-JKLM-NPQR"));
-    ought(desk.says("Addresses: 192.168.1.20:50000, 203.0.113.7:50000"));
-    ought(desk.says("waiting for consent"));
-    ought(desk.says("refused"));
-    ought(on(*window, "Call now"));
-    ought(on(*window, "Rename…"));
-    ought(on(*window, "Remove…"));
+    OUGHT(desk.says("NAS · my computer"));
+    OUGHT(desk.says("1 hour ago"));
+    OUGHT(desk.says("Fingerprint: ABCD-EFGH-JKLM-NPQR"));
+    OUGHT(desk.says("Addresses: 192.168.1.20:50000, 203.0.113.7:50000"));
+    OUGHT(desk.says("waiting for consent"));
+    OUGHT(desk.says("refused"));
+    OUGHT(on(*window, "Call now"));
+    OUGHT(on(*window, "Rename…"));
+    OUGHT(on(*window, "Remove…"));
 
     window->sought(SharingDialog::Page::friends, "prosba");
 
-    ought(desk.says("Asking with the key ab12"));
-    ought(desk.says("Last trouble: cannot connect"));
-    ought(!on(*window, "Call now"));
+    OUGHT(desk.says("Asking with the key ab12"));
+    OUGHT(desk.says("Last trouble: cannot connect"));
+    OUGHT(!on(*window, "Call now"));
 
     // A refresh in a different order: the cursor stays on the same person.
     window->refreshed(twa::ui::Seen{{}, {}, {refused, asking}, noon});
 
-    ought(desk.says("Asking with the key ab12"));
+    OUGHT(desk.says("Asking with the key ab12"));
 
     window->sought(SharingDialog::Page::friends, "odmowa");
 
-    ought(desk.says("Refused: the invitation does not offer friendship"));
-    ought(desk.says("Looked for in this network"));
+    OUGHT(desk.says("Refused: the invitation does not offer friendship"));
+    OUGHT(desk.says("Looked for in this network"));
 }
 
 TRIAL("Friends on screen: the list from the daemon drops an entry without a known bond") {
@@ -266,9 +266,9 @@ TRIAL("Friends on screen: the list from the daemon drops an entry without a know
     const talcite::json::Value list{talcite::json::Array{bonded("agreed"), bonded("przyjaźń"), bonded(nullptr), talcite::json::Value{"śmieć"}}};
     const std::vector<Acquainted> got = twa::ui::acquainted_of(&list);
 
-    same(got.size(), std::size_t{1});
-    ought(!got.empty() && got.front().bond == twa::share::Bond::agreed && got.front().known.name == "NAS");
-    ought(twa::ui::acquainted_of(nullptr).empty());
+    SAME(got.size(), std::size_t{1});
+    OUGHT(!got.empty() && got.front().bond == twa::share::Bond::agreed && got.front().known.name == "NAS");
+    OUGHT(twa::ui::acquainted_of(nullptr).empty());
 }
 
 TRIAL("Friends on screen: the add window checks the key, the address and the name") {
@@ -279,7 +279,7 @@ TRIAL("Friends on screen: the add window checks the key, the address and the nam
 
     const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*window);
 
-    same(typed.size(), std::size_t{3});
+    SAME(typed.size(), std::size_t{3});
 
     if (typed.size() != 3) return;
 
@@ -288,29 +288,29 @@ TRIAL("Friends on screen: the add window checks the key, the address and the nam
     typed[0]->text("nie-kod!");
     picked(*window, "Add");
 
-    ought(desk.says("This is not a key from an invitation"));
+    OUGHT(desk.says("This is not a key from an invitation"));
 
     typed[0]->text(twa::share::spelled(key));
     typed[1]->text("203.0.113.7");
     picked(*window, "Add");
 
-    ought(desk.says("An address goes with its port"));
+    OUGHT(desk.says("An address goes with its port"));
 
     typed[1]->text("");
     picked(*window, "Add");
 
-    ought(desk.says("Give the friend a name."));
-    ought(!window->asked().has_value());
+    OUGHT(desk.says("Give the friend a name."));
+    OUGHT(!window->asked().has_value());
 
     typed[2]->text("Laptop Ani");
     picked(*window, "Add");
 
-    ought(window->asked().has_value());
+    OUGHT(window->asked().has_value());
 
     if (window->asked()) {
-        ought(window->asked()->key == key);
-        same(window->asked()->reaches, std::string{});
-        same(window->asked()->name, std::string{"Laptop Ani"});
+        OUGHT(window->asked()->key == key);
+        SAME(window->asked()->reaches, std::string{});
+        SAME(window->asked()->name, std::string{"Laptop Ani"});
     }
 }
 
@@ -327,12 +327,12 @@ TRIAL("Friends on screen: a pasted message gives the key, the address and a name
     const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*window);
     const std::vector<talcite::ui::Tick*> ticks = all<talcite::ui::Tick>(*window);
 
-    same(typed.size(), std::size_t{3});
-    same(ticks.size(), std::size_t{1});
+    SAME(typed.size(), std::size_t{3});
+    SAME(ticks.size(), std::size_t{1});
 
     if (typed.size() != 3 || ticks.size() != 1) return;
 
-    ought(typed[0]->concealed());
+    OUGHT(typed[0]->concealed());
 
     const twa::share::Key key = twa::share::coined(twa::share::Alphabet::mixed, {});
     const std::string spelled = twa::share::spelled(key);
@@ -343,25 +343,25 @@ TRIAL("Friends on screen: a pasted message gives the key, the address and a name
 
     (void)desk.dispatch(pasted);
 
-    same(typed[0]->text(), spelled);
-    same(typed[1]->text(), std::string{"203.0.113.7:50000"});
-    same(typed[2]->text(), "Friend " + key.label);
-    ought(desk.says("Key and address recognized."));
-    ought(!desk.says(spelled));
+    SAME(typed[0]->text(), spelled);
+    SAME(typed[1]->text(), std::string{"203.0.113.7:50000"});
+    SAME(typed[2]->text(), "Friend " + key.label);
+    OUGHT(desk.says("Key and address recognized."));
+    OUGHT(!desk.says(spelled));
 
     ticks[0]->pick();
 
-    ought(!typed[0]->concealed());
-    ought(desk.says(spelled));
+    OUGHT(!typed[0]->concealed());
+    OUGHT(desk.says(spelled));
 
     picked(*window, "Add");
 
-    ought(window->asked().has_value());
+    OUGHT(window->asked().has_value());
 
     if (window->asked()) {
-        ought(window->asked()->key == key);
-        same(window->asked()->reaches, std::string{"203.0.113.7:50000"});
-        same(window->asked()->name, "Friend " + key.label);
+        OUGHT(window->asked()->key == key);
+        SAME(window->asked()->reaches, std::string{"203.0.113.7:50000"});
+        SAME(window->asked()->name, "Friend " + key.label);
     }
 
     // What the user typed stays: an address and a name before the paste.
@@ -382,10 +382,10 @@ TRIAL("Friends on screen: a pasted message gives the key, the address and a name
 
     (void)other.dispatch(message);
 
-    same(fields[0]->text(), spelled);
-    same(fields[1]->text(), std::string{"nas.local:50000"});
-    same(fields[2]->text(), std::string{"NAS"});
-    ought(other.says("Key recognized."));
+    SAME(fields[0]->text(), spelled);
+    SAME(fields[1]->text(), std::string{"nas.local:50000"});
+    SAME(fields[2]->text(), std::string{"NAS"});
+    OUGHT(other.says("Key recognized."));
 }
 
 TRIAL("Friends on screen: friend invitation, the key on the other side, name, my computer, removal") {
@@ -399,27 +399,27 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     giving.panels.sharing_at(giver.runtime(), std::nullopt);
     giving.commanded(U'h');
 
-    ought(awaited(loop, [&giving] { return giving.sharing(); }));
+    OUGHT(awaited(loop, [&giving] { return giving.sharing(); }));
 
     giving.tabbed(U'f');
 
-    ought(giving.says("No friends yet"));
+    OUGHT(giving.says("No friends yet"));
 
     picked(*giving.top(), "Invite a friend…");
 
-    ought(awaited(loop, [&giving] { return dynamic_cast<twa::ui::KeyDialog*>(giving.top()) != nullptr; }));
+    OUGHT(awaited(loop, [&giving] { return dynamic_cast<twa::ui::KeyDialog*>(giving.top()) != nullptr; }));
 
     // The key of the friend invitation the daemon just made: no scope, friendship only.
     const twa::share::Answer listed = giver.asked("list");
     const talcite::json::Value* list = listed.ok ? talcite::json::member(*listed.ok, "invitations") : nullptr;
 
-    ought(list != nullptr && list->array() != nullptr && list->array()->size() == 1);
+    OUGHT(list != nullptr && list->array() != nullptr && list->array()->size() == 1);
 
     if (list == nullptr || list->array() == nullptr || list->array()->size() != 1) return;
 
     const std::optional<twa::share::Invitation> made = twa::share::understood(list->array()->front());
 
-    ought(made && made->friendship && made->scope.empty());
+    OUGHT(made && made->friendship && made->scope.empty());
 
     if (!made) return;
 
@@ -427,11 +427,11 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     const std::string spelled = key.ok ? text_of(talcite::json::member(*key.ok, "key")) : std::string{};
 
     // Covered until Show.
-    ought(!spelled.empty() && !giving.says(spelled));
+    OUGHT(!spelled.empty() && !giving.says(spelled));
 
     picked(*giving.top(), "Show");
 
-    ought(giving.says(spelled));
+    OUGHT(giving.says(spelled));
 
     giving.panels.modals()->close();
 
@@ -441,26 +441,26 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     asking.panels.sharing_at(asker.runtime(), std::nullopt);
     asking.commanded(U'h');
 
-    ought(awaited(loop, [&asking] { return asking.sharing(); }));
+    OUGHT(awaited(loop, [&asking] { return asking.sharing(); }));
 
     asking.tabbed(U'f');
 
     // Cancelled adding leaves the sharing window as it was.
     picked(*asking.top(), "Add with a key…");
 
-    ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::BefriendDialog*>(asking.top()) != nullptr; }));
+    OUGHT(awaited(loop, [&asking] { return dynamic_cast<twa::ui::BefriendDialog*>(asking.top()) != nullptr; }));
 
     picked(*asking.top(), "Cancel");
 
-    ought(asking.sharing());
+    OUGHT(asking.sharing());
 
     picked(*asking.top(), "Add with a key…");
 
-    ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::BefriendDialog*>(asking.top()) != nullptr; }));
+    OUGHT(awaited(loop, [&asking] { return dynamic_cast<twa::ui::BefriendDialog*>(asking.top()) != nullptr; }));
 
     const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*asking.top());
 
-    same(typed.size(), std::size_t{3});
+    SAME(typed.size(), std::size_t{3});
 
     if (typed.size() != 3) return;
 
@@ -469,76 +469,76 @@ TRIAL("Friends on screen: friend invitation, the key on the other side, name, my
     typed[2]->text("Kitchen computer");
     picked(*asking.top(), "Add");
 
-    ought(awaited(loop, [&asking] { return asking.sharing(); }));
-    ought(awaited(loop, [&asking] { return asking.says("Fingerprint: "); }));
-    ought(asking.says("Kitchen computer"));
-    ought(bond_of(giver) == "agreed");
+    OUGHT(awaited(loop, [&asking] { return asking.sharing(); }));
+    OUGHT(awaited(loop, [&asking] { return asking.says("Fingerprint: "); }));
+    OUGHT(asking.says("Kitchen computer"));
+    OUGHT(bond_of(giver) == "agreed");
 
     // The same fingerprint on both sides.
     const std::vector<talcite::json::Value> theirs = friends_of(giver);
     const std::string print = theirs.empty() ? std::string{} : text_of(talcite::json::member(theirs.front(), "print"));
 
-    ought(!print.empty() && asking.says("Fingerprint: " + print));
+    OUGHT(!print.empty() && asking.says("Fingerprint: " + print));
 
     // An empty name changes nothing and draws no refusal from the daemon.
     picked(*asking.top(), "Rename…");
 
-    ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::Prompt*>(asking.top()) != nullptr; }));
+    OUGHT(awaited(loop, [&asking] { return dynamic_cast<twa::ui::Prompt*>(asking.top()) != nullptr; }));
 
     for (talcite::ui::Field* one : all<talcite::ui::Field>(*asking.top())) one->text("");
 
     picked(*asking.top(), "OK");
     settled(loop);
 
-    ought(asking.sharing());
-    ought(asking.says("Kitchen computer"));
+    OUGHT(asking.sharing());
+    OUGHT(asking.says("Kitchen computer"));
 
     // A new name through the window with one field.
     picked(*asking.top(), "Rename…");
 
-    ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::Prompt*>(asking.top()) != nullptr; }));
+    OUGHT(awaited(loop, [&asking] { return dynamic_cast<twa::ui::Prompt*>(asking.top()) != nullptr; }));
 
     const std::vector<talcite::ui::Field*> named = all<talcite::ui::Field>(*asking.top());
 
-    ought(named.size() == 1);
+    OUGHT(named.size() == 1);
 
     if (named.size() == 1) {
         named[0]->text("Mój NAS");
         picked(*asking.top(), "OK");
     }
 
-    ought(awaited(loop, [&asking] { return asking.sharing() && asking.says("Mój NAS"); }));
-    ought(awaited(loop, [&asking] { return asking.says("Renamed to Mój NAS."); }));
+    OUGHT(awaited(loop, [&asking] { return asking.sharing() && asking.says("Mój NAS"); }));
+    OUGHT(awaited(loop, [&asking] { return asking.says("Renamed to Mój NAS."); }));
 
     switched(*asking.top(), "This is my computer");
 
-    ought(awaited(loop, [&asking] { return asking.says("Mój NAS · my computer"); }));
-    ought(awaited(loop, [&asking] { return asking.says("Mój NAS is marked as my computer."); }));
+    OUGHT(awaited(loop, [&asking] { return asking.says("Mój NAS · my computer"); }));
+    OUGHT(awaited(loop, [&asking] { return asking.says("Mój NAS is marked as my computer."); }));
 
     switched(*asking.top(), "This is my computer");
 
-    ought(awaited(loop, [&asking] { return asking.says("Mój NAS") && !asking.says("Mój NAS · my computer"); }));
-    ought(awaited(loop, [&asking] { return asking.says("Mój NAS is no longer marked as my computer."); }));
+    OUGHT(awaited(loop, [&asking] { return asking.says("Mój NAS") && !asking.says("Mój NAS · my computer"); }));
+    OUGHT(awaited(loop, [&asking] { return asking.says("Mój NAS is no longer marked as my computer."); }));
 
     // Removing asks first: Cancel keeps the friend, Remove removes it on both sides.
     picked(*asking.top(), "Remove…");
 
-    ought(awaited(loop, [&asking] { return asking.says("Remove Mój NAS?"); }));
+    OUGHT(awaited(loop, [&asking] { return asking.says("Remove Mój NAS?"); }));
 
     picked(*asking.top(), "Cancel");
     settled(loop);
 
-    ought(asking.sharing() && asking.says("Mój NAS"));
-    same(friends_of(giver).size(), std::size_t{1});
+    OUGHT(asking.sharing() && asking.says("Mój NAS"));
+    SAME(friends_of(giver).size(), std::size_t{1});
 
     picked(*asking.top(), "Remove…");
 
-    ought(awaited(loop, [&asking] { return asking.says("Remove Mój NAS?"); }));
+    OUGHT(awaited(loop, [&asking] { return asking.says("Remove Mój NAS?"); }));
 
     picked(*asking.top(), "Remove");
 
-    ought(awaited(loop, [&asking] { return asking.says("No friends yet"); }));
-    ought(awaited(loop, [&giver] { return friends_of(giver).empty(); }));
+    OUGHT(awaited(loop, [&asking] { return asking.says("No friends yet"); }));
+    OUGHT(awaited(loop, [&giver] { return friends_of(giver).empty(); }));
 }
 
 TRIAL("Friends on screen: accepting an invitation with a friendship request gives both a fetch and a friend") {
@@ -565,12 +565,12 @@ TRIAL("Friends on screen: accepting an invitation with a friendship request give
     asking.panels.sharing_at(asker.runtime(), std::nullopt);
     asking.commanded(U'c');
 
-    ought(awaited(loop, [&asking] { return dynamic_cast<twa::ui::AcceptDialog*>(asking.top()) != nullptr; }));
+    OUGHT(awaited(loop, [&asking] { return dynamic_cast<twa::ui::AcceptDialog*>(asking.top()) != nullptr; }));
 
     const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*asking.top());
     const std::vector<talcite::ui::Tick*> ticks = all<talcite::ui::Tick>(*asking.top());
 
-    same(ticks.size(), std::size_t{2});
+    SAME(ticks.size(), std::size_t{2});
 
     if (typed.size() != 2 || ticks.size() != 2) return;
 
@@ -579,13 +579,13 @@ TRIAL("Friends on screen: accepting an invitation with a friendship request give
     ticks[1]->ticked(true);
     picked(*asking.top(), "Accept");
 
-    ought(awaited(loop, [&asking] { return asking.says("done"); }));
-    ought(awaited(loop, [&asker] { return bond_of(asker) == "agreed"; }));
-    ought(bond_of(giver) == "agreed");
+    OUGHT(awaited(loop, [&asking] { return asking.says("done"); }));
+    OUGHT(awaited(loop, [&asker] { return bond_of(asker) == "agreed"; }));
+    OUGHT(bond_of(giver) == "agreed");
 
     const std::vector<talcite::json::Value> mine = friends_of(asker);
 
-    ought(!mine.empty() && text_of(talcite::json::member(mine.front(), "name")) == "Friend " + key.label);
+    OUGHT(!mine.empty() && text_of(talcite::json::member(mine.front(), "name")) == "Friend " + key.label);
 }
 
 TRIAL("Friends on screen: the invitation window marks friendship when the user wants it") {
@@ -596,15 +596,15 @@ TRIAL("Friends on screen: the invitation window marks friendship when the user w
 
     const std::vector<talcite::ui::Tick*> ticks = all<talcite::ui::Tick>(*window);
 
-    same(ticks.size(), std::size_t{6});
+    SAME(ticks.size(), std::size_t{6});
 
     if (ticks.size() != 6) return;
 
-    ought(!ticks[5]->ticked());
+    OUGHT(!ticks[5]->ticked());
 
     picked(*window, "Share");
 
-    ought(window->proposal() && !window->proposal()->friendship);
+    OUGHT(window->proposal() && !window->proposal()->friendship);
 
     Desk other;
     const auto again = std::make_shared<twa::ui::InviteDialog>(std::vector<stdfs::path>{"/filmy/Heat (1995)"}, noon);
@@ -613,5 +613,5 @@ TRIAL("Friends on screen: the invitation window marks friendship when the user w
     all<talcite::ui::Tick>(*again)[5]->ticked(true);
     picked(*again, "Share");
 
-    ought(again->proposal() && again->proposal()->friendship);
+    OUGHT(again->proposal() && again->proposal()->friendship);
 }

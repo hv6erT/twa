@@ -29,7 +29,7 @@
 #include "xml.hpp"
 
 #include "assent.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Series from disk: recognizing loose episodes, season packs and files holding several episodes; a
@@ -99,7 +99,7 @@ History chronicle(const stdfs::path& root) { return History{root, twa::codecs::j
 Identity guess(const stdfs::path& path, const Library& on) {
     const std::optional<Identity> made = guessed(path, on);
 
-    ought(made.has_value());
+    OUGHT(made.has_value());
 
     return made.value_or(Identity{});
 }
@@ -398,53 +398,53 @@ TRIAL("Series: a loose episode carries the series from the name before the code,
 
     const Identity pilot = guess(put(root, "Breaking.Bad.S01E01.Pilot.720p.HDTV.x264-GRP.mkv"), on);
 
-    same(pilot.kind, Kind::episode);
-    same(pilot.title, std::string{"Pilot"});
-    same(pilot.number, std::optional<int>{1});
-    ought(!pilot.through.has_value());
-    same(pilot.parent->kind, Kind::season);
-    same(pilot.parent->number, std::optional<int>{1});
-    same(pilot.parent->parent->kind, Kind::series);
-    same(pilot.parent->parent->title, std::string{"Breaking Bad"});
-    ought(!pilot.parent->parent->years.from.has_value());
+    SAME(pilot.kind, Kind::episode);
+    SAME(pilot.title, std::string{"Pilot"});
+    SAME(pilot.number, std::optional<int>{1});
+    OUGHT(!pilot.through.has_value());
+    SAME(pilot.parent->kind, Kind::season);
+    SAME(pilot.parent->number, std::optional<int>{1});
+    SAME(pilot.parent->parent->kind, Kind::series);
+    SAME(pilot.parent->parent->title, std::string{"Breaking Bad"});
+    OUGHT(!pilot.parent->parent->years.from.has_value());
 
     const Identity who = guess(put(root, "Doctor.Who.2005.S02E03.720p.WEB-DL.mkv"), on);
 
-    same(who.parent->parent->title, std::string{"Doctor Who"});
-    same(who.parent->parent->years.from, std::optional<int>{2005});
-    same(who.parent->number, std::optional<int>{2});
-    same(who.title, std::string{});
+    SAME(who.parent->parent->title, std::string{"Doctor Who"});
+    SAME(who.parent->parent->years.from, std::optional<int>{2005});
+    SAME(who.parent->number, std::optional<int>{2});
+    SAME(who.title, std::string{});
 
-    same(guess(put(root, "Show S01E08 - Into the Web.mkv"), on).title, std::string{"Into the Web"});
-    same(guess(put(root, "Show.S01E03.Title.-.720p.mkv"), on).title, std::string{"Title"});
+    SAME(guess(put(root, "Show S01E08 - Into the Web.mkv"), on).title, std::string{"Into the Web"});
+    SAME(guess(put(root, "Show.S01E03.Title.-.720p.mkv"), on).title, std::string{"Title"});
 
     const Identity dashed = guess(put(root, "Show.S01E05-.mkv"), on);
 
-    same(dashed.number, std::optional<int>{5});
-    ought(!dashed.through.has_value());
-    same(guess(put(root, "show.s01e09.the_end.mkv"), on).title, std::string{"the end"});
+    SAME(dashed.number, std::optional<int>{5});
+    OUGHT(!dashed.through.has_value());
+    SAME(guess(put(root, "show.s01e09.the_end.mkv"), on).title, std::string{"the end"});
 
     const Identity joined = guess(put(root, "Breaking-Bad-S01E02-Cats-in-the-Bag-720p-HDTV-x264-GRP.mkv"), on);
 
-    same(joined.kind, Kind::episode);
-    same(joined.title, std::string{"Cats in the Bag"});
-    same(joined.number, std::optional<int>{2});
-    same(joined.parent->parent->title, std::string{"Breaking Bad"});
+    SAME(joined.kind, Kind::episode);
+    SAME(joined.title, std::string{"Cats in the Bag"});
+    SAME(joined.number, std::optional<int>{2});
+    SAME(joined.parent->parent->title, std::string{"Breaking Bad"});
 
     const Identity bare = guess(put(root, "S01E01.mkv"), on);
 
-    same(bare.kind, Kind::movie);
+    SAME(bare.kind, Kind::movie);
 
     const Identity simone = guess(put(root, "S1m0ne (2002).mkv"), on);
 
-    same(simone.kind, Kind::movie);
-    same(simone.title, std::string{"S1m0ne"});
+    SAME(simone.kind, Kind::movie);
+    SAME(simone.title, std::string{"S1m0ne"});
 
     put(root, "The.S.Word.2010/the.s.word.mkv");
     put(root, "Bugs3 (2005)/bugs3.mkv");
 
-    same(guess(root / "The.S.Word.2010", on).kind, Kind::movie);
-    same(guess(root / "Bugs3 (2005)", on).kind, Kind::movie);
+    SAME(guess(root / "The.S.Word.2010", on).kind, Kind::movie);
+    SAME(guess(root / "Bugs3 (2005)", on).kind, Kind::movie);
 }
 
 // A file with several episodes (S01E01E02, S01E01-E02, S01E01-02) has the last one in `through`; a
@@ -454,25 +454,25 @@ TRIAL("Series: a file with several episodes has the last in through, and the nam
     const stdfs::path root = nooked("twa-seriale-podwojne");
     const Library on = film(root);
 
-    same(guess(put(root, "Show.S01E01E02.mkv"), on).through, std::optional<int>{2});
+    SAME(guess(put(root, "Show.S01E01E02.mkv"), on).through, std::optional<int>{2});
 
     const Identity twin = guess(put(root, "Show S01E03-E04 - Twin.mkv"), on);
 
-    same(twin.number, std::optional<int>{3});
-    same(twin.through, std::optional<int>{4});
-    same(twin.title, std::string{"Twin"});
+    SAME(twin.number, std::optional<int>{3});
+    SAME(twin.through, std::optional<int>{4});
+    SAME(twin.title, std::string{"Twin"});
 
-    same(guess(put(root, "Show.S01E05-06.720p.mkv"), on).through, std::optional<int>{6});
-    same(guess(put(root, "Show.1x07-08.mkv"), on).through, std::optional<int>{8});
+    SAME(guess(put(root, "Show.S01E05-06.720p.mkv"), on).through, std::optional<int>{6});
+    SAME(guess(put(root, "Show.1x07-08.mkv"), on).through, std::optional<int>{8});
     const Identity backwards = guess(put(root, "Show.S01E09-05.mkv"), on);
 
-    same(backwards.kind, Kind::episode);
-    ought(!backwards.through.has_value());
-    ought(!guess(put(root, "Show.S01E10-2010.mkv"), on).through.has_value());
-    ought(!guess(put(root, "Show.S01E11E11.mkv"), on).through.has_value());
+    SAME(backwards.kind, Kind::episode);
+    OUGHT(!backwards.through.has_value());
+    OUGHT(!guess(put(root, "Show.S01E10-2010.mkv"), on).through.has_value());
+    OUGHT(!guess(put(root, "Show.S01E11E11.mkv"), on).through.has_value());
 
-    same(named(twin, on, ".mkv"), std::string{"Show S01E03-E04 - Twin.mkv"});
-    same(slashed(placed(twin, on)), std::string{"Show/Season 01"});
+    SAME(named(twin, on, ".mkv"), std::string{"Show S01E03-E04 - Twin.mkv"});
+    SAME(slashed(placed(twin, on)), std::string{"Show/Season 01"});
 
     Identity film_ = twin;
 
@@ -480,14 +480,14 @@ TRIAL("Series: a file with several episodes has the last in through, and the nam
     film_.number.reset();
     film_.parent.reset();
 
-    ought(!valid(film_));
+    OUGHT(!valid(film_));
 
     Identity same_ = twin;
 
     same_.through = 3;
 
-    ought(!valid(same_));
-    ought(valid(twin));
+    OUGHT(!valid(same_));
+    OUGHT(valid(twin));
 
     Identity album;
 
@@ -501,18 +501,18 @@ TRIAL("Series: a file with several episodes has the last in through, and the nam
     track.number = 1;
     track.parent = std::make_shared<const Identity>(album);
 
-    ought(valid(track));
+    OUGHT(valid(track));
 
     track.through = 2;
 
-    ought(!valid(track));
+    OUGHT(!valid(track));
 
     Identity single = twin;
 
     single.through.reset();
 
-    ought(!(single == twin));
-    same(named(single, on, ".mkv"), std::string{"Show S01E03 - Twin.mkv"});
+    OUGHT(!(single == twin));
+    SAME(named(single, on, ".mkv"), std::string{"Show S01E03 - Twin.mkv"});
 }
 
 // A season pack (The.Office.US.S02.1080p.WEB) is a season under the series from its name, and the
@@ -529,31 +529,31 @@ TRIAL("Series: a season pack is a season under the series from its name, and S02
 
     const Identity season = guess(pack, on);
 
-    same(season.kind, Kind::season);
-    same(season.number, std::optional<int>{2});
-    same(season.parent->title, std::string{"The Office US"});
+    SAME(season.kind, Kind::season);
+    SAME(season.number, std::optional<int>{2});
+    SAME(season.parent->title, std::string{"The Office US"});
 
     const Identity first = guess(pack / "The.Office.US.S02E01.The.Dundies.mkv", on);
 
-    same(first.kind, Kind::episode);
-    same(first.title, std::string{"The Dundies"});
-    same(first.parent->number, std::optional<int>{2});
+    SAME(first.kind, Kind::episode);
+    SAME(first.title, std::string{"The Dundies"});
+    SAME(first.parent->number, std::optional<int>{2});
 
     put(root, "Show.S01-S03/Show.S01E01.mkv");
 
-    same(guess(root / "Show.S01-S03", on).kind, Kind::series);
+    SAME(guess(root / "Show.S01-S03", on).kind, Kind::series);
 
     put(root, "Show (2005)/S02/Show.S02E01.mkv");
     put(root, "Show (2005)/Show.S03.720p/Show.S03E01.mkv");
     put(root, "Show (2005)/Season 1/Show.S01E01.mkv");
 
-    same(guess(root / "Show (2005)", on).kind, Kind::series);
-    same(guess(root / "Show (2005)" / "S02", on).number, std::optional<int>{2});
-    same(guess(root / "Show (2005)" / "Show.S03.720p", on).number, std::optional<int>{3});
+    SAME(guess(root / "Show (2005)", on).kind, Kind::series);
+    SAME(guess(root / "Show (2005)" / "S02", on).number, std::optional<int>{2});
+    SAME(guess(root / "Show (2005)" / "Show.S03.720p", on).number, std::optional<int>{3});
 
     put(root, "Alien (1979)/alien.mkv");
 
-    same(guess(root / "Alien (1979)", on).kind, Kind::movie);
+    SAME(guess(root / "Alien (1979)", on).kind, Kind::movie);
 
     // "Season 2" spelled out; a range only when a second season follows the dash; a release of one
     // episode in a directory. A directory with subtitles only is neither a pack nor a release. A
@@ -565,18 +565,18 @@ TRIAL("Series: a season pack is a season under the series from its name, and S02
     put(root, "Show.S02E07.Subs/Show.S02E07.srt");
     put(root, "Other (2001)/S01/Other.S01E01.mkv");
 
-    same(guess(root / "Show Season 2", on).number, std::optional<int>{2});
-    same(guess(root / "Show.S04-1080p", on).number, std::optional<int>{4});
+    SAME(guess(root / "Show Season 2", on).number, std::optional<int>{2});
+    SAME(guess(root / "Show.S04-1080p", on).number, std::optional<int>{4});
 
     const Identity single = guess(root / "Show.S05E03.720p", on);
 
-    same(single.kind, Kind::season);
-    same(single.number, std::optional<int>{5});
-    same(single.parent->title, std::string{"Show"});
+    SAME(single.kind, Kind::season);
+    SAME(single.number, std::optional<int>{5});
+    SAME(single.parent->title, std::string{"Show"});
 
-    ought(!guessed(root / "Show.S02.Subs", on).has_value());
-    ought(!guessed(root / "Show.S02E07.Subs", on).has_value());
-    same(guess(root / "Other (2001)", on).kind, Kind::series);
+    OUGHT(!guessed(root / "Show.S02.Subs", on).has_value());
+    OUGHT(!guessed(root / "Show.S02E07.Subs", on).has_value());
+    SAME(guess(root / "Other (2001)", on).kind, Kind::series);
 }
 
 // --- Plan ----------------------------------------------------------------------------------------
@@ -603,18 +603,18 @@ TRIAL("Series: a series directory, a pack and loose episodes make one item") {
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Breaking Bad (2008) | Heat (1995)"});
+    SAME(froms(made), std::string{"Breaking Bad (2008) | Heat (1995)"});
 
     const Placement* show = at(made, "Breaking Bad (2008)");
 
-    same(slashed(show->to), std::string{"Breaking Bad (2008)"});
-    same(show->standing, Standing::doubtful);
-    same(show->parts.size(), std::size_t{5});
-    same(show->recognition->identity.kind, Kind::series);
-    same(show->recognition->identity.title, std::string{"Breaking Bad"});
-    same(show->recognition->certainty, Certainty::high);
-    ought(show->recognition->evidence == std::vector<Evidence>{Evidence::folder});
-    same(told(show->steps),
+    SAME(slashed(show->to), std::string{"Breaking Bad (2008)"});
+    SAME(show->standing, Standing::doubtful);
+    SAME(show->parts.size(), std::size_t{5});
+    SAME(show->recognition->identity.kind, Kind::series);
+    SAME(show->recognition->identity.title, std::string{"Breaking Bad"});
+    SAME(show->recognition->certainty, Certainty::high);
+    OUGHT(show->recognition->evidence == std::vector<Evidence>{Evidence::folder});
+    SAME(told(show->steps),
          std::string{"Breaking.Bad.S02.1080p -> Breaking Bad (2008)/Season 02"
                      " | made Breaking Bad (2008)/Season 00"
                      " | breaking.bad.s00e01.minisode.mkv -> Breaking Bad (2008)/Season 00/Breaking Bad S00E01 - minisode.mkv"
@@ -622,7 +622,7 @@ TRIAL("Series: a series directory, a pack and loose episodes make one item") {
                      " | Breaking.Bad.S01E02.Cats.in.the.Bag.720p.en.srt -> Breaking Bad (2008)/Season 01/Breaking Bad S01E02 - Cats in the Bag.en.srt"
                      " | Breaking Bad (2008)/Season 02/Breaking.Bad.S02E01.Seven.Thirty-Seven.1080p.mkv -> Breaking Bad (2008)/Season 02/Breaking Bad S02E01 - Seven Thirty-Seven.mkv"
                      " | Breaking Bad (2008)/Season 02/Breaking.Bad.S02E02.Grilled.1080p.mkv -> Breaking Bad (2008)/Season 02/Breaking Bad S02E02 - Grilled.mkv"});
-    ought(made.clashes.empty());
+    OUGHT(made.clashes.empty());
 }
 
 // A plan lays itself out again after every choice in the window. A series works out its steps from
@@ -641,13 +641,13 @@ TRIAL("Series: the steps of a series are worked out once while the plan stands")
     for (std::size_t one = 0; one < made.placements.size(); ++one)
         if (slashed(made.placements[one].from) == "Breaking Bad (2008)") index = one;
 
-    ought(index < made.placements.size());
+    OUGHT(index < made.placements.size());
 
     if (index == made.placements.size()) return;
 
     const Placement& show = made.placements[index];
 
-    ought(show.shelving != nullptr);
+    OUGHT(show.shelving != nullptr);
 
     std::error_code why;
 
@@ -655,8 +655,8 @@ TRIAL("Series: the steps of a series are worked out once while the plan stands")
 
     const Plan again = chosen(made, index, std::nullopt).get();
 
-    ought(again.placements[index].shelving == show.shelving);
-    same(told(again.placements[index].steps), told(show.steps));
+    OUGHT(again.placements[index].shelving == show.shelving);
+    SAME(told(again.placements[index].steps), told(show.steps));
 }
 
 // The same series means the same title key (ignoring case and the characters between letters, so
@@ -675,17 +675,17 @@ TRIAL("Series: one series is one title key and an agreeing year") {
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Show.2005.S01E01.mkv | Show.2010.S01E01.mkv | The Office (US) S01E02.mkv"
+    SAME(froms(made), std::string{"Show.2005.S01E01.mkv | Show.2010.S01E01.mkv | The Office (US) S01E02.mkv"
                                   " | Ćmija.S01E01.mkv | Żmija.S01E01.mkv"});
-    same(at(made, "Show.2005.S01E01.mkv")->parts.size(), std::size_t{2});
-    same(at(made, "Show.2010.S01E01.mkv")->parts.size(), std::size_t{1});
+    SAME(at(made, "Show.2005.S01E01.mkv")->parts.size(), std::size_t{2});
+    SAME(at(made, "Show.2010.S01E01.mkv")->parts.size(), std::size_t{1});
 
     // The episodes carry the item's series, not the one from their own name.
     const Placement* office = at(made, "The Office (US) S01E02.mkv");
 
-    same(office->parts.size(), std::size_t{2});
+    SAME(office->parts.size(), std::size_t{2});
 
-    for (const Part& one : office->parts) same(one.identity.parent->parent->title, std::string{"The Office (US)"});
+    for (const Part& one : office->parts) SAME(one.identity.parent->parent->title, std::string{"The Office (US)"});
 }
 
 // The series directory sets the title and the years (a range too), even when a loose episode comes
@@ -702,19 +702,19 @@ TRIAL("Series: the series directory gives the title and years, without a directo
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Dark (2017-2020) | Lost"});
+    SAME(froms(made), std::string{"Dark (2017-2020) | Lost"});
 
     const Placement* dark = at(made, "Dark (2017-2020)");
 
-    same(dark->recognition->identity.title, std::string{"Dark"});
-    same(dark->recognition->identity.years, (Years{2017, 2020}));
-    same(slashed(dark->to), std::string{"Dark (2017-2020)"});
-    same(dark->parts.size(), std::size_t{3});
+    SAME(dark->recognition->identity.title, std::string{"Dark"});
+    SAME(dark->recognition->identity.years, (Years{2017, 2020}));
+    SAME(slashed(dark->to), std::string{"Dark (2017-2020)"});
+    SAME(dark->parts.size(), std::size_t{3});
 
     const Placement* lost = at(made, "Lost");
 
-    same(lost->recognition->identity.title, std::string{"Lost"});
-    same(slashed(lost->to), std::string{"Lost (2004)"});
+    SAME(lost->recognition->identity.title, std::string{"Lost"});
+    SAME(slashed(lost->to), std::string{"Lost (2004)"});
 
     // A series under both spellings of its years: the layout's spelling wins (the year alone, since
     // an open range is not written), and the directory with the dash gives up its episodes.
@@ -725,8 +725,8 @@ TRIAL("Series: the series directory gives the title and years, without a directo
 
     const Plan both = plan(film(twice));
 
-    same(froms(both), std::string{"Twin (1990)"});
-    same(told(at(both, "Twin (1990)")->steps),
+    SAME(froms(both), std::string{"Twin (1990)"});
+    SAME(told(at(both, "Twin (1990)")->steps),
          std::string{"Twin (1990-)/Season 01/Twin S01E02.mkv -> Twin (1990)/Season 01/Twin S01E02.mkv"
                      " | trashed Twin (1990-)/Season 01 | trashed Twin (1990-)"});
 
@@ -738,9 +738,9 @@ TRIAL("Series: the series directory gives the title and years, without a directo
     const Plan opened = plan(film(old));
     const Placement* kept = at(opened, "Old (2008-)");
 
-    same(kept->standing, Standing::doubtful);
-    ought(kept->steps.empty());
-    same(slashed(kept->to), std::string{"Old (2008-)"});
+    SAME(kept->standing, Standing::doubtful);
+    OUGHT(kept->steps.empty());
+    SAME(slashed(kept->to), std::string{"Old (2008-)"});
 }
 
 // A messy series directory is renamed to the layout's name, and the steps inside already speak of
@@ -757,9 +757,9 @@ TRIAL("Series: the series directory is renamed, and the episodes go to season di
     const Plan made = plan(film(root, Layout::kodi));
     const Placement* show = at(made, "The.Wire.2002.720p");
 
-    same(slashed(show->to), std::string{"The Wire (2002)"});
-    same(show->standing, Standing::doubtful);
-    same(told(show->steps),
+    SAME(slashed(show->to), std::string{"The Wire (2002)"});
+    SAME(show->standing, Standing::doubtful);
+    SAME(told(show->steps),
          std::string{"The.Wire.2002.720p -> The Wire (2002)"
                      " | The Wire (2002)/Season 2 -> The Wire (2002)/Season 02"
                      " | made The Wire (2002)/Season 01"
@@ -784,28 +784,28 @@ TRIAL("Series: without a year only a series that already has a directory is reco
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Dark | Fargo.S01E01.mkv | Lost"});
+    SAME(froms(made), std::string{"Dark | Fargo.S01E01.mkv | Lost"});
 
     const Placement* lost = at(made, "Lost");
 
-    same(lost->recognition->certainty, Certainty::high);
-    same(lost->standing, Standing::doubtful);
-    same(told(lost->steps), std::string{"made Lost/Season 01 | Lost/Lost.S01E01.mkv -> Lost/Season 01/Lost S01E01.mkv"
+    SAME(lost->recognition->certainty, Certainty::high);
+    SAME(lost->standing, Standing::doubtful);
+    SAME(told(lost->steps), std::string{"made Lost/Season 01 | Lost/Lost.S01E01.mkv -> Lost/Season 01/Lost S01E01.mkv"
                                         " | Lost/Lost.S01E02.mkv -> Lost/Season 01/Lost S01E02.mkv"});
 
     const Placement* fargo = at(made, "Fargo.S01E01.mkv");
 
-    same(fargo->standing, Standing::doubtful);
-    same(fargo->recognition->certainty, Certainty::fair);
-    ought(fargo->recognition->evidence == std::vector<Evidence>{Evidence::name});
-    same(told(fargo->steps), std::string{"made Fargo | made Fargo/Season 01 | Fargo.S01E01.mkv -> Fargo/Season 01/Fargo S01E01.mkv"});
+    SAME(fargo->standing, Standing::doubtful);
+    SAME(fargo->recognition->certainty, Certainty::fair);
+    OUGHT(fargo->recognition->evidence == std::vector<Evidence>{Evidence::name});
+    SAME(told(fargo->steps), std::string{"made Fargo | made Fargo/Season 01 | Fargo.S01E01.mkv -> Fargo/Season 01/Fargo S01E01.mkv"});
 
     const Placement* dark = at(made, "Dark");
 
-    same(dark->recognition->certainty, Certainty::high);
-    same(dark->standing, Standing::doubtful);
-    same(slashed(dark->to), std::string{"Dark (2017)"});
-    same(told(dark->steps), std::string{"Dark -> Dark (2017)"
+    SAME(dark->recognition->certainty, Certainty::high);
+    SAME(dark->standing, Standing::doubtful);
+    SAME(slashed(dark->to), std::string{"Dark (2017)"});
+    SAME(told(dark->steps), std::string{"Dark -> Dark (2017)"
                                         " | made Dark (2017)/Season 01"
                                         " | Dark (2017)/Dark.S01E01.mkv -> Dark (2017)/Season 01/Dark S01E01.mkv"
                                         " | Dark.2017.S01E02.mkv -> Dark (2017)/Season 01/Dark S01E02.mkv"});
@@ -837,22 +837,22 @@ TRIAL("Series: a taken episode file is that episode's clash, and the rest of the
     // The same episode in two releases: the one in place, or the first in order, keeps it, and the
     // other asks. Subtitles whose place others hold stop the whole episode; a file in place of a
     // season directory stops its episodes.
-    same(show->standing, Standing::doubtful);
-    same(told(show->steps), std::string{"Show.2005.S01E02.1080p.mkv -> Show (2005)/Season 01/Show S01E02.mkv"
+    SAME(show->standing, Standing::doubtful);
+    SAME(told(show->steps), std::string{"Show.2005.S01E02.1080p.mkv -> Show (2005)/Season 01/Show S01E02.mkv"
                                         " | Show.2005.S01E03.1080p.mkv -> Show (2005)/Season 01/Show S01E03.mkv"});
-    same(show->contests.size(), std::size_t{2});
+    SAME(show->contests.size(), std::size_t{2});
 
     if (show->contests.size() == 2) {
-        same(show->contests.front().incoming, root / pathed("Show.2005.S01E01.1080p.mkv"));
-        same(slashed(show->contests.front().present), std::string{"Show (2005)/Season 01/Show S01E01.mkv"});
-        same(show->contests[1].incoming, root / pathed("Show.2005.S01E03.720p.mkv"));
-        same(slashed(show->contests[1].present), std::string{"Show.2005.S01E03.1080p.mkv"});
-        same(slashed(show->contests[1].at), std::string{"Show (2005)/Season 01/Show S01E03.mkv"});
+        SAME(show->contests.front().incoming, root / pathed("Show.2005.S01E01.1080p.mkv"));
+        SAME(slashed(show->contests.front().present), std::string{"Show (2005)/Season 01/Show S01E01.mkv"});
+        SAME(show->contests[1].incoming, root / pathed("Show.2005.S01E03.720p.mkv"));
+        SAME(slashed(show->contests[1].present), std::string{"Show.2005.S01E03.1080p.mkv"});
+        SAME(slashed(show->contests[1].at), std::string{"Show (2005)/Season 01/Show S01E03.mkv"});
     }
 
-    same(made.clashes.size(), std::size_t{2});
-    ought(made.clashes.front().from == std::vector<stdfs::path>{pathed("Show.2005.S01E04.mkv")});
-    ought(made.clashes.back().from == std::vector<stdfs::path>{pathed("Show.2005.S02E01.mkv")});
+    SAME(made.clashes.size(), std::size_t{2});
+    OUGHT(made.clashes.front().from == std::vector<stdfs::path>{pathed("Show.2005.S01E04.mkv")});
+    OUGHT(made.clashes.back().from == std::vector<stdfs::path>{pathed("Show.2005.S02E01.mkv")});
 
     const stdfs::path other = nooked("twa-seriale-kolizja-cala");
 
@@ -862,8 +862,8 @@ TRIAL("Series: a taken episode file is that episode's clash, and the rest of the
 
     const Plan whole = plan(film(other));
 
-    same(at(whole, "Show (2005)")->standing, Standing::clashing);
-    ought(at(whole, "Show (2005)")->steps.empty());
+    SAME(at(whole, "Show (2005)")->standing, Standing::clashing);
+    OUGHT(at(whole, "Show (2005)")->steps.empty());
 
     const stdfs::path blocked = nooked("twa-seriale-kolizja-plik");
 
@@ -872,8 +872,8 @@ TRIAL("Series: a taken episode file is that episode's clash, and the rest of the
 
     const Plan file = plan(film(blocked, Layout::kodi));
 
-    same(at(file, "Show.2005.S01E01.mkv")->standing, Standing::clashing);
-    same(slashed(file.clashes.front().at), std::string{"Show (2005)"});
+    SAME(at(file, "Show.2005.S01E01.mkv")->standing, Standing::clashing);
+    SAME(slashed(file.clashes.front().at), std::string{"Show (2005)"});
 
     // A film under the series name blocks it too: seasons are not added to a film directory.
     const stdfs::path movie = nooked("twa-seriale-kolizja-film");
@@ -883,8 +883,8 @@ TRIAL("Series: a taken episode file is that episode's clash, and the rest of the
 
     const Plan filmed = plan(film(movie, Layout::kodi));
 
-    same(at(filmed, "Fargo.2014.S01E01.mkv")->standing, Standing::clashing);
-    same(slashed(filmed.clashes.front().at), std::string{"Fargo (2014)"});
+    SAME(at(filmed, "Fargo.2014.S01E01.mkv")->standing, Standing::clashing);
+    SAME(slashed(filmed.clashes.front().at), std::string{"Fargo (2014)"});
 }
 
 // From a pack whose season already exists the episodes go one by one, and a pack emptied completely
@@ -916,8 +916,8 @@ TRIAL("Series: an emptied pack and a second series directory go to the trash, a 
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Show (2005)"});
-    same(told(at(made, "Show (2005)")->steps),
+    SAME(froms(made), std::string{"Show (2005)"});
+    SAME(told(at(made, "Show (2005)")->steps),
          std::string{"made Show (2005)/Season 03"
                      " | Show.S01.720p/Show.S01E02.mkv -> Show (2005)/Season 01/Show S01E02.mkv"
                      " | Show.S01.720p/Show.S01E02.srt -> Show (2005)/Season 01/Show S01E02.srt"
@@ -948,13 +948,13 @@ TRIAL("Series: an existing directory with the layout's name takes in the series"
 
     const Plan made = plan(film(root, Layout::kodi));
 
-    same(froms(made), std::string{"Show (2005) | Show.2005.720p"});
+    SAME(froms(made), std::string{"Show (2005) | Show.2005.720p"});
 
     const Placement* show = at(made, "Show.2005.720p");
 
-    same(show->standing, Standing::doubtful);
-    same(slashed(show->to), std::string{"Show (2005)"});
-    same(told(show->steps), std::string{"Show.2005.720p/Season 2 -> Show (2005)/Season 02"
+    SAME(show->standing, Standing::doubtful);
+    SAME(slashed(show->to), std::string{"Show (2005)"});
+    SAME(told(show->steps), std::string{"Show.2005.720p/Season 2 -> Show (2005)/Season 02"
                                         " | made Show (2005)/Season 01"
                                         " | Show.2005.720p/Show.S01E01.mkv -> Show (2005)/Season 01/Show S01E01.mkv"
                                         " | Show (2005)/Season 02/Show.S02E01.mkv -> Show (2005)/Season 02/Show S02E01.mkv"
@@ -968,8 +968,8 @@ TRIAL("Series: an existing directory with the layout's name takes in the series"
     const Plan alone = plan(film(loose, Layout::kodi));
     const Placement* episode = at(alone, "Show.2005.S01E01.mkv");
 
-    same(episode->standing, Standing::doubtful);
-    same(told(episode->steps), std::string{"made Show (2005)/Season 01 | Show.2005.S01E01.mkv -> Show (2005)/Season 01/Show S01E01.mkv"});
+    SAME(episode->standing, Standing::doubtful);
+    SAME(told(episode->steps), std::string{"made Show (2005)/Season 01 | Show.2005.S01E01.mkv -> Show (2005)/Season 01/Show S01E01.mkv"});
 }
 
 // Details of the steps: an episode under a wrong name in its own season directory is only renamed,
@@ -994,16 +994,16 @@ TRIAL("Series: details of the steps") {
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Myth.2012.720p | Tale (2010) | Zed.1999.720p"});
+    SAME(froms(made), std::string{"Myth.2012.720p | Tale (2010) | Zed.1999.720p"});
 
     const Placement* tale = at(made, "Tale (2010)");
 
-    same(tale->parts.size(), std::size_t{2});
-    same(told(tale->steps), std::string{"Tale (2010)/Season 01/tale.s01e01.mkv -> Tale (2010)/Season 01/Tale S01E01.mkv"
+    SAME(tale->parts.size(), std::size_t{2});
+    SAME(told(tale->steps), std::string{"Tale (2010)/Season 01/tale.s01e01.mkv -> Tale (2010)/Season 01/Tale S01E01.mkv"
                                         " | Tale (2010)/Season 1/Tale.S01E02.mkv -> Tale (2010)/Season 01/Tale S01E02.mkv"
                                         " | trashed Tale (2010)/Season 1"});
 
-    same(told(at(made, "Myth.2012.720p")->steps),
+    SAME(told(at(made, "Myth.2012.720p")->steps),
          std::string{"Myth.2012.720p -> Myth (2012)"
                      " | Myth (2012)/S01 -> Myth (2012)/Season 01"
                      " | made Myth (2012)/Season 03"
@@ -1015,7 +1015,7 @@ TRIAL("Series: details of the steps") {
                      " | trashed Myth (2012)/Season 1"
                      " | trashed Myth.S03.WEB"});
 
-    same(told(at(made, "Zed.1999.720p")->steps), std::string{"Zed.1999.720p -> Zed (1999)"});
+    SAME(told(at(made, "Zed.1999.720p")->steps), std::string{"Zed.1999.720p -> Zed (1999)"});
 }
 
 // The plan writes nothing, and a series carried out and undone comes back byte for byte: the pack
@@ -1034,38 +1034,38 @@ TRIAL("Series: execution and undo come back byte for byte") {
     const Survey before = scanned(root);
     const Plan made = plan(film(root));
 
-    ought(scanned(root) == before);
+    OUGHT(scanned(root) == before);
 
     History history = chronicle(root);
 
     const Entry entry = carried(history, ticked(made)).get().value();
 
-    ought(entry.missed.empty());
-    same(entry.starts.size(), std::size_t{1});
-    same(inside(root / "Show (2005)" / "Season 01" / "Show S01E01.mkv"), std::string{"jeden"});
-    same(inside(root / "Show (2005)" / "Season 01" / "Show S01E02.mkv"), std::string{"cztery"});
-    same(inside(root / "Show (2005)" / "Season 02" / "Show S02E01.mkv"), std::string{"dwa"});
-    same(inside(root / "Show (2005)" / "Season 03" / "Show S03E01 - Third.mkv"), std::string{"trzy"});
-    same(inside(root / "Show (2005)" / "Season 03" / "Show S03E01 - Third.pl.srt"), std::string{"napisy"});
-    same(inside(root / "Show (2005)" / "Season 04" / "Show S04E01-E02.mkv"), std::string{"piec"});
-    ought(!there(root, "Show.S01.720p"));
-    ought(!there(root, "Show.S03.1080p"));
+    OUGHT(entry.missed.empty());
+    SAME(entry.starts.size(), std::size_t{1});
+    SAME(inside(root / "Show (2005)" / "Season 01" / "Show S01E01.mkv"), std::string{"jeden"});
+    SAME(inside(root / "Show (2005)" / "Season 01" / "Show S01E02.mkv"), std::string{"cztery"});
+    SAME(inside(root / "Show (2005)" / "Season 02" / "Show S02E01.mkv"), std::string{"dwa"});
+    SAME(inside(root / "Show (2005)" / "Season 03" / "Show S03E01 - Third.mkv"), std::string{"trzy"});
+    SAME(inside(root / "Show (2005)" / "Season 03" / "Show S03E01 - Third.pl.srt"), std::string{"napisy"});
+    SAME(inside(root / "Show (2005)" / "Season 04" / "Show S04E01-E02.mkv"), std::string{"piec"});
+    OUGHT(!there(root, "Show.S01.720p"));
+    OUGHT(!there(root, "Show.S03.1080p"));
 
     const Survey after = scanned(root);
 
-    ought(plan(film(root)).placements.front().steps.empty());
+    OUGHT(plan(film(root)).placements.front().steps.empty());
 
     const Plan back = reversed(history, entry).get();
 
-    ought(back.clashes.empty());
+    OUGHT(back.clashes.empty());
 
     const Entry undone = carried(history, back).get().value();
 
-    ought(undone.missed.empty());
-    ought(scanned(root) == before);
+    OUGHT(undone.missed.empty());
+    OUGHT(scanned(root) == before);
 
-    ought(carried(history, reversed(history, undone).get()).get().value().missed.empty());
-    ought(scanned(root) == after);
+    OUGHT(carried(history, reversed(history, undone).get()).get().value().missed.empty());
+    OUGHT(scanned(root) == after);
 }
 
 // Matching does not ask sources that know no series about a series, and does not save an empty
@@ -1085,17 +1085,17 @@ TRIAL("Series: matching does not ask film sources about a series and does not ca
     const auto tally = std::make_shared<Tally>();
     const Plan made = matched(plan(film(root)), search, twa::codecs::json(), tally).get();
 
-    same(source->calls.load(), 1);
-    same(tally->done.load(), std::size_t{2});
-    same(at(made, "Fargo.S01E01.mkv")->standing, Standing::doubtful);
+    SAME(source->calls.load(), 1);
+    SAME(tally->done.load(), std::size_t{2});
+    SAME(at(made, "Fargo.S01E01.mkv")->standing, Standing::doubtful);
 
     const std::string memory = inside(root / ".twa" / "matches.json");
 
-    ought(memory.find("zodiac.mkv") != std::string::npos);
-    ought(memory.find("Fargo") == std::string::npos);
+    OUGHT(memory.find("zodiac.mkv") != std::string::npos);
+    OUGHT(memory.find("Fargo") == std::string::npos);
 
     // A film source knows no episodes: it answers with an empty list, not a refusal.
-    ought(source->episodes(Candidate{}, 1, Tongue{}).get().cards.empty());
+    OUGHT(source->episodes(Candidate{}, 1, Tongue{}).get().cards.empty());
 }
 
 // The plan window says of a series, in the pane, how many episodes it carries and how many stay put
@@ -1114,9 +1114,9 @@ TRIAL("Series: the plan window tells of the series' episodes and clashes") {
 
     const talcite::Snapshot seen = stage.seen();
 
-    ought(anywhere(seen, "Carry out 0 · 1 waiting >"));
-    ought(!listed(seen, "[ ]", native("Show (2005)/")).empty());
-    ought(anywhere(seen, "Show (2005) · recognized from the folder name · 2 episodes · stay put, their target is taken: 1"));
+    OUGHT(anywhere(seen, "Carry out 0 · 1 waiting >"));
+    OUGHT(!listed(seen, "[ ]", native("Show (2005)/")).empty());
+    OUGHT(anywhere(seen, "Show (2005) · recognized from the folder name · 2 episodes · stay put, their target is taken: 1"));
 
     const stdfs::path other = nooked("twa-seriale-okno-czysto");
 
@@ -1127,10 +1127,10 @@ TRIAL("Series: the plan window tells of the series' episodes and clashes") {
 
     Shown clean{plan(film(other))};
 
-    ought(anywhere(clean.seen(), "target taken"));
-    ought(pressed(clean, talcite::ui::Code::end));
-    ought(anywhere(clean.seen(), "Show (2005) · recognized from the file name · 2 episodes"));
-    ought(!anywhere(clean.seen(), "stay put"));
+    OUGHT(anywhere(clean.seen(), "target taken"));
+    OUGHT(pressed(clean, talcite::ui::Code::end));
+    OUGHT(anywhere(clean.seen(), "Show (2005) · recognized from the file name · 2 episodes"));
+    OUGHT(!anywhere(clean.seen(), "stay put"));
 
     const stdfs::path full = nooked("twa-seriale-okno-pelno");
 
@@ -1140,7 +1140,7 @@ TRIAL("Series: the plan window tells of the series' episodes and clashes") {
 
     Shown blocked{plan(film(full))};
 
-    ought(anywhere(blocked.seen(), "Show (2005) · recognized from the folder name · 1 episode · stay put, their target is taken: 1"));
+    OUGHT(anywhere(blocked.seen(), "Show (2005) · recognized from the folder name · 1 episode · stay put, their target is taken: 1"));
 
     // Two files of one episode wait for an answer, named by the episode's code, and the pane says
     // what Enter does.
@@ -1151,8 +1151,8 @@ TRIAL("Series: the plan window tells of the series' episodes and clashes") {
 
     Shown doubled{plan(film(twice))};
 
-    ought(anywhere(doubled.seen(), "two files of an episode: S01E01"));
-    ought(anywhere(doubled.seen(), "Some episodes have two files in their season: Enter says what to do with them."));
+    OUGHT(anywhere(doubled.seen(), "two files of an episode: S01E01"));
+    OUGHT(anywhere(doubled.seen(), "Some episodes have two files in their season: Enter says what to do with them."));
 }
 
 // --- Drop in -------------------------------------------------------------------------------------
@@ -1173,14 +1173,14 @@ TRIAL("Series: a dropped pack adds episodes to a series that already exists") {
 
     const Plan made = approving(dropped(ground.quiet(), {pack}, ground.root, false, coded()).get());
 
-    same(made.placements.size(), std::size_t{1});
+    SAME(made.placements.size(), std::size_t{1});
 
     const Placement& one = made.placements.front();
 
-    same(one.standing, Standing::certain);
-    same(one.recognition->identity.years.from, std::optional<int>{2005});
-    ought(one.recognition->evidence == std::vector<Evidence>{Evidence::folder});
-    same(told(one.steps, ground.down),
+    SAME(one.standing, Standing::certain);
+    SAME(one.recognition->identity.years.from, std::optional<int>{2005});
+    OUGHT(one.recognition->evidence == std::vector<Evidence>{Evidence::folder});
+    SAME(told(one.steps, ground.down),
          std::string{"@/Show.S01.720p/Show.S01E02.720p.mkv => Show (2005)/Season 01/Show S01E02.mkv"
                      " | @/Show.S01.720p/Show.S01E02.720p.en.srt => Show (2005)/Season 01/Show S01E02.en.srt"});
 }
@@ -1206,8 +1206,8 @@ TRIAL("Series: dropping in after a candidate fills in the brought tvshow.nfo") {
 
     const std::string steps = told(chosen(std::move(made), 0, 0).get().placements.front().steps, ground.down);
 
-    ought(steps.find("nfo+ Firefly (2002-2003)/tvshow.nfo") != std::string::npos);
-    ought(steps.find("nfo Firefly (2002-2003)/Season 01/Firefly S01E01.nfo") != std::string::npos);
+    OUGHT(steps.find("nfo+ Firefly (2002-2003)/tvshow.nfo") != std::string::npos);
+    OUGHT(steps.find("nfo Firefly (2002-2003)/Season 01/Firefly S01E01.nfo") != std::string::npos);
 }
 
 // A series directory and a loose episode dropped together are one item: approved, the directories
@@ -1227,14 +1227,14 @@ TRIAL("Series: a dropped series directory with a loose episode is one item") {
     const Survey before = scanned(ground.root);
     const Plan made = approving(dropped(ground.quiet(), {home, loose}, ground.root, true, coded()).get());
 
-    same(made.placements.size(), std::size_t{1});
+    SAME(made.placements.size(), std::size_t{1});
 
     const Placement& one = made.placements.front();
 
-    ought(one.from == home);
-    same(one.standing, Standing::certain);
-    same(one.parts.size(), std::size_t{2});
-    same(told(one.steps, ground.down),
+    OUGHT(one.from == home);
+    SAME(one.standing, Standing::certain);
+    SAME(one.parts.size(), std::size_t{2});
+    SAME(told(one.steps, ground.down),
          std::string{"made Firefly (2002-2003)"
                      " | made Firefly (2002-2003)/Season 01"
                      " | @/Firefly (2002-2003)/Season 1/Firefly S01E01 - Serenity.mkv => Firefly (2002-2003)/Season 01/Firefly S01E01.mkv"
@@ -1246,13 +1246,13 @@ TRIAL("Series: a dropped series directory with a loose episode is one item") {
 
     const Entry entry = carried(history, made).get().value();
 
-    ought(entry.missed.empty());
-    same(inside(ground.root / "Firefly (2002-2003)" / "Season 01" / "Firefly S01E02.mkv"), std::string{"drugi"});
-    ought(!stdfs::exists(home));
-    ought(!stdfs::exists(loose));
+    OUGHT(entry.missed.empty());
+    SAME(inside(ground.root / "Firefly (2002-2003)" / "Season 01" / "Firefly S01E02.mkv"), std::string{"drugi"});
+    OUGHT(!stdfs::exists(home));
+    OUGHT(!stdfs::exists(loose));
 
-    ought(carried(history, reversed(history, entry).get()).get().value().missed.empty());
-    ought(scanned(ground.root) == before);
+    OUGHT(carried(history, reversed(history, entry).get()).get().value().missed.empty());
+    OUGHT(scanned(ground.root) == before);
 }
 
 // Dropping in a series without a year that the library does not have needs confirming: each thing
@@ -1268,29 +1268,29 @@ TRIAL("Series: an uncertain drop waits at its place or goes as it is, and a held
 
     const Plan doubtful = dropped(ground.on, {first, second}, ground.root, false, coded()).get();
 
-    same(doubtful.placements.size(), std::size_t{2});
-    ought(doubtful.clashes.empty());
+    SAME(doubtful.placements.size(), std::size_t{2});
+    OUGHT(doubtful.clashes.empty());
 
     for (const Placement& one : doubtful.placements) {
-        same(one.standing, Standing::doubtful);
-        ought(std::holds_alternative<Made>(one.steps.front()));
+        SAME(one.standing, Standing::doubtful);
+        OUGHT(std::holds_alternative<Made>(one.steps.front()));
     }
 
     // Approving one makes the series folder, and the other, waiting, still finds no clash in it.
     const Plan one_approved = approving(doubtful, {first});
 
-    ought(one_approved.clashes.empty());
-    ought(std::none_of(one_approved.placements.begin(), one_approved.placements.end(),
+    OUGHT(one_approved.clashes.empty());
+    OUGHT(std::none_of(one_approved.placements.begin(), one_approved.placements.end(),
                        [](const Placement& one) { return one.standing == Standing::clashing; }));
 
     const Plan both_approved = approving(doubtful);
 
-    ought(both_approved.clashes.empty());
+    OUGHT(both_approved.clashes.empty());
 
     for (const Placement& one : brought_in(doubtful).placements) {
-        same(one.standing, Standing::doubtful);
-        same(one.steps.size(), std::size_t{1});
-        ought(std::holds_alternative<Brought>(one.steps.front()));
+        SAME(one.standing, Standing::doubtful);
+        SAME(one.steps.size(), std::size_t{1});
+        OUGHT(std::holds_alternative<Brought>(one.steps.front()));
     }
 
     put(ground.root, "Show (2005)/Season 01/Show S01E01.mkv", "stary");
@@ -1300,27 +1300,27 @@ TRIAL("Series: an uncertain drop waits at its place or goes as it is, and a held
 
     const Plan held = approving(dropped(ground.quiet(), {taken, free}, ground.root, false, coded()).get());
 
-    same(held.placements.size(), std::size_t{1});
-    same(held.placements.front().standing, Standing::doubtful);
-    same(told(held.placements.front().steps, ground.down), std::string{"@/Show.2005.S01E03.mkv => Show (2005)/Season 01/Show S01E03.mkv"});
-    ought(held.clashes.empty());
-    same(held.placements.front().contests.size(), std::size_t{1});
+    SAME(held.placements.size(), std::size_t{1});
+    SAME(held.placements.front().standing, Standing::doubtful);
+    SAME(told(held.placements.front().steps, ground.down), std::string{"@/Show.2005.S01E03.mkv => Show (2005)/Season 01/Show S01E03.mkv"});
+    OUGHT(held.clashes.empty());
+    SAME(held.placements.front().contests.size(), std::size_t{1});
 
     if (!held.placements.front().contests.empty()) {
         const Contest& contest = held.placements.front().contests.front();
 
-        same(contest.incoming, taken);
-        same(slashed(contest.present), std::string{"Show (2005)/Season 01/Show S01E01.mkv"});
-        same(contest.disc, std::optional<int>{1});
-        same(contest.number, std::optional<int>{1});
+        SAME(contest.incoming, taken);
+        SAME(slashed(contest.present), std::string{"Show (2005)/Season 01/Show S01E01.mkv"});
+        SAME(contest.disc, std::optional<int>{1});
+        SAME(contest.number, std::optional<int>{1});
     }
 
     // The same bytes: the episode is there already, nothing to ask.
     const stdfs::path copy = put(ground.down, "kopia/Show.2005.S01E01.mkv", "stary");
     const Plan again = approving(dropped(ground.quiet(), {copy}, ground.root, false, coded()).get());
 
-    ought(again.placements.front().contests.empty());
-    ought(again.clashes.empty());
+    OUGHT(again.placements.front().contests.empty());
+    OUGHT(again.clashes.empty());
 
     // Of its companions only what is new comes: a subtitle the season holds byte for byte stays.
     put(ground.root, "Show (2005)/Season 01/Show S01E01.en.srt", "napisy");
@@ -1332,7 +1332,7 @@ TRIAL("Series: an uncertain drop waits at its place or goes as it is, and a held
 
     const Plan companioned = approving(dropped(ground.quiet(), {known}, ground.root, false, coded()).get());
 
-    same(told(companioned.placements.front().steps, ground.down),
+    SAME(told(companioned.placements.front().steps, ground.down),
          std::string{"@/znowu/Show.2005.S01E01.pl.srt => Show (2005)/Season 01/Show S01E01.pl.srt"});
 }
 
@@ -1351,44 +1351,44 @@ TRIAL("Series: Replace, Skip and Keep both for an episode the season holds") {
 
     const Plan plan = approving(dropped(ground.quiet(), {video}, ground.root, false, coded()).get());
 
-    same(plan.placements.front().contests.size(), std::size_t{1});
-    ought(plan.placements.front().contests.empty() || plan.placements.front().contests.front().suggested.empty());
+    SAME(plan.placements.front().contests.size(), std::size_t{1});
+    OUGHT(plan.placements.front().contests.empty() || plan.placements.front().contests.front().suggested.empty());
 
     Plan replaced = ruled(plan, 0, {Ruling{video, Ruling::Way::replace}}).get();
 
-    same(told(replaced.placements.front().steps, ground.down),
+    SAME(told(replaced.placements.front().steps, ground.down),
          std::string{"trashed Show (2005)/Season 01/Show S01E01 - Pilot.mkv"
                      " | Show (2005)/Season 01/Show S01E01 - Pilot.nfo -> Show (2005)/Season 01/Show S01E01.nfo"
                      " | trashed Show (2005)/Season 01/Show S01E01 - Pilot.pl.srt"
                      " | @/Show.2005.S01E01.1080p.mkv => Show (2005)/Season 01/Show S01E01.mkv"});
-    ought(replaced.clashes.empty());
+    OUGHT(replaced.clashes.empty());
 
     History history = chronicle(ground.root);
 
     const Entry entry = carried(history, ticked(replaced), {}, coded()).get().value();
 
-    ought(entry.missed.empty());
-    same(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01.mkv"), std::string{"nowy"});
-    same(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01.nfo"), std::string{"<episodedetails/>"});
-    ought(!stdfs::exists(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.mkv"));
-    ought(!stdfs::exists(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.pl.srt"));
+    OUGHT(entry.missed.empty());
+    SAME(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01.mkv"), std::string{"nowy"});
+    SAME(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01.nfo"), std::string{"<episodedetails/>"});
+    OUGHT(!stdfs::exists(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.mkv"));
+    OUGHT(!stdfs::exists(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.pl.srt"));
 
     const Entry undone = carried(history, reversed(history, entry).get()).get().value();
 
-    ought(undone.missed.empty());
-    same(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.mkv"), std::string{"stary"});
-    same(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.nfo"), std::string{"<episodedetails/>"});
-    same(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.pl.srt"), std::string{"napisy"});
-    ought(!stdfs::exists(ground.root / "Show (2005)" / "Season 01" / "Show S01E01.mkv"));
+    OUGHT(undone.missed.empty());
+    SAME(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.mkv"), std::string{"stary"});
+    SAME(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.nfo"), std::string{"<episodedetails/>"});
+    SAME(inside(ground.root / "Show (2005)" / "Season 01" / "Show S01E01 - Pilot.pl.srt"), std::string{"napisy"});
+    OUGHT(!stdfs::exists(ground.root / "Show (2005)" / "Season 01" / "Show S01E01.mkv"));
 
     const Plan skipped = ruled(plan, 0, {Ruling{video, Ruling::Way::skip}}).get();
 
-    ought(skipped.placements.front().steps.empty());
+    OUGHT(skipped.placements.front().steps.empty());
 
     // Not even under a name the person gave.
     const Plan jellyfin = ruled(plan, 0, {Ruling{video, Ruling::Way::both, "Show S01E01 - inny.mkv"}}).get();
 
-    ought(jellyfin.placements.front().steps.empty());
+    OUGHT(jellyfin.placements.front().steps.empty());
 
     Library plex = ground.quiet();
 
@@ -1396,16 +1396,16 @@ TRIAL("Series: Replace, Skip and Keep both for an episode the season holds") {
 
     const Plan in_plex = approving(dropped(plex, {video}, ground.root, false, coded()).get());
 
-    ought(!in_plex.placements.front().contests.empty());
+    OUGHT(!in_plex.placements.front().contests.empty());
 
     if (!in_plex.placements.front().contests.empty()) {
         const stdfs::path proposed = in_plex.placements.front().contests.front().suggested;
 
-        ought(slashed(proposed.filename()).find(" - 1080p") != std::string::npos);
+        OUGHT(slashed(proposed.filename()).find(" - 1080p") != std::string::npos);
 
         const Plan both = ruled(in_plex, 0, {Ruling{video, Ruling::Way::both}}).get();
 
-        same(told(both.placements.front().steps, ground.down), "@/Show.2005.S01E01.1080p.mkv => " + slashed(proposed));
+        SAME(told(both.placements.front().steps, ground.down), "@/Show.2005.S01E01.1080p.mkv => " + slashed(proposed));
     }
 }
 
@@ -1431,13 +1431,13 @@ TRIAL("Series: details of dropping in") {
 
     const Plan made = approving(dropped(ground.quiet(), {first, second, subtitled, third}, ground.root, false, coded()).get());
 
-    same(made.placements.size(), std::size_t{1});
-    same(told(made.placements.front().steps, ground.down),
+    SAME(made.placements.size(), std::size_t{1});
+    SAME(told(made.placements.front().steps, ground.down),
          std::string{"@/Show.2005.S01E04.1080p.mkv => Show (2005)/Season 01/Show S01E04.mkv"});
-    same(made.clashes.size(), std::size_t{3});
-    ought(made.clashes[0].from == std::vector<stdfs::path>{second});
-    ought(made.clashes[1].from == std::vector<stdfs::path>{subtitled});
-    ought(made.clashes[2].from == std::vector<stdfs::path>{third});
+    SAME(made.clashes.size(), std::size_t{3});
+    OUGHT(made.clashes[0].from == std::vector<stdfs::path>{second});
+    OUGHT(made.clashes[1].from == std::vector<stdfs::path>{subtitled});
+    OUGHT(made.clashes[2].from == std::vector<stdfs::path>{third});
 
     const stdfs::path home = ground.down / "Show (2005)";
 
@@ -1449,7 +1449,7 @@ TRIAL("Series: details of dropping in") {
 
     const Plan folder = approving(dropped(ground.quiet(), {home}, ground.root, false, coded()).get());
 
-    same(told(folder.placements.front().steps, ground.down),
+    SAME(told(folder.placements.front().steps, ground.down),
          std::string{"@/Show (2005)/Show.S01E06.mkv => Show (2005)/Season 01/Show S01E06.mkv"
                      " | @/Show (2005)/S01/folder.jpg => Show (2005)/Season 01/folder.jpg"});
 }
@@ -1469,7 +1469,7 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
     const stdfs::path taken = put(ground.down, "Show.2005.S01E01.mkv");
     const Plan blocked = approving(dropped(ground.quiet(), {taken}, ground.root, false, coded()).get());
 
-    same(blocked.placements.front().standing, Standing::clashing);
+    SAME(blocked.placements.front().standing, Standing::clashing);
 
     const stdfs::path pack = ground.down / "Lost.S01.Mix";
 
@@ -1478,13 +1478,13 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
 
     const Plan doubtful = dropped(ground.on, {pack}, ground.root, false, coded()).get();
 
-    same(doubtful.placements.front().standing, Standing::doubtful);
-    same(doubtful.clashes.size(), std::size_t{1});
+    SAME(doubtful.placements.front().standing, Standing::doubtful);
+    SAME(doubtful.clashes.size(), std::size_t{1});
 
     const Plan brought = brought_in(doubtful);
 
-    same(brought.placements.front().standing, Standing::doubtful);
-    ought(brought.clashes.empty());
+    SAME(brought.placements.front().standing, Standing::doubtful);
+    OUGHT(brought.clashes.empty());
 
     put(ground.root, "Fargo (2014)/Fargo (2014).mkv");
     put(ground.root, "Breaking.Bad.2008.720p/Breaking.Bad.S01E01.mkv");
@@ -1492,14 +1492,14 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
     const stdfs::path fargo = put(ground.down, "Fargo.2014.S01E01.mkv");
     const Plan movie = approving(dropped(ground.quiet(), {fargo}, ground.root, false, coded()).get());
 
-    same(movie.placements.front().recognition->identity.kind, Kind::series);
-    same(movie.placements.front().standing, Standing::clashing);
+    SAME(movie.placements.front().recognition->identity.kind, Kind::series);
+    SAME(movie.placements.front().standing, Standing::clashing);
 
     const stdfs::path bad = put(ground.down, "Breaking.Bad.S03E01.mkv");
     const Plan unkempt = dropped(ground.on, {bad}, ground.root, false, coded()).get();
 
-    same(unkempt.placements.front().standing, Standing::doubtful);
-    ought(!unkempt.placements.front().recognition->identity.years.from.has_value());
+    SAME(unkempt.placements.front().standing, Standing::doubtful);
+    OUGHT(!unkempt.placements.front().recognition->identity.years.from.has_value());
 
     const stdfs::path extras = ground.down / "Quux.S01.Extras";
 
@@ -1507,8 +1507,8 @@ TRIAL("Series: a clash of the whole drop, anchors, and a pack without episodes")
 
     const Plan bonus = dropped(ground.on, {extras}, ground.root, false, coded()).get();
 
-    same(bonus.placements.front().standing, Standing::unknown);
-    ought(!bonus.placements.front().recognition.has_value());
+    SAME(bonus.placements.front().standing, Standing::unknown);
+    OUGHT(!bonus.placements.front().recognition.has_value());
 }
 
 // --- Episodes from the source --------------------------------------------------------------------
@@ -1550,31 +1550,31 @@ TRIAL("Series: a candidate from the source gives years and episode titles, and t
                                " | nfo Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01 - Episode 2x1.nfo"
                                " | nfo Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E03 - Own Title.nfo";
 
-    same(one.chosen, std::optional<std::size_t>{0});
-    same(one.standing, Standing::doubtful);
-    same(slashed(one.to), std::string{"Breaking Bad (2008-2013)"});
-    same(told(one.steps), wanted);
-    same(source->sought.load(), 1);
-    same(source->detailed.load(), 1);
-    same(source->aired.load(), 2);
-    ought(made.hitches.empty());
-    same(counted->whole.load(), std::size_t{4});
-    same(counted->done.load(), std::size_t{4});
+    SAME(one.chosen, std::optional<std::size_t>{0});
+    SAME(one.standing, Standing::doubtful);
+    SAME(slashed(one.to), std::string{"Breaking Bad (2008-2013)"});
+    SAME(told(one.steps), wanted);
+    SAME(source->sought.load(), 1);
+    SAME(source->detailed.load(), 1);
+    SAME(source->aired.load(), 2);
+    OUGHT(made.hitches.empty());
+    SAME(counted->whole.load(), std::size_t{4});
+    SAME(counted->done.load(), std::size_t{4});
 
     const std::string memory = inside(root / ".twa" / "episodes.json");
     const auto written = stdfs::last_write_time(root / ".twa" / "episodes.json");
 
-    ought(memory.find("tvmaze:169") != std::string::npos);
-    ought(memory.find("Episode 1x2") != std::string::npos);
+    OUGHT(memory.find("tvmaze:169") != std::string::npos);
+    OUGHT(memory.find("Episode 1x2") != std::string::npos);
 
     const auto tally = std::make_shared<Tally>();
     const Plan again = matched(plan(film(root)), shown(source), twa::codecs::json(), tally).get();
 
-    same(told(again.placements.front().steps), wanted);
-    same(source->sought.load(), 1);
-    same(source->detailed.load(), 1);
-    same(source->aired.load(), 2);
-    ought(stdfs::last_write_time(root / ".twa" / "episodes.json") == written);
+    SAME(told(again.placements.front().steps), wanted);
+    SAME(source->sought.load(), 1);
+    SAME(source->detailed.load(), 1);
+    SAME(source->aired.load(), 2);
+    OUGHT(stdfs::last_write_time(root / ".twa" / "episodes.json") == written);
 
     put(root, "Breaking.Bad.S02E07.mkv");
 
@@ -1586,8 +1586,8 @@ TRIAL("Series: a candidate from the source gives years and episode titles, and t
 
     (void)matched(plan(film(root)), quiet, twa::codecs::json()).get();
 
-    same(source->sought.load(), 1);
-    same(source->aired.load(), 2);
+    SAME(source->sought.load(), 1);
+    SAME(source->aired.load(), 2);
 
     // A run without the candidate's source, turned off in the settings: its candidates do not come
     // back from the cache, so the series needs confirming, and the question goes to the source that
@@ -1595,16 +1595,16 @@ TRIAL("Series: a candidate from the source gives years and episode titles, and t
     const auto other = std::make_shared<Showing>(std::vector<Candidate>{}, "other");
     const Plan without = matched(plan(film(root)), shown(other), twa::codecs::json()).get();
 
-    same(without.placements.front().standing, Standing::doubtful);
-    ought(without.placements.front().candidates.empty());
-    same(other->sought.load(), 1);
-    same(other->detailed.load() + other->aired.load(), 0);
-    same(source->aired.load(), 2);
+    SAME(without.placements.front().standing, Standing::doubtful);
+    OUGHT(without.placements.front().candidates.empty());
+    SAME(other->sought.load(), 1);
+    SAME(other->detailed.load() + other->aired.load(), 0);
+    SAME(source->aired.load(), 2);
 
     const Plan grown = matched(plan(film(root)), shown(source), twa::codecs::json()).get();
 
-    same(source->aired.load(), 3);
-    ought(told(grown.placements.front().steps).find("Breaking.Bad.S02E07.mkv -> Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E07.mkv") !=
+    SAME(source->aired.load(), 3);
+    OUGHT(told(grown.placements.front().steps).find("Breaking.Bad.S02E07.mkv -> Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E07.mkv") !=
           std::string::npos);
 
     Search english = shown(source);
@@ -1613,8 +1613,8 @@ TRIAL("Series: a candidate from the source gives years and episode titles, and t
 
     const Plan translated = matched(plan(film(root)), english, twa::codecs::json()).get();
 
-    same(source->aired.load(), 5);
-    ought(told(translated.placements.front().steps).find("Breaking Bad S01E01 - Episode 1x1.mkv") != std::string::npos);
+    SAME(source->aired.load(), 5);
+    OUGHT(told(translated.placements.front().steps).find("Breaking Bad S01E01 - Episode 1x1.mkv") != std::string::npos);
 }
 
 // A source that refuses the series goes into the plan's hitches, and the episodes come anyway;
@@ -1631,16 +1631,16 @@ TRIAL("Series: a refusal of details is a hitch, and the episode titles come anyw
 
     const Plan made = matched(plan(film(root)), shown(source), twa::codecs::json()).get();
 
-    same(made.hitches.size(), std::size_t{1});
-    same(made.hitches.front().source, std::string{"TVmaze"});
-    same(told(made.placements.front().steps),
+    SAME(made.hitches.size(), std::size_t{1});
+    SAME(made.hitches.front().source, std::string{"TVmaze"});
+    SAME(told(made.placements.front().steps),
          std::string{"made Lost (2004) | made Lost (2004)/Season 01 | Lost.S01E01.mkv -> Lost (2004)/Season 01/Lost S01E01 - Odcinek 1-1 (pl-PL).mkv"
                      " | nfo Lost (2004)/tvshow.nfo | nfo Lost (2004)/Season 01/season.nfo"
                      " | nfo Lost (2004)/Season 01/Lost S01E01 - Odcinek 1-1 (pl-PL).nfo"});
 
     (void)matched(plan(film(root)), shown(source), twa::codecs::json()).get();
 
-    same(source->detailed.load(), 2);
+    SAME(source->detailed.load(), 2);
 }
 
 // Picking a candidate in the plan window also takes the years and episode titles from the source,
@@ -1657,28 +1657,28 @@ TRIAL("Series: picking a candidate in the window gives the episode titles") {
 
     const Plan made = matched(plan(film(root)), shown(source), twa::codecs::json()).get();
 
-    ought(!made.placements.front().chosen.has_value());
+    OUGHT(!made.placements.front().chosen.has_value());
 
     Shown stage{made, shown(source)};
 
     // The window asks the source again in the background; then Enter offers its candidates, and the
     // first is taken.
-    ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "asking the sources") && !anywhere(stage.seen(), "computing"); }));
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(anywhere(stage.seen(), "Describe it by hand…"));
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "· decided") && !anywhere(stage.seen(), "computing"); }));
+    OUGHT(awaited(loop, [&stage] { return !anywhere(stage.seen(), "asking the sources") && !anywhere(stage.seen(), "computing"); }));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(anywhere(stage.seen(), "Describe it by hand…"));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&stage] { return anywhere(stage.seen(), "· decided") && !anywhere(stage.seen(), "computing"); }));
 
-    same(told(stage.window->plan().placements.front().steps),
+    SAME(told(stage.window->plan().placements.front().steps),
          std::string{"made Fargo (2008-2013) | made Fargo (2008-2013)/Season 01"
                      " | Fargo.S01E01.mkv -> Fargo (2008-2013)/Season 01/Fargo S01E01 - Episode 1x1.mkv"
                      " | nfo Fargo (2008-2013)/tvshow.nfo | nfo Fargo (2008-2013)/Season 01/season.nfo"
                      " | nfo Fargo (2008-2013)/Season 01/Fargo S01E01 - Episode 1x1.nfo"});
 
     // Every NFO is new, and a new one goes unsaid.
-    ought(!anywhere(stage.seen(), "NFO new:"));
-    ought(!anywhere(stage.seen(), "new NFO"));
-    ought(!anywhere(stage.seen(), "NFO filled in"));
+    OUGHT(!anywhere(stage.seen(), "NFO new:"));
+    OUGHT(!anywhere(stage.seen(), "new NFO"));
+    OUGHT(!anywhere(stage.seen(), "NFO filled in"));
 }
 
 // The cache keeps the years of a running series for a week, then asks the source again; for a
@@ -1705,13 +1705,13 @@ TRIAL("Series: the cache of a running series' years, a halt, and one episode's t
     (void)matched(plan(film(root)), shown(running), twa::codecs::json()).get();
     (void)matched(plan(film(root)), shown(running), twa::codecs::json()).get();
 
-    same(running->detailed.load(), 1);
+    SAME(running->detailed.load(), 1);
 
     aged(root);
 
     (void)matched(plan(film(root)), shown(running), twa::codecs::json()).get();
 
-    same(running->detailed.load(), 2);
+    SAME(running->detailed.load(), 2);
 
     const stdfs::path ended = nooked("twa-seriale-zrodlo-koniec");
 
@@ -1725,7 +1725,7 @@ TRIAL("Series: the cache of a running series' years, a halt, and one episode's t
 
     (void)matched(plan(film(ended)), shown(finished), twa::codecs::json()).get();
 
-    same(finished->detailed.load(), 1);
+    SAME(finished->detailed.load(), 1);
 
     // A cache from another version is an empty cache.
     const stdfs::path where = ended / ".twa" / "episodes.json";
@@ -1735,7 +1735,7 @@ TRIAL("Series: the cache of a running series' years, a halt, and one episode's t
 
     (void)matched(plan(film(ended)), shown(finished), twa::codecs::json()).get();
 
-    same(finished->detailed.load(), 2);
+    SAME(finished->detailed.load(), 2);
 
     // A halt during the questions about episodes: the second season is not asked about.
     const stdfs::path halted = nooked("twa-seriale-zrodlo-przerwane");
@@ -1750,7 +1750,7 @@ TRIAL("Series: the cache of a running series' years, a halt, and one episode's t
 
     (void)matched(plan(film(halted)), shown(stopped), twa::codecs::json(), tally).get();
 
-    same(stopped->aired.load(), 1);
+    SAME(stopped->aired.load(), 1);
 
     // Two releases of the same episode with different titles from disk: one episode, so a contest,
     // with the source's title and without it.
@@ -1763,17 +1763,17 @@ TRIAL("Series: the cache of a running series' years, a halt, and one episode's t
 
     const Plan before = plan(film(twins));
 
-    ought(before.clashes.empty());
-    same(before.placements.size(), std::size_t{1});
+    OUGHT(before.clashes.empty());
+    SAME(before.placements.size(), std::size_t{1});
 
-    if (!before.placements.empty()) same(before.placements.front().contests.size(), std::size_t{1});
+    if (!before.placements.empty()) SAME(before.placements.front().contests.size(), std::size_t{1});
 
     const Plan clashing = matched(plan(film(twins)), shown(source), twa::codecs::json()).get();
 
-    ought(clashing.clashes.empty());
-    same(clashing.placements.size(), std::size_t{1});
+    OUGHT(clashing.clashes.empty());
+    SAME(clashing.placements.size(), std::size_t{1});
 
-    if (!clashing.placements.empty()) same(clashing.placements.front().contests.size(), std::size_t{1});
+    if (!clashing.placements.empty()) SAME(clashing.placements.front().contests.size(), std::size_t{1});
 }
 
 // A second file of an episode under another name than the one in place is no second copy beside
@@ -1791,20 +1791,20 @@ TRIAL("Series: a second file of an episode under another name asks about the kee
     const Plan made = plan(film(root));
     const Placement* show = at(made, "Show (2005)");
 
-    ought(show != nullptr);
+    OUGHT(show != nullptr);
 
     if (show == nullptr) return;
 
-    same(told(show->steps), std::string{"Show (2005)/Season 01/Show.2005.S01E04.mkv -> Show (2005)/Season 01/Show S01E04.mkv"});
-    ought(made.clashes.empty());
-    same(show->contests.size(), std::size_t{1});
+    SAME(told(show->steps), std::string{"Show (2005)/Season 01/Show.2005.S01E04.mkv -> Show (2005)/Season 01/Show S01E04.mkv"});
+    OUGHT(made.clashes.empty());
+    SAME(show->contests.size(), std::size_t{1});
 
     if (show->contests.size() == 1) {
-        same(show->contests.front().incoming, root / pathed("Show (2005)/Season 01/Show.2005.S01E03.720p.mkv"));
-        same(slashed(show->contests.front().present), std::string{"Show (2005)/Season 01/Show S01E03 - Pilot.mkv"});
-        same(slashed(show->contests.front().at), std::string{"Show (2005)/Season 01/Show S01E03 - Pilot.mkv"});
-        same(show->contests.front().disc, std::optional<int>{1});
-        same(show->contests.front().number, std::optional<int>{3});
+        SAME(show->contests.front().incoming, root / pathed("Show (2005)/Season 01/Show.2005.S01E03.720p.mkv"));
+        SAME(slashed(show->contests.front().present), std::string{"Show (2005)/Season 01/Show S01E03 - Pilot.mkv"});
+        SAME(slashed(show->contests.front().at), std::string{"Show (2005)/Season 01/Show S01E03 - Pilot.mkv"});
+        SAME(show->contests.front().disc, std::optional<int>{1});
+        SAME(show->contests.front().number, std::optional<int>{3});
     }
 
     const stdfs::path loose = nooked("twa-seriale-dwa-pliki-luzem");
@@ -1816,13 +1816,13 @@ TRIAL("Series: a second file of an episode under another name asks about the kee
     const Plan both = plan(film(loose));
     const Placement* other = at(both, "Show (2005)");
 
-    ought(other != nullptr);
+    OUGHT(other != nullptr);
 
     if (other == nullptr) return;
 
     // By order of number and name the file of two episodes comes first and keeps both.
-    same(told(other->steps), std::string{"Show (2005)/Season 01/Show.2005.S01E02-E03.mkv -> Show (2005)/Season 01/Show S01E02-E03.mkv"});
-    same(both.clashes.size(), std::size_t{2});
+    SAME(told(other->steps), std::string{"Show (2005)/Season 01/Show.2005.S01E02-E03.mkv -> Show (2005)/Season 01/Show S01E02-E03.mkv"});
+    SAME(both.clashes.size(), std::size_t{2});
 
     // Two parts of one episode are no clash: each is a piece of its own.
     const stdfs::path pieces = nooked("twa-seriale-dwa-pliki-czesci");
@@ -1833,11 +1833,11 @@ TRIAL("Series: a second file of an episode under another name asks about the kee
     const Plan parted = plan(film(pieces));
     const Placement* halves = at(parted, "Show (2005)");
 
-    ought(halves != nullptr);
-    ought(parted.clashes.empty());
+    OUGHT(halves != nullptr);
+    OUGHT(parted.clashes.empty());
 
     if (halves != nullptr)
-        same(told(halves->steps), std::string{"Show (2005)/Season 01/Show.2005.S01E05b.mkv -> Show (2005)/Season 01/Show S01E05 - part2.mkv"});
+        SAME(told(halves->steps), std::string{"Show (2005)/Season 01/Show.2005.S01E05b.mkv -> Show (2005)/Season 01/Show S01E05 - part2.mkv"});
 }
 
 // The answers about a second file of an episode when tidying up. To the trash sends it and its
@@ -1858,25 +1858,25 @@ TRIAL("Series: To the trash, Replace, Skip and Keep both for a second file of an
 
     const Plan plan = planned(ground.quiet(), coded()).get();
 
-    ought(plan.placements.size() == 1 && plan.placements.front().contests.size() == 1);
+    OUGHT(plan.placements.size() == 1 && plan.placements.front().contests.size() == 1);
 
     if (plan.placements.size() != 1 || plan.placements.front().contests.size() != 1) return;
 
-    ought(plan.placements.front().contests.front().suggested.empty());
+    OUGHT(plan.placements.front().contests.front().suggested.empty());
 
     const Plan trashed = ruled(plan, 0, {Ruling{other, Ruling::Way::trash}}).get();
 
-    same(told(trashed.placements.front().steps), std::string{"trashed Show (2005)/Season 01/Show.2005.S01E03.720p.mkv"
+    SAME(told(trashed.placements.front().steps), std::string{"trashed Show (2005)/Season 01/Show.2005.S01E03.720p.mkv"
                                                             " | trashed Show (2005)/Season 01/Show.2005.S01E03.720p.en.srt"});
 
     Plan replaced = ruled(plan, 0, {Ruling{other, Ruling::Way::replace}}).get();
 
-    same(told(replaced.placements.front().steps),
+    SAME(told(replaced.placements.front().steps),
          std::string{"trashed Show (2005)/Season 01/Show S01E03 - Pilot.mkv"
                      " | trashed Show (2005)/Season 01/Show S01E03 - Pilot.pl.srt"
                      " | Show (2005)/Season 01/Show.2005.S01E03.720p.mkv -> Show (2005)/Season 01/Show S01E03 - Pilot.mkv"
                      " | Show (2005)/Season 01/Show.2005.S01E03.720p.en.srt -> Show (2005)/Season 01/Show S01E03 - Pilot.en.srt"});
-    ought(replaced.clashes.empty());
+    OUGHT(replaced.clashes.empty());
 
     const stdfs::path season = ground.root / "Show (2005)" / "Season 01";
 
@@ -1884,27 +1884,27 @@ TRIAL("Series: To the trash, Replace, Skip and Keep both for a second file of an
 
     const Entry entry = carried(history, ticked(replaced), {}, coded()).get().value();
 
-    ought(entry.missed.empty());
-    same(inside(season / "Show S01E03 - Pilot.mkv"), std::string{"drugi"});
-    same(inside(season / "Show S01E03 - Pilot.nfo"), std::string{"<episodedetails/>"});
-    same(inside(season / "Show S01E03 - Pilot.en.srt"), std::string{"subtitles"});
-    ought(!stdfs::exists(season / "Show S01E03 - Pilot.pl.srt"));
-    ought(!stdfs::exists(season / "Show.2005.S01E03.720p.mkv"));
+    OUGHT(entry.missed.empty());
+    SAME(inside(season / "Show S01E03 - Pilot.mkv"), std::string{"drugi"});
+    SAME(inside(season / "Show S01E03 - Pilot.nfo"), std::string{"<episodedetails/>"});
+    SAME(inside(season / "Show S01E03 - Pilot.en.srt"), std::string{"subtitles"});
+    OUGHT(!stdfs::exists(season / "Show S01E03 - Pilot.pl.srt"));
+    OUGHT(!stdfs::exists(season / "Show.2005.S01E03.720p.mkv"));
 
     const Entry undone = carried(history, reversed(history, entry).get()).get().value();
 
-    ought(undone.missed.empty());
-    same(inside(season / "Show S01E03 - Pilot.mkv"), std::string{"ten"});
-    same(inside(season / "Show S01E03 - Pilot.pl.srt"), std::string{"napisy"});
-    same(inside(season / "Show.2005.S01E03.720p.mkv"), std::string{"drugi"});
-    same(inside(season / "Show.2005.S01E03.720p.en.srt"), std::string{"subtitles"});
+    OUGHT(undone.missed.empty());
+    SAME(inside(season / "Show S01E03 - Pilot.mkv"), std::string{"ten"});
+    SAME(inside(season / "Show S01E03 - Pilot.pl.srt"), std::string{"napisy"});
+    SAME(inside(season / "Show.2005.S01E03.720p.mkv"), std::string{"drugi"});
+    SAME(inside(season / "Show.2005.S01E03.720p.en.srt"), std::string{"subtitles"});
 
     // A second file that brings its own NFO takes it along, and the keeper's goes to the trash.
     put(ground.root, "Show (2005)/Season 01/Show.2005.S01E03.720p.nfo", "<episodedetails><title>Drugi</title></episodedetails>");
 
     const Plan noted = ruled(planned(ground.quiet(), coded()).get(), 0, {Ruling{other, Ruling::Way::replace}}).get();
 
-    same(told(noted.placements.front().steps),
+    SAME(told(noted.placements.front().steps),
          std::string{"trashed Show (2005)/Season 01/Show S01E03 - Pilot.mkv"
                      " | trashed Show (2005)/Season 01/Show S01E03 - Pilot.nfo"
                      " | trashed Show (2005)/Season 01/Show S01E03 - Pilot.pl.srt"
@@ -1916,11 +1916,11 @@ TRIAL("Series: To the trash, Replace, Skip and Keep both for a second file of an
 
     const Plan skipped = ruled(planned(ground.quiet(), coded()).get(), 0, {Ruling{other, Ruling::Way::skip}}).get();
 
-    ought(skipped.placements.front().steps.empty());
+    OUGHT(skipped.placements.front().steps.empty());
 
     const Plan jellyfin = ruled(planned(ground.quiet(), coded()).get(), 0, {Ruling{other, Ruling::Way::both}}).get();
 
-    ought(jellyfin.placements.front().steps.empty());
+    OUGHT(jellyfin.placements.front().steps.empty());
 
     Library plex = ground.quiet();
 
@@ -1928,17 +1928,17 @@ TRIAL("Series: To the trash, Replace, Skip and Keep both for a second file of an
 
     const Plan in_plex = planned(plex, coded()).get();
 
-    ought(in_plex.placements.size() == 1 && in_plex.placements.front().contests.size() == 1);
+    OUGHT(in_plex.placements.size() == 1 && in_plex.placements.front().contests.size() == 1);
 
     if (in_plex.placements.size() != 1 || in_plex.placements.front().contests.size() != 1) return;
 
     const stdfs::path proposed = in_plex.placements.front().contests.front().suggested;
 
-    same(slashed(proposed), std::string{"Show (2005)/Season 01/Show S01E03 - Pilot - 720p.mkv"});
+    SAME(slashed(proposed), std::string{"Show (2005)/Season 01/Show S01E03 - Pilot - 720p.mkv"});
 
     const Plan both = ruled(in_plex, 0, {Ruling{other, Ruling::Way::both}}).get();
 
-    same(told(both.placements.front().steps),
+    SAME(told(both.placements.front().steps),
          std::string{"Show (2005)/Season 01/Show.2005.S01E03.720p.mkv -> Show (2005)/Season 01/Show S01E03 - Pilot - 720p.mkv"
                      " | Show (2005)/Season 01/Show.2005.S01E03.720p.en.srt -> Show (2005)/Season 01/Show S01E03 - Pilot - 720p.en.srt"});
 }
@@ -1954,12 +1954,12 @@ TRIAL("Series: a series directory with a tag stays and takes in episodes") {
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Show (2005) [tvdbid-1]"});
+    SAME(froms(made), std::string{"Show (2005) [tvdbid-1]"});
 
     const Placement* show = at(made, "Show (2005) [tvdbid-1]");
 
-    same(slashed(show->to), std::string{"Show (2005) [tvdbid-1]"});
-    same(told(show->steps), std::string{"Show.2005.S01E02.mkv -> Show (2005) [tvdbid-1]/Season 01/Show S01E02.mkv"});
+    SAME(slashed(show->to), std::string{"Show (2005) [tvdbid-1]"});
+    SAME(told(show->steps), std::string{"Show.2005.S01E02.mkv -> Show (2005) [tvdbid-1]/Season 01/Show S01E02.mkv"});
 
     // A tag in the middle of the name too: without the tag and the space before it, what is left is
     // the layout's name.
@@ -1970,8 +1970,8 @@ TRIAL("Series: a series directory with a tag stays and takes in episodes") {
 
     const Plan inner = plan(film(middle));
 
-    same(froms(inner), std::string{"Show {tvdb-1} (2005)"});
-    same(slashed(at(inner, "Show {tvdb-1} (2005)")->to), std::string{"Show {tvdb-1} (2005)"});
+    SAME(froms(inner), std::string{"Show {tvdb-1} (2005)"});
+    SAME(slashed(at(inner, "Show {tvdb-1} (2005)")->to), std::string{"Show {tvdb-1} (2005)"});
 }
 
 // The title key of a series ignores case outside ASCII too: "ŚWIAT..." and "Świat..." are one
@@ -1984,8 +1984,8 @@ TRIAL("Series: the title key ignores Unicode case") {
 
     const Plan made = plan(film(root));
 
-    same(made.placements.size(), std::size_t{1});
-    same(made.placements.front().parts.size(), std::size_t{2});
+    SAME(made.placements.size(), std::size_t{1});
+    SAME(made.placements.front().parts.size(), std::size_t{2});
 }
 
 // A series dropped in as people keep it: the folder describes the series in parentheses, the
@@ -2008,19 +2008,19 @@ TRIAL("Series: a dropped series with seasons named with a year and an episode in
 
     const Plan made = approving(dropped(ground.quiet(), {home}, ground.root, false, coded()).get());
 
-    same(made.placements.size(), std::size_t{1});
+    SAME(made.placements.size(), std::size_t{1});
 
     const Placement& one = made.placements.front();
 
-    ought(one.recognition && one.recognition->identity.kind == Kind::series);
-    same(one.recognition->identity.title, std::string{"Poirot"});
-    same(one.recognition->identity.years.from, std::optional<int>{1989});
-    same(one.parts.size(), std::size_t{4});
-    ought(one.doubts == std::vector<Doubt>{Doubt::strays});
+    OUGHT(one.recognition && one.recognition->identity.kind == Kind::series);
+    SAME(one.recognition->identity.title, std::string{"Poirot"});
+    SAME(one.recognition->identity.years.from, std::optional<int>{1989});
+    SAME(one.parts.size(), std::size_t{4});
+    OUGHT(one.doubts == std::vector<Doubt>{Doubt::strays});
 
     // Approved, it is certain: on a drop a doubt about the source is told, not weighed.
-    ought(one.standing == Standing::certain);
-    same(told(one.steps, ground.down),
+    OUGHT(one.standing == Standing::certain);
+    SAME(told(one.steps, ground.down),
          std::string{"made Poirot (1989) | made Poirot (1989)/Season 01 | made Poirot (1989)/Season 02"
                      " | @/Poirot (1989-2013, serial)/Sezon 1 (1989)/S01E01 - Przygoda kucharki [HD].mp4"
                      " => Poirot (1989)/Season 01/Poirot S01E01.mp4"
@@ -2048,8 +2048,8 @@ TRIAL("Series: a season left behind joins the series on the shelf") {
 
     Plan made = dropped(ground.quiet(), {home}, ground.root, false, coded()).get();
 
-    same(made.placements.size(), std::size_t{1});
-    same(made.placements.front().parts.size(), std::size_t{3});
+    SAME(made.placements.size(), std::size_t{1});
+    SAME(made.placements.front().parts.size(), std::size_t{3});
 
     Candidate poirot = show_candidate("790", "Agatha Christie's Poirot", 1989);
 
@@ -2059,9 +2059,9 @@ TRIAL("Series: a season left behind joins the series on the shelf") {
 
     const Placement one = chosen(std::move(made), 0, 0).get().placements.front();
 
-    same(slashed(one.to), std::string{"Agatha Christie's Poirot (1989-2013)"});
-    ought(one.doubts.empty());
-    same(told(one.steps, ground.down),
+    SAME(slashed(one.to), std::string{"Agatha Christie's Poirot (1989-2013)"});
+    OUGHT(one.doubts.empty());
+    SAME(told(one.steps, ground.down),
          std::string{"made Agatha Christie's Poirot (1989-2013)/Season 02"
                      " | @/Poirot (1989-2013, serial)/Sezon 2 (1990)/S02E01a - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 I, HD].mp4"
                      " => Agatha Christie's Poirot (1989-2013)/Season 02/Agatha Christie's Poirot S02E01 - part1.mp4"

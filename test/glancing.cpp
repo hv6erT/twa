@@ -31,7 +31,7 @@
 #include "twa/skins.hpp"
 #include "image.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 using talcite::Snapshot;
@@ -176,50 +176,50 @@ TRIAL("Preview: view reads in the background, shows text with the MC bar, F10 an
     one.view(where / "plik.txt");
 
     // Until the file arrives, the page waits with a frame and holds the focus itself.
-    ought(one.preview()->awaiting());
-    ought(one.preview()->focused());
+    OUGHT(one.preview()->awaiting());
+    OUGHT(one.preview()->focused());
 
     Snapshot made = one.render({{0, 0}, {80, 24}});
 
-    ought(read(made, 0).starts_with("plik.txt   loading"));
+    OUGHT(read(made, 0).starts_with("plik.txt   loading"));
 
-    ought(viewed(loop, one));
+    OUGHT(viewed(loop, one));
 
     made = one.render({{0, 0}, {80, 24}});
 
     // The status line with the file name at the top, the content under it, the preview's key bar at
     // the bottom.
-    ought(read(made, 0).starts_with("plik.txt   1/"));
-    same(read(made, 1), std::string{"abc"});
-    ought(read(made, 23).find("UnWrap") != std::string::npos);
-    ought(read(made, 23).find("Hex") != std::string::npos);
-    ought(one.preview()->viewer()->focused());
-    same(one.preview()->where(), where / "plik.txt");
+    OUGHT(read(made, 0).starts_with("plik.txt   1/"));
+    SAME(read(made, 1), std::string{"abc"});
+    OUGHT(read(made, 23).find("UnWrap") != std::string::npos);
+    OUGHT(read(made, 23).find("Hex") != std::string::npos);
+    OUGHT(one.preview()->viewer()->focused());
+    SAME(one.preview()->where(), where / "plik.txt");
 
     // The same file a second time does nothing: neither a frame nor a new read.
     one.view(where / "plik.txt");
 
-    ought(!one.preview()->awaiting());
+    OUGHT(!one.preview()->awaiting());
 
     // Tab has nowhere to go here and does not move the focus.
     (void)pressed(one, talcite::ui::Code::tab);
 
-    ought(one.preview()->viewer()->focused());
+    OUGHT(one.preview()->viewer()->focused());
 
     // F10 leaves: the content is released, `DoneEvent` once.
-    ought(pressed(one, talcite::ui::Code::f10));
+    OUGHT(pressed(one, talcite::ui::Code::f10));
 
-    same(heard.done, 1);
-    same(talcite::fs::to_string(one.preview()->where()), std::string{""});
+    SAME(heard.done, 1);
+    SAME(talcite::fs::to_string(one.preview()->where()), std::string{""});
 
     // And once more, this time with F3.
     one.view(where / "plik.txt");
 
-    ought(viewed(loop, one));
-    ought(pressed(one, talcite::ui::Code::f3));
+    OUGHT(viewed(loop, one));
+    OUGHT(pressed(one, talcite::ui::Code::f3));
 
-    same(heard.done, 2);
-    same(talcite::fs::to_string(one.preview()->where()), std::string{""});
+    SAME(heard.done, 2);
+    SAME(talcite::fs::to_string(one.preview()->where()), std::string{""});
 }
 
 // The mouse wheel over the text moves it three rows a notch, as in a list: the event goes from the
@@ -240,19 +240,19 @@ TRIAL("Preview: the mouse wheel over the text scrolls it") {
     one.view(where / "dlugi.txt");
 
     // The wait is for the first rows on the screen, as a person sees them.
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         return !one.preview()->awaiting() && read(one.render({{0, 0}, {80, 24}}), 1) == "wiersz 0";
     }));
 
     talcite::ui::WheelEvent down{{5, 5}, -1};
 
-    ought(one.dispatch(down));
-    same(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"wiersz 3"});
+    OUGHT(one.dispatch(down));
+    SAME(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"wiersz 3"});
 
     talcite::ui::WheelEvent up{{5, 5}, 1};
 
-    ought(one.dispatch(up));
-    same(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"wiersz 0"});
+    OUGHT(one.dispatch(up));
+    SAME(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"wiersz 0"});
 }
 
 // Another file replaces the shown one without asking, since the preview has nothing to lose.
@@ -267,15 +267,15 @@ TRIAL("Preview: view of another file replaces the shown one") {
     Heard heard{one};
 
     one.view(where / "plik.txt");
-    ought(viewed(loop, one));
+    OUGHT(viewed(loop, one));
 
     one.view(where / "drugi.txt");
 
-    ought(one.preview()->awaiting());
-    ought(viewed(loop, one));
-    same(one.preview()->where(), where / "drugi.txt");
-    same(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"def"});
-    same(heard.done, 0);
+    OUGHT(one.preview()->awaiting());
+    OUGHT(viewed(loop, one));
+    SAME(one.preview()->where(), where / "drugi.txt");
+    SAME(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"def"});
+    SAME(heard.done, 0);
 }
 
 // The output of a handbook command: a title and bytes, without the disk; the content is there at
@@ -288,35 +288,35 @@ TRIAL("Preview: show displays bytes under a title, without reading the disk") {
 
     one.show("Echo file", talcite::bytes(said));
 
-    ought(!one.preview()->awaiting());
-    ought(one.preview()->viewer()->focused());
+    OUGHT(!one.preview()->awaiting());
+    OUGHT(one.preview()->viewer()->focused());
 
     const Snapshot made = one.render({{0, 0}, {80, 24}});
 
-    ought(read(made, 0).starts_with("Echo file"));
-    same(read(made, 1), std::string{"hello"});
-    same(read(made, 2), std::string{"Exit code: 3"});
-    same(labeled(one, 1), std::string{"UnWrap"});
+    OUGHT(read(made, 0).starts_with("Echo file"));
+    SAME(read(made, 1), std::string{"hello"});
+    SAME(read(made, 2), std::string{"Exit code: 3"});
+    SAME(labeled(one, 1), std::string{"UnWrap"});
 
     // A second run under the same title is shown again, as it is new output.
     const talcite::Bytes other = talcite::bytes("again\n");
 
     one.show("Echo file", other);
 
-    same(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"again"});
+    SAME(read(one.render({{0, 0}, {80, 24}}), 1), std::string{"again"});
 
     // The title is text, not a path: a slash in a command name does not cut it to the last
     // component.
     one.show("Run tests/unit", other);
 
-    same(one.preview()->title(), std::string{"Run tests/unit"});
-    ought(read(one.render({{0, 0}, {80, 24}}), 0).starts_with("Run tests/unit"));
+    SAME(one.preview()->title(), std::string{"Run tests/unit"});
+    OUGHT(read(one.render({{0, 0}, {80, 24}}), 0).starts_with("Run tests/unit"));
 
     // Leaving releases the content together with the title, as an empty page has nothing to be
     // named after.
-    ought(pressed(one, talcite::ui::Code::f10));
-    same(heard.done, 1);
-    ought(one.preview()->title().empty());
+    OUGHT(pressed(one, talcite::ui::Code::f10));
+    SAME(heard.done, 1);
+    OUGHT(one.preview()->title().empty());
 }
 
 // Opening goes through the pool, so the page waits with a frame first; the refusal comes back on a
@@ -330,17 +330,17 @@ TRIAL("Preview: a file that cannot be opened gives a message, then DoneEvent") {
 
     one.view(stdfs::temp_directory_path() / "twa-nie-ma-takiego-pliku.txt");
 
-    ought(one.preview()->awaiting());
+    OUGHT(one.preview()->awaiting());
 
-    ought(awaited(loop, [&] { return one.modals()->current() != nullptr; }));
-    ought(!one.preview()->awaiting());
-    same(talcite::fs::to_string(one.preview()->where()), std::string{""});
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Cannot open"));
-    same(heard.done, 0);
+    OUGHT(awaited(loop, [&] { return one.modals()->current() != nullptr; }));
+    OUGHT(!one.preview()->awaiting());
+    SAME(talcite::fs::to_string(one.preview()->where()), std::string{""});
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Cannot open"));
+    SAME(heard.done, 0);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(one.modals()->current() == nullptr);
-    same(heard.done, 1);
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(heard.done, 1);
 
     // The message is up, and meanwhile a good file arrives (from the screen list one can go back to
     // the panels and press F3): closing the message no longer sends the screen away.
@@ -348,17 +348,17 @@ TRIAL("Preview: a file that cannot be opened gives a message, then DoneEvent") {
 
     one.view(stdfs::temp_directory_path() / "twa-nie-ma-takiego-pliku.txt");
 
-    ought(awaited(loop, [&] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&] { return one.modals()->current() != nullptr; }));
 
     one.view(where / "plik.txt");
 
-    ought(viewed(loop, one));
+    OUGHT(viewed(loop, one));
 
     one.modals()->current()->close();
 
-    ought(one.modals()->current() == nullptr);
-    same(heard.done, 1);
-    same(one.preview()->where(), where / "plik.txt");
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(heard.done, 1);
+    SAME(one.preview()->where(), where / "plik.txt");
 }
 
 // A late answer about a file nobody is viewing any more does not arrive at all: the promise in the
@@ -376,13 +376,13 @@ TRIAL("Preview: the next file cuts off the answer for the previous one") {
     one.view(stdfs::temp_directory_path() / "twa-nie-ma-takiego-pliku.txt");
     one.view(where / "plik.txt");
 
-    ought(viewed(loop, one));
+    OUGHT(viewed(loop, one));
 
     settled(loop, 30);
 
-    ought(one.modals()->current() == nullptr);
-    same(heard.done, 0);
-    same(one.preview()->where(), where / "plik.txt");
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(heard.done, 0);
+    SAME(one.preview()->where(), where / "plik.txt");
 }
 
 // Leaving during a read cancels the read, and that is not a failure: there is no "Cannot open"
@@ -397,17 +397,17 @@ TRIAL("Preview: leaving during a read reports no error") {
 
     one.view(where / "plik.txt");
 
-    ought(one.preview()->awaiting());
+    OUGHT(one.preview()->awaiting());
 
     one.leave();
 
-    same(heard.done, 1);
-    ought(one.modals()->current() == nullptr);
+    SAME(heard.done, 1);
+    OUGHT(one.modals()->current() == nullptr);
 
     settled(loop, 30);
 
-    ought(one.modals()->current() == nullptr);
-    ought(one.preview()->where().empty());
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.preview()->where().empty());
 }
 
 // The `view` chain turn by turn. `Loop::turn` takes a snapshot of the queue, so every hop onto the
@@ -431,12 +431,12 @@ TRIAL("Preview: text shows its length in the frame after the header, lines in th
 
     one.view(where / "dlugi.txt");
 
-    ought(one.preview()->awaiting());
-    same(one.preview()->where(), where / "dlugi.txt");
+    OUGHT(one.preview()->awaiting());
+    SAME(one.preview()->where(), where / "dlugi.txt");
 
     Snapshot shown = one.render({{0, 0}, {80, 24}});
 
-    ought(!anywhere(shown, "KB"));
+    OUGHT(!anywhere(shown, "KB"));
 
     bool sized = false;
     bool landed = false;
@@ -460,13 +460,13 @@ TRIAL("Preview: text shows its length in the frame after the header, lines in th
         landed = true;
     }
 
-    ought(sized);
-    ought(landed);
+    OUGHT(sized);
+    OUGHT(landed);
 
     // The same frame in which the placeholder went away: the lines are already there.
-    ought(!anywhere(shown, "KB"));
-    same(read(shown, 1), std::string{"wiersz 0"});
-    same(read(shown, 2), std::string{"wiersz 1"});
+    OUGHT(!anywhere(shown, "KB"));
+    SAME(read(shown, 1), std::string{"wiersz 0"});
+    SAME(read(shown, 2), std::string{"wiersz 1"});
 }
 
 // --- Pictures ------------------------------------------------------------------------------------
@@ -486,20 +486,20 @@ TRIAL("Preview: a picture by the file header, and text without the image seam") 
 
     one.view(where / "zdjecie.txt");
 
-    ought(one.preview()->awaiting());
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "zdjecie.txt   loading"));
-    ought(viewed(loop, one));
-    same(one.preview()->format(), talcite::Format::png);
-    ought(one.preview()->focused());
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "zdjecie.txt   PNG 1x1"));
+    OUGHT(one.preview()->awaiting());
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "zdjecie.txt   loading"));
+    OUGHT(viewed(loop, one));
+    SAME(one.preview()->format(), talcite::Format::png);
+    OUGHT(one.preview()->focused());
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "zdjecie.txt   PNG 1x1"));
 
     one.view(where / "obraz.png");
 
-    ought(viewed(loop, one));
-    same(one.preview()->format(), talcite::Format::none);
-    ought(one.preview()->viewer()->focused());
+    OUGHT(viewed(loop, one));
+    SAME(one.preview()->format(), talcite::Format::none);
+    OUGHT(one.preview()->viewer()->focused());
 
-    ought(awaited(loop, [&] { return anywhere(one.render({{0, 0}, {80, 24}}), "to nie obraz"); }));
+    OUGHT(awaited(loop, [&] { return anywhere(one.render({{0, 0}, {80, 24}}), "to nie obraz"); }));
 
     // A file larger than the picture limit (32 MB) with a PNG header is text, though the seam is
     // there: nobody reads the whole of it into memory. The file is sparse, so it takes no disk
@@ -509,17 +509,17 @@ TRIAL("Preview: a picture by the file header, and text without the image seam") 
 
     one.view(where / "wielki.png");
 
-    ought(awaited(loop, [&] { return !one.preview()->awaiting(); }));
-    same(one.preview()->format(), talcite::Format::none);
-    ought(one.preview()->viewer()->focused());
+    OUGHT(awaited(loop, [&] { return !one.preview()->awaiting(); }));
+    SAME(one.preview()->format(), talcite::Format::none);
+    OUGHT(one.preview()->viewer()->focused());
 
     ViewScreen blind;
 
     blind.view(where / "zdjecie.txt");
 
-    ought(viewed(loop, blind));
-    same(blind.preview()->format(), talcite::Format::none);
-    ought(blind.preview()->viewer()->focused());
+    OUGHT(viewed(loop, blind));
+    SAME(blind.preview()->format(), talcite::Format::none);
+    OUGHT(blind.preview()->viewer()->focused());
 }
 
 // Before the pixels arrive, the frame says how large the picture is: the dimensions from the header
@@ -540,7 +540,7 @@ TRIAL("Preview: dimensions in the frame before the pixels arrive; the bar follow
 
     one.view(where / "zdjecie.png");
 
-    ought(one.preview()->awaiting());
+    OUGHT(one.preview()->awaiting());
 
     Snapshot shown;
 
@@ -550,71 +550,71 @@ TRIAL("Preview: dimensions in the frame before the pixels arrive; the bar follow
         return anywhere(shown, "640x352");
     });
 
-    ought(anywhere(shown, "640x352"));
-    ought(one.preview()->awaiting());
-    ought(anywhere(shown, "zdjecie.png   loading"));
+    OUGHT(anywhere(shown, "640x352"));
+    OUGHT(one.preview()->awaiting());
+    OUGHT(anywhere(shown, "zdjecie.png   loading"));
 
     // The bar at the frame: Help, two Quit, the rest empty and disabled.
-    same(labeled(one, 0), std::string{"Help"});
-    ought(abled(one, 0));
-    same(labeled(one, 1), std::string{});
-    ought(!abled(one, 1));
-    same(labeled(one, 2), std::string{"Quit"});
-    same(labeled(one, 4), std::string{});
-    same(labeled(one, 9), std::string{"Quit"});
-    ought(abled(one, 9));
+    SAME(labeled(one, 0), std::string{"Help"});
+    OUGHT(abled(one, 0));
+    SAME(labeled(one, 1), std::string{});
+    OUGHT(!abled(one, 1));
+    SAME(labeled(one, 2), std::string{"Quit"});
+    SAME(labeled(one, 4), std::string{});
+    SAME(labeled(one, 9), std::string{"Quit"});
+    OUGHT(abled(one, 9));
 
     slow->released.store(true);
 
-    ought(viewed(loop, one));
-    same(one.preview()->format(), talcite::Format::png);
+    OUGHT(viewed(loop, one));
+    SAME(one.preview()->format(), talcite::Format::png);
 
     shown = one.render({{0, 0}, {80, 24}});
 
     // The dimensions stay in the status line (from the header), and leave the frame together with
     // it.
-    ought(!one.preview()->awaiting());
-    ought(anywhere(shown, "zdjecie.png   PNG 640x352"));
+    OUGHT(!one.preview()->awaiting());
+    OUGHT(anywhere(shown, "zdjecie.png   PNG 640x352"));
 
     bool inscribed = false;
 
     for (int y = 2; y < 22; ++y)
         if (read(shown, y).find("640x352") != std::string::npos) inscribed = true;
 
-    ought(!inscribed);
+    OUGHT(!inscribed);
 
     // The bar at a picture: Pause, Prev, Next, First; with one frame they have no effect.
-    same(labeled(one, 0), std::string{"Help"});
-    ought(abled(one, 0));
-    same(labeled(one, 1), std::string{"Pause"});
-    ought(abled(one, 1));
-    same(labeled(one, 2), std::string{"Quit"});
-    ought(abled(one, 2));
-    same(labeled(one, 4), std::string{"Prev"});
-    ought(abled(one, 4));
+    SAME(labeled(one, 0), std::string{"Help"});
+    OUGHT(abled(one, 0));
+    SAME(labeled(one, 1), std::string{"Pause"});
+    OUGHT(abled(one, 1));
+    SAME(labeled(one, 2), std::string{"Quit"});
+    OUGHT(abled(one, 2));
+    SAME(labeled(one, 4), std::string{"Prev"});
+    OUGHT(abled(one, 4));
 
     one.keybar()->items()[5]->pick();
 
-    same(one.preview()->image()->still(), std::size_t{0});
-    ought(one.preview()->image()->play());
-    same(labeled(one, 5), std::string{"Next"});
-    same(labeled(one, 6), std::string{"First"});
-    same(labeled(one, 3), std::string{});
-    same(labeled(one, 9), std::string{"Quit"});
-    ought(abled(one, 9));
+    SAME(one.preview()->image()->still(), std::size_t{0});
+    OUGHT(one.preview()->image()->play());
+    SAME(labeled(one, 5), std::string{"Next"});
+    SAME(labeled(one, 6), std::string{"First"});
+    SAME(labeled(one, 3), std::string{});
+    SAME(labeled(one, 9), std::string{"Quit"});
+    OUGHT(abled(one, 9));
 
     // Text: the bar as in MC, with UnWrap and Hex; while the frame is up, it is not there yet.
     one.view(where / "plik.txt");
 
-    same(labeled(one, 1), std::string{});
-    ought(viewed(loop, one));
-    same(labeled(one, 0), std::string{"Help"});
-    ought(abled(one, 0));
-    same(labeled(one, 1), std::string{"UnWrap"});
-    same(labeled(one, 2), std::string{"Quit"});
-    ought(abled(one, 2));
-    same(labeled(one, 3), std::string{"Hex"});
-    ought(abled(one, 9));
+    SAME(labeled(one, 1), std::string{});
+    OUGHT(viewed(loop, one));
+    SAME(labeled(one, 0), std::string{"Help"});
+    OUGHT(abled(one, 0));
+    SAME(labeled(one, 1), std::string{"UnWrap"});
+    SAME(labeled(one, 2), std::string{"Quit"});
+    OUGHT(abled(one, 2));
+    SAME(labeled(one, 3), std::string{"Hex"});
+    OUGHT(abled(one, 9));
 }
 
 // With an animation the F2, F5, F6 and F7 items work: F2 is the space bar and its label follows the
@@ -640,49 +640,49 @@ TRIAL("Preview: the bar at an animation, F2 switches its label with the state, F
 
     one.view(where / "anim.png");
 
-    ought(viewed(loop, one));
-    same(one.preview()->image()->frames(), std::size_t{3});
-    ought(one.preview()->image()->play());
-    same(labeled(one, 1), std::string{"Pause"});
-    ought(abled(one, 1));
-    ought(abled(one, 4));
+    OUGHT(viewed(loop, one));
+    SAME(one.preview()->image()->frames(), std::size_t{3});
+    OUGHT(one.preview()->image()->play());
+    SAME(labeled(one, 1), std::string{"Pause"});
+    OUGHT(abled(one, 1));
+    OUGHT(abled(one, 4));
 
     talcite::ui::KeyEvent space{talcite::ui::Key{U' '}};
 
-    ought(one.dispatch(space));
-    ought(!one.preview()->image()->play());
-    same(labeled(one, 1), std::string{"Play"});
+    OUGHT(one.dispatch(space));
+    OUGHT(!one.preview()->image()->play());
+    SAME(labeled(one, 1), std::string{"Play"});
 
     one.keybar()->items()[1]->pick();
 
-    ought(one.preview()->image()->play());
-    same(labeled(one, 1), std::string{"Pause"});
+    OUGHT(one.preview()->image()->play());
+    SAME(labeled(one, 1), std::string{"Pause"});
 
     one.keybar()->items()[5]->pick();
 
-    ought(!one.preview()->image()->play());
-    same(one.preview()->image()->still(), std::size_t{1});
-    same(labeled(one, 1), std::string{"Play"});
+    OUGHT(!one.preview()->image()->play());
+    SAME(one.preview()->image()->still(), std::size_t{1});
+    SAME(labeled(one, 1), std::string{"Play"});
 
     one.keybar()->items()[5]->pick();
 
-    same(one.preview()->image()->still(), std::size_t{2});
+    SAME(one.preview()->image()->still(), std::size_t{2});
 
     one.keybar()->items()[4]->pick();
 
-    same(one.preview()->image()->still(), std::size_t{1});
+    SAME(one.preview()->image()->still(), std::size_t{1});
 
     one.keybar()->items()[6]->pick();
 
-    same(one.preview()->image()->still(), std::size_t{0});
+    SAME(one.preview()->image()->still(), std::size_t{0});
 
     // F3 and F10 from the bar at a picture leave.
     Heard heard{one};
 
     one.keybar()->items()[9]->pick();
 
-    same(heard.done, 1);
-    same(talcite::fs::to_string(one.preview()->where()), std::string{""});
+    SAME(heard.done, 1);
+    SAME(talcite::fs::to_string(one.preview()->where()), std::string{""});
 }
 
 // After an action the status line says for a while what was done and under which key, as the hint
@@ -704,17 +704,17 @@ TRIAL("Preview: the status line says what an action did and under which key") {
 
     one.view(where / "anim.png");
 
-    ought(viewed(loop, one));
-    ought(one.preview()->image()->play());
+    OUGHT(viewed(loop, one));
+    OUGHT(one.preview()->image()->play());
 
     one.keybar()->items()[1]->pick();
 
-    ought(!one.preview()->image()->play());
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Pause or play: animation paused · F2"));
+    OUGHT(!one.preview()->image()->play());
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Pause or play: animation paused · F2"));
 
     one.keybar()->items()[4]->pick();
 
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Previous frame · F5"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Previous frame · F5"));
 }
 
 // --- Help and settings ---------------------------------------------------------------------------
@@ -732,17 +732,17 @@ TRIAL("Preview: F1 opens help, tune applies the skin from the program") {
     one.view(where / "plik.txt");
 
     // F1 opens the help at the viewer's chapter.
-    ought(pressed(one, talcite::ui::Code::f1));
-    ought(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
-    same(dynamic_cast<twa::ui::Help&>(*one.modals()->current()).shown(), std::string{"viewer"});
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::f1));
+    OUGHT(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
+    SAME(dynamic_cast<twa::ui::Help&>(*one.modals()->current()).shown(), std::string{"viewer"});
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(one.modals()->current() == nullptr);
 
-    ought(viewed(loop, one));
+    OUGHT(viewed(loop, one));
 
-    ought(pressed(one, talcite::ui::Code::f1));
-    ought(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
-    ought(pressed(one, talcite::ui::Code::escape));
+    OUGHT(pressed(one, talcite::ui::Code::f1));
+    OUGHT(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::escape));
 
     std::error_code why;
 
@@ -750,15 +750,15 @@ TRIAL("Preview: F1 opens help, tune applies the skin from the program") {
     std::ofstream{twa::skins::where() / "proba-podglad.json", std::ios::binary}
         << R"({"styles":{"twa.normal":{"foreground":"brightred"}}})";
 
-    ought(one.skin().style("talcite.normal").foreground.transparent);
+    OUGHT(one.skin().style("talcite.normal").foreground.transparent);
 
     // The program gives the skin, the same one the panels wear; the preview does not read it.
     one.tune(twa::skins::read("proba-podglad").get());
 
     const talcite::Style got = one.skin().style("talcite.normal");
 
-    ought(!got.foreground.transparent);
-    same(static_cast<int>(got.foreground.red), 255);
+    OUGHT(!got.foreground.transparent);
+    SAME(static_cast<int>(got.foreground.red), 255);
 
     std::filesystem::remove(twa::skins::where() / "proba-podglad.json", why);
 }
@@ -778,21 +778,21 @@ TRIAL("Preview: tune builds the key bar from the current language, the one that 
     std::ofstream{twa::Lang::where() / "xx-PL.json", std::ios::binary}
         << R"({"preview":{"help":"Pomoc","unwrap":"Zawiń","prev":"Wstecz"}})";
 
-    const auto spoke = [&loop](const char* code) { same(outcome(loop, twa::Lang::instance().read(code)), std::string{}); };
+    const auto spoke = [&loop](const char* code) { SAME(outcome(loop, twa::Lang::instance().read(code)), std::string{}); };
 
     ViewScreen one{talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}};
 
     // The page waits: the frame bar, although the path is already there.
     one.view(where / "plik.txt");
 
-    ought(one.preview()->awaiting());
+    OUGHT(one.preview()->awaiting());
 
     one.tune(one.skin());
 
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "UnWrap"));
+    OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), "UnWrap"));
 
-    ought(viewed(loop, one));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "UnWrap"));
+    OUGHT(viewed(loop, one));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "UnWrap"));
 
     spoke("xx-PL");
 
@@ -800,14 +800,14 @@ TRIAL("Preview: tune builds the key bar from the current language, the one that 
 
     Snapshot shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Pomoc"));
-    ought(anywhere(shown, "Zawiń"));
-    ought(!anywhere(shown, "Wstecz"));
+    OUGHT(anywhere(shown, "Pomoc"));
+    OUGHT(anywhere(shown, "Zawiń"));
+    OUGHT(!anywhere(shown, "Wstecz"));
 
     one.view(where / "zdjecie.png");
 
-    ought(viewed(loop, one));
-    same(one.preview()->format(), talcite::Format::png);
+    OUGHT(viewed(loop, one));
+    SAME(one.preview()->format(), talcite::Format::png);
 
     spoke("en-US");
 
@@ -815,9 +815,9 @@ TRIAL("Preview: tune builds the key bar from the current language, the one that 
 
     shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Prev"));
-    ought(!anywhere(shown, "Wstecz"));
-    ought(!anywhere(shown, "UnWrap"));
+    OUGHT(anywhere(shown, "Prev"));
+    OUGHT(!anywhere(shown, "Wstecz"));
+    OUGHT(!anywhere(shown, "UnWrap"));
 
     // An empty page: the frame bar.
     spoke("xx-PL");
@@ -830,10 +830,10 @@ TRIAL("Preview: tune builds the key bar from the current language, the one that 
 
     shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Help"));
-    ought(!anywhere(shown, "Pomoc"));
-    ought(!anywhere(shown, "UnWrap"));
-    ought(!anywhere(shown, "Prev"));
+    OUGHT(anywhere(shown, "Help"));
+    OUGHT(!anywhere(shown, "Pomoc"));
+    OUGHT(!anywhere(shown, "UnWrap"));
+    OUGHT(!anywhere(shown, "Prev"));
 
     std::filesystem::remove(twa::Lang::where() / "xx-PL.json", why);
 }

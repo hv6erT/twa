@@ -17,7 +17,7 @@
 #include "twa/setting.hpp"
 #include "twa/settings.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 using talcite::Snapshot;
@@ -105,32 +105,32 @@ void listed(talcite::ui::Node& under, std::vector<talcite::ui::ListItem*>& into)
 TRIAL("Picker: the row of a list with names shows the names that fit and the count of the rest") {
     Sheet sheet;
 
-    ought(anywhere(sheet.render({{0, 0}, {80, 24}}), "Name, Size +1"));
-    ought(!anywhere(sheet.render({{0, 0}, {80, 24}}), "written"));
+    OUGHT(anywhere(sheet.render({{0, 0}, {80, 24}}), "Name, Size +1"));
+    OUGHT(!anywhere(sheet.render({{0, 0}, {80, 24}}), "written"));
 
     sheet.columns->value(Words{"title", "sise", "name"});
 
-    same(sheet.columns->value(), (Words{"title", "name"}));
-    ought(anywhere(sheet.render({{0, 0}, {80, 24}}), "Title, Name"));
-    same(sheet.columns->fallback(), std::string{"Name, Size, Modify time"});
+    SAME(sheet.columns->value(), (Words{"title", "name"}));
+    OUGHT(anywhere(sheet.render({{0, 0}, {80, 24}}), "Title, Name"));
+    SAME(sheet.columns->fallback(), std::string{"Name, Size, Modify time"});
 
     sheet.columns->value(Words{"title", "name", "size", "written", "year"});
 
-    ought(anywhere(sheet.render({{0, 0}, {80, 24}}), "Title, Name, Size +2"));
-    ought(!anywhere(sheet.render({{0, 0}, {80, 24}}), "…"));
+    OUGHT(anywhere(sheet.render({{0, 0}, {80, 24}}), "Title, Name, Size +2"));
+    OUGHT(!anywhere(sheet.render({{0, 0}, {80, 24}}), "…"));
 
     auto* chooser = found<twa::ui::Chooser>(*sheet.columns);
 
-    ought(chooser != nullptr);
+    OUGHT(chooser != nullptr);
 
     // A first name too long for the room is cut, the count of the rest kept.
     if (chooser != nullptr) {
-        same(chooser->shown(20), std::string{"Title, Name, Size +2"});
-        same(chooser->shown(8), std::string{"Title +4"});
-        same(chooser->shown(7), std::string{"Tit… +4"});
-        same(chooser->shown(3), std::string{" +4"});
-        same(chooser->shown(2), std::string{" \u2026"});
-        same(chooser->shown(0), std::string{});
+        SAME(chooser->shown(20), std::string{"Title, Name, Size +2"});
+        SAME(chooser->shown(8), std::string{"Title +4"});
+        SAME(chooser->shown(7), std::string{"Tit… +4"});
+        SAME(chooser->shown(3), std::string{" +4"});
+        SAME(chooser->shown(2), std::string{" \u2026"});
+        SAME(chooser->shown(0), std::string{});
     }
 }
 
@@ -143,17 +143,17 @@ TRIAL("Picker: Space switches, Ctrl+arrows move, Enter keeps the order of what i
 
     twa::ui::Picker* window = sheet.opened();
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
-    same(rows(*window), (Words{"+name", "+size", "+written", "-title", "-year"}));
+    SAME(rows(*window), (Words{"+name", "+size", "+written", "-title", "-year"}));
 
     const Snapshot shown = sheet.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "[x] Modify time"));
-    ought(anywhere(shown, "[ ] Title"));
-    ought(anywhere(shown, "Columns"));
+    OUGHT(anywhere(shown, "[x] Modify time"));
+    OUGHT(anywhere(shown, "[ ] Title"));
+    OUGHT(anywhere(shown, "Columns"));
 
     // Size off, then name down below written, then title on and up above the year's place.
     (void)pressed(sheet, talcite::ui::Code::down);
@@ -162,7 +162,7 @@ TRIAL("Picker: Space switches, Ctrl+arrows move, Enter keeps the order of what i
     (void)pressed(sheet, talcite::ui::Code::down, talcite::ui::Mods{.ctrl = true});
     (void)pressed(sheet, talcite::ui::Code::down, talcite::ui::Mods{.ctrl = true});
 
-    same(rows(*window), (Words{"-size", "+written", "+name", "-title", "-year"}));
+    SAME(rows(*window), (Words{"-size", "+written", "+name", "-title", "-year"}));
 
     (void)pressed(sheet, talcite::ui::Code::down);
     (void)pressed(sheet, U' ');
@@ -172,51 +172,51 @@ TRIAL("Picker: Space switches, Ctrl+arrows move, Enter keeps the order of what i
     (void)pressed(sheet, talcite::ui::Code::up, talcite::ui::Mods{.ctrl = true});
 
     // At the top the name stays where it is.
-    same(rows(*window), (Words{"+title", "-size", "+written", "+name", "-year"}));
-    same(sheet.heard, 0);
+    SAME(rows(*window), (Words{"+title", "-size", "+written", "+name", "-year"}));
+    SAME(sheet.heard, 0);
 
     (void)pressed(sheet, talcite::ui::Code::enter);
 
-    ought(sheet.picker() == nullptr);
-    same(sheet.columns->value(), (Words{"title", "written", "name"}));
-    same(sheet.heard, 1);
-    ought(sheet.columns->differs());
-    ought(anywhere(sheet.render({{0, 0}, {80, 24}}), "Title, Modify time +1"));
+    OUGHT(sheet.picker() == nullptr);
+    SAME(sheet.columns->value(), (Words{"title", "written", "name"}));
+    SAME(sheet.heard, 1);
+    OUGHT(sheet.columns->differs());
+    OUGHT(anywhere(sheet.render({{0, 0}, {80, 24}}), "Title, Modify time +1"));
 
     auto* chooser = found<twa::ui::Chooser>(*sheet.columns);
 
-    ought(chooser != nullptr && chooser->focused());
+    OUGHT(chooser != nullptr && chooser->focused());
 
     // OK in the window: the window opens again with the new order.
     window = sheet.opened();
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
-    if (window != nullptr) same(rows(*window), (Words{"+title", "+written", "+name", "-size", "-year"}));
+    if (window != nullptr) SAME(rows(*window), (Words{"+title", "+written", "+name", "-size", "-year"}));
 }
 
 // Esc and Cancel close the window and leave the setting as it was, without a notification.
 TRIAL("Picker: Esc and Cancel change nothing") {
     Sheet sheet;
 
-    ought(sheet.opened() != nullptr);
+    OUGHT(sheet.opened() != nullptr);
 
     (void)pressed(sheet, U' ');
     (void)pressed(sheet, talcite::ui::Code::escape);
 
-    ought(sheet.picker() == nullptr);
-    same(sheet.columns->value(), (Words{"name", "size", "written"}));
+    OUGHT(sheet.picker() == nullptr);
+    SAME(sheet.columns->value(), (Words{"name", "size", "written"}));
 
-    ought(sheet.opened() != nullptr);
+    OUGHT(sheet.opened() != nullptr);
 
     (void)pressed(sheet, U' ');
 
     // The letter of Cancel, as on every form.
     (void)pressed(sheet, U'c');
 
-    ought(sheet.picker() == nullptr);
-    same(sheet.columns->value(), (Words{"name", "size", "written"}));
-    same(sheet.heard, 0);
+    OUGHT(sheet.picker() == nullptr);
+    SAME(sheet.columns->value(), (Words{"name", "size", "written"}));
+    SAME(sheet.heard, 0);
 }
 
 // A click on a name switches it, as Space does; the second click of a double click switches it
@@ -226,7 +226,7 @@ TRIAL("Picker: a click switches the name under it") {
 
     twa::ui::Picker* window = sheet.opened();
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
@@ -234,33 +234,33 @@ TRIAL("Picker: a click switches the name under it") {
 
     listed(*window, items);
 
-    same(items.size(), std::size_t{5});
+    SAME(items.size(), std::size_t{5});
 
     const std::optional<talcite::ui::Area> there = items[3]->screen_area();
 
-    ought(there.has_value());
+    OUGHT(there.has_value());
 
     if (!there.has_value()) return;
 
     talcite::ui::ClickEvent click{there->at, talcite::ui::Mouse::left};
 
-    ought(sheet.dispatch(click));
+    OUGHT(sheet.dispatch(click));
 
-    same(rows(*window), (Words{"+name", "+size", "+written", "+title", "-year"}));
-    ought(items[3]->focused());
+    SAME(rows(*window), (Words{"+name", "+size", "+written", "+title", "-year"}));
+    OUGHT(items[3]->focused());
 
     talcite::ui::DoubleClickEvent twice{there->at, talcite::ui::Mouse::left};
 
-    ought(sheet.dispatch(twice));
+    OUGHT(sheet.dispatch(twice));
 
-    same(rows(*window), (Words{"+name", "+size", "+written", "-title", "-year"}));
+    SAME(rows(*window), (Words{"+name", "+size", "+written", "-title", "-year"}));
 
     // The row of the setting opens the window with a click too.
     (void)pressed(sheet, talcite::ui::Code::escape);
 
     auto* chooser = found<twa::ui::Chooser>(*sheet.columns);
 
-    ought(chooser != nullptr);
+    OUGHT(chooser != nullptr);
 
     if (chooser == nullptr) return;
 
@@ -268,14 +268,14 @@ TRIAL("Picker: a click switches the name under it") {
 
     const std::optional<talcite::ui::Area> row = chooser->screen_area();
 
-    ought(row.has_value());
+    OUGHT(row.has_value());
 
     if (!row.has_value()) return;
 
     talcite::ui::ClickEvent open{row->at, talcite::ui::Mouse::left};
 
-    ought(sheet.dispatch(open));
-    ought(sheet.picker() != nullptr);
+    OUGHT(sheet.dispatch(open));
+    OUGHT(sheet.picker() != nullptr);
 }
 
 // A list without a dictionary, such as the files sharing never takes, opens its window open: under
@@ -292,8 +292,8 @@ TRIAL("Picker: a list without a dictionary opens open, and a typed word joins it
 
     const Words before = blocked->value();
 
-    ought(before.size() > 2);
-    ought(found<twa::ui::Chooser>(*blocked) != nullptr);
+    OUGHT(before.size() > 2);
+    OUGHT(found<twa::ui::Chooser>(*blocked) != nullptr);
 
     blocked->focus();
     (void)pressed(sheet, talcite::ui::Code::enter);
@@ -301,18 +301,18 @@ TRIAL("Picker: a list without a dictionary opens open, and a typed word joins it
 
     twa::ui::Picker* window = sheet.picker();
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
-    same(window->picks().size(), before.size());
+    SAME(window->picks().size(), before.size());
 
     // The first word off, on the list.
     (void)pressed(sheet, U' ');
 
     auto* field = found<talcite::ui::Field>(*window);
 
-    ought(field != nullptr);
+    OUGHT(field != nullptr);
 
     if (field == nullptr) return;
 
@@ -320,32 +320,32 @@ TRIAL("Picker: a list without a dictionary opens open, and a typed word joins it
     typed(sheet, "  *.iso ");
     (void)pressed(sheet, talcite::ui::Code::enter);
 
-    ought(sheet.picker() == window);
-    ought(field->focused());
-    same(field->text(), std::string{});
-    same(window->picks().back().value, std::string{"*.iso"});
-    ought(window->picks().back().on);
+    OUGHT(sheet.picker() == window);
+    OUGHT(field->focused());
+    SAME(field->text(), std::string{});
+    SAME(window->picks().back().value, std::string{"*.iso"});
+    OUGHT(window->picks().back().on);
 
     // A word the list has turns on again where it stands, and adds nothing; words apart by commas
     // come in one by one; spaces alone add nothing and do not confirm the window.
     typed(sheet, before.front());
     (void)pressed(sheet, talcite::ui::Code::enter);
 
-    same(window->picks().size(), before.size() + 1);
-    ought(window->picks().front().on);
+    SAME(window->picks().size(), before.size() + 1);
+    OUGHT(window->picks().front().on);
 
     typed(sheet, "*.img, *.nrg,");
     (void)pressed(sheet, talcite::ui::Code::enter);
 
-    same(window->picks().size(), before.size() + 3);
-    same(window->picks().back().value, std::string{"*.nrg"});
+    SAME(window->picks().size(), before.size() + 3);
+    SAME(window->picks().back().value, std::string{"*.nrg"});
 
     typed(sheet, "   ");
     (void)pressed(sheet, talcite::ui::Code::enter);
 
-    ought(sheet.picker() == window);
-    same(field->text(), std::string{});
-    same(window->picks().size(), before.size() + 3);
+    OUGHT(sheet.picker() == window);
+    SAME(field->text(), std::string{});
+    SAME(window->picks().size(), before.size() + 3);
 
     // The second word off, by the window's own switch.
     window->toggled(1);
@@ -354,7 +354,7 @@ TRIAL("Picker: a list without a dictionary opens open, and a typed word joins it
     field->focus();
     (void)pressed(sheet, talcite::ui::Code::enter);
 
-    ought(sheet.picker() == nullptr);
+    OUGHT(sheet.picker() == nullptr);
 
     Words wanted = before;
 
@@ -363,6 +363,6 @@ TRIAL("Picker: a list without a dictionary opens open, and a typed word joins it
     wanted.push_back("*.img");
     wanted.push_back("*.nrg");
 
-    same(blocked->value(), wanted);
-    ought(blocked->differs());
+    SAME(blocked->value(), wanted);
+    OUGHT(blocked->differs());
 }

@@ -13,7 +13,7 @@
 #include "twa/panels.hpp"
 #include "twa/settings.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 #include "strokes.hpp"
 
@@ -56,7 +56,7 @@ int line_of(const talcite::Snapshot& shown, std::string_view said) {
 void stood(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where) {
     one.visit(one.left(), where);
 
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
 
     (void)one.render({{0, 0}, {80, 24}});
 }
@@ -76,39 +76,39 @@ TRIAL("Shortcuts: gestures are written and read back, and only the panels take t
     const std::optional<std::vector<twa::ui::Chord>> chords = Shortcuts::parsed("Ins, RightClick, Ctrl+Click");
     const std::optional<std::vector<Gesture>> gestures = Shortcuts::gestured("Ins, RightClick, Ctrl+Click");
 
-    ought(chords.has_value() && chords->size() == 1);
-    ought(gestures.has_value() && gestures->size() == 2);
+    OUGHT(chords.has_value() && chords->size() == 1);
+    OUGHT(gestures.has_value() && gestures->size() == 2);
 
     if (gestures && gestures->size() == 2) {
-        ought((*gestures)[0] == (Gesture{talcite::ui::Mouse::right, false, {}}));
-        ought((*gestures)[1] == (Gesture{talcite::ui::Mouse::left, false, ctrl}));
+        OUGHT((*gestures)[0] == (Gesture{talcite::ui::Mouse::right, false, {}}));
+        OUGHT((*gestures)[1] == (Gesture{talcite::ui::Mouse::left, false, ctrl}));
     }
 
     for (const std::string_view one : {"DoubleClick", "RightClick", "MiddleClick", "Ctrl+Click", "Alt+Shift+Click", "Ctrl+DoubleClick", "Shift+RightClick"}) {
         const std::optional<std::vector<Gesture>> read_back = Shortcuts::gestured(one);
 
-        ought(read_back.has_value() && read_back->size() == 1);
+        OUGHT(read_back.has_value() && read_back->size() == 1);
 
-        if (read_back && read_back->size() == 1) same(Shortcuts::written(read_back->front()), std::string{one});
+        if (read_back && read_back->size() == 1) SAME(Shortcuts::written(read_back->front()), std::string{one});
     }
 
-    same(Shortcuts::gestured("ctrl+click")->front(), (Gesture{talcite::ui::Mouse::left, false, ctrl}));
+    SAME(Shortcuts::gestured("ctrl+click")->front(), (Gesture{talcite::ui::Mouse::left, false, ctrl}));
 
     // A plain click is no gesture: the left button always moves the cursor.
-    ought(!Shortcuts::readable(twa::ui::Act::open, "Click"));
-    ought(!Shortcuts::readable(twa::ui::Act::open, "Enter, Click"));
-    ought(!Shortcuts::readable(twa::ui::Act::open, "TripleClick"));
-    ought(Shortcuts::readable(twa::ui::Act::open, "Enter, DoubleClick"));
+    OUGHT(!Shortcuts::readable(twa::ui::Act::open, "Click"));
+    OUGHT(!Shortcuts::readable(twa::ui::Act::open, "Enter, Click"));
+    OUGHT(!Shortcuts::readable(twa::ui::Act::open, "TripleClick"));
+    OUGHT(Shortcuts::readable(twa::ui::Act::open, "Enter, DoubleClick"));
 
     // The editor and the viewer have no rows to click.
-    ought(!twa::ui::Keys<twa::ui::Deed>::readable(twa::ui::Deed{}, "DoubleClick"));
+    OUGHT(!twa::ui::Keys<twa::ui::Deed>::readable(twa::ui::Deed{}, "DoubleClick"));
 
     const Shortcuts built = Shortcuts::built();
 
-    same(built.listed(twa::ui::Act::mark), std::string{"Ins, Ctrl+T, RightClick, Ctrl+Click"});
-    same(built.listed(twa::ui::Act::open), std::string{"Enter, DoubleClick"});
-    ought(built.struck(Gesture{talcite::ui::Mouse::left, true, {}}) == twa::ui::Act::open);
-    ought(built.clashes().empty());
+    SAME(built.listed(twa::ui::Act::mark), std::string{"Ins, Ctrl+T, RightClick, Ctrl+Click"});
+    SAME(built.listed(twa::ui::Act::open), std::string{"Enter, DoubleClick"});
+    OUGHT(built.struck(Gesture{talcite::ui::Mouse::left, true, {}}) == twa::ui::Act::open);
+    OUGHT(built.clashes().empty());
 
     // The same gesture for two actions: the earlier one keeps it, and the clash says which gesture.
     twa::Settings settings;
@@ -118,9 +118,9 @@ TRIAL("Shortcuts: gestures are written and read back, and only the panels take t
 
     const Shortcuts clashed = Shortcuts::read(settings);
 
-    ought(clashed.struck(Gesture{talcite::ui::Mouse::middle, false, {}}) == twa::ui::Act::help);
-    ought(clashed.gestures(twa::ui::Act::menu).empty());
-    ought(clashed.clashes().size() == 1 && clashed.clashes().front().gesture == (Gesture{talcite::ui::Mouse::middle, false, {}}));
+    OUGHT(clashed.struck(Gesture{talcite::ui::Mouse::middle, false, {}}) == twa::ui::Act::help);
+    OUGHT(clashed.gestures(twa::ui::Act::menu).empty());
+    OUGHT(clashed.clashes().size() == 1 && clashed.clashes().front().gesture == (Gesture{talcite::ui::Mouse::middle, false, {}}));
 }
 
 // By default the right button and Ctrl with the left mark, and a plain left click moves the cursor
@@ -140,22 +140,22 @@ TRIAL("Mouse: by default the right button and Ctrl+Click mark, a left click only
     const int b = line_of(shown, "b.txt");
     const int c = line_of(shown, "c.txt");
 
-    ought(a > 0 && b > a && c > b);
+    OUGHT(a > 0 && b > a && c > b);
 
     clicked(one, a, talcite::ui::Mouse::right);
     clicked(one, b, talcite::ui::Mouse::left, ctrl);
 
-    same(one.left()->marked().size(), std::size_t{2});
+    SAME(one.left()->marked().size(), std::size_t{2});
 
     clicked(one, c, talcite::ui::Mouse::left);
 
-    same(one.left()->marked().size(), std::size_t{2});
-    same(one.left()->current()->where.filename(), stdfs::path{"c.txt"});
+    SAME(one.left()->marked().size(), std::size_t{2});
+    SAME(one.left()->current()->where.filename(), stdfs::path{"c.txt"});
 
     clicked(one, a, talcite::ui::Mouse::left);
 
-    same(one.left()->marked().size(), std::size_t{2});
-    same(one.left()->current()->where.filename(), stdfs::path{"a.txt"});
+    SAME(one.left()->marked().size(), std::size_t{2});
+    SAME(one.left()->current()->where.filename(), stdfs::path{"a.txt"});
 }
 
 // The right button given to Open opens the row it clicks (here a folder, which is entered) and
@@ -179,7 +179,7 @@ TRIAL("Mouse: the right button given to Open opens, and neither marks nor paints
     const int c = line_of(shown, "c.txt");
     const int folder = line_of(shown, "/kat");
 
-    ought(a > 0 && c > a && folder > 0);
+    OUGHT(a > 0 && c > a && folder > 0);
 
     for (const talcite::ui::Press press : {talcite::ui::Press::down, talcite::ui::Press::move, talcite::ui::Press::up}) {
         talcite::ui::MouseEvent what{{5, press == talcite::ui::Press::down ? a : c}, press, talcite::ui::Mouse::right};
@@ -187,16 +187,16 @@ TRIAL("Mouse: the right button given to Open opens, and neither marks nor paints
         (void)one.dispatch(what);
     }
 
-    ought(one.left()->marked().empty());
+    OUGHT(one.left()->marked().empty());
 
     // Ctrl with the left button no longer marks either: Mark has Ins only.
     clicked(one, a, talcite::ui::Mouse::left, ctrl);
 
-    ought(one.left()->marked().empty());
+    OUGHT(one.left()->marked().empty());
 
     clicked(one, folder, talcite::ui::Mouse::right);
 
-    ought(awaited(loop, [&one, &bench] { return one.left()->where() == bench.base / "kat"; }));
+    OUGHT(awaited(loop, [&one, &bench] { return one.left()->where() == bench.base / "kat"; }));
 }
 
 // Without DoubleClick in Open a double click does nothing; the middle button can take Open in its
@@ -219,27 +219,27 @@ TRIAL("Mouse: a double click only opens while Open has it; the middle button can
     const int folder = line_of(shown, "/kat");
     const int a = line_of(shown, "a.txt");
 
-    ought(folder > 0 && a > 0);
+    OUGHT(folder > 0 && a > 0);
 
     clicked(one, folder, talcite::ui::Mouse::left);
     clicked(one, folder, talcite::ui::Mouse::left);
     settled(loop);
 
-    same(one.left()->where(), bench.base);
-    same(one.left()->marked().size(), std::size_t{1});
+    SAME(one.left()->where(), bench.base);
+    SAME(one.left()->marked().size(), std::size_t{1});
 
     // A gesture that marks toggles the row it clicks, as the right button does, and the cursor stays
     // there; Mark from the keyboard steps down.
-    same(one.left()->current()->where.filename(), stdfs::path{"kat"});
+    SAME(one.left()->current()->where.filename(), stdfs::path{"kat"});
 
     clicked(one, a, talcite::ui::Mouse::left);
     clicked(one, a, talcite::ui::Mouse::left);
 
-    same(one.left()->marked().size(), std::size_t{2});
+    SAME(one.left()->marked().size(), std::size_t{2});
 
     clicked(one, folder, talcite::ui::Mouse::middle);
 
-    ought(awaited(loop, [&one, &bench] { return one.left()->where() == bench.base / "kat"; }));
+    OUGHT(awaited(loop, [&one, &bench] { return one.left()->where() == bench.base / "kat"; }));
 }
 
 // Settings from before gestures: someone with their own keys for Mark gets the two gestures that
@@ -247,37 +247,37 @@ TRIAL("Mouse: a double click only opens while Open has it; the middle button can
 TRIAL("Settings: revision 1 gives one's own Mark keys the mouse, once") {
     twa::Settings untouched;
 
-    ought(twa::revised(untouched));
-    same(untouched.get<std::string>("shortcuts", "panels", "mark"), std::string{"Ins, Ctrl+T, RightClick, Ctrl+Click"});
-    ought(!untouched.changed("shortcuts", "panels", "mark"));
-    same(untouched.get<int>("revision", "number"), 1);
-    ought(!twa::revised(untouched));
+    OUGHT(twa::revised(untouched));
+    SAME(untouched.get<std::string>("shortcuts", "panels", "mark"), std::string{"Ins, Ctrl+T, RightClick, Ctrl+Click"});
+    OUGHT(!untouched.changed("shortcuts", "panels", "mark"));
+    SAME(untouched.get<int>("revision", "number"), 1);
+    OUGHT(!twa::revised(untouched));
 
     twa::Settings own;
 
     own.set("shortcuts", "panels", "mark", std::string{"Ins"});
 
-    ought(twa::revised(own));
-    same(own.get<std::string>("shortcuts", "panels", "mark"), std::string{"Ins, RightClick, Ctrl+Click"});
+    OUGHT(twa::revised(own));
+    SAME(own.get<std::string>("shortcuts", "panels", "mark"), std::string{"Ins, RightClick, Ctrl+Click"});
 
     own.set("shortcuts", "panels", "mark", std::string{"Ins"});
 
-    ought(!twa::revised(own));
-    same(own.get<std::string>("shortcuts", "panels", "mark"), std::string{"Ins"});
+    OUGHT(!twa::revised(own));
+    SAME(own.get<std::string>("shortcuts", "panels", "mark"), std::string{"Ins"});
 
     twa::Settings none;
 
     none.set("shortcuts", "panels", "mark", std::string{});
 
-    ought(twa::revised(none));
-    same(none.get<std::string>("shortcuts", "panels", "mark"), std::string{"RightClick, Ctrl+Click"});
+    OUGHT(twa::revised(none));
+    SAME(none.get<std::string>("shortcuts", "panels", "mark"), std::string{"RightClick, Ctrl+Click"});
 
     twa::Settings chosen;
 
     chosen.set("shortcuts", "panels", "mark", std::string{"Ins, MiddleClick"});
 
-    ought(twa::revised(chosen));
-    same(chosen.get<std::string>("shortcuts", "panels", "mark"), std::string{"Ins, MiddleClick"});
+    OUGHT(twa::revised(chosen));
+    SAME(chosen.get<std::string>("shortcuts", "panels", "mark"), std::string{"Ins, MiddleClick"});
 }
 
 // The screen revises its settings once it stands (`Panels::revise`): it writes the file and reads
@@ -296,13 +296,13 @@ TRIAL("Settings: the screen revises its settings, saves them and marks with the 
 
     one.revise();
 
-    ought(awaited(loop, [&file] { return stdfs::exists(file); }));
+    OUGHT(awaited(loop, [&file] { return stdfs::exists(file); }));
 
     twa::Settings read_back{file};
 
-    same(outcome(loop, read_back.read()), std::string{});
-    same(read_back.get<int>("revision", "number"), 1);
-    same(read_back.get<std::string>("shortcuts", "panels", "mark"), std::string{"Ins, RightClick, Ctrl+Click"});
+    SAME(outcome(loop, read_back.read()), std::string{});
+    SAME(read_back.get<int>("revision", "number"), 1);
+    SAME(read_back.get<std::string>("shortcuts", "panels", "mark"), std::string{"Ins, RightClick, Ctrl+Click"});
 
     stood(loop, one, bench.base);
 
@@ -310,5 +310,5 @@ TRIAL("Settings: the screen revises its settings, saves them and marks with the 
 
     clicked(one, a, talcite::ui::Mouse::right);
 
-    same(one.left()->marked().size(), std::size_t{1});
+    SAME(one.left()->marked().size(), std::size_t{1});
 }

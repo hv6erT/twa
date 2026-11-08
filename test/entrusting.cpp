@@ -29,7 +29,7 @@
 
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Certain items alone: with `shelf.tidy` set to certain, tidying up carries out the certain items
@@ -247,34 +247,34 @@ TRIAL("Certain items alone: library.json carries tidy and trusted, an older desc
 
     std::optional<Library> read = found(root, json).get();
 
-    ought(read.has_value());
-    ought(read->tidy == std::optional{Tidy::certain});
-    ought(read->trusted);
+    OUGHT(read.has_value());
+    OUGHT(read->tidy == std::optional{Tidy::certain});
+    OUGHT(read->trusted);
 
     founded(Library{root, Layout::jellyfin, Realm::film, true, Tidy::plan, false}, json).get();
 
     read = found(root, json).get();
 
-    ought(read->tidy == std::optional{Tidy::plan});
-    ought(!read->trusted);
+    OUGHT(read->tidy == std::optional{Tidy::plan});
+    OUGHT(!read->trusted);
 
     founded(Library{root, Layout::jellyfin, Realm::film, true}, json).get();
 
-    ought(described(root).find("\"tidy\"") == std::string::npos);
-    ought(!found(root, json).get()->tidy.has_value());
+    OUGHT(described(root).find("\"tidy\"") == std::string::npos);
+    OUGHT(!found(root, json).get()->tidy.has_value());
 
     std::ofstream{root / ".twa" / "library.json", std::ios::binary | std::ios::trunc}
         << R"({"version": 1, "realm": "film", "layout": "jellyfin", "forgotten": false, "tidy": "always"})";
 
     read = found(root, json).get();
 
-    ought(read.has_value());
-    ought(!read->tidy.has_value());
-    ought(!read->trusted);
+    OUGHT(read.has_value());
+    OUGHT(!read->tidy.has_value());
+    OUGHT(!read->trusted);
 
-    same(name_of(Tidy::certain), std::string_view{"certain"});
-    ought(tidy("plan") == std::optional{Tidy::plan});
-    ought(!tidy("show").has_value());
+    SAME(name_of(Tidy::certain), std::string_view{"certain"});
+    OUGHT(tidy("plan") == std::optional{Tidy::plan});
+    OUGHT(!tidy("show").has_value());
 }
 
 // The first time on a library a question; Carry out moves the certain items without asking the
@@ -302,41 +302,41 @@ TRIAL("Certain items alone: a question the first time, Carry out moves the certa
 
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
-    ought(tidied(loop, one) == Outcome::asked);
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Certain items: 2. Carry them out without showing the plan?"));
-    ought(stdfs::exists(root / "Alien (1979).mkv"));
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(tidied(loop, one) == Outcome::asked);
+    OUGHT(anywhere(one.render({{0, 0}, {140, 30}}), "Certain items: 2. Carry them out without showing the plan?"));
+    OUGHT(stdfs::exists(root / "Alien (1979).mkv"));
 
-    ought(clicked(*one.modals()->current(), "Carry out"));
+    OUGHT(clicked(*one.modals()->current(), "Carry out"));
 
-    ought(told(loop, one, "Tidied up 2 of 2 items."));
-    ought(told(loop, one, "Waiting for a decision: 1."));
-    same(inside(root / "Alien (1979)" / "Alien (1979).mkv"), std::string{"wideo"});
-    same(inside(root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
-    same(inside(root / "solaris.mkv"), std::string{"wideo"});
-    same(source->calls.load(), 0);
-    ought(button(*one.modals()->current(), "Undo entry") != nullptr);
-    ought(described(root).find("\"trusted\": true") == std::string::npos);
+    OUGHT(told(loop, one, "Tidied up 2 of 2 items."));
+    OUGHT(told(loop, one, "Waiting for a decision: 1."));
+    SAME(inside(root / "Alien (1979)" / "Alien (1979).mkv"), std::string{"wideo"});
+    SAME(inside(root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
+    SAME(inside(root / "solaris.mkv"), std::string{"wideo"});
+    SAME(source->calls.load(), 0);
+    OUGHT(button(*one.modals()->current(), "Undo entry") != nullptr);
+    OUGHT(described(root).find("\"trusted\": true") == std::string::npos);
 
-    ought(clicked(*one.modals()->current(), "Show"));
+    OUGHT(clicked(*one.modals()->current(), "Show"));
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
 
     const talcite::Snapshot plan = one.render({{0, 0}, {140, 30}});
 
-    ought(anywhere(plan, "Carry out 0 · 1 waiting >"));
-    ought(!anywhere(plan, "To move ("));
+    OUGHT(anywhere(plan, "Carry out 0 · 1 waiting >"));
+    OUGHT(!anywhere(plan, "To move ("));
 
     // The window asks the source about what waits, in the background, as any plan window does.
-    ought(awaited(loop, [&source] { return source->calls.load() == 1; }));
+    OUGHT(awaited(loop, [&source] { return source->calls.load() == 1; }));
 
     one.modals()->close();
 
     // A new certain item: the question comes back, since there was no consent.
     approved_film(root, "Zodiac (2007)", "Zodiac", "1949");
 
-    ought(turned(loop, *one.left(), root));
-    ought(tidied(loop, one) == Outcome::asked);
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(tidied(loop, one) == Outcome::asked);
 
     one.modals()->close();
     settled(loop);
@@ -368,23 +368,23 @@ TRIAL("Certain items alone: in a folder only its certain items go, and Show give
 
     one.visit(one.left(), root / "Kolekcja");
 
-    ought(turned(loop, *one.left(), root / "Kolekcja"));
-    ought(tidied(loop, one) == Outcome::done);
-    ought(told(loop, one, "Tidied up 1 of 1 item."));
-    ought(told(loop, one, "Waiting for a decision: 1."));
-    same(inside(root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
-    same(inside(root / "Alien (1979).mkv"), std::string{"wideo"});
+    OUGHT(turned(loop, *one.left(), root / "Kolekcja"));
+    OUGHT(tidied(loop, one) == Outcome::done);
+    OUGHT(told(loop, one, "Tidied up 1 of 1 item."));
+    OUGHT(told(loop, one, "Waiting for a decision: 1."));
+    SAME(inside(root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
+    SAME(inside(root / "Alien (1979).mkv"), std::string{"wideo"});
 
-    ought(clicked(*one.modals()->current(), "Show"));
+    OUGHT(clicked(*one.modals()->current(), "Show"));
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
 
     const talcite::Snapshot plan = one.render({{0, 0}, {140, 30}});
 
-    ought(anywhere(plan, "Tidy up: twa-pewne-katalog" + std::string(1, static_cast<char>(stdfs::path::preferred_separator)) + "Kolekcja"));
-    ought(anywhere(plan, "solaris.mkv"));
-    ought(!anywhere(plan, "lalka.mkv"));
-    ought(anywhere(plan, "Carry out 0 · 1 waiting >"));
+    OUGHT(anywhere(plan, "Tidy up: twa-pewne-katalog" + std::string(1, static_cast<char>(stdfs::path::preferred_separator)) + "Kolekcja"));
+    OUGHT(anywhere(plan, "solaris.mkv"));
+    OUGHT(!anywhere(plan, "lalka.mkv"));
+    OUGHT(anywhere(plan, "Carry out 0 · 1 waiting >"));
 
     one.modals()->close();
     settled(loop);
@@ -413,20 +413,20 @@ TRIAL("Certain items alone: a library founded by Alt+T takes the mode from the o
 
     one.visit(one.left(), root);
 
-    ought(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty(); }));
 
     (void)one.render({{0, 0}, {140, 30}});
 
-    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::FoundingDialog*>(one.modals()->current()) != nullptr; }));
-    ought(clicked(*one.modals()->current(), "Create"));
-    ought(told(loop, one, question));
-    ought(described(root).find("\"certain\"") != std::string::npos);
+    OUGHT(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::FoundingDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(clicked(*one.modals()->current(), "Create"));
+    OUGHT(told(loop, one, question));
+    OUGHT(described(root).find("\"certain\"") != std::string::npos);
 
-    ought(clicked(*one.modals()->current(), "Carry out"));
-    ought(told(loop, one, "Tidied up 1 of 1 item."));
-    ought(clicked(*one.modals()->current(), "Show"));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(clicked(*one.modals()->current(), "Carry out"));
+    OUGHT(told(loop, one, "Tidied up 1 of 1 item."));
+    OUGHT(clicked(*one.modals()->current(), "Show"));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
 
     one.modals()->close();
     settled(loop);
@@ -449,17 +449,17 @@ TRIAL("Certain items alone: Don't ask again saves the consent, then no question,
 
         one.visit(one.left(), root);
 
-        ought(turned(loop, *one.left(), root));
-        ought(tidied(loop, one) == Outcome::asked);
+        OUGHT(turned(loop, *one.left(), root));
+        OUGHT(tidied(loop, one) == Outcome::asked);
 
         // With keys, as a person would: D ticks the box, o carries out.
-        ought(pressed(one, U'D'));
-        ought(nth<talcite::ui::Tick>(*one.modals()->current(), 0)->ticked());
-        ought(pressed(one, U'o'));
+        OUGHT(pressed(one, U'D'));
+        OUGHT(nth<talcite::ui::Tick>(*one.modals()->current(), 0)->ticked());
+        OUGHT(pressed(one, U'o'));
 
-        ought(told(loop, one, "Tidied up 2 of 2 items."));
-        ought(awaited(loop, [&root] { return described(root).find("\"trusted\": true") != std::string::npos; }));
-        ought(stdfs::exists(root / "Alien (1979)" / "Alien (1979).mkv"));
+        OUGHT(told(loop, one, "Tidied up 2 of 2 items."));
+        OUGHT(awaited(loop, [&root] { return described(root).find("\"trusted\": true") != std::string::npos; }));
+        OUGHT(stdfs::exists(root / "Alien (1979)" / "Alien (1979).mkv"));
 
         one.modals()->close();
         settled(loop);
@@ -471,10 +471,10 @@ TRIAL("Certain items alone: Don't ask again saves the consent, then no question,
 
     again.visit(again.left(), root);
 
-    ought(turned(loop, *again.left(), root));
-    ought(tidied(loop, again) == Outcome::done);
-    ought(told(loop, again, "Tidied up 1 of 1 item."));
-    ought(stdfs::exists(root / "Zodiac (2007)" / "Zodiac (2007).mkv"));
+    OUGHT(turned(loop, *again.left(), root));
+    OUGHT(tidied(loop, again) == Outcome::done);
+    OUGHT(told(loop, again, "Tidied up 1 of 1 item."));
+    OUGHT(stdfs::exists(root / "Zodiac (2007)" / "Zodiac (2007).mkv"));
 
     again.modals()->close();
     settled(loop);
@@ -496,25 +496,25 @@ TRIAL("Certain items alone: Show the plan in the question gives the plan window,
 
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
-    ought(tidied(loop, one) == Outcome::asked);
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(tidied(loop, one) == Outcome::asked);
 
-    ought(clicked(*one.modals()->current(), "Show the plan"));
+    OUGHT(clicked(*one.modals()->current(), "Show the plan"));
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "To move (2) · ticked 2"));
-    ought(stdfs::exists(root / "Alien (1979).mkv"));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {140, 30}}), "To move (2) · ticked 2"));
+    OUGHT(stdfs::exists(root / "Alien (1979).mkv"));
 
     one.modals()->close();
 
-    ought(tidied(loop, one) == Outcome::asked);
+    OUGHT(tidied(loop, one) == Outcome::asked);
 
-    ought(clicked(*one.modals()->current(), "Cancel"));
+    OUGHT(clicked(*one.modals()->current(), "Cancel"));
     settled(loop);
 
-    ought(one.modals()->current() == nullptr);
-    ought(stdfs::exists(root / "Alien (1979).mkv"));
-    ought(stdfs::exists(root / "Heat (1995).mkv"));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(stdfs::exists(root / "Alien (1979).mkv"));
+    OUGHT(stdfs::exists(root / "Heat (1995).mkv"));
 
     // Without certain items: the plan window at once.
     const stdfs::path lone = nooked("twa-pewne-bez-pewnych");
@@ -525,8 +525,8 @@ TRIAL("Certain items alone: Show the plan in the question gives the plan window,
 
     one.visit(one.left(), lone);
 
-    ought(turned(loop, *one.left(), lone));
-    ought(tidied(loop, one) == Outcome::planned);
+    OUGHT(turned(loop, *one.left(), lone));
+    OUGHT(tidied(loop, one) == Outcome::planned);
 
     one.modals()->close();
     settled(loop);
@@ -546,8 +546,8 @@ TRIAL("Certain items alone: the library's exception wins over the general settin
 
     one.visit(one.left(), sure);
 
-    ought(turned(loop, *one.left(), sure));
-    ought(tidied(loop, one) == Outcome::asked);
+    OUGHT(turned(loop, *one.left(), sure));
+    OUGHT(tidied(loop, one) == Outcome::asked);
 
     one.modals()->close();
     settled(loop);
@@ -559,8 +559,8 @@ TRIAL("Certain items alone: the library's exception wins over the general settin
 
     one.visit(one.left(), planned_one);
 
-    ought(turned(loop, *one.left(), planned_one));
-    ought(tidied(loop, one) == Outcome::planned);
+    OUGHT(turned(loop, *one.left(), planned_one));
+    OUGHT(tidied(loop, one) == Outcome::planned);
 
     one.modals()->close();
 
@@ -569,8 +569,8 @@ TRIAL("Certain items alone: the library's exception wins over the general settin
 
     one.visit(one.left(), plain);
 
-    ought(turned(loop, *one.left(), plain));
-    ought(tidied(loop, one) == Outcome::done);
+    OUGHT(turned(loop, *one.left(), plain));
+    OUGHT(tidied(loop, one) == Outcome::done);
 
     one.modals()->close();
     settled(loop);
@@ -583,8 +583,8 @@ TRIAL("Certain items alone: the library's exception wins over the general settin
 
     one.visit(one.left(), odd);
 
-    ought(turned(loop, *one.left(), odd));
-    ought(tidied(loop, one) == Outcome::planned);
+    OUGHT(turned(loop, *one.left(), odd));
+    OUGHT(tidied(loop, one) == Outcome::planned);
 
     one.modals()->close();
     settled(loop);
@@ -603,26 +603,26 @@ TRIAL("Certain items alone: the library window shows and changes the exception a
 
     twa::ui::LibraryDialog older{Library{root, Layout::jellyfin, Realm::film, true}, Den{}, Hoard{}, defaults};
 
-    ought(older.value().tidy == std::optional{Tidy::plan});
-    ought(!older.value().trusted);
-    ought(nth<talcite::ui::Tick>(older, 1)->ticked());
+    OUGHT(older.value().tidy == std::optional{Tidy::plan});
+    OUGHT(!older.value().trusted);
+    OUGHT(nth<talcite::ui::Tick>(older, 1)->ticked());
 
     twa::ui::LibraryDialog known{Library{root, Layout::jellyfin, Realm::film, true, Tidy::certain, true}, Den{}, Hoard{}, defaults};
 
-    ought(known.value().tidy == std::optional{Tidy::certain});
-    ought(known.value().trusted);
-    ought(!nth<talcite::ui::Tick>(known, 1)->ticked());
+    OUGHT(known.value().tidy == std::optional{Tidy::certain});
+    OUGHT(known.value().trusted);
+    OUGHT(!nth<talcite::ui::Tick>(known, 1)->ticked());
 
     nth<talcite::ui::Tick>(known, 1)->ticked(true);
     nth<talcite::ui::Select>(known, 1)->value("Always with the plan");
 
-    ought(known.value().tidy == std::optional{Tidy::plan});
-    ought(!known.value().trusted);
+    OUGHT(known.value().tidy == std::optional{Tidy::plan});
+    OUGHT(!known.value().trusted);
 
     twa::ui::LibraryDialog asking_one{Library{root, Layout::jellyfin, Realm::film, true, Tidy::plan, false}, Den{}, Hoard{}, defaults};
 
-    ought(nth<talcite::ui::Tick>(asking_one, 1)->ticked());
-    ought(!asking_one.value().trusted);
+    OUGHT(nth<talcite::ui::Tick>(asking_one, 1)->ticked());
+    OUGHT(!asking_one.value().trusted);
 }
 
 // The certain items by themselves ask no source, so what could be filled in stays as it is; the
@@ -646,14 +646,14 @@ TRIAL("Certain items alone: what could be filled in is said in the message, and 
 
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
-    ought(tidied(loop, one) == Outcome::done);
-    ought(told(loop, one, "To fill in: 1."));
-    ought(!stdfs::exists(root / "Gattaca (1997)" / "poster.jpg"));
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(tidied(loop, one) == Outcome::done);
+    OUGHT(told(loop, one, "To fill in: 1."));
+    OUGHT(!stdfs::exists(root / "Gattaca (1997)" / "poster.jpg"));
 
-    ought(clicked(*one.modals()->current(), "Show"));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "To fill in from the sources (1) · ticked 1"); }));
+    OUGHT(clicked(*one.modals()->current(), "Show"));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::ReviewDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "To fill in from the sources (1) · ticked 1"); }));
 
     one.modals()->close();
     settled(loop);
@@ -674,8 +674,8 @@ TRIAL("Library window: the period of checking the sources again") {
 
     twa::ui::LibraryDialog older{Library{root, Layout::jellyfin, Realm::film, true}, Den{}, Hoard{}, defaults};
 
-    same(nth<talcite::ui::Field>(older, 1)->text(), std::string{"45"});
-    ought(older.value().recheck_days == std::optional{45});
+    SAME(nth<talcite::ui::Field>(older, 1)->text(), std::string{"45"});
+    OUGHT(older.value().recheck_days == std::optional{45});
 
     Library own{root, Layout::jellyfin, Realm::film, true, Tidy::plan, false, 30};
 
@@ -683,20 +683,20 @@ TRIAL("Library window: the period of checking the sources again") {
 
     twa::ui::LibraryDialog known{own, Den{}, Hoard{}, defaults};
 
-    same(nth<talcite::ui::Field>(known, 1)->text(), std::string{"0"});
+    SAME(nth<talcite::ui::Field>(known, 1)->text(), std::string{"0"});
 
     nth<talcite::ui::Field>(known, 1)->text("");
 
-    ought(known.value().recheck_days == std::optional{0});
+    OUGHT(known.value().recheck_days == std::optional{0});
 
     nth<talcite::ui::Field>(known, 1)->text("999999");
 
-    ought(known.value().recheck_days == std::optional{max_recheck_days});
+    OUGHT(known.value().recheck_days == std::optional{max_recheck_days});
 
     nth<talcite::ui::Field>(known, 1)->text("7");
 
-    ought(known.value().recheck_days == std::optional{7});
-    ought(known.value().trash_days == std::optional{30});
+    OUGHT(known.value().recheck_days == std::optional{7});
+    OUGHT(known.value().trash_days == std::optional{30});
 }
 
 // An execution without the plan cut short does not say how many wait: certain items that did not
@@ -721,21 +721,21 @@ TRIAL("Certain items alone: Cancel leaves neither the sentence about the rest no
 
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
+    OUGHT(turned(loop, *one.left(), root));
 
     (void)one.render({{0, 0}, {140, 30}});
 
-    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Tidying up"); }));
-    ought(one.modals()->current() == nullptr);
-    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
-    ought(pressed(one, U'c'));
-    ought(told(loop, one, "Stopped after"));
+    OUGHT(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {140, 30}}), "Tidying up"); }));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(pressed(one, U'c'));
+    OUGHT(told(loop, one, "Stopped after"));
 
     const talcite::Snapshot seen = one.render({{0, 0}, {140, 30}});
 
-    ought(!anywhere(seen, "Waiting for a decision"));
-    ought(button(*one.modals()->current(), "Show") == nullptr);
+    OUGHT(!anywhere(seen, "Waiting for a decision"));
+    OUGHT(button(*one.modals()->current(), "Show") == nullptr);
 
     one.modals()->close();
     settled(loop);

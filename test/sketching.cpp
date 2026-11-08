@@ -51,7 +51,7 @@
 #include "filterdialog.hpp"
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The sketches in docs/ui (`*.ui.xml`) against the interfaces the code builds: every file has an
@@ -326,7 +326,7 @@ TRIAL("Sketch: a tree is written as elements named after its classes") {
 
     framed.children().add(column);
 
-    same(sketched(framed), std::string{"<Frame title=\"Okno &lt;1&gt;\">\n"
+    SAME(sketched(framed), std::string{"<Frame title=\"Okno &lt;1&gt;\">\n"
                                        "  <Column>\n"
                                        "    <Row>\n"
                                        "      <Span>Matches 4 of 4</Span>\n"
@@ -346,15 +346,15 @@ TRIAL("Sketch: comments and blank lines do not count, a difference names its lin
                              "  <Span>a</Span> <!-- the count -->\n"
                              "</Row>\n";
 
-    ought(!unlike(file, "<Row>\n  <Span>a</Span>\n</Row>\n").has_value());
+    OUGHT(!unlike(file, "<Row>\n  <Span>a</Span>\n</Row>\n").has_value());
 
     const std::optional<std::string> told = unlike(file, "<Row>\n  <Span>b</Span>\n</Row>\n");
 
-    ought(told.has_value());
+    OUGHT(told.has_value());
 
-    if (told) ought(told->find("line 2") != std::string::npos && told->find("<Span>b</Span>") != std::string::npos);
+    if (told) OUGHT(told->find("line 2") != std::string::npos && told->find("<Span>b</Span>") != std::string::npos);
 
-    ought(unlike(file, "<Row>\n  <Span>a</Span>\n</Row>\n<Span/>\n").has_value());
+    OUGHT(unlike(file, "<Row>\n  <Span>a</Span>\n</Row>\n<Span/>\n").has_value());
 }
 
 namespace {
@@ -403,7 +403,7 @@ TRIAL("Sketch: the files in docs/ui say what the interfaces build") {
         ++differing;
     }
 
-    same(differing, std::size_t{0});
+    SAME(differing, std::size_t{0});
 
-    for (const std::string& name : files) ought(drawn().contains(name));
+    for (const std::string& name : files) OUGHT(drawn().contains(name));
 }

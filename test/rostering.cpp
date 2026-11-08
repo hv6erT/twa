@@ -11,7 +11,7 @@
 #include "talcite/modals.hpp"
 #include "talcite/snapshot.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 using talcite::Snapshot;
@@ -54,49 +54,49 @@ TRIAL("Screen list: titles, cursor on the shown screen, Enter returns its number
 
     const Snapshot made = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(made, "Screens"));
-    ought(anywhere(made, "Panels"));
-    ought(anywhere(made, "Edit: /tmp/plik.txt"));
-    ought(anywhere(made, "View: /tmp/obraz.png"));
-    ought(!stage.window->which().has_value());
+    OUGHT(anywhere(made, "Screens"));
+    OUGHT(anywhere(made, "Panels"));
+    OUGHT(anywhere(made, "Edit: /tmp/plik.txt"));
+    OUGHT(anywhere(made, "View: /tmp/obraz.png"));
+    OUGHT(!stage.window->which().has_value());
 
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
-    ought(stage.window->which().has_value());
-    same(*stage.window->which(), std::size_t{1});
-    ought(stage.modals->current() == nullptr);
+    OUGHT(stage.window->which().has_value());
+    SAME(*stage.window->which(), std::size_t{1});
+    OUGHT(stage.modals->current() == nullptr);
 }
 
 // The cursor moves along the list, and Enter returns the row it stopped on.
 TRIAL("Screen list: an arrow moves the choice") {
     Stage stage{{"Panels", "Edit: a", "View: b"}, 0};
 
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(pressed(stage, talcite::ui::Code::down));
+    OUGHT(pressed(stage, talcite::ui::Code::down));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
-    same(*stage.window->which(), std::size_t{2});
+    SAME(*stage.window->which(), std::size_t{2});
 }
 
 // Esc closes the dialog and chooses nothing.
 TRIAL("Screen list: Esc chooses nothing") {
     Stage stage{{"Panels", "Edit: a"}, 0};
 
-    ought(pressed(stage, talcite::ui::Code::escape));
+    OUGHT(pressed(stage, talcite::ui::Code::escape));
 
-    ought(!stage.window->which().has_value());
-    ought(stage.modals->current() == nullptr);
+    OUGHT(!stage.window->which().has_value());
+    OUGHT(stage.modals->current() == nullptr);
 }
 
 // A single screen is still a list: it shows one row, and the row can be chosen.
 TRIAL("Screen list: panels alone make one row") {
     Stage stage{{"Panels"}, 0};
 
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Panels"));
-    ought(listed(*stage.window) != nullptr);
-    same(listed(*stage.window)->children().many(), std::size_t{1});
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Panels"));
+    OUGHT(listed(*stage.window) != nullptr);
+    SAME(listed(*stage.window)->children().many(), std::size_t{1});
 
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
-    same(*stage.window->which(), std::size_t{0});
+    SAME(*stage.window->which(), std::size_t{0});
 }

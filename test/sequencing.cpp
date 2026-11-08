@@ -18,7 +18,7 @@
 #include "xml.hpp"
 
 #include "assent.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Episodes without a code: the names of one folder's videos read together (`sequenced`), the
@@ -120,20 +120,20 @@ TRIAL("Sequence: numbered names make a sequence, the title without separators an
     const std::vector<std::optional<Sequenced>> found = read(stems, "Stawka większa niż życie");
 
     for (std::size_t at = 0; at < found.size(); ++at) {
-        ought(found[at].has_value());
+        OUGHT(found[at].has_value());
 
         if (!found[at]) continue;
 
-        same(found[at]->number, static_cast<int>(at) + 1);
-        ought(!found[at]->season.has_value());
-        same(found[at]->title, "Odcinek " + std::to_string(at + 1));
+        SAME(found[at]->number, static_cast<int>(at) + 1);
+        OUGHT(!found[at]->season.has_value());
+        SAME(found[at]->title, "Odcinek " + std::to_string(at + 1));
     }
 
     const std::vector<std::optional<Sequenced>> typographic = read({"E01 – „Rozkaz”", "E02 – „Hasło”", "E03 – «Mosty»"});
 
-    same(typographic[0]->title, std::string{"Rozkaz"});
-    same(typographic[1]->title, std::string{"Hasło"});
-    same(typographic[2]->title, std::string{"Mosty"});
+    SAME(typographic[0]->title, std::string{"Rozkaz"});
+    SAME(typographic[1]->title, std::string{"Hasło"});
+    SAME(typographic[2]->title, std::string{"Mosty"});
 }
 
 // Tags of a release in brackets after the number ("E04 [720p]", Hubert's „Dlaczego nie Evans”) are
@@ -144,42 +144,42 @@ TRIAL("Sequence: tags in brackets after the number are no title") {
                                                              "Dlaczego nie Evans (2022, miniserial)");
 
     for (std::size_t at = 0; at < found.size(); ++at) {
-        ought(found[at].has_value());
+        OUGHT(found[at].has_value());
 
         if (!found[at]) continue;
 
-        same(found[at]->number, static_cast<int>(at) + 1);
-        same(found[at]->title, std::string{});
+        SAME(found[at]->number, static_cast<int>(at) + 1);
+        SAME(found[at]->title, std::string{});
     }
 
     const std::vector<std::optional<Sequenced>> titled = read({"01 - Wesele [720p]", "02 - Chrzciny [1080p x264]", "03 - Stypa"});
 
-    same(titled[0]->title, std::string{"Wesele"});
-    same(titled[1]->title, std::string{"Chrzciny"});
-    same(titled[2]->title, std::string{"Stypa"});
+    SAME(titled[0]->title, std::string{"Wesele"});
+    SAME(titled[1]->title, std::string{"Chrzciny"});
+    SAME(titled[2]->title, std::string{"Stypa"});
 
     const std::vector<std::optional<Sequenced>> tagged = read({"01 [720p] Wesele", "02 [720p] Chrzciny", "03 [720p] Stypa"});
 
-    same(tagged[0]->title, std::string{"Wesele"});
-    same(tagged[2]->title, std::string{"Stypa"});
+    SAME(tagged[0]->title, std::string{"Wesele"});
+    SAME(tagged[2]->title, std::string{"Stypa"});
 }
 
 // The method needs no words: whatever stands before the number, alike in every name, makes the
 // sequence, in any case and with any marks and separators.
 TRIAL("Sequence: any words before the number, alike in every name") {
-    same(numbers(read({"Odcinek 5 - Most", "Odcinek 6 - Rzeka", "odcinek 7 - Las"})), (std::vector<int>{5, 6, 7}));
-    same(numbers(read({"05 – Most", "06 – Rzeka", "07 – Las"})), (std::vector<int>{5, 6, 7}));
-    same(numbers(read({"Folge 1", "Folge 2", "Folge 3"})), (std::vector<int>{1, 2, 3}));
-    same(numbers(read({"Épisode 1", "Episode 2", "EPISODE 3"})), (std::vector<int>{1, 2, 3}));
-    same(numbers(read({"第1集", "第2集", "第3集"})), (std::vector<int>{1, 2, 3}));
+    SAME(numbers(read({"Odcinek 5 - Most", "Odcinek 6 - Rzeka", "odcinek 7 - Las"})), (std::vector<int>{5, 6, 7}));
+    SAME(numbers(read({"05 – Most", "06 – Rzeka", "07 – Las"})), (std::vector<int>{5, 6, 7}));
+    SAME(numbers(read({"Folge 1", "Folge 2", "Folge 3"})), (std::vector<int>{1, 2, 3}));
+    SAME(numbers(read({"Épisode 1", "Episode 2", "EPISODE 3"})), (std::vector<int>{1, 2, 3}));
+    SAME(numbers(read({"第1集", "第2集", "第3集"})), (std::vector<int>{1, 2, 3}));
 
     const std::vector<std::optional<Sequenced>> scene = read({"Show.E01.Pilot.720p.HDTV.x264", "Show.E02.The.Bridge.720p.HDTV.x264",
                                                               "Show.E03.720p.HDTV.x264"});
 
-    same(numbers(scene), (std::vector<int>{1, 2, 3}));
-    same(scene[0]->title, std::string{"Pilot"});
-    same(scene[1]->title, std::string{"The Bridge"});
-    same(scene[2]->title, std::string{});
+    SAME(numbers(scene), (std::vector<int>{1, 2, 3}));
+    SAME(scene[0]->title, std::string{"Pilot"});
+    SAME(scene[1]->title, std::string{"The Bridge"});
+    SAME(scene[2]->title, std::string{});
 }
 
 // A number before the episode, the same in every name or not, is the season; a folder may hold
@@ -187,55 +187,55 @@ TRIAL("Sequence: any words before the number, alike in every name") {
 TRIAL("Sequence: a number before the episode is the season, unless the series' name has it") {
     const std::vector<std::optional<Sequenced>> one = read({"Seria 2 - 03 - Most", "Seria 2 - 04 - Rzeka", "Seria 2 - 05 - Las"});
 
-    same(seasons(one), (std::vector<int>{2, 2, 2}));
-    same(numbers(one), (std::vector<int>{3, 4, 5}));
-    same(one[0]->title, std::string{"Most"});
+    SAME(seasons(one), (std::vector<int>{2, 2, 2}));
+    SAME(numbers(one), (std::vector<int>{3, 4, 5}));
+    SAME(one[0]->title, std::string{"Most"});
 
     const std::vector<std::optional<Sequenced>> two =
         read({"Seria 1 - 01", "Seria 1 - 02", "Seria 1 - 03", "Seria 2 - 01", "Seria 2 - 02", "Seria 2 - 03"});
 
-    same(seasons(two), (std::vector<int>{1, 1, 1, 2, 2, 2}));
-    same(numbers(two), (std::vector<int>{1, 2, 3, 1, 2, 3}));
+    SAME(seasons(two), (std::vector<int>{1, 1, 1, 2, 2, 2}));
+    SAME(numbers(two), (std::vector<int>{1, 2, 3, 1, 2, 3}));
 
     const std::vector<std::optional<Sequenced>> own = read({"24 - 01", "24 - 02", "24 - 03"}, "24");
 
-    same(seasons(own), (std::vector<int>{0, 0, 0}));
-    same(numbers(own), (std::vector<int>{1, 2, 3}));
+    SAME(seasons(own), (std::vector<int>{0, 0, 0}));
+    SAME(numbers(own), (std::vector<int>{1, 2, 3}));
 }
 
 // A file holding several episodes names the last right after the first: "E01-E02", "01-02".
 TRIAL("Sequence: a file with several episodes has the last in through") {
     const std::vector<std::optional<Sequenced>> found = read({"E01-E02 - Początek", "E03 - Dalej", "E04-05 - Koniec"});
 
-    same(numbers(found), (std::vector<int>{1, 3, 4}));
-    same(found[0]->through, std::optional<int>{2});
-    ought(!found[1]->through.has_value());
-    same(found[2]->through, std::optional<int>{5});
-    same(found[0]->title, std::string{"Początek"});
-    same(found[2]->title, std::string{"Koniec"});
+    SAME(numbers(found), (std::vector<int>{1, 3, 4}));
+    SAME(found[0]->through, std::optional<int>{2});
+    OUGHT(!found[1]->through.has_value());
+    SAME(found[2]->through, std::optional<int>{5});
+    SAME(found[0]->title, std::string{"Początek"});
+    SAME(found[2]->title, std::string{"Koniec"});
 }
 
 // No sequence: two names, which are as often two parts of a film; films with their own years; the
 // parts of one film after a word of a part; numbers far apart; numbered names among more others;
 // numbers that do not change; numbers glued to a letter (release tags).
 TRIAL("Sequence: what does not make one") {
-    ought(none(read({"E01 - Most", "E02 - Rzeka"})));
-    ought(none(read({"Rambo 1 (1982)", "Rambo 2 (1985)", "Rambo 3 (1988)"})));
-    ought(none(read({"Rambo.1.1982.1080p", "Rambo.2.1985.1080p", "Rambo.3.1988.1080p"})));
-    ought(none(read({"Film cz. 1", "Film cz. 2", "Film cz. 3"})));
-    ought(none(read({"Film CD1", "Film CD2", "Film CD3"})));
-    ought(none(read({"Film - Part 1", "Film - Part 2", "Film - Part 3"})));
-    ought(none(read({"E01", "E10", "E20"})));
-    ought(none(read({"E01 - Most", "E02 - Rzeka", "E03 - Las", "Heat", "Alien", "Zodiac", "Gladiator"})));
-    ought(none(read({"Heat 2 - A", "Heat 2 - B", "Heat 2 - C"})));
-    ought(none(read({"Heat.720p", "Alien.720p", "Zodiac.720p"})));
-    ought(none(read({"Heat (1995)", "Alien (1979)", "Zodiac (2007)"})));
+    OUGHT(none(read({"E01 - Most", "E02 - Rzeka"})));
+    OUGHT(none(read({"Rambo 1 (1982)", "Rambo 2 (1985)", "Rambo 3 (1988)"})));
+    OUGHT(none(read({"Rambo.1.1982.1080p", "Rambo.2.1985.1080p", "Rambo.3.1988.1080p"})));
+    OUGHT(none(read({"Film cz. 1", "Film cz. 2", "Film cz. 3"})));
+    OUGHT(none(read({"Film CD1", "Film CD2", "Film CD3"})));
+    OUGHT(none(read({"Film - Part 1", "Film - Part 2", "Film - Part 3"})));
+    OUGHT(none(read({"E01", "E10", "E20"})));
+    OUGHT(none(read({"E01 - Most", "E02 - Rzeka", "E03 - Las", "Heat", "Alien", "Zodiac", "Gladiator"})));
+    OUGHT(none(read({"Heat 2 - A", "Heat 2 - B", "Heat 2 - C"})));
+    OUGHT(none(read({"Heat.720p", "Alien.720p", "Zodiac.720p"})));
+    OUGHT(none(read({"Heat (1995)", "Alien (1979)", "Zodiac (2007)"})));
 }
 
 // Most of the names make the sequence, and a name outside it stays outside: the extras of a
 // season, a film kept with the series.
 TRIAL("Sequence: a name outside the sequence stays outside it") {
-    same(numbers(read({"E01 - Most", "E02 - Rzeka", "E03 - Las", "Kulisy"})), (std::vector<int>{1, 2, 3, -1}));
+    SAME(numbers(read({"E01 - Most", "E02 - Rzeka", "E03 - Las", "Kulisy"})), (std::vector<int>{1, 2, 3, -1}));
 }
 
 // By path, a video with an episode code places itself, and the sequence is made of the others.
@@ -245,10 +245,10 @@ TRIAL("Sequence: videos with a code take no part in the sequence") {
 
     const auto found = sequenced(std::span<const stdfs::path>{videos}, "Serial");
 
-    same(found.size(), std::size_t{3});
-    ought(!found.contains(videos[0]));
-    same(found.at(videos[1]).number, 2);
-    same(found.at(videos[3]).title, std::string{"D"});
+    SAME(found.size(), std::size_t{3});
+    OUGHT(!found.contains(videos[0]));
+    SAME(found.at(videos[1]).number, 2);
+    SAME(found.at(videos[3]).title, std::string{"D"});
 }
 
 // In a library, a folder whose videos make a sequence is a series, and each video in the sequence
@@ -269,30 +269,30 @@ TRIAL("Sequence: the scan takes a sequence for a series and its episodes") {
 
     const std::optional<Identity> show = guessed(root / pathed("Stawka większa niż życie"), on);
 
-    ought(show && show->kind == Kind::series);
-    same(show->title, std::string{"Stawka większa niż życie"});
+    OUGHT(show && show->kind == Kind::series);
+    SAME(show->title, std::string{"Stawka większa niż życie"});
 
     const std::optional<Identity> episode = guessed(root / pathed("Stawka większa niż życie/E02 - „Hasło”.mkv"), on);
 
-    ought(episode && episode->kind == Kind::episode);
-    same(episode->number, std::optional<int>{2});
-    same(episode->title, std::string{"Hasło"});
-    same(episode->parent->number, std::optional<int>{1});
+    OUGHT(episode && episode->kind == Kind::episode);
+    SAME(episode->number, std::optional<int>{2});
+    SAME(episode->title, std::string{"Hasło"});
+    SAME(episode->parent->number, std::optional<int>{1});
 
-    ought(!guessed(root / pathed("Stawka większa niż życie/Kulisy.mkv"), on).has_value());
+    OUGHT(!guessed(root / pathed("Stawka większa niż życie/Kulisy.mkv"), on).has_value());
 
     const std::optional<Identity> seasoned = guessed(root / pathed("Czterej pancerni (1966)/Season 2/Odcinek 3.mkv"), on);
 
-    ought(seasoned && seasoned->kind == Kind::episode);
-    same(seasoned->number, std::optional<int>{3});
-    same(seasoned->parent->number, std::optional<int>{2});
+    OUGHT(seasoned && seasoned->kind == Kind::episode);
+    SAME(seasoned->number, std::optional<int>{3});
+    SAME(seasoned->parent->number, std::optional<int>{2});
 
     std::size_t episodes = 0;
 
     for (const Item& one : scanned(root / pathed("Stawka większa niż życie"), on, {}))
         if (one.card.identity.kind == Kind::episode) ++episodes;
 
-    same(episodes, std::size_t{3});
+    SAME(episodes, std::size_t{3});
 }
 
 // Tidying up a folder of a sequence: one series item with its episodes in the season folder under
@@ -311,7 +311,7 @@ TRIAL("Sequence: the plan arranges a sequence as a series, with the guessed seas
 
     const Plan made = planned(film(root), coded()).get();
 
-    same(made.placements.size(), std::size_t{2});
+    SAME(made.placements.size(), std::size_t{2});
 
     const auto at = [&made](const std::string& relative) -> const Placement* {
         for (const Placement& one : made.placements)
@@ -322,15 +322,15 @@ TRIAL("Sequence: the plan arranges a sequence as a series, with the guessed seas
 
     const Placement* stawka = at("Stawka większa niż życie");
 
-    ought(stawka != nullptr);
+    OUGHT(stawka != nullptr);
 
     if (stawka == nullptr) return;
 
-    same(stawka->recognition->identity.kind, Kind::series);
-    same(stawka->parts.size(), std::size_t{3});
-    ought(stawka->doubts == std::vector<Doubt>{Doubt::season_guessed});
-    same(stawka->standing, Standing::doubtful);
-    same(told(stawka->steps),
+    SAME(stawka->recognition->identity.kind, Kind::series);
+    SAME(stawka->parts.size(), std::size_t{3});
+    OUGHT(stawka->doubts == std::vector<Doubt>{Doubt::season_guessed});
+    SAME(stawka->standing, Standing::doubtful);
+    SAME(told(stawka->steps),
          std::string{"made Stawka większa niż życie/Season 01"
                      " | Stawka większa niż życie/E01 - „Wróg”.mkv -> Stawka większa niż życie/Season 01/Stawka większa niż życie S01E01 - Wróg.mkv"
                      " | Stawka większa niż życie/E02 - „Hasło”.mkv -> Stawka większa niż życie/Season 01/Stawka większa niż życie S01E02 - Hasło.mkv"
@@ -339,13 +339,13 @@ TRIAL("Sequence: the plan arranges a sequence as a series, with the guessed seas
 
     const Placement* pancerni = at("Czterej pancerni (1966)");
 
-    ought(pancerni != nullptr);
+    OUGHT(pancerni != nullptr);
 
     if (pancerni == nullptr) return;
 
-    same(pancerni->parts.size(), std::size_t{3});
-    ought(pancerni->doubts.empty());
-    same(pancerni->parts.front().identity.parent->number, std::optional<int>{2});
+    SAME(pancerni->parts.size(), std::size_t{3});
+    OUGHT(pancerni->doubts.empty());
+    SAME(pancerni->parts.front().identity.parent->number, std::optional<int>{2});
 }
 
 // A folder of films with their years stays a folder of films, each its own item, though the
@@ -359,12 +359,12 @@ TRIAL("Sequence: films with their own years stay films") {
 
     const Plan made = planned(film(root), coded()).get();
 
-    same(made.placements.size(), std::size_t{3});
+    SAME(made.placements.size(), std::size_t{3});
 
     for (const Placement& one : made.placements) {
-        ought(one.recognition.has_value());
+        OUGHT(one.recognition.has_value());
 
-        if (one.recognition) same(one.recognition->identity.kind, Kind::movie);
+        if (one.recognition) SAME(one.recognition->identity.kind, Kind::movie);
     }
 }
 
@@ -386,17 +386,17 @@ TRIAL("Sequence: a dropped folder of a sequence is one series") {
 
     const Plan made = dropped(on, {home}, root, true, coded()).get();
 
-    same(made.placements.size(), std::size_t{1});
+    SAME(made.placements.size(), std::size_t{1});
 
     const Placement& one = made.placements.front();
 
-    same(one.recognition->identity.kind, Kind::series);
-    same(one.parts.size(), std::size_t{3});
-    ought(one.doubts == std::vector<Doubt>{Doubt::season_guessed});
+    SAME(one.recognition->identity.kind, Kind::series);
+    SAME(one.parts.size(), std::size_t{3});
+    OUGHT(one.doubts == std::vector<Doubt>{Doubt::season_guessed});
 
     const Plan approved = approving(made);
 
-    same(told(approved.placements.front().steps, down),
+    SAME(told(approved.placements.front().steps, down),
          std::string{"made Stawka większa niż życie"
                      " | made Stawka większa niż życie/Season 01"
                      " | @/Stawka większa niż życie/E01 - „Wróg”.mkv => Stawka większa niż życie/Season 01/Stawka większa niż życie S01E01.mkv"

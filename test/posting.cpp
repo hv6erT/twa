@@ -27,7 +27,7 @@
 
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Mailboxes on screen: when a mailbox asks, what the consent window shows, what the modes do, "Not
@@ -174,26 +174,26 @@ TRIAL("Mailbox on screen: entering asks, Sync copies, the title clears") {
 
     one.visit(one.left(), office.here);
 
-    ought(turned(loop, *one.left(), office.here));
-    ought(showing<twa::ui::SyncDialog>(loop, one));
-    same(one.left()->waiting(), std::size_t{1});
+    OUGHT(turned(loop, *one.left(), office.here));
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
+    SAME(one.left()->waiting(), std::size_t{1});
 
-    ought(says(one, "Mailbox: tu → tam"));
-    ought(says(one, "New (1)"));
-    ought(says(one, "[x] film.mkv"));
-    ought(says(one, "Mailbox: 1 waiting ·"));
-    ought(button(*one.modals()->current(), "Sync 1") != nullptr);
+    OUGHT(says(one, "Mailbox: tu → tam"));
+    OUGHT(says(one, "New (1)"));
+    OUGHT(says(one, "[x] film.mkv"));
+    OUGHT(says(one, "Mailbox: 1 waiting ·"));
+    OUGHT(button(*one.modals()->current(), "Sync 1") != nullptr);
 
-    ought(pressed(one, U's'));
-    ought(showing<talcite::ui::Message>(loop, one));
-    ought(says(one, "Synced 1 of 1."));
-    same(inside(office.there / "film.mkv"), std::string{"wideo"});
-    same(inside(office.here / "film.mkv"), std::string{"wideo"});
+    OUGHT(pressed(one, U's'));
+    OUGHT(showing<talcite::ui::Message>(loop, one));
+    OUGHT(says(one, "Synced 1 of 1."));
+    SAME(inside(office.there / "film.mkv"), std::string{"wideo"});
+    SAME(inside(office.here / "film.mkv"), std::string{"wideo"});
 
     one.modals()->close();
 
-    ought(awaited(loop, [&one] { return one.left()->waiting() == 0; }));
-    ought(!says(one, "waiting"));
+    OUGHT(awaited(loop, [&one] { return one.left()->waiting() == 0; }));
+    OUGHT(!says(one, "waiting"));
 
     settled(loop);
 }
@@ -213,16 +213,16 @@ TRIAL("Mailbox on screen: the quit question names a running sync by its mailbox"
 
     one.visit(one.left(), office.here);
 
-    ought(turned(loop, *one.left(), office.here));
-    ought(showing<twa::ui::SyncDialog>(loop, one));
-    ought(pressed(one, U's'));
-    ought(pressed(one, talcite::ui::Code::f10));
-    ought(says(one, "syncing “tu → tam”"));
-    ought(!says(one, box.name));
-    ought(!says(one, "“mailboxes”"));
+    OUGHT(turned(loop, *one.left(), office.here));
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
+    OUGHT(pressed(one, U's'));
+    OUGHT(pressed(one, talcite::ui::Code::f10));
+    OUGHT(says(one, "syncing “tu → tam”"));
+    OUGHT(!says(one, box.name));
+    OUGHT(!says(one, "“mailboxes”"));
 
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
     settled(loop);
 }
@@ -245,44 +245,44 @@ TRIAL("Mailbox on screen: Not now remembers, Sync now asks again") {
     one.visit(one.left(), office.here);
     one.visit(one.right(), office.root);
 
-    ought(showing<twa::ui::SyncDialog>(loop, one));
-    ought(pressed(one, U'n'));
-    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
-    same(one.left()->waiting(), std::size_t{1});
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
+    OUGHT(pressed(one, U'n'));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    SAME(one.left()->waiting(), std::size_t{1});
 
     one.visit(one.left(), office.root);
-    ought(turned(loop, *one.left(), office.root));
+    OUGHT(turned(loop, *one.left(), office.root));
     // Outside the mailbox the title says nothing about it.
-    same(one.left()->waiting(), std::size_t{0});
+    SAME(one.left()->waiting(), std::size_t{0});
     one.visit(one.left(), office.here);
-    ought(turned(loop, *one.left(), office.here));
-    ought(awaited(loop, [&one] { return one.left()->waiting() == 1; }));
+    OUGHT(turned(loop, *one.left(), office.here));
+    OUGHT(awaited(loop, [&one] { return one.left()->waiting() == 1; }));
     settled(loop);
-    ought(one.modals()->current() == nullptr);
-    ought(!there(office.there / "film.mkv"));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(!there(office.there / "film.mkv"));
 
     (void)one.render({{0, 0}, {120, 34}});
-    ought(pressed(one, talcite::ui::Code::f9));
-    ought(pressed(one, U'C'));
-    ought(pressed(one, U'M'));
-    ought(showing<twa::ui::MailboxesDialog>(loop, one));
-    ought(says(one, "tu → tam"));
-    ought(says(one, "outgoing"));
-    ought(says(one, "Here:"));
+    OUGHT(pressed(one, talcite::ui::Code::f9));
+    OUGHT(pressed(one, U'C'));
+    OUGHT(pressed(one, U'M'));
+    OUGHT(showing<twa::ui::MailboxesDialog>(loop, one));
+    OUGHT(says(one, "tu → tam"));
+    OUGHT(says(one, "outgoing"));
+    OUGHT(says(one, "Here:"));
 
-    ought(pressed(one, U's'));
-    ought(showing<twa::ui::SyncDialog>(loop, one));
-    ought(pressed(one, U'n'));
-    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    OUGHT(pressed(one, U's'));
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
+    OUGHT(pressed(one, U'n'));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
 
     // A new file: a state other than the one "Not now" was said about.
     put(office.here, "drugi.mkv");
 
     one.visit(one.left(), office.root);
-    ought(turned(loop, *one.left(), office.root));
+    OUGHT(turned(loop, *one.left(), office.root));
     one.visit(one.left(), office.here);
-    ought(showing<twa::ui::SyncDialog>(loop, one));
-    ought(says(one, "New (2)"));
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
+    OUGHT(says(one, "New (2)"));
 
     one.modals()->close();
     settled(loop);
@@ -304,24 +304,24 @@ TRIAL("Mailbox on screen: by itself moves safe files and asks about a runnable o
 
     one.visit(one.left(), office.here);
 
-    ought(showing<twa::ui::SyncDialog>(loop, one));
-    same(inside(office.there / "film.mkv"), std::string{"wideo"});
-    ought(!there(office.there / "setup.exe"));
-    ought(says(one, "Runnable files (1)"));
-    ought(says(one, "[ ] setup.exe"));
-    ought(!says(one, "New ("));
-    ought(says(one, "files that went by themselves: 1"));
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
+    SAME(inside(office.there / "film.mkv"), std::string{"wideo"});
+    OUGHT(!there(office.there / "setup.exe"));
+    OUGHT(says(one, "Runnable files (1)"));
+    OUGHT(says(one, "[ ] setup.exe"));
+    OUGHT(!says(one, "New ("));
+    OUGHT(says(one, "files that went by themselves: 1"));
 
     // An empty choice disables the button: zero ticked is not consent.
     auto* sync = button(*one.modals()->current(), "Sync 0");
 
-    ought(sync != nullptr && !sync->enabled());
+    OUGHT(sync != nullptr && !sync->enabled());
 
-    ought(pressed(one, U' '));
-    ought(button(*one.modals()->current(), "Sync 1") != nullptr);
-    ought(pressed(one, U's'));
-    ought(showing<talcite::ui::Message>(loop, one));
-    same(inside(office.there / "setup.exe"), std::string{"program"});
+    OUGHT(pressed(one, U' '));
+    OUGHT(button(*one.modals()->current(), "Sync 1") != nullptr);
+    OUGHT(pressed(one, U's'));
+    OUGHT(showing<talcite::ui::Message>(loop, one));
+    SAME(inside(office.there / "setup.exe"), std::string{"program"});
 
     one.modals()->close();
     settled(loop);
@@ -343,10 +343,10 @@ TRIAL("Mailbox on screen: manually only counts") {
     one.visit(one.left(), office.here);
     one.visit(one.right(), office.there);
 
-    ought(awaited(loop, [&one] { return one.left()->waiting() == 2 && one.right()->waiting() == 2; }));
+    OUGHT(awaited(loop, [&one] { return one.left()->waiting() == 2 && one.right()->waiting() == 2; }));
     settled(loop);
-    ought(one.modals()->current() == nullptr);
-    ought(says(one, "Mailbox: 2 waiting ·"));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(says(one, "Mailbox: 2 waiting ·"));
 }
 
 // F5 into a mailbox: after copying, the mailbox asks about the new files by itself; the user need
@@ -367,23 +367,23 @@ TRIAL("Mailbox on screen: F5 into a mailbox asks after copying") {
     one.visit(one.left(), outside);
     one.visit(one.right(), office.root);
 
-    ought(turned(loop, *one.left(), outside));
-    ought(turned(loop, *one.right(), office.root));
+    OUGHT(turned(loop, *one.left(), outside));
+    OUGHT(turned(loop, *one.right(), office.root));
     settled(loop);
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
     (void)one.render({{0, 0}, {120, 34}});
 
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::f5));
-    ought(field(*one.modals()->current()) != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, talcite::ui::Code::f5));
+    OUGHT(field(*one.modals()->current()) != nullptr);
 
     field(*one.modals()->current())->text(talcite::fs::to_string(office.here));
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&office] { return there(office.here / "nowy.mkv"); }));
-    ought(showing<twa::ui::SyncDialog>(loop, one));
-    ought(says(one, "[x] nowy.mkv"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&office] { return there(office.here / "nowy.mkv"); }));
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
+    OUGHT(says(one, "[x] nowy.mkv"));
 
     one.modals()->close();
     settled(loop);
@@ -414,29 +414,29 @@ TRIAL("Mailbox on screen: a conflict is one of two sides") {
 
     one.visit(one.left(), office.here);
 
-    ought(showing<twa::ui::SyncDialog>(loop, one));
-    ought(says(one, "Conflicts (1)"));
-    ought(says(one, "× spor.txt"));
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
+    OUGHT(says(one, "Conflicts (1)"));
+    OUGHT(says(one, "× spor.txt"));
 
-    ought(button(*one.modals()->current(), "Sync 0") != nullptr);
+    OUGHT(button(*one.modals()->current(), "Sync 0") != nullptr);
 
-    ought(pressed(one, U'+'));
-    ought(button(*one.modals()->current(), "Sync 1") != nullptr);
+    OUGHT(pressed(one, U'+'));
+    OUGHT(button(*one.modals()->current(), "Sync 1") != nullptr);
 
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, U' '));
-    ought(button(*one.modals()->current(), "Sync 1") != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, U' '));
+    OUGHT(button(*one.modals()->current(), "Sync 1") != nullptr);
 
-    ought(pressed(one, U's'));
-    ought(showing<talcite::ui::Message>(loop, one));
+    OUGHT(pressed(one, U's'));
+    OUGHT(showing<talcite::ui::Message>(loop, one));
 
     const std::string here_now = inside(office.here / "spor.txt");
     const std::string there_now = inside(office.there / "spor.txt");
 
     // The second one ticked, "there wins", unticked the first.
-    same(here_now, std::string{"tam"});
-    same(there_now, std::string{"tam"});
-    ought(there(office.here / ".twa") || there(office.there / ".twa"));
+    SAME(here_now, std::string{"tam"});
+    SAME(there_now, std::string{"tam"});
+    OUGHT(there(office.here / ".twa") || there(office.there / ".twa"));
 
     one.modals()->close();
     settled(loop);
@@ -457,49 +457,49 @@ TRIAL("Mailbox on screen: a new mailbox from the list") {
     one.visit(one.left(), office.here);
     one.visit(one.right(), office.there);
 
-    ought(turned(loop, *one.left(), office.here));
-    ought(awaited(loop, [&one, &office] { return one.right()->where() == office.there; }));
+    OUGHT(turned(loop, *one.left(), office.here));
+    OUGHT(awaited(loop, [&one, &office] { return one.right()->where() == office.there; }));
 
     (void)one.render({{0, 0}, {120, 34}});
-    ought(pressed(one, talcite::ui::Code::f9));
-    ought(pressed(one, U'C'));
-    ought(pressed(one, U'M'));
-    ought(showing<twa::ui::MailboxesDialog>(loop, one));
-    ought(says(one, "No mailboxes yet"));
+    OUGHT(pressed(one, talcite::ui::Code::f9));
+    OUGHT(pressed(one, U'C'));
+    OUGHT(pressed(one, U'M'));
+    OUGHT(showing<twa::ui::MailboxesDialog>(loop, one));
+    OUGHT(says(one, "No mailboxes yet"));
 
-    ought(pressed(one, U'n'));
-    ought(showing<twa::ui::MailboxDialog>(loop, one));
-    ought(says(one, "New mailbox"));
+    OUGHT(pressed(one, U'n'));
+    OUGHT(showing<twa::ui::MailboxDialog>(loop, one));
+    OUGHT(says(one, "New mailbox"));
 
     talcite::ui::Field* far = field(*one.modals()->current());
 
-    ought(far != nullptr);
+    OUGHT(far != nullptr);
 
     if (far == nullptr) return;
 
-    same(far->text(), talcite::fs::to_string(office.there));
+    SAME(far->text(), talcite::fs::to_string(office.there));
 
     far->text(talcite::fs::to_string(office.here / "w-srodku"));
     picked(one, "OK");
 
-    ought(dynamic_cast<twa::ui::MailboxDialog*>(one.modals()->current()) != nullptr);
-    ought(says(one, "cannot lie one inside the other"));
-    ought(mailboxes(office.settings).empty());
+    OUGHT(dynamic_cast<twa::ui::MailboxDialog*>(one.modals()->current()) != nullptr);
+    OUGHT(says(one, "cannot lie one inside the other"));
+    OUGHT(mailboxes(office.settings).empty());
 
     far->text("tam-wzglednie");
     picked(one, "OK");
 
-    ought(says(one, "full path"));
+    OUGHT(says(one, "full path"));
 
     far->text(talcite::fs::to_string(office.there));
     picked(one, "OK");
 
-    ought(showing<twa::ui::SyncDialog>(loop, one));
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
 
     const std::vector<Mailbox> made = mailboxes(office.settings);
 
-    same(made.size(), std::size_t{1});
-    ought(!made.empty() && made.front().here == office.here && made.front().there == office.there &&
+    SAME(made.size(), std::size_t{1});
+    OUGHT(!made.empty() && made.front().here == office.here && made.front().there == office.there &&
           made.front().kind == Kind::sending && made.front().mode == Mode::asking);
 
     one.modals()->close();
@@ -528,46 +528,46 @@ TRIAL("Mailbox on screen: into a library through the drop-in plan") {
 
     one.visit(one.left(), office.here);
 
-    ought(showing<talcite::ui::Message>(loop, one));
-    ought(says(one, "Items waiting: 1 — for the library"));
-    ought(button(*one.modals()->current(), "Drop in…") != nullptr);
+    OUGHT(showing<talcite::ui::Message>(loop, one));
+    OUGHT(says(one, "Items waiting: 1 — for the library"));
+    OUGHT(button(*one.modals()->current(), "Drop in…") != nullptr);
 
-    ought(pressed(one, U'd'));
-    ought(showing<twa::ui::ReviewDialog>(loop, one));
-    ought(says(one, "Heat (1995).mkv"));
-    ought(says(one, "Drop in 0 · 1 waiting >"));
+    OUGHT(pressed(one, U'd'));
+    OUGHT(showing<twa::ui::ReviewDialog>(loop, one));
+    OUGHT(says(one, "Heat (1995).mkv"));
+    OUGHT(says(one, "Drop in 0 · 1 waiting >"));
 
     // Enter, then Bring it in as it is: the film comes in under its own name, unapproved.
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(says(one, "Bring it in as it is"));
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(showing<twa::ui::ReviewDialog>(loop, one));
-    ought(awaited(loop, [&one] { return says(one, "Drop in 1 >") && says(one, "lands as it is"); }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(says(one, "Bring it in as it is"));
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(showing<twa::ui::ReviewDialog>(loop, one));
+    OUGHT(awaited(loop, [&one] { return says(one, "Drop in 1 >") && says(one, "lands as it is"); }));
 
     // The plan window itself tells the result once the work is done.
-    ought(pressed(one, U'd'));
-    ought(awaited(loop, [&one] { return says(one, "Dropped in 1 of 1 item."); }));
-    same(inside(office.there / "Heat (1995).mkv"), std::string{"wideo"});
+    OUGHT(pressed(one, U'd'));
+    OUGHT(awaited(loop, [&one] { return says(one, "Dropped in 1 of 1 item."); }));
+    SAME(inside(office.there / "Heat (1995).mkv"), std::string{"wideo"});
 
     one.modals()->close();
 
-    ought(awaited(loop, [&office] {
+    OUGHT(awaited(loop, [&office] {
         std::error_code why;
 
         return stdfs::is_directory(office.settings.where().parent_path() / "mailboxes", why) &&
                !stdfs::is_empty(office.settings.where().parent_path() / "mailboxes", why);
     }));
-    ought(awaited(loop, [&one] { return one.left()->waiting() == 0; }));
+    OUGHT(awaited(loop, [&one] { return one.left()->waiting() == 0; }));
 
     one.visit(one.left(), office.root);
-    ought(turned(loop, *one.left(), office.root));
+    OUGHT(turned(loop, *one.left(), office.root));
     one.visit(one.left(), office.here);
-    ought(turned(loop, *one.left(), office.here));
+    OUGHT(turned(loop, *one.left(), office.here));
     settled(loop);
-    ought(one.modals()->current() == nullptr);
-    same(one.left()->waiting(), std::size_t{0});
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(one.left()->waiting(), std::size_t{0});
 }
 
 // One window at a time: the second mailbox waits in the queue until the first is done. A panel
@@ -597,22 +597,22 @@ TRIAL("Mailbox on screen: a queue of one window at a time, a refresh does not we
 
     one.visit(one.left(), office.here);
 
-    ought(showing<twa::ui::SyncDialog>(loop, one));
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
 
     one.visit(one.right(), second);
 
-    ought(turned(loop, *one.right(), second));
+    OUGHT(turned(loop, *one.right(), second));
     settled(loop, 40);
 
     const auto* shown = dynamic_cast<twa::ui::SyncDialog*>(one.modals()->current());
 
-    ought(shown != nullptr && shown->survey().box.name == first.name);
+    OUGHT(shown != nullptr && shown->survey().box.name == first.name);
 
     one.revisit(second);
     settled(loop, 40);
 
-    ought(pressed(one, U'n'));
-    ought(awaited(loop, [&one, &other] {
+    OUGHT(pressed(one, U'n'));
+    OUGHT(awaited(loop, [&one, &other] {
         const auto* now = dynamic_cast<twa::ui::SyncDialog*>(one.modals()->current());
 
         return now != nullptr && now->survey().box.name == other.name;
@@ -642,18 +642,18 @@ TRIAL("Mailbox on screen: a refresh only counts") {
 
     one.visit(one.left(), office.here);
 
-    ought(turned(loop, *one.left(), office.here));
+    OUGHT(turned(loop, *one.left(), office.here));
     settled(loop, 40);
-    ought(one.modals()->current() == nullptr);
-    same(one.left()->waiting(), std::size_t{0});
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(one.left()->waiting(), std::size_t{0});
 
     put(office.here, "nowy.mkv");
 
     one.revisit(office.here);
 
-    ought(awaited(loop, [&one] { return one.left()->waiting() == 1; }));
+    OUGHT(awaited(loop, [&one] { return one.left()->waiting() == 1; }));
     settled(loop, 40);
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 }
 
 // The mode "by itself" with "Sync now": forcing always shows the window, also with what the mode
@@ -671,21 +671,21 @@ TRIAL("Mailbox on screen: Sync now in the by itself mode shows the window") {
 
     one.visit(one.left(), office.here);
 
-    ought(awaited(loop, [&office] { return there(office.there / "pierwszy.mkv"); }));
-    ought(awaited(loop, [&one] { return one.left()->waiting() == 0; }));
+    OUGHT(awaited(loop, [&office] { return there(office.there / "pierwszy.mkv"); }));
+    OUGHT(awaited(loop, [&one] { return one.left()->waiting() == 0; }));
     settled(loop, 40);
 
     put(office.here, "drugi.mkv", "dwa");
 
     (void)one.render({{0, 0}, {120, 34}});
-    ought(pressed(one, talcite::ui::Code::f9));
-    ought(pressed(one, U'C'));
-    ought(pressed(one, U'M'));
-    ought(showing<twa::ui::MailboxesDialog>(loop, one));
-    ought(pressed(one, U's'));
-    ought(showing<twa::ui::SyncDialog>(loop, one));
-    ought(says(one, "[x] drugi.mkv"));
-    ought(!there(office.there / "drugi.mkv"));
+    OUGHT(pressed(one, talcite::ui::Code::f9));
+    OUGHT(pressed(one, U'C'));
+    OUGHT(pressed(one, U'M'));
+    OUGHT(showing<twa::ui::MailboxesDialog>(loop, one));
+    OUGHT(pressed(one, U's'));
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
+    OUGHT(says(one, "[x] drugi.mkv"));
+    OUGHT(!there(office.there / "drugi.mkv"));
 
     one.modals()->close();
     settled(loop);
@@ -710,16 +710,16 @@ TRIAL("Mailbox on screen: an incoming one into a library at the here end") {
 
     one.visit(one.left(), office.there);
 
-    ought(showing<talcite::ui::Message>(loop, one));
-    ought(says(one, "Items waiting: 1 — for the library"));
+    OUGHT(showing<talcite::ui::Message>(loop, one));
+    OUGHT(says(one, "Items waiting: 1 — for the library"));
 
-    ought(pressed(one, U'd'));
-    ought(showing<twa::ui::ReviewDialog>(loop, one));
-    ought(pressed(one, U' '));
-    ought(awaited(loop, [&one] { return says(one, "Drop in 1 >") && !says(one, "computing"); }));
-    ought(pressed(one, U'd'));
-    ought(awaited(loop, [&one] { return says(one, "Dropped in 1 of 1 item."); }));
-    same(inside(office.here / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
+    OUGHT(pressed(one, U'd'));
+    OUGHT(showing<twa::ui::ReviewDialog>(loop, one));
+    OUGHT(pressed(one, U' '));
+    OUGHT(awaited(loop, [&one] { return says(one, "Drop in 1 >") && !says(one, "computing"); }));
+    OUGHT(pressed(one, U'd'));
+    OUGHT(awaited(loop, [&one] { return says(one, "Dropped in 1 of 1 item."); }));
+    SAME(inside(office.here / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
 
     one.modals()->close();
     settled(loop);
@@ -747,35 +747,35 @@ TRIAL("Mailbox on screen: a drop in into another library does not settle the mai
 
     one.visit(one.left(), office.here);
 
-    ought(showing<talcite::ui::Message>(loop, one));
-    ought(pressed(one, U'd'));
-    ought(showing<twa::ui::ReviewDialog>(loop, one));
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    OUGHT(showing<talcite::ui::Message>(loop, one));
+    OUGHT(pressed(one, U'd'));
+    OUGHT(showing<twa::ui::ReviewDialog>(loop, one));
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
 
     one.visit(one.right(), elsewhere);
 
-    ought(awaited(loop, [&one, &elsewhere] { return one.right()->where() == elsewhere; }));
+    OUGHT(awaited(loop, [&one, &elsewhere] { return one.right()->where() == elsewhere; }));
     settled(loop, 40);
 
     (void)one.render({{0, 0}, {120, 34}});
 
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::f5));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(showing<twa::ui::ReviewDialog>(loop, one));
-    ought(pressed(one, U' '));
-    ought(awaited(loop, [&one] { return says(one, "Drop in 1 >") && !says(one, "computing"); }));
-    ought(pressed(one, U'd'));
-    ought(awaited(loop, [&one] { return says(one, "Dropped in 1 of 1 item."); }));
-    same(inside(elsewhere / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, talcite::ui::Code::f5));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(showing<twa::ui::ReviewDialog>(loop, one));
+    OUGHT(pressed(one, U' '));
+    OUGHT(awaited(loop, [&one] { return says(one, "Drop in 1 >") && !says(one, "computing"); }));
+    OUGHT(pressed(one, U'd'));
+    OUGHT(awaited(loop, [&one] { return says(one, "Dropped in 1 of 1 item."); }));
+    SAME(inside(elsewhere / "Heat (1995)" / "Heat (1995).mkv"), std::string{"wideo"});
 
     one.modals()->close();
 
     one.revisit(office.here);
     settled(loop, 60);
 
-    same(one.left()->waiting(), std::size_t{1});
+    SAME(one.left()->waiting(), std::size_t{1});
 }
 
 // Closing a mailbox from its window: the record leaves the settings, the ledger leaves the disk, the
@@ -796,23 +796,23 @@ TRIAL("Mailbox on screen: closing a mailbox") {
 
     one.visit(one.left(), office.here);
 
-    ought(awaited(loop, [&one] { return one.left()->waiting() == 1; }));
+    OUGHT(awaited(loop, [&one] { return one.left()->waiting() == 1; }));
 
     (void)one.render({{0, 0}, {120, 34}});
-    ought(pressed(one, talcite::ui::Code::f9));
-    ought(pressed(one, U'C'));
-    ought(pressed(one, U'M'));
-    ought(showing<twa::ui::MailboxesDialog>(loop, one));
-    ought(pressed(one, U'c'));
-    ought(showing<twa::ui::MailboxDialog>(loop, one));
-    ought(says(one, "Close mailbox"));
+    OUGHT(pressed(one, talcite::ui::Code::f9));
+    OUGHT(pressed(one, U'C'));
+    OUGHT(pressed(one, U'M'));
+    OUGHT(showing<twa::ui::MailboxesDialog>(loop, one));
+    OUGHT(pressed(one, U'c'));
+    OUGHT(showing<twa::ui::MailboxDialog>(loop, one));
+    OUGHT(says(one, "Close mailbox"));
 
     picked(one, "Close mailbox");
 
-    ought(awaited(loop, [&office] { return mailboxes(office.settings).empty(); }));
-    ought(awaited(loop, [&post, &box] { return !there(post.folder / (box.name + ".json")); }));
-    ought(awaited(loop, [&one] { return one.left()->waiting() == 0; }));
-    same(inside(office.here / "film.mkv"), std::string{"wideo"});
+    OUGHT(awaited(loop, [&office] { return mailboxes(office.settings).empty(); }));
+    OUGHT(awaited(loop, [&post, &box] { return !there(post.folder / (box.name + ".json")); }));
+    OUGHT(awaited(loop, [&one] { return one.left()->waiting() == 0; }));
+    SAME(inside(office.here / "film.mkv"), std::string{"wideo"});
 }
 
 // A conflict in an outgoing mailbox: one item, here wins; an outgoing mailbox does not overwrite
@@ -838,20 +838,20 @@ TRIAL("Mailbox on screen: a conflict in an outgoing one has one side") {
 
     one.visit(one.left(), office.here);
 
-    ought(showing<twa::ui::SyncDialog>(loop, one));
-    ought(says(one, "Conflicts (1)"));
+    OUGHT(showing<twa::ui::SyncDialog>(loop, one));
+    OUGHT(says(one, "Conflicts (1)"));
 
     const std::string seen = screen(one);
     std::size_t rows = 0;
 
     for (std::size_t at = seen.find("[ ] "); at != std::string::npos; at = seen.find("[ ] ", at + 1)) ++rows;
 
-    same(rows, std::size_t{1});
+    SAME(rows, std::size_t{1});
 
-    ought(pressed(one, U' '));
-    ought(pressed(one, U's'));
-    ought(showing<talcite::ui::Message>(loop, one));
-    same(inside(office.there / "spor.txt"), std::string{"tu dłużej"});
+    OUGHT(pressed(one, U' '));
+    OUGHT(pressed(one, U's'));
+    OUGHT(showing<talcite::ui::Message>(loop, one));
+    SAME(inside(office.there / "spor.txt"), std::string{"tu dłużej"});
 
     one.modals()->close();
     settled(loop);

@@ -20,7 +20,7 @@
 #include "cells.hpp"
 #include "messages.hpp"
 #include "prompts.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The sharing window without the daemon: one window with the invitations, what was received and
@@ -234,19 +234,19 @@ TRIAL("Sharing window: an invitation offers only the deeds that fit its state") 
         desk.opened(window);
         window->sought(SharingDialog::Page::invitations, one.id);
 
-        same(tick(*window, "Paused").enabled(), one.switchable);
-        same(tick(*window, "Paused").ticked(), one.switched);
-        same(on(*window, "Show key"), one.key);
-        same(on(*window, "Extend…"), one.extend);
-        same(on(*window, "Revoke…"), one.revoke);
-        same(on(*window, "Remove from list"), one.forget);
-        ought(desk.says(one.state));
+        SAME(tick(*window, "Paused").enabled(), one.switchable);
+        SAME(tick(*window, "Paused").ticked(), one.switched);
+        SAME(on(*window, "Show key"), one.key);
+        SAME(on(*window, "Extend…"), one.extend);
+        SAME(on(*window, "Revoke…"), one.revoke);
+        SAME(on(*window, "Remove from list"), one.forget);
+        OUGHT(desk.says(one.state));
 
         // How long it still works: the days left, or a dash for one that ended.
         const std::string listed = desk.line("Dla " + one.id);
 
-        same(listed.find("6 more days") != std::string::npos, one.lasting);
-        same(listed.find("—") != std::string::npos, !one.lasting);
+        SAME(listed.find("6 more days") != std::string::npos, one.lasting);
+        SAME(listed.find("—") != std::string::npos, !one.lasting);
     }
 }
 
@@ -265,10 +265,10 @@ TRIAL("Sharing window: an invitation's row and lines say what it is and who took
 
     desk.opened(window);
 
-    ought(desk.says("6 more days"));
-    ought(desk.says("2 files"));
-    ought(desk.says("Heat (1995) · key kdru · computers: 1 of 1 (NAS)"));
-    ought(desk.says("Last: NAS — Heat (1995).mkv — 2 hours ago"));
+    OUGHT(desk.says("6 more days"));
+    OUGHT(desk.says("2 files"));
+    OUGHT(desk.says("Heat (1995) · key kdru · computers: 1 of 1 (NAS)"));
+    OUGHT(desk.says("Last: NAS — Heat (1995).mkv — 2 hours ago"));
 
     // Without a limit on computers only the count; a friend who is not yet a person (asking, with
     // no person's id) is not named for an entry that names nobody.
@@ -281,10 +281,10 @@ TRIAL("Sharing window: an invitation's row and lines say what it is and who took
     asking.known.person.clear();
     window->refreshed(seen({one}, {}, {asking}));
 
-    ought(desk.says("Heat (1995) · key kdru · computers: 1"));
-    ought(!desk.says("computers: 1 of"));
-    ought(!desk.says("(Ania)"));
-    ought(desk.says("Last:  — Heat (1995).mkv"));
+    OUGHT(desk.says("Heat (1995) · key kdru · computers: 1"));
+    OUGHT(!desk.says("computers: 1 of"));
+    OUGHT(!desk.says("(Ania)"));
+    OUGHT(desk.says("Last:  — Heat (1995).mkv"));
 }
 
 // An empty list says how to start; there is nothing to do on a row, and Close leaves without a
@@ -296,20 +296,20 @@ TRIAL("Sharing window: an empty invitation list says how to start") {
 
     desk.opened(window);
 
-    ought(desk.says("Nothing shared yet"));
-    ought(!tick(*window, "Paused").enabled());
+    OUGHT(desk.says("Nothing shared yet"));
+    OUGHT(!tick(*window, "Paused").enabled());
 
-    for (const char* each : {"Show key", "Extend…", "Revoke…", "Remove from list"}) ought(!on(*window, each));
+    for (const char* each : {"Show key", "Extend…", "Revoke…", "Remove from list"}) OUGHT(!on(*window, each));
 
     // Share names what the panel points at, and says it upwards.
     picked(*window, "Share „Heat (1995)”…");
 
-    same(heard.invitations.size(), std::size_t{1});
-    ought(!heard.invitations.empty() && heard.invitations.front().act == InvitationsPage::Answer::Act::share);
+    SAME(heard.invitations.size(), std::size_t{1});
+    OUGHT(!heard.invitations.empty() && heard.invitations.front().act == InvitationsPage::Answer::Act::share);
 
     picked(*window, "Close");
 
-    ought(desk.modals->current() == nullptr);
+    OUGHT(desk.modals->current() == nullptr);
 }
 
 // A refresh keeps the cursor on the same invitation, the switch says what it shows when picked,
@@ -327,43 +327,43 @@ TRIAL("Sharing window: a refreshed invitation list keeps the cursor, and the swi
     desk.opened(window);
     window->sought(SharingDialog::Page::invitations, "drugie");
 
-    ought(desk.says("Last: Ania"));
+    OUGHT(desk.says("Last: Ania"));
 
     second.paused = true;
     window->refreshed(seen({invitation("trzecie"), second, first}));
 
-    ought(tick(*window, "Paused").ticked());
+    OUGHT(tick(*window, "Paused").ticked());
 
     tick(*window, "Paused").pick();
 
-    same(heard.invitations.size(), std::size_t{1});
+    SAME(heard.invitations.size(), std::size_t{1});
 
     if (!heard.invitations.empty()) {
-        ought(heard.invitations.front().act == InvitationsPage::Answer::Act::resume);
-        same(heard.invitations.front().id, std::string{"drugie"});
+        OUGHT(heard.invitations.front().act == InvitationsPage::Answer::Act::resume);
+        SAME(heard.invitations.front().id, std::string{"drugie"});
     }
 
     // The window stays open after a deed, and says what happened when the screen tells it.
-    ought(desk.modals->current() == window.get());
+    OUGHT(desk.modals->current() == window.get());
 
     window->told("Resumed „Dla drugie”.");
 
-    ought(desk.says("Resumed „Dla drugie”."));
+    OUGHT(desk.says("Resumed „Dla drugie”."));
 
-    ought(pressed(desk, talcite::ui::Code::down));
-    ought(!tick(*window, "Paused").ticked());
-    ought(!desk.says("Last: Ania"));
+    OUGHT(pressed(desk, talcite::ui::Code::down));
+    OUGHT(!tick(*window, "Paused").ticked());
+    OUGHT(!desk.says("Last: Ania"));
 
     tick(*window, "Paused").pick();
 
-    ought(heard.invitations.size() == 2 && heard.invitations.back().act == InvitationsPage::Answer::Act::pause &&
+    OUGHT(heard.invitations.size() == 2 && heard.invitations.back().act == InvitationsPage::Answer::Act::pause &&
           heard.invitations.back().id == "pierwsze");
 
     // A list that became empty under the open window.
     window->refreshed(seen({}));
 
-    ought(desk.says("Nothing shared yet"));
-    ought(!on(*window, "Show key"));
+    OUGHT(desk.says("Nothing shared yet"));
+    OUGHT(!on(*window, "Show key"));
 }
 
 // Revoking cannot be undone: it asks first, Enter answers Cancel, and only the deed's button says
@@ -379,26 +379,26 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
 
     auto* asking = dynamic_cast<twa::ui::Confirm*>(desk.modals->current());
 
-    ought(asking != nullptr);
-    ought(desk.says("Revoke the invitation?"));
-    ought(pressed(desk, talcite::ui::Code::enter));
-    ought(desk.modals->current() == window.get());
-    ought(heard.invitations.empty());
+    OUGHT(asking != nullptr);
+    OUGHT(desk.says("Revoke the invitation?"));
+    OUGHT(pressed(desk, talcite::ui::Code::enter));
+    OUGHT(desk.modals->current() == window.get());
+    OUGHT(heard.invitations.empty());
 
     picked(*window, "Revoke…");
     picked(*desk.modals->current(), "Revoke");
 
-    ought(heard.invitations.size() == 1 && heard.invitations.back().act == InvitationsPage::Answer::Act::revoke &&
+    OUGHT(heard.invitations.size() == 1 && heard.invitations.back().act == InvitationsPage::Answer::Act::revoke &&
           heard.invitations.back().id == "czynne");
 
     picked(*window, "Extend…");
 
-    ought(dynamic_cast<twa::ui::ExtendDialog*>(desk.modals->current()) != nullptr);
-    ought(desk.says("„Dla czynne” works 6 more days."));
-    ought(desk.says("until " + twa::ui::cells::moment(noon + 24h * 7)));
-    ought(pressed(desk, talcite::ui::Code::enter));
+    OUGHT(dynamic_cast<twa::ui::ExtendDialog*>(desk.modals->current()) != nullptr);
+    OUGHT(desk.says("„Dla czynne” works 6 more days."));
+    OUGHT(desk.says("until " + twa::ui::cells::moment(noon + 24h * 7)));
+    OUGHT(pressed(desk, talcite::ui::Code::enter));
 
-    ought(heard.invitations.size() == 2 && heard.invitations.back().act == InvitationsPage::Answer::Act::extend &&
+    OUGHT(heard.invitations.size() == 2 && heard.invitations.back().act == InvitationsPage::Answer::Act::extend &&
           heard.invitations.back().lasting == std::optional<std::chrono::seconds>{24h * 7});
 
     // No end at all.
@@ -407,7 +407,7 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
     all<talcite::ui::Select>(*desk.modals->current()).front()->which(4);
     picked(*desk.modals->current(), "Extend");
 
-    ought(heard.invitations.size() == 3 && !heard.invitations.back().lasting.has_value());
+    OUGHT(heard.invitations.size() == 3 && !heard.invitations.back().lasting.has_value());
 
     // A day, from now; Cancel says nothing.
     picked(*window, "Extend…");
@@ -415,12 +415,12 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
     all<talcite::ui::Select>(*desk.modals->current()).front()->which(1);
     picked(*desk.modals->current(), "Extend");
 
-    ought(heard.invitations.size() == 4 && heard.invitations.back().lasting == std::optional<std::chrono::seconds>{24h});
+    OUGHT(heard.invitations.size() == 4 && heard.invitations.back().lasting == std::optional<std::chrono::seconds>{24h});
 
     picked(*window, "Extend…");
     picked(*desk.modals->current(), "Cancel");
 
-    same(heard.invitations.size(), std::size_t{4});
+    SAME(heard.invitations.size(), std::size_t{4});
 
     // An invitation that ended says when.
     twa::share::Invitation ended = invitation("czynne");
@@ -433,7 +433,7 @@ TRIAL("Sharing window: Revoke asks first and Extend asks for how long") {
 
         picked(*window, "Extend…");
 
-        ought(desk.says("„Dla czynne” expired yesterday 12:00."));
+        OUGHT(desk.says("„Dla czynne” expired yesterday 12:00."));
     }
 
     picked(*desk.modals->current(), "Cancel");
@@ -467,28 +467,28 @@ TRIAL("Sharing window: a download shows its stage, its progress and a readable r
     desk.opened(window);
     window->sought(SharingDialog::Page::received, "pol");
 
-    ought(desk.says("key ka12"));
-    ought(desk.says("Heat (1995) +1"));
-    ought(desk.says("waiting"));
-    ought(desk.says("fetching"));
-    ought(desk.says("refused"));
-    ought(desk.says("███░░░░░░░░░░░░  25%"));
-    ought(desk.says("███████████████ 100%"));
-    ought(desk.says("Into the library /filmy · from 203.0.113.7:50000"));
-    ought(desk.says("0 of 2 files · "));
+    OUGHT(desk.says("key ka12"));
+    OUGHT(desk.says("Heat (1995) +1"));
+    OUGHT(desk.says("waiting"));
+    OUGHT(desk.says("fetching"));
+    OUGHT(desk.says("refused"));
+    OUGHT(desk.says("███░░░░░░░░░░░░  25%"));
+    OUGHT(desk.says("███████████████ 100%"));
+    OUGHT(desk.says("Into the library /filmy · from 203.0.113.7:50000"));
+    OUGHT(desk.says("0 of 2 files · "));
 
     window->sought(SharingDialog::Page::received, "odmowa");
 
-    ought(desk.says("the invitation was revoked"));
-    ought(desk.says("looked for in this network"));
+    OUGHT(desk.says("the invitation was revoked"));
+    OUGHT(desk.says("looked for in this network"));
 
     window->sought(SharingDialog::Page::received, "dziwne");
 
-    ought(desk.says("Connection reset by peer"));
+    OUGHT(desk.says("Connection reset by peer"));
 
-    same(twa::ui::reason_of("no-space"), std::string{"not enough disk space"});
-    same(twa::ui::reason_of("coś innego"), std::string{"coś innego"});
-    same(twa::ui::reason_of(""), std::string{});
+    SAME(twa::ui::reason_of("no-space"), std::string{"not enough disk space"});
+    SAME(twa::ui::reason_of("coś innego"), std::string{"coś innego"});
+    SAME(twa::ui::reason_of(""), std::string{});
 }
 
 // Each stage of a download allows its own deeds: one under way can be paused and stopped, a paused
@@ -523,12 +523,12 @@ TRIAL("Sharing window: a download offers only the deeds that fit its stage") {
         desk.opened(window);
         window->sought(SharingDialog::Page::received, one.id);
 
-        ought(on(*window, "Accept invitation…"));
-        same(tick(*window, "Paused").enabled(), one.switchable);
-        same(tick(*window, "Paused").ticked(), one.switched);
-        same(on(*window, "Stop…"), one.cancel);
-        same(on(*window, "Into the library"), one.place);
-        same(on(*window, "Remove from list"), one.forget);
+        OUGHT(on(*window, "Accept invitation…"));
+        SAME(tick(*window, "Paused").enabled(), one.switchable);
+        SAME(tick(*window, "Paused").ticked(), one.switched);
+        SAME(on(*window, "Stop…"), one.cancel);
+        SAME(on(*window, "Into the library"), one.place);
+        SAME(on(*window, "Remove from list"), one.forget);
     }
 }
 
@@ -546,7 +546,7 @@ TRIAL("Sharing window: the deeds on a download are said upwards, and the tab cou
 
     desk.opened(window);
 
-    ought(desk.says("Received (1)"));
+    OUGHT(desk.says("Received (1)"));
 
     tick(*window, "Paused").pick();
     picked(*window, "Stop…");
@@ -562,22 +562,22 @@ TRIAL("Sharing window: the deeds on a download are said upwards, and the tab cou
 
     using Act = ReceivedPage::Answer::Act;
 
-    same(heard.fetches.size(), std::size_t{5});
+    SAME(heard.fetches.size(), std::size_t{5});
 
     if (heard.fetches.size() == 5) {
-        ought(heard.fetches[0].act == Act::pause && heard.fetches[0].id == "czeka");
-        ought(heard.fetches[1].act == Act::cancel && heard.fetches[1].id == "czeka");
-        ought(heard.fetches[2].act == Act::place && heard.fetches[2].id == "gotowe");
-        ought(heard.fetches[3].act == Act::forget && heard.fetches[3].id == "gotowe");
-        ought(heard.fetches[4].act == Act::accept);
+        OUGHT(heard.fetches[0].act == Act::pause && heard.fetches[0].id == "czeka");
+        OUGHT(heard.fetches[1].act == Act::cancel && heard.fetches[1].id == "czeka");
+        OUGHT(heard.fetches[2].act == Act::place && heard.fetches[2].id == "gotowe");
+        OUGHT(heard.fetches[3].act == Act::forget && heard.fetches[3].id == "gotowe");
+        OUGHT(heard.fetches[4].act == Act::accept);
     }
 
     // Done and put away: the count goes.
     window->refreshed(seen({}, {waiting}));
 
-    ought(!desk.says("Received (1)"));
-    ought(!desk.says("Received (0)"));
-    ought(desk.says("Received"));
+    OUGHT(!desk.says("Received (1)"));
+    OUGHT(!desk.says("Received (0)"));
+    OUGHT(desk.says("Received"));
 }
 
 // Only the page shown has its buttons in the tree, its new buttons in the last row included: on
@@ -589,31 +589,31 @@ TRIAL("Sharing window: the tabs bring their own page and their own new buttons")
 
     desk.opened(window);
 
-    ought(has(*window, "Show key"));
-    ought(has(*window, "Share…"));
-    ought(!has(*window, "Accept invitation…"));
-    same(window->shown(), SharingDialog::Page::invitations);
+    OUGHT(has(*window, "Show key"));
+    OUGHT(has(*window, "Share…"));
+    OUGHT(!has(*window, "Accept invitation…"));
+    SAME(window->shown(), SharingDialog::Page::invitations);
 
     window->shown(SharingDialog::Page::received);
 
     (void)desk.render({{0, 0}, {120, 34}});
 
-    ought(!has(*window, "Show key"));
-    ought(!has(*window, "Share…"));
-    ought(has(*window, "Accept invitation…"));
+    OUGHT(!has(*window, "Show key"));
+    OUGHT(!has(*window, "Share…"));
+    OUGHT(has(*window, "Accept invitation…"));
 
-    ought(pressed(desk, talcite::ui::Code::pagedown, talcite::ui::Mods{.ctrl = true}));
+    OUGHT(pressed(desk, talcite::ui::Code::pagedown, talcite::ui::Mods{.ctrl = true}));
 
     (void)desk.render({{0, 0}, {120, 34}});
 
-    same(window->shown(), SharingDialog::Page::friends);
-    ought(has(*window, "Invite a friend…"));
-    ought(has(*window, "Add with a key…"));
-    ought(!has(*window, "Accept invitation…"));
+    SAME(window->shown(), SharingDialog::Page::friends);
+    OUGHT(has(*window, "Invite a friend…"));
+    OUGHT(has(*window, "Add with a key…"));
+    OUGHT(!has(*window, "Accept invitation…"));
 
-    ought(pressed(desk, U'i'));
+    OUGHT(pressed(desk, U'i'));
 
-    same(window->shown(), SharingDialog::Page::invitations);
+    SAME(window->shown(), SharingDialog::Page::invitations);
 }
 
 // A friend's state decides the deeds: an agreed friendship can be called and marked as one's own
@@ -629,20 +629,20 @@ TRIAL("Sharing window: a friend offers the deeds that fit, and says them upwards
 
     desk.opened(window);
 
-    ought(desk.says("ABCD-EFGH-JKLM-NPQR"));
-    ought(tick(*window, "This is my computer").enabled());
-    ought(on(*window, "Call now"));
+    OUGHT(desk.says("ABCD-EFGH-JKLM-NPQR"));
+    OUGHT(tick(*window, "This is my computer").enabled());
+    OUGHT(on(*window, "Call now"));
 
     tick(*window, "This is my computer").pick();
     picked(*window, "Call now");
 
     window->sought(SharingDialog::Page::friends, "prosba");
 
-    ought(desk.says("waiting for consent"));
-    ought(desk.says("Asking with the key kf12"));
-    ought(!tick(*window, "This is my computer").enabled());
-    ought(!on(*window, "Call now"));
-    ought(on(*window, "Rename…"));
+    OUGHT(desk.says("waiting for consent"));
+    OUGHT(desk.says("Asking with the key kf12"));
+    OUGHT(!tick(*window, "This is my computer").enabled());
+    OUGHT(!on(*window, "Call now"));
+    OUGHT(on(*window, "Rename…"));
 
     // A name emptied says nothing; a new one is said upwards.
     picked(*window, "Rename…");
@@ -652,7 +652,7 @@ TRIAL("Sharing window: a friend offers the deeds that fit, and says them upwards
     picked(*desk.modals->current(), "OK");
     picked(*window, "Rename…");
 
-    ought(dynamic_cast<twa::ui::Prompt*>(desk.modals->current()) != nullptr);
+    OUGHT(dynamic_cast<twa::ui::Prompt*>(desk.modals->current()) != nullptr);
 
     for (talcite::ui::Field* one : all<talcite::ui::Field>(*desk.modals->current())) one->text("Laptop Ani");
 
@@ -670,16 +670,16 @@ TRIAL("Sharing window: a friend offers the deeds that fit, and says them upwards
 
     using Act = FriendsPage::Answer::Act;
 
-    same(heard.friends.size(), std::size_t{7});
+    SAME(heard.friends.size(), std::size_t{7});
 
     if (heard.friends.size() == 7) {
-        ought(heard.friends[0].act == Act::mine && heard.friends[0].mine && heard.friends[0].id == "nas");
-        ought(heard.friends[1].act == Act::call && heard.friends[1].id == "nas");
-        ought(heard.friends[2].act == Act::rename && heard.friends[2].id == "prosba" && heard.friends[2].name == "Laptop Ani");
-        ought(heard.friends[3].act == Act::remove && heard.friends[3].id == "prosba");
-        ought(heard.friends[4].act == Act::boxes);
-        ought(heard.friends[5].act == Act::invite);
-        ought(heard.friends[6].act == Act::add);
+        OUGHT(heard.friends[0].act == Act::mine && heard.friends[0].mine && heard.friends[0].id == "nas");
+        OUGHT(heard.friends[1].act == Act::call && heard.friends[1].id == "nas");
+        OUGHT(heard.friends[2].act == Act::rename && heard.friends[2].id == "prosba" && heard.friends[2].name == "Laptop Ani");
+        OUGHT(heard.friends[3].act == Act::remove && heard.friends[3].id == "prosba");
+        OUGHT(heard.friends[4].act == Act::boxes);
+        OUGHT(heard.friends[5].act == Act::invite);
+        OUGHT(heard.friends[6].act == Act::add);
     }
 
     // One's own computer is marked in the list.
@@ -688,7 +688,7 @@ TRIAL("Sharing window: a friend offers the deeds that fit, and says them upwards
     marked.front().known.mine = true;
     window->refreshed(seen({}, {}, marked));
 
-    ought(desk.says("NAS · my computer"));
+    OUGHT(desk.says("NAS · my computer"));
 
     // No friends: what to do, and only the deeds that need nobody.
     Desk other;
@@ -696,16 +696,16 @@ TRIAL("Sharing window: a friend offers the deeds that fit, and says them upwards
 
     other.opened(empty);
 
-    ought(other.says("No friends yet"));
-    ought(!on(*empty, "Rename…"));
-    ought(!on(*empty, "Remove…"));
-    ought(on(*empty, "Mailboxes…"));
+    OUGHT(other.says("No friends yet"));
+    OUGHT(!on(*empty, "Rename…"));
+    OUGHT(!on(*empty, "Remove…"));
+    OUGHT(on(*empty, "Mailboxes…"));
 
     Heard nobody{*empty};
 
     picked(*empty, "Mailboxes…");
 
-    ought(nobody.friends.size() == 1 && nobody.friends.front().act == FriendsPage::Answer::Act::boxes);
+    OUGHT(nobody.friends.size() == 1 && nobody.friends.front().act == FriendsPage::Answer::Act::boxes);
 }
 
 // When something happened: just now, minutes, hours, today or yesterday with the hour, then days;
@@ -713,25 +713,25 @@ TRIAL("Sharing window: a friend offers the deeds that fit, and says them upwards
 TRIAL("Sharing window: times are said as a person says them") {
     const std::chrono::sys_seconds at = noon;
 
-    same(twa::ui::cells::ago(at - 10s, at), std::string{"just now"});
-    same(twa::ui::cells::ago(at - 1min, at), std::string{"1 minute ago"});
-    same(twa::ui::cells::ago(at - 25min, at), std::string{"25 minutes ago"});
-    same(twa::ui::cells::ago(at - 2h, at), std::string{"2 hours ago"});
-    same(twa::ui::cells::ago(at + 5min, at), std::string{"just now"});
-    same(twa::ui::cells::ago(at - 24h * 5, at), std::string{"5 days ago"});
+    SAME(twa::ui::cells::ago(at - 10s, at), std::string{"just now"});
+    SAME(twa::ui::cells::ago(at - 1min, at), std::string{"1 minute ago"});
+    SAME(twa::ui::cells::ago(at - 25min, at), std::string{"25 minutes ago"});
+    SAME(twa::ui::cells::ago(at - 2h, at), std::string{"2 hours ago"});
+    SAME(twa::ui::cells::ago(at + 5min, at), std::string{"just now"});
+    SAME(twa::ui::cells::ago(at - 24h * 5, at), std::string{"5 days ago"});
 
     {
         const Utc utc;
 
-        same(twa::ui::cells::ago(at - 7h, at), std::string{"today 05:00"});
-        same(twa::ui::cells::ago(at - 20h, at), std::string{"yesterday 16:00"});
-        same(twa::ui::cells::ago(at - 37h, at), std::string{"2 days ago"});
+        SAME(twa::ui::cells::ago(at - 7h, at), std::string{"today 05:00"});
+        SAME(twa::ui::cells::ago(at - 20h, at), std::string{"yesterday 16:00"});
+        SAME(twa::ui::cells::ago(at - 37h, at), std::string{"2 days ago"});
     }
 
-    same(twa::ui::cells::left(at + 30s, at), std::string{"1 more minute"});
-    same(twa::ui::cells::left(at + 59min, at), std::string{"59 more minutes"});
-    same(twa::ui::cells::left(at + 30h, at), std::string{"30 more hours"});
-    same(twa::ui::cells::left(at + 24h * 7 - 1s, at), std::string{"6 more days"});
+    SAME(twa::ui::cells::left(at + 30s, at), std::string{"1 more minute"});
+    SAME(twa::ui::cells::left(at + 59min, at), std::string{"59 more minutes"});
+    SAME(twa::ui::cells::left(at + 30h, at), std::string{"30 more hours"});
+    SAME(twa::ui::cells::left(at + 24h * 7 - 1s, at), std::string{"6 more days"});
 }
 
 // The width given to a column is its least: a longer heading or cell widens it, so a word of
@@ -748,7 +748,7 @@ TRIAL("Sharing window: a list's columns widen to what they hold") {
                                                             talcite::ui::TableCell{"a cell wider than four", {}}}}});
     desk.modals->content(list);
 
-    ought(desk.says("A heading wider than four"));
-    ought(desk.says("a cell wider than four"));
-    ought(desk.says("Heat"));
+    OUGHT(desk.says("A heading wider than four"));
+    OUGHT(desk.says("a cell wider than four"));
+    OUGHT(desk.says("Heat"));
 }

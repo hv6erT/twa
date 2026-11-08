@@ -16,7 +16,7 @@
 #include "batch.hpp"
 #include "looking.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The hint line's parts for the work in the background, in every bundled language: a job of the
@@ -100,7 +100,7 @@ TRIAL("Hint line: in every language a job of the queue and a looking stand whole
 
         if (code != "en-US") tongue.emplace(code);
 
-        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+        SAME(outcome(loop, twa::Lang::instance().read(code)), std::string{});
 
         const twa::Lang& said = twa::Lang::instance();
         const std::string waiting = twa::filled(said.get("queue", "waiting"), {"9"});
@@ -140,30 +140,30 @@ TRIAL("Hint line: in every language a job of the queue and a looking stand whole
         }
     }
 
-    ought(files >= 14);
+    OUGHT(files >= 14);
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 
     std::string told;
 
     for (const std::string& one : cut) told += "\n  " + one;
 
-    if (!cut.empty()) ::proving::fell(__FILE__, __LINE__, "rows cut in 80 columns:" + told);
+    if (!cut.empty()) ::tal::testing::fell(__FILE__, __LINE__, "rows cut in 80 columns:" + told);
 }
 
 // The bytes of a job of files stay while the row has room for them.
 TRIAL("Hint line: the bytes of a job of files stand in the row while it has room") {
     talcite::Loop loop;
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 
     twa::ui::Underway part{carrying(twa::ui::Operation::copy)};
 
     const std::string row = read(part.render({{0, 0}, {120, 1}}), 0);
 
-    ought(holds(row, "Copying 999/999 · "));
-    ought(holds(row, " of "));
-    ought(holds(row, "+9 waiting"));
+    OUGHT(holds(row, "Copying 999/999 · "));
+    OUGHT(holds(row, " of "));
+    OUGHT(holds(row, "+9 waiting"));
 }
 
 // A plan that brings files in counts the whole plan by the weight of its steps, the bytes of its
@@ -173,7 +173,7 @@ TRIAL("Hint line: the bytes of a job of files stand in the row while it has room
 TRIAL("Hint line: a plan counts the whole by its weight and says its bytes") {
     talcite::Loop loop;
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 
     auto tally = std::make_shared<twa::shelf::Tally>();
 
@@ -181,8 +181,8 @@ TRIAL("Hint line: a plan counts the whole by its weight and says its bytes") {
     tally->weighed({3000, 0});
     tally->stepping({1500, 0}, {1500, 0});
 
-    same(tally->share(), 0.5);
-    same(tally->borne(), (std::optional<std::pair<std::uint64_t, std::uint64_t>>{std::pair<std::uint64_t, std::uint64_t>{1500, 3000}}));
+    SAME(tally->share(), 0.5);
+    SAME(tally->borne(), (std::optional<std::pair<std::uint64_t, std::uint64_t>>{std::pair<std::uint64_t, std::uint64_t>{1500, 3000}}));
 
     auto meter = std::make_shared<twa::ui::Meter>();
 
@@ -193,9 +193,9 @@ TRIAL("Hint line: a plan counts the whole by its weight and says its bytes") {
 
     const std::string row = read(part.render({{0, 0}, {120, 1}}), 0);
 
-    ought(holds(row, "Bringing in 1/1 · "));
-    ought(holds(row, " of "));
-    ought(holds(row, "50%"));
+    OUGHT(holds(row, "Bringing in 1/1 · "));
+    OUGHT(holds(row, " of "));
+    OUGHT(holds(row, "50%"));
 
     // Before the plan has counted its items the row says it is getting ready, not "1/0".
     auto early = std::make_shared<twa::ui::Meter>();
@@ -207,24 +207,24 @@ TRIAL("Hint line: a plan counts the whole by its weight and says its bytes") {
 
     const std::string first = read(ready.render({{0, 0}, {120, 1}}), 0);
 
-    ought(holds(first, "Getting ready…"));
-    ought(!holds(first, "/0"));
+    OUGHT(holds(first, "Getting ready…"));
+    OUGHT(!holds(first, "/0"));
 
     // The step's watch ends: it is behind at once, and the share does not fall back.
     tally->unwatched();
 
-    same(tally->share(), 1.0);
+    SAME(tally->share(), 1.0);
 
     auto plain = std::make_shared<twa::shelf::Tally>();
 
     plain->whole.store(1);
 
-    same(plain->share(), 0.0);
-    ought(!plain->borne().has_value());
+    SAME(plain->share(), 0.0);
+    OUGHT(!plain->borne().has_value());
 
     meter->tally = plain;
 
-    ought(!holds(read(part.render({{0, 0}, {120, 1}}), 0), " · "));
+    OUGHT(!holds(read(part.render({{0, 0}, {120, 1}}), 0), " · "));
 }
 
 // A chain of plans counts each plan by its weight (`Meter::sums`): behind the first entry of one
@@ -232,7 +232,7 @@ TRIAL("Hint line: a plan counts the whole by its weight and says its bytes") {
 TRIAL("Hint line: a chain of plans counts each plan by its weight") {
     talcite::Loop loop;
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 
     auto meter = std::make_shared<twa::ui::Meter>();
 
@@ -246,6 +246,6 @@ TRIAL("Hint line: a chain of plans counts each plan by its weight") {
 
     const std::string row = read(part.render({{0, 0}, {120, 1}}), 0);
 
-    ought(holds(row, "Returning: entry 2 of 2"));
-    ought(holds(row, "25%"));
+    OUGHT(holds(row, "Returning: entry 2 of 2"));
+    OUGHT(holds(row, "25%"));
 }

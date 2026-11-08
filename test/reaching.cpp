@@ -31,7 +31,7 @@
 #include "twa/wire.hpp"
 
 #include "giving.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 #include "text.hpp"
 
@@ -262,28 +262,28 @@ TRIAL("Presence: addresses near and far") {
     for (const auto& one : seen.near) near.push_back(one.spelled());
     for (const auto& one : seen.far) far.push_back(one.spelled());
 
-    same(near, (std::vector<std::string>{"192.168.1.20:4321", "10.0.0.5:4321", "172.16.3.4:4321", "100.64.0.9:4321",
+    SAME(near, (std::vector<std::string>{"192.168.1.20:4321", "10.0.0.5:4321", "172.16.3.4:4321", "100.64.0.9:4321",
                                          "[fd12::5]:4321", "172.31.255.1:4321"}));
-    same(far, (std::vector<std::string>{"172.32.0.1:4321", "100.128.0.1:4321", "8.8.4.4:4321", "[2001:db8::7]:4321",
+    SAME(far, (std::vector<std::string>{"172.32.0.1:4321", "100.128.0.1:4321", "8.8.4.4:4321", "[2001:db8::7]:4321",
                                         "[2001:db8::8]:4321", "172.15.0.1:4321", "100.63.0.1:4321"}));
-    ought(!seen.shared);
+    OUGHT(!seen.shared);
 
     const talcite::net::Opening open{talcite::net::Opener::pcp, talcite::net::Carrier::tcp, 4321, at("203.0.113.7", 50000),
                                      std::chrono::seconds{7200}};
 
     const Reachable routed = reachable({at("192.168.1.20")}, 4321, open, std::nullopt);
 
-    same(routed.far.size(), std::size_t{1});
-    ought(!routed.far.empty() && routed.far.front().spelled() == "203.0.113.7:50000");
-    ought(!routed.shared);
+    SAME(routed.far.size(), std::size_t{1});
+    OUGHT(!routed.far.empty() && routed.far.front().spelled() == "203.0.113.7:50000");
+    OUGHT(!routed.shared);
 
     const talcite::net::Opening carrier{talcite::net::Opener::pcp, talcite::net::Carrier::tcp, 4321, at("100.70.1.2", 50000),
                                         std::chrono::seconds{7200}};
 
     const Reachable behind = reachable({}, 4321, carrier, std::nullopt);
 
-    ought(behind.far.empty());
-    ought(behind.shared);
+    OUGHT(behind.far.empty());
+    OUGHT(behind.shared);
 }
 
 // The address the discovery servers see counts only when the router gave no external address: with
@@ -300,38 +300,38 @@ TRIAL("Presence: the address from the discovery servers counts only without one 
         return made;
     };
 
-    same(spelled(reachable({at("192.168.1.20")}, 4321, std::nullopt, seen)), (std::vector<std::string>{"203.0.113.9:4321"}));
+    SAME(spelled(reachable({at("192.168.1.20")}, 4321, std::nullopt, seen)), (std::vector<std::string>{"203.0.113.9:4321"}));
 
     // Twice, from this computer and from the servers: once.
-    same(spelled(reachable({at("203.0.113.9")}, 4321, std::nullopt, seen)), (std::vector<std::string>{"203.0.113.9:4321"}));
+    SAME(spelled(reachable({at("203.0.113.9")}, 4321, std::nullopt, seen)), (std::vector<std::string>{"203.0.113.9:4321"}));
 
     const talcite::net::Opening open{talcite::net::Opener::pcp, talcite::net::Carrier::tcp, 4321, at("198.51.100.4", 50000),
                                      std::chrono::seconds{7200}};
 
-    same(spelled(reachable({}, 4321, open, seen)), (std::vector<std::string>{"198.51.100.4:50000"}));
+    SAME(spelled(reachable({}, 4321, open, seen)), (std::vector<std::string>{"198.51.100.4:50000"}));
 
     const talcite::net::Opening carrier{talcite::net::Opener::pcp, talcite::net::Carrier::tcp, 4321, at("100.70.1.2", 50000),
                                         std::chrono::seconds{7200}};
 
     const Reachable behind = reachable({}, 4321, carrier, seen);
 
-    ought(behind.far.empty());
-    ought(behind.shared);
+    OUGHT(behind.far.empty());
+    OUGHT(behind.shared);
 
     const talcite::net::Opening blind{talcite::net::Opener::upnp, talcite::net::Carrier::tcp, 4321, talcite::net::Address{},
                                       std::chrono::seconds{7200}};
 
-    same(spelled(reachable({}, 4321, blind, seen)), (std::vector<std::string>{"203.0.113.9:4321"}));
+    SAME(spelled(reachable({}, 4321, blind, seen)), (std::vector<std::string>{"203.0.113.9:4321"}));
 
-    ought(reachable({}, 4321, std::nullopt, at("10.1.2.3", 61000)).far.empty());
-    ought(reachable({}, 4321, std::nullopt, talcite::net::Address{}).far.empty());
+    OUGHT(reachable({}, 4321, std::nullopt, at("10.1.2.3", 61000)).far.empty());
+    OUGHT(reachable({}, 4321, std::nullopt, talcite::net::Address{}).far.empty());
 }
 
 TRIAL("Presence: the beacon answers with the server port only to the label of an active invitation") {
     const Film film = filmed("twa-obecnosc-majak");
     const Giving giving{film.root, Arranged{0, std::uint16_t{0}, nullptr}};
 
-    ought(giving.beacon().has_value());
+    OUGHT(giving.beacon().has_value());
 
     if (!giving.beacon()) return;
 
@@ -343,19 +343,19 @@ TRIAL("Presence: the beacon answers with the server port only to the label of an
 
     std::vector<talcite::net::Address> found;
 
-    ought(soon([&] {
+    OUGHT(soon([&] {
         found = nearby(key.label, beacon, json, talcite::net::Patience{300}, to).get();
 
         return !found.empty();
     }));
 
-    same(found.size(), std::size_t{1});
-    ought(!found.empty() && found.front() == giving.address());
+    SAME(found.size(), std::size_t{1});
+    OUGHT(!found.empty() && found.front() == giving.address());
 
-    ought(nearby("zzzz", beacon, json, talcite::net::Patience{300}, to).get().empty());
+    OUGHT(nearby("zzzz", beacon, json, talcite::net::Patience{300}, to).get().empty());
 
     // A query sent twice to the same address: two answers, one address.
-    same(nearby(key.label, beacon, json, talcite::net::Patience{300}, {to.front(), to.front()}).get().size(),
+    SAME(nearby(key.label, beacon, json, talcite::net::Patience{300}, {to.front(), to.front()}).get().size(),
          std::size_t{1});
 
     // A beacon that answers with junk: the answer is dropped instead of becoming an address.
@@ -363,38 +363,38 @@ TRIAL("Presence: the beacon answers with the server port only to the label of an
 
     liar.offer(beacon_tag("abcd"), talcite::bytes("bzdura"));
 
-    ought(nearby("abcd", liar.mine().port(), json, talcite::net::Patience{300},
+    OUGHT(nearby("abcd", liar.mine().port(), json, talcite::net::Patience{300},
                  {talcite::net::Address::loopback(talcite::net::Family::four, liar.mine().port())})
               .get()
               .empty());
 
     liar.close();
 
-    same(giving.state("pause", id), std::string{"paused"});
+    SAME(giving.state("pause", id), std::string{"paused"});
 
-    ought(soon([&] { return nearby(key.label, beacon, json, talcite::net::Patience{300}, to).get().empty(); }));
+    OUGHT(soon([&] { return nearby(key.label, beacon, json, talcite::net::Patience{300}, to).get().empty(); }));
 
-    same(giving.state("resume", id), std::string{"active"});
+    SAME(giving.state("resume", id), std::string{"active"});
 
-    ought(soon([&] { return !nearby(key.label, beacon, json, talcite::net::Patience{300}, to).get().empty(); }));
+    OUGHT(soon([&] { return !nearby(key.label, beacon, json, talcite::net::Patience{300}, to).get().empty(); }));
 }
 
 // A beacon's answer holds the version and the port; anything else is dropped.
 TRIAL("Presence: a beacon answer out of shape is dropped") {
     const twa::codecs::Json json = twa::codecs::json();
 
-    ought(unbeaconed(json, beaconed(json, 4321)) == std::optional<std::uint16_t>{4321});
-    ought(unbeaconed(json, beaconed(json, 65535)) == std::optional<std::uint16_t>{65535});
+    OUGHT(unbeaconed(json, beaconed(json, 4321)) == std::optional<std::uint16_t>{4321});
+    OUGHT(unbeaconed(json, beaconed(json, 65535)) == std::optional<std::uint16_t>{65535});
 
     for (const std::string_view bad : {R"({"version":1,"port":0})", R"({"version":1,"port":65536})",
                                        R"({"version":2,"port":4321})", R"({"port":4321})", R"({"version":1})",
                                        R"({"version":1,"port":"4321"})", R"({"version":"1","port":4321})", "majak"})
-        ought(!unbeaconed(json, talcite::bytes(std::string{bad})).has_value());
+        OUGHT(!unbeaconed(json, talcite::bytes(std::string{bad})).has_value());
 
     // The tag is the SHA-256 of the context (the version and the label) and nothing else.
-    same(twa::hexed(beacon_tag("k7mx")), std::string{"2ad19c88092d5fbbfc7999207a7bf1c1487d70749440175a1c811b4124dcfc0d"});
-    ought(beacon_tag("k7mx") != beacon_tag("k7my"));
-    same(beacon_tag("k7mx").size(), std::size_t{32});
+    SAME(twa::hexed(beacon_tag("k7mx")), std::string{"2ad19c88092d5fbbfc7999207a7bf1c1487d70749440175a1c811b4124dcfc0d"});
+    OUGHT(beacon_tag("k7mx") != beacon_tag("k7my"));
+    SAME(beacon_tag("k7mx").size(), std::size_t{32});
 }
 
 // The port on the router: opened while an invitation is active, onto the server's port, for two
@@ -409,9 +409,9 @@ TRIAL("Presence: the router port is opened, renewed and taken down") {
 
         std::this_thread::sleep_for(100ms);
 
-        same(doorman->opens(), 0);
-        ought(where(giving).type() != talcite::json::Type::null);
-        ought(talcite::json::member(where(giving), "door")->type() == talcite::json::Type::null);
+        SAME(doorman->opens(), 0);
+        OUGHT(where(giving).type() != talcite::json::Type::null);
+        OUGHT(talcite::json::member(where(giving), "door")->type() == talcite::json::Type::null);
 
         const auto [id, key] = giving.invited(proposed_for(film));
 
@@ -428,40 +428,40 @@ TRIAL("Presence: the router port is opened, renewed and taken down") {
                         door->type() != talcite::json::Type::null;
         }
 
-        ought(told_door);
+        OUGHT(told_door);
 
-        ought(soon([&] { return doorman->opens() >= 1; }));
-        same(doorman->inside(), giving.address().port());
-        same(doorman->asked().count(), std::int64_t{7200});
+        OUGHT(soon([&] { return doorman->opens() >= 1; }));
+        SAME(doorman->inside(), giving.address().port());
+        SAME(doorman->asked().count(), std::int64_t{7200});
 
-        ought(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), "203.0.113.7:50000"); }));
+        OUGHT(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), "203.0.113.7:50000"); }));
 
         const Value seen = where(giving);
         const Value* door = talcite::json::member(seen, "door");
 
-        ought(door != nullptr && text_of(talcite::json::member(*door, "by")) == "upnp");
-        ought(door != nullptr && text_of(talcite::json::member(*door, "outside")) == "203.0.113.7:50000");
+        OUGHT(door != nullptr && text_of(talcite::json::member(*door, "by")) == "upnp");
+        OUGHT(door != nullptr && text_of(talcite::json::member(*door, "outside")) == "203.0.113.7:50000");
 
         const Value* port = talcite::json::member(seen, "port");
 
-        ought(port != nullptr && port->integer() != nullptr && *port->integer() == giving.address().port());
+        OUGHT(port != nullptr && port->integer() != nullptr && *port->integer() == giving.address().port());
 
         // A two-second lease: renewed after one second, not later.
-        ought(soon([&] { return doorman->opens() >= 2; }, 1800ms));
-        same(doorman->closes(), 0);
+        OUGHT(soon([&] { return doorman->opens() >= 2; }, 1800ms));
+        SAME(doorman->closes(), 0);
 
-        same(giving.state("pause", id), std::string{"paused"});
+        SAME(giving.state("pause", id), std::string{"paused"});
 
-        ought(soon([&] { return doorman->closes() == 1; }));
-        same(doorman->last().outside.spelled(), std::string{"203.0.113.7:50000"});
-        ought(talcite::json::member(where(giving), "door")->type() == talcite::json::Type::null);
+        OUGHT(soon([&] { return doorman->closes() == 1; }));
+        SAME(doorman->last().outside.spelled(), std::string{"203.0.113.7:50000"});
+        OUGHT(talcite::json::member(where(giving), "door")->type() == talcite::json::Type::null);
 
-        same(giving.state("resume", id), std::string{"active"});
+        SAME(giving.state("resume", id), std::string{"active"});
 
-        ought(soon([&] { return talcite::json::member(where(giving), "door")->type() != talcite::json::Type::null; }));
+        OUGHT(soon([&] { return talcite::json::member(where(giving), "door")->type() != talcite::json::Type::null; }));
     }
 
-    same(doorman->closes(), 2);
+    SAME(doorman->closes(), 2);
 }
 
 // A router that refuses: a trouble event, no port, and a new attempt after a pause.
@@ -485,19 +485,19 @@ TRIAL("Presence: a router refusal is a trouble and a new attempt after a pause")
         if (text_of(talcite::json::member(one, "event")) == "trouble") trouble = one;
     }
 
-    ought(trouble && text_of(talcite::json::member(*trouble, "what")).find("The router is silent.") != std::string::npos);
-    ought(talcite::json::member(where(giving), "door")->type() == talcite::json::Type::null);
+    OUGHT(trouble && text_of(talcite::json::member(*trouble, "what")).find("The router is silent.") != std::string::npos);
+    OUGHT(talcite::json::member(where(giving), "door")->type() == talcite::json::Type::null);
 
-    ought(soon([&] { return doorman->opens() >= 2; }));
+    OUGHT(soon([&] { return doorman->opens() >= 2; }));
 
     doorman->failing(false);
 
-    ought(soon([&] { return talcite::json::member(where(giving), "door")->type() != talcite::json::Type::null; }));
+    OUGHT(soon([&] { return talcite::json::member(where(giving), "door")->type() != talcite::json::Type::null; }));
 
     // A renewal the router refused: the port is gone.
     doorman->failing(true);
 
-    ought(soon([&] { return talcite::json::member(where(giving), "door")->type() == talcite::json::Type::null; }));
+    OUGHT(soon([&] { return talcite::json::member(where(giving), "door")->type() == talcite::json::Type::null; }));
 }
 
 // An address behind CGNAT: the router gave an address that is itself not public, a sign for the
@@ -510,19 +510,19 @@ TRIAL("Presence: a non-public address from the router is a shared address") {
 
     const auto [id, key] = giving.invited(proposed_for(film));
 
-    ought(soon([&] {
+    OUGHT(soon([&] {
         const Value seen = where(giving);
         const Value* shared = talcite::json::member(seen, "shared");
 
         return shared != nullptr && shared->boolean() != nullptr && *shared->boolean();
     }));
 
-    ought(!contains(texts(talcite::json::member(where(giving), "far")), "100.70.1.2:50000"));
+    OUGHT(!contains(texts(talcite::json::member(where(giving), "far")), "100.70.1.2:50000"));
 
     // A two-hour lease: no new request for a while.
     std::this_thread::sleep_for(300ms);
 
-    same(doorman->opens(), 1);
+    SAME(doorman->opens(), 1);
 }
 
 // A daemon without a server has nothing to show.
@@ -534,7 +534,7 @@ TRIAL("Presence: a daemon without a server knows no addresses") {
 
     std::optional<Link> link;
 
-    ought(soon([&] {
+    OUGHT(soon([&] {
         link = Link::reached(place.runtime, twa::codecs::json()).get();
 
         return link.has_value();
@@ -544,8 +544,8 @@ TRIAL("Presence: a daemon without a server knows no addresses") {
 
     const Answer got = link->asked("where").timeout(patience).get();
 
-    ought(!got.ok);
-    same(got.error, std::string{"not-serving"});
+    OUGHT(!got.ok);
+    SAME(got.error, std::string{"not-serving"});
 
     static_cast<void>(link->asked("quit").timeout(patience).get());
     static_cast<void>(ended.wait_for(patience));
@@ -560,17 +560,17 @@ TRIAL("Presence: without an address from the router, the discovery servers tell 
 
     std::this_thread::sleep_for(100ms);
 
-    same(lookout->asks(), 0);
+    SAME(lookout->asks(), 0);
 
     const auto [id, key] = giving.invited(proposed_for(film));
     const std::string seen = "203.0.113.9:" + std::to_string(giving.address().port());
 
-    ought(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), seen); }));
-    same(lookout->asks(), 1);
+    OUGHT(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), seen); }));
+    SAME(lookout->asks(), 1);
 
     std::this_thread::sleep_for(200ms);
 
-    same(lookout->asks(), 1);
+    SAME(lookout->asks(), 1);
 }
 
 // A router that maps ports comes first: while it is being asked and once it gave its external
@@ -586,11 +586,11 @@ TRIAL("Presence: the discovery servers are asked only when the router gives no a
 
         const auto [id, key] = giving.invited(proposed_for(film));
 
-        ought(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), "198.51.100.4:50000"); }));
+        OUGHT(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), "198.51.100.4:50000"); }));
 
         std::this_thread::sleep_for(200ms);
 
-        same(lookout->asks(), 0);
+        SAME(lookout->asks(), 0);
     }
 
     doorman->failing(true);
@@ -600,12 +600,12 @@ TRIAL("Presence: the discovery servers are asked only when the router gives no a
     const auto [id, key] = giving.invited(proposed_for(film));
     const std::string seen = "203.0.113.9:" + std::to_string(giving.address().port());
 
-    ought(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), seen); }));
-    ought(lookout->asks() >= 1);
+    OUGHT(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), seen); }));
+    OUGHT(lookout->asks() >= 1);
 
     doorman->failing(false);
 
-    ought(soon([&] {
+    OUGHT(soon([&] {
         const std::vector<std::string> far = texts(talcite::json::member(where(giving), "far"));
 
         return contains(far, "198.51.100.4:50000") && !contains(far, seen);
@@ -632,16 +632,16 @@ TRIAL("Presence: a discovery failure is a trouble and a new question after a pau
         if (text_of(talcite::json::member(one, "event")) == "trouble") trouble = one;
     }
 
-    ought(trouble && text_of(talcite::json::member(*trouble, "what")).find("The servers are silent.") != std::string::npos);
-    ought(trouble && text_of(talcite::json::member(*trouble, "what")).find("discovery") != std::string::npos);
+    OUGHT(trouble && text_of(talcite::json::member(*trouble, "what")).find("The servers are silent.") != std::string::npos);
+    OUGHT(trouble && text_of(talcite::json::member(*trouble, "what")).find("discovery") != std::string::npos);
 
-    ought(soon([&] { return lookout->asks() >= 2; }));
+    OUGHT(soon([&] { return lookout->asks() >= 2; }));
 
     lookout->failing(false);
 
     const std::string seen = "203.0.113.9:" + std::to_string(giving.address().port());
 
-    ought(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), seen); }));
+    OUGHT(soon([&] { return contains(texts(talcite::json::member(where(giving), "far")), seen); }));
 }
 
 // The program's scout against a STUN server on this computer: the names are "name:port" (a bare
@@ -649,7 +649,7 @@ TRIAL("Presence: a discovery failure is a trouble and a new question after a pau
 // from the server's answer. No servers, no scout; no server that can be found, or none that
 // answers, is a trouble.
 TRIAL("Presence: the scout asks a STUN server and reads the address it sees") {
-    ought(scouted({}, talcite::net::Patience{500}) == nullptr);
+    OUGHT(scouted({}, talcite::net::Patience{500}) == nullptr);
 
     const talcite::net::Udp server{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
     const std::string named = "127.0.0.1:" + std::to_string(server.mine().port());
@@ -662,15 +662,15 @@ TRIAL("Presence: the scout asks a STUN server and reads the address it sees") {
 
     const std::shared_ptr<Scout> scout = scouted({"", "[::1", "nowhere:0", "nowhere:x", named}, talcite::net::Patience{3000});
 
-    ought(scout != nullptr);
+    OUGHT(scout != nullptr);
 
     if (!scout) return;
 
-    same(scout->seen().timeout(patience).get().spelled(), std::string{"203.0.113.9:61000"});
+    SAME(scout->seen().timeout(patience).get().spelled(), std::string{"203.0.113.9:61000"});
 
     answered.get();
 
-    threw(static_cast<void>(scouted({"", "a:0", "[::1"}, talcite::net::Patience{500})->seen().timeout(patience).get()));
+    THREW(static_cast<void>(scouted({"", "a:0", "[::1"}, talcite::net::Patience{500})->seen().timeout(patience).get()));
 
     const talcite::net::Udp silent{talcite::net::Address::loopback(talcite::net::Family::four, 0)};
     std::string why;
@@ -684,5 +684,5 @@ TRIAL("Presence: the scout asks a STUN server and reads the address it sees") {
         why = one.what();
     }
 
-    same(why, std::string{"No discovery server answered."});
+    SAME(why, std::string{"No discovery server answered."});
 }

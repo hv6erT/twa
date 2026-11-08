@@ -17,7 +17,7 @@
 
 #include "talcite/fs.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 // Comments are the documentation of this code, so a name quoted in one with backticks has to
 // exist. A comment that speaks of things that are gone looks true and is therefore worse than
@@ -695,8 +695,8 @@ Named taken() {
     if (lib.empty() || !stdfs::exists(lib / "talcite" / "include" / "talcite"))
         made.amiss.emplace_back("talcite not found - check TWA_TALCITE_DIR");
     else
-        made.lib = gathered(lib / "talcite" / "include" / "talcite") +
-                   gathered(lib / "talcite" / "src");
+        made.lib = gathered(lib / "talcite" / "include" / "talcite") + gathered(lib / "talcite" / "src") +
+                   gathered(lib / "tal" / "include" / "tal") + gathered(lib / "tal" / "src");
 
     for (const auto& one : stdfs::directory_iterator{here / "skins"}) {
         if (!one.is_regular_file() || one.path().extension() != ".json") continue;
@@ -945,7 +945,7 @@ TRIAL("Names: every name quoted in a comment exists") {
 
         said += "\n\n  A name from elsewhere, or one that is gone, is written without backticks.";
 
-        ::proving::fell(__FILE__, __LINE__, said);
+        ::tal::testing::fell(__FILE__, __LINE__, said);
     }
 }
 
@@ -966,7 +966,7 @@ TRIAL("Names: headers carry no comments") {
 
         for (const std::string& one : bad) said += '\n' + one;
 
-        ::proving::fell(__FILE__, __LINE__, said);
+        ::tal::testing::fell(__FILE__, __LINE__, said);
     }
 }
 
@@ -993,7 +993,7 @@ TRIAL("Names: every function that does something has a comment above it") {
 
         for (const std::string& one : bad) said += '\n' + one;
 
-        ::proving::fell(__FILE__, __LINE__, said);
+        ::tal::testing::fell(__FILE__, __LINE__, said);
     }
 }
 
@@ -1017,7 +1017,7 @@ TRIAL("Names: the inline headers on the list exist") {
 
         for (const std::string& one : bad) said += '\n' + one;
 
-        ::proving::fell(__FILE__, __LINE__, said);
+        ::tal::testing::fell(__FILE__, __LINE__, said);
     }
 }
 
@@ -1045,31 +1045,31 @@ TRIAL("Names: function definitions are told apart from statements, lambdas and c
         "}\n"                                                    // 20
         "}\n");
 
-    same(found.size(), std::size_t{4});
+    SAME(found.size(), std::size_t{4});
 
     if (found.size() == 4) {
-        same(found[0].line, std::size_t{4});
-        ought(found[0].empty);
-        same(found[1].line, std::size_t{5});
-        same(found[2].line, std::size_t{7});
-        same(found[3].line, std::size_t{16});
-        ought(!found[3].empty);
+        SAME(found[0].line, std::size_t{4});
+        OUGHT(found[0].empty);
+        SAME(found[1].line, std::size_t{5});
+        SAME(found[2].line, std::size_t{7});
+        SAME(found[3].line, std::size_t{16});
+        OUGHT(!found[3].empty);
     }
 
     // Brace initialization in a constructor's initializer list is not a body.
     const std::vector<Definition> built = definitions("A::A(int x)\n    : b_{x}, c_(Shape{x}) {\n    go();\n}\n");
 
-    same(built.size(), std::size_t{1});
+    SAME(built.size(), std::size_t{1});
 
     if (built.size() == 1) {
-        same(built[0].line, std::size_t{1});
-        ought(!built[0].empty);
+        SAME(built[0].line, std::size_t{1});
+        OUGHT(!built[0].empty);
     }
 
     // Neither are braces in a default argument.
     const std::vector<Definition> defaulted = definitions("void f(int a, Mods b = {}) {\n    go();\n}\n");
 
-    same(defaulted.size(), std::size_t{1});
+    SAME(defaulted.size(), std::size_t{1});
 }
 
 TRIAL("Names: the split keeps strings and raw strings as code") {
@@ -1077,21 +1077,21 @@ TRIAL("Names: the split keeps strings and raw strings as code") {
                              "const char* b = \"https://x\"; /* two\nthree */ char c = '/';\n"
                              "const char* d = R\"j(// not a comment)j\";\n");
 
-    same(made.comments.size(), std::size_t{3});
+    SAME(made.comments.size(), std::size_t{3});
 
     if (made.comments.size() == 3) {
-        same(made.comments[0].line, std::size_t{1});
-        same(made.comments[0].text, std::string{" one"});
-        same(made.comments[1].line, std::size_t{2});
-        same(made.comments[1].text, std::string{" two"});
-        same(made.comments[2].line, std::size_t{3});
-        same(made.comments[2].text, std::string{"three "});
+        SAME(made.comments[0].line, std::size_t{1});
+        SAME(made.comments[0].text, std::string{" one"});
+        SAME(made.comments[1].line, std::size_t{2});
+        SAME(made.comments[1].text, std::string{" two"});
+        SAME(made.comments[2].line, std::size_t{3});
+        SAME(made.comments[2].text, std::string{"three "});
     }
 
-    ought(made.code.find("https://x") != std::string::npos);
-    ought(made.code.find("// not a comment") != std::string::npos);
-    ought(made.code.find("one") == std::string::npos);
-    same(std::count(made.code.begin(), made.code.end(), '\n'), std::ptrdiff_t{4});
+    OUGHT(made.code.find("https://x") != std::string::npos);
+    OUGHT(made.code.find("// not a comment") != std::string::npos);
+    OUGHT(made.code.find("one") == std::string::npos);
+    SAME(std::count(made.code.begin(), made.code.end(), '\n'), std::ptrdiff_t{4});
 }
 
 // path::string() must not appear in twa. Under MSVC it returns the current ANSI code page, not
@@ -1174,7 +1174,7 @@ TRIAL("Names: twa does not call path::string, which is not UTF-8 under Windows")
         said +=
             "\n\n  From a path to text is talcite::fs::to_string, back is from_string.";
 
-        ::proving::fell(__FILE__, __LINE__, said);
+        ::tal::testing::fell(__FILE__, __LINE__, said);
     }
 }
 
@@ -1188,15 +1188,15 @@ TRIAL("Names: the path::string guard knows four pointer forms and no path") {
         return pointed(code, at);
     };
 
-    ought(spotted("    x = *one.value.string();"));
-    ought(spotted("    if (one.value.string() != nullptr) {"));
-    ought(spotted("    const std::string* text = one.value.string();"));
-    ought(spotted("    n = one.value.string()->size();"));
-    ought(spotted("    n = got->string()->size();"));
+    OUGHT(spotted("    x = *one.value.string();"));
+    OUGHT(spotted("    if (one.value.string() != nullptr) {"));
+    OUGHT(spotted("    const std::string* text = one.value.string();"));
+    OUGHT(spotted("    n = one.value.string()->size();"));
+    OUGHT(spotted("    n = got->string()->size();"));
 
-    ought(!spotted("    const std::string said = where.string();"));
-    ought(!spotted("    said += one.path().string() + \"x\";"));
-    ought(!spotted("    n = held->target->string().size();"));
+    OUGHT(!spotted("    const std::string said = where.string();"));
+    OUGHT(!spotted("    said += one.path().string() + \"x\";"));
+    OUGHT(!spotted("    n = held->target->string().size();"));
 }
 
 // The loop thread never waits for the disk: it gets a value or a promise. This test keeps the rule
@@ -1287,7 +1287,7 @@ TRIAL("Loop: the sources do not touch the disk directly, except the listed files
 
         said += "\n\n  Go through talcite::fs, with a promise from the pool; an exception only with a reason on the list.";
 
-        ::proving::fell(__FILE__, __LINE__, said);
+        ::tal::testing::fell(__FILE__, __LINE__, said);
     }
 }
 
@@ -1333,6 +1333,6 @@ TRIAL("Events: the sources of twa do not pass functions") {
 
         said += "\n\n  Use an event (on<> and its hook), or a window with value() and CloseEvent, like Search and Question.";
 
-        ::proving::fell(__FILE__, __LINE__, said);
+        ::tal::testing::fell(__FILE__, __LINE__, said);
     }
 }

@@ -28,7 +28,7 @@
 #include "xml.hpp"
 
 #include "assent.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The music plan: an album in the root and under an artist folder is an item, its tracks go under
@@ -177,19 +177,19 @@ TRIAL("Music plan: an album under an artist folder goes under Artist/Album (year
 
     const Plan plan = drawn(music(root));
 
-    same(plan.placements.size(), std::size_t{1});
+    SAME(plan.placements.size(), std::size_t{1});
 
     const Placement& one = at(plan, "floyd/the wall");
 
-    same(slashed(one.to), std::string{"Pink Floyd/The Wall (1979)"});
-    same(told(one), lines({"made Pink Floyd", "moved floyd/the wall > Pink Floyd/The Wall (1979)",
+    SAME(slashed(one.to), std::string{"Pink Floyd/The Wall (1979)"});
+    SAME(told(one), lines({"made Pink Floyd", "moved floyd/the wall > Pink Floyd/The Wall (1979)",
                                               "moved Pink Floyd/The Wall (1979)/a.mp3 > Pink Floyd/The Wall (1979)/01 - In the Flesh.mp3",
                                               "moved Pink Floyd/The Wall (1979)/a.lrc > Pink Floyd/The Wall (1979)/01 - In the Flesh.lrc",
                                               "moved Pink Floyd/The Wall (1979)/b.mp3 > Pink Floyd/The Wall (1979)/02 - The Thin Ice.mp3"}));
 
     // Agreeing tags without a MusicBrainz id give medium certainty: to confirm, without doubts.
-    same(static_cast<int>(one.standing), static_cast<int>(Standing::doubtful));
-    ought(one.doubts.empty());
+    SAME(static_cast<int>(one.standing), static_cast<int>(Standing::doubtful));
+    OUGHT(one.doubts.empty());
 }
 
 TRIAL("Music plan: an album in the root gets an artist folder, and an existing folder is not created a second time") {
@@ -200,16 +200,16 @@ TRIAL("Music plan: an album in the root gets an artist folder, and an existing f
 
     const Plan plan = drawn(music(root));
 
-    same(told(at(plan, "Nowy folder")), lines({"moved Nowy folder > Pink Floyd/Animals (1979)",
+    SAME(told(at(plan, "Nowy folder")), lines({"moved Nowy folder > Pink Floyd/Animals (1979)",
                                                                   "moved Pink Floyd/Animals (1979)/01.mp3 > Pink Floyd/Animals (1979)/01 - Dogs.mp3"}));
 
     // An album known from its name alone, in its place: no steps and no doubts from the tags, and it
     // waits for approval, since a name only proposes.
     const Placement& named = at(plan, "Pink Floyd/Meddle (1971)");
 
-    ought(named.steps.empty());
-    ought(named.doubts.empty());
-    same(static_cast<int>(named.standing), static_cast<int>(Standing::doubtful));
+    OUGHT(named.steps.empty());
+    OUGHT(named.doubts.empty());
+    SAME(static_cast<int>(named.standing), static_cast<int>(Standing::doubtful));
 }
 
 TRIAL("Music plan: under Plex tracks from discs move out into the album with the disc number, an empty disc goes to the trash") {
@@ -222,14 +222,14 @@ TRIAL("Music plan: under Plex tracks from discs move out into the album with the
     put(root, "Artist/Album (1979)/Scans/front.jpg");
     put(root, "Artist/Album (1979)/Bonus/z.mp3", tagged("Bonus", "Artist", "1/1", "Z"));
 
-    same(told(at(drawn(music(root)), "Artist/Album (1979)")),
+    SAME(told(at(drawn(music(root)), "Artist/Album (1979)")),
          lines({"moved Artist/Album (1979)/CD1/x.mp3 > Artist/Album (1979)/101 - One.mp3",
                                    "moved Artist/Album (1979)/CD1/x.cue > Artist/Album (1979)/101 - One.cue",
                                    "moved Artist/Album (1979)/CD2/y.mp3 > Artist/Album (1979)/201 - Two.mp3",
                                    "trashed Artist/Album (1979)/CD1"}));
 
     // Jellyfin reads discs from subfolders, so they stay, and the tracks are renamed inside.
-    same(told(at(drawn(music(root, Layout::jellyfin)), "Artist/Album (1979)")),
+    SAME(told(at(drawn(music(root, Layout::jellyfin)), "Artist/Album (1979)")),
          lines({"moved Artist/Album (1979)/CD1/x.mp3 > Artist/Album (1979)/CD1/101 - One.mp3",
                                    "moved Artist/Album (1979)/CD1/x.cue > Artist/Album (1979)/CD1/101 - One.cue",
                                    "moved Artist/Album (1979)/CD2/y.mp3 > Artist/Album (1979)/CD2/201 - Two.mp3"}));
@@ -245,9 +245,9 @@ TRIAL("Music plan: an album in the root with only discs or with a hidden folder 
 
     const Plan plan = drawn(music(root));
 
-    same(plan.placements.size(), std::size_t{2});
-    same(slashed(at(plan, "Album (1979)").to), std::string{"Artist/Album (1979)"});
-    same(slashed(at(plan, "Other").to), std::string{"Artist/Other (1979)"});
+    SAME(plan.placements.size(), std::size_t{2});
+    SAME(slashed(at(plan, "Album (1979)").to), std::string{"Artist/Album (1979)"});
+    SAME(slashed(at(plan, "Other").to), std::string{"Artist/Other (1979)"});
 }
 
 TRIAL("Music plan: audio with the same stem is a separate track, not a companion") {
@@ -256,7 +256,7 @@ TRIAL("Music plan: audio with the same stem is a separate track, not a companion
     put(root, "Artist/Album (1979)/a.flac", tagged("Album", "Artist", "2/2", "B"));
     put(root, "Artist/Album (1979)/a.mp3", tagged("Album", "Artist", "1/2", "A"));
 
-    same(told(at(drawn(music(root)), "Artist/Album (1979)")),
+    SAME(told(at(drawn(music(root)), "Artist/Album (1979)")),
          lines({"moved Artist/Album (1979)/a.flac > Artist/Album (1979)/02 - B.flac",
                 "moved Artist/Album (1979)/a.mp3 > Artist/Album (1979)/01 - A.mp3"}));
 }
@@ -275,7 +275,7 @@ TRIAL("Music plan: a target freed by another track waits for it, and a clash lea
 
     // a waits until 02 - B frees its place; d aims where c already goes; e travels with lyrics whose
     // name is taken by another file, so it stays whole, together with the track.
-    same(told(at(drawn(music(root)), "Artist/Album (1979)")),
+    SAME(told(at(drawn(music(root)), "Artist/Album (1979)")),
          lines({"moved Artist/Album (1979)/02 - B.mp3 > Artist/Album (1979)/03 - B.mp3",
                                    "moved Artist/Album (1979)/a.mp3 > Artist/Album (1979)/02 - B.mp3",
                                    "moved Artist/Album (1979)/c.mp3 > Artist/Album (1979)/04 - C.mp3",
@@ -290,7 +290,7 @@ TRIAL("Music plan: in a disc that stays, a target taken by a file of the disc le
     put(root, "Artist/Album (1979)/CD1/101 - One.lrc", "cudzy tekst");
     put(root, "Artist/Album (1979)/CD2/y.mp3", tagged("Album", "Artist", "1/1", "Two", "id3v2|TPOS|2/2\n"));
 
-    same(told(at(drawn(music(root, Layout::jellyfin)), "Artist/Album (1979)")),
+    SAME(told(at(drawn(music(root, Layout::jellyfin)), "Artist/Album (1979)")),
          lines({"moved Artist/Album (1979)/CD2/y.mp3 > Artist/Album (1979)/CD2/201 - Two.mp3"}));
 }
 
@@ -302,13 +302,13 @@ TRIAL("Music plan: an artist folder in a different letter case keeps its own spe
 
     const Plan plan = drawn(music(root));
 
-    same(told(at(plan, "pink floyd/the wall")),
+    SAME(told(at(plan, "pink floyd/the wall")),
          lines({"moved pink floyd/the wall > pink floyd/The Wall (1979)",
                 "moved pink floyd/The Wall (1979)/a.mp3 > pink floyd/The Wall (1979)/01 - A.mp3"}));
-    same(slashed(at(plan, "Nowy folder").to), std::string{"pink floyd/Animals (1979)"});
+    SAME(slashed(at(plan, "Nowy folder").to), std::string{"pink floyd/Animals (1979)"});
 
     // After a candidate too: the candidate's artist lands in the folder that already exists.
-    same(slashed(at(chose(music(root), "Nowy folder", group("Animals", "Pink Floyd", 1977)), "Nowy folder").to),
+    SAME(slashed(at(chose(music(root), "Nowy folder", group("Animals", "Pink Floyd", 1977)), "Nowy folder").to),
          std::string{"pink floyd/Animals (1977)"});
 }
 
@@ -323,8 +323,8 @@ TRIAL("Music plan: an album folder that stands inside the artist under another s
 
     const Plan plan = drawn(music(root));
 
-    same(slashed(at(plan, "Nowy folder").to), std::string{"Pink Floyd/The Wall (1979)"});
-    same(static_cast<int>(at(plan, "Nowy folder").standing), static_cast<int>(Standing::clashing));
+    SAME(slashed(at(plan, "Nowy folder").to), std::string{"Pink Floyd/The Wall (1979)"});
+    SAME(static_cast<int>(at(plan, "Nowy folder").standing), static_cast<int>(Standing::clashing));
 }
 
 TRIAL("Music plan: a file named after the artist is not the artist's folder") {
@@ -333,7 +333,7 @@ TRIAL("Music plan: a file named after the artist is not the artist's folder") {
     put(root, "Queen", "to plik");
     put(root, "x/a.mp3", tagged("Album", "queen", "1/1", "A"));
 
-    same(slashed(at(drawn(music(root)), "x").to), std::string{"queen/Album (1979)"});
+    SAME(slashed(at(drawn(music(root)), "x").to), std::string{"queen/Album (1979)"});
 }
 
 TRIAL("Music plan: a cycle of swaps stays in place") {
@@ -342,7 +342,7 @@ TRIAL("Music plan: a cycle of swaps stays in place") {
     put(root, "Artist/Album (1979)/01 - A.mp3", tagged("Album", "Artist", "2/2", "B"));
     put(root, "Artist/Album (1979)/02 - B.mp3", tagged("Album", "Artist", "1/2", "A"));
 
-    ought(at(drawn(music(root)), "Artist/Album (1979)").steps.empty());
+    OUGHT(at(drawn(music(root)), "Artist/Album (1979)").steps.empty());
 }
 
 TRIAL("Music plan: tags that disagree or differ from the folder name are doubts") {
@@ -357,12 +357,12 @@ TRIAL("Music plan: tags that disagree or differ from the folder name are doubts"
 
     const Plan plan = drawn(music(root));
 
-    same(at(plan, "Artist/Whatever").doubts, std::vector<Doubt>{Doubt::tags_unlike});
-    same(at(plan, "Artist/One (1979)").doubts, std::vector<Doubt>{Doubt::tags_mixed});
-    same(static_cast<int>(at(plan, "Artist/One (1979)").standing), static_cast<int>(Standing::doubtful));
+    SAME(at(plan, "Artist/Whatever").doubts, std::vector<Doubt>{Doubt::tags_unlike});
+    SAME(at(plan, "Artist/One (1979)").doubts, std::vector<Doubt>{Doubt::tags_mixed});
+    SAME(static_cast<int>(at(plan, "Artist/One (1979)").standing), static_cast<int>(Standing::doubtful));
 
     // The title from the tags is contained in the folder name, so it is the same album.
-    ought(at(plan, "Artist/Pink Floyd - The Wall").doubts.empty());
+    OUGHT(at(plan, "Artist/Pink Floyd - The Wall").doubts.empty());
 }
 
 TRIAL("Music plan: a loose track is an unknown item, a folder without audio an artist, hidden ones do not exist") {
@@ -378,19 +378,19 @@ TRIAL("Music plan: a loose track is an unknown item, a folder without audio an a
 
     const Plan plan = drawn(music(root));
 
-    same(plan.placements.size(), std::size_t{4});
-    ought(!at(plan, "song.mp3").recognition);
-    same(static_cast<int>(at(plan, "song.mp3").standing), static_cast<int>(Standing::unknown));
-    ought(!at(plan, "Artist/loose.mp3").recognition);
+    SAME(plan.placements.size(), std::size_t{4});
+    OUGHT(!at(plan, "song.mp3").recognition);
+    SAME(static_cast<int>(at(plan, "song.mp3").standing), static_cast<int>(Standing::unknown));
+    OUGHT(!at(plan, "Artist/loose.mp3").recognition);
 
     const Placement& album = at(plan, "Artist/Album (1979)");
 
     // An album known from its name alone has no doubts from the tags, even when the name is weak.
-    ought(at(plan, "Artist/weak").doubts.empty());
+    OUGHT(at(plan, "Artist/weak").doubts.empty());
 
-    ought(album.recognition.has_value());
-    same(album.recognition->identity.by, std::string{"Artist"});
-    ought(album.steps.empty());
+    OUGHT(album.recognition.has_value());
+    SAME(album.recognition->identity.by, std::string{"Artist"});
+    OUGHT(album.steps.empty());
 }
 
 TRIAL("Music plan: a candidate moves the album to its place with the same track names and adds album.nfo") {
@@ -401,12 +401,12 @@ TRIAL("Music plan: a candidate moves the album to its place with the same track 
 
     const Plan plan = chose(music(root), "floyd/the wall", group("The Wall", "Pink Floyd", 1980));
 
-    same(told(at(plan, "floyd/the wall")),
+    SAME(told(at(plan, "floyd/the wall")),
          lines({"made Pink Floyd", "moved floyd/the wall > Pink Floyd/The Wall (1980)",
                                    "moved Pink Floyd/The Wall (1980)/a.mp3 > Pink Floyd/The Wall (1980)/01 - In the Flesh.mp3",
                                    "moved Pink Floyd/The Wall (1980)/a.lrc > Pink Floyd/The Wall (1980)/01 - In the Flesh.lrc",
                                    "wrote Pink Floyd/The Wall (1980)/album.nfo fresh"}));
-    same(static_cast<int>(at(plan, "floyd/the wall").standing), static_cast<int>(Standing::certain));
+    SAME(static_cast<int>(at(plan, "floyd/the wall").standing), static_cast<int>(Standing::certain));
 
     // "None of them": the album stays with the recognition from the tags, without an NFO.
     {
@@ -418,9 +418,9 @@ TRIAL("Music plan: a candidate moves the album to its place with the same track 
 
         const Plan none = chosen(std::move(made), which, std::nullopt).get();
 
-        same(slashed(at(none, "floyd/the wall").to), std::string{"Pink Floyd/The Wall (1979)"});
+        SAME(slashed(at(none, "floyd/the wall").to), std::string{"Pink Floyd/The Wall (1979)"});
 
-        for (const std::string& step : steps_of(at(none, "floyd/the wall"))) ought(step.rfind("wrote", 0) == std::string::npos);
+        for (const std::string& step : steps_of(at(none, "floyd/the wall"))) OUGHT(step.rfind("wrote", 0) == std::string::npos);
     }
 
     // A step from outside the album folder that lands inside it is not carried to the new place as a
@@ -435,14 +435,14 @@ TRIAL("Music plan: a candidate moves the album to its place with the same track 
 
         const std::string steps = told(chosen(std::move(made), which, 0).get().placements[which]);
 
-        ought(steps.find("elsewhere.jpg") == std::string::npos);
-        ought(steps.find("folder.jpg") == std::string::npos);
+        OUGHT(steps.find("elsewhere.jpg") == std::string::npos);
+        OUGHT(steps.find("folder.jpg") == std::string::npos);
     }
 
     // An existing album.nfo is filled in; a library without NFO files gets no such step.
     put(root, "floyd/the wall/ALBUM.NFO", "<album/>");
 
-    ought(steps_of(at(chose(music(root), "floyd/the wall", group("The Wall", "Pink Floyd", 1980)), "floyd/the wall")).back() ==
+    OUGHT(steps_of(at(chose(music(root), "floyd/the wall", group("The Wall", "Pink Floyd", 1980)), "floyd/the wall")).back() ==
           "wrote Pink Floyd/The Wall (1980)/album.nfo filled");
 
     Library bare = music(root);
@@ -450,7 +450,7 @@ TRIAL("Music plan: a candidate moves the album to its place with the same track 
     bare.described = false;
 
     for (const std::string& step : steps_of(at(chose(bare, "floyd/the wall", group("The Wall", "Pink Floyd", 1980)), "floyd/the wall")))
-        ought(step.rfind("wrote", 0) == std::string::npos);
+        OUGHT(step.rfind("wrote", 0) == std::string::npos);
 }
 
 TRIAL("Music plan: a candidate for an album nobody recognized moves only the folder") {
@@ -477,7 +477,7 @@ TRIAL("Music plan: a candidate for an album nobody recognized moves only the fol
 
     const Plan made = chosen(std::move(plan), 0, 0).get();
 
-    same(told(made.placements.front()),
+    SAME(told(made.placements.front()),
          lines({"made Pink Floyd", "moved x > Pink Floyd/The Wall (1979)", "wrote Pink Floyd/The Wall (1979)/album.nfo fresh"}));
 }
 
@@ -497,22 +497,22 @@ TRIAL("Music execution: the discs move out, an empty one goes to the trash, undo
 
     const Entry entry = carried(history, plan, {}, coded()).get().value();
 
-    ought(entry.missed.empty());
-    ought(there(root, "Artist/Album (1979)/101 - One.mp3"));
-    ought(there(root, "Artist/Album (1979)/201 - Two.mp3"));
-    ought(!there(root, "Artist/Album (1979)/CD1"));
-    ought(there(root, "Artist/Album (1979)/CD2/scan.jpg"));
+    OUGHT(entry.missed.empty());
+    OUGHT(there(root, "Artist/Album (1979)/101 - One.mp3"));
+    OUGHT(there(root, "Artist/Album (1979)/201 - Two.mp3"));
+    OUGHT(!there(root, "Artist/Album (1979)/CD1"));
+    OUGHT(there(root, "Artist/Album (1979)/CD2/scan.jpg"));
 
     // The band folder the album left went to the trash together with its Explorer settings.
-    ought(!there(root, "band"));
+    OUGHT(!there(root, "band"));
 
     const Entry undone = carried(history, reversed(history, entry).get()).get().value();
 
-    ought(undone.missed.empty());
-    ought(there(root, "band/album/CD1/x.mp3"));
-    ought(there(root, "band/album/CD2/y.mp3"));
-    ought(there(root, "band/desktop.ini"));
-    ought(!there(root, "Artist"));
+    OUGHT(undone.missed.empty());
+    OUGHT(there(root, "band/album/CD1/x.mp3"));
+    OUGHT(there(root, "band/album/CD2/y.mp3"));
+    OUGHT(there(root, "band/desktop.ini"));
+    OUGHT(!there(root, "Artist"));
 }
 
 // Trashing empty folders is a matter for tidying up: an undo that takes an album out of an artist
@@ -531,14 +531,14 @@ TRIAL("Music execution: undo does not throw away a folder that stood before tidy
 
     const Entry entry = carried(history, plan, {}, coded()).get().value();
 
-    ought(there(root, "Pink Floyd/Animals (1979)/01 - Dogs.mp3"));
-    ought(!there(root, "Nowy folder"));
+    OUGHT(there(root, "Pink Floyd/Animals (1979)/01 - Dogs.mp3"));
+    OUGHT(!there(root, "Nowy folder"));
 
     const Entry undone = carried(history, reversed(history, entry).get()).get().value();
 
-    ought(undone.missed.empty());
-    ought(there(root, "Nowy folder/a.mp3"));
-    ought(there(root, "Pink Floyd/desktop.ini"));
+    OUGHT(undone.missed.empty());
+    OUGHT(there(root, "Nowy folder/a.mp3"));
+    OUGHT(there(root, "Pink Floyd/desktop.ini"));
 }
 
 TRIAL("Album matching: with the same title and year the same artist wins") {
@@ -551,15 +551,15 @@ TRIAL("Album matching: with the same title and year the same artist wins") {
 
     const std::vector<Ranked> made = ranked(ours, {group("The Wall", "Someone Else", 1979), group("The Wall", "Pink Floyd", 1979)});
 
-    same(made.front().candidate.card.identity.by, std::string{"Pink Floyd"});
-    ought(made.front().score > made.back().score);
+    SAME(made.front().candidate.card.identity.by, std::string{"Pink Floyd"});
+    OUGHT(made.front().score > made.back().score);
 
     // A candidate without an artist is weighed by its title alone, like a film.
-    ought(ranked(ours, {group("The Wall", "", 1979)}).front().score > 0.99);
+    OUGHT(ranked(ours, {group("The Wall", "", 1979)}).front().score > 0.99);
 
     // The artist goes from the candidate into the identity, since it stands in the path above the
     // title.
-    same(adopted(group("The Wall", "Pink Floyd", 1979)).by, std::string{"Pink Floyd"});
+    SAME(adopted(group("The Wall", "Pink Floyd", 1979)).by, std::string{"Pink Floyd"});
 }
 
 namespace {
@@ -630,10 +630,10 @@ TRIAL("Before execution: an album cover without an address comes from the pictur
 
     const Candidate lead = group("Album", "Artist", 1979);
 
-    ought(picturable(search, lead));
-    ought(!picturable(Search{}, lead));
-    same(std::string{pictured_as(Kind::album)}, std::string{"folder"});
-    same(std::string{pictured_as(Kind::movie)}, std::string{"poster"});
+    OUGHT(picturable(search, lead));
+    OUGHT(!picturable(Search{}, lead));
+    SAME(std::string{pictured_as(Kind::album)}, std::string{"folder"});
+    SAME(std::string{pictured_as(Kind::movie)}, std::string{"poster"});
 
     Plan plan = chose(music(root), "Artist/Album (1979)", lead);
 
@@ -641,13 +641,13 @@ TRIAL("Before execution: an album cover without an address comes from the pictur
 
     const Plan ready = readied(plan, search, talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}).get();
 
-    same(covers->asked.load(), 1);
+    SAME(covers->asked.load(), 1);
 
     const auto* moved = std::get_if<Moved>(&ready.placements.front().steps.back());
 
-    ought(moved != nullptr);
+    OUGHT(moved != nullptr);
 
-    if (moved != nullptr) same(slashed(moved->to), std::string{"Artist/Album (1979)/folder.png"});
+    if (moved != nullptr) SAME(slashed(moved->to), std::string{"Artist/Album (1979)/folder.png"});
 
     // A library without NFO files gets the cover too; the preparation is then only for the cover.
     {
@@ -664,8 +664,8 @@ TRIAL("Before execution: an album cover without an address comes from the pictur
 
         const Plan got = readied(only, search, talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}).get();
 
-        same(covers->asked.load(), 2);
-        ought(told(got.placements.front()).find("folder.png") != std::string::npos);
+        SAME(covers->asked.load(), 2);
+        OUGHT(told(got.placements.front()).find("folder.png") != std::string::npos);
     }
 
     // An album that already has a cover (cover.* or folder.*) does not ask for one.
@@ -677,8 +677,8 @@ TRIAL("Before execution: an album cover without an address comes from the pictur
 
     const Plan kept = readied(again, search, talcite::Seam<talcite::ImageProvider>{talcite::adapters::stb::provider()}).get();
 
-    same(covers->asked.load(), 2);
-    ought(!kept.placements.front().pictured);
+    SAME(covers->asked.load(), 2);
+    OUGHT(!kept.placements.front().pictured);
 }
 
 // --- Dropping music in --------------------------------------------------------------------------
@@ -704,19 +704,19 @@ TRIAL("Music drop in: a certain album arrives at its place in the layout file by
 
     const Plan plan = dropped(music(root), {outside / "whatever"}, root, false, faked(coded())).get();
 
-    same(plan.placements.size(), std::size_t{1});
+    SAME(plan.placements.size(), std::size_t{1});
 
     const Placement& one = plan.placements.front();
 
-    same(static_cast<int>(one.standing), static_cast<int>(Standing::certain));
-    same(one.parts.size(), std::size_t{2});
-    same(told(one), lines({"made Artist", "made Artist/Album (1979)", "brought CD1/x.lrc > Artist/Album (1979)/101 - One.lrc",
+    SAME(static_cast<int>(one.standing), static_cast<int>(Standing::certain));
+    SAME(one.parts.size(), std::size_t{2});
+    SAME(told(one), lines({"made Artist", "made Artist/Album (1979)", "brought CD1/x.lrc > Artist/Album (1979)/101 - One.lrc",
                            "brought CD1/x.mp3 > Artist/Album (1979)/101 - One.mp3",
                            "brought CD2/y.mp3 > Artist/Album (1979)/201 - Two.mp3",
                            "brought whatever/folder.jpg > Artist/Album (1979)/folder.jpg"}));
 
     // Jellyfin: the discs arrive as subfolders, each created before its files.
-    same(told(dropped(music(root, Layout::jellyfin), {outside / "whatever"}, root, false, faked(coded())).get().placements.front()),
+    SAME(told(dropped(music(root, Layout::jellyfin), {outside / "whatever"}, root, false, faked(coded())).get().placements.front()),
          lines({"made Artist", "made Artist/Album (1979)", "made Artist/Album (1979)/CD1",
                 "brought CD1/x.lrc > Artist/Album (1979)/CD1/101 - One.lrc",
                 "brought CD1/x.mp3 > Artist/Album (1979)/CD1/101 - One.mp3", "made Artist/Album (1979)/CD2",
@@ -727,10 +727,10 @@ TRIAL("Music drop in: a certain album arrives at its place in the layout file by
 
     const Entry entry = carried(history, plan, {}, coded()).get().value();
 
-    ought(entry.missed.empty());
-    ought(there(root, "Artist/Album (1979)/101 - One.mp3"));
-    ought(there(root, "Artist/Album (1979)/201 - Two.mp3"));
-    ought(there(outside, "whatever/CD1/x.mp3"));
+    OUGHT(entry.missed.empty());
+    OUGHT(there(root, "Artist/Album (1979)/101 - One.mp3"));
+    OUGHT(there(root, "Artist/Album (1979)/201 - Two.mp3"));
+    OUGHT(there(outside, "whatever/CD1/x.mp3"));
 }
 
 // Music dropped in: waiting for approval, an album keeps the place its tags give it; brought in as it
@@ -752,32 +752,32 @@ TRIAL("Music drop in: an uncertain album lands as it is when brought, and a cand
     Plan plan = dropped(music(root), {outside / "whatever", outside / "song.mp3", outside / "Artist"}, root, false,
                         faked(coded())).get();
 
-    same(plan.placements.size(), std::size_t{4});
-    same(slashed(plan.placements[0].from.filename()), std::string{"Other"});
-    same(plan.placements[0].container, outside / "Artist");
-    ought(plan.placements[0].recognition.has_value());
-    same(slashed(plan.placements[1].from.filename()), std::string{"loose.mp3"});
-    same(plan.placements[1].container, outside / "Artist");
+    SAME(plan.placements.size(), std::size_t{4});
+    SAME(slashed(plan.placements[0].from.filename()), std::string{"Other"});
+    SAME(plan.placements[0].container, outside / "Artist");
+    OUGHT(plan.placements[0].recognition.has_value());
+    SAME(slashed(plan.placements[1].from.filename()), std::string{"loose.mp3"});
+    SAME(plan.placements[1].container, outside / "Artist");
 
     const std::size_t which = 3;
 
-    same(static_cast<int>(plan.placements[which].standing), static_cast<int>(Standing::doubtful));
-    same(told(plan.placements[which]),
+    SAME(static_cast<int>(plan.placements[which].standing), static_cast<int>(Standing::doubtful));
+    SAME(told(plan.placements[which]),
          lines({"made Artist", "made Artist/Album (1979)", "brought whatever/a.mp3 > Artist/Album (1979)/01 - A.mp3"}));
 
     const Plan landing = brought_in(plan);
 
-    same(told(landing.placements[which]), lines({"made whatever", "brought whatever/a.mp3 > whatever/a.mp3"}));
-    same(told(landing.placements[2]), lines({"brought " + slashed(outside.filename() / "song.mp3") + " > song.mp3"}));
+    SAME(told(landing.placements[which]), lines({"made whatever", "brought whatever/a.mp3 > whatever/a.mp3"}));
+    SAME(told(landing.placements[2]), lines({"brought " + slashed(outside.filename() / "song.mp3") + " > song.mp3"}));
 
     plan.placements[which].candidates = {Ranked{group("The Wall", "Pink Floyd", 1979), 1.0}};
 
     const Plan made = chosen(std::move(plan), which, 0).get();
 
-    same(told(made.placements[which]),
+    SAME(told(made.placements[which]),
          lines({"made Pink Floyd", "made Pink Floyd/The Wall (1979)", "brought whatever/a.mp3 > Pink Floyd/The Wall (1979)/01 - A.mp3",
                 "wrote Pink Floyd/The Wall (1979)/album.nfo fresh"}));
-    same(static_cast<int>(made.placements[which].standing), static_cast<int>(Standing::certain));
+    SAME(static_cast<int>(made.placements[which].standing), static_cast<int>(Standing::certain));
 }
 
 namespace {
@@ -817,33 +817,33 @@ TRIAL("Music drop in: an album merges with the one at its place, and a track at 
 
     const Plan plan = dropped(music(root), {outside / "whatever"}, root, false, faked(coded())).get();
 
-    same(plan.placements.size(), std::size_t{1});
+    SAME(plan.placements.size(), std::size_t{1});
 
     const Placement& one = plan.placements.front();
 
-    same(one.contests.size(), std::size_t{1});
-    same(one.contests.front().incoming, outside / "whatever" / "a.flac");
-    same(slashed(one.contests.front().present), std::string{"Artist/Album (1979)/One.mp3"});
-    same(slashed(one.contests.front().suggested), std::string{"Artist/Album (1979)/01 - One.flac"});
-    same(one.contests.front().disc, std::optional<int>{1});
-    same(one.contests.front().number, std::optional<int>{1});
-    same(static_cast<int>(one.standing), static_cast<int>(Standing::doubtful));
-    same(static_cast<int>(verdict(one)), static_cast<int>(Verdict::version));
-    same(told(one), lines({"brought whatever/c.mp3 > Artist/Album (1979)/03 - Three.mp3"}));
-    ought(plan.clashes.empty());
+    SAME(one.contests.size(), std::size_t{1});
+    SAME(one.contests.front().incoming, outside / "whatever" / "a.flac");
+    SAME(slashed(one.contests.front().present), std::string{"Artist/Album (1979)/One.mp3"});
+    SAME(slashed(one.contests.front().suggested), std::string{"Artist/Album (1979)/01 - One.flac"});
+    SAME(one.contests.front().disc, std::optional<int>{1});
+    SAME(one.contests.front().number, std::optional<int>{1});
+    SAME(static_cast<int>(one.standing), static_cast<int>(Standing::doubtful));
+    SAME(static_cast<int>(verdict(one)), static_cast<int>(Verdict::version));
+    SAME(told(one), lines({"brought whatever/c.mp3 > Artist/Album (1979)/03 - Three.mp3"}));
+    OUGHT(plan.clashes.empty());
 
     const Plan present = dropped(music(root), {outside / "same"}, root, false, faked(coded())).get();
 
-    ought(present.placements.front().present);
-    ought(present.placements.front().steps.empty());
-    ought(present.placements.front().contests.empty());
+    OUGHT(present.placements.front().present);
+    OUGHT(present.placements.front().steps.empty());
+    OUGHT(present.placements.front().contests.empty());
 
     Plan answered = ruled(plan, 0, {ruling(outside / "whatever" / "a.flac", Ruling::Way::replace)}).get();
 
-    same(told(answered.placements.front()), lines({"trashed Artist/Album (1979)/One.mp3", "moved Artist/Album (1979)/One.lrc > Artist/Album (1979)/01 - One.lrc",
+    SAME(told(answered.placements.front()), lines({"trashed Artist/Album (1979)/One.mp3", "moved Artist/Album (1979)/One.lrc > Artist/Album (1979)/01 - One.lrc",
                                                   "brought whatever/a.flac > Artist/Album (1979)/01 - One.flac",
                                                   "brought whatever/c.mp3 > Artist/Album (1979)/03 - Three.mp3"}));
-    ought(answered.clashes.empty());
+    OUGHT(answered.clashes.empty());
 
     answered.placements.front().standing = Standing::certain;
 
@@ -851,19 +851,19 @@ TRIAL("Music drop in: an album merges with the one at its place, and a track at 
 
     const Entry entry = carried(history, answered, {}, coded()).get().value();
 
-    ought(entry.missed.empty());
-    ought(there(root, "Artist/Album (1979)/01 - One.flac"));
-    ought(there(root, "Artist/Album (1979)/01 - One.lrc"));
-    ought(!there(root, "Artist/Album (1979)/One.mp3"));
-    ought(there(root, "Artist/Album (1979)/03 - Three.mp3"));
+    OUGHT(entry.missed.empty());
+    OUGHT(there(root, "Artist/Album (1979)/01 - One.flac"));
+    OUGHT(there(root, "Artist/Album (1979)/01 - One.lrc"));
+    OUGHT(!there(root, "Artist/Album (1979)/One.mp3"));
+    OUGHT(there(root, "Artist/Album (1979)/03 - Three.mp3"));
 
     const Entry undone = carried(history, reversed(history, entry).get()).get().value();
 
-    ought(undone.missed.empty());
-    ought(there(root, "Artist/Album (1979)/One.mp3"));
-    ought(there(root, "Artist/Album (1979)/One.lrc"));
-    ought(!there(root, "Artist/Album (1979)/01 - One.flac"));
-    ought(!there(root, "Artist/Album (1979)/03 - Three.mp3"));
+    OUGHT(undone.missed.empty());
+    OUGHT(there(root, "Artist/Album (1979)/One.mp3"));
+    OUGHT(there(root, "Artist/Album (1979)/One.lrc"));
+    OUGHT(!there(root, "Artist/Album (1979)/01 - One.flac"));
+    OUGHT(!there(root, "Artist/Album (1979)/03 - Three.mp3"));
 }
 
 // Keep both brings the new track beside the old one under the layout's name when it is free, and
@@ -887,13 +887,13 @@ TRIAL("Music drop in: keep both puts a track beside the old one, the old one ren
     const Plan plan = dropped(music(root), {outside / "whatever"}, root, false, faked(coded())).get();
     const Placement& one = plan.placements.front();
 
-    same(one.contests.size(), std::size_t{3});
-    same(slashed(one.contests[0].suggested), std::string{"Artist/Album (1979)/01 - One.mp3"});
-    same(slashed(one.contests[1].suggested), std::string{"Artist/Album (1979)/02 - Two (2).mp3"});
-    same(slashed(one.contests[2].present), std::string{"Artist/Album (1979)/cover.jpg"});
-    same(slashed(one.contests[2].suggested), std::string{"Artist/Album (1979)/cover (2).jpg"});
-    ought(!one.contests[2].number.has_value());
-    ought(one.steps.empty());
+    SAME(one.contests.size(), std::size_t{3});
+    SAME(slashed(one.contests[0].suggested), std::string{"Artist/Album (1979)/01 - One.mp3"});
+    SAME(slashed(one.contests[1].suggested), std::string{"Artist/Album (1979)/02 - Two (2).mp3"});
+    SAME(slashed(one.contests[2].present), std::string{"Artist/Album (1979)/cover.jpg"});
+    SAME(slashed(one.contests[2].suggested), std::string{"Artist/Album (1979)/cover (2).jpg"});
+    OUGHT(!one.contests[2].number.has_value());
+    OUGHT(one.steps.empty());
 
     const Plan answered = ruled(plan, 0,
                                 {ruling(outside / "whatever" / "x.mp3", Ruling::Way::both),
@@ -901,17 +901,17 @@ TRIAL("Music drop in: keep both puts a track beside the old one, the old one ren
                                  ruling(outside / "whatever" / "cover.jpg", Ruling::Way::skip)})
                               .get();
 
-    same(told(answered.placements.front()),
+    SAME(told(answered.placements.front()),
          lines({"brought whatever/x.lrc > Artist/Album (1979)/01 - One.lrc", "brought whatever/x.mp3 > Artist/Album (1979)/01 - One.mp3",
                 "moved Artist/Album (1979)/02 - Two.mp3 > Artist/Album (1979)/02 - Two (old).mp3",
                 "brought whatever/y.mp3 > Artist/Album (1979)/02 - Two.mp3"}));
-    ought(answered.clashes.empty());
+    OUGHT(answered.clashes.empty());
 
     // An answer given again takes the place of the first one.
     const Plan again = ruled(answered, 0, {ruling(outside / "whatever" / "y.mp3", Ruling::Way::skip)}).get();
 
-    same(again.placements.front().rulings.size(), std::size_t{3});
-    same(told(again.placements.front()),
+    SAME(again.placements.front().rulings.size(), std::size_t{3});
+    SAME(told(again.placements.front()),
          lines({"brought whatever/x.lrc > Artist/Album (1979)/01 - One.lrc", "brought whatever/x.mp3 > Artist/Album (1979)/01 - One.mp3"}));
 }
 
@@ -929,15 +929,15 @@ TRIAL("Music execution: album.nfo after a candidate speaks of the album, not of 
 
     const Entry entry = carried(history, plan, {}, coded()).get().value();
 
-    ought(entry.missed.empty());
+    OUGHT(entry.missed.empty());
 
     std::ifstream input{root / "Pink Floyd" / "The Wall (1979)" / "album.nfo", std::ios::binary};
 
     const std::string nfo{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 
-    ought(nfo.find("<album>") != std::string::npos);
-    ought(nfo.find("The Wall") != std::string::npos);
-    ought(nfo.find("Pink Floyd") != std::string::npos);
+    OUGHT(nfo.find("<album>") != std::string::npos);
+    OUGHT(nfo.find("The Wall") != std::string::npos);
+    OUGHT(nfo.find("Pink Floyd") != std::string::npos);
 }
 
 
@@ -1000,6 +1000,6 @@ TRIAL("Before execution: an album with tracks gets details, but nobody asks abou
 
     const Plan ready = readied(plan, search, {}).get();
 
-    ought(ready.placements.front().described.has_value());
-    same(source->asked.load(), 0);
+    OUGHT(ready.placements.front().described.has_value());
+    SAME(source->asked.load(), 0);
 }

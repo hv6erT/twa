@@ -12,7 +12,7 @@
 #include "twa/panels.hpp"
 #include "twa/settings.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 namespace {
@@ -44,14 +44,14 @@ TRIAL("Tips: an item of the File menu says what was done and under which key") {
 
     talcite::ui::MenuItem* made = item(one, 1, filed("mkdir"));
 
-    ought(made != nullptr);
+    OUGHT(made != nullptr);
 
     if (made == nullptr) return;
 
     made->pick();
 
-    same(one.hint()->text(), std::string{"Make directory · F7"});
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Make directory · F7"));
+    SAME(one.hint()->text(), std::string{"Make directory · F7"});
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Make directory · F7"));
 }
 
 // A key says it too, since a key pressed by mistake puzzles as much as a stray click, and a switch
@@ -67,11 +67,11 @@ TRIAL("Tips: a key says it too, and a switch says how it left things") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
-    same(one.hint()->text(), std::string{"Hidden files: shown · Alt+."});
+    OUGHT(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
+    SAME(one.hint()->text(), std::string{"Hidden files: shown · Alt+."});
 
-    ought(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
-    same(one.hint()->text(), std::string{"Hidden files: hidden · Alt+."});
+    OUGHT(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
+    SAME(one.hint()->text(), std::string{"Hidden files: hidden · Alt+."});
 }
 
 // While the quick filter lasts, the tip that starts it names its own keys: Enter, Esc, and Tab on
@@ -88,13 +88,13 @@ TRIAL("Tips: the quick filter names its keys while it lasts") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(pressed(one, U'f', talcite::ui::Mods{.ctrl = true}));
-    ought(one.left()->narrowing());
-    same(one.hint()->text(), std::string{"Quick filter · Enter keeps · Esc brings back · Tab Filter…"});
+    OUGHT(pressed(one, U'f', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(one.left()->narrowing());
+    SAME(one.hint()->text(), std::string{"Quick filter · Enter keeps · Esc brings back · Tab Filter…"});
 
-    ought(pressed(one, U'f', talcite::ui::Mods{.ctrl = true}));
-    ought(!one.left()->narrowing());
-    same(one.hint()->text(), std::string{"Quick filter · Ctrl+F"});
+    OUGHT(pressed(one, U'f', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(!one.left()->narrowing());
+    SAME(one.hint()->text(), std::string{"Quick filter · Ctrl+F"});
 }
 
 // The keys the tip names work only while the quick filter lasts, so the tip ends with it, whatever
@@ -114,19 +114,19 @@ TRIAL("Tips: the quick filter's tip goes at once when the filter ends") {
     const std::string tipped = "Quick filter · Enter keeps · Esc brings back · Tab Filter…";
 
     for (const talcite::ui::Code ending : {talcite::ui::Code::enter, talcite::ui::Code::escape, talcite::ui::Code::tab}) {
-        ought(pressed(one, U'f', talcite::ui::Mods{.ctrl = true}));
-        same(one.hint()->text(), tipped);
+        OUGHT(pressed(one, U'f', talcite::ui::Mods{.ctrl = true}));
+        SAME(one.hint()->text(), tipped);
 
-        ought(pressed(one, ending));
-        ought(!one.left()->narrowing());
-        ought(one.hint()->text() != tipped);
+        OUGHT(pressed(one, ending));
+        OUGHT(!one.left()->narrowing());
+        OUGHT(one.hint()->text() != tipped);
 
-        if (ending != talcite::ui::Code::tab) same(one.hint()->text(), before);
+        if (ending != talcite::ui::Code::tab) SAME(one.hint()->text(), before);
 
         for (int closing = 0; closing < 3 && one.modals()->current() != nullptr; ++closing)
             (void)pressed(one, talcite::ui::Code::escape);
 
-        ought(one.modals()->current() == nullptr);
+        OUGHT(one.modals()->current() == nullptr);
     }
 }
 
@@ -145,12 +145,12 @@ TRIAL("Tips: the key comes from the settings, an action without one says only wh
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(pressed(one, U'h', talcite::ui::Mods{.alt = true}));
-    same(one.hint()->text(), std::string{"Hidden files: shown · Alt+H"});
+    OUGHT(pressed(one, U'h', talcite::ui::Mods{.alt = true}));
+    SAME(one.hint()->text(), std::string{"Hidden files: shown · Alt+H"});
 
     talcite::ui::MenuItem* made = item(one, 1, filed("mkdir"));
 
-    ought(made != nullptr);
+    OUGHT(made != nullptr);
 
     if (made == nullptr) return;
 
@@ -158,7 +158,7 @@ TRIAL("Tips: the key comes from the settings, an action without one says only wh
 
     made->pick();
 
-    same(one.hint()->text(), std::string{"Make directory"});
+    SAME(one.hint()->text(), std::string{"Make directory"});
 }
 
 // An action that puts a message of its own into the hint line gets no tip: without a clipboard
@@ -182,16 +182,16 @@ TRIAL("Tips: a message wins over the tip, and the tip runs out") {
 
     one.left()->table()->which(1);
 
-    ought(pressed(one, U'c', talcite::ui::Mods{.ctrl = true}));
-    ought(!one.hint()->text().empty());
-    ought(one.hint()->text().find("·") == std::string::npos);
+    OUGHT(pressed(one, U'c', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(!one.hint()->text().empty());
+    OUGHT(one.hint()->text().find("·") == std::string::npos);
 
     const std::string message = one.hint()->text();
 
-    ought(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
-    ought(one.hint()->text().starts_with("Hidden files"));
+    OUGHT(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
+    OUGHT(one.hint()->text().starts_with("Hidden files"));
 
-    ought(awaited(loop, [&one, &message] {
+    OUGHT(awaited(loop, [&one, &message] {
         (void)one.elapse();
 
         return one.hint()->text() == message;
@@ -212,8 +212,8 @@ TRIAL("Tips: the setting turns them off") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
-    same(one.hint()->text(), std::string{});
+    OUGHT(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
+    SAME(one.hint()->text(), std::string{});
 }
 
 // In every bundled language the tip of a switch and of a menu item stands whole in the hint line of
@@ -238,7 +238,7 @@ TRIAL("Tips: in every language a tip stands whole in 80 columns") {
 
         if (code != "en-US") tongue.emplace(code);
 
-        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+        SAME(outcome(loop, twa::Lang::instance().read(code)), std::string{});
 
         twa::Settings settings;
 
@@ -250,16 +250,16 @@ TRIAL("Tips: in every language a tip stands whole in 80 columns") {
 
         // The tip of the switch, and its state the other way round.
         for (int twice = 0; twice < 2; ++twice) {
-            ought(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
+            OUGHT(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
 
             const std::string tip = one.hint()->text();
 
-            if (!anywhere(one.render({{0, 0}, {80, 24}}), tip)) ::proving::fell(__FILE__, __LINE__, code + ": cut: " + tip);
+            if (!anywhere(one.render({{0, 0}, {80, 24}}), tip)) ::tal::testing::fell(__FILE__, __LINE__, code + ": cut: " + tip);
         }
 
         talcite::ui::MenuItem* made = item(one, 1, filed("mkdir"));
 
-        ought(made != nullptr);
+        OUGHT(made != nullptr);
 
         if (made == nullptr) continue;
 
@@ -267,10 +267,10 @@ TRIAL("Tips: in every language a tip stands whole in 80 columns") {
 
         const std::string tip = one.hint()->text();
 
-        if (!anywhere(one.render({{0, 0}, {80, 24}}), tip)) ::proving::fell(__FILE__, __LINE__, code + ": cut: " + tip);
+        if (!anywhere(one.render({{0, 0}, {80, 24}}), tip)) ::tal::testing::fell(__FILE__, __LINE__, code + ": cut: " + tip);
     }
 
-    ought(files >= 14);
+    OUGHT(files >= 14);
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }

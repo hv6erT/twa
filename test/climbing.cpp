@@ -32,7 +32,7 @@
 
 #include "prompts.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The directory tree as in Midnight Commander: what the tree knows (folders seen, the folders above
@@ -141,42 +141,42 @@ TRIAL("Tree: a folder seen brings those above it, a listing teaches the subfolde
 
     tree.known(base / "a" / "deep");
 
-    ought(tree.knows(base));
-    ought(tree.knows(base / "a"));
-    ought(tree.knows(base.root_path()));
-    ought(!tree.scanned(base));
-    same(tree.roots(), std::vector<stdfs::path>{base.root_path()});
+    OUGHT(tree.knows(base));
+    OUGHT(tree.knows(base / "a"));
+    OUGHT(tree.knows(base.root_path()));
+    OUGHT(!tree.scanned(base));
+    SAME(tree.roots(), std::vector<stdfs::path>{base.root_path()});
 
     tree.learnt(base, children_of(base, {"a", "c"}, {"c"}));
 
-    ought(tree.scanned(base));
-    ought(!tree.scanned(base / "a"));
-    ought(tree.hidden(base / "c"));
-    ought(!tree.hidden(base / "a"));
-    ought(tree.knows(base / "a" / "deep"));
-    same(tree.children(base), (std::vector<stdfs::path>{base / "a", base / "c"}));
+    OUGHT(tree.scanned(base));
+    OUGHT(!tree.scanned(base / "a"));
+    OUGHT(tree.hidden(base / "c"));
+    OUGHT(!tree.hidden(base / "a"));
+    OUGHT(tree.knows(base / "a" / "deep"));
+    SAME(tree.children(base), (std::vector<stdfs::path>{base / "a", base / "c"}));
 
     const std::uint64_t was = tree.version();
 
     tree.learnt(base, children_of(base, {"a", "c"}, {"c"}));
     tree.known(base / "a");
 
-    same(tree.version(), was);
+    SAME(tree.version(), was);
 
     // c is no longer hidden, a is gone with what was below it.
     tree.learnt(base, children_of(base, {"c"}));
 
-    ought(tree.version() != was);
-    ought(!tree.knows(base / "a"));
-    ought(!tree.knows(base / "a" / "deep"));
-    ought(!tree.hidden(base / "c"));
+    OUGHT(tree.version() != was);
+    OUGHT(!tree.knows(base / "a"));
+    OUGHT(!tree.knows(base / "a" / "deep"));
+    OUGHT(!tree.hidden(base / "c"));
 
     tree.learnt(base / "c", children_of(base / "c", {"d"}));
     tree.forgot(base);
 
-    ought(!tree.knows(base));
-    ought(!tree.knows(base / "c" / "d"));
-    ought(tree.knows(base.parent_path()));
+    OUGHT(!tree.knows(base));
+    OUGHT(!tree.knows(base / "c" / "d"));
+    OUGHT(tree.knows(base.parent_path()));
 
     // A relative path or an empty one teaches nothing.
     const std::size_t many = tree.size();
@@ -184,7 +184,7 @@ TRIAL("Tree: a folder seen brings those above it, a listing teaches the subfolde
     tree.known(stdfs::path{"relative"});
     tree.learnt(stdfs::path{}, children_of(base, {"x"}));
 
-    same(tree.size(), many);
+    SAME(tree.size(), many);
 }
 
 // The children of a folder are its own: a folder whose name starts like another's does not get
@@ -198,13 +198,13 @@ TRIAL("Tree: the children of a folder are its own, not those of a folder whose n
     tree.learnt(base / "a", children_of(base / "a", {"x"}));
     tree.learnt(base / "ab", children_of(base / "ab", {"y"}));
 
-    same(tree.children(base / "a"), std::vector<stdfs::path>{base / "a" / "x"});
-    same(tree.children(base / "ab"), std::vector<stdfs::path>{base / "ab" / "y"});
+    SAME(tree.children(base / "a"), std::vector<stdfs::path>{base / "a" / "x"});
+    SAME(tree.children(base / "ab"), std::vector<stdfs::path>{base / "ab" / "y"});
 
     tree.forgot(base / "a");
 
-    ought(tree.knows(base / "a b"));
-    ought(tree.knows(base / "ab" / "y"));
+    OUGHT(tree.knows(base / "a b"));
+    OUGHT(tree.knows(base / "ab" / "y"));
 }
 
 // A folder is the same folder however its path is written: with a separator at the end, with a
@@ -219,16 +219,16 @@ TRIAL("Tree: a folder is the same however its path is written") {
     const std::string text = talcite::fs::to_string(base / "a");
     const std::string separator = talcite::fs::to_string(stdfs::path{"x"} / "y").substr(1, 1);
 
-    ought(tree.knows(talcite::fs::from_string(text + separator)));
-    ought(tree.knows(talcite::fs::from_string(talcite::fs::to_string(base) + separator + separator + "a")));
-    ought(tree.knows(base / "." / "a"));
-    ought(tree.knows(base / "a" / "b" / ".."));
-    ought(tree.scanned(talcite::fs::from_string(talcite::fs::to_string(base) + separator)));
+    OUGHT(tree.knows(talcite::fs::from_string(text + separator)));
+    OUGHT(tree.knows(talcite::fs::from_string(talcite::fs::to_string(base) + separator + separator + "a")));
+    OUGHT(tree.knows(base / "." / "a"));
+    OUGHT(tree.knows(base / "a" / "b" / ".."));
+    OUGHT(tree.scanned(talcite::fs::from_string(talcite::fs::to_string(base) + separator)));
 
     tree.learnt(talcite::fs::from_string(text + separator), children_of(base / "a", {"x"}));
 
-    same(tree.children(base / "a"), std::vector<stdfs::path>{base / "a" / "x"});
-    same(tree.children(base), std::vector<stdfs::path>{base / "a"});
+    SAME(tree.children(base / "a"), std::vector<stdfs::path>{base / "a" / "x"});
+    SAME(tree.children(base), std::vector<stdfs::path>{base / "a"});
 }
 
 // The tree goes into a file and comes back from it with what was scanned and what is hidden; a
@@ -242,31 +242,31 @@ TRIAL("Tree: kept in a file and recalled, joined with what was learnt meanwhile"
 
     const std::shared_ptr<DirectoryTree> tree = planted(base / "x");
 
-    same(outcome(loop, tree->kept(file, twa::codecs::json())), std::string{});
+    SAME(outcome(loop, tree->kept(file, twa::codecs::json())), std::string{});
 
     DirectoryTree back = DirectoryTree::recalled(file, twa::codecs::json());
 
-    same(back.size(), tree->size());
-    ought(back.scanned(base / "x" / "a"));
-    ought(back.scanned(base / "x" / "b"));
-    ought(!back.scanned(base / "x" / "a" / "y"));
-    ought(back.hidden(base / "x" / "c"));
-    same(back.children(base / "x" / "a"), (std::vector<stdfs::path>{base / "x" / "a" / "x", base / "x" / "a" / "y"}));
+    SAME(back.size(), tree->size());
+    OUGHT(back.scanned(base / "x" / "a"));
+    OUGHT(back.scanned(base / "x" / "b"));
+    OUGHT(!back.scanned(base / "x" / "a" / "y"));
+    OUGHT(back.hidden(base / "x" / "c"));
+    SAME(back.children(base / "x" / "a"), (std::vector<stdfs::path>{base / "x" / "a" / "x", base / "x" / "a" / "y"}));
 
     DirectoryTree fresh;
 
     fresh.learnt(base / "x", children_of(base / "x", {"c", "d"}));
     fresh.merged(back);
 
-    ought(!fresh.hidden(base / "x" / "c"));
-    ought(fresh.knows(base / "x" / "d"));
-    ought(fresh.knows(base / "x" / "a" / "y"));
+    OUGHT(!fresh.hidden(base / "x" / "c"));
+    OUGHT(fresh.knows(base / "x" / "d"));
+    OUGHT(fresh.knows(base / "x" / "a" / "y"));
 
-    same(DirectoryTree::recalled(base / "none.json", twa::codecs::json()).size(), std::size_t{0});
+    SAME(DirectoryTree::recalled(base / "none.json", twa::codecs::json()).size(), std::size_t{0});
 
     std::ofstream{base / "broken.json", std::ios::binary} << "{ not json";
 
-    same(DirectoryTree::recalled(base / "broken.json", twa::codecs::json()).size(), std::size_t{0});
+    SAME(DirectoryTree::recalled(base / "broken.json", twa::codecs::json()).size(), std::size_t{0});
 }
 
 // --- The figure ----------------------------------------------------------------------------------
@@ -283,42 +283,42 @@ TRIAL("Tree: the dynamic figure, Up and Down beside, Left up, Right down, hidden
 
     view->select(base / "a");
 
-    same(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "a" / "x", base / "a" / "y", base / "b"}));
+    SAME(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "a" / "x", base / "a" / "y", base / "b"}));
 
     const talcite::Snapshot drawn = top.render({{0, 0}, {60, 12}});
 
-    ought(anywhere(drawn, talcite::fs::to_string(base)));
-    ought(anywhere(drawn, "├─a"));
-    ought(anywhere(drawn, "│ ├─x"));
-    ought(anywhere(drawn, "│ └─y"));
-    ought(anywhere(drawn, "└─b"));
-    ought(anywhere(drawn, "Tree"));
+    OUGHT(anywhere(drawn, talcite::fs::to_string(base)));
+    OUGHT(anywhere(drawn, "├─a"));
+    OUGHT(anywhere(drawn, "│ ├─x"));
+    OUGHT(anywhere(drawn, "│ └─y"));
+    OUGHT(anywhere(drawn, "└─b"));
+    OUGHT(anywhere(drawn, "Tree"));
 
     // Down skips the folders below the cursor's: they are not walked.
-    ought(pressed(top, talcite::ui::Code::down));
-    same(view->selected(), base / "b");
-    same(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "b"}));
+    OUGHT(pressed(top, talcite::ui::Code::down));
+    SAME(view->selected(), base / "b");
+    SAME(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "b"}));
 
-    ought(pressed(top, talcite::ui::Code::up));
-    same(view->selected(), base / "a");
+    OUGHT(pressed(top, talcite::ui::Code::up));
+    SAME(view->selected(), base / "a");
 
-    ought(pressed(top, talcite::ui::Code::right));
-    same(view->selected(), base / "a" / "x");
-    same(view->shown(), (std::vector<stdfs::path>{base / "a", base / "a" / "x", base / "a" / "y"}));
+    OUGHT(pressed(top, talcite::ui::Code::right));
+    SAME(view->selected(), base / "a" / "x");
+    SAME(view->shown(), (std::vector<stdfs::path>{base / "a", base / "a" / "x", base / "a" / "y"}));
 
-    ought(pressed(top, talcite::ui::Code::left));
-    ought(pressed(top, talcite::ui::Code::left));
-    same(view->selected(), base);
+    OUGHT(pressed(top, talcite::ui::Code::left));
+    OUGHT(pressed(top, talcite::ui::Code::left));
+    SAME(view->selected(), base);
 
     view->hidden(true);
     view->select(base / "b");
 
-    same(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "b", base / "c"}));
+    SAME(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "b", base / "c"}));
 
     view->hidden(false);
     view->select(base / "c");
 
-    same(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "b", base / "c"}));
+    SAME(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "b", base / "c"}));
 }
 
 // A tree choosing a program asks for the programs of the cursor's folder and of the one above it,
@@ -363,41 +363,41 @@ TRIAL("Tree: choosing a program, the programs of a folder stand as leaves after 
     view->select(base / "a");
     view->select(base / "a");
 
-    same(asked, (std::vector<stdfs::path>{base / "a", base}));
-    ought(view->filing());
-    ought(anywhere(top.render({{0, 0}, {60, 12}}), "Choose a program"));
+    SAME(asked, (std::vector<stdfs::path>{base / "a", base}));
+    OUGHT(view->filing());
+    OUGHT(anywhere(top.render({{0, 0}, {60, 12}}), "Choose a program"));
 
     view->files(base, {{base / "b", false}, {base / "prog", false}, {base / "ukryty", true}});
 
-    same(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "a" / "x", base / "a" / "y", base / "b", base / "prog"}));
+    SAME(view->shown(), (std::vector<stdfs::path>{base, base / "a", base / "a" / "x", base / "a" / "y", base / "b", base / "prog"}));
 
     const talcite::Snapshot drawn = top.render({{0, 0}, {60, 12}});
 
-    ought(anywhere(drawn, "├ b"));
-    ought(anywhere(drawn, "└ prog"));
-    ought(!anywhere(drawn, "─b"));
+    OUGHT(anywhere(drawn, "├ b"));
+    OUGHT(anywhere(drawn, "└ prog"));
+    OUGHT(!anywhere(drawn, "─b"));
 
     // Down onto a program; Right goes nowhere from it and asks for nothing.
-    ought(pressed(top, talcite::ui::Code::down));
-    same(view->file(), std::optional<stdfs::path>{base / "b"});
-    ought(pressed(top, talcite::ui::Code::down));
-    same(view->file(), std::optional<stdfs::path>{base / "prog"});
+    OUGHT(pressed(top, talcite::ui::Code::down));
+    SAME(view->file(), std::optional<stdfs::path>{base / "b"});
+    OUGHT(pressed(top, talcite::ui::Code::down));
+    SAME(view->file(), std::optional<stdfs::path>{base / "prog"});
 
     const std::size_t before = asked.size();
 
-    ought(pressed(top, talcite::ui::Code::right));
-    same(view->selected(), base / "prog");
-    same(asked.size(), before);
+    OUGHT(pressed(top, talcite::ui::Code::right));
+    SAME(view->selected(), base / "prog");
+    SAME(asked.size(), before);
 
-    ought(pressed(top, talcite::ui::Code::enter));
-    same(taken, (std::vector<stdfs::path>{base / "prog"}));
+    OUGHT(pressed(top, talcite::ui::Code::enter));
+    SAME(taken, (std::vector<stdfs::path>{base / "prog"}));
 
     // Rescan on a program reads its folder, and asks for its programs again.
     view->acted(twa::ui::Twig::rescan);
 
-    same(acts, (std::vector<stdfs::path>{base}));
-    same(asked.back(), base);
-    ought(!view->file().has_value());
+    SAME(acts, (std::vector<stdfs::path>{base}));
+    SAME(asked.back(), base);
+    OUGHT(!view->file().has_value());
 
     view->files(base, {{base / "b", false}, {base / "prog", false}});
 
@@ -406,30 +406,30 @@ TRIAL("Tree: choosing a program, the programs of a folder stand as leaves after 
     view->acted(twa::ui::Twig::search);
     typed(top, "pr");
 
-    same(view->selected(), base / "prog");
+    SAME(view->selected(), base / "prog");
 
-    ought(pressed(top, talcite::ui::Code::escape));
+    OUGHT(pressed(top, talcite::ui::Code::escape));
 
     // Enter on a folder goes into it and announces nothing.
     view->select(base / "a");
 
-    ought(pressed(top, talcite::ui::Code::enter));
-    same(view->selected(), base / "a" / "x");
-    ought(went.empty());
+    OUGHT(pressed(top, talcite::ui::Code::enter));
+    SAME(view->selected(), base / "a" / "x");
+    OUGHT(went.empty());
 
     // Right on a folder read long ago whose programs have not come yet waits for them, also while
     // the figure is drawn meanwhile, and then goes down onto the first.
     view->files(base, {{base / "prog", false}});
     view->select(base / "b");
 
-    ought(pressed(top, talcite::ui::Code::right));
-    same(view->selected(), base / "b");
+    OUGHT(pressed(top, talcite::ui::Code::right));
+    SAME(view->selected(), base / "b");
 
     (void)view->shown();
 
     view->files(base / "b", {{base / "b" / "p", false}});
 
-    same(view->selected(), base / "b" / "p");
+    SAME(view->selected(), base / "b" / "p");
 }
 
 // The static navigation: every known folder, Up and Down through them all, Home and End at the
@@ -446,20 +446,20 @@ TRIAL("Tree: the static figure shows every known folder and walks through them a
 
     const std::vector<stdfs::path> all = view->shown();
 
-    same(all.front(), base.root_path());
-    same(below_of(all, base), (std::vector<stdfs::path>{base, base / "a", base / "a" / "x", base / "a" / "y", base / "b"}));
+    SAME(all.front(), base.root_path());
+    SAME(below_of(all, base), (std::vector<stdfs::path>{base, base / "a", base / "a" / "x", base / "a" / "y", base / "b"}));
 
-    ought(pressed(top, talcite::ui::Code::down));
-    same(view->selected(), base / "a" / "x");
+    OUGHT(pressed(top, talcite::ui::Code::down));
+    SAME(view->selected(), base / "a" / "x");
 
-    ought(pressed(top, talcite::ui::Code::end));
-    same(view->selected(), all.back());
+    OUGHT(pressed(top, talcite::ui::Code::end));
+    SAME(view->selected(), all.back());
 
-    ought(pressed(top, talcite::ui::Code::home));
-    same(view->selected(), base.root_path());
+    OUGHT(pressed(top, talcite::ui::Code::home));
+    SAME(view->selected(), base.root_path());
 
-    ought(!pressed(top, talcite::ui::Code::right));
-    same(view->selected(), base.root_path());
+    OUGHT(!pressed(top, talcite::ui::Code::right));
+    SAME(view->selected(), base.root_path());
 }
 
 // The figure follows the tree: a folder that comes stands in it, one forgotten leaves it, one that
@@ -481,10 +481,10 @@ TRIAL("Tree: the figure follows the changes of the tree in both navigations") {
 
         std::vector<stdfs::path> shown = below_of(view->shown(), base);
 
-        same(shown, (std::vector<stdfs::path>{base, base / "a", base / "a" / "w", base / "a" / "x", base / "a" / "y", base / "b"}));
+        SAME(shown, (std::vector<stdfs::path>{base, base / "a", base / "a" / "w", base / "a" / "x", base / "a" / "y", base / "b"}));
 
-        ought(pressed(top, talcite::ui::Code::down));
-        same(view->selected(), dynamic ? base / "b" : base / "a" / "w");
+        OUGHT(pressed(top, talcite::ui::Code::down));
+        SAME(view->selected(), dynamic ? base / "b" : base / "a" / "w");
 
         tree->learnt(base, children_of(base, {"a", "b"}, {"a"}));
 
@@ -494,11 +494,11 @@ TRIAL("Tree: the figure follows the changes of the tree in both navigations") {
             dynamic ? std::vector<stdfs::path>{base, base / "b"}
                     : std::vector<stdfs::path>{base, base / "a", base / "a" / "w", base / "a" / "x", base / "a" / "y", base / "b"};
 
-        same(shown, expected);
+        SAME(shown, expected);
 
         tree->forgot(base / "b");
 
-        ought(!anywhere(top.render({{0, 0}, {60, 12}}), "\u2500b"));
+        OUGHT(!anywhere(top.render({{0, 0}, {60, 12}}), "\u2500b"));
 
         // Back as it was for the other navigation.
         tree->learnt(base, children_of(base, {"a", "b", "c"}, {"c"}));
@@ -519,7 +519,7 @@ TRIAL("Tree: the folders stand in the order of their names, numbers by value") {
 
     view->select(base / "a2");
 
-    same(view->shown(), (std::vector<stdfs::path>{base, base / "a2", base / "a10", base / "B"}));
+    SAME(view->shown(), (std::vector<stdfs::path>{base, base / "a2", base / "a10", base / "B"}));
 }
 
 // Right on a folder never read asks for its rescan and goes down into it once its subfolders came;
@@ -541,24 +541,24 @@ TRIAL("Tree: Right on a folder never read rescans it and goes down, a folder gon
 
     view->select(base / "a" / "y");
 
-    ought(pressed(top, talcite::ui::Code::right));
-    same(asked, std::vector<stdfs::path>{base / "a" / "y"});
-    same(view->selected(), base / "a" / "y");
+    OUGHT(pressed(top, talcite::ui::Code::right));
+    SAME(asked, std::vector<stdfs::path>{base / "a" / "y"});
+    SAME(view->selected(), base / "a" / "y");
 
     tree->learnt(base / "a" / "y", children_of(base / "a" / "y", {"z"}));
 
-    same(view->selected(), base / "a" / "y" / "z");
+    SAME(view->selected(), base / "a" / "y" / "z");
 
     // A folder read and empty is not rescanned by Right.
     view->select(base / "b");
 
-    ought(pressed(top, talcite::ui::Code::right));
-    same(asked.size(), std::size_t{1});
+    OUGHT(pressed(top, talcite::ui::Code::right));
+    SAME(asked.size(), std::size_t{1});
 
     view->select(base / "a" / "y" / "z");
     tree->forgot(base / "a");
 
-    same(view->selected(), base);
+    SAME(view->selected(), base);
 }
 
 // The keys of the tree as in MC: Enter announces the folder, F2 Rescan, F3 Forget, F4 switches the
@@ -585,7 +585,7 @@ TRIAL("Tree: Enter and the keys of MC announce the folder, Ctrl+S searches by na
     });
 
     const talcite::ui::Hook did = view->on<twa::ui::TreeEvent>([&acts, &base](twa::ui::TreeEvent& what) {
-        if (what.act() != Twig::navigate) same(what.folder(), base / "alfa");
+        if (what.act() != Twig::navigate) SAME(what.folder(), base / "alfa");
 
         acts.push_back(what.act());
 
@@ -594,40 +594,40 @@ TRIAL("Tree: Enter and the keys of MC announce the folder, Ctrl+S searches by na
 
     view->select(base / "alfa");
 
-    ought(pressed(top, talcite::ui::Code::enter));
-    same(entered, std::optional<stdfs::path>{base / "alfa"});
+    OUGHT(pressed(top, talcite::ui::Code::enter));
+    SAME(entered, std::optional<stdfs::path>{base / "alfa"});
 
     for (const talcite::ui::Code key : {talcite::ui::Code::f2, talcite::ui::Code::f3, talcite::ui::Code::f5, talcite::ui::Code::f6,
                                         talcite::ui::Code::f7, talcite::ui::Code::f8})
-        ought(pressed(top, key));
+        OUGHT(pressed(top, key));
 
-    same(acts, (std::vector<Twig>{Twig::rescan, Twig::forget, Twig::copy, Twig::move, Twig::mkdir, Twig::erase}));
+    SAME(acts, (std::vector<Twig>{Twig::rescan, Twig::forget, Twig::copy, Twig::move, Twig::mkdir, Twig::erase}));
 
-    ought(view->dynamic());
-    ought(pressed(top, talcite::ui::Code::f4));
-    ought(!view->dynamic());
-    same(acts.back(), Twig::navigate);
+    OUGHT(view->dynamic());
+    OUGHT(pressed(top, talcite::ui::Code::f4));
+    OUGHT(!view->dynamic());
+    SAME(acts.back(), Twig::navigate);
 
-    ought(pressed(top, U's', ctrl));
-    ought(view->searching());
+    OUGHT(pressed(top, U's', ctrl));
+    OUGHT(view->searching());
 
-    ought(pressed(top, U'B'));
-    same(view->selected(), base / "beta");
-    ought(anywhere(top.render({{0, 0}, {60, 12}}), "Search: B"));
+    OUGHT(pressed(top, U'B'));
+    SAME(view->selected(), base / "beta");
+    OUGHT(anywhere(top.render({{0, 0}, {60, 12}}), "Search: B"));
 
-    ought(pressed(top, U'e'));
-    ought(pressed(top, U'z'));
-    same(view->selected(), base / "bez");
+    OUGHT(pressed(top, U'e'));
+    OUGHT(pressed(top, U'z'));
+    SAME(view->selected(), base / "bez");
 
-    ought(pressed(top, talcite::ui::Code::backspace));
-    same(view->sought(), std::string{"Be"});
+    OUGHT(pressed(top, talcite::ui::Code::backspace));
+    SAME(view->sought(), std::string{"Be"});
 
-    ought(pressed(top, U's', ctrl));
-    same(view->selected(), base / "beta");
+    OUGHT(pressed(top, U's', ctrl));
+    SAME(view->selected(), base / "beta");
 
-    ought(pressed(top, talcite::ui::Code::escape));
-    ought(!view->searching());
-    ought(anywhere(top.render({{0, 0}, {60, 12}}), talcite::fs::to_string(base / "beta")));
+    OUGHT(pressed(top, talcite::ui::Code::escape));
+    OUGHT(!view->searching());
+    OUGHT(anywhere(top.render({{0, 0}, {60, 12}}), talcite::fs::to_string(base / "beta")));
 }
 
 // A click puts the cursor on the folder, a double click is Enter there.
@@ -651,19 +651,19 @@ TRIAL("Tree: a click chooses the folder, a double click enters it") {
     const talcite::Snapshot drawn = top.render({{0, 0}, {60, 12}});
 
     // The frame's top line, then the folder above, a, x, y and b.
-    ought(read(drawn, 5).find('b') != std::string::npos);
+    OUGHT(read(drawn, 5).find('b') != std::string::npos);
 
     talcite::ui::ClickEvent click{{4, 5}, talcite::ui::Mouse::left};
 
-    ought(top.dispatch(click));
-    same(view->selected(), base / "b");
+    OUGHT(top.dispatch(click));
+    SAME(view->selected(), base / "b");
 
     (void)top.render({{0, 0}, {60, 12}});
 
     talcite::ui::DoubleClickEvent twice{{4, 2}, talcite::ui::Mouse::left};
 
-    ought(top.dispatch(twice));
-    same(entered, std::optional<stdfs::path>{base / "a"});
+    OUGHT(top.dispatch(twice));
+    SAME(entered, std::optional<stdfs::path>{base / "a"});
 
 }
 
@@ -684,46 +684,46 @@ TRIAL("Tree: the wheel moves the cursor through the rows without opening a folde
 
     const std::vector<stdfs::path> figure{base, base / "a", base / "a" / "x", base / "a" / "y", base / "b"};
 
-    same(view->shown(), figure);
+    SAME(view->shown(), figure);
 
     (void)top.render({{0, 0}, {60, 12}});
 
     talcite::ui::WheelEvent down{{4, 3}, -1};
     talcite::ui::WheelEvent up{{4, 3}, 1};
 
-    ought(top.dispatch(down));
-    same(view->selected(), base / "a" / "x");
-    same(view->shown(), figure);
+    OUGHT(top.dispatch(down));
+    SAME(view->selected(), base / "a" / "x");
+    SAME(view->shown(), figure);
 
-    ought(top.dispatch(down));
-    ought(top.dispatch(down));
-    same(view->selected(), base / "b");
-    same(view->shown(), figure);
+    OUGHT(top.dispatch(down));
+    OUGHT(top.dispatch(down));
+    SAME(view->selected(), base / "b");
+    SAME(view->shown(), figure);
 
     // At the end the wheel stays the tree's and the cursor stays.
-    ought(top.dispatch(down));
-    same(view->selected(), base / "b");
+    OUGHT(top.dispatch(down));
+    SAME(view->selected(), base / "b");
 
-    for (int step = 0; step < 4; ++step) ought(top.dispatch(up));
+    for (int step = 0; step < 4; ++step) OUGHT(top.dispatch(up));
 
-    same(view->selected(), base);
-    same(view->shown(), figure);
-    ought(anywhere(top.render({{0, 0}, {60, 12}}), talcite::fs::to_string(base)));
+    SAME(view->selected(), base);
+    SAME(view->shown(), figure);
+    OUGHT(anywhere(top.render({{0, 0}, {60, 12}}), talcite::fs::to_string(base)));
 
     // Two steps at once go two rows.
     talcite::ui::WheelEvent further{{4, 3}, -2};
 
-    ought(top.dispatch(further));
-    same(view->selected(), base / "a" / "x");
+    OUGHT(top.dispatch(further));
+    SAME(view->selected(), base / "a" / "x");
 
     // A key builds the figure around the cursor: x opens, and Down walks to y beside it.
-    ought(pressed(top, talcite::ui::Code::down));
-    same(view->selected(), base / "a" / "y");
-    same(view->shown(), (std::vector<stdfs::path>{base / "a", base / "a" / "x", base / "a" / "y"}));
+    OUGHT(pressed(top, talcite::ui::Code::down));
+    SAME(view->selected(), base / "a" / "y");
+    SAME(view->shown(), (std::vector<stdfs::path>{base / "a", base / "a" / "x", base / "a" / "y"}));
 
     // A click after the wheel builds the figure around the folder clicked.
-    ought(top.dispatch(up));
-    same(view->selected(), base / "a" / "x");
+    OUGHT(top.dispatch(up));
+    SAME(view->selected(), base / "a" / "x");
 
     const talcite::Snapshot drawn = top.render({{0, 0}, {60, 12}});
 
@@ -732,13 +732,13 @@ TRIAL("Tree: the wheel moves the cursor through the rows without opening a folde
     for (int y = 0; y < drawn.size().high; ++y)
         if (read(drawn, y).find("\u2500y") != std::string::npos) row = y;
 
-    ought(row > 0);
+    OUGHT(row > 0);
 
     talcite::ui::ClickEvent click{{6, row}, talcite::ui::Mouse::left};
 
-    ought(top.dispatch(click));
-    same(view->selected(), base / "a" / "y");
-    same(view->shown(), (std::vector<stdfs::path>{base / "a", base / "a" / "x", base / "a" / "y"}));
+    OUGHT(top.dispatch(click));
+    SAME(view->selected(), base / "a" / "y");
+    SAME(view->shown(), (std::vector<stdfs::path>{base / "a", base / "a" / "x", base / "a" / "y"}));
 }
 
 // --- The tree on the screen ----------------------------------------------------------------------
@@ -759,62 +759,62 @@ TRIAL("Tree: Left > Tree follows the right panel, Enter sends it, the keys of th
 
     one.visit(one.right(), base);
 
-    ought(stood(loop, *one.right(), base));
-    same(one.directories().children(base), (std::vector<stdfs::path>{base / "inny", base / "kat"}));
+    OUGHT(stood(loop, *one.right(), base));
+    SAME(one.directories().children(base), (std::vector<stdfs::path>{base / "inny", base / "kat"}));
 
     one.look(0, Look::tree);
 
-    ought(one.look(0) == Look::tree);
-    ought(one.tree()->entered());
-    ought(one.active() == one.right());
-    same(one.tree()->selected(), base);
+    OUGHT(one.look(0) == Look::tree);
+    OUGHT(one.tree()->entered());
+    OUGHT(one.active() == one.right());
+    SAME(one.tree()->selected(), base);
 
     const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Rescan"));
-    ought(anywhere(shown, "Forget"));
-    ought(anywhere(shown, "Static"));
+    OUGHT(anywhere(shown, "Rescan"));
+    OUGHT(anywhere(shown, "Forget"));
+    OUGHT(anywhere(shown, "Static"));
 
     // Right goes down to inny, Enter sends the panel there.
-    ought(pressed(one, talcite::ui::Code::right));
-    same(one.tree()->selected(), base / "inny");
+    OUGHT(pressed(one, talcite::ui::Code::right));
+    SAME(one.tree()->selected(), base / "inny");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(stood(loop, *one.right(), base / "inny"));
-    same(one.tree()->selected(), base / "inny");
-    ought(one.tree()->entered());
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(stood(loop, *one.right(), base / "inny"));
+    SAME(one.tree()->selected(), base / "inny");
+    OUGHT(one.tree()->entered());
 
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(!one.tree()->entered());
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(one.tree()->entered());
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(!one.tree()->entered());
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(one.tree()->entered());
 
     // A folder made on the disk comes with F2.
     stdfs::create_directories(base / "inny" / "nowy");
 
-    ought(pressed(one, talcite::ui::Code::f2));
-    ought(awaited(loop, [&one, &base] { return one.directories().knows(base / "inny" / "nowy"); }));
+    OUGHT(pressed(one, talcite::ui::Code::f2));
+    OUGHT(awaited(loop, [&one, &base] { return one.directories().knows(base / "inny" / "nowy"); }));
 
-    ought(pressed(one, talcite::ui::Code::f4));
-    ought(!one.tree()->dynamic());
-    same(settings.get<std::string>("panel", "tree"), std::string{"static"});
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Dynamc"));
+    OUGHT(pressed(one, talcite::ui::Code::f4));
+    OUGHT(!one.tree()->dynamic());
+    SAME(settings.get<std::string>("panel", "tree"), std::string{"static"});
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Dynamc"));
 
-    ought(pressed(one, talcite::ui::Code::f3));
-    ought(!one.directories().knows(base / "inny"));
-    ought(one.directories().knows(base / "kat"));
+    OUGHT(pressed(one, talcite::ui::Code::f3));
+    OUGHT(!one.directories().knows(base / "inny"));
+    OUGHT(one.directories().knows(base / "kat"));
 
     // F1 in the tree opens the chapter on the tree.
-    ought(pressed(one, talcite::ui::Code::f1));
-    ought(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
-    ought(anywhere(one.render({{0, 0}, {120, 40}}), "Walk the folders"));
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(one.tree()->entered());
+    OUGHT(pressed(one, talcite::ui::Code::f1));
+    OUGHT(dynamic_cast<twa::ui::Help*>(one.modals()->current()) != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {120, 40}}), "Walk the folders"));
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(one.tree()->entered());
 
     one.look(0, Look::listing);
 
-    ought(one.look(0) == Look::listing);
-    ought(one.right()->table()->focused());
+    OUGHT(one.look(0) == Look::listing);
+    OUGHT(one.right()->table()->focused());
 }
 
 // Right > Tree while the left panel is active: the tree takes the focus, the left panel stays the
@@ -831,25 +831,25 @@ TRIAL("Tree: Right > Tree beside the active panel takes the focus, the wheel goe
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     (void)one.render({{0, 0}, {80, 24}});
 
     const talcite::ui::Menu& right = *one.menubar()->menus()[4];
     auto* tree = dynamic_cast<talcite::ui::MenuItem*>(right.children()[5].get());
 
-    ought(tree != nullptr);
+    OUGHT(tree != nullptr);
 
     if (tree == nullptr) return;
 
-    same(tree->text(), std::string{"Tree"});
+    SAME(tree->text(), std::string{"Tree"});
 
     tree->pick();
 
-    ought(one.look(1) == Look::tree);
-    ought(one.tree()->entered());
-    ought(one.active() == one.left());
-    same(one.tree()->selected(), base);
+    OUGHT(one.look(1) == Look::tree);
+    OUGHT(one.tree()->entered());
+    OUGHT(one.active() == one.left());
+    SAME(one.tree()->selected(), base);
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -857,13 +857,13 @@ TRIAL("Tree: Right > Tree beside the active panel takes the focus, the wheel goe
 
     talcite::ui::WheelEvent down{{60, 6}, -1};
 
-    ought(one.dispatch(down));
-    same(one.tree()->selected(), base / "inny");
-    same(one.tree()->shown(), figure);
+    OUGHT(one.dispatch(down));
+    SAME(one.tree()->selected(), base / "inny");
+    SAME(one.tree()->shown(), figure);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(stood(loop, *one.left(), base / "inny"));
-    ought(one.tree()->entered());
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(stood(loop, *one.left(), base / "inny"));
+    OUGHT(one.tree()->entered());
 }
 
 // Right on a folder never read reads it on the pool, and the cursor goes down into it then.
@@ -878,16 +878,16 @@ TRIAL("Tree: Right beside a panel reads a folder never read and goes down into i
 
     one.visit(one.right(), base);
 
-    ought(stood(loop, *one.right(), base));
+    OUGHT(stood(loop, *one.right(), base));
 
     one.look(0, Look::tree);
 
-    ought(pressed(one, talcite::ui::Code::right));
-    same(one.tree()->selected(), base / "inny");
-    ought(!one.directories().scanned(base / "inny"));
+    OUGHT(pressed(one, talcite::ui::Code::right));
+    SAME(one.tree()->selected(), base / "inny");
+    OUGHT(!one.directories().scanned(base / "inny"));
 
-    ought(pressed(one, talcite::ui::Code::right));
-    ought(awaited(loop, [&one, &base] { return one.tree()->selected() == base / "inny" / talcite::fs::from_string("głęboki"); }));
+    OUGHT(pressed(one, talcite::ui::Code::right));
+    OUGHT(awaited(loop, [&one, &base] { return one.tree()->selected() == base / "inny" / talcite::fs::from_string("głęboki"); }));
 }
 
 // Command > Directory tree: the tree in a window on the active panel's folder; Enter sends the
@@ -903,31 +903,31 @@ TRIAL("Tree: Command > Directory tree opens a window, Enter sends the active pan
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     talcite::ui::MenuItem* item = tree_item(one);
 
-    ought(item != nullptr);
+    OUGHT(item != nullptr);
 
     if (item == nullptr) return;
 
     item->pick();
 
-    ought(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) != nullptr);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Rescan"));
+    OUGHT(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Rescan"));
 
-    ought(pressed(one, talcite::ui::Code::right));
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::right));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
-    ought(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) == nullptr);
-    ought(stood(loop, *one.left(), base / "inny"));
+    OUGHT(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) == nullptr);
+    OUGHT(stood(loop, *one.left(), base / "inny"));
 
     item->pick();
 
-    ought(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) != nullptr);
-    ought(pressed(one, talcite::ui::Code::f10));
-    ought(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) == nullptr);
-    same(one.left()->where(), base / "inny");
+    OUGHT(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::f10));
+    OUGHT(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) == nullptr);
+    SAME(one.left()->where(), base / "inny");
 }
 
 // The window says how to leave it: a Close button at the right end of its status line and field 10
@@ -945,11 +945,11 @@ TRIAL("Tree: the window closes with its button and field 10, and the key bar is 
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     talcite::ui::MenuItem* item = tree_item(one);
 
-    ought(item != nullptr);
+    OUGHT(item != nullptr);
 
     if (item == nullptr) return;
 
@@ -970,13 +970,13 @@ TRIAL("Tree: the window closes with its button and field 10, and the key bar is 
 
     const std::string before = bar();
 
-    ought(renaming());
+    OUGHT(renaming());
 
     // The button, clicked.
     item->pick();
 
-    ought(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) != nullptr);
-    ought(bar().find("10Close") != std::string::npos);
+    OUGHT(dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current()) != nullptr);
+    OUGHT(bar().find("10Close") != std::string::npos);
 
     const talcite::Snapshot seen = one.render({{0, 0}, {80, 24}});
 
@@ -989,36 +989,36 @@ TRIAL("Tree: the window closes with its button and field 10, and the key bar is 
             column = talcite::width(read(seen, y).substr(0, at)) + 2;
         }
 
-    ought(row >= 0);
+    OUGHT(row >= 0);
 
     talcite::ui::ClickEvent click{{column, row}, talcite::ui::Mouse::left};
 
     (void)one.dispatch(click);
 
-    ought(one.modals()->current() == nullptr);
-    same(bar(), before);
-    ought(renaming());
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(bar(), before);
+    OUGHT(renaming());
 
     // Field 10 of the key bar.
     item->pick();
 
-    ought(one.modals()->current() != nullptr);
+    OUGHT(one.modals()->current() != nullptr);
 
     one.keybar()->items()[9]->pick();
 
-    ought(one.modals()->current() == nullptr);
-    same(bar(), before);
-    ought(renaming());
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(bar(), before);
+    OUGHT(renaming());
 
     // F10, and Esc.
     for (const talcite::ui::Code key : {talcite::ui::Code::f10, talcite::ui::Code::escape}) {
         item->pick();
 
-        ought(one.modals()->current() != nullptr);
-        ought(pressed(one, key));
-        ought(one.modals()->current() == nullptr);
-        same(bar(), before);
-        ought(renaming());
+        OUGHT(one.modals()->current() != nullptr);
+        OUGHT(pressed(one, key));
+        OUGHT(one.modals()->current() == nullptr);
+        SAME(bar(), before);
+        OUGHT(renaming());
     }
 
     // Esc during a search ends the search first; the next one closes the window.
@@ -1026,12 +1026,12 @@ TRIAL("Tree: the window closes with its button and field 10, and the key bar is 
 
     if (auto* window = dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current())) window->view()->acted(twa::ui::Twig::search);
 
-    ought(pressed(one, U'k'));
-    ought(one.modals()->current() != nullptr);
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(one.modals()->current() != nullptr);
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(pressed(one, U'k'));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(one.modals()->current() == nullptr);
 }
 
 // The tree is kept in its file a moment after a change, and the next screen finds it there.
@@ -1049,18 +1049,18 @@ TRIAL("Tree: kept in its file between screens") {
         one.tree_at(file);
         one.visit(one.left(), base);
 
-        ought(stood(loop, *one.left(), base));
-        ought(awaited(loop, [&file] { return stdfs::exists(file); }));
+        OUGHT(stood(loop, *one.left(), base));
+        OUGHT(awaited(loop, [&file] { return stdfs::exists(file); }));
 
-        same(outcome(loop, one.tree_kept()), std::string{});
+        SAME(outcome(loop, one.tree_kept()), std::string{});
     }
 
     twa::ui::Panels two{settings};
 
     two.tree_at(file);
 
-    ought(awaited(loop, [&two, &base] { return two.directories().knows(base / "kat"); }));
-    ought(two.directories().scanned(base));
+    OUGHT(awaited(loop, [&two, &base] { return two.directories().knows(base / "kat"); }));
+    OUGHT(two.directories().scanned(base));
 }
 
 // What the panels taught before the tree of the last run arrived is not lost: the tree joins both,
@@ -1078,20 +1078,20 @@ TRIAL("Tree: what was learnt before the file was read joins it and is written") 
 
     last.learnt(old, children_of(old, {"zostaje"}));
 
-    same(outcome(loop, last.kept(file, twa::codecs::json())), std::string{});
+    SAME(outcome(loop, last.kept(file, twa::codecs::json())), std::string{});
 
     twa::ui::Panels one{settings};
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     one.tree_at(file);
 
-    ought(awaited(loop, [&one, &old] { return one.directories().knows(old / "zostaje"); }));
-    ought(one.directories().knows(base / "kat"));
-    ought(awaited(loop, [&file, &base] { return DirectoryTree::recalled(file, twa::codecs::json()).knows(base / "kat"); }));
-    ought(DirectoryTree::recalled(file, twa::codecs::json()).knows(old / "zostaje"));
+    OUGHT(awaited(loop, [&one, &old] { return one.directories().knows(old / "zostaje"); }));
+    OUGHT(one.directories().knows(base / "kat"));
+    OUGHT(awaited(loop, [&file, &base] { return DirectoryTree::recalled(file, twa::codecs::json()).knows(base / "kat"); }));
+    OUGHT(DirectoryTree::recalled(file, twa::codecs::json()).knows(old / "zostaje"));
 }
 
 // --- Choosing a place ----------------------------------------------------------------------------
@@ -1158,56 +1158,56 @@ TRIAL("Tree: Browse… in F6 chooses the folder in a tree, and a new name stays 
     one.visit(one.left(), base);
     one.visit(one.right(), base / "kat");
 
-    ought(stood(loop, *one.left(), base));
-    ought(stood(loop, *one.right(), base / "kat"));
+    OUGHT(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.right(), base / "kat"));
 
     pointed(one, "plik.txt");
 
-    ought(pressed(one, talcite::ui::Code::f6));
-    ought(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "[ Browse… ]"));
+    OUGHT(pressed(one, talcite::ui::Code::f6));
+    OUGHT(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "[ Browse… ]"));
 
-    ought(pressed(one, talcite::ui::Code::end));
+    OUGHT(pressed(one, talcite::ui::Code::end));
 
     typed(one, "/nowy.txt");
 
     // Alt with the hot letter reaches the button from the field.
-    ought(pressed(one, U'b', talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one] { return chooser(one) != nullptr; }));
+    OUGHT(pressed(one, U'b', talcite::ui::Mods{.alt = true}));
+    OUGHT(awaited(loop, [&one] { return chooser(one) != nullptr; }));
 
     twa::ui::TreeDialog* tree = chooser(one);
 
     if (tree == nullptr) return;
 
-    same(tree->view()->selected(), base / "kat");
+    SAME(tree->view()->selected(), base / "kat");
 
     const talcite::Snapshot seen = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(seen, "Choose a place"));
-    ought(anywhere(seen, "nowy.txt"));
-    ought(read(seen, 23).find("10Close") != std::string::npos);
-    ought(read(seen, 23).find("Copy") == std::string::npos);
-    ought(read(seen, 23).find("Delete") == std::string::npos);
+    OUGHT(anywhere(seen, "Choose a place"));
+    OUGHT(anywhere(seen, "nowy.txt"));
+    OUGHT(read(seen, 23).find("10Close") != std::string::npos);
+    OUGHT(read(seen, 23).find("Copy") == std::string::npos);
+    OUGHT(read(seen, 23).find("Delete") == std::string::npos);
 
     for (const talcite::ui::Code key : {talcite::ui::Code::f5, talcite::ui::Code::f6, talcite::ui::Code::f8}) {
         (void)pressed(one, key);
 
-        ought(chooser(one) == tree);
+        OUGHT(chooser(one) == tree);
     }
 
-    ought(pressed(one, talcite::ui::Code::left));
-    ought(pressed(one, talcite::ui::Code::right));
-    same(tree->view()->selected(), base / "inny");
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::left));
+    OUGHT(pressed(one, talcite::ui::Code::right));
+    SAME(tree->view()->selected(), base / "inny");
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
-    ought(awaited(loop, [&one, &base] {
+    OUGHT(awaited(loop, [&one, &base] {
         return dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr && returned(one) &&
                fielded(*one.modals()->current())->text() == talcite::fs::to_string(base / "inny" / "nowy.txt");
     }));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&base] { return stdfs::exists(base / "inny" / "nowy.txt"); }));
-    ought(!stdfs::exists(base / "plik.txt"));
-    ought(!stdfs::exists(base / "kat" / "nowy.txt"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&base] { return stdfs::exists(base / "inny" / "nowy.txt"); }));
+    OUGHT(!stdfs::exists(base / "plik.txt"));
+    OUGHT(!stdfs::exists(base / "kat" / "nowy.txt"));
 }
 
 // Esc in the tree goes back to the window with its field as it was, and F5 copies where the field
@@ -1225,39 +1225,39 @@ TRIAL("Tree: Esc leaves the field as it was, F7 makes a folder the tree chooses"
     one.visit(one.left(), base);
     one.visit(one.right(), base / "kat");
 
-    ought(stood(loop, *one.left(), base));
-    ought(stood(loop, *one.right(), base / "kat"));
+    OUGHT(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.right(), base / "kat"));
 
     pointed(one, "plik.txt");
 
-    ought(pressed(one, talcite::ui::Code::f5));
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return chooser(one) != nullptr; }));
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr && returned(one); }));
-    same(fielded(*one.modals()->current())->text(), talcite::fs::to_string(base / "kat"));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&base] { return stdfs::exists(base / "kat" / "plik.txt"); }));
+    OUGHT(pressed(one, talcite::ui::Code::f5));
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return chooser(one) != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr && returned(one); }));
+    SAME(fielded(*one.modals()->current())->text(), talcite::fs::to_string(base / "kat"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&base] { return stdfs::exists(base / "kat" / "plik.txt"); }));
 
-    ought(pressed(one, talcite::ui::Code::f5));
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return chooser(one) != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::f5));
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return chooser(one) != nullptr; }));
 
     twa::ui::TreeDialog* tree = chooser(one);
 
     if (tree == nullptr) return;
 
-    ought(pressed(one, talcite::ui::Code::f7));
-    ought(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::f7));
+    OUGHT(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
 
     typed(one, "nowy");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&tree, &base] { return tree->view()->selected() == base / "kat" / "nowy"; }));
-    ought(one.directories().knows(base / "kat" / "nowy"));
-    same(one.modals()->current(), static_cast<talcite::ui::Modal*>(tree));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&tree, &base] { return tree->view()->selected() == base / "kat" / "nowy"; }));
+    OUGHT(one.directories().knows(base / "kat" / "nowy"));
+    SAME(one.modals()->current(), static_cast<talcite::ui::Modal*>(tree));
 
     // Choose, clicked.
     const talcite::Snapshot seen = one.render({{0, 0}, {80, 24}});
@@ -1271,15 +1271,15 @@ TRIAL("Tree: Esc leaves the field as it was, F7 makes a folder the tree chooses"
             column = talcite::width(read(seen, y).substr(0, at)) + 1;
         }
 
-    ought(row >= 0);
+    OUGHT(row >= 0);
 
     talcite::ui::ClickEvent click{{column, row}, talcite::ui::Mouse::left};
 
     (void)one.dispatch(click);
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr && returned(one); }));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&base] { return stdfs::exists(base / "kat" / "nowy" / "plik.txt"); }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr && returned(one); }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&base] { return stdfs::exists(base / "kat" / "nowy" / "plik.txt"); }));
 }
 
 // Go to... has Browse... too: the tree starts at the deepest folder of the field that exists, even
@@ -1296,36 +1296,36 @@ TRIAL("Tree: Browse… in Go to chooses the folder the panel goes to") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     talcite::ui::MenuItem* item = going_item(one);
 
-    ought(item != nullptr);
+    OUGHT(item != nullptr);
 
     if (item == nullptr) return;
 
     item->pick();
 
-    ought(dynamic_cast<twa::ui::Destination*>(one.modals()->current()) != nullptr);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "[ Browse… ]"));
-    ought(pressed(one, talcite::ui::Code::end));
+    OUGHT(dynamic_cast<twa::ui::Destination*>(one.modals()->current()) != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "[ Browse… ]"));
+    OUGHT(pressed(one, talcite::ui::Code::end));
 
     typed(one, "/inny/głęboki/brak");
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return chooser(one) != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return chooser(one) != nullptr; }));
 
     twa::ui::TreeDialog* tree = chooser(one);
 
     if (tree == nullptr) return;
 
-    same(tree->view()->selected(), base / "inny" / talcite::fs::from_string("głęboki"));
-    ought(pressed(one, talcite::ui::Code::left));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Destination*>(one.modals()->current()) != nullptr && returned(one); }));
-    same(fielded(*one.modals()->current())->text(), talcite::fs::to_string(base / "inny"));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(stood(loop, *one.left(), base / "inny"));
+    SAME(tree->view()->selected(), base / "inny" / talcite::fs::from_string("głęboki"));
+    OUGHT(pressed(one, talcite::ui::Code::left));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::Destination*>(one.modals()->current()) != nullptr && returned(one); }));
+    SAME(fielded(*one.modals()->current())->text(), talcite::fs::to_string(base / "inny"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(stood(loop, *one.left(), base / "inny"));
 }
 
 namespace {
@@ -1354,14 +1354,14 @@ TRIAL("Tree: Options and Alt+. change the hidden folders and the figure of the t
 
     (void)one.render({{0, 0}, {100, 30}});
 
-    ought(!one.tree()->hidden());
-    ought(one.tree()->dynamic());
+    OUGHT(!one.tree()->hidden());
+    OUGHT(one.tree()->dynamic());
 
     if (auto* item = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get())) item->pick();
 
     auto* options = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-    ought(options != nullptr);
+    OUGHT(options != nullptr);
 
     if (options == nullptr) return;
 
@@ -1373,13 +1373,13 @@ TRIAL("Tree: Options and Alt+. change the hidden folders and the figure of the t
 
     if (talcite::ui::Button* ok = button_named(*window, "OK"); ok != nullptr) ok->pick();
 
-    ought(one.modals()->current() == nullptr);
-    ought(one.left()->hidden());
-    ought(one.tree()->hidden());
-    ought(!one.tree()->dynamic());
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.left()->hidden());
+    OUGHT(one.tree()->hidden());
+    OUGHT(!one.tree()->dynamic());
 
-    ought(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
-    ought(!one.left()->hidden());
-    ought(!one.tree()->hidden());
+    OUGHT(pressed(one, U'.', talcite::ui::Mods{.alt = true}));
+    OUGHT(!one.left()->hidden());
+    OUGHT(!one.tree()->hidden());
 }
 

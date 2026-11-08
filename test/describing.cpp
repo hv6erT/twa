@@ -28,7 +28,7 @@
 #include "twa/settings.hpp"
 #include "twa/shelf.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 using talcite::Snapshot;
@@ -196,70 +196,70 @@ TRIAL("Card: one page with the card, the view follows the focus, and value witho
 
     Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Card"));
-    ought(anywhere(shown, "Movie"));
-    ought(anywhere(shown, "Heat (1995)"));
-    ought(anywhere(shown, "Title"));
-    ought(anywhere(shown, "Heat"));
-    ought(anywhere(shown, "1995"));
-    ought(anywhere(shown, "Miasto."));
-    ought(anywhere(shown, "Dwie strony."));
-    ought(anywhere(shown, "Write"));
-    ought(anywhere(shown, "Cancel"));
-    ought(!anywhere(shown, "Crime, Drama"));
+    OUGHT(anywhere(shown, "Card"));
+    OUGHT(anywhere(shown, "Movie"));
+    OUGHT(anywhere(shown, "Heat (1995)"));
+    OUGHT(anywhere(shown, "Title"));
+    OUGHT(anywhere(shown, "Heat"));
+    OUGHT(anywhere(shown, "1995"));
+    OUGHT(anywhere(shown, "Miasto."));
+    OUGHT(anywhere(shown, "Dwie strony."));
+    OUGHT(anywhere(shown, "Write"));
+    OUGHT(anywhere(shown, "Cancel"));
+    OUGHT(!anywhere(shown, "Crime, Drama"));
 
     // The editor stands below its label, not beside it: the plot wants the full width.
-    ought(!row(shown, "Plot").empty());
-    ought(row(shown, "Miasto.").find("Plot") == std::string::npos);
+    OUGHT(!row(shown, "Plot").empty());
+    OUGHT(row(shown, "Miasto.").find("Plot") == std::string::npos);
 
     // The width stays within eighty columns, also on a wide terminal.
     const std::string wide = row(stage.render({{0, 0}, {200, 24}}), "Card");
 
-    ought(!wide.empty());
+    OUGHT(!wide.empty());
     const std::size_t left = wide.find("╔");
     const std::size_t right = wide.find("╗");
 
-    ought(left != std::string::npos && right != std::string::npos);
-    ought(talcite::measured(wide.substr(left, right - left)).wide + 1 <= 80);
+    OUGHT(left != std::string::npos && right != std::string::npos);
+    OUGHT(talcite::measured(wide.substr(left, right - left)).wide + 1 <= 80);
 
     for (talcite::ui::Field* one : all<talcite::ui::Field>(*stage.window))
         if (one->text() == "Crime, Drama") one->focus();
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Runtime"));
-    ought(anywhere(shown, "170"));
-    ought(anywhere(shown, "1995-12-15"));
-    ought(anywhere(shown, "Crime, Drama"));
-    ought(anywhere(shown, "Write"));
-    ought(anywhere(shown, "Cancel"));
+    OUGHT(anywhere(shown, "Runtime"));
+    OUGHT(anywhere(shown, "170"));
+    OUGHT(anywhere(shown, "1995-12-15"));
+    OUGHT(anywhere(shown, "Crime, Drama"));
+    OUGHT(anywhere(shown, "Write"));
+    OUGHT(anywhere(shown, "Cancel"));
 
     const std::vector<talcite::ui::Editor*> editors = all<talcite::ui::Editor>(*stage.window);
 
-    same(editors.size(), std::size_t{2});
+    SAME(editors.size(), std::size_t{2});
 
     editors[1]->focus();
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Al Pacino as Vincent Hanna"));
-    ought(anywhere(shown, "Robert De Niro as Neil McCauley"));
-    ought(anywhere(shown, "Write"));
-    ought(!anywhere(shown, "Title "));
+    OUGHT(anywhere(shown, "Al Pacino as Vincent Hanna"));
+    OUGHT(anywhere(shown, "Robert De Niro as Neil McCauley"));
+    OUGHT(anywhere(shown, "Write"));
+    OUGHT(!anywhere(shown, "Title "));
 
     for (talcite::ui::Field* one : all<talcite::ui::Field>(*stage.window))
         if (one->text() == "imdb=tt0113277, tmdb=949") one->focus();
 
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "imdb=tt0113277, tmdb=949"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "imdb=tt0113277, tmdb=949"));
 
     all<talcite::ui::Field>(*stage.window)[0]->focus();
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Title"));
-    ought(anywhere(shown, "Heat"));
+    OUGHT(anywhere(shown, "Title"));
+    OUGHT(anywhere(shown, "Heat"));
 
-    ought(stage.window->value() == film.card);
+    OUGHT(stage.window->value() == film.card);
 
     const Tree other;
 
@@ -267,13 +267,13 @@ TRIAL("Card: one page with the card, the view follows the focus, and value witho
 
     shown = album.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Band"));
-    ought(!anywhere(shown, "Directors"));
-    ought(album.window->value() == albumed(other).card);
+    OUGHT(anywhere(shown, "Band"));
+    OUGHT(!anywhere(shown, "Directors"));
+    OUGHT(album.window->value() == albumed(other).card);
 
     all<talcite::ui::Select>(*album.window)[0]->focus();
 
-    ought(anywhere(album.render({{0, 0}, {80, 24}}), "yes"));
+    OUGHT(anywhere(album.render({{0, 0}, {80, 24}}), "yes"));
 }
 
 // On a small screen the window takes the room and no more: the buttons stay, the content scrolls, and
@@ -286,9 +286,9 @@ TRIAL("Card: on a small screen the window fits the room and Tab scrolls the page
 
     Snapshot shown = stage.render({{0, 0}, {80, 14}});
 
-    ought(anywhere(shown, "Title"));
-    ought(anywhere(shown, "Write"));
-    ought(anywhere(shown, "Cancel"));
+    OUGHT(anywhere(shown, "Title"));
+    OUGHT(anywhere(shown, "Write"));
+    OUGHT(anywhere(shown, "Cancel"));
 
     // The status line fits above the buttons on a small screen too.
     Item nowhere = filmed(tree);
@@ -299,15 +299,15 @@ TRIAL("Card: on a small screen the window fits the room and Tab scrolls the page
 
     const Snapshot told = without.render({{0, 0}, {80, 14}});
 
-    ought(anywhere(told, "This kind has no NFO file"));
-    ought(anywhere(told, "Write"));
+    OUGHT(anywhere(told, "This kind has no NFO file"));
+    OUGHT(anywhere(told, "Write"));
 
     std::string last;
 
     for (int x = 0; x < 80; ++x)
         if (const char32_t letter = shown.at({x, 13}).letter; letter != 0) last += talcite::spelled(letter);
 
-    ought(last.find_first_not_of(' ') == std::string::npos);
+    OUGHT(last.find_first_not_of(' ') == std::string::npos);
 
     for (int tries = 0; tries < 12 && !anywhere(shown, "Runtime"); ++tries) {
         pressed(stage, talcite::ui::Code::tab);
@@ -315,10 +315,10 @@ TRIAL("Card: on a small screen the window fits the room and Tab scrolls the page
         shown = stage.render({{0, 0}, {80, 14}});
     }
 
-    ought(anywhere(shown, "Runtime"));
-    ought(!anywhere(shown, "Title "));
-    ought(anywhere(shown, "Write"));
-    ought(anywhere(shown, "Cancel"));
+    OUGHT(anywhere(shown, "Runtime"));
+    OUGHT(!anywhere(shown, "Title "));
+    OUGHT(anywhere(shown, "Write"));
+    OUGHT(anywhere(shown, "Cancel"));
 }
 
 // The text in the fields turns into values: a comma-separated list, minutes as a number, a date,
@@ -331,7 +331,7 @@ TRIAL("Card: fields turn into values, an empty field is a missing trait, bad tex
 
     std::vector<talcite::ui::Field*> fields = all<talcite::ui::Field>(*stage.window);
 
-    ought(fields.size() >= 2);
+    OUGHT(fields.size() >= 2);
 
     fields[0]->text("Gorączka");
     fields[1]->text("1996");
@@ -345,30 +345,30 @@ TRIAL("Card: fields turn into values, an empty field is a missing trait, bad tex
 
     std::vector<talcite::ui::Editor*> editors = all<talcite::ui::Editor>(*stage.window);
 
-    same(editors.size(), std::size_t{2});
+    SAME(editors.size(), std::size_t{2});
 
     editors[1]->hold(talcite::Bytes{});
     editors[1]->insert("Al Pacino as Hanna\nVal Kilmer\n");
 
     twa::shelf::Card made = stage.window->value();
 
-    same(made.identity.title, std::string{"Gorączka"});
-    same(made.identity.years.from, 1996);
-    same(made.identity.kind, Kind::movie);
-    same(made.description.get<std::chrono::minutes>(Trait::runtime)->count(), 171L);
-    ought(*made.description.get<std::vector<std::string>>(Trait::genre) == std::vector<std::string>{"Crime", "Thriller"});
-    ought(!made.description.has(Trait::rated));
-    ought(*made.description.get<std::map<std::string, std::string>>(Trait::ids) ==
+    SAME(made.identity.title, std::string{"Gorączka"});
+    SAME(made.identity.years.from, 1996);
+    SAME(made.identity.kind, Kind::movie);
+    SAME(made.description.get<std::chrono::minutes>(Trait::runtime)->count(), 171L);
+    OUGHT(*made.description.get<std::vector<std::string>>(Trait::genre) == std::vector<std::string>{"Crime", "Thriller"});
+    OUGHT(!made.description.has(Trait::rated));
+    OUGHT(*made.description.get<std::map<std::string, std::string>>(Trait::ids) ==
           std::map<std::string, std::string>{{"tmdb", "949"}});
 
     const std::vector<Actor>& cast = *made.description.get<std::vector<Actor>>(Trait::cast);
 
-    same(cast.size(), std::size_t{2});
-    same(cast[0].name, std::string{"Al Pacino"});
-    same(cast[0].role, std::string{"Hanna"});
-    same(cast[0].thumb, std::string{"pacino.jpg"});
-    same(cast[1].name, std::string{"Val Kilmer"});
-    same(cast[1].role, std::string{});
+    SAME(cast.size(), std::size_t{2});
+    SAME(cast[0].name, std::string{"Al Pacino"});
+    SAME(cast[0].role, std::string{"Hanna"});
+    SAME(cast[0].thumb, std::string{"pacino.jpg"});
+    SAME(cast[1].name, std::string{"Val Kilmer"});
+    SAME(cast[1].role, std::string{});
 
     for (talcite::ui::Field* one : all<talcite::ui::Field>(*stage.window))
         if (one->text() == "1995-12-15") one->text("1995-02-30");
@@ -379,15 +379,15 @@ TRIAL("Card: fields turn into values, an empty field is a missing trait, bad tex
         (void)stage.window->value();
     } catch (const std::invalid_argument& why) {
         amiss = true;
-        same(std::string{why.what()}, std::string{"Invalid value in Premiered."});
+        SAME(std::string{why.what()}, std::string{"Invalid value in Premiered."});
     }
 
-    ought(amiss);
+    OUGHT(amiss);
 
     stage.window->write();
 
-    ought(!stage.window->busy());
-    same(stage.window->status(), std::string{"Invalid value in Premiered."});
+    OUGHT(!stage.window->busy());
+    SAME(stage.window->status(), std::string{"Invalid value in Premiered."});
 
     for (talcite::ui::Field* one : all<talcite::ui::Field>(*stage.window))
         if (one->text() == "1995-02-30") one->text("");
@@ -400,10 +400,10 @@ TRIAL("Card: fields turn into values, an empty field is a missing trait, bad tex
         (void)stage.window->value();
     } catch (const std::invalid_argument& why) {
         amiss = true;
-        same(std::string{why.what()}, std::string{"Invalid value in Year."});
+        SAME(std::string{why.what()}, std::string{"Invalid value in Year."});
     }
 
-    ought(amiss);
+    OUGHT(amiss);
 
     all<talcite::ui::Field>(*stage.window)[1]->text("1995");
 
@@ -416,10 +416,10 @@ TRIAL("Card: fields turn into values, an empty field is a missing trait, bad tex
         (void)stage.window->value();
     } catch (const std::invalid_argument& why) {
         amiss = true;
-        same(std::string{why.what()}, std::string{"Invalid value in IDs (type=value)."});
+        SAME(std::string{why.what()}, std::string{"Invalid value in IDs (type=value)."});
     }
 
-    ought(amiss);
+    OUGHT(amiss);
 
     // A series has its years as a range: the end comes back from the field together with the start.
     Item show;
@@ -432,12 +432,12 @@ TRIAL("Card: fields turn into values, an empty field is a missing trait, bad tex
 
     Stage ranged{show, shelved(tree)};
 
-    ought(anywhere(ranged.render({{0, 0}, {80, 24}}), "2001-2004"));
-    ought(ranged.window->value() == show.card);
+    OUGHT(anywhere(ranged.render({{0, 0}, {80, 24}}), "2001-2004"));
+    OUGHT(ranged.window->value() == show.card);
 
     all<talcite::ui::Field>(*ranged.window)[1]->text("2001-2005");
 
-    same(ranged.window->value().identity.years.to, std::optional{2005});
+    SAME(ranged.window->value().identity.years.to, std::optional{2005});
 
     // An open range is written as in a folder name, 2001-, and comes back that way.
     Item running = show;
@@ -446,13 +446,13 @@ TRIAL("Card: fields turn into values, an empty field is a missing trait, bad tex
 
     Stage open{running, shelved(tree)};
 
-    ought(anywhere(open.render({{0, 0}, {80, 24}}), "2001-"));
-    ought(open.window->value() == running.card);
+    OUGHT(anywhere(open.render({{0, 0}, {80, 24}}), "2001-"));
+    OUGHT(open.window->value() == running.card);
 
     all<talcite::ui::Field>(*open.window)[1]->text("2003-");
 
-    same(open.window->value().identity.years.from, 2003);
-    ought(!open.window->value().identity.years.to.has_value());
+    SAME(open.window->value().identity.years.from, 2003);
+    OUGHT(!open.window->value().identity.years.to.has_value());
 
     // The yes/no choice has a third answer, empty, which means the trait is absent, not "no".
     const Tree other;
@@ -461,16 +461,16 @@ TRIAL("Card: fields turn into values, an empty field is a missing trait, bad tex
 
     const std::vector<talcite::ui::Select*> picks = all<talcite::ui::Select>(*album.window);
 
-    same(picks.size(), std::size_t{1});
-    same(picks[0]->value(), std::optional<std::string>{"yes"});
+    SAME(picks.size(), std::size_t{1});
+    SAME(picks[0]->value(), std::optional<std::string>{"yes"});
 
     picks[0]->value("-");
 
-    ought(!album.window->value().description.has(Trait::compilation));
+    OUGHT(!album.window->value().description.has(Trait::compilation));
 
     picks[0]->value("no");
 
-    same(*album.window->value().description.get<bool>(Trait::compilation), false);
+    SAME(*album.window->value().description.get<bool>(Trait::compilation), false);
 }
 
 // A field the user has not touched gives back the value it opened with. The round trip through text
@@ -487,14 +487,14 @@ TRIAL("Card: an untouched field gives the opening value, also a list with a comm
 
     Stage stage{film, shelved(tree)};
 
-    ought(stage.window->value() == film.card);
-    ought(*stage.window->value().description.get<std::vector<std::string>>(Trait::studio) == studios);
+    OUGHT(stage.window->value() == film.card);
+    OUGHT(*stage.window->value().description.get<std::vector<std::string>>(Trait::studio) == studios);
 
     // A touched field goes through the text.
     for (talcite::ui::Field* one : all<talcite::ui::Field>(*stage.window))
         if (one->text() == "Universal Pictures, Inc., Forward Pass") one->text("Universal, Forward Pass");
 
-    ought(*stage.window->value().description.get<std::vector<std::string>>(Trait::studio) ==
+    OUGHT(*stage.window->value().description.get<std::vector<std::string>>(Trait::studio) ==
           (std::vector<std::string>{"Universal", "Forward Pass"}));
 }
 
@@ -517,21 +517,21 @@ TRIAL("Card: the identity from the fields is checked before anything goes to the
 
     all<talcite::ui::Field>(*stage.window)[1]->text("1995-2000");
 
-    same(refused(stage), std::string{"The title or the years do not fit this kind."});
+    SAME(refused(stage), std::string{"The title or the years do not fit this kind."});
 
     stage.window->write();
 
-    ought(!stage.window->busy());
-    same(stage.window->status(), std::string{"The title or the years do not fit this kind."});
+    OUGHT(!stage.window->busy());
+    SAME(stage.window->status(), std::string{"The title or the years do not fit this kind."});
 
     all<talcite::ui::Field>(*stage.window)[1]->text("1995");
     all<talcite::ui::Field>(*stage.window)[0]->text("  ");
 
-    same(refused(stage), std::string{"The title or the years do not fit this kind."});
+    SAME(refused(stage), std::string{"The title or the years do not fit this kind."});
 
     all<talcite::ui::Field>(*stage.window)[0]->text("Heat");
 
-    same(refused(stage), std::string{});
+    SAME(refused(stage), std::string{});
 
     Item show;
 
@@ -545,7 +545,7 @@ TRIAL("Card: the identity from the fields is checked before anything goes to the
 
     all<talcite::ui::Field>(*ranged.window)[1]->text("2004-2001");
 
-    same(refused(ranged), std::string{"The title or the years do not fit this kind."});
+    SAME(refused(ranged), std::string{"The title or the years do not fit this kind."});
 }
 
 // Write through the loop: without a file a new one is made with the declaration, the root element
@@ -567,35 +567,35 @@ TRIAL("Card: Write writes a new file, merges with an existing one and closes the
 
         talcite::ui::Button* write = button(*stage.window, "Write");
 
-        ought(write != nullptr);
-        ought(write->enabled());
+        OUGHT(write != nullptr);
+        OUGHT(write->enabled());
 
         write->pick();
 
-        ought(stage.window->busy());
-        same(stage.window->status(), std::string{"writing…"});
+        OUGHT(stage.window->busy());
+        SAME(stage.window->status(), std::string{"writing…"});
 
         // While writing, Esc and Cancel do not close the window.
         pressed(stage, talcite::ui::Code::escape);
 
-        ought(stage.modals->current() != nullptr);
+        OUGHT(stage.modals->current() != nullptr);
 
-        ought(idled(loop, *stage.window));
-        ought(stage.window->changed());
-        ought(stage.modals->current() == nullptr);
+        OUGHT(idled(loop, *stage.window));
+        OUGHT(stage.window->changed());
+        OUGHT(stage.modals->current() == nullptr);
     }
 
     const std::string made = tree.slurped(film.nfo);
 
-    ought(made.find("<?xml") != std::string::npos);
-    ought(made.find("<movie>") != std::string::npos);
-    ought(made.find("<title>Heat</title>") != std::string::npos);
-    ought(made.find("<year>1995</year>") != std::string::npos);
-    ought(made.find("<runtime>170</runtime>") != std::string::npos);
-    ought(made.find("<genre>Crime</genre>") != std::string::npos);
-    ought(made.find("<role>Vincent Hanna</role>") != std::string::npos);
-    ought(made.find("Twilight Archivist for jellyfin") != std::string::npos);
-    ought(!stdfs::exists(film.path / "movie.nfo.new"));
+    OUGHT(made.find("<?xml") != std::string::npos);
+    OUGHT(made.find("<movie>") != std::string::npos);
+    OUGHT(made.find("<title>Heat</title>") != std::string::npos);
+    OUGHT(made.find("<year>1995</year>") != std::string::npos);
+    OUGHT(made.find("<runtime>170</runtime>") != std::string::npos);
+    OUGHT(made.find("<genre>Crime</genre>") != std::string::npos);
+    OUGHT(made.find("<role>Vincent Hanna</role>") != std::string::npos);
+    OUGHT(made.find("Twilight Archivist for jellyfin") != std::string::npos);
+    OUGHT(!stdfs::exists(film.path / "movie.nfo.new"));
 
     // The tagline is in the file but not on the card from the panel: the file changed since the scan
     // saw it. An empty field that never had a value does not mean "cleared", so the element stays.
@@ -615,17 +615,17 @@ TRIAL("Card: Write writes a new file, merges with an existing one and closes the
 
         stage.window->write();
 
-        ought(idled(loop, *stage.window));
-        ought(stage.window->changed());
+        OUGHT(idled(loop, *stage.window));
+        OUGHT(stage.window->changed());
     }
 
     const std::string merged = tree.slurped(film.nfo);
 
-    ought(merged.find("<foo>keep me</foo>") != std::string::npos);
-    ought(merged.find("<tagline>Stays</tagline>") != std::string::npos);
-    ought(merged.find("<plot>Nowa fabuła.</plot>") != std::string::npos);
-    ought(merged.find("<genre>Crime</genre>") != std::string::npos);
-    ought(merged.find("<mpaa>") == std::string::npos);
+    OUGHT(merged.find("<foo>keep me</foo>") != std::string::npos);
+    OUGHT(merged.find("<tagline>Stays</tagline>") != std::string::npos);
+    OUGHT(merged.find("<plot>Nowa fabuła.</plot>") != std::string::npos);
+    OUGHT(merged.find("<genre>Crime</genre>") != std::string::npos);
+    OUGHT(merged.find("<mpaa>") == std::string::npos);
 }
 
 // A write error leaves the window open with its fields and says why; no file is left beside the NFO.
@@ -646,14 +646,14 @@ TRIAL("Card: a write error stays in the window, and without the seam or a place 
     // While writing, Cancel does not close the window, just like Esc.
     button(*stage.window, "Cancel")->pick();
 
-    ought(stage.modals->current() != nullptr);
+    OUGHT(stage.modals->current() != nullptr);
 
-    ought(idled(loop, *stage.window));
-    ought(!stage.window->changed());
-    ought(stage.modals->current() != nullptr);
-    ought(!stage.window->status().empty());
-    ought(stage.window->status() != "writing…");
-    ought(!stdfs::exists(tree.root / "nie ma"));
+    OUGHT(idled(loop, *stage.window));
+    OUGHT(!stage.window->changed());
+    OUGHT(stage.modals->current() != nullptr);
+    OUGHT(!stage.window->status().empty());
+    OUGHT(stage.window->status() != "writing…");
+    OUGHT(!stdfs::exists(tree.root / "nie ma"));
 
     // The target is a folder: it exists, the read fails, and the window stays. This trial does not
     // check the cleanup of the file beside it after a failed rename: on POSIX the read fails first,
@@ -668,26 +668,26 @@ TRIAL("Card: a write error stays in the window, and without the seam or a place 
 
     walled.window->write();
 
-    ought(idled(loop, *walled.window));
-    ought(!walled.window->changed());
-    ought(walled.modals->current() != nullptr);
-    ought(walled.window->status() != "writing…");
-    ought(stdfs::is_directory(blocked.nfo));
+    OUGHT(idled(loop, *walled.window));
+    OUGHT(!walled.window->changed());
+    OUGHT(walled.modals->current() != nullptr);
+    OUGHT(walled.window->status() != "writing…");
+    OUGHT(stdfs::is_directory(blocked.nfo));
 
     stdfs::path beside = blocked.nfo;
 
     beside += ".new";
 
-    ought(!stdfs::exists(beside));
+    OUGHT(!stdfs::exists(beside));
 
     Stage blind{filmed(tree), shelved(tree), twa::codecs::Xml{}};
 
-    ought(!button(*blind.window, "Write")->enabled());
-    same(blind.window->status(), std::string{"XML support is not available"});
+    OUGHT(!button(*blind.window, "Write")->enabled());
+    SAME(blind.window->status(), std::string{"XML support is not available"});
 
     blind.window->write();
 
-    ought(!blind.window->busy());
+    OUGHT(!blind.window->busy());
 
     Item song;
 
@@ -697,18 +697,18 @@ TRIAL("Card: a write error stays in the window, and without the seam or a place 
 
     Stage track{song, shelved(tree)};
 
-    ought(!button(*track.window, "Write")->enabled());
-    same(track.window->status(), std::string{"This kind has no NFO file"});
+    OUGHT(!button(*track.window, "Write")->enabled());
+    SAME(track.window->status(), std::string{"This kind has no NFO file"});
 
     // Outside writing, Esc and Cancel close without a trace.
     pressed(track, talcite::ui::Code::escape);
 
-    ought(track.modals->current() == nullptr);
-    ought(!track.window->changed());
+    OUGHT(track.modals->current() == nullptr);
+    OUGHT(!track.window->changed());
 
     button(*stage.window, "Cancel")->pick();
 
-    ought(stage.modals->current() == nullptr);
+    OUGHT(stage.modals->current() == nullptr);
 }
 
 // What the film is made of: a line below the header with the versions (the main one named by a word
@@ -729,7 +729,7 @@ TRIAL("Card: the line of versions, parts and extras") {
 
     Stage stage{item, shelved(tree)};
 
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Versions: main, Director's Cut (parts: 2) · Extras: 3"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Versions: main, Director's Cut (parts: 2) · Extras: 3"));
 
     item.nfo.clear();
 
@@ -737,16 +737,16 @@ TRIAL("Card: the line of versions, parts and extras") {
 
     const Snapshot told = small.render({{0, 0}, {80, 14}});
 
-    ought(anywhere(told, "Extras: 3"));
-    ought(anywhere(told, "This kind has no NFO file"));
-    ought(anywhere(told, "Write"));
+    OUGHT(anywhere(told, "Extras: 3"));
+    OUGHT(anywhere(told, "This kind has no NFO file"));
+    OUGHT(anywhere(told, "Write"));
 
     Stage plain{filmed(tree), shelved(tree)};
 
     const Snapshot bare = plain.render({{0, 0}, {80, 24}});
 
-    ought(!anywhere(bare, "Versions:"));
-    ought(!anywhere(bare, "Extras:"));
+    OUGHT(!anywhere(bare, "Versions:"));
+    OUGHT(!anywhere(bare, "Extras:"));
 
     // Two versions without parts and one version in parts both count as "what it is made of"; extras
     // alone come without versions.
@@ -756,7 +756,7 @@ TRIAL("Card: the line of versions, parts and extras") {
 
     Stage both{two, shelved(tree)};
 
-    ought(anywhere(both.render({{0, 0}, {80, 24}}), "Versions: main, Director's Cut"));
+    OUGHT(anywhere(both.render({{0, 0}, {80, 24}}), "Versions: main, Director's Cut"));
 
     Item parted = filmed(tree);
 
@@ -764,7 +764,7 @@ TRIAL("Card: the line of versions, parts and extras") {
 
     Stage halves{parted, shelved(tree)};
 
-    ought(anywhere(halves.render({{0, 0}, {80, 24}}), "Versions: main (parts: 2)"));
+    OUGHT(anywhere(halves.render({{0, 0}, {80, 24}}), "Versions: main (parts: 2)"));
 
     Item extra = filmed(tree);
 
@@ -775,8 +775,8 @@ TRIAL("Card: the line of versions, parts and extras") {
 
     const Snapshot one = single.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(one, "Extras: 1"));
-    ought(!anywhere(one, "Versions:"));
+    OUGHT(anywhere(one, "Extras: 1"));
+    OUGHT(!anywhere(one, "Versions:"));
 
     // On a very small screen the status line and the buttons stay inside the frame with the makeup
     // line too: the form sets them aside itself, so the page needs no extra room for that line.
@@ -787,6 +787,6 @@ TRIAL("Card: the line of versions, parts and extras") {
     const Snapshot cramped = tiny.render({{0, 0}, {80, 11}});
 
 
-    ought(anywhere(cramped, "This kind has no NFO file"));
-    ought(anywhere(cramped, "Write"));
+    OUGHT(anywhere(cramped, "This kind has no NFO file"));
+    OUGHT(anywhere(cramped, "Write"));
 }

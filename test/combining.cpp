@@ -40,7 +40,7 @@
 #include "tvmaze/tvmaze.hpp"
 #include "wikidata/wikidata.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Recombining sources: a candidate's details are put together from several sources in the order
@@ -220,21 +220,21 @@ TRIAL("Recombination: the leading source wins, absorbed and filling sources add 
 
     const Candidate made = detailed(ordered({one, two, three}), leading("pierwsze", "1", {"drugie:7"})).get();
 
-    same(made.card.identity.title, std::string{"Gorączka"});
-    same(one->details.load(), 1);
-    same(made.card.identity.by, std::string{"Michael Mann"});
-    same(*made.card.description.get<std::string>(Trait::tagline), std::string{"z pierwszego"});
-    same(*made.card.description.get<std::string>(Trait::outline), std::string{"zarys z drugiego"});
-    same(*made.card.description.get<std::vector<std::string>>(Trait::director), std::vector<std::string>{"Michael Mann"});
-    same(*made.card.description.get<Ids>(Trait::ids), (Ids{{"pierwsze", "1"}, {"imdb", "tt0113277"}, {"drugie", "7"}}));
-    same(made.filled, std::vector<std::string>{"trzecie"});
-    same(two->details.load(), 1);
-    same(three->additions.load(), 1);
+    SAME(made.card.identity.title, std::string{"Gorączka"});
+    SAME(one->details.load(), 1);
+    SAME(made.card.identity.by, std::string{"Michael Mann"});
+    SAME(*made.card.description.get<std::string>(Trait::tagline), std::string{"z pierwszego"});
+    SAME(*made.card.description.get<std::string>(Trait::outline), std::string{"zarys z drugiego"});
+    SAME(*made.card.description.get<std::vector<std::string>>(Trait::director), std::vector<std::string>{"Michael Mann"});
+    SAME(*made.card.description.get<Ids>(Trait::ids), (Ids{{"pierwsze", "1"}, {"imdb", "tt0113277"}, {"drugie", "7"}}));
+    SAME(made.filled, std::vector<std::string>{"trzecie"});
+    SAME(two->details.load(), 1);
+    SAME(three->additions.load(), 1);
 
     // With the filling source before the absorbed one in the settings, the outline is its.
     const Candidate back = detailed(ordered({one, three, two}), leading("pierwsze", "1", {"drugie:7"})).get();
 
-    same(*back.card.description.get<std::string>(Trait::outline), std::string{"zarys z trzeciego"});
+    SAME(*back.card.description.get<std::string>(Trait::outline), std::string{"zarys z trzeciego"});
 }
 
 // A filling source is asked about the card only after the leading source's details, since only
@@ -246,9 +246,9 @@ TRIAL("Recombination: a filling source knows the card from the leading details, 
 
     const Candidate made = detailed(ordered({one, three}), leading("pierwsze", "1", {"drugie:7"})).get();
 
-    same(*made.card.description.get<std::string>(Trait::tagline), std::string{"z trzeciego"});
-    same(made.filled, std::vector<std::string>{"trzecie"});
-    same(made.also, std::vector<std::string>{"drugie:7"});
+    SAME(*made.card.description.get<std::string>(Trait::tagline), std::string{"z trzeciego"});
+    SAME(made.filled, std::vector<std::string>{"trzecie"});
+    SAME(made.also, std::vector<std::string>{"drugie:7"});
 }
 
 // A leading source that knows its own card by its own id does not fill in for itself.
@@ -258,8 +258,8 @@ TRIAL("Recombination: the leading source does not fill in for itself") {
 
     const Candidate made = detailed(ordered({one}), leading("pierwsze", "1")).get();
 
-    same(one->additions.load(), 0);
-    ought(made.filled.empty());
+    SAME(one->additions.load(), 0);
+    OUGHT(made.filled.empty());
 }
 
 // A filling source that only repeated what the card already had is not listed among the sources:
@@ -273,21 +273,21 @@ TRIAL("Recombination: a refusing filler does not spoil the card, an empty or rep
 
     const Candidate made = detailed(ordered({one, refusing, empty, late, absorbed}), leading("pierwsze", "1", {"drugie:7"})).get();
 
-    same(made.card.identity.title, std::string{"Heat"});
-    ought(made.filled.empty());
-    same(refusing->additions.load(), 1);
-    same(empty->additions.load(), 1);
-    same(late->additions.load(), 1);
-    same(absorbed->details.load(), 1);
+    SAME(made.card.identity.title, std::string{"Heat"});
+    OUGHT(made.filled.empty());
+    SAME(refusing->additions.load(), 1);
+    SAME(empty->additions.load(), 1);
+    SAME(late->additions.load(), 1);
+    SAME(absorbed->details.load(), 1);
 }
 
 TRIAL("Recombination: a refusing leading source refuses the details, and the fillers are not asked") {
     const auto one = std::make_shared<Scripted>("pierwsze", Card{}, "", Description{}, true);
     const auto three = std::make_shared<Scripted>("trzecie", Card{}, "pierwsze", told(Trait::tagline, std::string{"x"}));
 
-    threw(detailed(ordered({one, three}), leading("pierwsze", "1")).get());
+    THREW(detailed(ordered({one, three}), leading("pierwsze", "1")).get());
 
-    same(three->additions.load(), 0);
+    SAME(three->additions.load(), 0);
 }
 
 TRIAL("Recombination: the identity gains the artist and years, the end year only with the same start") {
@@ -300,9 +300,9 @@ TRIAL("Recombination: the identity gains the artist and years, the end year only
 
     completed(into, from);
 
-    same(into.identity.title, std::string{"Fargo"});
-    same(into.identity.by, std::string{"Noah Hawley"});
-    ought(into.identity.years.from == 2014 && into.identity.years.to == 2024);
+    SAME(into.identity.title, std::string{"Fargo"});
+    SAME(into.identity.by, std::string{"Noah Hawley"});
+    OUGHT(into.identity.years.from == 2014 && into.identity.years.to == 2024);
 
     Card started = carded("Fargo", 2014, {});
     Card other = carded("Fargo", 1996, {});
@@ -311,13 +311,13 @@ TRIAL("Recombination: the identity gains the artist and years, the end year only
 
     completed(started, other);
 
-    ought(started.identity.years.from == 2014 && !started.identity.years.to);
+    OUGHT(started.identity.years.from == 2014 && !started.identity.years.to);
 
     Card same_start = carded("Fargo", 2014, {});
 
     completed(same_start, from);
 
-    ought(same_start.identity.years.to == 2024);
+    OUGHT(same_start.identity.years.to == 2024);
 
     Card named = carded("Fargo", 2014, {});
 
@@ -325,7 +325,7 @@ TRIAL("Recombination: the identity gains the artist and years, the end year only
 
     completed(named, from);
 
-    same(named.identity.by, std::string{"ktoś"});
+    SAME(named.identity.by, std::string{"ktoś"});
 }
 
 TRIAL("Sources: leading, absorbed and filling, each once, with an address; a source off the list is absent") {
@@ -338,15 +338,15 @@ TRIAL("Sources: leading, absorbed and filling, each once, with an address; a sou
     made.card.description.set(Trait::ids, Ids{{"pierwsze", "1"}, {"drugie", "7"}});
     made.filled = {"trzecie", "drugie"};
 
-    same(origins(ordered({one, two, three}), made),
+    SAME(origins(ordered({one, two, three}), made),
          (std::vector<Origin>{{"pierwsze", "https://pierwsze/1"}, {"drugie", "https://drugie/7"}, {"trzecie", ""}}));
 
     const twa::Lang& said = twa::Lang::instance();
 
     // Names from `Lang`, the address after the name, a source without an address by name alone.
-    same(twa::ui::credited({{"tmdb", "https://www.themoviedb.org/movie/949"}, {"wikidata", ""}}, said),
+    SAME(twa::ui::credited({{"tmdb", "https://www.themoviedb.org/movie/949"}, {"wikidata", ""}}, said),
          std::string{"Sources: TMDB https://www.themoviedb.org/movie/949 · Wikidata"});
-    same(twa::ui::credited({}, said), std::string{});
+    SAME(twa::ui::credited({}, said), std::string{});
 }
 
 TRIAL("Poster: from the source of its address, else from the first with a picture for the card, after a refusal the next") {
@@ -363,20 +363,20 @@ TRIAL("Poster: from the source of its address, else from the first with a pictur
     lent.poster = "/plakat.jpg";
     lent.pictured = "drugie";
 
-    same(talcite::text(posted(ordered({one, two}), lent).get()), std::string{"z drugiego"});
-    same(one->posters.load(), 0);
+    SAME(talcite::text(posted(ordered({one, two}), lent).get()), std::string{"z drugiego"});
+    SAME(one->posters.load(), 0);
 
     Candidate bare = leading("pierwsze", "1");
 
     bare.card.description.set(Trait::ids, Ids{{"imdb", "tt0113277"}});
 
-    same(talcite::text(posted(ordered({one, refusing, knowing}), bare).get()), std::string{"ze znającego"});
-    same(refusing->posters.load(), 1);
+    SAME(talcite::text(posted(ordered({one, refusing, knowing}), bare).get()), std::string{"ze znającego"});
+    SAME(refusing->posters.load(), 1);
 
     // A source that does not know the card is not asked for a poster.
-    same(one->posters.load(), 0);
+    SAME(one->posters.load(), 0);
 
-    threw(posted(ordered({one, refusing}), bare).get());
+    THREW(posted(ordered({one, refusing}), bare).get());
 }
 
 // A source off the list (`Search::unlisted`) answers only for what the person pointed at with a
@@ -396,28 +396,28 @@ TRIAL("Sources: a source off the list answers only for what a link pointed at") 
 
     before.poster = "/plakat.jpg";
 
-    ought(source_named(search, "poza", false) == nullptr);
-    threw(detailed(search, before).get());
-    ought(!picturable(search, before));
-    ought(origins(search, before).empty());
-    same(aside->details.load(), 0);
-    same(aside->posters.load(), 0);
+    OUGHT(source_named(search, "poza", false) == nullptr);
+    THREW(detailed(search, before).get());
+    OUGHT(!picturable(search, before));
+    OUGHT(origins(search, before).empty());
+    SAME(aside->details.load(), 0);
+    SAME(aside->posters.load(), 0);
 
     Candidate pointed = before;
 
     pointed.pointed = true;
 
-    ought(source_named(search, "poza", true) != nullptr);
-    ought(source_named(search, "pierwsze", false) != nullptr);
+    OUGHT(source_named(search, "poza", true) != nullptr);
+    OUGHT(source_named(search, "pierwsze", false) != nullptr);
 
     const Candidate got = detailed(search, pointed).get();
 
-    same(got.card.identity.title, std::string{"Heat"});
-    ought(got.pointed);
-    ought(picturable(search, pointed));
-    same(talcite::text(posted(search, pointed).get()), std::string{"spoza listy"});
-    same(origins(search, pointed), (std::vector<Origin>{{"poza", "https://poza/5"}}));
-    same(aside->details.load(), 1);
+    SAME(got.card.identity.title, std::string{"Heat"});
+    OUGHT(got.pointed);
+    OUGHT(picturable(search, pointed));
+    SAME(talcite::text(posted(search, pointed).get()), std::string{"spoza listy"});
+    SAME(origins(search, pointed), (std::vector<Origin>{{"poza", "https://poza/5"}}));
+    SAME(aside->details.load(), 1);
 }
 
 // Order is precedence: tidying up stops at the first source that decides, so the local base of IMDb,
@@ -427,8 +427,8 @@ TRIAL("Settings: the film sources end with IMDb") {
 
     const auto films = settings.get<std::vector<std::string>>("metadata", "films");
 
-    ought(!films.empty());
-    same(films.back(), std::string{"imdb"});
+    OUGHT(!films.empty());
+    SAME(films.back(), std::string{"imdb"});
 }
 
 // Each realm asks the sources of its own list, in its order; books have none. The realm's other
@@ -452,13 +452,13 @@ TRIAL("Settings: every realm has its own list of sources, books none, the rest s
         return made;
     };
 
-    same(ids(twa::ui::searched(settings, sources, Realm::film)), std::vector<std::string>{"filmowe"});
-    same(ids(twa::ui::searched(settings, sources, Realm::music)), (std::vector<std::string>{"drugie", "filmowe"}));
-    ought(twa::ui::searched(settings, sources, Realm::book).sources.empty());
+    SAME(ids(twa::ui::searched(settings, sources, Realm::film)), std::vector<std::string>{"filmowe"});
+    SAME(ids(twa::ui::searched(settings, sources, Realm::music)), (std::vector<std::string>{"drugie", "filmowe"}));
+    OUGHT(twa::ui::searched(settings, sources, Realm::book).sources.empty());
 
     // The fake knows only films, so the options page does not offer it in the music list.
-    ought(twa::ui::serves(*film, Realm::film));
-    ought(!twa::ui::serves(*film, Realm::music));
+    OUGHT(twa::ui::serves(*film, Realm::film));
+    OUGHT(!twa::ui::serves(*film, Realm::music));
 
     // The realm's sources the list leaves out stand aside for links; an empty list asks nobody,
     // links included.
@@ -470,13 +470,13 @@ TRIAL("Settings: every realm has its own list of sources, books none, the rest s
         return made;
     };
 
-    same(aside(twa::ui::searched(settings, sources, Realm::film)), std::vector<std::string>{"drugie"});
-    ought(aside(twa::ui::searched(settings, sources, Realm::music)).empty());
+    SAME(aside(twa::ui::searched(settings, sources, Realm::film)), std::vector<std::string>{"drugie"});
+    OUGHT(aside(twa::ui::searched(settings, sources, Realm::music)).empty());
 
     settings.set("metadata", "films", std::vector<std::string>{});
 
-    ought(twa::ui::searched(settings, sources, Realm::film).sources.empty());
-    ought(twa::ui::searched(settings, sources, Realm::film).unlisted.empty());
+    OUGHT(twa::ui::searched(settings, sources, Realm::film).sources.empty());
+    OUGHT(twa::ui::searched(settings, sources, Realm::film).unlisted.empty());
 }
 
 namespace {
@@ -525,9 +525,9 @@ TRIAL("Queue: a gap between requests, also with several at once") {
 
     const std::lock_guard<std::mutex> held{clock->guard};
 
-    same(clock->asked.size(), std::size_t{3});
+    SAME(clock->asked.size(), std::size_t{3});
 
-    for (std::size_t at = 1; at < clock->asked.size(); ++at) ought(clock->asked[at] - clock->asked[at - 1] >= std::chrono::milliseconds{55});
+    for (std::size_t at = 1; at < clock->asked.size(); ++at) OUGHT(clock->asked[at] - clock->asked[at - 1] >= std::chrono::milliseconds{55});
 
     // Without a gap, all go at once.
     const auto free = std::make_shared<Clocked>();
@@ -540,7 +540,7 @@ TRIAL("Queue: a gap between requests, also with several at once") {
 
     for (talcite::Promise<talcite::net::Response>& one : quick) (void)std::move(one).get();
 
-    ought(free->asked.back() - free->asked.front() < std::chrono::milliseconds{50});
+    OUGHT(free->asked.back() - free->asked.front() < std::chrono::milliseconds{50});
 }
 
 TRIAL("Addresses: TMDB by kind, TVmaze and Wikidata by their own number, empty without a number") {
@@ -555,14 +555,14 @@ TRIAL("Addresses: TMDB by kind, TVmaze and Wikidata by their own number, empty w
 
     show.identity.kind = Kind::series;
 
-    same(tmdb->address(film), std::string{"https://www.themoviedb.org/movie/949"});
-    same(tmdb->address(show), std::string{"https://www.themoviedb.org/tv/60622"});
-    same(tvmaze->address(show), std::string{"https://www.tvmaze.com/shows/1290"});
-    same(wikidata->address(film), std::string{"https://www.wikidata.org/wiki/Q496255"});
+    SAME(tmdb->address(film), std::string{"https://www.themoviedb.org/movie/949"});
+    SAME(tmdb->address(show), std::string{"https://www.themoviedb.org/tv/60622"});
+    SAME(tvmaze->address(show), std::string{"https://www.tvmaze.com/shows/1290"});
+    SAME(wikidata->address(film), std::string{"https://www.wikidata.org/wiki/Q496255"});
 
-    ought(tvmaze->address(film).empty());
-    ought(wikidata->address(show).empty());
-    ought(tmdb->address(carded("Heat", 1995, {})).empty());
+    OUGHT(tvmaze->address(film).empty());
+    OUGHT(wikidata->address(show).empty());
+    OUGHT(tmdb->address(carded("Heat", 1995, {})).empty());
 }
 
 // The options page gets from the screen the list of sources for each realm: a film source does not
@@ -590,23 +590,23 @@ TRIAL("Options: a realm's list takes only sources that know that realm") {
 
     auto* options = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-    ought(options != nullptr);
+    OUGHT(options != nullptr);
 
     if (options != nullptr) options->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Preferences*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::Preferences*>(one.modals()->current()) != nullptr; }));
 
     auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
     window->revert();
     window->apply(settings);
 
-    same(settings.get<std::vector<std::string>>("metadata", "films"), (std::vector<std::string>{"filmowe", "oba"}));
-    same(settings.get<std::vector<std::string>>("metadata", "music"), (std::vector<std::string>{"oba", "muzyczne"}));
+    SAME(settings.get<std::vector<std::string>>("metadata", "films"), (std::vector<std::string>{"filmowe", "oba"}));
+    SAME(settings.get<std::vector<std::string>>("metadata", "music"), (std::vector<std::string>{"oba", "muzyczne"}));
 }
 
 // A card asks the list of its shelf's realm: in a music library the film list gives no web search.
@@ -637,7 +637,7 @@ TRIAL("Card: in a music library it searches with the music list, not the film li
 
     one.visit(one.left(), where);
 
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+    OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
     (void)one.render({{0, 0}, {100, 30}});
 
@@ -646,12 +646,12 @@ TRIAL("Card: in a music library it searches with the music list, not the film li
 
     talcite::ui::KeyEvent card{talcite::ui::Key{U'c', talcite::ui::Mods{.alt = true}}};
 
-    ought(one.dispatch(card));
+    OUGHT(one.dispatch(card));
 
     auto* opened = dynamic_cast<twa::ui::CardDialog*>(one.modals()->current());
 
-    ought(opened != nullptr);
-    ought(opened != nullptr && !anywhere(one.render({{0, 0}, {100, 30}}), "Search the web"));
+    OUGHT(opened != nullptr);
+    OUGHT(opened != nullptr && !anywhere(one.render({{0, 0}, {100, 30}}), "Search the web"));
 
     stdfs::remove_all(where, why);
 }

@@ -7,7 +7,7 @@
 
 #include "talcite/root.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // A field of digits gives back its number, nothing when it is empty, and the largest `int` for a
@@ -15,27 +15,27 @@
 TRIAL("Digits: the number in the field, nothing for an empty one, the largest int beyond it") {
     twa::ui::Digits one{6, 1995};
 
-    same(one.text(), std::string{"1995"});
-    same(one.number(), (std::optional<int>{1995}));
+    SAME(one.text(), std::string{"1995"});
+    SAME(one.number(), (std::optional<int>{1995}));
 
     one.text("");
-    same(one.number(), (std::optional<int>{}));
+    SAME(one.number(), (std::optional<int>{}));
 
     one.text("2147483647");
-    same(one.number(), (std::optional<int>{std::numeric_limits<int>::max()}));
+    SAME(one.number(), (std::optional<int>{std::numeric_limits<int>::max()}));
 
     one.text("2147483648");
-    same(one.number(), (std::optional<int>{std::numeric_limits<int>::max()}));
+    SAME(one.number(), (std::optional<int>{std::numeric_limits<int>::max()}));
 
     one.text("99999999999");
-    same(one.number(), (std::optional<int>{std::numeric_limits<int>::max()}));
+    SAME(one.number(), (std::optional<int>{std::numeric_limits<int>::max()}));
 
     one.text("12a");
-    same(one.number(), (std::optional<int>{}));
+    SAME(one.number(), (std::optional<int>{}));
 
     const twa::ui::Digits none{6, std::nullopt};
 
-    ought(none.text().empty());
+    OUGHT(none.text().empty());
 }
 
 // Only digits go in by typing; a minus or a letter is dropped.
@@ -50,8 +50,8 @@ TRIAL("Digits: only digits go in") {
 
     typed(top, "1x-9");
 
-    same(one->text(), std::string{"19"});
-    same(one->number(), (std::optional<int>{19}));
+    SAME(one->text(), std::string{"19"});
+    SAME(one->number(), (std::optional<int>{19}));
 }
 
 // A number that may be negative takes a minus in front; a minus alone is no number yet, and one
@@ -66,28 +66,28 @@ TRIAL("Digits: a negative number takes a minus in front") {
     one->focus();
 
     typed(top, "-");
-    same(one->number(), (std::optional<int>{}));
+    SAME(one->number(), (std::optional<int>{}));
 
     typed(top, "12");
-    same(one->text(), std::string{"-12"});
-    same(one->number(), (std::optional<int>{-12}));
+    SAME(one->text(), std::string{"-12"});
+    SAME(one->number(), (std::optional<int>{-12}));
 
     one->text("-2147483648");
-    same(one->number(), (std::optional<int>{std::numeric_limits<int>::min()}));
+    SAME(one->number(), (std::optional<int>{std::numeric_limits<int>::min()}));
 
     one->text("-99999999999");
-    same(one->number(), (std::optional<int>{std::numeric_limits<int>::min()}));
+    SAME(one->number(), (std::optional<int>{std::numeric_limits<int>::min()}));
 
     one->text("1-2");
-    same(one->number(), (std::optional<int>{}));
+    SAME(one->number(), (std::optional<int>{}));
 
     one->text("--5");
-    same(one->number(), (std::optional<int>{}));
+    SAME(one->number(), (std::optional<int>{}));
 
     const twa::ui::Digits shown{6, -7, true};
 
-    same(shown.text(), std::string{"-7"});
-    same(shown.number(), (std::optional<int>{-7}));
+    SAME(shown.text(), std::string{"-7"});
+    SAME(shown.number(), (std::optional<int>{-7}));
 }
 
 // The digits stand at the right edge of the field, as numbers stand in a column; the last cell is
@@ -99,5 +99,5 @@ TRIAL("Digits: the digits stand at the right edge") {
 
     top.children().add(one);
 
-    same(read(top.render({{0, 0}, {6, 1}}), 0), std::string{"   42"});
+    SAME(read(top.render({{0, 0}, {6, 1}}), 0), std::string{"   42"});
 }

@@ -29,7 +29,7 @@
 #include "twa/skins.hpp"
 #include "twa/source.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 #include "stocks.hpp"
 #include "text.hpp"
@@ -286,26 +286,26 @@ TRIAL("Options: the Metadata page shows the local bases and their buttons") {
     {
         Window shown{settings, {twa::ui::Stocked{"imdb", "IMDb"}}, restocks};
 
-        same(spoken(*shown.window, "IMDb:"), std::string{"IMDb: no local base"});
-        ought(!spoken(*shown.window, "IMDb data sets").empty());
-        ought(!spoken(*shown.window, "Local bases").empty());
+        SAME(spoken(*shown.window, "IMDb:"), std::string{"IMDb: no local base"});
+        OUGHT(!spoken(*shown.window, "IMDb data sets").empty());
+        OUGHT(!spoken(*shown.window, "Local bases").empty());
 
         talcite::ui::Button* download = button(*shown.window, "Download");
 
-        ought(download != nullptr);
+        OUGHT(download != nullptr);
 
         pressed(shown, *download);
 
-        ought(shown.modals->current() == nullptr);
-        same(shown.stocked, std::optional<std::string>{"imdb"});
+        OUGHT(shown.modals->current() == nullptr);
+        SAME(shown.stocked, std::optional<std::string>{"imdb"});
     }
 
     {
         Window shown{settings, {twa::ui::Stocked{"imdb", "IMDb", Stock{day(2026, 1, 2), 123, "PL"}}}, restocks};
 
-        same(spoken(*shown.window, "IMDb:"), std::string{"IMDb: base of 2026-01-02 · 123 films and series · local titles: PL"});
-        same(spoken(*shown.window, "The base"), std::string{"The base is over 30 days old; a refresh is advised."});
-        ought(button(*shown.window, "Refresh") != nullptr);
+        SAME(spoken(*shown.window, "IMDb:"), std::string{"IMDb: base of 2026-01-02 · 123 films and series · local titles: PL"});
+        SAME(spoken(*shown.window, "The base"), std::string{"The base is over 30 days old; a refresh is advised."});
+        OUGHT(button(*shown.window, "Refresh") != nullptr);
     }
 
     {
@@ -313,7 +313,7 @@ TRIAL("Options: the Metadata page shows the local bases and their buttons") {
 
         Window shown{settings, {twa::ui::Stocked{"imdb", "IMDb", Stock{now, 5, ""}}}, restocks};
 
-        same(spoken(*shown.window, "IMDb:"), "IMDb: base of " + twa::dated(std::chrono::year_month_day{std::chrono::floor<std::chrono::days>(now)}) +
+        SAME(spoken(*shown.window, "IMDb:"), "IMDb: base of " + twa::dated(std::chrono::year_month_day{std::chrono::floor<std::chrono::days>(now)}) +
                                                  " · 5 films and series");
     }
 
@@ -329,20 +329,20 @@ TRIAL("Options: the Metadata page shows the local bases and their buttons") {
     {
         Window shown{settings, {twa::ui::Stocked{"imdb", "IMDb"}}, restocks};
 
-        same(spoken(*shown.window, "IMDb:"), std::string{"IMDb: reading 2/3 · 25%"});
-        ought(button(*shown.window, "Stop") != nullptr);
+        SAME(spoken(*shown.window, "IMDb:"), std::string{"IMDb: reading 2/3 · 25%"});
+        OUGHT(button(*shown.window, "Stop") != nullptr);
 
         progress->stepped(Stocking::Step::writing, 0, 0);
         progress->shared(1.0);
 
         (void)shown.render({{0, 0}, {80, 40}});
 
-        same(spoken(*shown.window, "IMDb:"), std::string{"IMDb: writing the base · 100%"});
+        SAME(spoken(*shown.window, "IMDb:"), std::string{"IMDb: writing the base · 100%"});
     }
 
     Window none{settings, {}, restocks};
 
-    ought(spoken(*none.window, "Local bases").empty());
+    OUGHT(spoken(*none.window, "Local bases").empty());
 }
 
 // The build's row in the hint line moves without keys. Drawn while a base is built, it makes an
@@ -362,13 +362,13 @@ TRIAL("Hint line: the build's row beats every 100 ms while a base is built, and 
 
     (void)top.render({{0, 0}, {80, 1}});
 
-    ought(top.schedule().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
+    OUGHT(top.schedule().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
 
     restocks->now.reset();
     time.advance(std::chrono::milliseconds{100});
 
-    ought(top.elapse());
-    ought(!top.schedule().next().has_value());
+    OUGHT(top.elapse());
+    OUGHT(!top.schedule().next().has_value());
 }
 
 // The screen builds a base in the background when the page asks: the progress stands at the right
@@ -389,7 +389,7 @@ TRIAL("Screen: a local base is built in the background, with its progress in the
 
     auto* options = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-    ought(options != nullptr);
+    OUGHT(options != nullptr);
 
     // Presses the button with the text on the Metadata page of a freshly opened options window.
     const auto asked = [&](const std::string& text) {
@@ -421,35 +421,35 @@ TRIAL("Screen: a local base is built in the background, with its progress in the
         return one.modals()->current() == nullptr;
     };
 
-    ought(asked("Download"));
-    ought(awaited(loop, [&source] { return source->waiting(); }));
-    same(source->asked, 1);
+    OUGHT(asked("Download"));
+    OUGHT(awaited(loop, [&source] { return source->waiting(); }));
+    SAME(source->asked, 1);
 
-    ought(anywhere(one.render({{0, 0}, {100, 24}}), "IMDb: downloading 1/3"));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 24}}), "IMDb: downloading 1/3"));
 
     source->finish(Stock{day(2026, 10, 1), 42, "PL"});
 
-    ought(awaited(loop, [&one] { return one.hint()->text() == "IMDb base ready: 42 films and series"; }));
-    ought(!anywhere(one.render({{0, 0}, {100, 24}}), "IMDb: downloading"));
+    OUGHT(awaited(loop, [&one] { return one.hint()->text() == "IMDb base ready: 42 films and series"; }));
+    OUGHT(!anywhere(one.render({{0, 0}, {100, 24}}), "IMDb: downloading"));
 
     // The page now shows the base and offers a refresh; the refresh is stopped from the page.
-    ought(asked("Refresh"));
-    ought(awaited(loop, [&source] { return source->waiting(); }));
-    ought(asked("Stop"));
-    ought(awaited(loop, [&one] { return one.hint()->text() == "IMDb base: build stopped"; }));
+    OUGHT(asked("Refresh"));
+    OUGHT(awaited(loop, [&source] { return source->waiting(); }));
+    OUGHT(asked("Stop"));
+    OUGHT(awaited(loop, [&one] { return one.hint()->text() == "IMDb base: build stopped"; }));
 
     source->dropped();
 
-    ought(!anywhere(one.render({{0, 0}, {100, 24}}), "IMDb: downloading"));
+    OUGHT(!anywhere(one.render({{0, 0}, {100, 24}}), "IMDb: downloading"));
 
     // A build that fails says why.
-    ought(asked("Refresh"));
-    ought(awaited(loop, [&source] { return source->waiting(); }));
+    OUGHT(asked("Refresh"));
+    OUGHT(awaited(loop, [&source] { return source->waiting(); }));
 
     source->fail("The disk is full.");
 
-    ought(awaited(loop, [&one] { return one.hint()->text() == "IMDb base not built: The disk is full."; }));
-    same(source->asked, 3);
+    OUGHT(awaited(loop, [&one] { return one.hint()->text() == "IMDb base not built: The disk is full."; }));
+    SAME(source->asked, 3);
 }
 
 // The tray at the right end of the hint line: its parts stand side by side from the right, two
@@ -470,26 +470,26 @@ TRIAL("Options: the window opens before the state of the base is read") {
 
     auto* options = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-    ought(options != nullptr);
+    OUGHT(options != nullptr);
 
     options->pick();
 
     auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     window->show("metadata");
 
-    same(spoken(*window, "IMDb:"), std::string{"IMDb: reading the state of the base…"});
-    ought(button(*window, "Download") != nullptr && !button(*window, "Download")->enabled());
+    SAME(spoken(*window, "IMDb:"), std::string{"IMDb: reading the state of the base…"});
+    OUGHT(button(*window, "Download") != nullptr && !button(*window, "Download")->enabled());
 
-    ought(awaited(loop, [&source] { return source->asking(); }));
+    OUGHT(awaited(loop, [&source] { return source->asking(); }));
 
     source->answer(Stock{day(2026, 1, 2), 123456, "PL"});
 
-    ought(awaited(loop, [&window] { return spoken(*window, "IMDb:").starts_with("IMDb: base of 2026-01-02"); }));
-    ought(spoken(*window, "IMDb:").find("123\xc2\xa0" "456 films and series") != std::string::npos);
-    ought(button(*window, "Refresh") != nullptr && button(*window, "Refresh")->enabled());
+    OUGHT(awaited(loop, [&window] { return spoken(*window, "IMDb:").starts_with("IMDb: base of 2026-01-02"); }));
+    OUGHT(spoken(*window, "IMDb:").find("123\xc2\xa0" "456 films and series") != std::string::npos);
+    OUGHT(button(*window, "Refresh") != nullptr && button(*window, "Refresh")->enabled());
 
     one.modals()->close();
     settled(loop);
@@ -502,20 +502,20 @@ TRIAL("Hint line: the tray lays its parts out from the right") {
     tray->children().add(std::make_shared<Fixed>(0, 'x'));
     tray->children().add(std::make_shared<Fixed>(2, 'b'));
 
-    same(tray->wants({40, 1}).wide, 7);
+    SAME(tray->wants({40, 1}).wide, 7);
 
     const talcite::Snapshot wide = tray->render({{0, 0}, {10, 1}});
 
-    same(read(wide, 0), std::string{"   aaa  bb"});
+    SAME(read(wide, 0), std::string{"   aaa  bb"});
 
     const talcite::Snapshot narrow = tray->render({{0, 0}, {4, 1}});
 
-    same(read(narrow, 0), std::string{"  bb"});
+    SAME(read(narrow, 0), std::string{"  bb"});
 
     const auto empty = std::make_shared<twa::ui::Tray>();
 
     empty->children().add(std::make_shared<Fixed>(0, 'x'));
 
-    same(empty->wants({40, 1}).wide, 0);
-    same(empty->wants({40, 1}).high, 0);
+    SAME(empty->wants({40, 1}).wide, 0);
+    SAME(empty->wants({40, 1}).high, 0);
 }

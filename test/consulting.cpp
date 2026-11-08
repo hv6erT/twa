@@ -22,7 +22,7 @@
 #include "twa/paths.hpp"
 #include "twa/settings.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 namespace {
@@ -171,40 +171,40 @@ Handbook handbooked(std::string_view text) {
 TRIAL("Handbook: the file reads into commands with a key, conditions and lines") {
     const Handbook one = handbooked(sample);
 
-    same(one.commands().size(), std::size_t{3});
-    same(one.commands()[0].key, std::string{"c"});
-    same(one.commands()[0].text, std::string{"Compile"});
-    same(one.commands()[0].when, std::string{"file *.c & !marked"});
-    same(one.commands()[0].chosen, std::string{"file *.c"});
-    same(one.commands()[0].run.size(), std::size_t{1});
-    same(one.commands()[1].run[0], std::string{"tar cf {ask:Archive} {marked}"});
-    ought(one.commands()[2].key.empty());
-    ought(one.commands()[2].when.empty());
+    SAME(one.commands().size(), std::size_t{3});
+    SAME(one.commands()[0].key, std::string{"c"});
+    SAME(one.commands()[0].text, std::string{"Compile"});
+    SAME(one.commands()[0].when, std::string{"file *.c & !marked"});
+    SAME(one.commands()[0].chosen, std::string{"file *.c"});
+    SAME(one.commands()[0].run.size(), std::size_t{1});
+    SAME(one.commands()[1].run[0], std::string{"tar cf {ask:Archive} {marked}"});
+    OUGHT(one.commands()[2].key.empty());
+    OUGHT(one.commands()[2].when.empty());
 
     // `view` is false by default, so the program gets the terminal, as in Midnight Commander; true
     // sends it to the viewer.
-    ought(!one.commands()[0].view);
+    OUGHT(!one.commands()[0].view);
 
     const Handbook viewing = handbooked(R"({"commands": [{"text": "x", "run": ["y"], "view": true}]})");
 
-    ought(viewing.commands()[0].view);
+    OUGHT(viewing.commands()[0].view);
 }
 
 // A wrong shape tells about itself when read, not when used, and in English, like every error.
 TRIAL("Handbook: a bad file throws when read") {
-    threw((void)handbooked("not json"));
-    threw((void)handbooked("[]"));
-    threw((void)handbooked(R"({"commands": 5})"));
-    threw((void)handbooked(R"({"commands": [{"run": ["x"]}]})"));
-    threw((void)handbooked(R"({"commands": [{"text": "x"}]})"));
-    threw((void)handbooked(R"({"commands": [{"text": "x", "run": []}]})"));
-    threw((void)handbooked(R"({"commands": [{"text": "x", "run": "one line"}]})"));
-    threw((void)handbooked(R"({"commands": [{"text": 7, "run": ["x"]}]})"));
-    threw((void)handbooked(R"({"commands": [{"text": "x", "run": ["y"], "view": "yes"}]})"));
+    THREW((void)handbooked("not json"));
+    THREW((void)handbooked("[]"));
+    THREW((void)handbooked(R"({"commands": 5})"));
+    THREW((void)handbooked(R"({"commands": [{"run": ["x"]}]})"));
+    THREW((void)handbooked(R"({"commands": [{"text": "x"}]})"));
+    THREW((void)handbooked(R"({"commands": [{"text": "x", "run": []}]})"));
+    THREW((void)handbooked(R"({"commands": [{"text": "x", "run": "one line"}]})"));
+    THREW((void)handbooked(R"({"commands": [{"text": 7, "run": ["x"]}]})"));
+    THREW((void)handbooked(R"({"commands": [{"text": "x", "run": ["y"], "view": "yes"}]})"));
 
     const Handbook none = handbooked(R"({"commands": []})");
 
-    ought(none.commands().empty());
+    OUGHT(none.commands().empty());
 }
 
 TRIAL("Handbook: conditions file, folder, kind, marked and empty") {
@@ -217,35 +217,35 @@ TRIAL("Handbook: conditions file, folder, kind, marked and empty") {
     scene.entry = &source;
     scene.where = stdfs::path{"/home/one/project"};
 
-    ought(twa::fits("", scene));
-    ought(twa::fits("file *.c", scene));
-    ought(!twa::fits("file *.h", scene));
-    ought(twa::fits("file ma??.c", scene));
-    ought(twa::fits("folder */project", scene));
-    ought(!twa::fits("folder */other", scene));
-    ought(twa::fits("kind file", scene));
-    ought(!twa::fits("kind folder", scene));
-    ought(!twa::fits("kind exec", scene));
-    ought(!twa::fits("marked", scene));
+    OUGHT(twa::fits("", scene));
+    OUGHT(twa::fits("file *.c", scene));
+    OUGHT(!twa::fits("file *.h", scene));
+    OUGHT(twa::fits("file ma??.c", scene));
+    OUGHT(twa::fits("folder */project", scene));
+    OUGHT(!twa::fits("folder */other", scene));
+    OUGHT(twa::fits("kind file", scene));
+    OUGHT(!twa::fits("kind folder", scene));
+    OUGHT(!twa::fits("kind exec", scene));
+    OUGHT(!twa::fits("marked", scene));
 
     scene.entry = &folder;
 
-    ought(twa::fits("kind folder", scene));
-    ought(!twa::fits("kind file", scene));
+    OUGHT(twa::fits("kind folder", scene));
+    OUGHT(!twa::fits("kind file", scene));
 
     scene.entry = &tool;
 
-    ought(twa::fits("kind exec", scene));
-    ought(twa::fits("kind file", scene));
+    OUGHT(twa::fits("kind exec", scene));
+    OUGHT(twa::fits("kind file", scene));
 
     scene.marked.push_back(&source);
 
-    ought(twa::fits("marked", scene));
+    OUGHT(twa::fits("marked", scene));
 
     scene.entry = nullptr;
 
-    ought(!twa::fits("file *", scene));
-    ought(!twa::fits("kind file", scene));
+    OUGHT(!twa::fits("file *", scene));
+    OUGHT(!twa::fits("kind file", scene));
 }
 
 // Conjunctions go from the left, without precedence; a separate and an attached ! mean the same.
@@ -256,17 +256,17 @@ TRIAL("Handbook: conjunctions go from the left, negation works separate and atta
 
     scene.entry = &source;
 
-    ought(twa::fits("file *.c & !marked", scene));
-    ought(twa::fits("file *.c & ! marked", scene));
-    ought(!twa::fits("file *.c & marked", scene));
-    ought(twa::fits("file *.h | file *.c", scene));
-    ought(twa::fits("!!file *.c", scene));
+    OUGHT(twa::fits("file *.c & !marked", scene));
+    OUGHT(twa::fits("file *.c & ! marked", scene));
+    OUGHT(!twa::fits("file *.c & marked", scene));
+    OUGHT(twa::fits("file *.h | file *.c", scene));
+    OUGHT(twa::fits("!!file *.c", scene));
 
     // "a | b & c" is "(a | b) & c": true | true & false = false.
-    ought(!twa::fits("file *.c | file *.c & marked", scene));
+    OUGHT(!twa::fits("file *.c | file *.c & marked", scene));
 
     // "a & b | c" is "(a & b) | c": true & false | true = true.
-    ought(twa::fits("file *.c & marked | file *.c", scene));
+    OUGHT(twa::fits("file *.c & marked | file *.c", scene));
 }
 
 TRIAL("Handbook: the other prefix asks about the other panel") {
@@ -281,41 +281,41 @@ TRIAL("Handbook: the other prefix asks about the other panel") {
     scene.other_where = stdfs::path{"/right"};
     scene.other_marked.push_back(&theirs);
 
-    ought(twa::fits("file *.txt", scene));
-    ought(twa::fits("other.file *.log", scene));
-    ought(!twa::fits("other.file *.txt", scene));
-    ought(twa::fits("other.folder /right", scene));
-    ought(twa::fits("other.marked & !marked", scene));
-    ought(twa::fits("other.kind file", scene));
+    OUGHT(twa::fits("file *.txt", scene));
+    OUGHT(twa::fits("other.file *.log", scene));
+    OUGHT(!twa::fits("other.file *.txt", scene));
+    OUGHT(twa::fits("other.folder /right", scene));
+    OUGHT(twa::fits("other.marked & !marked", scene));
+    OUGHT(twa::fits("other.kind file", scene));
 }
 
 TRIAL("Handbook: a bad condition throws instead of staying silent") {
     Scene scene;
 
-    threw((void)twa::fits("nonsense", scene));
-    threw((void)twa::fits("file", scene));
-    threw((void)twa::fits("kind rock", scene));
-    threw((void)twa::fits("marked &", scene));
-    threw((void)twa::fits("marked marked", scene));
-    threw((void)twa::fits("!", scene));
-    threw((void)twa::fits("other.nonsense", scene));
+    THREW((void)twa::fits("nonsense", scene));
+    THREW((void)twa::fits("file", scene));
+    THREW((void)twa::fits("kind rock", scene));
+    THREW((void)twa::fits("marked &", scene));
+    THREW((void)twa::fits("marked marked", scene));
+    THREW((void)twa::fits("!", scene));
+    THREW((void)twa::fits("other.nonsense", scene));
 }
 
 // One word for the shell: a closing character inside must not close it. On POSIX an apostrophe
 // comes out as '\'', in cmd a double quote as "".
 TRIAL("Handbook: quoted makes one shell word out of a string") {
-    same(twa::quoted("plain"), quoted("plain"));
-    same(twa::quoted("with space"), quoted("with space"));
-    same(twa::quoted(""), quoted(""));
-    same(twa::quoted("a*b?"), quoted("a*b?"));
+    SAME(twa::quoted("plain"), quoted("plain"));
+    SAME(twa::quoted("with space"), quoted("with space"));
+    SAME(twa::quoted(""), quoted(""));
+    SAME(twa::quoted("a*b?"), quoted("a*b?"));
 
 #ifdef _WIN32
-    same(twa::quoted("say \"hi\""), std::string{"\"say \"\"hi\"\"\""});
-    same(twa::quoted("it's"), std::string{"\"it's\""});
-    same(twa::quoted("100% %PATH%"), std::string{"\"100%% %%PATH%%\""});
+    SAME(twa::quoted("say \"hi\""), std::string{"\"say \"\"hi\"\"\""});
+    SAME(twa::quoted("it's"), std::string{"\"it's\""});
+    SAME(twa::quoted("100% %PATH%"), std::string{"\"100%% %%PATH%%\""});
 #else
-    same(twa::quoted("it's"), std::string{"'it'\\''s'"});
-    same(twa::quoted("say \"hi\""), std::string{"'say \"hi\"'"});
+    SAME(twa::quoted("it's"), std::string{"'it'\\''s'"});
+    SAME(twa::quoted("say \"hi\""), std::string{"'say \"hi\"'"});
 #endif
 }
 
@@ -330,27 +330,27 @@ TRIAL("Handbook: macros substitute quoted names") {
 
     const twa::Answers nobody;
 
-    same(twa::expanded("cc {file}", scene, nobody), "cc " + quoted("my file.c"));
-    same(twa::expanded("{name}|{ext}", scene, nobody), quoted("my file") + "|" + quoted(".c"));
-    same(twa::expanded("cd {folder}", scene, nobody), "cd " + quoted("/home/one"));
-    same(twa::expanded("{chosen}", scene, nobody), quoted("my file.c"));
-    same(twa::expanded("[{marked}]", scene, nobody), std::string{"[]"});
-    same(twa::expanded("{{literal}}", scene, nobody), std::string{"{literal}"});
-    same(twa::expanded("plain text", scene, nobody), std::string{"plain text"});
+    SAME(twa::expanded("cc {file}", scene, nobody), "cc " + quoted("my file.c"));
+    SAME(twa::expanded("{name}|{ext}", scene, nobody), quoted("my file") + "|" + quoted(".c"));
+    SAME(twa::expanded("cd {folder}", scene, nobody), "cd " + quoted("/home/one"));
+    SAME(twa::expanded("{chosen}", scene, nobody), quoted("my file.c"));
+    SAME(twa::expanded("[{marked}]", scene, nobody), std::string{"[]"});
+    SAME(twa::expanded("{{literal}}", scene, nobody), std::string{"{literal}"});
+    SAME(twa::expanded("plain text", scene, nobody), std::string{"plain text"});
 
     scene.marked.push_back(&source);
     scene.marked.push_back(&second);
 
-    same(twa::expanded("{marked}", scene, nobody), quoted("my file.c") + " " + quoted("two.c"));
-    same(twa::expanded("{chosen}", scene, nobody), quoted("my file.c") + " " + quoted("two.c"));
+    SAME(twa::expanded("{marked}", scene, nobody), quoted("my file.c") + " " + quoted("two.c"));
+    SAME(twa::expanded("{chosen}", scene, nobody), quoted("my file.c") + " " + quoted("two.c"));
 
     scene.other = &second;
 
-    same(twa::expanded("{other.file}", scene, nobody), quoted("two.c"));
+    SAME(twa::expanded("{other.file}", scene, nobody), quoted("two.c"));
 
     scene.entry = nullptr;
 
-    same(twa::expanded("{file}", scene, nobody), quoted(""));
+    SAME(twa::expanded("{file}", scene, nobody), quoted(""));
 }
 
 // {ask:...} takes a ready answer: the caller asks the questions before substituting, and
@@ -362,26 +362,26 @@ TRIAL("Handbook: questions gathers the questions, ask takes a ready answer, with
     const std::vector<std::string> asked =
         twa::questions("tar cf {ask:Archive name} {{ask:Not}} {ask:Where} {ask:Archive name} {{{ask:Inner}}}");
 
-    same(asked.size(), std::size_t{3});
-    same(asked[0], std::string{"Archive name"});
-    same(asked[1], std::string{"Where"});
-    same(asked[2], std::string{"Inner"});
-    ought(twa::questions("plain {file}").empty());
+    SAME(asked.size(), std::size_t{3});
+    SAME(asked[0], std::string{"Archive name"});
+    SAME(asked[1], std::string{"Where"});
+    SAME(asked[2], std::string{"Inner"});
+    OUGHT(twa::questions("plain {file}").empty());
 
-    threw((void)twa::questions("{ask:What"));
+    THREW((void)twa::questions("{ask:What"));
 
-    same(twa::expanded("tar cf {ask:Archive name} x", scene, twa::Answers{{"Archive name", "answer"}}),
+    SAME(twa::expanded("tar cf {ask:Archive name} x", scene, twa::Answers{{"Archive name", "answer"}}),
          "tar cf " + quoted("answer") + " x");
 
-    threw((void)twa::expanded("rm {ask:What}", scene, twa::Answers{}));
+    THREW((void)twa::expanded("rm {ask:What}", scene, twa::Answers{}));
 }
 
 TRIAL("Handbook: an unknown macro and an unclosed brace throw") {
     Scene scene;
 
-    threw((void)twa::expanded("{nonsense}", scene, twa::Answers{}));
-    threw((void)twa::expanded("{file", scene, twa::Answers{}));
-    threw((void)twa::expanded("{other.nonsense}", scene, twa::Answers{}));
+    THREW((void)twa::expanded("{nonsense}", scene, twa::Answers{}));
+    THREW((void)twa::expanded("{file", scene, twa::Answers{}));
+    THREW((void)twa::expanded("{other.nonsense}", scene, twa::Answers{}));
 }
 
 // `shown` filters by `when`; `preferred` picks the first with a matching `chosen`, and without such
@@ -397,31 +397,31 @@ TRIAL("Handbook: shown filters by condition, preferred points to the default") {
 
     std::vector<const Handbook::Command*> these = one.shown(scene);
 
-    same(these.size(), std::size_t{2});
-    same(these[0]->text, std::string{"Compile"});
-    same(these[1]->text, std::string{"Always"});
-    same(one.preferred(scene)->text, std::string{"Compile"});
+    SAME(these.size(), std::size_t{2});
+    SAME(these[0]->text, std::string{"Compile"});
+    SAME(these[1]->text, std::string{"Always"});
+    SAME(one.preferred(scene)->text, std::string{"Compile"});
 
     scene.entry = &text;
 
     these = one.shown(scene);
 
-    same(these.size(), std::size_t{1});
-    same(these[0]->text, std::string{"Always"});
-    same(one.preferred(scene)->text, std::string{"Always"});
+    SAME(these.size(), std::size_t{1});
+    SAME(these[0]->text, std::string{"Always"});
+    SAME(one.preferred(scene)->text, std::string{"Always"});
 
     scene.marked.push_back(&text);
 
     these = one.shown(scene);
 
-    same(these.size(), std::size_t{2});
-    same(these[0]->text, std::string{"Pack"});
-    same(one.preferred(scene)->text, std::string{"Pack"});
+    SAME(these.size(), std::size_t{2});
+    SAME(these[0]->text, std::string{"Pack"});
+    SAME(one.preferred(scene)->text, std::string{"Pack"});
 
     const Handbook none = handbooked(R"({"commands": []})");
 
-    ought(none.shown(scene).empty());
-    ought(none.preferred(scene) == nullptr);
+    OUGHT(none.shown(scene).empty());
+    OUGHT(none.preferred(scene) == nullptr);
 
     // `chosen` points to the default also when it does not stand first, and only when its condition
     // passes.
@@ -433,19 +433,19 @@ TRIAL("Handbook: shown filters by condition, preferred points to the default") {
 
     scene.entry = &source;
 
-    same(later.preferred(scene)->text, std::string{"Second"});
+    SAME(later.preferred(scene)->text, std::string{"Second"});
 
     scene.entry = &text;
 
-    same(later.preferred(scene)->text, std::string{"Third"});
+    SAME(later.preferred(scene)->text, std::string{"Third"});
 
     scene.entry = nullptr;
 
-    same(later.preferred(scene)->text, std::string{"First"});
+    SAME(later.preferred(scene)->text, std::string{"First"});
 }
 
 TRIAL("Handbook: the file lies beside the settings under its own name") {
-    same(Handbook::where().filename(), stdfs::path{"handbook.json"});
+    SAME(Handbook::where().filename(), stdfs::path{"handbook.json"});
 }
 
 // Without a file F2 says what is missing and where, in English in the part the path carries.
@@ -461,17 +461,17 @@ TRIAL("Screen: F2 without a handbook shows a message with the path") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     const Snapshot made = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(made, "Cannot read the user menu"));
-    ought(anywhere(made, "handbook.json"));
+    OUGHT(anywhere(made, "Cannot read the user menu"));
+    OUGHT(anywhere(made, "handbook.json"));
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
 }
 
 TRIAL("Screen: a broken handbook says what is wrong with it") {
@@ -486,8 +486,8 @@ TRIAL("Screen: a broken handbook says what is wrong with it") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(menued(loop, one));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "has no 'run' list"));
+    OUGHT(menued(loop, one));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "has no 'run' list"));
 
     unbooked();
 }
@@ -518,41 +518,41 @@ TRIAL("Screen: F2 opens the list of commands that fit the scene and stands on th
     one.visit(one.left(), where);
     one.visit(one.right(), where / "sub");
 
-    ought(turned(loop, *one.left(), where));
-    ought(turned(loop, *one.right(), where / "sub"));
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.right(), where / "sub"));
 
     (void)one.render({{0, 0}, {80, 24}});
 
     // Row 2 is plik.txt (after .. and sub).
     one.left()->table()->which(2);
 
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     const Snapshot made = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(made, "User menu"));
-    ought(anywhere(made, "a  Always"));
-    ought(anywhere(made, "s  Show text"));
-    ought(anywhere(made, "o  Other in sub"));
-    ought(!anywhere(made, "Pack marked"));
+    OUGHT(anywhere(made, "User menu"));
+    OUGHT(anywhere(made, "a  Always"));
+    OUGHT(anywhere(made, "s  Show text"));
+    OUGHT(anywhere(made, "o  Other in sub"));
+    OUGHT(!anywhere(made, "Pack marked"));
 
     // Esc closes and gives the focus back to the table.
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
-    ought(one.left()->table()->focused());
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.left()->table()->focused());
 
     // The default stands second in the window, and Enter runs exactly that one, so the window
     // really stood on it and not on the first one at hand.
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(enter));
-    ought(outputted(loop, heard.shown));
-    ought(heard.shown.front().text.find("show") != std::string::npos);
-    ought(heard.shown.front().text.find("always") == std::string::npos);
+    OUGHT(one.dispatch(enter));
+    OUGHT(outputted(loop, heard.shown));
+    OUGHT(heard.shown.front().text.find("show") != std::string::npos);
+    OUGHT(heard.shown.front().text.find("always") == std::string::npos);
 
     unbooked();
 }
@@ -569,8 +569,8 @@ TRIAL("Screen: when nothing fits, F2 says so in a window") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(menued(loop, one));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "No command fits here"));
+    OUGHT(menued(loop, one));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "No command fits here"));
 
     unbooked();
 }
@@ -595,7 +595,7 @@ TRIAL("Screen: a letter runs the command, and the output with the exit code goes
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -603,27 +603,27 @@ TRIAL("Screen: a letter runs the command, and the output with the exit code goes
 
     const std::size_t before = scripted();
 
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     talcite::ui::KeyEvent letter = keyed(U'e');
 
-    ought(one.dispatch(letter));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(letter));
+    OUGHT(one.modals()->current() == nullptr);
 
-    ought(outputted(loop, heard.shown));
+    OUGHT(outputted(loop, heard.shown));
 
     const std::string& made = heard.shown.front().text;
 
-    same(heard.shown.front().title, std::string{"Echo file"});
-    ought(made.find("hello") != std::string::npos);
-    ought(made.find("plik.txt") != std::string::npos);
+    SAME(heard.shown.front().title, std::string{"Echo file"});
+    OUGHT(made.find("hello") != std::string::npos);
+    OUGHT(made.find("plik.txt") != std::string::npos);
 
     // The error stream goes along with the output, as on a terminal screen.
-    ought(made.find("oops") != std::string::npos);
-    ought(made.find("Exit code: 3") != std::string::npos);
+    OUGHT(made.find("oops") != std::string::npos);
+    OUGHT(made.find("Exit code: 3") != std::string::npos);
 
     // The temporary script disappears after the run.
-    ought(awaited(loop, [before] { return scripted() == before; }));
+    OUGHT(awaited(loop, [before] { return scripted() == before; }));
 
     unbooked();
 }
@@ -647,42 +647,42 @@ TRIAL("Screen: Enter runs the current command, and ask asks in a window before t
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(enter));
+    OUGHT(one.dispatch(enter));
 
     // The question window, titled Parameter, with the text from the macro.
-    ought(one.modals()->current() != nullptr);
+    OUGHT(one.modals()->current() != nullptr);
 
     Snapshot made = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(made, "Parameter"));
-    ought(anywhere(made, "Whom"));
+    OUGHT(anywhere(made, "Parameter"));
+    OUGHT(anywhere(made, "Whom"));
 
     for (const char32_t sign : std::u32string{U"you"}) {
         talcite::ui::KeyEvent typed = keyed(sign);
 
-        ought(one.dispatch(typed));
+        OUGHT(one.dispatch(typed));
     }
 
     // The same question in two lines is asked once: after Enter there is no second window.
-    ought(one.dispatch(enter));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(enter));
+    OUGHT(one.modals()->current() == nullptr);
 
-    ought(outputted(loop, heard.shown));
+    OUGHT(outputted(loop, heard.shown));
 
     const std::string& got = heard.shown.front().text;
 
-    ought(got.find("got") != std::string::npos);
-    ought(got.find("again") != std::string::npos);
-    ought(got.find("you") != std::string::npos);
-    ought(got.find("Exit code") == std::string::npos);
+    OUGHT(got.find("got") != std::string::npos);
+    OUGHT(got.find("again") != std::string::npos);
+    OUGHT(got.find("you") != std::string::npos);
+    OUGHT(got.find("Exit code") == std::string::npos);
 
     unbooked();
 }
@@ -700,22 +700,22 @@ TRIAL("Screen: Esc in a question cancels the command") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     talcite::ui::KeyEvent letter = keyed(U'g');
 
-    ought(one.dispatch(letter));
-    ought(one.modals()->current() != nullptr);
+    OUGHT(one.dispatch(letter));
+    OUGHT(one.modals()->current() != nullptr);
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
 
     settled(loop);
 
-    ought(heard.shown.empty());
-    ought(one.left()->table()->focused());
+    OUGHT(heard.shown.empty());
+    OUGHT(one.left()->table()->focused());
 
     unbooked();
 }
@@ -735,12 +735,12 @@ TRIAL("Screen: User menu from the Command menu opens the same window as F2") {
     auto* user =
         dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[2]->children()[0].get());
 
-    ought(user != nullptr);
+    OUGHT(user != nullptr);
 
     user->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "a  Always"));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "a  Always"));
 
     unbooked();
 }
@@ -761,14 +761,14 @@ TRIAL("Screen: HandEvent without a listener says in a window there is no termina
 
     const std::size_t before = scripted();
 
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     talcite::ui::KeyEvent letter = keyed(U'a');
 
-    ought(one.dispatch(letter));
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "no terminal"); }));
-    ought(awaited(loop, [before] { return scripted() == before; }));
-    ought(heard.shown.empty());
+    OUGHT(one.dispatch(letter));
+    OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "no terminal"); }));
+    OUGHT(awaited(loop, [before] { return scripted() == before; }));
+    OUGHT(heard.shown.empty());
 
     unbooked();
 }
@@ -784,22 +784,22 @@ TRIAL("Screen: without a terminal the user menu says so in the program's languag
 
     const Bundled polish{"pl-PL"};
 
-    same(outcome(loop, twa::Lang::instance().read("pl-PL")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("pl-PL")), std::string{});
 
     {
         twa::ui::Panels one{settings};
 
         (void)one.render({{0, 0}, {80, 24}});
 
-        ought(menued(loop, one));
+        OUGHT(menued(loop, one));
 
         talcite::ui::KeyEvent letter = keyed(U'a');
 
-        ought(one.dispatch(letter));
-        ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Ekran nie ma terminala"); }));
+        OUGHT(one.dispatch(letter));
+        OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Ekran nie ma terminala"); }));
     }
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 
     unbooked();
 }
@@ -821,7 +821,7 @@ TRIAL("Screen: a terminal command hands over a script with a pause in the panel'
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -864,32 +864,32 @@ TRIAL("Screen: a terminal command hands over a script with a pause in the panel'
 
     const std::size_t before = scripted();
 
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     talcite::ui::KeyEvent letter = keyed(U'e');
 
-    ought(one.dispatch(letter));
+    OUGHT(one.dispatch(letter));
 
     // The pool writes the script; the terminal gets it after a turn of the loop, ready on disk.
-    ought(awaited(loop, [&handed] { return !handed.empty(); }));
+    OUGHT(awaited(loop, [&handed] { return !handed.empty(); }));
 
-    same(handed.size(), std::size_t{1});
-    same(handed[0].where, where);
+    SAME(handed.size(), std::size_t{1});
+    SAME(handed[0].where, where);
     // On Windows it is cmd.exe from the system folder, with its full path, not a bare "cmd" looked
     // up on PATH.
-    ought(handed[0].program == stdfs::path{"sh"} || handed[0].program.stem() == stdfs::path{"cmd"});
-    ought(existed);
-    ought(owned);
-    ought(script.find("echo hello " + quoted("plik.txt")) != std::string::npos);
-    ought(script.find("Press Enter to return") != std::string::npos);
+    OUGHT(handed[0].program == stdfs::path{"sh"} || handed[0].program.stem() == stdfs::path{"cmd"});
+    OUGHT(existed);
+    OUGHT(owned);
+    OUGHT(script.find("echo hello " + quoted("plik.txt")) != std::string::npos);
+    OUGHT(script.find("Press Enter to return") != std::string::npos);
 
     // The viewer did not start, there is no window, and the script disappeared after the run.
-    ought(heard.shown.empty());
-    ought(one.modals()->current() == nullptr);
-    ought(awaited(loop, [before] { return scripted() == before; }));
+    OUGHT(heard.shown.empty());
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(awaited(loop, [before] { return scripted() == before; }));
 
     // The panel in the command's folder was read anew and sees the file the program left.
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         for (const Entry& each : one.left()->entries())
             if (each.where.filename() == stdfs::path{"nowy.txt"}) return true;
 
@@ -917,13 +917,13 @@ TRIAL("Screen: a failed terminal handover says so in a window and cleans up the 
 
     const std::size_t before = scripted();
 
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     talcite::ui::KeyEvent letter = keyed(U'e');
 
-    ought(one.dispatch(letter));
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "No shell today."); }));
-    ought(awaited(loop, [before] { return scripted() == before; }));
+    OUGHT(one.dispatch(letter));
+    OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "No shell today."); }));
+    OUGHT(awaited(loop, [before] { return scripted() == before; }));
 
     unbooked();
 }
@@ -948,7 +948,7 @@ TRIAL("Screen: ask before a terminal run") {
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -962,26 +962,26 @@ TRIAL("Screen: ask before a terminal run") {
         return true;
     });
 
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     talcite::ui::KeyEvent letter = keyed(U'g');
 
-    ought(one.dispatch(letter));
-    ought(one.modals()->current() != nullptr);
-    ought(script.empty());
+    OUGHT(one.dispatch(letter));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(script.empty());
 
     for (const char32_t sign : std::u32string{U"me"}) {
         talcite::ui::KeyEvent typed = keyed(sign);
 
-        ought(one.dispatch(typed));
+        OUGHT(one.dispatch(typed));
     }
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(enter));
-    ought(one.modals()->current() == nullptr);
-    ought(awaited(loop, [&script] { return !script.empty(); }));
-    ought(script.find("echo " + quoted("me")) != std::string::npos);
+    OUGHT(one.dispatch(enter));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(awaited(loop, [&script] { return !script.empty(); }));
+    OUGHT(script.find("echo " + quoted("me")) != std::string::npos);
 
     unbooked();
 }
@@ -1003,7 +1003,7 @@ TRIAL("Screen: two questions in turn, Esc on the second cancels the command") {
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -1017,47 +1017,47 @@ TRIAL("Screen: two questions in turn, Esc on the second cancels the command") {
 
     const std::size_t before = scripted();
 
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     talcite::ui::KeyEvent letter = keyed(U'g');
 
-    ought(one.dispatch(letter));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Whom"));
+    OUGHT(one.dispatch(letter));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Whom"));
 
     for (const char32_t sign : std::u32string{U"me"}) {
         talcite::ui::KeyEvent typed = keyed(sign);
 
-        ought(one.dispatch(typed));
+        OUGHT(one.dispatch(typed));
     }
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(enter));
-    ought(one.modals()->current() != nullptr);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "How"));
+    OUGHT(one.dispatch(enter));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "How"));
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
 
     settled(loop, 30);
 
-    same(handed, std::size_t{0});
-    same(scripted(), before);
-    ought(one.modals()->current() == nullptr);
+    SAME(handed, std::size_t{0});
+    SAME(scripted(), before);
+    OUGHT(one.modals()->current() == nullptr);
 
     // An empty string is not an answer: Enter without text on the first question cancels too.
-    ought(menued(loop, one));
-    ought(one.dispatch(letter));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Whom"));
-    ought(one.dispatch(enter));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(menued(loop, one));
+    OUGHT(one.dispatch(letter));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Whom"));
+    OUGHT(one.dispatch(enter));
+    OUGHT(one.modals()->current() == nullptr);
 
     settled(loop, 30);
 
-    same(handed, std::size_t{0});
-    same(scripted(), before);
+    SAME(handed, std::size_t{0});
+    SAME(scripted(), before);
 
     unbooked();
 }
@@ -1076,14 +1076,14 @@ TRIAL("Screen: a broken macro beside a question tells at once, without asking") 
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(menued(loop, one));
+    OUGHT(menued(loop, one));
 
     talcite::ui::KeyEvent letter = keyed(U'b');
 
-    ought(one.dispatch(letter));
-    ought(one.modals()->current() != nullptr);
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "Whom"));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "nonsense"));
+    OUGHT(one.dispatch(letter));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), "Whom"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "nonsense"));
 
     unbooked();
 }

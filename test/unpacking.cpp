@@ -34,7 +34,7 @@
 
 #include "archives.hpp"
 #include "prompts.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Archives in the panels: entered as read-only folders, their members viewed and opened through
@@ -234,7 +234,7 @@ std::optional<std::size_t> row_of(const twa::ui::Panel& one, std::string_view na
 void aimed(twa::ui::Panel& one, std::string_view name) {
     const std::optional<std::size_t> at = row_of(one, name);
 
-    ought(at.has_value());
+    OUGHT(at.has_value());
 
     if (at) one.table()->which(*at);
 }
@@ -247,7 +247,7 @@ void opened(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where)
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(awaited(loop, [&one, where] { return showing(*one.left(), where) && one.right()->location() == where / "cel"; }));
+    OUGHT(awaited(loop, [&one, where] { return showing(*one.left(), where) && one.right()->location() == where / "cel"; }));
 
     one.left()->table()->focus();
 }
@@ -256,8 +256,8 @@ void opened(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where)
 void entered(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where, const std::string& name) {
     aimed(*one.left(), name);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, file = where / name] { return showing(*one.left(), file) && one.left()->inside() != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one, file = where / name] { return showing(*one.left(), file) && one.left()->inside() != nullptr; }));
 }
 
 // The field of the key bar for the key FN.
@@ -283,29 +283,29 @@ TRIAL("Archive panel: the members of a folder, under the path through the archiv
 
     one.hold(twa::ui::Inside{archive, {}, file, nullptr});
 
-    same(one.location(), file);
-    ought(one.where().empty());
-    ought(one.inside() != nullptr);
-    same(one.entries().size(), std::size_t{3});
-    same(one.entries()[0].where, where);
-    same(one.entries()[1].where, file / "docs");
-    same(one.entries()[2].where, file / "a.txt");
-    same(one.pointed().state, std::string{"TAR archive · read only · 2 files"});
-    ought(one.member(file / "a.txt") != nullptr && one.member(file / "a.txt")->size == 3);
-    ought(one.pointed().archived.has_value());
+    SAME(one.location(), file);
+    OUGHT(one.where().empty());
+    OUGHT(one.inside() != nullptr);
+    SAME(one.entries().size(), std::size_t{3});
+    SAME(one.entries()[0].where, where);
+    SAME(one.entries()[1].where, file / "docs");
+    SAME(one.entries()[2].where, file / "a.txt");
+    SAME(one.pointed().state, std::string{"TAR archive · read only · 2 files"});
+    OUGHT(one.member(file / "a.txt") != nullptr && one.member(file / "a.txt")->size == 3);
+    OUGHT(one.pointed().archived.has_value());
 
     one.hold(twa::ui::Inside{archive, "docs", file, nullptr});
 
-    same(one.location(), file / "docs");
-    same(one.entries().size(), std::size_t{2});
-    same(one.entries()[0].where, file);
-    same(one.entries()[1].where, file / "docs" / "c.txt");
+    SAME(one.location(), file / "docs");
+    SAME(one.entries().size(), std::size_t{2});
+    SAME(one.entries()[0].where, file);
+    SAME(one.entries()[1].where, file / "docs" / "c.txt");
 
     one.hold(where, {});
 
-    ought(one.inside() == nullptr);
-    same(one.where(), where);
-    ought(one.member(file / "a.txt") == nullptr);
+    OUGHT(one.inside() == nullptr);
+    SAME(one.where(), where);
+    OUGHT(one.member(file / "a.txt") == nullptr);
 }
 
 // Enter on a ZIP enters it, Enter on its folder walks in without the disk, and `..` leads up,
@@ -326,21 +326,21 @@ TRIAL("Screen: Enter on an archive enters it, and .. leads back out onto its fil
 
     aimed(*one.left(), "docs");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &file] { return showing(*one.left(), file / "docs"); }));
-    same(one.left()->entries()[1].where.filename(), stdfs::path{"c.txt"});
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one, &file] { return showing(*one.left(), file / "docs"); }));
+    SAME(one.left()->entries()[1].where.filename(), stdfs::path{"c.txt"});
 
     one.left()->table()->which(0);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &file] { return showing(*one.left(), file); }));
-    same(one.left()->current()->where.filename(), stdfs::path{"docs"});
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one, &file] { return showing(*one.left(), file); }));
+    SAME(one.left()->current()->where.filename(), stdfs::path{"docs"});
 
     one.left()->table()->which(0);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &where] { return showing(*one.left(), where) && one.left()->inside() == nullptr; }));
-    same(one.left()->current()->where.filename(), stdfs::path{"paczka.zip"});
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one, &where] { return showing(*one.left(), where) && one.left()->inside() == nullptr; }));
+    SAME(one.left()->current()->where.filename(), stdfs::path{"paczka.zip"});
 }
 
 // In an archive the key bar dims what would change it, F4, F6, F7 and F8, F5 says that it
@@ -357,40 +357,40 @@ TRIAL("Screen: in an archive what would change it goes dim, and F5 says Unpack")
 
     opened(loop, one, where);
 
-    same(field(one, 5).text(), std::string{"Copy"});
+    SAME(field(one, 5).text(), std::string{"Copy"});
 
     entered(loop, one, where, "paczka.tar");
 
     aimed(*one.left(), "a.txt");
 
-    same(field(one, 5).text(), std::string{"Unpack"});
-    ought(field(one, 5).enabled());
-    ought(field(one, 3).enabled());
+    SAME(field(one, 5).text(), std::string{"Unpack"});
+    OUGHT(field(one, 5).enabled());
+    OUGHT(field(one, 3).enabled());
 
-    for (const int number : {4, 6, 7, 8}) ought(!field(one, number).enabled());
+    for (const int number : {4, 6, 7, 8}) OUGHT(!field(one, number).enabled());
 
-    ought(filed(one, 3)->enabled() && filed(one, 5)->enabled());
+    OUGHT(filed(one, 3)->enabled() && filed(one, 5)->enabled());
 
-    for (const std::size_t at : {4, 6, 7, 8, 9, 10}) ought(!filed(one, at)->enabled());
+    for (const std::size_t at : {4, 6, 7, 8, 9, 10}) OUGHT(!filed(one, at)->enabled());
 
     (void)pressed(one, talcite::ui::Code::f8);
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
     (void)pressed(one, talcite::ui::Code::f7);
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
     one.look(1, twa::ui::Look::quick);
 
-    ought(anywhere(one.render({{0, 0}, {240, 30}}), "F3 extracts and shows it"));
+    OUGHT(anywhere(one.render({{0, 0}, {240, 30}}), "F3 extracts and shows it"));
 
     one.look(1, twa::ui::Look::listing);
 
     one.left()->table()->which(0);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &where] { return showing(*one.left(), where); }));
-    same(field(one, 5).text(), std::string{"Copy"});
-    ought(field(one, 8).enabled());
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one, &where] { return showing(*one.left(), where); }));
+    SAME(field(one, 5).text(), std::string{"Copy"});
+    OUGHT(field(one, 8).enabled());
 }
 
 // F3 on a member takes it out into a folder of its own in twa's scratch folder, in the system's
@@ -420,20 +420,20 @@ TRIAL("Screen: F3 on a member takes it out and views it; the scratch folder goes
 
     aimed(*one.left(), "a.txt");
 
-    ought(pressed(one, talcite::ui::Code::f3));
-    ought(awaited(loop, [&asked] { return !asked.empty(); }));
+    OUGHT(pressed(one, talcite::ui::Code::f3));
+    OUGHT(awaited(loop, [&asked] { return !asked.empty(); }));
 
     const stdfs::path got = asked.front();
     const stdfs::path scratch = got.parent_path().parent_path();
 
-    same(got.filename(), stdfs::path{"a.txt"});
-    same(read_file(got), std::string{"aaa"});
-    same(seen.front(), where / "paczka.zip" / "a.txt");
-    same(scratch.parent_path(), (talcite::fs::temp() / "x").parent_path());
-    ought(talcite::fs::to_string(scratch.filename()).starts_with("twa-"));
+    SAME(got.filename(), stdfs::path{"a.txt"});
+    SAME(read_file(got), std::string{"aaa"});
+    SAME(seen.front(), where / "paczka.zip" / "a.txt");
+    SAME(scratch.parent_path(), (talcite::fs::temp() / "x").parent_path());
+    OUGHT(talcite::fs::to_string(scratch.filename()).starts_with("twa-"));
 
-    same(outcome(loop, one.parted()), std::string{});
-    ought(!stdfs::exists(scratch));
+    SAME(outcome(loop, one.parted()), std::string{});
+    OUGHT(!stdfs::exists(scratch));
 }
 
 // A member no extraction takes (here a name that climbs out of the target) says why: in the
@@ -462,15 +462,15 @@ TRIAL("Screen: a member no extraction takes says why, in the status line and on 
 
     aimed(*one.left(), "wyjscie.txt");
 
-    same(one.left()->pointed().state, std::string{"wyjscie.txt · cannot be extracted: unsafe path"});
+    SAME(one.left()->pointed().state, std::string{"wyjscie.txt · cannot be extracted: unsafe path"});
 
-    ought(pressed(one, talcite::ui::Code::f3));
-    ought(one.modals()->current() != nullptr);
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "unsafe path"));
+    OUGHT(pressed(one, talcite::ui::Code::f3));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "unsafe path"));
 
     settled(loop);
 
-    ought(asked.empty());
+    OUGHT(asked.empty());
 }
 
 // F5 in an archive extracts what the panel works on into the other panel's folder, through the
@@ -492,31 +492,31 @@ TRIAL("Screen: F5 in an archive extracts to the other panel, asking about a clas
 
     aimed(*one.left(), "a.txt");
 
-    ought(pressed(one, talcite::ui::Code::f5));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Unpacking"));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&where] { return read_file(where / "cel" / "a.txt") == "aaa"; }));
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(pressed(one, talcite::ui::Code::f5));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "Unpacking"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&where] { return read_file(where / "cel" / "a.txt") == "aaa"; }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
     aimed(*one.left(), "a.txt");
 
-    ought(pressed(one, talcite::ui::Code::f5));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::ClashDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::f5));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::ClashDialog*>(one.modals()->current()) != nullptr; }));
 
     // The job weighs its members from the archive, so the hint line counts their bytes.
     const talcite::Snapshot waiting = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(waiting, "Unpacking 1/1"));
-    ought(anywhere(waiting, " of 3 B"));
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(anywhere(waiting, "Unpacking 1/1"));
+    OUGHT(anywhere(waiting, " of 3 B"));
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
     aimed(*one.left(), "docs");
 
-    ought(pressed(one, talcite::ui::Code::f5));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&where] { return read_file(where / "cel" / "docs" / "c.txt") == "ccc"; }));
+    OUGHT(pressed(one, talcite::ui::Code::f5));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&where] { return read_file(where / "cel" / "docs" / "c.txt") == "ccc"; }));
 }
 
 // What an extraction leaves out comes in a window at its end, each with the reason, by the name
@@ -537,17 +537,17 @@ TRIAL("Screen: what an extraction leaves out is told at its end, with the reason
 
     one.left()->mark_all();
 
-    ought(pressed(one, talcite::ui::Code::f5));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return !one.hauling() && one.modals()->current() != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::f5));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return !one.hauling() && one.modals()->current() != nullptr; }));
 
     const talcite::Snapshot made = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(made, "Left out 1 file:"));
-    ought(anywhere(made, "../wyjscie.txt · cannot be extracted: unsafe path"));
-    same(read_file(where / "cel" / "a.txt"), std::string{"aaa"});
-    ought(!stdfs::exists(where / "cel" / "wyjscie.txt"));
-    ought(!stdfs::exists(where / "wyjscie.txt"));
+    OUGHT(anywhere(made, "Left out 1 file:"));
+    OUGHT(anywhere(made, "../wyjscie.txt · cannot be extracted: unsafe path"));
+    SAME(read_file(where / "cel" / "a.txt"), std::string{"aaa"});
+    OUGHT(!stdfs::exists(where / "cel" / "wyjscie.txt"));
+    OUGHT(!stdfs::exists(where / "wyjscie.txt"));
 }
 
 // File > Unpack… on an archive asks where it goes, the field starting with the other panel's
@@ -573,29 +573,29 @@ TRIAL("Screen: File > Unpack… extracts the whole archive, apart when its root 
 
     filed(one, 7)->pick();
 
-    ought(one.modals()->current() == nullptr);
-    ought(one.hint()->text().find("Unpack… works on") != std::string::npos);
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.hint()->text().find("Unpack… works on") != std::string::npos);
 
     aimed(*one.left(), "paczka.tar");
 
     filed(one, 7)->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::UnpackPrompt*>(one.modals()->current()) != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Into a folder of its own “paczka”"));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&where] { return read_file(where / "cel" / "paczka" / "docs" / "c.txt") == "ccc"; }));
-    ought(awaited(loop, [&where] { return read_file(where / "cel" / "paczka" / "a.txt") == "aaa"; }));
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::UnpackPrompt*>(one.modals()->current()) != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "Into a folder of its own “paczka”"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&where] { return read_file(where / "cel" / "paczka" / "docs" / "c.txt") == "ccc"; }));
+    OUGHT(awaited(loop, [&where] { return read_file(where / "cel" / "paczka" / "a.txt") == "aaa"; }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
     aimed(*one.left(), "jeden.tar");
 
     filed(one, 7)->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::UnpackPrompt*>(one.modals()->current()) != nullptr; }));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&where] { return read_file(where / "cel" / "jeden" / "x.txt") == "xxx"; }));
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
-    ought(!stdfs::exists(where / "cel" / "jeden" / "jeden"));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::UnpackPrompt*>(one.modals()->current()) != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&where] { return read_file(where / "cel" / "jeden" / "x.txt") == "xxx"; }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(!stdfs::exists(where / "cel" / "jeden" / "jeden"));
 }
 
 // A path through an archive's file is a place like any other: a visit (the trail goes so) and
@@ -615,15 +615,15 @@ TRIAL("Screen: a path through an archive's file is entered from the trail and fr
 
     one.visit(one.left(), file / "docs");
 
-    ought(awaited(loop, [&one, &file] { return showing(*one.left(), file / "docs") && one.left()->inside() != nullptr; }));
+    OUGHT(awaited(loop, [&one, &file] { return showing(*one.left(), file / "docs") && one.left()->inside() != nullptr; }));
 
     one.visit(one.left(), where);
 
-    ought(awaited(loop, [&one, &where] { return showing(*one.left(), where); }));
+    OUGHT(awaited(loop, [&one, &where] { return showing(*one.left(), where); }));
 
     one.arrive(one.left(), file / "docs" / "nic");
 
-    ought(awaited(loop, [&one, &file] { return showing(*one.left(), file / "docs"); }));
+    OUGHT(awaited(loop, [&one, &file] { return showing(*one.left(), file / "docs"); }));
 }
 
 // The panel listens to the folder that holds the archive's file: the file written anew shows its
@@ -650,8 +650,8 @@ TRIAL("Screen: an archive written anew while the panel stands in it is opened ag
 
     stdfs::rename(where / "paczka.tar.tmp", where / "paczka.tar", why);
 
-    ought(!why);
-    ought(awaited(loop, [&one] { return row_of(*one.left(), "nowy.txt").has_value(); }));
+    OUGHT(!why);
+    OUGHT(awaited(loop, [&one] { return row_of(*one.left(), "nowy.txt").has_value(); }));
 }
 
 // An outer ZIP holding a tar in its folder `a`, beside a file at its root: the tar holds `usual`,
@@ -703,54 +703,54 @@ TRIAL("Screen: an archive inside an archive is entered as a level below, and .. 
 
     aimed(*one.left(), "a");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &file] { return showing(*one.left(), file / "a"); }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one, &file] { return showing(*one.left(), file / "a"); }));
 
     aimed(*one.left(), "wew.tar");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper); }));
-    ought(one.left()->inside()->above != nullptr);
-    same(one.left()->entries().size(), std::size_t{3});
-    same(one.left()->pointed().state, std::string{"TAR archive · read only · 2 files"});
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper); }));
+    OUGHT(one.left()->inside()->above != nullptr);
+    SAME(one.left()->entries().size(), std::size_t{3});
+    SAME(one.left()->pointed().state, std::string{"TAR archive · read only · 2 files"});
 
     aimed(*one.left(), "a.txt");
 
-    ought(pressed(one, talcite::ui::Code::f3));
-    ought(awaited(loop, [&asked] { return !asked.empty(); }));
-    same(read_file(asked.front()), std::string{"aaa"});
+    OUGHT(pressed(one, talcite::ui::Code::f3));
+    OUGHT(awaited(loop, [&asked] { return !asked.empty(); }));
+    SAME(read_file(asked.front()), std::string{"aaa"});
 
     const stdfs::path scratch = asked.front().parent_path().parent_path();
 
-    ought(pressed(one, talcite::ui::Code::f5));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&where] { return read_file(where / "cel" / "a.txt") == "aaa"; }));
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(pressed(one, talcite::ui::Code::f5));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&where] { return read_file(where / "cel" / "a.txt") == "aaa"; }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
     // Within the levels in memory every step lands at once, without the disk and without a turn of
     // the loop: down into a folder of the inner archive, up to its root, up into the outer one.
     aimed(*one.left(), "docs");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(showing(*one.left(), deeper / "docs"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(showing(*one.left(), deeper / "docs"));
 
     one.left()->table()->which(0);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(showing(*one.left(), deeper));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(showing(*one.left(), deeper));
 
     one.left()->table()->which(0);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(showing(*one.left(), file / "a"));
-    ought(one.left()->inside()->above == nullptr);
-    same(one.left()->current()->where.filename(), stdfs::path{"wew.tar"});
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(showing(*one.left(), file / "a"));
+    OUGHT(one.left()->inside()->above == nullptr);
+    SAME(one.left()->current()->where.filename(), stdfs::path{"wew.tar"});
 
     const std::size_t copies = counted_in(scratch);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper); }));
-    same(counted_in(scratch), copies);
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper); }));
+    SAME(counted_in(scratch), copies);
 }
 
 // A path through an archive inside an archive is a place too, and the outer file written anew opens
@@ -769,8 +769,8 @@ TRIAL("Screen: a path through an archive inside an archive is entered, and follo
 
     one.visit(one.left(), deeper / "docs");
 
-    ought(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper / "docs"); }));
-    ought(!row_of(*one.left(), "nowy.txt").has_value());
+    OUGHT(awaited(loop, [&one, &deeper] { return showing(*one.left(), deeper / "docs"); }));
+    OUGHT(!row_of(*one.left(), "nowy.txt").has_value());
 
     put(where / "paczka.zip.tmp", zip_of(nested(true)));
 
@@ -778,9 +778,9 @@ TRIAL("Screen: a path through an archive inside an archive is entered, and follo
 
     stdfs::rename(where / "paczka.zip.tmp", where / "paczka.zip", why);
 
-    ought(!why);
-    ought(awaited(loop, [&one] { return row_of(*one.left(), "nowy.txt").has_value(); }));
-    same(one.left()->location(), deeper / "docs");
+    OUGHT(!why);
+    OUGHT(awaited(loop, [&one] { return row_of(*one.left(), "nowy.txt").has_value(); }));
+    SAME(one.left()->location(), deeper / "docs");
 }
 
 // The way to a place through an archive: which parts of a path have an archive's name, which of
@@ -790,41 +790,41 @@ TRIAL("Archives: the way through a path, the nearest folder and the folder of it
     const stdfs::path where = laid("twa-archiwum-droga", "paczka.tar", usual());
     const stdfs::path file = where / "paczka.tar";
 
-    same(twa::archives::through(file / "docs"), (std::vector<stdfs::path>{file}));
-    ought(twa::archives::through(where / "docs").empty());
-    same(twa::archives::inner_of(file, file / "docs" / "c.txt"), stdfs::path{"docs"} / "c.txt");
-    ought(twa::archives::inner_of(file, file).empty());
+    SAME(twa::archives::through(file / "docs"), (std::vector<stdfs::path>{file}));
+    OUGHT(twa::archives::through(where / "docs").empty());
+    SAME(twa::archives::inner_of(file, file / "docs" / "c.txt"), stdfs::path{"docs"} / "c.txt");
+    OUGHT(twa::archives::inner_of(file, file).empty());
 
     const std::optional<twa::archives::Way> way = twa::archives::way_to(file / "docs").get();
 
-    ought(way.has_value() && way->file == file && way->inner == "docs");
-    ought(!twa::archives::way_to(where / "cel").get().has_value());
+    OUGHT(way.has_value() && way->file == file && way->inner == "docs");
+    OUGHT(!twa::archives::way_to(where / "cel").get().has_value());
 
     std::error_code why;
 
     stdfs::create_directories(where / "folder.zip" / "w", why);
 
-    ought(!twa::archives::way_to(where / "folder.zip" / "w").get().has_value());
+    OUGHT(!twa::archives::way_to(where / "folder.zip" / "w").get().has_value());
 
     const talcite::archive::Archive archive = talcite::archive::opened(file, {}).get();
 
-    same(twa::archives::nearest(archive, stdfs::path{"docs"} / "c.txt"), stdfs::path{"docs"});
-    same(twa::archives::nearest(archive, stdfs::path{"docs"} / "nic" / "dalej"), stdfs::path{"docs"});
-    ought(twa::archives::nearest(archive, "nic").empty());
+    SAME(twa::archives::nearest(archive, stdfs::path{"docs"} / "c.txt"), stdfs::path{"docs"});
+    SAME(twa::archives::nearest(archive, stdfs::path{"docs"} / "nic" / "dalej"), stdfs::path{"docs"});
+    OUGHT(twa::archives::nearest(archive, "nic").empty());
 
     put(where / "w.zip", zip_of(nested()));
 
     const talcite::archive::Archive outer = talcite::archive::opened(where / "w.zip", {}).get();
 
-    same(twa::archives::packed_in(outer, stdfs::path{"a"} / "wew.tar" / "docs"), std::optional<stdfs::path>{stdfs::path{"a"} / "wew.tar"});
-    ought(!twa::archives::packed_in(outer, "a").has_value());
-    ought(!twa::archives::packed_in(outer, "x.txt").has_value());
-    ought(!twa::archives::packed_in(outer, stdfs::path{"nic"} / "y.tar").has_value());
+    SAME(twa::archives::packed_in(outer, stdfs::path{"a"} / "wew.tar" / "docs"), std::optional<stdfs::path>{stdfs::path{"a"} / "wew.tar"});
+    OUGHT(!twa::archives::packed_in(outer, "a").has_value());
+    OUGHT(!twa::archives::packed_in(outer, "x.txt").has_value());
+    OUGHT(!twa::archives::packed_in(outer, stdfs::path{"nic"} / "y.tar").has_value());
 
-    same(twa::archives::apart("Filmy.zip"), stdfs::path{"Filmy"});
-    same(twa::archives::apart("Filmy.TAR.GZ"), stdfs::path{"Filmy"});
-    same(twa::archives::apart("kopia.tgz"), stdfs::path{"kopia"});
-    same(twa::archives::apart(".zip"), stdfs::path{".zip"});
+    SAME(twa::archives::apart("Filmy.zip"), stdfs::path{"Filmy"});
+    SAME(twa::archives::apart("Filmy.TAR.GZ"), stdfs::path{"Filmy"});
+    SAME(twa::archives::apart("kopia.tgz"), stdfs::path{"kopia"});
+    SAME(twa::archives::apart(".zip"), stdfs::path{".zip"});
 }
 
 // A file shown in place of another (a member of an archive viewed from its copy) is named by that
@@ -840,24 +840,24 @@ TRIAL("Viewer: a file shown in place of another is named by that other path") {
 
     one.view(where / "obok.txt", seen);
 
-    same(one.seen(), seen);
+    SAME(one.seen(), seen);
 
     one.show("Run", talcite::bytes("x"));
 
-    same(one.seen(), stdfs::path{"Run"});
+    SAME(one.seen(), stdfs::path{"Run"});
 
     one.view(where / "nie-ma.txt", seen);
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {160, 24}}), talcite::fs::to_string(seen)));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {160, 24}}), talcite::fs::to_string(seen)));
 
     one.modals()->close();
     one.view(where / "obok.txt");
 
-    same(one.seen(), where / "obok.txt");
+    SAME(one.seen(), where / "obok.txt");
 
     one.view(where / "obok.txt", seen);
     one.leave();
 
-    ought(one.seen().empty());
+    OUGHT(one.seen().empty());
 }

@@ -7,7 +7,7 @@
 
 #include "talcite/fs.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 namespace {
 
@@ -32,23 +32,23 @@ TRIAL("Marks: by path, with the count and total of the shown ones") {
     const auto a = entry("a.txt", 100);
     const auto b = entry("b.txt", 2000);
 
-    ought(!one.holds(a.where));
+    OUGHT(!one.holds(a.where));
 
     one.set(a, true);
     one.set(b, true);
     one.set(b, true);
 
-    ought(one.holds(a.where) && one.holds(b.where));
-    same(one.many(), std::size_t{2});
-    same(one.bytes(), std::uintmax_t{2100});
+    OUGHT(one.holds(a.where) && one.holds(b.where));
+    SAME(one.many(), std::size_t{2});
+    SAME(one.bytes(), std::uintmax_t{2100});
 
     one.set(a, false);
     one.take(a.where);
     one.take(entry("c.txt", 7).where);
 
-    ought(!one.holds(a.where));
-    same(one.many(), std::size_t{1});
-    same(one.bytes(), std::uintmax_t{2000});
+    OUGHT(!one.holds(a.where));
+    SAME(one.many(), std::size_t{1});
+    SAME(one.bytes(), std::uintmax_t{2000});
 }
 
 // A sift says what the folder holds and what passes the filter: a mark the filter hides stays, out
@@ -67,30 +67,30 @@ TRIAL("Marks: a sift keeps hidden marks out of the count and drops those of entr
 
     one.sifted({a, b, c}, {0, 2});
 
-    ought(one.holds(b.where));
-    same(one.many(), std::size_t{2});
-    same(one.bytes(), std::uintmax_t{130});
+    OUGHT(one.holds(b.where));
+    SAME(one.many(), std::size_t{2});
+    SAME(one.bytes(), std::uintmax_t{130});
 
     one.sifted({a, entry("b.mkv", 5), c}, {0, 1, 2});
 
-    same(one.many(), std::size_t{3});
-    same(one.bytes(), std::uintmax_t{135});
+    SAME(one.many(), std::size_t{3});
+    SAME(one.bytes(), std::uintmax_t{135});
 
     one.sifted({a, c}, {0, 1});
 
-    ought(!one.holds(b.where));
-    same(one.many(), std::size_t{2});
+    OUGHT(!one.holds(b.where));
+    SAME(one.many(), std::size_t{2});
 
     one.sifted({a, c}, {0});
     one.take(c.where);
 
-    ought(!one.holds(c.where));
-    same(one.many(), std::size_t{1});
-    same(one.bytes(), std::uintmax_t{100});
+    OUGHT(!one.holds(c.where));
+    SAME(one.many(), std::size_t{1});
+    SAME(one.bytes(), std::uintmax_t{100});
 
     one.sifted({a, c}, {0, 1});
 
-    same(one.many(), std::size_t{1});
+    SAME(one.many(), std::size_t{1});
 }
 
 // Another folder forgets every mark, but not the queue: an entry waits until the last job holding
@@ -107,16 +107,16 @@ TRIAL("Marks: clearing forgets the marks, the queue counts its jobs") {
 
     one.clear();
 
-    ought(!one.holds(a.where));
-    same(one.many(), std::size_t{0});
-    same(one.bytes(), std::uintmax_t{0});
-    ought(one.waits(a.where));
+    OUGHT(!one.holds(a.where));
+    SAME(one.many(), std::size_t{0});
+    SAME(one.bytes(), std::uintmax_t{0});
+    OUGHT(one.waits(a.where));
 
     one.waiting(a.where, false);
 
-    ought(one.waits(a.where));
+    OUGHT(one.waits(a.where));
 
     one.waiting(a.where, false);
 
-    ought(!one.waits(a.where));
+    OUGHT(!one.waits(a.where));
 }

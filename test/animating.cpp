@@ -15,7 +15,7 @@
 
 #include "anilist/anilist.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The AniList source on a fake fetcher: every POST takes the next recorded answer in turn, and with
@@ -167,72 +167,72 @@ TRIAL("AniList: a search is a GraphQL POST and gives films and series") {
 
     const std::vector<Candidate> found = stage.source->seek(wanted(Kind::movie, "Spirited Away"), polish).get();
 
-    same(stage.web->requests.size(), std::size_t{1});
+    SAME(stage.web->requests.size(), std::size_t{1});
 
     const talcite::net::Request& asked = stage.web->requests.front();
 
-    same(asked.method, std::string{"POST"});
-    same(asked.url.host, std::string{"graphql.anilist.co"});
-    same(asked.url.target, std::string{"/"});
-    ought(text_of(asked).find("\"search\"") != std::string::npos && text_of(asked).find("\"Spirited Away\"") != std::string::npos);
-    ought(text_of(asked).find("type: ANIME") != std::string::npos);
-    ought(std::any_of(asked.headers.begin(), asked.headers.end(), [](const talcite::net::Header& one) {
+    SAME(asked.method, std::string{"POST"});
+    SAME(asked.url.host, std::string{"graphql.anilist.co"});
+    SAME(asked.url.target, std::string{"/"});
+    OUGHT(text_of(asked).find("\"search\"") != std::string::npos && text_of(asked).find("\"Spirited Away\"") != std::string::npos);
+    OUGHT(text_of(asked).find("type: ANIME") != std::string::npos);
+    OUGHT(std::any_of(asked.headers.begin(), asked.headers.end(), [](const talcite::net::Header& one) {
         return one.name == "Content-Type" && one.value == "application/json";
     }));
 
-    same(found.size(), std::size_t{3});
+    SAME(found.size(), std::size_t{3});
 
     const Candidate& film = found[0];
 
-    same(film.source, std::string{"anilist"});
-    same(film.id, std::string{"199"});
-    same(film.card.identity.kind, Kind::movie);
-    same(film.card.identity.title, std::string{"Spirited Away"});
-    same(*film.card.description.get<std::string>(Trait::original), std::string{"Sen to Chihiro no Kamikakushi"});
-    ought(film.card.identity.years.from == std::optional<int>{2001});
-    ought(!film.card.identity.years.to.has_value());
-    ought(*film.card.description.get<std::chrono::minutes>(Trait::runtime) == std::chrono::minutes{125});
-    same(*film.card.description.get<std::string>(Trait::plot), std::string{"Chihiro wanders into a world & more."});
-    same(film.card.description.get<std::vector<std::string>>(Trait::studio)->front(), std::string{"Studio Ghibli"});
-    same(film.card.description.get<std::vector<std::string>>(Trait::country)->front(), std::string{"Japan"});
-    same(film.card.description.get<std::vector<std::string>>(Trait::genre)->size(), std::size_t{2});
+    SAME(film.source, std::string{"anilist"});
+    SAME(film.id, std::string{"199"});
+    SAME(film.card.identity.kind, Kind::movie);
+    SAME(film.card.identity.title, std::string{"Spirited Away"});
+    SAME(*film.card.description.get<std::string>(Trait::original), std::string{"Sen to Chihiro no Kamikakushi"});
+    OUGHT(film.card.identity.years.from == std::optional<int>{2001});
+    OUGHT(!film.card.identity.years.to.has_value());
+    OUGHT(*film.card.description.get<std::chrono::minutes>(Trait::runtime) == std::chrono::minutes{125});
+    SAME(*film.card.description.get<std::string>(Trait::plot), std::string{"Chihiro wanders into a world & more."});
+    SAME(film.card.description.get<std::vector<std::string>>(Trait::studio)->front(), std::string{"Studio Ghibli"});
+    SAME(film.card.description.get<std::vector<std::string>>(Trait::country)->front(), std::string{"Japan"});
+    SAME(film.card.description.get<std::vector<std::string>>(Trait::genre)->size(), std::size_t{2});
 
     const auto& ids = *film.card.description.get<std::map<std::string, std::string>>(Trait::ids);
 
-    same(ids.at("anilist"), std::string{"199"});
-    same(ids.at("mal"), std::string{"199"});
-    same(film.poster, std::string{"https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx199.jpg"});
+    SAME(ids.at("anilist"), std::string{"199"});
+    SAME(ids.at("mal"), std::string{"199"});
+    SAME(film.poster, std::string{"https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx199.jpg"});
 
     const Candidate& series = found[1];
 
-    same(series.card.identity.kind, Kind::series);
-    same(series.card.identity.title, std::string{"Cowboy Bebop"});
-    ought(series.card.identity.years.from == std::optional<int>{1998});
-    ought(series.card.identity.years.to == std::optional<int>{1999});
-    same(*series.card.description.get<std::string>(Trait::status), std::string{"Ended"});
-    same(*series.card.description.get<std::string>(Trait::original), std::string{"カウボーイビバップ"});
-    same(series.poster, std::string{"https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1.jpg"});
-    ought(series.card.description.get<std::string>(Trait::plot) == nullptr);
+    SAME(series.card.identity.kind, Kind::series);
+    SAME(series.card.identity.title, std::string{"Cowboy Bebop"});
+    OUGHT(series.card.identity.years.from == std::optional<int>{1998});
+    OUGHT(series.card.identity.years.to == std::optional<int>{1999});
+    SAME(*series.card.description.get<std::string>(Trait::status), std::string{"Ended"});
+    SAME(*series.card.description.get<std::string>(Trait::original), std::string{"カウボーイビバップ"});
+    SAME(series.poster, std::string{"https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1.jpg"});
+    OUGHT(series.card.description.get<std::string>(Trait::plot) == nullptr);
 
     const Candidate& running = found[2];
 
-    same(running.card.identity.title, std::string{"Nanatsu"});
-    same(*running.card.description.get<std::string>(Trait::original), std::string{"七つ"});
-    ought(running.card.identity.years.from == std::optional<int>{2024});
-    ought(!running.card.identity.years.to.has_value());
-    same(*running.card.description.get<std::string>(Trait::status), std::string{"Continuing"});
-    ought(running.card.description.get<std::vector<std::string>>(Trait::country) == nullptr);
-    ought(running.card.description.get<std::map<std::string, std::string>>(Trait::ids)->count("mal") == 0);
+    SAME(running.card.identity.title, std::string{"Nanatsu"});
+    SAME(*running.card.description.get<std::string>(Trait::original), std::string{"七つ"});
+    OUGHT(running.card.identity.years.from == std::optional<int>{2024});
+    OUGHT(!running.card.identity.years.to.has_value());
+    SAME(*running.card.description.get<std::string>(Trait::status), std::string{"Continuing"});
+    OUGHT(running.card.description.get<std::vector<std::string>>(Trait::country) == nullptr);
+    OUGHT(running.card.description.get<std::map<std::string, std::string>>(Trait::ids)->count("mal") == 0);
 
-    same(stage.source->name(), std::string_view{"AniList"});
-    same(stage.source->id(), std::string_view{"anilist"});
-    ought(stage.source->suits(Kind::movie) && stage.source->suits(Kind::series) && !stage.source->suits(Kind::album));
-    same(stage.source->address(film.card), std::string{"https://anilist.co/anime/199"});
+    SAME(stage.source->name(), std::string_view{"AniList"});
+    SAME(stage.source->id(), std::string_view{"anilist"});
+    OUGHT(stage.source->suits(Kind::movie) && stage.source->suits(Kind::series) && !stage.source->suits(Kind::album));
+    SAME(stage.source->address(film.card), std::string{"https://anilist.co/anime/199"});
 
     // An album, or a title-less identity, asks nobody.
-    ought(stage.source->seek(wanted(Kind::album, "Spirited Away"), polish).get().empty());
-    ought(stage.source->seek(wanted(Kind::movie, ""), polish).get().empty());
-    same(stage.web->requests.size(), std::size_t{1});
+    OUGHT(stage.source->seek(wanted(Kind::album, "Spirited Away"), polish).get().empty());
+    OUGHT(stage.source->seek(wanted(Kind::movie, ""), polish).get().empty());
+    SAME(stage.web->requests.size(), std::size_t{1});
 }
 
 // Details ask by the AniList id and add the characters with their Japanese voice actors: the actor
@@ -249,17 +249,17 @@ TRIAL("AniList: details add the voice actors as the cast") {
 
     const Card made = stage.source->detail(spirited(), polish).get().card;
 
-    ought(text_of(stage.web->requests.front()).find("199") != std::string::npos);
-    ought(text_of(stage.web->requests.front()).find("voiceActors(language: JAPANESE)") != std::string::npos);
+    OUGHT(text_of(stage.web->requests.front()).find("199") != std::string::npos);
+    OUGHT(text_of(stage.web->requests.front()).find("voiceActors(language: JAPANESE)") != std::string::npos);
 
     const auto& cast = *made.description.get<std::vector<Actor>>(Trait::cast);
 
-    same(cast.size(), std::size_t{2});
-    same(cast[0].name, std::string{"Rumi Hiiragi"});
-    same(cast[0].role, std::string{"Chihiro Ogino"});
-    same(cast[0].thumb, std::string{"https://s4.anilist.co/a.png"});
-    same(cast[1].name, std::string{"Miyu Irino"});
-    same(cast[1].thumb, std::string{});
+    SAME(cast.size(), std::size_t{2});
+    SAME(cast[0].name, std::string{"Rumi Hiiragi"});
+    SAME(cast[0].role, std::string{"Chihiro Ogino"});
+    SAME(cast[0].thumb, std::string{"https://s4.anilist.co/a.png"});
+    SAME(cast[1].name, std::string{"Miyu Irino"});
+    SAME(cast[1].thumb, std::string{});
 }
 
 // An id the item carries finds the entry: the AniList id first, else the MyAnimeList one; a missing
@@ -272,16 +272,16 @@ TRIAL("AniList: an AniList or MyAnimeList id finds the entry, a missing one find
 
     const std::vector<Candidate> found = stage.source->identified({{"mal", "1"}, {"imdb", "tt0213338"}}, polish).get();
 
-    same(found.size(), std::size_t{1});
-    same(found.front().id, std::string{"1"});
-    ought(text_of(stage.web->requests[0]).find("Media(idMal: $id") != std::string::npos);
+    SAME(found.size(), std::size_t{1});
+    SAME(found.front().id, std::string{"1"});
+    OUGHT(text_of(stage.web->requests[0]).find("Media(idMal: $id") != std::string::npos);
 
-    ought(stage.source->identified({{"anilist", "999999"}}, polish).get().empty());
-    ought(text_of(stage.web->requests[1]).find("Media(id: $id") != std::string::npos);
+    OUGHT(stage.source->identified({{"anilist", "999999"}}, polish).get().empty());
+    OUGHT(text_of(stage.web->requests[1]).find("Media(id: $id") != std::string::npos);
 
-    ought(stage.source->identified({{"imdb", "tt0213338"}}, polish).get().empty());
-    ought(stage.source->identified({{"anilist", "1x"}}, polish).get().empty());
-    same(stage.web->requests.size(), std::size_t{2});
+    OUGHT(stage.source->identified({{"imdb", "tt0213338"}}, polish).get().empty());
+    OUGHT(stage.source->identified({{"anilist", "1x"}}, polish).get().empty());
+    SAME(stage.web->requests.size(), std::size_t{2});
 }
 
 // An answer with errors is a broken exchange with AniList's message; 429 is retried; another status
@@ -294,24 +294,24 @@ TRIAL("AniList: errors, a retried 429, another status and a body that is not JSO
     try {
         (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).get();
 
-        ought(false);
+        OUGHT(false);
     } catch (const SourceTrouble& trouble) {
-        same(trouble.why(), SourceTrouble::Why::broken);
-        same(std::string{trouble.what()}, std::string{"AniList refused: Invalid query."});
+        SAME(trouble.why(), SourceTrouble::Why::broken);
+        SAME(std::string{trouble.what()}, std::string{"AniList refused: Invalid query."});
     }
 
     stage.web->said({answer(429, "{}"), answer(200, R"json({"data": {"Page": {"media": []}}})json")});
 
-    ought(stage.source->seek(wanted(Kind::series, "Lost"), polish).get().empty());
+    OUGHT(stage.source->seek(wanted(Kind::series, "Lost"), polish).get().empty());
 
     stage.web->said({answer(500, "{}"), answer(500, "{}"), answer(403, "{}")});
 
     try {
         (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).get();
 
-        ought(false);
+        OUGHT(false);
     } catch (const SourceTrouble& trouble) {
-        ought(trouble.status() == std::optional<int>{403});
+        OUGHT(trouble.status() == std::optional<int>{403});
     }
 
     stage.web->said({answer(200, "nie JSON")});
@@ -319,9 +319,9 @@ TRIAL("AniList: errors, a retried 429, another status and a body that is not JSO
     try {
         (void)stage.source->seek(wanted(Kind::series, "Lost"), polish).get();
 
-        ought(false);
+        OUGHT(false);
     } catch (const SourceTrouble& trouble) {
-        same(trouble.why(), SourceTrouble::Why::broken);
+        SAME(trouble.why(), SourceTrouble::Why::broken);
     }
 }
 
@@ -337,9 +337,9 @@ TRIAL("AniList: a poster from the image host, a foreign address and a fetcher wi
 
     const talcite::Bytes got = stage.source->poster(one).get();
 
-    same(talcite::text(got), std::string{"obraz"});
-    same(stage.web->requests.front().url.host, std::string{"s4.anilist.co"});
-    same(stage.web->requests.front().url.target, std::string{"/file/anilistcdn/media/anime/cover/large/bx199.jpg"});
+    SAME(talcite::text(got), std::string{"obraz"});
+    SAME(stage.web->requests.front().url.host, std::string{"s4.anilist.co"});
+    SAME(stage.web->requests.front().url.target, std::string{"/file/anilistcdn/media/anime/cover/large/bx199.jpg"});
 
     for (const char* foreign : {"https://example.com/file/anilistcdn/a.jpg", "https://s4.anilist.co/file/anilistcdn/../a.jpg",
                                 "http://s4.anilist.co/file/anilistcdn/a.jpg"}) {
@@ -348,9 +348,9 @@ TRIAL("AniList: a poster from the image host, a foreign address and a fetcher wi
         try {
             (void)stage.source->poster(one).get();
 
-            ought(false);
+            OUGHT(false);
         } catch (const SourceTrouble& trouble) {
-            same(trouble.why(), SourceTrouble::Why::broken);
+            SAME(trouble.why(), SourceTrouble::Why::broken);
         }
     }
 
@@ -360,9 +360,9 @@ TRIAL("AniList: a poster from the image host, a foreign address and a fetcher wi
     try {
         (void)plain->seek(wanted(Kind::movie, "Akira"), polish).get();
 
-        ought(false);
+        OUGHT(false);
     } catch (const SourceTrouble& trouble) {
-        same(std::string{trouble.what()}, std::string{"This fetcher does not send POST."});
+        SAME(std::string{trouble.what()}, std::string{"This fetcher does not send POST."});
     }
 }
 
@@ -374,17 +374,17 @@ TRIAL("AniList: an address of an anime points at it in the kind looked for, othe
 
     const std::optional<std::vector<Candidate>> film = linked_by(*stage.source, "https://anilist.co/anime/199/Sen-to-Chihiro-no-Kamikakushi/", Kind::movie);
 
-    ought(film.has_value() && film->size() == 1);
-    same(film->front().id, std::string{"199"});
-    same(film->front().source, std::string{"anilist"});
-    same(film->front().card.identity.kind, Kind::movie);
+    OUGHT(film.has_value() && film->size() == 1);
+    SAME(film->front().id, std::string{"199"});
+    SAME(film->front().source, std::string{"anilist"});
+    SAME(film->front().card.identity.kind, Kind::movie);
 
-    same(linked_by(*stage.source, "anilist.co/anime/21", Kind::series)->front().card.identity.kind, Kind::series);
-    same(linked_by(*stage.source, "anilist.co/anime/21", Kind::album)->front().card.identity.kind, Kind::series);
+    SAME(linked_by(*stage.source, "anilist.co/anime/21", Kind::series)->front().card.identity.kind, Kind::series);
+    SAME(linked_by(*stage.source, "anilist.co/anime/21", Kind::album)->front().card.identity.kind, Kind::series);
 
-    ought(!linked_by(*stage.source, "https://anilist.co/manga/30013/One-Piece", Kind::series));
-    ought(!linked_by(*stage.source, "https://anilist.co/character/40/Luffy", Kind::series));
-    ought(!linked_by(*stage.source, "https://anilist.co/anime/", Kind::series));
-    ought(!linked_by(*stage.source, "https://myanimelist.net/anime/21", Kind::series));
-    same(stage.web->requests.size(), std::size_t{0});
+    OUGHT(!linked_by(*stage.source, "https://anilist.co/manga/30013/One-Piece", Kind::series));
+    OUGHT(!linked_by(*stage.source, "https://anilist.co/character/40/Luffy", Kind::series));
+    OUGHT(!linked_by(*stage.source, "https://anilist.co/anime/", Kind::series));
+    OUGHT(!linked_by(*stage.source, "https://myanimelist.net/anime/21", Kind::series));
+    SAME(stage.web->requests.size(), std::size_t{0});
 }

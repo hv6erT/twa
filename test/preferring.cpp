@@ -36,7 +36,7 @@
 #include "strokes.hpp"
 #include "text.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 using talcite::Snapshot;
@@ -286,27 +286,27 @@ TRIAL("Options: sections in file order, opening on appearance") {
 
     const std::vector<std::string> sections = stage.window->sections();
 
-    same(sections.size(), std::size_t{12});
-    same(sections.front(), std::string{"appearance"});
-    same(sections[2], std::string{"editor"});
-    same(sections[3], std::string{"shortcuts.panels"});
-    same(sections[4], std::string{"shortcuts.editor"});
-    same(sections[5], std::string{"shortcuts.viewer"});
-    same(sections[6], std::string{"shortcuts.tree"});
-    same(sections[7], std::string{"programs"});
-    same(sections[8], std::string{"libraries"});
-    same(sections[10], std::string{"share"});
-    same(sections.back(), std::string{"keys"});
-    same(stage.window->shown(), std::string{"appearance"});
+    SAME(sections.size(), std::size_t{12});
+    SAME(sections.front(), std::string{"appearance"});
+    SAME(sections[2], std::string{"editor"});
+    SAME(sections[3], std::string{"shortcuts.panels"});
+    SAME(sections[4], std::string{"shortcuts.editor"});
+    SAME(sections[5], std::string{"shortcuts.viewer"});
+    SAME(sections[6], std::string{"shortcuts.tree"});
+    SAME(sections[7], std::string{"programs"});
+    SAME(sections[8], std::string{"libraries"});
+    SAME(sections[10], std::string{"share"});
+    SAME(sections.back(), std::string{"keys"});
+    SAME(stage.window->shown(), std::string{"appearance"});
 
     const Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Options"));
-    ought(anywhere(shown, "Skin"));
-    ought(anywhere(shown, "Keys"));
-    ought(anywhere(shown, "Sharing"));
-    ought(!anywhere(shown, "Log"));
-    ought(anywhere(shown, "Ctrl+D"));
+    OUGHT(anywhere(shown, "Options"));
+    OUGHT(anywhere(shown, "Skin"));
+    OUGHT(anywhere(shown, "Keys"));
+    OUGHT(anywhere(shown, "Sharing"));
+    OUGHT(!anywhere(shown, "Log"));
+    OUGHT(anywhere(shown, "Ctrl+D"));
 }
 
 // The libraries page holds how the panel works in a library, in blocks with headings, and no list
@@ -321,15 +321,15 @@ TRIAL("Options: the panel in a library on the libraries page, the keys pages und
 
     Snapshot shown = stage.render({{0, 0}, {80, 40}});
 
-    ought(!anywhere(shown, "Add…"));
-    ought(!anywhere(shown, "No libraries yet"));
-    ought(anywhere(shown, "What the panel shows"));
-    ought(anywhere(shown, "Recognized only"));
-    ought(anywhere(shown, "Copying in and tidying up"));
-    ought(anywhere(shown, "Erasing and free room"));
-    ought(anywhere(shown, "Keep free on the disk"));
-    ought(anywhere(shown, "512  MB"));
-    ought(!anywhere(shown, "Shelf"));
+    OUGHT(!anywhere(shown, "Add…"));
+    OUGHT(!anywhere(shown, "No libraries yet"));
+    OUGHT(anywhere(shown, "What the panel shows"));
+    OUGHT(anywhere(shown, "Recognized only"));
+    OUGHT(anywhere(shown, "Copying in and tidying up"));
+    OUGHT(anywhere(shown, "Erasing and free room"));
+    OUGHT(anywhere(shown, "Keep free on the disk"));
+    OUGHT(anywhere(shown, "512  MB"));
+    OUGHT(!anywhere(shown, "Shelf"));
 
     // The focus on the list of pages, at the editor; down goes to the keys of the panels.
     stage.window->show("editor");
@@ -349,7 +349,7 @@ TRIAL("Options: the panel in a library on the libraries page, the keys pages und
     for (talcite::ui::ListItem* one : items)
         if (one->text() == "Editor") editor = one;
 
-    ought(editor != nullptr);
+    OUGHT(editor != nullptr);
 
     if (editor == nullptr) return;
 
@@ -359,20 +359,20 @@ TRIAL("Options: the panel in a library on the libraries page, the keys pages und
 
     (void)stage.dispatch(down);
 
-    same(stage.window->shown(), std::string{"shortcuts.panels"});
+    SAME(stage.window->shown(), std::string{"shortcuts.panels"});
 
     talcite::ui::KeyEvent up{talcite::ui::Key{talcite::ui::Code::up}};
 
     (void)stage.dispatch(up);
 
-    same(stage.window->shown(), std::string{"editor"});
+    SAME(stage.window->shown(), std::string{"editor"});
 
     // Find names the page of a hit by its title.
     stage.window->find("mark block");
 
     (void)stage.render({{0, 0}, {80, 40}});
 
-    ought(headed(*stage.window, "Editor"));
+    OUGHT(headed(*stage.window, "Editor"));
 }
 
 // On a page the up and down arrows move between the rows, as in the dialogs of Midnight Commander,
@@ -388,7 +388,7 @@ TRIAL("Options: up and down move between the rows, the side arrows change a choi
 
     talcite::ui::Select* sort = first_select(*stage.window);
 
-    ought(sort != nullptr);
+    OUGHT(sort != nullptr);
 
     if (sort == nullptr) return;
 
@@ -398,17 +398,17 @@ TRIAL("Options: up and down move between the rows, the side arrows change a choi
 
     pressed(stage, talcite::ui::Code::down);
 
-    ought(!sort->focused());
-    same(sort->which(), was);
+    OUGHT(!sort->focused());
+    SAME(sort->which(), was);
 
     pressed(stage, talcite::ui::Code::up);
 
-    ought(sort->focused());
-    same(sort->which(), was);
+    OUGHT(sort->focused());
+    SAME(sort->which(), was);
 
     pressed(stage, talcite::ui::Code::right);
 
-    ought(sort->which() != was);
+    OUGHT(sort->which() != was);
 }
 
 // An arrow in the Find field switches the page, and `show()` does the same from the program; an
@@ -420,35 +420,35 @@ TRIAL("Options: arrows and show switch the page") {
 
     pressed(stage, talcite::ui::Code::down);
 
-    same(stage.window->shown(), std::string{"panel"});
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Show hidden files"));
+    SAME(stage.window->shown(), std::string{"panel"});
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Show hidden files"));
 
     pressed(stage, talcite::ui::Code::up);
 
-    same(stage.window->shown(), std::string{"appearance"});
+    SAME(stage.window->shown(), std::string{"appearance"});
 
     pressed(stage, talcite::ui::Code::up);
 
-    same(stage.window->shown(), std::string{"keys"});
+    SAME(stage.window->shown(), std::string{"keys"});
 
     stage.window->show("metadata");
 
-    same(stage.window->shown(), std::string{"metadata"});
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Results shown"));
+    SAME(stage.window->shown(), std::string{"metadata"});
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Results shown"));
 
     // There is no page without a function, such as the log (`log`), so `show` treats it like any
     // unknown section. Sharing already has a page.
     stage.window->show("share");
 
-    same(stage.window->shown(), std::string{"share"});
+    SAME(stage.window->shown(), std::string{"share"});
 
     stage.window->show("log");
 
-    same(stage.window->shown(), std::string{"share"});
+    SAME(stage.window->shown(), std::string{"share"});
 
     stage.window->show("nonsense");
 
-    same(stage.window->shown(), std::string{"share"});
+    SAME(stage.window->shown(), std::string{"share"});
 }
 
 // Word lists on the pages: the columns of the panel and the shelf stand under their names, with the
@@ -461,16 +461,16 @@ TRIAL("Options: word lists stand on the pages, apply writes a vector, a vocabula
 
     stage.window->show("panel");
 
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Name, Size +1"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Name, Size +1"));
 
     stage.window->show("libraries");
 
     // The list shows its first names and the count of the rest.
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "State in"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "State in"));
 
     // Dropping into a library stands on the same page, as a choice.
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Copying into a library"));
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Through the plan"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Copying into a library"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Through the plan"));
 
     settings.set("panel", "columns", std::vector<std::string>{"name", "sise", "year"});
 
@@ -478,12 +478,12 @@ TRIAL("Options: word lists stand on the pages, apply writes a vector, a vocabula
     settings.reset();
     stage.window->apply(settings);
 
-    same(settings.get<std::vector<std::string>>("panel", "columns"),
+    SAME(settings.get<std::vector<std::string>>("panel", "columns"),
          (std::vector<std::string>{"name", "year"}));
 
     stage.window->show("share");
 
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "*.exe, *.com"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "*.exe, *.com"));
 
 }
 
@@ -500,7 +500,7 @@ TRIAL("Options: numbers from the page table have their range") {
     settings.reset();
     stage.window->apply(settings);
 
-    same(settings.get<int>("metadata", "results"), 50);
+    SAME(settings.get<int>("metadata", "results"), 50);
 
 }
 
@@ -516,10 +516,10 @@ TRIAL("Options: the network block, and a changed port or server list says it wai
 
     const auto seen = [&stage] { return stage.render({{0, 0}, {100, 40}}); };
 
-    ought(line_of(seen(), "Network") > 0);
-    ought(line_of(seen(), "automatic") == line_of(seen(), "Port"));
-    ought(line_of(seen(), "Speed limit (KB/s)") > 0);
-    ought(line_of(seen(), "Discovery servers") > 0);
+    OUGHT(line_of(seen(), "Network") > 0);
+    OUGHT(line_of(seen(), "automatic") == line_of(seen(), "Port"));
+    OUGHT(line_of(seen(), "Speed limit (KB/s)") > 0);
+    OUGHT(line_of(seen(), "Discovery servers") > 0);
 
     auto* remark = found<twa::ui::Remark>(*stage.window, [](const twa::ui::Remark&) { return true; });
     auto* port = found<twa::ui::Setting<int>>(*stage.window, [](const twa::ui::Setting<int>& one) {
@@ -529,29 +529,29 @@ TRIAL("Options: the network block, and a changed port or server list says it wai
         return one.road() == std::vector<std::string>{"share", "discovery"};
     });
 
-    ought(remark != nullptr && port != nullptr && servers != nullptr);
+    OUGHT(remark != nullptr && port != nullptr && servers != nullptr);
 
     if (remark == nullptr || port == nullptr || servers == nullptr) return;
 
     const std::string waits = "Port and servers take effect";
 
-    ought(!remark->shown());
-    ought(line_of(seen(), waits) < 0);
-    same(remark->wants({80, 10}).high, 0);
+    OUGHT(!remark->shown());
+    OUGHT(line_of(seen(), waits) < 0);
+    SAME(remark->wants({80, 10}).high, 0);
 
     port->value(4000);
 
-    ought(remark->shown());
-    ought(line_of(seen(), waits) > line_of(seen(), "Discovery servers"));
+    OUGHT(remark->shown());
+    OUGHT(line_of(seen(), waits) > line_of(seen(), "Discovery servers"));
 
     port->value(0);
 
-    ought(!remark->shown());
-    same(remark->wants({80, 10}).high, 0);
+    OUGHT(!remark->shown());
+    SAME(remark->wants({80, 10}).high, 0);
 
     servers->value({"stun.example.org:3478"});
 
-    ought(remark->shown());
+    OUGHT(remark->shown());
 }
 
 // Posters and covers are fetched as the options say (metadata.pictures), on by default; the plan
@@ -562,22 +562,22 @@ TRIAL("Options: posters and covers are a flag on the metadata page, on by defaul
 
     Stage stage{settings};
 
-    ought(settings.get<bool>("metadata", "pictures"));
+    OUGHT(settings.get<bool>("metadata", "pictures"));
 
     stage.window->show("metadata");
 
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Posters and covers"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Posters and covers"));
 
     settings.set("metadata", "pictures", false);
 
     stage.window->revert();
     settings.reset();
 
-    ought(settings.get<bool>("metadata", "pictures"));
+    OUGHT(settings.get<bool>("metadata", "pictures"));
 
     stage.window->apply(settings);
 
-    same(settings.get<bool>("metadata", "pictures"), false);
+    SAME(settings.get<bool>("metadata", "pictures"), false);
 }
 
 // Typed text turns the right side into a list of matches from all sections, by label and by key,
@@ -590,24 +590,24 @@ TRIAL("Options: Find shows matches from all sections, Esc clears, then closes") 
 
     typed(stage, "lang");
 
-    same(stage.window->found(), std::string{"lang"});
+    SAME(stage.window->found(), std::string{"lang"});
 
     Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Matches"));
-    ought(headed(*stage.window, "Appearance"));
-    ought(headed(*stage.window, "Metadata"));
-    ought(!headed(*stage.window, "Panel"));
-    ought(!anywhere(shown, "Skin"));
+    OUGHT(anywhere(shown, "Matches"));
+    OUGHT(headed(*stage.window, "Appearance"));
+    OUGHT(headed(*stage.window, "Metadata"));
+    OUGHT(!headed(*stage.window, "Panel"));
+    OUGHT(!anywhere(shown, "Skin"));
 
     // By key, not only by label: `metadata.results` matches "results", and so does the label.
     stage.window->find("METADATA.RES");
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(headed(*stage.window, "Metadata"));
-    ought(!headed(*stage.window, "Appearance"));
-    ought(anywhere(shown, "Results shown"));
+    OUGHT(headed(*stage.window, "Metadata"));
+    OUGHT(!headed(*stage.window, "Appearance"));
+    OUGHT(anywhere(shown, "Results shown"));
 
     stage.window->find("METADATA.RES");
 
@@ -615,13 +615,13 @@ TRIAL("Options: Find shows matches from all sections, Esc clears, then closes") 
 
     pressed(stage, talcite::ui::Code::escape);
 
-    same(stage.window->found(), std::string{});
-    ought(stage.modals->current() != nullptr);
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Skin"));
+    SAME(stage.window->found(), std::string{});
+    OUGHT(stage.modals->current() != nullptr);
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Skin"));
 
     pressed(stage, talcite::ui::Code::escape);
 
-    ought(stage.modals->current() == nullptr);
+    OUGHT(stage.modals->current() == nullptr);
 }
 
 // Find searches the settings in their terms too, words people use for them although the labels do
@@ -640,26 +640,26 @@ TRIAL("Options: Find searches the terms and the keys, narrows the pages, says wh
 
     Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(headed(*stage.window, "Appearance"));
-    ought(anywhere(shown, "Skin"));
-    ought(anywhere(shown, told.get("settings", "matches")));
-    same(stage.window->shown(), std::string{"appearance"});
+    OUGHT(headed(*stage.window, "Appearance"));
+    OUGHT(anywhere(shown, "Skin"));
+    OUGHT(anywhere(shown, told.get("settings", "matches")));
+    SAME(stage.window->shown(), std::string{"appearance"});
 
     // Ctrl+O shows the terminal; the field of that action stands among what was found.
     stage.window->find("ctrl+o");
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(headed(*stage.window, told.get("settings", "shortcuts", "panels", "title")));
-    ought(anywhere(shown, "Terminal on"));
+    OUGHT(headed(*stage.window, told.get("settings", "shortcuts", "panels", "title")));
+    OUGHT(anywhere(shown, "Terminal on"));
 
     // Several pages: the arrows in Find walk them, and leave the page to the one found next.
     stage.window->find("cursor");
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(headed(*stage.window, "Editor"));
-    ought(headed(*stage.window, "Panel"));
+    OUGHT(headed(*stage.window, "Editor"));
+    OUGHT(headed(*stage.window, "Panel"));
 
     pressed(stage, talcite::ui::Code::down);
 
@@ -669,30 +669,30 @@ TRIAL("Options: Find searches the terms and the keys, narrows the pages, says wh
 
     const std::string second = stage.window->shown();
 
-    ought(first != second);
-    ought(first == "editor" || first == "panel");
-    ought(second == "editor" || second == "panel");
+    OUGHT(first != second);
+    OUGHT(first == "editor" || first == "panel");
+    OUGHT(second == "editor" || second == "panel");
 
     // Some words only, then none.
     stage.window->find("theme zzzqqq");
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Skin"));
-    ought(anywhere(shown, told.get("contents", "partly")));
+    OUGHT(anywhere(shown, "Skin"));
+    OUGHT(anywhere(shown, told.get("contents", "partly")));
 
     stage.window->find("zzzqqq");
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, told.get("contents", "none")));
-    ought(!anywhere(shown, "Skin"));
+    OUGHT(anywhere(shown, told.get("contents", "none")));
+    OUGHT(!anywhere(shown, "Skin"));
 
     // Esc gives the page back where it was, with the whole list.
     pressed(stage, talcite::ui::Code::escape);
 
-    same(stage.window->found(), std::string{});
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), told.get("settings", "shortcuts", "title")));
+    SAME(stage.window->found(), std::string{});
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), told.get("settings", "shortcuts", "title")));
 }
 
 // Keys have a page of their own, and a key stands on it as dots. Searching goes over the labels and
@@ -708,25 +708,25 @@ TRIAL("Options: a key on the keys page stands as dots, Find does not give it awa
 
     Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Keys"));
-    ought(anywhere(shown, "TMDB"));
-    ought(anywhere(shown, "•••••••••••"));
-    ought(!anywhere(shown, "sekretny"));
-    same(keyline(shown).find("saved") != std::string::npos, true);
+    OUGHT(anywhere(shown, "Keys"));
+    OUGHT(anywhere(shown, "TMDB"));
+    OUGHT(anywhere(shown, "•••••••••••"));
+    OUGHT(!anywhere(shown, "sekretny"));
+    SAME(keyline(shown).find("saved") != std::string::npos, true);
 
     stage.window->find("sekretny");
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(!anywhere(shown, "TMDB"));
-    ought(!anywhere(shown, "sekretny123"));
+    OUGHT(!anywhere(shown, "TMDB"));
+    OUGHT(!anywhere(shown, "sekretny123"));
 
     stage.window->find("tmdb");
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(headed(*stage.window, "Keys"));
-    ought(!anywhere(shown, "sekretny"));
+    OUGHT(headed(*stage.window, "Keys"));
+    OUGHT(!anywhere(shown, "sekretny"));
 }
 
 // The window keeps its height while the pages are turned: the frame and the buttons stand in the
@@ -761,9 +761,9 @@ TRIAL("Options: the window does not change its height between pages") {
 
     const auto longer = edges();
 
-    ought(shorter.first >= 0 && shorter.second > shorter.first);
-    same(shorter.first, longer.first);
-    same(shorter.second, longer.second);
+    OUGHT(shorter.first >= 0 && shorter.second > shorter.first);
+    SAME(shorter.first, longer.first);
+    SAME(shorter.second, longer.second);
 }
 
 // Empty dots say nothing, so the row of a key says whether the settings hold one. It speaks of the
@@ -777,16 +777,16 @@ TRIAL("Options: the row of a key says whether one is stored") {
 
     Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(keyline(shown).find("none") != std::string::npos);
-    ought(keyline(shown).find("saved") == std::string::npos);
+    OUGHT(keyline(shown).find("none") != std::string::npos);
+    OUGHT(keyline(shown).find("saved") == std::string::npos);
 
     settings.set("keys", "tmdb", "abc");
     stage.window->revert();
 
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(keyline(shown).find("saved") != std::string::npos);
-    ought(anywhere(shown, "•••"));
+    OUGHT(keyline(shown).find("saved") != std::string::npos);
+    OUGHT(anywhere(shown, "•••"));
 }
 
 // Images: pixels by default, and that is a list choice with its own text, not a word from the file.
@@ -796,7 +796,7 @@ TRIAL("Options: images default to pixels, with a text from the language") {
 
     Stage stage{settings};
 
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Pixels if possible"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Pixels if possible"));
 }
 
 // Description languages are a list choice in the sources' notation ("pl-PL"), with System at the
@@ -809,11 +809,11 @@ TRIAL("Options: description languages are a choice, and an old value stays on th
 
     stage.window->show("metadata");
 
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "System"));
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "en-US"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "System"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "en-US"));
 
     // The language and the fallback are choices, not fields.
-    same(choices(*stage.window), std::size_t{2});
+    SAME(choices(*stage.window), std::size_t{2});
 
     settings.set("metadata", "language", "xx-XX");
 
@@ -821,12 +821,12 @@ TRIAL("Options: description languages are a choice, and an old value stays on th
 
     older.window->show("metadata");
 
-    ought(anywhere(older.render({{0, 0}, {80, 24}}), "xx-XX"));
+    OUGHT(anywhere(older.render({{0, 0}, {80, 24}}), "xx-XX"));
 
     settings.reset();
     older.window->apply(settings);
 
-    same(settings.get<std::string>("metadata", "language"), std::string{"xx-XX"});
+    SAME(settings.get<std::string>("metadata", "language"), std::string{"xx-XX"});
 }
 
 // The draft lives in the nodes: `revert()` puts the values from the store into them, `apply()`
@@ -844,23 +844,23 @@ TRIAL("Options: apply writes every page, revert goes back to the store") {
 
     settings.reset();
 
-    ought(!settings.changed("metadata", "results"));
+    OUGHT(!settings.changed("metadata", "results"));
 
     stage.window->apply(settings);
 
-    same(settings.get<int>("metadata", "results"), 17);
-    same(settings.get<bool>("panel", "hidden"), true);
+    SAME(settings.get<int>("metadata", "results"), 17);
+    SAME(settings.get<bool>("panel", "hidden"), true);
 
     // The screen calls `apply`, and it does not close the window; `changed` speaks only of a close
     // with OK.
-    ought(!stage.window->changed());
+    OUGHT(!stage.window->changed());
 
     settings.reset();
     stage.window->revert();
     stage.window->apply(settings);
 
-    ought(!settings.changed("metadata", "results"));
-    ought(!settings.changed("panel", "hidden"));
+    OUGHT(!settings.changed("metadata", "results"));
+    OUGHT(!settings.changed("panel", "hidden"));
 }
 
 // A page longer than the window scrolls along with the focused field, and the buttons stay: the
@@ -875,10 +875,10 @@ TRIAL("Options: a page longer than the window scrolls with the focus, the button
 
     Snapshot shown = stage.render({{0, 0}, {80, 12}});
 
-    ought(anywhere(shown, "Show hidden files"));
-    ought(!anywhere(shown, "Executables first"));
-    ought(anywhere(shown, "OK"));
-    ought(anywhere(shown, "Cancel"));
+    OUGHT(anywhere(shown, "Show hidden files"));
+    OUGHT(!anywhere(shown, "Executables first"));
+    OUGHT(anywhere(shown, "OK"));
+    OUGHT(anywhere(shown, "Cancel"));
 
     for (int tries = 0; tries < 8; ++tries) {
         pressed(stage, talcite::ui::Code::tab);
@@ -888,10 +888,10 @@ TRIAL("Options: a page longer than the window scrolls with the focus, the button
         if (anywhere(shown, "Executables first")) break;
     }
 
-    ought(anywhere(shown, "Executables first"));
-    ought(!anywhere(shown, "Show hidden files"));
-    ought(anywhere(shown, "OK"));
-    ought(anywhere(shown, "Cancel"));
+    OUGHT(anywhere(shown, "Executables first"));
+    OUGHT(!anywhere(shown, "Show hidden files"));
+    OUGHT(anywhere(shown, "OK"));
+    OUGHT(anywhere(shown, "Cancel"));
 
     // Nothing goes beyond the frame: the last row of the room is the window's bottom edge or empty.
     const std::string last = [&] {
@@ -903,14 +903,14 @@ TRIAL("Options: a page longer than the window scrolls with the focus, the button
         return made;
     }();
 
-    ought(last.find("╚") != std::string::npos || last.find_first_not_of(' ') == std::string::npos);
+    OUGHT(last.find("╚") != std::string::npos || last.find_first_not_of(' ') == std::string::npos);
 
     stage.window->find("show");
 
     shown = stage.render({{0, 0}, {80, 12}});
 
-    ought(anywhere(shown, "Matches"));
-    ought(anywhere(shown, "OK"));
+    OUGHT(anywhere(shown, "Matches"));
+    OUGHT(anywhere(shown, "OK"));
 
 }
 
@@ -945,7 +945,7 @@ TRIAL("Options: in every language the texts fit on every page") {
 
     const std::vector<std::string> tongues = shipped_tongues();
 
-    ought(tongues.size() >= 14);
+    OUGHT(tongues.size() >= 14);
 
     const std::function<void(talcite::ui::Node&, std::vector<talcite::ui::Select*>&)> selects =
         [&selects](talcite::ui::Node& under, std::vector<talcite::ui::Select*>& into) {
@@ -961,8 +961,8 @@ TRIAL("Options: in every language the texts fit on every page") {
 
         if (code != "en-US") tongue.emplace(code);
 
-        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
-        same(twa::Lang::instance().code(), code);
+        SAME(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+        SAME(twa::Lang::instance().code(), code);
 
         twa::Settings settings;
 
@@ -974,14 +974,14 @@ TRIAL("Options: in every language the texts fit on every page") {
             const Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
             if (ellipses(shown) > resting(*stage.window))
-                ::proving::fell(__FILE__, __LINE__, code + ": cut text on page " + section + ": " + row(shown, "…"));
+                ::tal::testing::fell(__FILE__, __LINE__, code + ": cut text on page " + section + ": " + row(shown, "…"));
 
             if (const std::string cut = clipped(*stage.window); !cut.empty())
-                ::proving::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
+                ::tal::testing::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
 
             // The list of pages leaves the page room for the grid and a bar beside it.
             if (const std::string tight = squeezed(*stage.window); !tight.empty())
-                ::proving::fell(__FILE__, __LINE__, code + ": control out of its column on page " + section + ": " + tight);
+                ::tal::testing::fell(__FILE__, __LINE__, code + ": control out of its column on page " + section + ": " + tight);
 
             // Every row with its mark, on a screen tall enough to lay out the lower rows of a long
             // page: every control keeps its column, whatever the label beside it.
@@ -990,10 +990,10 @@ TRIAL("Options: in every language the texts fit on every page") {
             (void)stage.render({{0, 0}, {80, 100}});
 
             if (const std::string tight = squeezed(*stage.window); !tight.empty())
-                ::proving::fell(__FILE__, __LINE__, code + ": control out of its column on page " + section + ": " + tight);
+                ::tal::testing::fell(__FILE__, __LINE__, code + ": control out of its column on page " + section + ": " + tight);
 
             if (const std::string cut = clipped(*stage.window); !cut.empty())
-                ::proving::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
+                ::tal::testing::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
 
             flagged(*stage.window, false);
 
@@ -1015,22 +1015,22 @@ TRIAL("Options: in every language the texts fit on every page") {
                 for (std::size_t at = 0; at < one->options().many(); ++at) {
                     if (at > 0) pressed(stage, talcite::ui::Code::right);
 
-                    same(one->which(), std::optional<std::size_t>{at});
+                    SAME(one->which(), std::optional<std::size_t>{at});
 
                     const Snapshot picked = stage.render({{0, 0}, {80, 24}});
 
                     if (ellipses(picked) > resting(*stage.window))
-                        ::proving::fell(__FILE__, __LINE__,
-                                        code + ": cut choice on page " + section + ": " + row(picked, "…"));
+                        ::tal::testing::fell(__FILE__, __LINE__,
+                                             code + ": cut choice on page " + section + ": " + row(picked, "…"));
 
                     if (const std::string cut = clipped(*stage.window); !cut.empty())
-                        ::proving::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
+                        ::tal::testing::fell(__FILE__, __LINE__, code + ": text without room on page " + section + ": " + cut);
                 }
             }
         }
     }
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
 // Languages on the list under their own names, with the code in parentheses; the chosen one is
@@ -1045,7 +1045,7 @@ TRIAL("Options: languages on the list under their own names") {
 
     Stage stage{settings};
 
-    ought(anywhere(stage.render({{0, 0}, {80, 24}}), "Deutsch (de-DE)"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 24}}), "Deutsch (de-DE)"));
 
     // A file planted without a name shows the code alone, without empty parentheses.
     std::error_code why;
@@ -1061,8 +1061,8 @@ TRIAL("Options: languages on the list under their own names") {
 
     std::filesystem::remove(twa::Lang::where() / "xx-XX.json", why);
 
-    ought(anywhere(shown, "xx-XX"));
-    ought(!anywhere(shown, "(xx-XX)"));
+    OUGHT(anywhere(shown, "xx-XX"));
+    OUGHT(!anywhere(shown, "(xx-XX)"));
 }
 
 // The languages of descriptions from the sources stand under their own names with the code too, as
@@ -1078,8 +1078,8 @@ TRIAL("Options: languages of descriptions under their own names") {
 
     Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Українська (uk-UA)"));
-    ought(anywhere(shown, "English (en-US)"));
+    OUGHT(anywhere(shown, "Українська (uk-UA)"));
+    OUGHT(anywhere(shown, "English (en-US)"));
 
     settings.set("metadata", "fallback", "eo");
 
@@ -1089,8 +1089,8 @@ TRIAL("Options: languages of descriptions under their own names") {
 
     shown = other.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "eo"));
-    ought(!anywhere(shown, "(eo)"));
+    OUGHT(anywhere(shown, "eo"));
+    OUGHT(!anywhere(shown, "(eo)"));
 }
 
 // The hint line tells the default of the focused setting; the setting's row has only a mark in its
@@ -1122,39 +1122,39 @@ TRIAL("Options: the hint line tells the default of the focused setting") {
         if (one->options().find("Monochrome").has_value()) colors = one;
     }
 
-    ought(glyphs != nullptr && colors != nullptr);
+    OUGHT(glyphs != nullptr && colors != nullptr);
 
     if (glyphs == nullptr || colors == nullptr) return;
 
     Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, plain));
+    OUGHT(anywhere(shown, plain));
 
     glyphs->focus();
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Ctrl+D restores the default: Auto"));
-    ought(anywhere(shown, "ASCII"));
+    OUGHT(anywhere(shown, "Ctrl+D restores the default: Auto"));
+    OUGHT(anywhere(shown, "ASCII"));
 
     colors->focus();
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, plain));
-    ought(!anywhere(shown, "restores the default:"));
+    OUGHT(anywhere(shown, plain));
+    OUGHT(!anywhere(shown, "restores the default:"));
 
     // A change on the focused setting updates the text at once; Ctrl+D removes it.
     pressed(stage, talcite::ui::Code::end);
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Ctrl+D restores the default: Auto"));
-    ought(anywhere(shown, "16M colors"));
+    OUGHT(anywhere(shown, "Ctrl+D restores the default: Auto"));
+    OUGHT(anywhere(shown, "16M colors"));
 
     talcite::ui::KeyEvent back{talcite::ui::Key{U'd', talcite::ui::Mods{.ctrl = true}}};
 
     (void)stage.dispatch(back);
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, plain));
+    OUGHT(anywhere(shown, plain));
 }
 
 // A number tells its range in the hint line, with its unit, after the default or the plain hint;
@@ -1172,7 +1172,7 @@ TRIAL("Options: a number tells its range in the hint, and the focused label is l
     const int heading = line_of(shown, "Windows that pop up by themselves");
     const int guard = line_of(shown, "Ignore keys for");
 
-    ought(heading > 0 && guard == heading + 1);
+    OUGHT(heading > 0 && guard == heading + 1);
     // Right of the line between the list and the page, the row before the heading is empty.
     const std::string before = read(shown, heading - 1);
     const std::string bar = "\u2502";
@@ -1186,32 +1186,32 @@ TRIAL("Options: a number tells its range in the hint, and the focused label is l
         for (std::size_t at = inside.find(glyph); at != std::string::npos; at = inside.find(glyph))
             inside.erase(at, glyph.size());
 
-    ought(twa::trimmed(inside).empty());
+    OUGHT(twa::trimmed(inside).empty());
 
     auto* field = found<twa::ui::Setting<int>>(*stage.window, [](const twa::ui::Setting<int>& one) {
         return one.road() == std::vector<std::string>{"panel", "guard"};
     });
 
-    ought(field != nullptr);
+    OUGHT(field != nullptr);
 
     if (field == nullptr) return;
 
     const int at = static_cast<int>(talcite::measured(read(shown, guard).substr(0, read(shown, guard).find("Ignore keys for"))).wide);
 
-    ought(!shown.at({at, guard}).style.bold);
+    OUGHT(!shown.at({at, guard}).style.bold);
 
     field->focus();
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Ctrl+D restores the default · from 0 to 5000 ms"));
-    ought(shown.at({at, guard}).style.bold);
-    ought(anywhere(shown, "750  ms"));
+    OUGHT(anywhere(shown, "Ctrl+D restores the default · from 0 to 5000 ms"));
+    OUGHT(shown.at({at, guard}).style.bold);
+    OUGHT(anywhere(shown, "750  ms"));
 
     typed(stage, "0");
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Ctrl+D restores the default: 750 ms · from 0 to 5000 ms"));
-    ought(anywhere(shown, "7500  ms") || anywhere(shown, "5000  ms"));
+    OUGHT(anywhere(shown, "Ctrl+D restores the default: 750 ms · from 0 to 5000 ms"));
+    OUGHT(anywhere(shown, "7500  ms") || anywhere(shown, "5000  ms"));
 
     stage.window->show("appearance");
     (void)stage.render({{0, 0}, {80, 24}});
@@ -1219,7 +1219,7 @@ TRIAL("Options: a number tells its range in the hint, and the focused label is l
     stage.window->show("panel");
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(!shown.at({at, guard}).style.bold);
+    OUGHT(!shown.at({at, guard}).style.bold);
 }
 
 // The page shown has its mark on the list of pages, and only that one; the mark follows the page.
@@ -1231,24 +1231,24 @@ TRIAL("Options: the page shown is marked on the list, and Find says what it is f
 
     Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Find…"));
+    OUGHT(anywhere(shown, "Find…"));
 
     const int appearance = line_of(shown, "Appearance");
     const int panel = line_of(shown, "Panel");
 
-    ought(read(shown, appearance).find("Appearance ›") != std::string::npos);
-    ought(read(shown, panel).find("›") == std::string::npos);
+    OUGHT(read(shown, appearance).find("Appearance ›") != std::string::npos);
+    OUGHT(read(shown, panel).find("›") == std::string::npos);
 
     stage.window->show("panel");
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(read(shown, appearance).find("›") == std::string::npos);
-    ought(read(shown, panel).find("Panel      ›") != std::string::npos);
+    OUGHT(read(shown, appearance).find("›") == std::string::npos);
+    OUGHT(read(shown, panel).find("Panel      ›") != std::string::npos);
 
     typed(stage, "l");
     shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(!anywhere(shown, "Find…"));
+    OUGHT(!anywhere(shown, "Find…"));
 }
 
 // The keys page: a field for every action of the panel screen in the written form of the settings,
@@ -1262,47 +1262,47 @@ TRIAL("Options: the keys page has a field for every action, and OK writes it und
 
     const Snapshot shown = stage.render({{0, 0}, {80, 40}});
 
-    ought(anywhere(shown, "Copy"));
-    ought(anywhere(shown, "Ins, Ctrl+T"));
+    OUGHT(anywhere(shown, "Copy"));
+    OUGHT(anywhere(shown, "Ins, Ctrl+T"));
 
     for (const twa::ui::Act act : twa::ui::Shortcuts::acts())
-        ought(setting(*stage.window, {"shortcuts", "panels", std::string{twa::ui::Shortcuts::name(act)}}) != nullptr);
+        OUGHT(setting(*stage.window, {"shortcuts", "panels", std::string{twa::ui::Shortcuts::name(act)}}) != nullptr);
 
     // The fields of the editor and the viewer stand on their own pages.
     stage.window->show("shortcuts.editor");
 
     for (const twa::ui::Deed act : twa::ui::Keys<twa::ui::Deed>::acts())
-        ought(setting(*stage.window, {"shortcuts", "editor", std::string{twa::ui::Keys<twa::ui::Deed>::name(act)}}) != nullptr);
+        OUGHT(setting(*stage.window, {"shortcuts", "editor", std::string{twa::ui::Keys<twa::ui::Deed>::name(act)}}) != nullptr);
 
     stage.window->show("shortcuts.viewer");
 
     for (const twa::ui::Sight act : twa::ui::Keys<twa::ui::Sight>::acts())
-        ought(setting(*stage.window, {"shortcuts", "viewer", std::string{twa::ui::Keys<twa::ui::Sight>::name(act)}}) != nullptr);
+        OUGHT(setting(*stage.window, {"shortcuts", "viewer", std::string{twa::ui::Keys<twa::ui::Sight>::name(act)}}) != nullptr);
 
     stage.window->show("shortcuts.panels");
 
     twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
     twa::ui::Setting<std::string>* menu = keyed(stage, "menu");
 
-    ought(copy != nullptr && menu != nullptr);
+    OUGHT(copy != nullptr && menu != nullptr);
 
     if (copy == nullptr || menu == nullptr) return;
 
-    same(copy->value(), std::string{"F5"});
+    SAME(copy->value(), std::string{"F5"});
 
     menu->value({});
     copy->value("F2, Ctrl+K");
 
     talcite::ui::Button* ok = button(*stage.window, twa::Lang::instance().get("dialog", "ok", "text"));
 
-    ought(ok != nullptr);
+    OUGHT(ok != nullptr);
 
     if (ok != nullptr) pressed(stage, *ok);
 
-    ought(stage.modals->current() == nullptr);
-    same(settings.get<std::string>("shortcuts", "panels", "copy"), std::string{"F2, Ctrl+K"});
-    same(settings.get<std::string>("shortcuts", "panels", "menu"), std::string{});
-    ought(!settings.changed("shortcuts", "panels", "move"));
+    OUGHT(stage.modals->current() == nullptr);
+    SAME(settings.get<std::string>("shortcuts", "panels", "copy"), std::string{"F2, Ctrl+K"});
+    SAME(settings.get<std::string>("shortcuts", "panels", "menu"), std::string{});
+    OUGHT(!settings.changed("shortcuts", "panels", "move"));
 }
 
 // "auto" on the keys page says beside it which key it stands for, and a field without a key gets a
@@ -1317,11 +1317,11 @@ TRIAL("Options: auto shows its key beside the field, an action without a key a d
     twa::ui::Setting<std::string>* card = keyed(stage, "card");
     twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
 
-    ought(card != nullptr && copy != nullptr);
+    OUGHT(card != nullptr && copy != nullptr);
 
     if (card == nullptr || copy == nullptr) return;
 
-    same(card->value(), std::string{"auto"});
+    SAME(card->value(), std::string{"auto"});
 
     // The screen row of the setting, on a screen tall enough for the whole page.
     const auto line = [&stage](const twa::ui::Setting<std::string>& one) {
@@ -1333,24 +1333,24 @@ TRIAL("Options: auto shows its key beside the field, an action without a key a d
 
     const std::string dash = "\xe2\x80\x94";
 
-    ought(line(*card).find("(Alt+C)") != std::string::npos);
-    ought(line(*copy).find(dash) == std::string::npos);
-    ought(line(*copy).find('(') == std::string::npos);
+    OUGHT(line(*card).find("(Alt+C)") != std::string::npos);
+    OUGHT(line(*copy).find(dash) == std::string::npos);
+    OUGHT(line(*copy).find('(') == std::string::npos);
 
     // Emptied by keys: the dash comes, and the field keeps the focus, so typing goes on in it.
     card->focus();
 
     for (int at = 0; at < 4; ++at) pressed(stage, talcite::ui::Code::backspace);
 
-    same(card->value(), std::string{});
-    ought(line(*card).find(dash) != std::string::npos);
-    ought(line(*card).find("(Alt+C)") == std::string::npos);
+    SAME(card->value(), std::string{});
+    OUGHT(line(*card).find(dash) != std::string::npos);
+    OUGHT(line(*card).find("(Alt+C)") == std::string::npos);
 
     typed(stage, "auto");
 
-    same(card->value(), std::string{"auto"});
-    ought(line(*card).find("(Alt+C)") != std::string::npos);
-    ought(line(*card).find(dash) == std::string::npos);
+    SAME(card->value(), std::string{"auto"});
+    OUGHT(line(*card).find("(Alt+C)") != std::string::npos);
+    OUGHT(line(*card).find(dash) == std::string::npos);
 }
 
 // Keys that cannot be read get an exclamation mark, the hint line says why when the field has the
@@ -1368,11 +1368,11 @@ TRIAL("Options: keys that cannot be read get a mark, the hint says why, and OK w
     twa::ui::Setting<std::string>* card = keyed(stage, "card");
     talcite::ui::Button* ok = button(*stage.window, twa::Lang::instance().get("dialog", "ok", "text"));
 
-    ought(copy != nullptr && card != nullptr && ok != nullptr);
+    OUGHT(copy != nullptr && card != nullptr && ok != nullptr);
 
     if (copy == nullptr || card == nullptr || ok == nullptr) return;
 
-    same(card->value(), std::string{"auto"});
+    SAME(card->value(), std::string{"auto"});
 
     copy->value("auto");
 
@@ -1381,33 +1381,33 @@ TRIAL("Options: keys that cannot be read get a mark, the hint says why, and OK w
 
     pressed(stage, *ok);
 
-    ought(stage.modals->current() == stage.window.get());
-    ought(!stage.window->changed());
-    same(stage.window->shown(), std::string{"shortcuts.panels"});
+    OUGHT(stage.modals->current() == stage.window.get());
+    OUGHT(!stage.window->changed());
+    SAME(stage.window->shown(), std::string{"shortcuts.panels"});
 
     Snapshot shown = stage.render({{0, 0}, {80, 40}});
 
-    ought(anywhere(shown, "These keys cannot be read: auto"));
-    ought(anywhere(shown, "!"));
+    OUGHT(anywhere(shown, "These keys cannot be read: auto"));
+    OUGHT(anywhere(shown, "!"));
 
     copy->value("Ctrl+");
 
     shown = stage.render({{0, 0}, {80, 40}});
 
-    ought(anywhere(shown, "These keys cannot be read: Ctrl+"));
+    OUGHT(anywhere(shown, "These keys cannot be read: Ctrl+"));
 
     copy->value("F5, Ctrl+K");
 
     shown = stage.render({{0, 0}, {80, 40}});
 
-    ought(!anywhere(shown, "cannot be read"));
+    OUGHT(!anywhere(shown, "cannot be read"));
 
     // A key of the editor that cannot be read takes OK to the editor's page.
     stage.window->show("shortcuts.editor");
 
     twa::ui::Setting<std::string>* block = setting(*stage.window, {"shortcuts", "editor", "copy"});
 
-    ought(block != nullptr);
+    OUGHT(block != nullptr);
 
     if (block == nullptr) return;
 
@@ -1417,16 +1417,16 @@ TRIAL("Options: keys that cannot be read get a mark, the hint says why, and OK w
 
     pressed(stage, *ok);
 
-    ought(stage.modals->current() == stage.window.get());
-    same(stage.window->shown(), std::string{"shortcuts.editor"});
-    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "These keys cannot be read: Ctrl+"));
+    OUGHT(stage.modals->current() == stage.window.get());
+    SAME(stage.window->shown(), std::string{"shortcuts.editor"});
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 40}}), "These keys cannot be read: Ctrl+"));
 
     block->value("F5");
 
     pressed(stage, *ok);
 
-    ought(stage.modals->current() == nullptr);
-    same(settings.get<std::string>("shortcuts", "panels", "copy"), std::string{"F5, Ctrl+K"});
+    OUGHT(stage.modals->current() == nullptr);
+    SAME(settings.get<std::string>("shortcuts", "panels", "copy"), std::string{"F5, Ctrl+K"});
 }
 
 // A key the screen keeps for itself gets a mark like a key that cannot be read, and the hint names
@@ -1443,7 +1443,7 @@ TRIAL("Options: a key the screen keeps for itself gets a mark, the hint names it
     twa::ui::Setting<std::string>* all = keyed(stage, "all");
     talcite::ui::Button* ok = button(*stage.window, twa::Lang::instance().get("dialog", "ok", "text"));
 
-    ought(all != nullptr && ok != nullptr);
+    OUGHT(all != nullptr && ok != nullptr);
 
     if (all == nullptr || ok == nullptr) return;
 
@@ -1452,58 +1452,58 @@ TRIAL("Options: a key the screen keeps for itself gets a mark, the hint names it
 
     Snapshot shown = stage.render({{0, 0}, {80, 40}});
 
-    ought(anywhere(shown, "The panel's fixed keys cannot be shortcuts: Up, Shift+End"));
-    ought(!anywhere(shown, "cannot be read"));
+    OUGHT(anywhere(shown, "The panel's fixed keys cannot be shortcuts: Up, Shift+End"));
+    OUGHT(!anywhere(shown, "cannot be read"));
 
     pressed(stage, *ok);
 
-    ought(stage.modals->current() == stage.window.get());
+    OUGHT(stage.modals->current() == stage.window.get());
 
     all->value("Tab");
     all->focus();
 
-    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "The panel's fixed keys cannot be shortcuts: Tab"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 40}}), "The panel's fixed keys cannot be shortcuts: Tab"));
 
     all->value("Ctrl+X Up, Shift+Tab");
     all->focus();
 
-    ought(!anywhere(stage.render({{0, 0}, {80, 40}}), "fixed keys"));
+    OUGHT(!anywhere(stage.render({{0, 0}, {80, 40}}), "fixed keys"));
 
     stage.window->show("shortcuts.viewer");
 
     twa::ui::Setting<std::string>* quit = setting(*stage.window, {"shortcuts", "viewer", "quit"});
 
-    ought(quit != nullptr);
+    OUGHT(quit != nullptr);
 
     if (quit == nullptr) return;
 
     quit->value("PgDn");
     quit->focus();
 
-    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "The viewer's fixed keys cannot be shortcuts: PgDn"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 40}}), "The viewer's fixed keys cannot be shortcuts: PgDn"));
 
     quit->value("Tab");
     quit->focus();
 
-    ought(!anywhere(stage.render({{0, 0}, {80, 40}}), "fixed keys"));
+    OUGHT(!anywhere(stage.render({{0, 0}, {80, 40}}), "fixed keys"));
 
     stage.window->show("shortcuts.editor");
 
     twa::ui::Setting<std::string>* save = setting(*stage.window, {"shortcuts", "editor", "save"});
 
-    ought(save != nullptr);
+    OUGHT(save != nullptr);
 
     if (save == nullptr) return;
 
     save->value("F2, x, Ctrl+Home");
     save->focus();
 
-    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "The editor's fixed keys cannot be shortcuts: X, Ctrl+Home"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 40}}), "The editor's fixed keys cannot be shortcuts: X, Ctrl+Home"));
 
     save->value("F2, Shift+Del X");
     save->focus();
 
-    ought(!anywhere(stage.render({{0, 0}, {80, 40}}), "fixed keys"));
+    OUGHT(!anywhere(stage.render({{0, 0}, {80, 40}}), "fixed keys"));
 
     save->value("F2");
 
@@ -1511,30 +1511,30 @@ TRIAL("Options: a key the screen keeps for itself gets a mark, the hint names it
 
     twa::ui::Setting<std::string>* rescan = setting(*stage.window, {"shortcuts", "tree", "rescan"});
 
-    ought(rescan != nullptr);
+    OUGHT(rescan != nullptr);
 
     if (rescan == nullptr) return;
 
     rescan->value("Enter");
     rescan->focus();
 
-    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "The tree's fixed keys cannot be shortcuts: Enter"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 40}}), "The tree's fixed keys cannot be shortcuts: Enter"));
 
     stage.window->show("appearance");
 
     pressed(stage, *ok);
 
-    ought(stage.modals->current() == stage.window.get());
-    same(stage.window->shown(), std::string{"shortcuts.tree"});
+    OUGHT(stage.modals->current() == stage.window.get());
+    SAME(stage.window->shown(), std::string{"shortcuts.tree"});
 
     rescan->value("F2");
 
     pressed(stage, *ok);
 
-    ought(stage.modals->current() == nullptr);
-    same(settings.get<std::string>("shortcuts", "panels", "all"), std::string{"Ctrl+X Up, Shift+Tab"});
-    same(settings.get<std::string>("shortcuts", "viewer", "quit"), std::string{"Tab"});
-    same(settings.get<std::string>("shortcuts", "tree", "rescan"), std::string{"F2"});
+    OUGHT(stage.modals->current() == nullptr);
+    SAME(settings.get<std::string>("shortcuts", "panels", "all"), std::string{"Ctrl+X Up, Shift+Tab"});
+    SAME(settings.get<std::string>("shortcuts", "viewer", "quit"), std::string{"Tab"});
+    SAME(settings.get<std::string>("shortcuts", "tree", "rescan"), std::string{"F2"});
 }
 
 // Two actions that want one key both get a mark, and each says who the other one is: the earlier
@@ -1549,7 +1549,7 @@ TRIAL("Options: two actions with one key both get a mark, and the hint names the
     twa::ui::Setting<std::string>* copy = keyed(stage, "copy");
     twa::ui::Setting<std::string>* rescan = keyed(stage, "rescan");
 
-    ought(copy != nullptr && rescan != nullptr);
+    OUGHT(copy != nullptr && rescan != nullptr);
 
     if (copy == nullptr || rescan == nullptr) return;
 
@@ -1557,27 +1557,27 @@ TRIAL("Options: two actions with one key both get a mark, and the hint names the
 
     rescan->focus();
 
-    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "F5 stays with \"Copy\", which is higher on the list"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 40}}), "F5 stays with \"Copy\", which is higher on the list"));
 
     copy->focus();
 
-    ought(anywhere(stage.render({{0, 0}, {80, 40}}), "F5 is also wanted by \"Reread the panel\"; the key stays here"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 40}}), "F5 is also wanted by \"Reread the panel\"; the key stays here"));
 
     rescan->value("Ctrl+R");
     copy->focus();
 
-    ought(!anywhere(stage.render({{0, 0}, {80, 40}}), "wanted by"));
+    OUGHT(!anywhere(stage.render({{0, 0}, {80, 40}}), "wanted by"));
 
     rescan->value("F5");
 
     talcite::ui::Button* ok = button(*stage.window, twa::Lang::instance().get("dialog", "ok", "text"));
 
-    ought(ok != nullptr);
+    OUGHT(ok != nullptr);
 
     if (ok != nullptr) pressed(stage, *ok);
 
-    ought(stage.modals->current() == nullptr);
-    same(settings.get<std::string>("shortcuts", "panels", "rescan"), std::string{"F5"});
+    OUGHT(stage.modals->current() == nullptr);
+    SAME(settings.get<std::string>("shortcuts", "panels", "rescan"), std::string{"F5"});
 }
 
 // The page holds the keys of the panels, the editor and the viewer under three headings; a clash is
@@ -1593,45 +1593,45 @@ TRIAL("Options: the keys page has the panels, the editor and the viewer, each ch
     Snapshot shown = stage.render({{0, 0}, {80, 100}});
 
     // The list of pages groups the three under one heading, which is no page of its own.
-    ought(anywhere(shown, "Shortcuts"));
-    ought(anywhere(shown, "  Panels"));
-    ought(anywhere(shown, "  Editor"));
-    ought(anywhere(shown, "  Viewer"));
-    ought(anywhere(shown, "Keys of the panels."));
-    ought(!anywhere(shown, "Mark block"));
+    OUGHT(anywhere(shown, "Shortcuts"));
+    OUGHT(anywhere(shown, "  Panels"));
+    OUGHT(anywhere(shown, "  Editor"));
+    OUGHT(anywhere(shown, "  Viewer"));
+    OUGHT(anywhere(shown, "Keys of the panels."));
+    OUGHT(!anywhere(shown, "Mark block"));
 
     stage.window->show("shortcuts.viewer");
 
-    ought(anywhere(stage.render({{0, 0}, {80, 100}}), "Pause or play"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 100}}), "Pause or play"));
 
     stage.window->show("shortcuts.editor");
 
     shown = stage.render({{0, 0}, {80, 100}});
 
-    ought(anywhere(shown, "Mark block"));
-    ought(!anywhere(shown, "Pause or play"));
+    OUGHT(anywhere(shown, "Mark block"));
+    OUGHT(!anywhere(shown, "Pause or play"));
 
     twa::ui::Setting<std::string>* copy = setting(*stage.window, {"shortcuts", "editor", "copy"});
     twa::ui::Setting<std::string>* save = setting(*stage.window, {"shortcuts", "editor", "save"});
 
-    ought(copy != nullptr && save != nullptr);
+    OUGHT(copy != nullptr && save != nullptr);
 
     if (copy == nullptr || save == nullptr) return;
 
     copy->value("F2");
     copy->focus();
 
-    ought(anywhere(stage.render({{0, 0}, {80, 100}}), "F2 stays with \"Save\", which is higher on the list"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 100}}), "F2 stays with \"Save\", which is higher on the list"));
 
     save->focus();
 
-    ought(anywhere(stage.render({{0, 0}, {80, 100}}), "F2 is also wanted by \"Copy block\"; the key stays here"));
+    OUGHT(anywhere(stage.render({{0, 0}, {80, 100}}), "F2 is also wanted by \"Copy block\"; the key stays here"));
 
     talcite::ui::Button* ok = button(*stage.window, twa::Lang::instance().get("dialog", "ok", "text"));
 
-    ought(ok != nullptr);
+    OUGHT(ok != nullptr);
 
     if (ok != nullptr) pressed(stage, *ok);
 
-    same(settings.get<std::string>("shortcuts", "editor", "copy"), std::string{"F2"});
+    SAME(settings.get<std::string>("shortcuts", "editor", "copy"), std::string{"F2"});
 }

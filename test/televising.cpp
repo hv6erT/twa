@@ -14,7 +14,7 @@
 
 #include "tvmaze/tvmaze.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The TVmaze source on a fake fetcher: answers by request target, and a target without a recording
@@ -147,51 +147,51 @@ TRIAL("TVmaze: a series search gives candidates") {
 
     const std::vector<Candidate> found = stage.source->seek(series("The Wire"), polish).get();
 
-    same(stage.web->requests.size(), std::size_t{1});
-    same(stage.web->requests.front().url.host, std::string{"api.tvmaze.com"});
-    ought(stage.web->requests.front().url.secure);
-    same(found.size(), std::size_t{3});
+    SAME(stage.web->requests.size(), std::size_t{1});
+    SAME(stage.web->requests.front().url.host, std::string{"api.tvmaze.com"});
+    OUGHT(stage.web->requests.front().url.secure);
+    SAME(found.size(), std::size_t{3});
 
     const Card& card = found.front().card;
 
-    same(found.front().id, std::string{"179"});
-    same(found.front().source, std::string{"tvmaze"});
-    same(card.identity.kind, Kind::series);
-    same(card.identity.title, std::string{"The Wire"});
-    same(card.identity.years, (Years{2002, 2008}));
-    same(*card.description.get<std::string>(Trait::original), std::string{"The Wire"});
-    same(*card.description.get<std::string>(Trait::plot), std::string{"Policja & Baltimore : handel narkotykami."});
-    same(*card.description.get<std::string>(Trait::status), std::string{"Ended"});
-    same(*card.description.get<std::vector<std::string>>(Trait::genre), (std::vector<std::string>{"Drama", "Crime"}));
-    same(*card.description.get<std::vector<std::string>>(Trait::studio), (std::vector<std::string>{"HBO"}));
-    same(*card.description.get<std::vector<std::string>>(Trait::country), (std::vector<std::string>{"United States"}));
+    SAME(found.front().id, std::string{"179"});
+    SAME(found.front().source, std::string{"tvmaze"});
+    SAME(card.identity.kind, Kind::series);
+    SAME(card.identity.title, std::string{"The Wire"});
+    SAME(card.identity.years, (Years{2002, 2008}));
+    SAME(*card.description.get<std::string>(Trait::original), std::string{"The Wire"});
+    SAME(*card.description.get<std::string>(Trait::plot), std::string{"Policja & Baltimore : handel narkotykami."});
+    SAME(*card.description.get<std::string>(Trait::status), std::string{"Ended"});
+    SAME(*card.description.get<std::vector<std::string>>(Trait::genre), (std::vector<std::string>{"Drama", "Crime"}));
+    SAME(*card.description.get<std::vector<std::string>>(Trait::studio), (std::vector<std::string>{"HBO"}));
+    SAME(*card.description.get<std::vector<std::string>>(Trait::country), (std::vector<std::string>{"United States"}));
 
     const auto& ids = *card.description.get<std::map<std::string, std::string>>(Trait::ids);
 
-    same(ids.at("tvmaze"), std::string{"179"});
-    same(ids.at("imdb"), std::string{"tt0306414"});
-    same(ids.at("tvdb"), std::string{"79126"});
-    same(found.front().poster, std::string{"https://static.tvmaze.com/uploads/images/original_untouched/1/2.jpg"});
+    SAME(ids.at("tvmaze"), std::string{"179"});
+    SAME(ids.at("imdb"), std::string{"tt0306414"});
+    SAME(ids.at("tvdb"), std::string{"79126"});
+    SAME(found.front().poster, std::string{"https://static.tvmaze.com/uploads/images/original_untouched/1/2.jpg"});
 
-    same(found[1].card.identity.years, (Years{2025, std::nullopt}));
-    same(*found[1].card.description.get<std::string>(Trait::plot), std::string{"Bez"});
-    same(*found[1].card.description.get<std::vector<std::string>>(Trait::studio), (std::vector<std::string>{"Sieć"}));
-    ought(!found[1].card.description.has(Trait::country));
-    same(found[1].poster, std::string{"https://static.tvmaze.com/uploads/images/medium_portrait/9/9.jpg"});
-    same(found[2].card.identity.years, (Years{2010, std::nullopt}));
-    same(found[2].poster, std::string{});
+    SAME(found[1].card.identity.years, (Years{2025, std::nullopt}));
+    SAME(*found[1].card.description.get<std::string>(Trait::plot), std::string{"Bez"});
+    SAME(*found[1].card.description.get<std::vector<std::string>>(Trait::studio), (std::vector<std::string>{"Sieć"}));
+    OUGHT(!found[1].card.description.has(Trait::country));
+    SAME(found[1].poster, std::string{"https://static.tvmaze.com/uploads/images/medium_portrait/9/9.jpg"});
+    SAME(found[2].card.identity.years, (Years{2010, std::nullopt}));
+    SAME(found[2].poster, std::string{});
 
     Identity film = series("The Wire");
 
     film.kind = Kind::movie;
 
-    ought(stage.source->seek(film, polish).get().empty());
-    ought(stage.source->seek(series(""), polish).get().empty());
-    same(stage.web->requests.size(), std::size_t{1});
-    ought(stage.source->suits(Kind::series));
-    ought(!stage.source->suits(Kind::movie));
-    same(stage.source->name(), std::string_view{"TVmaze"});
-    same(stage.source->id(), std::string_view{"tvmaze"});
+    OUGHT(stage.source->seek(film, polish).get().empty());
+    OUGHT(stage.source->seek(series(""), polish).get().empty());
+    SAME(stage.web->requests.size(), std::size_t{1});
+    OUGHT(stage.source->suits(Kind::series));
+    OUGHT(!stage.source->suits(Kind::movie));
+    SAME(stage.source->name(), std::string_view{"TVmaze"});
+    SAME(stage.source->id(), std::string_view{"tvmaze"});
 }
 
 // Details with the cast (embed=cast): the person, the role and the person's photo; a person without
@@ -214,12 +214,12 @@ TRIAL("TVmaze: details with the cast") {
 
     const auto& cast = *card.description.get<std::vector<Actor>>(Trait::cast);
 
-    same(cast.size(), std::size_t{20});
-    same(cast.front().name, std::string{"Dominic West"});
-    same(cast.front().role, std::string{"McNulty"});
-    same(cast.front().thumb, std::string{"https://static.tvmaze.com/m/1.jpg"});
-    same(cast[1].role, std::string{});
-    same(card.identity.years, (Years{2002, std::nullopt}));
+    SAME(cast.size(), std::size_t{20});
+    SAME(cast.front().name, std::string{"Dominic West"});
+    SAME(cast.front().role, std::string{"McNulty"});
+    SAME(cast.front().thumb, std::string{"https://static.tvmaze.com/m/1.jpg"});
+    SAME(cast[1].role, std::string{});
+    SAME(card.identity.years, (Years{2002, std::nullopt}));
 }
 
 // A response recorded live (The Wire, trimmed): the episode runtime comes from runtime, and when the
@@ -231,25 +231,25 @@ TRIAL("TVmaze: a series from a live recording, the episode runtime") {
 
     const Card card = stage.source->detail(wire(), polish).get().card;
 
-    same(card.identity.title, std::string{"The Wire"});
-    same(card.identity.years, (Years{2002, 2008}));
-    same(*card.description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{60});
-    same(*card.description.get<std::vector<std::string>>(Trait::studio), (std::vector<std::string>{"HBO"}));
-    same(card.description.get<std::vector<Actor>>(Trait::cast)->size(), std::size_t{2});
+    SAME(card.identity.title, std::string{"The Wire"});
+    SAME(card.identity.years, (Years{2002, 2008}));
+    SAME(*card.description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{60});
+    SAME(*card.description.get<std::vector<std::string>>(Trait::studio), (std::vector<std::string>{"HBO"}));
+    SAME(card.description.get<std::vector<Actor>>(Trait::cast)->size(), std::size_t{2});
 
     Stage uneven;
 
     uneven.web->said("/shows/179?embed=cast", {answer(200, R"json({"id": 179, "name": "The Wire", "premiered": "2002-06-02",
         "runtime": null, "averageRuntime": 58})json")});
 
-    same(*uneven.source->detail(wire(), polish).get().card.description.get<std::chrono::minutes>(Trait::runtime),
+    SAME(*uneven.source->detail(wire(), polish).get().card.description.get<std::chrono::minutes>(Trait::runtime),
          std::chrono::minutes{58});
 
     Stage none;
 
     none.web->said("/shows/179?embed=cast", {answer(200, R"json({"id": 179, "name": "The Wire", "runtime": 0})json")});
 
-    ought(none.source->detail(wire(), polish).get().card.description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
+    OUGHT(none.source->detail(wire(), polish).get().card.description.get<std::chrono::minutes>(Trait::runtime) == nullptr);
 }
 
 // Episodes come from one list per series: two seasons are one request. An episode without a number
@@ -264,27 +264,27 @@ TRIAL("TVmaze: the episodes of a season from one list per series") {
     const std::vector<Card> first = stage.source->episodes(wire(), 1, polish).get().cards;
     const std::vector<Card> second = stage.source->episodes(wire(), 2, polish).get().cards;
 
-    same(stage.web->requests.size(), std::size_t{1});
-    same(first.size(), std::size_t{2});
-    same(first.front().identity.number, std::optional<int>{1});
-    same(first.front().identity.title, std::string{"The Target"});
-    same(*first.front().description.get<std::string>(Trait::original), std::string{"The Target"});
-    same(*first.front().description.get<std::string>(Trait::plot), std::string{"Pierwszy."});
-    same(*first.front().description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{60});
-    same((first.front().description.get<std::map<std::string, std::string>>(Trait::ids)->at("tvmaze")), std::string{"1"});
-    same(first.front().identity.parent->number, std::optional<int>{1});
-    same(first.front().identity.parent->parent->title, std::string{"The Wire"});
-    same(first[1].identity.title, std::string{"The Detail"});
-    same(second.size(), std::size_t{1});
-    ought(!second.front().description.has(Trait::plot));
-    ought(!second.front().description.has(Trait::runtime));
+    SAME(stage.web->requests.size(), std::size_t{1});
+    SAME(first.size(), std::size_t{2});
+    SAME(first.front().identity.number, std::optional<int>{1});
+    SAME(first.front().identity.title, std::string{"The Target"});
+    SAME(*first.front().description.get<std::string>(Trait::original), std::string{"The Target"});
+    SAME(*first.front().description.get<std::string>(Trait::plot), std::string{"Pierwszy."});
+    SAME(*first.front().description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{60});
+    SAME((first.front().description.get<std::map<std::string, std::string>>(Trait::ids)->at("tvmaze")), std::string{"1"});
+    SAME(first.front().identity.parent->number, std::optional<int>{1});
+    SAME(first.front().identity.parent->parent->title, std::string{"The Wire"});
+    SAME(first[1].identity.title, std::string{"The Detail"});
+    SAME(second.size(), std::size_t{1});
+    OUGHT(!second.front().description.has(Trait::plot));
+    OUGHT(!second.front().description.has(Trait::runtime));
 
     Candidate other = wire();
 
     other.id = "181";
 
-    ought(stage.source->episodes(other, 0, polish).get().cards.empty());
-    same(stage.web->requests.size(), std::size_t{1});
+    OUGHT(stage.source->episodes(other, 0, polish).get().cards.empty());
+    SAME(stage.web->requests.size(), std::size_t{1});
 }
 
 // The counts of the seasons come from the same list as the episodes, asked once: an episode without
@@ -294,9 +294,9 @@ TRIAL("TVmaze: the counts of the seasons from the list of episodes") {
 
     stage.web->said("/shows/179/episodes", {answer(200, episodes)});
 
-    ought(stage.source->seasons(wire()).get() == (std::map<int, int>{{1, 2}, {2, 1}}));
-    same(stage.source->episodes(wire(), 1, polish).get().cards.size(), std::size_t{2});
-    same(stage.web->requests.size(), std::size_t{1});
+    OUGHT(stage.source->seasons(wire()).get() == (std::map<int, int>{{1, 2}, {2, 1}}));
+    SAME(stage.source->episodes(wire(), 1, polish).get().cards.size(), std::size_t{2});
+    SAME(stage.web->requests.size(), std::size_t{1});
 }
 
 // A response other than 200 is a broken exchange; without a key there is no key refusal. The queue
@@ -307,23 +307,23 @@ TRIAL("TVmaze: 404 and a non-list are a broken exchange, 429 is retried") {
     try {
         (void)stage.source->detail(wire(), polish).get();
 
-        ought(false);
+        OUGHT(false);
     } catch (const SourceTrouble& trouble) {
-        same(trouble.why(), SourceTrouble::Why::broken);
+        SAME(trouble.why(), SourceTrouble::Why::broken);
     }
 
     stage.web->said("/search/shows?q=Lost", {answer(429, "{}"), answer(200, "[]")});
 
-    ought(stage.source->seek(series("Lost"), polish).get().empty());
+    OUGHT(stage.source->seek(series("Lost"), polish).get().empty());
 
     stage.web->said("/search/shows?q=Odd", {answer(200, "{}")});
 
     try {
         (void)stage.source->seek(series("Odd"), polish).get();
 
-        ought(false);
+        OUGHT(false);
     } catch (const SourceTrouble& trouble) {
-        same(trouble.why(), SourceTrouble::Why::broken);
+        SAME(trouble.why(), SourceTrouble::Why::broken);
     }
 
     stage.web->said("/shows/180/episodes", {answer(200, "{}")});
@@ -335,9 +335,9 @@ TRIAL("TVmaze: 404 and a non-list are a broken exchange, 429 is retried") {
     try {
         (void)stage.source->episodes(other, 1, polish).get();
 
-        ought(false);
+        OUGHT(false);
     } catch (const SourceTrouble& trouble) {
-        same(trouble.why(), SourceTrouble::Why::broken);
+        SAME(trouble.why(), SourceTrouble::Why::broken);
     }
 
     stage.web->said("/search/shows?q=Bad", {answer(200, "nie JSON")});
@@ -345,9 +345,9 @@ TRIAL("TVmaze: 404 and a non-list are a broken exchange, 429 is retried") {
     try {
         (void)stage.source->seek(series("Bad"), polish).get();
 
-        ought(false);
+        OUGHT(false);
     } catch (const SourceTrouble& trouble) {
-        same(trouble.why(), SourceTrouble::Why::broken);
+        SAME(trouble.why(), SourceTrouble::Why::broken);
     }
 }
 
@@ -363,9 +363,9 @@ TRIAL("TVmaze: a poster from the image host, a foreign address is rejected") {
 
     one.poster = "https://static.tvmaze.com/uploads/images/original_untouched/1/2.jpg";
 
-    same(talcite::text(stage.source->poster(one).get()), std::string{"obraz"});
-    same(stage.web->requests.front().url.host, std::string{"static.tvmaze.com"});
-    ought(stage.web->requests.front().url.secure);
+    SAME(talcite::text(stage.source->poster(one).get()), std::string{"obraz"});
+    SAME(stage.web->requests.front().url.host, std::string{"static.tvmaze.com"});
+    OUGHT(stage.web->requests.front().url.secure);
 
     for (const char* address : {"https://evil.example/uploads/images/a.jpg", "https://static.tvmaze.com/uploads/images/../x.jpg",
                                 "https://static.tvmaze.com/uploads/images/a b.jpg", "https://static.tvmaze.com/uploads/images/",
@@ -375,13 +375,13 @@ TRIAL("TVmaze: a poster from the image host, a foreign address is rejected") {
         try {
             (void)stage.source->poster(one).get();
 
-            ought(false);
+            OUGHT(false);
         } catch (const SourceTrouble& trouble) {
-            same(trouble.why(), SourceTrouble::Why::broken);
+            SAME(trouble.why(), SourceTrouble::Why::broken);
         }
     }
 
-    same(stage.web->requests.size(), std::size_t{1});
+    SAME(stage.web->requests.size(), std::size_t{1});
 }
 
 // A TVmaze address names the series, as the site shows it and as `address` writes it, whatever kind
@@ -391,15 +391,15 @@ TRIAL("TVmaze: an address of a series points at it, other addresses at nothing")
 
     const std::optional<std::vector<Candidate>> show = linked_by(*stage.source, "https://www.tvmaze.com/shows/169/breaking-bad", Kind::movie);
 
-    ought(show.has_value() && show->size() == 1);
-    same(show->front().id, std::string{"169"});
-    same(show->front().source, std::string{"tvmaze"});
-    same(show->front().card.identity.kind, Kind::series);
+    OUGHT(show.has_value() && show->size() == 1);
+    SAME(show->front().id, std::string{"169"});
+    SAME(show->front().source, std::string{"tvmaze"});
+    SAME(show->front().card.identity.kind, Kind::series);
 
-    ought(linked_by(*stage.source, "tvmaze.com/shows/169", Kind::series).has_value());
-    ought(!linked_by(*stage.source, "https://www.tvmaze.com/episodes/12192/breaking-bad-1x01-pilot", Kind::series));
-    ought(!linked_by(*stage.source, "https://www.tvmaze.com/people/14245/bryan-cranston", Kind::series));
-    ought(!linked_by(*stage.source, "https://www.tvmaze.com/shows/breaking-bad", Kind::series));
-    ought(!linked_by(*stage.source, "https://api.tvmaze.com/shows/169", Kind::series));
-    same(stage.web->requests.size(), std::size_t{0});
+    OUGHT(linked_by(*stage.source, "tvmaze.com/shows/169", Kind::series).has_value());
+    OUGHT(!linked_by(*stage.source, "https://www.tvmaze.com/episodes/12192/breaking-bad-1x01-pilot", Kind::series));
+    OUGHT(!linked_by(*stage.source, "https://www.tvmaze.com/people/14245/bryan-cranston", Kind::series));
+    OUGHT(!linked_by(*stage.source, "https://www.tvmaze.com/shows/breaking-bad", Kind::series));
+    OUGHT(!linked_by(*stage.source, "https://api.tvmaze.com/shows/169", Kind::series));
+    SAME(stage.web->requests.size(), std::size_t{0});
 }

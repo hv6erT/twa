@@ -17,7 +17,7 @@
 
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The other readings of a film's name as hypotheses: the recognition carries them
@@ -126,7 +126,7 @@ stdfs::path put(const stdfs::path& root, const std::string& relative, const std:
 Recognition known(const stdfs::path& path, const Library& on) {
     const std::optional<Recognition> made = recognition(path, on, twa::codecs::Readers{coded()});
 
-    ought(made.has_value());
+    OUGHT(made.has_value());
 
     return made.value_or(Recognition{});
 }
@@ -156,22 +156,22 @@ TRIAL("Readings: a recognition from a release name carries the other readings") 
 
     const Recognition loose = known(put(root, "Blade.Runner.2049.1080p.BluRay.mkv"), on);
 
-    same(loose.identity.title, std::string{"Blade Runner"});
-    same(loose.identity.years.from, std::optional<int>{2049});
-    ought(titles(loose) == std::vector<std::string>{"Blade Runner 2049|"});
+    SAME(loose.identity.title, std::string{"Blade Runner"});
+    SAME(loose.identity.years.from, std::optional<int>{2049});
+    OUGHT(titles(loose) == std::vector<std::string>{"Blade Runner 2049|"});
 
     const Recognition inside = known(put(root, "Death Race 2000/Death Race 2000.mkv"), on);
 
-    ought(titles(inside) == std::vector<std::string>{"Death Race 2000|"});
+    OUGHT(titles(inside) == std::vector<std::string>{"Death Race 2000|"});
 
-    ought(known(put(root, "Heat (1995).mkv"), on).alternatives.empty());
+    OUGHT(known(put(root, "Heat (1995).mkv"), on).alternatives.empty());
 
     put(root, "Class of 1984/Class of 1984.nfo", "<movie><title>Class of 1984</title><year>1982</year></movie>");
 
     const Recognition told = known(put(root, "Class of 1984/Class of 1984.mkv"), on);
 
-    same(told.identity.title, std::string{"Class of 1984"});
-    ought(told.alternatives.empty());
+    SAME(told.identity.title, std::string{"Class of 1984"});
+    OUGHT(told.alternatives.empty());
 }
 
 // The match weighs each candidate by the reading it fits best: the film of 2017 fits "Blade Runner
@@ -184,13 +184,13 @@ TRIAL("Readings: the match weighs a candidate by the reading it fits best") {
 
     const std::vector<Candidate> theirs{film("tmdb", "78", "Blade Runner", 1982), film("tmdb", "335984", "Blade Runner 2049", 2017)};
 
-    same(ranked(ours, theirs).front().candidate.id, std::string{"78"});
-    ought(!decisive(ranked(ours, theirs)));
+    SAME(ranked(ours, theirs).front().candidate.id, std::string{"78"});
+    OUGHT(!decisive(ranked(ours, theirs)));
 
     ours.alternatives.push_back(titled_film("Blade Runner 2049", std::nullopt));
 
-    same(ranked(ours, theirs).front().candidate.id, std::string{"335984"});
-    ought(decisive(ranked(ours, theirs)));
+    SAME(ranked(ours, theirs).front().candidate.id, std::string{"335984"});
+    OUGHT(decisive(ranked(ours, theirs)));
 }
 
 // The likeliest reading of "Death Race 2000" is the film "Death Race" from 2000, which the source
@@ -208,9 +208,9 @@ TRIAL("Readings: the sources hear another reading only while the likeliest does 
 
     const Plan raced = hunted(race, racing);
 
-    same(raced.placements.front().chosen, std::optional<std::size_t>{0});
-    same(raced.placements.front().candidates.front().candidate.id, std::string{"13282"});
-    same(racing->calls.load(), 2);
+    SAME(raced.placements.front().chosen, std::optional<std::size_t>{0});
+    SAME(raced.placements.front().candidates.front().candidate.id, std::string{"13282"});
+    SAME(racing->calls.load(), 2);
 
     const stdfs::path runner = nooked("twa-odczyty-lowca");
 
@@ -221,9 +221,9 @@ TRIAL("Readings: the sources hear another reading only while the likeliest does 
 
     const Plan ran = hunted(runner, running);
 
-    same(ran.placements.front().chosen, std::optional<std::size_t>{0});
-    same(ran.placements.front().candidates.front().candidate.id, std::string{"335984"});
-    same(running->calls.load(), 1);
+    SAME(ran.placements.front().chosen, std::optional<std::size_t>{0});
+    SAME(ran.placements.front().candidates.front().candidate.id, std::string{"335984"});
+    SAME(running->calls.load(), 1);
 }
 
 // A search by title finds the titles that start with the words asked, so a reading whose title
@@ -239,7 +239,7 @@ TRIAL("Readings: a reading the earlier answers hold is not asked") {
 
     (void)hunted(school, nothing);
 
-    same(nothing->calls.load(), 1);
+    SAME(nothing->calls.load(), 1);
 
     const stdfs::path heat = nooked("twa-odczyty-goraczka");
 
@@ -250,6 +250,6 @@ TRIAL("Readings: a reading the earlier answers hold is not asked") {
 
     const Plan made = hunted(heat, polish);
 
-    ought(!made.placements.front().chosen.has_value());
-    same(polish->calls.load(), 1);
+    OUGHT(!made.placements.front().chosen.has_value());
+    SAME(polish->calls.load(), 1);
 }

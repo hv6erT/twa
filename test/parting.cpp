@@ -28,7 +28,7 @@
 #include "approvals.hpp"
 #include "review.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // A folder of numbered films held apart: "Separate films, not episodes" in the plan window, a plan
@@ -175,14 +175,14 @@ TRIAL("Apart: tidying up draws a folder held apart as films") {
 
     const Plan whole = planned(shelved(root), twa::codecs::Readers{}).get();
 
-    ought(kinds(whole) == std::vector<Kind>{Kind::series});
+    OUGHT(kinds(whole) == std::vector<Kind>{Kind::series});
 
     const Plan apart = planned(shelved(root), twa::codecs::Readers{}, {root / "Rambo"}).get();
 
-    ought(kinds(apart) == (std::vector<Kind>{Kind::movie, Kind::movie, Kind::movie}));
-    same(slashed(apart.placements.front().from), std::string{"Rambo/Rambo 1.mkv"});
-    same(apart.placements.front().recognition->identity.title, std::string{"Rambo 1"});
-    ought(apart.apart.contains(root / "Rambo"));
+    OUGHT(kinds(apart) == (std::vector<Kind>{Kind::movie, Kind::movie, Kind::movie}));
+    SAME(slashed(apart.placements.front().from), std::string{"Rambo/Rambo 1.mkv"});
+    SAME(apart.placements.front().recognition->identity.title, std::string{"Rambo 1"});
+    OUGHT(apart.apart.contains(root / "Rambo"));
 }
 
 // Dropping in, the same folder is one series; held apart, its films come one by one, under the
@@ -197,13 +197,13 @@ TRIAL("Apart: a drop-in gives the films of a folder held apart, under the folder
 
     const Plan whole = dropped(shelved(root), {down / "Rambo"}, root, true, twa::codecs::Readers{}).get();
 
-    ought(kinds(whole) == std::vector<Kind>{Kind::series});
+    OUGHT(kinds(whole) == std::vector<Kind>{Kind::series});
 
     const Plan apart = dropped(shelved(root), {down / "Rambo"}, root, true, twa::codecs::Readers{}, {down / "Rambo"}).get();
 
-    ought(kinds(apart) == (std::vector<Kind>{Kind::movie, Kind::movie, Kind::movie}));
+    OUGHT(kinds(apart) == (std::vector<Kind>{Kind::movie, Kind::movie, Kind::movie}));
 
-    for (const Placement& one : apart.placements) ought(one.container == down / "Rambo");
+    for (const Placement& one : apart.placements) OUGHT(one.container == down / "Rambo");
 }
 
 // What a window holds goes over to a window over the plan drawn anew, by the paths of the items:
@@ -222,11 +222,11 @@ TRIAL("Apart: a new window takes over the ticks, decisions and answers") {
     const std::optional<std::size_t> heat = before.item_of("Heat.1995.mkv");
     const std::optional<std::size_t> ran = before.item_of("Ran.1985.mkv");
 
-    ought(heat && ran);
+    OUGHT(heat && ran);
 
     if (!heat || !ran) return;
 
-    same(before.tick(*heat), twa::ui::Refusal::none);
+    SAME(before.tick(*heat), twa::ui::Refusal::none);
 
     before.asked(*ran, 1, plan.placements[*ran].recognition->identity);
 
@@ -234,14 +234,14 @@ TRIAL("Apart: a new window takes over the ticks, decisions and answers") {
     told.from = "Ran.1985.mkv";
     told.known = *plan.placements[*ran].recognition;
 
-    ought(before.answered(told, 1));
+    OUGHT(before.answered(told, 1));
 
     const twa::ui::Resumed held = before.resumed();
 
-    ought(held.ticks.at("Heat.1995.mkv"));
-    ought(!held.ticks.at("Ran.1985.mkv"));
-    ought(held.answered.contains("Ran.1985.mkv"));
-    ought(std::any_of(held.changes.begin(), held.changes.end(), [](const auto& one) { return one.first == "Heat.1995.mkv"; }));
+    OUGHT(held.ticks.at("Heat.1995.mkv"));
+    OUGHT(!held.ticks.at("Ran.1985.mkv"));
+    OUGHT(held.answered.contains("Ran.1985.mkv"));
+    OUGHT(std::any_of(held.changes.begin(), held.changes.end(), [](const auto& one) { return one.first == "Heat.1995.mkv"; }));
 
     put(root, "Alien.1979.mkv", "alien");
 
@@ -251,11 +251,11 @@ TRIAL("Apart: a new window takes over the ticks, decisions and answers") {
 
     after.resume(held);
 
-    ought(after.ticked(*after.item_of("Heat.1995.mkv")));
-    ought(!after.ticked(*after.item_of("Ran.1985.mkv")));
-    same(after.asking(*after.item_of("Ran.1985.mkv")), twa::ui::Asking::answered);
-    same(after.asking(*after.item_of("Alien.1979.mkv")), twa::ui::Asking::none);
-    ought(!after.ticked(*after.item_of("Alien.1979.mkv")));
+    OUGHT(after.ticked(*after.item_of("Heat.1995.mkv")));
+    OUGHT(!after.ticked(*after.item_of("Ran.1985.mkv")));
+    SAME(after.asking(*after.item_of("Ran.1985.mkv")), twa::ui::Asking::answered);
+    SAME(after.asking(*after.item_of("Alien.1979.mkv")), twa::ui::Asking::none);
+    OUGHT(!after.ticked(*after.item_of("Alien.1979.mkv")));
 }
 
 // A series the plan made of numbered names offers "Separate films, not episodes"; taken, the window
@@ -280,25 +280,25 @@ TRIAL("Apart: the plan window offers separate films for a series of numbered nam
     }));
 
     // Alphabetically Fargo comes first: no offer of separate films for it.
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current()) != nullptr);
-    ought(!anywhere(stage.seen(), "Separate films, not episodes"));
-    ought(pressed(stage, talcite::ui::Code::escape));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current()) != nullptr);
+    OUGHT(!anywhere(stage.seen(), "Separate films, not episodes"));
+    OUGHT(pressed(stage, talcite::ui::Code::escape));
 
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current()) != nullptr);
-    ought(anywhere(stage.seen(), "Separate films, not episodes"));
+    OUGHT(pressed(stage, talcite::ui::Code::down));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current()) != nullptr);
+    OUGHT(anywhere(stage.seen(), "Separate films, not episodes"));
 
     for (int at = 0; at < 8 && !anywhere(stage.seen(), "The plan is drawn again with each film"); ++at)
-        ought(pressed(stage, talcite::ui::Code::down));
+        OUGHT(pressed(stage, talcite::ui::Code::down));
 
-    ought(anywhere(stage.seen(), "The plan is drawn again with each film"));
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(anywhere(stage.seen(), "The plan is drawn again with each film"));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
-    ought(held.has_value());
-    ought(held == root / "Rambo");
-    ought(dynamic_cast<twa::ui::ReviewDialog*>(stage.modals->current()) == nullptr);
+    OUGHT(held.has_value());
+    OUGHT(held == root / "Rambo");
+    OUGHT(dynamic_cast<twa::ui::ReviewDialog*>(stage.modals->current()) == nullptr);
 }
 
 // The whole way in the panels: tidying up the library, the series of numbered names, the offer
@@ -321,29 +321,29 @@ TRIAL("Apart: in the panels the plan window comes again with the films") {
 
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
-    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one] { return planning(one) != nullptr; }));
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    OUGHT(awaited(loop, [&one] { return planning(one) != nullptr; }));
 
     twa::ui::ReviewDialog* first = planning(one);
 
-    ought(first != nullptr && kinds(first->plan()) == std::vector<Kind>{Kind::series});
+    OUGHT(first != nullptr && kinds(first->plan()) == std::vector<Kind>{Kind::series});
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::CandidatesDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::CandidatesDialog*>(one.modals()->current()) != nullptr; }));
 
     for (int at = 0; at < 8 && !anywhere(one.render({{0, 0}, {100, 30}}), "The plan is drawn again with each film"); ++at)
-        ought(pressed(one, talcite::ui::Code::down));
+        OUGHT(pressed(one, talcite::ui::Code::down));
 
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
     // The new window is told by its plan, not by its address: the first one is gone by then, and
     // the new one may take its place in memory (it does with libc++).
     const std::vector<Kind> films{Kind::movie, Kind::movie, Kind::movie};
 
-    ought(awaited(loop, [&one, &films] { return planning(one) != nullptr && kinds(planning(one)->plan()) == films; }));
+    OUGHT(awaited(loop, [&one, &films] { return planning(one) != nullptr && kinds(planning(one)->plan()) == films; }));
 
-    if (twa::ui::ReviewDialog* again = planning(one); again != nullptr) ought(again->plan().apart.contains(root / "Rambo"));
+    if (twa::ui::ReviewDialog* again = planning(one); again != nullptr) OUGHT(again->plan().apart.contains(root / "Rambo"));
 }
 
 // A series made of numbered names is asked about collections too, and the memory keeps the answer;
@@ -370,14 +370,14 @@ TRIAL("Apart: matching asks about collections for a series of numbered names, on
 
     const Plan made = matched(planned(shelved(root), twa::codecs::Readers{}).get(), search, twa::codecs::json()).get();
 
-    ought(at(made, "Rambo") != nullptr && at(made, "Rambo")->collections == std::vector<Collection>{rambo()});
-    ought(at(made, "Fargo (2014)") != nullptr && at(made, "Fargo (2014)")->collections.empty());
-    same(source->asked.load(), 1);
+    OUGHT(at(made, "Rambo") != nullptr && at(made, "Rambo")->collections == std::vector<Collection>{rambo()});
+    OUGHT(at(made, "Fargo (2014)") != nullptr && at(made, "Fargo (2014)")->collections.empty());
+    SAME(source->asked.load(), 1);
 
     const Plan again = matched(planned(shelved(root), twa::codecs::Readers{}).get(), search, twa::codecs::json()).get();
 
-    ought(at(again, "Rambo") != nullptr && at(again, "Rambo")->collections == std::vector<Collection>{rambo()});
-    same(source->asked.load(), 1);
+    OUGHT(at(again, "Rambo") != nullptr && at(again, "Rambo")->collections == std::vector<Collection>{rambo()});
+    SAME(source->asked.load(), 1);
 }
 
 // A collection the sources found stands among the offers; taken, each video of the folder follows a
@@ -403,14 +403,14 @@ TRIAL("Apart: a collection among the offers gives each video its film") {
         return true;
     }));
 
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(anywhere(stage.seen(), "Collection: Rambo · 3 films"));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(anywhere(stage.seen(), "Collection: Rambo · 3 films"));
 
     for (int at = 0; at < 8 && !anywhere(stage.seen(), "Each film of the folder follows a film of the collection"); ++at)
-        ought(pressed(stage, talcite::ui::Code::down));
+        OUGHT(pressed(stage, talcite::ui::Code::down));
 
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(held.has_value());
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(held.has_value());
 
     if (!held) return;
 
@@ -422,8 +422,8 @@ TRIAL("Apart: a collection among the offers gives each video its film") {
         return {};
     };
 
-    same(follows("Rambo/Rambo 1.mkv"), std::string{"1368"});
-    same(follows("Rambo/Rambo 2.mkv"), std::string{"1369"});
-    same(follows("Rambo/Rambo 3.mkv"), std::string{"1370"});
-    ought(held->ticks.at("Rambo/Rambo 2.mkv"));
+    SAME(follows("Rambo/Rambo 1.mkv"), std::string{"1368"});
+    SAME(follows("Rambo/Rambo 2.mkv"), std::string{"1369"});
+    SAME(follows("Rambo/Rambo 3.mkv"), std::string{"1370"});
+    OUGHT(held->ticks.at("Rambo/Rambo 2.mkv"));
 }

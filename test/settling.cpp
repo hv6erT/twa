@@ -21,7 +21,7 @@
 #include "twa/codecs.hpp"
 #include "twa/lang.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 namespace {
@@ -155,10 +155,10 @@ TRIAL("Settings: the built-in value is there before anyone saved anything") {
 
     fresh(loop, one);
 
-    same(one.get<int>("share", "port"), 0);
-    same(one.get<std::string>("appearance", "skin"), std::string{"twilight-dark"});
-    same(one.get<bool>("panel", "hidden"), false);
-    same(one.get<std::vector<std::string>>("panel", "columns").size(), std::size_t{3});
+    SAME(one.get<int>("share", "port"), 0);
+    SAME(one.get<std::string>("appearance", "skin"), std::string{"twilight-dark"});
+    SAME(one.get<bool>("panel", "hidden"), false);
+    SAME(one.get<std::vector<std::string>>("panel", "columns").size(), std::size_t{3});
 }
 
 // A read starts afresh: what was in the store but is not in the file goes away. The file is the
@@ -174,10 +174,10 @@ TRIAL("Settings: read starts afresh and drops what the file does not have") {
 
     one.set("panel", "hidden", true);
 
-    ought(reread(loop, one));
-    same(one.get<int>("share", "port"), 7000);
-    same(one.get<bool>("panel", "hidden"), false);
-    ought(!one.changed("panel", "hidden"));
+    OUGHT(reread(loop, one));
+    SAME(one.get<int>("share", "port"), 7000);
+    SAME(one.get<bool>("panel", "hidden"), false);
+    OUGHT(!one.changed("panel", "hidden"));
 
     fresh(loop, one);
 }
@@ -189,9 +189,9 @@ TRIAL("Settings: a key outside the built-in ones does not exist and asking for i
 
     fresh(loop, one);
 
-    ought(!one.has("share", "brak"));
+    OUGHT(!one.has("share", "brak"));
 
-    threw((void)one.get<int>("share", "brak"));
+    THREW((void)one.get<int>("share", "brak"));
 }
 
 TRIAL("Settings: set overrides, plain still returns the built-in value") {
@@ -203,8 +203,8 @@ TRIAL("Settings: set overrides, plain still returns the built-in value") {
 
     one.set("share", "port", 5000);
 
-    same(one.get<int>("share", "port"), 5000);
-    same(one.plain<int>("share", "port"), 0);
+    SAME(one.get<int>("share", "port"), 5000);
+    SAME(one.plain<int>("share", "port"), 0);
 }
 
 TRIAL("Settings: changed tells a touched value from an untouched one") {
@@ -214,17 +214,17 @@ TRIAL("Settings: changed tells a touched value from an untouched one") {
 
     fresh(loop, one);
 
-    ought(!one.changed("share", "port"));
+    OUGHT(!one.changed("share", "port"));
 
     one.set("share", "port", 5000);
 
-    ought(one.changed("share", "port"));
-    ought(!one.changed("share", "limit"));
+    OUGHT(one.changed("share", "port"));
+    OUGHT(!one.changed("share", "limit"));
 
     one.reset("share", "port");
 
-    ought(!one.changed("share", "port"));
-    same(one.get<int>("share", "port"), 0);
+    OUGHT(!one.changed("share", "port"));
+    SAME(one.get<int>("share", "port"), 0);
 }
 
 TRIAL("Settings: reset without arguments drops all changes") {
@@ -239,9 +239,9 @@ TRIAL("Settings: reset without arguments drops all changes") {
 
     one.reset();
 
-    ought(!one.changed("share", "port"));
-    ought(!one.changed("appearance", "skin"));
-    same(one.get<std::string>("appearance", "skin"), std::string{"twilight-dark"});
+    OUGHT(!one.changed("share", "port"));
+    OUGHT(!one.changed("appearance", "skin"));
+    SAME(one.get<std::string>("appearance", "skin"), std::string{"twilight-dark"});
 }
 
 TRIAL("Settings: the file holds only the difference") {
@@ -255,7 +255,7 @@ TRIAL("Settings: the file holds only the difference") {
 
     one.write().get();
 
-    ought(inside() == parsed(R"({"appearance":{"skin":"wieczor"}})"));
+    OUGHT(inside() == parsed(R"({"appearance":{"skin":"wieczor"}})"));
 }
 
 TRIAL("Settings: a value of the wrong type in the file gives way to the built-in one") {
@@ -267,10 +267,10 @@ TRIAL("Settings: a value of the wrong type in the file gives way to the built-in
 
     planted(R"({"share":{"port":"duzo"},"panel":{"hidden":true}})");
 
-    ought(reread(loop, one));
+    OUGHT(reread(loop, one));
 
-    same(one.get<int>("share", "port"), 0);
-    same(one.get<bool>("panel", "hidden"), true);
+    SAME(one.get<int>("share", "port"), 0);
+    SAME(one.get<bool>("panel", "hidden"), true);
 }
 
 TRIAL("Settings: a foreign key survives a save") {
@@ -282,14 +282,14 @@ TRIAL("Settings: a foreign key survives a save") {
 
     planted(R"({"nowe":{"cos":1}})");
 
-    ought(reread(loop, one));
+    OUGHT(reread(loop, one));
     one.write().get();
 
-    ought(inside() == parsed(R"({"nowe":{"cos":1}})"));
+    OUGHT(inside() == parsed(R"({"nowe":{"cos":1}})"));
 
     const std::vector<std::string> made = one.keys();
 
-    ought(std::find(made.begin(), made.end(), std::string{"nowe.cos"}) != made.end());
+    OUGHT(std::find(made.begin(), made.end(), std::string{"nowe.cos"}) != made.end());
 }
 
 TRIAL("Settings: read reverts what was not saved") {
@@ -305,9 +305,9 @@ TRIAL("Settings: read reverts what was not saved") {
 
     one.set("appearance", "skin", "poranek");
 
-    ought(reread(loop, one));
+    OUGHT(reread(loop, one));
 
-    same(one.get<std::string>("appearance", "skin"), std::string{"wieczor"});
+    SAME(one.get<std::string>("appearance", "skin"), std::string{"wieczor"});
 }
 
 TRIAL("Settings: a string, a number, a boolean and a list come back as what they are") {
@@ -325,12 +325,12 @@ TRIAL("Settings: a string, a number, a boolean and a list come back as what they
     one.set("panel", "columns", std::vector<std::string>{"name", "size"});
 
     one.write().get();
-    ought(reread(loop, one));
+    OUGHT(reread(loop, one));
 
-    same(one.get<std::string>("appearance", "skin"), std::string{"poranek"});
-    same(one.get<int>("share", "port"), 5000);
-    same(one.get<bool>("panel", "hidden"), true);
-    same(one.get<std::vector<std::string>>("panel", "columns").size(), std::size_t{2});
+    SAME(one.get<std::string>("appearance", "skin"), std::string{"poranek"});
+    SAME(one.get<int>("share", "port"), 5000);
+    SAME(one.get<bool>("panel", "hidden"), true);
+    SAME(one.get<std::vector<std::string>>("panel", "columns").size(), std::size_t{2});
 }
 
 // A list section is an array of flat objects, the only such type in the settings. The empty list is
@@ -345,26 +345,26 @@ TRIAL("Settings: a list section is built in empty and comes back from the file w
 
     fresh(loop, one);
 
-    ought(one.get<Listed>("mailboxes").empty());
-    ought(!one.changed("mailboxes"));
-    ought(!one.has("libraries"));
+    OUGHT(one.get<Listed>("mailboxes").empty());
+    OUGHT(!one.changed("mailboxes"));
+    OUGHT(!one.has("libraries"));
 
     one.set("mailboxes", Listed{{{"name", "Filmy"}, {"here", "/media/films"}}});
 
-    ought(one.changed("mailboxes"));
+    OUGHT(one.changed("mailboxes"));
     one.write().get();
 
     one.reset();
 
-    ought(one.get<Listed>("mailboxes").empty());
-    ought(reread(loop, one));
+    OUGHT(one.get<Listed>("mailboxes").empty());
+    OUGHT(reread(loop, one));
 
     const Listed back = one.get<Listed>("mailboxes");
 
-    same(back.size(), std::size_t{1});
-    same(back.front().at("name"), std::string{"Filmy"});
-    same(back.front().at("here"), std::string{"/media/films"});
-    ought(one.has("shelf", "confirm_erase"));
+    SAME(back.size(), std::size_t{1});
+    SAME(back.front().at("name"), std::string{"Filmy"});
+    SAME(back.front().at("here"), std::string{"/media/films"});
+    OUGHT(one.has("shelf", "confirm_erase"));
 }
 
 TRIAL("Settings: the list of keys uses dots and knows all built-in ones") {
@@ -376,16 +376,16 @@ TRIAL("Settings: the list of keys uses dots and knows all built-in ones") {
 
     const std::vector<std::string> made = one.keys();
 
-    ought(std::find(made.begin(), made.end(), std::string{"share.port"}) != made.end());
-    ought(std::find(made.begin(), made.end(), std::string{"keys.tmdb"}) != made.end());
-    ought(std::find(made.begin(), made.end(), std::string{"metadata.key"}) == made.end());
-    ought(std::find(made.begin(), made.end(), std::string{"appearance.skin"}) != made.end());
-    ought(std::find(made.begin(), made.end(), std::string{"share"}) == made.end());
+    OUGHT(std::find(made.begin(), made.end(), std::string{"share.port"}) != made.end());
+    OUGHT(std::find(made.begin(), made.end(), std::string{"keys.tmdb"}) != made.end());
+    OUGHT(std::find(made.begin(), made.end(), std::string{"metadata.key"}) == made.end());
+    OUGHT(std::find(made.begin(), made.end(), std::string{"appearance.skin"}) != made.end());
+    OUGHT(std::find(made.begin(), made.end(), std::string{"share"}) == made.end());
 
     // Every value lies in a section: no top-level key is a leaf, except the list sections
     // `mailboxes` and `programs`, which are lists and therefore count as leaves.
     for (const std::string& key : made)
-        if (key.find('.') == std::string::npos) ought(key == "mailboxes" || key == "programs");
+        if (key.find('.') == std::string::npos) OUGHT(key == "mailboxes" || key == "programs");
 }
 
 #ifndef _WIN32
@@ -403,8 +403,8 @@ TRIAL("Settings: the saved file cannot be read by just anyone") {
 
     struct stat told{};
 
-    same(::stat(spot().c_str(), &told), 0);
-    same(told.st_mode & static_cast<::mode_t>(0077), static_cast<::mode_t>(0));
+    SAME(::stat(spot().c_str(), &told), 0);
+    SAME(told.st_mode & static_cast<::mode_t>(0077), static_cast<::mode_t>(0));
 }
 
 #endif
@@ -418,32 +418,32 @@ TRIAL("Settings: a broken file is damaged, and saving leaves it alone") {
 
     fresh(loop, one);
 
-    ought(!one.damaged());
+    OUGHT(!one.damaged());
 
     const std::string broken = R"({"appearance": {"skin": "wieczor",}, "keys": {"tmdb": "tajne"})";
 
     planted(broken);
 
-    ought(!reread(loop, one));
-    ought(one.damaged());
+    OUGHT(!reread(loop, one));
+    OUGHT(one.damaged());
 
     // The program runs on the built-in values.
-    same(one.get<std::string>("appearance", "skin"), std::string{"twilight-dark"});
+    SAME(one.get<std::string>("appearance", "skin"), std::string{"twilight-dark"});
 
     one.set("panel", "hidden", true);
 
-    threw(one.write().get());
+    THREW(one.write().get());
 
-    same(text(), broken);
+    SAME(text(), broken);
 
     // A missing file is an ordinary first run, not damage.
     fresh(loop, one);
 
-    ought(!one.damaged());
+    OUGHT(!one.damaged());
 
     one.write().get();
 
-    ought(!one.damaged());
+    OUGHT(!one.damaged());
 }
 
 // Repair: what people usually break by hand (comments, a trailing comma, a BOM) goes away, and the
@@ -465,21 +465,21 @@ TRIAL("Settings: repair removes comments, commas and the BOM, the original stays
 
     planted(broken_text);
 
-    ought(!reread(loop, one));
-    ought(one.damaged());
+    OUGHT(!reread(loop, one));
+    OUGHT(one.damaged());
 
-    same(outcome(loop, one.repair()), std::string{});
+    SAME(outcome(loop, one.repair()), std::string{});
 
-    ought(!one.damaged());
-    same(one.get<std::string>("appearance", "skin"), std::string{"wieczor"});
-    same(one.get<std::string>("keys", "tmdb"), std::string{"tajne // nie komentarz"});
-    same(one.get<std::vector<std::string>>("panel", "columns"), (std::vector<std::string>{"name", "size"}));
-    same(text(broken()), broken_text);
-    ought(narrowed());
+    OUGHT(!one.damaged());
+    SAME(one.get<std::string>("appearance", "skin"), std::string{"wieczor"});
+    SAME(one.get<std::string>("keys", "tmdb"), std::string{"tajne // nie komentarz"});
+    SAME(one.get<std::vector<std::string>>("panel", "columns"), (std::vector<std::string>{"name", "size"}));
+    SAME(text(broken()), broken_text);
+    OUGHT(narrowed());
 
-    ought(reread(loop, one));
-    ought(!one.damaged());
-    same(one.get<std::string>("appearance", "skin"), std::string{"wieczor"});
+    OUGHT(reread(loop, one));
+    OUGHT(!one.damaged());
+    SAME(one.get<std::string>("appearance", "skin"), std::string{"wieczor"});
 
     std::error_code why;
 
@@ -509,14 +509,14 @@ TRIAL("Settings: repair closes a cut-off file and drops a cut-off pair") {
 
         planted(given);
 
-        ought(!reread(loop, one));
+        OUGHT(!reread(loop, one));
 
-        same(outcome(loop, one.repair()), std::string{});
+        SAME(outcome(loop, one.repair()), std::string{});
 
-        ought(!one.damaged());
-        same(one.get<std::string>("appearance", "skin"), skin);
-        same(one.get<bool>("panel", "hidden"), false);
-        same(one.get<std::string>("appearance", "language"), std::string{"auto"});
+        OUGHT(!one.damaged());
+        SAME(one.get<std::string>("appearance", "skin"), skin);
+        SAME(one.get<bool>("panel", "hidden"), false);
+        SAME(one.get<std::string>("appearance", "language"), std::string{"auto"});
     }
 
     // An array cut off in the middle of a word: the word is dropped, whatever was whole stays.
@@ -524,10 +524,10 @@ TRIAL("Settings: repair closes a cut-off file and drops a cut-off pair") {
 
     planted(R"({"panel": {"columns": ["name", "size", nul)");
 
-    ought(!reread(loop, one));
+    OUGHT(!reread(loop, one));
 
-    same(outcome(loop, one.repair()), std::string{});
-    same(one.get<std::vector<std::string>>("panel", "columns"), (std::vector<std::string>{"name", "size"}));
+    SAME(outcome(loop, one.repair()), std::string{});
+    SAME(one.get<std::vector<std::string>>("panel", "columns"), (std::vector<std::string>{"name", "size"}));
 
     // An array cut off in the middle of a string: the string is closed and stays, like any cut-off
     // string.
@@ -535,10 +535,10 @@ TRIAL("Settings: repair closes a cut-off file and drops a cut-off pair") {
 
     planted(R"({"panel": {"columns": ["name", "si)");
 
-    ought(!reread(loop, one));
+    OUGHT(!reread(loop, one));
 
-    same(outcome(loop, one.repair()), std::string{});
-    same(one.get<std::vector<std::string>>("panel", "columns"), (std::vector<std::string>{"name", "si"}));
+    SAME(outcome(loop, one.repair()), std::string{});
+    SAME(one.get<std::vector<std::string>>("panel", "columns"), (std::vector<std::string>{"name", "si"}));
 
     std::error_code why;
 
@@ -561,14 +561,14 @@ TRIAL("Settings: repair refuses when the text cannot be repaired") {
     for (const std::string given : {"to nie jest JSON", "[1, 2, 3]", "{\"a\" 1}"}) {
         planted(given);
 
-        ought(!reread(loop, one));
+        OUGHT(!reread(loop, one));
 
         const std::string said = outcome(loop, one.repair());
 
-        ought(said.find("cannot be repaired") != std::string::npos);
-        ought(one.damaged());
-        same(text(), given);
-        ought(!stdfs::exists(broken()));
+        OUGHT(said.find("cannot be repaired") != std::string::npos);
+        OUGHT(one.damaged());
+        SAME(text(), given);
+        OUGHT(!stdfs::exists(broken()));
     }
 }
 
@@ -585,20 +585,20 @@ TRIAL("Settings: restore keeps the original next to it and starts from the built
 
     planted(given);
 
-    ought(!reread(loop, one));
+    OUGHT(!reread(loop, one));
 
     // A change in memory goes too: "built-in" means built-in, not "built-in plus whatever was
     // already changed".
     one.set("panel", "hidden", true);
 
-    same(outcome(loop, one.restore()), std::string{});
+    SAME(outcome(loop, one.restore()), std::string{});
 
-    ought(!one.damaged());
-    same(one.get<std::string>("appearance", "skin"), std::string{"twilight-dark"});
-    same(one.get<bool>("panel", "hidden"), false);
-    same(text(broken()), given);
-    ought(narrowed());
-    ought(inside() == parsed("{}"));
+    OUGHT(!one.damaged());
+    SAME(one.get<std::string>("appearance", "skin"), std::string{"twilight-dark"});
+    SAME(one.get<bool>("panel", "hidden"), false);
+    SAME(text(broken()), given);
+    OUGHT(narrowed());
+    OUGHT(inside() == parsed("{}"));
 
     std::error_code why;
 
@@ -615,9 +615,9 @@ TRIAL("Settings: a BOM at the start of the file reads without repair") {
 
     planted("\xEF\xBB\xBF{\"appearance\": {\"skin\": \"wieczor\"}}");
 
-    ought(reread(loop, one));
-    ought(!one.damaged());
-    same(one.get<std::string>("appearance", "skin"), std::string{"wieczor"});
+    OUGHT(reread(loop, one));
+    OUGHT(!one.damaged());
+    SAME(one.get<std::string>("appearance", "skin"), std::string{"wieczor"});
 
     fresh(loop, one);
 }

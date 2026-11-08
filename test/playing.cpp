@@ -21,7 +21,7 @@
 #include "tagger.hpp"
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 // Music from tags: an album from the vote of its tracks, a track from its own tags, discs in
 // directories and in tags, certainty from the vote. The tags come from a fake provider behind the
@@ -103,36 +103,36 @@ TRIAL("Music: album and tracks from tags, although the directory and files have 
     const std::vector<Item> albums = scanned(tree.root, tree.shelf(), faked());
     const Item* album = item(albums, "Nowy folder");
 
-    ought(album != nullptr);
+    OUGHT(album != nullptr);
 
     if (album != nullptr) {
-        same(static_cast<int>(album->card.identity.kind), static_cast<int>(Kind::album));
-        same(album->card.identity.title, std::string{"The Wall"});
-        same(album->card.identity.by, std::string{"Pink Floyd"});
+        SAME(static_cast<int>(album->card.identity.kind), static_cast<int>(Kind::album));
+        SAME(album->card.identity.title, std::string{"The Wall"});
+        SAME(album->card.identity.by, std::string{"Pink Floyd"});
 
         // The year of the first release, not of the remaster.
-        ought(album->card.identity.years.from == 1979);
+        OUGHT(album->card.identity.years.from == 1979);
     }
 
     const std::vector<Item> tracks = scanned(tree.at("Nowy folder"), tree.shelf(), faked());
 
-    same(tracks.size(), std::size_t{2});
+    SAME(tracks.size(), std::size_t{2});
 
     if (tracks.size() == 2) {
-        same(tracks[1].card.identity.title, std::string{"The Thin Ice"});
-        ought(tracks[1].card.identity.number == 2);
-        ought(!tracks[1].card.identity.disc);
-        same(tracks[1].card.identity.parent->title, std::string{"The Wall"});
-        same(named(tracks[1].card.identity, tree.shelf(), ".mp3"), std::string{"02 - The Thin Ice.mp3"});
+        SAME(tracks[1].card.identity.title, std::string{"The Thin Ice"});
+        OUGHT(tracks[1].card.identity.number == 2);
+        OUGHT(!tracks[1].card.identity.disc);
+        SAME(tracks[1].card.identity.parent->title, std::string{"The Wall"});
+        SAME(named(tracks[1].card.identity, tree.shelf(), ".mp3"), std::string{"02 - The Thin Ice.mp3"});
     }
 
     const std::optional<Recognition> known = recognition(tree.at("Nowy folder"), tree.shelf(), faked());
 
-    ought(known.has_value());
+    OUGHT(known.has_value());
 
     if (known) {
-        ought(known->evidence == std::vector<Evidence>{Evidence::tags});
-        same(static_cast<int>(known->certainty), static_cast<int>(Certainty::fair));
+        OUGHT(known->evidence == std::vector<Evidence>{Evidence::tags});
+        SAME(static_cast<int>(known->certainty), static_cast<int>(Certainty::fair));
     }
 }
 
@@ -151,15 +151,15 @@ TRIAL("Music: the same MusicBrainz id in all tracks gives high certainty, disagr
 
     const std::optional<Recognition> agreed = recognition(tree.at("Zgodny"), tree.shelf(), faked());
 
-    ought(agreed && agreed->certainty == Certainty::high);
-    ought(agreed && agreed->evidence == (std::vector<Evidence>{Evidence::tags, Evidence::ids}));
-    ought(agreed && agreed->ids == (std::map<std::string, std::string>{{"musicbrainzalbum", "album-id"}}));
+    OUGHT(agreed && agreed->certainty == Certainty::high);
+    OUGHT(agreed && agreed->evidence == (std::vector<Evidence>{Evidence::tags, Evidence::ids}));
+    OUGHT(agreed && agreed->ids == (std::map<std::string, std::string>{{"musicbrainzalbum", "album-id"}}));
 
     const std::optional<Recognition> torn = recognition(tree.at("Niezgodny"), tree.shelf(), faked());
 
-    ought(torn && torn->identity.title == "Większość");
-    ought(torn && torn->certainty == Certainty::low);
-    ought(torn && torn->ids.empty());
+    OUGHT(torn && torn->identity.title == "Większość");
+    OUGHT(torn && torn->certainty == Certainty::low);
+    OUGHT(torn && torn->ids.empty());
 
     // Matching names with different ids are two releases under one title: fair certainty.
     tree.file("Dwa wydania/1.mp3", id3("A", "B", "1", "Jeden", id));
@@ -167,8 +167,8 @@ TRIAL("Music: the same MusicBrainz id in all tracks gives high certainty, disagr
 
     const std::optional<Recognition> mixed = recognition(tree.at("Dwa wydania"), tree.shelf(), faked());
 
-    ought(mixed && mixed->certainty == Certainty::fair);
-    ought(mixed && mixed->evidence == std::vector<Evidence>{Evidence::tags});
+    OUGHT(mixed && mixed->certainty == Certainty::fair);
+    OUGHT(mixed && mixed->evidence == std::vector<Evidence>{Evidence::tags});
 }
 
 // A file without any tag does not vote and does not pretend it said something: the agreement of
@@ -182,12 +182,12 @@ TRIAL("Music: a track without tags does not spoil the vote and is recognized by 
 
     const std::optional<Recognition> album = recognition(tree.at("Album"), tree.shelf(), faked());
 
-    ought(album && album->certainty == Certainty::fair);
+    OUGHT(album && album->certainty == Certainty::fair);
 
     const std::optional<Recognition> bare = recognition(tree.at("Album/03 - Bez.mp3"), tree.shelf(), faked());
 
-    ought(bare && bare->identity.number == 3 && bare->identity.title == "Bez");
-    ought(bare && bare->evidence != std::vector<Evidence>{Evidence::tags});
+    OUGHT(bare && bare->identity.number == 3 && bare->identity.title == "Bez");
+    OUGHT(bare && bare->evidence != std::vector<Evidence>{Evidence::tags});
 }
 
 TRIAL("Music: discs in directories CD1 and CD2 come from the disc name, also without tags") {
@@ -198,23 +198,23 @@ TRIAL("Music: discs in directories CD1 and CD2 come from the disc name, also wit
 
     const std::vector<Item> albums = scanned(tree.at("Pink Floyd"), tree.shelf(), faked());
 
-    same(albums.size(), std::size_t{1});
+    SAME(albums.size(), std::size_t{1});
 
     // A disc is not an item: the album has no loose tracks, and disc directories are not items.
-    ought(scanned(tree.at("Pink Floyd/The Wall"), tree.shelf(), faked()).empty());
+    OUGHT(scanned(tree.at("Pink Floyd/The Wall"), tree.shelf(), faked()).empty());
 
     for (const twa::codecs::Readers& readers : {faked(), twa::codecs::Readers{}}) {
         const std::vector<Item> second = scanned(tree.at("Pink Floyd/The Wall/CD2"), tree.shelf(), readers);
 
-        same(second.size(), std::size_t{1});
+        SAME(second.size(), std::size_t{1});
 
         if (second.size() == 1) {
             const Identity& one = second.front().card.identity;
 
-            ought(one.disc == 2);
-            ought(one.number == 1);
-            same(one.parent->title, std::string{"The Wall"});
-            same(named(one, tree.shelf(), ".mp3"), std::string{"201 - Hey You.mp3"});
+            OUGHT(one.disc == 2);
+            OUGHT(one.number == 1);
+            SAME(one.parent->title, std::string{"The Wall"});
+            SAME(named(one, tree.shelf(), ".mp3"), std::string{"201 - Hey You.mp3"});
         }
     }
 }
@@ -228,16 +228,16 @@ TRIAL("Music: several discs in one directory from tags; a single disc gets no di
 
     const std::vector<Item> two = scanned(tree.at("Dwie"), tree.shelf(), faked());
 
-    same(two.size(), std::size_t{2});
+    SAME(two.size(), std::size_t{2});
 
     if (two.size() == 2) {
-        ought(two[0].card.identity.disc == 1);
-        ought(two[1].card.identity.disc == 2);
+        OUGHT(two[0].card.identity.disc == 1);
+        OUGHT(two[1].card.identity.disc == 2);
     }
 
     const std::vector<Item> one = scanned(tree.at("Jedna"), tree.shelf(), faked());
 
-    ought(one.size() == 1 && !one.front().card.identity.disc);
+    OUGHT(one.size() == 1 && !one.front().card.identity.disc);
 }
 
 TRIAL("Music: a compilation without an album artist is Various Artists, otherwise the first artist") {
@@ -251,11 +251,11 @@ TRIAL("Music: a compilation without an album artist is Various Artists, otherwis
     const Item* various = item(albums, "Składanka");
     const Item* solo = item(albums, "Solo");
 
-    ought(various != nullptr && various->card.identity.by == "Various Artists");
-    ought(solo != nullptr && solo->card.identity.by == "Ona");
+    OUGHT(various != nullptr && various->card.identity.by == "Various Artists");
+    OUGHT(solo != nullptr && solo->card.identity.by == "Ona");
 
     // The compilation flag also goes into the album's description, like genres and ids.
-    ought(various != nullptr && various->card.description.get<bool>(Trait::compilation) != nullptr);
+    OUGHT(various != nullptr && various->card.description.get<bool>(Trait::compilation) != nullptr);
 }
 
 TRIAL("Music: album and track description from tags, with genres and MusicBrainz ids") {
@@ -266,24 +266,24 @@ TRIAL("Music: album and track description from tags, with genres and MusicBrainz
 
     const std::vector<Item> albums = scanned(tree.root, tree.shelf(), faked());
 
-    ought(albums.size() == 1);
+    OUGHT(albums.size() == 1);
 
     if (albums.size() == 1) {
         const auto* genres = albums.front().card.description.get<std::vector<std::string>>(Trait::genre);
         const auto* ids = albums.front().card.description.get<std::map<std::string, std::string>>(Trait::ids);
 
-        ought(genres != nullptr && *genres == std::vector<std::string>{"Jazz"});
-        ought(ids != nullptr && *ids == std::map<std::string, std::string>{{"musicbrainzalbum", "album-id"}});
+        OUGHT(genres != nullptr && *genres == std::vector<std::string>{"Jazz"});
+        OUGHT(ids != nullptr && *ids == std::map<std::string, std::string>{{"musicbrainzalbum", "album-id"}});
     }
 
     const std::vector<Item> tracks = scanned(tree.at("Album"), tree.shelf(), faked());
 
-    ought(tracks.size() == 1);
+    OUGHT(tracks.size() == 1);
 
     if (tracks.size() == 1) {
         const auto* ids = tracks.front().card.description.get<std::map<std::string, std::string>>(Trait::ids);
 
-        ought(ids != nullptr && *ids == std::map<std::string, std::string>{{"musicbrainzrecording", "recording-id"}});
+        OUGHT(ids != nullptr && *ids == std::map<std::string, std::string>{{"musicbrainzrecording", "recording-id"}});
     }
 }
 
@@ -294,15 +294,15 @@ TRIAL("Music: without a tag seam the album and the track go by their names") {
 
     const std::vector<Item> albums = scanned(tree.at("Band"), tree.shelf(), {});
 
-    ought(albums.size() == 1 && albums.front().card.identity.title == "Album" && albums.front().card.identity.by == "Band");
+    OUGHT(albums.size() == 1 && albums.front().card.identity.title == "Album" && albums.front().card.identity.by == "Band");
 
     const std::vector<Item> tracks = scanned(tree.at("Band/Album (1999)"), tree.shelf(), {});
 
-    ought(tracks.size() == 1 && tracks.front().card.identity.number == 5 && tracks.front().card.identity.title == "Song");
+    OUGHT(tracks.size() == 1 && tracks.front().card.identity.number == 5 && tracks.front().card.identity.title == "Song");
 
     const std::optional<Recognition> known = recognition(tree.at("Band/Album (1999)"), tree.shelf(), {});
 
-    ought(known && known->evidence == std::vector<Evidence>{Evidence::name});
+    OUGHT(known && known->evidence == std::vector<Evidence>{Evidence::name});
 }
 
 TRIAL("Music: an album with only discs in subdirectories is an album also at the shelf root") {
@@ -313,14 +313,14 @@ TRIAL("Music: an album with only discs in subdirectories is an album also at the
 
     const std::vector<Item> albums = scanned(tree.root, tree.shelf(), {});
 
-    ought(albums.size() == 1 && albums.front().card.identity.kind == Kind::album);
+    OUGHT(albums.size() == 1 && albums.front().card.identity.kind == Kind::album);
 
     // Disc directories under an album at the root are not items either, nor albums named "CD1".
-    ought(scanned(tree.at("Podwójny"), tree.shelf(), {}).empty());
+    OUGHT(scanned(tree.at("Podwójny"), tree.shelf(), {}).empty());
 
     const std::vector<Item> second = scanned(tree.at("Podwójny/CD2"), tree.shelf(), {});
 
-    ought(second.size() == 1 && second.front().card.identity.disc == 2);
+    OUGHT(second.size() == 1 && second.front().card.identity.disc == 2);
 }
 
 // An album with disc directories is an album on several discs even if no tag says so, so a track
@@ -334,7 +334,7 @@ TRIAL("Music: a loose track next to disc directories takes its disc number from 
 
     const std::vector<Item> loose = scanned(tree.at("Album"), tree.shelf(), faked());
 
-    ought(loose.size() == 1 && loose.front().card.identity.disc == 1);
+    OUGHT(loose.size() == 1 && loose.front().card.identity.disc == 1);
 }
 
 TRIAL("Music: a disc number without a disc count also says there are several discs") {
@@ -345,7 +345,7 @@ TRIAL("Music: a disc number without a disc count also says there are several dis
 
     const std::vector<Item> tracks = scanned(tree.at("Album"), tree.shelf(), faked());
 
-    ought(tracks.size() == 2 && tracks[1].card.identity.disc == 2);
+    OUGHT(tracks.size() == 2 && tracks[1].card.identity.disc == 2);
 }
 
 // Tags are read once per run: the album's vote and the recognition of tracks take from one read.
@@ -361,8 +361,8 @@ TRIAL("Music: tags once per run, and a vote of eight tracks spread over the albu
     auto counted = std::make_shared<Faked>();
     const twa::codecs::Readers readers{{}, twa::codecs::Meta{counted}};
 
-    same(scanned(tree.at("Krótki"), tree.shelf(), readers).size(), std::size_t{3});
-    same(counted->asked.load(), 3);
+    SAME(scanned(tree.at("Krótki"), tree.shelf(), readers).size(), std::size_t{3});
+    SAME(counted->asked.load(), 3);
 
     for (int at = 1; at <= 20; ++at) {
         const std::string number = (at < 10 ? "0" : "") + std::to_string(at);
@@ -374,8 +374,8 @@ TRIAL("Music: tags once per run, and a vote of eight tracks spread over the albu
     const std::vector<Item> albums = scanned(tree.root, tree.shelf(), twa::codecs::Readers{{}, twa::codecs::Meta{spread}});
     const Item* longer = item(albums, "Długi");
 
-    ought(longer != nullptr && longer->card.identity.title == "Reszta");
-    same(spread->asked.load(), 3 + 8);
+    OUGHT(longer != nullptr && longer->card.identity.title == "Reszta");
+    SAME(spread->asked.load(), 3 + 8);
 }
 
 TRIAL("Music: a track recognized from its own tags says so in the evidence") {
@@ -385,7 +385,7 @@ TRIAL("Music: a track recognized from its own tags says so in the evidence") {
 
     const std::optional<Recognition> known = recognition(tree.at("Album/x.mp3"), tree.shelf(), faked());
 
-    ought(known && known->identity.number == 4 && known->evidence == std::vector<Evidence>{Evidence::tags});
+    OUGHT(known && known->identity.number == 4 && known->evidence == std::vector<Evidence>{Evidence::tags});
 }
 
 // An NFO is a description someone has already corrected; tags add only what it lacks.
@@ -399,14 +399,14 @@ TRIAL("Music: the description from album.nfo beats the tags, and the tags add wh
                                        twa::codecs::Meta{std::make_shared<Faked>()}};
     const std::vector<Item> albums = scanned(tree.root, tree.shelf(), readers);
 
-    ought(albums.size() == 1);
+    OUGHT(albums.size() == 1);
 
     if (albums.size() == 1) {
         const auto* genres = albums.front().card.description.get<std::vector<std::string>>(Trait::genre);
         const auto* ids = albums.front().card.description.get<std::map<std::string, std::string>>(Trait::ids);
 
-        ought(genres != nullptr && *genres == std::vector<std::string>{"Rock"});
-        ought(ids != nullptr && ids->at("musicbrainzalbum") == "album-id");
+        OUGHT(genres != nullptr && *genres == std::vector<std::string>{"Rock"});
+        OUGHT(ids != nullptr && ids->at("musicbrainzalbum") == "album-id");
     }
 }
 
@@ -450,14 +450,14 @@ TRIAL("Music: the real talcite-tags parser on an MP3 in an album") {
     const twa::codecs::Readers readers{{}, twa::codecs::Meta{talcite::adapters::tags::provider({})}};
     const std::vector<Item> tracks = scanned(tree.at("Zespół/Płyta (2001)"), tree.shelf(), readers);
 
-    same(tracks.size(), std::size_t{1});
+    SAME(tracks.size(), std::size_t{1});
 
     if (tracks.size() == 1) {
         const Identity& one = tracks.front().card.identity;
 
-        same(one.title, std::string{"Zażółć 日本 🎵"});
-        ought(one.number == 5);
-        same(one.parent->title, std::string{"Płyta"});
-        same(one.parent->by, std::string{"Zespół"});
+        SAME(one.title, std::string{"Zażółć 日本 🎵"});
+        OUGHT(one.number == 5);
+        SAME(one.parent->title, std::string{"Płyta"});
+        SAME(one.parent->by, std::string{"Zespół"});
     }
 }

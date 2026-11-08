@@ -15,7 +15,7 @@
 #include <sys/stat.h>
 #endif
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 using twa::Rewrite;
@@ -76,11 +76,11 @@ std::size_t leftovers(const stdfs::path& folder) {
 }
 
 TRIAL("Rewrite: the setting's words are safe, auto and direct, and an unknown one is auto") {
-    same(static_cast<int>(Rewrite::way_of("safe")), static_cast<int>(Rewrite::Way::safe));
-    same(static_cast<int>(Rewrite::way_of("auto")), static_cast<int>(Rewrite::Way::automatic));
-    same(static_cast<int>(Rewrite::way_of("direct")), static_cast<int>(Rewrite::Way::direct));
-    same(static_cast<int>(Rewrite::way_of("Safe")), static_cast<int>(Rewrite::Way::automatic));
-    same(static_cast<int>(Rewrite::way_of("")), static_cast<int>(Rewrite::Way::automatic));
+    SAME(static_cast<int>(Rewrite::way_of("safe")), static_cast<int>(Rewrite::Way::safe));
+    SAME(static_cast<int>(Rewrite::way_of("auto")), static_cast<int>(Rewrite::Way::automatic));
+    SAME(static_cast<int>(Rewrite::way_of("direct")), static_cast<int>(Rewrite::Way::direct));
+    SAME(static_cast<int>(Rewrite::way_of("Safe")), static_cast<int>(Rewrite::Way::automatic));
+    SAME(static_cast<int>(Rewrite::way_of("")), static_cast<int>(Rewrite::Way::automatic));
 }
 
 TRIAL("Rewrite: a regular file goes through a side file and a rename, nothing is left behind") {
@@ -91,9 +91,9 @@ TRIAL("Rewrite: a regular file goes through a side file and a rename, nothing is
 
     const Rewrite made = rewritten(one, Rewrite::Way::automatic, "nowa treść");
 
-    ought(!made.direct());
-    same(inside(one), std::string{"nowa treść"});
-    same(leftovers(where), std::size_t{0});
+    OUGHT(!made.direct());
+    SAME(inside(one), std::string{"nowa treść"});
+    SAME(leftovers(where), std::size_t{0});
 }
 
 TRIAL("Rewrite: a new file gets created, also with direct") {
@@ -102,9 +102,9 @@ TRIAL("Rewrite: a new file gets created, also with direct") {
     (void)rewritten(where / "nowy.txt", Rewrite::Way::automatic, "abc");
     (void)rewritten(where / "wprost.txt", Rewrite::Way::direct, "def");
 
-    same(inside(where / "nowy.txt"), std::string{"abc"});
-    same(inside(where / "wprost.txt"), std::string{"def"});
-    same(leftovers(where), std::size_t{0});
+    SAME(inside(where / "nowy.txt"), std::string{"abc"});
+    SAME(inside(where / "wprost.txt"), std::string{"def"});
+    SAME(leftovers(where), std::size_t{0});
 }
 
 TRIAL("Rewrite: a directory in place of a file rejects the open") {
@@ -112,7 +112,7 @@ TRIAL("Rewrite: a directory in place of a file rejects the open") {
 
     stdfs::create_directories(where / "katalog");
 
-    threw(Rewrite(where / "katalog", Rewrite::Way::automatic).open().get());
+    THREW(Rewrite(where / "katalog", Rewrite::Way::automatic).open().get());
 }
 
 #ifndef _WIN32
@@ -123,12 +123,12 @@ TRIAL("Rewrite: a named pipe rejects the open and stays a pipe") {
     const stdfs::path where = nook();
     const stdfs::path pipe = where / "potok";
 
-    ought(::mkfifo(pipe.c_str(), 0600) == 0);
+    OUGHT(::mkfifo(pipe.c_str(), 0600) == 0);
 
-    threw(Rewrite(pipe, Rewrite::Way::safe).open().get());
+    THREW(Rewrite(pipe, Rewrite::Way::safe).open().get());
 
-    ought(stdfs::is_fifo(pipe));
-    same(leftovers(where), std::size_t{0});
+    OUGHT(stdfs::is_fifo(pipe));
+    SAME(leftovers(where), std::size_t{0});
 }
 
 #endif
@@ -146,7 +146,7 @@ TRIAL("Rewrite: the side file has a different name every time") {
     first.open().get();
     second.open().get();
 
-    same(leftovers(where), std::size_t{2});
+    SAME(leftovers(where), std::size_t{2});
 
     first.drop();
     second.drop();
@@ -171,8 +171,8 @@ TRIAL("Rewrite: drop leaves the target and cleans up the side file") {
 
     (void)awaited(loop, [&where] { return leftovers(where) == 0; });
 
-    same(leftovers(where), std::size_t{0});
-    same(inside(one), std::string{"stare"});
+    SAME(leftovers(where), std::size_t{0});
+    SAME(inside(one), std::string{"stare"});
 }
 
 #ifndef _WIN32
@@ -190,17 +190,17 @@ TRIAL("Rewrite: a hard link is broken by safe, while auto and direct write in pl
 
         const Rewrite made = rewritten(one, way, "nowe");
 
-        same(inside(one), std::string{"nowe"});
+        SAME(inside(one), std::string{"nowe"});
 
         if (way == Rewrite::Way::safe) {
-            ought(!made.direct());
-            same(inside(other), std::string{"stare"});
+            OUGHT(!made.direct());
+            SAME(inside(other), std::string{"stare"});
         } else {
-            ought(made.direct());
-            same(inside(other), std::string{"nowe"});
+            OUGHT(made.direct());
+            SAME(inside(other), std::string{"nowe"});
         }
 
-        same(leftovers(where), std::size_t{0});
+        SAME(leftovers(where), std::size_t{0});
     }
 }
 
@@ -215,10 +215,10 @@ TRIAL("Rewrite: a symbolic link stays, the contents go to its target") {
 
     const Rewrite made = rewritten(link, Rewrite::Way::automatic, "nowe");
 
-    ought(!made.direct());
-    ought(stdfs::is_symlink(link));
-    same(inside(real), std::string{"nowe"});
-    same(leftovers(where), std::size_t{0});
+    OUGHT(!made.direct());
+    OUGHT(stdfs::is_symlink(link));
+    SAME(inside(real), std::string{"nowe"});
+    SAME(leftovers(where), std::size_t{0});
 }
 
 // The target's permissions pass to the side file, so a script does not lose +x, and a file closed
@@ -235,7 +235,7 @@ TRIAL("Rewrite: after the write the file has the target's permissions") {
 
     (void)rewritten(one, Rewrite::Way::safe, "echo 2");
 
-    same(stdfs::status(one).permissions(), wanted);
+    SAME(stdfs::status(one).permissions(), wanted);
 }
 
 // Given permissions are for the new file and are applied before the first byte; that is how
@@ -255,13 +255,13 @@ TRIAL("Rewrite: given permissions reach the side file before the contents go") {
     made.open().get();
 
     for (const stdfs::directory_entry& each : stdfs::directory_iterator{where})
-        if (each.path().extension() == ".new") same(each.status().permissions(), narrow);
+        if (each.path().extension() == ".new") SAME(each.status().permissions(), narrow);
 
     made.write(talcite::bytes("{\"a\":1}")).get();
     made.seal().get();
 
-    same(stdfs::status(one).permissions(), narrow);
-    same(inside(one), std::string{"{\"a\":1}"});
+    SAME(stdfs::status(one).permissions(), narrow);
+    SAME(inside(one), std::string{"{\"a\":1}"});
 }
 
 #endif

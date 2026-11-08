@@ -21,7 +21,7 @@
 
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The count of a series: the episodes an item holds against the counts of the seasons a source
@@ -196,14 +196,14 @@ TRIAL("Count: the episodes an item holds weigh in the scoring") {
     const std::vector<Ranked> all = ranked(holding(18), {counted_show("1", {{1, 18}}), counted_show("2", {{1, 30}}), counted_show("3", {{1, 10}}),
                                                          show("4", "Stawka większa niż życie")});
 
-    ought(score_of(all, "1") > score_of(all, "2"));
-    ought(score_of(all, "2") > score_of(all, "3"));
-    same(all.front().candidate.id, std::string{"1"});
-    ought(score_of(all, "4") > 0.99);
+    OUGHT(score_of(all, "1") > score_of(all, "2"));
+    OUGHT(score_of(all, "2") > score_of(all, "3"));
+    SAME(all.front().candidate.id, std::string{"1"});
+    OUGHT(score_of(all, "4") > 0.99);
 
     const std::vector<Ranked> lacking = ranked(holding(18), {counted_show("3", {{1, 10}}), show("4", "Stawka większa niż życie")});
 
-    ought(score_of(lacking, "3") > 0.99);
+    OUGHT(score_of(lacking, "3") > 0.99);
 
     Recognition seasoned;
 
@@ -212,7 +212,7 @@ TRIAL("Count: the episodes an item holds weigh in the scoring") {
 
     const std::vector<Ranked> by_season = ranked(seasoned, {counted_show("1", {{1, 13}, {2, 13}}), counted_show("2", {{1, 13}, {2, 10}})});
 
-    ought(score_of(by_season, "1") > score_of(by_season, "2"));
+    OUGHT(score_of(by_season, "1") > score_of(by_season, "2"));
 }
 
 // Two candidates alike by title do not decide; their counts, asked of the source, do, and the
@@ -228,19 +228,19 @@ TRIAL("Count: an undecided series asks the counts of its leading candidates, and
     const Plan made = matched(plan(root), searched(source), twa::codecs::json()).get();
     const Placement& one = made.placements.front();
 
-    same(one.chosen, std::optional<std::size_t>{0});
-    same(one.candidates.front().candidate.id, std::string{"1"});
-    ought(one.candidates.front().candidate.seasons == (std::map<int, int>{{1, 18}}));
-    same(source->sought.load(), 1);
-    same(source->sized.load(), 2);
-    ought(one.doubts.empty());
-    ought(inside(root / ".twa" / "matches.json").find("\"seasons\"") != std::string::npos);
+    SAME(one.chosen, std::optional<std::size_t>{0});
+    SAME(one.candidates.front().candidate.id, std::string{"1"});
+    OUGHT(one.candidates.front().candidate.seasons == (std::map<int, int>{{1, 18}}));
+    SAME(source->sought.load(), 1);
+    SAME(source->sized.load(), 2);
+    OUGHT(one.doubts.empty());
+    OUGHT(inside(root / ".twa" / "matches.json").find("\"seasons\"") != std::string::npos);
 
     const Plan again = matched(plan(root), searched(source), twa::codecs::json()).get();
 
-    same(again.placements.front().candidates.front().candidate.id, std::string{"1"});
-    same(source->sought.load(), 1);
-    same(source->sized.load(), 2);
+    SAME(again.placements.front().candidates.front().candidate.id, std::string{"1"});
+    SAME(source->sought.load(), 1);
+    SAME(source->sized.load(), 2);
 }
 
 // Episodes numbered across the series take their seasons from the counts of the series they follow:
@@ -258,24 +258,24 @@ TRIAL("Count: the counts of the seasons place episodes numbered across the serie
     const Plan made = matched(plan(root), searched(source), twa::codecs::json()).get();
     const Placement& one = made.placements.front();
 
-    same(one.chosen, std::optional<std::size_t>{0});
-    same(source->sized.load(), 1);
-    ought(one.doubts.empty());
+    SAME(one.chosen, std::optional<std::size_t>{0});
+    SAME(source->sized.load(), 1);
+    OUGHT(one.doubts.empty());
 
     const std::string steps = moves(one.steps);
 
-    ought(steps.find("Stawka większa niż życie/E13 - Odcinek.mkv -> Stawka większa niż życie/Season 01/Stawka większa niż życie S01E13 - Odcinek.mkv") !=
+    OUGHT(steps.find("Stawka większa niż życie/E13 - Odcinek.mkv -> Stawka większa niż życie/Season 01/Stawka większa niż życie S01E13 - Odcinek.mkv") !=
           std::string::npos);
-    ought(steps.find("Stawka większa niż życie/E14 - Odcinek.mkv -> Stawka większa niż życie/Season 02/Stawka większa niż życie S02E01 - Odcinek.mkv") !=
+    OUGHT(steps.find("Stawka większa niż życie/E14 - Odcinek.mkv -> Stawka większa niż życie/Season 02/Stawka większa niż życie S02E01 - Odcinek.mkv") !=
           std::string::npos);
-    ought(steps.find("Stawka większa niż życie/E26 - Odcinek.mkv -> Stawka większa niż życie/Season 02/Stawka większa niż życie S02E13 - Odcinek.mkv") !=
+    OUGHT(steps.find("Stawka większa niż życie/E26 - Odcinek.mkv -> Stawka większa niż życie/Season 02/Stawka większa niż życie S02E13 - Odcinek.mkv") !=
           std::string::npos);
-    ought(inside(root / ".twa" / "episodes.json").find("\"sizes\"") != std::string::npos);
+    OUGHT(inside(root / ".twa" / "episodes.json").find("\"sizes\"") != std::string::npos);
 
     const Plan again = matched(plan(root), searched(source), twa::codecs::json()).get();
 
-    same(source->sized.load(), 1);
-    ought(moves(again.placements.front().steps) == steps);
+    SAME(source->sized.load(), 1);
+    OUGHT(moves(again.placements.front().steps) == steps);
 }
 
 // Holding a part of a series of several seasons, the counts place the episodes, but the season
@@ -292,8 +292,8 @@ TRIAL("Count: a part of a series of several seasons stays a guess, a series of o
     const Plan made = matched(plan(several), searched(parted), twa::codecs::json()).get();
     const Placement& one = made.placements.front();
 
-    ought(one.doubts == std::vector<Doubt>{Doubt::season_guessed});
-    ought(moves(one.steps).find("E11 - Odcinek.mkv -> Stawka większa niż życie/Season 02/Stawka większa niż życie S02E01 - Odcinek.mkv") !=
+    OUGHT(one.doubts == std::vector<Doubt>{Doubt::season_guessed});
+    OUGHT(moves(one.steps).find("E11 - Odcinek.mkv -> Stawka większa niż życie/Season 02/Stawka większa niż życie S02E01 - Odcinek.mkv") !=
           std::string::npos);
 
     const stdfs::path single = nooked("twa-liczba-jeden");
@@ -305,7 +305,7 @@ TRIAL("Count: a part of a series of several seasons stays a guess, a series of o
 
     const Plan settled_plan = matched(plan(single), searched(whole), twa::codecs::json()).get();
 
-    ought(settled_plan.placements.front().doubts.empty());
+    OUGHT(settled_plan.placements.front().doubts.empty());
 }
 
 // Following no candidate, the episodes go back under the first season with their own numbers, and
@@ -320,12 +320,12 @@ TRIAL("Count: without a candidate the episodes stand under the first season agai
 
     const Plan made = matched(plan(root), searched(source), twa::codecs::json()).get();
 
-    ought(moves(made.placements.front().steps).find("Season 02/Stawka większa niż życie S02E01") != std::string::npos);
+    OUGHT(moves(made.placements.front().steps).find("Season 02/Stawka większa niż życie S02E01") != std::string::npos);
 
     const Plan none = chosen(made, 0, std::nullopt).get();
     const Placement& one = none.placements.front();
 
-    ought(one.doubts == std::vector<Doubt>{Doubt::season_guessed});
-    ought(moves(one.steps).find("E14 - Odcinek.mkv -> Stawka większa niż życie/Season 01/Stawka większa niż życie S01E14 - Odcinek.mkv") !=
+    OUGHT(one.doubts == std::vector<Doubt>{Doubt::season_guessed});
+    OUGHT(moves(one.steps).find("E14 - Odcinek.mkv -> Stawka większa niż życie/Season 01/Stawka większa niż życie S01E14 - Odcinek.mkv") !=
           std::string::npos);
 }

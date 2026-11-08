@@ -16,7 +16,7 @@
 #include "twa/wire.hpp"
 
 #include "giving.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The sieve for what arrives over the network: rules from the settings (name patterns and the
@@ -58,25 +58,25 @@ std::uint64_t number_of(const std::optional<Value>& one, const char* name) {
 TRIAL("Sieve: a pattern on the name alone, ignoring case, and the largest file") {
     const Sieve sieve{{"*.exe", "setup?.*", "[a-c]*.js"}, 1000};
 
-    ought(passes(sieve, shared("Heat (1995)/Heat.mkv", 1000)));
-    ought(!passes(sieve, shared("Heat (1995)/Heat.mkv", 1001)));
-    ought(!passes(sieve, shared("Heat (1995)/KODEK.EXE", 10)));
-    ought(!passes(sieve, shared("Heat (1995)/Setup1.txt", 10)));
-    ought(passes(sieve, shared("Heat (1995)/Setup12.txt", 10)));
-    ought(!passes(sieve, shared("Heat (1995)/Bonus.js", 10)));
-    ought(passes(sieve, shared("Heat (1995)/dodatek.js", 10)));
+    OUGHT(passes(sieve, shared("Heat (1995)/Heat.mkv", 1000)));
+    OUGHT(!passes(sieve, shared("Heat (1995)/Heat.mkv", 1001)));
+    OUGHT(!passes(sieve, shared("Heat (1995)/KODEK.EXE", 10)));
+    OUGHT(!passes(sieve, shared("Heat (1995)/Setup1.txt", 10)));
+    OUGHT(passes(sieve, shared("Heat (1995)/Setup12.txt", 10)));
+    OUGHT(!passes(sieve, shared("Heat (1995)/Bonus.js", 10)));
+    OUGHT(passes(sieve, shared("Heat (1995)/dodatek.js", 10)));
 
     // A pattern does not look at the folders along the way.
-    ought(passes(sieve, shared("Program.exe/Heat.mkv", 10)));
+    OUGHT(passes(sieve, shared("Program.exe/Heat.mkv", 10)));
 
     // Without a size limit any size passes.
-    ought(passes(Sieve{{}, 0}, shared("Heat.mkv", std::uint64_t{1} << 50)));
+    OUGHT(passes(Sieve{{}, 0}, shared("Heat.mkv", std::uint64_t{1} << 50)));
 
     const std::vector<Shared> forest{shared("a/Heat.mkv", 10), shared("a/codec.exe", 10), shared("a/Heat.srt", 2000)};
     const std::vector<Shared> left = sifted(forest, sieve);
 
-    same(left.size(), std::size_t{1});
-    ought(!left.empty() && left.front() == forest.front());
+    SAME(left.size(), std::size_t{1});
+    OUGHT(!left.empty() && left.front() == forest.front());
 }
 
 TRIAL("Sieve: from the settings in gigabytes, through the talk and back, malformed parts drop out") {
@@ -86,23 +86,23 @@ TRIAL("Sieve: from the settings in gigabytes, through the talk and back, malform
 
     const Sieve usual = sieve_of(settings);
 
-    ought(std::find(usual.blocked.begin(), usual.blocked.end(), "*.exe") != usual.blocked.end());
-    same(usual.largest, std::uint64_t{0});
+    OUGHT(std::find(usual.blocked.begin(), usual.blocked.end(), "*.exe") != usual.blocked.end());
+    SAME(usual.largest, std::uint64_t{0});
 
     settings.set("share", "largest", 3);
     settings.set("share", "blocked", std::vector<std::string>{"*.iso"});
 
-    same(sieve_of(settings), (Sieve{{"*.iso"}, 3'000'000'000}));
+    SAME(sieve_of(settings), (Sieve{{"*.iso"}, 3'000'000'000}));
 
     const Sieve told{{"*.exe", "*.bat"}, 123};
 
-    same(sieve_from(described(told)), told);
+    SAME(sieve_from(described(told)), told);
 
     // An empty pattern, something other than a string, and a negative limit do not get in.
     const Value crooked{Object{{"blocked", Value{Array{Value{""}, Value{std::int64_t{7}}, Value{"*.lnk"}}}}, {"largest", Value{std::int64_t{-5}}}}};
 
-    same(sieve_from(crooked), (Sieve{{"*.lnk"}, 0}));
-    same(sieve_from(Value{"nic"}), Sieve{});
+    SAME(sieve_from(crooked), (Sieve{{"*.lnk"}, 0}));
+    SAME(sieve_from(Value{"nic"}), Sieve{});
 }
 
 TRIAL("Sieve: the recipient's daemon does not fetch what the sieve stops, and takes a new sieve from the talk") {
@@ -115,21 +115,21 @@ TRIAL("Sieve: the recipient's daemon does not fetch what the sieve stops, and ta
 
     const Value told = described(Sieve{{"*.SRT"}, 0});
 
-    ought(taker.asked("sieve", *told.object()).ok.has_value());
+    OUGHT(taker.asked("sieve", *told.object()).ok.has_value());
 
     const std::string id = taker.fetched(key, giving.address().spelled(), library);
 
-    ought(taker.reached(id, "done"));
+    OUGHT(taker.reached(id, "done"));
 
     const std::optional<Value> done = taker.fetch(id);
 
-    same(number_of(done, "wanted"), std::uint64_t{film.video.size()});
+    SAME(number_of(done, "wanted"), std::uint64_t{film.video.size()});
 
     const stdfs::path into = library / ".twa" / "fetched" / id / "Heat (1995)";
 
-    same(inside(into / "Heat.mkv"), film.video);
-    ought(!stdfs::exists(into / "Heat.srt"));
+    SAME(inside(into / "Heat.mkv"), film.video);
+    OUGHT(!stdfs::exists(into / "Heat.srt"));
 
     // A daemon that does not fetch does not know the sieve.
-    same(giving.asked("sieve", *told.object()).error, std::string{"not-taking"});
+    SAME(giving.asked("sieve", *told.object()).error, std::string{"not-taking"});
 }

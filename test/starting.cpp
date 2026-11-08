@@ -39,7 +39,7 @@
 #include "twa/settings.hpp"
 
 #include "librarymenu.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 namespace {
@@ -137,7 +137,7 @@ std::string quoted(const stdfs::path& one) {
 
 // Turns the loop until the terminal shows the program's panels, and returns them.
 twa::ui::Panels& begun(talcite::Loop& loop, talcite::Term& term, twa::ui::Program& program) {
-    ought(awaited(loop, [&term, &program] {
+    OUGHT(awaited(loop, [&term, &program] {
         try {
             return term.shown() == &program.panels();
         } catch (const std::logic_error&) {
@@ -166,46 +166,46 @@ stdfs::path rooted() { return stdfs::temp_directory_path().root_path(); }
 // --- Paths: what is above what -------------------------------------------------------------------
 
 TRIAL("Places: above a root is This computer, above a folder its parent") {
-    ought(twa::topmost(stdfs::path{}));
-    ought(twa::topmost(stdfs::path{"/"}));
-    ought(!twa::topmost(stdfs::path{"/dom"}));
+    OUGHT(twa::topmost(stdfs::path{}));
+    OUGHT(twa::topmost(stdfs::path{"/"}));
+    OUGHT(!twa::topmost(stdfs::path{"/dom"}));
 
-    same(twa::above(stdfs::path{"/"}), stdfs::path{});
-    same(twa::above(stdfs::path{"/dom"}), stdfs::path{"/"});
-    same(twa::above(stdfs::path{"/dom/kat/"}), stdfs::path{"/dom"});
-    same(twa::above(stdfs::path{"/dom/./kat"}), stdfs::path{"/dom"});
-    same(twa::above(stdfs::path{}), stdfs::path{});
+    SAME(twa::above(stdfs::path{"/"}), stdfs::path{});
+    SAME(twa::above(stdfs::path{"/dom"}), stdfs::path{"/"});
+    SAME(twa::above(stdfs::path{"/dom/kat/"}), stdfs::path{"/dom"});
+    SAME(twa::above(stdfs::path{"/dom/./kat"}), stdfs::path{"/dom"});
+    SAME(twa::above(stdfs::path{}), stdfs::path{});
 
 #ifdef _WIN32
-    ought(twa::topmost(stdfs::path{"C:\\"}));
-    ought(twa::topmost(stdfs::path{"C:"}));
-    ought(twa::topmost(stdfs::path{"\\\\nas\\filmy"}));
-    ought(twa::topmost(stdfs::path{"\\\\nas\\filmy\\"}));
-    ought(!twa::topmost(stdfs::path{"\\\\nas\\filmy\\Heat"}));
+    OUGHT(twa::topmost(stdfs::path{"C:\\"}));
+    OUGHT(twa::topmost(stdfs::path{"C:"}));
+    OUGHT(twa::topmost(stdfs::path{"\\\\nas\\filmy"}));
+    OUGHT(twa::topmost(stdfs::path{"\\\\nas\\filmy\\"}));
+    OUGHT(!twa::topmost(stdfs::path{"\\\\nas\\filmy\\Heat"}));
 
-    same(twa::above(stdfs::path{"C:\\Filmy"}), stdfs::path{"C:\\"});
-    same(twa::above(stdfs::path{"\\\\nas\\filmy\\Heat"}), stdfs::path{"\\\\nas\\filmy"});
-    same(twa::above(stdfs::path{"\\\\nas\\filmy"}), stdfs::path{});
+    SAME(twa::above(stdfs::path{"C:\\Filmy"}), stdfs::path{"C:\\"});
+    SAME(twa::above(stdfs::path{"\\\\nas\\filmy\\Heat"}), stdfs::path{"\\\\nas\\filmy"});
+    SAME(twa::above(stdfs::path{"\\\\nas\\filmy"}), stdfs::path{});
 #endif
 }
 
 TRIAL("Places: the share, and containment by components") {
-    same(twa::share_of(stdfs::path{"/dom/kat"}), stdfs::path{});
+    SAME(twa::share_of(stdfs::path{"/dom/kat"}), stdfs::path{});
 
-    ought(twa::within(stdfs::path{"/dom/kat"}, stdfs::path{"/dom"}));
-    ought(twa::within(stdfs::path{"/dom"}, stdfs::path{"/dom/"}));
-    ought(twa::within(stdfs::path{"/dom"}, stdfs::path{"/"}));
-    ought(!twa::within(stdfs::path{"/domek"}, stdfs::path{"/dom"}));
-    ought(!twa::within(stdfs::path{"/dom"}, stdfs::path{"/dom/kat"}));
-    ought(!twa::within(stdfs::path{"/dom"}, stdfs::path{}));
+    OUGHT(twa::within(stdfs::path{"/dom/kat"}, stdfs::path{"/dom"}));
+    OUGHT(twa::within(stdfs::path{"/dom"}, stdfs::path{"/dom/"}));
+    OUGHT(twa::within(stdfs::path{"/dom"}, stdfs::path{"/"}));
+    OUGHT(!twa::within(stdfs::path{"/domek"}, stdfs::path{"/dom"}));
+    OUGHT(!twa::within(stdfs::path{"/dom"}, stdfs::path{"/dom/kat"}));
+    OUGHT(!twa::within(stdfs::path{"/dom"}, stdfs::path{}));
 
 #ifdef _WIN32
-    same(twa::share_of(stdfs::path{"\\\\nas\\filmy\\Heat"}), stdfs::path{"\\\\nas\\filmy"});
-    same(twa::share_of(stdfs::path{"C:\\Filmy"}), stdfs::path{});
+    SAME(twa::share_of(stdfs::path{"\\\\nas\\filmy\\Heat"}), stdfs::path{"\\\\nas\\filmy"});
+    SAME(twa::share_of(stdfs::path{"C:\\Filmy"}), stdfs::path{});
 
-    ought(twa::within(stdfs::path{"c:\\filmy\\heat"}, stdfs::path{"C:\\Filmy"}));
-    ought(twa::within(stdfs::path{"C:/Filmy"}, stdfs::path{"C:\\"}));
-    ought(!twa::within(stdfs::path{"D:\\Filmy"}, stdfs::path{"C:\\"}));
+    OUGHT(twa::within(stdfs::path{"c:\\filmy\\heat"}, stdfs::path{"C:\\Filmy"}));
+    OUGHT(twa::within(stdfs::path{"C:/Filmy"}, stdfs::path{"C:\\"}));
+    OUGHT(!twa::within(stdfs::path{"D:\\Filmy"}, stdfs::path{"C:\\"}));
 #endif
 }
 
@@ -215,29 +215,29 @@ TRIAL("Places: the share, and containment by components") {
 TRIAL("Places: inside gives the path from the folder, by one rule") {
     using std::optional;
 
-    same(twa::inside(stdfs::path{"/dom/kat/plik"}, stdfs::path{"/dom"}), optional{stdfs::path{"kat"} / "plik"});
-    same(twa::inside(stdfs::path{"/dom/"}, stdfs::path{"/dom"}), optional{stdfs::path{"."}});
-    same(twa::inside(stdfs::path{"/dom/x/../kat"}, stdfs::path{"/dom/./"}), optional{stdfs::path{"kat"}});
-    ought(!twa::inside(stdfs::path{"/dom/../inny"}, stdfs::path{"/dom"}).has_value());
-    ought(!twa::inside(stdfs::path{"/domek"}, stdfs::path{"/dom"}).has_value());
+    SAME(twa::inside(stdfs::path{"/dom/kat/plik"}, stdfs::path{"/dom"}), optional{stdfs::path{"kat"} / "plik"});
+    SAME(twa::inside(stdfs::path{"/dom/"}, stdfs::path{"/dom"}), optional{stdfs::path{"."}});
+    SAME(twa::inside(stdfs::path{"/dom/x/../kat"}, stdfs::path{"/dom/./"}), optional{stdfs::path{"kat"}});
+    OUGHT(!twa::inside(stdfs::path{"/dom/../inny"}, stdfs::path{"/dom"}).has_value());
+    OUGHT(!twa::inside(stdfs::path{"/domek"}, stdfs::path{"/dom"}).has_value());
 
-    same(twa::inside(stdfs::path{"a/b"}, stdfs::path{}), optional{stdfs::path{"a"} / "b"});
-    same(twa::inside(stdfs::path{}, stdfs::path{}), optional{stdfs::path{"."}});
-    ought(!twa::inside(stdfs::path{"../a"}, stdfs::path{}).has_value());
-    ought(!twa::inside(stdfs::path{"/a"}, stdfs::path{}).has_value());
+    SAME(twa::inside(stdfs::path{"a/b"}, stdfs::path{}), optional{stdfs::path{"a"} / "b"});
+    SAME(twa::inside(stdfs::path{}, stdfs::path{}), optional{stdfs::path{"."}});
+    OUGHT(!twa::inside(stdfs::path{"../a"}, stdfs::path{}).has_value());
+    OUGHT(!twa::inside(stdfs::path{"/a"}, stdfs::path{}).has_value());
 
-    ought(twa::beneath(stdfs::path{"/dom/kat"}, stdfs::path{"/dom"}));
-    ought(!twa::beneath(stdfs::path{"/dom/"}, stdfs::path{"/dom"}));
+    OUGHT(twa::beneath(stdfs::path{"/dom/kat"}, stdfs::path{"/dom"}));
+    OUGHT(!twa::beneath(stdfs::path{"/dom/"}, stdfs::path{"/dom"}));
 
-    ought((twa::same)(stdfs::path{"/dom/./kat/"}, stdfs::path{"/dom/kat"}));
-    ought(!(twa::same)(stdfs::path{"/dom/kat"}, stdfs::path{"/dom"}));
+    OUGHT((twa::same)(stdfs::path{"/dom/./kat/"}, stdfs::path{"/dom/kat"}));
+    OUGHT(!(twa::same)(stdfs::path{"/dom/kat"}, stdfs::path{"/dom"}));
 
 #ifdef _WIN32
-    ought((twa::same)(stdfs::path{"C:\\Filmy"}, stdfs::path{"c:/filmy"}));
-    ought(twa::within(talcite::fs::from_string("C:\\\xC4\x84kcja\\Heat"), talcite::fs::from_string("c:\\\xC4\x85kcja")));
-    same(twa::inside(stdfs::path{"\\\\NAS\\Filmy\\Heat"}, stdfs::path{"\\\\nas\\filmy"}), optional{stdfs::path{"Heat"}});
+    OUGHT((twa::same)(stdfs::path{"C:\\Filmy"}, stdfs::path{"c:/filmy"}));
+    OUGHT(twa::within(talcite::fs::from_string("C:\\\xC4\x84kcja\\Heat"), talcite::fs::from_string("c:\\\xC4\x85kcja")));
+    SAME(twa::inside(stdfs::path{"\\\\NAS\\Filmy\\Heat"}, stdfs::path{"\\\\nas\\filmy"}), optional{stdfs::path{"Heat"}});
 #else
-    ought(!(twa::same)(stdfs::path{"/Filmy"}, stdfs::path{"/filmy"}));
+    OUGHT(!(twa::same)(stdfs::path{"/Filmy"}, stdfs::path{"/filmy"}));
 #endif
 }
 
@@ -246,27 +246,27 @@ TRIAL("Places: inside gives the path from the folder, by one rule") {
 TRIAL("Places: a path moves along with its folder, and only inside it") {
     using std::optional;
 
-    same(twa::moved_along(stdfs::path{"Heat"} / "Heat.mkv", stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}),
+    SAME(twa::moved_along(stdfs::path{"Heat"} / "Heat.mkv", stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}),
          optional{stdfs::path{"Heat (1995)"} / "Heat.mkv"});
-    same(twa::moved_along(stdfs::path{"Heat"}, stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}), optional{stdfs::path{"Heat (1995)"}});
-    ought(!twa::moved_along(stdfs::path{"Heatwave"}, stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}).has_value());
-    ought(!twa::moved_along(stdfs::path{"Inny"} / "Heat", stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}).has_value());
+    SAME(twa::moved_along(stdfs::path{"Heat"}, stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}), optional{stdfs::path{"Heat (1995)"}});
+    OUGHT(!twa::moved_along(stdfs::path{"Heatwave"}, stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}).has_value());
+    OUGHT(!twa::moved_along(stdfs::path{"Inny"} / "Heat", stdfs::path{"Heat"}, stdfs::path{"Heat (1995)"}).has_value());
 }
 
 // The language from the list closest to the wanted one: the same tag, or else the same language.
 TRIAL("Language: the nearest from the list") {
     const std::vector<std::string> known{"en-US", "pl-PL", "en-GB"};
 
-    same(twa::Lang::nearest("pl-PL", known), std::string{"pl-PL"});
-    same(twa::Lang::nearest("PL-pl", known), std::string{"pl-PL"});
-    same(twa::Lang::nearest("pl", known), std::string{"pl-PL"});
-    same(twa::Lang::nearest("en-GB", known), std::string{"en-GB"});
-    same(twa::Lang::nearest("en-AU", known), std::string{"en-US"});
-    same(twa::Lang::nearest("de-DE", known), std::string{});
-    same(twa::Lang::nearest("", known), std::string{});
+    SAME(twa::Lang::nearest("pl-PL", known), std::string{"pl-PL"});
+    SAME(twa::Lang::nearest("PL-pl", known), std::string{"pl-PL"});
+    SAME(twa::Lang::nearest("pl", known), std::string{"pl-PL"});
+    SAME(twa::Lang::nearest("en-GB", known), std::string{"en-GB"});
+    SAME(twa::Lang::nearest("en-AU", known), std::string{"en-US"});
+    SAME(twa::Lang::nearest("de-DE", known), std::string{});
+    SAME(twa::Lang::nearest("", known), std::string{});
 
-    same(twa::Lang::spoken("de-DE"), std::string{"de-DE"});
-    ought(!twa::Lang::spoken("auto").empty());
+    SAME(twa::Lang::spoken("de-DE"), std::string{"de-DE"});
+    OUGHT(!twa::Lang::spoken("auto").empty());
 }
 
 #ifndef _WIN32
@@ -278,12 +278,12 @@ TRIAL("Language: descriptions with auto follow the system, and without a languag
     {
         const Planted lang{"LANG", "pl_PL.UTF-8"};
 
-        same(twa::Lang::spoken("auto"), std::string{"pl-PL"});
+        SAME(twa::Lang::spoken("auto"), std::string{"pl-PL"});
     }
 
     const Planted lang{"LANG", "C"};
 
-    same(twa::Lang::spoken("auto"), std::string{"en-US"});
+    SAME(twa::Lang::spoken("auto"), std::string{"en-US"});
 }
 
 #endif
@@ -305,39 +305,39 @@ TRIAL("Places: folders, volumes, shares and libraries, in order, without repeats
 
     std::vector<Place> made;
 
-    same(outcome(loop, twa::places({shelf}, {share, share, stdfs::path{}}).then([&made](std::vector<Place> got) {
+    SAME(outcome(loop, twa::places({shelf}, {share, share, stdfs::path{}}).then([&made](std::vector<Place> got) {
              made = std::move(got);
          })),
          std::string{});
 
     // Every place has a path: a known folder that does not exist and an empty share are not listed.
-    for (const Place& one : made) ought(!one.where.empty());
+    for (const Place& one : made) OUGHT(!one.where.empty());
 
-    ought(!made.empty());
+    OUGHT(!made.empty());
 
     if (made.empty()) return;
 
     // Home is first. On Windows the system tells where it is (the profile's known folder), not the
     // environment variable.
-    same(made.front().group, Place::Group::folder);
+    SAME(made.front().group, Place::Group::folder);
 #ifdef _WIN32
-    same(std::optional<stdfs::path>{made.front().where}, talcite::fs::folder(talcite::fs::Known::home).get());
+    SAME(std::optional<stdfs::path>{made.front().where}, talcite::fs::folder(talcite::fs::Known::home).get());
 #else
-    same(made.front().where, house);
+    SAME(made.front().where, house);
 #endif
-    ought(made.front().known == talcite::fs::Known::home);
+    OUGHT(made.front().known == talcite::fs::Known::home);
 
-    ought(listed(made, Place::Group::volume, rooted()));
-    ought(listed(made, Place::Group::library, shelf));
-    same(std::count_if(made.begin(), made.end(), [](const Place& one) { return one.group == Place::Group::share; }),
+    OUGHT(listed(made, Place::Group::volume, rooted()));
+    OUGHT(listed(made, Place::Group::library, shelf));
+    SAME(std::count_if(made.begin(), made.end(), [](const Place& one) { return one.group == Place::Group::share; }),
          std::ptrdiff_t{1});
 
     // The order of groups: folders, volumes, shares, libraries.
-    for (std::size_t at = 1; at < made.size(); ++at) ought(made[at - 1].group <= made[at].group);
+    for (std::size_t at = 1; at < made.size(); ++at) OUGHT(made[at - 1].group <= made[at].group);
 
     // What a library is comes with its details, from its description.
-    same(made.back().group, Place::Group::library);
-    ought(!made.back().realm.has_value());
+    SAME(made.back().group, Place::Group::library);
+    OUGHT(!made.back().realm.has_value());
 }
 
 TRIAL("Places: the details of a volume, whether a library is reachable and what it is") {
@@ -365,39 +365,39 @@ TRIAL("Places: the details of a volume, whether a library is reachable and what 
     twa::shelf::founded(twa::shelf::Library{left}, twa::codecs::json()).get();
     twa::shelf::forgotten(left, twa::codecs::json()).get();
 
-    same(outcome(loop, twa::detailed(placed(Place::Group::volume, rooted())).then([&volume](Place got) { volume = got; })),
+    SAME(outcome(loop, twa::detailed(placed(Place::Group::volume, rooted())).then([&volume](Place got) { volume = got; })),
          std::string{});
-    same(outcome(loop, twa::detailed(placed(Place::Group::library, shelf)).then([&present](Place got) { present = got; })),
+    SAME(outcome(loop, twa::detailed(placed(Place::Group::library, shelf)).then([&present](Place got) { present = got; })),
          std::string{});
-    same(outcome(loop, twa::detailed(placed(Place::Group::library, shelf / "nie ma")).then([&absent](Place got) {
+    SAME(outcome(loop, twa::detailed(placed(Place::Group::library, shelf / "nie ma")).then([&absent](Place got) {
              absent = got;
          })),
          std::string{});
-    same(outcome(loop, twa::detailed(placed(Place::Group::folder, shelf)).then([&folder](Place got) { folder = got; })),
+    SAME(outcome(loop, twa::detailed(placed(Place::Group::folder, shelf)).then([&folder](Place got) { folder = got; })),
          std::string{});
-    same(outcome(loop, twa::detailed(placed(Place::Group::library, shelf / "plik.txt")).then([&file](Place got) {
+    SAME(outcome(loop, twa::detailed(placed(Place::Group::library, shelf / "plik.txt")).then([&file](Place got) {
              file = got;
          })),
          std::string{});
-    same(outcome(loop, twa::detailed(placed(Place::Group::library, bare)).then([&empty](Place got) { empty = got; })),
+    SAME(outcome(loop, twa::detailed(placed(Place::Group::library, bare)).then([&empty](Place got) { empty = got; })),
          std::string{});
-    same(outcome(loop, twa::detailed(placed(Place::Group::library, left)).then([&forgotten](Place got) {
+    SAME(outcome(loop, twa::detailed(placed(Place::Group::library, left)).then([&forgotten](Place got) {
              forgotten = got;
          })),
          std::string{});
 
-    ought(volume && volume->reachable && volume->volume.has_value() && volume->volume->space.total > 0);
-    ought(present && present->reachable && !present->vacant && present->realm == twa::shelf::Realm::music);
-    ought(absent && !absent->reachable);
-    ought(folder && folder->reachable && !folder->volume.has_value());
+    OUGHT(volume && volume->reachable && volume->volume.has_value() && volume->volume->space.total > 0);
+    OUGHT(present && present->reachable && !present->vacant && present->realm == twa::shelf::Realm::music);
+    OUGHT(absent && !absent->reachable);
+    OUGHT(folder && folder->reachable && !folder->volume.has_value());
 
     // A library whose root is a file is not a library.
-    ought(file && !file->reachable);
+    OUGHT(file && !file->reachable);
 
     // A root that is there but holds no library in use is vacant: the screen forgets it.
-    ought(empty && empty->reachable && empty->vacant && !empty->realm.has_value());
-    ought(forgotten && forgotten->reachable && forgotten->vacant);
-    ought(absent && !absent->vacant);
+    OUGHT(empty && empty->reachable && empty->vacant && !empty->realm.has_value());
+    OUGHT(forgotten && forgotten->reachable && forgotten->vacant);
+    OUGHT(absent && !absent->vacant);
 }
 
 #ifdef _WIN32
@@ -415,16 +415,16 @@ TRIAL("Places: a volume the system knows nothing about is unreachable") {
         if (std::find(roots.begin(), roots.end(), stdfs::path{std::wstring{one} + L":\\"}) == roots.end())
             letter = std::wstring{one} + L":\\";
 
-    ought(!letter.empty());
+    OUGHT(!letter.empty());
 
     std::optional<Place> got;
 
-    same(outcome(loop, twa::detailed(placed(Place::Group::volume, stdfs::path{letter})).then([&got](Place made) {
+    SAME(outcome(loop, twa::detailed(placed(Place::Group::volume, stdfs::path{letter})).then([&got](Place made) {
              got = made;
          })),
          std::string{});
 
-    ought(got && !got->reachable);
+    OUGHT(got && !got->reachable);
 }
 
 #else
@@ -440,8 +440,8 @@ TRIAL("Places: a link to a folder is the nearest folder") {
 
     stdfs::path found;
 
-    same(outcome(loop, twa::reached(base / "skrot").then([&found](stdfs::path got) { found = got; })), std::string{});
-    same(found, base / "skrot");
+    SAME(outcome(loop, twa::reached(base / "skrot").then([&found](stdfs::path got) { found = got; })), std::string{});
+    SAME(found, base / "skrot");
 }
 
 #endif
@@ -456,15 +456,15 @@ TRIAL("Places: the nearest existing folder") {
 
     stdfs::path found;
 
-    same(outcome(loop, twa::reached(base / "a").then([&found](stdfs::path got) { found = got; })), std::string{});
-    same(found, base / "a");
+    SAME(outcome(loop, twa::reached(base / "a").then([&found](stdfs::path got) { found = got; })), std::string{});
+    SAME(found, base / "a");
 
-    same(outcome(loop, twa::reached(base / "a" / "b" / "c").then([&found](stdfs::path got) { found = got; })),
+    SAME(outcome(loop, twa::reached(base / "a" / "b" / "c").then([&found](stdfs::path got) { found = got; })),
          std::string{});
-    same(found, base / "a");
+    SAME(found, base / "a");
 
-    same(outcome(loop, twa::reached(stdfs::path{}).then([&found](stdfs::path got) { found = got; })), std::string{});
-    same(found, stdfs::path{});
+    SAME(outcome(loop, twa::reached(stdfs::path{}).then([&found](stdfs::path got) { found = got; })), std::string{});
+    SAME(found, stdfs::path{});
 }
 
 // --- A panel on This computer --------------------------------------------------------------------
@@ -490,22 +490,22 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
 
     one->hold(std::vector<Place>{home, disk, films}, stdfs::path{"/dom/ala/Filmy/Heat (1995)"});
 
-    ought(one->computer());
-    ought(one->where().empty());
-    ought(one->current() == nullptr);
-    ought(one->entries().empty());
-    ought(one->targets().empty());
+    OUGHT(one->computer());
+    OUGHT(one->where().empty());
+    OUGHT(one->current() == nullptr);
+    OUGHT(one->entries().empty());
+    OUGHT(one->targets().empty());
 
     // The cursor is on the deepest place holding the focus path: the library, not home or the disk.
-    ought(one->place() != nullptr && one->place()->where == films.where);
+    OUGHT(one->place() != nullptr && one->place()->where == films.where);
 
     const talcite::Snapshot view = top.render({{0, 0}, {40, 10}});
 
-    ought(anywhere(view, "This computer"));
-    ought(anywhere(view, "/Home"));
-    ought(anywhere(view, "Free"));
-    ought(anywhere(view, "Films"));
-    ought(anywhere(view, "/dom/ala/Filmy"));
+    OUGHT(anywhere(view, "This computer"));
+    OUGHT(anywhere(view, "/Home"));
+    OUGHT(anywhere(view, "Free"));
+    OUGHT(anywhere(view, "Films"));
+    OUGHT(anywhere(view, "/dom/ala/Filmy"));
 
     // The volume's details arrive later and go into its row.
     Place detailed = disk;
@@ -520,28 +520,28 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
 
     one->detailed(detailed);
 
-    ought(anywhere(top.render({{0, 0}, {40, 10}}), "1024M"));
+    OUGHT(anywhere(top.render({{0, 0}, {40, 10}}), "1024M"));
 
     // A volume that does not answer says it is unreachable.
     detailed.reachable = false;
 
     one->detailed(detailed);
 
-    ought(anywhere(top.render({{0, 0}, {40, 10}}), "unreachable"));
+    OUGHT(anywhere(top.render({{0, 0}, {40, 10}}), "unreachable"));
 
     // Seeking goes by the row names, without the folder slash.
     one->table()->focus();
     one->seek();
 
-    ought(pressed(top, U'h'));
-    ought(one->place() != nullptr && one->place()->where == home.where);
+    OUGHT(pressed(top, U'h'));
+    OUGHT(one->place() != nullptr && one->place()->where == home.where);
 
-    ought(pressed(top, talcite::ui::Code::escape));
+    OUGHT(pressed(top, talcite::ui::Code::escape));
 
     // Marking marks nothing, since places are not files.
     one->flip();
     one->mark_all();
-    ought(one->table()->chosen().empty());
+    OUGHT(one->table()->chosen().empty());
 
     // Picking a place (Enter on the screen, `Act::open`) asks to enter it, like a folder.
     int asked = 0;
@@ -553,7 +553,7 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
     });
 
     one->pick();
-    same(asked, 1);
+    SAME(asked, 1);
 
     // A change of language builds the rows again (with the headers of places, not files), and the
     // cursor stays.
@@ -561,20 +561,20 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
 
     one->reword();
 
-    ought(one->place() != nullptr && before != nullptr && one->place()->where == before->where);
-    ought(anywhere(top.render({{0, 0}, {40, 10}}), "Free"));
+    OUGHT(one->place() != nullptr && before != nullptr && one->place()->where == before->where);
+    OUGHT(anywhere(top.render({{0, 0}, {40, 10}}), "Free"));
 
     // A folder takes This computer off the panel, and the trail remembers This computer as a stop
     // on the way.
     one->hold(stdfs::path{"/dom"}, {});
 
-    ought(!one->computer());
-    ought(one->places().empty());
-    ought(one->place() == nullptr);
+    OUGHT(!one->computer());
+    OUGHT(one->places().empty());
+    OUGHT(one->place() == nullptr);
 
-    same(one->trail().many(), std::size_t{2});
+    SAME(one->trail().many(), std::size_t{2});
 
-    if (one->trail().many() == 2) ought((*one->trail().current()) == stdfs::path{"/dom"} && one->trail().front().empty());
+    if (one->trail().many() == 2) OUGHT((*one->trail().current()) == stdfs::path{"/dom"} && one->trail().front().empty());
 
     // Without places, picking asks for nothing.
     one->hold(std::vector<Place>{});
@@ -582,7 +582,7 @@ TRIAL("Panel: This computer, its rows, the cursor on a place, seeking and Enter"
     asked = 0;
 
     one->pick();
-    same(asked, 0);
+    SAME(asked, 0);
 }
 
 // The same path can be a volume and a library at once; the volume's details do not take the
@@ -606,7 +606,7 @@ TRIAL("Panel: a vacant library leaves This computer, and the cursor goes to wher
 
     one->hold(std::vector<Place>{disk, films, music}, films.where);
 
-    ought(one->place() != nullptr && one->place()->where == films.where);
+    OUGHT(one->place() != nullptr && one->place()->where == films.where);
 
     Place gone = films;
 
@@ -614,9 +614,9 @@ TRIAL("Panel: a vacant library leaves This computer, and the cursor goes to wher
 
     one->detailed(gone);
 
-    same(one->places().size(), std::size_t{2});
-    ought(one->place() != nullptr && one->place()->where == disk.where);
-    ought(!anywhere(top.render({{0, 0}, {40, 10}}), "/dom/ala/Filmy"));
+    SAME(one->places().size(), std::size_t{2});
+    OUGHT(one->place() != nullptr && one->place()->where == disk.where);
+    OUGHT(!anywhere(top.render({{0, 0}, {40, 10}}), "/dom/ala/Filmy"));
 
     // The cursor elsewhere stays where it was, and details of a place no longer listed change
     // nothing.
@@ -628,14 +628,14 @@ TRIAL("Panel: a vacant library leaves This computer, and the cursor goes to wher
 
     one->detailed(gone);
 
-    same(one->places().size(), std::size_t{2});
-    ought(one->place() != nullptr && one->place()->where == music.where);
+    SAME(one->places().size(), std::size_t{2});
+    OUGHT(one->place() != nullptr && one->place()->where == music.where);
 
     one->table()->which(0);
     one->detailed(quiet);
 
-    same(one->places().size(), std::size_t{1});
-    ought(one->place() != nullptr && one->place()->where == disk.where);
+    SAME(one->places().size(), std::size_t{1});
+    OUGHT(one->place() != nullptr && one->place()->where == disk.where);
 }
 
 TRIAL("Panel: This computer, volume names, the same path twice, the color of an unreachable one") {
@@ -688,20 +688,20 @@ TRIAL("Panel: This computer, volume names, the same path twice, the color of an 
     one->detailed(usb);
     one->detailed(nas);
 
-    same(std::count_if(one->places().begin(), one->places().end(),
+    SAME(std::count_if(one->places().begin(), one->places().end(),
                        [](const Place& each) { return each.group == Place::Group::library; }),
          std::ptrdiff_t{1});
 
     const talcite::Snapshot view = top.render({{0, 0}, {60, 12}});
 
-    ought(!anywhere(view, "/dev/sda1"));
-    ought(anywhere(view, "/media/usb  Dane"));
-    ought(!anywhere(view, "/media/usb/"));
-    ought(anywhere(view, "/mnt/nas  //serwer/filmy"));
+    OUGHT(!anywhere(view, "/dev/sda1"));
+    OUGHT(anywhere(view, "/media/usb  Dane"));
+    OUGHT(!anywhere(view, "/media/usb/"));
+    OUGHT(anywhere(view, "/mnt/nas  //serwer/filmy"));
 
     // Rows: 2 is /, 3 is /media/usb, 4 is /mnt/nas (unreachable).
-    same(view.at({1, 4}).style.foreground, red.foreground);
-    ought(!(view.at({1, 3}).style.foreground == red.foreground));
+    SAME(view.at({1, 4}).style.foreground, red.foreground);
+    OUGHT(!(view.at({1, 3}).style.foreground == red.foreground));
 }
 
 // --- Screen --------------------------------------------------------------------------------------
@@ -721,8 +721,8 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
     one.visit(one.left(), root);
     one.visit(one.right(), root);
 
-    ought(stood(loop, *one.left(), root));
-    ought(stood(loop, *one.right(), root));
+    OUGHT(stood(loop, *one.left(), root));
+    OUGHT(stood(loop, *one.right(), root));
 
     int placed = 0;
 
@@ -734,24 +734,24 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
 
     one.left()->table()->which(0);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(computed(loop, *one.left()));
-    ought(placed >= 1);
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(computed(loop, *one.left()));
+    OUGHT(placed >= 1);
 
-    ought(one.left()->place() != nullptr && one.left()->place()->group == Place::Group::volume);
-    ought(one.left()->place() != nullptr && twa::within(root, one.left()->place()->where));
+    OUGHT(one.left()->place() != nullptr && one.left()->place()->group == Place::Group::volume);
+    OUGHT(one.left()->place() != nullptr && twa::within(root, one.left()->place()->where));
 
     const auto& items = one.keybar()->items();
 
-    ought(items.size() == 10);
+    OUGHT(items.size() == 10);
 
     if (items.size() != 10) return;
 
-    ought(items[0]->enabled());
+    OUGHT(items[0]->enabled());
 
-    for (std::size_t at = 1; at <= 7; ++at) ought(!items[at]->enabled());
+    for (std::size_t at = 1; at <= 7; ++at) OUGHT(!items[at]->enabled());
 
-    ought(items[8]->enabled() && items[9]->enabled());
+    OUGHT(items[8]->enabled() && items[9]->enabled());
 
     const talcite::ui::Menu& file = *one.menubar()->menus()[1];
 
@@ -763,27 +763,27 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
     };
 
     // Open opens the place; Open with... and the actions on files have nothing to work on.
-    for (const std::size_t at : {1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15}) ought(!live(at));
+    for (const std::size_t at : {1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15}) OUGHT(!live(at));
 
-    ought(live(0));
-    ought(!live(11));
-    ought(live(17));
+    OUGHT(live(0));
+    OUGHT(!live(11));
+    OUGHT(live(17));
 
     // F7 and F2 on This computer open nothing.
     (void)pressed(one, talcite::ui::Code::f7);
     (void)pressed(one, talcite::ui::Code::f2);
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
-    ought(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, talcite::ui::Code::tab));
 
-    for (std::size_t at = 1; at <= 7; ++at) ought(items[at]->enabled());
+    for (std::size_t at = 1; at <= 7; ++at) OUGHT(items[at]->enabled());
 
-    for (const std::size_t at : {0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15}) ought(live(at));
+    for (const std::size_t at : {0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15}) OUGHT(live(at));
 
-    ought(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, talcite::ui::Code::tab));
 
     // The volumes' details reach their rows.
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         for (const Place& each : one.left()->places())
             if (each.group == Place::Group::volume && each.volume.has_value()) return true;
 
@@ -793,14 +793,14 @@ TRIAL("Screen: .. from a root opens This computer, the bar and the File menu dis
     // Enter on a place enters it: the bar comes back, and the screen says the panel has settled.
     const int before = placed;
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return !one.left()->computer() && !one.left()->entries().empty(); }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return !one.left()->computer() && !one.left()->entries().empty(); }));
 
-    for (std::size_t at = 1; at <= 7; ++at) ought(items[at]->enabled());
+    for (std::size_t at = 1; at <= 7; ++at) OUGHT(items[at]->enabled());
 
-    for (const std::size_t at : {0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15}) ought(live(at));
+    for (const std::size_t at : {0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15}) OUGHT(live(at));
 
-    ought(placed > before);
+    OUGHT(placed > before);
 }
 
 // Alt+F1 and Alt+F2 open This computer in their panel, with the focus; a refresh leaves it in
@@ -817,22 +817,22 @@ TRIAL("Screen: Alt+F1 and Alt+F2 open This computer in their panel") {
     one.visit(one.left(), where);
     one.visit(one.right(), where);
 
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && one.right()->where() == where; }));
+    OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where && one.right()->where() == where; }));
 
-    ought(pressed(one, talcite::ui::Code::f2, talcite::ui::Mods{.alt = true}));
-    ought(computed(loop, *one.right()));
-    ought(one.active() == one.right());
-    ought(!one.left()->computer());
+    OUGHT(pressed(one, talcite::ui::Code::f2, talcite::ui::Mods{.alt = true}));
+    OUGHT(computed(loop, *one.right()));
+    OUGHT(one.active() == one.right());
+    OUGHT(!one.left()->computer());
 
     // The cursor is on the volume holding the folder we came from.
-    ought(one.right()->place() != nullptr && twa::within(where, one.right()->place()->where));
+    OUGHT(one.right()->place() != nullptr && twa::within(where, one.right()->place()->where));
 
-    ought(pressed(one, U'r', talcite::ui::Mods{.ctrl = true}));
-    ought(computed(loop, *one.right()));
+    OUGHT(pressed(one, U'r', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(computed(loop, *one.right()));
 
-    ought(pressed(one, talcite::ui::Code::f1, talcite::ui::Mods{.alt = true}));
-    ought(computed(loop, *one.left()));
-    ought(one.active() == one.left());
+    OUGHT(pressed(one, talcite::ui::Code::f1, talcite::ui::Mods{.alt = true}));
+    OUGHT(computed(loop, *one.left()));
+    OUGHT(one.active() == one.left());
 }
 
 // Entering a remembered folder that no longer exists: the nearest ancestor, and a sentence in the
@@ -851,26 +851,26 @@ TRIAL("Screen: arrive at a vanished folder leads to an ancestor and says why") {
 
     one.arrive(one.left(), base / "a" / "nie ma");
 
-    ought(stood(loop, *one.left(), base / "a"));
-    ought(one.hint()->text().find("nie ma") != std::string::npos);
-    ought(one.hint()->text().find("unreachable") != std::string::npos);
+    OUGHT(stood(loop, *one.left(), base / "a"));
+    OUGHT(one.hint()->text().find("nie ma") != std::string::npos);
+    OUGHT(one.hint()->text().find("unreachable") != std::string::npos);
 
     // An entry in the other panel does not touch the sentence, which is about the left one; the
     // next entry in the left panel removes it.
     one.visit(one.right(), base);
 
-    ought(stood(loop, *one.right(), base));
-    ought(!one.hint()->text().empty());
+    OUGHT(stood(loop, *one.right(), base));
+    OUGHT(!one.hint()->text().empty());
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
-    ought(one.hint()->text().empty());
+    OUGHT(stood(loop, *one.left(), base));
+    OUGHT(one.hint()->text().empty());
 
     // An empty path is This computer.
     one.arrive(one.right(), {});
 
-    ought(computed(loop, *one.right()));
+    OUGHT(computed(loop, *one.right()));
 }
 
 // Esc abandons waiting for a remembered place: a panel that has not been anywhere yet goes to This
@@ -892,18 +892,18 @@ TRIAL("Screen: Esc abandons waiting for a place") {
     const talcite::Snapshot waiting = one.render({{0, 0}, {100, 30}});
 
     // The title holds the full path: in the frame, a long Windows temporary path does not fit.
-    same(one.left()->title(), talcite::fs::to_string(base));
-    ought(anywhere(waiting, "Reading"));
+    SAME(one.left()->title(), talcite::fs::to_string(base));
+    OUGHT(anywhere(waiting, "Reading"));
 
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(computed(loop, *one.left()));
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(computed(loop, *one.left()));
 
     settled(loop);
 
-    ought(one.left()->computer());
+    OUGHT(one.left()->computer());
 
     // Without waiting, Esc does not belong to the screen.
-    ought(!pressed(one, talcite::ui::Code::escape) || one.left()->computer());
+    OUGHT(!pressed(one, talcite::ui::Code::escape) || one.left()->computer());
 }
 
 // An entry the user made while waiting for a remembered place wins; the late answer from the pool
@@ -925,11 +925,11 @@ TRIAL("Screen: an entry while waiting wins over the remembered place") {
     one.arrive(one.left(), base / "pamiec");
     one.visit(one.left(), base / "teraz");
 
-    ought(stood(loop, *one.left(), base / "teraz"));
+    OUGHT(stood(loop, *one.left(), base / "teraz"));
 
     settled(loop);
 
-    same(one.left()->where(), base / "teraz");
+    SAME(one.left()->where(), base / "teraz");
 }
 
 // Commands that would take an empty path for the program's current folder return at once on This
@@ -955,37 +955,37 @@ TRIAL("Screen: the menu on This computer, what returns and what takes the place 
 
     talcite::ui::MenuItem* computer = item(4, "This computer");
 
-    ought(computer != nullptr);
+    OUGHT(computer != nullptr);
 
     if (computer == nullptr) return;
 
     computer->pick();
 
-    ought(computed(loop, *one.right()));
-    ought(one.active() == one.right());
+    OUGHT(computed(loop, *one.right()));
+    OUGHT(one.active() == one.right());
 
     for (const char* text : {"Mkdir"})
         if (talcite::ui::MenuItem* found = item(1, text)) found->pick();
 
     if (talcite::ui::MenuItem* user = item(2, "User menu")) user->pick();
 
-    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    OUGHT(pressed(one, U't', talcite::ui::Mods{.alt = true}));
 
     settled(loop);
 
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
     // New library..., from the Library submenu of the Right menu, for the place under the cursor.
     talcite::ui::MenuItem* library = library_item(one, LibraryItem::found, 1);
 
-    ought(library != nullptr);
+    OUGHT(library != nullptr);
 
     if (library == nullptr) return;
 
     library->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
-    ought(one.right()->place() != nullptr &&
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(one.right()->place() != nullptr &&
           anywhere(one.render({{0, 0}, {100, 30}}), talcite::fs::to_string(one.right()->place()->where)));
 }
 
@@ -1005,48 +1005,48 @@ TRIAL("Screen: Ctrl+G goes to the typed path and remembers it") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
-    ought(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
-    ought(one.modals()->current() != nullptr);
+    OUGHT(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(one.modals()->current() != nullptr);
 
     // The field holds the active panel's folder; we append the subfolder.
     typed(one, native("/podkatalog"));
 
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
-    ought(stood(loop, *one.left(), base / "podkatalog"));
+    OUGHT(stood(loop, *one.left(), base / "podkatalog"));
 
-    same(one.went().size(), std::size_t{1});
+    SAME(one.went().size(), std::size_t{1});
 
-    if (!one.went().empty()) same(one.went().front(), base / "podkatalog");
+    if (!one.went().empty()) SAME(one.went().front(), base / "podkatalog");
 
     // A relative path counts from the panel's folder.
-    ought(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
 
     const auto* field = dynamic_cast<talcite::ui::Form*>(one.modals()->current());
 
-    ought(field != nullptr);
+    OUGHT(field != nullptr);
 
     // The field cleared completely, then .. goes up.
     for (std::size_t at = 0; at < spelled(base / "podkatalog").size() + 2; ++at)
-        ought(pressed(one, talcite::ui::Code::backspace));
+        OUGHT(pressed(one, talcite::ui::Code::backspace));
 
     typed(one, "..");
 
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
-    ought(stood(loop, *one.left(), base));
-    same(one.went().size(), std::size_t{2});
+    OUGHT(stood(loop, *one.left(), base));
+    SAME(one.went().size(), std::size_t{2});
 
     if (one.went().size() == 2) {
-        same(one.went().front(), base);
-        same(one.went().back(), base / "podkatalog");
+        SAME(one.went().front(), base);
+        SAME(one.went().back(), base / "podkatalog");
     }
 
     // The field's history is the past entries; the same place a second time is not repeated but
     // moves to the top.
-    ought(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
 
     std::vector<talcite::ui::HistoryField*> fields;
 
@@ -1058,21 +1058,21 @@ TRIAL("Screen: Ctrl+G goes to the typed path and remembers it") {
 
     if (one.modals()->current() != nullptr) gather(*one.modals()->current());
 
-    ought(fields.size() == 1 && fields.front()->options().many() == 2);
+    OUGHT(fields.size() == 1 && fields.front()->options().many() == 2);
 
     typed(one, native("/podkatalog"));
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(stood(loop, *one.left(), base / "podkatalog"));
-    same(one.went().size(), std::size_t{2});
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(stood(loop, *one.left(), base / "podkatalog"));
+    SAME(one.went().size(), std::size_t{2});
 
-    if (!one.went().empty()) same(one.went().front(), base / "podkatalog");
+    if (!one.went().empty()) SAME(one.went().front(), base / "podkatalog");
 
     // An empty answer changes nothing: neither Esc nor OK with an empty field.
-    ought(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(one.modals()->current() == nullptr);
-    same(one.went().size(), std::size_t{2});
+    OUGHT(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(one.went().size(), std::size_t{2});
 
     // The panel stands in a folder the history does not know; an empty OK does not add it.
     stdfs::create_directories(base / "inny");
@@ -1080,20 +1080,20 @@ TRIAL("Screen: Ctrl+G goes to the typed path and remembers it") {
 
     one.visit(one.left(), base / "inny");
 
-    ought(stood(loop, *one.left(), base / "inny"));
+    OUGHT(stood(loop, *one.left(), base / "inny"));
 
-    ought(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(pressed(one, U'g', talcite::ui::Mods{.ctrl = true}));
 
     for (std::size_t at = 0; at < spelled(base / "inny").size() + 2; ++at)
-        ought(pressed(one, talcite::ui::Code::backspace));
+        OUGHT(pressed(one, talcite::ui::Code::backspace));
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(one.modals()->current() == nullptr);
 
     settled(loop);
 
-    same(one.left()->where(), base / "inny");
-    same(one.went().size(), std::size_t{2});
+    SAME(one.left()->where(), base / "inny");
+    SAME(one.went().size(), std::size_t{2});
 }
 
 // --- Program: where the panels stand at start -----------------------------------------------------
@@ -1114,9 +1114,9 @@ TRIAL("Program: the first start puts the left panel at home, the right on This c
 
     twa::ui::Panels& one = begun(loop, term, program);
 
-    ought(stood(loop, *one.left(), house));
-    ought(computed(loop, *one.right()));
-    ought(one.active() == one.left());
+    OUGHT(stood(loop, *one.left(), house));
+    OUGHT(computed(loop, *one.right()));
+    OUGHT(one.active() == one.left());
 }
 
 TRIAL("Program: computer puts both panels on This computer") {
@@ -1129,8 +1129,8 @@ TRIAL("Program: computer puts both panels on This computer") {
 
     twa::ui::Panels& one = begun(loop, term, program);
 
-    ought(computed(loop, *one.left()));
-    ought(computed(loop, *one.right()));
+    OUGHT(computed(loop, *one.left()));
+    OUGHT(computed(loop, *one.right()));
 }
 
 // "last": the panels, the trail, the active panel, the "Go to..." history and the shares from the
@@ -1161,21 +1161,21 @@ TRIAL("Program: last puts everything where it was at exit") {
 
     twa::ui::Panels& one = begun(loop, term, program);
 
-    ought(stood(loop, *one.left(), base / "a"));
-    ought(computed(loop, *one.right()));
-    ought(one.active() == one.right());
+    OUGHT(stood(loop, *one.left(), base / "a"));
+    OUGHT(computed(loop, *one.right()));
+    OUGHT(one.active() == one.right());
 
-    same(one.left()->trail().many(), std::size_t{2});
+    SAME(one.left()->trail().many(), std::size_t{2});
 
-    if (one.left()->trail().many() == 2) same(one.left()->trail().front(), base / "b");
+    if (one.left()->trail().many() == 2) SAME(one.left()->trail().front(), base / "b");
 
-    same(one.went().size(), std::size_t{1});
+    SAME(one.went().size(), std::size_t{1});
 
     // The shares and the libraries from the previous time are listed on This computer, the library
     // with its realm once its details come.
-    ought(listed(one.right()->places(), Place::Group::share, base / "udzial"));
-    ought(listed(one.right()->places(), Place::Group::library, base / "Filmy"));
-    ought(awaited(loop, [&one] {
+    OUGHT(listed(one.right()->places(), Place::Group::share, base / "udzial"));
+    OUGHT(listed(one.right()->places(), Place::Group::library, base / "Filmy"));
+    OUGHT(awaited(loop, [&one] {
         return std::any_of(one.right()->places().begin(), one.right()->places().end(),
                            [](const Place& each) { return each.group == Place::Group::library && each.realm.has_value(); });
     }));
@@ -1183,8 +1183,8 @@ TRIAL("Program: last puts everything where it was at exit") {
     // Alt+↑ on the left panel walks the loaded trail.
     one.left()->table()->focus();
 
-    ought(pressed(one, talcite::ui::Code::up, talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one, &base] { return one.left()->where() == base / "b"; }));
+    OUGHT(pressed(one, talcite::ui::Code::up, talcite::ui::Mods{.alt = true}));
+    OUGHT(awaited(loop, [&one, &base] { return one.left()->where() == base / "b"; }));
 }
 
 // The panel filter comes back with the folder, what it asks the card included: written at entry,
@@ -1212,21 +1212,21 @@ TRIAL("Program: last brings the filter back with the folder") {
 
     twa::ui::Panels& one = begun(loop, term, program);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
-    same(one.left()->filter().pattern, std::string{"*.mkv"});
-    same(one.left()->entries().size(), std::size_t{2});
-    same(one.right()->filter().pattern, std::string{});
+    SAME(one.left()->filter().pattern, std::string{"*.mkv"});
+    SAME(one.left()->entries().size(), std::size_t{2});
+    SAME(one.right()->filter().pattern, std::string{});
 
     // What the filter asks the card comes back too, though outside a library it asks nothing; an
     // unknown mark is left out, a bound of zero is none.
     const twa::ui::Filter& back = one.left()->filter();
 
-    ought(back.dropped == std::set<twa::ui::Mark>{twa::ui::Mark::tidy});
-    ought(back.genres == std::vector<std::string>{"Drama"});
-    ought(back.years == (twa::ui::Bounds{1980, std::nullopt}));
-    ought(back.minutes == (twa::ui::Bounds{std::nullopt, 120}));
-    same(back.rated, std::string{"PG"});
+    OUGHT(back.dropped == std::set<twa::ui::Mark>{twa::ui::Mark::tidy});
+    OUGHT(back.genres == std::vector<std::string>{"Drama"});
+    OUGHT(back.years == (twa::ui::Bounds{1980, std::nullopt}));
+    OUGHT(back.minutes == (twa::ui::Bounds{std::nullopt, 120}));
+    SAME(back.rated, std::string{"PG"});
 
     // A changed filter goes into the state at the next write.
     twa::ui::Filter changed{"*.txt", true, true};
@@ -1239,7 +1239,7 @@ TRIAL("Program: last brings the filter back with the folder") {
 
     std::string written;
 
-    ought(awaited(loop, [&] {
+    OUGHT(awaited(loop, [&] {
         written = peeked(state);
 
         return written.find("*.txt") != std::string::npos;
@@ -1247,14 +1247,14 @@ TRIAL("Program: last brings the filter back with the folder") {
 
     twa::Session read{state};
 
-    same(outcome(loop, read.read()), std::string{});
-    same(read.get<std::string>("left", "filter"), std::string{"*.txt"});
-    ought(read.get<bool>("left", "exact"));
-    ought(read.get<std::vector<std::string>>("left", "card", "dropped") == (std::vector<std::string>{"clashing", "unknown"}));
-    ought(read.get<std::vector<std::string>>("left", "card", "genres").empty());
-    same(read.get<int>("left", "card", "years", "from"), 0);
-    same(read.get<int>("left", "card", "years", "upto"), 1999);
-    same(read.get<std::string>("left", "card", "rated"), std::string{});
+    SAME(outcome(loop, read.read()), std::string{});
+    SAME(read.get<std::string>("left", "filter"), std::string{"*.txt"});
+    OUGHT(read.get<bool>("left", "exact"));
+    OUGHT(read.get<std::vector<std::string>>("left", "card", "dropped") == (std::vector<std::string>{"clashing", "unknown"}));
+    OUGHT(read.get<std::vector<std::string>>("left", "card", "genres").empty());
+    SAME(read.get<int>("left", "card", "years", "from"), 0);
+    SAME(read.get<int>("left", "card", "years", "upto"), 1999);
+    SAME(read.get<std::string>("left", "card", "rated"), std::string{});
 }
 
 // The commands the command line ran come back from the state, newest first, and a command run now
@@ -1279,15 +1279,15 @@ TRIAL("Program: the command line's history comes back from the state, and a new 
 
     twa::ui::Panels& one = begun(loop, term, program);
 
-    ought(stood(loop, *one.left(), base));
-    ought(one.commands() == (std::vector<std::string>{"ls -l", "pwd"}));
+    OUGHT(stood(loop, *one.left(), base));
+    OUGHT(one.commands() == (std::vector<std::string>{"ls -l", "pwd"}));
 
     typed(one, "cd .");
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
     std::string written;
 
-    ought(awaited(loop, [&] {
+    OUGHT(awaited(loop, [&] {
         written = peeked(state);
 
         return written.find("cd .") != std::string::npos;
@@ -1295,8 +1295,8 @@ TRIAL("Program: the command line's history comes back from the state, and a new 
 
     twa::Session read{state};
 
-    same(outcome(loop, read.read()), std::string{});
-    ought(read.get<std::vector<std::string>>("panels", "commands") == (std::vector<std::string>{"cd .", "ls -l", "pwd"}));
+    SAME(outcome(loop, read.read()), std::string{});
+    OUGHT(read.get<std::vector<std::string>>("panels", "commands") == (std::vector<std::string>{"cd .", "ls -l", "pwd"}));
 }
 
 // Each panel keeps its own sort order in the state, as each panel of Midnight Commander keeps its
@@ -1326,41 +1326,41 @@ TRIAL("Program: each panel's sort order comes back from the state, and a change 
 
     twa::ui::Panels& one = begun(loop, term, program);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
-    ought(one.left()->sort().order == twa::ui::Order::size);
-    ought(one.left()->sort().reverse);
-    ought(one.right()->sort().order == twa::ui::Order::modified);
-    ought(!one.right()->sort().reverse);
+    OUGHT(one.left()->sort().order == twa::ui::Order::size);
+    OUGHT(one.left()->sort().reverse);
+    OUGHT(one.right()->sort().order == twa::ui::Order::modified);
+    OUGHT(!one.right()->sort().reverse);
 
     // Sort order from the Right menu, Reverse ticked: the right panel alone changes.
     auto* sorting = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().back()->children()[9].get());
 
-    ought(sorting != nullptr);
+    OUGHT(sorting != nullptr);
 
     sorting->pick();
 
     talcite::ui::KeyEvent reverse{talcite::ui::Key{U'R'}};
     talcite::ui::KeyEvent ok{talcite::ui::Key{U'O'}};
 
-    ought(one.dispatch(reverse));
-    ought(one.dispatch(ok));
+    OUGHT(one.dispatch(reverse));
+    OUGHT(one.dispatch(ok));
 
-    ought(one.right()->sort().order == twa::ui::Order::modified);
-    ought(one.right()->sort().reverse);
-    ought(one.left()->sort().order == twa::ui::Order::size);
+    OUGHT(one.right()->sort().order == twa::ui::Order::modified);
+    OUGHT(one.right()->sort().reverse);
+    OUGHT(one.left()->sort().order == twa::ui::Order::size);
 
     // The state is written a second after the change; before it the file knows no "written".
-    ought(awaited(loop, [&] { return peeked(state).find("written") != std::string::npos; }));
+    OUGHT(awaited(loop, [&] { return peeked(state).find("written") != std::string::npos; }));
 
     twa::Session read{state};
 
-    same(outcome(loop, read.read()), std::string{});
-    same(read.get<std::string>("right", "sort", "order"), std::string{"written"});
-    ought(read.get<bool>("right", "sort", "reverse"));
-    same(read.get<std::string>("left", "sort", "order"), std::string{"size"});
-    ought(read.get<bool>("left", "sort", "reverse"));
-    same(settings.get<std::string>("panel", "sort"), std::string{"written"});
+    SAME(outcome(loop, read.read()), std::string{});
+    SAME(read.get<std::string>("right", "sort", "order"), std::string{"written"});
+    OUGHT(read.get<bool>("right", "sort", "reverse"));
+    SAME(read.get<std::string>("left", "sort", "order"), std::string{"size"});
+    OUGHT(read.get<bool>("left", "sort", "reverse"));
+    SAME(settings.get<std::string>("panel", "sort"), std::string{"written"});
 }
 
 // A folder with a name outside UTF-8 (Latin-1 from an old archive): the state holds it in stored
@@ -1384,7 +1384,7 @@ TRIAL("Program: last brings back a folder named outside UTF-8 after start, and w
 
     const std::string kept = talcite::fs::stored(odd);
 
-    ought(kept.find('"') == std::string::npos && kept.find('\\') == std::string::npos);
+    OUGHT(kept.find('"') == std::string::npos && kept.find('\\') == std::string::npos);
 
     const stdfs::path file = aside("last");
     const stdfs::path state = file.parent_path() / "state.json";
@@ -1407,22 +1407,22 @@ TRIAL("Program: last brings back a folder named outside UTF-8 after start, and w
 
     twa::ui::Panels& one = begun(loop, term, program);
 
-    ought(stood(loop, *one.left(), odd));
+    OUGHT(stood(loop, *one.left(), odd));
 
-    ought(one.left()->trail().contains(other));
+    OUGHT(one.left()->trail().contains(other));
 
     // First a state without this name; only then does it return to the write, which shows that the
     // write carries it.
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
-    ought(awaited(loop, [&] { return peeked(state).find("\"where\": " + quoted(base)) != std::string::npos; }));
+    OUGHT(stood(loop, *one.left(), base));
+    OUGHT(awaited(loop, [&] { return peeked(state).find("\"where\": " + quoted(base)) != std::string::npos; }));
 
     one.visit(one.left(), odd);
 
-    ought(stood(loop, *one.left(), odd));
-    ought(awaited(loop, [&] { return peeked(state).find("\"where\": \"" + kept) != std::string::npos; }));
-    ought(awaited(loop, [&] {
+    OUGHT(stood(loop, *one.left(), odd));
+    OUGHT(awaited(loop, [&] { return peeked(state).find("\"where\": \"" + kept) != std::string::npos; }));
+    OUGHT(awaited(loop, [&] {
         const std::string now = peeked(state);
         const std::size_t first = now.find(kept);
 
@@ -1431,8 +1431,8 @@ TRIAL("Program: last brings back a folder named outside UTF-8 after start, and w
 
     twa::Session read{state};
 
-    same(outcome(loop, read.read()), std::string{});
-    ought(talcite::fs::restored(read.get<std::string>("left", "where")) == odd);
+    SAME(outcome(loop, read.read()), std::string{});
+    OUGHT(talcite::fs::restored(read.get<std::string>("left", "where")) == odd);
 #endif
 }
 
@@ -1456,13 +1456,13 @@ TRIAL("Program: last leads from a vanished folder to an ancestor") {
 
     twa::ui::Panels& one = begun(loop, term, program);
 
-    ought(stood(loop, *one.left(), base));
-    ought(stood(loop, *one.right(), base));
-    ought(one.hint()->text().find("nie ma") != std::string::npos);
+    OUGHT(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.right(), base));
+    OUGHT(one.hint()->text().find("nie ma") != std::string::npos);
 
     // The trail stays whole, with the place that is gone, and the ancestor comes after it, so Alt+↑
     // returns to where the user really was.
-    same(one.left()->trail().many(), std::size_t{3});
+    SAME(one.left()->trail().many(), std::size_t{3});
 }
 
 // Reading the state starts clean: a second read keeps nothing from the first.
@@ -1475,14 +1475,14 @@ TRIAL("State: reading starts clean") {
 
     twa::Session one{where};
 
-    same(outcome(loop, one.read()), std::string{});
-    same(one.get<std::string>("panels", "active"), std::string{"right"});
+    SAME(outcome(loop, one.read()), std::string{});
+    SAME(one.get<std::string>("panels", "active"), std::string{"right"});
 
     std::ofstream{where, std::ios::binary | std::ios::trunc} << R"({"left": {"where": "/b"}})";
 
-    same(outcome(loop, one.read()), std::string{});
-    same(one.get<std::string>("left", "where"), std::string{"/b"});
-    same(one.get<std::string>("panels", "active"), std::string{"left"});
+    SAME(outcome(loop, one.read()), std::string{});
+    SAME(one.get<std::string>("left", "where"), std::string{"/b"});
+    SAME(one.get<std::string>("panels", "active"), std::string{"left"});
 }
 
 // Paths from the command line win over the setting; the other side follows the setting.
@@ -1508,8 +1508,8 @@ TRIAL("Program: a command line path wins, a relative one counts from the current
 
         twa::ui::Panels& one = begun(loop, term, program);
 
-        ought(stood(loop, *one.left(), base / "kat"));
-        ought(computed(loop, *one.right()));
+        OUGHT(stood(loop, *one.left(), base / "kat"));
+        OUGHT(computed(loop, *one.right()));
     }
 
     stdfs::current_path(was, why);
@@ -1534,32 +1534,32 @@ TRIAL("Program: the state is written after an entry and at exit") {
 
     twa::ui::Panels& one = begun(loop, term, program);
 
-    ought(computed(loop, *one.left()));
+    OUGHT(computed(loop, *one.left()));
 
     one.visit(one.left(), base / "kat");
 
-    ought(stood(loop, *one.left(), base / "kat"));
+    OUGHT(stood(loop, *one.left(), base / "kat"));
 
     std::string written;
 
-    ought(awaited(loop, [&] {
+    OUGHT(awaited(loop, [&] {
         written = peeked(state);
 
         return written.find("kat") != std::string::npos;
     }));
 
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(pressed(one, talcite::ui::Code::f10));
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, talcite::ui::Code::f10));
 
     written = peeked(state);
 
-    ought(written.find("\"right\"") != std::string::npos);
+    OUGHT(written.find("\"right\"") != std::string::npos);
 
     twa::Session read{state};
 
-    same(outcome(loop, read.read()), std::string{});
-    same(read.get<std::string>("left", "where"), spelled(base / "kat"));
-    same(read.get<std::string>("panels", "active"), std::string{"right"});
+    SAME(outcome(loop, read.read()), std::string{});
+    SAME(read.get<std::string>("left", "where"), spelled(base / "kat"));
+    SAME(read.get<std::string>("panels", "active"), std::string{"right"});
 }
 
 // A broken state file does not stop the start: the program starts as if for the first time.
@@ -1583,8 +1583,8 @@ TRIAL("Program: a broken state is the first time") {
 
     twa::ui::Panels& one = begun(loop, term, program);
 
-    ought(stood(loop, *one.left(), house));
-    ought(computed(loop, *one.right()));
+    OUGHT(stood(loop, *one.left(), house));
+    OUGHT(computed(loop, *one.right()));
 }
 
 #ifndef _WIN32
@@ -1613,11 +1613,11 @@ TRIAL("Program: the language auto speaks the system language") {
 
         (void)begun(loop, term, program);
 
-        same(twa::Lang::instance().code(), std::string{"pl-PL"});
+        SAME(twa::Lang::instance().code(), std::string{"pl-PL"});
 
         // Back to English while the terminal is alive, since the loop still turns with its work
         // then.
-        same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+        SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
     }
 }
 

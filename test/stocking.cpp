@@ -24,7 +24,7 @@
 #include "imdb/imdb.hpp"
 #include "unpack.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 // The IMDb source on a fake fetcher: a download writes a small gzip of a data set, made here from
 // the text below (stored DEFLATE blocks with a correct trailer), into the file asked for, and the
@@ -312,11 +312,11 @@ Stock built(Stage& stage, const Tongue& tongue = polish) {
 TRIAL("IMDb: no base, no candidates and no refusal") {
     Stage stage{"brak"};
 
-    ought(stage.source->stocks());
-    ought(!stage.source->stock().get().made.has_value());
-    ought(stage.source->seek(wanted(Kind::movie, "The Matrix", 1999), polish).get().empty());
-    ought(stage.source->identified({{"imdb", "tt0133093"}}, polish).get().empty());
-    ought(stage.source->suits(Kind::movie) && stage.source->suits(Kind::series) && !stage.source->suits(Kind::album));
+    OUGHT(stage.source->stocks());
+    OUGHT(!stage.source->stock().get().made.has_value());
+    OUGHT(stage.source->seek(wanted(Kind::movie, "The Matrix", 1999), polish).get().empty());
+    OUGHT(stage.source->identified({{"imdb", "tt0133093"}}, polish).get().empty());
+    OUGHT(stage.source->suits(Kind::movie) && stage.source->suits(Kind::series) && !stage.source->suits(Kind::album));
 }
 
 // A build downloads the three data sets, in this order, from IMDb's host, leaves none of them
@@ -330,17 +330,17 @@ TRIAL("IMDb: a build downloads three data sets into a base") {
 
     const Stock made = stage.source->restocked(polish, progress).get();
 
-    same(stage.web->targets, (std::vector<std::string>{"datasets.imdbws.com/title.basics.tsv.gz", "datasets.imdbws.com/title.episode.tsv.gz",
+    SAME(stage.web->targets, (std::vector<std::string>{"datasets.imdbws.com/title.basics.tsv.gz", "datasets.imdbws.com/title.episode.tsv.gz",
                                                        "datasets.imdbws.com/title.akas.tsv.gz"}));
-    same(made.entries, std::uint64_t{6});
-    same(made.region, std::string{"PL"});
-    ought(made.made.has_value() && *made.made >= before);
-    ought(progress->step() == Stocking::Step::writing);
-    ought(stage.source->stock().get() == made);
+    SAME(made.entries, std::uint64_t{6});
+    SAME(made.region, std::string{"PL"});
+    OUGHT(made.made.has_value() && *made.made >= before);
+    OUGHT(progress->step() == Stocking::Step::writing);
+    OUGHT(stage.source->stock().get() == made);
 
-    ought(!stdfs::exists(stage.where / "next"));
-    ought(!stdfs::exists(stage.where / "base" / "work"));
-    ought(stdfs::exists(stage.where / "base" / "state.tsv"));
+    OUGHT(!stdfs::exists(stage.where / "next"));
+    OUGHT(!stdfs::exists(stage.where / "base" / "work"));
+    OUGHT(stdfs::exists(stage.where / "base" / "state.tsv"));
 
     // Without a region in the language, titles in the regions are not needed, and the third data
     // set is not downloaded at all.
@@ -348,9 +348,9 @@ TRIAL("IMDb: a build downloads three data sets into a base") {
 
     const Stock bare = built(plain, Tongue{"en", "en"});
 
-    same(plain.web->targets.size(), std::size_t{2});
-    same(bare.entries, std::uint64_t{6});
-    same(bare.region, std::string{});
+    SAME(plain.web->targets.size(), std::size_t{2});
+    SAME(bare.entries, std::uint64_t{6});
+    SAME(bare.region, std::string{});
 }
 
 // A search looks the title's key up: the primary, the original and the regional titles all lead to
@@ -364,23 +364,23 @@ TRIAL("IMDb: a search by title, with regional titles and years") {
 
     const std::vector<Candidate> matrix = stage.source->seek(wanted(Kind::movie, "The Matrix", 1999), polish).get();
 
-    same(ids_of(matrix), (std::vector<std::string>{"tt0133093", "tt10000001"}));
-    same(matrix.front().source, std::string{"imdb"});
-    same(matrix.front().card.identity.title, std::string{"Matrix"});
-    same(original(matrix.front().card), std::string{"The Matrix"});
-    same(matrix.front().card.identity.years.from, std::optional<int>{1999});
-    ought(matrix.front().card.description.get<std::chrono::minutes>(Trait::runtime) != nullptr &&
+    SAME(ids_of(matrix), (std::vector<std::string>{"tt0133093", "tt10000001"}));
+    SAME(matrix.front().source, std::string{"imdb"});
+    SAME(matrix.front().card.identity.title, std::string{"Matrix"});
+    SAME(original(matrix.front().card), std::string{"The Matrix"});
+    SAME(matrix.front().card.identity.years.from, std::optional<int>{1999});
+    OUGHT(matrix.front().card.description.get<std::chrono::minutes>(Trait::runtime) != nullptr &&
           *matrix.front().card.description.get<std::chrono::minutes>(Trait::runtime) == std::chrono::minutes{136});
-    same(imdb_of(matrix.front().card), std::string{"tt0133093"});
+    SAME(imdb_of(matrix.front().card), std::string{"tt0133093"});
 
     // In English the primary title stands; the 2019 television film comes second, a year further.
     const std::vector<Candidate> english_matrix = stage.source->seek(wanted(Kind::movie, "The Matrix", 2019), english).get();
 
-    same(ids_of(english_matrix), (std::vector<std::string>{"tt10000001", "tt0133093"}));
-    same(english_matrix.back().card.identity.title, std::string{"The Matrix"});
+    SAME(ids_of(english_matrix), (std::vector<std::string>{"tt10000001", "tt0133093"}));
+    SAME(english_matrix.back().card.identity.title, std::string{"The Matrix"});
 
     // "Matrix" is the 1973 film and the Polish title of the 1999 one.
-    same(ids_of(stage.source->seek(wanted(Kind::movie, "Matrix", 1973), polish).get()),
+    SAME(ids_of(stage.source->seek(wanted(Kind::movie, "Matrix", 1973), polish).get()),
          (std::vector<std::string>{"tt0070999", "tt0133093"}));
 
     // Both Polish titles lead to the film; the one IMDb shows in Poland is the local title, and
@@ -388,33 +388,33 @@ TRIAL("IMDb: a search by title, with regional titles and years") {
     for (const std::string title : {"Deszczowa piosenka", "Spiewajac w deszczu"}) {
         const std::vector<Candidate> rain = stage.source->seek(wanted(Kind::movie, title), polish).get();
 
-        same(ids_of(rain), std::vector<std::string>{"tt0045152"});
-        same(rain.front().card.identity.title, std::string{"Deszczowa piosenka"});
-        same(original(rain.front().card), std::string{"Singin' in the Rain"});
+        SAME(ids_of(rain), std::vector<std::string>{"tt0045152"});
+        SAME(rain.front().card.identity.title, std::string{"Deszczowa piosenka"});
+        SAME(original(rain.front().card), std::string{"Singin' in the Rain"});
     }
 
     // A name made of the original and the translated title finds the film through its split.
-    same(ids_of(stage.source->seek(wanted(Kind::movie, "A Place in the Sun Miejsce pod sloncem", 1951), polish).get()),
+    SAME(ids_of(stage.source->seek(wanted(Kind::movie, "A Place in the Sun Miejsce pod sloncem", 1951), polish).get()),
          std::vector<std::string>{"tt0043014"});
 
     // A working title is no key.
-    ought(stage.source->seek(wanted(Kind::movie, "Miejsce na słońcu"), polish).get().empty());
+    OUGHT(stage.source->seek(wanted(Kind::movie, "Miejsce na słońcu"), polish).get().empty());
 
     // A series is found as a series, with its years and genres, and not as a film.
     const std::vector<Candidate> friends = stage.source->seek(wanted(Kind::series, "Friends"), polish).get();
 
-    same(ids_of(friends), std::vector<std::string>{"tt0108778"});
-    same(friends.front().card.identity.kind, Kind::series);
-    same(friends.front().card.identity.title, std::string{"Przyjaciele"});
-    same(friends.front().card.identity.years.from, std::optional<int>{1994});
-    same(friends.front().card.identity.years.to, std::optional<int>{2004});
-    ought(friends.front().card.description.get<std::vector<std::string>>(Trait::genre) != nullptr &&
+    SAME(ids_of(friends), std::vector<std::string>{"tt0108778"});
+    SAME(friends.front().card.identity.kind, Kind::series);
+    SAME(friends.front().card.identity.title, std::string{"Przyjaciele"});
+    SAME(friends.front().card.identity.years.from, std::optional<int>{1994});
+    SAME(friends.front().card.identity.years.to, std::optional<int>{2004});
+    OUGHT(friends.front().card.description.get<std::vector<std::string>>(Trait::genre) != nullptr &&
           *friends.front().card.description.get<std::vector<std::string>>(Trait::genre) == (std::vector<std::string>{"Comedy", "Romance"}));
 
-    ought(stage.source->seek(wanted(Kind::movie, "Friends"), polish).get().empty());
-    ought(stage.source->seek(wanted(Kind::movie, "Hidden Adult"), polish).get().empty());
-    ought(stage.source->seek(wanted(Kind::movie, "Carmencita"), polish).get().empty());
-    ought(stage.source->seek(wanted(Kind::album, "The Matrix"), polish).get().empty());
+    OUGHT(stage.source->seek(wanted(Kind::movie, "Friends"), polish).get().empty());
+    OUGHT(stage.source->seek(wanted(Kind::movie, "Hidden Adult"), polish).get().empty());
+    OUGHT(stage.source->seek(wanted(Kind::movie, "Carmencita"), polish).get().empty());
+    OUGHT(stage.source->seek(wanted(Kind::album, "The Matrix"), polish).get().empty());
 }
 
 // An IMDb id the item carries leads straight to the work; the details are read again from the base;
@@ -428,13 +428,13 @@ TRIAL("IMDb: by id, details, episodes and the address") {
 
     const std::vector<Candidate> rain = stage.source->identified({{"imdb", "tt0045152"}, {"tmdb", "1"}}, polish).get();
 
-    same(ids_of(rain), std::vector<std::string>{"tt0045152"});
-    ought(stage.source->identified({{"imdb", "tt7777777"}}, polish).get().empty());
-    ought(stage.source->identified({{"imdb", "nm0000001"}}, polish).get().empty());
+    SAME(ids_of(rain), std::vector<std::string>{"tt0045152"});
+    OUGHT(stage.source->identified({{"imdb", "tt7777777"}}, polish).get().empty());
+    OUGHT(stage.source->identified({{"imdb", "nm0000001"}}, polish).get().empty());
 
     const Card detailed = stage.source->detail(rain.front(), english).get().card;
 
-    same(detailed.identity.title, std::string{"Singin' in the Rain"});
+    SAME(detailed.identity.title, std::string{"Singin' in the Rain"});
 
     // A candidate the base no longer knows keeps its own card.
     Candidate gone = rain.front();
@@ -442,28 +442,28 @@ TRIAL("IMDb: by id, details, episodes and the address") {
     gone.id = "tt7777777";
     gone.card.identity.title = "Remembered";
 
-    same(stage.source->detail(gone, polish).get().card.identity.title, std::string{"Remembered"});
+    SAME(stage.source->detail(gone, polish).get().card.identity.title, std::string{"Remembered"});
 
     const Candidate friends = stage.source->seek(wanted(Kind::series, "Friends"), polish).get().front();
     const std::vector<Card> first = stage.source->episodes(friends, 1, polish).get().cards;
 
-    same(first.size(), std::size_t{2});
-    same(first[0].identity.kind, Kind::episode);
-    same(first[0].identity.number, std::optional<int>{1});
-    same(first[0].identity.title, std::string{"The One Where Monica Gets a Roommate"});
-    same(imdb_of(first[0]), std::string{"tt0583459"});
-    ought(first[0].identity.parent != nullptr && first[0].identity.parent->kind == Kind::season &&
+    SAME(first.size(), std::size_t{2});
+    SAME(first[0].identity.kind, Kind::episode);
+    SAME(first[0].identity.number, std::optional<int>{1});
+    SAME(first[0].identity.title, std::string{"The One Where Monica Gets a Roommate"});
+    SAME(imdb_of(first[0]), std::string{"tt0583459"});
+    OUGHT(first[0].identity.parent != nullptr && first[0].identity.parent->kind == Kind::season &&
           first[0].identity.parent->number == std::optional<int>{1});
-    same(first[1].identity.number, std::optional<int>{2});
-    same(first[1].identity.title, std::string{});
+    SAME(first[1].identity.number, std::optional<int>{2});
+    SAME(first[1].identity.title, std::string{});
 
-    ought(stage.source->episodes(friends, 2, polish).get().cards.empty());
-    ought(stage.source->episodes(friends, -1, polish).get().cards.empty());
+    OUGHT(stage.source->episodes(friends, 2, polish).get().cards.empty());
+    OUGHT(stage.source->episodes(friends, -1, polish).get().cards.empty());
 
-    threw((void)stage.source->poster(friends).get());
+    THREW((void)stage.source->poster(friends).get());
 
-    same(stage.source->address(friends.card), std::string{"https://www.imdb.com/title/tt0108778/"});
-    same(stage.source->address(Card{}), std::string{});
+    SAME(stage.source->address(friends.card), std::string{"https://www.imdb.com/title/tt0108778/"});
+    SAME(stage.source->address(Card{}), std::string{});
 }
 
 // A server busy for a moment (503) is asked again, and the build goes on.
@@ -474,9 +474,9 @@ TRIAL("IMDb: a busy server is asked again") {
 
     const Stock made = stage.source->restocked(polish, std::make_shared<Stocking>()).get();
 
-    ought(made.entries > 0);
-    same(stage.web->busy.load(), 0);
-    same(stage.web->targets.size(), std::size_t{5});
+    OUGHT(made.entries > 0);
+    SAME(stage.web->busy.load(), 0);
+    SAME(stage.web->targets.size(), std::size_t{5});
 }
 
 // A refresh replaces the base whole. One that fails, because a data set is missing (404) or arrives
@@ -494,9 +494,9 @@ TRIAL("IMDb: a refresh replaces the base, a failed one keeps the old") {
     try {
         (void)stage.source->restocked(polish, std::make_shared<Stocking>()).get();
 
-        ought(false);
+        OUGHT(false);
     } catch (const SourceTrouble& why) {
-        same(why.status(), std::optional<int>{404});
+        SAME(why.status(), std::optional<int>{404});
     }
 
     std::map<std::string, std::string> damaged = whole();
@@ -504,11 +504,11 @@ TRIAL("IMDb: a refresh replaces the base, a failed one keeps the old") {
     damaged["/title.basics.tsv.gz"].resize(damaged["/title.basics.tsv.gz"].size() - 6);
     stage.web->hold(damaged);
 
-    threw((void)stage.source->restocked(polish, std::make_shared<Stocking>()).get());
+    THREW((void)stage.source->restocked(polish, std::make_shared<Stocking>()).get());
 
-    ought(stage.source->stock().get() == first);
-    ought(!stdfs::exists(stage.where / "next"));
-    same(ids_of(stage.source->seek(wanted(Kind::movie, "The Matrix", 1999), polish).get()).front(), std::string{"tt0133093"});
+    OUGHT(stage.source->stock().get() == first);
+    OUGHT(!stdfs::exists(stage.where / "next"));
+    SAME(ids_of(stage.source->seek(wanted(Kind::movie, "The Matrix", 1999), polish).get()).front(), std::string{"tt0133093"});
 
     // A refresh from new data sets: one film fewer, and the new base serves at once.
     std::string fewer{basics};
@@ -524,11 +524,11 @@ TRIAL("IMDb: a refresh replaces the base, a failed one keeps the old") {
 
     const Stock second = built(stage);
 
-    same(second.entries, std::uint64_t{5});
-    ought(second.made > first.made);
-    ought(stage.source->stock().get() == second);
-    same(ids_of(stage.source->seek(wanted(Kind::movie, "Matrix", 1973), polish).get()), std::vector<std::string>{"tt0133093"});
-    ought(!stdfs::exists(stage.where / "old"));
+    SAME(second.entries, std::uint64_t{5});
+    OUGHT(second.made > first.made);
+    OUGHT(stage.source->stock().get() == second);
+    SAME(ids_of(stage.source->seek(wanted(Kind::movie, "Matrix", 1973), polish).get()), std::vector<std::string>{"tt0133093"});
+    OUGHT(!stdfs::exists(stage.where / "old"));
 }
 
 // A build cancelled while it downloads stops, leaves nothing behind, and does not keep the next
@@ -544,12 +544,12 @@ TRIAL("IMDb: a cancelled build stops and leaves nothing") {
 
     for (int tries = 0; tries < 5000 && !stage.web->asked.load(); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds{1});
 
-    ought(stage.web->asked.load());
-    same(progress->step(), Stocking::Step::fetching);
-    same(progress->part(), std::size_t{1});
-    same(progress->parts(), std::size_t{3});
+    OUGHT(stage.web->asked.load());
+    SAME(progress->step(), Stocking::Step::fetching);
+    SAME(progress->part(), std::size_t{1});
+    SAME(progress->parts(), std::size_t{3});
 
-    ought(troubled(stage.source->restocked(polish, std::make_shared<Stocking>()), SourceTrouble::Why::refused));
+    OUGHT(troubled(stage.source->restocked(polish, std::make_shared<Stocking>()), SourceTrouble::Why::refused));
 
     running.cancel();
 
@@ -566,6 +566,6 @@ TRIAL("IMDb: a cancelled build stops and leaves nothing") {
         }
     }
 
-    ought(made.has_value() && made->entries == 6);
-    ought(!stdfs::exists(stage.where / "next"));
+    OUGHT(made.has_value() && made->entries == 6);
+    OUGHT(!stdfs::exists(stage.where / "next"));
 }

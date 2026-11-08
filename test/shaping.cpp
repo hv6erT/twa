@@ -31,7 +31,7 @@
 #include "filterdialog.hpp"
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The shape of windows: a short page has no bar, the option controls stand in one column, the
@@ -153,27 +153,27 @@ TRIAL("Options: a short page without a bar, choices in one column, buttons cente
 
     const talcite::Snapshot seen = stage.seen();
 
-    for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'█').empty());
+    for (int y = 0; y < seen.size().high; ++y) OUGHT(columns(seen, y, U'█').empty());
 
     const int skin = line_of(seen, "Skin");
     const int glyphs = line_of(seen, "Characters");
 
-    ought(skin > 0 && glyphs > skin);
+    OUGHT(skin > 0 && glyphs > skin);
 
     const std::vector<int> marks = columns(seen, skin, U'▼');
 
-    ought(!marks.empty());
+    OUGHT(!marks.empty());
 
-    for (int y = skin; y <= glyphs; ++y) same(columns(seen, y, U'▼'), marks);
+    for (int y = skin; y <= glyphs; ++y) SAME(columns(seen, y, U'▼'), marks);
 
     const int buttons = line_of(seen, "[< OK >]");
     const int hint = line_of(seen, "Ctrl+D restores the default");
 
-    ought(buttons > 0);
-    same(hint, buttons - 1);
-    ought(read(seen, hint - 1).find("────────────────────") != std::string::npos);
-    ought(read(seen, buttons).find("Ctrl+D") == std::string::npos);
-    ought(centered(seen, buttons, U'[', U']'));
+    OUGHT(buttons > 0);
+    SAME(hint, buttons - 1);
+    OUGHT(read(seen, hint - 1).find("────────────────────") != std::string::npos);
+    OUGHT(read(seen, buttons).find("Ctrl+D") == std::string::npos);
+    OUGHT(centered(seen, buttons, U'[', U']'));
 }
 
 // A page longer than the window has a bar, by the right edge of the frame, not right after the
@@ -194,12 +194,12 @@ TRIAL("Options: a long page on a small screen has a bar by the frame") {
     for (int y = 0; y < seen.size().high && bar < 0; ++y)
         if (const std::vector<int> up = columns(seen, y, U'█'); !up.empty()) bar = y;
 
-    ought(bar > 0);
+    OUGHT(bar > 0);
 
     const std::vector<int> edges = columns(seen, bar, U'║');
 
-    ought(edges.size() >= 2);
-    same(columns(seen, bar, U'█').front(), edges.back() - 1);
+    OUGHT(edges.size() >= 2);
+    SAME(columns(seen, bar, U'█').front(), edges.back() - 1);
 }
 
 // About has its name and its tabs centered, and a thick stroke under the name of the tab shown,
@@ -211,29 +211,29 @@ TRIAL("About: the name and the tabs centered, a thick stroke under the tab shown
 
     const talcite::Snapshot seen = stage.seen();
 
-    ought(centered(seen, line_of(seen, "Twilight Archivist"), U'T', U't'));
+    OUGHT(centered(seen, line_of(seen, "Twilight Archivist"), U'T', U't'));
 
     const int tabs = line_of(seen, "Films and series");
 
-    ought(tabs > 0);
-    ought(centered(seen, tabs, U'P', U'c'));
+    OUGHT(tabs > 0);
+    OUGHT(centered(seen, tabs, U'P', U'c'));
 
     const std::vector<int> stroke = columns(seen, tabs + 1, U'━');
 
-    ought(!stroke.empty());
-    same(stroke.front(), column_of(seen, tabs, U"Program") - 1);
-    same(static_cast<int>(stroke.size()), 9);
+    OUGHT(!stroke.empty());
+    SAME(stroke.front(), column_of(seen, tabs, U"Program") - 1);
+    SAME(static_cast<int>(stroke.size()), 9);
 
-    ought(pressed(stage, talcite::ui::Code::right));
+    OUGHT(pressed(stage, talcite::ui::Code::right));
 
     const talcite::Snapshot films = stage.seen();
     const std::vector<int> moved = columns(films, tabs + 1, U'━');
 
-    ought(!moved.empty());
-    same(moved.front(), column_of(films, tabs, U"Films and series") - 1);
-    same(static_cast<int>(moved.size()), 18);
-    same(column_of(films, line_of(films, "Source"), U"Source"), column_of(films, line_of(films, "TVmaze"), U"TVmaze"));
-    same(column_of(films, line_of(films, "Address"), U"Address"), column_of(films, line_of(films, "TVmaze"), U"tvmaze.com"));
+    OUGHT(!moved.empty());
+    SAME(moved.front(), column_of(films, tabs, U"Films and series") - 1);
+    SAME(static_cast<int>(moved.size()), 18);
+    SAME(column_of(films, line_of(films, "Source"), U"Source"), column_of(films, line_of(films, "TVmaze"), U"TVmaze"));
+    SAME(column_of(films, line_of(films, "Address"), U"Address"), column_of(films, line_of(films, "TVmaze"), U"tvmaze.com"));
 }
 
 // A card and a plan with full-screen content cover neither the menu row nor the key row, on a large
@@ -256,8 +256,8 @@ TRIAL("Large windows leave the menu row and the key row free") {
 
         const auto [top, bottom] = framed(card.seen());
 
-        ought(top >= 1);
-        ought(bottom >= 0 && bottom <= size.high - 2);
+        OUGHT(top >= 1);
+        OUGHT(bottom >= 0 && bottom <= size.high - 2);
     }
 
     twa::shelf::Plan plan;
@@ -279,13 +279,13 @@ TRIAL("Large windows leave the menu row and the key row free") {
 
     const auto [top, bottom] = framed(many.seen());
 
-    ought(top >= 1);
-    ought(bottom <= 28);
+    OUGHT(top >= 1);
+    OUGHT(bottom <= 28);
 
     // A small screen: there is no gap, and the content gets the rows.
     Shown small{carded(item, on), {80, 14}};
 
-    ought(anywhere(small.seen(), "Title"));
+    OUGHT(anywhere(small.seen(), "Title"));
 }
 
 // The plan window is as tall as the plan: a short plan gives a low window without a bar, a long one
@@ -321,9 +321,9 @@ TRIAL("Plan: the window as tall as the plan, a bar only for a long one") {
 
     const auto [top, bottom] = framed(seen);
 
-    ought(bottom - top < 20);
+    OUGHT(bottom - top < 20);
 
-    for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'█').empty());
+    for (int y = 0; y < seen.size().high; ++y) OUGHT(columns(seen, y, U'█').empty());
 
     for (int one = 3; one < 40; ++one) plan.placements.push_back(placed(one, 0));
 
@@ -335,7 +335,7 @@ TRIAL("Plan: the window as tall as the plan, a bar only for a long one") {
 
     for (int y = 0; y < full.size().high; ++y) bar = bar || !columns(full, y, U'█').empty();
 
-    ought(bar);
+    OUGHT(bar);
 }
 
 // History is a large window too and leaves the menu and key rows free. Help has a bar only when the
@@ -358,8 +358,8 @@ TRIAL("History leaves the menu and key rows free, help has a bar only for a long
 
     const auto [top, bottom] = framed(history.seen());
 
-    ought(top >= 1);
-    ought(bottom >= 0 && bottom <= 28);
+    OUGHT(top >= 1);
+    OUGHT(bottom >= 0 && bottom <= 28);
 
     const auto barred = [](int high) {
         Shown help{std::make_shared<twa::ui::Help>(), {100, high}};
@@ -372,8 +372,8 @@ TRIAL("History leaves the menu and key rows free, help has a bar only for a long
         return false;
     };
 
-    ought(barred(30));
-    ought(!barred(600));
+    OUGHT(barred(30));
+    OUGHT(!barred(600));
 }
 
 // A card on a very small screen takes the whole room: a gap from the menu would take its only row
@@ -393,15 +393,15 @@ TRIAL("Card: a small screen gives the content, a tall one the page without a bar
 
     Shown tiny{carded(item, on), {80, 11}};
 
-    ought(anywhere(tiny.seen(), "Title"));
+    OUGHT(anywhere(tiny.seen(), "Title"));
 
     Shown tall{carded(item, on), {100, 80}};
 
     const talcite::Snapshot seen = tall.seen();
 
-    for (int y = 0; y < seen.size().high; ++y) ought(columns(seen, y, U'█').empty());
+    for (int y = 0; y < seen.size().high; ++y) OUGHT(columns(seen, y, U'█').empty());
 
-    ought(anywhere(seen, "IDs (type=value)"));
+    OUGHT(anywhere(seen, "IDs (type=value)"));
 }
 
 // A card in sections: the separators Identity, Description, People and Identifiers, in that order;
@@ -434,10 +434,10 @@ TRIAL("Card: traits stand in sections under separators") {
     const int ids = line_of(seen, "─ Identifiers ─");
     const int pairs = line_of(seen, "IDs (type=value)");
 
-    ought(identity > 0);
-    ought(identity < original && original < description && description < tagline);
-    ought(tagline < people && people < director && people < writer && people < cast);
-    ought(director < ids && writer < ids && cast < ids && ids < pairs);
+    OUGHT(identity > 0);
+    OUGHT(identity < original && original < description && description < tagline);
+    OUGHT(tagline < people && people < director && people < writer && people < cast);
+    OUGHT(director < ids && writer < ids && cast < ids && ids < pairs);
 
     // A section without any trait of the kind gets no separator: an album has no people.
     twa::shelf::Item album;
@@ -449,8 +449,8 @@ TRIAL("Card: traits stand in sections under separators") {
 
     Shown other{carded(album, on), {100, 120}};
 
-    ought(line_of(other.seen(), "─ Description ─") > 0);
-    ought(line_of(other.seen(), "─ People ─") < 0);
+    OUGHT(line_of(other.seen(), "─ Description ─") > 0);
+    OUGHT(line_of(other.seen(), "─ People ─") < 0);
 }
 
 // The sentence above an options page tells what the section is for, instead of repeating its name.
@@ -461,11 +461,11 @@ TRIAL("Options: a sentence about the section stands above the page") {
 
     Shown stage{window, {100, 30}};
 
-    ought(line_of(stage.seen(), "How the program looks and speaks") > 0);
+    OUGHT(line_of(stage.seen(), "How the program looks and speaks") > 0);
 
     window->show("keys");
 
-    ought(line_of(stage.seen(), "Free keys to the description services") > 0);
+    OUGHT(line_of(stage.seen(), "Free keys to the description services") > 0);
 }
 
 // Every page lays its rows in one grid: the labels begin in one column and the controls in another,
@@ -493,7 +493,7 @@ TRIAL("Options: labels and controls stand in the same columns on every page") {
         for (int y = 0; y < seen.size().high && row < 0; ++y)
             if (column_of(seen, y, label) >= 0) row = y;
 
-        ought(row > 0);
+        OUGHT(row > 0);
 
         if (row < 0) continue;
 
@@ -503,8 +503,8 @@ TRIAL("Options: labels and controls stand in the same columns on every page") {
         if (!labels) labels = x;
         if (!ticks) ticks = tick;
 
-        same(x, *labels);
-        same(tick, *ticks);
+        SAME(x, *labels);
+        SAME(tick, *ticks);
     }
 }
 
@@ -524,15 +524,15 @@ TRIAL("F1: the library windows open the help at the Libraries chapter") {
     for (const std::shared_ptr<talcite::ui::Modal>& one : windows) {
         Shown stage{one, {100, 60}};
 
-        ought(pressed(stage, talcite::ui::Code::f1));
-        ought(dynamic_cast<twa::ui::Help*>(stage.modals->current()) != nullptr);
+        OUGHT(pressed(stage, talcite::ui::Code::f1));
+        OUGHT(dynamic_cast<twa::ui::Help*>(stage.modals->current()) != nullptr);
 
         const talcite::Snapshot seen = stage.seen();
 
-        ought(line_of(seen, "Libraries") > 0);
-        ought(line_of(seen, "A library is a folder with a hidden .twa folder inside") > line_of(seen, "Libraries"));
-        ought(line_of(seen, "Remove library… either forgets the library") > 0);
-        ought(line_of(seen, "Function keys") < 0);
+        OUGHT(line_of(seen, "Libraries") > 0);
+        OUGHT(line_of(seen, "A library is a folder with a hidden .twa folder inside") > line_of(seen, "Libraries"));
+        OUGHT(line_of(seen, "Remove library… either forgets the library") > 0);
+        OUGHT(line_of(seen, "Function keys") < 0);
     }
 }
 
@@ -549,9 +549,9 @@ TRIAL("F1: the filter, search, Open with and history windows open their nearest 
     for (const auto& [one, chapter] : windows) {
         Shown stage{one, {100, 60}};
 
-        ought(pressed(stage, talcite::ui::Code::f1));
-        ought(dynamic_cast<twa::ui::Help*>(stage.modals->current()) != nullptr);
-        ought(line_of(stage.seen(), chapter) >= 0);
+        OUGHT(pressed(stage, talcite::ui::Code::f1));
+        OUGHT(dynamic_cast<twa::ui::Help*>(stage.modals->current()) != nullptr);
+        OUGHT(line_of(stage.seen(), chapter) >= 0);
     }
 }
 
@@ -562,17 +562,17 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
 
     Shown stage{options(settings), {100, 30}};
 
-    ought(pressed(stage, talcite::ui::Code::f1));
-    ought(dynamic_cast<twa::ui::Help*>(stage.modals->current()) != nullptr);
+    OUGHT(pressed(stage, talcite::ui::Code::f1));
+    OUGHT(dynamic_cast<twa::ui::Help*>(stage.modals->current()) != nullptr);
 
     const talcite::Snapshot seen = stage.seen();
 
-    ought(line_of(seen, "Restore the default of the setting") > 0);
-    ought(line_of(seen, "Function keys") < 0);
+    OUGHT(line_of(seen, "Restore the default of the setting") > 0);
+    OUGHT(line_of(seen, "Function keys") < 0);
 
     // The rules for writing keys stand in the options chapter, since the Shortcuts page only points
     // to them.
-    ought(line_of(seen, "On the Shortcuts page alternatives go after a comma") > 0);
+    OUGHT(line_of(seen, "On the Shortcuts page alternatives go after a comma") > 0);
 
     twa::shelf::Plan plan;
 
@@ -580,16 +580,16 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
 
     Shown planned{std::make_shared<twa::ui::ReviewDialog>(defaults(), plan), {100, 30}};
 
-    ought(pressed(planned, talcite::ui::Code::f1));
-    ought(line_of(planned.seen(), "Plan window") > 0);
-    ought(line_of(planned.seen(), "Function keys") < 0);
+    OUGHT(pressed(planned, talcite::ui::Code::f1));
+    OUGHT(line_of(planned.seen(), "Plan window") > 0);
+    OUGHT(line_of(planned.seen(), "Function keys") < 0);
 
     // The plan chapter says, below its keys, how the work goes from the looking through the
     // library to the result, then what its sections mean.
     const talcite::Snapshot chapter = planned.seen();
 
-    ought(line_of(chapter, "The library is looked through") > line_of(chapter, "Plan window"));
-    ought(line_of(chapter, "The list has sections.") > line_of(chapter, "The library is looked through"));
+    OUGHT(line_of(chapter, "The library is looked through") > line_of(chapter, "Plan window"));
+    OUGHT(line_of(chapter, "The list has sections.") > line_of(chapter, "The library is looked through"));
 
     // The marks of the rows, the offers of the decision and the cases of a drop close the chapter,
     // in that order, on the pages further on.
@@ -608,7 +608,7 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
         rows.insert(rows.end(), now.begin(), now.end());
         last = std::move(now);
 
-        ought(pressed(planned, talcite::ui::Code::pagedown));
+        OUGHT(pressed(planned, talcite::ui::Code::pagedown));
     }
 
     const auto row_of = [&rows](const std::string& text) {
@@ -618,9 +618,9 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
         return -1;
     };
 
-    ought(row_of("Every row has a mark before its name") > row_of("The list has sections."));
-    ought(row_of("Enter opens the candidates of the sources") > row_of("Every row has a mark before its name"));
-    ought(row_of("Dropping into a library works the same way") > row_of("Enter opens the candidates of the sources"));
+    OUGHT(row_of("Every row has a mark before its name") > row_of("The list has sections."));
+    OUGHT(row_of("Enter opens the candidates of the sources") > row_of("Every row has a mark before its name"));
+    OUGHT(row_of("Dropping into a library works the same way") > row_of("Enter opens the candidates of the sources"));
 
     const stdfs::path root = nooked("twa-ksztalt-f1-karta");
 
@@ -633,19 +633,19 @@ TRIAL("F1: help opens at the chapter of the window it was called from") {
     Shown card{carded(item, twa::shelf::Library{root, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}),
                {100, 30}};
 
-    ought(pressed(card, talcite::ui::Code::f1));
-    ought(line_of(card.seen(), "Next field or button") > 0);
-    ought(line_of(card.seen(), "Function keys") < 0);
+    OUGHT(pressed(card, talcite::ui::Code::f1));
+    OUGHT(line_of(card.seen(), "Next field or button") > 0);
+    OUGHT(line_of(card.seen(), "Function keys") < 0);
 
     Shown chosen{std::make_shared<twa::ui::CandidatesDialog>(twa::shelf::Identity{}, std::vector<twa::shelf::Ranked>{},
                                                              twa::shelf::Search{}),
                  {100, 30}};
 
-    ought(pressed(chosen, talcite::ui::Code::f1));
-    ought(line_of(chosen.seen(), "Pick the candidate") > 0);
-    ought(line_of(chosen.seen(), "Function keys") < 0);
+    OUGHT(pressed(chosen, talcite::ui::Code::f1));
+    OUGHT(line_of(chosen.seen(), "Pick the candidate") > 0);
+    OUGHT(line_of(chosen.seen(), "Function keys") < 0);
 
     Shown whole{std::make_shared<twa::ui::Help>("nonsense"), {100, 30}};
 
-    ought(line_of(whole.seen(), "Function keys") > 0);
+    OUGHT(line_of(whole.seen(), "Function keys") > 0);
 }

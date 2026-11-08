@@ -27,7 +27,7 @@
 #include "twa/panels.hpp"
 #include "twa/settings.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 namespace {
@@ -121,32 +121,32 @@ TRIAL("Help: F1 opens a window and the panels stay underneath") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(opened(one) == nullptr);
+    OUGHT(opened(one) == nullptr);
 
     talcite::ui::KeyEvent open{talcite::ui::Key{talcite::ui::Code::f1}};
 
-    ought(one.dispatch(open));
-    ought(opened(one) != nullptr);
-    same(opened(one)->shown(), std::string{"panels"});
-    ought(!opened(one)->viewer()->focused());
+    OUGHT(one.dispatch(open));
+    OUGHT(opened(one) != nullptr);
+    SAME(opened(one)->shown(), std::string{"panels"});
+    OUGHT(!opened(one)->viewer()->focused());
 
     const std::vector<std::string> said = whole(one.render({{0, 0}, {80, 24}}));
 
     // The menu bar at the top and the panels' key bar at the bottom stay where they were. The second
     // one decides it: RenMov belongs to the panels, and the preview would swap it for its own set.
-    ought(anywhere(said, "Options"));
-    ought(anywhere(said, "RenMov"));
+    OUGHT(anywhere(said, "Options"));
+    OUGHT(anywhere(said, "RenMov"));
 
     // The table of contents stands beside the chapter, with Find above it.
     const twa::Lang& told = twa::Lang::instance();
 
-    ought(anywhere(said, told.get("contents", "find")));
-    ought(anywhere(said, told.get("help", "titles", "editor")));
-    ought(anywhere(said, told.get("help", "titles", "windows")));
+    OUGHT(anywhere(said, told.get("contents", "find")));
+    OUGHT(anywhere(said, told.get("help", "titles", "editor")));
+    OUGHT(anywhere(said, told.get("help", "titles", "windows")));
 
     typed(one, "x");
 
-    same(opened(one)->found(), std::string{"x"});
+    SAME(opened(one)->found(), std::string{"x"});
 }
 
 // Esc closes it, like every window in the program. The modal layer does not do that by itself:
@@ -160,14 +160,14 @@ TRIAL("Help: Esc closes the window and gives the focus back to the panel") {
 
     talcite::ui::KeyEvent open{talcite::ui::Key{talcite::ui::Code::f1}};
 
-    ought(one.dispatch(open));
-    ought(opened(one) != nullptr);
+    OUGHT(one.dispatch(open));
+    OUGHT(opened(one) != nullptr);
 
     talcite::ui::KeyEvent shut{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(shut));
-    ought(opened(one) == nullptr);
-    ought(one.left()->table()->focused());
+    OUGHT(one.dispatch(shut));
+    OUGHT(opened(one) == nullptr);
+    OUGHT(one.left()->table()->focused());
 }
 
 // The keys say what the program really does. The trial asks for keys from three different parts
@@ -186,31 +186,31 @@ TRIAL("Help: the chapters name the keys of the bar, the panel and the menus") {
 
     const twa::Lang& told = twa::Lang::instance();
 
-    ought(anywhere(said, told.get("help", "board")));
-    ought(anywhere(said, told.get("help", "panel")));
-    ought(anywhere(menu, told.get("help", "menus")));
+    OUGHT(anywhere(said, told.get("help", "board")));
+    OUGHT(anywhere(said, told.get("help", "panel")));
+    OUGHT(anywhere(menu, told.get("help", "menus")));
 
-    ought(anywhere(said, "F5"));
-    ought(anywhere(said, told.get("help", "copy")));
+    OUGHT(anywhere(said, "F5"));
+    OUGHT(anywhere(said, told.get("help", "copy")));
 
     // F2 is in the list, since it has a job to do.
-    ought(anywhere(said, "F2"));
-    ought(anywhere(said, told.get("help", "menu")));
+    OUGHT(anywhere(said, "F2"));
+    OUGHT(anywhere(said, told.get("help", "menu")));
 
-    ought(anywhere(said, "Ctrl+R"));
-    ought(anywhere(said, told.get("help", "rescan")));
+    OUGHT(anywhere(said, "Ctrl+R"));
+    OUGHT(anywhere(said, told.get("help", "rescan")));
 
-    ought(anywhere(said, "Alt+."));
-    ought(anywhere(said, told.get("help", "hidden")));
+    OUGHT(anywhere(said, "Alt+."));
+    OUGHT(anywhere(said, told.get("help", "hidden")));
 
     // This computer under the side keys, and Go to... under its shortcut from `Lang`.
-    ought(anywhere(said, "Alt+F1  Alt+F2"));
-    ought(anywhere(said, told.get("help", "computer")));
-    ought(anywhere(said, "Ctrl+G"));
-    ought(anywhere(said, told.get("help", "destination")));
+    OUGHT(anywhere(said, "Alt+F1  Alt+F2"));
+    OUGHT(anywhere(said, told.get("help", "computer")));
+    OUGHT(anywhere(said, "Ctrl+G"));
+    OUGHT(anywhere(said, told.get("help", "destination")));
 
-    ought(anywhere(menu, "F9"));
-    ought(anywhere(menu, told.get("help", "sides")));
+    OUGHT(anywhere(menu, "F9"));
+    OUGHT(anywhere(menu, told.get("help", "sides")));
 }
 
 // A key wider than a third of the chapter, the four keys and gestures of Mark, stands on a line of
@@ -239,17 +239,17 @@ TRIAL("Help: a long list of keys stands alone and does not squeeze the other row
 
     const std::size_t mark = row("Ins, Ctrl+T, RightClick, Ctrl+Click");
 
-    ought(mark + 1 < rows.size());
+    OUGHT(mark + 1 < rows.size());
 
     if (mark + 1 < rows.size()) {
-        same(rows[mark], std::string{"  Ins, Ctrl+T, RightClick, Ctrl+Click"});
-        ought(rows[mark + 1].find_first_not_of(' ') == rows[row("F5")].find(told.get("help", "copy")));
+        SAME(rows[mark], std::string{"  Ins, Ctrl+T, RightClick, Ctrl+Click"});
+        OUGHT(rows[mark + 1].find_first_not_of(' ') == rows[row("F5")].find(told.get("help", "copy")));
     }
 
-    ought(row(told.get("help", "copy")) == row("F5"));
-    ought(row(told.get("help", "enter")) == row("Enter, DoubleClick"));
-    ought(row(told.get("help", "with")) == row("Shift+Enter, Ctrl+X Enter"));
-    ought(row("Enter, DoubleClick") < rows.size());
+    OUGHT(row(told.get("help", "copy")) == row("F5"));
+    OUGHT(row(told.get("help", "enter")) == row("Enter, DoubleClick"));
+    OUGHT(row(told.get("help", "with")) == row("Shift+Enter, Ctrl+X Enter"));
+    OUGHT(row("Enter, DoubleClick") < rows.size());
 }
 
 // The editor and the viewer have chapters of their own: the actions of the screen under their
@@ -260,17 +260,17 @@ TRIAL("Help: the editor and the viewer have chapters with their keys") {
 
     const std::string editor = twa::ui::chapter_text("editor", 70);
 
-    ought(editor.find(told.get("help", "editor")) == 0);
-    ought(editor.find(told.get("settings", "shortcuts", "editor", "mark")) != std::string::npos);
-    ought(editor.find("F3") != std::string::npos);
-    ought(editor.find(told.get("help", "words")) != std::string::npos);
-    ought(editor.find("Options → Editor") != std::string::npos);
+    OUGHT(editor.find(told.get("help", "editor")) == 0);
+    OUGHT(editor.find(told.get("settings", "shortcuts", "editor", "mark")) != std::string::npos);
+    OUGHT(editor.find("F3") != std::string::npos);
+    OUGHT(editor.find(told.get("help", "words")) != std::string::npos);
+    OUGHT(editor.find("Options → Editor") != std::string::npos);
 
     const std::string viewer = twa::ui::chapter_text("viewer", 70);
 
-    ought(viewer.find(told.get("help", "viewer")) == 0);
-    ought(viewer.find(told.get("settings", "shortcuts", "viewer", "pause")) != std::string::npos);
-    ought(viewer.find(told.get("help", "frames")) != std::string::npos);
+    OUGHT(viewer.find(told.get("help", "viewer")) == 0);
+    OUGHT(viewer.find(told.get("settings", "shortcuts", "viewer", "pause")) != std::string::npos);
+    OUGHT(viewer.find(told.get("help", "frames")) != std::string::npos);
 
     // The keys from the settings: Mark block on Ctrl+B.
     twa::Settings settings;
@@ -283,7 +283,7 @@ TRIAL("Help: the editor and the viewer have chapters with their keys") {
 
     (void)one.render({{0, 0}, {100, 40}});
 
-    same(opened(one)->shown(), std::string{"editor"});
+    SAME(opened(one)->shown(), std::string{"editor"});
 
     const std::vector<std::string> said = gathered(one, *opened(one), "editor", {100, 40});
 
@@ -293,7 +293,7 @@ TRIAL("Help: the editor and the viewer have chapters with their keys") {
         if (row.find("Ctrl+B") != std::string::npos && row.find(told.get("settings", "shortcuts", "editor", "mark")) != std::string::npos)
             marked = true;
 
-    ought(marked);
+    OUGHT(marked);
 }
 
 // The indentation of the descriptions. The key column is computed from the widest key text of the
@@ -322,24 +322,24 @@ TRIAL("Help: descriptions stand in one column, also next to non-ASCII keys") {
     const std::vector<std::string> panels = gathered(one, help, "panels", {132, 50});
     const int first = column(panels, told.get("help", "view"));
 
-    ought(first > 0);
-    same(column(panels, told.get("help", "rescan")), first);
-    same(column(panels, told.get("help", "trail")), first);
-    same(column(panels, told.get("help", "range")), first);
+    OUGHT(first > 0);
+    SAME(column(panels, told.get("help", "rescan")), first);
+    SAME(column(panels, told.get("help", "trail")), first);
+    SAME(column(panels, told.get("help", "range")), first);
 
     const std::vector<std::string> menu = gathered(one, help, "menu", {132, 50});
     const int second = column(menu, told.get("help", "bar"));
 
-    ought(second > 0);
-    same(column(menu, told.get("help", "sides")), second);
-    same(column(menu, told.get("help", "drop")), second);
+    OUGHT(second > 0);
+    SAME(column(menu, told.get("help", "sides")), second);
+    SAME(column(menu, told.get("help", "drop")), second);
 
     const std::vector<std::string> editor = gathered(one, help, "editor", {132, 50});
     const int third = column(editor, told.get("settings", "shortcuts", "editor", "save"));
 
-    ought(third > 0);
-    same(column(editor, told.get("help", "cursor")), third);
-    same(column(editor, told.get("help", "words")), third);
+    OUGHT(third > 0);
+    SAME(column(editor, told.get("help", "cursor")), third);
+    SAME(column(editor, told.get("help", "words")), third);
 }
 
 // Without the `Box` the window would swell to the whole screen, because the modal layer sizes its
@@ -359,24 +359,24 @@ TRIAL("Help: the window keeps a margin from the edges and does not fill the scre
 
     const talcite::ui::Area where = help.children().front()->area();
 
-    ought(where.at.x > 0 && where.at.y > 0);
-    ought(where.at.x + where.size.wide < 80);
+    OUGHT(where.at.x > 0 && where.at.y > 0);
+    OUGHT(where.at.x + where.size.wide < 80);
 
     // The room is not the screen: the modal layer subtracts the shadow before asking what the child
     // wants, so the margin counts from 78 columns, not 80.
-    same(where.size.wide, 70);
+    SAME(where.size.wide, 70);
 
     for (const std::string& chapter : twa::ui::chapters()) {
         help.show(chapter);
 
         (void)one.render({{0, 0}, {80, 24}});
 
-        same(help.children().front()->area(), where);
+        SAME(help.children().front()->area(), where);
     }
 
     (void)one.render({{0, 0}, {200, 50}});
 
-    same(help.children().front()->area().size.wide, 100);
+    SAME(help.children().front()->area().size.wide, 100);
 }
 
 namespace {
@@ -469,13 +469,13 @@ TRIAL("Help: descriptions wrap at words in every language and at every width") {
 
         if (code != "en-US") tongue.emplace(code);
 
-        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+        SAME(outcome(loop, twa::Lang::instance().read(code)), std::string{});
 
         const std::set<std::string> wanted = wanted_of(file.path(), false);
         const std::set<std::string> consoled = wanted_of(file.path(), true);
 
-        ought(!wanted.empty());
-        ought(!consoled.empty());
+        OUGHT(!wanted.empty());
+        OUGHT(!consoled.empty());
 
         for (const talcite::ui::Size screen : {talcite::ui::Size{80, 24}, talcite::ui::Size{100, 40}, talcite::ui::Size{132, 50}}) {
             twa::Settings settings;
@@ -498,18 +498,18 @@ TRIAL("Help: descriptions wrap at words in every language and at every width") {
 
             for (const std::string& word : wanted)
                 if (seen.count(word) == 0)
-                    ::proving::fell(__FILE__, __LINE__,
-                                    code + " " + std::to_string(screen.wide) + ": a word is not shown whole: " + word);
+                    ::tal::testing::fell(__FILE__, __LINE__,
+                                         code + " " + std::to_string(screen.wide) + ": a word is not shown whole: " + word);
 
             for (const std::string& word : consoled)
                 if (laid.count(word) == 0 && seen.count(word) == 0)
-                    ::proving::fell(__FILE__, __LINE__, code + " " + std::to_string(screen.wide) + ": a console word is not whole: " + word);
+                    ::tal::testing::fell(__FILE__, __LINE__, code + " " + std::to_string(screen.wide) + ": a console word is not whole: " + word);
         }
     }
 
-    ought(files >= 14);
+    OUGHT(files >= 14);
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
 // A description that does not fit continues on the next line under the start of the description,
@@ -535,7 +535,7 @@ TRIAL("Help: the rest of a description stands under its start") {
     for (int y = 0; y < 39 && found < 0; ++y)
         if (read(shown, y).find("F6 ") != std::string::npos) found = y;
 
-    ought(found >= 0);
+    OUGHT(found >= 0);
 
     if (found < 0) return;
 
@@ -554,14 +554,14 @@ TRIAL("Help: the rest of a description stands under its start") {
 
     const int start = column(found, first);
 
-    ought(start > 0);
+    OUGHT(start > 0);
 
     // The line below F6 has no key, and its first character is in the column where the description
     // starts. Counting starts at the thin line before the chapter, since the table of contents
     // stands to the left of it.
     const int edge = parted(shown, found + 1);
 
-    ought(edge > 0);
+    OUGHT(edge > 0);
 
     int next = -1;
 
@@ -571,8 +571,8 @@ TRIAL("Help: the rest of a description stands under its start") {
         if (letter != U' ' && letter != 0 && letter < 0x2500) next = x;
     }
 
-    ought(read(shown, found + 1).find("F7") == std::string::npos);
-    same(next, start);
+    OUGHT(read(shown, found + 1).find("F7") == std::string::npos);
+    SAME(next, start);
 
     // At 64 columns: F6 alone, its description on the next line.
     twa::ui::Panels narrow{settings};
@@ -586,9 +586,9 @@ TRIAL("Help: the rest of a description stands under its start") {
     for (int y = 0; y < 39 && key < 0; ++y)
         if (read(small, y).find("F6") != std::string::npos) key = y;
 
-    ought(key >= 0);
-    ought(read(small, key).find(first) == std::string::npos);
-    ought(read(small, key + 1).find(first) != std::string::npos);
+    OUGHT(key >= 0);
+    OUGHT(read(small, key).find(first) == std::string::npos);
+    OUGHT(read(small, key + 1).find(first) != std::string::npos);
 }
 
 // Scripts without spaces: in Chinese and Japanese the help breaks between characters, and a closing
@@ -597,11 +597,11 @@ TRIAL("Help: the rest of a description stands under its start") {
 TRIAL("Help: Chinese and Japanese break between characters, with no closing character first") {
     talcite::Loop loop;
 
-    ought(twa::ui::ideographic(U'文'));
-    ought(twa::ui::ideographic(U'カ'));
-    ought(twa::ui::ideographic(U'。'));
-    ought(!twa::ui::ideographic(U'한'));
-    ought(!twa::ui::ideographic(U'ㅊ'));
+    OUGHT(twa::ui::ideographic(U'文'));
+    OUGHT(twa::ui::ideographic(U'カ'));
+    OUGHT(twa::ui::ideographic(U'。'));
+    OUGHT(!twa::ui::ideographic(U'한'));
+    OUGHT(!twa::ui::ideographic(U'ㅊ'));
 
     // Wrapping directly: between characters of the script, where it meets Latin text, and with no
     // closing character at the start of a line.
@@ -609,27 +609,27 @@ TRIAL("Help: Chinese and Japanese break between characters, with no closing char
 
     twa::ui::wrapped(made, "按F1键打开帮助窗口，再按一次关闭。然后继续工作吧", 0, 14);
 
-    same(made, std::string{"按F1键打开帮助\n窗口，再按一次\n关闭。然后继续\n工作吧\n"});
+    SAME(made, std::string{"按F1键打开帮助\n窗口，再按一次\n关闭。然后继续\n工作吧\n"});
 
     // A comma that would not fit on the line takes the character before it along.
     made.clear();
 
     twa::ui::wrapped(made, "一二三四五六，七八九", 0, 12);
 
-    same(made, std::string{"一二三四五\n六，七八九\n"});
+    SAME(made, std::string{"一二三四五\n六，七八九\n"});
 
     made.clear();
 
     twa::ui::wrapped(made, "一二三四五六七八九十F12345678", 0, 20);
 
-    same(made, std::string{"一二三四五六七八九十\nF12345678\n"});
-    ought(!twa::ui::ideographic(U'a'));
-    ought(!twa::ui::ideographic(U'ł'));
+    SAME(made, std::string{"一二三四五六七八九十\nF12345678\n"});
+    OUGHT(!twa::ui::ideographic(U'a'));
+    OUGHT(!twa::ui::ideographic(U'ł'));
 
     for (const char* code : {"zh-CN", "ja-JP"}) {
         Bundled tongue{code};
 
-        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+        SAME(outcome(loop, twa::Lang::instance().read(code)), std::string{});
 
         twa::Settings settings;
 
@@ -663,7 +663,7 @@ TRIAL("Help: Chinese and Japanese break between characters, with no closing char
                     const char32_t letter = shown.at({first, y}).letter;
 
                     if (std::u32string_view{U"、。，．：；？！）」』】"}.find(letter) != std::u32string_view::npos)
-                        ::proving::fell(__FILE__, __LINE__, std::string{code} + ": a line starts with a closing character");
+                        ::tal::testing::fell(__FILE__, __LINE__, std::string{code} + ": a line starts with a closing character");
                 }
 
                 talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::pagedown}};
@@ -672,10 +672,10 @@ TRIAL("Help: Chinese and Japanese break between characters, with no closing char
             }
         }
 
-        ought(lines > 20);
+        OUGHT(lines > 20);
     }
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
 // The chapter on the old Windows console: the raster font, switching to TrueType, and what to do
@@ -686,9 +686,9 @@ TRIAL("Help: the chapter on the old Windows console says what to do about the ra
     const bool listed = std::find(all.begin(), all.end(), "console") != all.end();
 
 #ifdef _WIN32
-    ought(listed);
+    OUGHT(listed);
 #else
-    ought(!listed);
+    OUGHT(!listed);
 #endif
 
     // Wide enough that no sentence is broken across lines.
@@ -696,13 +696,13 @@ TRIAL("Help: the chapter on the old Windows console says what to do about the ra
 
     const twa::Lang& told = twa::Lang::instance();
 
-    ought(said.find(told.get("help", "console")) == 0);
-    ought(said.find("window to Consolas or Lucida Console") != std::string::npos);
-    ought(said.find("question marks") != std::string::npos);
-    ought(said.find("TrueType font") != std::string::npos);
+    OUGHT(said.find(told.get("help", "console")) == 0);
+    OUGHT(said.find("window to Consolas or Lucida Console") != std::string::npos);
+    OUGHT(said.find("question marks") != std::string::npos);
+    OUGHT(said.find("TrueType font") != std::string::npos);
 
-    same(all.front(), std::string{"panels"});
-    ought(std::find(all.begin(), all.end(), "sources") != all.end());
+    SAME(all.front(), std::string{"panels"});
+    OUGHT(std::find(all.begin(), all.end(), "sources") != all.end());
 }
 
 // Opening files has a chapter of its own, right after the panels: what Open does with a file, Open
@@ -712,9 +712,9 @@ TRIAL("Help: the chapter on the old Windows console says what to do about the ra
 TRIAL("Help: the chapter on opening files names its keys from the settings") {
     const std::vector<std::string> all = twa::ui::chapters();
 
-    ought(all.size() > 1);
+    OUGHT(all.size() > 1);
 
-    if (all.size() > 1) same(all[1], std::string{"opening"});
+    if (all.size() > 1) SAME(all[1], std::string{"opening"});
 
     twa::Settings settings;
 
@@ -729,20 +729,20 @@ TRIAL("Help: the chapter on opening files names its keys from the settings") {
 
     const std::vector<std::string> said = gathered(one, help, "opening", {132, 50});
 
-    ought(anywhere(said, twa::Lang::instance().get("help", "opening")));
-    ought(anywhere(said, "F12 opens the file under the cursor"));
-    ought(anywhere(said, "Alt+O (also File → Open with…)"));
+    OUGHT(anywhere(said, twa::Lang::instance().get("help", "opening")));
+    OUGHT(anywhere(said, "F12 opens the file under the cursor"));
+    OUGHT(anywhere(said, "Alt+O (also File → Open with…)"));
     // The third key stands inside a sentence, which wraps by the width of the table of contents
     // (on Windows the chapter on the old console widens it); its colon keeps it whole.
-    ought(anywhere(said, "F12:"));
-    ought(anywhere(said, "Options → Programs"));
-    ought(!anywhere(said, "Enter opens the file"));
+    OUGHT(anywhere(said, "F12:"));
+    OUGHT(anywhere(said, "Options → Programs"));
+    OUGHT(!anywhere(said, "Enter opens the file"));
 
     help.find("always open");
 
     const std::vector<std::string> found = help.listed();
 
-    ought(std::find(found.begin(), found.end(), "opening") != found.end());
+    OUGHT(std::find(found.begin(), found.end(), "opening") != found.end());
 }
 
 // The table of contents chooses the chapter: the arrows up and down in Find go to the next and the
@@ -756,30 +756,30 @@ TRIAL("Help: the arrows choose the chapter, the page keys move in it") {
 
     const std::vector<std::string> all = twa::ui::chapters();
 
-    same(help.shown(), all[0]);
+    SAME(help.shown(), all[0]);
 
-    ought(pressed(one, talcite::ui::Code::down));
-    same(help.shown(), all[1]);
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    SAME(help.shown(), all[1]);
 
-    ought(pressed(one, talcite::ui::Code::up));
-    ought(pressed(one, talcite::ui::Code::up));
-    same(help.shown(), all.back());
+    OUGHT(pressed(one, talcite::ui::Code::up));
+    OUGHT(pressed(one, talcite::ui::Code::up));
+    SAME(help.shown(), all.back());
 
-    ought(pressed(one, talcite::ui::Code::down));
-    same(help.shown(), all[0]);
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    SAME(help.shown(), all[0]);
 
     // The page keys and Ctrl+End move in the chapter without leaving it.
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(pressed(one, talcite::ui::Code::pagedown));
-    same(help.shown(), all[0]);
-    ought(help.viewer()->first().value_or(0) > 0);
+    OUGHT(pressed(one, talcite::ui::Code::pagedown));
+    SAME(help.shown(), all[0]);
+    OUGHT(help.viewer()->first().value_or(0) > 0);
 
-    ought(pressed(one, talcite::ui::Code::home, talcite::ui::Mods{.ctrl = true}));
-    same(help.viewer()->first().value_or(1), std::size_t{0});
+    OUGHT(pressed(one, talcite::ui::Code::home, talcite::ui::Mods{.ctrl = true}));
+    SAME(help.viewer()->first().value_or(1), std::size_t{0});
 
-    ought(pressed(one, talcite::ui::Code::end, talcite::ui::Mods{.ctrl = true}));
-    ought(help.viewer()->first().value_or(0) > 0);
+    OUGHT(pressed(one, talcite::ui::Code::end, talcite::ui::Mods{.ctrl = true}));
+    OUGHT(help.viewer()->first().value_or(0) > 0);
 }
 
 // Find searches all chapters: the list holds those found, the best first, the words found are
@@ -798,10 +798,10 @@ TRIAL("Help: Find narrows the chapters, marks the words and Enter walks them") {
 
     typed(one, "shell");
 
-    same(help.found(), std::string{"shell"});
-    ought(!help.listed().empty());
-    same(help.listed().front(), std::string{"terminal"});
-    same(help.shown(), std::string{"terminal"});
+    SAME(help.found(), std::string{"shell"});
+    OUGHT(!help.listed().empty());
+    SAME(help.listed().front(), std::string{"terminal"});
+    SAME(help.shown(), std::string{"terminal"});
 
     // The words found are marks of their own, and the first one is stepped on.
     const auto hits = [&help] {
@@ -813,8 +813,8 @@ TRIAL("Help: Find narrows the chapters, marks the words and Enter walks them") {
         return made;
     };
 
-    ought(hits() > 0);
-    ought(help.viewer()->which().has_value());
+    OUGHT(hits() > 0);
+    OUGHT(help.viewer()->which().has_value());
 
     // Enter walks the words found, and after the last one in the chapter goes to the next chapter:
     // "library" stands in many of them.
@@ -823,42 +823,42 @@ TRIAL("Help: Find narrows the chapters, marks the words and Enter walks them") {
     std::set<std::string> visited;
 
     for (int step = 0; step < 60; ++step) {
-        ought(pressed(one, talcite::ui::Code::enter));
+        OUGHT(pressed(one, talcite::ui::Code::enter));
 
         visited.insert(help.shown());
     }
 
-    ought(visited.size() > 1);
+    OUGHT(visited.size() > 1);
 
     // A typing error is forgiven in a longer word, and the start of a word is enough.
     help.find("termnal");
 
-    same(help.listed().front(), std::string{"terminal"});
+    SAME(help.listed().front(), std::string{"terminal"});
 
     help.find("clipb");
 
-    ought(!help.listed().empty());
+    OUGHT(!help.listed().empty());
 
     // Words of which only some are found leave the chapters with some of them.
     help.find("shell zzzqqq");
 
-    ought(!help.listed().empty());
-    ought(anywhere(whole(one.render({{0, 0}, {80, 24}})), told.get("contents", "partly")));
+    OUGHT(!help.listed().empty());
+    OUGHT(anywhere(whole(one.render({{0, 0}, {80, 24}})), told.get("contents", "partly")));
 
     help.find("zzzqqq");
 
-    ought(help.listed().empty());
-    ought(anywhere(whole(one.render({{0, 0}, {80, 24}})), told.get("contents", "none")));
+    OUGHT(help.listed().empty());
+    OUGHT(anywhere(whole(one.render({{0, 0}, {80, 24}})), told.get("contents", "none")));
 
     // Esc clears Find and gives the whole list back; the second Esc closes.
-    ought(pressed(one, talcite::ui::Code::escape));
-    same(help.found(), std::string{});
-    same(help.listed(), twa::ui::chapters());
-    same(hits(), std::size_t{0});
-    ought(opened(one) != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    SAME(help.found(), std::string{});
+    SAME(help.listed(), twa::ui::chapters());
+    SAME(hits(), std::size_t{0});
+    OUGHT(opened(one) != nullptr);
 
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(opened(one) == nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(opened(one) == nullptr);
 }
 
 // A key is found as it is written in the settings: Ctrl+O, which shows the terminal, finds the
@@ -874,7 +874,7 @@ TRIAL("Help: Find finds a key as the settings write it") {
 
     const std::vector<std::string> found = help.listed();
 
-    ought(std::find(found.begin(), found.end(), "panels") != found.end());
-    ought(std::find(found.begin(), found.end(), "terminal") != found.end());
-    ought(std::find(found.begin(), found.end(), "sharing") == found.end());
+    OUGHT(std::find(found.begin(), found.end(), "panels") != found.end());
+    OUGHT(std::find(found.begin(), found.end(), "terminal") != found.end());
+    OUGHT(std::find(found.begin(), found.end(), "sharing") == found.end());
 }

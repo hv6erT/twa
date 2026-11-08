@@ -22,7 +22,7 @@
 
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Several sources at once: candidates of one work from different sources merge into one, the order
@@ -136,46 +136,46 @@ TRIAL("Merging: a shared identifier joins, a different one separates, and the ki
     const Candidate tmdb = made("tmdb", "949", "Gorączka", 1995, {{"tmdb", "949"}});
     const Candidate wiki = made("wikidata", "Q496255", "Heat", 1995, {{"tmdb", "949"}, {"imdb", "tt0113277"}});
 
-    ought(alike(tmdb, wiki));
-    ought(alike(wiki, tmdb));
+    OUGHT(alike(tmdb, wiki));
+    OUGHT(alike(wiki, tmdb));
 
     // A shared key with a different value decides the other way, though title and year agree.
-    ought(!alike(made("tmdb", "1", "Heat", 1995, {{"tmdb", "1"}}), made("wikidata", "Q1", "Heat", 1995, {{"tmdb", "2"}})));
+    OUGHT(!alike(made("tmdb", "1", "Heat", 1995, {{"tmdb", "1"}}), made("wikidata", "Q1", "Heat", 1995, {{"tmdb", "2"}})));
 
     // TMDB numbers films and series separately: the same number with another kind is another work.
-    ought(!alike(made("tmdb", "1399", "Gra o tron", 2011, {{"tmdb", "1399"}}),
+    OUGHT(!alike(made("tmdb", "1399", "Gra o tron", 2011, {{"tmdb", "1399"}}),
                  made("wikidata", "Q23572", "Game of Thrones", 2011, {{"tmdb", "1399"}}, Kind::series)));
 
     // An empty value is not a shared key.
-    ought(!alike(made("tmdb", "1", "Heat", 1995, {{"imdb", ""}}), made("wikidata", "Q1", "Gorączka", 1995, {{"imdb", ""}})));
+    OUGHT(!alike(made("tmdb", "1", "Heat", 1995, {{"imdb", ""}}), made("wikidata", "Q1", "Gorączka", 1995, {{"imdb", ""}})));
 }
 
 TRIAL("Merging: without a shared identifier the title and the same year decide, and different years stay apart") {
     Candidate tvmaze = made("tvmaze", "169", "Breaking Bad", 2008, {{"tvmaze", "169"}}, Kind::series);
     const Candidate tmdb = made("tmdb", "1396", "Breaking Bad", 2008, {{"tmdb", "1396"}}, Kind::series);
 
-    ought(alike(tvmaze, tmdb));
+    OUGHT(alike(tvmaze, tmdb));
 
     // The original title on one side matches the plain title on the other, after normalizing.
     Candidate polish = made("tmdb", "949", "Gorączka", 1995);
 
     polish.card.description.set(Trait::original, std::string{"Heat"});
 
-    ought(alike(polish, made("wikidata", "Q1", "HEAT!", 1995)));
+    OUGHT(alike(polish, made("wikidata", "Q1", "HEAT!", 1995)));
 
     // A remake: the same title, another year.
-    ought(!alike(made("tmdb", "593", "Solaris", 1972), made("wikidata", "Q2", "Solaris", 2002)));
+    OUGHT(!alike(made("tmdb", "593", "Solaris", 1972), made("wikidata", "Q2", "Solaris", 2002)));
 
     // Without a year on either side there is no guessing.
-    ought(!alike(made("tmdb", "593", "Solaris", std::nullopt), made("wikidata", "Q2", "Solaris", 1972)));
+    OUGHT(!alike(made("tmdb", "593", "Solaris", std::nullopt), made("wikidata", "Q2", "Solaris", 1972)));
 
     // An empty title, including one that normalizes to nothing, joins nothing.
-    ought(!alike(made("tmdb", "1", "", 1995), made("wikidata", "Q1", "", 1995)));
-    ought(!alike(made("tmdb", "1", "?!", 1995), made("wikidata", "Q1", "…", 1995)));
+    OUGHT(!alike(made("tmdb", "1", "", 1995), made("wikidata", "Q1", "", 1995)));
+    OUGHT(!alike(made("tmdb", "1", "?!", 1995), made("wikidata", "Q1", "…", 1995)));
 
     tvmaze.card.identity.kind = Kind::movie;
 
-    ought(!alike(tvmaze, tmdb));
+    OUGHT(!alike(tvmaze, tmdb));
 }
 
 TRIAL("Merging: the earlier source leads, the later one fills the gaps, and the absorbed keys stay") {
@@ -198,43 +198,43 @@ TRIAL("Merging: the earlier source leads, the later one fills the gaps, and the 
 
     const std::vector<Candidate> one = merged({pictured, tmdb}, order);
 
-    same(one.size(), std::size_t{1});
-    same(one.front().source, std::string{"tmdb"});
-    same(one.front().card.identity.title, std::string{"Gorączka"});
-    same(one.front().poster, std::string{"/949.jpg"});
-    same(*one.front().card.description.get<std::string>(Trait::original), std::string{"Heat"});
-    same(*one.front().card.description.get<std::vector<std::string>>(Trait::director),
+    SAME(one.size(), std::size_t{1});
+    SAME(one.front().source, std::string{"tmdb"});
+    SAME(one.front().card.identity.title, std::string{"Gorączka"});
+    SAME(one.front().poster, std::string{"/949.jpg"});
+    SAME(*one.front().card.description.get<std::string>(Trait::original), std::string{"Heat"});
+    SAME(*one.front().card.description.get<std::vector<std::string>>(Trait::director),
          std::vector<std::string>{"Michael Mann"});
-    same(*ids_of(one.front()), (Ids{{"tmdb", "949"}, {"imdb", "tt0113277"}}));
-    same(one.front().also, std::vector<std::string>{"wikidata:Q496255"});
+    SAME(*ids_of(one.front()), (Ids{{"tmdb", "949"}, {"imdb", "tt0113277"}}));
+    SAME(one.front().also, std::vector<std::string>{"wikidata:Q496255"});
 
     // The reverse order: Wikidata leads, and TMDB only fills the gaps.
     const std::vector<std::string> back{"wikidata", "tmdb"};
     const std::vector<Candidate> two = merged({tmdb, wiki}, back);
 
-    same(two.size(), std::size_t{1});
-    same(two.front().source, std::string{"wikidata"});
-    same(two.front().card.identity.title, std::string{"Heat"});
+    SAME(two.size(), std::size_t{1});
+    SAME(two.front().source, std::string{"wikidata"});
+    SAME(two.front().card.identity.title, std::string{"Heat"});
 
     // A leader without a poster takes the absorbed one's poster together with the name of its
     // source, since only that source can fetch it.
-    same(two.front().poster, std::string{"/949.jpg"});
-    same(two.front().pictured, std::string{"tmdb"});
-    same(two.front().also, std::vector<std::string>{"tmdb:949"});
+    SAME(two.front().poster, std::string{"/949.jpg"});
+    SAME(two.front().pictured, std::string{"tmdb"});
+    SAME(two.front().also, std::vector<std::string>{"tmdb:949"});
 
     // A source outside the order goes last; the third absorbed candidate adds its key.
     const Candidate other = made("inne", "7", "Gorączka", 1995, {{"tmdb", "949"}});
     const std::vector<Candidate> three = merged({other, wiki, tmdb}, order);
 
-    same(three.size(), std::size_t{1});
-    same(three.front().source, std::string{"tmdb"});
-    same(three.front().also, (std::vector<std::string>{"wikidata:Q496255", "inne:7"}));
+    SAME(three.size(), std::size_t{1});
+    SAME(three.front().source, std::string{"tmdb"});
+    SAME(three.front().also, (std::vector<std::string>{"wikidata:Q496255", "inne:7"}));
 
     // Different works stay apart, in the order of the sources.
     const std::vector<Candidate> apart = merged({made("wikidata", "Q2", "Solaris", 2002), made("tmdb", "593", "Solaris", 1972)}, order);
 
-    same(apart.size(), std::size_t{2});
-    same(apart.front().source, std::string{"tmdb"});
+    SAME(apart.size(), std::size_t{2});
+    SAME(apart.front().source, std::string{"tmdb"});
 }
 
 TRIAL("Merging: two entries of one source stay apart, also through a third") {
@@ -243,16 +243,16 @@ TRIAL("Merging: two entries of one source stay apart, also through a third") {
     const std::vector<Candidate> same_source =
         merged({made("tvmaze", "1", "Fargo", 2014), made("tvmaze", "2", "Fargo", 2014)}, order);
 
-    same(same_source.size(), std::size_t{2});
+    SAME(same_source.size(), std::size_t{2});
 
     // Wikidata fits both; the first absorbs it, and the second TVmaze entry does not join the first
     // through it.
     const std::vector<Candidate> bridged = merged(
         {made("tvmaze", "1", "Fargo", 2014), made("tvmaze", "2", "Fargo", 2014), made("wikidata", "Q1", "Fargo", 2014)}, order);
 
-    same(bridged.size(), std::size_t{2});
-    same(bridged.front().also, std::vector<std::string>{"wikidata:Q1"});
-    ought(bridged.back().also.empty());
+    SAME(bridged.size(), std::size_t{2});
+    SAME(bridged.front().also, std::vector<std::string>{"wikidata:Q1"});
+    OUGHT(bridged.back().also.empty());
 
     // Wikidata leads: it absorbs the first TVmaze entry but not the second, since the absorbed one
     // stands in `also`.
@@ -261,10 +261,10 @@ TRIAL("Merging: two entries of one source stay apart, also through a third") {
     const std::vector<Candidate> led = merged(
         {made("tvmaze", "1", "Fargo", 2014), made("tvmaze", "2", "Fargo", 2014), made("wikidata", "Q1", "Fargo", 2014)}, first);
 
-    same(led.size(), std::size_t{2});
-    same(led.front().source, std::string{"wikidata"});
-    same(led.front().also, std::vector<std::string>{"tvmaze:1"});
-    same(led.back().id, std::string{"2"});
+    SAME(led.size(), std::size_t{2});
+    SAME(led.front().source, std::string{"wikidata"});
+    SAME(led.front().also, std::vector<std::string>{"tvmaze:1"});
+    SAME(led.back().id, std::string{"2"});
 }
 
 // The same entry of one source twice is one candidate, completed from the second: so is an entry
@@ -279,17 +279,17 @@ TRIAL("Merging: the same entry twice is one candidate") {
 
     const std::vector<Candidate> twice = merged({made("tmdb", "790", "Agatha Christie's Poirot", 1989), later}, order);
 
-    same(twice.size(), std::size_t{1});
-    ought(twice.front().also.empty());
-    ought(twice.front().card.description.get<std::string>(Trait::original) != nullptr);
+    SAME(twice.size(), std::size_t{1});
+    OUGHT(twice.front().also.empty());
+    OUGHT(twice.front().card.description.get<std::string>(Trait::original) != nullptr);
 
     const std::vector<Candidate> absorbed =
         merged({made("tmdb", "790", "Poirot", 1989), made("wikidata", "Q1", "Poirot", 1989), made("wikidata", "Q1", "Poirot", 1989)}, order);
 
-    same(absorbed.size(), std::size_t{1});
-    same(absorbed.front().also, std::vector<std::string>{"wikidata:Q1"});
+    SAME(absorbed.size(), std::size_t{1});
+    SAME(absorbed.front().also, std::vector<std::string>{"wikidata:Q1"});
 
-    same(merged({made("entered", "", "Poirot", 1989), made("entered", "", "Poirot", 1990)}, order).size(), std::size_t{2});
+    SAME(merged({made("entered", "", "Poirot", 1989), made("entered", "", "Poirot", 1990)}, order).size(), std::size_t{2});
 }
 
 // A source that finds the same entry under two readings of a name gives it once: the window lists
@@ -312,8 +312,8 @@ TRIAL("Sources: the same entry found under two readings of a name is one candida
 
     const Answer got = inquired(search({tmdb}), question, {}).get();
 
-    same(tmdb->calls.load(), 2);
-    same(got.candidates.size(), std::size_t{1});
+    SAME(tmdb->calls.load(), 2);
+    SAME(got.candidates.size(), std::size_t{1});
 }
 
 // Without merging, the same work from two sources would stand on the list twice with equal scores,
@@ -338,9 +338,9 @@ TRIAL("Sources: the same work from two sources is one candidate and decides") {
 
     const std::vector<Ranked> found = sought(search({tmdb, wiki}), wanted).get();
 
-    same(found.size(), std::size_t{1});
-    ought(decisive(found));
-    same(*ids_of(found.front().candidate), (Ids{{"tmdb", "949"}, {"imdb", "tt0113277"}}));
+    SAME(found.size(), std::size_t{1});
+    OUGHT(decisive(found));
+    SAME(*ids_of(found.front().candidate), (Ids{{"tmdb", "949"}, {"imdb", "tt0113277"}}));
 
     // The first source gives only the Polish title without the original, which is too weak; Wikidata
     // adds the original.
@@ -354,11 +354,11 @@ TRIAL("Sources: the same work from two sources is one candidate and decides") {
 
     const Plan both = hunted(root, search({polish, bridge}));
 
-    same(both.placements.front().chosen, std::optional<std::size_t>{0});
-    same(both.placements.front().candidates.size(), std::size_t{1});
-    same(both.placements.front().candidates.front().candidate.source, std::string{"tmdb"});
-    same(polish->calls.load(), 1);
-    same(bridge->calls.load(), 1);
+    SAME(both.placements.front().chosen, std::optional<std::size_t>{0});
+    SAME(both.placements.front().candidates.size(), std::size_t{1});
+    SAME(both.placements.front().candidates.front().candidate.source, std::string{"tmdb"});
+    SAME(polish->calls.load(), 1);
+    SAME(bridge->calls.load(), 1);
 }
 
 TRIAL("Sources: when an earlier one decides, the later ones are not asked, and the cache does not ask them later") {
@@ -373,22 +373,22 @@ TRIAL("Sources: when an earlier one decides, the later ones are not asked, and t
 
     const Plan once = hunted(root, search({first, second}));
 
-    same(once.placements.front().chosen, std::optional<std::size_t>{0});
-    same(first->calls.load(), 1);
-    same(second->calls.load(), 0);
+    SAME(once.placements.front().chosen, std::optional<std::size_t>{0});
+    SAME(first->calls.load(), 1);
+    SAME(second->calls.load(), 0);
 
     // The second run: the cache decides, so no source hears a question, neither the one that answered
     // nor the one that was not asked.
     const Plan again = hunted(root, search({first, second}));
 
-    same(again.placements.front().chosen, std::optional<std::size_t>{0});
-    same(first->calls.load(), 1);
-    same(second->calls.load(), 0);
+    SAME(again.placements.front().chosen, std::optional<std::size_t>{0});
+    SAME(first->calls.load(), 1);
+    SAME(second->calls.load(), 0);
 
     // The reverse order: the cache still decides, and what was remembered leads.
     (void)hunted(root, search({second, first}));
 
-    same(second->calls.load(), 0);
+    SAME(second->calls.load(), 0);
 }
 
 TRIAL("Cache: a source added later is asked on its own, and the others' answers stay") {
@@ -404,32 +404,32 @@ TRIAL("Cache: a source added later is asked on its own, and the others' answers 
 
     (void)hunted(root, search({first}));
 
-    same(first->calls.load(), 1);
+    SAME(first->calls.load(), 1);
 
     // A remake: nothing decides, so the added source is asked on its own, and the first one's answers
     // come from the cache.
     const Plan grown = hunted(root, search({first, later}));
 
-    same(first->calls.load(), 1);
-    same(later->calls.load(), 1);
-    same(grown.placements.front().candidates.size(), std::size_t{2});
-    ought(remembered(root).find("\"answered\"") != std::string::npos);
-    ought(remembered(root).find("Q1") != std::string::npos);
-    ought(remembered(root).find("2103") != std::string::npos);
+    SAME(first->calls.load(), 1);
+    SAME(later->calls.load(), 1);
+    SAME(grown.placements.front().candidates.size(), std::size_t{2});
+    OUGHT(remembered(root).find("\"answered\"") != std::string::npos);
+    OUGHT(remembered(root).find("Q1") != std::string::npos);
+    OUGHT(remembered(root).find("2103") != std::string::npos);
 
     // Both have answered, so the third run asks nobody and does not rewrite the entry: the time of the
     // question, set back by hand here, stays.
     const std::string before = std::regex_replace(remembered(root), std::regex{"\"asked\" *: *[0-9]+"}, "\"asked\": 7");
 
-    ought(before.find("\"asked\": 7") != std::string::npos);
+    OUGHT(before.find("\"asked\": 7") != std::string::npos);
 
     std::ofstream{root / ".twa" / "matches.json", std::ios::binary | std::ios::trunc} << before;
 
     (void)hunted(root, search({first, later}));
 
-    same(first->calls.load(), 1);
-    same(later->calls.load(), 1);
-    same(remembered(root), before);
+    SAME(first->calls.load(), 1);
+    SAME(later->calls.load(), 1);
+    SAME(remembered(root), before);
 }
 
 // An entry written without the list of answering sources does not know who answered; it counts as
@@ -447,15 +447,15 @@ TRIAL("Cache: an entry without the list of answers does not ask the sources agai
 
     const std::string old = std::regex_replace(remembered(root), std::regex{",\\s*\"answered\"\\s*:\\s*\\[[^\\]]*\\]"}, "");
 
-    ought(old.find("answered") == std::string::npos);
-    ought(old.find("2103") != std::string::npos);
+    OUGHT(old.find("answered") == std::string::npos);
+    OUGHT(old.find("2103") != std::string::npos);
 
     std::ofstream{root / ".twa" / "matches.json", std::ios::binary | std::ios::trunc} << old;
 
     const Plan again = hunted(root, search({tmdb}));
 
-    same(tmdb->calls.load(), 1);
-    same(again.placements.front().candidates.size(), std::size_t{2});
+    SAME(tmdb->calls.load(), 1);
+    SAME(again.placements.front().candidates.size(), std::size_t{2});
 }
 
 TRIAL("Cache: candidates of a turned-off source do not return, and a source turned back on returns without the network") {
@@ -470,21 +470,21 @@ TRIAL("Cache: candidates of a turned-off source do not return, and a source turn
 
     const Plan first = hunted(root, search({tmdb}));
 
-    same(first.placements.front().candidates.size(), std::size_t{2});
+    SAME(first.placements.front().candidates.size(), std::size_t{2});
 
     // TMDB turned off: its candidates are gone, and Wikidata is asked, because it has not answered
     // yet.
     const Plan off = hunted(root, search({wiki}));
 
-    ought(off.placements.front().candidates.empty());
-    same(wiki->calls.load(), 1);
+    OUGHT(off.placements.front().candidates.empty());
+    SAME(wiki->calls.load(), 1);
 
     // TMDB back on: its answer is in the cache, so nobody asks the network.
     const Plan back = hunted(root, search({tmdb, wiki}));
 
-    same(back.placements.front().candidates.size(), std::size_t{2});
-    same(tmdb->calls.load(), 1);
-    same(wiki->calls.load(), 1);
+    SAME(back.placements.front().candidates.size(), std::size_t{2});
+    SAME(tmdb->calls.load(), 1);
+    SAME(wiki->calls.load(), 1);
 }
 
 // The cache keeps the candidates' identifiers, because merging goes by them: two different titles, one
@@ -503,16 +503,16 @@ TRIAL("Cache: merging by identifiers works from the cache too") {
     // name too: "Heat 1995" without a year.
     const Plan asked = hunted(root, search({tmdb, wiki}));
 
-    same(tmdb->calls.load(), 2);
-    same(wiki->calls.load(), 2);
-    same(asked.placements.front().candidates.size(), std::size_t{1});
+    SAME(tmdb->calls.load(), 2);
+    SAME(wiki->calls.load(), 2);
+    SAME(asked.placements.front().candidates.size(), std::size_t{1});
 
     const Plan again = hunted(root, search({tmdb, wiki}));
 
-    same(tmdb->calls.load(), 2);
-    same(wiki->calls.load(), 2);
-    same(again.placements.front().candidates.size(), std::size_t{1});
-    same(*ids_of(again.placements.front().candidates.front().candidate), (Ids{{"tmdb", "949"}}));
+    SAME(tmdb->calls.load(), 2);
+    SAME(wiki->calls.load(), 2);
+    SAME(again.placements.front().candidates.size(), std::size_t{1});
+    SAME(*ids_of(again.placements.front().candidates.front().candidate), (Ids{{"tmdb", "949"}}));
 }
 
 TRIAL("Offline: the cache answers, and the sources hear no question") {
@@ -528,35 +528,35 @@ TRIAL("Offline: the cache answers, and the sources hear no question") {
 
     const Plan offline = hunted(root, search({tmdb}, true));
 
-    same(tmdb->calls.load(), 0);
+    SAME(tmdb->calls.load(), 0);
 
     for (const Placement& one : offline.placements) {
-        same(one.standing, Standing::doubtful);
-        ought(one.candidates.empty());
+        SAME(one.standing, Standing::doubtful);
+        OUGHT(one.candidates.empty());
     }
 
     (void)hunted(root, search({tmdb}));
 
-    same(tmdb->calls.load(), 2);
+    SAME(tmdb->calls.load(), 2);
 
     // With a cache: offline, what decided before decides, and the rest waits with its candidates.
     const Plan remembered_plan = hunted(root, search({tmdb}, true));
 
-    same(tmdb->calls.load(), 2);
+    SAME(tmdb->calls.load(), 2);
 
     std::size_t settled = 0;
 
     for (const Placement& one : remembered_plan.placements) {
         if (one.chosen) ++settled;
 
-        ought(!one.candidates.empty());
+        OUGHT(!one.candidates.empty());
     }
 
-    same(settled, std::size_t{1});
+    SAME(settled, std::size_t{1});
 
     // Without any source the cache answers too. Nobody turned TMDB off, but it is absent, so its
     // candidates are not shown (just as for a turned-off source).
     const Plan none = hunted(root, search({}, true));
 
-    for (const Placement& one : none.placements) ought(one.candidates.empty());
+    for (const Placement& one : none.placements) OUGHT(one.candidates.empty());
 }

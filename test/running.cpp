@@ -51,7 +51,7 @@
 #include "image.hpp"
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 using twa::ui::Program;
@@ -185,7 +185,7 @@ stdfs::path aside() {
 // The program's start is a chain of promises (settings, language, skin), so the panels appear only
 // after turns of the loop. This turns it until they stand on the terminal.
 twa::ui::Panels& begun(talcite::Loop& loop, talcite::Term& term, Program& program) {
-    ought(awaited(loop, [&term, &program] {
+    OUGHT(awaited(loop, [&term, &program] {
         try {
             return term.shown() == &program.panels();
         } catch (const std::logic_error&) {
@@ -214,12 +214,12 @@ TRIAL("Program: the panels exist from the start, on the list and on the terminal
 
     (void)begun(loop, term, program);
 
-    same(program.screens().many(), std::size_t{1});
-    ought(&program.screens()[0] == &program.panels());
-    ought(term.shown() == &program.panels());
+    SAME(program.screens().many(), std::size_t{1});
+    OUGHT(&program.screens()[0] == &program.panels());
+    OUGHT(term.shown() == &program.panels());
 
     // Both panels start in the current directory.
-    ought(awaited(loop, [&program, where] {
+    OUGHT(awaited(loop, [&program, where] {
         return program.panels().left()->where() == where && !program.panels().left()->entries().empty() &&
                program.panels().right()->where() == where;
     }));
@@ -243,38 +243,38 @@ TRIAL("Program: F4 shows the editor, F10 returns to the panels") {
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     // Row 2 is plik.txt (after `..` and podkatalog).
     panels.left()->table()->which(2);
 
-    ought(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
 
-    same(program.screens().many(), std::size_t{2});
+    SAME(program.screens().many(), std::size_t{2});
 
     auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
 
-    ought(scribe != nullptr);
-    same(scribe->draft()->where(), where / "plik.txt");
+    OUGHT(scribe != nullptr);
+    SAME(scribe->draft()->where(), where / "plik.txt");
 
-    ought(awaited(loop, [scribe, &term] {
+    OUGHT(awaited(loop, [scribe, &term] {
         (void)term.shown()->render({{0, 0}, {80, 24}});
 
         return !scribe->draft()->awaiting();
     }));
 
     // F10 without changes leaves without asking.
-    ought(pressed(*scribe, talcite::ui::Code::f10));
+    OUGHT(pressed(*scribe, talcite::ui::Code::f10));
 
-    same(program.screens().many(), std::size_t{1});
-    ought(term.shown() == &panels);
+    SAME(program.screens().many(), std::size_t{1});
+    OUGHT(term.shown() == &panels);
 
     // A second F4: a new editor, on the list again.
-    ought(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
 
-    same(program.screens().many(), std::size_t{2});
-    ought(dynamic_cast<twa::ui::EditScreen*>(term.shown()) != nullptr);
-    ought(term.shown() != scribe);
+    SAME(program.screens().many(), std::size_t{2});
+    OUGHT(dynamic_cast<twa::ui::EditScreen*>(term.shown()) != nullptr);
+    OUGHT(term.shown() != scribe);
 }
 
 // F3 on a file: the preview joins the same way, and F3 in it returns to the panels. The editor and
@@ -295,28 +295,28 @@ TRIAL("Program: F3 shows the preview and the list holds both screens") {
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     panels.left()->table()->which(2);
 
-    ought(pressed(panels, talcite::ui::Code::f3));
+    OUGHT(pressed(panels, talcite::ui::Code::f3));
 
     auto* glance = dynamic_cast<twa::ui::ViewScreen*>(term.shown());
 
-    ought(glance != nullptr);
-    same(program.screens().many(), std::size_t{2});
-    same(glance->preview()->where(), where / "plik.txt");
+    OUGHT(glance != nullptr);
+    SAME(program.screens().many(), std::size_t{2});
+    SAME(glance->preview()->where(), where / "plik.txt");
 
     // Now the editor as well: three screens on the list.
-    ought(pressed(*glance, talcite::ui::Code::f3));
-    ought(term.shown() == &panels);
-    same(program.screens().many(), std::size_t{1});
+    OUGHT(pressed(*glance, talcite::ui::Code::f3));
+    OUGHT(term.shown() == &panels);
+    SAME(program.screens().many(), std::size_t{1});
 
-    ought(pressed(panels, talcite::ui::Code::f4));
-    ought(pressed(panels, talcite::ui::Code::f3));
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(pressed(panels, talcite::ui::Code::f3));
 
-    same(program.screens().many(), std::size_t{3});
-    ought(dynamic_cast<twa::ui::ViewScreen*>(term.shown()) != nullptr);
+    SAME(program.screens().many(), std::size_t{3});
+    OUGHT(dynamic_cast<twa::ui::ViewScreen*>(term.shown()) != nullptr);
 }
 
 // Saving in the editor refreshes the panels standing in the file's directory. The screens live in
@@ -337,7 +337,7 @@ TRIAL("Program: saving in the editor refreshes the panels") {
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     const auto sized = [&panels] {
         for (const talcite::fs::Entry& each : panels.left()->entries())
@@ -346,16 +346,16 @@ TRIAL("Program: saving in the editor refreshes the panels") {
         return std::uintmax_t{0};
     };
 
-    same(sized(), std::uintmax_t{3});
+    SAME(sized(), std::uintmax_t{3});
 
     panels.left()->table()->which(2);
 
-    ought(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
 
     auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
 
-    ought(scribe != nullptr);
-    ought(awaited(loop, [scribe, &term] {
+    OUGHT(scribe != nullptr);
+    OUGHT(awaited(loop, [scribe, &term] {
         (void)term.shown()->render({{0, 0}, {80, 24}});
 
         return !scribe->draft()->awaiting();
@@ -363,8 +363,8 @@ TRIAL("Program: saving in the editor refreshes the panels") {
 
     typed(*scribe, "XY");
 
-    ought(pressed(*scribe, talcite::ui::Code::f2));
-    ought(awaited(loop, [&sized] { return sized() == 5; }));
+    OUGHT(pressed(*scribe, talcite::ui::Code::f2));
+    OUGHT(awaited(loop, [&sized] { return sized() == 5; }));
 }
 
 
@@ -390,25 +390,25 @@ TRIAL("Program: the image seam reaches the preview") {
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     // The rows: `..`, podkatalog, plik.txt, zdjecie.png.
     panels.left()->table()->which(3);
 
-    ought(pressed(panels, talcite::ui::Code::f3));
+    OUGHT(pressed(panels, talcite::ui::Code::f3));
 
     auto* glance = dynamic_cast<twa::ui::ViewScreen*>(term.shown());
 
-    ought(glance != nullptr);
-    same(glance->preview()->where(), where / "zdjecie.png");
+    OUGHT(glance != nullptr);
+    SAME(glance->preview()->where(), where / "zdjecie.png");
 
-    ought(awaited(loop, [glance] {
+    OUGHT(awaited(loop, [glance] {
         (void)glance->render({{0, 0}, {80, 24}});
 
         return !glance->preview()->awaiting();
     }));
 
-    same(glance->preview()->format(), talcite::Format::png);
+    SAME(glance->preview()->format(), talcite::Format::png);
 }
 
 // The sources and the image seam reach the panels from `Program`: tidying up in a library asks the
@@ -440,15 +440,15 @@ TRIAL("Program: the sources reach tidying up and the image seam reaches the Abou
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
-    ought(pressed(panels, U't', talcite::ui::Mods{.alt = true}));
+    OUGHT(pressed(panels, U't', talcite::ui::Mods{.alt = true}));
 
     // The window opens at once and asks the source in the background; the row then says what the
     // source proposes.
-    ought(awaited(loop, [&panels] { return dynamic_cast<twa::ui::ReviewDialog*>(panels.modals()->current()) != nullptr; }));
-    ought(awaited(loop, [&panels] { return anywhere(panels.render({{0, 0}, {140, 30}}), " · TMDB"); }));
-    same(source->calls.load(), 1);
+    OUGHT(awaited(loop, [&panels] { return dynamic_cast<twa::ui::ReviewDialog*>(panels.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&panels] { return anywhere(panels.render({{0, 0}, {140, 30}}), " · TMDB"); }));
+    SAME(source->calls.load(), 1);
 
     panels.modals()->close();
 
@@ -463,16 +463,16 @@ TRIAL("Program: the sources reach tidying up and the image seam reaches the Abou
 
     (void)panels.render({{0, 0}, {100, 30}});
 
-    ought(pressed(panels, talcite::ui::Code::f9));
-    ought(pressed(panels, U'O'));
-    ought(pressed(panels, U'A'));
+    OUGHT(pressed(panels, talcite::ui::Code::f9));
+    OUGHT(pressed(panels, U'O'));
+    OUGHT(pressed(panels, U'A'));
 
     auto* about = dynamic_cast<twa::ui::About*>(panels.modals()->current());
 
-    ought(about != nullptr);
+    OUGHT(about != nullptr);
 
     // The logo stands on the tab of films.
-    ought(pressed(panels, talcite::ui::Code::right));
+    OUGHT(pressed(panels, talcite::ui::Code::right));
 
     const std::function<bool(talcite::ui::Node&)> drawn = [&drawn](talcite::ui::Node& one) {
         if (dynamic_cast<talcite::ui::Image*>(&one) != nullptr) return true;
@@ -483,7 +483,7 @@ TRIAL("Program: the sources reach tidying up and the image seam reaches the Abou
         return false;
     };
 
-    ought(awaited(loop, [&drawn, about] { return drawn(*about); }));
+    OUGHT(awaited(loop, [&drawn, about] { return drawn(*about); }));
 
     panels.modals()->close();
 
@@ -510,21 +510,21 @@ TRIAL("Program: the output of an F2 command shows in the preview") {
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
-    ought(pressed(panels, talcite::ui::Code::f2));
-    ought(awaited(loop, [&panels] { return panels.modals()->current() != nullptr; }));
+    OUGHT(pressed(panels, talcite::ui::Code::f2));
+    OUGHT(awaited(loop, [&panels] { return panels.modals()->current() != nullptr; }));
 
     typed(panels, "e");
 
-    ought(awaited(loop,
+    OUGHT(awaited(loop,
                   [&term] { return dynamic_cast<twa::ui::ViewScreen*>(term.shown()) != nullptr; }));
 
     auto* glance = dynamic_cast<twa::ui::ViewScreen*>(term.shown());
 
-    ought(glance != nullptr);
-    same(talcite::fs::to_string(glance->preview()->where()), std::string{"Echo file"});
-    ought(awaited(loop, [glance] {
+    OUGHT(glance != nullptr);
+    SAME(talcite::fs::to_string(glance->preview()->where()), std::string{"Echo file"});
+    OUGHT(awaited(loop, [glance] {
         (void)glance->render({{0, 0}, {80, 24}});
 
         return glance->preview()->viewer()->lines().has_value();
@@ -558,7 +558,7 @@ public:
 TRIAL("Program: the skin from the settings on the panels, color depth and pictures in the terminal") {
     twa::Settings settings{aside()};
 
-    same(settings.get<std::string>("appearance", "pictures"), std::string{"pixels"});
+    SAME(settings.get<std::string>("appearance", "pictures"), std::string{"pixels"});
 
     talcite::Loop loop;
 
@@ -579,7 +579,7 @@ TRIAL("Program: the skin from the settings on the panels, color depth and pictur
     settings.set("panel", "start", "here");
     settings.set("appearance", "language", "en-US");
 
-    same(outcome(loop, settings.write()), std::string{});
+    SAME(outcome(loop, settings.write()), std::string{});
 
     {
 
@@ -590,37 +590,37 @@ TRIAL("Program: the skin from the settings on the panels, color depth and pictur
 
         // `Term::reconfigure` defers the wish to the loop, so the color depth arrives one turn
         // later; in the program this happens before the panels' first frame.
-        ought(awaited(loop, [&term] { return term.colors() == talcite::Colors::mono; }));
-        ought(term.blocks() == talcite::ui::Blocks::sextants);
+        OUGHT(awaited(loop, [&term] { return term.colors() == talcite::Colors::mono; }));
+        OUGHT(term.blocks() == talcite::ui::Blocks::sextants);
 
         const talcite::Style got = program.panels().skin().style("talcite.normal");
 
-        ought(!got.foreground.transparent);
-        same(static_cast<int>(got.foreground.red), 255);
+        OUGHT(!got.foreground.transparent);
+        SAME(static_cast<int>(got.foreground.red), 255);
 
         // The preview and the editor wear the panels' skin: they get it from the program and do not
         // read it themselves.
         twa::ui::Panels& panels = program.panels();
 
-        ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+        OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
         panels.left()->table()->which(2);
 
-        ought(pressed(panels, talcite::ui::Code::f3));
+        OUGHT(pressed(panels, talcite::ui::Code::f3));
 
         auto* glance = dynamic_cast<twa::ui::ViewScreen*>(term.shown());
 
-        ought(glance != nullptr);
-        same(static_cast<int>(glance->skin().style("talcite.normal").foreground.red), 255);
+        OUGHT(glance != nullptr);
+        SAME(static_cast<int>(glance->skin().style("talcite.normal").foreground.red), 255);
 
-        ought(pressed(*glance, talcite::ui::Code::f3));
-        ought(term.shown() == &panels);
-        ought(pressed(panels, talcite::ui::Code::f4));
+        OUGHT(pressed(*glance, talcite::ui::Code::f3));
+        OUGHT(term.shown() == &panels);
+        OUGHT(pressed(panels, talcite::ui::Code::f4));
 
         auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
 
-        ought(scribe != nullptr);
-        same(static_cast<int>(scribe->skin().style("talcite.normal").foreground.red), 255);
+        OUGHT(scribe != nullptr);
+        SAME(static_cast<int>(scribe->skin().style("talcite.normal").foreground.red), 255);
     }
 
     stdfs::remove(twa::skins::where() / "proba-program.json", why);
@@ -634,9 +634,9 @@ TRIAL("Program: the skin from the settings on the panels, color depth and pictur
 
         (void)begun(loop, term, program);
 
-        ought(program.panels().skin().style("talcite.normal").foreground.transparent);
-        same(settings.get<std::string>("appearance", "skin"), std::string{"proba-program"});
-        ought(settings.changed("appearance", "skin"));
+        OUGHT(program.panels().skin().style("talcite.normal").foreground.transparent);
+        SAME(settings.get<std::string>("appearance", "skin"), std::string{"proba-program"});
+        OUGHT(settings.changed("appearance", "skin"));
 
         // A pending reconfiguration of the terminal holds a pointer to its state, so the loop must
         // run it before the terminal is destroyed, because the trial turns the loop again later.
@@ -649,14 +649,14 @@ TRIAL("Program: the skin from the settings on the panels, color depth and pictur
     const auto graphed = [&loop, &settings](const char* said, talcite::Graphics wanted, talcite::ui::Blocks grain) {
         settings.set("appearance", "pictures", said);
 
-        same(outcome(loop, settings.write()), std::string{});
+        SAME(outcome(loop, settings.write()), std::string{});
 
         talcite::Term term{{}, talcite::Seam<talcite::Console>{std::make_shared<Kitty>()}};
         Program program{term, settings, {}, {}, pocketed()};
 
         (void)begun(loop, term, program);
 
-        ought(awaited(loop, [&term, wanted, grain] { return term.graphics() == wanted && term.blocks() == grain; }));
+        OUGHT(awaited(loop, [&term, wanted, grain] { return term.graphics() == wanted && term.blocks() == grain; }));
 
         settled(loop);
     };
@@ -687,68 +687,68 @@ TRIAL("Program: Alt+} and Alt+{ cycle through the screens") {
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     panels.left()->table()->which(2);
 
-    ought(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
 
     auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
 
-    ought(scribe != nullptr);
-    ought(awaited(loop, [scribe] {
+    OUGHT(scribe != nullptr);
+    OUGHT(awaited(loop, [scribe] {
         (void)scribe->render({{0, 0}, {80, 24}});
 
         return !scribe->draft()->awaiting();
     }));
 
     // From the editor to the panels and back; the editor stays on the list with the file open.
-    ought(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
-    ought(term.shown() == &panels);
-    same(program.screens().many(), std::size_t{2});
+    OUGHT(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(term.shown() == &panels);
+    SAME(program.screens().many(), std::size_t{2});
 
-    ought(pressed(panels, U'}', talcite::ui::Mods{.alt = true}));
-    ought(term.shown() == scribe);
-    same(scribe->draft()->where(), where / "plik.txt");
+    OUGHT(pressed(panels, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(term.shown() == scribe);
+    SAME(scribe->draft()->where(), where / "plik.txt");
 
     // The brace alone, without Alt, switches nothing.
-    ought(pressed(*scribe, U'}'));
-    ought(term.shown() == scribe);
+    OUGHT(pressed(*scribe, U'}'));
+    OUGHT(term.shown() == scribe);
 
     // There is one editor: F4 from the panels returns to the same screen instead of creating
     // another.
-    ought(pressed(*scribe, U'{', talcite::ui::Mods{.alt = true}));
-    ought(term.shown() == &panels);
-    ought(pressed(panels, talcite::ui::Code::f4));
-    ought(term.shown() == scribe);
-    same(program.screens().many(), std::size_t{2});
+    OUGHT(pressed(*scribe, U'{', talcite::ui::Mods{.alt = true}));
+    OUGHT(term.shown() == &panels);
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(term.shown() == scribe);
+    SAME(program.screens().many(), std::size_t{2});
 
     // The same in the other direction.
-    ought(pressed(*scribe, U'{', talcite::ui::Mods{.alt = true}));
-    ought(term.shown() == &panels);
+    OUGHT(pressed(*scribe, U'{', talcite::ui::Mods{.alt = true}));
+    OUGHT(term.shown() == &panels);
 
     // A third screen, the preview. The order on the list is the order of joining.
     panels.left()->table()->which(2);
 
-    ought(pressed(panels, talcite::ui::Code::f3));
+    OUGHT(pressed(panels, talcite::ui::Code::f3));
 
     auto* glance = dynamic_cast<twa::ui::ViewScreen*>(term.shown());
 
-    ought(glance != nullptr);
-    same(program.screens().many(), std::size_t{3});
+    OUGHT(glance != nullptr);
+    SAME(program.screens().many(), std::size_t{3});
 
-    ought(pressed(*glance, U'}', talcite::ui::Mods{.alt = true}));
-    ought(term.shown() == &panels);
+    OUGHT(pressed(*glance, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(term.shown() == &panels);
 
-    ought(pressed(panels, U'{', talcite::ui::Mods{.alt = true}));
-    ought(term.shown() == glance);
+    OUGHT(pressed(panels, U'{', talcite::ui::Mods{.alt = true}));
+    OUGHT(term.shown() == glance);
 
     // There is also one preview: F3 from the panels returns to it.
-    ought(pressed(*glance, U'}', talcite::ui::Mods{.alt = true}));
-    ought(term.shown() == &panels);
-    ought(pressed(panels, talcite::ui::Code::f3));
-    ought(term.shown() == glance);
-    same(program.screens().many(), std::size_t{3});
+    OUGHT(pressed(*glance, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(term.shown() == &panels);
+    OUGHT(pressed(panels, talcite::ui::Code::f3));
+    OUGHT(term.shown() == glance);
+    SAME(program.screens().many(), std::size_t{3});
 }
 
 // Alt+` opens the list window on the modal stack of the shown screen; Enter on a row switches, Esc
@@ -769,16 +769,16 @@ TRIAL("Program: Alt+` shows the screen list and a choice switches") {
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     panels.left()->table()->which(2);
 
-    ought(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
 
     auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
 
-    ought(scribe != nullptr);
-    ought(awaited(loop, [scribe] {
+    OUGHT(scribe != nullptr);
+    OUGHT(awaited(loop, [scribe] {
         (void)scribe->render({{0, 0}, {80, 24}});
 
         return !scribe->draft()->awaiting();
@@ -786,47 +786,47 @@ TRIAL("Program: Alt+` shows the screen list and a choice switches") {
 
     // The window is on the editor's modal stack, because the editor stands on the terminal; the
     // rows say what is what.
-    ought(pressed(*scribe, U'`', talcite::ui::Mods{.alt = true}));
+    OUGHT(pressed(*scribe, U'`', talcite::ui::Mods{.alt = true}));
 
     auto* window = dynamic_cast<twa::ui::Roster*>(scribe->modals()->current());
 
-    ought(window != nullptr);
-    ought(anywhere(scribe->render({{0, 0}, {80, 24}}), "Panels"));
-    ought(anywhere(scribe->render({{0, 0}, {80, 24}}), "Edit: "));
+    OUGHT(window != nullptr);
+    OUGHT(anywhere(scribe->render({{0, 0}, {80, 24}}), "Panels"));
+    OUGHT(anywhere(scribe->render({{0, 0}, {80, 24}}), "Edit: "));
 
     // The cursor stands on the shown screen, so Enter without a move changes nothing.
-    ought(pressed(*scribe, talcite::ui::Code::enter));
-    ought(scribe->modals()->current() == nullptr);
-    ought(term.shown() == scribe);
+    OUGHT(pressed(*scribe, talcite::ui::Code::enter));
+    OUGHT(scribe->modals()->current() == nullptr);
+    OUGHT(term.shown() == scribe);
 
-    ought(pressed(*scribe, U'`', talcite::ui::Mods{.alt = true}));
+    OUGHT(pressed(*scribe, U'`', talcite::ui::Mods{.alt = true}));
 
     // Esc: nothing changes.
-    ought(pressed(*scribe, talcite::ui::Code::escape));
-    ought(scribe->modals()->current() == nullptr);
-    ought(term.shown() == scribe);
+    OUGHT(pressed(*scribe, talcite::ui::Code::escape));
+    OUGHT(scribe->modals()->current() == nullptr);
+    OUGHT(term.shown() == scribe);
 
     // Enter on the first row: the panels.
-    ought(pressed(*scribe, U'`', talcite::ui::Mods{.alt = true}));
-    ought(pressed(*scribe, talcite::ui::Code::up));
-    ought(pressed(*scribe, talcite::ui::Code::enter));
+    OUGHT(pressed(*scribe, U'`', talcite::ui::Mods{.alt = true}));
+    OUGHT(pressed(*scribe, talcite::ui::Code::up));
+    OUGHT(pressed(*scribe, talcite::ui::Code::enter));
 
-    ought(term.shown() == &panels);
-    same(program.screens().many(), std::size_t{2});
+    OUGHT(term.shown() == &panels);
+    SAME(program.screens().many(), std::size_t{2});
 
     // The Screen list item in the Command menu, the last one, sends the same key.
     const talcite::ui::Menu& commands = *panels.menubar()->menus()[2];
     auto* listed = dynamic_cast<talcite::ui::MenuItem*>(commands.children()[commands.children().many() - 1].get());
 
-    ought(listed != nullptr);
+    OUGHT(listed != nullptr);
 
     listed->pick();
 
-    ought(dynamic_cast<twa::ui::Roster*>(panels.modals()->current()) != nullptr);
-    ought(pressed(panels, talcite::ui::Code::down));
-    ought(pressed(panels, talcite::ui::Code::enter));
+    OUGHT(dynamic_cast<twa::ui::Roster*>(panels.modals()->current()) != nullptr);
+    OUGHT(pressed(panels, talcite::ui::Code::down));
+    OUGHT(pressed(panels, talcite::ui::Code::enter));
 
-    ought(term.shown() == scribe);
+    OUGHT(term.shown() == scribe);
 }
 
 // Options confirmed at the panels tune a screen that stands on the list even though it is not
@@ -847,24 +847,24 @@ TRIAL("Program: OK in the options tunes the editor standing on the list") {
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     panels.left()->table()->which(2);
 
-    ought(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
 
     auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
 
-    ought(scribe != nullptr);
-    ought(!scribe->draft()->editor()->wrapped());
+    OUGHT(scribe != nullptr);
+    OUGHT(!scribe->draft()->editor()->wrapped());
 
     // To the panels without removing the editor.
-    ought(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
-    ought(term.shown() == &panels);
+    OUGHT(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(term.shown() == &panels);
 
     auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(panels.menubar()->menus()[3]->children()[0].get());
 
-    ought(wanted != nullptr);
+    OUGHT(wanted != nullptr);
 
     // The skin file is in place before the options window reads the list; otherwise the choice
     // would not be on it.
@@ -880,11 +880,11 @@ TRIAL("Program: OK in the options tunes the editor standing on the list") {
 
     wanted->pick();
 
-    ought(awaited(loop, [&panels] { return panels.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&panels] { return panels.modals()->current() != nullptr; }));
 
     auto* window = dynamic_cast<twa::ui::Preferences*>(panels.modals()->current());
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     // A new skin, wrapping and language: the editor gets everything though it is off screen, the
     // same skin the panels put on after the options and the menu in the language the panels have
@@ -894,17 +894,17 @@ TRIAL("Program: OK in the options tunes the editor standing on the list") {
     settings.set("appearance", "language", "xx-PL");
     window->revert();
 
-    ought(pressed(panels, talcite::ui::Code::enter));
+    OUGHT(pressed(panels, talcite::ui::Code::enter));
 
-    ought(awaited(loop, [scribe] { return scribe->draft()->editor()->wrapped(); }));
-    same(static_cast<int>(scribe->skin().style("talcite.normal").foreground.red), 255);
-    ought(anywhere(panels.render({{0, 0}, {80, 24}}), "Lewy"));
-    ought(anywhere(scribe->render({{0, 0}, {80, 24}}), "Plik"));
+    OUGHT(awaited(loop, [scribe] { return scribe->draft()->editor()->wrapped(); }));
+    SAME(static_cast<int>(scribe->skin().style("talcite.normal").foreground.red), 255);
+    OUGHT(anywhere(panels.render({{0, 0}, {80, 24}}), "Lewy"));
+    OUGHT(anywhere(scribe->render({{0, 0}, {80, 24}}), "Plik"));
 
     stdfs::remove(twa::skins::where() / "proba-opcje.json", why);
     stdfs::remove(twa::Lang::where() / "xx-PL.json", why);
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
 // F10 in the panels ends the program, but screen by screen, as in Midnight Commander: every open
@@ -926,16 +926,16 @@ TRIAL("Program: exiting asks the editor about unsaved changes, Cancel stops it")
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     panels.left()->table()->which(2);
 
-    ought(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
 
     auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
 
-    ought(scribe != nullptr);
-    ought(awaited(loop, [scribe] {
+    OUGHT(scribe != nullptr);
+    OUGHT(awaited(loop, [scribe] {
         (void)scribe->render({{0, 0}, {80, 24}});
 
         return !scribe->draft()->awaiting();
@@ -943,32 +943,32 @@ TRIAL("Program: exiting asks the editor about unsaved changes, Cancel stops it")
 
     typed(*scribe, "X");
 
-    ought(scribe->draft()->editor()->dirty());
+    OUGHT(scribe->draft()->editor()->dirty());
 
     // To the panels; the editor stays on the list, with unsaved changes.
-    ought(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
-    ought(term.shown() == &panels);
+    OUGHT(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(term.shown() == &panels);
 
     // F10 in the panels: the question is asked in the editor, which comes onto the terminal.
-    ought(pressed(panels, talcite::ui::Code::f10));
+    OUGHT(pressed(panels, talcite::ui::Code::f10));
 
-    ought(term.shown() == scribe);
-    ought(anywhere(scribe->render({{0, 0}, {80, 24}}), "File was modified"));
+    OUGHT(term.shown() == scribe);
+    OUGHT(anywhere(scribe->render({{0, 0}, {80, 24}}), "File was modified"));
 
     // Cancel: nothing leaves, and the file on disk is unchanged.
-    ought(pressed(*scribe, U'C'));
+    OUGHT(pressed(*scribe, U'C'));
 
-    ought(scribe->modals()->current() == nullptr);
-    same(program.screens().many(), std::size_t{2});
-    ought(term.shown() == scribe);
+    OUGHT(scribe->modals()->current() == nullptr);
+    SAME(program.screens().many(), std::size_t{2});
+    OUGHT(term.shown() == scribe);
 
     // Now No: the editor leaves, the panels remain, and the exit goes on.
-    ought(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
-    ought(pressed(panels, talcite::ui::Code::f10));
-    ought(pressed(*scribe, U'N'));
+    OUGHT(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(pressed(panels, talcite::ui::Code::f10));
+    OUGHT(pressed(*scribe, U'N'));
 
-    same(program.screens().many(), std::size_t{1});
-    ought(term.shown() == &panels);
+    SAME(program.screens().many(), std::size_t{1});
+    OUGHT(term.shown() == &panels);
 }
 
 // A stopped exit really stops: the editor announces a `StayEvent` and the program stops exiting.
@@ -990,17 +990,17 @@ TRIAL("Program: a stopped exit does not resume on an ordinary close of the edito
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     panels.left()->table()->which(2);
 
     // The editor first, with unsaved changes; the preview second.
-    ought(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
 
     auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
 
-    ought(scribe != nullptr);
-    ought(awaited(loop, [scribe] {
+    OUGHT(scribe != nullptr);
+    OUGHT(awaited(loop, [scribe] {
         (void)scribe->render({{0, 0}, {80, 24}});
 
         return !scribe->draft()->awaiting();
@@ -1008,30 +1008,30 @@ TRIAL("Program: a stopped exit does not resume on an ordinary close of the edito
 
     typed(*scribe, "X");
 
-    ought(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
-    ought(pressed(panels, talcite::ui::Code::f3));
+    OUGHT(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(pressed(panels, talcite::ui::Code::f3));
 
     auto* glance = dynamic_cast<twa::ui::ViewScreen*>(term.shown());
 
-    ought(glance != nullptr);
-    ought(pressed(*glance, U'}', talcite::ui::Mods{.alt = true}));
-    ought(term.shown() == &panels);
+    OUGHT(glance != nullptr);
+    OUGHT(pressed(*glance, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(term.shown() == &panels);
 
-    same(program.screens().many(), std::size_t{3});
+    SAME(program.screens().many(), std::size_t{3});
 
     // The exit asks the editor; Cancel stops it.
-    ought(pressed(panels, talcite::ui::Code::f10));
-    ought(term.shown() == scribe);
-    ought(pressed(*scribe, U'C'));
+    OUGHT(pressed(panels, talcite::ui::Code::f10));
+    OUGHT(term.shown() == scribe);
+    OUGHT(pressed(*scribe, U'C'));
 
-    same(program.screens().many(), std::size_t{3});
+    SAME(program.screens().many(), std::size_t{3});
 
     // An ordinary close of the editor: F10 in the editor and No. Only the editor leaves; the
     // preview stays.
-    ought(pressed(*scribe, talcite::ui::Code::f10));
-    ought(pressed(*scribe, U'N'));
+    OUGHT(pressed(*scribe, talcite::ui::Code::f10));
+    OUGHT(pressed(*scribe, U'N'));
 
-    same(program.screens().many(), std::size_t{2});
+    SAME(program.screens().many(), std::size_t{2});
 }
 
 // A screen with nothing to ask about (the preview, an editor without changes) leaves on exit by
@@ -1052,40 +1052,40 @@ TRIAL("Program: exiting removes the screens without questions one by one") {
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     panels.left()->table()->which(2);
 
     // The preview first, the editor second: the exit goes through the list from its start, so the
     // second leaves only if the first really carried the exit on.
-    ought(pressed(panels, talcite::ui::Code::f3));
+    OUGHT(pressed(panels, talcite::ui::Code::f3));
 
     auto* glance = dynamic_cast<twa::ui::ViewScreen*>(term.shown());
 
-    ought(glance != nullptr);
+    OUGHT(glance != nullptr);
 
-    ought(pressed(*glance, U'}', talcite::ui::Mods{.alt = true}));
-    ought(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(pressed(*glance, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
 
     auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
 
-    ought(scribe != nullptr);
-    ought(awaited(loop, [scribe] {
+    OUGHT(scribe != nullptr);
+    OUGHT(awaited(loop, [scribe] {
         (void)scribe->render({{0, 0}, {80, 24}});
 
         return !scribe->draft()->awaiting();
     }));
 
-    same(program.screens().many(), std::size_t{3});
+    SAME(program.screens().many(), std::size_t{3});
 
-    ought(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
-    ought(term.shown() == &panels);
+    OUGHT(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(term.shown() == &panels);
 
-    ought(pressed(panels, talcite::ui::Code::f10));
+    OUGHT(pressed(panels, talcite::ui::Code::f10));
 
     // Both left without a single question; only the panels remain on the list.
-    same(program.screens().many(), std::size_t{1});
-    ought(panels.modals()->current() == nullptr);
+    SAME(program.screens().many(), std::size_t{1});
+    OUGHT(panels.modals()->current() == nullptr);
 }
 
 // Two departures in one go: No in the editor removes the editor, and the exit goes on and removes
@@ -1107,17 +1107,17 @@ TRIAL("Program: a chain of departures does not destroy the editor inside its own
 
     twa::ui::Panels& panels = program.panels();
 
-    ought(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&panels] { return !panels.left()->entries().empty(); }));
 
     panels.left()->table()->which(2);
 
     // The editor first, with unsaved changes, the preview after it.
-    ought(pressed(panels, talcite::ui::Code::f4));
+    OUGHT(pressed(panels, talcite::ui::Code::f4));
 
     auto* scribe = dynamic_cast<twa::ui::EditScreen*>(term.shown());
 
-    ought(scribe != nullptr);
-    ought(awaited(loop, [scribe] {
+    OUGHT(scribe != nullptr);
+    OUGHT(awaited(loop, [scribe] {
         (void)scribe->render({{0, 0}, {80, 24}});
 
         return !scribe->draft()->awaiting();
@@ -1125,34 +1125,34 @@ TRIAL("Program: a chain of departures does not destroy the editor inside its own
 
     typed(*scribe, "X");
 
-    ought(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
-    ought(pressed(panels, talcite::ui::Code::f3));
+    OUGHT(pressed(*scribe, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(pressed(panels, talcite::ui::Code::f3));
 
     auto* glance = dynamic_cast<twa::ui::ViewScreen*>(term.shown());
 
-    ought(glance != nullptr);
-    ought(pressed(*glance, U'}', talcite::ui::Mods{.alt = true}));
+    OUGHT(glance != nullptr);
+    OUGHT(pressed(*glance, U'}', talcite::ui::Mods{.alt = true}));
 
-    same(program.screens().many(), std::size_t{3});
+    SAME(program.screens().many(), std::size_t{3});
 
     const std::weak_ptr<talcite::ui::Node> written = scribe->weak_from_this();
     const std::weak_ptr<talcite::ui::Node> seen = glance->weak_from_this();
 
-    ought(pressed(panels, talcite::ui::Code::f10));
-    ought(term.shown() == scribe);
-    ought(pressed(*scribe, U'N'));
+    OUGHT(pressed(panels, talcite::ui::Code::f10));
+    OUGHT(term.shown() == scribe);
+    OUGHT(pressed(*scribe, U'N'));
 
-    same(program.screens().many(), std::size_t{1});
-    ought(term.shown() == &panels);
+    SAME(program.screens().many(), std::size_t{1});
+    OUGHT(term.shown() == &panels);
 
     // Both are removed, but they live until the next turn of the loop.
-    ought(!written.expired());
-    ought(!seen.expired());
+    OUGHT(!written.expired());
+    OUGHT(!seen.expired());
 
     (void)loop.turn();
 
-    ought(written.expired());
-    ought(seen.expired());
+    OUGHT(written.expired());
+    OUGHT(seen.expired());
 }
 
 namespace {
@@ -1220,25 +1220,25 @@ TRIAL("Program: damaged settings ask before the screens, Skip and Esc start on t
         talcite::Term term{{}, muted()};
         Program program{term, settings, {}, {}, pocketed()};
 
-        ought(awaited(loop, [&term] { return anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be read"); }));
-        ought(settings.damaged());
+        OUGHT(awaited(loop, [&term] { return anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be read"); }));
+        OUGHT(settings.damaged());
 
-        threw((void)program.panels());
-        threw((void)program.screens());
+        THREW((void)program.panels());
+        THREW((void)program.screens());
 
-        ought(term.shown() != nullptr);
-        ought(anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be read"));
+        OUGHT(term.shown() != nullptr);
+        OUGHT(anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be read"));
 
-        if (escaped) ought(sent(term, 0, talcite::ui::Code::escape));
-        else ought(sent(term, U'S'));
+        if (escaped) OUGHT(sent(term, 0, talcite::ui::Code::escape));
+        else OUGHT(sent(term, U'S'));
 
         // After the question the language and the skin are read again, so the panels appear after
         // turns of the loop.
         (void)begun(loop, term, program);
-        same(program.screens().many(), std::size_t{1});
-        ought(settings.damaged());
-        ought(!program.panels().left()->hidden());
-        same(settings_text(settings.where()), broken);
+        SAME(program.screens().many(), std::size_t{1});
+        OUGHT(settings.damaged());
+        OUGHT(!program.panels().left()->hidden());
+        SAME(settings_text(settings.where()), broken);
 
         settings_cleared(settings);
     }
@@ -1263,10 +1263,10 @@ TRIAL("Program: Repair at startup brings the screens up with the repaired settin
     talcite::Term term{{}, muted()};
     Program program{term, settings, {}, {}, pocketed()};
 
-    ought(awaited(loop, [&term] { return anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be read"); }));
+    OUGHT(awaited(loop, [&term] { return anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be read"); }));
 
-    ought(sent(term, U'p'));
-    ought(awaited(loop, [&term, &program] {
+    OUGHT(sent(term, U'p'));
+    OUGHT(awaited(loop, [&term, &program] {
         try {
             return term.shown() == &program.panels();
         } catch (const std::logic_error&) {
@@ -1274,9 +1274,9 @@ TRIAL("Program: Repair at startup brings the screens up with the repaired settin
         }
     }));
 
-    ought(!settings.damaged());
-    ought(program.panels().left()->hidden());
-    same(settings_text(settings_broken(settings)), broken);
+    OUGHT(!settings.damaged());
+    OUGHT(program.panels().left()->hidden());
+    SAME(settings_text(settings_broken(settings)), broken);
 
     settings_cleared(settings);
 }
@@ -1301,10 +1301,10 @@ TRIAL("Program: after a repair at startup the language follows the repaired file
     talcite::Term term{{}, muted()};
     Program program{term, settings, {}, {}, pocketed()};
 
-    ought(awaited(loop, [&term] { return anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be read"); }));
+    OUGHT(awaited(loop, [&term] { return anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be read"); }));
 
-    ought(sent(term, U'p'));
-    ought(awaited(loop, [&term, &program] {
+    OUGHT(sent(term, U'p'));
+    OUGHT(awaited(loop, [&term, &program] {
         try {
             return term.shown() == &program.panels();
         } catch (const std::logic_error&) {
@@ -1312,7 +1312,7 @@ TRIAL("Program: after a repair at startup the language follows the repaired file
         }
     }));
 
-    same(twa::Lang::instance().code(), std::string{"pl-PL"});
+    SAME(twa::Lang::instance().code(), std::string{"pl-PL"});
 
     std::error_code why;
 
@@ -1340,19 +1340,19 @@ TRIAL("Program: a failed repair returns to the question, Restore defaults starts
     talcite::Term term{{}, muted()};
     Program program{term, settings, {}, {}, pocketed()};
 
-    ought(awaited(loop, [&term] { return anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be read"); }));
+    OUGHT(awaited(loop, [&term] { return anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be read"); }));
 
     talcite::ui::Root* asking = term.shown();
 
-    ought(sent(term, U'p'));
-    ought(awaited(loop, [&term] { return anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be repaired"); }));
+    OUGHT(sent(term, U'p'));
+    OUGHT(awaited(loop, [&term] { return anywhere(term.shown()->render({{0, 0}, {80, 24}}), "cannot be repaired"); }));
 
-    ought(term.shown() == asking);
-    threw((void)program.panels());
-    ought(settings.damaged());
+    OUGHT(term.shown() == asking);
+    THREW((void)program.panels());
+    OUGHT(settings.damaged());
 
-    ought(sent(term, U'd'));
-    ought(awaited(loop, [&term, &program] {
+    OUGHT(sent(term, U'd'));
+    OUGHT(awaited(loop, [&term, &program] {
         try {
             return term.shown() == &program.panels();
         } catch (const std::logic_error&) {
@@ -1360,8 +1360,8 @@ TRIAL("Program: a failed repair returns to the question, Restore defaults starts
         }
     }));
 
-    ought(!settings.damaged());
-    same(settings_text(settings_broken(settings)), broken);
+    OUGHT(!settings.damaged());
+    SAME(settings_text(settings_broken(settings)), broken);
 
     settings_cleared(settings);
 }
@@ -1411,8 +1411,8 @@ TRIAL("Bar: someone takes every enabled field on every screen") {
 
     (void)panels.render({{0, 0}, {80, 24}});
 
-    same(unclaimed(panels, *panels.keybar(), enabled), std::size_t{0});
-    same(enabled, std::size_t{10});
+    SAME(unclaimed(panels, *panels.keybar(), enabled), std::size_t{0});
+    SAME(enabled, std::size_t{10});
 
     twa::ui::EditScreen scribe{settings};
 
@@ -1420,15 +1420,15 @@ TRIAL("Bar: someone takes every enabled field on every screen") {
 
     enabled = 0;
 
-    same(unclaimed(scribe, *scribe.keybar(), enabled), std::size_t{0});
-    same(enabled, std::size_t{10});
+    SAME(unclaimed(scribe, *scribe.keybar(), enabled), std::size_t{0});
+    SAME(enabled, std::size_t{10});
 
     twa::ui::ViewScreen framed{{}};
 
     enabled = 0;
 
-    same(unclaimed(framed, *framed.keybar(), enabled), std::size_t{0});
-    same(enabled, std::size_t{3});
+    SAME(unclaimed(framed, *framed.keybar(), enabled), std::size_t{0});
+    SAME(enabled, std::size_t{3});
 
     twa::ui::ViewScreen text{{}};
 
@@ -1436,8 +1436,8 @@ TRIAL("Bar: someone takes every enabled field on every screen") {
 
     enabled = 0;
 
-    same(unclaimed(text, *text.keybar(), enabled), std::size_t{0});
-    same(enabled, std::size_t{3});
+    SAME(unclaimed(text, *text.keybar(), enabled), std::size_t{0});
+    SAME(enabled, std::size_t{3});
 
     settled(loop);
 }
@@ -1465,16 +1465,16 @@ TRIAL("Program: without English the start ends with a message and code 1") {
         talcite::Term term{{}, muted()};
         Program program{term, settings, {}, {}, pocketed()};
 
-        ought(awaited(loop, [&term] {
+        OUGHT(awaited(loop, [&term] {
             return anywhere(term.shown()->render({{0, 0}, {80, 24}}), "Cannot load the language file");
         }));
 
-        same(program.exit_code(), 1);
-        threw((void)program.panels());
-        ought(sent(term, 0, talcite::ui::Code::escape));
+        SAME(program.exit_code(), 1);
+        THREW((void)program.panels());
+        OUGHT(sent(term, 0, talcite::ui::Code::escape));
     }
 
     stdfs::rename(moved, english, why);
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }

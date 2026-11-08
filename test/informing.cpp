@@ -43,7 +43,7 @@
 #include "unpack.hpp"
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Trials of the Info window: the sums of a text file, the drawings to scale, the words of numbers,
@@ -252,28 +252,28 @@ TRIAL("Info: a text is read for its line ends, lines, words, characters and long
 
     const std::optional<twa::ui::Prose> whole = read_whole(text);
 
-    ought(whole.has_value());
+    OUGHT(whole.has_value());
 
     if (!whole) return;
 
-    same(whole->coding, twa::ui::Coding::utf8);
-    ought(!whole->marked);
-    same(whole->crlf, std::uint64_t{3});
-    same(whole->lf, std::uint64_t{1});
-    same(whole->switched, std::optional<std::uint64_t>{4});
-    ought(!whole->ended);
-    same(whole->lines, std::uint64_t{5});
-    same(whole->empty, std::uint64_t{1});
-    same(whole->words, std::uint64_t{10});
-    same(whole->characters, std::uint64_t{53});
-    same(whole->bytes, std::uint64_t{text.size()});
-    same(whole->foreign, std::uint64_t{5});
-    same(whole->letters, (std::vector<char32_t>{U'ó', U'ć', U'ł', U'ń', U'ż'}));
-    same(whole->measure.longest, std::uint64_t{21});
-    same(whole->measure.longest_at, std::uint64_t{4});
-    same(whole->tabs, std::uint64_t{1});
+    SAME(whole->coding, twa::ui::Coding::utf8);
+    OUGHT(!whole->marked);
+    SAME(whole->crlf, std::uint64_t{3});
+    SAME(whole->lf, std::uint64_t{1});
+    SAME(whole->switched, std::optional<std::uint64_t>{4});
+    OUGHT(!whole->ended);
+    SAME(whole->lines, std::uint64_t{5});
+    SAME(whole->empty, std::uint64_t{1});
+    SAME(whole->words, std::uint64_t{10});
+    SAME(whole->characters, std::uint64_t{53});
+    SAME(whole->bytes, std::uint64_t{text.size()});
+    SAME(whole->foreign, std::uint64_t{5});
+    SAME(whole->letters, (std::vector<char32_t>{U'ó', U'ć', U'ł', U'ń', U'ż'}));
+    SAME(whole->measure.longest, std::uint64_t{21});
+    SAME(whole->measure.longest_at, std::uint64_t{4});
+    SAME(whole->tabs, std::uint64_t{1});
 
-    same(read_bytewise(text), whole);
+    SAME(read_bytewise(text), whole);
 }
 
 // The coding: UTF-16 by its byte order mark in either order (a surrogate pair is one character),
@@ -282,47 +282,47 @@ TRIAL("Info: a text is read for its line ends, lines, words, characters and long
 TRIAL("Info: UTF-16 and UTF-8 by their marks, ASCII, an eight-bit text, and a binary file") {
     const std::optional<twa::ui::Prose> little = read_whole(std::string_view{"\xFF\xFE" "A\0B\x01\r\0\n\0=\xD8\x00\xDE", 14});
 
-    ought(little.has_value());
+    OUGHT(little.has_value());
 
     if (little) {
-        same(little->coding, twa::ui::Coding::utf16le);
-        ought(little->marked);
-        same(little->lines, std::uint64_t{2});
-        same(little->crlf, std::uint64_t{1});
-        same(little->characters, std::uint64_t{3});
-        same(little->letters, (std::vector<char32_t>{U'ł', U'\U0001F600'}));
+        SAME(little->coding, twa::ui::Coding::utf16le);
+        OUGHT(little->marked);
+        SAME(little->lines, std::uint64_t{2});
+        SAME(little->crlf, std::uint64_t{1});
+        SAME(little->characters, std::uint64_t{3});
+        SAME(little->letters, (std::vector<char32_t>{U'ł', U'\U0001F600'}));
     }
 
     const std::optional<twa::ui::Prose> big = read_whole(std::string_view{"\xFE\xFF\0A\x01" "B", 6});
 
-    ought(big.has_value() && big->coding == twa::ui::Coding::utf16be && big->characters == 2);
+    OUGHT(big.has_value() && big->coding == twa::ui::Coding::utf16be && big->characters == 2);
 
     const std::optional<twa::ui::Prose> marked = read_whole("\xEF\xBB\xBFza\xC5\xBC\xC3\xB3\xC5\x82\xC4\x87\n");
 
-    ought(marked.has_value() && marked->coding == twa::ui::Coding::utf8 && marked->marked && marked->characters == 6 && marked->ended);
+    OUGHT(marked.has_value() && marked->coding == twa::ui::Coding::utf8 && marked->marked && marked->characters == 6 && marked->ended);
 
     const std::optional<twa::ui::Prose> plain = read_whole("one two\nthree\n");
 
-    ought(plain.has_value() && plain->coding == twa::ui::Coding::ascii && plain->words == 3 && plain->lf == 2 && !plain->switched);
+    OUGHT(plain.has_value() && plain->coding == twa::ui::Coding::ascii && plain->words == 3 && plain->lf == 2 && !plain->switched);
 
     const std::optional<twa::ui::Prose> eight = read_whole("za\xBF\xF3\xB3\xE6 g\xEA\x9Cl\xB9\n");
 
-    ought(eight.has_value());
+    OUGHT(eight.has_value());
 
     if (eight) {
-        same(eight->coding, twa::ui::Coding::eight);
-        same(eight->characters, eight->bytes);
-        same(eight->foreign, std::uint64_t{7});
-        ought(eight->letters.empty());
-        same(eight->measure.longest, std::uint64_t{12});
+        SAME(eight->coding, twa::ui::Coding::eight);
+        SAME(eight->characters, eight->bytes);
+        SAME(eight->foreign, std::uint64_t{7});
+        OUGHT(eight->letters.empty());
+        SAME(eight->measure.longest, std::uint64_t{12});
     }
 
-    ought(!read_whole(std::string_view{"PK\x03\x04\0\0", 6}).has_value());
-    ought(!read_bytewise(std::string_view{"abc\0def", 7}).has_value());
+    OUGHT(!read_whole(std::string_view{"PK\x03\x04\0\0", 6}).has_value());
+    OUGHT(!read_bytewise(std::string_view{"abc\0def", 7}).has_value());
 
     const std::optional<twa::ui::Prose> nothing = read_whole("");
 
-    ought(nothing.has_value() && nothing->lines == 0 && nothing->ended);
+    OUGHT(nothing.has_value() && nothing->lines == 0 && nothing->ended);
 }
 
 // A frame is drawn to scale inside its 16:9 outline: a cinema frame of 2.40:1 fills the width and
@@ -333,28 +333,28 @@ TRIAL("Info: a frame and a page are drawn to scale") {
 
     const std::vector<twa::ui::Inked> cinema = twa::ui::framed(1920, 800, "1920 x 800", true, skin);
 
-    same(cinema.size(), std::size_t{8});
+    SAME(cinema.size(), std::size_t{8});
 
     std::size_t rows = 0;
 
     for (const twa::ui::Inked& one : cinema)
         if (cells_in(one, "twa.info.frame") > 0) ++rows;
 
-    same(rows, std::size_t{6});
-    same(cells_in(cinema[1], "twa.info.frame"), std::size_t{28});
-    ought(cinema[4].text.find("1920 x 800") != std::string::npos);
-    same(cells_in(cinema[0], "twa.info.outline"), std::size_t{28});
+    SAME(rows, std::size_t{6});
+    SAME(cells_in(cinema[1], "twa.info.frame"), std::size_t{28});
+    OUGHT(cinema[4].text.find("1920 x 800") != std::string::npos);
+    SAME(cells_in(cinema[0], "twa.info.outline"), std::size_t{28});
 
     const std::vector<twa::ui::Inked> tv = twa::ui::framed(1440, 1080, "4:3", true, skin);
 
-    same(cells_in(tv[0], "twa.info.frame"), std::size_t{22});
-    same(cells_in(tv[0], "twa.info.outline"), std::size_t{6});
+    SAME(cells_in(tv[0], "twa.info.frame"), std::size_t{22});
+    SAME(cells_in(tv[0], "twa.info.outline"), std::size_t{6});
 
     const std::vector<twa::ui::Inked> page = twa::ui::framed(5953, 8419, "210x297", false, skin);
 
-    same(cells_in(page[0], "twa.info.frame"), std::size_t{12});
-    same(cells_in(page[0], "twa.info.outline"), std::size_t{0});
-    ought(twa::ui::framed(0, 800, "x", true, skin).empty());
+    SAME(cells_in(page[0], "twa.info.frame"), std::size_t{12});
+    SAME(cells_in(page[0], "twa.info.outline"), std::size_t{0});
+    OUGHT(twa::ui::framed(0, 800, "x", true, skin).empty());
 }
 
 // The sampling plane: a file of 24 bit and 96 kHz takes half the width and three of the four rows
@@ -366,62 +366,62 @@ TRIAL("Info: the sampling plane, bars in eighths, a stacked bar and a small char
 
     const std::vector<twa::ui::Inked> plane = twa::ui::sampled(96000, 24, skin);
 
-    same(plane.size(), std::size_t{6});
-    same(cells_in(plane[2], "twa.info.sample") + cells_in(plane[2], "twa.info.size"), std::size_t{13});
-    same(cells_in(plane[1], "twa.info.sample"), std::size_t{0});
-    same(cells_in(plane[4], "twa.info.cd") + cells_in(plane[4], "twa.info.size"), std::size_t{6});
-    ought(plane[4].text.find("CD") != std::string::npos);
+    SAME(plane.size(), std::size_t{6});
+    SAME(cells_in(plane[2], "twa.info.sample") + cells_in(plane[2], "twa.info.size"), std::size_t{13});
+    SAME(cells_in(plane[1], "twa.info.sample"), std::size_t{0});
+    SAME(cells_in(plane[4], "twa.info.cd") + cells_in(plane[4], "twa.info.size"), std::size_t{6});
+    OUGHT(plane[4].text.find("CD") != std::string::npos);
 
     const std::string full = talcite::utf8::encode(skin.glyph("twa.info.bar.full"));
     const std::string half = talcite::utf8::encode(skin.glyph("twa.info.bar.4"));
 
-    same(twa::ui::barred(0.5, 4, "twa.info.bar", skin).text, full + full + "  ");
-    same(twa::ui::barred(0.125, 4, "twa.info.bar", skin).text, half + "   ");
-    same(twa::ui::barred(2.0, 2, "twa.info.bar", skin).text, full + full);
-    same(twa::ui::barred(0.0, 3, "twa.info.bar", skin).text, std::string{"   "});
+    SAME(twa::ui::barred(0.5, 4, "twa.info.bar", skin).text, full + full + "  ");
+    SAME(twa::ui::barred(0.125, 4, "twa.info.bar", skin).text, half + "   ");
+    SAME(twa::ui::barred(2.0, 2, "twa.info.bar", skin).text, full + full);
+    SAME(twa::ui::barred(0.0, 3, "twa.info.bar", skin).text, std::string{"   "});
 
     const twa::ui::Inked bar = twa::ui::stacked({{"twa.state.tidy", 1}, {"twa.state.proposed", 1}, {"twa.state.clashing", 1}}, 10, skin);
 
-    same(cells_in(bar, "twa.state.tidy"), std::size_t{4});
-    same(cells_in(bar, "twa.state.proposed"), std::size_t{3});
-    same(cells_in(bar, "twa.state.clashing"), std::size_t{3});
+    SAME(cells_in(bar, "twa.state.tidy"), std::size_t{4});
+    SAME(cells_in(bar, "twa.state.proposed"), std::size_t{3});
+    SAME(cells_in(bar, "twa.state.clashing"), std::size_t{3});
 
     const twa::ui::Inked chart = twa::ui::sparked({0, 4, 8}, "twa.info.bar", skin);
 
-    same(chart.text, talcite::utf8::encode(skin.glyph("twa.info.spark.1")) + talcite::utf8::encode(skin.glyph("twa.info.spark.5")) +
+    SAME(chart.text, talcite::utf8::encode(skin.glyph("twa.info.spark.1")) + talcite::utf8::encode(skin.glyph("twa.info.spark.5")) +
                          talcite::utf8::encode(skin.glyph("twa.info.spark.8")));
 }
 
 // The words of numbers: a running time, a rate, a ratio, a PDF date (the time as written, the
 // zone left out), a codec, a layout of channels, the proportions a census groups frames by.
 TRIAL("Info: running times, rates, ratios, dates, codecs and proportions in words") {
-    same(twa::ui::lasted(std::chrono::milliseconds{9'840'000}), std::string{"2 h 44 min"});
-    same(twa::ui::lasted(std::chrono::milliseconds{120'000}), std::string{"2 min"});
-    same(twa::ui::lasted(std::chrono::milliseconds{7'000}), std::string{"7 s"});
-    same(twa::ui::paced(50'140'000), std::string{"50.1 Mb/s"});
-    same(twa::ui::paced(119'000), std::string{"119 kb/s"});
-    same(twa::ui::ratio_of(1920, 800), std::string{"2.40:1"});
-    same(twa::ui::pdf_date("D:20260302141137+01'00'"), std::string{"2026-03-02 14:11:37"});
-    same(twa::ui::pdf_date("D:2026"), std::string{"2026"});
-    same(twa::ui::pdf_date("yesterday"), std::string{"yesterday"});
-    same(twa::ui::codec_name("hevc"), std::string{"HEVC"});
-    same(twa::ui::codec_name("pcm_s24le"), std::string{"PCM"});
-    same(twa::ui::codec_name("x-unknown"), std::string{"X-UNKNOWN"});
-    same(twa::ui::channels_of(6), std::string{"5.1"});
-    same(twa::ui::channels_of(2), std::string{"stereo"});
+    SAME(twa::ui::lasted(std::chrono::milliseconds{9'840'000}), std::string{"2 h 44 min"});
+    SAME(twa::ui::lasted(std::chrono::milliseconds{120'000}), std::string{"2 min"});
+    SAME(twa::ui::lasted(std::chrono::milliseconds{7'000}), std::string{"7 s"});
+    SAME(twa::ui::paced(50'140'000), std::string{"50.1 Mb/s"});
+    SAME(twa::ui::paced(119'000), std::string{"119 kb/s"});
+    SAME(twa::ui::ratio_of(1920, 800), std::string{"2.40:1"});
+    SAME(twa::ui::pdf_date("D:20260302141137+01'00'"), std::string{"2026-03-02 14:11:37"});
+    SAME(twa::ui::pdf_date("D:2026"), std::string{"2026"});
+    SAME(twa::ui::pdf_date("yesterday"), std::string{"yesterday"});
+    SAME(twa::ui::codec_name("hevc"), std::string{"HEVC"});
+    SAME(twa::ui::codec_name("pcm_s24le"), std::string{"PCM"});
+    SAME(twa::ui::codec_name("x-unknown"), std::string{"X-UNKNOWN"});
+    SAME(twa::ui::channels_of(6), std::string{"5.1"});
+    SAME(twa::ui::channels_of(2), std::string{"stereo"});
 
     // The readers of tags name MPEG-2 and MPEG-1 "mpeg2" and "mpeg1", not as ffmpeg does; Info
     // looked for ffmpeg's names and showed "MPEG2". One table for every window now (`mediawords`).
-    same(twa::ui::codec_name("mpeg2"), std::string{"MPEG-2"});
-    same(twa::ui::codec_name("mpeg1"), std::string{"MPEG-1"});
-    same(twa::ui::channels_of(7), std::string{"6.1"});
-    same(twa::ui::clocked(std::chrono::milliseconds{9'840'000}), std::string{"2:44:00"});
-    same(twa::ui::clocked(std::chrono::milliseconds{65'000}), std::string{"1:05"});
-    same(twa::ui::aspect_of(1920, 1080), std::string{"16:9"});
-    same(twa::ui::aspect_of(1920, 800), std::string{"2.39:1"});
-    same(twa::ui::aspect_of(1440, 1080), std::string{"4:3"});
-    same(twa::ui::aspect_of(1500, 1000), std::string{"1.50:1"});
-    same(twa::ui::aspect_of(0, 1000), std::string{});
+    SAME(twa::ui::codec_name("mpeg2"), std::string{"MPEG-2"});
+    SAME(twa::ui::codec_name("mpeg1"), std::string{"MPEG-1"});
+    SAME(twa::ui::channels_of(7), std::string{"6.1"});
+    SAME(twa::ui::clocked(std::chrono::milliseconds{9'840'000}), std::string{"2:44:00"});
+    SAME(twa::ui::clocked(std::chrono::milliseconds{65'000}), std::string{"1:05"});
+    SAME(twa::ui::aspect_of(1920, 1080), std::string{"16:9"});
+    SAME(twa::ui::aspect_of(1920, 800), std::string{"2.39:1"});
+    SAME(twa::ui::aspect_of(1440, 1080), std::string{"4:3"});
+    SAME(twa::ui::aspect_of(1500, 1000), std::string{"1.50:1"});
+    SAME(twa::ui::aspect_of(0, 1000), std::string{});
 }
 
 // A census adds up items (their kinds, descriptions, posters, ids, decades), the episodes of a
@@ -444,12 +444,12 @@ TRIAL("Info: a census adds up items, episodes, pictures and history") {
     twa::ui::counted(census, heat);
     twa::ui::counted(census, alien);
 
-    same(census.items, std::size_t{2});
-    same(census.kinds[twa::shelf::Kind::movie], std::size_t{2});
-    same(census.nfo, std::size_t{1});
-    same(census.posters, std::size_t{1});
-    same(census.identified, std::size_t{1});
-    same(census.decades, (std::map<int, std::size_t>{{1970, 1}, {1990, 1}}));
+    SAME(census.items, std::size_t{2});
+    SAME(census.kinds[twa::shelf::Kind::movie], std::size_t{2});
+    SAME(census.nfo, std::size_t{1});
+    SAME(census.posters, std::size_t{1});
+    SAME(census.identified, std::size_t{1});
+    SAME(census.decades, (std::map<int, std::size_t>{{1970, 1}, {1990, 1}}));
 
     const auto season = [](int number) {
         return std::make_shared<const twa::shelf::Identity>(twa::shelf::Identity{twa::shelf::Kind::season, {}, {}, {}, number});
@@ -462,8 +462,8 @@ TRIAL("Info: a census adds up items, episodes, pictures and history") {
 
     twa::ui::counted(census, episodes);
 
-    same(census.kinds[twa::shelf::Kind::episode], std::size_t{3});
-    same(census.seasons, std::size_t{2});
+    SAME(census.kinds[twa::shelf::Kind::episode], std::size_t{3});
+    SAME(census.seasons, std::size_t{2});
 
     twa::shelf::Look look;
 
@@ -483,13 +483,13 @@ TRIAL("Info: a census adds up items, episodes, pictures and history") {
     twa::ui::counted(census, look, twa::shelf::Kind::movie);
     twa::ui::counted(census, twa::shelf::Look{}, twa::shelf::Kind::episode);
 
-    same(census.pictures.looked, std::size_t{2});
-    same(census.pictures.rungs, (std::map<std::string, std::size_t>{{"2160p", 1}}));
-    same(census.pictures.hlg, std::size_t{1});
-    same(census.pictures.aspects, (std::map<std::string, std::size_t>{{"16:9", 1}}));
-    same(census.pictures.lasting, std::chrono::milliseconds{3'600'000});
-    same(census.bytes[twa::shelf::Kind::movie], std::uintmax_t{1000});
-    same(census.sized[twa::shelf::Kind::episode], std::size_t{1});
+    SAME(census.pictures.looked, std::size_t{2});
+    SAME(census.pictures.rungs, (std::map<std::string, std::size_t>{{"2160p", 1}}));
+    SAME(census.pictures.hlg, std::size_t{1});
+    SAME(census.pictures.aspects, (std::map<std::string, std::size_t>{{"16:9", 1}}));
+    SAME(census.pictures.lasting, std::chrono::milliseconds{3'600'000});
+    SAME(census.bytes[twa::shelf::Kind::movie], std::uintmax_t{1000});
+    SAME(census.sized[twa::shelf::Kind::episode], std::size_t{1});
 
     twa::shelf::Entry early;
     twa::shelf::Entry late;
@@ -500,9 +500,9 @@ TRIAL("Info: a census adds up items, episodes, pictures and history") {
 
     twa::ui::counted(census, std::vector<twa::shelf::Entry>{late, early});
 
-    same(census.entries, std::optional<std::size_t>{2});
-    same(census.last, std::optional<std::chrono::sys_seconds>{late.when});
-    same(census.last_cause, std::optional<twa::shelf::Cause>{twa::shelf::Cause::drop});
+    SAME(census.entries, std::optional<std::size_t>{2});
+    SAME(census.last, std::optional<std::chrono::sys_seconds>{late.when});
+    SAME(census.last_cause, std::optional<twa::shelf::Cause>{twa::shelf::Cause::drop});
 }
 
 // A video file: the frame to scale with its size, proportions and kind, codec, depth and light,
@@ -518,23 +518,23 @@ TRIAL("Info: a video shows its frame to scale, its sounds and its subtitles") {
 
     Shown shown{loop, reading_with(std::make_shared<Described>())};
 
-    ought(shown.looked(folder / "Heat (1995).mkv"));
+    OUGHT(shown.looked(folder / "Heat (1995).mkv"));
 
     const std::string& text = shown.text();
 
-    ought(text.find("Picture  1080p") != std::string::npos);
-    ought(text.find("1920 × 800 px") != std::string::npos);
-    ought(text.find("2.40:1 · cinema") != std::string::npos);
-    ought(text.find("HEVC · 10-bit") != std::string::npos);
-    ought(text.find(" HDR10 ") != std::string::npos);
-    ought(text.find("1 h 30 min") != std::string::npos);
-    ought(text.find("Matroska") != std::string::npos);
-    ought(text.find("DTS 5.1") != std::string::npos);
-    ought(text.find("AC-3 stereo") != std::string::npos);
-    ought(text.find("Lektor") != std::string::npos);
-    ought(text.find("In the file") != std::string::npos);
-    ought(text.find("Beside") != std::string::npos);
-    ought(text.find("Volume") != std::string::npos);
+    OUGHT(text.find("Picture  1080p") != std::string::npos);
+    OUGHT(text.find("1920 × 800 px") != std::string::npos);
+    OUGHT(text.find("2.40:1 · cinema") != std::string::npos);
+    OUGHT(text.find("HEVC · 10-bit") != std::string::npos);
+    OUGHT(text.find(" HDR10 ") != std::string::npos);
+    OUGHT(text.find("1 h 30 min") != std::string::npos);
+    OUGHT(text.find("Matroska") != std::string::npos);
+    OUGHT(text.find("DTS 5.1") != std::string::npos);
+    OUGHT(text.find("AC-3 stereo") != std::string::npos);
+    OUGHT(text.find("Lektor") != std::string::npos);
+    OUGHT(text.find("In the file") != std::string::npos);
+    OUGHT(text.find("Beside") != std::string::npos);
+    OUGHT(text.find("Volume") != std::string::npos);
 
     settled(loop);
 }
@@ -553,18 +553,18 @@ TRIAL("Info: a piece of music shows its tags and its album") {
 
     Shown shown{loop, faked()};
 
-    ought(shown.looked(folder / "02 - Dwa.mp3"));
+    OUGHT(shown.looked(folder / "02 - Dwa.mp3"));
 
     const std::string& text = shown.text();
 
-    ought(text.find("Dziwny jest ten świat") != std::string::npos);
-    ought(text.find("Czesław Niemen") != std::string::npos);
-    ought(text.find("2 of 3") != std::string::npos);
-    ought(text.find("Album  3 tracks") != std::string::npos);
-    ought(text.find("Jednego serca") != std::string::npos);
-    ought(text.find("Sen o Warszawie") != std::string::npos);
-    ought(text.find("▸ 2") != std::string::npos);
-    ought(text.find("okładka") == std::string::npos);
+    OUGHT(text.find("Dziwny jest ten świat") != std::string::npos);
+    OUGHT(text.find("Czesław Niemen") != std::string::npos);
+    OUGHT(text.find("2 of 3") != std::string::npos);
+    OUGHT(text.find("Album  3 tracks") != std::string::npos);
+    OUGHT(text.find("Jednego serca") != std::string::npos);
+    OUGHT(text.find("Sen o Warszawie") != std::string::npos);
+    OUGHT(text.find("▸ 2") != std::string::npos);
+    OUGHT(text.find("okładka") == std::string::npos);
 
     settled(loop);
 }
@@ -587,9 +587,9 @@ TRIAL("Info: an album item shows its tracks") {
 
     Shown shown{loop, faked()};
 
-    ought(shown.looked(folder, album));
-    ought(awaited(loop, [&shown] { return shown.text().find("Album  2 tracks") != std::string::npos; }));
-    ought(shown.text().find("Dziwny jest ten świat") != std::string::npos);
+    OUGHT(shown.looked(folder, album));
+    OUGHT(awaited(loop, [&shown] { return shown.text().find("Album  2 tracks") != std::string::npos; }));
+    OUGHT(shown.text().find("Dziwny jest ten świat") != std::string::npos);
 
     settled(loop);
 }
@@ -610,21 +610,21 @@ TRIAL("Info: a PDF document shows its information, its pages and its fonts") {
 
     Shown shown{loop, reading_with(real_tags())};
 
-    ought(shown.looked(folder / "raport.pdf"));
+    OUGHT(shown.looked(folder / "raport.pdf"));
 
     const std::string& text = shown.text();
 
-    ought(text.find("Document  PDF 1.4") != std::string::npos);
-    ought(text.find("Raport roczny") != std::string::npos);
-    ought(text.find("Ewa") != std::string::npos);
-    ought(text.find("pdfTeX-1.40.26") != std::string::npos);
-    ought(text.find("2026-03-02 14:11:37") != std::string::npos);
-    ought(text.find("Pages  2") != std::string::npos);
-    ought(text.find("A4 · 210 × 297 mm") != std::string::npos);
-    ought(text.find("portrait · 2 sizes") != std::string::npos);
-    ought(text.find("1 of 2 pages have text") != std::string::npos);
-    ought(text.find("1 · none embedded") != std::string::npos);
-    ought(text.find("Form") != std::string::npos);
+    OUGHT(text.find("Document  PDF 1.4") != std::string::npos);
+    OUGHT(text.find("Raport roczny") != std::string::npos);
+    OUGHT(text.find("Ewa") != std::string::npos);
+    OUGHT(text.find("pdfTeX-1.40.26") != std::string::npos);
+    OUGHT(text.find("2026-03-02 14:11:37") != std::string::npos);
+    OUGHT(text.find("Pages  2") != std::string::npos);
+    OUGHT(text.find("A4 · 210 × 297 mm") != std::string::npos);
+    OUGHT(text.find("portrait · 2 sizes") != std::string::npos);
+    OUGHT(text.find("1 of 2 pages have text") != std::string::npos);
+    OUGHT(text.find("1 · none embedded") != std::string::npos);
+    OUGHT(text.find("Form") != std::string::npos);
 
     settled(loop);
 }
@@ -642,14 +642,14 @@ TRIAL("Info: an encrypted PDF says only that it is encrypted") {
 
     Shown shown{loop, reading_with(real_tags())};
 
-    ought(shown.looked(folder / "tajne.pdf"));
+    OUGHT(shown.looked(folder / "tajne.pdf"));
 
     const std::string& text = shown.text();
 
-    ought(text.find("Protection") != std::string::npos);
-    ought(text.find("encrypted") != std::string::npos);
-    ought(text.find("Pages") == std::string::npos);
-    ought(text.find("Tajne") == std::string::npos);
+    OUGHT(text.find("Protection") != std::string::npos);
+    OUGHT(text.find("encrypted") != std::string::npos);
+    OUGHT(text.find("Pages") == std::string::npos);
+    OUGHT(text.find("Tajne") == std::string::npos);
 
     settled(loop);
 }
@@ -670,17 +670,17 @@ TRIAL("Info: a text file shows its coding, its line ends and the lengths of its 
 
     Shown shown{loop, twa::codecs::Readers{}};
 
-    ought(shown.looked(folder / "list.txt"));
+    OUGHT(shown.looked(folder / "list.txt"));
 
     const std::string& text = shown.text();
 
-    ought(text.find("Text  ASCII") != std::string::npos);
-    ought(text.find("CRLF (Windows)") != std::string::npos);
-    ought(text.find("with a line end") != std::string::npos);
-    ought(text.find("Line lengths") != std::string::npos);
-    ought(text.find("7 characters · line 7") != std::string::npos);
-    ought(text.find("0  3   7\n") != std::string::npos);
-    ought(text.find("mostly 1 character\n") != std::string::npos);
+    OUGHT(text.find("Text  ASCII") != std::string::npos);
+    OUGHT(text.find("CRLF (Windows)") != std::string::npos);
+    OUGHT(text.find("with a line end") != std::string::npos);
+    OUGHT(text.find("Line lengths") != std::string::npos);
+    OUGHT(text.find("7 characters · line 7") != std::string::npos);
+    OUGHT(text.find("0  3   7\n") != std::string::npos);
+    OUGHT(text.find("mostly 1 character\n") != std::string::npos);
 
     settled(loop);
 }
@@ -695,7 +695,7 @@ TRIAL("Info: the chart of long lines groups their lengths into twenty columns") 
 
     const std::optional<twa::ui::Prose> read = read_whole(text);
 
-    ought(read.has_value());
+    OUGHT(read.has_value());
 
     if (!read) return;
 
@@ -705,8 +705,8 @@ TRIAL("Info: the chart of long lines groups their lengths into twenty columns") 
 
     const std::string written = twa::ui::written(facts).text;
 
-    ought(written.find("0        45       99\n") != std::string::npos);
-    ought(written.find("mostly 0–4 characters\n") != std::string::npos);
+    OUGHT(written.find("0        45       99\n") != std::string::npos);
+    OUGHT(written.find("mostly 0–4 characters\n") != std::string::npos);
 }
 
 // A library item tells first what it is: its title, then in one dim line the original title, the
@@ -747,52 +747,52 @@ TRIAL("Info: a library item tells what it is, then its plot, its video and its f
 
     Shown shown{loop, reading_with(std::make_shared<Described>())};
 
-    ought(shown.looked(folder, heat));
+    OUGHT(shown.looked(folder, heat));
 
     const std::string& text = shown.text();
 
-    ought(text.starts_with("Gorączka\n"));
-    ought(text.find("Heat · 1995 · Movie · 2 h 50 min · R\n") != std::string::npos);
-    ought(text.find("Crime · Drama") != std::string::npos);
-    ought(text.find("Michael Mann") != std::string::npos);
-    ought(text.find("Al Pacino, Robert De Niro, Val Kilmer, Jon Voight\n") != std::string::npos);
-    ought(text.find("Tom Sizemore") == std::string::npos);
-    ought(text.find("1995-12-15") != std::string::npos);
-    ought(text.find("imdb tt0113277 · tmdb 949") != std::string::npos);
-    ought(text.find("NFO ✓ · poster — · backdrop —") != std::string::npos);
-    ought(text.find("\n[Recognize as…]  [Card…]\n") != std::string::npos);
-    ought(text.find("Library item") == std::string::npos);
+    OUGHT(text.starts_with("Gorączka\n"));
+    OUGHT(text.find("Heat · 1995 · Movie · 2 h 50 min · R\n") != std::string::npos);
+    OUGHT(text.find("Crime · Drama") != std::string::npos);
+    OUGHT(text.find("Michael Mann") != std::string::npos);
+    OUGHT(text.find("Al Pacino, Robert De Niro, Val Kilmer, Jon Voight\n") != std::string::npos);
+    OUGHT(text.find("Tom Sizemore") == std::string::npos);
+    OUGHT(text.find("1995-12-15") != std::string::npos);
+    OUGHT(text.find("imdb tt0113277 · tmdb 949") != std::string::npos);
+    OUGHT(text.find("NFO ✓ · poster — · backdrop —") != std::string::npos);
+    OUGHT(text.find("\n[Recognize as…]  [Card…]\n") != std::string::npos);
+    OUGHT(text.find("Library item") == std::string::npos);
 
     const std::size_t plot = text.find("Plot");
     const std::size_t picture = text.find("Picture");
     const std::size_t place = text.find("Folder");
 
-    ought(text.find("Director") < plot);
-    ought(text.find("A crew of thieves") != std::string::npos && plot < text.find("A crew of thieves"));
-    ought(plot < picture);
-    ought(picture < place);
-    ought(place < text.find("Volume"));
+    OUGHT(text.find("Director") < plot);
+    OUGHT(text.find("A crew of thieves") != std::string::npos && plot < text.find("A crew of thieves"));
+    OUGHT(plot < picture);
+    OUGHT(picture < place);
+    OUGHT(place < text.find("Volume"));
 
     // The video in one short section, the folder and the volume briefly.
-    ought(text.find("\n─ File  1080p") < picture);
-    ought(text.find("\nHeat (1995).mkv   100 B · Matroska · 1 h 30 min\n") != std::string::npos);
-    ought(text.find("1920 × 800 · 2.40:1 cinema · HEVC 10-bit") != std::string::npos);
-    ought(text.find("1920 × 800 · 2.40:1 cinema · HEVC 10-bit") > picture);
-    ought(text.find("DTS 5.1 eng · AC-3 stereo pol Lektor\n") != std::string::npos);
-    ought(text.find("pol in the file · ") != std::string::npos);
-    ought(text.find(" beside it\n") != std::string::npos);
-    ought(text.find("HDR10") < picture);
-    ought(text.find("1920 × 800 px") == std::string::npos);
-    ought(text.find("100 B · 2 files · 0 folders\n") != std::string::npos);
-    ought(text.find("100 B · 2 files · 0 folders\n") > place);
-    ought(text.find("Holds") == std::string::npos);
+    OUGHT(text.find("\n─ File  1080p") < picture);
+    OUGHT(text.find("\nHeat (1995).mkv   100 B · Matroska · 1 h 30 min\n") != std::string::npos);
+    OUGHT(text.find("1920 × 800 · 2.40:1 cinema · HEVC 10-bit") != std::string::npos);
+    OUGHT(text.find("1920 × 800 · 2.40:1 cinema · HEVC 10-bit") > picture);
+    OUGHT(text.find("DTS 5.1 eng · AC-3 stereo pol Lektor\n") != std::string::npos);
+    OUGHT(text.find("pol in the file · ") != std::string::npos);
+    OUGHT(text.find(" beside it\n") != std::string::npos);
+    OUGHT(text.find("HDR10") < picture);
+    OUGHT(text.find("1920 × 800 px") == std::string::npos);
+    OUGHT(text.find("100 B · 2 files · 0 folders\n") != std::string::npos);
+    OUGHT(text.find("100 B · 2 files · 0 folders\n") > place);
+    OUGHT(text.find("Holds") == std::string::npos);
 
     const std::size_t volume = text.find("Volume");
     const std::string after = text.substr(text.find('\n', volume) + 1);
 
-    ought(after.find(" · ") < after.find('\n'));
-    ought(after.find("taken") < after.find('\n', after.find('\n') + 1));
-    ought(after.find("File system") == std::string::npos);
+    OUGHT(after.find(" · ") < after.find('\n'));
+    OUGHT(after.find("taken") < after.find('\n', after.find('\n') + 1));
+    OUGHT(after.find("File system") == std::string::npos);
 
     settled(loop);
 }
@@ -828,30 +828,30 @@ TRIAL("Info: the root of a library shows the census of the library") {
     one.skin(monochrome(true));
     one.visit(one.left(), root);
 
-    ought(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty() && !one.left()->shelving(); }));
+    OUGHT(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
     one.left()->table()->which(0);
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'i'));
-    ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("Average") != std::string::npos; }));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'i'));
+    OUGHT(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("Average") != std::string::npos; }));
 
     const std::string& text = one.info()->text();
 
-    ought(text.find("Library  Jellyfin") != std::string::npos);
-    ought(text.find("3 · 2 films · 1 series") != std::string::npos);
-    ought(text.find("2 seasons · 6 episodes") != std::string::npos);
-    ought(text.find("1 of 3 have an id") != std::string::npos);
-    ought(text.find("0 entries") != std::string::npos);
-    ought(text.find("Picture  8 files") != std::string::npos);
-    ought(text.find("1080p") != std::string::npos);
-    ought(text.find("16:9 ×8") != std::string::npos);
-    ought(text.find("12 h 0 min") != std::string::npos);
-    ought(text.find("film 2.0 KB · episode 35 B") != std::string::npos);
+    OUGHT(text.find("Library  Jellyfin") != std::string::npos);
+    OUGHT(text.find("3 · 2 films · 1 series") != std::string::npos);
+    OUGHT(text.find("2 seasons · 6 episodes") != std::string::npos);
+    OUGHT(text.find("1 of 3 have an id") != std::string::npos);
+    OUGHT(text.find("0 entries") != std::string::npos);
+    OUGHT(text.find("Picture  8 files") != std::string::npos);
+    OUGHT(text.find("1080p") != std::string::npos);
+    OUGHT(text.find("16:9 ×8") != std::string::npos);
+    OUGHT(text.find("12 h 0 min") != std::string::npos);
+    OUGHT(text.find("film 2.0 KB · episode 35 B") != std::string::npos);
 
     // The census came from the panel's own scan: `..` carries its items, shared, and says when the
     // scan runs. A change of that is announced, so Info learns it.
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         const twa::ui::Pointed seen = one.left()->pointed();
 
         return seen.items != nullptr && seen.items->size() == 3 && !seen.scanning;
@@ -861,14 +861,14 @@ TRIAL("Info: the root of a library shows the census of the library") {
     // the census does not have to scan the library anew.
     put(root / "Alien (1979).mkv", std::string(1500, 'x'));
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         for (const talcite::fs::Entry& each : one.left()->entries())
             if (each.where.filename() == "Alien (1979).mkv") return each.size == 1500;
 
         return false;
     }));
 
-    ought(one.left()->pointed().items != nullptr);
+    OUGHT(one.left()->pointed().items != nullptr);
 
     int heard = 0;
 
@@ -881,12 +881,12 @@ TRIAL("Info: the root of a library shows the census of the library") {
     one.left()->shelving(true);
     one.left()->shelving(true);
 
-    same(heard, 1);
-    ought(one.left()->pointed().scanning);
+    SAME(heard, 1);
+    OUGHT(one.left()->pointed().scanning);
 
     one.left()->shelving(false);
 
-    same(heard, 2);
+    SAME(heard, 2);
 
     settled(loop);
 }
@@ -923,12 +923,12 @@ TRIAL("Info: the census takes the panel's items, waits for its scan, and scans o
 
     shown.view->look(scanning);
 
-    ought(awaited(loop, [&shown] { return shown.text().find("Library  Jellyfin") != std::string::npos; }));
+    OUGHT(awaited(loop, [&shown] { return shown.text().find("Library  Jellyfin") != std::string::npos; }));
 
     settled(loop);
 
-    ought(shown.view->counting());
-    ought(shown.text().find("films") == std::string::npos);
+    OUGHT(shown.view->counting());
+    OUGHT(shown.text().find("films") == std::string::npos);
 
     twa::ui::Pointed scanned = scanning;
 
@@ -937,8 +937,8 @@ TRIAL("Info: the census takes the panel's items, waits for its scan, and scans o
 
     shown.view->look(scanned);
 
-    ought(awaited(loop, [&shown] { return !shown.view->reading() && shown.text().find("Volume") != std::string::npos; }));
-    ought(shown.text().find("3 · 3 films") != std::string::npos);
+    OUGHT(awaited(loop, [&shown] { return !shown.view->reading() && shown.text().find("Volume") != std::string::npos; }));
+    OUGHT(shown.text().find("3 · 3 films") != std::string::npos);
 
     // Without the panel's items and without its scan, the census scans the root itself.
     twa::ui::Pointed alone = scanning;
@@ -949,7 +949,7 @@ TRIAL("Info: the census takes the panel's items, waits for its scan, and scans o
 
     other.view->look(alone);
 
-    ought(awaited(loop, [&other] { return !other.view->reading() && other.text().find("2 · 2 films") != std::string::npos; }));
+    OUGHT(awaited(loop, [&other] { return !other.view->reading() && other.text().find("2 · 2 films") != std::string::npos; }));
 }
 
 // Info asks the disk only once the cursor has rested on a thing: at once it shows what the panel
@@ -975,14 +975,14 @@ TRIAL("Info: the disk is asked only after the cursor rests") {
 
     shown.view->look(what);
 
-    ought(shown.view->reading());
-    ought(!shown.view->counting());
-    ought(shown.text().find("kat") != std::string::npos);
-    ought(shown.text().find("Holds") != std::string::npos);
-    ought(shown.text().find("Volume") == std::string::npos);
+    OUGHT(shown.view->reading());
+    OUGHT(!shown.view->counting());
+    OUGHT(shown.text().find("kat") != std::string::npos);
+    OUGHT(shown.text().find("Holds") != std::string::npos);
+    OUGHT(shown.text().find("Volume") == std::string::npos);
 
-    ought(awaited(loop, [&shown] { return !shown.view->reading() && shown.text().find("Volume") != std::string::npos; }));
-    ought(shown.text().find("1 file") != std::string::npos);
+    OUGHT(awaited(loop, [&shown] { return !shown.view->reading() && shown.text().find("Volume") != std::string::npos; }));
+    OUGHT(shown.text().find("1 file") != std::string::npos);
 }
 
 // A series: its seasons with a dot for every episode, and the pictures of its episodes.
@@ -1007,15 +1007,15 @@ TRIAL("Info: a series shows its seasons and the pictures of its episodes") {
 
     Shown shown{loop, reading_with(std::make_shared<Described>(true))};
 
-    ought(shown.looked(series, poirot));
+    OUGHT(shown.looked(series, poirot));
 
     const std::string& text = shown.text();
 
-    ought(text.find("Episodes  2 seasons · 4 episodes") != std::string::npos);
-    ought(text.find("S01 ●●●   3") != std::string::npos);
-    ought(text.find("S02 ●     1") != std::string::npos);
-    ought(text.find("Picture  4 files") != std::string::npos);
-    ought(text.find("16:9 ×4") != std::string::npos);
+    OUGHT(text.find("Episodes  2 seasons · 4 episodes") != std::string::npos);
+    OUGHT(text.find("S01 ●●●   3") != std::string::npos);
+    OUGHT(text.find("S02 ●     1") != std::string::npos);
+    OUGHT(text.find("Picture  4 files") != std::string::npos);
+    OUGHT(text.find("16:9 ×4") != std::string::npos);
 
     settled(loop);
 }
@@ -1063,7 +1063,7 @@ TRIAL("Info: the buttons stand after what can be changed") {
 
     Shown shown{loop, reading_with(std::make_shared<Described>())};
 
-    ought(shown.looked(base / "notatki.txt"));
+    OUGHT(shown.looked(base / "notatki.txt"));
 
     const std::string text = shown.text();
 
@@ -1073,31 +1073,31 @@ TRIAL("Info: the buttons stand after what can be changed") {
         return at == std::string::npos ? std::string{} : text.substr(at, text.find('\n', at) - at);
     };
 
-    ought(line_with("Name").find("[Change…]") != std::string::npos);
-    ought(line_with("Modified").find("[Change…]") != std::string::npos);
-    ought(line_with("Rights").find("[Change…]") != std::string::npos || line_with("Attributes").find("[Change…]") != std::string::npos);
-    ought(line_with("Size").find("[Change…]") == std::string::npos);
-    ought(line_with("Size").find("[Open]") == std::string::npos);
-    ought(line_with("Accessed").find("[Change…]") == std::string::npos);
-    same(line_with("Name").find("[Change…]"), line_with("Modified").find("[Change…]"));
+    OUGHT(line_with("Name").find("[Change…]") != std::string::npos);
+    OUGHT(line_with("Modified").find("[Change…]") != std::string::npos);
+    OUGHT(line_with("Rights").find("[Change…]") != std::string::npos || line_with("Attributes").find("[Change…]") != std::string::npos);
+    OUGHT(line_with("Size").find("[Change…]") == std::string::npos);
+    OUGHT(line_with("Size").find("[Open]") == std::string::npos);
+    OUGHT(line_with("Accessed").find("[Change…]") == std::string::npos);
+    SAME(line_with("Name").find("[Change…]"), line_with("Modified").find("[Change…]"));
 
     // Open and Open with… stand on the line under the name, in the column of the buttons.
     const std::size_t named = text.find('\n', text.find("Name")) + 1;
     const std::string opening = text.substr(named, text.find('\n', named) - named);
 
-    ought(opening.find("[Open] [Open with…]") != std::string::npos);
-    same(opening.find("[Open]"), line_with("Name").find("[Change…]"));
+    OUGHT(opening.find("[Open] [Open with…]") != std::string::npos);
+    SAME(opening.find("[Open]"), line_with("Name").find("[Change…]"));
 
     // A link to the file opens as the file does; a link to nothing has nothing to open.
     if (symlinked(base / "skrot.txt", base / "notatki.txt", false)) {
-        ought(shown.looked(base / "skrot.txt"));
-        ought(shown.text().find("[Open] [Open with…]") != std::string::npos);
+        OUGHT(shown.looked(base / "skrot.txt"));
+        OUGHT(shown.text().find("[Open] [Open with…]") != std::string::npos);
     }
 
     if (symlinked(base / "zerwany.txt", base / "nie-ma.txt", false)) {
-        ought(shown.looked(base / "zerwany.txt"));
-        ought(shown.text().find("zerwany.txt") != std::string::npos);
-        ought(shown.text().find("[Open]") == std::string::npos);
+        OUGHT(shown.looked(base / "zerwany.txt"));
+        OUGHT(shown.text().find("zerwany.txt") != std::string::npos);
+        OUGHT(shown.text().find("[Open]") == std::string::npos);
     }
 
     // The folder from `..` inside it.
@@ -1108,9 +1108,9 @@ TRIAL("Info: the buttons stand after what can be changed") {
 
     shown.view->look(upward);
 
-    ought(awaited(loop, [&shown] { return !shown.view->reading() && shown.text().find("Volume") != std::string::npos; }));
-    ought(shown.text().find("[Change…]") == std::string::npos);
-    ought(shown.text().find("[Open]") == std::string::npos);
+    OUGHT(awaited(loop, [&shown] { return !shown.view->reading() && shown.text().find("Volume") != std::string::npos; }));
+    OUGHT(shown.text().find("[Change…]") == std::string::npos);
+    OUGHT(shown.text().find("[Open]") == std::string::npos);
 
     // A library item.
     const stdfs::path root = nooked("twa-info-przyciski-biblioteka");
@@ -1124,16 +1124,16 @@ TRIAL("Info: the buttons stand after what can be changed") {
     heat.card.identity.kind = twa::shelf::Kind::movie;
     heat.card.identity.title = "Heat";
 
-    ought(shown.looked(root / "Heat (1995)", heat));
+    OUGHT(shown.looked(root / "Heat (1995)", heat));
 
     const std::string item = shown.text();
     const std::size_t name = item.find("Name");
 
-    ought(item.substr(name, item.find('\n', name) - name).find("[Change…]") == std::string::npos);
-    ought(item.find("The library's layout gives the name") != std::string::npos);
-    ought(item.find("[Recognize as…]  [Card…]") != std::string::npos);
-    ought(item.find("Modified") != std::string::npos);
-    ought(item.find("[Open]") == std::string::npos);
+    OUGHT(item.substr(name, item.find('\n', name) - name).find("[Change…]") == std::string::npos);
+    OUGHT(item.find("The library's layout gives the name") != std::string::npos);
+    OUGHT(item.find("[Recognize as…]  [Card…]") != std::string::npos);
+    OUGHT(item.find("Modified") != std::string::npos);
+    OUGHT(item.find("[Open]") == std::string::npos);
 }
 
 // With the focus in Info, Up and Down go from button to button, the chosen one in its own role,
@@ -1148,7 +1148,7 @@ TRIAL("Info: Up, Down and Enter choose a button, and so does a click") {
 
     Shown shown{loop, reading_with(std::make_shared<Described>())};
 
-    ought(shown.looked(base / "notatki.txt"));
+    OUGHT(shown.looked(base / "notatki.txt"));
 
     std::vector<twa::ui::Change> heard;
     std::vector<stdfs::path> about;
@@ -1164,38 +1164,38 @@ TRIAL("Info: Up, Down and Enter choose a button, and so does a click") {
 
     shown.view->enter();
 
-    ought(pressed(shown.top, talcite::ui::Code::enter));
+    OUGHT(pressed(shown.top, talcite::ui::Code::enter));
 
     for (int step = 0; step < 3; ++step) {
-        ought(pressed(shown.top, talcite::ui::Code::down));
-        ought(pressed(shown.top, talcite::ui::Code::enter));
+        OUGHT(pressed(shown.top, talcite::ui::Code::down));
+        OUGHT(pressed(shown.top, talcite::ui::Code::enter));
     }
 
-    same(heard, (std::vector<twa::ui::Change>{twa::ui::Change::name, twa::ui::Change::open, twa::ui::Change::open_with, twa::ui::Change::time}));
-    same(about.back(), base / "notatki.txt");
+    SAME(heard, (std::vector<twa::ui::Change>{twa::ui::Change::name, twa::ui::Change::open, twa::ui::Change::open_with, twa::ui::Change::time}));
+    SAME(about.back(), base / "notatki.txt");
 
     // The chosen button is drawn in its own role.
     const talcite::Snapshot seen = shown.top.render({{0, 0}, {100, 40}});
     const std::optional<talcite::ui::Spot> chosen = spot_of(seen, "Modified", "[Change…]");
 
-    ought(chosen.has_value());
+    OUGHT(chosen.has_value());
 
-    if (chosen) ought(seen.at(*chosen).style.reverse);
+    if (chosen) OUGHT(seen.at(*chosen).style.reverse);
 
     // A click on the button of the rights (or the attributes).
     const std::optional<talcite::ui::Spot> rights = spot_of(seen, "Rights", "[Change…]");
     const std::optional<talcite::ui::Spot> flags = spot_of(seen, "Attributes", "[Change…]");
     const talcite::ui::Spot at = rights ? *rights : flags ? *flags : talcite::ui::Spot{};
 
-    ought(rights.has_value() || flags.has_value());
+    OUGHT(rights.has_value() || flags.has_value());
 
     talcite::ui::ClickEvent click{{at.x + 1, at.y}, talcite::ui::Mouse::left};
 
     (void)shown.top.dispatch(click);
 
-    same(heard.size(), std::size_t{5});
+    SAME(heard.size(), std::size_t{5});
 
-    if (heard.size() == 5) ought(heard.back() == twa::ui::Change::rights || heard.back() == twa::ui::Change::attributes);
+    if (heard.size() == 5) OUGHT(heard.back() == twa::ui::Change::rights || heard.back() == twa::ui::Change::attributes);
 }
 
 // The time of a file as Info writes it reads back to the same moment; a text of another shape, a
@@ -1203,13 +1203,13 @@ TRIAL("Info: Up, Down and Enter choose a button, and so does a click") {
 TRIAL("Info: the time as Info writes it reads back") {
     const std::chrono::sys_seconds when = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
 
-    same(twa::ui::cells::instant_of(twa::ui::cells::instant(when)), std::optional<std::chrono::sys_seconds>{when});
-    same(twa::ui::cells::instant_of("  " + twa::ui::cells::instant(when) + " "), std::optional<std::chrono::sys_seconds>{when});
-    ought(!twa::ui::cells::instant_of("2026-02-30 12:00:00").has_value());
-    ought(!twa::ui::cells::instant_of("2026-10-29 25:00:00").has_value());
-    ought(!twa::ui::cells::instant_of("2026-10-29").has_value());
-    ought(!twa::ui::cells::instant_of("29.10.2026 12:00:00").has_value());
-    ought(!twa::ui::cells::instant_of("").has_value());
+    SAME(twa::ui::cells::instant_of(twa::ui::cells::instant(when)), std::optional<std::chrono::sys_seconds>{when});
+    SAME(twa::ui::cells::instant_of("  " + twa::ui::cells::instant(when) + " "), std::optional<std::chrono::sys_seconds>{when});
+    OUGHT(!twa::ui::cells::instant_of("2026-02-30 12:00:00").has_value());
+    OUGHT(!twa::ui::cells::instant_of("2026-10-29 25:00:00").has_value());
+    OUGHT(!twa::ui::cells::instant_of("2026-10-29").has_value());
+    OUGHT(!twa::ui::cells::instant_of("29.10.2026 12:00:00").has_value());
+    OUGHT(!twa::ui::cells::instant_of("").has_value());
 }
 
 // From Info in place of the right panel: Enter on the name opens the rename with the cursor before
@@ -1230,7 +1230,7 @@ TRIAL("Info: the name, the time and the permissions change from Info") {
 
     one.visit(one.left(), base);
 
-    ought(awaited(loop, [&one, &base] { return one.left()->where() == base && !one.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&one, &base] { return one.left()->where() == base && !one.left()->entries().empty(); }));
 
     one.left()->table()->focus();
 
@@ -1245,103 +1245,103 @@ TRIAL("Info: the name, the time and the permissions change from Info") {
 
     one.look(1, twa::ui::Look::info);
 
-    ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("[Change…]") != std::string::npos; }));
+    OUGHT(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("[Change…]") != std::string::npos; }));
 
     (void)one.render({{0, 0}, {120, 40}});
 
     // The name.
     one.info()->enter();
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
 
     typed(one, "-nowe");
 
-    if (talcite::ui::Field* field = field_in(*one.modals()->current())) same(field->text(), std::string{"notatki-nowe.txt"});
+    if (talcite::ui::Field* field = field_in(*one.modals()->current())) SAME(field->text(), std::string{"notatki-nowe.txt"});
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&base] { return stdfs::exists(base / "notatki-nowe.txt"); }));
-    ought(!stdfs::exists(base / "notatki.txt"));
-    ought(awaited(loop, [&one, &base] {
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&base] { return stdfs::exists(base / "notatki-nowe.txt"); }));
+    OUGHT(!stdfs::exists(base / "notatki.txt"));
+    OUGHT(awaited(loop, [&one, &base] {
         const talcite::fs::Entry* held = one.left()->current();
 
         return held != nullptr && held->where == base / "notatki-nowe.txt" && one.info()->text().find("notatki-nowe.txt") != std::string::npos;
     }));
 
     // The time: a wrong shape keeps the window open, the right one sets it.
-    ought(awaited(loop, [&one] { return !one.info()->reading(); }));
+    OUGHT(awaited(loop, [&one] { return !one.info()->reading(); }));
 
     (void)one.render({{0, 0}, {120, 40}});
 
     one.info()->enter();
 
-    for (int step = 0; step < 3; ++step) ought(pressed(one, talcite::ui::Code::down));
+    for (int step = 0; step < 3; ++step) OUGHT(pressed(one, talcite::ui::Code::down));
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::Stamp*>(one.modals()->current()) != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(dynamic_cast<twa::ui::Stamp*>(one.modals()->current()) != nullptr);
 
     talcite::ui::Field* time = one.modals()->current() != nullptr ? field_in(*one.modals()->current()) : nullptr;
 
-    ought(time != nullptr);
+    OUGHT(time != nullptr);
 
     if (time == nullptr) return;
 
     time->text("wczoraj");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::Stamp*>(one.modals()->current()) != nullptr);
-    ought(anywhere(one.render({{0, 0}, {120, 40}}), "Write the time as 2026-10-29 19:47:10."));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(dynamic_cast<twa::ui::Stamp*>(one.modals()->current()) != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {120, 40}}), "Write the time as 2026-10-29 19:47:10."));
 
     time->text("2001-02-03 04:05:06");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(one.modals()->current() == nullptr);
 
     const std::optional<std::chrono::sys_seconds> wanted = twa::ui::cells::instant_of("2001-02-03 04:05:06");
 
-    ought(awaited(loop, [&base, &wanted] {
+    OUGHT(awaited(loop, [&base, &wanted] {
         return wanted && twa::clocked(stdfs::last_write_time(base / "notatki-nowe.txt")) == *wanted;
     }));
 
-    ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("2001-02-03 04:05:06") != std::string::npos; }));
+    OUGHT(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("2001-02-03 04:05:06") != std::string::npos; }));
 
     (void)one.render({{0, 0}, {120, 40}});
 
     one.info()->enter();
 
-    for (int step = 0; step < 4; ++step) ought(pressed(one, talcite::ui::Code::down));
+    for (int step = 0; step < 4; ++step) OUGHT(pressed(one, talcite::ui::Code::down));
 
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
 #ifdef _WIN32
     // Windows keeps attributes in place of permissions: Read-only from their window.
-    ought(dynamic_cast<twa::ui::Flags*>(one.modals()->current()) != nullptr);
-    ought(pressed(one, U'r'));
-    ought(pressed(one, U'o'));
-    ought(awaited(loop, [&base] { return (stdfs::status(base / "notatki-nowe.txt").permissions() & stdfs::perms::owner_write) == stdfs::perms::none; }));
+    OUGHT(dynamic_cast<twa::ui::Flags*>(one.modals()->current()) != nullptr);
+    OUGHT(pressed(one, U'r'));
+    OUGHT(pressed(one, U'o'));
+    OUGHT(awaited(loop, [&base] { return (stdfs::status(base / "notatki-nowe.txt").permissions() & stdfs::perms::owner_write) == stdfs::perms::none; }));
 
     std::error_code why;
 
     stdfs::permissions(base / "notatki-nowe.txt", stdfs::perms::owner_write, stdfs::perm_options::add, why);
 #else
     // The permissions, by the octal digits.
-    ought(dynamic_cast<twa::ui::Rights*>(one.modals()->current()) != nullptr);
+    OUGHT(dynamic_cast<twa::ui::Rights*>(one.modals()->current()) != nullptr);
 
     talcite::ui::Field* digits = one.modals()->current() != nullptr ? field_in(*one.modals()->current()) : nullptr;
 
-    ought(digits != nullptr);
+    OUGHT(digits != nullptr);
 
     if (digits == nullptr) return;
 
     digits->text("0999");
     digits->focus();
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::Rights*>(one.modals()->current()) != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(dynamic_cast<twa::ui::Rights*>(one.modals()->current()) != nullptr);
 
     digits->text("0600");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&base] { return (stdfs::status(base / "notatki-nowe.txt").permissions() & stdfs::perms::all) == static_cast<stdfs::perms>(0600); }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&base] { return (stdfs::status(base / "notatki-nowe.txt").permissions() & stdfs::perms::all) == static_cast<stdfs::perms>(0600); }));
 #endif
 }

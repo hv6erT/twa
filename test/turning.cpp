@@ -5,7 +5,7 @@
 #include <string>
 #include <utility>
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 // The queue of mailbox surveys, shared by the local mailboxes and those of friends: one survey at a
 // time, each box waiting once with the strongest reason it was queued for.
@@ -27,18 +27,18 @@ TRIAL("Turns: one at a time, in order, the next after the running one ends") {
     turns.queued("a", Why::news);
     turns.queued("b", Why::news);
 
-    ought(turns.next() == turn("a", Why::news));
+    OUGHT(turns.next() == turn("a", Why::news));
 
     // While "a" runs nothing else starts.
-    ought(!turns.next().has_value());
+    OUGHT(!turns.next().has_value());
 
     turns.finished();
 
-    ought(turns.next() == turn("b", Why::news));
+    OUGHT(turns.next() == turn("b", Why::news));
 
     turns.finished();
 
-    ought(!turns.next().has_value());
+    OUGHT(!turns.next().has_value());
 }
 
 // "Synchronize now" while another survey runs is not lost: it waits, and a box already waiting
@@ -49,7 +49,7 @@ TRIAL("Turns: a forced turn while another runs waits, and a waiting box takes th
     turns.queued("a", Why::news);
     turns.queued("b", Why::news);
 
-    ought(turns.next().has_value());
+    OUGHT(turns.next().has_value());
 
     turns.queued("b", Why::forced);
     turns.queued("c", Why::forced);
@@ -57,11 +57,11 @@ TRIAL("Turns: a forced turn while another runs waits, and a waiting box takes th
 
     turns.finished();
 
-    ought(turns.next() == turn("b", Why::forced));
+    OUGHT(turns.next() == turn("b", Why::forced));
 
     turns.finished();
 
-    ought(turns.next() == turn("c", Why::forced));
+    OUGHT(turns.next() == turn("c", Why::forced));
 }
 
 TRIAL("Turns: first puts a box at the front") {
@@ -70,5 +70,5 @@ TRIAL("Turns: first puts a box at the front") {
     turns.queued("a", Why::news);
     turns.queued("b", Why::news, true);
 
-    ought(turns.next() == turn("b", Why::news));
+    OUGHT(turns.next() == turn("b", Why::news));
 }

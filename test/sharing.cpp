@@ -23,7 +23,7 @@
 #include "twa/settings.hpp"
 #include "twa/sharelogin.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Network shares: the refusal sentences and, on POSIX, the whole path through Ctrl+G with a fake
@@ -120,15 +120,15 @@ TRIAL("Share: the login dialog gives the login once, the password masked") {
     {
         Alone stage{{}, true, {}};
 
-        ought(anywhere(stage.seen(), "\\\\NAS\\filmy asks for a login."));
-        ought(anywhere(stage.seen(), "Remember in the system"));
-        ought(!anywhere(stage.seen(), "did not accept"));
+        OUGHT(anywhere(stage.seen(), "\\\\NAS\\filmy asks for a login."));
+        OUGHT(anywhere(stage.seen(), "Remember in the system"));
+        OUGHT(!anywhere(stage.seen(), "did not accept"));
 
         typed(stage, "guest");
         (void)pressed(stage, talcite::ui::Code::tab);
         typed(stage, "tajne");
 
-        ought(!anywhere(stage.seen(), "tajne"));
+        OUGHT(!anywhere(stage.seen(), "tajne"));
 
         // The "Remember in the system" box: Tab to it and Space, then Tab to OK.
         (void)pressed(stage, talcite::ui::Code::tab);
@@ -138,23 +138,23 @@ TRIAL("Share: the login dialog gives the login once, the password masked") {
 
         std::optional<twa::ui::Login> got = stage.window->taken();
 
-        ought(got.has_value());
+        OUGHT(got.has_value());
 
         if (got) {
-            same(got->user, std::string{"guest"});
-            same(got->password, std::string{"tajne"});
-            ought(got->remember);
+            SAME(got->user, std::string{"guest"});
+            SAME(got->password, std::string{"tajne"});
+            OUGHT(got->remember);
         }
 
-        ought(!stage.window->taken().has_value());
+        OUGHT(!stage.window->taken().has_value());
     }
 
     {
         Alone stage{"guest", false, "\\\\NAS\\filmy did not accept this user or password."};
 
-        ought(anywhere(stage.seen(), "did not accept this user or password."));
-        ought(!anywhere(stage.seen(), "Remember in the system"));
-        ought(anywhere(stage.seen(), "guest"));
+        OUGHT(anywhere(stage.seen(), "did not accept this user or password."));
+        OUGHT(!anywhere(stage.seen(), "Remember in the system"));
+        OUGHT(anywhere(stage.seen(), "guest"));
 
         (void)pressed(stage, talcite::ui::Code::tab);
         typed(stage, "x");
@@ -162,11 +162,11 @@ TRIAL("Share: the login dialog gives the login once, the password masked") {
 
         std::optional<twa::ui::Login> got = stage.window->taken();
 
-        ought(got.has_value());
+        OUGHT(got.has_value());
 
         if (got) {
-            same(got->user, std::string{"guest"});
-            ought(!got->remember);
+            SAME(got->user, std::string{"guest"});
+            OUGHT(!got->remember);
         }
     }
 
@@ -176,7 +176,7 @@ TRIAL("Share: the login dialog gives the login once, the password masked") {
         typed(stage, "guest");
         (void)pressed(stage, talcite::ui::Code::escape);
 
-        ought(!stage.window->taken().has_value());
+        OUGHT(!stage.window->taken().has_value());
     }
 }
 
@@ -185,17 +185,17 @@ TRIAL("Share: refusals in plain words, with the address without the rest of the 
     const std::string address = talcite::fs::written(talcite::fs::Share{"NAS", "filmy", "", ""});
     const std::string server = talcite::fs::written(talcite::fs::Share{"NAS", "", "", ""});
 
-    same(twa::refusal(talcite::fs::Refused::login, one, {}), address + " did not accept this user or password.");
-    same(twa::refusal(talcite::fs::Refused::missing, one, {}), address + " — no such share.");
-    ought(twa::refusal(talcite::fs::Refused::network, one, {}).starts_with("Cannot reach " + address + ":"));
-    ought(twa::refusal(talcite::fs::Refused::unsupported, one, {}).starts_with("This system cannot enter " + address + " "));
-    same(twa::refusal(talcite::fs::Refused::other, one, "Bad thing."), "Cannot enter " + address + ": Bad thing.");
+    SAME(twa::refusal(talcite::fs::Refused::login, one, {}), address + " did not accept this user or password.");
+    SAME(twa::refusal(talcite::fs::Refused::missing, one, {}), address + " — no such share.");
+    OUGHT(twa::refusal(talcite::fs::Refused::network, one, {}).starts_with("Cannot reach " + address + ":"));
+    OUGHT(twa::refusal(talcite::fs::Refused::unsupported, one, {}).starts_with("This system cannot enter " + address + " "));
+    SAME(twa::refusal(talcite::fs::Refused::other, one, "Bad thing."), "Cannot enter " + address + ": Bad thing.");
 
     // A credentials conflict speaks of the server: one account holds for the whole server.
     const std::string conflict = twa::refusal(talcite::fs::Refused::conflict, one, {});
 
-    ought(conflict.starts_with("Windows is already connected to " + server + " as another user"));
-    ought(conflict.find("filmy") == std::string::npos);
+    OUGHT(conflict.starts_with("Windows is already connected to " + server + " as another user"));
+    OUGHT(conflict.find("filmy") == std::string::npos);
 }
 
 #ifndef _WIN32
@@ -284,15 +284,15 @@ TRIAL("Share: a mounted share is entered directly, and the address goes into his
 
     went(one, "smb://NAS/filmy/HD");
 
-    ought(stood(loop, *one.left(), fake.mounted() / "HD"));
+    OUGHT(stood(loop, *one.left(), fake.mounted() / "HD"));
 
-    same(one.went().size(), std::size_t{1});
+    SAME(one.went().size(), std::size_t{1});
 
-    if (!one.went().empty()) same(talcite::fs::to_string(one.went().front()), std::string{"smb://NAS/filmy/HD"});
+    if (!one.went().empty()) SAME(talcite::fs::to_string(one.went().front()), std::string{"smb://NAS/filmy/HD"});
 
     // A mounted share does not call gio at all, and the "Connecting to …" hint goes away.
-    same(fake.called(), std::string{});
-    same(one.hint()->text(), std::string{});
+    SAME(fake.called(), std::string{});
+    SAME(one.hint()->text(), std::string{});
 
     // A visit made while connecting wins: the share's late answer no longer does anything.
     const stdfs::path base = nooked("twa-udzial-wprost-inny");
@@ -302,14 +302,14 @@ TRIAL("Share: a mounted share is entered directly, and the address goes into his
     went(one, "smb://NAS/filmy/HD");
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     settled(loop);
 
-    same(one.left()->where(), base);
+    SAME(one.left()->where(), base);
 
     // The late answer also ends the waiting: Esc has nothing left to abandon.
-    ought(!pressed(one, talcite::ui::Code::escape));
+    OUGHT(!pressed(one, talcite::ui::Code::escape));
 }
 
 TRIAL("Share: a refusal opens the login, a wrong password returns to the dialog, a right one enters") {
@@ -322,35 +322,35 @@ TRIAL("Share: a refusal opens the login, a wrong password returns to the dialog,
 
     went(one, "smb://nas/filmy/HD");
 
-    ought(showing(loop, one, "asks for a login."));
+    OUGHT(showing(loop, one, "asks for a login."));
 
     // On POSIX the system keeps no credentials, so there is no "Remember in the system" box.
-    ought(!anywhere(one.render({{0, 0}, {120, 34}}), "Remember in the system"));
+    OUGHT(!anywhere(one.render({{0, 0}, {120, 34}}), "Remember in the system"));
 
     typed(one, "guest");
     (void)pressed(one, talcite::ui::Code::tab);
     typed(one, "zle");
     (void)pressed(one, talcite::ui::Code::enter);
 
-    ought(showing(loop, one, "did not accept this user or password."));
+    OUGHT(showing(loop, one, "did not accept this user or password."));
 
     // The password is masked and appears nowhere on the screen.
-    ought(!anywhere(one.render({{0, 0}, {120, 34}}), "zle"));
+    OUGHT(!anywhere(one.render({{0, 0}, {120, 34}}), "zle"));
 
     // The user stays in its field; the focus goes to the password.
     (void)pressed(one, talcite::ui::Code::tab);
     typed(one, "tajne");
     (void)pressed(one, talcite::ui::Code::enter);
 
-    ought(stood(loop, *one.left(), fake.mounted() / "HD"));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(stood(loop, *one.left(), fake.mounted() / "HD"));
+    OUGHT(one.modals()->current() == nullptr);
 
     // The password went through standard input, not as an argument.
     const std::string called = fake.called();
 
-    ought(called.find("mount smb://nas/filmy/") != std::string::npos);
-    ought(called.find("tajne") == std::string::npos);
-    ought(called.find("zle") == std::string::npos);
+    OUGHT(called.find("mount smb://nas/filmy/") != std::string::npos);
+    OUGHT(called.find("tajne") == std::string::npos);
+    OUGHT(called.find("zle") == std::string::npos);
 }
 
 TRIAL("Share: a bare server gives the list of shares without the hidden ones") {
@@ -366,20 +366,20 @@ TRIAL("Share: a bare server gives the list of shares without the hidden ones") {
 
     went(one, "smb://nas");
 
-    ought(showing(loop, one, "Shares on smb://nas"));
-    ought(anywhere(one.render({{0, 0}, {120, 34}}), "muzyka"));
-    ought(!anywhere(one.render({{0, 0}, {120, 34}}), "IPC$"));
+    OUGHT(showing(loop, one, "Shares on smb://nas"));
+    OUGHT(anywhere(one.render({{0, 0}, {120, 34}}), "muzyka"));
+    OUGHT(!anywhere(one.render({{0, 0}, {120, 34}}), "IPC$"));
 
     (void)pressed(one, talcite::ui::Code::enter);
 
-    ought(stood(loop, *one.left(), fake.mounted()));
+    OUGHT(stood(loop, *one.left(), fake.mounted()));
 
     // The history holds the server and the chosen share, the newest on top.
-    same(one.went().size(), std::size_t{2});
+    SAME(one.went().size(), std::size_t{2});
 
     if (one.went().size() == 2) {
-        same(talcite::fs::to_string(one.went().front()), std::string{"smb://nas/filmy"});
-        same(talcite::fs::to_string(one.went().back()), std::string{"smb://nas"});
+        SAME(talcite::fs::to_string(one.went().front()), std::string{"smb://nas/filmy"});
+        SAME(talcite::fs::to_string(one.went().back()), std::string{"smb://nas"});
     }
 }
 
@@ -393,7 +393,7 @@ TRIAL("Share: a server without shares says what to enter") {
 
     went(one, "smb://pusty");
 
-    ought(showing(loop, one, "smb://pusty shows no shares."));
+    OUGHT(showing(loop, one, "smb://pusty shows no shares."));
 }
 
 // A server that shows no list without a login: the login dialog, and after it the list anew, with
@@ -408,15 +408,15 @@ TRIAL("Share: a login to the bare server, then the list") {
 
     went(one, "smb://zamkniety");
 
-    ought(showing(loop, one, "asks for a login."));
+    OUGHT(showing(loop, one, "asks for a login."));
 
     typed(one, "guest");
     (void)pressed(one, talcite::ui::Code::tab);
     typed(one, "tajne");
     (void)pressed(one, talcite::ui::Code::enter);
 
-    ought(showing(loop, one, "Shares on smb://guest@zamkniety"));
-    ought(fake.called().find("tajne") == std::string::npos);
+    OUGHT(showing(loop, one, "Shares on smb://guest@zamkniety"));
+    OUGHT(fake.called().find("tajne") == std::string::npos);
 }
 
 // Esc while connecting abandons the waiting: the panel stays, and the server's late answer says
@@ -435,12 +435,12 @@ TRIAL("Share: Esc abandons connecting") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     went(one, "smb://nas/wolny");
 
-    ought(one.hint()->text().find("smb://nas/wolny") != std::string::npos);
-    ought(pressed(one, talcite::ui::Code::escape));
+    OUGHT(one.hint()->text().find("smb://nas/wolny") != std::string::npos);
+    OUGHT(pressed(one, talcite::ui::Code::escape));
 
     // The fake sleeps a second and reports success, but creates no GVfs directory; without Esc a
     // message about the missing path would come out.
@@ -448,8 +448,8 @@ TRIAL("Share: Esc abandons connecting") {
 
     while (std::chrono::steady_clock::now() < until) settled(loop, 5);
 
-    ought(one.modals()->current() == nullptr);
-    same(one.left()->where(), base);
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(one.left()->where(), base);
 }
 
 TRIAL("Share: without GVfs it says what to do, and the panel stays") {
@@ -466,16 +466,16 @@ TRIAL("Share: without GVfs it says what to do, and the panel stays") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     went(one, "smb://nas/filmy");
 
-    ought(showing(loop, one, "This system cannot enter smb://nas/filmy by itself."));
+    OUGHT(showing(loop, one, "This system cannot enter smb://nas/filmy by itself."));
 
-    same(one.left()->where(), base);
+    SAME(one.left()->where(), base);
 
     // The refusal removes "Connecting to …"; the message already says everything.
-    same(one.hint()->text(), std::string{});
+    SAME(one.hint()->text(), std::string{});
 }
 
 // A share mounted by GVfs: entering its directory puts it on "This computer" under an smb://
@@ -488,37 +488,37 @@ TRIAL("Share: a GVfs directory appears on This computer as smb://, Enter enters 
     stdfs::create_directories(fake.mounted() / "HD");
     std::ofstream{fake.mounted() / "HD" / "film.mkv"} << "x";
 
-    same(talcite::fs::to_string(twa::share_of(fake.mounted() / "HD")), std::string{"smb://nas/filmy"});
+    SAME(talcite::fs::to_string(twa::share_of(fake.mounted() / "HD")), std::string{"smb://nas/filmy"});
 
     twa::Settings settings;
     twa::ui::Panels one{settings};
 
     one.visit(one.left(), fake.mounted() / "HD");
 
-    ought(stood(loop, *one.left(), fake.mounted() / "HD"));
+    OUGHT(stood(loop, *one.left(), fake.mounted() / "HD"));
 
-    ought(!one.shares().empty());
+    OUGHT(!one.shares().empty());
 
-    if (!one.shares().empty()) same(talcite::fs::to_string(one.shares().front()), std::string{"smb://nas/filmy"});
+    if (!one.shares().empty()) SAME(talcite::fs::to_string(one.shares().front()), std::string{"smb://nas/filmy"});
 
     one.visit(one.right(), {});
 
-    ought(awaited(loop, [&one] { return one.right()->computer() && !one.right()->places().empty(); }));
+    OUGHT(awaited(loop, [&one] { return one.right()->computer() && !one.right()->places().empty(); }));
 
     std::size_t at = 0;
 
     while (at < one.right()->places().size() && one.right()->places()[at].group != twa::Place::Group::share) ++at;
 
-    ought(at < one.right()->places().size());
+    OUGHT(at < one.right()->places().size());
 
     if (at >= one.right()->places().size()) return;
 
     one.right()->table()->focus();
     one.right()->table()->which(at);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(stood(loop, *one.right(), fake.mounted()));
-    same(fake.called(), std::string{});
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(stood(loop, *one.right(), fake.mounted()));
+    SAME(fake.called(), std::string{});
 }
 
 #endif

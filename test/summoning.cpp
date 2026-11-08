@@ -30,7 +30,7 @@
 #include "twa/link.hpp"
 #include "twa/talk.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 #ifndef _WIN32
@@ -193,24 +193,24 @@ Pair paired(const std::string& name) {
 TRIAL("Talk: a frame is a length and a body, piece by piece and several at once") {
     const talcite::Bytes one = framed(talcite::bytes("abc"));
 
-    same(one.size(), std::size_t{7});
-    ought(one[0] == std::byte{0} && one[1] == std::byte{0} && one[2] == std::byte{0} && one[3] == std::byte{3});
+    SAME(one.size(), std::size_t{7});
+    OUGHT(one[0] == std::byte{0} && one[1] == std::byte{0} && one[2] == std::byte{0} && one[3] == std::byte{3});
 
     talcite::Bytes pending;
 
-    ought(!unframed(pending));
+    OUGHT(!unframed(pending));
 
     // Byte by byte: complete only with the last one.
     for (std::size_t each = 0; each + 1 < one.size(); ++each) {
         pending.push_back(one[each]);
 
-        ought(!unframed(pending));
+        OUGHT(!unframed(pending));
     }
 
     pending.push_back(one.back());
 
-    ought(unframed(pending) == std::optional{talcite::bytes("abc")});
-    ought(pending.empty());
+    OUGHT(unframed(pending) == std::optional{talcite::bytes("abc")});
+    OUGHT(pending.empty());
 
     // Two and a half frames at once: two come out, the rest waits.
     const talcite::Bytes big = framed(talcite::Bytes(300, std::byte{7}));
@@ -219,27 +219,27 @@ TRIAL("Talk: a frame is a length and a body, piece by piece and several at once"
     pending.insert(pending.end(), big.begin(), big.end());
     pending.insert(pending.end(), one.begin(), one.begin() + 5);
 
-    ought(unframed(pending) == std::optional{talcite::bytes("abc")});
-    ought(unframed(pending) == std::optional{talcite::Bytes(300, std::byte{7})});
-    ought(!unframed(pending));
-    same(pending.size(), std::size_t{5});
+    OUGHT(unframed(pending) == std::optional{talcite::bytes("abc")});
+    OUGHT(unframed(pending) == std::optional{talcite::Bytes(300, std::byte{7})});
+    OUGHT(!unframed(pending));
+    SAME(pending.size(), std::size_t{5});
 
     // An empty body is a frame too.
     talcite::Bytes empty = framed({});
 
-    ought(unframed(empty) == std::optional{talcite::Bytes{}});
+    OUGHT(unframed(empty) == std::optional{talcite::Bytes{}});
 
     // A frame over a mebibyte can be neither sent nor accepted; right at the limit it still can.
-    threw(static_cast<void>(framed(talcite::Bytes(widest_frame + 1))));
-    same(framed(talcite::Bytes(widest_frame)).size(), widest_frame + 4);
+    THREW(static_cast<void>(framed(talcite::Bytes(widest_frame + 1))));
+    SAME(framed(talcite::Bytes(widest_frame)).size(), widest_frame + 4);
 
     talcite::Bytes huge{std::byte{0}, std::byte{0x10}, std::byte{0}, std::byte{1}};
 
-    threw(static_cast<void>(unframed(huge)));
+    THREW(static_cast<void>(unframed(huge)));
 
     talcite::Bytes edge{std::byte{0}, std::byte{0x10}, std::byte{0}, std::byte{0}};
 
-    ought(!unframed(edge));
+    OUGHT(!unframed(edge));
 }
 
 TRIAL("Talk: messages go in order, an end after a frame is nothing, a cut frame is a refusal") {
@@ -269,23 +269,23 @@ TRIAL("Talk: messages go in order, an end after a frame is nothing, a cut frame 
 
     std::move(*last).timeout(patience).get();
 
-    ought(reading.wait_for(patience) == std::future_status::ready);
-    same(reading.get(), 1000);
+    OUGHT(reading.wait_for(patience) == std::future_status::ready);
+    SAME(reading.get(), 1000);
 
-    ought(client.kindred() == server.kindred());
+    OUGHT(client.kindred() == server.kindred());
 
     // A second copy of the handle of the same talk: closing one breaks both.
     const Talk twin = client;
 
     client.close();
 
-    ought(!server.heard().timeout(patience).get().has_value());
+    OUGHT(!server.heard().timeout(patience).get().has_value());
 
-    threw(client.said(Value{1}).get());
+    THREW(client.said(Value{1}).get());
     // A refusal at once, not silence until the deadline: the queue of a broken talk wakes no one
     // any more.
-    ought(refused(twin.said(Value{1})));
-    threw(client.heard().timeout(patience).get());
+    OUGHT(refused(twin.said(Value{1})));
+    THREW(client.heard().timeout(patience).get());
 
     // A cut frame: three bytes of the body out of four, then the end.
     Pair cut = paired("urwana");
@@ -299,7 +299,7 @@ TRIAL("Talk: messages go in order, an end after a frame is nothing, a cut frame 
     cut.client.write(half, 2000ms).get();
     cut.client.close();
 
-    threw(listener.heard().timeout(patience).get());
+    THREW(listener.heard().timeout(patience).get());
 }
 
 TRIAL("Talk: a message too long goes as its stand-in, and of a kind only the newest waits") {
@@ -317,11 +317,11 @@ TRIAL("Talk: a message too long goes as its stand-in, and of a kind only the new
     // Too long for a frame: the stand-in goes; what fits goes itself.
     client.said(Value{std::string(widest_frame, 'x')}, Value{"za-duzo"}).timeout(patience).get();
 
-    same(heard_text(), std::string{"za-duzo"});
+    SAME(heard_text(), std::string{"za-duzo"});
 
     client.said(Value{"krotko"}, Value{"za-duzo"}).timeout(patience).get();
 
-    same(heard_text(), std::string{"krotko"});
+    SAME(heard_text(), std::string{"krotko"});
 
     // Nobody reads, so the big frames stay in the queue. A newer message of the same kind takes the
     // place of the waiting one and goes after what was said in between; the older one's promise is
@@ -336,10 +336,10 @@ TRIAL("Talk: a message too long goes as its stand-in, and of a kind only the new
 
     talcite::Promise<void> second = client.said(Value{"stan-2"}, Value{"za-duzo"}, "stan");
 
-    for (int each = 0; each < 4; ++each) same(heard_text().size(), big.size());
+    for (int each = 0; each < 4; ++each) SAME(heard_text().size(), big.size());
 
-    same(heard_text(), std::string{"pomiedzy"});
-    same(heard_text(), std::string{"stan-2"});
+    SAME(heard_text(), std::string{"pomiedzy"});
+    SAME(heard_text(), std::string{"stan-2"});
 
     std::move(first).timeout(patience).get();
     std::move(second).timeout(patience).get();
@@ -357,7 +357,7 @@ TRIAL("Talk with the daemon: an answer without a result is a refusal, and at mos
 
     const std::optional<Link> link = Link::reached(runtime, twa::codecs::json()).timeout(patience).get();
 
-    ought(link.has_value());
+    OUGHT(link.has_value());
 
     if (!link) return;
 
@@ -376,11 +376,11 @@ TRIAL("Talk with the daemon: an answer without a result is a refusal, and at mos
 
     const std::optional<Value> question = daemon.heard().timeout(patience).get();
 
-    ought(question.has_value());
+    OUGHT(question.has_value());
 
     const Value* number = question ? talcite::json::member(*question, "id") : nullptr;
 
-    ought(number != nullptr && question && text(talcite::json::member(*question, "ask")) == "hello");
+    OUGHT(number != nullptr && question && text(talcite::json::member(*question, "ask")) == "hello");
 
     // An answer without a result and without a reason is the refusal `bad`; one with someone else's
     // number is skipped.
@@ -389,12 +389,12 @@ TRIAL("Talk with the daemon: an answer without a result is a refusal, and at mos
 
     const Answer answer = std::move(asking).timeout(patience).get();
 
-    ought(!answer.ok.has_value());
-    same(answer.error, std::string{"bad"});
+    OUGHT(!answer.ok.has_value());
+    SAME(answer.error, std::string{"bad"});
 
     const Value first = link->told().timeout(patience).get();
 
-    ought(talcite::json::member(first, "n") != nullptr && *talcite::json::member(first, "n") == Value{1});
+    OUGHT(talcite::json::member(first, "n") != nullptr && *talcite::json::member(first, "n") == Value{1});
 
     // A message without an answer number and without an event goes nowhere.
     daemon.said(Value{Object{{"coś", Value{1}}}}).timeout(patience).get();
@@ -407,19 +407,19 @@ TRIAL("Talk with the daemon: an answer without a result is a refusal, and at mos
         if (talcite::json::member(next, "n") == nullptr || *talcite::json::member(next, "n") != Value{counted + 1}) break;
     }
 
-    same(counted, 1000);
+    SAME(counted, 1000);
 
     // The end of the talk on the daemon's side: whoever waits for an event and whoever asked without
     // an answer get a refusal.
     auto waiting = link->told();
     auto pending = link->asked("list");
 
-    ought(daemon.heard().timeout(patience).get().has_value());
+    OUGHT(daemon.heard().timeout(patience).get().has_value());
 
     daemon.close();
 
-    ought(refused(std::move(waiting)));
-    ought(refused(std::move(pending)));
+    OUGHT(refused(std::move(waiting)));
+    OUGHT(refused(std::move(pending)));
 }
 
 // --- Daemon ---------------------------------------------------------------------------------------
@@ -434,18 +434,18 @@ TRIAL("Daemon: greeting, a second copy stops at the lock, ending on request") {
 
     const Answer hello = ask(link, "hello");
 
-    ought(hello.ok.has_value() && hello.error.empty());
-    ought(at(hello, "version") != nullptr && *at(hello, "version") == Value{talk_version});
+    OUGHT(hello.ok.has_value() && hello.error.empty());
+    OUGHT(at(hello, "version") != nullptr && *at(hello, "version") == Value{talk_version});
 
     // A second copy: the lock is taken, it ends at once, and the first one still answers.
-    ought(served(place, twa::codecs::json(), brisk) == Ending::already);
-    ought(ask(link, "hello").ok.has_value());
+    OUGHT(served(place, twa::codecs::json(), brisk) == Ending::already);
+    OUGHT(ask(link, "hello").ok.has_value());
 
     const Answer bye = ask(link, "quit");
 
-    ought(bye.ok.has_value());
-    ought(one.over(5s));
-    ought(one.ended() == Ending::finished);
+    OUGHT(bye.ok.has_value());
+    OUGHT(one.over(5s));
+    OUGHT(one.ended() == Ending::finished);
 
     // After the end: the socket is gone, the talk refuses, and the lock is free for the next copy.
     // The socket file goes with the last handle, and the last one is released by an accept that ends
@@ -455,15 +455,15 @@ TRIAL("Daemon: greeting, a second copy stops at the lock, ending on request") {
     while (stdfs::exists(socket_in(place.runtime)) && std::chrono::steady_clock::now() < until)
         std::this_thread::sleep_for(10ms);
 
-    ought(!stdfs::exists(socket_in(place.runtime)));
-    threw(link.told().timeout(patience).get());
-    threw(link.asked("hello").timeout(patience).get());
+    OUGHT(!stdfs::exists(socket_in(place.runtime)));
+    THREW(link.told().timeout(patience).get());
+    THREW(link.asked("hello").timeout(patience).get());
 
     Running two{place};
     const Link again = linked(place.runtime);
 
-    ought(ask(again, "quit").ok.has_value());
-    ought(two.over(5s));
+    OUGHT(ask(again, "quit").ok.has_value());
+    OUGHT(two.over(5s));
 }
 
 TRIAL("Daemon: an invitation through the talk — key, state, an event for the other client, and the record") {
@@ -477,104 +477,104 @@ TRIAL("Daemon: an invitation through the talk — key, state, an event for the o
         const Link other = linked(place.runtime);
 
         // The second client is already at the daemon before the change.
-        ought(ask(other, "hello").ok.has_value());
-        ought(ask(mine, "hello").ok.has_value());
+        OUGHT(ask(other, "hello").ok.has_value());
+        OUGHT(ask(mine, "hello").ok.has_value());
 
         const Answer made = ask(mine, "invite", Object{{"proposal", described(proposal(root))}});
 
-        ought(made.ok.has_value());
+        OUGHT(made.ok.has_value());
 
         const std::optional<Key> key = heard(text(at(made, "key")));
 
-        ought(key.has_value() && key->word.size() == 15);
+        OUGHT(key.has_value() && key->word.size() == 15);
 
         const std::optional<Invitation> invitation =
             at(made, "invitation") != nullptr ? understood(*at(made, "invitation")) : std::nullopt;
 
-        ought(invitation.has_value());
+        OUGHT(invitation.has_value());
 
         if (!invitation || !key) return;
 
-        same(invitation->name, std::string{"Dla Ani"});
-        ought(invitation->scope == std::vector<stdfs::path>{root / "filmy"});
-        ought(invitation->key.label == key->label);
-        ought(invitation->key.word.empty());
-        same(state_of(made), std::string{"active"});
+        SAME(invitation->name, std::string{"Dla Ani"});
+        OUGHT(invitation->scope == std::vector<stdfs::path>{root / "filmy"});
+        OUGHT(invitation->key.label == key->label);
+        OUGHT(invitation->key.word.empty());
+        SAME(state_of(made), std::string{"active"});
 
         // Both get the event, including the one who made the change.
         for (const Link* each : {&other, &mine}) {
             const Value event = each->told().timeout(patience).get();
 
-            same(text(talcite::json::member(event, "event")), std::string{"invitations"});
+            SAME(text(talcite::json::member(event, "event")), std::string{"invitations"});
 
             const Value* list = talcite::json::member(event, "invitations");
 
-            ought(list != nullptr && list->array() != nullptr && list->array()->size() == 1);
+            OUGHT(list != nullptr && list->array() != nullptr && list->array()->size() == 1);
         }
 
         const Answer listed = ask(other, "list");
         const Value* list = at(listed, "invitations");
 
-        ought(list != nullptr && list->array() != nullptr && list->array()->size() == 1);
-        ought(list != nullptr && list->array() != nullptr && !list->array()->empty() &&
+        OUGHT(list != nullptr && list->array() != nullptr && list->array()->size() == 1);
+        OUGHT(list != nullptr && list->array() != nullptr && !list->array()->empty() &&
               text(talcite::json::member(list->array()->front(), "state")) == "active");
 
-        same(text(at(ask(other, "key", about(invitation->id)), "key")), spelled(*key));
+        SAME(text(at(ask(other, "key", about(invitation->id)), "key")), spelled(*key));
 
-        same(state_of(ask(mine, "pause", about(invitation->id))), std::string{"paused"});
-        same(state_of(ask(mine, "resume", about(invitation->id))), std::string{"active"});
+        SAME(state_of(ask(mine, "pause", about(invitation->id))), std::string{"paused"});
+        SAME(state_of(ask(mine, "resume", about(invitation->id))), std::string{"active"});
 
         Object past = about(invitation->id);
 
         past.push_back(Member{"until", Value{std::int64_t{1000}}});
 
-        same(state_of(ask(mine, "extend", past)), std::string{"expired"});
+        SAME(state_of(ask(mine, "extend", past)), std::string{"expired"});
 
         Object endless = about(invitation->id);
 
         endless.push_back(Member{"until", Value{nullptr}});
 
-        same(state_of(ask(mine, "extend", endless)), std::string{"active"});
+        SAME(state_of(ask(mine, "extend", endless)), std::string{"active"});
 
         Object wrong = about(invitation->id);
 
         wrong.push_back(Member{"until", Value{"jutro"}});
 
-        same(ask(mine, "extend", wrong).error, std::string{"bad"});
-        same(ask(mine, "extend", about(invitation->id)).error, std::string{"bad"});
+        SAME(ask(mine, "extend", wrong).error, std::string{"bad"});
+        SAME(ask(mine, "extend", about(invitation->id)).error, std::string{"bad"});
 
         // The log a page at a time; a negative start is malformed, an unknown invitation unknown.
         const Answer page = ask(mine, "invitation-log", about(invitation->id));
         const Value* lines = at(page, "log");
 
-        ought(lines != nullptr && lines->array() != nullptr && lines->array()->empty());
+        OUGHT(lines != nullptr && lines->array() != nullptr && lines->array()->empty());
         const Value* logged = at(page, "logged");
 
-        ought(logged != nullptr && logged->integer() != nullptr && *logged->integer() == 0);
+        OUGHT(logged != nullptr && logged->integer() != nullptr && *logged->integer() == 0);
 
         Object before = about(invitation->id);
 
         before.push_back(Member{"from", Value{std::int64_t{-1}}});
 
-        same(ask(mine, "invitation-log", before).error, std::string{"bad"});
-        same(ask(mine, "invitation-log", about("nieznane")).error, std::string{"unknown"});
+        SAME(ask(mine, "invitation-log", before).error, std::string{"bad"});
+        SAME(ask(mine, "invitation-log", about("nieznane")).error, std::string{"unknown"});
 
-        same(state_of(ask(mine, "revoke", about(invitation->id))), std::string{"revoked"});
+        SAME(state_of(ask(mine, "revoke", about(invitation->id))), std::string{"revoked"});
 
         // A revoked invitation stays revoked and no longer shows its word.
-        same(ask(mine, "key", about(invitation->id)).error, std::string{"revoked"});
-        same(ask(mine, "resume", about(invitation->id)).error, std::string{"revoked"});
-        same(ask(mine, "extend", endless).error, std::string{"revoked"});
+        SAME(ask(mine, "key", about(invitation->id)).error, std::string{"revoked"});
+        SAME(ask(mine, "resume", about(invitation->id)).error, std::string{"revoked"});
+        SAME(ask(mine, "extend", endless).error, std::string{"revoked"});
 
-        ought(ask(mine, "quit").ok.has_value());
-        ought(one.over(5s));
+        OUGHT(ask(mine, "quit").ok.has_value());
+        OUGHT(one.over(5s));
     }
 
     // On disk: revoked, without the word.
     const std::vector<Invitation> kept_ones = recalled(place.state, twa::codecs::json()).get();
 
-    same(kept_ones.size(), std::size_t{1});
-    ought(!kept_ones.empty() && kept_ones.front().revoked && kept_ones.front().key.word.empty());
+    SAME(kept_ones.size(), std::size_t{1});
+    OUGHT(!kept_ones.empty() && kept_ones.front().revoked && kept_ones.front().key.word.empty());
 
     // The next daemon reads the record; a forgotten invitation leaves the list and the disk.
     {
@@ -584,22 +584,22 @@ TRIAL("Daemon: an invitation through the talk — key, state, an event for the o
         const Answer listed = ask(mine, "list");
         const Value* list = at(listed, "invitations");
 
-        ought(list != nullptr && list->array() != nullptr && list->array()->size() == 1);
+        OUGHT(list != nullptr && list->array() != nullptr && list->array()->size() == 1);
 
-        ought(ask(mine, "forget", about(kept_ones.front().id)).ok.has_value());
+        OUGHT(ask(mine, "forget", about(kept_ones.front().id)).ok.has_value());
 
         const Answer emptied = ask(mine, "list");
         const Value* after = at(emptied, "invitations");
 
-        ought(after != nullptr && after->array() != nullptr && after->array()->empty());
+        OUGHT(after != nullptr && after->array() != nullptr && after->array()->empty());
 
-        same(ask(mine, "forget", about(kept_ones.front().id)).error, std::string{"unknown"});
+        SAME(ask(mine, "forget", about(kept_ones.front().id)).error, std::string{"unknown"});
 
-        ought(ask(mine, "quit").ok.has_value());
-        ought(two.over(5s));
+        OUGHT(ask(mine, "quit").ok.has_value());
+        OUGHT(two.over(5s));
     }
 
-    ought(recalled(place.state, twa::codecs::json()).get().empty());
+    OUGHT(recalled(place.state, twa::codecs::json()).get().empty());
 }
 
 TRIAL("Daemon: a question outside the protocol is refused, and the talk goes on") {
@@ -610,11 +610,11 @@ TRIAL("Daemon: a question outside the protocol is refused, and the talk goes on"
 
     const Link link = linked(place.runtime);
 
-    same(ask(link, "fly").error, std::string{"unknown-ask"});
-    same(ask(link, "invite").error, std::string{"bad"});
-    same(ask(link, "invite", Object{{"proposal", Value{Object{{"name", Value{"bez zakresu"}}}}}}).error, std::string{"bad"});
-    same(ask(link, "pause", about("nie-ma-takiego")).error, std::string{"unknown"});
-    same(ask(link, "key").error, std::string{"unknown"});
+    SAME(ask(link, "fly").error, std::string{"unknown-ask"});
+    SAME(ask(link, "invite").error, std::string{"bad"});
+    SAME(ask(link, "invite", Object{{"proposal", Value{Object{{"name", Value{"bez zakresu"}}}}}}).error, std::string{"bad"});
+    SAME(ask(link, "pause", about("nie-ma-takiego")).error, std::string{"unknown"});
+    SAME(ask(link, "key").error, std::string{"unknown"});
 
     // Without a question, and not an object: a refusal with the number that came, or without one.
     std::optional<talcite::net::Stream> raw;
@@ -629,7 +629,7 @@ TRIAL("Daemon: a question outside the protocol is refused, and the talk goes on"
         }
     }
 
-    ought(raw.has_value());
+    OUGHT(raw.has_value());
 
     if (!raw) return;
 
@@ -639,18 +639,18 @@ TRIAL("Daemon: a question outside the protocol is refused, and the talk goes on"
 
     const std::optional<Value> no_ask = talk.heard().timeout(patience).get();
 
-    ought(no_ask && talcite::json::member(*no_ask, "re") != nullptr && *talcite::json::member(*no_ask, "re") == Value{7});
-    ought(no_ask && text(talcite::json::member(*no_ask, "error")) == "bad");
+    OUGHT(no_ask && talcite::json::member(*no_ask, "re") != nullptr && *talcite::json::member(*no_ask, "re") == Value{7});
+    OUGHT(no_ask && text(talcite::json::member(*no_ask, "error")) == "bad");
 
     talk.said(Value{Array{Value{1}, Value{2}}}).get();
 
     const std::optional<Value> not_object = talk.heard().timeout(patience).get();
 
-    ought(not_object && talcite::json::member(*not_object, "re") != nullptr &&
+    OUGHT(not_object && talcite::json::member(*not_object, "re") != nullptr &&
           talcite::json::member(*not_object, "re")->type() == talcite::json::Type::null);
-    ought(not_object && text(talcite::json::member(*not_object, "error")) == "bad");
+    OUGHT(not_object && text(talcite::json::member(*not_object, "error")) == "bad");
 
-    ought(ask(link, "hello").ok.has_value());
+    OUGHT(ask(link, "hello").ok.has_value());
 
     // A frame over a mebibyte breaks this one talk; the daemon and the other clients stay.
     talcite::net::Stream greedy = talcite::net::Stream::connect(
@@ -659,11 +659,11 @@ TRIAL("Daemon: a question outside the protocol is refused, and the talk goes on"
 
     greedy.write(talcite::Bytes{std::byte{0}, std::byte{0x20}, std::byte{0}, std::byte{0}}, 2000ms).get();
 
-    ought(greedy.read(16, 5000ms).get().empty());
-    ought(ask(link, "hello").ok.has_value());
+    OUGHT(greedy.read(16, 5000ms).get().empty());
+    OUGHT(ask(link, "hello").ok.has_value());
 
-    ought(ask(link, "quit").ok.has_value());
-    ought(one.over(5s));
+    OUGHT(ask(link, "quit").ok.has_value());
+    OUGHT(one.over(5s));
 }
 
 TRIAL("Daemon: ends after silence, but not while someone talks or an invitation is active") {
@@ -678,12 +678,12 @@ TRIAL("Daemon: ends after silence, but not while someone talks or an invitation 
 
         std::this_thread::sleep_for(700ms);
 
-        ought(!one.over(0ms));
-        ought(ask(link, "hello").ok.has_value());
+        OUGHT(!one.over(0ms));
+        OUGHT(ask(link, "hello").ok.has_value());
 
         link.close();
 
-        ought(one.over(5s));
+        OUGHT(one.over(5s));
     }
 
     // An active invitation keeps the daemon up without clients; a paused one does not.
@@ -698,7 +698,7 @@ TRIAL("Daemon: ends after silence, but not while someone talks or an invitation 
         const Answer listed = ask(link, "list");
         const Value* list = at(listed, "invitations");
 
-        ought(list != nullptr && list->array() != nullptr && list->array()->size() == 1);
+        OUGHT(list != nullptr && list->array() != nullptr && list->array()->size() == 1);
 
         const std::string id =
             list != nullptr && list->array() != nullptr && !list->array()->empty()
@@ -709,15 +709,15 @@ TRIAL("Daemon: ends after silence, but not while someone talks or an invitation 
 
         std::this_thread::sleep_for(700ms);
 
-        ought(!two.over(0ms));
+        OUGHT(!two.over(0ms));
 
         link = linked(place.runtime);
 
-        same(state_of(ask(link, "pause", about(id))), std::string{"paused"});
+        SAME(state_of(ask(link, "pause", about(id))), std::string{"paused"});
 
         link.close();
 
-        ought(two.over(5s));
+        OUGHT(two.over(5s));
     }
 }
 
@@ -783,51 +783,51 @@ TRIAL("Daemon: starts at login while something is active") {
 
         const Link link = linked(place.runtime);
 
-        ought(eventually([&entry] { return !stdfs::exists(entry); }));
+        OUGHT(eventually([&entry] { return !stdfs::exists(entry); }));
 
         const Answer made = ask(link, "invite", Object{{"proposal", described(proposal(root))}});
         const Value* invitation = at(made, "invitation");
 
         id = invitation != nullptr ? text(talcite::json::member(*invitation, "id")) : std::string{};
 
-        ought(eventually([&entry] { return stdfs::exists(entry); }));
+        OUGHT(eventually([&entry] { return stdfs::exists(entry); }));
 
         std::ifstream input{entry, std::ios::binary};
         const std::string inside{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 
-        ought(inside.find("Exec=/opt/twa/twad\n") != std::string::npos);
+        OUGHT(inside.find("Exec=/opt/twa/twad\n") != std::string::npos);
 
-        ought(state_of(ask(link, "pause", about(id))) == "paused");
-        ought(eventually([&entry] { return !stdfs::exists(entry); }));
+        OUGHT(state_of(ask(link, "pause", about(id))) == "paused");
+        OUGHT(eventually([&entry] { return !stdfs::exists(entry); }));
 
-        ought(state_of(ask(link, "resume", about(id))) == "active");
-        ought(eventually([&entry] { return stdfs::exists(entry); }));
+        OUGHT(state_of(ask(link, "resume", about(id))) == "active");
+        OUGHT(eventually([&entry] { return stdfs::exists(entry); }));
 
-        ought(ask(link, "quit").ok.has_value());
-        ought(one.over(5s));
+        OUGHT(ask(link, "quit").ok.has_value());
+        OUGHT(one.over(5s));
     }
 
-    ought(stdfs::exists(entry));
+    OUGHT(stdfs::exists(entry));
 
     {
         Running two{place};
 
         const Link link = linked(place.runtime);
 
-        ought(state_of(ask(link, "revoke", about(id))) == "revoked");
-        ought(eventually([&entry] { return !stdfs::exists(entry); }));
+        OUGHT(state_of(ask(link, "revoke", about(id))) == "revoked");
+        OUGHT(eventually([&entry] { return !stdfs::exists(entry); }));
 
         // An invitation that expires by itself, without any change: the entry goes away as time passes.
         Proposal brief = proposal(root);
 
         brief.limits.until = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()) + std::chrono::seconds{2};
 
-        ought(ask(link, "invite", Object{{"proposal", described(brief)}}).ok.has_value());
-        ought(eventually([&entry] { return stdfs::exists(entry); }));
-        ought(eventually([&entry] { return !stdfs::exists(entry); }));
+        OUGHT(ask(link, "invite", Object{{"proposal", described(brief)}}).ok.has_value());
+        OUGHT(eventually([&entry] { return stdfs::exists(entry); }));
+        OUGHT(eventually([&entry] { return !stdfs::exists(entry); }));
 
-        ought(ask(link, "quit").ok.has_value());
-        ought(two.over(5s));
+        OUGHT(ask(link, "quit").ok.has_value());
+        OUGHT(two.over(5s));
     }
 
     // Without a start command the daemon does not touch the entry at all.
@@ -838,12 +838,12 @@ TRIAL("Daemon: starts at login while something is active") {
 
         const Link link = linked(place.runtime);
 
-        ought(ask(link, "list").ok.has_value());
-        ought(ask(link, "quit").ok.has_value());
-        ought(three.over(5s));
+        OUGHT(ask(link, "list").ok.has_value());
+        OUGHT(ask(link, "quit").ok.has_value());
+        OUGHT(three.over(5s));
     }
 
-    ought(stdfs::exists(entry));
+    OUGHT(stdfs::exists(entry));
 }
 
 // The setting from twa: off, the entry goes away despite an active invitation; on, it comes back.
@@ -862,23 +862,23 @@ TRIAL("Daemon: the start-at-login setting changed in twa takes effect at once") 
 
         const Link link = linked(place.runtime);
 
-        ought(ask(link, "invite", Object{{"proposal", described(proposal(root))}}).ok.has_value());
-        ought(eventually([&entry] { return stdfs::exists(entry); }));
+        OUGHT(ask(link, "invite", Object{{"proposal", described(proposal(root))}}).ok.has_value());
+        OUGHT(eventually([&entry] { return stdfs::exists(entry); }));
 
-        same(ask(link, "autostart").error, std::string{"bad"});
-        same(ask(link, "autostart", Object{{"on", Value{"tak"}}}).error, std::string{"bad"});
+        SAME(ask(link, "autostart").error, std::string{"bad"});
+        SAME(ask(link, "autostart", Object{{"on", Value{"tak"}}}).error, std::string{"bad"});
 
         const Answer off = ask(link, "autostart", Object{{"on", Value{false}}});
         const Value* said = at(off, "autostart");
 
-        ought(said != nullptr && said->boolean() != nullptr && !*said->boolean());
-        ought(eventually([&entry] { return !stdfs::exists(entry); }));
+        OUGHT(said != nullptr && said->boolean() != nullptr && !*said->boolean());
+        OUGHT(eventually([&entry] { return !stdfs::exists(entry); }));
 
-        ought(ask(link, "autostart", Object{{"on", Value{true}}}).ok.has_value());
-        ought(eventually([&entry] { return stdfs::exists(entry); }));
+        OUGHT(ask(link, "autostart", Object{{"on", Value{true}}}).ok.has_value());
+        OUGHT(eventually([&entry] { return stdfs::exists(entry); }));
 
-        ought(ask(link, "quit").ok.has_value());
-        ought(one.over(5s));
+        OUGHT(ask(link, "quit").ok.has_value());
+        OUGHT(one.over(5s));
     }
 
     stdfs::remove(entry);
@@ -890,17 +890,17 @@ TRIAL("Daemon: the start-at-login setting changed in twa takes effect at once") 
 
         const Link link = linked(place.runtime);
 
-        ought(ask(link, "list").ok.has_value());
+        OUGHT(ask(link, "list").ok.has_value());
 
         // A loop turn right after the start would write the entry; a moment is enough to see it.
         std::this_thread::sleep_for(300ms);
 
-        ought(!stdfs::exists(entry));
-        ought(ask(link, "quit").ok.has_value());
-        ought(two.over(5s));
+        OUGHT(!stdfs::exists(entry));
+        OUGHT(ask(link, "quit").ok.has_value());
+        OUGHT(two.over(5s));
     }
 
-    ought(!stdfs::exists(entry));
+    OUGHT(!stdfs::exists(entry));
 }
 
 // The real program: the runtime folder and the settings folder come from environment variables, as
@@ -923,28 +923,28 @@ TRIAL("Daemon: twa wakes the twad program, and refuses when it is missing or sil
 
     const Link link = Link::summoned(runtime, twa::codecs::json(), daemon, 5s).timeout(10s).get();
 
-    ought(ask(link, "hello").ok.has_value());
+    OUGHT(ask(link, "hello").ok.has_value());
 
     // A second call finds the daemon and does not wake another.
     const Link again = Link::summoned(runtime, twa::codecs::json(), daemon, 5s).timeout(10s).get();
 
-    ought(ask(again, "hello").ok.has_value());
+    OUGHT(ask(again, "hello").ok.has_value());
 
-    ought(ask(link, "quit").ok.has_value());
+    OUGHT(ask(link, "quit").ok.has_value());
 
     const auto until = std::chrono::steady_clock::now() + 5s;
 
     while (stdfs::exists(socket_in(runtime)) && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(20ms);
 
-    ought(!stdfs::exists(socket_in(runtime)));
-    ought(stdfs::exists(root / "config" / "twa"));
+    OUGHT(!stdfs::exists(socket_in(runtime)));
+    OUGHT(stdfs::exists(root / "config" / "twa"));
 
     // No program: refused at once; a program that does not listen: refused after the patience.
     talcite::Command missing = daemon;
 
     missing.program = root / "nie-ma-takiego";
 
-    threw(Link::summoned(runtime, twa::codecs::json(), missing, 1s).timeout(patience).get());
+    THREW(Link::summoned(runtime, twa::codecs::json(), missing, 1s).timeout(patience).get());
 
     talcite::Command silent = daemon;
 
@@ -952,12 +952,12 @@ TRIAL("Daemon: twa wakes the twad program, and refuses when it is missing or sil
 
     const auto started = std::chrono::steady_clock::now();
 
-    threw(Link::summoned(runtime, twa::codecs::json(), silent, 300ms).timeout(patience).get());
+    THREW(Link::summoned(runtime, twa::codecs::json(), silent, 300ms).timeout(patience).get());
 
     // Refused after the patience, not after the trial's deadline.
     const auto waited_for = std::chrono::steady_clock::now() - started;
 
-    ought(waited_for >= 300ms && waited_for < 3s);
+    OUGHT(waited_for >= 300ms && waited_for < 3s);
 
     // While nobody answers, the program is woken again at most once a second, not at every knock: a
     // copy woken while an old daemon still holds the lock ends at once, and more of them would not
@@ -969,14 +969,14 @@ TRIAL("Daemon: twa wakes the twad program, and refuses when it is missing or sil
     counted.program = "/bin/sh";
     counted.arguments = {"-c", "echo . >> \"$0\"", talcite::fs::to_string(woken)};
 
-    threw(Link::summoned(runtime, twa::codecs::json(), counted, 1500ms).timeout(patience).get());
+    THREW(Link::summoned(runtime, twa::codecs::json(), counted, 1500ms).timeout(patience).get());
 
     std::this_thread::sleep_for(200ms);
 
     std::ifstream lines{woken};
     const auto starts = std::count(std::istreambuf_iterator<char>{lines}, std::istreambuf_iterator<char>{}, '\n');
 
-    ought(starts >= 1 && starts <= 2);
+    OUGHT(starts >= 1 && starts <= 2);
 }
 
 // A daemon left running by the previous build answers the greeting with another version: twa asks
@@ -1002,7 +1002,7 @@ TRIAL("Daemon: one of another version is asked to quit, and ours takes its place
     // ends the thread rather than the whole program.
     std::optional<talcite::Claim> lock = talcite::Claim::taken(lock_in(runtime)).get();
 
-    ought(lock.has_value());
+    OUGHT(lock.has_value());
 
     talcite::net::Listener gate{talcite::net::Address::local(talcite::fs::to_string(socket_in(runtime)))};
 
@@ -1044,17 +1044,17 @@ TRIAL("Daemon: one of another version is asked to quit, and ours takes its place
 
     old.join();
 
-    same(heard, (std::vector<std::string>{"hello", "quit"}));
-    ought(got.ok());
+    SAME(heard, (std::vector<std::string>{"hello", "quit"}));
+    OUGHT(got.ok());
 
     if (!got.ok()) return;
 
     const Link link = std::move(got).value();
     const Answer hello = ask(link, "hello");
 
-    ought(at(hello, "version") != nullptr && *at(hello, "version") == Value{talk_version});
+    OUGHT(at(hello, "version") != nullptr && *at(hello, "version") == Value{talk_version});
 
-    ought(ask(link, "quit").ok.has_value());
+    OUGHT(ask(link, "quit").ok.has_value());
 
     const auto until = std::chrono::steady_clock::now() + 5s;
 
@@ -1079,16 +1079,16 @@ TRIAL("Daemon: one of another version is asked to quit, and ours takes its place
 
     breaking.join();
 
-    ought(again.ok());
+    OUGHT(again.ok());
 
     if (!again.ok()) return;
 
     const Link other = std::move(again).value();
     const Answer greeting = ask(other, "hello");
 
-    ought(at(greeting, "version") != nullptr && *at(greeting, "version") == Value{talk_version});
+    OUGHT(at(greeting, "version") != nullptr && *at(greeting, "version") == Value{talk_version});
 
-    ought(ask(other, "quit").ok.has_value());
+    OUGHT(ask(other, "quit").ok.has_value());
 
     const auto later = std::chrono::steady_clock::now() + 5s;
 
@@ -1150,8 +1150,8 @@ TRIAL("Talk with the daemon: someone else at the daemon's address — twa does n
         }
     } const ended{child};
 
-    ought(eventually([&path] { return stdfs::exists(path); }));
-    ought(!Link::reached(runtime, twa::codecs::json()).timeout(patience).get().has_value());
+    OUGHT(eventually([&path] { return stdfs::exists(path); }));
+    OUGHT(!Link::reached(runtime, twa::codecs::json()).timeout(patience).get().has_value());
 }
 
 #endif

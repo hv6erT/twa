@@ -8,7 +8,7 @@
 #include "talcite/meta.hpp"
 #include "tagged.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 // The meaning of music tags (`tags_of`). The descriptions are written here by hand, in the
 // spelling talcite hands them over in; parsing the files has its own trials in talcite-adapters,
@@ -62,19 +62,19 @@ TRIAL("Tags: ID3v2.4 from Picard, every meaning at once") {
 
     const Tagged got = tags_of(told);
 
-    same(got.title, std::string{"Money"});
-    ought(got.artists == std::vector<std::string>{"Pink Floyd"});
-    same(got.album, std::string{"The Dark Side of the Moon"});
-    same(got.album_artist, std::string{"Pink Floyd"});
-    ought(got.released == 2011);
-    ought(got.original == 1973);
-    ought(got.track == 6);
-    ought(got.tracks == 10);
-    ought(got.disc == 1);
-    ought(got.discs == 1);
-    ought(!got.compilation);
-    ought(got.genres == std::vector<std::string>{"Progressive Rock"});
-    ought(got.ids == std::map<std::string, std::string>{
+    SAME(got.title, std::string{"Money"});
+    OUGHT(got.artists == std::vector<std::string>{"Pink Floyd"});
+    SAME(got.album, std::string{"The Dark Side of the Moon"});
+    SAME(got.album_artist, std::string{"Pink Floyd"});
+    OUGHT(got.released == 2011);
+    OUGHT(got.original == 1973);
+    OUGHT(got.track == 6);
+    OUGHT(got.tracks == 10);
+    OUGHT(got.disc == 1);
+    OUGHT(got.discs == 1);
+    OUGHT(!got.compilation);
+    OUGHT(got.genres == std::vector<std::string>{"Progressive Rock"});
+    OUGHT(got.ids == std::map<std::string, std::string>{
                          {"musicbrainzalbum", "album-id"},
                          {"musicbrainzreleasegroup", "group-id"},
                          {"musicbrainzartist", "artist-id"},
@@ -82,7 +82,7 @@ TRIAL("Tags: ID3v2.4 from Picard, every meaning at once") {
                          {"musicbrainztrack", "track-id"},
                          {"musicbrainzrecording", "recording-id"},
                      });
-    ought(got.duration == std::chrono::milliseconds{382000});
+    OUGHT(got.duration == std::chrono::milliseconds{382000});
 }
 
 // ID3v2.3: the year in TYER, the first release in TORY, the genre as an ID3v1 number. Beside it an
@@ -101,13 +101,13 @@ TRIAL("Tags: ID3v2.3 with TYER, TORY and genres by number, ID3v1 only as a fallb
         counted(Scheme::id3v1, "genre", 0),
     }));
 
-    same(got.title, std::string{"A Very Long Title That Goes On And On"});
-    ought(got.artists == std::vector<std::string>{"Z ID3v1"});
-    ought(got.released == 1999);
-    ought(got.original == 1980);
-    ought(got.track == 5);
-    ought(!got.tracks);
-    ought(got.genres == std::vector<std::string>{"Pop", "Rock & Roll", "Remix"});
+    SAME(got.title, std::string{"A Very Long Title That Goes On And On"});
+    OUGHT(got.artists == std::vector<std::string>{"Z ID3v1"});
+    OUGHT(got.released == 1999);
+    OUGHT(got.original == 1980);
+    OUGHT(got.track == 5);
+    OUGHT(!got.tracks);
+    OUGHT(got.genres == std::vector<std::string>{"Pop", "Rock & Roll", "Remix"});
 }
 
 TRIAL("Tags: Vorbis with a list of artists, album artist in another spelling, separate totals, a compilation") {
@@ -131,19 +131,19 @@ TRIAL("Tags: Vorbis with a list of artists, album artist in another spelling, se
         said(Scheme::vorbis, "MUSICBRAINZ_RELEASETRACKID", "track-id"),
     }));
 
-    ought(got.artists == std::vector<std::string>{"Pierwszy", "Drugi"});
-    same(got.album_artist, std::string{"Różni wykonawcy"});
-    ought(got.released == 1999);
-    ought(got.original == 1980);
-    ought(got.track == 3);
-    ought(got.tracks == 10);
-    ought(got.disc == 2);
-    ought(got.discs == 2);
-    ought(got.compilation);
-    ought(got.genres == std::vector<std::string>{"Jazz", "Funk"});
+    OUGHT(got.artists == std::vector<std::string>{"Pierwszy", "Drugi"});
+    SAME(got.album_artist, std::string{"Różni wykonawcy"});
+    OUGHT(got.released == 1999);
+    OUGHT(got.original == 1980);
+    OUGHT(got.track == 3);
+    OUGHT(got.tracks == 10);
+    OUGHT(got.disc == 2);
+    OUGHT(got.discs == 2);
+    OUGHT(got.compilation);
+    OUGHT(got.genres == std::vector<std::string>{"Jazz", "Funk"});
 
     // In Vorbis "track id" is the recording, while the release's track has "release track".
-    ought(got.ids == std::map<std::string, std::string>{{"musicbrainzrecording", "recording-id"}, {"musicbrainztrack", "track-id"}});
+    OUGHT(got.ids == std::map<std::string, std::string>{{"musicbrainzrecording", "recording-id"}, {"musicbrainztrack", "track-id"}});
 }
 
 TRIAL("Tags: iTunes with pairs as text, numbers, gnre counted from one, custom fields") {
@@ -161,17 +161,17 @@ TRIAL("Tags: iTunes with pairs as text, numbers, gnre counted from one, custom f
         said(Scheme::itunes, "----:com.apple.iTunes:MusicBrainz Track Id", "recording-id"),
     }));
 
-    same(got.title, std::string{"Tytuł"});
-    ought(got.artists == std::vector<std::string>{"Wykonawca"});
-    same(got.album_artist, std::string{"Wykonawca albumu"});
-    ought(got.released == 1999);
-    ought(got.track == 5);
-    ought(got.tracks == 12);
-    ought(got.disc == 1);
-    ought(got.discs == 2);
-    ought(got.compilation);
-    ought(got.genres == std::vector<std::string>{"Pop"});
-    ought(got.ids == std::map<std::string, std::string>{{"musicbrainzalbum", "album-id"}, {"musicbrainzrecording", "recording-id"}});
+    SAME(got.title, std::string{"Tytuł"});
+    OUGHT(got.artists == std::vector<std::string>{"Wykonawca"});
+    SAME(got.album_artist, std::string{"Wykonawca albumu"});
+    OUGHT(got.released == 1999);
+    OUGHT(got.track == 5);
+    OUGHT(got.tracks == 12);
+    OUGHT(got.disc == 1);
+    OUGHT(got.discs == 2);
+    OUGHT(got.compilation);
+    OUGHT(got.genres == std::vector<std::string>{"Pop"});
+    OUGHT(got.ids == std::map<std::string, std::string>{{"musicbrainzalbum", "album-id"}, {"musicbrainzrecording", "recording-id"}});
 }
 
 TRIAL("Tags: APE before ID3v1, ID3v1 genre number counted from zero") {
@@ -186,19 +186,19 @@ TRIAL("Tags: APE before ID3v1, ID3v1 genre number counted from zero") {
         counted(Scheme::id3v1, "genre", 17),
     }));
 
-    same(got.title, std::string{"Z APE"});
-    same(got.album, std::string{"Album z ID3v1"});
-    same(got.album_artist, std::string{"AA"});
-    ought(got.track == 7);
-    ought(got.tracks == 9);
-    ought(got.released == 2001);
-    ought(got.genres == std::vector<std::string>{"Rock"});
+    SAME(got.title, std::string{"Z APE"});
+    SAME(got.album, std::string{"Album z ID3v1"});
+    SAME(got.album_artist, std::string{"AA"});
+    OUGHT(got.track == 7);
+    OUGHT(got.tracks == 9);
+    OUGHT(got.released == 2001);
+    OUGHT(got.genres == std::vector<std::string>{"Rock"});
 }
 
 TRIAL("Tags: fidelity, a missing value stays missing and is not guessed") {
     const Tagged none = tags_of(Description{});
 
-    ought(none == Tagged{});
+    OUGHT(none == Tagged{});
 
     // The album artist does not come from the track artist; a year or a number that cannot be read
     // does not exist; empty values are dropped.
@@ -215,14 +215,14 @@ TRIAL("Tags: fidelity, a missing value stays missing and is not guessed") {
         said(Scheme::id3v2, "TCON", "(999)"),
     }));
 
-    ought(got.artists == std::vector<std::string>{"Tylko utwór"});
-    ought(got.album_artist.empty());
-    ought(!got.released);
-    ought(!got.original);
-    ought(!got.track);
-    ought(!got.disc);
-    ought(!got.compilation);
-    ought(got.genres == std::vector<std::string>{"(nawias", "Pop", "(999)"});
+    OUGHT(got.artists == std::vector<std::string>{"Tylko utwór"});
+    OUGHT(got.album_artist.empty());
+    OUGHT(!got.released);
+    OUGHT(!got.original);
+    OUGHT(!got.track);
+    OUGHT(!got.disc);
+    OUGHT(!got.compilation);
+    OUGHT(got.genres == std::vector<std::string>{"(nawias", "Pop", "(999)"});
 }
 
 // ID3v2 in front of a FLAC stream was left by a program that did not know FLAC; FLAC's own tags
@@ -238,14 +238,14 @@ TRIAL("Tags: the container's own scheme wins over a foreign one") {
 
     const Tagged got = tags_of(flac);
 
-    same(got.title, std::string{"Z komentarzy FLAC"});
-    ought(got.artists == std::vector<std::string>{"Tylko w ID3"});
+    SAME(got.title, std::string{"Z komentarzy FLAC"});
+    OUGHT(got.artists == std::vector<std::string>{"Tylko w ID3"});
 
     Description mp3 = flac;
 
     mp3.type = "audio/mpeg";
 
-    same(tags_of(mp3).title, std::string{"Z obcego ID3"});
+    SAME(tags_of(mp3).title, std::string{"Z obcego ID3"});
 
     Description wavpack = described({
         said(Scheme::id3v2, "TIT2", "Z ID3v2"),
@@ -259,8 +259,8 @@ TRIAL("Tags: the container's own scheme wins over a foreign one") {
     // Multiple values come from one scheme: the artists of two tag schemes are not merged.
     const Tagged own = tags_of(wavpack);
 
-    same(own.title, std::string{"Z APE"});
-    ought(own.artists == std::vector<std::string>{"Wykonawca z APE"});
+    SAME(own.title, std::string{"Z APE"});
+    OUGHT(own.artists == std::vector<std::string>{"Wykonawca z APE"});
 }
 
 // The title of a Matroska file is the field TITLE of its own scheme, which goes first in Matroska
@@ -273,13 +273,13 @@ TRIAL("Tags: the title of a Matroska file") {
 
     mkv.type = "video/x-matroska";
 
-    same(tags_of(mkv).title, std::string{"Heat"});
+    SAME(tags_of(mkv).title, std::string{"Heat"});
 
     Description webm = mkv;
 
     webm.type = "video/webm";
 
-    same(tags_of(webm).title, std::string{"Heat"});
+    SAME(tags_of(webm).title, std::string{"Heat"});
 
     Description mp4 = described({
         said(Scheme::matroska, "TITLE", "Heat"),
@@ -288,6 +288,6 @@ TRIAL("Tags: the title of a Matroska file") {
 
     mp4.type = "video/mp4";
 
-    same(tags_of(mp4).title, std::string{"Z MP4"});
-    same(tags_of(described({said(Scheme::matroska, "TITLE", "Heat")})).title, std::string{"Heat"});
+    SAME(tags_of(mp4).title, std::string{"Z MP4"});
+    SAME(tags_of(described({said(Scheme::matroska, "TITLE", "Heat")})).title, std::string{"Heat"});
 }

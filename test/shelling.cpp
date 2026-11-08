@@ -21,7 +21,7 @@
 #include "twa/settings.hpp"
 
 #include "dock.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The terminal under the panels with a real shell in a pseudoterminal: the command line sends its
@@ -60,7 +60,7 @@ bool returned(talcite::Loop& loop, twa::ui::Panels& one) {
 void opened(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where) {
     one.visit(one.left(), where);
 
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where; }));
+    OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where; }));
 
     (void)drawn(one);
 }
@@ -156,18 +156,18 @@ TRIAL("Terminal: a command goes to the shell under the panels, and the keys come
 
     entered(one, "echo twa-$((6*7))");
 
-    ought(shows(loop, one, "twa-42"));
-    ought(returned(loop, one));
+    OUGHT(shows(loop, one, "twa-42"));
+    OUGHT(returned(loop, one));
 
     const talcite::Snapshot seen = drawn(one);
 
     // At 24 rows: the panels end on row 17, the hint line is row 18, the terminal rows 19 to 21, the
     // command line row 22 and the key bar row 23.
-    ought(seen.at({0, 17}).letter >= 0x2500 && seen.at({0, 17}).letter < 0x2580);
-    ought(read(seen, 18).find("twa-42") == std::string::npos);
-    same(read(seen, 21), std::string{"twa-42"});
-    ought(read(seen, 22).ends_with(talcite::fs::to_string(where.filename()) + ">"));
-    ought(one.command()->text().empty());
+    OUGHT(seen.at({0, 17}).letter >= 0x2500 && seen.at({0, 17}).letter < 0x2580);
+    OUGHT(read(seen, 18).find("twa-42") == std::string::npos);
+    SAME(read(seen, 21), std::string{"twa-42"});
+    OUGHT(read(seen, 22).ends_with(talcite::fs::to_string(where.filename()) + ">"));
+    OUGHT(one.command()->text().empty());
 
     (void)outcome(loop, one.parted());
 }
@@ -200,25 +200,25 @@ TRIAL("Terminal: the shell follows the panel without a word, and the panel follo
         // not show what the command writes.
         entered(one, "echo ready''-five");
 
-        ought(shows(loop, one, "ready-five"));
-        ought(returned(loop, one));
+        OUGHT(shows(loop, one, "ready-five"));
+        OUGHT(returned(loop, one));
 
         one.visit(one.left(), where / "inner");
 
-        ought(awaited(loop, [&one, &where] { return one.left()->where() == where / "inner"; }));
+        OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where / "inner"; }));
 
         // The panel's title shows the folder too, so the trial waits for a word after it and reads
         // the folder in the row above that word, in the terminal.
         entered(one, "pwd; echo walked''-in");
 
-        ought(shows(loop, one, "walked-in"));
-        ought(returned(loop, one));
+        OUGHT(shows(loop, one, "walked-in"));
+        OUGHT(returned(loop, one));
 
         const talcite::Snapshot seen = drawn(one);
 
-        same(read(seen, 20), talcite::fs::to_string(where / "inner"));
-        same(read(seen, 21), std::string{"walked-in"});
-        ought(!anywhere(seen, "cd "));
+        SAME(read(seen, 20), talcite::fs::to_string(where / "inner"));
+        SAME(read(seen, 21), std::string{"walked-in"});
+        OUGHT(!anywhere(seen, "cd "));
 
         // A move of the shell's own: the command does not start with cd, so it goes to the shell.
         entered(one, "true; cd ..");
@@ -228,7 +228,7 @@ TRIAL("Terminal: the shell follows the panel without a word, and the panel follo
 
                 return one.left()->where() == where;
             }))
-            ::proving::fell(__FILE__, __LINE__, shell + ": the panel stays in " + talcite::fs::to_string(one.left()->where()));
+            ::tal::testing::fell(__FILE__, __LINE__, shell + ": the panel stays in " + talcite::fs::to_string(one.left()->where()));
 
         (void)outcome(loop, one.parted());
     }
@@ -265,23 +265,23 @@ TRIAL("Terminal: a command typed while the shell takes the panel's step waits fo
 
     entered(one, "echo ready''-five");
 
-    ought(shows(loop, one, "ready-five"));
-    ought(returned(loop, one));
+    OUGHT(shows(loop, one, "ready-five"));
+    OUGHT(returned(loop, one));
 
     one.visit(one.left(), where / "inner");
 
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where / "inner"; }));
+    OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where / "inner"; }));
 
     entered(one, "echo began''-here; sleep 1; pwd; echo walked''-in");
 
-    ought(shows(loop, one, "began-here"));
-    ought(!one.left()->table()->focused());
-    ought(returned(loop, one));
+    OUGHT(shows(loop, one, "began-here"));
+    OUGHT(!one.left()->table()->focused());
+    OUGHT(returned(loop, one));
 
     const talcite::Snapshot seen = drawn(one);
 
-    same(read(seen, 20), talcite::fs::to_string(where / "inner"));
-    same(read(seen, 21), std::string{"walked-in"});
+    SAME(read(seen, 20), talcite::fs::to_string(where / "inner"));
+    SAME(read(seen, 21), std::string{"walked-in"});
 
     (void)outcome(loop, one.parted());
 }
@@ -307,32 +307,32 @@ TRIAL("Terminal: Ctrl+O shows the whole screen and back, Ctrl+X O lends the keys
 
     entered(one, "echo first-$((1+1))");
 
-    ought(shows(loop, one, "first-2"));
-    ought(returned(loop, one));
+    OUGHT(shows(loop, one, "first-2"));
+    OUGHT(returned(loop, one));
 
-    ought(pressed(one, U'o', ctrl));
-    ought(one.modals()->current() != nullptr);
-    ought(!one.left()->table()->focused());
-    ought(anywhere(drawn(one), "first-2"));
+    OUGHT(pressed(one, U'o', ctrl));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(!one.left()->table()->focused());
+    OUGHT(anywhere(drawn(one), "first-2"));
 
-    ought(pressed(one, U'o', ctrl));
-    ought(one.modals()->current() == nullptr);
-    ought(one.left()->table()->focused());
+    OUGHT(pressed(one, U'o', ctrl));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.left()->table()->focused());
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'o'));
-    ought(!one.left()->table()->focused());
-    ought(!one.command()->focused());
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'o'));
+    OUGHT(!one.left()->table()->focused());
+    OUGHT(!one.command()->focused());
 
     typed(one, "echo typed-$((3+4))");
 
     (void)pressed(one, talcite::ui::Code::enter);
 
-    ought(shows(loop, one, "typed-7"));
+    OUGHT(shows(loop, one, "typed-7"));
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'o'));
-    ought(one.left()->table()->focused());
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'o'));
+    OUGHT(one.left()->table()->focused());
 
     (void)outcome(loop, one.parted());
 }
@@ -362,14 +362,14 @@ TRIAL("Terminal: the cursor's shape and blinking come from the settings") {
 
     entered(one, "echo shaped-$((2*4))");
 
-    ought(shows(loop, one, "shaped-8"));
-    ought(returned(loop, one));
-    ought(one.caret_shape() == talcite::ui::CaretShape{});
+    OUGHT(shows(loop, one, "shaped-8"));
+    OUGHT(returned(loop, one));
+    OUGHT(one.caret_shape() == talcite::ui::CaretShape{});
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'o'));
-    ought(!one.left()->table()->focused());
-    ought(one.caret_shape() == (talcite::ui::CaretShape{talcite::ui::Caret::bar, false}));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'o'));
+    OUGHT(!one.left()->table()->focused());
+    OUGHT(one.caret_shape() == (talcite::ui::CaretShape{talcite::ui::Caret::bar, false}));
 
     (void)outcome(loop, one.parted());
 }
@@ -395,13 +395,13 @@ TRIAL("Terminal: a program on the alternate screen gets the whole screen by itse
 
     entered(one, "printf '\\033[?1049h'; sleep 1; printf '\\033[?1049l'");
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         (void)drawn(one);
 
         return one.modals()->current() != nullptr;
     }));
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         (void)drawn(one);
 
         return one.modals()->current() == nullptr && one.left()->table()->focused();
@@ -432,25 +432,25 @@ TRIAL("Terminal: while a command runs, a new line waits on the command line and 
 
     entered(one, "echo up-$((4+4))");
 
-    ought(shows(loop, one, "up-8"));
-    ought(returned(loop, one));
+    OUGHT(shows(loop, one, "up-8"));
+    OUGHT(returned(loop, one));
 
     entered(one, "sleep 3");
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         (void)drawn(one);
 
         return !one.left()->table()->focused();
     }));
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'o'));
-    ought(one.left()->table()->focused());
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'o'));
+    OUGHT(one.left()->table()->focused());
 
     entered(one, "echo later");
 
-    same(one.command()->text(), std::string{"echo later"});
-    ought(one.hint()->text().find(twa::Lang::instance().get("terminal", "busy").substr(0, 8)) != std::string::npos);
+    SAME(one.command()->text(), std::string{"echo later"});
+    OUGHT(one.hint()->text().find(twa::Lang::instance().get("terminal", "busy").substr(0, 8)) != std::string::npos);
 
     one.command()->text({});
     one.left()->table()->focus();
@@ -463,19 +463,19 @@ TRIAL("Terminal: while a command runs, a new line waits on the command line and 
         return true;
     });
 
-    ought(pressed(one, talcite::ui::Code::f10));
-    ought(one.modals()->current() != nullptr);
-    ought(!quitted);
+    OUGHT(pressed(one, talcite::ui::Code::f10));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(!quitted);
 
     const talcite::Snapshot asked = drawn(one);
 
-    ought(anywhere(asked, "• a command in the terminal"));
-    ought(anywhere(asked, "The command in the terminal ends."));
-    ought(!anywhere(asked, "Quitting stops them safely"));
+    OUGHT(anywhere(asked, "• a command in the terminal"));
+    OUGHT(anywhere(asked, "The command in the terminal ends."));
+    OUGHT(!anywhere(asked, "Quitting stops them safely"));
 
-    ought(pressed(one, U'S'));
-    ought(quitted);
-    ought(one.modals()->current() == nullptr);
+    OUGHT(pressed(one, U'S'));
+    OUGHT(quitted);
+    OUGHT(one.modals()->current() == nullptr);
 
     (void)outcome(loop, one.parted());
 }
@@ -501,7 +501,7 @@ TRIAL("Terminal: an ended shell is said, and the next command starts a new one")
 
     entered(one, "exit");
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         (void)drawn(one);
 
         return one.hint()->text() == twa::Lang::instance().get("terminal", "ended");
@@ -509,7 +509,7 @@ TRIAL("Terminal: an ended shell is said, and the next command starts a new one")
 
     entered(one, "echo again-$((1+1))");
 
-    ought(shows(loop, one, "again-2"));
+    OUGHT(shows(loop, one, "again-2"));
 
     (void)outcome(loop, one.parted());
 }
@@ -539,13 +539,13 @@ TRIAL("Terminal: without following the panel, the prompt shows the shell's folde
 
     entered(one, "echo alone-$((5+5))");
 
-    ought(shows(loop, one, "alone-10"));
+    OUGHT(shows(loop, one, "alone-10"));
 
     one.visit(one.left(), where / "inner");
 
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where / "inner"; }));
+    OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where / "inner"; }));
 
-    same(one.command_folder(), where);
+    SAME(one.command_folder(), where);
 
     (void)outcome(loop, one.parted());
 }
@@ -579,9 +579,9 @@ TRIAL("Terminal: with the shell set to none, a command takes the whole screen as
 
     entered(one, "echo none");
 
-    ought(awaited(loop, [&handed] { return handed.has_value(); }));
-    ought(handed->where == where);
-    ought(one.modals()->current() == nullptr);
+    OUGHT(awaited(loop, [&handed] { return handed.has_value(); }));
+    OUGHT(handed->where == where);
+    OUGHT(one.modals()->current() == nullptr);
 }
 
 // The rows of the terminal come from the settings at every frame: three by default, as many as set
@@ -590,24 +590,24 @@ TRIAL("Terminal: with the shell set to none, a command takes the whole screen as
 TRIAL("Terminal: its rows follow the settings, at most half the screen, none on a tiny one") {
     twa::Settings settings;
 
-    same(twa::ui::docked(settings, 24), 3);
+    SAME(twa::ui::docked(settings, 24), 3);
 
     settings.set("terminal", "lines", 8);
 
-    same(twa::ui::docked(settings, 24), 8);
+    SAME(twa::ui::docked(settings, 24), 8);
 
     settings.set("terminal", "lines", 1000);
 
-    same(twa::ui::docked(settings, 24), 12);
-    same(twa::ui::docked(settings, 61), 30);
-    same(twa::ui::docked(settings, 6), 3);
-    same(twa::ui::docked(settings, 5), 0);
+    SAME(twa::ui::docked(settings, 24), 12);
+    SAME(twa::ui::docked(settings, 61), 30);
+    SAME(twa::ui::docked(settings, 6), 3);
+    SAME(twa::ui::docked(settings, 5), 0);
 
     settings.set("terminal", "lines", 1);
 
-    same(twa::ui::docked(settings, 24), 3);
+    SAME(twa::ui::docked(settings, 24), 3);
 
     settings.set("terminal", "shown", false);
 
-    same(twa::ui::docked(settings, 24), 0);
+    SAME(twa::ui::docked(settings, 24), 0);
 }

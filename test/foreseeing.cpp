@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "pathtree.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 // The map of the future that undoing plans against: for a place on tomorrow's disk, where its thing
 // lies today and whether it leaves before the step. It is checked against the plain way of asking
@@ -177,13 +177,13 @@ TRIAL("Future: the map of the future answers as every planned move asked one by 
                 ++asked;
 
                 if (future.vacated(where) != gone) {
-                    ought(false);
+                    OUGHT(false);
 
                     return;
                 }
 
                 if (!gone && future.today(where) != located(where, planned)) {
-                    ought(false);
+                    OUGHT(false);
 
                     return;
                 }
@@ -191,7 +191,7 @@ TRIAL("Future: the map of the future answers as every planned move asked one by 
         }
     }
 
-    ought(asked > 100000);
+    OUGHT(asked > 100000);
 }
 
 // A thing sent back outside the library leaves its place, while the folder it lay in stays; a thing
@@ -203,21 +203,21 @@ TRIAL("Future: a thing that leaves the library leaves its place, one that comes 
     future.moved("A", "B");
     future.left(stdfs::path{"B"} / "film.mkv");
 
-    ought(future.vacated(stdfs::path{"B"} / "film.mkv"));
-    ought(!future.vacated("B"));
-    same(future.today(stdfs::path{"B"} / "film.srt"), stdfs::path{"A"} / "film.srt");
+    OUGHT(future.vacated(stdfs::path{"B"} / "film.mkv"));
+    OUGHT(!future.vacated("B"));
+    SAME(future.today(stdfs::path{"B"} / "film.srt"), stdfs::path{"A"} / "film.srt");
 
     const stdfs::path outside = stdfs::path{"/pendrive"} / "film.mkv";
 
     future.came(stdfs::path{"C"} / "film.mkv", outside);
 
-    ought(!future.vacated(stdfs::path{"C"} / "film.mkv"));
-    same(future.today(stdfs::path{"C"} / "film.mkv"), outside);
+    OUGHT(!future.vacated(stdfs::path{"C"} / "film.mkv"));
+    SAME(future.today(stdfs::path{"C"} / "film.mkv"), outside);
 
     future.moved(stdfs::path{"C"} / "film.mkv", stdfs::path{"D"} / "film.mkv");
 
-    ought(future.vacated(stdfs::path{"C"} / "film.mkv"));
-    same(future.today(stdfs::path{"D"} / "film.mkv"), outside);
+    OUGHT(future.vacated(stdfs::path{"C"} / "film.mkv"));
+    SAME(future.today(stdfs::path{"D"} / "film.mkv"), outside);
 }
 
 // How long the four thousand moves may take: a fraction of a second, and under a sanitizer, which
@@ -254,9 +254,9 @@ TRIAL("Future: four thousand planned moves take a fraction of a second") {
         }
     }
 
-    ought(std::chrono::steady_clock::now() - began < planning);
-    ought(future.vacated(stdfs::path{"Film 17"} / "film.nfo"));
-    ought(future.today(stdfs::path{"Stare"} / "film 17.mkv") == stdfs::path{"Film 17"} / "film.mkv");
+    OUGHT(std::chrono::steady_clock::now() - began < planning);
+    OUGHT(future.vacated(stdfs::path{"Film 17"} / "film.nfo"));
+    OUGHT(future.today(stdfs::path{"Stare"} / "film 17.mkv") == stdfs::path{"Film 17"} / "film.mkv");
 }
 
 // The ranges of the path tree: a folder's subtree is one range of the map, also when other names
@@ -272,17 +272,17 @@ TRIAL("Future: a folder's subtree is one range of the path tree, whatever names 
 
     for (const auto& [at, value] : tree) left.push_back(at);
 
-    ought(left == std::vector<stdfs::path>{"a", "a-b", "a.b", "ab", "b"});
+    OUGHT(left == std::vector<stdfs::path>{"a", "a-b", "a.b", "ab", "b"});
 
     tree.emplace("a/b", 1);
     tree.emplace("a/b/c", 2);
 
     twa::shelf::tree::move_below(tree, "a", "n");
 
-    ought(tree.contains("n/b") && tree.contains("n/b/c") && !tree.contains("a/b"));
+    OUGHT(tree.contains("n/b") && tree.contains("n/b/c") && !tree.contains("a/b"));
 
     twa::shelf::tree::erase_under(tree, "n");
 
-    ought(!tree.contains("n/b"));
-    ought(twa::shelf::tree::spelled_within("a/b", "a") && !twa::shelf::tree::spelled_within("a-b", "a") && !twa::shelf::tree::spelled_within("ab", "a"));
+    OUGHT(!tree.contains("n/b"));
+    OUGHT(twa::shelf::tree::spelled_within("a/b", "a") && !twa::shelf::tree::spelled_within("a-b", "a") && !twa::shelf::tree::spelled_within("ab", "a"));
 }

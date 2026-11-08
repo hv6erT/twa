@@ -35,7 +35,7 @@
 #include "sourced.hpp"
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 #include "tagger.hpp"
 
@@ -273,7 +273,7 @@ void approved_as(const Library& on, const std::string& from, const Candidate& ca
     const std::optional<stdfs::path> file = principal(on.root, pathed(from));
     const std::optional<std::string> print = file ? printed(*file) : std::nullopt;
 
-    ought(print.has_value());
+    OUGHT(print.has_value());
 
     if (!print) return;
 
@@ -311,7 +311,7 @@ void aired(const Library& on, const std::shared_ptr<Aired>& source, const std::v
 
     while (which < made.placements.size() && made.placements[which].parts.empty()) ++which;
 
-    ought(which < made.placements.size());
+    OUGHT(which < made.placements.size());
 
     made.placements[which].candidates = {Ranked{breaking(source->told()), 1.0}};
 
@@ -327,7 +327,7 @@ void aired(const Library& on, const std::shared_ptr<Aired>& source, const std::v
 
     const Plan ready = readied(std::move(picked), searched({source}), images()).get();
 
-    ought(carried(History{on.root, twa::codecs::json()}, ready, {}, coded()).get().has_value());
+    OUGHT(carried(History{on.root, twa::codecs::json()}, ready, {}, coded()).get().has_value());
 
     approved_as(on, std::string{show}, breaking(source->told()));
 }
@@ -378,7 +378,7 @@ void recached(const stdfs::path& root, int to, const std::string& first) {
     talcite::json::Value* shows = talcite::json::member(all, "shows");
     talcite::json::Value* show = shows != nullptr ? talcite::json::member(*shows, "tmdb:1396") : nullptr;
 
-    ought(show != nullptr && show->object() != nullptr);
+    OUGHT(show != nullptr && show->object() != nullptr);
 
     if (show == nullptr || show->object() == nullptr) return;
 
@@ -389,7 +389,7 @@ void recached(const stdfs::path& root, int to, const std::string& first) {
     talcite::json::Value* season = seasons != nullptr ? talcite::json::member(*seasons, "1") : nullptr;
     talcite::json::Value* episodes = season != nullptr ? talcite::json::member(*season, "episodes") : nullptr;
 
-    ought(episodes != nullptr && episodes->array() != nullptr && !episodes->array()->empty());
+    OUGHT(episodes != nullptr && episodes->array() != nullptr && !episodes->array()->empty());
 
     if (episodes == nullptr || episodes->array() == nullptr || episodes->array()->empty()) return;
 
@@ -410,33 +410,33 @@ void recached(const stdfs::path& root, int to, const std::string& first) {
 // up a series puts the poster of each season the source has one for, beside its own poster, and
 // the memory of the sources keeps the address of each under its scope.
 TRIAL("Season posters: where they lie, and tidying up a series puts them") {
-    same(season_poster_of(Seasoned::inside, pathed("S"), pathed("S/Season 01"), 1), pathed("S/Season 01/poster"));
-    same(season_poster_of(Seasoned::stamped, pathed("S"), pathed("S/Season 01"), 1), pathed("S/Season01"));
-    same(season_poster_of(Seasoned::above, pathed("S"), pathed("S/Season 01"), 1), pathed("S/season01-poster"));
-    same(season_poster_of(Seasoned::above, pathed("S"), pathed("S/Specials"), 0), pathed("S/season-specials-poster"));
+    SAME(season_poster_of(Seasoned::inside, pathed("S"), pathed("S/Season 01"), 1), pathed("S/Season 01/poster"));
+    SAME(season_poster_of(Seasoned::stamped, pathed("S"), pathed("S/Season 01"), 1), pathed("S/Season01"));
+    SAME(season_poster_of(Seasoned::above, pathed("S"), pathed("S/Season 01"), 1), pathed("S/season01-poster"));
+    SAME(season_poster_of(Seasoned::above, pathed("S"), pathed("S/Specials"), 0), pathed("S/season-specials-poster"));
 
     const stdfs::path root = nooked("twa-sezony-plakaty");
     const auto source = std::make_shared<Aired>();
 
     aired(films(root), source);
 
-    ought(there(root, std::string{show} + "/poster.png"));
-    ought(there(root, std::string{show} + "/Season 01/poster.png"));
+    OUGHT(there(root, std::string{show} + "/poster.png"));
+    OUGHT(there(root, std::string{show} + "/Season 01/poster.png"));
 
     const std::vector<std::string> asked = source->posters();
 
-    ought(std::find(asked.begin(), asked.end(), "https://image.tmdb.org/t/p/original/sezon.jpg") != asked.end());
+    OUGHT(std::find(asked.begin(), asked.end(), "https://image.tmdb.org/t/p/original/sezon.jpg") != asked.end());
 
     const Sourcing memory = Sourcing::recalled(root, twa::codecs::json());
     const Sourced* known = memory.find({"tmdb:1396"});
 
-    ought(known != nullptr);
+    OUGHT(known != nullptr);
 
     if (known == nullptr) return;
 
-    ought(known->addresses.contains("s1") && known->addresses.at("s1") == "https://image.tmdb.org/t/p/original/sezon.jpg");
-    ought(known->written.contains("s1e1/plot"));
-    ought(known->written.contains("plot"));
+    OUGHT(known->addresses.contains("s1") && known->addresses.at("s1") == "https://image.tmdb.org/t/p/original/sezon.jpg");
+    OUGHT(known->written.contains("s1e1/plot"));
+    OUGHT(known->written.contains("plot"));
 }
 
 // --- What a series in order lacks ----------------------------------------------------------------
@@ -459,28 +459,28 @@ TRIAL("Series in order: a missing episode NFO and a season's poster are offered 
     // Asked lately, only the NFO missing altogether is offered.
     const std::optional<Lacking> lately = at(looked(on, coded()), show).lacking;
 
-    ought(lately.has_value() && lately->nfos.size() == 1 && lately->posters.empty());
+    OUGHT(lately.has_value() && lately->nfos.size() == 1 && lately->posters.empty());
 
     asked_ago(root, "tmdb:1396", std::chrono::days{40});
 
     const Plan plan = looked(on, coded());
     const std::optional<Lacking>& lacks = at(plan, show).lacking;
 
-    ought(lacks.has_value());
+    OUGHT(lacks.has_value());
 
     if (!lacks) return;
 
-    ought(lacks->nfos == std::vector<Fill>{Fill{Wrote{pathed(std::string{show} + "/Season 01/Breaking Bad S01E02.nfo"), true}, {}, 1}});
-    ought(lacks->posters == std::vector<Poster>{Poster{pathed(std::string{show} + "/Season 01/poster"), 1}});
+    OUGHT(lacks->nfos == std::vector<Fill>{Fill{Wrote{pathed(std::string{show} + "/Season 01/Breaking Bad S01E02.nfo"), true}, {}, 1}});
+    OUGHT(lacks->posters == std::vector<Poster>{Poster{pathed(std::string{show} + "/Season 01/poster"), 1}});
 
     const int seasons = source->seasons.load();
     const Plan ready = carried_out(plan, searched({source}));
 
-    same(source->seasons.load(), seasons + 1);
-    ought(carried(History{root, twa::codecs::json()}, ready, {}, coded()).get().has_value());
+    SAME(source->seasons.load(), seasons + 1);
+    OUGHT(carried(History{root, twa::codecs::json()}, ready, {}, coded()).get().has_value());
 
-    same(story_of(root / pathed(std::string{show} + "/Season 01/Breaking Bad S01E02.nfo"), 2), std::string{"Zarys 1x2."});
-    ought(there(root, std::string{show} + "/Season 01/poster.png"));
+    SAME(story_of(root / pathed(std::string{show} + "/Season 01/Breaking Bad S01E02.nfo"), 2), std::string{"Zarys 1x2."});
+    OUGHT(there(root, std::string{show} + "/Season 01/poster.png"));
 }
 
 // A series in order whose cached episodes changed since it was tidied up under them: tidying up and
@@ -499,7 +499,7 @@ TRIAL("Series in order: tidying up and the lens name the episodes alike, the app
     (void)twa::shelf::aired(with_approvals(planned(on, coded()).get(), twa::codecs::json(), false).get(), searched({source}), twa::codecs::json())
         .get();
 
-    ought(stdfs::exists(root / ".twa" / "episodes.json"));
+    OUGHT(stdfs::exists(root / ".twa" / "episodes.json"));
 
     // Tidied up once more, the episodes take the cached titles, and the series is in order.
     const auto tidied = [&on, &root] {
@@ -510,13 +510,13 @@ TRIAL("Series in order: tidying up and the lens name the episodes alike, the app
         going.placements = {at(tidying, show)};
         going.clashes.clear();
 
-        ought(carried(History{root, twa::codecs::json()}, going, {}, coded()).get().has_value());
+        OUGHT(carried(History{root, twa::codecs::json()}, going, {}, coded()).get().has_value());
     };
 
     tidied();
 
-    ought(there(root, std::string{show} + "/Season 01/Breaking Bad S01E01 - Odcinek 1x1.mkv"));
-    same(at(reckoned(on, coded(), searched({source}), twa::codecs::json()).get(), show).standing, Standing::tidy);
+    OUGHT(there(root, std::string{show} + "/Season 01/Breaking Bad S01E01 - Odcinek 1x1.mkv"));
+    SAME(at(reckoned(on, coded(), searched({source}), twa::codecs::json()).get(), show).standing, Standing::tidy);
 
     recached(root, 2014, "I.F.T");
 
@@ -525,10 +525,10 @@ TRIAL("Series in order: tidying up and the lens name the episodes alike, the app
     const Placement& one = at(tidying, show);
     const Placement& seen = at(lens, show);
 
-    same(one.to, pathed(std::string{show}));
-    same(seen.to, pathed(std::string{show}));
-    same(one.standing, Standing::certain);
-    ought(one.steps == seen.steps);
+    SAME(one.to, pathed(std::string{show}));
+    SAME(seen.to, pathed(std::string{show}));
+    SAME(one.standing, Standing::certain);
+    OUGHT(one.steps == seen.steps);
 
     bool renamed = false;
 
@@ -536,14 +536,14 @@ TRIAL("Series in order: tidying up and the lens name the episodes alike, the app
         if (const auto* moved = std::get_if<Moved>(&step))
             renamed = renamed || moved->to.filename() == pathed("Breaking Bad S01E01 - I.F.T.mkv");
 
-    ought(renamed);
+    OUGHT(renamed);
 
     tidied();
 
-    ought(there(root, std::string{show} + "/Season 01/Breaking Bad S01E01 - I.F.T.mkv"));
+    OUGHT(there(root, std::string{show} + "/Season 01/Breaking Bad S01E01 - I.F.T.mkv"));
 
-    same(at(with_approvals(planned(on, coded()).get(), twa::codecs::json(), true).get(), show).standing, Standing::tidy);
-    same(at(reckoned(on, coded(), searched({source}), twa::codecs::json()).get(), show).standing, Standing::tidy);
+    SAME(at(with_approvals(planned(on, coded()).get(), twa::codecs::json(), true).get(), show).standing, Standing::tidy);
+    SAME(at(reckoned(on, coded(), searched({source}), twa::codecs::json()).get(), show).standing, Standing::tidy);
 }
 
 // --- Changes in the sources ----------------------------------------------------------------------
@@ -565,7 +565,7 @@ TRIAL("Series changes: what twa wrote of an episode and of a season is updated, 
 
     const std::size_t plot = rewritten.find("Zarys 1x2.");
 
-    ought(plot != std::string::npos);
+    OUGHT(plot != std::string::npos);
 
     if (plot == std::string::npos) return;
 
@@ -584,48 +584,48 @@ TRIAL("Series changes: what twa wrote of an episode and of a season is updated, 
 
     const Plan plan = rechecked(looked(on, coded()), searched({source}), Rechecks{true, true, std::chrono::days{30}}, json).get();
 
-    same(source->details.load(), details + 1);
-    same(source->seasons.load(), seasons + 1);
+    SAME(source->details.load(), details + 1);
+    SAME(source->seasons.load(), seasons + 1);
 
     const std::optional<Lacking>& lacks = at(plan, show).lacking;
 
-    ought(lacks.has_value());
+    OUGHT(lacks.has_value());
 
     if (!lacks) return;
 
     const std::map<std::string, std::vector<Trait>> replaced{{"s1e1", {Trait::plot}}};
 
-    ought(lacks->nfos == std::vector<Fill>{Fill{Wrote{pathed(std::string{show} + "/Season 01/Breaking Bad S01E01.nfo"), false}, replaced, 1}});
-    ought(lacks->posters == std::vector<Poster>{Poster{pathed(std::string{show} + "/Season 01/poster"), 1,
+    OUGHT(lacks->nfos == std::vector<Fill>{Fill{Wrote{pathed(std::string{show} + "/Season 01/Breaking Bad S01E01.nfo"), false}, replaced, 1}});
+    OUGHT(lacks->posters == std::vector<Poster>{Poster{pathed(std::string{show} + "/Season 01/poster"), 1,
                                                        pathed(std::string{show} + "/Season 01/poster.png")}});
 
     const Plan ready = carried_out(plan, searched({source}));
 
-    same(source->details.load(), details + 1);
-    same(source->seasons.load(), seasons + 1);
+    SAME(source->details.load(), details + 1);
+    SAME(source->seasons.load(), seasons + 1);
 
     const History history{root, json};
     const std::optional<Entry> entry = carried(history, ready, {}, coded()).get();
 
-    ought(entry.has_value());
+    OUGHT(entry.has_value());
 
     if (!entry) return;
 
     const stdfs::path first = root / pathed(std::string{show} + "/Season 01/Breaking Bad S01E01.nfo");
 
-    same(story_of(first, 1), std::string{"Nowy zarys."});
-    same(story_of(second, 2), std::string{"Opis kogoś."});
-    ought(there(root, std::string{show} + "/Season 01/poster.png"));
+    SAME(story_of(first, 1), std::string{"Nowy zarys."});
+    SAME(story_of(second, 2), std::string{"Opis kogoś."});
+    OUGHT(there(root, std::string{show} + "/Season 01/poster.png"));
 
     const Sourcing memory = Sourcing::recalled(root, json);
     const Sourced* known = memory.find({"tmdb:1396"});
 
-    ought(known != nullptr && known->addresses.contains("s1") && known->addresses.at("s1") == later.season);
+    OUGHT(known != nullptr && known->addresses.contains("s1") && known->addresses.at("s1") == later.season);
 
-    ought(carried(history, reversed(history, *entry).get(), {}, coded()).get().value().missed.empty());
+    OUGHT(carried(history, reversed(history, *entry).get(), {}, coded()).get().value().missed.empty());
 
-    same(story_of(first, 1), std::string{"Zarys 1x1."});
-    ought(there(root, std::string{show} + "/Season 01/poster.png"));
+    SAME(story_of(first, 1), std::string{"Zarys 1x1."});
+    OUGHT(there(root, std::string{show} + "/Season 01/poster.png"));
 }
 
 // A new season dropped into an approved series (a file named by its code alone, into the series'
@@ -646,21 +646,21 @@ TRIAL("Series drop: a new season in an approved series gets its NFO files and it
                                searched({source}), json)
                           .get();
 
-    same(plan.placements.size(), std::size_t{1});
-    ought(approved(plan.placements.front()));
+    SAME(plan.placements.size(), std::size_t{1});
+    OUGHT(approved(plan.placements.front()));
 
     // The series has its poster already; only the new season's comes.
     const std::size_t asked = source->posters().size();
 
-    ought(carried(History{root, json}, carried_out(plan, searched({source})), {}, coded()).get().has_value());
+    OUGHT(carried(History{root, json}, carried_out(plan, searched({source})), {}, coded()).get().has_value());
 
-    same(source->posters().size(), asked + 1);
-    same(source->posters().back(), std::string{"https://image.tmdb.org/t/p/original/sezon.jpg"});
+    SAME(source->posters().size(), asked + 1);
+    SAME(source->posters().back(), std::string{"https://image.tmdb.org/t/p/original/sezon.jpg"});
 
-    same(inside(root / pathed(std::string{show} + "/Season 02/Breaking Bad S02E01.mkv")), std::string{"n1"});
-    same(story_of(root / pathed(std::string{show} + "/Season 02/Breaking Bad S02E01.nfo"), 1), std::string{"Zarys 2x1."});
-    ought(there(root, std::string{show} + "/Season 02/season.nfo"));
-    ought(there(root, std::string{show} + "/Season 02/poster.png"));
+    SAME(inside(root / pathed(std::string{show} + "/Season 02/Breaking Bad S02E01.mkv")), std::string{"n1"});
+    SAME(story_of(root / pathed(std::string{show} + "/Season 02/Breaking Bad S02E01.nfo"), 1), std::string{"Zarys 2x1."});
+    OUGHT(there(root, std::string{show} + "/Season 02/season.nfo"));
+    OUGHT(there(root, std::string{show} + "/Season 02/poster.png"));
 }
 
 // By itself tidying up counts a series as one request and one more for each of its seasons: with a
@@ -684,22 +684,22 @@ TRIAL("Series changes: a series costs a request for each of its seasons in the l
 
     const Plan base = looked(on, coded());
 
-    ought(std::none_of(base.placements.begin(), base.placements.end(), [](const Placement& one) { return one.lacking.has_value(); }));
+    OUGHT(std::none_of(base.placements.begin(), base.placements.end(), [](const Placement& one) { return one.lacking.has_value(); }));
 
     const int details = source->details.load();
     const int seasons = source->seasons.load();
 
     (void)rechecked(base, searched({source}), Rechecks{false, false, std::chrono::days{30}, 3}, json).get();
 
-    same(source->details.load(), details + 1);
-    same(source->seasons.load(), seasons + 2);
+    SAME(source->details.load(), details + 1);
+    SAME(source->seasons.load(), seasons + 2);
 
     asked_ago(root, "tmdb:1396", std::chrono::days{50});
 
     (void)rechecked(base, searched({source}), Rechecks{false, false, std::chrono::days{30}, 4}, json).get();
 
-    same(source->details.load(), details + 3);
-    same(source->seasons.load(), seasons + 4);
+    SAME(source->details.load(), details + 3);
+    SAME(source->seasons.load(), seasons + 4);
 }
 
 // --- Albums --------------------------------------------------------------------------------------
@@ -838,23 +838,23 @@ TRIAL("Albums in order: a missing album.nfo and cover are offered and come") {
     const Plan plan = looked(on, faked(coded()));
     const std::optional<Lacking>& lacks = at(plan, album).lacking;
 
-    ought(lacks.has_value());
+    OUGHT(lacks.has_value());
 
     if (!lacks) return;
 
-    ought(lacks->nfos == std::vector<Fill>{Fill{Wrote{pathed(std::string{album} + "/album.nfo"), true}}});
-    ought(lacks->posters == std::vector<Poster>{Poster{pathed(std::string{album} + "/folder")}});
+    OUGHT(lacks->nfos == std::vector<Fill>{Fill{Wrote{pathed(std::string{album} + "/album.nfo"), true}}});
+    OUGHT(lacks->posters == std::vector<Poster>{Poster{pathed(std::string{album} + "/folder")}});
 
     const auto groups = std::make_shared<Grouped>();
     const auto covers = std::make_shared<Covered>();
 
     const Plan ready = carried_out(plan, searched({groups, covers}));
 
-    ought(carried(History{root, twa::codecs::json()}, ready, {}, coded()).get().has_value());
+    OUGHT(carried(History{root, twa::codecs::json()}, ready, {}, coded()).get().has_value());
 
-    ought(inside(root / pathed(std::string{album} + "/album.nfo")).find("Rock") != std::string::npos);
-    ought(there(root, std::string{album} + "/folder.png"));
-    same(covers->covers.load(), 1);
+    OUGHT(inside(root / pathed(std::string{album} + "/album.nfo")).find("Rock") != std::string::npos);
+    OUGHT(there(root, std::string{album} + "/folder.png"));
+    SAME(covers->covers.load(), 1);
 }
 
 // A check of the sources about an album: a genre twa wrote gives way to the one MusicBrainz has
@@ -869,26 +869,26 @@ TRIAL("Albums: a check updates what twa wrote, and a standing cover stays") {
     const auto groups = std::make_shared<Grouped>();
     const auto covers = std::make_shared<Covered>();
 
-    ought(carried(History{root, json}, carried_out(looked(on, faked(coded())), searched({groups, covers})), {}, coded()).get().has_value());
+    OUGHT(carried(History{root, json}, carried_out(looked(on, faked(coded())), searched({groups, covers})), {}, coded()).get().has_value());
 
     groups->genres({"Progressive Rock"});
 
     const Plan plan = rechecked(looked(on, faked(coded())), searched({groups, covers}), Rechecks{true, true, std::chrono::days{30}}, json).get();
     const std::optional<Lacking>& lacks = at(plan, album).lacking;
 
-    ought(lacks.has_value());
+    OUGHT(lacks.has_value());
 
     if (!lacks) return;
 
     const std::map<std::string, std::vector<Trait>> replaced{{"", {Trait::genre}}};
 
-    ought(lacks->nfos == std::vector<Fill>{Fill{Wrote{pathed(std::string{album} + "/album.nfo"), false}, replaced}});
-    ought(lacks->posters.empty());
+    OUGHT(lacks->nfos == std::vector<Fill>{Fill{Wrote{pathed(std::string{album} + "/album.nfo"), false}, replaced}});
+    OUGHT(lacks->posters.empty());
 
-    ought(carried(History{root, json}, carried_out(plan, searched({groups, covers})), {}, coded()).get().has_value());
+    OUGHT(carried(History{root, json}, carried_out(plan, searched({groups, covers})), {}, coded()).get().has_value());
 
     const std::string written = inside(root / pathed(std::string{album} + "/album.nfo"));
 
-    ought(written.find("Progressive Rock") != std::string::npos);
-    same(covers->covers.load(), 1);
+    OUGHT(written.find("Progressive Rock") != std::string::npos);
+    SAME(covers->covers.load(), 1);
 }

@@ -22,7 +22,7 @@
 #include "twa/skins.hpp"
 #include "strokes.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Recording a shortcut on the Shortcuts page: "[+]" after each field of keys, or Ctrl+K in it,
@@ -70,7 +70,7 @@ twa::ui::Setting<std::string>* field(talcite::ui::Node& under, const std::vector
 twa::ui::Setting<std::string>& panel_field(Bench& bench, std::string_view name) {
     twa::ui::Setting<std::string>* found = field(*bench.window, {"shortcuts", "panels", std::string{name}});
 
-    ought(found != nullptr);
+    OUGHT(found != nullptr);
 
     return *found;
 }
@@ -95,7 +95,7 @@ StrokeDialog<Action>* recorder(Bench& bench) {
 talcite::ui::Button& pressable(Bench& bench, const char* key) {
     talcite::ui::Button* found = button(*bench.modals->current(), twa::Lang::instance().get("stroke", key, "text"));
 
-    ought(found != nullptr);
+    OUGHT(found != nullptr);
 
     return *found;
 }
@@ -114,7 +114,7 @@ StrokeDialog<Action>& opened(Bench& bench, twa::ui::Setting<std::string>& one) {
     struck(bench, "Ctrl+K");
     (void)bench.render({{0, 0}, {80, 40}});
 
-    ought(recorder<Action>(bench) != nullptr);
+    OUGHT(recorder<Action>(bench) != nullptr);
 
     return *recorder<Action>(bench);
 }
@@ -145,7 +145,7 @@ talcite::ui::Spot in_frame(Bench& bench) {
     const Snapshot shown = bench.render({{0, 0}, {80, 40}});
     const std::optional<talcite::ui::Spot> found = spot_of(shown, twa::Lang::instance().get("stroke", "waiting"));
 
-    ought(found.has_value());
+    OUGHT(found.has_value());
 
     return found.value_or(talcite::ui::Spot{});
 }
@@ -179,12 +179,12 @@ TRIAL("Options: [+] after a field of keys, or Ctrl+K in it, opens the recording 
         if (at != std::string::npos) plus = talcite::ui::Spot{talcite::measured(row.substr(0, at)).wide + 1, y};
     }
 
-    ought(plus.has_value());
+    OUGHT(plus.has_value());
 
     if (plus) clicked(bench, *plus, talcite::ui::Mouse::left);
 
-    ought(recorder<Act>(bench) != nullptr);
-    ought(anywhere(bench.render({{0, 0}, {80, 40}}), twa::Lang::instance().get("stroke", "waiting")));
+    OUGHT(recorder<Act>(bench) != nullptr);
+    OUGHT(anywhere(bench.render({{0, 0}, {80, 40}}), twa::Lang::instance().get("stroke", "waiting")));
 
     bench.modals->close();
 
@@ -193,7 +193,7 @@ TRIAL("Options: [+] after a field of keys, or Ctrl+K in it, opens the recording 
     view.focus();
     (void)bench.render({{0, 0}, {80, 40}});
 
-    ought(anywhere(bench.render({{0, 0}, {80, 40}}), twa::Lang::instance().get("settings", "record")));
+    OUGHT(anywhere(bench.render({{0, 0}, {80, 40}}), twa::Lang::instance().get("settings", "record")));
 
     (void)opened(bench, view);
 }
@@ -210,23 +210,23 @@ TRIAL("Recording: a key alone is the shortcut after the pause, and Set adds it t
 
     talcite::ui::Button& set = pressable(bench, "set");
 
-    ought(!set.enabled());
+    OUGHT(!set.enabled());
 
     struck(bench, "F12");
 
-    same(window.recorded(), std::string{"F12"});
-    ought(!set.enabled());
-    ought(anywhere(bench.render({{0, 0}, {80, 40}}), "F12"));
+    SAME(window.recorded(), std::string{"F12"});
+    OUGHT(!set.enabled());
+    OUGHT(anywhere(bench.render({{0, 0}, {80, 40}}), "F12"));
 
     paused(bench);
 
-    ought(set.enabled());
-    ought(set.focused());
+    OUGHT(set.enabled());
+    OUGHT(set.focused());
 
     struck(bench, "Enter");
 
-    ought(recorder<Act>(bench) == nullptr);
-    same(view.value(), std::string{"F3, F12"});
+    OUGHT(recorder<Act>(bench) == nullptr);
+    SAME(view.value(), std::string{"F3, F12"});
 }
 
 // A second key ends the chord at once; Esc, Tab and Enter are keys like any other while the frame
@@ -244,8 +244,8 @@ TRIAL("Recording: a second key ends the chord at once, Esc and Tab are recorded,
 
     struck(bench, "Alt+" + cancelling);
 
-    ought(recorder<Act>(bench) != nullptr);
-    same(window.recorded(), "Alt+" + cancelling);
+    OUGHT(recorder<Act>(bench) != nullptr);
+    SAME(window.recorded(), "Alt+" + cancelling);
 
     talcite::ui::Button& again = pressable(bench, "again");
 
@@ -255,36 +255,36 @@ TRIAL("Recording: a second key ends the chord at once, Esc and Tab are recorded,
 
     struck(bench, "Esc");
 
-    ought(recorder<Act>(bench) != nullptr);
-    same(window.recorded(), std::string{"Esc"});
+    OUGHT(recorder<Act>(bench) != nullptr);
+    SAME(window.recorded(), std::string{"Esc"});
 
     struck(bench, "Tab");
 
-    same(window.recorded(), std::string{"Esc Tab"});
-    ought(pressable(bench, "set").enabled());
+    SAME(window.recorded(), std::string{"Esc Tab"});
+    OUGHT(pressable(bench, "set").enabled());
 
     again.focus();
     struck(bench, "Enter");
 
-    same(window.recorded(), std::string{});
-    ought(!pressable(bench, "set").enabled());
+    SAME(window.recorded(), std::string{});
+    OUGHT(!pressable(bench, "set").enabled());
 
     struck(bench, "Ctrl+Y");
     struck(bench, "Z");
 
-    same(window.recorded(), std::string{"Ctrl+Y Z"});
+    SAME(window.recorded(), std::string{"Ctrl+Y Z"});
 
     talcite::ui::Button* cancel = button(window, twa::Lang::instance().get("dialog", "cancel", "text"));
 
-    ought(cancel != nullptr);
+    OUGHT(cancel != nullptr);
 
     if (cancel != nullptr) {
         cancel->focus();
         struck(bench, "Enter");
     }
 
-    ought(recorder<Act>(bench) == nullptr);
-    same(view.value(), std::string{"F3"});
+    OUGHT(recorder<Act>(bench) == nullptr);
+    SAME(view.value(), std::string{"F3"});
 }
 
 // A key the panels keep for themselves ends the recording at once, without the pause: no chord may
@@ -300,28 +300,28 @@ TRIAL("Recording: a key the screen keeps ends at once and can be neither set nor
 
     struck(bench, "Shift+Up");
 
-    same(window.recorded(), std::string{"Shift+Up"});
-    ought(!pressable(bench, "set").enabled());
-    ought(!pressable(bench, "replace").enabled());
-    ought(pressable(bench, "again").focused());
-    ought(anywhere(bench.render({{0, 0}, {80, 40}}), "The panel's fixed keys cannot be shortcuts: Shift+Up"));
+    SAME(window.recorded(), std::string{"Shift+Up"});
+    OUGHT(!pressable(bench, "set").enabled());
+    OUGHT(!pressable(bench, "replace").enabled());
+    OUGHT(pressable(bench, "again").focused());
+    OUGHT(anywhere(bench.render({{0, 0}, {80, 40}}), "The panel's fixed keys cannot be shortcuts: Shift+Up"));
 
     // Ended already: the next key goes to the focused button, not into the frame.
     struck(bench, "Enter");
 
-    same(window.recorded(), std::string{});
+    SAME(window.recorded(), std::string{});
 
     struck(bench, "Ctrl+B");
     struck(bench, "Up");
 
-    same(window.recorded(), std::string{"Ctrl+B Up"});
-    ought(pressable(bench, "set").enabled());
-    ought(!anywhere(bench.render({{0, 0}, {80, 40}}), "fixed keys"));
+    SAME(window.recorded(), std::string{"Ctrl+B Up"});
+    OUGHT(pressable(bench, "set").enabled());
+    OUGHT(!anywhere(bench.render({{0, 0}, {80, 40}}), "fixed keys"));
 
     struck(bench, "Enter");
 
-    ought(recorder<Act>(bench) == nullptr);
-    same(all.value(), std::string{"Ctrl+A, Ctrl+B Up"});
+    OUGHT(recorder<Act>(bench) == nullptr);
+    SAME(all.value(), std::string{"Ctrl+A, Ctrl+B Up"});
 }
 
 // A key of another action: Set stays dim, Replace lights up and the warning names who has it;
@@ -339,16 +339,16 @@ TRIAL("Recording: a taken key offers only Replace, which takes it from the other
     struck(bench, "F5");
     paused(bench);
 
-    ought(!pressable(bench, "set").enabled());
-    ought(pressable(bench, "replace").enabled());
-    ought(pressable(bench, "replace").focused());
-    ought(pressable(bench, "replace").primary() && !pressable(bench, "set").primary());
-    ought(anywhere(bench.render({{0, 0}, {80, 40}}), "Copy (F5)"));
+    OUGHT(!pressable(bench, "set").enabled());
+    OUGHT(pressable(bench, "replace").enabled());
+    OUGHT(pressable(bench, "replace").focused());
+    OUGHT(pressable(bench, "replace").primary() && !pressable(bench, "set").primary());
+    OUGHT(anywhere(bench.render({{0, 0}, {80, 40}}), "Copy (F5)"));
 
     struck(bench, "Enter");
 
-    same(view.value(), std::string{"F3, F5"});
-    same(copy.value(), std::string{});
+    SAME(view.value(), std::string{"F3, F5"});
+    SAME(copy.value(), std::string{});
 }
 
 // A key that begins other actions' chords collides with them all (the rule of the settings), and
@@ -367,14 +367,14 @@ TRIAL("Recording: a key that begins chords replaces them, the rest of their keys
     struck(bench, "Ctrl+X");
     paused(bench);
 
-    ought(!pressable(bench, "set").enabled());
-    ought(pressable(bench, "replace").enabled());
+    OUGHT(!pressable(bench, "set").enabled());
+    OUGHT(pressable(bench, "replace").enabled());
 
     struck(bench, "Enter");
 
-    same(help.value(), std::string{"F1, Ctrl+X"});
-    same(paste.value(), std::string{"Ctrl+V"});
-    same(cut.value(), std::string{});
+    SAME(help.value(), std::string{"F1, Ctrl+X"});
+    SAME(paste.value(), std::string{"Ctrl+V"});
+    SAME(cut.value(), std::string{});
 }
 
 // What the action has already: nothing to set and nothing to replace.
@@ -388,9 +388,9 @@ TRIAL("Recording: a shortcut the action has already dims Set and Replace") {
     struck(bench, "F5");
     paused(bench);
 
-    ought(!pressable(bench, "set").enabled());
-    ought(!pressable(bench, "replace").enabled());
-    ought(pressable(bench, "again").enabled());
+    OUGHT(!pressable(bench, "set").enabled());
+    OUGHT(!pressable(bench, "replace").enabled());
+    OUGHT(pressable(bench, "again").enabled());
 }
 
 // "auto" gives way to the language's key, which stays beside the new one.
@@ -401,7 +401,7 @@ TRIAL("Recording: a field with auto keeps the language's key beside the new one"
 
     twa::ui::Setting<std::string>& card = panel_field(bench, "card");
 
-    same(card.value(), std::string{"auto"});
+    SAME(card.value(), std::string{"auto"});
 
     (void)opened(bench, card);
 
@@ -409,7 +409,7 @@ TRIAL("Recording: a field with auto keeps the language's key beside the new one"
     paused(bench);
     struck(bench, "Enter");
 
-    same(card.value(), std::string{"Alt+C, F12"});
+    SAME(card.value(), std::string{"Alt+C, F12"});
 }
 
 // In the panels a gesture clicked in the frame ends the recording at once; a plain click is none.
@@ -427,17 +427,17 @@ TRIAL("Recording: a gesture in the frame ends at once, a double click grows from
 
     clicked(bench, inside, talcite::ui::Mouse::left);
 
-    same(window.recorded(), std::string{});
+    SAME(window.recorded(), std::string{});
 
     clicked(bench, inside, talcite::ui::Mouse::right);
 
-    same(window.recorded(), std::string{"RightClick"});
-    ought(pressable(bench, "replace").enabled());
+    SAME(window.recorded(), std::string{"RightClick"});
+    OUGHT(pressable(bench, "replace").enabled());
 
     struck(bench, "Enter");
 
-    same(open.value(), std::string{"Enter, DoubleClick, RightClick"});
-    same(mark.value(), std::string{"Ins, Ctrl+T, Ctrl+Click"});
+    SAME(open.value(), std::string{"Enter, DoubleClick, RightClick"});
+    SAME(mark.value(), std::string{"Ins, Ctrl+T, Ctrl+Click"});
 
     StrokeDialog<Act>& again = opened(bench, open);
     const talcite::ui::Spot frame = in_frame(bench);
@@ -445,12 +445,12 @@ TRIAL("Recording: a gesture in the frame ends at once, a double click grows from
 
     clicked(bench, frame, talcite::ui::Mouse::left, ctrl);
 
-    same(again.recorded(), std::string{"Ctrl+Click"});
+    SAME(again.recorded(), std::string{"Ctrl+Click"});
 
     clicked(bench, frame, talcite::ui::Mouse::left, ctrl);
 
-    same(again.recorded(), std::string{"Ctrl+DoubleClick"});
-    ought(pressable(bench, "set").enabled());
+    SAME(again.recorded(), std::string{"Ctrl+DoubleClick"});
+    OUGHT(pressable(bench, "set").enabled());
 }
 
 // The editor's rows have no mouse: a click in the frame records nothing, and keys work.
@@ -461,7 +461,7 @@ TRIAL("Recording: in the editor the mouse records nothing") {
 
     twa::ui::Setting<std::string>* save = field(*bench.window, {"shortcuts", "editor", "save"});
 
-    ought(save != nullptr);
+    OUGHT(save != nullptr);
 
     if (save == nullptr) return;
 
@@ -469,10 +469,10 @@ TRIAL("Recording: in the editor the mouse records nothing") {
 
     clicked(bench, in_frame(bench), talcite::ui::Mouse::right);
 
-    same(window.recorded(), std::string{});
-    ought(!anywhere(bench.render({{0, 0}, {80, 40}}), twa::Lang::instance().get("stroke", "mouse").substr(0, 10)));
+    SAME(window.recorded(), std::string{});
+    OUGHT(!anywhere(bench.render({{0, 0}, {80, 40}}), twa::Lang::instance().get("stroke", "mouse").substr(0, 10)));
 
     struck(bench, "F12");
 
-    same(window.recorded(), std::string{"F12"});
+    SAME(window.recorded(), std::string{"F12"});
 }

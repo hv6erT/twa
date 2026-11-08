@@ -28,7 +28,7 @@
 
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The lens: a plan made without the network on entering a library root, shown as state marks in a
@@ -211,22 +211,22 @@ TRIAL("Lens: judged gives the verdict, candidates, destination, identity of the 
 
     const std::vector<Judgment> made = judged(plan);
 
-    same(made.size(), std::size_t{4});
-    same(made[0].from, stdfs::path{"solaris.mkv"});
-    same(made[0].verdict, Verdict::choosing);
-    same(made[0].candidates, std::size_t{2});
-    ought(!made[0].identity);
-    ought(made[0].source.empty());
-    ought(!made[0].moves);
-    same(made[1].verdict, Verdict::certain);
-    same(made[1].identity->title, std::string{"Gorączka"});
-    same(made[1].source, std::string{"tmdb"});
-    same(made[1].to, stdfs::path{"Heat (1995)"});
-    ought(made[1].moves);
-    same(made[2].from, stdfs::path{"Lost"});
-    same(made[3].from, stdfs::path{"Lost.S01E01.mkv"});
-    same(made[3].to, stdfs::path{"Lost (2004)"});
-    same(made[3].verdict, Verdict::certain);
+    SAME(made.size(), std::size_t{4});
+    SAME(made[0].from, stdfs::path{"solaris.mkv"});
+    SAME(made[0].verdict, Verdict::choosing);
+    SAME(made[0].candidates, std::size_t{2});
+    OUGHT(!made[0].identity);
+    OUGHT(made[0].source.empty());
+    OUGHT(!made[0].moves);
+    SAME(made[1].verdict, Verdict::certain);
+    SAME(made[1].identity->title, std::string{"Gorączka"});
+    SAME(made[1].source, std::string{"tmdb"});
+    SAME(made[1].to, stdfs::path{"Heat (1995)"});
+    OUGHT(made[1].moves);
+    SAME(made[2].from, stdfs::path{"Lost"});
+    SAME(made[3].from, stdfs::path{"Lost.S01E01.mkv"});
+    SAME(made[3].to, stdfs::path{"Lost (2004)"});
+    SAME(made[3].verdict, Verdict::certain);
 }
 
 // The candidate an item follows: the chosen one, and none when nothing is chosen or the number
@@ -236,20 +236,20 @@ TRIAL("Lens: the candidate an item follows is the chosen one, within the list") 
 
     one.candidates = {Ranked{movie("Solaris", 1972, "593", "Solaris"), 0.85}, Ranked{movie("Solaris", 2002, "2103", "Solaris"), 0.85}};
 
-    ought(candidate_of(std::as_const(one)) == nullptr);
+    OUGHT(candidate_of(std::as_const(one)) == nullptr);
 
     one.chosen = 1;
 
-    ought(candidate_of(std::as_const(one)) == &one.candidates[1].candidate);
+    OUGHT(candidate_of(std::as_const(one)) == &one.candidates[1].candidate);
 
     candidate_of(one)->poster = "plakat.jpg";
 
-    same(one.candidates[1].candidate.poster, std::string{"plakat.jpg"});
+    SAME(one.candidates[1].candidate.poster, std::string{"plakat.jpg"});
 
     one.chosen = 2;
 
-    ought(candidate_of(std::as_const(one)) == nullptr);
-    ought(candidate_of(one) == nullptr);
+    OUGHT(candidate_of(std::as_const(one)) == nullptr);
+    OUGHT(candidate_of(one) == nullptr);
 }
 
 // The verdict says why an item waits: a copy, another version and a doubt before anything else,
@@ -262,35 +262,35 @@ TRIAL("Lens: the verdict of an item says why it waits") {
     one.recognition = Recognition{};
     one.standing = Standing::doubtful;
 
-    same(verdict(one), Verdict::guessed);
+    SAME(verdict(one), Verdict::guessed);
 
     one.candidates = {Ranked{movie("Solaris", 1972, "593", "Solaris"), 0.85}};
 
-    same(verdict(one), Verdict::choosing);
+    SAME(verdict(one), Verdict::choosing);
 
     one.chosen = 0;
 
-    same(verdict(one), Verdict::proposed);
+    SAME(verdict(one), Verdict::proposed);
 
     one.doubts = {Doubt::parts_many};
 
-    same(verdict(one), Verdict::doubted);
+    SAME(verdict(one), Verdict::doubted);
 
     one.rival = stdfs::path{"Solaris (1972)/Solaris (1972).mkv"};
 
-    same(verdict(one), Verdict::version);
+    SAME(verdict(one), Verdict::version);
 
     one.twin = stdfs::path{"Solaris (1972)/Solaris (1972).mkv"};
 
-    same(verdict(one), Verdict::copy);
+    SAME(verdict(one), Verdict::copy);
 
     Placement nothing;
 
-    same(verdict(nothing), Verdict::unknown);
+    SAME(verdict(nothing), Verdict::unknown);
 
     nothing.candidates = {Ranked{movie("Solaris", 1972, "593", "Solaris"), 0.5}};
 
-    same(verdict(nothing), Verdict::choosing);
+    SAME(verdict(nothing), Verdict::choosing);
 
     for (const auto& [standing, wanted] : {std::pair{Standing::tidy, Verdict::tidy}, std::pair{Standing::certain, Verdict::certain},
                                            std::pair{Standing::clashing, Verdict::clashing}}) {
@@ -298,7 +298,7 @@ TRIAL("Lens: the verdict of an item says why it waits") {
 
         settled.standing = standing;
 
-        same(verdict(settled), wanted);
+        SAME(verdict(settled), wanted);
     }
 }
 
@@ -315,7 +315,7 @@ TRIAL("Lens: reckoned asks no sources and leaves the cache on disk alone") {
 
     (void)matched(planned(film(root), xml()).get(), search(source), twa::codecs::json()).get();
 
-    same(source->calls.load(), 2);
+    SAME(source->calls.load(), 2);
 
     std::error_code why;
 
@@ -326,14 +326,14 @@ TRIAL("Lens: reckoned asks no sources and leaves the cache on disk alone") {
 
     const Plan made = reckoned(film(root), xml(), search(source), twa::codecs::json()).get();
 
-    same(source->calls.load(), 2);
-    same(remembered(root), before);
-    ought(stdfs::last_write_time(root / ".twa" / "matches.json") == written);
-    ought(before.find("gone.mkv") != std::string::npos);
+    SAME(source->calls.load(), 2);
+    SAME(remembered(root), before);
+    OUGHT(stdfs::last_write_time(root / ".twa" / "matches.json") == written);
+    OUGHT(before.find("gone.mkv") != std::string::npos);
 
-    same(made.placements.size(), std::size_t{1});
-    same(made.placements.front().chosen, std::optional<std::size_t>{0});
-    same(made.placements.front().candidates.front().candidate.card.identity.title, std::string{"Gorączka"});
+    SAME(made.placements.size(), std::size_t{1});
+    SAME(made.placements.front().chosen, std::optional<std::size_t>{0});
+    SAME(made.placements.front().candidates.front().candidate.card.identity.title, std::string{"Gorączka"});
 }
 
 // The panel in a library root: "…" next to the items while the lens is working, then the marks (in
@@ -376,49 +376,49 @@ TRIAL("Lens: the panel in a library root shows marks, the candidate title and th
 
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
-    ought(judged(loop, *one.left(), root / "matrix.mkv"));
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(judged(loop, *one.left(), root / "matrix.mkv"));
 
-    same(source->calls.load(), asked);
+    SAME(source->calls.load(), asked);
 
     const talcite::Snapshot seen = one.render({{0, 0}, {140, 30}});
     const twa::ui::Panel& left = *one.left();
 
-    same(left.judgment(root / "Heat (1995)")->verdict, Verdict::tidy);
-    same(left.judgment(root / "Alien (1979).mkv")->verdict, Verdict::certain);
-    same(left.judgment(root / "solaris.mkv")->verdict, Verdict::choosing);
-    same(left.judgment(root / "matrix.mkv")->verdict, Verdict::proposed);
+    SAME(left.judgment(root / "Heat (1995)")->verdict, Verdict::tidy);
+    SAME(left.judgment(root / "Alien (1979).mkv")->verdict, Verdict::certain);
+    SAME(left.judgment(root / "solaris.mkv")->verdict, Verdict::choosing);
+    SAME(left.judgment(root / "matrix.mkv")->verdict, Verdict::proposed);
 
-    ought(line_with(seen, "/Heat (1995)").find(sign(left, "tidy")) != std::string::npos);
-    ought(line_with(seen, "Alien (1979).mkv").find(sign(left, "certain")) != std::string::npos);
-    ought(line_with(seen, "solaris.mkv").find(sign(left, "doubtful")) != std::string::npos);
-    ought(line_with(seen, "matrix.mkv").find(sign(left, "proposed")) != std::string::npos);
+    OUGHT(line_with(seen, "/Heat (1995)").find(sign(left, "tidy")) != std::string::npos);
+    OUGHT(line_with(seen, "Alien (1979).mkv").find(sign(left, "certain")) != std::string::npos);
+    OUGHT(line_with(seen, "solaris.mkv").find(sign(left, "doubtful")) != std::string::npos);
+    OUGHT(line_with(seen, "matrix.mkv").find(sign(left, "proposed")) != std::string::npos);
     // How many candidates wait is the status line's to say; the title cell stays clean.
-    ought(line_with(seen, "solaris.mkv").find("(2)") == std::string::npos);
-    ought(line_with(seen, "matrix.mkv").find("Matrix") != std::string::npos);
+    OUGHT(line_with(seen, "solaris.mkv").find("(2)") == std::string::npos);
+    OUGHT(line_with(seen, "matrix.mkv").find("Matrix") != std::string::npos);
 
     stand(one, root / "Alien (1979).mkv");
 
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "certain") + " → Alien (1979)"));
+    OUGHT(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "certain") + " → Alien (1979)"));
 
     stand(one, root / "solaris.mkv");
 
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "doubtful") + " candidates: 2; Alt+T to choose"));
+    OUGHT(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "doubtful") + " candidates: 2; Alt+T to choose"));
 
     stand(one, root / "matrix.mkv");
 
     const talcite::Snapshot proposing = one.render({{0, 0}, {140, 30}});
 
-    ought(anywhere(proposing, sign(left, "proposed") + " " + metering(left, 4) + " TMDB; Alt+T to approve; → "));
+    OUGHT(anywhere(proposing, sign(left, "proposed") + " " + metering(left, 4) + " TMDB; Alt+T to approve; → "));
 
     // A refresh computes everything again, and the old marks stay until the new ones arrive.
     put(root, "Obcy.mkv");
 
     one.revisit(root);
 
-    ought(awaited(loop, [&left, &root] { return left.judgment(root / "Obcy.mkv") != nullptr; }));
-    ought(left.judgment(root / "matrix.mkv") != nullptr);
-    same(source->calls.load(), asked);
+    OUGHT(awaited(loop, [&left, &root] { return left.judgment(root / "Obcy.mkv") != nullptr; }));
+    OUGHT(left.judgment(root / "matrix.mkv") != nullptr);
+    SAME(source->calls.load(), asked);
 
 }
 
@@ -447,8 +447,8 @@ TRIAL("Lens: a folder of several items takes the most urgent verdict, and work i
 
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
-    ought(judged(loop, *one.left(), root / "solaris.mkv"));
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(judged(loop, *one.left(), root / "solaris.mkv"));
 
     twa::ui::Panel& left = *one.left();
 
@@ -473,31 +473,31 @@ TRIAL("Lens: a folder of several items takes the most urgent verdict, and work i
 
     const Judgment* worek = left.judgment(root / "Worek");
 
-    ought(worek != nullptr);
-    same(worek->verdict, Verdict::clashing);
-    ought(!worek->identity.has_value());
-    same(worek->candidates, std::size_t{0});
-    ought(worek->to.empty());
+    OUGHT(worek != nullptr);
+    SAME(worek->verdict, Verdict::clashing);
+    OUGHT(!worek->identity.has_value());
+    SAME(worek->candidates, std::size_t{0});
+    OUGHT(worek->to.empty());
 
     // The collision is inside the folder, so the row names no target of its own.
     stand(one, root / "Worek");
 
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "clashing") + " target taken; Alt+T shows the plan"));
+    OUGHT(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "clashing") + " target taken; Alt+T shows the plan"));
 
     // A path outside the panel's folder has no result, even when the name matches.
-    ought(left.judgment(root.parent_path() / "notatki.txt") == nullptr);
+    OUGHT(left.judgment(root.parent_path() / "notatki.txt") == nullptr);
 
     // An entry the shelf did not recognize, with a lens result: a sentence about the collision.
     stand(one, root / "notatki.txt");
 
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "clashing") + " target taken: Heat (1995); Alt+T shows the plan"));
+    OUGHT(anywhere(one.render({{0, 0}, {140, 30}}), sign(left, "clashing") + " target taken: Heat (1995); Alt+T shows the plan"));
 
     // An item without a result has no mark until the lens is working, then the turning glyph.
-    ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, left.beat())) == std::string::npos);
+    OUGHT(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, left.beat())) == std::string::npos);
 
     left.lensed();
 
-    ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, left.beat())) != std::string::npos);
+    OUGHT(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, left.beat())) != std::string::npos);
 }
 
 // What the lens has not judged yet turns, as everything being worked on does: a frame further every
@@ -522,8 +522,8 @@ TRIAL("Lens: an item not judged yet turns while the lens works") {
 
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
-    ought(judged(loop, *one.left(), root / "solaris.mkv"));
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(judged(loop, *one.left(), root / "solaris.mkv"));
 
     twa::ui::Panel& left = *one.left();
 
@@ -533,14 +533,14 @@ TRIAL("Lens: an item not judged yet turns while the lens works") {
 
     const std::size_t at = left.beat();
 
-    ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, at)) != std::string::npos);
+    OUGHT(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, at)) != std::string::npos);
 
     time.advance(std::chrono::milliseconds{100});
 
-    ought(one.elapse());
-    same(left.beat(), at + 1);
-    ought(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, at + 1)) != std::string::npos);
-    ought(turning(left, at) != turning(left, at + 1));
+    OUGHT(one.elapse());
+    SAME(left.beat(), at + 1);
+    OUGHT(line_with(one.render({{0, 0}, {140, 30}}), "solaris.mkv").find(turning(left, at + 1)) != std::string::npos);
+    OUGHT(turning(left, at) != turning(left, at + 1));
 }
 
 // The status line says what each verdict rests on, what Alt+T does about it and where the item
@@ -566,8 +566,8 @@ TRIAL("Lens: the status line says what a verdict rests on, what Alt+T does and w
 
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
-    ought(judged(loop, *one.left(), root / "a.mkv"));
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(judged(loop, *one.left(), root / "a.mkv"));
 
     twa::ui::Panel& left = *one.left();
 
@@ -623,26 +623,26 @@ TRIAL("Lens: the status line says what a verdict rests on, what Alt+T does and w
 
     const std::string waits = sign(left, "doubtful");
 
-    ought(anywhere(told("a.mkv"), waits + " from the file name, unchecked; Alt+T to approve; → A (2000)"));
-    ought(anywhere(told("b.mkv"), waits + " from the file name, the NFO file, unchecked; Alt+T to approve; in place"));
+    OUGHT(anywhere(told("a.mkv"), waits + " from the file name, unchecked; Alt+T to approve; → A (2000)"));
+    OUGHT(anywhere(told("b.mkv"), waits + " from the file name, the NFO file, unchecked; Alt+T to approve; in place"));
     const talcite::Snapshot medium = told("c.mkv");
 
-    ought(anywhere(medium, sign(left, "proposed") + " " + metering(left, 3) + " TMDB; Alt+T to approve; in place"));
-    ought(anywhere(told("d.mkv"), sign(left, "unknown") + " the name tells nothing; Alt+T asks the sources"));
-    ought(anywhere(told("e.mkv"), waits + " identical copy: Heat (1995).mkv; Alt+T shows the plan"));
-    ought(anywhere(told("f.mkv"), waits + " another version is in the library; Alt+T shows the plan"));
-    ought(anywhere(told("g.mkv"), waits + " Plex plays at most 8 parts; Alt+T shows the plan"));
+    OUGHT(anywhere(medium, sign(left, "proposed") + " " + metering(left, 3) + " TMDB; Alt+T to approve; in place"));
+    OUGHT(anywhere(told("d.mkv"), sign(left, "unknown") + " the name tells nothing; Alt+T asks the sources"));
+    OUGHT(anywhere(told("e.mkv"), waits + " identical copy: Heat (1995).mkv; Alt+T shows the plan"));
+    OUGHT(anywhere(told("f.mkv"), waits + " another version is in the library; Alt+T shows the plan"));
+    OUGHT(anywhere(told("g.mkv"), waits + " Plex plays at most 8 parts; Alt+T shows the plan"));
 
     const talcite::Snapshot folder = told("Worek");
 
-    ought(anywhere(folder, sign(left, "certain") + " approved"));
-    ought(!anywhere(folder, "X (2001)"));
+    OUGHT(anywhere(folder, sign(left, "certain") + " approved"));
+    OUGHT(!anywhere(folder, "X (2001)"));
 
     // The candidates of an item inside a folder are not the folder's, so the row does not count them.
     const talcite::Snapshot bin = told("Kosz");
 
-    ought(anywhere(bin, waits + " Alt+T to choose"));
-    ought(!anywhere(bin, "candidates:"));
+    OUGHT(anywhere(bin, waits + " Alt+T to choose"));
+    OUGHT(!anywhere(bin, "candidates:"));
 }
 
 // The lens works only in the root of a film library: in its subfolders and outside the library there
@@ -668,46 +668,46 @@ TRIAL("Lens: only in a library root, and leaving cancels the work") {
 
     one.visit(one.left(), root / "Heat (1995)");
 
-    ought(turned(loop, *one.left(), root / "Heat (1995)"));
+    OUGHT(turned(loop, *one.left(), root / "Heat (1995)"));
 
     settled(loop);
 
-    ought(!one.left()->lens_due());
-    ought(one.left()->judgment(root / "Heat (1995)" / "Heat (1995).mkv") == nullptr);
+    OUGHT(!one.left()->lens_due());
+    OUGHT(one.left()->judgment(root / "Heat (1995)" / "Heat (1995).mkv") == nullptr);
     // A subfolder row named like an item in the root does not take that item's mark.
-    ought(one.left()->judgment(root / "Heat (1995)" / "solaris.mkv") == nullptr);
+    OUGHT(one.left()->judgment(root / "Heat (1995)" / "solaris.mkv") == nullptr);
 
     one.visit(one.left(), outside);
 
-    ought(turned(loop, *one.left(), outside));
+    OUGHT(turned(loop, *one.left(), outside));
 
     settled(loop);
 
-    ought(!one.left()->lens_due());
-    ought(one.left()->judgment(outside / "solaris.mkv") == nullptr);
+    OUGHT(!one.left()->lens_due());
+    OUGHT(one.left()->judgment(outside / "solaris.mkv") == nullptr);
 
     // The root and right after it somewhere else: the root's computation never arrives.
     one.visit(one.left(), root);
     one.visit(one.left(), outside);
 
-    ought(turned(loop, *one.left(), outside));
+    OUGHT(turned(loop, *one.left(), outside));
 
     settled(loop, 200);
 
-    ought(one.left()->judgment(root / "solaris.mkv") == nullptr);
-    ought(!one.left()->lens_due());
+    OUGHT(one.left()->judgment(root / "solaris.mkv") == nullptr);
+    OUGHT(!one.left()->lens_due());
 
     // Back in the root: the marks are there.
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
-    ought(judged(loop, *one.left(), root / "solaris.mkv"));
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(judged(loop, *one.left(), root / "solaris.mkv"));
 
     // In the subfolder again: the root's marks stay in the root.
     one.visit(one.left(), root / "Heat (1995)");
 
-    ought(turned(loop, *one.left(), root / "Heat (1995)"));
-    ought(one.left()->judgment(root / "Heat (1995)" / "solaris.mkv") == nullptr);
+    OUGHT(turned(loop, *one.left(), root / "Heat (1995)"));
+    OUGHT(one.left()->judgment(root / "Heat (1995)" / "solaris.mkv") == nullptr);
 
 }
 
@@ -728,14 +728,14 @@ TRIAL("Lens: a music library has marks, and an artist folder takes the state of 
 
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
-    ought(judged(loop, *one.left(), root / "Band"));
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(judged(loop, *one.left(), root / "Band"));
 
     const Judgment* band = one.left()->judgment(root / "Band");
 
-    ought(band != nullptr);
+    OUGHT(band != nullptr);
 
-    if (band != nullptr) same(band->verdict, Verdict::guessed);
+    if (band != nullptr) SAME(band->verdict, Verdict::guessed);
 }
 
 // On `..` in a library the status line says where Enter leads, as on This computer, instead of
@@ -762,30 +762,30 @@ TRIAL("Library: the status line on `..` says where Enter leads") {
 
     one.visit(one.left(), root);
 
-    ought(turned(loop, *one.left(), root));
-    ought(one.left()->shelved());
-    ought(said("\u2191 Out of the library: " + talcite::fs::to_string(root.parent_path())));
+    OUGHT(turned(loop, *one.left(), root));
+    OUGHT(one.left()->shelved());
+    OUGHT(said("\u2191 Out of the library: " + talcite::fs::to_string(root.parent_path())));
 
     one.visit(one.left(), root / "Heat (1995)");
 
-    ought(turned(loop, *one.left(), root / "Heat (1995)"));
-    ought(one.left()->shelved());
-    ought(said("\u2191 Library: twa-nadkat-biblioteka"));
+    OUGHT(turned(loop, *one.left(), root / "Heat (1995)"));
+    OUGHT(one.left()->shelved());
+    OUGHT(said("\u2191 Library: twa-nadkat-biblioteka"));
 
     one.visit(one.left(), root / "Heat (1995)" / "extras");
 
-    ought(turned(loop, *one.left(), root / "Heat (1995)" / "extras"));
-    ought(one.left()->shelved());
-    ought(said("\u2191 Heat (1995)"));
+    OUGHT(turned(loop, *one.left(), root / "Heat (1995)" / "extras"));
+    OUGHT(one.left()->shelved());
+    OUGHT(said("\u2191 Heat (1995)"));
 
     one.visit(one.left(), root.parent_path());
 
-    ought(turned(loop, *one.left(), root.parent_path()));
-    ought(!one.left()->shelved());
+    OUGHT(turned(loop, *one.left(), root.parent_path()));
+    OUGHT(!one.left()->shelved());
 
     one.left()->table()->which(0);
 
-    ought(said("\u2502UP--DIR"));
+    OUGHT(said("\u2502UP--DIR"));
 }
 
 // The cheap test for a proposal: three things that look like a film, either a video or a folder with a
@@ -803,16 +803,16 @@ TRIAL("Proposal: promising means three things that look like films") {
 
     using talcite::fs::Kind;
 
-    ought(promising(std::vector<talcite::fs::Entry>{entry("Heat (1995)", Kind::folder), entry("alien.mkv", Kind::file),
+    OUGHT(promising(std::vector<talcite::fs::Entry>{entry("Heat (1995)", Kind::folder), entry("alien.mkv", Kind::file),
                                                     entry("Lost.2004.S01", Kind::folder)}));
-    ought(!promising(std::vector<talcite::fs::Entry>{entry("Heat (1995)", Kind::folder), entry("alien.mkv", Kind::file)}));
-    ought(!promising(std::vector<talcite::fs::Entry>{entry("12345", Kind::folder), entry("Zdjęcia 1850", Kind::folder),
+    OUGHT(!promising(std::vector<talcite::fs::Entry>{entry("Heat (1995)", Kind::folder), entry("alien.mkv", Kind::file)}));
+    OUGHT(!promising(std::vector<talcite::fs::Entry>{entry("12345", Kind::folder), entry("Zdjęcia 1850", Kind::folder),
                                                      entry("IMG_20190512", Kind::folder),
                                                      entry("notatki.txt", Kind::file), entry("a.mkv", Kind::file),
                                                      entry("b.avi", Kind::file)}));
-    ought(!promising(std::vector<talcite::fs::Entry>{entry(".ukryty 1999", Kind::folder), entry(".a.mkv", Kind::file),
+    OUGHT(!promising(std::vector<talcite::fs::Entry>{entry(".ukryty 1999", Kind::folder), entry(".a.mkv", Kind::file),
                                                      entry("a.mkv", Kind::file), entry("b.mkv", Kind::file)}));
-    ought(promising(std::vector<talcite::fs::Entry>{entry("Rok2001", Kind::folder), entry("a.mkv", Kind::file),
+    OUGHT(promising(std::vector<talcite::fs::Entry>{entry("Rok2001", Kind::folder), entry("a.mkv", Kind::file),
                                                     entry("b.mp4", Kind::file)}));
 }
 
@@ -862,24 +862,24 @@ TRIAL("Proposal: a folder of films gets a sentence and the others do not") {
 
     one.visit(one.left(), films);
 
-    ought(turned(loop, *one.left(), films));
-    ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
-    same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
-    ought(!stdfs::exists(films / ".twa"));
+    OUGHT(turned(loop, *one.left(), films));
+    OUGHT(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
+    SAME(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
+    OUGHT(!stdfs::exists(films / ".twa"));
 
     for (const stdfs::path& where : {pair, music, albums, library}) {
         one.visit(one.left(), where);
 
-        ought(turned(loop, *one.left(), where));
+        OUGHT(turned(loop, *one.left(), where));
 
         settled(loop, 50);
 
-        ought(one.hint()->text().empty());
+        OUGHT(one.hint()->text().empty());
     }
 
-    ought(!stdfs::exists(pair / ".twa"));
-    ought(!stdfs::exists(music / ".twa"));
-    ought(!stdfs::exists(albums / ".twa"));
+    OUGHT(!stdfs::exists(pair / ".twa"));
+    OUGHT(!stdfs::exists(music / ".twa"));
+    OUGHT(!stdfs::exists(albums / ".twa"));
 }
 
 // The proposal counts the whole folder, as Quick view does: a filter that lets one film through does
@@ -908,18 +908,18 @@ TRIAL("Proposal: the whole folder counts whatever the filter, and `..` does not"
     one.left()->filter(twa::ui::Filter{"*.mkv"});
     one.visit(one.left(), films);
 
-    ought(turned(loop, *one.left(), films));
-    ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
-    same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
+    OUGHT(turned(loop, *one.left(), films));
+    OUGHT(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
+    SAME(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
 
     one.left()->filter(twa::ui::Filter{});
     one.visit(one.left(), pair);
 
-    ought(turned(loop, *one.left(), pair));
+    OUGHT(turned(loop, *one.left(), pair));
 
     settled(loop, 50);
 
-    ought(one.hint()->text().empty());
+    OUGHT(one.hint()->text().empty());
 }
 
 // The sentence belongs to the panel it is about. After Tab the hint line speaks for the panel the
@@ -945,21 +945,21 @@ TRIAL("Proposal: the sentence follows the active panel across Tab") {
     one.visit(one.right(), plain);
     one.visit(one.left(), films);
 
-    ought(turned(loop, *one.right(), plain));
-    ought(turned(loop, *one.left(), films));
+    OUGHT(turned(loop, *one.right(), plain));
+    OUGHT(turned(loop, *one.left(), films));
 
     // The left panel stays the active one while both enter their folders. (On Windows the sentence
     // once did not come here, unlike in the trial above; this line tells the two possible causes
     // apart: another active panel, or no sentence at all.)
-    ought(one.active() == one.left());
-    ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
-    same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
+    OUGHT(one.active() == one.left());
+    OUGHT(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
+    SAME(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
 
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(one.hint()->text().empty());
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(one.hint()->text().empty());
 
-    ought(pressed(one, talcite::ui::Code::tab));
-    same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    SAME(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
 }
 
 // A folder the inactive panel enters may propose too; the sentence waits until that panel is
@@ -984,29 +984,29 @@ TRIAL("Proposal: the inactive panel's sentence waits for Tab") {
     one.visit(one.left(), plain);
     one.visit(one.right(), films);
 
-    ought(turned(loop, *one.left(), plain));
-    ought(turned(loop, *one.right(), films));
+    OUGHT(turned(loop, *one.left(), plain));
+    OUGHT(turned(loop, *one.right(), films));
 
     settled(loop, 50);
 
-    ought(one.hint()->text().empty());
+    OUGHT(one.hint()->text().empty());
 
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
-    same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
+    SAME(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
 
     // A file of the folder written to refreshes the listing alone; the sentence comes back with it,
     // as on Windows, where the watch reports the files a trial has just made.
     put(films, "alien.mkv", "wideo dłuższe");
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         const std::vector<talcite::fs::Entry>& seen = one.right()->entries();
 
         return std::any_of(seen.begin(), seen.end(), [](const talcite::fs::Entry& each) {
             return each.where.filename() == "alien.mkv" && each.size == std::string{"wideo dłuższe"}.size();
         });
     }));
-    ought(awaited(loop, [&one] { return one.hint()->text() == "Looks like films: 3 items.  Alt+T — tidy up"; }));
+    OUGHT(awaited(loop, [&one] { return one.hint()->text() == "Looks like films: 3 items.  Alt+T — tidy up"; }));
 }
 
 // With "menu", a folder that looks like films gets neither a sentence nor a library. A library
@@ -1035,25 +1035,25 @@ TRIAL("Proposal: menu stays silent, and auto from older settings only proposes")
 
     one.visit(one.left(), quiet);
 
-    ought(turned(loop, *one.left(), quiet));
+    OUGHT(turned(loop, *one.left(), quiet));
 
     settled(loop, 50);
 
-    ought(one.hint()->text().empty());
-    ought(!stdfs::exists(quiet / ".twa"));
+    OUGHT(one.hint()->text().empty());
+    OUGHT(!stdfs::exists(quiet / ".twa"));
 
     settings.set("shelf", "recognize", std::string{"auto"});
 
     one.visit(one.left(), older);
 
-    ought(turned(loop, *one.left(), older));
-    ought(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
-    same(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
+    OUGHT(turned(loop, *one.left(), older));
+    OUGHT(awaited(loop, [&one] { return !one.hint()->text().empty(); }));
+    SAME(one.hint()->text(), std::string{"Looks like films: 3 items.  Alt+T — tidy up"});
 
     settled(loop, 50);
 
-    ought(!stdfs::exists(older / ".twa"));
-    ought(one.libraries().empty());
+    OUGHT(!stdfs::exists(older / ".twa"));
+    OUGHT(one.libraries().empty());
 }
 
 namespace {
@@ -1114,7 +1114,7 @@ void agreeing(const stdfs::path& root, const std::shared_ptr<Reckoning>& kept, c
     const Plan cached = reckoned(film(root), xml(), search(source), twa::codecs::json(), kept).get();
     const Plan fresh = reckoned(film(root), xml(), search(source), twa::codecs::json()).get();
 
-    same(shown(cached), shown(fresh));
+    SAME(shown(cached), shown(fresh));
 }
 
 }
@@ -1162,7 +1162,7 @@ TRIAL("Lens: the reckoning gives the plan the disk gives, whatever changes") {
     changed();
 
     stdfs::rename(root / "Solaris.2002.1080p", root / "Solaris (2002)", why);
-    ought(!why);
+    OUGHT(!why);
     changed();
 
     put(root, "The Office (2005)/Season 01/The.Office.S01E02.mkv");
@@ -1185,7 +1185,7 @@ TRIAL("Lens: the reckoning gives the plan the disk gives, whatever changes") {
     put(root, "Copy/Gattaca.1997.mkv", bytes);
     changed();
 
-    ought(shown(reckoned(film(root), xml(), search(source), twa::codecs::json(), kept).get())
+    OUGHT(shown(reckoned(film(root), xml(), search(source), twa::codecs::json(), kept).get())
               .find(talcite::fs::to_string(stdfs::path{"Gattaca (1997)"} / "Gattaca (1997).mkv")) != std::string::npos);
 
     stdfs::remove_all(root / "Copy", why);
@@ -1193,7 +1193,7 @@ TRIAL("Lens: the reckoning gives the plan the disk gives, whatever changes") {
     stdfs::remove_all(root / "Ronin (1998)", why);
     changed();
 
-    same(source->calls.load(), 0);
+    SAME(source->calls.load(), 0);
 }
 
 // An entry whose disk did not change keeps its drawing: an NFO rewritten in place to the same size,
@@ -1215,7 +1215,7 @@ TRIAL("Lens: the reckoning keeps an entry until it changes or is forgotten") {
         return reckoned(on, xml(), search(source), twa::codecs::json(), kept).get().placements.front().recognition->identity.title;
     };
 
-    same(title(film(root)), std::string{"Heat"});
+    SAME(title(film(root)), std::string{"Heat"});
 
     const stdfs::path folder = root / "Heat (1995)";
     const stdfs::path nfo = folder / "Heat (1995).nfo";
@@ -1242,25 +1242,25 @@ TRIAL("Lens: the reckoning keeps an entry until it changes or is forgotten") {
 
     rewritten("Żar", true);
 
-    same(title(film(root)), std::string{"Heat"});
+    SAME(title(film(root)), std::string{"Heat"});
 
     forget(*kept, nfo);
 
-    same(title(film(root)), std::string{"Żar"});
+    SAME(title(film(root)), std::string{"Żar"});
 
     rewritten("Heat", false);
 
-    same(title(film(root)), std::string{"Heat"});
+    SAME(title(film(root)), std::string{"Heat"});
 
     rewritten("Żar", true);
 
-    same(title(film(root)), std::string{"Heat"});
+    SAME(title(film(root)), std::string{"Heat"});
 
     Library plex = film(root);
 
     plex.layout = Layout::plex;
 
-    same(title(plex), std::string{"Żar"});
+    SAME(title(plex), std::string{"Żar"});
 }
 
 // A series folder is described by its tvshow.nfo, as a film by its NFO: the title from it beats
@@ -1281,7 +1281,7 @@ TRIAL("Lens: a series folder is described by its tvshow.nfo, whose ids approve i
 
     const Plan lens = reckoned(on, xml(), Search{}, twa::codecs::json()).get();
 
-    same(lens.placements.size(), std::size_t{3});
+    SAME(lens.placements.size(), std::size_t{3});
 
     const auto at = [&lens](const char* from) {
         return *std::find_if(lens.placements.begin(), lens.placements.end(),
@@ -1290,17 +1290,17 @@ TRIAL("Lens: a series folder is described by its tvshow.nfo, whose ids approve i
 
     const Placement told = at("Breaking Bad (2008)");
 
-    ought(approved(told));
-    same(verdict(told), Verdict::tidy);
-    ought(told.recognition->evidence == (std::vector<Evidence>{Evidence::folder, Evidence::nfo, Evidence::ids}));
-    same(told.recognition->ids, (std::map<std::string, std::string>{{"tmdb", "1396"}}));
+    OUGHT(approved(told));
+    SAME(verdict(told), Verdict::tidy);
+    OUGHT(told.recognition->evidence == (std::vector<Evidence>{Evidence::folder, Evidence::nfo, Evidence::ids}));
+    SAME(told.recognition->ids, (std::map<std::string, std::string>{{"tmdb", "1396"}}));
 
     const Placement named = at("breaking.bad.2");
 
-    ought(!approved(named));
-    same(named.recognition->identity.title, std::string{"Better Call Saul"});
-    same(named.to, stdfs::path{"Better Call Saul (2015)"});
-    same(at("zagubieni").to, stdfs::path{"Lost (2004)"});
+    OUGHT(!approved(named));
+    SAME(named.recognition->identity.title, std::string{"Better Call Saul"});
+    SAME(named.to, stdfs::path{"Better Call Saul (2015)"});
+    SAME(at("zagubieni").to, stdfs::path{"Lost (2004)"});
 }
 
 // The ids of a tvshow.nfo make the series certain even when nobody knows its year and no folder
@@ -1314,13 +1314,13 @@ TRIAL("Lens: a series whose tvshow.nfo has ids but no year is certain") {
 
     const Plan lens = reckoned(on, xml(), Search{}, twa::codecs::json()).get();
 
-    same(lens.placements.size(), std::size_t{1});
+    SAME(lens.placements.size(), std::size_t{1});
 
     if (lens.placements.empty()) return;
 
     const Placement& told = lens.placements.front();
 
-    ought(!told.recognition->identity.years.from);
-    ought(told.recognition->certainty == Certainty::high);
-    ought(approved(told));
+    OUGHT(!told.recognition->identity.years.from);
+    OUGHT(told.recognition->certainty == Certainty::high);
+    OUGHT(approved(told));
 }

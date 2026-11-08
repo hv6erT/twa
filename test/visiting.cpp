@@ -34,7 +34,7 @@
 #include "twa/wire.hpp"
 
 #include "giving.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 #include "text.hpp"
 
@@ -67,21 +67,21 @@ TRIAL("Sharing: an envelope carries a head and a body, a malformed one is refuse
     const talcite::Bytes made = enveloped(json, Value{Object{{"n", Value{1}}}}, talcite::bytes("treść"));
     const Envelope back = unenveloped(json, made);
 
-    ought(talcite::json::member(back.head, "n") != nullptr && *talcite::json::member(back.head, "n") == Value{1});
-    same(text(back.body), std::string{"treść"});
+    OUGHT(talcite::json::member(back.head, "n") != nullptr && *talcite::json::member(back.head, "n") == Value{1});
+    SAME(text(back.body), std::string{"treść"});
 
     const Envelope bare = unenveloped(json, enveloped(json, Value{Object{}}));
 
-    ought(bare.body.empty());
+    OUGHT(bare.body.empty());
 
-    threw(static_cast<void>(unenveloped(json, talcite::Bytes{std::byte{0}, std::byte{0}})));
-    threw(static_cast<void>(unenveloped(json, talcite::Bytes{std::byte{0}, std::byte{0}, std::byte{0}, std::byte{9}, std::byte{'{'}})));
-    threw(static_cast<void>(
+    THREW(static_cast<void>(unenveloped(json, talcite::Bytes{std::byte{0}, std::byte{0}})));
+    THREW(static_cast<void>(unenveloped(json, talcite::Bytes{std::byte{0}, std::byte{0}, std::byte{0}, std::byte{9}, std::byte{'{'}})));
+    THREW(static_cast<void>(
         unenveloped(json, talcite::Bytes{std::byte{0xff}, std::byte{0xff}, std::byte{0xff}, std::byte{0xff}, std::byte{'{'}})));
-    threw(static_cast<void>(unenveloped(json, enveloped(json, Value{Array{}}))));
+    THREW(static_cast<void>(unenveloped(json, enveloped(json, Value{Array{}}))));
 
-    same(context_of("k7mx"), std::string{"twa share 1 k7mx"});
-    same(twa::hexed(talcite::Bytes{std::byte{0}, std::byte{0xab}, std::byte{0x10}}), std::string{"00ab10"});
+    SAME(context_of("k7mx"), std::string{"twa share 1 k7mx"});
+    SAME(twa::hexed(talcite::Bytes{std::byte{0}, std::byte{0xab}, std::byte{0x10}}), std::string{"00ab10"});
 }
 
 TRIAL("Sharing: a forest from a stranger is checked strictly") {
@@ -90,7 +90,7 @@ TRIAL("Sharing: a forest from a stranger is checked strictly") {
         Shared{1, stdfs::path{"Heat (1995)"} / "Heat.srt", 3, std::chrono::sys_seconds{std::chrono::seconds{6}},
                twa::shelf::Media::subtitle}};
 
-    ought(checked(described(good)) == good);
+    OUGHT(checked(described(good)) == good);
 
     const auto one = [](std::string path, std::string media, std::int64_t index = 0, std::int64_t size = 1) {
         return Value{Array{Value{Object{{"i", Value{index}},
@@ -100,54 +100,54 @@ TRIAL("Sharing: a forest from a stranger is checked strictly") {
                                         {"media", Value{std::move(media)}}}}}};
     };
 
-    ought(checked(one("a/b.mkv", "video")).size() == 1);
+    OUGHT(checked(one("a/b.mkv", "video")).size() == 1);
 
-    threw(static_cast<void>(checked(one("../b.mkv", "video"))));
-    threw(static_cast<void>(checked(one("a/../b.mkv", "video"))));
-    threw(static_cast<void>(checked(one("/b.mkv", "video"))));
-    threw(static_cast<void>(checked(one("a//b.mkv", "video"))));
-    threw(static_cast<void>(checked(one("a\\b.mkv", "video"))));
-    threw(static_cast<void>(checked(one("C:b.mkv", "video"))));
-    threw(static_cast<void>(checked(one("a/./b.mkv", "video"))));
-    threw(static_cast<void>(checked(one("a/b\n.mkv", "video"))));
+    THREW(static_cast<void>(checked(one("../b.mkv", "video"))));
+    THREW(static_cast<void>(checked(one("a/../b.mkv", "video"))));
+    THREW(static_cast<void>(checked(one("/b.mkv", "video"))));
+    THREW(static_cast<void>(checked(one("a//b.mkv", "video"))));
+    THREW(static_cast<void>(checked(one("a\\b.mkv", "video"))));
+    THREW(static_cast<void>(checked(one("C:b.mkv", "video"))));
+    THREW(static_cast<void>(checked(one("a/./b.mkv", "video"))));
+    THREW(static_cast<void>(checked(one("a/b\n.mkv", "video"))));
 
     // Names a Windows taker could not keep as they are: a device, a dot or a space at the end, a
     // character Windows forbids. A space at the start is kept everywhere.
     for (const char* each : {"NUL.mkv", "con.mkv", "a/aux .mkv", "a./b.mkv", "a /b.mkv", "b?.mkv", "b*.mkv", "b<.mkv",
                              "b>.mkv", "b|.mkv", "b\".mkv"})
-        threw(static_cast<void>(checked(one(each, "video"))));
+        THREW(static_cast<void>(checked(one(each, "video"))));
 
-    ought(checked(one(" b.mkv", "video")).size() == 1);
-    ought(checked(one("nullish.mkv", "video")).size() == 1);
-    threw(static_cast<void>(checked(one(".twa/b.mkv", "video"))));
-    threw(static_cast<void>(checked(one("a/" + std::string(256, 'x') + ".mkv", "video"))));
-    threw(static_cast<void>(checked(one("b.exe", "video"))));
-    threw(static_cast<void>(checked(one("b.mkv", "subtitle"))));
-    threw(static_cast<void>(checked(one("b.mkv", "nieznany"))));
-    threw(static_cast<void>(checked(one("b.mkv", "video", 1))));
-    threw(static_cast<void>(checked(one("b.mkv", "video", 0, -1))));
-    threw(static_cast<void>(checked(one("b.mkv", "video", 0, std::int64_t{1} << 51))));
-    threw(static_cast<void>(checked(Value{Object{}})));
+    OUGHT(checked(one(" b.mkv", "video")).size() == 1);
+    OUGHT(checked(one("nullish.mkv", "video")).size() == 1);
+    THREW(static_cast<void>(checked(one(".twa/b.mkv", "video"))));
+    THREW(static_cast<void>(checked(one("a/" + std::string(256, 'x') + ".mkv", "video"))));
+    THREW(static_cast<void>(checked(one("b.exe", "video"))));
+    THREW(static_cast<void>(checked(one("b.mkv", "subtitle"))));
+    THREW(static_cast<void>(checked(one("b.mkv", "nieznany"))));
+    THREW(static_cast<void>(checked(one("b.mkv", "video", 1))));
+    THREW(static_cast<void>(checked(one("b.mkv", "video", 0, -1))));
+    THREW(static_cast<void>(checked(one("b.mkv", "video", 0, std::int64_t{1} << 51))));
+    THREW(static_cast<void>(checked(Value{Object{}})));
 
     std::string deep;
 
     for (int each = 0; each < 33; ++each) deep += "a/";
 
-    threw(static_cast<void>(checked(one(deep + "b.mkv", "video"))));
+    THREW(static_cast<void>(checked(one(deep + "b.mkv", "video"))));
 
     // The same path twice, also when the two differ only in case.
     Value twice = one("a/b.mkv", "video");
 
     twice.array()->push_back(one("A/B.mkv", "video", 1).array()->front());
 
-    threw(static_cast<void>(checked(twice)));
+    THREW(static_cast<void>(checked(twice)));
 
     Value many{Array{}};
 
     for (std::size_t each = 0; each <= widest_forest; ++each)
         many.array()->push_back(one("p" + std::to_string(each) + ".mkv", "video", static_cast<std::int64_t>(each)).array()->front());
 
-    threw(static_cast<void>(checked(many)));
+    THREW(static_cast<void>(checked(many)));
 }
 
 // --- The daemon and the receiver -----------------------------------------------------------------
@@ -162,46 +162,46 @@ TRIAL("Sharing: the receiver gets the forest and files byte for byte, the invita
 
     const std::vector<Shared> forest = visit.opened().timeout(patience).get();
 
-    same(forest.size(), std::size_t{2});
+    SAME(forest.size(), std::size_t{2});
 
     if (forest.size() != 2) return;
 
-    ought(forest[0].shown == stdfs::path{"Heat (1995)"} / "Heat.mkv");
-    same(forest[0].size, std::uint64_t{2'500'000});
-    ought(forest[0].media == twa::shelf::Media::video);
-    ought(forest[1].shown == stdfs::path{"Heat (1995)"} / "Heat.srt");
+    OUGHT(forest[0].shown == stdfs::path{"Heat (1995)"} / "Heat.mkv");
+    SAME(forest[0].size, std::uint64_t{2'500'000});
+    OUGHT(forest[0].media == twa::shelf::Media::video);
+    OUGHT(forest[1].shown == stdfs::path{"Heat (1995)"} / "Heat.srt");
 
-    same(text(visit.read(0, 0, widest_read).timeout(patience).get()), film.video);
-    same(text(visit.read(0, 1'500'000, widest_read).timeout(patience).get()), film.video.substr(1'500'000));
-    same(text(visit.read(0, 1'000, 10).timeout(patience).get()), film.video.substr(1'000, 10));
-    same(text(visit.read(1, 0, widest_read).timeout(patience).get()), film.subtitles);
-    ought(visit.read(0, 2'500'000, 1).timeout(patience).get().empty());
+    SAME(text(visit.read(0, 0, widest_read).timeout(patience).get()), film.video);
+    SAME(text(visit.read(0, 1'500'000, widest_read).timeout(patience).get()), film.video.substr(1'500'000));
+    SAME(text(visit.read(0, 1'000, 10).timeout(patience).get()), film.video.substr(1'000, 10));
+    SAME(text(visit.read(1, 0, widest_read).timeout(patience).get()), film.subtitles);
+    OUGHT(visit.read(0, 2'500'000, 1).timeout(patience).get().empty());
 
     // The receiver does not even ask for what is not in the forest.
-    threw(static_cast<void>(visit.read(2, 0, 1).get()));
-    threw(static_cast<void>(visit.read(0, 2'500'001, 1).get()));
+    THREW(static_cast<void>(visit.read(2, 0, 1).get()));
+    THREW(static_cast<void>(visit.read(0, 2'500'001, 1).get()));
 
     // The forest a second time: the same one, counted once per session.
-    ought(visit.opened().timeout(patience).get() == forest);
+    OUGHT(visit.opened().timeout(patience).get() == forest);
 
     const std::optional<Invitation> after = giving.invitation(id);
 
-    ought(after.has_value());
+    OUGHT(after.has_value());
 
     if (!after) return;
 
-    same(after->use.files, std::uint64_t{2});
-    same(after->use.bytes, std::uint64_t{2'500'000 + 1'000'000 + 10 + film.subtitles.size()});
-    ought(after->use.persons == std::vector<std::string>{"komputer-ani"});
-    same(after->log.size(), std::size_t{2});
-    ought(!after->log.empty() && after->log.front().who == "komputer-ani" &&
+    SAME(after->use.files, std::uint64_t{2});
+    SAME(after->use.bytes, std::uint64_t{2'500'000 + 1'000'000 + 10 + film.subtitles.size()});
+    OUGHT(after->use.persons == std::vector<std::string>{"komputer-ani"});
+    SAME(after->log.size(), std::size_t{2});
+    OUGHT(!after->log.empty() && after->log.front().who == "komputer-ani" &&
           stdfs::path{after->log.front().what} == stdfs::path{"Heat (1995)"} / "Heat.mkv");
 
     // A second person fits within the limit of two, a third does not.
     const Visit second = giving.visit(key, "komputer-bartka").timeout(patience).get();
 
-    same(second.opened().timeout(patience).get().size(), std::size_t{2});
-    same(refusal(giving.visit(key, "komputer-celiny")), std::string{"crowded"});
+    SAME(second.opened().timeout(patience).get().size(), std::size_t{2});
+    SAME(refusal(giving.visit(key, "komputer-celiny")), std::string{"crowded"});
 }
 
 TRIAL("Sharing: a wrong word is refused, and five tries stall the label") {
@@ -214,7 +214,7 @@ TRIAL("Sharing: a wrong word is refused, and five tries stall the label") {
 
     wrong.word = wrong.word == "2222222222" ? "3333333333" : "2222222222";
 
-    for (int each = 0; each < 5; ++each) same(refusal(giving.visit(wrong)), std::string{"denied"});
+    for (int each = 0; each < 5; ++each) SAME(refusal(giving.visit(wrong)), std::string{"denied"});
 
     // The receiver learns of the wrong word before the sharer (it is the first to see a foreign tag
     // and hangs up), so the count of tries arrives a moment later.
@@ -226,13 +226,13 @@ TRIAL("Sharing: a wrong word is refused, and five tries stall the label") {
         after = giving.invitation(id);
     }
 
-    ought(after && after->use.failures == 5);
-    ought(after && !after->log.empty() && after->log.back().what == "failed handshake");
+    OUGHT(after && after->use.failures == 5);
+    OUGHT(after && !after->log.empty() && after->log.back().what == "failed handshake");
 
-    same(refusal(giving.visit(key)), std::string{"stalled"});
+    SAME(refusal(giving.visit(key)), std::string{"stalled"});
 
-    same(refusal(giving.visit(Key{"zzzz", key.word})), std::string{"unknown"});
-    same(refusal(giving.visit(key, "zły znak!")), std::string{"bad"});
+    SAME(refusal(giving.visit(Key{"zzzz", key.word})), std::string{"unknown"});
+    SAME(refusal(giving.visit(key, "zły znak!")), std::string{"bad"});
 }
 
 #ifndef _WIN32
@@ -256,9 +256,9 @@ TRIAL("Sharing: a name no Windows could keep goes spelled") {
 
     for (const Shared& each : forest) names.insert(talcite::fs::to_string(each.shown.filename()));
 
-    same(forest.size(), std::size_t{4});
-    ought(names.contains("Heat_.mkv"));
-    ought((names.contains("Heat.mkv") && names.contains("heat (2).mkv")) ||
+    SAME(forest.size(), std::size_t{4});
+    OUGHT(names.contains("Heat_.mkv"));
+    OUGHT((names.contains("Heat.mkv") && names.contains("heat (2).mkv")) ||
           (names.contains("heat.mkv") && names.contains("Heat (2).mkv")));
 }
 #endif
@@ -292,11 +292,11 @@ TRIAL("Sharing: a guest gone before the key agreement is not a wrong word") {
 
     const std::optional<Invitation> after = giving.invitation(id);
 
-    ought(after && after->use.failures == 0);
+    OUGHT(after && after->use.failures == 0);
 
     const Visit visit = giving.visit(key).timeout(patience).get();
 
-    ought(!visit.opened().timeout(patience).get().empty());
+    OUGHT(!visit.opened().timeout(patience).get().empty());
 }
 
 // The address given to the receiver must work after the computer restarts: the daemon comes up on
@@ -312,12 +312,12 @@ TRIAL("Sharing: the daemon comes back on its port, and moves to a new one when i
         first = giving.address().port();
     }
 
-    ought(first != 0);
+    OUGHT(first != 0);
 
     {
         const Giving giving{root};
 
-        same(giving.address().port(), first);
+        SAME(giving.address().port(), first);
     }
 
     std::uint16_t second = 0;
@@ -329,13 +329,13 @@ TRIAL("Sharing: the daemon comes back on its port, and moves to a new one when i
 
         second = giving.address().port();
 
-        ought(second != first);
+        OUGHT(second != first);
     }
 
     {
         const Giving giving{root};
 
-        same(giving.address().port(), second);
+        SAME(giving.address().port(), second);
     }
 
     // A port given outright is used and not remembered: the next start without it returns to the
@@ -353,19 +353,19 @@ TRIAL("Sharing: the daemon comes back on its port, and moves to a new one when i
     {
         const Giving giving{root, Arranged{given}};
 
-        same(giving.address().port(), given);
+        SAME(giving.address().port(), given);
 
         // The port held as asked: `where` says so, for the key window to tell about forwarding it.
         const twa::share::Answer where = giving.asked("where");
         const talcite::json::Value* place = where.ok ? talcite::json::member(*where.ok, "where") : nullptr;
         const talcite::json::Value* fixed = place != nullptr ? talcite::json::member(*place, "fixed") : nullptr;
 
-        ought(fixed != nullptr && fixed->integer() != nullptr && *fixed->integer() == given);
+        OUGHT(fixed != nullptr && fixed->integer() != nullptr && *fixed->integer() == given);
     }
 
     const Giving giving{root};
 
-    same(giving.address().port(), second);
+    SAME(giving.address().port(), second);
 }
 
 // A port given outright (`share.port`) that another program holds does not stop sharing: the
@@ -388,26 +388,26 @@ TRIAL("Sharing: a port from the options that is taken falls back and is told") {
     const std::uint16_t held = squatter.mine().port();
     const Giving giving{root, Arranged{held}};
 
-    same(giving.address().port(), remembered);
+    SAME(giving.address().port(), remembered);
 
     const twa::share::Answer where = giving.asked("where");
     const talcite::json::Value* place = where.ok ? talcite::json::member(*where.ok, "where") : nullptr;
     const talcite::json::Value* taken = place != nullptr ? talcite::json::member(*place, "taken") : nullptr;
 
-    ought(taken != nullptr && taken->integer() != nullptr && *taken->integer() == held);
-    ought(place != nullptr && talcite::json::member(*place, "fixed") == nullptr);
+    OUGHT(taken != nullptr && taken->integer() != nullptr && *taken->integer() == held);
+    OUGHT(place != nullptr && talcite::json::member(*place, "fixed") == nullptr);
 
     twa::Settings settings;
 
-    same(twa::share::port_of(settings), std::uint16_t{0});
+    SAME(twa::share::port_of(settings), std::uint16_t{0});
 
     settings.set("share", "port", 4000);
 
-    same(twa::share::port_of(settings), std::uint16_t{4000});
+    SAME(twa::share::port_of(settings), std::uint16_t{4000});
 
     settings.set("share", "port", 70000);
 
-    same(twa::share::port_of(settings), std::uint16_t{0});
+    SAME(twa::share::port_of(settings), std::uint16_t{0});
 }
 
 TRIAL("Sharing: pausing, a changed file and revoking act at once, during a session") {
@@ -418,23 +418,23 @@ TRIAL("Sharing: pausing, a changed file and revoking act at once, during a sessi
 
     const Visit visit = giving.visit(key).timeout(patience).get();
 
-    same(visit.opened().timeout(patience).get().size(), std::size_t{2});
+    SAME(visit.opened().timeout(patience).get().size(), std::size_t{2});
 
-    same(giving.state("pause", id), std::string{"paused"});
-    same(refusal(visit.read(0, 0, 10)), std::string{"paused"});
-    same(refusal(giving.visit(key)), std::string{"paused"});
+    SAME(giving.state("pause", id), std::string{"paused"});
+    SAME(refusal(visit.read(0, 0, 10)), std::string{"paused"});
+    SAME(refusal(giving.visit(key)), std::string{"paused"});
 
-    same(giving.state("resume", id), std::string{"active"});
-    same(text(visit.read(0, 0, 10).timeout(patience).get()), film.video.substr(0, 10));
+    SAME(giving.state("resume", id), std::string{"active"});
+    SAME(text(visit.read(0, 0, 10).timeout(patience).get()), film.video.substr(0, 10));
 
     // A file changed after the forest was counted: another write time means other content.
     stdfs::last_write_time(film.folder / "Heat.srt", stdfs::last_write_time(film.folder / "Heat.srt") + std::chrono::seconds{30});
 
-    same(refusal(visit.read(1, 0, 10)), std::string{"changed"});
+    SAME(refusal(visit.read(1, 0, 10)), std::string{"changed"});
 
-    same(giving.state("revoke", id), std::string{"revoked"});
-    same(refusal(visit.read(0, 0, 10)), std::string{"revoked"});
-    same(refusal(giving.visit(key)), std::string{"revoked"});
+    SAME(giving.state("revoke", id), std::string{"revoked"});
+    SAME(refusal(visit.read(0, 0, 10)), std::string{"revoked"});
+    SAME(refusal(giving.visit(key)), std::string{"revoked"});
 }
 
 TRIAL("Sharing: the file limit, the kinds from the invitation and the speed") {
@@ -449,24 +449,24 @@ TRIAL("Sharing: the file limit, the kinds from the invitation and the speed") {
 
     const Visit visit = giving.visit(key).timeout(patience).get();
 
-    same(visit.opened().timeout(patience).get().size(), std::size_t{2});
-    same(text(visit.read(0, 0, 10).timeout(patience).get()), film.video.substr(0, 10));
+    SAME(visit.opened().timeout(patience).get().size(), std::size_t{2});
+    SAME(text(visit.read(0, 0, 10).timeout(patience).get()), film.video.substr(0, 10));
 
     // The same file is still allowed, a second one is not.
-    same(text(visit.read(0, 10, 10).timeout(patience).get()), film.video.substr(10, 10));
-    same(refusal(visit.read(1, 0, 10)), std::string{"exhausted"});
+    SAME(text(visit.read(0, 10, 10).timeout(patience).get()), film.video.substr(10, 10));
+    SAME(refusal(visit.read(1, 0, 10)), std::string{"exhausted"});
 
     // A started file can be finished in the next session, though the invitation is already used up;
     // a used-up invitation does not let a new person in at all.
     {
         const Visit again = giving.visit(key).timeout(patience).get();
 
-        same(again.opened().timeout(patience).get().size(), std::size_t{2});
-        same(text(again.read(0, 20, 10).timeout(patience).get()), film.video.substr(20, 10));
-        same(refusal(again.read(1, 0, 10)), std::string{"exhausted"});
+        SAME(again.opened().timeout(patience).get().size(), std::size_t{2});
+        SAME(text(again.read(0, 20, 10).timeout(patience).get()), film.video.substr(20, 10));
+        SAME(refusal(again.read(1, 0, 10)), std::string{"exhausted"});
     }
 
-    same(refusal(giving.visit(key, "komputer-bartka")), std::string{"exhausted"});
+    SAME(refusal(giving.visit(key, "komputer-bartka")), std::string{"exhausted"});
 
     // Subtitles only: a forest without video.
     Proposal subtitles = proposed_for(film);
@@ -478,20 +478,20 @@ TRIAL("Sharing: the file limit, the kinds from the invitation and the speed") {
     const Visit reader = giving.visit(other_code).timeout(patience).get();
     const std::vector<Shared> forest = reader.opened().timeout(patience).get();
 
-    same(forest.size(), std::size_t{1});
-    ought(!forest.empty() && forest.front().media == twa::shelf::Media::subtitle);
+    SAME(forest.size(), std::size_t{1});
+    OUGHT(!forest.empty() && forest.front().media == twa::shelf::Media::subtitle);
 
     // Four mebibytes per second: two packets mean at least half a second of pauses.
     const auto [slow_id, slow_code] = giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 4u << 20}));
 
     const Visit slow = giving.visit(slow_code).timeout(patience).get();
 
-    same(slow.opened().timeout(patience).get().size(), std::size_t{2});
+    SAME(slow.opened().timeout(patience).get().size(), std::size_t{2});
 
     const auto started = std::chrono::steady_clock::now();
 
-    same(text(slow.read(0, 0, 2u << 20).timeout(patience).get()), film.video.substr(0, 2u << 20));
-    ought(std::chrono::steady_clock::now() - started >= 450ms);
+    SAME(text(slow.read(0, 0, 2u << 20).timeout(patience).get()), film.video.substr(0, 2u << 20));
+    OUGHT(std::chrono::steady_clock::now() - started >= 450ms);
 }
 
 // The speed limit of all sending together (`share.limit`): a daemon that starts with one keeps to
@@ -508,41 +508,41 @@ TRIAL("Sharing: the speed limit of all sending together, at the start and sent l
         const Visit first = giving.visit(key).timeout(patience).get();
         const Visit second = giving.visit(key, "komputer-bartka").timeout(patience).get();
 
-        same(first.opened().timeout(patience).get().size(), std::size_t{2});
-        same(second.opened().timeout(patience).get().size(), std::size_t{2});
+        SAME(first.opened().timeout(patience).get().size(), std::size_t{2});
+        SAME(second.opened().timeout(patience).get().size(), std::size_t{2});
 
         const auto started = std::chrono::steady_clock::now();
 
         talcite::Promise<talcite::Bytes> one = first.read(0, 0, 1u << 20);
         talcite::Promise<talcite::Bytes> two = second.read(0, 0, 1u << 20);
 
-        same(text(std::move(one).timeout(patience).get()), film.video.substr(0, 1u << 20));
-        same(text(std::move(two).timeout(patience).get()), film.video.substr(0, 1u << 20));
-        ought(std::chrono::steady_clock::now() - started >= 450ms);
+        SAME(text(std::move(one).timeout(patience).get()), film.video.substr(0, 1u << 20));
+        SAME(text(std::move(two).timeout(patience).get()), film.video.substr(0, 1u << 20));
+        OUGHT(std::chrono::steady_clock::now() - started >= 450ms);
     }
 
     const Giving giving{film.root};
 
-    ought(giving.asked("limit", talcite::json::Object{{"bytes", talcite::json::Value{std::int64_t{4} << 20}}}).ok.has_value());
-    same(giving.asked("limit", talcite::json::Object{{"bytes", talcite::json::Value{std::int64_t{-1}}}}).error, std::string{"bad"});
+    OUGHT(giving.asked("limit", talcite::json::Object{{"bytes", talcite::json::Value{std::int64_t{4} << 20}}}).ok.has_value());
+    SAME(giving.asked("limit", talcite::json::Object{{"bytes", talcite::json::Value{std::int64_t{-1}}}}).error, std::string{"bad"});
 
     const auto [id, key] = giving.invited(proposed_for(film));
     const Visit visit = giving.visit(key).timeout(patience).get();
 
-    same(visit.opened().timeout(patience).get().size(), std::size_t{2});
+    SAME(visit.opened().timeout(patience).get().size(), std::size_t{2});
 
     const auto started = std::chrono::steady_clock::now();
 
-    same(text(visit.read(0, 0, 2u << 20).timeout(patience).get()), film.video.substr(0, 2u << 20));
-    ought(std::chrono::steady_clock::now() - started >= 450ms);
+    SAME(text(visit.read(0, 0, 2u << 20).timeout(patience).get()), film.video.substr(0, 2u << 20));
+    OUGHT(std::chrono::steady_clock::now() - started >= 450ms);
 
     twa::Settings settings;
 
-    same(twa::share::limit_of(settings), std::uint64_t{0});
+    SAME(twa::share::limit_of(settings), std::uint64_t{0});
 
     settings.set("share", "limit", 500);
 
-    same(twa::share::limit_of(settings), std::uint64_t{500 * 1024});
+    SAME(twa::share::limit_of(settings), std::uint64_t{500 * 1024});
 }
 
 namespace {
@@ -724,8 +724,8 @@ TRIAL("Sharing: a conversation cut before the key agreement is a trouble, not de
 
     hanging.wait();
 
-    ought(!refused);
-    ought(troubled);
+    OUGHT(!refused);
+    OUGHT(troubled);
 }
 
 // A file changed during a chunk: the packets have gone, but the end of the chunk reports the change,
@@ -738,7 +738,7 @@ TRIAL("Sharing: a file changed during a chunk is refused at the chunk's end") {
 
     const Visit visit = giving.visit(key).timeout(patience).get();
 
-    same(visit.opened().timeout(patience).get().size(), std::size_t{2});
+    SAME(visit.opened().timeout(patience).get().size(), std::size_t{2});
 
     talcite::Promise<talcite::Bytes> reading = visit.read(0, 0, 2u << 20);
 
@@ -746,7 +746,7 @@ TRIAL("Sharing: a file changed during a chunk is refused at the chunk's end") {
 
     written(film.folder / "Heat.mkv", film.video + "dopisane");
 
-    same(refusal(std::move(reading)), std::string{"changed"});
+    SAME(refusal(std::move(reading)), std::string{"changed"});
 }
 
 TRIAL("Sharing: the receiver does not trust the sharer's packets") {
@@ -755,7 +755,7 @@ TRIAL("Sharing: the receiver does not trust the sharer's packets") {
     const talcite::Bytes rest = talcite::bytes("56789");
 
     // Everything right: two packets and the end.
-    same(taken(Script{one_file(10), {{packet(0, 0, five), five}, {packet(0, 5, rest), rest}, {Object{{"done", Value{true}}}, {}}}}),
+    SAME(taken(Script{one_file(10), {{packet(0, 0, five), five}, {packet(0, 5, rest), rest}, {Object{{"done", Value{true}}}, {}}}}),
          std::string{"0123456789"});
 
     const auto refused_here = [](const std::string& got) { return got.rfind("refused: ", 0) == 0; };
@@ -765,25 +765,25 @@ TRIAL("Sharing: the receiver does not trust the sharer's packets") {
     // it would have got ten bytes.
     const Object finished{{"done", Value{true}}};
 
-    ought(refused_here(taken(Script{one_file(10), {{packet(0, 5, rest), rest}, {packet(0, 0, five), five}, {finished, {}}}})));
-    ought(refused_here(taken(Script{one_file(10), {{packet(1, 0, five), five}, {packet(1, 5, rest), rest}, {finished, {}}}})));
+    OUGHT(refused_here(taken(Script{one_file(10), {{packet(0, 5, rest), rest}, {packet(0, 0, five), five}, {finished, {}}}})));
+    OUGHT(refused_here(taken(Script{one_file(10), {{packet(1, 0, five), five}, {packet(1, 5, rest), rest}, {finished, {}}}})));
 
     Object wrong_sum = packet(0, 0, five);
 
     wrong_sum.back().value = Value{twa::hexed(talcite::summed(talcite::Sum::sha256, rest))};
 
-    ought(refused_here(taken(Script{one_file(10), {{wrong_sum, five}, {packet(0, 5, rest), rest}, {finished, {}}}})));
-    ought(refused_here(taken(Script{one_file(4), {{packet(0, 0, five), five}}})));
-    ought(refused_here(taken(Script{one_file(10), {{packet(0, 0, five), five}, {Object{{"done", Value{true}}}, {}}}})));
-    ought(refused_here(taken(Script{one_file(10), {{packet(0, 0, ten), ten}, {Object{{"done", Value{true}}}, {}}}, true})));
+    OUGHT(refused_here(taken(Script{one_file(10), {{wrong_sum, five}, {packet(0, 5, rest), rest}, {finished, {}}}})));
+    OUGHT(refused_here(taken(Script{one_file(4), {{packet(0, 0, five), five}}})));
+    OUGHT(refused_here(taken(Script{one_file(10), {{packet(0, 0, five), five}, {Object{{"done", Value{true}}}, {}}}})));
+    OUGHT(refused_here(taken(Script{one_file(10), {{packet(0, 0, ten), ten}, {Object{{"done", Value{true}}}, {}}}, true})));
 
     // A refusal with a reason arrives as `Refused` with that reason.
     const std::string why = taken(Script{one_file(10), {{Object{{"refused", Value{"changed"}}}, {}}}});
 
-    ought(why.find("changed") != std::string::npos);
+    OUGHT(why.find("changed") != std::string::npos);
 
     // A malformed forest does not pass at all.
-    ought(refused_here(taken(Script{Value{Array{Value{Object{{"i", Value{0}}, {"path", Value{"../a.mkv"}}}}}}, {}})));
+    OUGHT(refused_here(taken(Script{Value{Array{Value{Object{{"i", Value{0}}, {"path", Value{"../a.mkv"}}}}}}, {}})));
 }
 
 TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch both the forest and packets") {
@@ -795,7 +795,7 @@ TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch bo
 
     greedy.write(talcite::Bytes{std::byte{0}, std::byte{0}, std::byte{0x13}, std::byte{0x88}}, patience).get();
 
-    ought(greedy.read(16, patience).get().empty());
+    OUGHT(greedy.read(16, patience).get().empty());
 
     const auto [id, key] = giving.invited(proposed_for(film, Limits{std::nullopt, std::nullopt, std::nullopt, 1, 2u << 20}));
 
@@ -816,7 +816,7 @@ TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch bo
               patience)
             .get();
 
-        ought(talcite::json::member(greeted(stream, json, patience).get(), "version") != nullptr);
+        OUGHT(talcite::json::member(greeted(stream, json, patience).get(), "version") != nullptr);
 
         const talcite::net::Channel channel =
             talcite::net::Channel::opened(stream, spoken(talcite::net::Side::calling, key),
@@ -831,25 +831,25 @@ TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch bo
 
         const auto error_of = [](const Value& head) { return text_of(talcite::json::member(head, "error")); };
 
-        same(error_of(asked(Object{{"n", Value{1}}, {"ask", Value{"read"}}, {"i", Value{0}}, {"from", Value{0}}, {"much", Value{1}}})),
+        SAME(error_of(asked(Object{{"n", Value{1}}, {"ask", Value{"read"}}, {"i", Value{0}}, {"from", Value{0}}, {"much", Value{1}}})),
              std::string{"bad"});
 
-        ought(talcite::json::member(asked(Object{{"n", Value{2}}, {"ask", Value{"open"}}}), "forest") != nullptr);
+        OUGHT(talcite::json::member(asked(Object{{"n", Value{2}}, {"ask", Value{"open"}}}), "forest") != nullptr);
 
-        same(error_of(asked(Object{{"n", Value{3}}, {"ask", Value{"read"}}, {"i", Value{0}}, {"from", Value{2'500'001}}, {"much", Value{1}}})),
+        SAME(error_of(asked(Object{{"n", Value{3}}, {"ask", Value{"read"}}, {"i", Value{0}}, {"from", Value{2'500'001}}, {"much", Value{1}}})),
              std::string{"bad"});
-        same(error_of(asked(Object{{"n", Value{4}}, {"ask", Value{"read"}}, {"i", Value{2}}, {"from", Value{0}}, {"much", Value{1}}})),
+        SAME(error_of(asked(Object{{"n", Value{4}}, {"ask", Value{"read"}}, {"i", Value{2}}, {"from", Value{0}}, {"much", Value{1}}})),
              std::string{"bad"});
-        same(error_of(asked(Object{{"n", Value{5}}, {"ask", Value{"read"}}, {"i", Value{0}}, {"from", Value{0}}, {"much", Value{0}}})),
+        SAME(error_of(asked(Object{{"n", Value{5}}, {"ask", Value{"read"}}, {"i", Value{0}}, {"from", Value{0}}, {"much", Value{0}}})),
              std::string{"bad"});
-        same(error_of(asked(Object{{"n", Value{6}}, {"ask", Value{"fly"}}})), std::string{"unknown-ask"});
+        SAME(error_of(asked(Object{{"n", Value{6}}, {"ask", Value{"fly"}}})), std::string{"unknown-ask"});
     }
 
-    same(giving.state("pause", id), std::string{"paused"});
-    same(refusal(visit.opened()), std::string{"paused"});
-    same(giving.state("resume", id), std::string{"active"});
+    SAME(giving.state("pause", id), std::string{"paused"});
+    SAME(refusal(visit.opened()), std::string{"paused"});
+    SAME(giving.state("resume", id), std::string{"active"});
 
-    same(visit.opened().timeout(patience).get().size(), std::size_t{2});
+    SAME(visit.opened().timeout(patience).get().size(), std::size_t{2});
 
     // Four packets at two mebibytes per second take two seconds; revoking after a moment catches the
     // download halfway.
@@ -857,11 +857,11 @@ TRIAL("Sharing: a too long greeting ends the talk, pausing and revoking catch bo
 
     std::this_thread::sleep_for(600ms);
 
-    same(giving.state("revoke", id), std::string{"revoked"});
-    same(reading.get(), std::string{"revoked"});
+    SAME(giving.state("revoke", id), std::string{"revoked"});
+    SAME(reading.get(), std::string{"revoked"});
 }
 
 TRIAL("Sharing: against a faked sharer the receiver takes only a full half of the friendship key") {
-    same(halved(friend_secret_size), std::to_string(friend_secret_size));
-    same(halved(friend_secret_size / 2), std::string{"refused: The other half of the key is missing."});
+    SAME(halved(friend_secret_size), std::to_string(friend_secret_size));
+    SAME(halved(friend_secret_size / 2), std::string{"refused: The other half of the key is missing."});
 }

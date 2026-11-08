@@ -23,7 +23,7 @@
 #include "xml.hpp"
 
 #include "assent.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 #include "tagger.hpp"
 #include "unwanted.hpp"
@@ -158,7 +158,7 @@ std::string differed(const Survey& before, const Survey& after) {
 Recognition known(const stdfs::path& path, const Library& on) {
     const std::optional<Recognition> made = recognition(path, on, coded());
 
-    ought(made.has_value());
+    OUGHT(made.has_value());
 
     return made.value_or(Recognition{});
 }
@@ -181,18 +181,18 @@ TRIAL("Recognition: a proper name is certain, a messy one with a year fair, a ba
     const Recognition scene = known(put(root, "Alien.1979.1080p.BluRay.x264-GRP.mkv"), on);
     const Recognition bare = known(put(root, "rocky.mkv"), on);
 
-    same(tidy.certainty, Certainty::high);
-    same(tidy.identity.title, std::string{"Heat"});
-    same(tidy.identity.years.from, std::optional<int>{1995});
-    ought(tidy.evidence == std::vector<Evidence>{Evidence::name});
+    SAME(tidy.certainty, Certainty::high);
+    SAME(tidy.identity.title, std::string{"Heat"});
+    SAME(tidy.identity.years.from, std::optional<int>{1995});
+    OUGHT(tidy.evidence == std::vector<Evidence>{Evidence::name});
 
-    same(scene.certainty, Certainty::fair);
-    same(scene.identity.title, std::string{"Alien"});
-    same(scene.identity.years.from, std::optional<int>{1979});
+    SAME(scene.certainty, Certainty::fair);
+    SAME(scene.identity.title, std::string{"Alien"});
+    SAME(scene.identity.years.from, std::optional<int>{1979});
 
-    same(bare.certainty, Certainty::low);
-    same(bare.identity.title, std::string{"rocky"});
-    ought(!bare.identity.years.from.has_value());
+    SAME(bare.certainty, Certainty::low);
+    SAME(bare.identity.title, std::string{"rocky"});
+    OUGHT(!bare.identity.years.from.has_value());
 }
 
 // A name a ripping tool made up, or one of tags and numbers only, carries no title: the film is
@@ -208,7 +208,7 @@ TRIAL("Recognition: a name without content is read from the title in the video's
     const auto read = [&](const stdfs::path& path) {
         const std::optional<Recognition> made = recognition(path, on, readers);
 
-        ought(made.has_value());
+        OUGHT(made.has_value());
 
         return made.value_or(Recognition{});
     };
@@ -217,54 +217,54 @@ TRIAL("Recognition: a name without content is read from the title in the video's
 
     const Recognition ripped = read(put(root, "title_t00.mkv", titled("Heat (1995)")));
 
-    same(ripped.identity.title, std::string{"Heat"});
-    same(ripped.identity.years.from, std::optional<int>{1995});
-    same(ripped.certainty, Certainty::high);
-    ought(ripped.evidence == std::vector<Evidence>{Evidence::tags});
+    SAME(ripped.identity.title, std::string{"Heat"});
+    SAME(ripped.identity.years.from, std::optional<int>{1995});
+    SAME(ripped.certainty, Certainty::high);
+    OUGHT(ripped.evidence == std::vector<Evidence>{Evidence::tags});
 
     const Recognition tagged = read(put(root, "1080p x264.mkv", titled("Gor\xC4\x85""czka")));
 
-    same(tagged.identity.title, std::string{"Gor\xC4\x85""czka"});
-    same(tagged.certainty, Certainty::low);
-    ought(tagged.evidence == std::vector<Evidence>{Evidence::tags});
+    SAME(tagged.identity.title, std::string{"Gor\xC4\x85""czka"});
+    SAME(tagged.certainty, Certainty::low);
+    OUGHT(tagged.evidence == std::vector<Evidence>{Evidence::tags});
 
     put(root, "B1_t00/B1_t00.mkv", titled("The.Dark.Knight.2008.1080p"));
 
     const Recognition disc = read(root / "B1_t00");
 
-    same(disc.identity.title, std::string{"The Dark Knight"});
-    same(disc.identity.years.from, std::optional<int>{2008});
-    same(disc.certainty, Certainty::fair);
-    ought(disc.evidence == std::vector<Evidence>{Evidence::tags});
+    SAME(disc.identity.title, std::string{"The Dark Knight"});
+    SAME(disc.identity.years.from, std::optional<int>{2008});
+    SAME(disc.certainty, Certainty::fair);
+    OUGHT(disc.evidence == std::vector<Evidence>{Evidence::tags});
 
     const Recognition inside = read(root / "B1_t00" / "B1_t00.mkv");
 
-    same(inside.identity.title, std::string{"The Dark Knight"});
-    ought(inside.evidence == std::vector<Evidence>{Evidence::tags});
+    SAME(inside.identity.title, std::string{"The Dark Knight"});
+    OUGHT(inside.evidence == std::vector<Evidence>{Evidence::tags});
 
     put(root, "Worek/Aliens.1986.mkv");
     put(root, "Worek/Heat.1995.mkv");
 
     const Recognition bagged = read(put(root, "Worek/00001.mkv", titled("Ronin (1998)")));
 
-    same(bagged.identity.title, std::string{"Ronin"});
-    same(bagged.identity.years.from, std::optional<int>{1998});
-    ought(bagged.evidence == std::vector<Evidence>{Evidence::tags});
+    SAME(bagged.identity.title, std::string{"Ronin"});
+    SAME(bagged.identity.years.from, std::optional<int>{1998});
+    OUGHT(bagged.evidence == std::vector<Evidence>{Evidence::tags});
 
     const Recognition named = read(put(root, "Alien.1979.mkv", titled("Something Else (2001)")));
 
-    same(named.identity.title, std::string{"Alien"});
-    ought(named.evidence == std::vector<Evidence>{Evidence::name});
+    SAME(named.identity.title, std::string{"Alien"});
+    OUGHT(named.evidence == std::vector<Evidence>{Evidence::name});
 
     const Recognition empty = read(put(root, "VTS_01_1.mkv", titled("title_t01")));
 
-    same(empty.identity.title, std::string{"VTS 01 1"});
-    ought(empty.evidence == std::vector<Evidence>{Evidence::name});
+    SAME(empty.identity.title, std::string{"VTS 01 1"});
+    OUGHT(empty.evidence == std::vector<Evidence>{Evidence::name});
 
     const Recognition bare = read(put(root, "00002.mkv"));
 
-    same(bare.identity.title, std::string{"00002"});
-    ought(bare.evidence == std::vector<Evidence>{Evidence::name});
+    SAME(bare.identity.title, std::string{"00002"});
+    OUGHT(bare.evidence == std::vector<Evidence>{Evidence::name});
 }
 
 // The year is the last four-digit word before the release tail, but not the first word, since a
@@ -290,9 +290,9 @@ TRIAL("Recognition: messy names with a numeric title, a sequel, underscores, spa
     for (const auto& [name, title, year] : table) {
         const Recognition one = known(put(root, name), on);
 
-        same(one.identity.title, title);
-        same(one.identity.years.from, std::optional<int>{year});
-        same(one.certainty, Certainty::fair);
+        SAME(one.identity.title, title);
+        SAME(one.identity.years.from, std::optional<int>{year});
+        SAME(one.certainty, Certainty::fair);
     }
 }
 
@@ -313,9 +313,9 @@ TRIAL("Recognition: dots followed by spaces separate words, an abbreviation amon
     for (const auto& [name, title, year] : table) {
         const Recognition one = known(put(root, name), on);
 
-        same(one.identity.title, title);
-        same(one.identity.years.from, std::optional<int>{year});
-        same(one.certainty, Certainty::fair);
+        SAME(one.identity.title, title);
+        SAME(one.identity.years.from, std::optional<int>{year});
+        SAME(one.certainty, Certainty::fair);
     }
 }
 
@@ -339,8 +339,8 @@ TRIAL("Recognition: release tags and editions end the title also without a year"
     for (const auto& [name, title, year] : table) {
         const Recognition one = known(put(root, name), on);
 
-        same(one.identity.title, title);
-        same(one.identity.years.from, year);
+        SAME(one.identity.title, title);
+        SAME(one.identity.years.from, year);
     }
 }
 
@@ -351,14 +351,14 @@ TRIAL("Recognition: a year in square brackets counts, other brackets go") {
 
     const Recognition dated = known(put(root, "Dyrygent [1979].avi"), on);
 
-    same(dated.identity.title, std::string{"Dyrygent"});
-    same(dated.identity.years.from, std::optional<int>{1979});
-    same(dated.certainty, Certainty::fair);
+    SAME(dated.identity.title, std::string{"Dyrygent"});
+    SAME(dated.identity.years.from, std::optional<int>{1979});
+    SAME(dated.certainty, Certainty::fair);
 
     const Recognition tagged = known(put(root, "Movie [1080p] [PL].mkv"), on);
 
-    same(tagged.identity.title, std::string{"Movie"});
-    ought(!tagged.identity.years.from.has_value());
+    SAME(tagged.identity.title, std::string{"Movie"});
+    OUGHT(!tagged.identity.years.from.has_value());
 }
 
 // A release's text NFO names the film's IMDb id: the one beside a loose film with the same stem, or
@@ -374,16 +374,16 @@ TRIAL("Recognition: an IMDb id from a release's text NFO") {
 
     const Recognition boxed = known(root / "Dyrygent.1979.Film-edited", on);
 
-    same(boxed.ids, (std::map<std::string, std::string>{{"imdb", "tt0080681"}}));
-    ought(std::find(boxed.evidence.begin(), boxed.evidence.end(), Evidence::release) != boxed.evidence.end());
-    ought(std::find(boxed.evidence.begin(), boxed.evidence.end(), Evidence::ids) == boxed.evidence.end());
-    same(boxed.identity.title, std::string{"Dyrygent"});
+    SAME(boxed.ids, (std::map<std::string, std::string>{{"imdb", "tt0080681"}}));
+    OUGHT(std::find(boxed.evidence.begin(), boxed.evidence.end(), Evidence::release) != boxed.evidence.end());
+    OUGHT(std::find(boxed.evidence.begin(), boxed.evidence.end(), Evidence::ids) == boxed.evidence.end());
+    SAME(boxed.identity.title, std::string{"Dyrygent"});
 
     put(root, "Potop.1974.nfo", "imdb tt0072021 ");
-    same(known(put(root, "Potop.1974.avi"), on).ids, (std::map<std::string, std::string>{{"imdb", "tt0072021"}}));
+    SAME(known(put(root, "Potop.1974.avi"), on).ids, (std::map<std::string, std::string>{{"imdb", "tt0072021"}}));
 
     put(root, "Ronin.1998.nfo", "xtt0122690 and tt12345");
-    ought(known(put(root, "Ronin.1998.avi"), on).ids.empty());
+    OUGHT(known(put(root, "Ronin.1998.avi"), on).ids.empty());
 }
 
 // Without a year the title ends at the first release marker, also one stuck to the group. A number at
@@ -404,16 +404,16 @@ TRIAL("Recognition: no year, a number in the title, a tail alone and a proper na
     for (const auto& [name, title] : table) {
         const Recognition one = known(put(root, name), on);
 
-        same(one.identity.title, title);
-        ought(!one.identity.years.from.has_value());
-        same(one.certainty, Certainty::low);
+        SAME(one.identity.title, title);
+        OUGHT(!one.identity.years.from.has_value());
+        SAME(one.certainty, Certainty::low);
     }
 
     const Recognition tidy = known(put(root, "Beyond the Web (2011).mkv"), on);
 
-    same(tidy.identity.title, std::string{"Beyond the Web"});
-    same(tidy.identity.years.from, std::optional<int>{2011});
-    same(tidy.certainty, Certainty::high);
+    SAME(tidy.identity.title, std::string{"Beyond the Web"});
+    SAME(tidy.identity.years.from, std::optional<int>{2011});
+    SAME(tidy.certainty, Certainty::high);
 }
 
 // A file in a film folder speaks by the folder's name. A file in a bag of several films speaks by
@@ -424,27 +424,27 @@ TRIAL("Recognition: a file in a film folder speaks by the folder, in a bag by it
 
     const Recognition boxed = known(put(root, "Heat (1995)/whatever.mkv"), on);
 
-    same(boxed.identity.title, std::string{"Heat"});
-    same(boxed.certainty, Certainty::high);
-    ought(boxed.evidence == std::vector<Evidence>{Evidence::folder});
+    SAME(boxed.identity.title, std::string{"Heat"});
+    SAME(boxed.certainty, Certainty::high);
+    OUGHT(boxed.evidence == std::vector<Evidence>{Evidence::folder});
 
     put(root, "Kolekcja/Aliens.1986.mkv");
     put(root, "Kolekcja/Alien-trailer.mkv");
 
     const Recognition bagged = known(put(root, "Kolekcja/Alien.1979.mkv"), on);
 
-    same(bagged.identity.title, std::string{"Alien"});
-    same(bagged.identity.years.from, std::optional<int>{1979});
-    same(bagged.certainty, Certainty::fair);
-    ought(bagged.evidence == std::vector<Evidence>{Evidence::name});
+    SAME(bagged.identity.title, std::string{"Alien"});
+    SAME(bagged.identity.years.from, std::optional<int>{1979});
+    SAME(bagged.certainty, Certainty::fair);
+    OUGHT(bagged.evidence == std::vector<Evidence>{Evidence::name});
 
     put(root, "Samotny/Alien.1979.mkv");
     put(root, "Samotny/Alien-sample.mkv");
 
     const Recognition alone = known(root / "Samotny" / "Alien.1979.mkv", on);
 
-    same(alone.identity.title, std::string{"Samotny"});
-    ought(alone.evidence == std::vector<Evidence>{Evidence::folder});
+    SAME(alone.identity.title, std::string{"Samotny"});
+    OUGHT(alone.evidence == std::vector<Evidence>{Evidence::folder});
 }
 
 // An NFO with a title and year, or with a database id, means someone has already checked: certain.
@@ -460,51 +460,51 @@ TRIAL("Recognition: an NFO gives certainty, the original title, the premiere yea
 
     const Recognition read = known(heat, on);
 
-    same(read.identity.title, std::string{"Heat"});
-    same(read.certainty, Certainty::high);
-    ought(read.evidence == (std::vector<Evidence>{Evidence::name, Evidence::nfo}));
+    SAME(read.identity.title, std::string{"Heat"});
+    SAME(read.certainty, Certainty::high);
+    OUGHT(read.evidence == (std::vector<Evidence>{Evidence::name, Evidence::nfo}));
 
     const std::optional<Recognition> blind = recognition(heat, on, {});
 
-    ought(blind.has_value());
-    same(blind->certainty, Certainty::fair);
-    ought(blind->evidence == std::vector<Evidence>{Evidence::name});
+    OUGHT(blind.has_value());
+    SAME(blind->certainty, Certainty::fair);
+    OUGHT(blind->evidence == std::vector<Evidence>{Evidence::name});
 
     const stdfs::path polish = put(root, "Gorączka.mkv");
     put(root, "Gorączka.nfo", "<movie><title>Gorączka</title><premiered>1995-12-15</premiered></movie>");
 
     const Recognition dated = known(polish, on);
 
-    same(dated.identity.title, std::string{"Gorączka"});
-    same(dated.identity.years.from, std::optional<int>{1995});
-    same(dated.certainty, Certainty::high);
+    SAME(dated.identity.title, std::string{"Gorączka"});
+    SAME(dated.identity.years.from, std::optional<int>{1995});
+    SAME(dated.certainty, Certainty::high);
 
     const stdfs::path named = put(root, "Heat.1995.mkv");
     put(root, "Heat.1995.nfo", "<movie><title>Heat</title><premiered>1996-02-01</premiered></movie>");
 
-    same(known(named, on).identity.years.from, std::optional<int>{1995});
+    SAME(known(named, on).identity.years.from, std::optional<int>{1995});
 
     const stdfs::path alien = put(root, "Alien/Alien.mkv").parent_path();
     put(root, "Alien/movie.nfo", "<movie><uniqueid type=\"tmdb\">348</uniqueid></movie>");
 
     const Recognition ided = known(alien, on);
 
-    same(ided.certainty, Certainty::high);
-    ought(ided.evidence == (std::vector<Evidence>{Evidence::name, Evidence::ids}));
-    ought(!ided.identity.years.from.has_value());
+    SAME(ided.certainty, Certainty::high);
+    OUGHT(ided.evidence == (std::vector<Evidence>{Evidence::name, Evidence::ids}));
+    OUGHT(!ided.identity.years.from.has_value());
 
     const stdfs::path titled = put(root, "Rocky/Rocky.mkv").parent_path();
     put(root, "Rocky/movie.nfo", "<movie><title>Rocky</title></movie>");
 
     const Recognition yearless = known(titled, on);
 
-    same(yearless.certainty, Certainty::low);
-    ought(yearless.evidence == (std::vector<Evidence>{Evidence::name, Evidence::nfo}));
+    SAME(yearless.certainty, Certainty::low);
+    OUGHT(yearless.evidence == (std::vector<Evidence>{Evidence::name, Evidence::nfo}));
 
     const stdfs::path broken = put(root, "Ronin/Ronin.mkv").parent_path();
     put(root, "Ronin/movie.nfo", "this is not xml <");
 
-    same(known(broken, on).certainty, Certainty::low);
+    SAME(known(broken, on).certainty, Certainty::low);
 }
 
 // --- Plan ----------------------------------------------------------------------------------------
@@ -526,21 +526,21 @@ TRIAL("Plan: a loose film in the root goes into its own folder with its companio
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Heat.1995.1080p.BluRay.x264-GRP.mkv"});
+    SAME(froms(made), std::string{"Heat.1995.1080p.BluRay.x264-GRP.mkv"});
 
     const Placement& one = made.placements.front();
 
-    same(slashed(one.to), std::string{"Heat (1995)"});
-    same(one.standing, Standing::doubtful);
-    ought(one.recognition.has_value());
-    same(told(one.steps), std::string{"made Heat (1995)"
+    SAME(slashed(one.to), std::string{"Heat (1995)"});
+    SAME(one.standing, Standing::doubtful);
+    OUGHT(one.recognition.has_value());
+    SAME(told(one.steps), std::string{"made Heat (1995)"
                                       " | Heat.1995.1080p.BluRay.x264-GRP.mkv -> Heat (1995)/Heat (1995).mkv"
                                       " | Heat.1995.1080p.BluRay.x264-GRP-poster.jpg -> Heat (1995)/Heat (1995)-poster.jpg"
                                       " | Heat.1995.1080p.BluRay.x264-GRP-sample.mkv -> Heat (1995)/Heat (1995)-sample.mkv"
                                       " | Heat.1995.1080p.BluRay.x264-GRP.en.srt -> Heat (1995)/Heat (1995).en.srt"
                                       " | Heat.1995.1080p.BluRay.x264-GRP.nfo -> Heat (1995)/Heat (1995).nfo"
                                       " | heat.1995.1080p.bluray.x264-grp.pl.forced.srt -> Heat (1995)/Heat (1995).pl.forced.srt"});
-    ought(made.clashes.empty());
+    OUGHT(made.clashes.empty());
 }
 
 // A badly named folder with one film goes whole; inside it the video and companions get names from
@@ -556,13 +556,13 @@ TRIAL("Plan: a badly named folder goes whole, and the names inside change") {
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"heat.1995.720p"});
+    SAME(froms(made), std::string{"heat.1995.720p"});
 
     const Placement& one = made.placements.front();
 
-    same(slashed(one.to), std::string{"heat (1995)"});
-    same(one.standing, Standing::doubtful);
-    same(told(one.steps), std::string{"heat.1995.720p -> heat (1995)"
+    SAME(slashed(one.to), std::string{"heat (1995)"});
+    SAME(one.standing, Standing::doubtful);
+    SAME(told(one.steps), std::string{"heat.1995.720p -> heat (1995)"
                                       " | heat (1995)/heat.1995.720p.mkv -> heat (1995)/heat (1995).mkv"
                                       " | heat (1995)/heat.1995.720p.en.srt -> heat (1995)/heat (1995).en.srt"});
 }
@@ -578,10 +578,10 @@ TRIAL("Plan: a good folder stays, and the bad names inside change") {
 
     const Placement& one = made.placements.front();
 
-    same(one.standing, Standing::doubtful);
-    same(told(one.steps), std::string{"Heat (1995)/heat.mkv -> Heat (1995)/Heat (1995).mkv"
+    SAME(one.standing, Standing::doubtful);
+    SAME(told(one.steps), std::string{"Heat (1995)/heat.mkv -> Heat (1995)/Heat (1995).mkv"
                                       " | Heat (1995)/heat.pl.srt -> Heat (1995)/Heat (1995).pl.srt"});
-    ought(made.clashes.empty());
+    OUGHT(made.clashes.empty());
 }
 
 // A folder with two films is a bag: each film goes separately into its own folder, and the trailer
@@ -595,17 +595,17 @@ TRIAL("Plan: a bag with two films splits into two folders") {
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Kolekcja/Alien.1979.mkv | Kolekcja/Aliens.1986.mkv"});
+    SAME(froms(made), std::string{"Kolekcja/Alien.1979.mkv | Kolekcja/Aliens.1986.mkv"});
 
-    same(told(at(made, "Kolekcja/Alien.1979.mkv")->steps),
+    SAME(told(at(made, "Kolekcja/Alien.1979.mkv")->steps),
          std::string{"made Alien (1979)"
                      " | Kolekcja/Alien.1979.mkv -> Alien (1979)/Alien (1979).mkv"
                      " | Kolekcja/Alien.1979-trailer.mkv -> Alien (1979)/Alien (1979)-trailer.mkv"});
-    same(told(at(made, "Kolekcja/Aliens.1986.mkv")->steps),
+    SAME(told(at(made, "Kolekcja/Aliens.1986.mkv")->steps),
          std::string{"made Aliens (1986)"
                      " | Kolekcja/Aliens.1986.mkv -> Aliens (1986)/Aliens (1986).mkv"});
-    same(at(made, "Kolekcja/Aliens.1986.mkv")->standing, Standing::doubtful);
-    ought(made.clashes.empty());
+    SAME(at(made, "Kolekcja/Aliens.1986.mkv")->standing, Standing::doubtful);
+    OUGHT(made.clashes.empty());
 }
 
 // A film with a shorter stem does not take another film for its companion. A film in a bag that
@@ -623,13 +623,13 @@ TRIAL("Plan: in a bag a film does not take another along, in its own folder it i
 
     const Plan made = plan(film(root));
 
-    same(told(at(made, "Sylwester/Rocky.mkv")->steps), std::string{"made Rocky | Sylwester/Rocky.mkv -> Rocky/Rocky.mkv"});
-    same(at(made, "Rocky (1976)/Rocky (1976).mkv")->standing, Standing::doubtful);
-    ought(at(made, "Rocky (1976)/Rocky (1976).mkv")->steps.empty());
-    same(told(at(made, "Heat (1995)/Heat.1995.720p.mkv")->steps),
+    SAME(told(at(made, "Sylwester/Rocky.mkv")->steps), std::string{"made Rocky | Sylwester/Rocky.mkv -> Rocky/Rocky.mkv"});
+    SAME(at(made, "Rocky (1976)/Rocky (1976).mkv")->standing, Standing::doubtful);
+    OUGHT(at(made, "Rocky (1976)/Rocky (1976).mkv")->steps.empty());
+    SAME(told(at(made, "Heat (1995)/Heat.1995.720p.mkv")->steps),
          std::string{"Heat (1995)/Heat.1995.720p.mkv -> Heat (1995)/Heat (1995).mkv"});
-    same(at(made, "Heat (1995)/Heat.1995.720p.mkv")->standing, Standing::doubtful);
-    ought(made.clashes.empty());
+    SAME(at(made, "Heat (1995)/Heat.1995.720p.mkv")->standing, Standing::doubtful);
+    OUGHT(made.clashes.empty());
 }
 
 // A film in its place is in the plan with empty steps, so that it shows it was looked at; so is a
@@ -649,26 +649,26 @@ TRIAL("Plan: a film and a series in place without steps, a foreign folder unknow
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Notatki | Rocky (1976) | Show (2001)"});
+    SAME(froms(made), std::string{"Notatki | Rocky (1976) | Show (2001)"});
 
     const Placement* show = at(made, "Show (2001)");
 
-    same(show->standing, Standing::doubtful);
-    ought(show->steps.empty());
-    same(show->parts.size(), std::size_t{1});
+    SAME(show->standing, Standing::doubtful);
+    OUGHT(show->steps.empty());
+    SAME(show->parts.size(), std::size_t{1});
 
     const Placement* notes = at(made, "Notatki");
 
-    same(notes->standing, Standing::unknown);
-    ought(!notes->recognition.has_value());
-    ought(notes->steps.empty());
+    SAME(notes->standing, Standing::unknown);
+    OUGHT(!notes->recognition.has_value());
+    OUGHT(notes->steps.empty());
 
     const Placement* rocky = at(made, "Rocky (1976)");
 
-    same(rocky->standing, Standing::doubtful);
-    ought(rocky->steps.empty());
-    same(slashed(rocky->to), std::string{"Rocky (1976)"});
-    ought(made.clashes.empty());
+    SAME(rocky->standing, Standing::doubtful);
+    OUGHT(rocky->steps.empty());
+    SAME(slashed(rocky->to), std::string{"Rocky (1976)"});
+    OUGHT(made.clashes.empty());
 }
 
 // A film known only by a bare title has no year in its target, so its name equals the target only
@@ -683,9 +683,9 @@ TRIAL("Plan: a film with a bare title and nothing to do is to confirm, not in or
     const Plan made = plan(film(root));
     const Placement* heat = at(made, "Heat");
 
-    ought(heat != nullptr);
-    same(heat->standing, Standing::doubtful);
-    ought(heat->steps.empty());
+    OUGHT(heat != nullptr);
+    SAME(heat->standing, Standing::doubtful);
+    OUGHT(heat->steps.empty());
 }
 
 // Two copies of one film for one target do not take it from each other: of one quality, the first
@@ -704,19 +704,19 @@ TRIAL("Plan: two copies for one target, the other one faces the first, a remake 
 
     const Plan made = plan(film(root));
 
-    same(made.clashes.size(), std::size_t{1});
-    same(slashed(made.clashes.front().at), std::string{"Rocky (1976)"});
-    same(made.clashes.front().from.size(), std::size_t{1});
-    same(slashed(made.clashes.front().from.front()), std::string{"Rocky.1976.x"});
+    SAME(made.clashes.size(), std::size_t{1});
+    SAME(slashed(made.clashes.front().at), std::string{"Rocky (1976)"});
+    SAME(made.clashes.front().from.size(), std::size_t{1});
+    SAME(slashed(made.clashes.front().from.front()), std::string{"Rocky.1976.x"});
 
-    same(at(made, "Heat.1995.1080p.mkv")->standing, Standing::doubtful);
-    ought(!at(made, "Heat.1995.1080p.mkv")->rival.has_value());
-    same(at(made, "Heat.1995.720p.mkv")->standing, Standing::doubtful);
-    same(slashed(*at(made, "Heat.1995.720p.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
-    same(at(made, "Rocky.1976.mkv")->standing, Standing::doubtful);
-    same(at(made, "Rocky.1976.x")->standing, Standing::clashing);
-    same(at(made, "Suspiria.1977.mkv")->standing, Standing::doubtful);
-    same(at(made, "Suspiria.2018.mkv")->standing, Standing::doubtful);
+    SAME(at(made, "Heat.1995.1080p.mkv")->standing, Standing::doubtful);
+    OUGHT(!at(made, "Heat.1995.1080p.mkv")->rival.has_value());
+    SAME(at(made, "Heat.1995.720p.mkv")->standing, Standing::doubtful);
+    SAME(slashed(*at(made, "Heat.1995.720p.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
+    SAME(at(made, "Rocky.1976.mkv")->standing, Standing::doubtful);
+    SAME(at(made, "Rocky.1976.x")->standing, Standing::clashing);
+    SAME(at(made, "Suspiria.1977.mkv")->standing, Standing::doubtful);
+    SAME(at(made, "Suspiria.2018.mkv")->standing, Standing::doubtful);
 }
 
 // A target taken by something else: a loose film whose folder already exists, and a folder whose new
@@ -740,10 +740,10 @@ TRIAL("Plan: a taken target is a clash of the newcomers, not of the host") {
 
     const Plan one = plan(film(loose));
 
-    same(at(one, "Heat (1995)")->standing, Standing::doubtful);
-    ought(at(one, "Heat (1995)")->steps.empty());
-    same(at(one, "Heat.1995.2160p.mkv")->standing, Standing::clashing);
-    ought(clashed(one) == std::vector<std::string>{"Heat (1995) <- Heat.1995.2160p.mkv"});
+    SAME(at(one, "Heat (1995)")->standing, Standing::doubtful);
+    OUGHT(at(one, "Heat (1995)")->steps.empty());
+    SAME(at(one, "Heat.1995.2160p.mkv")->standing, Standing::clashing);
+    OUGHT(clashed(one) == std::vector<std::string>{"Heat (1995) <- Heat.1995.2160p.mkv"});
 
     const stdfs::path boxed = nooked("twa-plan-zajete-katalog");
 
@@ -752,10 +752,10 @@ TRIAL("Plan: a taken target is a clash of the newcomers, not of the host") {
 
     const Plan two = plan(film(boxed));
 
-    same(at(two, "Heat (1995)")->standing, Standing::doubtful);
-    ought(at(two, "Heat (1995)")->steps.empty());
-    same(at(two, "Heat.1995.DVDRip")->standing, Standing::clashing);
-    ought(clashed(two) == std::vector<std::string>{"Heat (1995) <- Heat.1995.DVDRip"});
+    SAME(at(two, "Heat (1995)")->standing, Standing::doubtful);
+    OUGHT(at(two, "Heat (1995)")->steps.empty());
+    SAME(at(two, "Heat.1995.DVDRip")->standing, Standing::clashing);
+    OUGHT(clashed(two) == std::vector<std::string>{"Heat (1995) <- Heat.1995.DVDRip"});
 
     const stdfs::path both = nooked("twa-plan-zajete-oba");
 
@@ -763,7 +763,7 @@ TRIAL("Plan: a taken target is a clash of the newcomers, not of the host") {
     put(both, "Heat.1995.2160p.mkv");
     put(both, "Heat.1995.DVDRip/Heat.1995.DVDRip.avi");
 
-    ought(clashed(plan(film(both))) ==
+    OUGHT(clashed(plan(film(both))) ==
           (std::vector<std::string>{"Heat (1995) <- Heat.1995.2160p.mkv", "Heat (1995) <- Heat.1995.DVDRip"}));
 
     const stdfs::path other = nooked("twa-plan-zajete-inne");
@@ -771,7 +771,7 @@ TRIAL("Plan: a taken target is a clash of the newcomers, not of the host") {
     put(other, "Heat (1995)/Heat (1995).avi");
     put(other, "Heat.1995.2160p.mkv");
 
-    ought(clashed(plan(film(other))) == std::vector<std::string>{"Heat (1995) <- Heat.1995.2160p.mkv"});
+    OUGHT(clashed(plan(film(other))) == std::vector<std::string>{"Heat (1995) <- Heat.1995.2160p.mkv"});
 }
 
 // A film the library holds twice byte for byte: the copy in order stays, the other goes to the
@@ -793,17 +793,17 @@ TRIAL("Plan: a byte-for-byte copy of a film waits for a tick to go to the trash,
 
     const Placement* copy = at(made, "heat.1995.mkv");
 
-    ought(copy != nullptr);
-    same(copy->standing, Standing::doubtful);
-    ought(copy->twin == std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
-    same(told(copy->steps), std::string{"trash heat.1995.mkv"});
-    ought(!at(made, "Heat (1995)")->twin.has_value());
-    same(at(made, "Heat (1995)")->standing, Standing::doubtful);
-    ought(at(made, "Heat (1995)")->steps.empty());
-    ought(made.clashes.empty());
+    OUGHT(copy != nullptr);
+    SAME(copy->standing, Standing::doubtful);
+    OUGHT(copy->twin == std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+    SAME(told(copy->steps), std::string{"trash heat.1995.mkv"});
+    OUGHT(!at(made, "Heat (1995)")->twin.has_value());
+    SAME(at(made, "Heat (1995)")->standing, Standing::doubtful);
+    OUGHT(at(made, "Heat (1995)")->steps.empty());
+    OUGHT(made.clashes.empty());
 
     for (const char* other : {"Alien (1979)", "Aliens (1986)", "Rocky (1976)", "Rocky II (1979)"})
-        ought(!at(made, other)->twin.has_value());
+        OUGHT(!at(made, other)->twin.has_value());
 
     // A film with two versions is no copy of a film on two discs that are both its first version:
     // its second version has no copy anywhere, so nothing of it goes to the trash.
@@ -816,7 +816,7 @@ TRIAL("Plan: a byte-for-byte copy of a film waits for a tick to go to the trash,
 
     const Plan twice = plan(film(versions));
 
-    ought(at(twice, "Heat.1995.Wersje") != nullptr && !at(twice, "Heat.1995.Wersje")->twin.has_value());
+    OUGHT(at(twice, "Heat.1995.Wersje") != nullptr && !at(twice, "Heat.1995.Wersje")->twin.has_value());
 }
 
 // A film whose folder already stands with another version of it, other bytes: no clash but an item
@@ -833,23 +833,23 @@ TRIAL("Plan: another version of a film whose folder stands waits for an answer, 
 
     const Placement* other = at(made, "Heat (1995).mkv");
 
-    ought(other != nullptr);
-    same(other->standing, Standing::doubtful);
-    ought(other->rival == std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
-    ought(!other->twin.has_value());
-    same(told(other->steps), std::string{"Heat (1995).mkv -> Heat (1995)/Heat (1995) - 2.mkv"
+    OUGHT(other != nullptr);
+    SAME(other->standing, Standing::doubtful);
+    OUGHT(other->rival == std::optional<stdfs::path>{pathed("Heat (1995)/Heat (1995).mkv")});
+    OUGHT(!other->twin.has_value());
+    SAME(told(other->steps), std::string{"Heat (1995).mkv -> Heat (1995)/Heat (1995) - 2.mkv"
                                          " | Heat (1995).en.srt -> Heat (1995)/Heat (1995) - 2.en.srt"});
-    ought(made.clashes.empty());
+    OUGHT(made.clashes.empty());
 
     const std::size_t which = static_cast<std::size_t>(other - made.placements.data());
     const Plan replaced = rivaled(made, which, Rivalry::replace).get();
     const Placement& instead = replaced.placements[which];
 
-    same(instead.standing, Standing::doubtful);
-    same(told(instead.steps), std::string{"trash Heat (1995)/Heat (1995).mkv"
+    SAME(instead.standing, Standing::doubtful);
+    SAME(told(instead.steps), std::string{"trash Heat (1995)/Heat (1995).mkv"
                                           " | Heat (1995).mkv -> Heat (1995)/Heat (1995).mkv"
                                           " | Heat (1995).en.srt -> Heat (1995)/Heat (1995).en.srt"});
-    ought(replaced.clashes.empty());
+    OUGHT(replaced.clashes.empty());
 }
 
 // Keep both with the names the person gave: the new version under its own name, its subtitle
@@ -866,27 +866,27 @@ TRIAL("Plan: another version under given names, the old one renamed first with i
     const Plan made = plan(film(root));
     const Placement* other = at(made, "Heat (1995).mkv");
 
-    ought(other != nullptr);
-    same(other->suggested, pathed("Heat (1995)/Heat (1995) - 2.mkv"));
+    OUGHT(other != nullptr);
+    SAME(other->suggested, pathed("Heat (1995)/Heat (1995) - 2.mkv"));
 
     const std::size_t which = static_cast<std::size_t>(other - made.placements.data());
 
     const Plan named = rivaled(made, which, Rivalry::version, "Heat (1995) - Lepsza.mkv", "Heat (1995) - Stara.mkv").get();
 
-    same(told(named.placements[which].steps), std::string{"Heat (1995)/Heat (1995).mkv -> Heat (1995)/Heat (1995) - Stara.mkv"
+    SAME(told(named.placements[which].steps), std::string{"Heat (1995)/Heat (1995).mkv -> Heat (1995)/Heat (1995) - Stara.mkv"
                                                           " | Heat (1995)/Heat (1995).pl.srt -> Heat (1995)/Heat (1995) - Stara.pl.srt"
                                                           " | Heat (1995).mkv -> Heat (1995)/Heat (1995) - Lepsza.mkv"
                                                           " | Heat (1995).en.srt -> Heat (1995)/Heat (1995) - Lepsza.en.srt"});
-    ought(named.clashes.empty());
+    OUGHT(named.clashes.empty());
 
     // The new one takes the old name, the old one goes aside: no clash either.
     const Plan swapped = rivaled(made, which, Rivalry::version, "Heat (1995).mkv", "Heat (1995) - 1080p.mkv").get();
 
-    same(told(swapped.placements[which].steps), std::string{"Heat (1995)/Heat (1995).mkv -> Heat (1995)/Heat (1995) - 1080p.mkv"
+    SAME(told(swapped.placements[which].steps), std::string{"Heat (1995)/Heat (1995).mkv -> Heat (1995)/Heat (1995) - 1080p.mkv"
                                                             " | Heat (1995)/Heat (1995).pl.srt -> Heat (1995)/Heat (1995) - 1080p.pl.srt"
                                                             " | Heat (1995).mkv -> Heat (1995)/Heat (1995).mkv"
                                                             " | Heat (1995).en.srt -> Heat (1995)/Heat (1995).en.srt"});
-    ought(swapped.clashes.empty());
+    OUGHT(swapped.clashes.empty());
 }
 
 // A change of case alone is not a clash. On a case-insensitive file system (Windows, macOS)
@@ -901,12 +901,12 @@ TRIAL("Plan: a change of case alone is not a clash") {
     const Plan made = plan(film(root));
     const Placement* one = at(made, "heat (1995)");
 
-    ought(one != nullptr);
-    same(one->standing, Standing::doubtful);
-    same(told(one->steps), std::string{"heat (1995) -> Heat (1995)"
+    OUGHT(one != nullptr);
+    SAME(one->standing, Standing::doubtful);
+    SAME(told(one->steps), std::string{"heat (1995) -> Heat (1995)"
                                        " | Heat (1995)/heat (1995).mkv -> Heat (1995)/Heat (1995).mkv"
                                        " | Heat (1995)/heat (1995).nfo -> Heat (1995)/Heat (1995).nfo"});
-    ought(made.clashes.empty());
+    OUGHT(made.clashes.empty());
 }
 
 // A link in the root is not a film of the library, so the plan leaves it alone. Where the system does
@@ -923,7 +923,7 @@ TRIAL("Plan: a link in the root is skipped") {
 
     if (why) return;
 
-    ought(plan(film(root)).placements.empty());
+    OUGHT(plan(film(root)).placements.empty());
 }
 
 // A change inside whose target is taken: two files in one folder want the same name.
@@ -936,8 +936,8 @@ TRIAL("Plan: a taken name inside a folder is a clash") {
 
     const Plan made = plan(film(root));
 
-    same(at(made, "Heat (1995)")->standing, Standing::clashing);
-    same(made.clashes.size(), std::size_t{1});
+    SAME(at(made, "Heat (1995)")->standing, Standing::clashing);
+    SAME(made.clashes.size(), std::size_t{1});
 }
 
 // The plan writes nothing: the survey of the tree before and after is the same, change times included.
@@ -955,9 +955,9 @@ TRIAL("Plan: writes nothing") {
 
     const Plan made = plan(film(root));
 
-    ought(!made.placements.empty());
-    same(differed(before, scanned(root)), std::string{});
-    same(made.library.root, root);
+    OUGHT(!made.placements.empty());
+    SAME(differed(before, scanned(root)), std::string{});
+    SAME(made.library.root, root);
 }
 
 // The plan follows the library's layout: the same mess under the Plex and Kodi layouts gives those
@@ -972,8 +972,8 @@ TRIAL("Plan: names follow the library's layout") {
         const Plan made = plan(on);
         const Placement& one = made.placements.front();
 
-        same(one.to, placed(one.recognition->identity, on));
-        same(slashed(std::get<Moved>(one.steps.back()).to),
+        SAME(one.to, placed(one.recognition->identity, on));
+        SAME(slashed(std::get<Moved>(one.steps.back()).to),
              slashed(one.to / pathed(named(one.recognition->identity, on, ".mkv"))));
     }
 }
@@ -993,13 +993,13 @@ TRIAL("Plan: three hundred loose films, each with its own subtitles") {
 
     const Plan made = plan(film(root));
 
-    same(made.placements.size(), std::size_t{300});
+    SAME(made.placements.size(), std::size_t{300});
 
-    same(told(at(made, "Film7.1990.mkv")->steps),
+    SAME(told(at(made, "Film7.1990.mkv")->steps),
          std::string{"made Film7 (1990) | Film7.1990.mkv -> Film7 (1990)/Film7 (1990).mkv"
                      " | Film7.1990.pl.srt -> Film7 (1990)/Film7 (1990).pl.srt"});
 
-    for (const Placement& one : made.placements) same(one.steps.size(), std::size_t{3});
+    for (const Placement& one : made.placements) SAME(one.steps.size(), std::size_t{3});
 }
 
 // Companions go in the order of their names, not of their lowercased names: `PL` comes before `en`,
@@ -1013,7 +1013,7 @@ TRIAL("Plan: companions in name order, not in lowercase order") {
 
     const Plan made = plan(film(root));
 
-    same(told(made.placements.front().steps),
+    SAME(told(made.placements.front().steps),
          std::string{"made Heat (1995) | Heat (1995).mkv -> Heat (1995)/Heat (1995).mkv"
                      " | Heat (1995).PL.srt -> Heat (1995)/Heat (1995).PL.srt"
                      " | Heat (1995).en.srt -> Heat (1995)/Heat (1995).en.srt"});
@@ -1044,22 +1044,22 @@ TRIAL("Plan: companions ignore Unicode case and normalization form") {
 
     const Plan made = plan(film(root));
 
-    same(told(at(made, "Żywot.Briana.1979.mkv")->steps),
+    SAME(told(at(made, "Żywot.Briana.1979.mkv")->steps),
          std::string{"made Żywot Briana (1979) | Żywot.Briana.1979.mkv -> Żywot Briana (1979)/Żywot Briana (1979).mkv"
                      " | żywot.briana.1979.pl.srt -> Żywot Briana (1979)/Żywot Briana (1979).pl.srt"});
-    same(told(at(made, "Ame\xCC\x81lie.2001.mkv")->steps),
+    SAME(told(at(made, "Ame\xCC\x81lie.2001.mkv")->steps),
          std::string{"made Ame\xCC\x81lie (2001) | Ame\xCC\x81lie.2001.mkv -> Ame\xCC\x81lie (2001)/Ame\xCC\x81lie (2001).mkv"
                      " | Am\xC3\xA9lie.2001.en.srt -> Ame\xCC\x81lie (2001)/Ame\xCC\x81lie (2001).en.srt"});
-    same(told(at(made, "\xED\x95\x9C\xEA\xB5\xAD.2002.mkv")->steps).find(".2002.ko.srt -> \xED\x95\x9C\xEA\xB5\xAD (2002)/"
+    SAME(told(at(made, "\xED\x95\x9C\xEA\xB5\xAD.2002.mkv")->steps).find(".2002.ko.srt -> \xED\x95\x9C\xEA\xB5\xAD (2002)/"
                                                                        "\xED\x95\x9C\xEA\xB5\xAD (2002).ko.srt") != std::string::npos,
          true);
-    same(told(at(made, "Za\xCC\x81\xCC\xA3.2003.mkv")->steps),
+    SAME(told(at(made, "Za\xCC\x81\xCC\xA3.2003.mkv")->steps),
          std::string{"made Za\xCC\x81\xCC\xA3 (2003) | Za\xCC\x81\xCC\xA3.2003.mkv -> Za\xCC\x81\xCC\xA3 (2003)/Za\xCC\x81\xCC\xA3 (2003).mkv"
                      " | Za\xCC\xA3\xCC\x81.2003.pl.srt -> Za\xCC\x81\xCC\xA3 (2003)/Za\xCC\x81\xCC\xA3 (2003).pl.srt"});
 
     // Ypogegrammeni is a combining mark, while its lowercase form is a base: the key sorts combining
     // marks before folding case, so both orders of the accents give one stem.
-    ought(told(at(made, "\xCE\x92\xCE\xB1\xCD\x85\xCC\x81.2004.mkv")->steps).find(".2004.el.srt") != std::string::npos);
+    OUGHT(told(at(made, "\xCE\x92\xCE\xB1\xCD\x85\xCC\x81.2004.mkv")->steps).find(".2004.el.srt") != std::string::npos);
 }
 
 // A character outside the combining class ranges is a base, even right after a range: "а"
@@ -1074,8 +1074,8 @@ TRIAL("Plan: a letter past a combining class range is not a combining mark") {
 
     const std::string steps = told(at(plan(film(root)), "F\xCD\x85\xD0\xB0.1990.mkv")->steps);
 
-    ought(steps.find("F\xCD\x85\xD0\xB0.1990.pl.srt ->") != std::string::npos);
-    ought(steps.find("F\xD0\xB0\xCD\x85") == std::string::npos);
+    OUGHT(steps.find("F\xCD\x85\xD0\xB0.1990.pl.srt ->") != std::string::npos);
+    OUGHT(steps.find("F\xD0\xB0\xCD\x85") == std::string::npos);
 }
 
 #ifndef _WIN32
@@ -1095,15 +1095,15 @@ TRIAL("Plan: names outside UTF-8 do not merge into one") {
     const Plan made = plan(film(root));
     const std::string steps = told(at(made, "Film\xFF.1999.mkv")->steps);
 
-    ought(steps.find("Film\xFF.1999.pl.srt ->") != std::string::npos);
-    ought(steps.find("Film\xFE") == std::string::npos);
+    OUGHT(steps.find("Film\xFF.1999.pl.srt ->") != std::string::npos);
+    OUGHT(steps.find("Film\xFE") == std::string::npos);
 
     // A lead byte without a continuation byte (`\xC3(`) is not "è", even if the bits could be put
     // together that way.
     const std::string kino = told(at(made, "Kino\xC3(.1999.mkv")->steps);
 
-    ought(kino.find("Kino\xC3(.1999.pl.srt ->") != std::string::npos);
-    ought(kino.find("Kino\xC3\xA8") == std::string::npos);
+    OUGHT(kino.find("Kino\xC3(.1999.pl.srt ->") != std::string::npos);
+    OUGHT(kino.find("Kino\xC3\xA8") == std::string::npos);
 }
 
 #endif
@@ -1122,12 +1122,12 @@ TRIAL("Plan: targets differing only in case are one place") {
 
     const Plan made = plan(film(root));
 
-    same(made.clashes.size(), std::size_t{1});
-    ought(!at(made, "Heat.1995.1080p.mkv")->rival.has_value());
-    same(at(made, "heat.1995.720p.mkv")->standing, Standing::doubtful);
-    same(slashed(*at(made, "heat.1995.720p.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
-    same(at(made, "Ame\xCC\x81lie.2001.mkv")->standing, Standing::doubtful);
-    same(at(made, "Am\xC3\xA9lie.2001.DVDRip")->standing, Standing::clashing);
+    SAME(made.clashes.size(), std::size_t{1});
+    OUGHT(!at(made, "Heat.1995.1080p.mkv")->rival.has_value());
+    SAME(at(made, "heat.1995.720p.mkv")->standing, Standing::doubtful);
+    SAME(slashed(*at(made, "heat.1995.720p.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
+    SAME(at(made, "Ame\xCC\x81lie.2001.mkv")->standing, Standing::doubtful);
+    SAME(at(made, "Am\xC3\xA9lie.2001.DVDRip")->standing, Standing::clashing);
 }
 
 // Id markers for Plex and Jellyfin stay in the name from the layout: the folder and the video carry
@@ -1147,19 +1147,19 @@ TRIAL("Plan: Plex and Jellyfin id markers stay in the name") {
 
     const Placement* heat = at(made, "heat.1995 [tmdbid-949] [1080p]");
 
-    same(slashed(heat->to), std::string{"Heat (1995) [tmdbid-949]"});
-    same(told(heat->steps), std::string{"heat.1995 [tmdbid-949] [1080p] -> Heat (1995) [tmdbid-949]"
+    SAME(slashed(heat->to), std::string{"Heat (1995) [tmdbid-949]"});
+    SAME(told(heat->steps), std::string{"heat.1995 [tmdbid-949] [1080p] -> Heat (1995) [tmdbid-949]"
                                         " | Heat (1995) [tmdbid-949]/heat.mkv -> Heat (1995) [tmdbid-949]/Heat (1995).mkv"
                                         " | Heat (1995) [tmdbid-949]/heat.nfo -> Heat (1995) [tmdbid-949]/Heat (1995).nfo"});
 
     const Placement* alien = at(made, "Alien (1979) {tmdb-348}");
 
-    same(alien->standing, Standing::doubtful);
-    ought(alien->steps.empty());
-    ought(alien->steps.empty());
+    SAME(alien->standing, Standing::doubtful);
+    OUGHT(alien->steps.empty());
+    OUGHT(alien->steps.empty());
 
     // A Plex edition is a version label: in the Jellyfin layout it goes after a hyphen, behind the id.
-    same(told(at(made, "Rocky.1976.{edition-Director's Cut}.{imdb-tt0075148}.mkv")->steps),
+    SAME(told(at(made, "Rocky.1976.{edition-Director's Cut}.{imdb-tt0075148}.mkv")->steps),
          std::string{"made Rocky (1976)"
                      " | Rocky.1976.{edition-Director's Cut}.{imdb-tt0075148}.mkv -> Rocky (1976)/Rocky (1976) {imdb-tt0075148} - Director's Cut.mkv"
                      " | Rocky.1976.{edition-Director's Cut}.{imdb-tt0075148}.en.srt -> Rocky (1976)/Rocky (1976) {imdb-tt0075148} - Director's Cut.en.srt"});
@@ -1197,10 +1197,10 @@ TRIAL("Plan: versions in a Jellyfin folder are one tidy film") {
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Heat (1995)"});
-    same(at(made, "Heat (1995)")->standing, Standing::doubtful);
-    ought(at(made, "Heat (1995)")->steps.empty());
-    ought(made.clashes.empty());
+    SAME(froms(made), std::string{"Heat (1995)"});
+    SAME(at(made, "Heat (1995)")->standing, Standing::doubtful);
+    OUGHT(at(made, "Heat (1995)")->steps.empty());
+    OUGHT(made.clashes.empty());
 }
 
 // A label passes between notations: in Plex `{edition-…}` before the extension, elsewhere after a
@@ -1216,7 +1216,7 @@ TRIAL("Plan: the version label follows the layout, companions follow their versi
 
     const Plan plex = plan(film(root, Layout::plex));
 
-    same(told(at(plex, "Heat (1995)")->steps),
+    SAME(told(at(plex, "Heat (1995)")->steps),
          std::string{"Heat (1995)/Heat (1995) - Director's Cut.mkv -> Heat (1995)/Heat (1995) {edition-Director's Cut}.mkv"
                      " | Heat (1995)/Heat (1995) - Director's Cut.pl.srt -> Heat (1995)/Heat (1995) {edition-Director's Cut}.pl.srt"});
 
@@ -1225,10 +1225,10 @@ TRIAL("Plan: the version label follows the layout, companions follow their versi
     put(back, "Heat (1995)/Heat (1995).mkv");
     put(back, "Heat (1995)/Heat (1995) {edition-Director's Cut}.mkv");
 
-    same(told(at(plan(film(back)), "Heat (1995)")->steps),
+    SAME(told(at(plan(film(back)), "Heat (1995)")->steps),
          std::string{"Heat (1995)/Heat (1995) {edition-Director's Cut}.mkv -> Heat (1995)/Heat (1995) - Director's Cut.mkv"});
 
-    ought(plan(film(back, Layout::plex)).placements.front().steps.empty());
+    OUGHT(plan(film(back, Layout::plex)).placements.front().steps.empty());
 }
 
 // A resolution is not a Plex edition: Plex takes "Heat (1995) - 1080p.mkv" as another version of
@@ -1241,14 +1241,14 @@ TRIAL("Plan: in Plex a resolution stays a version, not an edition") {
     put(root, "Heat (1995)/Heat (1995) - 1080p.mkv");
     put(root, "Heat (1995)/Heat (1995) - 2.mkv");
 
-    ought(plan(film(root, Layout::plex)).placements.front().steps.empty());
+    OUGHT(plan(film(root, Layout::plex)).placements.front().steps.empty());
 
     const stdfs::path back = nooked("twa-plan-plex-rozdzielczosc-wstecz");
 
     put(back, "Heat (1995)/Heat (1995).mkv");
     put(back, "Heat (1995)/Heat (1995) {edition-2160p}.mkv");
 
-    same(told(at(plan(film(back, Layout::plex)), "Heat (1995)")->steps),
+    SAME(told(at(plan(film(back, Layout::plex)), "Heat (1995)")->steps),
          std::string{"Heat (1995)/Heat (1995) {edition-2160p}.mkv -> Heat (1995)/Heat (1995) - 2160p.mkv"});
 
     // A source tag is a version too; a cut named by a tag (Extended) is an edition.
@@ -1258,7 +1258,7 @@ TRIAL("Plan: in Plex a resolution stays a version, not an edition") {
     put(tags, "Heat (1995)/Heat (1995) - BluRay.mkv");
     put(tags, "Heat (1995)/Heat (1995) - Extended.mkv");
 
-    same(told(at(plan(film(tags, Layout::plex)), "Heat (1995)")->steps),
+    SAME(told(at(plan(film(tags, Layout::plex)), "Heat (1995)")->steps),
          std::string{"Heat (1995)/Heat (1995) - Extended.mkv -> Heat (1995)/Heat (1995) {edition-Extended}.mkv"});
 }
 
@@ -1281,19 +1281,19 @@ TRIAL("Plan: the only version loses a label that names nothing, a telling one st
 
     const Plan made = plan(film(root));
 
-    same(told(at(made, "Diabeł ubiera się u Prady 2 (2026)")->steps),
+    SAME(told(at(made, "Diabeł ubiera się u Prady 2 (2026)")->steps),
          std::string{"Diabeł ubiera się u Prady 2 (2026)/Diabeł ubiera się u Prady 2 (2026) - Bajeczki24, oglądaj za darmo_2026-10-29_14-37-55-copy.mp4"
                      " -> Diabeł ubiera się u Prady 2 (2026)/Diabeł ubiera się u Prady 2 (2026).mp4"
                      " | Diabeł ubiera się u Prady 2 (2026)/Diabeł ubiera się u Prady 2 (2026) - Bajeczki24, oglądaj za darmo_2026-10-29_14-37-55-copy.pl.srt"
                      " -> Diabeł ubiera się u Prady 2 (2026)/Diabeł ubiera się u Prady 2 (2026).pl.srt"});
-    ought(at(made, "Heat (1995)")->steps.empty());
-    ought(at(made, "Alien (1979)")->steps.empty());
-    ought(at(made, "Ronin (1998)")->steps.empty());
-    ought(at(made, "Dune (2021)")->steps.empty());
-    same(told(at(made, "Potop (1974)")->steps),
+    OUGHT(at(made, "Heat (1995)")->steps.empty());
+    OUGHT(at(made, "Alien (1979)")->steps.empty());
+    OUGHT(at(made, "Ronin (1998)")->steps.empty());
+    OUGHT(at(made, "Dune (2021)")->steps.empty());
+    SAME(told(at(made, "Potop (1974)")->steps),
          std::string{"Potop (1974)/Potop (1974) - kopia - cd1.mkv -> Potop (1974)/Potop (1974) - part1.mkv"
                      " | Potop (1974)/Potop (1974) - kopia - cd2.mkv -> Potop (1974)/Potop (1974) - part2.mkv"});
-    ought(made.clashes.empty());
+    OUGHT(made.clashes.empty());
 
     // A Plex edition is explicit by itself, whatever it says: it stays in Plex, and elsewhere it
     // becomes the label after a hyphen.
@@ -1301,8 +1301,8 @@ TRIAL("Plan: the only version loses a label that names nothing, a telling one st
 
     put(plex, "Gattaca (1997)/Gattaca (1997) {edition-Moja}.mkv");
 
-    ought(plan(film(plex, Layout::plex)).placements.front().steps.empty());
-    same(told(plan(film(plex)).placements.front().steps),
+    OUGHT(plan(film(plex, Layout::plex)).placements.front().steps.empty());
+    SAME(told(plan(film(plex)).placements.front().steps),
          std::string{"Gattaca (1997)/Gattaca (1997) {edition-Moja}.mkv -> Gattaca (1997)/Gattaca (1997) - Moja.mkv"});
 }
 
@@ -1316,11 +1316,11 @@ TRIAL("Plan: versions in a badly named folder go together under the layout name"
 
     const Plan made = plan(film(root));
 
-    same(told(at(made, "Heat 1995 [1080p]")->steps),
+    SAME(told(at(made, "Heat 1995 [1080p]")->steps),
          std::string{"Heat 1995 [1080p] -> Heat (1995)"
                      " | Heat (1995)/Heat 1995 [1080p].mkv -> Heat (1995)/Heat (1995).mkv"
                      " | Heat (1995)/Heat 1995 [1080p] - Directors Cut.mkv -> Heat (1995)/Heat (1995) - Directors Cut.mkv"});
-    ought(made.clashes.empty());
+    OUGHT(made.clashes.empty());
 }
 
 // Parts: `cd1`, `.pt2`, `disc a` become ` - partN` in every layout, with subtitles following their
@@ -1337,11 +1337,11 @@ TRIAL("Plan: parts get ` - partN`, a version with parts stays") {
     for (const Layout layout : {Layout::jellyfin, Layout::plex, Layout::kodi}) {
         const Plan made = plan(film(root, layout));
 
-        same(told(at(made, "Heat (1995)")->steps),
+        SAME(told(at(made, "Heat (1995)")->steps),
              std::string{"Heat (1995)/Heat (1995)-cd1.mkv -> Heat (1995)/Heat (1995) - part1.mkv"
                          " | Heat (1995)/Heat (1995)-cd1.pl.srt -> Heat (1995)/Heat (1995) - part1.pl.srt"
                          " | Heat (1995)/Heat (1995)-cd2.mkv -> Heat (1995)/Heat (1995) - part2.mkv"});
-        ought(made.clashes.empty());
+        OUGHT(made.clashes.empty());
     }
 
     const stdfs::path letters = nooked("twa-plan-czesci-litery");
@@ -1349,7 +1349,7 @@ TRIAL("Plan: parts get ` - partN`, a version with parts stays") {
     put(letters, "Alien (1979)/Alien (1979).disc a.mkv");
     put(letters, "Alien (1979)/Alien (1979).disc b.mkv");
 
-    same(told(at(plan(film(letters)), "Alien (1979)")->steps),
+    SAME(told(at(plan(film(letters)), "Alien (1979)")->steps),
          std::string{"Alien (1979)/Alien (1979).disc a.mkv -> Alien (1979)/Alien (1979) - part1.mkv"
                      " | Alien (1979)/Alien (1979).disc b.mkv -> Alien (1979)/Alien (1979) - part2.mkv"});
 }
@@ -1367,9 +1367,9 @@ TRIAL("Plan: a folder's disc word at the end of a file name makes no part") {
 
     const Plan made = plan(film(root));
 
-    ought(!made.placements.empty());
+    OUGHT(!made.placements.empty());
 
-    for (const Placement& one : made.placements) ought(told(one.steps).find("part1") == std::string::npos);
+    for (const Placement& one : made.placements) OUGHT(told(one.steps).find("part1") == std::string::npos);
 }
 
 // The Polish words for a part, in any case, make parts the way cd and part do, also in a name with a
@@ -1383,18 +1383,18 @@ TRIAL("Plan: Polish part words make parts, written the servers' way") {
         return told(plan(film(root)).placements.front().steps);
     };
 
-    same(steps_of("twa-plan-czesc-kropki",
+    SAME(steps_of("twa-plan-czesc-kropki",
                   {"20. 000. mil. podmorskiej. żeglugi. 1997. Część. 1.avi", "20. 000. mil. podmorskiej. żeglugi. 1997. Część. 2.avi"}),
          std::string{"made 20 000 mil podmorskiej żeglugi (1997)"
                      " | 20. 000. mil. podmorskiej. żeglugi. 1997. Część. 1.avi -> 20 000 mil podmorskiej żeglugi (1997)/20 000 mil podmorskiej żeglugi (1997) - part1.avi"
                      " | 20. 000. mil. podmorskiej. żeglugi. 1997. Część. 2.avi -> 20 000 mil podmorskiej żeglugi (1997)/20 000 mil podmorskiej żeglugi (1997) - part2.avi"});
 
-    same(steps_of("twa-plan-czesc-wielkie", {"Potop.1974.CZĘŚĆ.1.avi", "Potop.1974.CZĘŚĆ.2.avi"}),
+    SAME(steps_of("twa-plan-czesc-wielkie", {"Potop.1974.CZĘŚĆ.1.avi", "Potop.1974.CZĘŚĆ.2.avi"}),
          std::string{"made Potop (1974)"
                      " | Potop.1974.CZĘŚĆ.1.avi -> Potop (1974)/Potop (1974) - part1.avi"
                      " | Potop.1974.CZĘŚĆ.2.avi -> Potop (1974)/Potop (1974) - part2.avi"});
 
-    same(steps_of("twa-plan-czesc-skrot", {"Potop (1974)/Potop (1974) cz.1.avi", "Potop (1974)/Potop (1974) cz.2.avi"}),
+    SAME(steps_of("twa-plan-czesc-skrot", {"Potop (1974)/Potop (1974) cz.1.avi", "Potop (1974)/Potop (1974) cz.2.avi"}),
          std::string{"Potop (1974)/Potop (1974) cz.1.avi -> Potop (1974)/Potop (1974) - part1.avi"
                      " | Potop (1974)/Potop (1974) cz.2.avi -> Potop (1974)/Potop (1974) - part2.avi"});
 }
@@ -1415,25 +1415,25 @@ TRIAL("Plan: Roman numerals after a part word make parts, alone they stay a titl
         return all;
     };
 
-    same(steps_of("twa-plan-rzymskie", {"Potop (1974) - Część I.avi", "Potop (1974) - Część II.avi"}),
+    SAME(steps_of("twa-plan-rzymskie", {"Potop (1974) - Część I.avi", "Potop (1974) - Część II.avi"}),
          std::string{"made Potop (1974)"
                      " | Potop (1974) - Część I.avi -> Potop (1974)/Potop (1974) - part1.avi"
                      " | Potop (1974) - Część II.avi -> Potop (1974)/Potop (1974) - part2.avi"});
-    same(steps_of("twa-plan-rzymskie-skrot", {"Potop (1974) cz. i.avi", "Potop (1974) cz. ii.avi", "Potop (1974) cz. iii.avi"}),
+    SAME(steps_of("twa-plan-rzymskie-skrot", {"Potop (1974) cz. i.avi", "Potop (1974) cz. ii.avi", "Potop (1974) cz. iii.avi"}),
          std::string{"made Potop (1974)"
                      " | Potop (1974) cz. i.avi -> Potop (1974)/Potop (1974) - part1.avi"
                      " | Potop (1974) cz. ii.avi -> Potop (1974)/Potop (1974) - part2.avi"
                      " | Potop (1974) cz. iii.avi -> Potop (1974)/Potop (1974) - part3.avi"});
-    same(steps_of("twa-plan-rzymskie-part", {"Kill Bill (2003) Part IV.mkv", "Kill Bill (2003) Part III.mkv",
+    SAME(steps_of("twa-plan-rzymskie-part", {"Kill Bill (2003) Part IV.mkv", "Kill Bill (2003) Part III.mkv",
                                              "Kill Bill (2003) Part II.mkv", "Kill Bill (2003) Part I.mkv"}),
          std::string{"made Kill Bill (2003)"
                      " | Kill Bill (2003) Part I.mkv -> Kill Bill (2003)/Kill Bill (2003) - part1.mkv"
                      " | Kill Bill (2003) Part II.mkv -> Kill Bill (2003)/Kill Bill (2003) - part2.mkv"
                      " | Kill Bill (2003) Part III.mkv -> Kill Bill (2003)/Kill Bill (2003) - part3.mkv"
                      " | Kill Bill (2003) Part IV.mkv -> Kill Bill (2003)/Kill Bill (2003) - part4.mkv"});
-    same(steps_of("twa-plan-rzymskie-tytul", {"Rocky.II.1979.mkv"}),
+    SAME(steps_of("twa-plan-rzymskie-tytul", {"Rocky.II.1979.mkv"}),
          std::string{"made Rocky II (1979) | Rocky.II.1979.mkv -> Rocky II (1979)/Rocky II (1979).mkv"});
-    same(steps_of("twa-plan-rzymskie-zle", {"Potop (1974) - Część IIII.avi", "Potop (1974) - Część IIIII.avi"}),
+    SAME(steps_of("twa-plan-rzymskie-zle", {"Potop (1974) - Część IIII.avi", "Potop (1974) - Część IIIII.avi"}),
          std::string{"made Potop (1974)"
                      " | Potop (1974) - Część IIII.avi -> Potop (1974)/Potop (1974) - Część IIII.avi"
                      " | Potop (1974) - Część IIIII.avi -> Potop (1974)/Potop (1974) - Część IIIII.avi"});
@@ -1456,26 +1456,26 @@ TRIAL("Plan: a count of parts makes parts, and it must fit") {
         return all;
     };
 
-    same(steps_of("twa-plan-z-sklejone", {"Potop (1974) 1z2.avi", "Potop (1974) 2z2.avi"}),
+    SAME(steps_of("twa-plan-z-sklejone", {"Potop (1974) 1z2.avi", "Potop (1974) 2z2.avi"}),
          std::string{"made Potop (1974)"
                      " | Potop (1974) 1z2.avi -> Potop (1974)/Potop (1974) - part1.avi"
                      " | Potop (1974) 2z2.avi -> Potop (1974)/Potop (1974) - part2.avi"});
-    same(steps_of("twa-plan-z-spacje", {"Potop.1974.cz.1.z.2.avi", "Potop.1974.cz.2.z.2.avi"}),
+    SAME(steps_of("twa-plan-z-spacje", {"Potop.1974.cz.1.z.2.avi", "Potop.1974.cz.2.z.2.avi"}),
          std::string{"made Potop (1974)"
                      " | Potop.1974.cz.1.z.2.avi -> Potop (1974)/Potop (1974) - part1.avi"
                      " | Potop.1974.cz.2.z.2.avi -> Potop (1974)/Potop (1974) - part2.avi"});
-    same(steps_of("twa-plan-of", {"Heat (1995) 1 of 2.mkv", "Heat (1995) 2 of 2.mkv"}),
+    SAME(steps_of("twa-plan-of", {"Heat (1995) 1 of 2.mkv", "Heat (1995) 2 of 2.mkv"}),
          std::string{"made Heat (1995)"
                      " | Heat (1995) 1 of 2.mkv -> Heat (1995)/Heat (1995) - part1.mkv"
                      " | Heat (1995) 2 of 2.mkv -> Heat (1995)/Heat (1995) - part2.mkv"});
-    same(steps_of("twa-plan-nawias", {"Heat (1995) [1-2].mkv", "Heat (1995) [2-2].mkv"}),
+    SAME(steps_of("twa-plan-nawias", {"Heat (1995) [1-2].mkv", "Heat (1995) [2-2].mkv"}),
          std::string{"made Heat (1995)"
                      " | Heat (1995) [1-2].mkv -> Heat (1995)/Heat (1995) - part1.mkv"
                      " | Heat (1995) [2-2].mkv -> Heat (1995)/Heat (1995) - part2.mkv"});
-    same(steps_of("twa-plan-z-zla-liczba", {"Heat (1995)/Heat (1995) 1z3.mkv", "Heat (1995)/Heat (1995) 2z3.mkv"}),
+    SAME(steps_of("twa-plan-z-zla-liczba", {"Heat (1995)/Heat (1995) 1z3.mkv", "Heat (1995)/Heat (1995) 2z3.mkv"}),
          std::string{"Heat (1995)/Heat (1995) 1z3.mkv -> Heat (1995)/Heat (1995) - 1z3.mkv"
                      " | Heat (1995)/Heat (1995) 2z3.mkv -> Heat (1995)/Heat (1995) - 2z3.mkv"});
-    same(steps_of("twa-plan-lata", {"Heat (1995)/Heat (1995) [1995-2001].mkv"}),
+    SAME(steps_of("twa-plan-lata", {"Heat (1995)/Heat (1995) [1995-2001].mkv"}),
          std::string{"Heat (1995)/Heat (1995) [1995-2001].mkv -> Heat (1995)/Heat (1995).mkv"});
 }
 
@@ -1492,18 +1492,18 @@ TRIAL("Plan: a lone disc or Polish part keeps its number, part words of other la
         return told(plan(film(root)).placements.front().steps);
     };
 
-    same(steps_of("twa-plan-sama-czesc", {"Potop.1974.CZĘŚĆ.1.avi"}),
+    SAME(steps_of("twa-plan-sama-czesc", {"Potop.1974.CZĘŚĆ.1.avi"}),
          std::string{"made Potop (1974) | Potop.1974.CZĘŚĆ.1.avi -> Potop (1974)/Potop (1974) - part1.avi"});
-    same(steps_of("twa-plan-sama-plyta", {"Heat.1995.CD2.avi"}),
+    SAME(steps_of("twa-plan-sama-plyta", {"Heat.1995.CD2.avi"}),
          std::string{"made Heat (1995) | Heat.1995.CD2.avi -> Heat (1995)/Heat (1995) - part2.avi"});
-    same(steps_of("twa-plan-sama-part", {"Kill.Bill.Vol.2.2004.Part.2.mkv"}),
+    SAME(steps_of("twa-plan-sama-part", {"Kill.Bill.Vol.2.2004.Part.2.mkv"}),
          std::string{"made Kill Bill Vol 2 (2004) | Kill.Bill.Vol.2.2004.Part.2.mkv -> Kill Bill Vol 2 (2004)/Kill Bill Vol 2 (2004).mkv"});
 
-    same(steps_of("twa-plan-teil", {"Das.Boot.1981.Teil.1.mkv", "Das.Boot.1981.Teil.2.mkv"}),
+    SAME(steps_of("twa-plan-teil", {"Das.Boot.1981.Teil.1.mkv", "Das.Boot.1981.Teil.2.mkv"}),
          std::string{"made Das Boot (1981)"
                      " | Das.Boot.1981.Teil.1.mkv -> Das Boot (1981)/Das Boot (1981) - part1.mkv"
                      " | Das.Boot.1981.Teil.2.mkv -> Das Boot (1981)/Das Boot (1981) - part2.mkv"});
-    same(steps_of("twa-plan-chast", {"Война и мир 1966 Часть 1.mkv", "Война и мир 1966 Часть 2.mkv"}),
+    SAME(steps_of("twa-plan-chast", {"Война и мир 1966 Часть 1.mkv", "Война и мир 1966 Часть 2.mkv"}),
          std::string{"made Война и мир (1966)"
                      " | Война и мир 1966 Часть 1.mkv -> Война и мир (1966)/Война и мир (1966) - part1.mkv"
                      " | Война и мир 1966 Часть 2.mkv -> Война и мир (1966)/Война и мир (1966) - part2.mkv"});
@@ -1529,7 +1529,7 @@ TRIAL("Plan: a work's part after the year in a folder's name stays in the title"
 
     const Plan made = plan(film(root));
 
-    ought(made.clashes.empty());
+    OUGHT(made.clashes.empty());
 
     const auto known = [&made](const char* from) -> const Recognition* {
         const Placement* one = at(made, from);
@@ -1548,17 +1548,17 @@ TRIAL("Plan: a work's part after the year in a folder's name stays in the title"
           std::tuple{"Alien (1979) Part B", "Alien", 1979, Certainty::fair}}) {
         const Recognition* one = known(from);
 
-        ought(one != nullptr);
+        OUGHT(one != nullptr);
 
         if (one == nullptr) continue;
 
-        same(one->identity.title, std::string{title});
-        same(one->identity.years.from, std::optional<int>{year});
-        same(one->certainty, sure);
+        SAME(one->identity.title, std::string{title});
+        SAME(one->identity.years.from, std::optional<int>{year});
+        SAME(one->certainty, sure);
     }
 
-    same(at(made, "Nazwa filmu (2010) CZęść 1")->to, talcite::fs::from_string("Nazwa filmu CZęść 1 (2010)"));
-    same(at(made, "Nazwa filmu (2010) CZęść 2")->to, talcite::fs::from_string("Nazwa filmu CZęść 2 (2010)"));
+    SAME(at(made, "Nazwa filmu (2010) CZęść 1")->to, talcite::fs::from_string("Nazwa filmu CZęść 1 (2010)"));
+    SAME(at(made, "Nazwa filmu (2010) CZęść 2")->to, talcite::fs::from_string("Nazwa filmu CZęść 2 (2010)"));
 }
 
 // Siblings make a part. "…Part 2 (2011)" is a title; `cd1` and `cd3` without `cd2` are not parts but
@@ -1573,17 +1573,17 @@ TRIAL("Plan: a part without siblings or with a gap stays in the name") {
 
     const Plan made = plan(film(root));
 
-    same(at(made, "Harry Potter and the Deathly Hallows Part 2 (2011)")->standing, Standing::doubtful);
-    ought(at(made, "Harry Potter and the Deathly Hallows Part 2 (2011)")->steps.empty());
-    same(at(made, "Heat (1995)")->standing, Standing::doubtful);
-    ought(at(made, "Heat (1995)")->steps.empty());
-    ought(made.clashes.empty());
+    SAME(at(made, "Harry Potter and the Deathly Hallows Part 2 (2011)")->standing, Standing::doubtful);
+    OUGHT(at(made, "Harry Potter and the Deathly Hallows Part 2 (2011)")->steps.empty());
+    SAME(at(made, "Heat (1995)")->standing, Standing::doubtful);
+    OUGHT(at(made, "Heat (1995)")->steps.empty());
+    OUGHT(made.clashes.empty());
 
     const Placement* bill = at(made, "Kill.Bill.Vol.2.2004.Part.2.mkv");
 
-    ought(bill != nullptr && bill->recognition.has_value());
+    OUGHT(bill != nullptr && bill->recognition.has_value());
 
-    if (bill != nullptr && bill->recognition) same(bill->recognition->identity.title, std::string{"Kill Bill Vol 2"});
+    if (bill != nullptr && bill->recognition) SAME(bill->recognition->identity.title, std::string{"Kill Bill Vol 2"});
 }
 
 // Versions in a bag and loose in the root are one item: the first video is the source, the rest is
@@ -1600,17 +1600,17 @@ TRIAL("Plan: versions in a bag and in the root go together") {
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"Filmy/Alien (1979).mkv | Filmy/Heat (1995).mkv | Rocky (1976) - pt1.avi"});
-    ought(made.clashes.empty());
+    SAME(froms(made), std::string{"Filmy/Alien (1979).mkv | Filmy/Heat (1995).mkv | Rocky (1976) - pt1.avi"});
+    OUGHT(made.clashes.empty());
 
     const Placement* heat = at(made, "Filmy/Heat (1995).mkv");
 
-    same(told(heat->steps), std::string{"made Heat (1995)"
+    SAME(told(heat->steps), std::string{"made Heat (1995)"
                                         " | Filmy/Heat (1995).mkv -> Heat (1995)/Heat (1995).mkv"
                                         " | Filmy/Heat (1995) - Director's Cut.mkv -> Heat (1995)/Heat (1995) - Director's Cut.mkv"});
-    same(heat->along.size(), std::size_t{1});
+    SAME(heat->along.size(), std::size_t{1});
 
-    same(told(at(made, "Rocky (1976) - pt1.avi")->steps),
+    SAME(told(at(made, "Rocky (1976) - pt1.avi")->steps),
          std::string{"made Rocky (1976)"
                      " | Rocky (1976) - pt1.avi -> Rocky (1976)/Rocky (1976) - part1.avi"
                      " | Rocky (1976) - pt2.avi -> Rocky (1976)/Rocky (1976) - part2.avi"});
@@ -1619,7 +1619,7 @@ TRIAL("Plan: versions in a bag and in the root go together") {
 
     for (const Judgment& one : judged(made)) seen += (seen.empty() ? "" : " | ") + slashed(one.from);
 
-    same(seen, std::string{"Filmy/Alien (1979).mkv | Filmy/Heat (1995).mkv | Filmy/Heat (1995) - Director's Cut.mkv"
+    SAME(seen, std::string{"Filmy/Alien (1979).mkv | Filmy/Heat (1995).mkv | Filmy/Heat (1995) - Director's Cut.mkv"
                            " | Rocky (1976) - pt1.avi | Rocky (1976) - pt2.avi"});
 }
 
@@ -1642,18 +1642,18 @@ TRIAL("Plan: extras suffixes, the release group and indistinguishable videos") {
 
     const Plan made = plan(film(root));
 
-    same(at(made, "Alien (1979)")->standing, Standing::doubtful);
-    ought(at(made, "Alien (1979)")->steps.empty());
-    ought(at(made, "Some.Movie.2010.1080p.x264-SHORT.mkv") != nullptr);
+    SAME(at(made, "Alien (1979)")->standing, Standing::doubtful);
+    OUGHT(at(made, "Alien (1979)")->steps.empty());
+    OUGHT(at(made, "Some.Movie.2010.1080p.x264-SHORT.mkv") != nullptr);
 
     // By name alone only a trailer and a sample are extras; Scene.mkv is a film, so the folder is a
     // bag.
-    ought(at(made, "Rocky (1976)/Scene.mkv") != nullptr);
-    ought(at(made, "Heat (1995)/Heat.1995.mkv") != nullptr);
-    ought(at(made, "Heat (1995)/Heat.1995.DVDRip.mkv") != nullptr);
-    ought(!at(made, "Heat (1995)/Heat.1995.DVDRip.mkv")->rival.has_value());
-    same(slashed(*at(made, "Heat (1995)/Heat.1995.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
-    same(clashes_of(made), std::string{});
+    OUGHT(at(made, "Rocky (1976)/Scene.mkv") != nullptr);
+    OUGHT(at(made, "Heat (1995)/Heat.1995.mkv") != nullptr);
+    OUGHT(at(made, "Heat (1995)/Heat.1995.DVDRip.mkv") != nullptr);
+    OUGHT(!at(made, "Heat (1995)/Heat.1995.DVDRip.mkv")->rival.has_value());
+    SAME(slashed(*at(made, "Heat (1995)/Heat.1995.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
+    SAME(clashes_of(made), std::string{});
 }
 
 // The scan gives the versions and extras of a film in its folder: the main one first, then by label,
@@ -1673,32 +1673,32 @@ TRIAL("Scan: versions, parts and extras of a film") {
 
     const std::vector<Item> items = scanned(root, film(root), coded());
 
-    same(items.size(), std::size_t{1});
+    SAME(items.size(), std::size_t{1});
 
     if (items.size() != 1) return;
 
     const Item& heat = items.front();
 
-    same(slashed(heat.content.lexically_relative(root)), std::string{"Heat (1995)/Heat (1995).mkv"});
-    same(heat.cuts.size(), std::size_t{3});
+    SAME(slashed(heat.content.lexically_relative(root)), std::string{"Heat (1995)/Heat (1995).mkv"});
+    SAME(heat.cuts.size(), std::size_t{3});
 
     if (heat.cuts.size() == 3) {
-        same(heat.cuts[0].label, std::string{});
-        same(heat.cuts[1].label, std::string{"2160p"});
-        same(heat.cuts[2].label, std::string{"Director's Cut"});
-        same(heat.cuts[2].parts.size(), std::size_t{2});
+        SAME(heat.cuts[0].label, std::string{});
+        SAME(heat.cuts[1].label, std::string{"2160p"});
+        SAME(heat.cuts[2].label, std::string{"Director's Cut"});
+        SAME(heat.cuts[2].parts.size(), std::size_t{2});
 
         if (heat.cuts[2].parts.size() == 2)
-            same(slashed(heat.cuts[2].parts[0].filename()), std::string{"Heat (1995) - Director's Cut - part1.mkv"});
+            SAME(slashed(heat.cuts[2].parts[0].filename()), std::string{"Heat (1995) - Director's Cut - part1.mkv"});
     }
 
-    same(heat.extras.size(), std::size_t{3});
+    SAME(heat.extras.size(), std::size_t{3});
 
     if (heat.extras.size() == 3) {
-        same(slashed(heat.extras[0].path.lexically_relative(root)), std::string{"Heat (1995)/Featurettes/Making of.mkv"});
-        ought(heat.extras[0].kind == Bonus::featurette);
-        ought(heat.extras[1].kind == Bonus::trailer);
-        ought(heat.extras[2].kind == Bonus::trailer);
+        SAME(slashed(heat.extras[0].path.lexically_relative(root)), std::string{"Heat (1995)/Featurettes/Making of.mkv"});
+        OUGHT(heat.extras[0].kind == Bonus::featurette);
+        OUGHT(heat.extras[1].kind == Bonus::trailer);
+        OUGHT(heat.extras[2].kind == Bonus::trailer);
     }
 }
 
@@ -1723,19 +1723,19 @@ TRIAL("Plan: the limits of parsing version and part names") {
         return all;
     };
 
-    same(steps_of({"Heat (1995) - part01.mkv", "Heat (1995) - part02.mkv"}),
+    SAME(steps_of({"Heat (1995) - part01.mkv", "Heat (1995) - part02.mkv"}),
          std::string{"Heat (1995)/Heat (1995) - part01.mkv -> Heat (1995)/Heat (1995) - part1.mkv"
                      " | Heat (1995)/Heat (1995) - part02.mkv -> Heat (1995)/Heat (1995) - part2.mkv"});
-    same(steps_of({"Heat (1995).mkv", "Heat (1995) - Concept1.mkv"}), std::string{});
-    same(steps_of({"CD1.avi", "CD2.avi"}), std::string{"Heat (1995)/CD1.avi -> Heat (1995)/Heat (1995) - part1.avi"
+    SAME(steps_of({"Heat (1995).mkv", "Heat (1995) - Concept1.mkv"}), std::string{});
+    SAME(steps_of({"CD1.avi", "CD2.avi"}), std::string{"Heat (1995)/CD1.avi -> Heat (1995)/Heat (1995) - part1.avi"
                                                        " | Heat (1995)/CD2.avi -> Heat (1995)/Heat (1995) - part2.avi"});
-    same(steps_of({"Heat (1995).disc a.mkv", "Heat (1995).disc b.mkv", "Heat (1995).disc e.mkv"}),
+    SAME(steps_of({"Heat (1995).disc a.mkv", "Heat (1995).disc b.mkv", "Heat (1995).disc e.mkv"}),
          std::string{"Heat (1995)/Heat (1995).disc a.mkv -> Heat (1995)/Heat (1995) - part1.mkv"
                      " | Heat (1995)/Heat (1995).disc b.mkv -> Heat (1995)/Heat (1995) - part2.mkv"
                      " | Heat (1995)/Heat (1995).disc e.mkv -> Heat (1995)/Heat (1995) - disc e.mkv"});
-    same(steps_of({"Heat (1995).mkv", "Heat (1995) Director's Cut.mkv"}),
+    SAME(steps_of({"Heat (1995).mkv", "Heat (1995) Director's Cut.mkv"}),
          std::string{"clash Heat (1995) | Heat (1995)/Heat (1995) Director's Cut.mkv -> Heat (1995)/Heat (1995).mkv"});
-    same(steps_of({"Heat (1995) [Director's Cut].mkv"}),
+    SAME(steps_of({"Heat (1995) [Director's Cut].mkv"}),
          std::string{"Heat (1995)/Heat (1995) [Director's Cut].mkv -> Heat (1995)/Heat (1995) - Director's Cut.mkv"});
 }
 
@@ -1756,11 +1756,11 @@ TRIAL("Plan: a lone part, a part next to the whole, and a label after a dot") {
         return all;
     };
 
-    same(steps_of({"Heat (1995)-cd1.mkv"}), std::string{"Heat (1995)/Heat (1995)-cd1.mkv -> Heat (1995)/Heat (1995) - cd1.mkv"});
-    same(steps_of({"Heat (1995).mkv", "Heat (1995)-cd1.mkv", "Heat (1995)-cd2.mkv"}),
+    SAME(steps_of({"Heat (1995)-cd1.mkv"}), std::string{"Heat (1995)/Heat (1995)-cd1.mkv -> Heat (1995)/Heat (1995) - cd1.mkv"});
+    SAME(steps_of({"Heat (1995).mkv", "Heat (1995)-cd1.mkv", "Heat (1995)-cd2.mkv"}),
          std::string{"Heat (1995)/Heat (1995)-cd1.mkv -> Heat (1995)/Heat (1995) - cd1.mkv"
                      " | Heat (1995)/Heat (1995)-cd2.mkv -> Heat (1995)/Heat (1995) - cd2.mkv"});
-    same(steps_of({"Heat (1995).mkv", "Heat (1995).featurette.mkv"}),
+    SAME(steps_of({"Heat (1995).mkv", "Heat (1995).featurette.mkv"}),
          std::string{"Heat (1995)/Heat (1995).featurette.mkv -> Heat (1995)/Heat (1995) - featurette.mkv"});
 }
 
@@ -1776,8 +1776,8 @@ TRIAL("Plan: indistinguishable versions, companions with equal stems, a guessed 
 
     const Plan named = plan(film(same_name));
 
-    same(clashes_of(named), std::string{});
-    same(slashed(*at(named, "Heat (1995)/Heat (1995).DC.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
+    SAME(clashes_of(named), std::string{});
+    SAME(slashed(*at(named, "Heat (1995)/Heat (1995).DC.mkv")->rival), std::string{"Heat (1995)/Heat (1995).mkv"});
 
     // Loose in the root the target does not exist yet, so only the second facing the first protects
     // from overwriting.
@@ -1788,9 +1788,9 @@ TRIAL("Plan: indistinguishable versions, companions with equal stems, a guessed 
 
     const Plan loose = plan(film(loose_name));
 
-    same(clashes_of(loose), std::string{});
-    ought(!at(loose, "Heat (1995) - DC.mkv")->rival.has_value());
-    ought(at(loose, "Heat (1995) [DC].mkv")->rival.has_value());
+    SAME(clashes_of(loose), std::string{});
+    OUGHT(!at(loose, "Heat (1995) - DC.mkv")->rival.has_value());
+    OUGHT(at(loose, "Heat (1995) [DC].mkv")->rival.has_value());
 
     const stdfs::path equal = nooked("twa-plan-rowne-trzony");
 
@@ -1798,7 +1798,7 @@ TRIAL("Plan: indistinguishable versions, companions with equal stems, a guessed 
     put(equal, "Heat 1995/Heat 1995.avi");
     put(equal, "Heat 1995/Heat 1995.srt");
 
-    same(told(at(plan(film(equal)), "Heat 1995")->steps),
+    SAME(told(at(plan(film(equal)), "Heat 1995")->steps),
          std::string{"Heat 1995 -> Heat (1995)"
                      " | Heat (1995)/Heat 1995.avi -> Heat (1995)/Heat (1995).avi"
                      " | Heat (1995)/Heat 1995.srt -> Heat (1995)/Heat (1995).srt"
@@ -1810,7 +1810,7 @@ TRIAL("Plan: indistinguishable versions, companions with equal stems, a guessed 
     put(dashed, "Heat (1995)/Heat (1995)-DC.mkv");
     put(dashed, "Heat (1995)/Heat (1995)-DC.pl.srt");
 
-    same(told(at(plan(film(dashed)), "Heat (1995)")->steps),
+    SAME(told(at(plan(film(dashed)), "Heat (1995)")->steps),
          std::string{"Heat (1995)/Heat (1995)-DC.mkv -> Heat (1995)/Heat (1995) - DC.mkv"
                      " | Heat (1995)/Heat (1995)-DC.pl.srt -> Heat (1995)/Heat (1995) - DC.pl.srt"});
 
@@ -1819,7 +1819,7 @@ TRIAL("Plan: indistinguishable versions, companions with equal stems, a guessed 
     put(guessed, "Kill Bill/Kill.Bill.Vol.2.2004.Part.2.mkv");
     put(guessed, "Kill Bill/Kill.Bill.Vol.2.2004.avi");
 
-    same(froms(plan(film(guessed))), std::string{"Kill Bill/Kill.Bill.Vol.2.2004.Part.2.mkv | Kill Bill/Kill.Bill.Vol.2.2004.avi"});
+    SAME(froms(plan(film(guessed))), std::string{"Kill Bill/Kill.Bill.Vol.2.2004.Part.2.mkv | Kill Bill/Kill.Bill.Vol.2.2004.avi"});
 }
 
 // Recognizing a version: in a film folder a version speaks by the folder; in a bag by its base,
@@ -1834,7 +1834,7 @@ TRIAL("Recognition: a version in a film folder and in a bag") {
 
     const Recognition one = known(inside, film(root));
 
-    ought(one.evidence == std::vector<Evidence>{Evidence::folder});
+    OUGHT(one.evidence == std::vector<Evidence>{Evidence::folder});
 
     const stdfs::path bagged = put(root, "Filmy/Heat (1995) - 2009 Remaster.mkv");
 
@@ -1842,9 +1842,9 @@ TRIAL("Recognition: a version in a film folder and in a bag") {
 
     const Recognition two = known(bagged, film(root));
 
-    same(two.identity.title, std::string{"Heat"});
-    ought(two.identity.years.from == std::optional<int>{1995});
-    ought(two.certainty == Certainty::high);
+    SAME(two.identity.title, std::string{"Heat"});
+    OUGHT(two.identity.years.from == std::optional<int>{1995});
+    OUGHT(two.certainty == Certainty::high);
 }
 
 // --- Extras and pitfalls by layout ---------------------------------------------------------------
@@ -1875,7 +1875,7 @@ TRIAL("Plan: extras in Plex and in Jellyfin") {
                                          "Making of-deletedscene.mkv", "Teaser-clip.mkv", "trailer.mkv", "extras/x.mkv",
                                          "Samples/s.mkv", "theme-music/t.mp3"};
 
-    same(extras_steps(files, Layout::plex),
+    SAME(extras_steps(files, Layout::plex),
          std::string{"made Heat (1995)/Trailers"
                      " | Heat (1995)/Heat (1995).trailer.mkv -> Heat (1995)/Heat (1995)-trailer.mkv"
                      " | Heat (1995)/Heat (1995).trailer.srt -> Heat (1995)/Heat (1995)-trailer.srt"
@@ -1883,42 +1883,42 @@ TRIAL("Plan: extras in Plex and in Jellyfin") {
                      " | Heat (1995)/Teaser-clip.mkv -> Heat (1995)/Teaser-other.mkv"
                      " | Heat (1995)/trailer.mkv -> Heat (1995)/Trailers/trailer.mkv"
                      " | Heat (1995)/extras -> Heat (1995)/Other"});
-    same(extras_steps(files, Layout::jellyfin), std::string{});
-    same(extras_steps({"Heat (1995).mkv", "theme-music/t.mp3", "backdrops/b.mkv"}, Layout::plex), std::string{});
-    same(extras_steps(files, Layout::neutral), std::string{});
+    SAME(extras_steps(files, Layout::jellyfin), std::string{});
+    SAME(extras_steps({"Heat (1995).mkv", "theme-music/t.mp3", "backdrops/b.mkv"}, Layout::plex), std::string{});
+    SAME(extras_steps(files, Layout::neutral), std::string{});
 
     // A target folder that already exists stays untouched: merging is not renaming.
-    same(extras_steps({"Heat (1995).mkv", "extras/x.mkv", "Other/y.mkv"}, Layout::plex), std::string{});
+    SAME(extras_steps({"Heat (1995).mkv", "extras/x.mkv", "Other/y.mkv"}, Layout::plex), std::string{});
 }
 
 // Kodi sees only `Extras`: extras folders go inside under their own names, and suffixed extras
 // without the suffix; Kodi knows a trailer after a hyphen. An existing `extras` is taken as it is.
 TRIAL("Plan: extras in Kodi and in Emby") {
-    same(extras_steps({"Heat (1995).mkv", "Heat (1995)-trailer.mkv", "Trailers/t.mkv", "Featurettes/f.mkv",
+    SAME(extras_steps({"Heat (1995).mkv", "Heat (1995)-trailer.mkv", "Trailers/t.mkv", "Featurettes/f.mkv",
                        "Making of-featurette.mkv"},
                       Layout::kodi),
          std::string{"made Heat (1995)/Extras"
                      " | Heat (1995)/Making of-featurette.mkv -> Heat (1995)/Extras/Making of.mkv"
                      " | Heat (1995)/Featurettes -> Heat (1995)/Extras/Featurettes"
                      " | Heat (1995)/Trailers -> Heat (1995)/Extras/Trailers"});
-    same(extras_steps({"Heat (1995).mkv", "Making of-featurette.mkv", "extras/x.mkv"}, Layout::kodi),
+    SAME(extras_steps({"Heat (1995).mkv", "Making of-featurette.mkv", "extras/x.mkv"}, Layout::kodi),
          std::string{"Heat (1995)/Making of-featurette.mkv -> Heat (1995)/extras/Making of.mkv"});
 
     // Samples stay, a picture with an extras suffix is not an extra, and a folder goes into the existing
     // `extras`.
-    same(extras_steps({"Heat (1995).mkv", "Heat (1995)-featurette.jpg", "Samples/s.mkv", "extras/x.mkv", "Trailers/t.mkv"},
+    SAME(extras_steps({"Heat (1995).mkv", "Heat (1995)-featurette.jpg", "Samples/s.mkv", "extras/x.mkv", "Trailers/t.mkv"},
                       Layout::kodi),
          std::string{"Heat (1995)/Trailers -> Heat (1995)/extras/Trailers"});
 
     // Emby knows the folders and a trailer after a hyphen: `Other` goes to `Extras`, a featurette to its
     // own folder.
-    same(extras_steps({"Heat (1995).mkv", "Heat (1995)-trailer.mkv", "Other/o.mkv", "Making of-featurette.mkv"}, Layout::emby),
+    SAME(extras_steps({"Heat (1995).mkv", "Heat (1995)-trailer.mkv", "Other/o.mkv", "Making of-featurette.mkv"}, Layout::emby),
          std::string{"made Heat (1995)/Featurettes"
                      " | Heat (1995)/Making of-featurette.mkv -> Heat (1995)/Featurettes/Making of.mkv"
                      " | Heat (1995)/Other -> Heat (1995)/Extras"});
 
     // A trailer after a dot gets a hyphen; a clip goes to `Extras`; a new folder is made once.
-    same(extras_steps({"Heat (1995).mkv", "Heat (1995).trailer.mkv", "A-featurette.mkv", "B-featurette.mkv", "Teaser-clip.mkv"},
+    SAME(extras_steps({"Heat (1995).mkv", "Heat (1995).trailer.mkv", "A-featurette.mkv", "B-featurette.mkv", "Teaser-clip.mkv"},
                       Layout::emby),
          std::string{"made Heat (1995)/Featurettes | made Heat (1995)/Extras"
                      " | Heat (1995)/Heat (1995).trailer.mkv -> Heat (1995)/Heat (1995)-trailer.mkv"
@@ -1936,18 +1936,18 @@ TRIAL("Plan: Plex pitfalls with parts") {
 
     const Plan plex = plan(film(many, Layout::plex));
 
-    same(at(plex, "Heat (1995)")->standing, Standing::doubtful);
-    ought(at(plex, "Heat (1995)")->doubts == std::vector<Doubt>{Doubt::parts_many});
-    same(at(plan(film(many)), "Heat (1995)")->standing, Standing::doubtful);
-    ought(at(plan(film(many)), "Heat (1995)")->steps.empty());
+    SAME(at(plex, "Heat (1995)")->standing, Standing::doubtful);
+    OUGHT(at(plex, "Heat (1995)")->doubts == std::vector<Doubt>{Doubt::parts_many});
+    SAME(at(plan(film(many)), "Heat (1995)")->standing, Standing::doubtful);
+    OUGHT(at(plan(film(many)), "Heat (1995)")->steps.empty());
 
     const stdfs::path mixed = nooked("twa-plan-zatory-formaty");
 
     put(mixed, "Heat (1995)/Heat (1995) - part1.mkv");
     put(mixed, "Heat (1995)/Heat (1995) - part2.avi");
 
-    ought(at(plan(film(mixed, Layout::plex)), "Heat (1995)")->doubts == std::vector<Doubt>{Doubt::parts_mixed});
-    ought(at(plan(film(mixed)), "Heat (1995)")->doubts.empty());
+    OUGHT(at(plan(film(mixed, Layout::plex)), "Heat (1995)")->doubts == std::vector<Doubt>{Doubt::parts_mixed});
+    OUGHT(at(plan(film(mixed)), "Heat (1995)")->doubts.empty());
 }
 
 // Dropping in with versions: approved, a folder with versions comes in under the layout names, and
@@ -1968,7 +1968,7 @@ TRIAL("Plan: dropping in versions as a folder and loose") {
 
     const Plan made = approving(dropped(film(root), {folder, main, cut}, root, false, coded()).get());
 
-    same(made.placements.size(), std::size_t{2});
+    SAME(made.placements.size(), std::size_t{2});
 
     std::string all;
 
@@ -1977,10 +1977,10 @@ TRIAL("Plan: dropping in versions as a folder and loose") {
             if (const auto* file = std::get_if<Brought>(&step))
                 all += (all.empty() ? "" : " | ") + slashed(file->at);
 
-    same(all, std::string{"Alien (1979)/Alien (1979) - Directors Cut.mkv | Alien (1979)/Alien (1979) - Directors Cut.pl.srt"
+    SAME(all, std::string{"Alien (1979)/Alien (1979) - Directors Cut.mkv | Alien (1979)/Alien (1979) - Directors Cut.pl.srt"
                           " | Alien (1979)/Alien (1979).mkv"
                           " | Heat (1995)/Heat (1995) - Directors Cut.mkv | Heat (1995)/Heat (1995).mkv"});
-    ought(made.clashes.empty());
+    OUGHT(made.clashes.empty());
 }
 
 // A dropped and approved folder with an extra the server would not see: the extras folder is made
@@ -1997,12 +1997,12 @@ TRIAL("Plan: dropping in with extras, and versions as they are") {
 
     const Plan made = approving(dropped(film(root, Layout::emby), {folder}, root, false, coded()).get());
 
-    same(made.placements.size(), std::size_t{1});
+    SAME(made.placements.size(), std::size_t{1});
 
     const std::vector<Step>& steps = made.placements.front().steps;
 
-    ought(steps.size() >= 2 && steps[0] == Step{Made{pathed("Heat (1995)")}} && steps[1] == Step{Made{pathed("Heat (1995)/Featurettes")}});
-    ought(std::find(steps.begin(), steps.end(),
+    OUGHT(steps.size() >= 2 && steps[0] == Step{Made{pathed("Heat (1995)")}} && steps[1] == Step{Made{pathed("Heat (1995)/Featurettes")}});
+    OUGHT(std::find(steps.begin(), steps.end(),
                     Step{Brought{folder / "Making of-featurette.mkv", pathed("Heat (1995)/Featurettes/Making of.mkv"), false}}) !=
           steps.end());
 
@@ -2013,14 +2013,14 @@ TRIAL("Plan: dropping in with extras, and versions as they are") {
 
     const Plan asis = brought_in(dropped(film(root), {main, cut}, root, false, coded()).get());
 
-    same(asis.placements.size(), std::size_t{1});
+    SAME(asis.placements.size(), std::size_t{1});
 
     std::string all;
 
     for (const Step& step : asis.placements.front().steps)
         if (const auto* file = std::get_if<Brought>(&step)) all += (all.empty() ? "" : " | ") + slashed(file->at);
 
-    same(all, std::string{"Heat 1995.mkv | Heat 1995 - DC.mkv"});
+    SAME(all, std::string{"Heat 1995.mkv | Heat 1995 - DC.mkv"});
 }
 
 // System folders of a NAS and of the system are not items: the trash, thumbnails and snapshots of
@@ -2043,9 +2043,9 @@ TRIAL("Plan: skips NAS system folders, not a film starting with #") {
 
     const Plan made = plan(film(root));
 
-    same(froms(made), std::string{"#Alive (2020) | Heat (1995)"});
-    same(at(made, "Heat (1995)")->standing, Standing::doubtful);
-    ought(at(made, "Heat (1995)")->steps.empty());
+    SAME(froms(made), std::string{"#Alive (2020) | Heat (1995)"});
+    SAME(at(made, "Heat (1995)")->standing, Standing::doubtful);
+    OUGHT(at(made, "Heat (1995)")->steps.empty());
 
     const std::vector<Item> items = scanned(root, film(root), coded());
 
@@ -2053,7 +2053,7 @@ TRIAL("Plan: skips NAS system folders, not a film starting with #") {
 
     for (const Item& one : items) names += (names.empty() ? "" : " | ") + slashed(one.path.filename());
 
-    same(names, std::string{"#Alive (2020) | Heat (1995)"});
+    SAME(names, std::string{"#Alive (2020) | Heat (1995)"});
 }
 
 // --- Discs in subfolders -------------------------------------------------------------------------
@@ -2074,17 +2074,17 @@ TRIAL("Plan: discs in subfolders go into the film folder, empty ones to the tras
         const Plan made = plan(film(root, layout));
         const Placement* heat = at(made, "Heat (1995)");
 
-        ought(heat != nullptr);
+        OUGHT(heat != nullptr);
 
         if (heat == nullptr) continue;
 
-        same(told(heat->steps), std::string{"Heat (1995)/CD1/heat-a.avi -> Heat (1995)/Heat (1995) - part1.avi"
+        SAME(told(heat->steps), std::string{"Heat (1995)/CD1/heat-a.avi -> Heat (1995)/Heat (1995) - part1.avi"
                                             " | Heat (1995)/CD1/heat-a.srt -> Heat (1995)/Heat (1995) - part1.srt"
                                             " | Heat (1995)/CD2/heat-b.avi -> Heat (1995)/Heat (1995) - part2.avi"
                                             " | Heat (1995)/CD2/heat-b.srt -> Heat (1995)/Heat (1995) - part2.srt"
                                             " | trash Heat (1995)/CD1"});
-        same(heat->standing, Standing::doubtful);
-        ought(made.clashes.empty());
+        SAME(heat->standing, Standing::doubtful);
+        OUGHT(made.clashes.empty());
     }
 
     // A folder going under the layout name: the steps inside already speak of the new place.
@@ -2093,7 +2093,7 @@ TRIAL("Plan: discs in subfolders go into the film folder, empty ones to the tras
     put(other, "Heat.1995.dvdrip/Disc 1/a.avi");
     put(other, "Heat.1995.dvdrip/Disc 2/b.avi");
 
-    same(told(at(plan(film(other)), "Heat.1995.dvdrip")->steps),
+    SAME(told(at(plan(film(other)), "Heat.1995.dvdrip")->steps),
          std::string{"Heat.1995.dvdrip -> Heat (1995)"
                      " | Heat (1995)/Disc 1/a.avi -> Heat (1995)/Heat (1995) - part1.avi"
                      " | Heat (1995)/Disc 2/b.avi -> Heat (1995)/Heat (1995) - part2.avi"
@@ -2118,19 +2118,19 @@ TRIAL("Plan: discs named in other languages go into the film folder too") {
     const Placement* ronin = at(made, "Ronin (1998)");
     const Placement* alien = at(made, "Alien (1979)");
 
-    ought(heat != nullptr && ronin != nullptr && alien != nullptr);
+    OUGHT(heat != nullptr && ronin != nullptr && alien != nullptr);
 
     if (heat != nullptr)
-        same(told(heat->steps), std::string{"Heat (1995)/P\xC5\x82yta 1/heat-a.avi -> Heat (1995)/Heat (1995) - part1.avi"
+        SAME(told(heat->steps), std::string{"Heat (1995)/P\xC5\x82yta 1/heat-a.avi -> Heat (1995)/Heat (1995) - part1.avi"
                                             " | Heat (1995)/P\xC5\x82yta 2/heat-b.avi -> Heat (1995)/Heat (1995) - part2.avi"
                                             " | trash Heat (1995)/P\xC5\x82yta 1 | trash Heat (1995)/P\xC5\x82yta 2"});
 
     if (ronin != nullptr)
-        same(told(ronin->steps), std::string{"Ronin (1998)/BD1/ronin-a.mkv -> Ronin (1998)/Ronin (1998) - part1.mkv"
+        SAME(told(ronin->steps), std::string{"Ronin (1998)/BD1/ronin-a.mkv -> Ronin (1998)/Ronin (1998) - part1.mkv"
                                              " | Ronin (1998)/BD2/ronin-b.mkv -> Ronin (1998)/Ronin (1998) - part2.mkv"
                                              " | trash Ronin (1998)/BD1 | trash Ronin (1998)/BD2"});
 
-    if (alien != nullptr) ought(told(alien->steps).find("Alien (1979)/Alien (1979) - part2.avi") != std::string::npos);
+    if (alien != nullptr) OUGHT(told(alien->steps).find("Alien (1979)/Alien (1979) - part2.avi") != std::string::npos);
 }
 
 // Discs are discs only in a complete run, with one film in each and under a name that is entirely a
@@ -2156,11 +2156,11 @@ TRIAL("Plan: discs only in a complete run, one film each, under a bare marker") 
     for (const char* name : {"Dziura (1990)", "Jedna (1991)", "Dwa (1992)", "Nazwa (1993)", "Liczby (1994)", "Pusta (1995)"}) {
         const Placement* one = at(made, name);
 
-        ought(one != nullptr);
+        OUGHT(one != nullptr);
 
         if (one != nullptr) {
-            same(one->standing, Standing::unknown);
-            ought(one->steps.empty());
+            SAME(one->standing, Standing::unknown);
+            OUGHT(one->steps.empty());
         }
     }
 
@@ -2173,7 +2173,7 @@ TRIAL("Plan: discs only in a complete run, one film each, under a bare marker") 
     put(extras, "Heat (1995)/cd 2/b.avi");
     put(extras, "Heat (1995)/cd 3");
 
-    same(told(at(plan(film(extras)), "Heat (1995)")->steps),
+    SAME(told(at(plan(film(extras)), "Heat (1995)")->steps),
          std::string{"Heat (1995)/cd 1/a.avi -> Heat (1995)/Heat (1995) - part1.avi"
                      " | Heat (1995)/cd 1/a-sample.avi -> Heat (1995)/Heat (1995) - part1-sample.avi"
                      " | Heat (1995)/cd 2/b.avi -> Heat (1995)/Heat (1995) - part2.avi"
@@ -2189,7 +2189,7 @@ TRIAL("Plan: discs in different formats are doubtful in Plex") {
 
     const Plan made = plan(film(root, Layout::plex));
 
-    same(at(made, "Heat (1995)")->standing, Standing::doubtful);
+    SAME(at(made, "Heat (1995)")->standing, Standing::doubtful);
 }
 
 // The scan and the lens: a folder with discs is a film in parts, and its content is the first part.
@@ -2201,15 +2201,15 @@ TRIAL("Shelf: discs in subfolders are one version in parts") {
 
     const std::vector<Item> items = scanned(root, film(root), coded());
 
-    same(items.size(), std::size_t{1});
+    SAME(items.size(), std::size_t{1});
 
     if (items.size() != 1) return;
 
-    same(items.front().card.identity.title, std::string{"Heat"});
-    same(slashed(items.front().content.lexically_relative(root)), std::string{"Heat (1995)/CD1/a.avi"});
-    same(items.front().cuts.size(), std::size_t{1});
+    SAME(items.front().card.identity.title, std::string{"Heat"});
+    SAME(slashed(items.front().content.lexically_relative(root)), std::string{"Heat (1995)/CD1/a.avi"});
+    SAME(items.front().cuts.size(), std::size_t{1});
 
-    if (items.front().cuts.size() == 1) same(items.front().cuts.front().parts.size(), std::size_t{2});
+    if (items.front().cuts.size() == 1) SAME(items.front().cuts.front().parts.size(), std::size_t{2});
 }
 
 // A disc image (VIDEO_TS, BDMV and `.iso`) is a film whose inside is not looked into; the folder goes
@@ -2223,13 +2223,13 @@ TRIAL("Plan: VIDEO_TS, BDMV and ISO are a film not looked into") {
 
     const Plan made = plan(film(root));
 
-    same(told(at(made, "Heat.1995.dvd")->steps), std::string{"Heat.1995.dvd -> Heat (1995)"});
-    same(told(at(made, "Alien 1979 bluray")->steps), std::string{"Alien 1979 bluray -> Alien (1979)"});
-    same(told(at(made, "Rocky.1976")->steps), std::string{"Rocky.1976 -> Rocky (1976)"});
+    SAME(told(at(made, "Heat.1995.dvd")->steps), std::string{"Heat.1995.dvd -> Heat (1995)"});
+    SAME(told(at(made, "Alien 1979 bluray")->steps), std::string{"Alien 1979 bluray -> Alien (1979)"});
+    SAME(told(at(made, "Rocky.1976")->steps), std::string{"Rocky.1976 -> Rocky (1976)"});
 
     const std::vector<Item> items = scanned(root, film(root), coded());
 
-    same(items.size(), std::size_t{3});
+    SAME(items.size(), std::size_t{3});
 }
 
 // Old subtitle formats follow the video like any companion: MicroDVD in `.txt`, the VobSub pair
@@ -2242,7 +2242,7 @@ TRIAL("Plan: MicroDVD and VobSub subtitles follow the film") {
     put(root, "Heat (1995)/heat.dvdrip.sub");
     put(root, "Heat (1995)/heat.dvdrip.idx");
 
-    same(told(at(plan(film(root)), "Heat (1995)")->steps),
+    SAME(told(at(plan(film(root)), "Heat (1995)")->steps),
          std::string{"Heat (1995)/heat.dvdrip.avi -> Heat (1995)/Heat (1995).avi"
                      " | Heat (1995)/heat.dvdrip.idx -> Heat (1995)/Heat (1995).idx"
                      " | Heat (1995)/heat.dvdrip.sub -> Heat (1995)/Heat (1995).sub"
@@ -2268,7 +2268,7 @@ TRIAL("Plan: a candidate for a film on discs keeps the discs in the plan") {
     for (std::size_t one = 0; one < made.placements.size(); ++one)
         if (slashed(made.placements[one].from) == "Goraczka") which = one;
 
-    ought(which < made.placements.size());
+    OUGHT(which < made.placements.size());
 
     if (which == made.placements.size()) return;
 
@@ -2284,7 +2284,7 @@ TRIAL("Plan: a candidate for a film on discs keeps the discs in the plan") {
 
     const Plan picked = chosen(made, which, 0).get();
 
-    same(told(picked.placements[which].steps),
+    SAME(told(picked.placements[which].steps),
          std::string{"Goraczka -> Heat (1995)"
                      " | Heat (1995)/CD1/a.avi -> Heat (1995)/Heat (1995) - part1.avi"
                      " | Heat (1995)/CD2/b.avi -> Heat (1995)/Heat (1995) - part2.avi"
@@ -2296,13 +2296,13 @@ TRIAL("Plan: a candidate for a film on discs keeps the discs in the plan") {
     const Plan noted = chosen(made, which, 0).get();
     const std::vector<Step>& steps = noted.placements[which].steps;
 
-    ought(!steps.empty());
+    OUGHT(!steps.empty());
 
     if (const auto* wrote = steps.empty() ? nullptr : std::get_if<Wrote>(&steps.back()); wrote != nullptr) {
-        same(slashed(wrote->at), std::string{"Heat (1995)/Heat (1995).nfo"});
-        ought(wrote->fresh);
+        SAME(slashed(wrote->at), std::string{"Heat (1995)/Heat (1995).nfo"});
+        OUGHT(wrote->fresh);
     } else {
-        ought(false);
+        OUGHT(false);
     }
 }
 
@@ -2316,16 +2316,16 @@ TRIAL("Plan: discs without a title in the folder name are an unknown item") {
     const Plan made = plan(film(root));
     const Placement* one = at(made, "(1995)");
 
-    ought(one != nullptr);
+    OUGHT(one != nullptr);
 
-    if (one != nullptr) same(one->standing, Standing::unknown);
+    if (one != nullptr) SAME(one->standing, Standing::unknown);
 }
 
 // The long loops of twa on the pool (a plan, a shelf scan, comparing two films) stop on their own
 // once their promise is cancelled: they ask `unwanted` per item. Off the pool nobody rings, and the
 // answer is no.
 TRIAL("Planning: a cancelled pool job hears it, and outside the pool nothing rings") {
-    ought(!twa::unwanted());
+    OUGHT(!twa::unwanted());
 
     const auto began = std::make_shared<std::atomic<bool>>(false);
     const auto ended = std::make_shared<std::atomic<bool>>(false);
@@ -2340,13 +2340,13 @@ TRIAL("Planning: a cancelled pool job hears it, and outside the pool nothing rin
 
     for (int tries = 0; tries < 2000 && !began->load(); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds{1});
 
-    ought(began->load());
+    OUGHT(began->load());
 
     job.cancel();
 
     for (int tries = 0; tries < 2000 && !ended->load(); ++tries) std::this_thread::sleep_for(std::chrono::milliseconds{1});
 
-    ought(ended->load());
+    OUGHT(ended->load());
 }
 
 // Two films in one folder whose names start alike: the subtitles of Toy.Story.2 continue the name
@@ -2361,13 +2361,13 @@ TRIAL("Planning: a companion belongs to the film with the longest name it contin
 
     const Plan made = plan(film(root));
 
-    same(told(at(made, "Toy.Story.mkv")->steps), std::string{"made Toy Story | Toy.Story.mkv -> Toy Story/Toy Story.mkv"
+    SAME(told(at(made, "Toy.Story.mkv")->steps), std::string{"made Toy Story | Toy.Story.mkv -> Toy Story/Toy Story.mkv"
                                                              " | Toy.Story.en.srt -> Toy Story/Toy Story.en.srt"
                                                              " | Toy.Story.nfo -> Toy Story/Toy Story.nfo"});
-    same(told(at(made, "Toy.Story.2.mkv")->steps), std::string{"made Toy Story 2 | Toy.Story.2.mkv -> Toy Story 2/Toy Story 2.mkv"
+    SAME(told(at(made, "Toy.Story.2.mkv")->steps), std::string{"made Toy Story 2 | Toy.Story.2.mkv -> Toy Story 2/Toy Story 2.mkv"
                                                                " | Toy.Story.2.srt -> Toy Story 2/Toy Story 2.srt"});
-    same(told(at(made, "heat.mkv")->steps), std::string{"made heat | heat.mkv -> heat/heat.mkv | heat.srt -> heat/heat.srt"});
-    same(told(at(made, "heat.wave.mkv")->steps),
+    SAME(told(at(made, "heat.mkv")->steps), std::string{"made heat | heat.mkv -> heat/heat.mkv | heat.srt -> heat/heat.srt"});
+    SAME(told(at(made, "heat.wave.mkv")->steps),
          std::string{"made heat wave | heat.wave.mkv -> heat wave/heat wave.mkv | heat.wave.srt -> heat wave/heat wave.srt"});
 }
 
@@ -2383,10 +2383,10 @@ TRIAL("Planning: Specials with extras is a film folder, and a ._ file is no seco
 
     const Plan made = plan(film(root));
 
-    same(made.placements.size(), std::size_t{2});
-    ought(at(made, "Heat (1995)") != nullptr && at(made, "Heat (1995)")->recognition->identity.kind == Kind::movie);
-    ought(at(made, "Alien.1979.1080p") != nullptr);
-    same(told(at(made, "Alien.1979.1080p")->steps),
+    SAME(made.placements.size(), std::size_t{2});
+    OUGHT(at(made, "Heat (1995)") != nullptr && at(made, "Heat (1995)")->recognition->identity.kind == Kind::movie);
+    OUGHT(at(made, "Alien.1979.1080p") != nullptr);
+    SAME(told(at(made, "Alien.1979.1080p")->steps),
          std::string{"Alien.1979.1080p -> Alien (1979) | Alien (1979)/Alien.1979.1080p.mkv -> Alien (1979)/Alien (1979).mkv"});
 }
 
@@ -2403,8 +2403,8 @@ TRIAL("Planning: a target that stands under another spelling is taken") {
 
     const Plan made = plan(film(root));
 
-    same(at(made, "Heat.1995.mkv")->standing, Standing::clashing);
-    ought(at(made, "alien (1979)")->standing != Standing::clashing);
+    SAME(at(made, "Heat.1995.mkv")->standing, Standing::clashing);
+    OUGHT(at(made, "alien (1979)")->standing != Standing::clashing);
 }
 
 // A folder that moves as a whole is checked inside too: its renames run after the move, so their
@@ -2419,7 +2419,7 @@ TRIAL("Planning: the renames inside a folder that moves are checked against its 
 
     const Plan made = plan(film(root));
 
-    same(at(made, "Heat.1995.1080p")->standing, Standing::clashing);
+    SAME(at(made, "Heat.1995.1080p")->standing, Standing::clashing);
 }
 
 // A hard link, as Radarr makes them, under the exact name a rename aims at is the same file but an
@@ -2434,8 +2434,8 @@ TRIAL("Planning: a hard link under the target's name is a clash") {
 
     stdfs::create_hard_link(root / "Heat.1995.1080p/Heat.1995.1080p.srt", root / "Heat.1995.1080p/Heat (1995).srt", why);
 
-    ought(!why);
-    same(at(plan(film(root)), "Heat.1995.1080p")->standing, Standing::clashing);
+    OUGHT(!why);
+    SAME(at(plan(film(root)), "Heat.1995.1080p")->standing, Standing::clashing);
 }
 
 // A series whose seasons are called in Polish, with episodes named by their codes alone, is one
@@ -2451,15 +2451,15 @@ TRIAL("Plan: a series with seasons named Sezon 1, Sezon 2 is one series in every
 
         const Plan made = plan(film(root, layout));
 
-        same(made.placements.size(), std::size_t{1});
+        SAME(made.placements.size(), std::size_t{1});
 
         const Placement& one = made.placements.front();
 
-        ought(one.recognition && one.recognition->identity.kind == Kind::series);
-        same(one.recognition->identity.title, std::string{"Mój serial"});
-        same(one.parts.size(), std::size_t{3});
-        ought(told(one.steps).find("Mój serial/Sezon 2 -> Mój serial/Season 02") != std::string::npos);
-        ought(told(one.steps).find("Mój serial/Season 02/S02E01 - Powrót.mkv -> Mój serial/Season 02/Mój serial S02E01 - Powrót.mkv") !=
+        OUGHT(one.recognition && one.recognition->identity.kind == Kind::series);
+        SAME(one.recognition->identity.title, std::string{"Mój serial"});
+        SAME(one.parts.size(), std::size_t{3});
+        OUGHT(told(one.steps).find("Mój serial/Sezon 2 -> Mój serial/Season 02") != std::string::npos);
+        OUGHT(told(one.steps).find("Mój serial/Season 02/S02E01 - Powrót.mkv -> Mój serial/Season 02/Mój serial S02E01 - Powrót.mkv") !=
               std::string::npos);
 
         // Dropped in from outside it is one series too.
@@ -2471,9 +2471,9 @@ TRIAL("Plan: a series with seasons named Sezon 1, Sezon 2 is one series in every
 
         const Plan drop = dropped(film(shelf, layout), {down / talcite::fs::from_string("Mój serial")}, shelf, false, coded()).get();
 
-        same(drop.placements.size(), std::size_t{1});
-        ought(drop.placements.front().recognition && drop.placements.front().recognition->identity.kind == Kind::series);
-        same(drop.placements.front().parts.size(), std::size_t{2});
+        SAME(drop.placements.size(), std::size_t{1});
+        OUGHT(drop.placements.front().recognition && drop.placements.front().recognition->identity.kind == Kind::series);
+        SAME(drop.placements.front().parts.size(), std::size_t{2});
     }
 }
 
@@ -2492,9 +2492,9 @@ TRIAL("Recognition: the year of an NFO's <year> when it has no premiere date") {
     const Recognition duel = known(put(root, "Duel/Duel.mkv"), on);
     const Recognition hook = known(put(root, "Hook/Hook.mkv"), on);
 
-    same(jaws.identity.years.from, std::optional<int>{1975});
-    same(jaws.certainty, Certainty::high);
-    same(duel.identity.years.from, std::optional<int>{1971});
-    ought(!hook.identity.years.from.has_value());
-    same(hook.certainty, Certainty::low);
+    SAME(jaws.identity.years.from, std::optional<int>{1975});
+    SAME(jaws.certainty, Certainty::high);
+    SAME(duel.identity.years.from, std::optional<int>{1971});
+    OUGHT(!hook.identity.years.from.has_value());
+    SAME(hook.certainty, Certainty::low);
 }

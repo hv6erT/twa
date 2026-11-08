@@ -13,7 +13,7 @@
 #include "twa/settings.hpp"
 #include "twa/skins.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 using talcite::Snapshot;
@@ -50,45 +50,45 @@ TRIAL("Setting: it is born with the current value and knows the built-in one") {
 
     const auto one = std::make_shared<Setting<bool>>(settings, "Show hidden", std::vector<std::string>{"panel", "hidden"});
 
-    same(one->value(), false);
-    same(one->plain(), false);
-    ought(!one->differs());
-    same(one->label(), std::string{"Show hidden"});
-    same(one->road().size(), std::size_t{2});
+    SAME(one->value(), false);
+    SAME(one->plain(), false);
+    OUGHT(!one->differs());
+    SAME(one->label(), std::string{"Show hidden"});
+    SAME(one->road().size(), std::size_t{2});
 
     settings.set("share", "port", 7000);
 
     const auto port = std::make_shared<Setting<int>>(settings, "Port", std::vector<std::string>{"share", "port"});
 
-    same(port->value(), 7000);
-    same(port->plain(), 0);
-    ought(port->differs());
+    SAME(port->value(), 7000);
+    SAME(port->plain(), 0);
+    OUGHT(port->differs());
 }
 
 TRIAL("Setting: a path shorter than a section and a key is a programmer's mistake") {
     twa::Settings settings;
 
-    threw((void)Setting<bool>(settings, "x", std::vector<std::string>{"panel"}));
-    threw((void)Setting<bool>(settings, "x", std::vector<std::string>{}));
+    THREW((void)Setting<bool>(settings, "x", std::vector<std::string>{"panel"}));
+    THREW((void)Setting<bool>(settings, "x", std::vector<std::string>{}));
 
     // A list of words only for a string, a range only for a number.
     Setting<bool> flag{settings, "x", std::vector<std::string>{"panel", "hidden"}};
 
-    threw(flag.options({"a", "b"}));
-    threw(flag.range(0, 1));
+    THREW(flag.options({"a", "b"}));
+    THREW(flag.range(0, 1));
 
     Setting<std::string> text{settings, "x", std::vector<std::string>{"keys", "tmdb"}};
 
-    threw(text.range(0, 1));
+    THREW(text.range(0, 1));
 
     // Only a string without a list can be concealed: a flag and a choice have nothing to hide.
-    threw(flag.concealed(true));
+    THREW(flag.concealed(true));
 
     Setting<std::string> choice{settings, "x", std::vector<std::string>{"panel", "sort"}};
 
     choice.options({"name", "size"});
 
-    threw(choice.concealed(true));
+    THREW(choice.concealed(true));
 }
 
 // --- Row -----------------------------------------------------------------------------------------
@@ -107,25 +107,25 @@ TRIAL("Setting: the row shows an asterisk only when the value differs") {
 
     std::string shown = read(top.render({{0, 0}, {60, 1}}), 0);
 
-    ought(shown.find("Show hidden") != std::string::npos);
-    ought(shown.find("[ ]") != std::string::npos);
-    ought(shown.find('*') == std::string::npos);
-    same(one->fallback(), std::string{});
+    OUGHT(shown.find("Show hidden") != std::string::npos);
+    OUGHT(shown.find("[ ]") != std::string::npos);
+    OUGHT(shown.find('*') == std::string::npos);
+    SAME(one->fallback(), std::string{});
 
     one->value(true);
 
     shown = read(top.render({{0, 0}, {60, 1}}), 0);
 
-    ought(shown.find("[x]") != std::string::npos);
-    ought(shown.find('*') != std::string::npos);
-    same(one->fallback(), std::string{"off"});
+    OUGHT(shown.find("[x]") != std::string::npos);
+    OUGHT(shown.find('*') != std::string::npos);
+    SAME(one->fallback(), std::string{"off"});
 
     one->value(false);
 
     shown = read(top.render({{0, 0}, {60, 1}}), 0);
 
-    ought(shown.find('*') == std::string::npos);
-    same(one->fallback(), std::string{});
+    OUGHT(shown.find('*') == std::string::npos);
+    SAME(one->fallback(), std::string{});
 }
 
 TRIAL("Setting: a string with a list of words is a choice, without the list a field") {
@@ -139,23 +139,23 @@ TRIAL("Setting: a string with a list of words is a choice, without the list a fi
 
     top.children().add(sort);
 
-    same(sort->value(), std::string{"name"});
+    SAME(sort->value(), std::string{"name"});
 
     sort->value("size");
 
-    same(sort->value(), std::string{"size"});
-    ought(sort->differs());
+    SAME(sort->value(), std::string{"size"});
+    OUGHT(sort->differs());
 
     const std::string shown = read(top.render({{0, 0}, {60, 1}}), 0);
 
-    ought(shown.find("size") != std::string::npos);
-    ought(shown.find('*') != std::string::npos);
-    same(sort->fallback(), std::string{"name"});
+    OUGHT(shown.find("size") != std::string::npos);
+    OUGHT(shown.find('*') != std::string::npos);
+    SAME(sort->fallback(), std::string{"name"});
 
     // A word outside the list does not go in; the choice keeps what it had.
     sort->value("nonsense");
 
-    same(sort->value(), std::string{"size"});
+    SAME(sort->value(), std::string{"size"});
 
     Sheet other;
 
@@ -167,8 +167,8 @@ TRIAL("Setting: a string with a list of words is a choice, without the list a fi
     key->focus();
     typed(other, "abc");
 
-    same(key->value(), std::string{"abc"});
-    ought(key->differs());
+    SAME(key->value(), std::string{"abc"});
+    OUGHT(key->differs());
 }
 
 // The built-in value is shown by its label, as in the list: "Auto", not the raw "auto".
@@ -188,8 +188,8 @@ TRIAL("Setting: the built-in value is shown with its label from the list") {
 
     const std::string shown = read(top.render({{0, 0}, {60, 1}}), 0);
 
-    same(colors->fallback(), std::string{"Auto"});
-    ought(shown.find('*') != std::string::npos);
+    SAME(colors->fallback(), std::string{"Auto"});
+    OUGHT(shown.find('*') != std::string::npos);
 }
 
 // --- Notifications -------------------------------------------------------------------------------
@@ -209,14 +209,14 @@ TRIAL("Setting: a change from the keyboard or from the program notifies with the
     one->focus();
     typed(top, " ");
 
-    same(one->value(), true);
-    same(top.heard.size(), std::size_t{1});
-    ought(top.heard.front() == one.get());
+    SAME(one->value(), true);
+    SAME(top.heard.size(), std::size_t{1});
+    OUGHT(top.heard.front() == one.get());
 
     one->value(true);
 
     // The same value set from the program notifies too: the window must know that someone set it.
-    same(top.heard.size(), std::size_t{2});
+    SAME(top.heard.size(), std::size_t{2});
 
     Sheet other;
 
@@ -229,13 +229,13 @@ TRIAL("Setting: a change from the keyboard or from the program notifies with the
     pressed(other, talcite::ui::Code::end);
     typed(other, "1");
 
-    same(port->value(), 1);
-    same(other.heard.size(), std::size_t{1});
+    SAME(port->value(), 1);
+    SAME(other.heard.size(), std::size_t{1});
 
     // A key that changes nothing does not notify.
     pressed(other, talcite::ui::Code::left);
 
-    same(other.heard.size(), std::size_t{1});
+    SAME(other.heard.size(), std::size_t{1});
 }
 
 TRIAL("Setting: a number keeps to its range, and a letter does not enter the field") {
@@ -252,18 +252,18 @@ TRIAL("Setting: a number keeps to its range, and a letter does not enter the fie
 
     port->value(70000);
 
-    same(port->value(), 65535);
+    SAME(port->value(), 65535);
 
     port->focus();
     pressed(top, talcite::ui::Code::end);
     typed(top, "x9");
 
-    same(port->value(), 65535);
+    SAME(port->value(), 65535);
 
     const std::string shown = read(top.render({{0, 0}, {60, 1}}), 0);
 
-    ought(shown.find("655359") != std::string::npos);
-    same(port->fallback(), std::string{"0"});
+    OUGHT(shown.find("655359") != std::string::npos);
+    SAME(port->fallback(), std::string{"0"});
 }
 
 // A range below zero lets a minus in front of the digits. A field that holds no number (empty, a
@@ -287,19 +287,19 @@ TRIAL("Setting: a range below zero takes a minus, and half a number keeps the la
     pressed(top, talcite::ui::Code::end);
     pressed(top, talcite::ui::Code::backspace);
 
-    same(shift->value(), 7);
+    SAME(shift->value(), 7);
 
     typed(top, "-");
 
-    same(shift->value(), 7);
+    SAME(shift->value(), 7);
 
     typed(top, "120");
 
-    same(shift->value(), -120);
+    SAME(shift->value(), -120);
 
     typed(top, "-");
 
-    same(shift->value(), -120);
+    SAME(shift->value(), -120);
 }
 
 // --- Word list -----------------------------------------------------------------------------------
@@ -321,44 +321,44 @@ TRIAL("Setting: a word list shows the words that fit, and the vocabulary rejects
 
     std::string shown = read(top.render({{0, 0}, {80, 1}}), 0);
 
-    ought(shown.find("name, size, written") != std::string::npos);
-    ought(shown.find('*') == std::string::npos);
-    same(columns->fallback(), std::string{});
-    same(columns->value(), (Words{"name", "size", "written"}));
+    OUGHT(shown.find("name, size, written") != std::string::npos);
+    OUGHT(shown.find('*') == std::string::npos);
+    SAME(columns->fallback(), std::string{});
+    SAME(columns->value(), (Words{"name", "size", "written"}));
 
     columns->value(Words{"name", "title", "year", "sise", "written", "size"});
 
     shown = read(top.render({{0, 0}, {80, 1}}), 0);
 
-    ought(shown.find("name, title, year +3") != std::string::npos);
-    ought(shown.find('*') != std::string::npos);
-    same(columns->fallback(), std::string{"name, size, written"});
-    ought(columns->differs());
+    OUGHT(shown.find("name, title, year +3") != std::string::npos);
+    OUGHT(shown.find('*') != std::string::npos);
+    SAME(columns->fallback(), std::string{"name, size, written"});
+    OUGHT(columns->differs());
 
     // Without a vocabulary a foreign word passes; with one the typo drops out and the rest stays.
-    same(columns->value().size(), std::size_t{6});
+    SAME(columns->value().size(), std::size_t{6});
 
     columns->options({"name", "size", "written", "title", "year"});
 
-    same(columns->value(), (Words{"name", "title", "year", "written", "size"}));
+    SAME(columns->value(), (Words{"name", "title", "year", "written", "size"}));
 
     // Saving: the vector goes into the store; Ctrl+D goes back to the built-in value.
     columns->apply(settings);
 
-    same(settings.get<Words>("panel", "columns"), (Words{"name", "title", "year", "written", "size"}));
+    SAME(settings.get<Words>("panel", "columns"), (Words{"name", "title", "year", "written", "size"}));
 
     columns->focus();
     pressed(top, U'd', talcite::ui::Mods{.ctrl = true});
 
-    same(columns->value(), (Words{"name", "size", "written"}));
-    ought(!columns->differs());
+    SAME(columns->value(), (Words{"name", "size", "written"}));
+    OUGHT(!columns->differs());
 
     columns->apply(settings);
 
-    ought(!settings.changed("panel", "columns"));
+    OUGHT(!settings.changed("panel", "columns"));
 
     // A range on a list is a programmer's mistake.
-    threw(columns->range(0, 1));
+    THREW(columns->range(0, 1));
 }
 
 // --- Grid ----------------------------------------------------------------------------------------
@@ -386,12 +386,12 @@ TRIAL("Setting: a long label wraps in its column, and the control keeps its plac
 
     const int control = 1 + twa::ui::labels_wide + twa::ui::controls_gap;
 
-    same(read(first, 0).find("Hidden"), std::size_t{1});
-    same(read(first, 0).find("[ ]"), static_cast<std::size_t>(control));
-    same(read(second, 0).find("[ ]"), static_cast<std::size_t>(control));
-    ought(read(second, 0).find("Executables first") == 1);
-    ought(!read(second, 1).empty());
-    ought(read(second, 1).find("[ ]") == std::string::npos);
+    SAME(read(first, 0).find("Hidden"), std::size_t{1});
+    SAME(read(first, 0).find("[ ]"), static_cast<std::size_t>(control));
+    SAME(read(second, 0).find("[ ]"), static_cast<std::size_t>(control));
+    OUGHT(read(second, 0).find("Executables first") == 1);
+    OUGHT(!read(second, 1).empty());
+    OUGHT(read(second, 1).find("[ ]") == std::string::npos);
 }
 
 // A number stands at the right edge of its field, as numbers stand, with one cell for the cursor;
@@ -414,17 +414,17 @@ TRIAL("Setting: a number stands at the right of its field, with its unit and wha
 
     std::string shown = read(top.render({{0, 0}, {60, 1}}), 0);
 
-    same(shown.find("0  GB no limit"), static_cast<std::size_t>(control + twa::ui::numbers_wide - 2));
-    same(largest->scope(), std::string{"from 0 to 100000 GB"});
-    same(largest->fallback(), std::string{});
+    SAME(shown.find("0  GB no limit"), static_cast<std::size_t>(control + twa::ui::numbers_wide - 2));
+    SAME(largest->scope(), std::string{"from 0 to 100000 GB"});
+    SAME(largest->fallback(), std::string{});
 
     largest->value(30);
 
     shown = read(top.render({{0, 0}, {60, 1}}), 0);
 
-    ought(shown.find("30  GB") != std::string::npos);
-    ought(shown.find("no limit") == std::string::npos);
-    same(largest->fallback(), std::string{"0 GB"});
+    OUGHT(shown.find("30  GB") != std::string::npos);
+    OUGHT(shown.find("no limit") == std::string::npos);
+    SAME(largest->fallback(), std::string{"0 GB"});
 
     // A unit with forms of its own takes the one its count wants.
     const auto days = std::make_shared<Setting<int>>(settings, "Keep in the trash", std::vector<std::string>{"shelf", "trash_days"});
@@ -436,14 +436,14 @@ TRIAL("Setting: a number stands at the right of its field, with its unit and wha
     top.children().clear();
     top.children().add(days);
 
-    ought(read(top.render({{0, 0}, {60, 1}}), 0).find("1  day") != std::string::npos);
-    same(days->scope(), std::string{"from 0 to 3650 days"});
+    OUGHT(read(top.render({{0, 0}, {60, 1}}), 0).find("1  day") != std::string::npos);
+    SAME(days->scope(), std::string{"from 0 to 3650 days"});
 
     // A unit or a zero on a setting that is no number is a programmer's mistake.
     Setting<bool> flag{settings, "x", std::vector<std::string>{"panel", "hidden"}};
 
-    threw(flag.unit("ms"));
-    threw(flag.zero("never"));
+    THREW(flag.unit("ms"));
+    THREW(flag.zero("never"));
 }
 
 // A row rebuilt while an event runs, as Cancel rebuilds a choice that gets its stored value back:
@@ -474,13 +474,13 @@ TRIAL("Setting: a row rebuilt during an event keeps its unit and its label") {
         return true;
     }));
 
-    ought(pressed(top, U'x'));
-    same(rebuilt, 1);
+    OUGHT(pressed(top, U'x'));
+    SAME(rebuilt, 1);
 
     const std::string shown = read(top.render({{0, 0}, {60, 1}}), 0);
 
-    ought(shown.find("Ignore keys for") != std::string::npos);
-    ought(shown.find("750  ms") != std::string::npos);
+    OUGHT(shown.find("Ignore keys for") != std::string::npos);
+    OUGHT(shown.find("750  ms") != std::string::npos);
 }
 
 // The label of the focused setting is lit, so the eye finds the row the hint line speaks of.
@@ -493,15 +493,15 @@ TRIAL("Setting: a lit label stands out, and goes back when the focus leaves") {
 
     top.children().add(one);
 
-    ought(!top.render({{0, 0}, {60, 1}}).at({1, 0}).style.bold);
+    OUGHT(!top.render({{0, 0}, {60, 1}}).at({1, 0}).style.bold);
 
     one->lit(true);
 
-    ought(top.render({{0, 0}, {60, 1}}).at({1, 0}).style.bold);
+    OUGHT(top.render({{0, 0}, {60, 1}}).at({1, 0}).style.bold);
 
     one->lit(false);
 
-    ought(!top.render({{0, 0}, {60, 1}}).at({1, 0}).style.bold);
+    OUGHT(!top.render({{0, 0}, {60, 1}}).at({1, 0}).style.bold);
 }
 
 // --- Restoring and saving ------------------------------------------------------------------------
@@ -518,26 +518,26 @@ TRIAL("Setting: Ctrl+D restores the built-in value, apply writes into the store"
 
     one->value(true);
 
-    ought(!settings.changed("panel", "hidden"));
+    OUGHT(!settings.changed("panel", "hidden"));
 
     one->apply(settings);
 
-    ought(settings.changed("panel", "hidden"));
-    same(settings.get<bool>("panel", "hidden"), true);
+    OUGHT(settings.changed("panel", "hidden"));
+    SAME(settings.get<bool>("panel", "hidden"), true);
 
     one->focus();
     pressed(top, U'd', talcite::ui::Mods{.ctrl = true});
 
-    same(one->value(), false);
-    ought(!one->differs());
-    same(top.heard.size(), std::size_t{2});
+    SAME(one->value(), false);
+    OUGHT(!one->differs());
+    SAME(top.heard.size(), std::size_t{2});
 
     // Restoring happens in the draft: the store keeps the saved value until apply().
-    same(settings.get<bool>("panel", "hidden"), true);
+    SAME(settings.get<bool>("panel", "hidden"), true);
 
     one->apply(settings);
 
-    ought(!settings.changed("panel", "hidden"));
+    OUGHT(!settings.changed("panel", "hidden"));
 }
 
 // The list of a choice may come after the value: a stored skin or language not yet on the list
@@ -558,20 +558,20 @@ TRIAL("Setting: revert takes a stored value missing from the list of a choice") 
     settings.set("appearance", "skin", "later");
     skin->revert(settings);
 
-    same(skin->value(), std::string{"later"});
-    ought(read(top.render({{0, 0}, {60, 1}}), 0).find("later") != std::string::npos);
-    same(top.heard.size(), std::size_t{1});
+    SAME(skin->value(), std::string{"later"});
+    OUGHT(read(top.render({{0, 0}, {60, 1}}), 0).find("later") != std::string::npos);
+    SAME(top.heard.size(), std::size_t{1});
 
     skin->value("default");
     skin->value("nonsense");
 
-    same(skin->value(), std::string{"default"});
+    SAME(skin->value(), std::string{"default"});
 
     // The list that arrives afterwards keeps the value chosen now.
     skin->value("later");
     skin->options({"default", "later", "other"}, {"Default", "Later", "Other"});
 
-    same(skin->value(), std::string{"later"});
+    SAME(skin->value(), std::string{"later"});
 }
 
 // A key to a service is shown as dots, while the value and saving work as in any field. The
@@ -591,28 +591,28 @@ TRIAL("Setting: a concealed one shows dots, while the value stays plain for savi
 
     Snapshot shown = top.render({{0, 0}, {60, 1}});
 
-    ought(!anywhere(shown, "abc123"));
-    ought(anywhere(shown, "••••••"));
+    OUGHT(!anywhere(shown, "abc123"));
+    OUGHT(anywhere(shown, "••••••"));
 
     key->focus();
     typed(top, "x");
 
-    same(key->value(), std::string{"abc123x"});
+    SAME(key->value(), std::string{"abc123x"});
 
     shown = top.render({{0, 0}, {60, 1}});
 
-    ought(!anywhere(shown, "abc123"));
-    ought(anywhere(shown, "•••••••"));
+    OUGHT(!anywhere(shown, "abc123"));
+    OUGHT(anywhere(shown, "•••••••"));
 
     twa::Settings into;
 
     key->apply(into);
 
-    same(into.get<std::string>("keys", "tmdb"), std::string{"abc123x"});
+    SAME(into.get<std::string>("keys", "tmdb"), std::string{"abc123x"});
 
     // Restoring the built-in value does not lift the concealment.
     key->restore();
     key->value("nowy");
 
-    ought(!anywhere(top.render({{0, 0}, {60, 1}}), "nowy"));
+    OUGHT(!anywhere(top.render({{0, 0}, {60, 1}}), "nowy"));
 }

@@ -13,7 +13,7 @@
 #include "talcite/modals.hpp"
 #include "talcite/snapshot.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 using talcite::Snapshot;
@@ -73,15 +73,15 @@ TRIAL("Search: the F7 window has a field and four switches, Enter confirms, chos
 
     const Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Search"));
-    ought(anywhere(shown, "Enter search string:"));
-    ought(anywhere(shown, "Case sensitive"));
-    ought(anywhere(shown, "Regular expression"));
-    ought(anywhere(shown, "Whole words"));
-    ought(anywhere(shown, "Backwards"));
-    ought(!anywhere(shown, "Replace all"));
-    ought(!anywhere(shown, "replacement"));
-    same(stage.window->mode(), FindDialog::Mode::find);
+    OUGHT(anywhere(shown, "Search"));
+    OUGHT(anywhere(shown, "Enter search string:"));
+    OUGHT(anywhere(shown, "Case sensitive"));
+    OUGHT(anywhere(shown, "Regular expression"));
+    OUGHT(anywhere(shown, "Whole words"));
+    OUGHT(anywhere(shown, "Backwards"));
+    OUGHT(!anywhere(shown, "Replace all"));
+    OUGHT(!anywhere(shown, "replacement"));
+    SAME(stage.window->mode(), FindDialog::Mode::find);
 
     // The focus is in the field: letters go into the pattern, Polish ones as characters, not byte by
     // byte.
@@ -90,27 +90,27 @@ TRIAL("Search: the F7 window has a field and four switches, Enter confirms, chos
     talcite::ui::Tick* cased = tick(*stage.window, "Case sensitive");
     talcite::ui::Tick* backwards = tick(*stage.window, "Backwards");
 
-    ought(cased != nullptr && backwards != nullptr);
+    OUGHT(cased != nullptr && backwards != nullptr);
 
     cased->ticked(true);
     backwards->ticked(true);
 
-    ought(!stage.window->changed());
+    OUGHT(!stage.window->changed());
 
     pressed(stage, talcite::ui::Code::enter);
 
-    ought(stage.window->changed());
-    ought(stage.modals->current() == nullptr);
+    OUGHT(stage.window->changed());
+    OUGHT(stage.modals->current() == nullptr);
 
     const Sought got = stage.window->value();
 
-    same(got.what, std::string{"igła"});
-    same(got.with, std::string{});
-    ought(got.how.cased);
-    ought(!got.how.regex);
-    ought(!got.how.whole);
-    ought(got.backwards);
-    ought(!got.all);
+    SAME(got.what, std::string{"igła"});
+    SAME(got.with, std::string{});
+    OUGHT(got.how.cased);
+    OUGHT(!got.how.regex);
+    OUGHT(!got.how.whole);
+    OUGHT(got.backwards);
+    OUGHT(!got.all);
 }
 
 // The replace window: a second field and "Replace all" instead of "Backwards"; values given from
@@ -128,24 +128,24 @@ TRIAL("Search: the F4 window has a replacement field and all, opens with what wa
 
     const Snapshot shown = stage.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Replace"));
-    ought(anywhere(shown, "Enter replacement string:"));
-    ought(anywhere(shown, "Replace all"));
-    ought(!anywhere(shown, "Backwards"));
-    ought(anywhere(shown, "old"));
-    ought(anywhere(shown, "new"));
-    same(stage.window->mode(), FindDialog::Mode::replace);
+    OUGHT(anywhere(shown, "Replace"));
+    OUGHT(anywhere(shown, "Enter replacement string:"));
+    OUGHT(anywhere(shown, "Replace all"));
+    OUGHT(!anywhere(shown, "Backwards"));
+    OUGHT(anywhere(shown, "old"));
+    OUGHT(anywhere(shown, "new"));
+    SAME(stage.window->mode(), FindDialog::Mode::replace);
 
     const Sought got = stage.window->value();
 
-    same(got.what, std::string{"old"});
-    same(got.with, std::string{"new"});
-    ought(got.how.regex);
-    ought(got.all);
-    ought(!got.backwards);
+    SAME(got.what, std::string{"old"});
+    SAME(got.with, std::string{"new"});
+    OUGHT(got.how.regex);
+    OUGHT(got.all);
+    OUGHT(!got.backwards);
 
     pressed(stage, talcite::ui::Code::escape);
 
-    ought(!stage.window->changed());
-    ought(stage.modals->current() == nullptr);
+    OUGHT(!stage.window->changed());
+    OUGHT(stage.modals->current() == nullptr);
 }

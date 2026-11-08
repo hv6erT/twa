@@ -16,7 +16,7 @@
 
 #include "meter.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 // How sure the plan is of what an item is, in five words instead of a percentage: the rules that
 // pick the word for an item and for a candidate, and the meter every window draws it with
@@ -66,46 +66,46 @@ Ranked scored(double score, int year = 2000) { return Ranked{film("Film", year, 
 TRIAL("Confidence: an item's word comes from its strongest evidence") {
     Placement bare;
 
-    ought(confidence(bare) == std::optional<Confidence>{Confidence::minimal});
+    OUGHT(confidence(bare) == std::optional<Confidence>{Confidence::minimal});
 
     Placement copy;
 
     copy.twin = stdfs::path{"Heat (1995)/Heat (1995).mkv"};
 
-    ought(!confidence(copy).has_value());
+    OUGHT(!confidence(copy).has_value());
 
     Placement named;
 
     named.recognition = known("Alien", 1979, Certainty::high);
 
-    ought(confidence(named) == std::optional<Confidence>{Confidence::high});
+    OUGHT(confidence(named) == std::optional<Confidence>{Confidence::high});
 
     named.recognition->certainty = Certainty::fair;
 
-    ought(confidence(named) == std::optional<Confidence>{Confidence::medium});
+    OUGHT(confidence(named) == std::optional<Confidence>{Confidence::medium});
 
     named.recognition->certainty = Certainty::low;
 
-    ought(confidence(named) == std::optional<Confidence>{Confidence::low});
+    OUGHT(confidence(named) == std::optional<Confidence>{Confidence::low});
 
     // Database ids in the item's own NFO.
     Placement identified;
 
     identified.recognition = known("Alien", 1979, Certainty::fair, {Evidence::nfo, Evidence::ids});
 
-    ought(confidence(identified) == std::optional<Confidence>{Confidence::full});
+    OUGHT(confidence(identified) == std::optional<Confidence>{Confidence::full});
 
     // Ids the person took back leave the name to speak.
     identified.approval = Approval{Approval::Way::revoked};
 
-    ought(confidence(identified) == std::optional<Confidence>{Confidence::medium});
+    OUGHT(confidence(identified) == std::optional<Confidence>{Confidence::medium});
 
     // An id a release's NFO names leads to the film, but the release group wrote it.
     Placement released;
 
     released.recognition = known("Dyrygent", 1979, Certainty::low, {Evidence::name, Evidence::release});
 
-    ought(confidence(released) == std::optional<Confidence>{Confidence::high});
+    OUGHT(confidence(released) == std::optional<Confidence>{Confidence::high});
 
     // The program's choice, then the person's.
     Placement matched;
@@ -114,11 +114,11 @@ TRIAL("Confidence: an item's word comes from its strongest evidence") {
     matched.candidates = {scored(0.95, 1972), scored(0.5, 2002)};
     matched.chosen = 0;
 
-    ought(confidence(matched) == std::optional<Confidence>{Confidence::high});
+    OUGHT(confidence(matched) == std::optional<Confidence>{Confidence::high});
 
     matched.confirmed = true;
 
-    ought(confidence(matched) == std::optional<Confidence>{Confidence::full});
+    OUGHT(confidence(matched) == std::optional<Confidence>{Confidence::full});
 
     // Two that fit about equally raise a bare title to medium; a feeble best leaves it low; a
     // rejection of all of them leaves the name alone.
@@ -127,20 +127,20 @@ TRIAL("Confidence: an item's word comes from its strongest evidence") {
     open.recognition = known("Solaris", std::nullopt, Certainty::low);
     open.candidates = {scored(0.93, 2002), scored(0.9, 1972)};
 
-    ought(confidence(open) == std::optional<Confidence>{Confidence::medium});
+    OUGHT(confidence(open) == std::optional<Confidence>{Confidence::medium});
 
     open.candidates = {scored(0.5, 2002)};
 
-    ought(confidence(open) == std::optional<Confidence>{Confidence::low});
+    OUGHT(confidence(open) == std::optional<Confidence>{Confidence::low});
 
     open.candidates = {scored(0.1, 2002)};
 
-    ought(confidence(open) == std::optional<Confidence>{Confidence::low});
+    OUGHT(confidence(open) == std::optional<Confidence>{Confidence::low});
 
     open.candidates = {scored(0.93, 2002), scored(0.9, 1972)};
     open.confirmed = true;
 
-    ought(confidence(open) == std::optional<Confidence>{Confidence::low});
+    OUGHT(confidence(open) == std::optional<Confidence>{Confidence::low});
 
     // A candidate's index outside its list is no choice.
     Placement beyond;
@@ -150,28 +150,28 @@ TRIAL("Confidence: an item's word comes from its strongest evidence") {
     beyond.chosen = 3;
     beyond.confirmed = true;
 
-    ought(confidence(beyond) == std::optional<Confidence>{Confidence::high});
+    OUGHT(confidence(beyond) == std::optional<Confidence>{Confidence::high});
 }
 
 // The word for a candidate follows its score: assured is high, likely medium, a faint resemblance
 // low, less minimal; never full, which only a person or ids give. The contested candidates are those
 // too close to the best for it to decide.
 TRIAL("Confidence: a candidate's word follows its score, and the contested ones stand close to the best") {
-    ought(confidence(scored(1.0)) == Confidence::high);
-    ought(confidence(scored(0.85)) == Confidence::high);
-    ought(confidence(scored(0.84)) == Confidence::medium);
-    ought(confidence(scored(0.6)) == Confidence::medium);
-    ought(confidence(scored(0.59)) == Confidence::low);
-    ought(confidence(scored(0.35)) == Confidence::low);
-    ought(confidence(scored(0.34)) == Confidence::minimal);
+    OUGHT(confidence(scored(1.0)) == Confidence::high);
+    OUGHT(confidence(scored(0.85)) == Confidence::high);
+    OUGHT(confidence(scored(0.84)) == Confidence::medium);
+    OUGHT(confidence(scored(0.6)) == Confidence::medium);
+    OUGHT(confidence(scored(0.59)) == Confidence::low);
+    OUGHT(confidence(scored(0.35)) == Confidence::low);
+    OUGHT(confidence(scored(0.34)) == Confidence::minimal);
 
     // A high score on little evidence is not assured.
-    ought(confidence(Ranked{film("Film", 2000, "1"), 0.95, 0.5}) == Confidence::medium);
+    OUGHT(confidence(Ranked{film("Film", 2000, "1"), 0.95, 0.5}) == Confidence::medium);
 
-    same(contested({}), std::size_t{0});
-    same(contested({scored(0.95)}), std::size_t{1});
-    same(contested({scored(0.95), scored(0.8)}), std::size_t{1});
-    same(contested({scored(0.95), scored(0.9), scored(0.86), scored(0.5)}), std::size_t{3});
+    SAME(contested({}), std::size_t{0});
+    SAME(contested({scored(0.95)}), std::size_t{1});
+    SAME(contested({scored(0.95), scored(0.8)}), std::size_t{1});
+    SAME(contested({scored(0.95), scored(0.9), scored(0.86), scored(0.5)}), std::size_t{3});
 }
 
 
@@ -211,26 +211,26 @@ TRIAL("Meter: segments lit by the level, thin for the name alone, empty for noth
 
     const twa::ui::Inked high = twa::ui::metered({twa::ui::Ground::source, Confidence::high}, skin, 0);
 
-    same(high.text, times(skin, "twa.meter.lit", 4) + times(skin, "twa.meter.empty", 1));
-    same(spans(high), "twa.meter.high:0-" + std::to_string(4 * one) + " twa.meter.empty:" + std::to_string(4 * one) + "-" + std::to_string(5 * one));
+    SAME(high.text, times(skin, "twa.meter.lit", 4) + times(skin, "twa.meter.empty", 1));
+    SAME(spans(high), "twa.meter.high:0-" + std::to_string(4 * one) + " twa.meter.empty:" + std::to_string(4 * one) + "-" + std::to_string(5 * one));
 
-    same(spans(twa::ui::metered({twa::ui::Ground::source, Confidence::full}, skin, 0)), "twa.meter.full:0-" + std::to_string(5 * one));
-    same(spans(twa::ui::metered({twa::ui::Ground::source, Confidence::minimal}, skin, 0)),
+    SAME(spans(twa::ui::metered({twa::ui::Ground::source, Confidence::full}, skin, 0)), "twa.meter.full:0-" + std::to_string(5 * one));
+    SAME(spans(twa::ui::metered({twa::ui::Ground::source, Confidence::minimal}, skin, 0)),
          "twa.meter.minimal:0-" + std::to_string(one) + " twa.meter.empty:" + std::to_string(one) + "-" + std::to_string(5 * one));
 
     const twa::ui::Inked named = twa::ui::metered({twa::ui::Ground::name, Confidence::low}, skin, 0);
     const std::size_t thin = talcite::utf8::encode(skin.glyph("twa.meter.guess")).size();
 
-    same(named.text, times(skin, "twa.meter.guess", 2) + times(skin, "twa.meter.empty", 3));
-    same(spans(named), "twa.meter.guess:0-" + std::to_string(2 * thin) + " twa.meter.empty:" + std::to_string(2 * thin) + "-" +
+    SAME(named.text, times(skin, "twa.meter.guess", 2) + times(skin, "twa.meter.empty", 3));
+    SAME(spans(named), "twa.meter.guess:0-" + std::to_string(2 * thin) + " twa.meter.empty:" + std::to_string(2 * thin) + "-" +
                            std::to_string(2 * thin + 3 * one));
 
-    same(spans(twa::ui::metered({}, skin, 0)), "twa.meter.empty:0-" + std::to_string(5 * one));
+    SAME(spans(twa::ui::metered({}, skin, 0)), "twa.meter.empty:0-" + std::to_string(5 * one));
 
     skin.unicode(false);
 
-    same(twa::ui::metered({twa::ui::Ground::source, Confidence::medium}, skin, 0).text, std::string{"###.."});
-    same(twa::ui::metered({twa::ui::Ground::name, Confidence::medium}, skin, 0).text, std::string{"===.."});
+    SAME(twa::ui::metered({twa::ui::Ground::source, Confidence::medium}, skin, 0).text, std::string{"###.."});
+    SAME(twa::ui::metered({twa::ui::Ground::name, Confidence::medium}, skin, 0).text, std::string{"===.."});
 }
 
 // While the sources are asked, a light runs along the empty segments, one segment a beat with a
@@ -241,16 +241,16 @@ TRIAL("Meter: the light runs while the sources are asked, and the mark turns") {
 
     const twa::ui::Sureness asking{twa::ui::Ground::asking};
 
-    same(spans(twa::ui::metered(asking, skin, 0)), std::string{"twa.meter.beam:0-1 twa.meter.empty:1-5"});
-    same(spans(twa::ui::metered(asking, skin, 2)), std::string{"twa.meter.empty:0-1 twa.meter.trail:1-2 twa.meter.beam:2-3 twa.meter.empty:3-5"});
-    same(spans(twa::ui::metered(asking, skin, 5)), std::string{"twa.meter.empty:0-4 twa.meter.trail:4-5"});
-    same(spans(twa::ui::metered(asking, skin, 6)), std::string{"twa.meter.empty:0-5"});
-    same(spans(twa::ui::metered(asking, skin, 9)), spans(twa::ui::metered(asking, skin, 0)));
+    SAME(spans(twa::ui::metered(asking, skin, 0)), std::string{"twa.meter.beam:0-1 twa.meter.empty:1-5"});
+    SAME(spans(twa::ui::metered(asking, skin, 2)), std::string{"twa.meter.empty:0-1 twa.meter.trail:1-2 twa.meter.beam:2-3 twa.meter.empty:3-5"});
+    SAME(spans(twa::ui::metered(asking, skin, 5)), std::string{"twa.meter.empty:0-4 twa.meter.trail:4-5"});
+    SAME(spans(twa::ui::metered(asking, skin, 6)), std::string{"twa.meter.empty:0-5"});
+    SAME(spans(twa::ui::metered(asking, skin, 9)), spans(twa::ui::metered(asking, skin, 0)));
 
-    same(twa::ui::metered(asking, skin, 0).text, std::string{"#...."});
+    SAME(twa::ui::metered(asking, skin, 0).text, std::string{"#...."});
 
-    ought(twa::ui::pending_glyph(skin, 0) != twa::ui::pending_glyph(skin, 1));
-    same(twa::ui::pending_glyph(skin, 3), twa::ui::pending_glyph(skin, 13));
+    OUGHT(twa::ui::pending_glyph(skin, 0) != twa::ui::pending_glyph(skin, 1));
+    SAME(twa::ui::pending_glyph(skin, 3), twa::ui::pending_glyph(skin, 13));
 }
 
 // An inked text takes pieces with and without a role and other inked texts, their marks moved to
@@ -268,15 +268,15 @@ TRIAL("Meter: an inked text joins its pieces and their marks") {
 
     made.add(more);
 
-    same(made.text, std::string{"Pewność abcde"});
-    same(spans(made), std::string{"x:10-14 y:14-15"});
+    SAME(made.text, std::string{"Pewność abcde"});
+    SAME(spans(made), std::string{"x:10-14 y:14-15"});
 }
 
 // The words beside the meter: the level, whether a source or the name alone gives it; that the
 // sources are being asked; that nothing is known.
 TRIAL("Meter: the words for how sure") {
-    same(twa::ui::sure_word({twa::ui::Ground::source, Confidence::high}), std::string{"high"});
-    same(twa::ui::sure_word({twa::ui::Ground::name, Confidence::low}), std::string{"low"});
-    same(twa::ui::sure_word({twa::ui::Ground::asking}), twa::Lang::instance().get("plan", "confidence", "asking"));
-    same(twa::ui::sure_word({}), twa::Lang::instance().get("plan", "confidence", "none"));
+    SAME(twa::ui::sure_word({twa::ui::Ground::source, Confidence::high}), std::string{"high"});
+    SAME(twa::ui::sure_word({twa::ui::Ground::name, Confidence::low}), std::string{"low"});
+    SAME(twa::ui::sure_word({twa::ui::Ground::asking}), twa::Lang::instance().get("plan", "confidence", "asking"));
+    SAME(twa::ui::sure_word({}), twa::Lang::instance().get("plan", "confidence", "none"));
 }

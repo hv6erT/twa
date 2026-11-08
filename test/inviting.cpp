@@ -18,7 +18,7 @@
 #include "talcite/bytes.hpp"
 #include "twa/codecs.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The core of invitations. Codes, the state from facts, limits and attempts are computed without
@@ -80,20 +80,20 @@ TRIAL("Invitation: a key from each alphabet has its own length and only its own 
     const Key letters = coined(Alphabet::letters, {});
     const Key digits = coined(Alphabet::digits, {});
 
-    same(mixed.label.size(), std::size_t{4});
-    same(mixed.word.size(), std::size_t{10});
-    ought(within(mixed.label + mixed.word, "23456789abcdefghjkmnpqrstuvwxyz"));
+    SAME(mixed.label.size(), std::size_t{4});
+    SAME(mixed.word.size(), std::size_t{10});
+    OUGHT(within(mixed.label + mixed.word, "23456789abcdefghjkmnpqrstuvwxyz"));
 
-    same(letters.label.size(), std::size_t{4});
-    same(letters.word.size(), std::size_t{11});
-    ought(within(letters.label + letters.word, "abcdefghjkmnpqrstuvwxyz"));
+    SAME(letters.label.size(), std::size_t{4});
+    SAME(letters.word.size(), std::size_t{11});
+    OUGHT(within(letters.label + letters.word, "abcdefghjkmnpqrstuvwxyz"));
 
-    same(digits.label.size(), std::size_t{4});
-    same(digits.word.size(), std::size_t{15});
-    ought(within(digits.label + digits.word, "0123456789"));
+    SAME(digits.label.size(), std::size_t{4});
+    SAME(digits.word.size(), std::size_t{15});
+    OUGHT(within(digits.label + digits.word, "0123456789"));
 
     // Two keys in a row have two different words; with 48 bits a repeat would be a miracle.
-    ought(coined(Alphabet::mixed, {}).word != coined(Alphabet::mixed, {}).word);
+    OUGHT(coined(Alphabet::mixed, {}).word != coined(Alphabet::mixed, {}).word);
 }
 
 TRIAL("Invitation: a label avoids the taken ones, even when only one is left free") {
@@ -107,7 +107,7 @@ TRIAL("Invitation: a label avoids the taken ones, even when only one is left fre
         if (label != "4711") taken.insert(label);
     }
 
-    same(coined(Alphabet::digits, taken).label, std::string{"4711"});
+    SAME(coined(Alphabet::digits, taken).label, std::string{"4711"});
 }
 
 // A byte beyond the last full multiple is dropped: without that, the digits 0-5 would come from 26
@@ -125,45 +125,45 @@ TRIAL("Invitation: characters are drawn evenly from the whole alphabet") {
 
     const double share = static_cast<double>(low) / static_cast<double>(all);
 
-    ought(share > 0.595 && share < 0.6047);
+    OUGHT(share > 0.595 && share < 0.6047);
 }
 
 TRIAL("Invitation: a key spelled out for dictation and back") {
     const Key one{"k7mx", "ab3cd4ef5g"};
 
-    same(spelled(one), std::string{"k7mx-ab3cd-4ef5g"});
-    ought(heard(spelled(one)) == one);
+    SAME(spelled(one), std::string{"k7mx-ab3cd-4ef5g"});
+    OUGHT(heard(spelled(one)) == one);
 
     // Letter case, spaces and extra dashes in the word do not matter.
-    ought(heard(" K7MX - AB3 CD-4EF\t5G ") == one);
-    ought(heard("k7mx-ab3cd4ef5g") == one);
+    OUGHT(heard(" K7MX - AB3 CD-4EF\t5G ") == one);
+    OUGHT(heard("k7mx-ab3cd4ef5g") == one);
 
     const Key digits{"0815", "123450987654321"};
 
-    same(spelled(digits), std::string{"0815-12345-09876-54321"});
-    ought(heard(spelled(digits)) == digits);
+    SAME(spelled(digits), std::string{"0815-12345-09876-54321"});
+    OUGHT(heard(spelled(digits)) == digits);
 
     const Key letters{"abcd", "efghjkmnpqr"};
 
-    same(spelled(letters), std::string{"abcd-efghj-kmnpq-r"});
-    ought(heard(spelled(letters)) == letters);
+    SAME(spelled(letters), std::string{"abcd-efghj-kmnpq-r"});
+    OUGHT(heard(spelled(letters)) == letters);
 }
 
 TRIAL("Invitation: a key from another world is not a key") {
-    ought(!heard(""));
-    ought(!heard("k7mxab3cd4ef5g"));          // no dash
-    ought(!heard("k7m-ab3cd-4ef5g"));         // label too short
-    ought(!heard("k7mxx-ab3cd-4ef5g"));       // label too long
-    ought(!heard("k7mx-ab3cd-4ef5"));         // word too short
-    ought(!heard("k7mx-ab3cd-4ef5gh"));       // word too long
-    ought(!heard("k7mx-ab0cd-4ef5g"));        // zero is confused with o
-    ought(!heard("k7mx-ab1cd-4ef5g"));        // one is confused with l
-    ought(!heard("k7mx-abicd-4ef5g"));
-    ought(!heard("k7mx-ablcd-4ef5g"));
-    ought(!heard("k7mx-abocd-4ef5g"));
-    ought(!heard("abcd-012345678901234"));    // a digit word with a letter label
-    ought(!heard("0815-1234567890abcde"));    // letters in a digit word
-    ought(!heard("ąbcd-ab3cd-4ef5g"));
+    OUGHT(!heard(""));
+    OUGHT(!heard("k7mxab3cd4ef5g"));          // no dash
+    OUGHT(!heard("k7m-ab3cd-4ef5g"));         // label too short
+    OUGHT(!heard("k7mxx-ab3cd-4ef5g"));       // label too long
+    OUGHT(!heard("k7mx-ab3cd-4ef5"));         // word too short
+    OUGHT(!heard("k7mx-ab3cd-4ef5gh"));       // word too long
+    OUGHT(!heard("k7mx-ab0cd-4ef5g"));        // zero is confused with o
+    OUGHT(!heard("k7mx-ab1cd-4ef5g"));        // one is confused with l
+    OUGHT(!heard("k7mx-abicd-4ef5g"));
+    OUGHT(!heard("k7mx-ablcd-4ef5g"));
+    OUGHT(!heard("k7mx-abocd-4ef5g"));
+    OUGHT(!heard("abcd-012345678901234"));    // a digit word with a letter label
+    OUGHT(!heard("0815-1234567890abcde"));    // letters in a digit word
+    OUGHT(!heard("ąbcd-ab3cd-4ef5g"));
 }
 
 TRIAL("Invitation: a new one has an id, its own label and the usual kinds") {
@@ -179,12 +179,12 @@ TRIAL("Invitation: a new one has an id, its own label and the usual kinds") {
         labels.insert(one.key.label);
         ids.insert(one.id);
 
-        same(one.id.size(), std::size_t{16});
-        ought(within(one.id, "0123456789abcdef"));
+        SAME(one.id.size(), std::size_t{16});
+        OUGHT(within(one.id, "0123456789abcdef"));
     }
 
-    same(labels.size(), std::size_t{50});
-    same(ids.size(), std::size_t{50});
+    SAME(labels.size(), std::size_t{50});
+    SAME(ids.size(), std::size_t{50});
 
     Limits limits;
 
@@ -192,14 +192,14 @@ TRIAL("Invitation: a new one has an id, its own label and the usual kinds") {
 
     const Invitation one = fresh(Proposal{"Dla Ani", {"/filmy/Heat"}, usual_media(), limits, Alphabet::letters}, others, at(77));
 
-    same(one.name, std::string{"Dla Ani"});
-    ought(one.scope == std::vector<stdfs::path>{"/filmy/Heat"});
-    ought(one.media == usual_media());
-    ought(one.made == at(77));
-    ought(one.limits == limits);
-    ought(one.alphabet == Alphabet::letters);
-    same(one.key.word.size(), std::size_t{11});
-    ought(!one.paused && !one.revoked && one.log.empty() && one.use == Use{});
+    SAME(one.name, std::string{"Dla Ani"});
+    OUGHT(one.scope == std::vector<stdfs::path>{"/filmy/Heat"});
+    OUGHT(one.media == usual_media());
+    OUGHT(one.made == at(77));
+    OUGHT(one.limits == limits);
+    OUGHT(one.alphabet == Alphabet::letters);
+    SAME(one.key.word.size(), std::size_t{11});
+    OUGHT(!one.paused && !one.revoked && one.log.empty() && one.use == Use{});
 }
 
 // --- State, admission, limits ----------------------------------------------------------------------
@@ -213,40 +213,40 @@ TRIAL("Invitation: the state follows from the facts, the strongest first") {
 
     Invitation one = plain(limits);
 
-    ought(state(one, at(499)) == State::active);
-    ought(state(one, at(500)) == State::expired);
+    OUGHT(state(one, at(499)) == State::active);
+    OUGHT(state(one, at(500)) == State::expired);
 
     one.use.bytes = 100;
 
-    ought(state(one, at(499)) == State::exhausted);
-    ought(state(one, at(500)) == State::expired);
+    OUGHT(state(one, at(499)) == State::exhausted);
+    OUGHT(state(one, at(500)) == State::expired);
 
     one.use.bytes = 99;
     one.use.files = 2;
 
-    ought(state(one, at(499)) == State::exhausted);
+    OUGHT(state(one, at(499)) == State::exhausted);
 
     one.use.files = 1;
     one.use.failures = 5;
     one.use.failed = at(400);
 
-    ought(state(one, at(499)) == State::stalled);
+    OUGHT(state(one, at(499)) == State::stalled);
 
     one.use.bytes = 100;
 
-    ought(state(one, at(499)) == State::exhausted);
+    OUGHT(state(one, at(499)) == State::exhausted);
 
     one.paused = true;
 
-    ought(state(one, at(499)) == State::paused);
-    ought(state(one, at(600)) == State::paused);
+    OUGHT(state(one, at(499)) == State::paused);
+    OUGHT(state(one, at(600)) == State::paused);
 
     one.revoked = true;
 
-    ought(state(one, at(499)) == State::revoked);
+    OUGHT(state(one, at(499)) == State::revoked);
 
     // Without limits it is always active.
-    ought(state(plain(), at(1'000'000'000)) == State::active);
+    OUGHT(state(plain(), at(1'000'000'000)) == State::active);
 }
 
 TRIAL("Invitation: five failed attempts in ten minutes stall the label") {
@@ -254,15 +254,15 @@ TRIAL("Invitation: five failed attempts in ten minutes stall the label") {
 
     for (int each = 0; each < 4; ++each) failed(one, at(1000 + each * 60));
 
-    same(one.use.failures, std::uint32_t{4});
-    ought(state(one, at(1200)) == State::active);
+    SAME(one.use.failures, std::uint32_t{4});
+    OUGHT(state(one, at(1200)) == State::active);
 
     failed(one, at(1300));
 
-    ought(state(one, at(1300)) == State::stalled);
-    ought(state(one, at(1899)) == State::stalled);
-    ought(state(one, at(1900)) == State::active);
-    ought(admitted(one, "ktoś", at(1500)) == Verdict::stalled);
+    OUGHT(state(one, at(1300)) == State::stalled);
+    OUGHT(state(one, at(1899)) == State::stalled);
+    OUGHT(state(one, at(1900)) == State::active);
+    OUGHT(admitted(one, "ktoś", at(1500)) == Verdict::stalled);
 
     // After ten calm minutes the counter starts from zero.
     Invitation calm = plain();
@@ -271,7 +271,7 @@ TRIAL("Invitation: five failed attempts in ten minutes stall the label") {
 
     failed(calm, at(1003 + 599));
 
-    same(calm.use.failures, std::uint32_t{5});
+    SAME(calm.use.failures, std::uint32_t{5});
 
     Invitation later = plain();
 
@@ -279,37 +279,37 @@ TRIAL("Invitation: five failed attempts in ten minutes stall the label") {
 
     failed(later, at(1003 + 600));
 
-    same(later.use.failures, std::uint32_t{1});
-    ought(later.use.failed == at(1603));
+    SAME(later.use.failures, std::uint32_t{1});
+    OUGHT(later.use.failed == at(1603));
 }
 
 TRIAL("Invitation: the limit of persons counts different computers") {
     Invitation one = plain();
 
-    ought(admitted(one, "anna", at(0)) == Verdict::granted);
+    OUGHT(admitted(one, "anna", at(0)) == Verdict::granted);
 
     charged(one, "anna", 1, 10);
 
-    ought(admitted(one, "anna", at(0)) == Verdict::granted);
-    ought(admitted(one, "bartek", at(0)) == Verdict::crowded);
+    OUGHT(admitted(one, "anna", at(0)) == Verdict::granted);
+    OUGHT(admitted(one, "bartek", at(0)) == Verdict::crowded);
 
     charged(one, "anna", 2, 5);
 
-    same(one.use.persons.size(), std::size_t{1});
-    same(one.use.files, std::uint64_t{3});
-    same(one.use.bytes, std::uint64_t{15});
+    SAME(one.use.persons.size(), std::size_t{1});
+    SAME(one.use.files, std::uint64_t{3});
+    SAME(one.use.bytes, std::uint64_t{15});
 
     one.limits.persons = 2;
 
-    ought(admitted(one, "bartek", at(0)) == Verdict::granted);
+    OUGHT(admitted(one, "bartek", at(0)) == Verdict::granted);
 
     charged(one, "bartek", 0, 0);
 
-    ought(admitted(one, "celina", at(0)) == Verdict::crowded);
+    OUGHT(admitted(one, "celina", at(0)) == Verdict::crowded);
 
     one.limits.persons.reset();
 
-    ought(admitted(one, "celina", at(0)) == Verdict::granted);
+    OUGHT(admitted(one, "celina", at(0)) == Verdict::granted);
 
     // The state comes before persons: exhausted, expired, paused and revoked each say so.
     Invitation used = plain();
@@ -317,19 +317,19 @@ TRIAL("Invitation: the limit of persons counts different computers") {
     used.limits.files = 1;
     used.use.files = 1;
 
-    ought(admitted(used, "anna", at(0)) == Verdict::exhausted);
+    OUGHT(admitted(used, "anna", at(0)) == Verdict::exhausted);
 
     used.limits.until = at(0);
 
-    ought(admitted(used, "anna", at(0)) == Verdict::expired);
+    OUGHT(admitted(used, "anna", at(0)) == Verdict::expired);
 
     used.paused = true;
 
-    ought(admitted(used, "anna", at(0)) == Verdict::paused);
+    OUGHT(admitted(used, "anna", at(0)) == Verdict::paused);
 
     used.revoked = true;
 
-    ought(admitted(used, "anna", at(0)) == Verdict::revoked);
+    OUGHT(admitted(used, "anna", at(0)) == Verdict::revoked);
 }
 
 TRIAL("Invitation: a started file can be finished even though the invitation is exhausted") {
@@ -341,73 +341,73 @@ TRIAL("Invitation: a started file can be finished even though the invitation is 
     const stdfs::path heat = stdfs::path{"Heat (1995)"} / "Heat.mkv";
     const stdfs::path ran = stdfs::path{"Ran (1985)"} / "Ran.mkv";
 
-    ought(!resumed(one, "anna", heat));
+    OUGHT(!resumed(one, "anna", heat));
 
     started(one, "anna", heat);
 
-    same(one.use.files, std::uint64_t{1});
-    ought(one.use.persons == std::vector<std::string>{"anna"});
-    ought(resumed(one, "anna", heat));
-    ought(!resumed(one, "anna", ran));
-    ought(!resumed(one, "bartek", heat));
+    SAME(one.use.files, std::uint64_t{1});
+    OUGHT(one.use.persons == std::vector<std::string>{"anna"});
+    OUGHT(resumed(one, "anna", heat));
+    OUGHT(!resumed(one, "anna", ran));
+    OUGHT(!resumed(one, "bartek", heat));
 
-    ought(admitted(one, "anna", at(0)) == Verdict::exhausted);
-    ought(continued(one, "anna", at(0), nullptr) == Verdict::granted);
-    ought(continued(one, "anna", at(0), &heat) == Verdict::granted);
-    ought(continued(one, "anna", at(0), &ran) == Verdict::exhausted);
-    ought(continued(one, "bartek", at(0), nullptr) == Verdict::exhausted);
+    OUGHT(admitted(one, "anna", at(0)) == Verdict::exhausted);
+    OUGHT(continued(one, "anna", at(0), nullptr) == Verdict::granted);
+    OUGHT(continued(one, "anna", at(0), &heat) == Verdict::granted);
+    OUGHT(continued(one, "anna", at(0), &ran) == Verdict::exhausted);
+    OUGHT(continued(one, "bartek", at(0), nullptr) == Verdict::exhausted);
 
     // Pausing and revoking have no exceptions.
     one.paused = true;
 
-    ought(continued(one, "anna", at(0), &heat) == Verdict::paused);
+    OUGHT(continued(one, "anna", at(0), &heat) == Verdict::paused);
 
     one.revoked = true;
 
-    ought(continued(one, "anna", at(0), &heat) == Verdict::revoked);
+    OUGHT(continued(one, "anna", at(0), &heat) == Verdict::revoked);
 
     // An active invitation behaves like an ordinary admission.
     Invitation open = plain();
 
-    ought(continued(open, "anna", at(0), &heat) == Verdict::granted);
-    ought(continued(open, "bartek", at(0), nullptr) == Verdict::granted);
+    OUGHT(continued(open, "anna", at(0), &heat) == Verdict::granted);
+    OUGHT(continued(open, "bartek", at(0), nullptr) == Verdict::granted);
 }
 
 TRIAL("Invitation: a file fits by its kind and by what is left of the limits") {
     Invitation one = plain();
 
-    ought(fits(one, "Heat.mkv", 1'000'000));
-    ought(fits(one, "Heat.srt", 10));
-    ought(!fits(one, "Heat.flac", 10));
-    ought(!fits(one, "notatka.txt", 10));
+    OUGHT(fits(one, "Heat.mkv", 1'000'000));
+    OUGHT(fits(one, "Heat.srt", 10));
+    OUGHT(!fits(one, "Heat.flac", 10));
+    OUGHT(!fits(one, "notatka.txt", 10));
 
     one.limits.files = 2;
     one.use.files = 1;
 
-    ought(fits(one, "Heat.mkv", 1));
+    OUGHT(fits(one, "Heat.mkv", 1));
 
     one.use.files = 2;
 
-    ought(!fits(one, "Heat.mkv", 1));
+    OUGHT(!fits(one, "Heat.mkv", 1));
 
     Invitation bytes = plain();
 
     bytes.limits.bytes = 100;
     bytes.use.bytes = 60;
 
-    ought(fits(bytes, "Heat.mkv", 40));
-    ought(!fits(bytes, "Heat.mkv", 41));
+    OUGHT(fits(bytes, "Heat.mkv", 40));
+    OUGHT(!fits(bytes, "Heat.mkv", 41));
 
     // A size above the whole limit and a size at the edge of the range do not wrap the counter.
     bytes.use.bytes = 0;
 
-    ought(fits(bytes, "Heat.mkv", 100));
-    ought(!fits(bytes, "Heat.mkv", 101));
-    ought(!fits(bytes, "Heat.mkv", std::numeric_limits<std::uint64_t>::max()));
+    OUGHT(fits(bytes, "Heat.mkv", 100));
+    OUGHT(!fits(bytes, "Heat.mkv", 101));
+    OUGHT(!fits(bytes, "Heat.mkv", std::numeric_limits<std::uint64_t>::max()));
 
     bytes.use.bytes = 60;
 
-    ought(!fits(bytes, "Heat.mkv", std::numeric_limits<std::uint64_t>::max() - 30));
+    OUGHT(!fits(bytes, "Heat.mkv", std::numeric_limits<std::uint64_t>::max() - 30));
 }
 
 TRIAL("Invitation: the log keeps the last five hundred entries") {
@@ -415,11 +415,11 @@ TRIAL("Invitation: the log keeps the last five hundred entries") {
 
     for (int each = 0; each < 503; ++each) noted(one, at(each), "anna", "plik " + std::to_string(each));
 
-    same(one.log.size(), std::size_t{500});
-    same(one.log.front().what, std::string{"plik 3"});
-    ought(one.log.front().when == at(3));
-    same(one.log.back().what, std::string{"plik 502"});
-    same(one.log.back().who, std::string{"anna"});
+    SAME(one.log.size(), std::size_t{500});
+    SAME(one.log.front().what, std::string{"plik 3"});
+    OUGHT(one.log.front().when == at(3));
+    SAME(one.log.back().what, std::string{"plik 502"});
+    SAME(one.log.back().who, std::string{"anna"});
 }
 
 // --- Saving ----------------------------------------------------------------------------------------
@@ -462,26 +462,26 @@ TRIAL("Invitation: to disk and back, with the words apart and for the owner only
 
     const std::vector<Invitation> back = recalled(root / "share", twa::codecs::json()).get();
 
-    same(back.size(), std::size_t{2});
-    ought(back.size() == 2 && back[0] == first && back[1] == second);
+    SAME(back.size(), std::size_t{2});
+    OUGHT(back.size() == 2 && back[0] == first && back[1] == second);
 
     // The word does not get into the invitations file.
     const std::string open = inside(root / "share" / "invitations.json");
 
-    ought(open.find(first.key.word) == std::string::npos);
-    ought(open.find(second.key.word) == std::string::npos);
-    ought(open.find("\"k7mx\"") != std::string::npos);
+    OUGHT(open.find(first.key.word) == std::string::npos);
+    OUGHT(open.find(second.key.word) == std::string::npos);
+    OUGHT(open.find("\"k7mx\"") != std::string::npos);
 
 #ifndef _WIN32
     const stdfs::perms rights = stdfs::status(root / "share" / "secrets.json").permissions();
 
-    ought((rights & stdfs::perms::all) == (stdfs::perms::owner_read | stdfs::perms::owner_write));
+    OUGHT((rights & stdfs::perms::all) == (stdfs::perms::owner_read | stdfs::perms::owner_write));
 #endif
 
     // An empty list means empty files, not missing files.
     kept(root / "share", twa::codecs::json(), {}).get();
 
-    ought(recalled(root / "share", twa::codecs::json()).get().empty());
+    OUGHT(recalled(root / "share", twa::codecs::json()).get().empty());
 }
 
 TRIAL("Invitation: begun files are kept while it may serve, and forgotten once it ended for good") {
@@ -495,18 +495,18 @@ TRIAL("Invitation: begun files are kept while it may serve, and forgotten once i
     started(one, "anna", "Heat (1995)/Heat.mkv");
     started(one, "bartek", "Heat (1995)/Heat.srt");
 
-    ought(resumed(one, "anna", "Heat (1995)/Heat.mkv"));
-    ought(!resumed(one, "anna", "Heat (1995)/Heat.srt"));
+    OUGHT(resumed(one, "anna", "Heat (1995)/Heat.mkv"));
+    OUGHT(!resumed(one, "anna", "Heat (1995)/Heat.srt"));
 
     // Used up, the files begun may still be finished.
     closed_out(one, at(2000));
 
-    same(one.use.begun.size(), std::size_t{2});
+    SAME(one.use.begun.size(), std::size_t{2});
 
     // Expired: nobody finishes anything any more.
     closed_out(one, at(6000));
 
-    ought(one.use.begun.empty());
+    OUGHT(one.use.begun.empty());
 
     Invitation revoked = plain();
 
@@ -514,7 +514,7 @@ TRIAL("Invitation: begun files are kept while it may serve, and forgotten once i
     revoked.revoked = true;
     closed_out(revoked, at(2000));
 
-    ought(revoked.use.begun.empty());
+    OUGHT(revoked.use.begun.empty());
 }
 
 TRIAL("Invitation: for twa a summary with the newest line of the log, the log itself page by page") {
@@ -530,24 +530,24 @@ TRIAL("Invitation: for twa a summary with the newest line of the log, the log it
     const Value brief = summarized(one);
     const std::optional<Invitation> back = understood(brief);
 
-    ought(back && back->log.size() == 1 && back->log.front() == one.log.back());
-    ought(back && back->use.begun.empty() && back->use.befriended.empty());
-    ought(back && back->use.persons == one.use.persons && back->name == one.name);
+    OUGHT(back && back->log.size() == 1 && back->log.front() == one.log.back());
+    OUGHT(back && back->use.begun.empty() && back->use.befriended.empty());
+    OUGHT(back && back->use.persons == one.use.persons && back->name == one.name);
 
     const auto lines_of = [&one](std::size_t from) {
         const Value page = logged(one, from);
         const Value* lines = talcite::json::member(page, "log");
         const Value* all = talcite::json::member(page, "logged");
 
-        ought(all != nullptr && all->integer() != nullptr && *all->integer() == 250);
+        OUGHT(all != nullptr && all->integer() != nullptr && *all->integer() == 250);
 
         return lines != nullptr && lines->array() != nullptr ? lines->array()->size() : std::size_t{9999};
     };
 
-    same(lines_of(0), std::size_t{100});
-    same(lines_of(200), std::size_t{50});
-    same(lines_of(250), std::size_t{0});
-    same(lines_of(1000), std::size_t{0});
+    SAME(lines_of(0), std::size_t{100});
+    SAME(lines_of(200), std::size_t{50});
+    SAME(lines_of(250), std::size_t{0});
+    SAME(lines_of(1000), std::size_t{0});
 
     // The pages put together are the whole log, in order.
     Value whole = brief;
@@ -563,17 +563,17 @@ TRIAL("Invitation: for twa a summary with the newest line of the log, the log it
 
     const std::optional<Invitation> joined = understood(whole);
 
-    ought(joined && joined->log == one.log);
+    OUGHT(joined && joined->log == one.log);
 
     // Without a log there is nothing to show of it.
-    ought(understood(summarized(plain())) && understood(summarized(plain()))->log.empty());
+    OUGHT(understood(summarized(plain())) && understood(summarized(plain()))->log.empty());
 }
 
 TRIAL("Invitation: without its word it comes back revoked, and a damaged file means no invitations") {
     const stdfs::path root = nooked("twa-zaproszenia-zgubione");
     const stdfs::path folder = root / "share";
 
-    ought(recalled(folder, twa::codecs::json()).get().empty());
+    OUGHT(recalled(folder, twa::codecs::json()).get().empty());
 
     Invitation one = plain();
 
@@ -584,8 +584,8 @@ TRIAL("Invitation: without its word it comes back revoked, and a damaged file me
 
     std::vector<Invitation> back = recalled(folder, twa::codecs::json()).get();
 
-    same(back.size(), std::size_t{1});
-    ought(!back.empty() && back.front().revoked && back.front().key.word.empty() &&
+    SAME(back.size(), std::size_t{1});
+    OUGHT(!back.empty() && back.front().revoked && back.front().key.word.empty() &&
           back.front().key.label == one.key.label);
 
     // A damaged secrets file.
@@ -593,27 +593,27 @@ TRIAL("Invitation: without its word it comes back revoked, and a damaged file me
 
     back = recalled(folder, twa::codecs::json()).get();
 
-    ought(back.size() == 1 && back.front().revoked && back.front().key.word.empty());
+    OUGHT(back.size() == 1 && back.front().revoked && back.front().key.word.empty());
 
     // A word not in base64, and the word of another invitation.
     written(folder / "secrets.json", "{\"version\": 1, \"shielded\": false, \"words\": {\"" + one.id + "\": \"!!\"}}");
 
     back = recalled(folder, twa::codecs::json()).get();
 
-    ought(back.size() == 1 && back.front().revoked);
+    OUGHT(back.size() == 1 && back.front().revoked);
 
     written(folder / "secrets.json", "{\"version\": 1, \"shielded\": false, \"words\": {\"inny\": \"YWJj\"}}");
 
     back = recalled(folder, twa::codecs::json()).get();
 
-    ought(back.size() == 1 && back.front().revoked);
+    OUGHT(back.size() == 1 && back.front().revoked);
 
     // A good word comes back, and the invitation is active again.
     written(folder / "secrets.json", "{\"version\": 1, \"shielded\": false, \"words\": {\"" + one.id + "\": \"YWJj\"}}");
 
     back = recalled(folder, twa::codecs::json()).get();
 
-    ought(back.size() == 1 && !back.front().revoked && back.front().key.word == "abc");
+    OUGHT(back.size() == 1 && !back.front().revoked && back.front().key.word == "abc");
 
     // An entry without an id, without a label or with an unknown alphabet drops out; the rest stays.
     written(folder / "invitations.json",
@@ -624,19 +624,19 @@ TRIAL("Invitation: without its word it comes back revoked, and a damaged file me
 
     back = recalled(folder, twa::codecs::json()).get();
 
-    same(back.size(), std::size_t{1});
-    ought(back.size() == 1 && back.front().key.label == "dddd" && back.front().alphabet == Alphabet::letters &&
+    SAME(back.size(), std::size_t{1});
+    OUGHT(back.size() == 1 && back.front().key.label == "dddd" && back.front().alphabet == Alphabet::letters &&
           back.front().media == std::vector<twa::shelf::Media>{twa::shelf::Media::video, twa::shelf::Media::book});
 
     // Another version and a damaged invitations file give nothing.
     written(folder / "invitations.json",
             "{\"version\": 2, \"invitations\": [{\"id\": \"" + one.id + "\", \"label\": \"dddd\", \"alphabet\": \"mixed\"}]}");
 
-    ought(recalled(folder, twa::codecs::json()).get().empty());
+    OUGHT(recalled(folder, twa::codecs::json()).get().empty());
 
     written(folder / "invitations.json", "{ zepsute");
 
-    ought(recalled(folder, twa::codecs::json()).get().empty());
+    OUGHT(recalled(folder, twa::codecs::json()).get().empty());
 }
 
 TRIAL("Invitation: saving where a file lies is refused") {
@@ -644,7 +644,7 @@ TRIAL("Invitation: saving where a file lies is refused") {
 
     written(root / "share", "plik, nie katalog");
 
-    threw(kept(root / "share", twa::codecs::json(), {plain()}).get());
+    THREW(kept(root / "share", twa::codecs::json(), {plain()}).get());
 }
 
 TRIAL("Invitation: a request in the talk goes there and back, and without a scope it is no request") {
@@ -656,7 +656,7 @@ TRIAL("Invitation: a request in the talk goes there and back, and without a scop
 
     const Proposal one{"Dla Ani", {"/filmy/Heat", "/filmy/Ran"}, {twa::shelf::Media::video}, limits, Alphabet::digits};
 
-    ought(proposed(described(one)) == one);
+    OUGHT(proposed(described(one)) == one);
 
     const twa::codecs::Json json = twa::codecs::json();
 
@@ -664,25 +664,25 @@ TRIAL("Invitation: a request in the talk goes there and back, and without a scop
     // person.
     const std::optional<Proposal> plain_one = proposed(json.decoded(talcite::bytes("{\"scope\": [\"/filmy\"]}")));
 
-    ought(plain_one.has_value());
-    ought(plain_one && plain_one->media == usual_media() && plain_one->alphabet == Alphabet::mixed &&
+    OUGHT(plain_one.has_value());
+    OUGHT(plain_one && plain_one->media == usual_media() && plain_one->alphabet == Alphabet::mixed &&
           plain_one->limits == Limits{} && plain_one->name.empty());
 
     // Empty kinds are empty kinds: a request for an invitation that gives nothing, but that is what
     // was asked for.
     const std::optional<Proposal> bare = proposed(json.decoded(talcite::bytes("{\"scope\": [\"/filmy\"], \"media\": \"\"}")));
 
-    ought(bare && bare->media.empty());
+    OUGHT(bare && bare->media.empty());
 
-    ought(!proposed(json.decoded(talcite::bytes("{\"name\": \"x\"}"))));
-    ought(!proposed(json.decoded(talcite::bytes("{\"scope\": []}"))));
-    ought(!proposed(json.decoded(talcite::bytes("{\"scope\": [\"/a\"], \"alphabet\": \"runy\"}"))));
-    ought(!proposed(json.decoded(talcite::bytes("[\"/a\"]"))));
+    OUGHT(!proposed(json.decoded(talcite::bytes("{\"name\": \"x\"}"))));
+    OUGHT(!proposed(json.decoded(talcite::bytes("{\"scope\": []}"))));
+    OUGHT(!proposed(json.decoded(talcite::bytes("{\"scope\": [\"/a\"], \"alphabet\": \"runy\"}"))));
+    OUGHT(!proposed(json.decoded(talcite::bytes("[\"/a\"]"))));
 
     // The state by name, for the talk with twa.
-    same(named(State::active), std::string_view{"active"});
-    same(named(State::stalled), std::string_view{"stalled"});
-    same(named(State::exhausted), std::string_view{"exhausted"});
+    SAME(named(State::active), std::string_view{"active"});
+    SAME(named(State::stalled), std::string_view{"stalled"});
+    SAME(named(State::exhausted), std::string_view{"exhausted"});
 }
 
 TRIAL("Invitation: a log entry of the wrong shape drops out, the rest stays") {
@@ -692,24 +692,24 @@ TRIAL("Invitation: a log entry of the wrong shape drops out, the rest stays") {
         "{\"id\": \"a\", \"label\": \"abcd\", \"alphabet\": \"mixed\", \"log\": [[5, \"anna\"], [\"x\", \"anna\", \"a\"],"
         " [6, \"anna\", \"Heat.mkv\"], [7, \"anna\", \"b\", \"c\"], 8], \"use\": {\"failures\": 99999999999}}")));
 
-    ought(one.has_value());
-    ought(one && one->log == std::vector<Note>{Note{at(6), "anna", "Heat.mkv"}});
-    ought(one && one->use.failures == 0xffffffffu);
+    OUGHT(one.has_value());
+    OUGHT(one && one->log == std::vector<Note>{Note{at(6), "anna", "Heat.mkv"}});
+    OUGHT(one && one->use.failures == 0xffffffffu);
 }
 
 TRIAL("Invitation: the daemon's port comes back from the file, and a file of the wrong shape means no port") {
     const stdfs::path root = nooked("twa-zaproszenia-port");
     const twa::codecs::Json json = twa::codecs::json();
 
-    ought(!recalled_port(root, json).get().has_value());
+    OUGHT(!recalled_port(root, json).get().has_value());
 
     kept_port(root, json, 41234).get();
 
     const std::optional<std::uint16_t> back = recalled_port(root, json).get();
 
-    ought(back.has_value());
+    OUGHT(back.has_value());
 
-    if (back) same(*back, std::uint16_t{41234});
+    if (back) SAME(*back, std::uint16_t{41234});
 
     for (const std::string_view bad : {R"({"version":1,"port":0})", R"({"version":1,"port":65536})",
                                        R"({"version":1,"port":-5})", R"({"version":2,"port":41234})",
@@ -717,14 +717,14 @@ TRIAL("Invitation: the daemon's port comes back from the file, and a file of the
                                        "nie json"}) {
         written(root / "port.json", std::string{bad});
 
-        ought(!recalled_port(root, json).get().has_value());
+        OUGHT(!recalled_port(root, json).get().has_value());
     }
 
     written(root / "port.json", R"({"version":1,"port":65535})");
 
-    ought(recalled_port(root, json).get() == std::optional<std::uint16_t>{65535});
+    OUGHT(recalled_port(root, json).get() == std::optional<std::uint16_t>{65535});
 
     written(root / "port.json", R"({"version":1,"port":1})");
 
-    ought(recalled_port(root, json).get() == std::optional<std::uint16_t>{1});
+    OUGHT(recalled_port(root, json).get() == std::optional<std::uint16_t>{1});
 }

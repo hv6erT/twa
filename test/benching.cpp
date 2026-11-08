@@ -23,7 +23,7 @@
 
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 #if __has_include(<valgrind/callgrind.h>)
@@ -139,7 +139,7 @@ TRIAL("Bench: the start of the program up to the panels with their entries") {
         talcite::Term term{{}, muted()};
         twa::ui::Program program{term, settings, {}, {}, pocketed()};
 
-        ought(awaited(loop, [&term, &program, &where] {
+        OUGHT(awaited(loop, [&term, &program, &where] {
             try {
                 return term.shown() == &program.panels() && program.panels().left()->where() == where &&
                        program.panels().left()->entries().size() >= 200;
@@ -183,7 +183,7 @@ TRIAL("Bench: frames of the panels over a library") {
         return one.left()->where() == root && !one.left()->entries().empty() && !one.left()->shelving() && !one.left()->lens_due();
     };
 
-    ought(awaited(loop, ready));
+    OUGHT(awaited(loop, ready));
 
     talcite::Term term{{}, muted()};
 
@@ -225,7 +225,7 @@ TRIAL("Bench: a folder of 20 000 files") {
     measured("folder-enter", 1, [&one, &loop, &root] {
         one.visit(one.left(), root);
 
-        ought(awaited(loop, [&one, &root] {
+        OUGHT(awaited(loop, [&one, &root] {
             return one.left()->where() == root && one.left()->entries().size() >= 20000 && !one.left()->shelving();
         }));
 
@@ -244,7 +244,7 @@ TRIAL("Bench: a folder of 20 000 files") {
     measured("folder-refresh", 1, [&one, &loop, &root, want] {
         one.revisit(root);
 
-        ought(awaited(loop, [&one, want] { return one.left()->table()->rows() == want; }));
+        OUGHT(awaited(loop, [&one, want] { return one.left()->table()->rows() == want; }));
     });
 
     talcite::ui::frames_checked(true);

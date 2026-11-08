@@ -21,7 +21,7 @@
 #include "posterpage.hpp"
 #include "sheets.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Trials of the poster in the corner of a page: where it stands and how it goes with the text, the
@@ -117,52 +117,52 @@ TRIAL("Poster page: the poster stands in the corner and goes with the text") {
     (void)top.render({{0, 0}, {80, 30}});
     (void)top.render({{0, 0}, {80, 30}});
 
-    ought(rooms == 1);
-    ought(one->room().wide == 80);
-    ought(one->room().poster == poster->wants({20, 14}));
-    ought(one->room().poster.wide > 0 && one->room().poster.high == 14);
-    ought(poster->area().at == talcite::ui::Spot{1, 1});
-    ought(twa::ui::text_column(one->room()) == one->room().poster.wide + 3);
-    ought(twa::ui::poster_rows(one->room()) == 15);
+    OUGHT(rooms == 1);
+    OUGHT(one->room().wide == 80);
+    OUGHT(one->room().poster == poster->wants({20, 14}));
+    OUGHT(one->room().poster.wide > 0 && one->room().poster.high == 14);
+    OUGHT(poster->area().at == talcite::ui::Spot{1, 1});
+    OUGHT(twa::ui::text_column(one->room()) == one->room().poster.wide + 3);
+    OUGHT(twa::ui::poster_rows(one->room()) == 15);
 
     page->first(5);
 
     (void)top.render({{0, 0}, {80, 30}});
 
-    ought(poster->area().at == talcite::ui::Spot{1, -4});
+    OUGHT(poster->area().at == talcite::ui::Spot{1, -4});
 
     page->left(3);
 
     (void)top.render({{0, 0}, {80, 30}});
 
-    ought(poster->area().at == talcite::ui::Spot{-2, -4});
+    OUGHT(poster->area().at == talcite::ui::Spot{-2, -4});
 
     page->left(0);
 
     talcite::ui::WheelEvent wheel{{3, 0}, 1};
 
-    ought(top.dispatch(wheel));
-    ought(page->first() != std::optional<std::size_t>{5});
+    OUGHT(top.dispatch(wheel));
+    OUGHT(page->first() != std::optional<std::size_t>{5});
 
     (void)top.render({{0, 0}, {40, 30}});
 
-    ought(rooms == 2);
-    ought(one->room().poster == poster->wants({12, 8}));
-    ought(one->room().poster.high == 8);
+    OUGHT(rooms == 2);
+    OUGHT(one->room().poster == poster->wants({12, 8}));
+    OUGHT(one->room().poster.high == 8);
 
     (void)top.render({{0, 0}, {20, 30}});
 
-    ought(rooms == 3);
-    ought(one->room().poster == talcite::ui::Size{});
-    ought(twa::ui::text_column(one->room()) == 0);
-    ought(twa::ui::poster_rows(one->room()) == 0);
+    OUGHT(rooms == 3);
+    OUGHT(one->room().poster == talcite::ui::Size{});
+    OUGHT(twa::ui::text_column(one->room()) == 0);
+    OUGHT(twa::ui::poster_rows(one->room()) == 0);
 
     poster->clear();
 
     (void)top.render({{0, 0}, {80, 30}});
 
-    ought(rooms == 4);
-    ought(one->room().poster == talcite::ui::Size{});
+    OUGHT(rooms == 4);
+    OUGHT(one->room().poster == talcite::ui::Size{});
 }
 
 // The sheet with room for a poster: a line for its margin, the lines beside it begun right of it
@@ -181,30 +181,30 @@ TRIAL("Poster page: the sheet leaves room for the poster") {
     const std::vector<std::string> lines = lines_of(made.text);
     const std::string in(13, ' ');
 
-    ought(lines.size() == 8);
-    ought(lines[0].empty());
-    ought(lines[1] == in + "Heat");
-    ought(lines[2] == in + "Genres  Crime");
-    ought(lines[3] == in + "[Recognize as…]  [Card…]");
-    ought(lines[4].empty() && lines[5].empty() && lines[6].empty());
-    ought(lines[7] == "Below");
+    OUGHT(lines.size() == 8);
+    OUGHT(lines[0].empty());
+    OUGHT(lines[1] == in + "Heat");
+    OUGHT(lines[2] == in + "Genres  Crime");
+    OUGHT(lines[3] == in + "[Recognize as…]  [Card…]");
+    OUGHT(lines[4].empty() && lines[5].empty() && lines[6].empty());
+    OUGHT(lines[7] == "Below");
 
-    ought(made.chances.size() == 2);
-    ought(made.chances[0].line == 3 && made.chances[0].from == 13);
-    ought(made.chances[1].line == 3 && made.chances[1].from == 13 + std::string{"[Recognize as…]"}.size() + 2);
+    OUGHT(made.chances.size() == 2);
+    OUGHT(made.chances[0].line == 3 && made.chances[0].from == 13);
+    OUGHT(made.chances[1].line == 3 && made.chances[1].from == 13 + std::string{"[Recognize as…]"}.size() + 2);
 
     bool strong = false;
 
     for (const talcite::ui::Mark& one : made.marks)
         if (one.role == "twa.info.strong") strong = one.line == 1 && one.from == 13;
 
-    ought(strong);
+    OUGHT(strong);
 
     const std::vector<std::string> bare = lines_of(twa::ui::written(facts, twa::ui::Room{80, {}}).text);
 
-    ought(bare.size() == 4);
-    ought(bare[0] == "Heat");
-    ought(bare[3] == "Below");
+    OUGHT(bare.size() == 4);
+    OUGHT(bare[0] == "Heat");
+    OUGHT(bare[3] == "Below");
 }
 
 // Info written anew for another width (its plot laid out again) stays scrolled where it was.
@@ -240,8 +240,8 @@ TRIAL("Poster page: Info written anew stays where it was scrolled") {
 
     (void)top.render({{0, 0}, {50, 12}});
 
-    ought(view->text() != wide);
-    ought(view->viewer()->first() == std::optional<std::size_t>{3});
+    OUGHT(view->text() != wide);
+    OUGHT(view->viewer()->first() == std::optional<std::size_t>{3});
 
     settled(loop);
 }
@@ -268,19 +268,19 @@ TRIAL("Quick view: the card stands beside the poster, then the plot and the cast
 
     const talcite::Snapshot shown = top.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(shown, "A Los Angeles Crime Saga"));
-    ought(row(shown, "Al Pacino").find("Val Kilmer") != std::string::npos);
-    ought(row(shown, "Al Pacino").find("Vincent Hanna") != std::string::npos);
-    ought(anywhere(shown, "A crew of thieves and a detective."));
+    OUGHT(anywhere(shown, "A Los Angeles Crime Saga"));
+    OUGHT(row(shown, "Al Pacino").find("Val Kilmer") != std::string::npos);
+    OUGHT(row(shown, "Al Pacino").find("Vincent Hanna") != std::string::npos);
+    OUGHT(anywhere(shown, "A crew of thieves and a detective."));
 
     view->poster()->hold(portrait());
 
     const talcite::Snapshot postered = top.render({{0, 0}, {100, 40}});
     const std::string director = row(postered, "Michael Mann");
 
-    ought(director.find("Director") != std::string::npos);
-    ought(director.find("Director") >= static_cast<std::size_t>(view->poster()->area().size.wide + 3));
-    ought(!anywhere(postered, "Library item"));
+    OUGHT(director.find("Director") != std::string::npos);
+    OUGHT(director.find("Director") >= static_cast<std::size_t>(view->poster()->area().size.wide + 3));
+    OUGHT(!anywhere(postered, "Library item"));
 
     // Written anew for a narrow page, the card stays where it was scrolled.
     (void)top.render({{0, 0}, {100, 12}});
@@ -289,15 +289,15 @@ TRIAL("Quick view: the card stands beside the poster, then the plot and the cast
 
     (void)top.render({{0, 0}, {44, 12}});
 
-    ought(view->card()->first() == std::optional<std::size_t>{2});
+    OUGHT(view->card()->first() == std::optional<std::size_t>{2});
 
     view->card()->first(0);
 
     const talcite::Snapshot top_of = top.render({{0, 0}, {44, 40}});
 
-    ought(anywhere(top_of, "Library item"));
-    ought(row(top_of, "Al Pacino").find("Val Kilmer") == std::string::npos);
-    ought(row(top_of, "Writer").find("Writer") < 4);
+    OUGHT(anywhere(top_of, "Library item"));
+    OUGHT(row(top_of, "Al Pacino").find("Val Kilmer") == std::string::npos);
+    OUGHT(row(top_of, "Writer").find("Writer") < 4);
 
     // Another item starts at its top.
     (void)top.render({{0, 0}, {44, 12}});
@@ -314,7 +314,7 @@ TRIAL("Quick view: the card stands beside the poster, then the plot and the cast
 
     (void)top.render({{0, 0}, {44, 12}});
 
-    ought(view->card()->first() == std::optional<std::size_t>{0});
+    OUGHT(view->card()->first() == std::optional<std::size_t>{0});
 
     settled(loop);
 }
@@ -335,8 +335,8 @@ TRIAL("Poster page: the plot, or else the outline") {
 
     const std::string text = twa::ui::written(facts).text;
 
-    ought(text.find("Plot") != std::string::npos);
-    ought(text.find(" Thieves and a detective.\n") != std::string::npos);
+    OUGHT(text.find("Plot") != std::string::npos);
+    OUGHT(text.find(" Thieves and a detective.\n") != std::string::npos);
 
     film.card.description.set(twa::shelf::Trait::outline, std::string{});
 
@@ -344,7 +344,7 @@ TRIAL("Poster page: the plot, or else the outline") {
 
     twa::ui::plot_facts(none, film, skin, twa::ui::Room{80, {}});
 
-    ought(none.empty());
+    OUGHT(none.empty());
 }
 
 // The lens's verdict follows the title where the head has room beside the poster, and stands on a
@@ -360,14 +360,14 @@ TRIAL("Poster page: the verdict follows the title, or stands under the head") {
 
     twa::ui::headline(wide, heat(), judged, skin, twa::ui::Room{100, {20, 14}});
 
-    ought(wide.size() == 2);
-    ought(wide[0].text.text.starts_with("Heat  "));
-    ought(wide[0].beside && wide[1].beside);
+    OUGHT(wide.size() == 2);
+    OUGHT(wide[0].text.text.starts_with("Heat  "));
+    OUGHT(wide[0].beside && wide[1].beside);
 
     twa::ui::Facts narrow;
 
     twa::ui::headline(narrow, heat(), judged, skin, twa::ui::Room{44, {12, 8}});
 
-    ought(narrow[0].text.text == "Heat");
-    ought(narrow.back().text.text == wide[0].text.text.substr(std::string{"Heat  "}.size()));
+    OUGHT(narrow[0].text.text == "Heat");
+    OUGHT(narrow.back().text.text == wide[0].text.text.substr(std::string{"Heat  "}.size()));
 }

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 using namespace twa::shelf;
 
@@ -73,9 +73,9 @@ std::vector<std::string> order(const std::vector<Ranked>& given) {
 TRIAL("Scoring: a matching title and year score in full and decide") {
     const std::vector<Ranked> made = ranked(ours("Heat", 1995), {theirs("Heat", 1995, "949")});
 
-    same(made.size(), std::size_t{1});
-    ought(near(made.front().score, 1.0));
-    ought(decisive(made));
+    SAME(made.size(), std::size_t{1});
+    OUGHT(near(made.front().score, 1.0));
+    OUGHT(decisive(made));
 }
 
 // A name without a year: the year is no evidence for or against anyone, so the title and the kind
@@ -84,144 +84,144 @@ TRIAL("Scoring: a matching title and year score in full and decide") {
 TRIAL("Scoring: a title without a year weighs on the title and the kind, and decides when alone") {
     const std::vector<Ranked> alone = ranked(ours("Solaris"), {theirs("Solaris", 1972, "593")});
 
-    ought(near(alone.front().score, 1.0));
-    ought(near(alone.front().coverage, 0.7));
-    ought(decisive(alone));
+    OUGHT(near(alone.front().score, 1.0));
+    OUGHT(near(alone.front().coverage, 0.7));
+    OUGHT(decisive(alone));
 
     // One letter off in fifteen: (0.6 · 14/15 + 0.1) / 0.7.
     const std::vector<Ranked> near_by = ranked(ours("Ziemia obiecan"), {theirs("Ziemia obiecana", 1975, "1")});
 
-    ought(near(near_by.front().score, (0.6 * 14.0 / 15.0 + 0.1) / 0.7));
-    ought(decisive(near_by));
+    OUGHT(near(near_by.front().score, (0.6 * 14.0 / 15.0 + 0.1) / 0.7));
+    OUGHT(decisive(near_by));
 
     // One letter off in five is too far: (0.6 · 4/5 + 0.1) / 0.7 is below 0.85.
-    ought(!decisive(ranked(ours("Rejs"), {theirs("Rejsy", 1970, "2")})));
+    OUGHT(!decisive(ranked(ours("Rejs"), {theirs("Rejsy", 1970, "2")})));
 
     // A remake under the same title: two equal scores, nobody leads.
     const std::vector<Ranked> remade = ranked(ours("Solaris"), {theirs("Solaris", 1972, "593"), theirs("Solaris", 2002, "2103")});
 
-    ought(!decisive(remade));
-    same(order(remade), (std::vector<std::string>{"593", "2103"}));
+    OUGHT(!decisive(remade));
+    SAME(order(remade), (std::vector<std::string>{"593", "2103"}));
 
     // A year on our side decides between them.
     const std::vector<Ranked> dated =
         ranked(ours("Solaris", 2002), {theirs("Solaris", 1972, "593"), theirs("Solaris", 2002, "2103")});
 
-    same(order(dated), (std::vector<std::string>{"2103", "593"}));
-    ought(decisive(dated));
+    SAME(order(dated), (std::vector<std::string>{"2103", "593"}));
+    OUGHT(decisive(dated));
 }
 
 TRIAL("Scoring: a year off by one still decides, off by two no longer") {
     const std::vector<Ranked> close = ranked(ours("Heat", 1996), {theirs("Heat", 1995, "949")});
 
-    ought(near(close.front().score, 0.6 + 0.3 * 0.6 + 0.1));
-    ought(decisive(close));
+    OUGHT(near(close.front().score, 0.6 + 0.3 * 0.6 + 0.1));
+    OUGHT(decisive(close));
 
     const std::vector<Ranked> far = ranked(ours("Heat", 1997), {theirs("Heat", 1995, "949")});
 
-    ought(near(far.front().score, 0.7));
-    ought(!decisive(far));
+    OUGHT(near(far.front().score, 0.7));
+    OUGHT(!decisive(far));
 
     // A year one too early counts the same as one too late.
     const std::vector<Ranked> early = ranked(ours("Heat", 1994), {theirs("Heat", 1995, "949")});
 
-    ought(near(early.front().score, close.front().score));
+    OUGHT(near(early.front().score, close.front().score));
 }
 
 TRIAL("Scoring: a number in the title tells a film from its sequel") {
     const std::vector<Ranked> made = ranked(ours("Obcy", 1979), {theirs("Obcy 3", 1992, "8077"), theirs("Obcy", 1979, "348")});
 
-    same(order(made), (std::vector<std::string>{"348", "8077"}));
-    ought(decisive(made));
+    SAME(order(made), (std::vector<std::string>{"348", "8077"}));
+    OUGHT(decisive(made));
 
     // A title similar in letters but with another number: a penalty for the number.
     const std::vector<Ranked> sequel = ranked(ours("Obcy 3"), {theirs("Obcy 4", std::nullopt, "8078")});
 
-    ought(sequel.front().score < 0.6);
+    OUGHT(sequel.front().score < 0.6);
 }
 
 TRIAL("Scoring: Roman numerals and digits are one number, a lone X is a word") {
     const std::vector<Ranked> rocky = ranked(ours("Rocky II", 1979), {theirs("Rocky 2", 1979, "1367")});
 
-    ought(near(rocky.front().score, 1.0));
+    OUGHT(near(rocky.front().score, 1.0));
 
     const std::vector<Ranked> xmen = ranked(ours("X-Men", 2000), {theirs("X-Men", 2000, "36657")});
 
-    ought(near(xmen.front().score, 1.0));
+    OUGHT(near(xmen.front().score, 1.0));
 
     const std::vector<Ranked> two = ranked(ours("X-Men", 2003), {theirs("X-Men 2", 2003, "36658")});
 
-    ought(two.front().score < 0.85);
+    OUGHT(two.front().score < 0.85);
 }
 
 TRIAL("Scoring: letter case, diacritics and punctuation do not matter") {
     const std::vector<Ranked> polish = ranked(ours("zazolc gesla jazn", 2001), {theirs("Zażółć gęślą jaźń!", 2001, "1")});
 
-    ought(near(polish.front().score, 1.0));
+    OUGHT(near(polish.front().score, 1.0));
 
     const std::vector<Ranked> colon = ranked(ours("Mission Impossible", 1996), {theirs("Mission: Impossible", 1996, "954")});
 
-    ought(near(colon.front().score, 1.0));
+    OUGHT(near(colon.front().score, 1.0));
 
     const std::vector<Ranked> signs = ranked(ours("AEROFLOT STRASSE OEUVRE", 2000), {theirs("Æroflot Straße Œuvre", 2000, "2")});
 
-    ought(near(signs.front().score, 1.0));
+    OUGHT(near(signs.front().score, 1.0));
 
     const std::vector<Ranked> cyrillic = ranked(ours("СОЛЯРИС", 1972), {theirs("Солярис", 1972, "593")});
 
-    ought(near(cyrillic.front().score, 1.0));
+    OUGHT(near(cyrillic.front().score, 1.0));
 
     const std::vector<Ranked> yo = ranked(ours("ЁЛКИ", 2010), {theirs("ёлки", 2010, "3")});
 
-    ought(near(yo.front().score, 1.0));
+    OUGHT(near(yo.front().score, 1.0));
 
     const std::vector<Ranked> thorn = ranked(ours("Thor", 2011), {theirs("Þór", 2011, "10195")});
 
-    ought(near(thorn.front().score, 1.0));
+    OUGHT(near(thorn.front().score, 1.0));
 
     // The multiplication sign and a dash from General Punctuation are spaces, as in ASCII.
     const std::vector<Ranked> times = ranked(ours("Frost Nixon", 2008), {theirs("Frost×Nixon", 2008, "11499")});
 
-    ought(near(times.front().score, 1.0));
+    OUGHT(near(times.front().score, 1.0));
 
     const std::vector<Ranked> spaced = ranked(ours("Frost Nixon", 2008), {theirs("Frost × Nixon", 2008, "11499")});
 
-    ought(near(spaced.front().score, 1.0));
+    OUGHT(near(spaced.front().score, 1.0));
 
     const std::vector<Ranked> dash = ranked(ours("Mission Impossible", 1996), {theirs("Mission — Impossible", 1996, "954")});
 
-    ought(near(dash.front().score, 1.0));
+    OUGHT(near(dash.front().score, 1.0));
 
     // A name made on a Mac writes the accents after their letters (NFD); it compares like the
     // composed title.
     const std::vector<Ranked> apart = ranked(ours("Ame\xcc\x81lie", 2001), {theirs("Amélie", 2001, "194")});
 
-    ought(near(apart.front().score, 1.0));
-    same(twa::shelf::plained("Ame\xcc\x81lie"), twa::shelf::plained("Amélie"));
+    OUGHT(near(apart.front().score, 1.0));
+    SAME(twa::shelf::plained("Ame\xcc\x81lie"), twa::shelf::plained("Amélie"));
 }
 
 TRIAL("Scoring: the distance knows insertion, deletion and substitution") {
-    same(ranked(ours("Heat", 1995), {theirs("Heats", 1995, "1")}).front().score,
+    SAME(ranked(ours("Heat", 1995), {theirs("Heats", 1995, "1")}).front().score,
          ranked(ours("Heats", 1995), {theirs("Heat", 1995, "1")}).front().score);
 
-    ought(near(ranked(ours("Heat", 1995), {theirs("Heats", 1995, "1")}).front().score, 0.6 * 0.8 + 0.4));
-    ought(near(ranked(ours("Heat", 1995), {theirs("Hear", 1995, "1")}).front().score, 0.6 * 0.75 + 0.4));
+    OUGHT(near(ranked(ours("Heat", 1995), {theirs("Heats", 1995, "1")}).front().score, 0.6 * 0.8 + 0.4));
+    OUGHT(near(ranked(ours("Heat", 1995), {theirs("Hear", 1995, "1")}).front().score, 0.6 * 0.75 + 0.4));
 }
 
 TRIAL("Scoring: a word of digits and letters is not a number") {
     const std::vector<Ranked> made = ranked(ours("Up 3D", 2009), {theirs("Up", 2009, "14160")});
 
-    ought(near(made.front().score, 0.6 * 0.4 + 0.4));
+    OUGHT(near(made.front().score, 0.6 * 0.4 + 0.4));
 }
 
 TRIAL("Scoring: the candidate's original title counts the same as the translated one") {
     const std::vector<Ranked> english = ranked(ours("Heat", 1995), {theirs("Gorączka", 1995, "949", "Heat")});
 
-    ought(near(english.front().score, 1.0));
+    OUGHT(near(english.front().score, 1.0));
 
     const std::vector<Ranked> polish = ranked(ours("Gorączka", 1995), {theirs("Gorączka", 1995, "949", "Heat")});
 
-    ought(near(polish.front().score, 1.0));
+    OUGHT(near(polish.front().score, 1.0));
 }
 
 // A candidate carrying the item's own id is the item, whatever its title says; another id, or an id
@@ -241,9 +241,9 @@ TRIAL("Scoring: the same IMDb id scores in full") {
 
     const std::vector<Ranked> made = ranked(mine, {other_id, same_id});
 
-    same(made.front().candidate.id, std::string{"31428"});
-    ought(near(made.front().score, 1.0));
-    ought(made.back().score < 1.0);
+    SAME(made.front().candidate.id, std::string{"31428"});
+    OUGHT(near(made.front().score, 1.0));
+    OUGHT(made.back().score < 1.0);
 }
 
 // TMDB numbers films and series separately: a film whose NFO says tmdb 1399 is not the series with
@@ -264,10 +264,10 @@ TRIAL("Scoring: the same id of another kind is another work") {
 
     const std::vector<Ranked> made = ranked(mine, {series, film});
 
-    same(made.size(), std::size_t{2});
-    ought(made.front().candidate.card.identity.kind == Kind::movie);
-    ought(near(made.front().score, 1.0));
-    ought(made.back().score < 1.0);
+    SAME(made.size(), std::size_t{2});
+    OUGHT(made.front().candidate.card.identity.kind == Kind::movie);
+    OUGHT(near(made.front().score, 1.0));
+    OUGHT(made.back().score < 1.0);
 }
 
 // A name with both titles, as downloaded films often have, decides against a candidate that has both,
@@ -276,19 +276,19 @@ TRIAL("Scoring: the same id of another kind is another work") {
 TRIAL("Scoring: a name with the original and the translated title decides") {
     const Candidate sun = theirs("Miejsce pod słońcem", 1951, "25673", "A Place in the Sun");
 
-    ought(near(ranked(ours("A place in the Sun Miejsce pod słońcem", 1951), {sun}).front().score, 1.0));
-    ought(near(ranked(ours("Miejsce pod słońcem A Place in the Sun", 1951), {sun}).front().score, 1.0));
-    ought(decisive(ranked(ours("A.place. in.the. Sun. Miejsce. pod. słońcem.", 1951), {sun})));
+    OUGHT(near(ranked(ours("A place in the Sun Miejsce pod słońcem", 1951), {sun}).front().score, 1.0));
+    OUGHT(near(ranked(ours("Miejsce pod słońcem A Place in the Sun", 1951), {sun}).front().score, 1.0));
+    OUGHT(decisive(ranked(ours("A.place. in.the. Sun. Miejsce. pod. słońcem.", 1951), {sun})));
 
-    ought(ranked(ours("A place in the Sun Miejsce pod słońcem", 1951), {theirs("A Place in the Sun", 1951, "1")}).front().score < 0.85);
-    ought(ranked(ours("Sun Valley", 1951), {sun}).front().score < 0.85);
+    OUGHT(ranked(ours("A place in the Sun Miejsce pod słońcem", 1951), {theirs("A Place in the Sun", 1951, "1")}).front().score < 0.85);
+    OUGHT(ranked(ours("Sun Valley", 1951), {sun}).front().score < 0.85);
 }
 
 TRIAL("Scoring: an article costs, because we do not strip it") {
     const std::vector<Ranked> made = ranked(ours("Matrix", 1999), {theirs("The Matrix", 1999, "603")});
 
-    ought(made.front().score < 0.85);
-    ought(made.front().score > 0.7);
+    OUGHT(made.front().score < 0.85);
+    OUGHT(made.front().score > 0.7);
 }
 
 TRIAL("Scoring: another kind loses one tenth") {
@@ -298,7 +298,7 @@ TRIAL("Scoring: another kind loses one tenth") {
 
     const std::vector<Ranked> made = ranked(ours("Heat", 1995), {series});
 
-    ought(near(made.front().score, 0.9));
+    OUGHT(near(made.front().score, 0.9));
 }
 
 TRIAL("Scoring: a lead equal to the threshold decides") {
@@ -310,19 +310,19 @@ TRIAL("Scoring: a lead equal to the threshold decides") {
 
     const std::vector<Ranked> made = ranked(ours("Heat", 1995), {series, theirs("Heat", 1995, "1")});
 
-    same(order(made), (std::vector<std::string>{"1", "2"}));
-    ought(decisive(made));
+    SAME(order(made), (std::vector<std::string>{"1", "2"}));
+    OUGHT(decisive(made));
 }
 
 TRIAL("Scoring: nothing and empty titles do not decide") {
-    ought(!decisive({}));
+    OUGHT(!decisive({}));
 
     // Without a title and a year only the kind is known: a tenth of the weight, too little to decide
     // however well it matches.
     const std::vector<Ranked> blank = ranked(ours(""), {theirs("", std::nullopt, "1")});
 
-    ought(near(blank.front().coverage, 0.1));
-    ought(!decisive(blank));
+    OUGHT(near(blank.front().coverage, 0.1));
+    OUGHT(!decisive(blank));
 }
 
 TRIAL("Scoring: a lead just below the threshold is not enough") {
@@ -331,31 +331,31 @@ TRIAL("Scoring: a lead just below the threshold is not enough") {
     const std::vector<Ranked> made =
         ranked(ours("Heat", 1996), {theirs("Heat", std::nullopt, "1"), theirs("Heat", 1995, "949")});
 
-    same(order(made), (std::vector<std::string>{"949", "1"}));
-    ought(!decisive(made));
+    SAME(order(made), (std::vector<std::string>{"949", "1"}));
+    OUGHT(!decisive(made));
 }
 
 TRIAL("Scoring: the identity from a candidate takes the original title and year") {
     const Identity made = adopted(theirs("Gorączka", 1995, "949", "Heat"));
 
-    same(made.title, std::string{"Heat"});
-    same(made.years.from, std::optional<int>{1995});
-    ought(made.kind == Kind::movie);
+    SAME(made.title, std::string{"Heat"});
+    SAME(made.years.from, std::optional<int>{1995});
+    OUGHT(made.kind == Kind::movie);
 
-    same(adopted(theirs("Gorączka", 1995, "949")).title, std::string{"Gorączka"});
+    SAME(adopted(theirs("Gorączka", 1995, "949")).title, std::string{"Gorączka"});
 
     // An empty original title means no original title.
     Candidate blank = theirs("Gorączka", 1995, "949");
 
     blank.card.description.set(Trait::original, std::string{});
 
-    same(adopted(blank).title, std::string{"Gorączka"});
+    SAME(adopted(blank).title, std::string{"Gorączka"});
 
     Candidate series = theirs("Czarne lustro", 2011, "42009", "Black Mirror");
 
     series.card.identity.kind = Kind::series;
 
-    ought(adopted(series).kind == Kind::series);
+    OUGHT(adopted(series).kind == Kind::series);
 }
 
 // Two films under one title without a year tie on the name; the running time of the file parts
@@ -365,16 +365,16 @@ TRIAL("Scoring: the running time parts two films under one title") {
     const std::vector<Ranked> tied =
         ranked(ours("Solaris"), {lasting("Solaris", 1972, "593", 167), lasting("Solaris", 2002, "2103", 99)});
 
-    ought(!decisive(tied));
+    OUGHT(!decisive(tied));
 
     const std::vector<Ranked> made =
         ranked(running("Solaris", 101), {lasting("Solaris", 1972, "593", 167), lasting("Solaris", 2002, "2103", 99)});
 
-    ought(order(made) == std::vector<std::string>{"2103", "593"});
-    ought(near(made.front().score, 1.0));
-    ought(near(made.front().coverage, 0.9));
-    ought(near(made[1].score, 0.7 / 0.9));
-    ought(decisive(made));
+    OUGHT(order(made) == std::vector<std::string>{"2103", "593"});
+    OUGHT(near(made.front().score, 1.0));
+    OUGHT(near(made.front().coverage, 0.9));
+    OUGHT(near(made[1].score, 0.7 / 0.9));
+    OUGHT(decisive(made));
 }
 
 // The likeness falls evenly past the tolerance (five percent, at least three minutes) and reaches
@@ -391,10 +391,10 @@ TRIAL("Scoring: the running time within the tolerance is the same, past it the l
         return -1.0;
     };
 
-    ought(near(first(170, 170), 1.0));
-    ought(near(first(164, 170), 1.0));
-    ought(near(first(170, 161), (1.0 + 0.2 * (1.0 - (9.0 - 8.05) / (3.0 * 8.05))) / 1.2));
-    ought(near(first(100, 170), 1.0 / 1.2));
+    OUGHT(near(first(170, 170), 1.0));
+    OUGHT(near(first(164, 170), 1.0));
+    OUGHT(near(first(170, 161), (1.0 + 0.2 * (1.0 - (9.0 - 8.05) / (3.0 * 8.05))) / 1.2));
+    OUGHT(near(first(100, 170), 1.0 / 1.2));
 }
 
 // A file that fits no candidate (a longer cut, a sample) says something about itself: the running
@@ -404,12 +404,12 @@ TRIAL("Scoring: a running time that fits nobody counts for nobody, an unknown on
     const std::vector<Ranked> longer =
         ranked(running("The Lord of the Rings", 228, 2001), {lasting("The Lord of the Rings", 2001, "120", 178)});
 
-    ought(near(longer.front().score, 1.0));
-    ought(near(longer.front().coverage, 1.0));
-    ought(decisive(longer));
+    OUGHT(near(longer.front().score, 1.0));
+    OUGHT(near(longer.front().coverage, 1.0));
+    OUGHT(decisive(longer));
 
     const std::vector<Ranked> unknown = ranked(running("Heat", 170, 1995), {theirs("Heat", 1995, "949")});
 
-    ought(near(unknown.front().score, 1.0));
-    ought(decisive(unknown));
+    OUGHT(near(unknown.front().score, 1.0));
+    OUGHT(decisive(unknown));
 }

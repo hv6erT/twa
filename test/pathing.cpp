@@ -11,7 +11,7 @@
 #include "talcite/bytes.hpp"
 #include "talcite/fs.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 namespace {
 
@@ -47,8 +47,8 @@ void planted(const stdfs::path& where, const std::string& text) {
 TRIAL("Paths: the user folder comes from the environment with the program name") {
     const stdfs::path base = told();
 
-    ought(!base.empty());
-    same(talcite::fs::to_string(twa::paths::user()), talcite::fs::to_string(base / "twa"));
+    OUGHT(!base.empty());
+    SAME(talcite::fs::to_string(twa::paths::user()), talcite::fs::to_string(base / "twa"));
 }
 
 // The folder beside the program is the one holding the executable, as the system reports it, not
@@ -56,13 +56,13 @@ TRIAL("Paths: the user folder comes from the environment with the program name")
 TRIAL("Paths: beside the program lies the executable") {
     const stdfs::path beside = twa::paths::shipped();
 
-    ought(!beside.empty());
-    ought(beside.is_absolute());
+    OUGHT(!beside.empty());
+    OUGHT(beside.is_absolute());
 
 #ifdef _WIN32
-    ought(stdfs::exists(beside / "twa-test.exe"));
+    OUGHT(stdfs::exists(beside / "twa-test.exe"));
 #else
-    ought(stdfs::exists(beside / "twa-test"));
+    OUGHT(stdfs::exists(beside / "twa-test"));
 #endif
 }
 
@@ -85,16 +85,16 @@ TRIAL("Paths: fetched prefers the user's file, then the shipped one, and gives n
     stdfs::remove_all(own.parent_path(), why);
     stdfs::remove_all(beside.parent_path(), why);
 
-    same(fetched(), std::string{"<nic>"});
-    ought(!stdfs::exists(own));
+    SAME(fetched(), std::string{"<nic>"});
+    OUGHT(!stdfs::exists(own));
 
     planted(beside, "shipped");
 
-    same(fetched(), std::string{"shipped"});
+    SAME(fetched(), std::string{"shipped"});
 
     planted(own, "own");
 
-    same(fetched(), std::string{"own"});
+    SAME(fetched(), std::string{"own"});
 
     stdfs::remove_all(own.parent_path(), why);
     stdfs::remove_all(beside.parent_path(), why);
@@ -106,7 +106,7 @@ TRIAL("Paths: fetched prefers the user's file, then the shipped one, and gives n
 TRIAL("Paths: installed data lies in share/twa next to the program's folder") {
     const stdfs::path from = twa::paths::shipped();
 
-    same(talcite::fs::to_string(twa::paths::installed()),
+    SAME(talcite::fs::to_string(twa::paths::installed()),
          talcite::fs::to_string(from.parent_path() / "share" / "twa"));
 }
 
@@ -130,11 +130,11 @@ TRIAL("Paths: fetched reaches for installed data when there is none beside the p
 
     planted(kept, "installed");
 
-    same(fetched(), std::string{"installed"});
+    SAME(fetched(), std::string{"installed"});
 
     planted(beside, "shipped");
 
-    same(fetched(), std::string{"shipped"});
+    SAME(fetched(), std::string{"shipped"});
 
     stdfs::remove_all(beside.parent_path(), why);
     stdfs::remove_all(kept.parent_path(), why);
@@ -157,7 +157,7 @@ TRIAL("Paths: listed gathers names from all folders, alphabetically and without 
     stdfs::remove_all(beside, why);
     stdfs::remove_all(kept, why);
 
-    ought(twa::paths::listed(relative, ".json").get().empty());
+    OUGHT(twa::paths::listed(relative, ".json").get().empty());
 
     planted(own / "zmierzch.json", "{}");
     planted(own / "brzask.json", "{}");
@@ -168,7 +168,7 @@ TRIAL("Paths: listed gathers names from all folders, alphabetically and without 
     planted(kept / "akwarela.json", "{}");
     stdfs::create_directories(own / "katalog.json", why);
 
-    same(twa::paths::listed(relative, ".json").get(),
+    SAME(twa::paths::listed(relative, ".json").get(),
          (std::vector<std::string>{"akwarela", "brzask", "kolor", "zmierzch"}));
 
     stdfs::remove_all(own, why);
@@ -189,11 +189,11 @@ TRIAL("Paths: made creates nested folders and stays silent when they exist") {
 
     twa::paths::made(where);
 
-    ought(stdfs::is_directory(where));
+    OUGHT(stdfs::is_directory(where));
 
     twa::paths::made(where);
 
-    ought(stdfs::is_directory(where));
+    OUGHT(stdfs::is_directory(where));
 
     stdfs::remove_all(where.parent_path(), why);
 }

@@ -32,7 +32,7 @@
 
 #include "messages.hpp"
 #include "prompts.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "shells.hpp"
 #include "stage.hpp"
 
@@ -143,7 +143,7 @@ stdfs::path grounded(std::string_view name) {
 void opened(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where) {
     one.visit(one.left(), where);
 
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty(); }));
 
     (void)one.render({{0, 0}, {100, 30}});
 }
@@ -161,7 +161,7 @@ void aimed(twa::ui::Panels& one, const std::string& name) {
 
     for (int step = 0; step < 10 && pointed(one) != name; ++step) (void)pressed(one, talcite::ui::Code::down);
 
-    ought(pointed(one) == name);
+    OUGHT(pointed(one) == name);
 }
 
 // The text of the script handed to the terminal (the last argument of the command).
@@ -189,13 +189,13 @@ TRIAL("Opening: Enter on a file opens it in the default program, on a folder ent
 
     aimed(one, "plik.xyz");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&fake] { return fake->asked.size() == 2; }));
-    same(fake->asked, (std::vector<std::string>{"runnable plik.xyz", "open plik.xyz"}));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&fake] { return fake->asked.size() == 2; }));
+    SAME(fake->asked, (std::vector<std::string>{"runnable plik.xyz", "open plik.xyz"}));
+    OUGHT(one.modals()->current() == nullptr);
 
     // Enter is the key of every step into a folder: it leaves no tip in the hint line.
-    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "Open · Enter"));
+    OUGHT(!anywhere(one.render({{0, 0}, {100, 30}}), "Open · Enter"));
 
     const talcite::Snapshot shown = one.render({{0, 0}, {100, 30}});
 
@@ -204,20 +204,20 @@ TRIAL("Opening: Enter on a file opens it in the default program, on a folder ent
     for (int y = 0; y < shown.size().high && row < 0; ++y)
         if (read(shown, y).substr(0, 50).find("plik.xyz") != std::string::npos) row = y;
 
-    ought(row > 0);
+    OUGHT(row > 0);
 
     talcite::ui::DoubleClickEvent twice{{5, row}, talcite::ui::Mouse::left};
 
     (void)one.dispatch(twice);
 
-    ought(awaited(loop, [&fake] { return fake->asked.size() == 4; }));
-    same(fake->asked.back(), std::string{"open plik.xyz"});
+    OUGHT(awaited(loop, [&fake] { return fake->asked.size() == 4; }));
+    SAME(fake->asked.back(), std::string{"open plik.xyz"});
 
     aimed(one, "podkatalog");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where / "podkatalog"; }));
-    same(fake->asked.size(), std::size_t{4});
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where / "podkatalog"; }));
+    SAME(fake->asked.size(), std::size_t{4});
 }
 
 // Opening is an action like any other: with open on F12 Enter opens nothing, and F12 opens.
@@ -241,18 +241,18 @@ TRIAL("Opening: the key comes from the settings, Enter opens nothing once it is 
     (void)pressed(one, talcite::ui::Code::enter);
     settled(loop);
 
-    same(one.left()->where(), where);
+    SAME(one.left()->where(), where);
 
     aimed(one, "plik.xyz");
 
     (void)pressed(one, talcite::ui::Code::enter);
     settled(loop);
 
-    ought(fake->asked.empty());
+    OUGHT(fake->asked.empty());
 
-    ought(pressed(one, talcite::ui::Code::f12));
-    ought(awaited(loop, [&fake] { return fake->asked.size() == 2; }));
-    same(fake->asked.back(), std::string{"open plik.xyz"});
+    OUGHT(pressed(one, talcite::ui::Code::f12));
+    OUGHT(awaited(loop, [&fake] { return fake->asked.size() == 2; }));
+    SAME(fake->asked.back(), std::string{"open plik.xyz"});
 }
 
 // Opening came after the other actions: a key someone gave to one of them before stays with it, so
@@ -274,11 +274,11 @@ TRIAL("Opening: Enter given to another action before stays with it") {
 
     aimed(one, "plik.xyz");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(one.modals()->current() != nullptr);
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Copy"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "Copy"));
     settled(loop);
-    ought(fake->asked.empty());
+    OUGHT(fake->asked.empty());
 }
 
 // Open with... works on a file or a folder, never on `..`.
@@ -296,18 +296,18 @@ TRIAL("Open with: nothing on .., the list for a folder") {
 
     (void)pressed(one, talcite::ui::Code::home);
 
-    ought(one.left()->upward());
+    OUGHT(one.left()->upward());
 
     (void)pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true});
     settled(loop);
 
-    ought(fake->asked.empty());
-    ought(one.modals()->current() == nullptr);
+    OUGHT(fake->asked.empty());
+    OUGHT(one.modals()->current() == nullptr);
 
     aimed(one, "podkatalog");
 
-    ought(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
-    ought(awaited(loop, [&fake] { return fake->asked == std::vector<std::string>{"list podkatalog"}; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
+    OUGHT(awaited(loop, [&fake] { return fake->asked == std::vector<std::string>{"list podkatalog"}; }));
 }
 
 // The directory tree beside a panel has its own Enter, and Quick view keeps its keys: opening does
@@ -324,7 +324,7 @@ TRIAL("Opening: not from the directory tree or Quick view beside the panel") {
 
     one.visit(one.right(), where);
 
-    ought(awaited(loop, [&one, &where] { return one.right()->where() == where && !one.right()->entries().empty(); }));
+    OUGHT(awaited(loop, [&one, &where] { return one.right()->where() == where && !one.right()->entries().empty(); }));
 
     one.right()->table()->focus();
 
@@ -334,27 +334,27 @@ TRIAL("Opening: not from the directory tree or Quick view beside the panel") {
         if (one.right()->current() != nullptr && one.right()->current()->where.filename() == "plik.xyz") break;
     }
 
-    ought(one.right()->current() != nullptr && one.right()->current()->where.filename() == "plik.xyz");
+    OUGHT(one.right()->current() != nullptr && one.right()->current()->where.filename() == "plik.xyz");
 
     one.look(0, twa::ui::Look::tree);
 
     (void)pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true});
     settled(loop);
 
-    ought(fake->asked.empty());
+    OUGHT(fake->asked.empty());
 
     // Nor from Quick view, which has the focus after Tab and follows the panel's file.
     one.look(0, twa::ui::Look::quick);
     one.right()->table()->focus();
 
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(!one.right()->table()->focused());
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(!one.right()->table()->focused());
 
     (void)pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true});
     (void)pressed(one, talcite::ui::Code::enter);
     settled(loop);
 
-    ought(fake->asked.empty());
+    OUGHT(fake->asked.empty());
 }
 
 #ifndef _WIN32
@@ -388,11 +388,11 @@ TRIAL("Opening: a script with a line break in its name is refused, not typed") {
 
     aimed(one, "dwa\nwiersze.sh");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "line break"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "line break"));
     settled(loop);
-    same(handed, 0);
+    SAME(handed, 0);
 }
 
 #endif
@@ -425,16 +425,16 @@ TRIAL("Opening: a script runs in the terminal, its name quoted for the shell") {
 
     aimed(one, "mój skrypt's.sh");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&handed] { return handed.has_value(); }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&handed] { return handed.has_value(); }));
 
-    same(fake->asked, (std::vector<std::string>{"runnable mój skrypt's.sh", "origin mój skrypt's.sh"}));
-    ought(handed->where == where);
+    SAME(fake->asked, (std::vector<std::string>{"runnable mój skrypt's.sh", "origin mój skrypt's.sh"}));
+    OUGHT(handed->where == where);
 
 #ifdef _WIN32
-    ought(script.find("\"" + talcite::fs::to_string(where / talcite::fs::from_string("mój skrypt's.sh")) + "\"") != std::string::npos);
+    OUGHT(script.find("\"" + talcite::fs::to_string(where / talcite::fs::from_string("mój skrypt's.sh")) + "\"") != std::string::npos);
 #else
-    ought(script.find("'" + talcite::fs::to_string(where) + "/mój skrypt'\\''s.sh'") != std::string::npos);
+    OUGHT(script.find("'" + talcite::fs::to_string(where) + "/mój skrypt'\\''s.sh'") != std::string::npos);
 #endif
 }
 
@@ -465,21 +465,21 @@ TRIAL("Opening: a download from the internet runs only after the question") {
 
     aimed(one, "plik.xyz");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Confirm*>(one.modals()->current()) != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "came from the internet"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::Confirm*>(one.modals()->current()) != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "came from the internet"));
 
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
     settled(loop);
 
-    ought(one.modals()->current() == nullptr);
-    same(handed, 0);
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(handed, 0);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::Confirm*>(one.modals()->current()) != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::Confirm*>(one.modals()->current()) != nullptr; }));
 
-    ought(pressed(one, U'r'));
-    ought(awaited(loop, [&handed] { return handed == 1; }));
+    OUGHT(pressed(one, U'r'));
+    OUGHT(awaited(loop, [&handed] { return handed == 1; }));
 }
 
 // A type without a program opens "Open with..." by itself, with the sentence why; the program
@@ -501,21 +501,21 @@ TRIAL("Opening: a type without a program opens Open with…, and the program pic
 
     aimed(one, "plik.xyz");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
 
     const talcite::Snapshot shown = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(shown, "The system has no default program for .xyz files."));
-    ought(anywhere(shown, "Notatnik"));
-    ought(anywhere(shown, "Other program…"));
+    OUGHT(anywhere(shown, "The system has no default program for .xyz files."));
+    OUGHT(anywhere(shown, "Notatnik"));
+    OUGHT(anywhere(shown, "Other program…"));
 
     fake->answer = talcite::Started::opened;
 
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&fake] { return fake->asked.back() == "with edytor plik.xyz"; }));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&fake] { return fake->asked.back() == "with edytor plik.xyz"; }));
+    OUGHT(one.modals()->current() == nullptr);
 }
 
 // Shift+Enter asks for the list; a program named in the field (a path) is asked how it runs and,
@@ -537,40 +537,40 @@ TRIAL("Open with: Shift+Enter, and a program named in the field") {
 
     aimed(one, "plik.xyz");
 
-    ought(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
 
-    same(fake->asked, (std::vector<std::string>{"list plik.xyz"}));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Edytor (default)"));
+    SAME(fake->asked, (std::vector<std::string>{"list plik.xyz"}));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "Edytor (default)"));
 
     // Other program... leads to the field.
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
     const std::string program = talcite::fs::to_string(where / "program");
 
     typed(one, program);
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&fake, &program] { return fake->asked.back() == "by " + program + " plik.xyz"; }));
-    same(fake->asked[1], std::string{"runnable program"});
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&fake, &program] { return fake->asked.back() == "by " + program + " plik.xyz"; }));
+    SAME(fake->asked[1], std::string{"runnable program"});
 
     // Without the tick nothing is kept for the kind.
-    ought(twa::programs(settings).empty());
+    OUGHT(twa::programs(settings).empty());
 
     // A path with a folder in it but not from the root is the file's folder's.
-    ought(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
     typed(one, "bin/narzedzie");
 
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
     const std::string tool = talcite::fs::to_string(where / "bin" / "narzedzie");
 
-    ought(awaited(loop, [&fake, &tool] { return fake->asked.back() == "by " + tool + " plik.xyz"; }));
+    OUGHT(awaited(loop, [&fake, &tool] { return fake->asked.back() == "by " + tool + " plik.xyz"; }));
 }
 
 namespace {
@@ -617,11 +617,11 @@ talcite::ui::Field* field_under(talcite::ui::Node& under) {
 // a star before it; a word with a dot, a space or a separator inside is none. A program put into a
 // list takes the place of the one for its extension or comes last.
 TRIAL("Programs: an extension as typed, and a program put into a list") {
-    same(twa::extension_typed("mkv"), std::string{".mkv"});
-    same(twa::extension_typed(" .MKV "), std::string{".mkv"});
-    same(twa::extension_typed("*.mkv"), std::string{".mkv"});
+    SAME(twa::extension_typed("mkv"), std::string{".mkv"});
+    SAME(twa::extension_typed(" .MKV "), std::string{".mkv"});
+    SAME(twa::extension_typed("*.mkv"), std::string{".mkv"});
 
-    for (const std::string_view none : {"", " ", ".", "*", "*.", "tar.gz", "a b", "x/y", "x\\y", "**.mkv"}) same(twa::extension_typed(none), std::string{});
+    for (const std::string_view none : {"", " ", ".", "*", "*.", "tar.gz", "a b", "x/y", "x\\y", "**.mkv"}) SAME(twa::extension_typed(none), std::string{});
 
     std::vector<twa::Program> all{{".mkv", "vlc", "VLC", {}}, {".srt", {}, {}, "edytor"}};
 
@@ -629,7 +629,7 @@ TRIAL("Programs: an extension as typed, and a program put into a list") {
     twa::placed(all, twa::Program{".nfo", {}, {}, "notatnik"});
     twa::placed(all, twa::Program{"", {}, {}, "nic"});
 
-    same(all, (std::vector<twa::Program>{{".mkv", "mpv", "mpv", {}}, {".srt", {}, {}, "edytor"}, {".nfo", {}, {}, "notatnik"}}));
+    SAME(all, (std::vector<twa::Program>{{".mkv", "mpv", "mpv", {}}, {".srt", {}, {}, "edytor"}, {".nfo", {}, {}, "notatnik"}}));
 }
 
 // The Programs page of the options: a row for every kind with its program, Change... and Remove.
@@ -666,42 +666,42 @@ TRIAL("Options: the Programs page changes, removes and adds programs, written by
 
     opened_options();
 
-    ought(options() != nullptr);
+    OUGHT(options() != nullptr);
 
     if (options() == nullptr) return;
 
-    same(options()->shown(), std::string{"programs"});
+    SAME(options()->shown(), std::string{"programs"});
 
     talcite::Snapshot shown = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(shown, ".mkv"));
-    ought(anywhere(shown, "VLC"));
-    ought(anywhere(shown, "/usr/bin/edytor"));
+    OUGHT(anywhere(shown, ".mkv"));
+    OUGHT(anywhere(shown, "VLC"));
+    OUGHT(anywhere(shown, "/usr/bin/edytor"));
 
     // Change... on .mkv: the window for the kind, without a file.
     talcite::ui::Button* change = button_in(*options(), "Change…");
 
-    ought(change != nullptr);
+    OUGHT(change != nullptr);
 
     if (change == nullptr) return;
 
     change->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
-    same(fake->asked.back(), std::string{"kind .mkv"});
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    SAME(fake->asked.back(), std::string{"kind .mkv"});
 
     shown = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(shown, "Program for files"));
-    ought(anywhere(shown, "Files .mkv"));
-    ought(anywhere(shown, "Choose"));
-    ought(!anywhere(shown, "Always open"));
-    ought(always_tick(*one.modals()->current()) == nullptr);
+    OUGHT(anywhere(shown, "Program for files"));
+    OUGHT(anywhere(shown, "Files .mkv"));
+    OUGHT(anywhere(shown, "Choose"));
+    OUGHT(!anywhere(shown, "Always open"));
+    OUGHT(always_tick(*one.modals()->current()) == nullptr);
 
     // Browse... is there too, and Back of its tree returns to the window.
     if (talcite::ui::Button* browse = button_in(*one.modals()->current(), "Browse…")) browse->pick();
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         auto* tree = dynamic_cast<twa::ui::TreeDialog*>(one.modals()->current());
 
         return tree != nullptr && tree->view()->filing();
@@ -709,61 +709,61 @@ TRIAL("Options: the Programs page changes, removes and adds programs, written by
 
     if (talcite::ui::Button* back = button_in(*one.modals()->current(), "Back")) back->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
 
     if (auto* back_in = dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current())) back_in->begin();
 
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(options() != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(options() != nullptr);
 
     shown = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(shown, "Edytor"));
-    ought(!anywhere(shown, "VLC"));
-    same(twa::programs(settings).front().id, std::string{"vlc"});
+    OUGHT(anywhere(shown, "Edytor"));
+    OUGHT(!anywhere(shown, "VLC"));
+    SAME(twa::programs(settings).front().id, std::string{"vlc"});
 
     // Remove on .srt, then Ctrl+D on the row left.
     talcite::ui::Button* remove = button_in(*options(), "Remove", 1);
 
-    ought(remove != nullptr);
+    OUGHT(remove != nullptr);
 
     if (remove != nullptr) remove->pick();
 
     shown = one.render({{0, 0}, {100, 30}});
 
-    ought(!anywhere(shown, "/usr/bin/edytor"));
-    ought(anywhere(shown, ".mkv"));
+    OUGHT(!anywhere(shown, "/usr/bin/edytor"));
+    OUGHT(anywhere(shown, ".mkv"));
 
     if (talcite::ui::Button* left = button_in(*options(), "Change…"); left != nullptr) left->focus();
 
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Ctrl+D removes the row"));
-    ought(pressed(one, U'd', talcite::ui::Mods{.ctrl = true}));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "No kind of files has a program of its own yet"));
-    ought(!twa::programs(settings).empty());
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "Ctrl+D removes the row"));
+    OUGHT(pressed(one, U'd', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "No kind of files has a program of its own yet"));
+    OUGHT(!twa::programs(settings).empty());
 
     // Add...: a word that is no extension asks again, with what was typed.
     talcite::ui::Button* add = button_in(*options(), "Add…");
 
-    ought(add != nullptr);
+    OUGHT(add != nullptr);
 
     if (add == nullptr) return;
 
     add->pick();
 
-    ought(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
+    OUGHT(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
 
     typed(one, "tar.gz");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "That is no extension: tar.gz"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(dynamic_cast<twa::ui::Prompt*>(one.modals()->current()) != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "That is no extension: tar.gz"));
 
     if (talcite::ui::Field* field = field_under(*one.modals()->current())) field->text("*.NFO");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
-    same(fake->asked.back(), std::string{"kind .nfo"});
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    SAME(fake->asked.back(), std::string{"kind .nfo"});
 
     // A program named in the field.
     if (talcite::ui::Field* field = field_under(*one.modals()->current())) {
@@ -771,15 +771,15 @@ TRIAL("Options: the Programs page changes, removes and adds programs, written by
         field->text("moj-edytor");
     }
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(options() != nullptr);
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "moj-edytor"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(options() != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "moj-edytor"));
 
     // OK writes the draft.
     if (talcite::ui::Button* ok = button_in(*options(), "OK")) ok->pick();
 
-    ought(one.modals()->current() == nullptr);
-    same(twa::programs(settings), (std::vector<twa::Program>{{".nfo", {}, {}, "moj-edytor"}}));
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(twa::programs(settings), (std::vector<twa::Program>{{".nfo", {}, {}, "moj-edytor"}}));
 
     // Bringing the page back to the settings, and Cancel, drop the draft.
     opened_options();
@@ -787,18 +787,18 @@ TRIAL("Options: the Programs page changes, removes and adds programs, written by
     if (options() != nullptr) {
         if (talcite::ui::Button* gone = button_in(*options(), "Remove")) gone->pick();
 
-        ought(!anywhere(one.render({{0, 0}, {100, 30}}), "moj-edytor"));
+        OUGHT(!anywhere(one.render({{0, 0}, {100, 30}}), "moj-edytor"));
 
         options()->revert();
 
-        ought(anywhere(one.render({{0, 0}, {100, 30}}), "moj-edytor"));
+        OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "moj-edytor"));
 
         if (talcite::ui::Button* gone = button_in(*options(), "Remove")) gone->pick();
         if (talcite::ui::Button* cancel = button_in(*options(), "Cancel")) cancel->pick();
     }
 
-    ought(one.modals()->current() == nullptr);
-    same(twa::programs(settings).size(), std::size_t{1});
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(twa::programs(settings).size(), std::size_t{1});
 }
 
 namespace {
@@ -863,8 +863,8 @@ TRIAL("Open with: Browse… chooses a program in a tree of folders and programs"
     aimed(one, "plik.xyz");
 
     const auto browsed = [&one, &loop](const std::string& typed) {
-        ought(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
-        ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+        OUGHT(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
+        OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
 
         if (one.modals()->current() == nullptr) return;
 
@@ -873,8 +873,8 @@ TRIAL("Open with: Browse… chooses a program in a tree of folders and programs"
         if (talcite::ui::Button* browse = button_in(*one.modals()->current(), "Browse…")) browse->pick();
 
         // The tree knows the folder it starts in before its programs are read.
-        ought(awaited(loop, [&one] { return program_tree(one) != nullptr; }));
-        ought(program_tree(one) != nullptr && !program_tree(one)->view()->shown().empty());
+        OUGHT(awaited(loop, [&one] { return program_tree(one) != nullptr; }));
+        OUGHT(program_tree(one) != nullptr && !program_tree(one)->view()->shown().empty());
     };
 
     browsed(talcite::fs::to_string(folder / "edytor.bat"));
@@ -883,36 +883,36 @@ TRIAL("Open with: Browse… chooses a program in a tree of folders and programs"
 
     if (tree == nullptr) return;
 
-    ought(awaited(loop, [tree, &folder] { return tree->view()->file() == std::optional<stdfs::path>{folder / "edytor.bat"}; }));
+    OUGHT(awaited(loop, [tree, &folder] { return tree->view()->file() == std::optional<stdfs::path>{folder / "edytor.bat"}; }));
 
     talcite::Snapshot shown = one.render({{0, 0}, {100, 30}});
 
-    ought(anywhere(shown, "Choose a program"));
-    ought(anywhere(shown, "─podkatalog"));
-    ought(anywhere(shown, "└ edytor.bat"));
-    ought(!anywhere(shown, "notatki.txt"));
-    ought(!anywhere(shown, ".ukryty.bat"));
+    OUGHT(anywhere(shown, "Choose a program"));
+    OUGHT(anywhere(shown, "─podkatalog"));
+    OUGHT(anywhere(shown, "└ edytor.bat"));
+    OUGHT(!anywhere(shown, "notatki.txt"));
+    OUGHT(!anywhere(shown, ".ukryty.bat"));
 
     // The static figure keeps the programs under their folder.
-    ought(pressed(one, talcite::ui::Code::f4));
-    ought(!tree->view()->dynamic());
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "└ edytor.bat"));
-    same(tree->view()->file(), std::optional<stdfs::path>{folder / "edytor.bat"});
-    ought(pressed(one, talcite::ui::Code::f4));
-    ought(tree->view()->dynamic());
+    OUGHT(pressed(one, talcite::ui::Code::f4));
+    OUGHT(!tree->view()->dynamic());
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "└ edytor.bat"));
+    SAME(tree->view()->file(), std::optional<stdfs::path>{folder / "edytor.bat"});
+    OUGHT(pressed(one, talcite::ui::Code::f4));
+    OUGHT(tree->view()->dynamic());
 
     // Up to the subfolder, Choose goes into it and onto its program, Enter takes it.
-    ought(pressed(one, talcite::ui::Code::up));
-    same(tree->view()->selected(), folder / "podkatalog");
-    ought(!tree->view()->file().has_value());
+    OUGHT(pressed(one, talcite::ui::Code::up));
+    SAME(tree->view()->selected(), folder / "podkatalog");
+    OUGHT(!tree->view()->file().has_value());
 
     if (talcite::ui::Button* pick = button_in(*tree, "Choose")) pick->pick();
 
-    ought(program_tree(one) == tree);
-    ought(awaited(loop, [tree, &folder] { return tree->view()->file() == std::optional<stdfs::path>{folder / "podkatalog" / "gleboki.cmd"}; }));
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(program_tree(one) == tree);
+    OUGHT(awaited(loop, [tree, &folder] { return tree->view()->file() == std::optional<stdfs::path>{folder / "podkatalog" / "gleboki.cmd"}; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
-    ought(awaited(loop, [&one, &folder] {
+    OUGHT(awaited(loop, [&one, &folder] {
         auto* window = dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current());
         talcite::ui::Field* field = window != nullptr ? field_under(*window) : nullptr;
 
@@ -922,21 +922,21 @@ TRIAL("Open with: Browse… chooses a program in a tree of folders and programs"
     // Open runs the file with it.
     if (talcite::ui::Button* open = button_in(*one.modals()->current(), "Open")) open->pick();
 
-    ought(awaited(loop, [&fake] { return !fake->asked.empty() && fake->asked.back().starts_with("by "); }));
-    same(fake->asked.back(), "by " + talcite::fs::to_string(folder / "podkatalog" / "gleboki.cmd") + " plik.xyz");
+    OUGHT(awaited(loop, [&fake] { return !fake->asked.empty() && fake->asked.back().starts_with("by "); }));
+    SAME(fake->asked.back(), "by " + talcite::fs::to_string(folder / "podkatalog" / "gleboki.cmd") + " plik.xyz");
 
     // An empty field starts in the folder of programs, Back closes with nothing chosen.
     browsed("");
 
     if (program_tree(one) == nullptr) return;
 
-    same(program_tree(one)->view()->selected(), twa::ui::programs_folder());
+    SAME(program_tree(one)->view()->selected(), twa::ui::programs_folder());
 
     if (talcite::ui::Button* back = button_in(*program_tree(one), "Back")) back->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
 
-    if (talcite::ui::Field* field = field_under(*one.modals()->current())) same(field->text(), std::string{});
+    if (talcite::ui::Field* field = field_under(*one.modals()->current())) SAME(field->text(), std::string{});
 
     one.modals()->close();
     settled(loop);
@@ -951,7 +951,7 @@ TRIAL("Open with: Browse… chooses a program in a tree of folders and programs"
     browsed(named);
 
     if (program_tree(one) != nullptr)
-        ought(awaited(loop, [&one, &named] { return program_tree(one)->view()->file() == std::optional<stdfs::path>{twa::ui::searched(named)}; }));
+        OUGHT(awaited(loop, [&one, &named] { return program_tree(one)->view()->file() == std::optional<stdfs::path>{twa::ui::searched(named)}; }));
 
     one.modals()->close();
     settled(loop);
@@ -962,8 +962,8 @@ TRIAL("Open with: Browse… chooses a program in a tree of folders and programs"
 TRIAL("Programs: the list keys by the extension, and forgetting the last empties it") {
     twa::Settings settings{nooked("twa-programy-lista") / "settings.json"};
 
-    same(twa::extension_of(talcite::fs::from_string("Film.MKV")), std::string{".mkv"});
-    same(twa::extension_of(talcite::fs::from_string("bez")), std::string{});
+    SAME(twa::extension_of(talcite::fs::from_string("Film.MKV")), std::string{".mkv"});
+    SAME(twa::extension_of(talcite::fs::from_string("bez")), std::string{});
 
     twa::remember_program(settings, twa::Program{".MKV", "vlc", "VLC", {}});
     twa::remember_program(settings, twa::Program{".srt", {}, {}, "/usr/bin/edytor"});
@@ -971,21 +971,21 @@ TRIAL("Programs: the list keys by the extension, and forgetting the last empties
 
     const std::vector<twa::Program> all = twa::programs(settings);
 
-    same(all.size(), std::size_t{2});
+    SAME(all.size(), std::size_t{2});
 
     if (all.size() == 2) {
-        same(all[0], (twa::Program{".mkv", "mpv", "mpv", {}}));
-        same(all[1], (twa::Program{".srt", {}, {}, "/usr/bin/edytor"}));
+        SAME(all[0], (twa::Program{".mkv", "mpv", "mpv", {}}));
+        SAME(all[1], (twa::Program{".srt", {}, {}, "/usr/bin/edytor"}));
     }
 
-    ought(twa::program_for(settings, talcite::fs::from_string("x.Mkv")).has_value());
-    ought(!twa::program_for(settings, talcite::fs::from_string("x.avi")).has_value());
+    OUGHT(twa::program_for(settings, talcite::fs::from_string("x.Mkv")).has_value());
+    OUGHT(!twa::program_for(settings, talcite::fs::from_string("x.avi")).has_value());
 
     twa::forget_program(settings, ".mkv");
     twa::forget_program(settings, ".srt");
 
-    ought(twa::programs(settings).empty());
-    ought(!settings.changed("programs"));
+    OUGHT(twa::programs(settings).empty());
+    OUGHT(!settings.changed("programs"));
 
     // Written by hand: of two entries for one extension the first counts, one without a program
     // does not count.
@@ -997,9 +997,9 @@ TRIAL("Programs: the list keys by the extension, and forgetting the last empties
 
     const std::vector<twa::Program> hand = twa::programs(settings);
 
-    same(hand.size(), std::size_t{1});
+    SAME(hand.size(), std::size_t{1});
 
-    if (!hand.empty()) same(hand.front().program, std::string{"pierwszy"});
+    if (!hand.empty()) SAME(hand.front().program, std::string{"pierwszy"});
 }
 
 // Ticking "Always open .xyz files with this program" keeps the program picked for the kind and
@@ -1022,39 +1022,39 @@ TRIAL("Open with: always opening a kind with the program picked, which Enter the
 
     aimed(one, "plik.xyz");
 
-    ought(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Always open .xyz files with this program"));
+    OUGHT(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "Always open .xyz files with this program"));
 
     talcite::ui::Tick* tick = always_tick(*one.modals()->current());
 
-    ought(tick != nullptr && !tick->ticked());
+    OUGHT(tick != nullptr && !tick->ticked());
 
     if (tick == nullptr) return;
 
     tick->ticked(true);
 
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&fake] { return fake->asked.back() == "with edytor plik.xyz"; }));
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&fake] { return fake->asked.back() == "with edytor plik.xyz"; }));
 
     const std::vector<twa::Program> kept = twa::programs(settings);
 
-    same(kept.size(), std::size_t{1});
+    SAME(kept.size(), std::size_t{1});
 
-    if (!kept.empty()) same(kept.front(), (twa::Program{".xyz", "edytor", "Edytor", {}}));
+    if (!kept.empty()) SAME(kept.front(), (twa::Program{".xyz", "edytor", "Edytor", {}}));
 
-    ought(awaited(loop, [&file] { return stdfs::exists(file); }));
+    OUGHT(awaited(loop, [&file] { return stdfs::exists(file); }));
 
     fake->asked.clear();
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&fake] { return !fake->asked.empty() && fake->asked.back() == "with edytor plik.xyz"; }));
-    ought(std::find(fake->asked.begin(), fake->asked.end(), "open plik.xyz") == fake->asked.end());
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&fake] { return !fake->asked.empty() && fake->asked.back() == "with edytor plik.xyz"; }));
+    OUGHT(std::find(fake->asked.begin(), fake->asked.end(), "open plik.xyz") == fake->asked.end());
 
-    ought(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Notatnik"));
+    OUGHT(pressed(one, talcite::ui::Code::enter, talcite::ui::Mods{.shift = true}));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "Notatnik"));
 }
 
 // A program chosen for the kind that is gone (the system lists it no longer, or the name is found
@@ -1080,18 +1080,18 @@ TRIAL("Opening: a chosen program that is gone opens Open with… and says so") {
     aimed(one, "plik.xyz");
 
     const auto asked_again = [&]() {
-        ought(pressed(one, talcite::ui::Code::enter));
-        ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+        OUGHT(pressed(one, talcite::ui::Code::enter));
+        OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
 
         talcite::ui::Tick* tick = always_tick(*one.modals()->current());
 
-        ought(tick != nullptr && tick->ticked());
-        ought(std::none_of(fake->asked.begin(), fake->asked.end(), [](const std::string& each) { return each.starts_with("open ") || each.starts_with("with "); }));
+        OUGHT(tick != nullptr && tick->ticked());
+        OUGHT(std::none_of(fake->asked.begin(), fake->asked.end(), [](const std::string& each) { return each.starts_with("open ") || each.starts_with("with "); }));
     };
 
     asked_again();
 
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "The program chosen for .xyz files (Zniknięty) is gone"));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "The program chosen for .xyz files (Zniknięty) is gone"));
 
     one.modals()->close();
     settled(loop);
@@ -1111,8 +1111,8 @@ TRIAL("Opening: a chosen program that is gone opens Open with… and says so") {
     twa::remember_program(settings, twa::Program{".xyz", {}, {}, talcite::fs::to_string(program)});
     fake->asked.clear();
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&fake, &program] { return !fake->asked.empty() && fake->asked.back() == "by " + talcite::fs::to_string(program) + " plik.xyz"; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&fake, &program] { return !fake->asked.empty() && fake->asked.back() == "by " + talcite::fs::to_string(program) + " plik.xyz"; }));
 }
 
 // Info beside the panel has Open and Open with… for the file under the cursor: a click on Open
@@ -1136,7 +1136,7 @@ TRIAL("Opening: Open and Open with… from Info, by a click and by the keys") {
 
     one.look(1, twa::ui::Look::info);
 
-    ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("[Open]") != std::string::npos; }));
+    OUGHT(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("[Open]") != std::string::npos; }));
 
     // The spot of Open on the screen.
     const auto spot = [&one]() {
@@ -1154,7 +1154,7 @@ TRIAL("Opening: Open and Open with… from Info, by a click and by the keys") {
 
     const std::optional<talcite::ui::Spot> open = spot();
 
-    ought(open.has_value());
+    OUGHT(open.has_value());
 
     if (!open) return;
 
@@ -1162,8 +1162,8 @@ TRIAL("Opening: Open and Open with… from Info, by a click and by the keys") {
 
     (void)one.dispatch(click);
 
-    ought(awaited(loop, [&fake] { return fake->asked.size() == 2; }));
-    same(fake->asked, (std::vector<std::string>{"runnable plik.xyz", "open plik.xyz"}));
+    OUGHT(awaited(loop, [&fake] { return fake->asked.size() == 2; }));
+    SAME(fake->asked, (std::vector<std::string>{"runnable plik.xyz", "open plik.xyz"}));
 
     // With a program chosen for the kind, Open follows it.
     twa::remember_program(settings, twa::Program{".xyz", "notatnik", "Notatnik", {}});
@@ -1171,15 +1171,15 @@ TRIAL("Opening: Open and Open with… from Info, by a click and by the keys") {
 
     (void)one.dispatch(click);
 
-    ought(awaited(loop, [&fake] { return !fake->asked.empty() && fake->asked.back() == "with notatnik plik.xyz"; }));
+    OUGHT(awaited(loop, [&fake] { return !fake->asked.empty() && fake->asked.back() == "with notatnik plik.xyz"; }));
 
     // Open with… from the keys: the click left the choice on Open, the button before it.
     one.info()->enter();
 
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "Notatnik"));
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::OpenWithDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "Notatnik"));
 
     one.modals()->close();
     settled(loop);
@@ -1189,8 +1189,8 @@ TRIAL("Opening: Open and Open with… from Info, by a click and by the keys") {
 
     aimed(one, "podkatalog");
 
-    ought(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("podkatalog") != std::string::npos; }));
-    ought(one.info()->text().find("[Open]") == std::string::npos);
+    OUGHT(awaited(loop, [&one] { return !one.info()->reading() && one.info()->text().find("podkatalog") != std::string::npos; }));
+    OUGHT(one.info()->text().find("[Open]") == std::string::npos);
 }
 
 // Without a graphical session the screen offers its viewer and editor; View opens the viewer on
@@ -1219,14 +1219,14 @@ TRIAL("Opening: without a session the viewer and the editor are offered") {
 
     aimed(one, "plik.xyz");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "no graphical session"));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "no graphical session"));
 
-    ought(pressed(one, U'v'));
+    OUGHT(pressed(one, U'v'));
 
-    same(viewed, std::vector<stdfs::path>{where / "plik.xyz"});
-    ought(one.modals()->current() == nullptr);
+    SAME(viewed, std::vector<stdfs::path>{where / "plik.xyz"});
+    OUGHT(one.modals()->current() == nullptr);
 }
 
 // A default program that works in a terminal (Terminal=true) runs in twa's, with the command line
@@ -1257,15 +1257,15 @@ TRIAL("Opening: a default program for a terminal runs in twa's terminal") {
 
     aimed(one, "plik.xyz");
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&script] { return !script.empty(); }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&script] { return !script.empty(); }));
 
-    same(fake->asked.back(), std::string{"command vim.desktop plik.xyz"});
+    SAME(fake->asked.back(), std::string{"command vim.desktop plik.xyz"});
 
 #ifdef _WIN32
-    ought(script.find("\"vim\" ") != std::string::npos);
+    OUGHT(script.find("\"vim\" ") != std::string::npos);
 #else
-    ought(script.find("vim ") != std::string::npos);
+    OUGHT(script.find("vim ") != std::string::npos);
 #endif
 }
 
@@ -1274,18 +1274,18 @@ TRIAL("Opening: a default program for a terminal runs in twa's terminal") {
 TRIAL("Shells: a program and its arguments are quoted the way each shell reads them") {
     const talcite::Command one{talcite::fs::from_string("/opt/mój program"), {"a'b", "$x", "100%", "plain-name.txt", "c\\d"}, {}, {}, true, false};
 
-    same(twa::ui::invoked(twa::ui::Dialect::bash, one), std::string{"'/opt/mój program' 'a'\\''b' '$x' 100% plain-name.txt 'c\\d'"});
-    same(twa::ui::invoked(twa::ui::Dialect::zsh, one), std::string{"'/opt/mój program' 'a'\\''b' '$x' 100% plain-name.txt 'c\\d'"});
-    same(twa::ui::invoked(twa::ui::Dialect::fish, one), std::string{"'/opt/mój program' 'a\\'b' '$x' 100% plain-name.txt 'c\\\\d'"});
-    same(twa::ui::invoked(twa::ui::Dialect::powershell, one), std::string{"& '/opt/mój program' 'a''b' '$x' '100%' 'plain-name.txt' 'c\\d'"});
-    same(twa::ui::invoked(twa::ui::Dialect::cmd, one), std::string{"\"/opt/mój program\" \"a'b\" \"$x\" \"100\"^%\"\" \"plain-name.txt\" \"c\\d\""});
+    SAME(twa::ui::invoked(twa::ui::Dialect::bash, one), std::string{"'/opt/mój program' 'a'\\''b' '$x' 100% plain-name.txt 'c\\d'"});
+    SAME(twa::ui::invoked(twa::ui::Dialect::zsh, one), std::string{"'/opt/mój program' 'a'\\''b' '$x' 100% plain-name.txt 'c\\d'"});
+    SAME(twa::ui::invoked(twa::ui::Dialect::fish, one), std::string{"'/opt/mój program' 'a\\'b' '$x' 100% plain-name.txt 'c\\\\d'"});
+    SAME(twa::ui::invoked(twa::ui::Dialect::powershell, one), std::string{"& '/opt/mój program' 'a''b' '$x' '100%' 'plain-name.txt' 'c\\d'"});
+    SAME(twa::ui::invoked(twa::ui::Dialect::cmd, one), std::string{"\"/opt/mój program\" \"a'b\" \"$x\" \"100\"^%\"\" \"plain-name.txt\" \"c\\d\""});
 
     const talcite::Command quote{"C:\\x\\run.ps1", {"it\xE2\x80\x99s"}, {}, {}, true, false};
 
-    same(twa::ui::invoked(twa::ui::Dialect::powershell, quote), std::string{"& 'C:\\x\\run.ps1' 'it\xE2\x80\x99\xE2\x80\x99s'"});
-    same(twa::ui::invoked(twa::ui::Dialect::cmd, quote), std::string{"\"powershell\" \"-File\" \"C:\\x\\run.ps1\" \"it\xE2\x80\x99s\""});
+    SAME(twa::ui::invoked(twa::ui::Dialect::powershell, quote), std::string{"& 'C:\\x\\run.ps1' 'it\xE2\x80\x99\xE2\x80\x99s'"});
+    SAME(twa::ui::invoked(twa::ui::Dialect::cmd, quote), std::string{"\"powershell\" \"-File\" \"C:\\x\\run.ps1\" \"it\xE2\x80\x99s\""});
 
-    ought(twa::ui::invokable(one));
-    ought(!twa::ui::invokable(talcite::Command{"/a\nb", {}, {}, {}, true, false}));
-    ought(!twa::ui::invokable(talcite::Command{"/a", {"x\ry"}, {}, {}, true, false}));
+    OUGHT(twa::ui::invokable(one));
+    OUGHT(!twa::ui::invokable(talcite::Command{"/a\nb", {}, {}, {}, true, false}));
+    OUGHT(!twa::ui::invokable(talcite::Command{"/a", {"x\ry"}, {}, {}, true, false}));
 }

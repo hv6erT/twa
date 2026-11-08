@@ -6,7 +6,7 @@
 #include "talcite/loop.hpp"
 #include "talcite/root.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 using talcite::ui::Root;
 using twa::ui::Screens;
@@ -24,15 +24,15 @@ TRIAL("Screens: the first one is there and stays, an empty one is refused") {
 
     Screens screens{panels};
 
-    same(screens.many(), std::size_t{1});
-    ought(&screens[0] == panels.get());
+    SAME(screens.many(), std::size_t{1});
+    OUGHT(&screens[0] == panels.get());
 
-    threw(screens.remove(*panels));
-    same(screens.many(), std::size_t{1});
+    THREW(screens.remove(*panels));
+    SAME(screens.many(), std::size_t{1});
 
-    threw(Screens{nullptr});
-    threw(screens.add(nullptr));
-    threw((void)screens[1]);
+    THREW(Screens{nullptr});
+    THREW(screens.add(nullptr));
+    THREW((void)screens[1]);
 }
 
 // `add` returns what it added, for `Term::show`; adding the same screen again does not duplicate
@@ -44,14 +44,14 @@ TRIAL("Screens: add appends and returns the added one, the same one twice is not
 
     Screens screens{panels};
 
-    ought(&screens.add(one) == one.get());
-    ought(&screens.add(two) == two.get());
-    ought(&screens.add(one) == one.get());
+    OUGHT(&screens.add(one) == one.get());
+    OUGHT(&screens.add(two) == two.get());
+    OUGHT(&screens.add(one) == one.get());
 
-    same(screens.many(), std::size_t{3});
-    ought(&screens[0] == panels.get());
-    ought(&screens[1] == one.get());
-    ought(&screens[2] == two.get());
+    SAME(screens.many(), std::size_t{3});
+    OUGHT(&screens[0] == panels.get());
+    OUGHT(&screens[1] == one.get());
+    OUGHT(&screens[2] == two.get());
 }
 
 // `remove` returns the previous screen on the list, not the first and not the last one.
@@ -67,16 +67,16 @@ TRIAL("Screens: remove takes one off and returns the previous one") {
     (void)screens.add(two);
     (void)screens.add(three);
 
-    ought(&screens.remove(*two) == one.get());
-    same(screens.many(), std::size_t{3});
-    ought(&screens[2] == three.get());
+    OUGHT(&screens.remove(*two) == one.get());
+    SAME(screens.many(), std::size_t{3});
+    OUGHT(&screens[2] == three.get());
 
-    ought(&screens.remove(*one) == panels.get());
-    same(screens.many(), std::size_t{2});
-    ought(&screens[1] == three.get());
+    OUGHT(&screens.remove(*one) == panels.get());
+    SAME(screens.many(), std::size_t{2});
+    OUGHT(&screens[1] == three.get());
 
-    threw(screens.remove(*one));
-    threw(screens.remove(*made()));
+    THREW(screens.remove(*one));
+    THREW(screens.remove(*made()));
 }
 
 // Round and round in both directions; with a single screen it comes back to itself.
@@ -87,24 +87,24 @@ TRIAL("Screens: next and previous go round, also with one screen") {
 
     Screens screens{panels};
 
-    ought(&screens.next(*panels) == panels.get());
-    ought(&screens.previous(*panels) == panels.get());
+    OUGHT(&screens.next(*panels) == panels.get());
+    OUGHT(&screens.previous(*panels) == panels.get());
 
     (void)screens.add(one);
     (void)screens.add(two);
 
-    ought(&screens.next(*panels) == one.get());
-    ought(&screens.next(*one) == two.get());
-    ought(&screens.next(*two) == panels.get());
+    OUGHT(&screens.next(*panels) == one.get());
+    OUGHT(&screens.next(*one) == two.get());
+    OUGHT(&screens.next(*two) == panels.get());
 
-    ought(&screens.previous(*panels) == two.get());
-    ought(&screens.previous(*two) == one.get());
-    ought(&screens.previous(*one) == panels.get());
+    OUGHT(&screens.previous(*panels) == two.get());
+    OUGHT(&screens.previous(*two) == one.get());
+    OUGHT(&screens.previous(*one) == panels.get());
 
     const auto stranger = made();
 
-    threw((void)screens.next(*stranger));
-    threw((void)screens.previous(*stranger));
+    THREW((void)screens.next(*stranger));
+    THREW((void)screens.previous(*stranger));
 }
 
 // Without a loop a removed screen lives until the next `add`: `remove` is usually called from that
@@ -126,7 +126,7 @@ TRIAL("Screens: without a loop removed ones live until the next add") {
 
     (void)screens.remove(*first.lock());
 
-    ought(!first.expired());
+    OUGHT(!first.expired());
 
     {
         const auto two = made();
@@ -135,15 +135,15 @@ TRIAL("Screens: without a loop removed ones live until the next add") {
         (void)screens.add(two);
     }
 
-    ought(first.expired());
+    OUGHT(first.expired());
 
     (void)screens.remove(*second.lock());
 
-    ought(!second.expired());
+    OUGHT(!second.expired());
 
     (void)screens.add(made());
 
-    ought(second.expired());
+    OUGHT(second.expired());
 
     {
         const auto three = made();
@@ -160,13 +160,13 @@ TRIAL("Screens: without a loop removed ones live until the next add") {
     (void)screens.remove(*first.lock());
     (void)screens.remove(*second.lock());
 
-    ought(!first.expired());
-    ought(!second.expired());
+    OUGHT(!first.expired());
+    OUGHT(!second.expired());
 
     (void)screens.add(made());
 
-    ought(first.expired());
-    ought(second.expired());
+    OUGHT(first.expired());
+    OUGHT(second.expired());
 }
 
 // With a loop, removed screens live until its next turn, when no handler of a removed screen is
@@ -196,16 +196,16 @@ TRIAL("Screens: with a loop removed ones live until the next turn, however many 
     (void)screens.remove(*second.lock());
     (void)screens.remove(*first.lock());
 
-    ought(!first.expired());
-    ought(!second.expired());
+    OUGHT(!first.expired());
+    OUGHT(!second.expired());
 
     // With a loop, `add` releases nothing; the turn does that.
     (void)screens.add(made());
 
-    ought(!first.expired());
+    OUGHT(!first.expired());
 
     (void)loop.turn();
 
-    ought(first.expired());
-    ought(second.expired());
+    OUGHT(first.expired());
+    OUGHT(second.expired());
 }

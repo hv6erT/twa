@@ -5,7 +5,7 @@
 
 #include "twa/order.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 namespace {
 
@@ -28,31 +28,31 @@ twa::ui::Filter windowed() {
 TRIAL("Quick filter: the text anywhere in a name, over the filter from before") {
     twa::ui::QuickFilter one;
 
-    ought(!one.active());
-    ought(!one.typed("a").has_value());
+    OUGHT(!one.active());
+    OUGHT(!one.typed("a").has_value());
 
     one.start(windowed());
 
-    ought(one.active());
-    ought(one.text().empty());
+    OUGHT(one.active());
+    OUGHT(one.text().empty());
 
     const std::optional<twa::ui::Filter> made = one.typed("ab");
 
-    ought(made.has_value());
-    same(made->pattern, std::string{"*ab*"});
-    ought(!made->only && !made->exact);
-    same(made->rated, std::string{"PG"});
-    same(one.text(), std::string{"ab"});
+    OUGHT(made.has_value());
+    SAME(made->pattern, std::string{"*ab*"});
+    OUGHT(!made->only && !made->exact);
+    SAME(made->rated, std::string{"PG"});
+    SAME(one.text(), std::string{"ab"});
 
     // Without text a pattern from the Filter window stays.
-    same(one.typed("")->pattern, std::string{"*.mkv"});
+    SAME(one.typed("")->pattern, std::string{"*.mkv"});
 
     (void)one.typed("x");
 
-    same(one.ended(), (std::optional<twa::ui::Filter>{windowed()}));
-    ought(!one.active());
-    ought(one.text().empty());
-    ought(!one.ended().has_value());
+    SAME(one.ended(), (std::optional<twa::ui::Filter>{windowed()}));
+    OUGHT(!one.active());
+    OUGHT(one.text().empty());
+    OUGHT(!one.ended().has_value());
 }
 
 // A quick filter kept from before starts with its text, so that it can be shortened or erased, and
@@ -66,18 +66,18 @@ TRIAL("Quick filter: one kept from before starts with its text, and erasing take
 
     one.start(kept);
 
-    same(one.text(), std::string{"a;b"});
-    same(one.typed("")->pattern, std::string{});
+    SAME(one.text(), std::string{"a;b"});
+    SAME(one.typed("")->pattern, std::string{});
 }
 
 // A pattern's signs stand for themselves in the quick filter's text, and only a pattern of that
 // shape gives a text back.
 TRIAL("Quick filter: phrased writes signs in brackets, phrase_of reads only that shape") {
-    same(twa::ui::phrased("a;b*"), std::string{"*a[;]b[*]*"});
-    same(twa::ui::phrase_of("*a[;]b[*]*"), (std::optional<std::string>{"a;b*"}));
-    same(twa::ui::phrase_of("**"), (std::optional<std::string>{""}));
-    ought(!twa::ui::phrase_of("*.mkv;*.avi").has_value());
-    ought(!twa::ui::phrase_of("*a[x]*").has_value());
-    ought(!twa::ui::phrase_of("a*").has_value());
-    ought(!twa::ui::phrase_of("*").has_value());
+    SAME(twa::ui::phrased("a;b*"), std::string{"*a[;]b[*]*"});
+    SAME(twa::ui::phrase_of("*a[;]b[*]*"), (std::optional<std::string>{"a;b*"}));
+    SAME(twa::ui::phrase_of("**"), (std::optional<std::string>{""}));
+    OUGHT(!twa::ui::phrase_of("*.mkv;*.avi").has_value());
+    OUGHT(!twa::ui::phrase_of("*a[x]*").has_value());
+    OUGHT(!twa::ui::phrase_of("a*").has_value());
+    OUGHT(!twa::ui::phrase_of("*").has_value());
 }

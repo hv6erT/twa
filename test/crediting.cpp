@@ -38,7 +38,7 @@
 
 #include "image.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The About window with the metadata sources, and the chapter on them in the F1 help: what the TMDB
@@ -307,58 +307,58 @@ TRIAL("About: the program first, the sources of films and of music on their own 
 
     const talcite::Snapshot program = stage.seen();
 
-    ought(anywhere(program, "About"));
-    ought(anywhere(program, "Program"));
-    ought(anywhere(program, "Films and series"));
-    ought(anywhere(program, "Music"));
-    ought(anywhere(program, "Twilight Archivist"));
-    ought(anywhere(program, std::string{"Version "} + TWA_VERSION));
-    ought(anywhere(program, "A file manager for film and music libraries"));
-    ought(anywhere(program, "Copyright © 2026 hv6erT"));
-    ought(anywhere(program, "Free software under the GNU GPL 3.0 or later, with no warranty"));
-    ought(anywhere(program, "← → change tabs"));
-    ought(!anywhere(program, "TVmaze"));
-    ought(!anywhere(program, "MusicBrainz"));
+    OUGHT(anywhere(program, "About"));
+    OUGHT(anywhere(program, "Program"));
+    OUGHT(anywhere(program, "Films and series"));
+    OUGHT(anywhere(program, "Music"));
+    OUGHT(anywhere(program, "Twilight Archivist"));
+    OUGHT(anywhere(program, std::string{"Version "} + TWA_VERSION));
+    OUGHT(anywhere(program, "A file manager for film and music libraries"));
+    OUGHT(anywhere(program, "Copyright © 2026 hv6erT"));
+    OUGHT(anywhere(program, "Free software under the GNU GPL 3.0 or later, with no warranty"));
+    OUGHT(anywhere(program, "← → change tabs"));
+    OUGHT(!anywhere(program, "TVmaze"));
+    OUGHT(!anywhere(program, "MusicBrainz"));
 
-    ought(pressed(stage, talcite::ui::Code::right));
+    OUGHT(pressed(stage, talcite::ui::Code::right));
 
     const talcite::Snapshot films = stage.seen();
 
-    ought(credited(films, {"Source", "Data", "License", "Address"}) >= 0);
-    ought(credited(films, {"TMDB", "plots and posters", "themoviedb.org"}) >= 0);
-    ought(credited(films, {"TVmaze", "series and episodes", "CC BY-SA", "tvmaze.com"}) >= 0);
-    ought(credited(films, {"AniList", "anime", "anilist.co"}) >= 0);
-    ought(credited(films, {"IMDb", "titles and episodes", "imdb.com"}) >= 0);
-    ought(credited(films, {"Wikidata", "titles, years, genres", "CC0", "wikidata.org"}) >= 0);
-    ought(credited(films, {"Wikipedia", "outlines", "CC BY-SA", "wikipedia.org"}) >= 0);
-    ought(anywhere(films, "This product uses the TMDB API but is not endorsed or certified by TMDB."));
-    ought(anywhere(films, "Information courtesy of IMDb (https://www.imdb.com). Used with permission."));
-    ought(!anywhere(films, "Twilight Archivist"));
-    ought(!anywhere(films, "MusicBrainz"));
+    OUGHT(credited(films, {"Source", "Data", "License", "Address"}) >= 0);
+    OUGHT(credited(films, {"TMDB", "plots and posters", "themoviedb.org"}) >= 0);
+    OUGHT(credited(films, {"TVmaze", "series and episodes", "CC BY-SA", "tvmaze.com"}) >= 0);
+    OUGHT(credited(films, {"AniList", "anime", "anilist.co"}) >= 0);
+    OUGHT(credited(films, {"IMDb", "titles and episodes", "imdb.com"}) >= 0);
+    OUGHT(credited(films, {"Wikidata", "titles, years, genres", "CC0", "wikidata.org"}) >= 0);
+    OUGHT(credited(films, {"Wikipedia", "outlines", "CC BY-SA", "wikipedia.org"}) >= 0);
+    OUGHT(anywhere(films, "This product uses the TMDB API but is not endorsed or certified by TMDB."));
+    OUGHT(anywhere(films, "Information courtesy of IMDb (https://www.imdb.com). Used with permission."));
+    OUGHT(!anywhere(films, "Twilight Archivist"));
+    OUGHT(!anywhere(films, "MusicBrainz"));
 
-    ought(pressed(stage, talcite::ui::Code::right));
+    OUGHT(pressed(stage, talcite::ui::Code::right));
 
     const talcite::Snapshot music = stage.seen();
 
-    ought(credited(music, {"MusicBrainz", "albums and artists", "CC0", "musicbrainz.org"}) >= 0);
-    ought(credited(music, {"genres", "CC BY-NC-SA"}) == credited(music, {"MusicBrainz"}) + 1);
-    ought(credited(music, {"Cover Art Archive", "album covers", "coverartarchive.org"}) >= 0);
-    ought(credited(music, {"ListenBrainz", "MusicBrainz genres", "CC BY-NC-SA", "listenbrainz.org"}) >= 0);
-    ought(credited(music, {"Wikidata", "album data", "CC0", "wikidata.org"}) >= 0);
-    ought(credited(music, {"Wikipedia", "album outlines", "CC BY-SA", "wikipedia.org"}) >= 0);
-    ought(anywhere(music, "The archive states no license for the covers"));
-    ought(!anywhere(music, "TVmaze"));
+    OUGHT(credited(music, {"MusicBrainz", "albums and artists", "CC0", "musicbrainz.org"}) >= 0);
+    OUGHT(credited(music, {"genres", "CC BY-NC-SA"}) == credited(music, {"MusicBrainz"}) + 1);
+    OUGHT(credited(music, {"Cover Art Archive", "album covers", "coverartarchive.org"}) >= 0);
+    OUGHT(credited(music, {"ListenBrainz", "MusicBrainz genres", "CC BY-NC-SA", "listenbrainz.org"}) >= 0);
+    OUGHT(credited(music, {"Wikidata", "album data", "CC0", "wikidata.org"}) >= 0);
+    OUGHT(credited(music, {"Wikipedia", "album outlines", "CC BY-SA", "wikipedia.org"}) >= 0);
+    OUGHT(anywhere(music, "The archive states no license for the covers"));
+    OUGHT(!anywhere(music, "TVmaze"));
 
     // The columns stand in the same place on both tabs: each address starts in one column.
-    ought(spotted(films, "tvmaze.com").has_value() && spotted(music, "musicbrainz.org").has_value());
-    same(spotted(films, "tvmaze.com")->x, spotted(music, "musicbrainz.org")->x);
-    same(spotted(films, "CC BY-SA")->x, spotted(music, "CC0")->x);
+    OUGHT(spotted(films, "tvmaze.com").has_value() && spotted(music, "musicbrainz.org").has_value());
+    SAME(spotted(films, "tvmaze.com")->x, spotted(music, "musicbrainz.org")->x);
+    SAME(spotted(films, "CC BY-SA")->x, spotted(music, "CC0")->x);
 
-    ought(pressed(stage, talcite::ui::Code::right));
-    ought(anywhere(stage.seen(), "Twilight Archivist"));
+    OUGHT(pressed(stage, talcite::ui::Code::right));
+    OUGHT(anywhere(stage.seen(), "Twilight Archivist"));
 
-    ought(pressed(stage, talcite::ui::Code::left));
-    ought(anywhere(stage.seen(), "MusicBrainz"));
+    OUGHT(pressed(stage, talcite::ui::Code::left));
+    OUGHT(anywhere(stage.seen(), "MusicBrainz"));
 }
 
 // The logo is read from its file only when the window opens; until then the caption "TMDB" stands
@@ -371,38 +371,38 @@ TRIAL("About: the logo from the file stands between the table of films and the T
 
     Stage stage{images()};
 
-    ought(pressed(stage, talcite::ui::Code::right));
-    ought(pictured(loop, stage));
+    OUGHT(pressed(stage, talcite::ui::Code::right));
+    OUGHT(pictured(loop, stage));
 
     const talcite::Snapshot seen = stage.seen();
 
-    ought(!alone(seen));
+    OUGHT(!alone(seen));
 
     const std::vector<talcite::ui::Image*> pictures = all<talcite::ui::Image>(*stage.window);
 
-    same(pictures.size(), std::size_t{1});
+    SAME(pictures.size(), std::size_t{1});
 
     const talcite::ui::Image& shown = *pictures.front();
 
-    ought(shown.format() == talcite::Format::png);
-    same(shown.size().wide, 20);
-    same(shown.size().high, 8);
+    OUGHT(shown.format() == talcite::Format::png);
+    SAME(shown.size().wide, 20);
+    SAME(shown.size().high, 8);
 
     // The box gives the logo three rows, and the image takes fifteen columns in them: that is the
     // 20×8 proportion with 1:2 cells.
-    same(shown.area().size.high, 3);
-    same(shown.wants(shown.area().size).wide, 15);
+    SAME(shown.area().size.high, 3);
+    SAME(shown.wants(shown.area().size).wide, 15);
 
     const int table = credited(seen, {"Wikipedia", "outlines"});
     const int notice = line_of(seen, "This product uses");
 
-    ought(table >= 0 && notice > table);
+    OUGHT(table >= 0 && notice > table);
 
     const std::optional<talcite::ui::Area> placed = shown.screen_area();
 
-    ought(placed.has_value());
-    ought(placed->at.y == table + 2 && placed->at.y + placed->size.high == notice);
-    ought(trimmed(seen, table + 1).empty());
+    OUGHT(placed.has_value());
+    OUGHT(placed->at.y == table + 2 && placed->at.y + placed->size.high == notice);
+    OUGHT(trimmed(seen, table + 1).empty());
 }
 
 // The attribution is always there, the logo whenever possible: without a file, with a file that is
@@ -424,12 +424,12 @@ TRIAL("About: without a file, with a broken file and without a decoder the capti
                anywhere(seen, "This product uses the TMDB API but is not endorsed or certified by TMDB.");
     };
 
-    ought(placeholder(images()));
+    OUGHT(placeholder(images()));
 
     {
         const Placed file{talcite::bytes("to nie jest obraz")};
 
-        ought(placeholder(images()));
+        OUGHT(placeholder(images()));
     }
 
     {
@@ -439,12 +439,12 @@ TRIAL("About: without a file, with a broken file and without a decoder the capti
 
         const Placed file{cut};
 
-        ought(placeholder(images()));
+        OUGHT(placeholder(images()));
     }
 
     const Placed file{logo()};
 
-    ought(placeholder({}));
+    OUGHT(placeholder({}));
 }
 
 // OK, Enter on it, its letter and Esc close the window; the arrows only change the tab, and only
@@ -455,30 +455,30 @@ TRIAL("About: OK and Esc close") {
     {
         Stage stage{{}};
 
-        ought(pressed(stage, talcite::ui::Code::escape));
-        ought(stage.modals->current() == nullptr);
+        OUGHT(pressed(stage, talcite::ui::Code::escape));
+        OUGHT(stage.modals->current() == nullptr);
     }
 
     Stage stage{{}};
 
-    ought(pressed(stage, talcite::ui::Code::right));
-    ought(pressed(stage, talcite::ui::Code::left));
-    ought(stage.modals->current() != nullptr);
+    OUGHT(pressed(stage, talcite::ui::Code::right));
+    OUGHT(pressed(stage, talcite::ui::Code::left));
+    OUGHT(stage.modals->current() != nullptr);
 
     // With Shift, Ctrl or Alt an arrow is not the window's: the tab stays.
     for (const talcite::ui::Mods mods : {talcite::ui::Mods{.shift = true}, talcite::ui::Mods{.ctrl = true}, talcite::ui::Mods{.alt = true}}) {
         (void)pressed(stage, talcite::ui::Code::right, mods);
 
-        ought(anywhere(stage.seen(), "Twilight Archivist"));
+        OUGHT(anywhere(stage.seen(), "Twilight Archivist"));
     }
 
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(stage.modals->current() == nullptr);
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(stage.modals->current() == nullptr);
 
     Stage letter{{}};
 
-    ought(pressed(letter, U'O'));
-    ought(letter.modals->current() == nullptr);
+    OUGHT(pressed(letter, U'O'));
+    OUGHT(letter.modals->current() == nullptr);
 }
 
 // The arrows change the tab whatever has the focus, here the License button; a click on a tab's
@@ -492,27 +492,27 @@ TRIAL("About: the arrows change the tab from the buttons too, and a click on a n
 
     talcite::ui::Button* reading = button(*stage.window, "License");
 
-    ought(reading != nullptr);
-    ought(awaited(loop, [reading] { return reading->enabled(); }));
+    OUGHT(reading != nullptr);
+    OUGHT(awaited(loop, [reading] { return reading->enabled(); }));
 
     reading->focus();
 
-    ought(reading->focused());
-    ought(pressed(stage, talcite::ui::Code::right));
-    ought(anywhere(stage.seen(), "TVmaze"));
-    ought(reading->focused());
+    OUGHT(reading->focused());
+    OUGHT(pressed(stage, talcite::ui::Code::right));
+    OUGHT(anywhere(stage.seen(), "TVmaze"));
+    OUGHT(reading->focused());
 
     const std::optional<talcite::ui::Spot> music = spotted(stage.seen(), "Music");
 
-    ought(music.has_value());
+    OUGHT(music.has_value());
 
     clicked(stage, *music);
 
-    ought(anywhere(stage.seen(), "MusicBrainz"));
+    OUGHT(anywhere(stage.seen(), "MusicBrainz"));
 
     clicked(stage, *spotted(stage.seen(), "Program"));
 
-    ought(anywhere(stage.seen(), "Twilight Archivist"));
+    OUGHT(anywhere(stage.seen(), "Twilight Archivist"));
 }
 
 // GPL 3 wants the interface to say how to view the license. The License button shows LICENSE in the
@@ -530,8 +530,8 @@ TRIAL("About: the License button shows LICENSE, and without it the line gives th
 
         settled(loop, 40);
 
-        ought(!button(*stage.window, "License")->enabled());
-        ought(anywhere(stage.seen(), "The full text of the license: https://www.gnu.org/licenses/gpl-3.0.html"));
+        OUGHT(!button(*stage.window, "License")->enabled());
+        OUGHT(anywhere(stage.seen(), "The full text of the license: https://www.gnu.org/licenses/gpl-3.0.html"));
     }
 
     for (const std::filesystem::path& where : {twa::paths::shipped(), twa::paths::documents()}) {
@@ -551,14 +551,14 @@ TRIAL("About: the License button shows LICENSE, and without it the line gives th
 
         talcite::ui::Button* reading = button(*stage.window, "License");
 
-        ought(awaited(loop, [reading] { return reading->enabled(); }));
-        ought(anywhere(stage.seen(), "The License button shows the full text of the license."));
+        OUGHT(awaited(loop, [reading] { return reading->enabled(); }));
+        OUGHT(anywhere(stage.seen(), "The License button shows the full text of the license."));
 
-        ought(pressed(stage, U'L'));
+        OUGHT(pressed(stage, U'L'));
 
-        same(title, std::string{"LICENSE"});
-        ought(shown == license());
-        ought(stage.modals->current() == stage.window.get());
+        SAME(title, std::string{"LICENSE"});
+        OUGHT(shown == license());
+        OUGHT(stage.modals->current() == stage.window.get());
     }
 }
 
@@ -575,11 +575,11 @@ TRIAL("About: the license reaches the panels, which hand it to the viewer") {
 
     twa::ui::About* shown = about(one);
 
-    ought(shown != nullptr);
+    OUGHT(shown != nullptr);
 
     talcite::ui::Button* reading = button(*shown, "License");
 
-    ought(awaited(loop, [reading] { return reading->enabled(); }));
+    OUGHT(awaited(loop, [reading] { return reading->enabled(); }));
 
     bool heard = false;
 
@@ -589,8 +589,8 @@ TRIAL("About: the license reaches the panels, which hand it to the viewer") {
         return true;
     });
 
-    ought(pressed(one, U'L'));
-    ought(heard);
+    OUGHT(pressed(one, U'L'));
+    OUGHT(heard);
 }
 
 // The window from the menu bar, under Options, with the screen's image seam: the logo stands in
@@ -612,9 +612,9 @@ TRIAL("About: from the Options menu, the logo in every color depth and without U
 
             twa::ui::About* shown = about(one);
 
-            ought(shown != nullptr);
-            ought(pressed(one, talcite::ui::Code::right));
-            ought(awaited(loop, [shown] { return all<talcite::ui::Image>(*shown).size() == 1; }));
+            OUGHT(shown != nullptr);
+            OUGHT(pressed(one, talcite::ui::Code::right));
+            OUGHT(awaited(loop, [shown] { return all<talcite::ui::Image>(*shown).size() == 1; }));
         }
 }
 
@@ -648,7 +648,7 @@ TRIAL("About: every tab fits in 80×24 in every language, a row for each source"
 
         if (code != "en-US") language.emplace(code);
 
-        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+        SAME(outcome(loop, twa::Lang::instance().read(code)), std::string{});
 
         const twa::Lang& said = twa::Lang::instance();
 
@@ -663,12 +663,12 @@ TRIAL("About: every tab fits in 80×24 in every language, a row for each source"
             return talcite::utf8::decode(said.get(section, entry, "key"), at);
         };
 
-        ought(pressed(one, talcite::ui::Code::f9));
-        ought(pressed(one, letter("menu", "options")));
-        ought(pressed(one, letter("options", "about")));
-        ought(dynamic_cast<twa::ui::About*>(one.modals()->current()) != nullptr);
+        OUGHT(pressed(one, talcite::ui::Code::f9));
+        OUGHT(pressed(one, letter("menu", "options")));
+        OUGHT(pressed(one, letter("options", "about")));
+        OUGHT(dynamic_cast<twa::ui::About*>(one.modals()->current()) != nullptr);
 
-        const auto failed = [&code](const std::string& what) { ::proving::fell(__FILE__, __LINE__, code + ": " + what); };
+        const auto failed = [&code](const std::string& what) { ::tal::testing::fell(__FILE__, __LINE__, code + ": " + what); };
 
         const talcite::Snapshot program = one.render({{0, 0}, {80, 24}});
 
@@ -677,8 +677,8 @@ TRIAL("About: every tab fits in 80×24 in every language, a row for each source"
                                         said.get("about", "button", "text")})
             if (!anywhere(program, text)) failed("not whole on the first tab: " + text);
 
-        ought(pressed(one, talcite::ui::Code::right));
-        ought(awaited(loop, [&one] { return all<talcite::ui::Image>(*one.modals()->current()).size() == 1; }));
+        OUGHT(pressed(one, talcite::ui::Code::right));
+        OUGHT(awaited(loop, [&one] { return all<talcite::ui::Image>(*one.modals()->current()).size() == 1; }));
 
         const talcite::Snapshot films = one.render({{0, 0}, {80, 24}});
 
@@ -690,7 +690,7 @@ TRIAL("About: every tab fits in 80×24 in every language, a row for each source"
                                         said.get("about", "button", "text")})
             if (!anywhere(films, text)) failed("not whole on the tab of films: " + text);
 
-        ought(pressed(one, talcite::ui::Code::right));
+        OUGHT(pressed(one, talcite::ui::Code::right));
 
         const talcite::Snapshot music = one.render({{0, 0}, {80, 24}});
 
@@ -704,9 +704,9 @@ TRIAL("About: every tab fits in 80×24 in every language, a row for each source"
             if (!anywhere(music, text)) failed("not whole on the tab of music: " + text);
     }
 
-    ought(tongues >= 14);
+    OUGHT(tongues >= 14);
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
 // In a window too narrow for the columns no text of a source is cut: the name stands on its own
@@ -720,7 +720,7 @@ TRIAL("About: a narrow window keeps every text whole, in lines instead of column
 
     const auto at = [&stage](int wide) { return stage.render({{0, 0}, {wide, 60}}); };
 
-    ought(pressed(stage, talcite::ui::Code::right));
+    OUGHT(pressed(stage, talcite::ui::Code::right));
 
     for (const int wide : {50, 30}) {
         const talcite::Snapshot films = at(wide);
@@ -728,17 +728,17 @@ TRIAL("About: a narrow window keeps every text whole, in lines instead of column
         for (const auto& [id, license, address] : filmed) {
             const int name = line_of(films, twa::Lang::instance().get("sources", id));
 
-            ought(name >= 0);
-            ought(credited(films, {twa::Lang::instance().get("about", "films", id)}) > name);
+            OUGHT(name >= 0);
+            OUGHT(credited(films, {twa::Lang::instance().get("about", "films", id)}) > name);
 
-            if (!license.empty()) ought(anywhere(films, license));
+            if (!license.empty()) OUGHT(anywhere(films, license));
 
-            ought(anywhere(films, address));
+            OUGHT(anywhere(films, address));
         }
 
-        ought(anywhere(films, "This product uses"));
-        ought(anywhere(films, "certified by TMDB."));
-        ought(anywhere(films, "Used with permission."));
+        OUGHT(anywhere(films, "This product uses"));
+        OUGHT(anywhere(films, "certified by TMDB."));
+        OUGHT(anywhere(films, "Used with permission."));
     }
 
     // A little narrower than the columns want, they hold: only the data column gives way, and its
@@ -747,10 +747,10 @@ TRIAL("About: a narrow window keeps every text whole, in lines instead of column
     const int wikidata = credited(tight, {"Wikidata", "titles,", "CC0", "wikidata.org"});
 
     for (const auto& [id, license, address] : filmed)
-        ought(credited(tight, {twa::Lang::instance().get("sources", id), license, address}) >= 0);
+        OUGHT(credited(tight, {twa::Lang::instance().get("sources", id), license, address}) >= 0);
 
-    ought(wikidata >= 0);
-    ought(trimmed(tight, wikidata + 1).ends_with("genres"));
+    OUGHT(wikidata >= 0);
+    OUGHT(trimmed(tight, wikidata + 1).ends_with("genres"));
 
     // At thirty cells the names of the tabs do not fit side by side: the shown one stands between
     // the arrows, and the arrows turn. The hint of the keys wraps rather than lose its end. The
@@ -761,28 +761,28 @@ TRIAL("About: a narrow window keeps every text whole, in lines instead of column
 
     const talcite::Snapshot narrow = at(30);
 
-    ought(anywhere(narrow, "change tabs") && anywhere(narrow, "closes"));
+    OUGHT(anywhere(narrow, "change tabs") && anywhere(narrow, "closes"));
 
-    ought(anywhere(narrow, "Films and series"));
-    ought(!anywhere(narrow, "Program"));
+    OUGHT(anywhere(narrow, "Films and series"));
+    OUGHT(!anywhere(narrow, "Program"));
 
     const std::optional<talcite::ui::Spot> right = spotted(narrow, "▶");
 
-    ought(right.has_value());
+    OUGHT(right.has_value());
 
     clicked(stage, *right);
 
-    ought(anywhere(at(30), "Music"));
+    OUGHT(anywhere(at(30), "Music"));
 
     clicked(stage, *spotted(at(30), "◀"));
     clicked(stage, *spotted(at(30), "◀"));
 
-    ought(anywhere(at(30), "Program"));
+    OUGHT(anywhere(at(30), "Program"));
 
     // At fifty they do, a cell or more apart.
     const talcite::Snapshot wider = at(50);
 
-    ought(anywhere(wider, "Program") && anywhere(wider, "Films and series") && anywhere(wider, "Music"));
+    OUGHT(anywhere(wider, "Program") && anywhere(wider, "Films and series") && anywhere(wider, "Music"));
 }
 
 // The F1 help ends with the chapter "Metadata sources": where the titles come from, how to get a
@@ -796,11 +796,11 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
     // whole.
     (void)one.render({{0, 0}, {132, 50}});
 
-    ought(pressed(one, talcite::ui::Code::f1));
+    OUGHT(pressed(one, talcite::ui::Code::f1));
 
     auto* help = dynamic_cast<twa::ui::Help*>(one.modals()->current());
 
-    ought(help != nullptr);
+    OUGHT(help != nullptr);
 
     if (help == nullptr) return;
 
@@ -813,7 +813,7 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
     const talcite::Snapshot tall = one.render({{0, 0}, {132, 300}});
     const std::optional<talcite::ui::Spot> heading = spotted(tall, "Metadata sources");
 
-    ought(heading.has_value());
+    OUGHT(heading.has_value());
 
     if (!heading) return;
 
@@ -830,16 +830,16 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
 
     const auto at = [&whole](const std::string& text) { return whole.find(text) != std::string::npos; };
 
-    ought(at("Metadata sources"));
-    ought(at("themoviedb.org/settings/api"));
-    ought(at("Options → Keys"));
-    ought(at("An album card asks MusicBrainz"));
-    ought(at("Tidying a music library asks the same sources as an album card."));
-    ought(at("folder.jpg, the description into album.nfo."));
-    ought(at("https://musicbrainz.org"));
-    ought(at("Covers from the Cover Art Archive. https://coverartarchive.org"));
-    ought(at("MusicBrainz genres through ListenBrainz (CC BY-NC-SA). https://listenbrainz.org"));
-    ought(at("Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org"));
+    OUGHT(at("Metadata sources"));
+    OUGHT(at("themoviedb.org/settings/api"));
+    OUGHT(at("Options → Keys"));
+    OUGHT(at("An album card asks MusicBrainz"));
+    OUGHT(at("Tidying a music library asks the same sources as an album card."));
+    OUGHT(at("folder.jpg, the description into album.nfo."));
+    OUGHT(at("https://musicbrainz.org"));
+    OUGHT(at("Covers from the Cover Art Archive. https://coverartarchive.org"));
+    OUGHT(at("MusicBrainz genres through ListenBrainz (CC BY-NC-SA). https://listenbrainz.org"));
+    OUGHT(at("Outlines from Wikipedia (CC BY-SA). https://www.wikipedia.org"));
 
     // On an ordinary screen, page by page to the end of the chapter, where a page down changes
     // nothing any more: the last page shows the sentence TMDB requires whole.
@@ -853,14 +853,14 @@ TRIAL("Help: the chapter on metadata sources says how to get a key") {
 
         last = std::move(text);
 
-        ought(pressed(one, talcite::ui::Code::pagedown));
+        OUGHT(pressed(one, talcite::ui::Code::pagedown));
     }
 
-    ought(last.find("This product uses the TMDB API but is not endorsed or certified by TMDB. https://www.themoviedb.org") != std::string::npos);
+    OUGHT(last.find("This product uses the TMDB API but is not endorsed or certified by TMDB. https://www.themoviedb.org") != std::string::npos);
 
     const std::vector<std::string> all = twa::ui::chapters();
 
-    ought(std::find(all.begin(), all.end(), "menu") < std::find(all.begin(), all.end(), "sources"));
+    OUGHT(std::find(all.begin(), all.end(), "menu") < std::find(all.begin(), all.end(), "sources"));
 }
 
 // --- Links ---------------------------------------------------------------------------------------
@@ -912,17 +912,17 @@ TRIAL("About: the address of each source is a link to its page, so is the addres
 
     Stage stage{{}};
 
-    ought(pressed(stage, talcite::ui::Code::right));
+    OUGHT(pressed(stage, talcite::ui::Code::right));
 
     const talcite::Snapshot films = stage.seen();
 
-    same(linked_at(films, spot_of(films, "themoviedb.org")), std::string{"https://themoviedb.org"});
-    same(linked_at(films, spot_of(films, "tvmaze.com")), std::string{"https://tvmaze.com"});
+    SAME(linked_at(films, spot_of(films, "themoviedb.org")), std::string{"https://themoviedb.org"});
+    SAME(linked_at(films, spot_of(films, "tvmaze.com")), std::string{"https://tvmaze.com"});
 
     const talcite::ui::Spot imdb = spot_of(films, "https://www.imdb.com");
 
-    same(linked_at(films, imdb), std::string{"https://www.imdb.com"});
-    same(linked_at(films, {imdb.x - 1, imdb.y}), std::string{});
+    SAME(linked_at(films, imdb), std::string{"https://www.imdb.com"});
+    SAME(linked_at(films, {imdb.x - 1, imdb.y}), std::string{});
 }
 
 // In the help the addresses are links: in the chapter on the sources, Tab steps to the first one
@@ -936,11 +936,11 @@ TRIAL("Help: Tab steps to the links of the help, Enter follows one, and a copy i
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(pressed(one, talcite::ui::Code::f1));
+    OUGHT(pressed(one, talcite::ui::Code::f1));
 
     auto* help = dynamic_cast<twa::ui::Help*>(one.modals()->current());
 
-    ought(help != nullptr);
+    OUGHT(help != nullptr);
 
     if (help == nullptr) return;
 
@@ -961,27 +961,27 @@ TRIAL("Help: Tab steps to the links of the help, Enter follows one, and a copy i
 
     help->show("sources");
 
-    ought(!help->viewer()->marks().empty());
+    OUGHT(!help->viewer()->marks().empty());
 
     const std::string first = help->viewer()->marks()[0].address;
 
-    ought(first.starts_with("https://"));
+    OUGHT(first.starts_with("https://"));
 
-    ought(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, talcite::ui::Code::tab));
 
-    same(help->viewer()->which(), std::optional<std::size_t>{0});
+    SAME(help->viewer()->which(), std::optional<std::size_t>{0});
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&answered] { return answered; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&answered] { return answered; }));
 
-    same(opening->asked.front(), first);
+    SAME(opening->asked.front(), first);
 
 
     // Shift+Tab from the first link goes round to the last.
-    ought(pressed(one, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
+    OUGHT(pressed(one, talcite::ui::Code::tab, talcite::ui::Mods{.shift = true}));
 
-    same(help->viewer()->which(), std::optional<std::size_t>{help->viewer()->marks().many() - 1});
+    SAME(help->viewer()->which(), std::optional<std::size_t>{help->viewer()->marks().many() - 1});
 
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(awaited(loop, [&one, &first] { return anywhere(one.render({{0, 0}, {80, 24}}), "Address copied to the clipboard: " + first); }));
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(awaited(loop, [&one, &first] { return anywhere(one.render({{0, 0}, {80, 24}}), "Address copied to the clipboard: " + first); }));
 }

@@ -26,7 +26,7 @@
 #include "assent.hpp"
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Carrying out a plan and undoing an entry. Everything runs on the pool and never returns to the
@@ -235,32 +235,32 @@ TRIAL("Execution: certain items go to disk, the entry says the same, and the sur
 
     const Entry entry = carried(history, plan, tally).get().value();
 
-    same(inside(root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"film"});
-    same(inside(root / "Heat (1995)" / "Heat (1995).en.srt"), std::string{"napisy"});
-    ought(there(root, "Heat (1995)/Heat (1995).nfo"));
-    same(inside(root / "Alien (1979)" / "Alien (1979).mkv"), std::string{"obcy"});
-    ought(there(root, "Rocky.1976.mkv"));
-    ought(!there(root, "Heat.1995.1080p.mkv"));
+    SAME(inside(root / "Heat (1995)" / "Heat (1995).mkv"), std::string{"film"});
+    SAME(inside(root / "Heat (1995)" / "Heat (1995).en.srt"), std::string{"napisy"});
+    OUGHT(there(root, "Heat (1995)/Heat (1995).nfo"));
+    SAME(inside(root / "Alien (1979)" / "Alien (1979).mkv"), std::string{"obcy"});
+    OUGHT(there(root, "Rocky.1976.mkv"));
+    OUGHT(!there(root, "Heat.1995.1080p.mkv"));
 
-    same(told(entry.steps), std::string{"Alien (1979)/alien.mkv -> Alien (1979)/Alien (1979).mkv"
+    SAME(told(entry.steps), std::string{"Alien (1979)/alien.mkv -> Alien (1979)/Alien (1979).mkv"
                                         " | made Heat (1995)"
                                         " | Heat.1995.1080p.mkv -> Heat (1995)/Heat (1995).mkv"
                                         " | Heat.1995.1080p.en.srt -> Heat (1995)/Heat (1995).en.srt"
                                         " | Heat.1995.1080p.nfo -> Heat (1995)/Heat (1995).nfo"});
-    same(entry.starts, (std::vector<std::size_t>{0, 1}));
-    ought(entry.missed.empty());
-    ought(entry.finished);
-    same(entry.cause, Cause::tidy);
-    ought(!entry.reverts.has_value());
+    SAME(entry.starts, (std::vector<std::size_t>{0, 1}));
+    OUGHT(entry.missed.empty());
+    OUGHT(entry.finished);
+    SAME(entry.cause, Cause::tidy);
+    OUGHT(!entry.reverts.has_value());
 
-    same(tally->done.load(), std::size_t{2});
-    same(tally->whole.load(), std::size_t{2});
+    SAME(tally->done.load(), std::size_t{2});
+    SAME(tally->whole.load(), std::size_t{2});
 
     const std::vector<Entry> all = history.entries().get();
 
-    ought(!all.empty());
-    ought(all.back() == entry);
-    ought(!noticed(history).has_value());
+    OUGHT(!all.empty());
+    OUGHT(all.back() == entry);
+    OUGHT(!noticed(history).has_value());
 }
 
 // A failure stops its own item, and the next ones go on. The reason of a failure has a name: the
@@ -287,20 +287,20 @@ TRIAL("Execution: a taken target, a vanished source and a refusal stop the item,
 
     const Entry entry = carried(chronicle(root), plan).get().value();
 
-    same(told(entry.steps), std::string{"e.mkv -> E.mkv"});
-    same(told(entry.missed), std::string{"a.mkv taken | gone.mkv gone | c.mkv refused | d.srt gone"});
-    same(entry.starts, (std::vector<std::size_t>{0}));
-    ought(!entry.missed[2].detail.empty());
-    same(inside(root / "d.mkv"), std::string{"d"});
-    ought(!there(root, "D"));
+    SAME(told(entry.steps), std::string{"e.mkv -> E.mkv"});
+    SAME(told(entry.missed), std::string{"a.mkv taken | gone.mkv gone | c.mkv refused | d.srt gone"});
+    SAME(entry.starts, (std::vector<std::size_t>{0}));
+    OUGHT(!entry.missed[2].detail.empty());
+    SAME(inside(root / "d.mkv"), std::string{"d"});
+    OUGHT(!there(root, "D"));
 
-    same(inside(root / "a.mkv"), std::string{"a"});
-    same(inside(root / "b.mkv"), std::string{"b"});
-    ought(there(root, "a.srt"));
-    ought(!there(root, "b.srt"));
-    ought(there(root, "c.mkv"));
-    same(inside(root / "E.mkv"), std::string{"e"});
-    ought(entry.finished);
+    SAME(inside(root / "a.mkv"), std::string{"a"});
+    SAME(inside(root / "b.mkv"), std::string{"b"});
+    OUGHT(there(root, "a.srt"));
+    OUGHT(!there(root, "b.srt"));
+    OUGHT(there(root, "c.mkv"));
+    SAME(inside(root / "E.mkv"), std::string{"e"});
+    OUGHT(entry.finished);
 }
 
 // A better version dropped onto the old one: the old video goes to the trash and the new comes in
@@ -341,31 +341,31 @@ TRIAL("Execution: a refused replacement brings the old file back from the trash"
     const auto tally = std::make_shared<Tally>();
     const Entry entry = carried(history, plan, tally).get().value();
 
-    same(inside(root / "First Blood (1982)" / "First Blood (1982).mp4"), std::string{"stary"});
-    same(inside(outside / "Rambo.mp4"), std::string{"nowy"});
-    same(inside(outside / "Sicario.mp4"), std::string{"sicario"});
-    ought(!there(root, "Sicario (2015)"));
-    ought(tally->endings().contains(0) && !tally->endings().at(0).detail.empty());
+    SAME(inside(root / "First Blood (1982)" / "First Blood (1982).mp4"), std::string{"stary"});
+    SAME(inside(outside / "Rambo.mp4"), std::string{"nowy"});
+    SAME(inside(outside / "Sicario.mp4"), std::string{"sicario"});
+    OUGHT(!there(root, "Sicario (2015)"));
+    OUGHT(tally->endings().contains(0) && !tally->endings().at(0).detail.empty());
 
     // An item taken back whole did nothing: the result window gives it no part of the entry.
-    ought(tally->endings().contains(1) && !tally->endings().at(1).stepped);
-    same(told(entry.missed), std::string{"First Blood (1982)/nie ma/First Blood (1982).mp4 refused | Sicario (2015)/Sicario (2015).mp4 refused"});
-    ought(!entry.missed.front().detail.empty());
-    ought(!stdfs::exists(history.trash(entry, pathed("First Blood (1982)/First Blood (1982).mp4"))));
-    ought(entry.steps.empty());
+    OUGHT(tally->endings().contains(1) && !tally->endings().at(1).stepped);
+    SAME(told(entry.missed), std::string{"First Blood (1982)/nie ma/First Blood (1982).mp4 refused | Sicario (2015)/Sicario (2015).mp4 refused"});
+    OUGHT(!entry.missed.front().detail.empty());
+    OUGHT(!stdfs::exists(history.trash(entry, pathed("First Blood (1982)/First Blood (1982).mp4"))));
+    OUGHT(entry.steps.empty());
 
     const std::vector<Entry> all = history.entries().get();
 
-    ought(!all.empty() && !all.back().missed.empty() && all.back().missed.front().detail == entry.missed.front().detail);
-    ought(!all.empty() && all.back().steps.empty());
+    OUGHT(!all.empty() && !all.back().missed.empty() && all.back().missed.front().detail == entry.missed.front().detail);
+    OUGHT(!all.empty() && all.back().steps.empty());
 
     const Plan back = reversed(history, entry).get();
 
     (void)carried(history, back).get();
 
-    same(inside(root / "First Blood (1982)" / "First Blood (1982).mp4"), std::string{"stary"});
-    same(inside(outside / "Rambo.mp4"), std::string{"nowy"});
-    same(inside(outside / "Sicario.mp4"), std::string{"sicario"});
+    SAME(inside(root / "First Blood (1982)" / "First Blood (1982).mp4"), std::string{"stary"});
+    SAME(inside(outside / "Rambo.mp4"), std::string{"nowy"});
+    SAME(inside(outside / "Sicario.mp4"), std::string{"sicario"});
 }
 
 // A directory that already exists does not go into the entry, since undoing would throw away a
@@ -392,10 +392,10 @@ TRIAL("Execution: an existing directory stays out of the entry, a file in its pl
 
     const Entry entry = carried(chronicle(root), plan).get().value();
 
-    same(told(entry.steps), std::string{"f.mkv -> F/f.mkv"});
-    same(told(entry.missed), std::string{"G taken | H/pod refused"});
-    ought(there(root, "g.mkv"));
-    ought(there(root, "h.mkv"));
+    SAME(told(entry.steps), std::string{"f.mkv -> F/f.mkv"});
+    SAME(told(entry.missed), std::string{"G taken | H/pod refused"});
+    OUGHT(there(root, "g.mkv"));
+    OUGHT(there(root, "h.mkv"));
 }
 
 // A change made outside twa before execution gets its own entry, before ours; otherwise the new
@@ -407,7 +407,7 @@ TRIAL("Execution: a change from outside twa enters the history before ours") {
 
     History history = chronicle(root);
 
-    ought(!noticed(history).has_value());
+    OUGHT(!noticed(history).has_value());
 
     put(root, "obcy.txt", "ktoś");
 
@@ -415,11 +415,11 @@ TRIAL("Execution: a change from outside twa enters the history before ours") {
 
     const std::vector<Entry> all = history.entries().get();
 
-    same(all.size(), std::size_t{2});
-    same(all.front().cause, Cause::outside);
-    ought(all.front().steps == std::vector<Step>{Seen{Noticed::appeared, pathed("obcy.txt")}});
-    ought(all.front().number < entry.number);
-    same(told(entry.steps), std::string{"a.mkv -> A.mkv"});
+    SAME(all.size(), std::size_t{2});
+    SAME(all.front().cause, Cause::outside);
+    OUGHT(all.front().steps == std::vector<Step>{Seen{Noticed::appeared, pathed("obcy.txt")}});
+    OUGHT(all.front().number < entry.number);
+    SAME(told(entry.steps), std::string{"a.mkv -> A.mkv"});
 }
 
 // A run halted before it began does not look for changes from outside either: that is a walk of
@@ -431,7 +431,7 @@ TRIAL("Execution: a halt before the start does not walk the library for changes 
 
     History history = chronicle(root);
 
-    ought(!noticed(history).has_value());
+    OUGHT(!noticed(history).has_value());
 
     put(root, "obcy.txt", "ktoś");
 
@@ -439,10 +439,10 @@ TRIAL("Execution: a halt before the start does not walk the library for changes 
 
     stopped->halted.store(true);
 
-    ought(!carried(history, by_hand(root, {certain("a.mkv", {moved("a.mkv", "A.mkv")})}), stopped).get().has_value());
-    ought(history.entries().get().empty());
+    OUGHT(!carried(history, by_hand(root, {certain("a.mkv", {moved("a.mkv", "A.mkv")})}), stopped).get().has_value());
+    OUGHT(history.entries().get().empty());
 
-    same(noticed(history).value().cause, Cause::outside);
+    SAME(noticed(history).value().cause, Cause::outside);
 }
 
 // Abort cancels the operation running now (a film being copied in), not only the next item. The
@@ -462,14 +462,14 @@ TRIAL("Execution: halt cancels the operation the tally watches") {
 
     std::move(heard).get();
 
-    ought(tally.halted.load());
-    ought(refused);
-    ought(settle.stop().wait(std::chrono::seconds{5}));
+    OUGHT(tally.halted.load());
+    OUGHT(refused);
+    OUGHT(settle.stop().wait(std::chrono::seconds{5}));
 
     auto [late, again] = talcite::promised<void>();
 
-    threw(tally.watched(std::move(late)).get());
-    ought(again.stop().wait(std::chrono::seconds{5}));
+    THREW(tally.watched(std::move(late)).get());
+    OUGHT(again.stop().wait(std::chrono::seconds{5}));
 }
 
 // An operation watched after the Abort is let go of at once, but it began before the Abort and its
@@ -482,8 +482,8 @@ TRIAL("Execution: quiet waits for an operation let go of at once after the halt"
 
     auto [late, settle] = talcite::promised<void>();
 
-    threw(tally.watched(std::move(late)).get());
-    ought(settle.stop().wait(std::chrono::seconds{5}));
+    THREW(tally.watched(std::move(late)).get());
+    OUGHT(settle.stop().wait(std::chrono::seconds{5}));
 
     std::atomic<bool> calmed{false};
 
@@ -491,7 +491,7 @@ TRIAL("Execution: quiet waits for an operation let go of at once after the halt"
 
     std::this_thread::sleep_for(std::chrono::milliseconds{50});
 
-    ought(!calmed.load());
+    OUGHT(!calmed.load());
 
     {
         const talcite::Settle<void> gone = std::move(settle);
@@ -499,7 +499,7 @@ TRIAL("Execution: quiet waits for an operation let go of at once after the halt"
 
     std::move(calm).get();
 
-    ought(calmed.load());
+    OUGHT(calmed.load());
 }
 
 // Only certain items are carried out; the user raises doubtful, clashing and unknown ones to
@@ -524,24 +524,24 @@ TRIAL("Execution: only certain items, and a halt before the start touches and re
     const auto stopped = std::make_shared<Tally>();
     stopped->halted.store(true);
 
-    ought(!carried(chronicle(root), plan, stopped).get().has_value());
-    same(stopped->done.load(), std::size_t{0});
-    same(stopped->whole.load(), std::size_t{1});
-    ought(there(root, "a.mkv"));
-    ought(chronicle(root).entries().get().empty());
+    OUGHT(!carried(chronicle(root), plan, stopped).get().has_value());
+    SAME(stopped->done.load(), std::size_t{0});
+    SAME(stopped->whole.load(), std::size_t{1});
+    OUGHT(there(root, "a.mkv"));
+    OUGHT(chronicle(root).entries().get().empty());
 
     Plan none = plan;
 
     none.placements[0].standing = Standing::tidy;
 
-    ought(!carried(chronicle(root), none).get().has_value());
-    ought(chronicle(root).entries().get().empty());
+    OUGHT(!carried(chronicle(root), none).get().has_value());
+    OUGHT(chronicle(root).entries().get().empty());
 
     const Entry entry = carried(chronicle(root), plan).get().value();
 
-    same(told(entry.steps), std::string{"a.mkv -> A.mkv"});
-    ought(there(root, "b.mkv"));
-    ought(there(root, "c.mkv"));
+    SAME(told(entry.steps), std::string{"a.mkv -> A.mkv"});
+    OUGHT(there(root, "b.mkv"));
+    OUGHT(there(root, "c.mkv"));
 }
 
 // The entry is created when the first item starts, even if nothing of it succeeds: then it lists only
@@ -555,12 +555,12 @@ TRIAL("Execution: the entry is created at the first item, even if nothing of it 
     const std::optional<Entry> entry =
         carried(chronicle(root), by_hand(root, {certain("a.mkv", {moved("a.mkv", "b.mkv")})})).get();
 
-    ought(entry.has_value());
-    ought(entry->steps.empty());
-    ought(entry->starts.empty());
-    same(told(entry->missed), std::string{"a.mkv taken"});
-    ought(entry->finished);
-    same(chronicle(root).entries().get().size(), std::size_t{1});
+    OUGHT(entry.has_value());
+    OUGHT(entry->steps.empty());
+    OUGHT(entry->starts.empty());
+    SAME(told(entry->missed), std::string{"a.mkv taken"});
+    OUGHT(entry->finished);
+    SAME(chronicle(root).entries().get().size(), std::size_t{1});
 }
 
 // The progress is read from another thread while the pool works, with no callbacks, through `Tally`
@@ -591,9 +591,9 @@ TRIAL("Execution: the progress is read from another thread while it runs") {
         std::this_thread::yield();
     }
 
-    same(std::move(running).get().value().steps.size(), std::size_t{20});
-    same(tally->whole.load(), std::size_t{20});
-    ought(seen <= 20);
+    SAME(std::move(running).get().value().steps.size(), std::size_t{20});
+    SAME(tally->whole.load(), std::size_t{20});
+    OUGHT(seen <= 20);
 }
 
 // A long plan is not one chain of promises: the steps go one after another in a coroutine, so
@@ -616,16 +616,16 @@ TRIAL("Execution: a long plan costs as many records as it has steps") {
 
     const Entry entry = carried(chronicle(root), by_hand(root, std::move(placements))).get().value();
 
-    ought(std::chrono::steady_clock::now() - began < std::chrono::seconds{60});
-    same(entry.steps.size(), std::size_t{2000});
-    same(entry.starts.size(), std::size_t{1000});
-    ought(entry.missed.empty());
-    ought(there(root, "f999/f999.mkv"));
+    OUGHT(std::chrono::steady_clock::now() - began < std::chrono::seconds{60});
+    SAME(entry.steps.size(), std::size_t{2000});
+    SAME(entry.starts.size(), std::size_t{1000});
+    OUGHT(entry.missed.empty());
+    OUGHT(there(root, "f999/f999.mkv"));
 
     const std::string journal = inside(root / ".twa" / "history" / "00000001.steps");
 
-    same(static_cast<std::size_t>(std::count(journal.begin(), journal.end(), '\x1e')), std::size_t{1 + 1000 + 2000});
-    ought(journal.size() < std::size_t{3001} * 400);
+    SAME(static_cast<std::size_t>(std::count(journal.begin(), journal.end(), '\x1e')), std::size_t{1 + 1000 + 2000});
+    OUGHT(journal.size() < std::size_t{3001} * 400);
 }
 
 // The history of one library with the plan of another is a programming error; nothing happens.
@@ -635,9 +635,9 @@ TRIAL("Execution: a history and a plan from different libraries are an error") {
 
     put(root, "a.mkv");
 
-    threw((void)carried(chronicle(other), by_hand(root, {certain("a.mkv", {moved("a.mkv", "A.mkv")})})));
+    THREW((void)carried(chronicle(other), by_hand(root, {certain("a.mkv", {moved("a.mkv", "A.mkv")})})));
 
-    ought(there(root, "a.mkv"));
+    OUGHT(there(root, "a.mkv"));
 }
 
 // --- Undo -----------------------------------------------------------------------------------------
@@ -663,32 +663,32 @@ TRIAL("Undo: restores the state before execution, and undoing the undo restores 
 
     const Survey after = scanned(root);
 
-    ought(after != before);
-    ought(entry.missed.empty());
-    ought(there(root, "Rocky (1976)/Rocky (1976).mkv"));
+    OUGHT(after != before);
+    OUGHT(entry.missed.empty());
+    OUGHT(there(root, "Rocky (1976)/Rocky (1976).mkv"));
 
     const Plan back = reversed(history, entry).get();
 
-    ought(back.clashes.empty());
-    same(back.cause, Cause::undo);
-    same(back.reverts, std::optional<std::uint64_t>{entry.number});
+    OUGHT(back.clashes.empty());
+    SAME(back.cause, Cause::undo);
+    SAME(back.reverts, std::optional<std::uint64_t>{entry.number});
 
-    for (const Placement& one : back.placements) same(one.standing, Standing::certain);
+    for (const Placement& one : back.placements) SAME(one.standing, Standing::certain);
 
     const Entry undone = carried(history, back).get().value();
 
-    ought(undone.missed.empty());
-    same(undone.cause, Cause::undo);
-    same(undone.reverts, std::optional<std::uint64_t>{entry.number});
-    ought(scanned(root) == before);
-    ought(stdfs::is_directory(history.trash(undone, pathed("Heat (1995)"))));
+    OUGHT(undone.missed.empty());
+    SAME(undone.cause, Cause::undo);
+    SAME(undone.reverts, std::optional<std::uint64_t>{entry.number});
+    OUGHT(scanned(root) == before);
+    OUGHT(stdfs::is_directory(history.trash(undone, pathed("Heat (1995)"))));
 
     const Entry again = carried(history, reversed(history, undone).get()).get().value();
 
-    ought(again.missed.empty());
-    same(again.reverts, std::optional<std::uint64_t>{undone.number});
-    ought(scanned(root) == after);
-    ought(!noticed(history).has_value());
+    OUGHT(again.missed.empty());
+    SAME(again.reverts, std::optional<std::uint64_t>{undone.number});
+    OUGHT(scanned(root) == after);
+    OUGHT(!noticed(history).has_value());
 }
 
 // A change of letter case alone is undone like any other. On a case-insensitive system the old name
@@ -705,17 +705,17 @@ TRIAL("Undo: a change of letter case alone comes back") {
 
     const Entry entry = carried(history, approving(planned(undescribed(root), coded()).get())).get().value();
 
-    ought(there(root, "Heat (1995)/Heat (1995).mkv"));
-    ought(entry.missed.empty());
+    OUGHT(there(root, "Heat (1995)/Heat (1995).mkv"));
+    OUGHT(entry.missed.empty());
 
     const Plan back = reversed(history, entry).get();
 
-    ought(back.clashes.empty());
+    OUGHT(back.clashes.empty());
 
     const Entry undone = carried(history, back).get().value();
 
-    ought(undone.missed.empty());
-    ought(scanned(root) == before);
+    OUGHT(undone.missed.empty());
+    OUGHT(scanned(root) == before);
 }
 
 // An interrupted program leaves an unfinished entry with what had happened so far; it is undone the
@@ -750,15 +750,15 @@ TRIAL("Undo: an interrupted execution is undone the same way") {
 
     const std::vector<Entry> all = history.entries().get();
 
-    ought(!all.back().finished);
+    OUGHT(!all.back().finished);
 
     const Plan back = reversed(history, all.back()).get();
 
-    same(back.placements.size(), std::size_t{1});
+    SAME(back.placements.size(), std::size_t{1});
 
     carried(history, back).get();
 
-    ought(scanned(root) == before);
+    OUGHT(scanned(root) == before);
 }
 
 // Undoing forces nothing. A thing whose old place someone has taken is a clash; a thing already back
@@ -791,24 +791,24 @@ TRIAL("Undo: what changed afterwards is left alone") {
         return Standing::tidy;
     };
 
-    same(back.placements.size(), std::size_t{5});
-    same(slashed(back.placements.front().from), std::string{"E"});
-    same(standing_of("E"), Standing::tidy);
-    same(standing_of("D"), Standing::certain);
-    same(standing_of("b3.mkv"), Standing::unknown);
-    same(standing_of("b2.mkv"), Standing::tidy);
-    same(standing_of("b1.mkv"), Standing::clashing);
+    SAME(back.placements.size(), std::size_t{5});
+    SAME(slashed(back.placements.front().from), std::string{"E"});
+    SAME(standing_of("E"), Standing::tidy);
+    SAME(standing_of("D"), Standing::certain);
+    SAME(standing_of("b3.mkv"), Standing::unknown);
+    SAME(standing_of("b2.mkv"), Standing::tidy);
+    SAME(standing_of("b1.mkv"), Standing::clashing);
 
-    same(back.clashes.size(), std::size_t{1});
-    same(slashed(back.clashes.front().at), std::string{"a1.mkv"});
+    SAME(back.clashes.size(), std::size_t{1});
+    SAME(slashed(back.clashes.front().at), std::string{"a1.mkv"});
 
     const Entry undone = carried(history, back).get().value();
 
-    ought(undone.steps.empty());
-    same(told(undone.missed), std::string{"D taken"});
-    same(inside(root / "a1.mkv"), std::string{"ktoś tu położył"});
-    same(inside(root / "b1.mkv"), std::string{"przeniesiony"});
-    ought(there(root, "D/nowy.txt"));
+    OUGHT(undone.steps.empty());
+    SAME(told(undone.missed), std::string{"D taken"});
+    SAME(inside(root / "a1.mkv"), std::string{"ktoś tu położył"});
+    SAME(inside(root / "b1.mkv"), std::string{"przeniesiony"});
+    OUGHT(there(root, "D/nowy.txt"));
 }
 
 // An item of the entry comes back as one item of the plan (a film directory together with the files
@@ -833,39 +833,39 @@ TRIAL("Undo: an item of the entry comes back as one item of the plan, placed by 
 
     const Entry entry = carried(history, plan).get().value();
 
-    same(entry.starts, (std::vector<std::size_t>{0, 3}));
+    SAME(entry.starts, (std::vector<std::size_t>{0, 3}));
 
     const Survey after = scanned(root);
 
     const Plan back = reversed(history, entry).get();
 
-    same(back.placements.size(), std::size_t{2});
-    same(slashed(back.placements[0].from), std::string{"B/b.mkv"});
-    same(slashed(back.placements[0].to), std::string{"b.mkv"});
-    same(told(back.placements[0].steps), std::string{"B/b.mkv -> b.mkv | trashed B"});
-    same(slashed(back.placements[1].from), std::string{"Nowy"});
-    same(slashed(back.placements[1].to), std::string{"stary"});
-    same(told(back.placements[1].steps),
+    SAME(back.placements.size(), std::size_t{2});
+    SAME(slashed(back.placements[0].from), std::string{"B/b.mkv"});
+    SAME(slashed(back.placements[0].to), std::string{"b.mkv"});
+    SAME(told(back.placements[0].steps), std::string{"B/b.mkv -> b.mkv | trashed B"});
+    SAME(slashed(back.placements[1].from), std::string{"Nowy"});
+    SAME(slashed(back.placements[1].to), std::string{"stary"});
+    SAME(told(back.placements[1].steps),
          std::string{"Nowy/Nowy.srt -> Nowy/a.srt | Nowy/Nowy.mkv -> Nowy/a.mkv | Nowy -> stary"});
 
     const Entry undone = carried(history, back).get().value();
 
-    same(undone.starts, (std::vector<std::size_t>{0, 2}));
-    ought(scanned(root) == before);
+    SAME(undone.starts, (std::vector<std::size_t>{0, 2}));
+    OUGHT(scanned(root) == before);
 
     const Plan again = reversed(history, undone).get();
 
-    same(again.placements.size(), std::size_t{2});
-    same(slashed(again.placements[0].from), std::string{"stary"});
-    same(slashed(again.placements[0].to), std::string{"Nowy"});
-    same(slashed(again.placements[1].from), std::string{"b.mkv"});
-    same(slashed(again.placements[1].to), std::string{"B/b.mkv"});
+    SAME(again.placements.size(), std::size_t{2});
+    SAME(slashed(again.placements[0].from), std::string{"stary"});
+    SAME(slashed(again.placements[0].to), std::string{"Nowy"});
+    SAME(slashed(again.placements[1].from), std::string{"b.mkv"});
+    SAME(slashed(again.placements[1].to), std::string{"B/b.mkv"});
 
-    for (const Placement& one : again.placements) same(one.standing, Standing::certain);
+    for (const Placement& one : again.placements) SAME(one.standing, Standing::certain);
 
     carried(history, again).get();
 
-    ought(scanned(root) == after);
+    OUGHT(scanned(root) == after);
 }
 
 // The steps of an item name places as they were when the step ran: after renaming a directory, after
@@ -889,27 +889,27 @@ TRIAL("Undo: nested renames and a chain go back both ways") {
 
     const Entry entry = carried(history, plan).get().value();
 
-    ought(entry.missed.empty());
+    OUGHT(entry.missed.empty());
 
     const Survey after = scanned(root);
 
     const Plan back = reversed(history, entry).get();
 
-    same(told(back.placements[0].steps), std::string{"c3.mkv -> c2.mkv | c2.mkv -> c1.mkv"});
+    SAME(told(back.placements[0].steps), std::string{"c3.mkv -> c2.mkv | c2.mkv -> c1.mkv"});
 
     const Entry undone = carried(history, back).get().value();
 
-    ought(undone.missed.empty());
-    ought(scanned(root) == before);
+    OUGHT(undone.missed.empty());
+    OUGHT(scanned(root) == before);
 
     const Plan again = reversed(history, undone).get();
 
-    for (const Placement& one : again.placements) same(one.standing, Standing::certain);
+    for (const Placement& one : again.placements) SAME(one.standing, Standing::certain);
 
     const Entry redone = carried(history, again).get().value();
 
-    ought(redone.missed.empty());
-    ought(scanned(root) == after);
+    OUGHT(redone.missed.empty());
+    OUGHT(scanned(root) == after);
 }
 
 // An item in which one step clashes while another could be undone is a clash: all or nothing. An
@@ -933,12 +933,12 @@ TRIAL("Undo: a clash of one step is a clash of the whole item") {
 
     const Plan back = reversed(history, entry).get();
 
-    same(back.placements.size(), std::size_t{2});
-    same(slashed(back.placements[0].from), std::string{"C/c.mkv"});
-    same(back.placements[0].standing, Standing::unknown);
-    same(slashed(back.placements[1].from), std::string{"Nowy/Nowy.mkv"});
-    same(back.placements[1].standing, Standing::clashing);
-    same(back.clashes.size(), std::size_t{1});
+    SAME(back.placements.size(), std::size_t{2});
+    SAME(slashed(back.placements[0].from), std::string{"C/c.mkv"});
+    SAME(back.placements[0].standing, Standing::unknown);
+    SAME(slashed(back.placements[1].from), std::string{"Nowy/Nowy.mkv"});
+    SAME(back.placements[1].standing, Standing::clashing);
+    SAME(back.clashes.size(), std::size_t{1});
 }
 
 // A file that changed after the entry (a media server rewrote it, someone swapped it by hand)
@@ -960,13 +960,13 @@ TRIAL("Undo: an item whose file changed since the entry is doubtful, the others 
                             .get()
                             .value();
 
-    same(entry.steps.size(), std::size_t{3});
-    ought(std::get<Moved>(entry.steps.front()).trace.has_value());
-    same(std::get<Moved>(entry.steps.front()).trace->size, std::uintmax_t{6});
+    SAME(entry.steps.size(), std::size_t{3});
+    OUGHT(std::get<Moved>(entry.steps.front()).trace.has_value());
+    SAME(std::get<Moved>(entry.steps.front()).trace->size, std::uintmax_t{6});
 
     const std::vector<Entry> all = history.entries().get();
 
-    ought(all.back() == entry);
+    OUGHT(all.back() == entry);
 
     put(root, "B.mkv", "film b, cut anew");
 
@@ -983,20 +983,20 @@ TRIAL("Undo: an item whose file changed since the entry is doubtful, the others 
         return Standing::tidy;
     };
 
-    same(back.placements.size(), std::size_t{3});
-    same(standing_of("A.mkv"), Standing::certain);
-    same(standing_of("B.mkv"), Standing::doubtful);
-    same(standing_of("C.mkv"), Standing::doubtful);
+    SAME(back.placements.size(), std::size_t{3});
+    SAME(standing_of("A.mkv"), Standing::certain);
+    SAME(standing_of("B.mkv"), Standing::doubtful);
+    SAME(standing_of("C.mkv"), Standing::doubtful);
 
     for (const Placement& one : back.placements)
-        ought(one.doubts == (one.standing == Standing::doubtful ? std::vector<Doubt>{Doubt::altered} : std::vector<Doubt>{}));
+        OUGHT(one.doubts == (one.standing == Standing::doubtful ? std::vector<Doubt>{Doubt::altered} : std::vector<Doubt>{}));
 
     const Entry undone = carried(history, back).get().value();
 
-    ought(there(root, "a.mkv"));
-    ought(there(root, "B.mkv"));
-    ought(there(root, "C.mkv"));
-    same(undone.steps.size(), std::size_t{1});
+    OUGHT(there(root, "a.mkv"));
+    OUGHT(there(root, "B.mkv"));
+    OUGHT(there(root, "C.mkv"));
+    SAME(undone.steps.size(), std::size_t{1});
 }
 
 // --- Entry ----------------------------------------------------------------------------------------
@@ -1035,11 +1035,11 @@ TRIAL("Entry: the skipped places and the reverted number come back from the file
 
     const std::vector<Entry> all = history.entries().get();
 
-    same(all.size(), std::size_t{2});
-    ought(all.front() == entry);
-    same(all.back().number, std::uint64_t{100});
-    ought(all.back().missed.empty());
-    ought(!all.back().reverts.has_value());
+    SAME(all.size(), std::size_t{2});
+    OUGHT(all.front() == entry);
+    SAME(all.back().number, std::uint64_t{100});
+    OUGHT(all.back().missed.empty());
+    OUGHT(!all.back().reverts.has_value());
 }
 
 // A directory that has become empty goes to the trash: the catch-all folder both films left
@@ -1067,24 +1067,24 @@ TRIAL("Execution: a directory that became empty goes to the trash with its litte
 
     const Entry entry = carried(history, plan).get().value();
 
-    ought(entry.missed.empty());
-    ought(there(root, "Heat (1995)/Heat (1995).mkv"));
-    ought(there(root, "Alien (1979)/Alien (1979).mkv"));
-    ought(there(root, "Rocky (1976)/Rocky (1976).mkv"));
-    ought(!there(root, "Worek"));
-    ought(there(root, "Pelny/notatki.txt"));
+    OUGHT(entry.missed.empty());
+    OUGHT(there(root, "Heat (1995)/Heat (1995).mkv"));
+    OUGHT(there(root, "Alien (1979)/Alien (1979).mkv"));
+    OUGHT(there(root, "Rocky (1976)/Rocky (1976).mkv"));
+    OUGHT(!there(root, "Worek"));
+    OUGHT(there(root, "Pelny/notatki.txt"));
 
     // The trash step for the folder is in the entry of the last item that left it, after its moves.
-    ought(std::get_if<Trashed>(&entry.steps.back()) != nullptr);
+    OUGHT(std::get_if<Trashed>(&entry.steps.back()) != nullptr);
 
     const Entry undone = carried(history, reversed(history, entry).get()).get().value();
 
-    ought(undone.missed.empty());
-    same(inside(root / "Worek" / "Heat.1995.1080p.mkv"), std::string{"film"});
-    same(inside(root / "Worek" / "Thumbs.db"), std::string{"miniatury"});
-    same(inside(root / "Worek" / "._Alien.1979.1080p.mkv"), std::string{"cien"});
-    ought(there(root, "Worek/@eaDir/Heat.1995.1080p.mkv@SynoEAStream"));
-    ought(there(root, "Pelny/Rocky.1976.1080p.mkv"));
+    OUGHT(undone.missed.empty());
+    SAME(inside(root / "Worek" / "Heat.1995.1080p.mkv"), std::string{"film"});
+    SAME(inside(root / "Worek" / "Thumbs.db"), std::string{"miniatury"});
+    SAME(inside(root / "Worek" / "._Alien.1979.1080p.mkv"), std::string{"cien"});
+    OUGHT(there(root, "Worek/@eaDir/Heat.1995.1080p.mkv@SynoEAStream"));
+    OUGHT(there(root, "Pelny/Rocky.1976.1080p.mkv"));
 }
 
 // --- Ends and leftovers ---------------------------------------------------------------------------
@@ -1106,11 +1106,11 @@ TRIAL("Execution: a trash that cannot be made misses the step, and the execution
             .get()
             .value();
 
-    same(entry.number, std::uint64_t{1});
-    same(told(entry.missed), std::string{"a.nfo refused"});
-    same(told(entry.steps), std::string{"b.mkv -> c.mkv"});
-    ought(there(root, "a.nfo"));
-    ought(!noticed(history).has_value());
+    SAME(entry.number, std::uint64_t{1});
+    SAME(told(entry.missed), std::string{"a.nfo refused"});
+    SAME(told(entry.steps), std::string{"b.mkv -> c.mkv"});
+    OUGHT(there(root, "a.nfo"));
+    OUGHT(!noticed(history).has_value());
 }
 
 // Abort in the middle of a copy cuts the copy short, the item is missed, no further item starts, and
@@ -1141,15 +1141,15 @@ TRIAL("Execution: Abort in the middle of a copy closes the entry as aborted") {
 
     const std::optional<Entry> entry = std::move(running).get();
 
-    ought(entry.has_value());
+    OUGHT(entry.has_value());
 
     if (!entry) return;
 
-    same(entry->ended, Ended::aborted);
-    same(told(entry->steps), std::string{"a.mkv -> A.mkv"});
-    same(told(entry->missed), std::string{"big.mkv refused"});
-    ought(!there(root, "big.mkv"));
-    ought(!there(root, "small.mkv"));
+    SAME(entry->ended, Ended::aborted);
+    SAME(told(entry->steps), std::string{"a.mkv -> A.mkv"});
+    SAME(told(entry->missed), std::string{"big.mkv refused"});
+    OUGHT(!there(root, "big.mkv"));
+    OUGHT(!there(root, "small.mkv"));
 }
 
 // Giving up the execution (a closed window, the end of the program) cancels it at once, in the
@@ -1191,15 +1191,15 @@ TRIAL("Execution: giving up in the middle of a copy closes the entry in the back
         all = history.entries().get();
     }
 
-    same(all.size(), std::size_t{1});
+    SAME(all.size(), std::size_t{1});
 
     if (all.empty()) return;
 
-    ought(all.front().finished);
-    same(all.front().ended, Ended::cut);
-    same(told(all.front().steps), std::string{"a.mkv -> A.mkv"});
-    ought(!there(root, "big.mkv"));
-    ought(!there(root, ".twa/locks/00000001"));
+    OUGHT(all.front().finished);
+    SAME(all.front().ended, Ended::cut);
+    SAME(told(all.front().steps), std::string{"a.mkv -> A.mkv"});
+    OUGHT(!there(root, "big.mkv"));
+    OUGHT(!there(root, ".twa/locks/00000001"));
 }
 
 // After F6 only the folders something moved out of go, deepest first and only while empty: an empty
@@ -1236,12 +1236,12 @@ TRIAL("Execution: after F6 only the folders the move emptied go") {
 
     const Entry entry = carried(chronicle(root), plan).get().value();
 
-    same(entry.steps.size(), std::size_t{5});
-    ought(stdfs::is_directory(outside / "S" / "Extras"));
-    ought(!stdfs::exists(outside / "S" / "a.mkv"));
-    ought(!stdfs::exists(outside / "U"));
-    ought(stdfs::is_directory(outside / "T" / "Pusty"));
-    ought(stdfs::exists(outside / "T" / "t.mkv"));
+    SAME(entry.steps.size(), std::size_t{5});
+    OUGHT(stdfs::is_directory(outside / "S" / "Extras"));
+    OUGHT(!stdfs::exists(outside / "S" / "a.mkv"));
+    OUGHT(!stdfs::exists(outside / "U"));
+    OUGHT(stdfs::is_directory(outside / "T" / "Pusty"));
+    OUGHT(stdfs::exists(outside / "T" / "t.mkv"));
 }
 
 // The trash of entries older than the trash period goes with the next execution, once a day. A
@@ -1272,9 +1272,9 @@ TRIAL("Execution: the trash older than the period goes, by the library's own per
         return there(root, ".twa/trash/" + std::to_string(old.number));
     };
 
-    ought(!laid("twa-wykonanie-kosz-okres", std::nullopt));
-    ought(laid("twa-wykonanie-kosz-okres-wlasny", 100));
-    ought(laid("twa-wykonanie-kosz-okres-zero", 0));
+    OUGHT(!laid("twa-wykonanie-kosz-okres", std::nullopt));
+    OUGHT(laid("twa-wykonanie-kosz-okres-wlasny", 100));
+    OUGHT(laid("twa-wykonanie-kosz-okres-zero", 0));
 }
 
 // Undoing a step whose trash went away with the trash period cannot bring it back, and the plan says
@@ -1293,14 +1293,14 @@ TRIAL("Undo: what the trash period took away is told apart from what is merely m
 
     const Plan gone = reversed(history, swept).get();
 
-    same(gone.placements.size(), std::size_t{1});
-    same(gone.placements.front().standing, Standing::unknown);
-    ought(gone.placements.front().doubts == std::vector<Doubt>{Doubt::expired});
+    SAME(gone.placements.size(), std::size_t{1});
+    SAME(gone.placements.front().standing, Standing::unknown);
+    OUGHT(gone.placements.front().doubts == std::vector<Doubt>{Doubt::expired});
 
     put(root, ".twa/trash/" + std::to_string(swept.number) + "/inny.nfo", "x");
 
     const Plan missing = reversed(history, swept).get();
 
-    same(missing.placements.front().standing, Standing::unknown);
-    ought(missing.placements.front().doubts.empty());
+    SAME(missing.placements.front().standing, Standing::unknown);
+    OUGHT(missing.placements.front().doubts.empty());
 }

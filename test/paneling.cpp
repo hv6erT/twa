@@ -51,7 +51,7 @@
 
 #include "journal.hpp"
 #include "librarymenu.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 namespace {
@@ -172,37 +172,37 @@ TRIAL("Screen: menu bar at the top, panels in the middle, command line, key bar 
     // Row 0: menu titles.
     const std::string top = read(made, 0);
 
-    ought(top.find("Left") != std::string::npos);
-    ought(top.find("File") != std::string::npos);
-    ought(top.find("Right") != std::string::npos);
+    OUGHT(top.find("Left") != std::string::npos);
+    OUGHT(top.find("File") != std::string::npos);
+    OUGHT(top.find("Right") != std::string::npos);
 
     // Row 1: the top edges of both panels, each half the width, with the path as the title.
     const std::string edge = read(made, 1);
 
-    same(made.at({0, 1}).letter, U'┌');
-    same(made.at({39, 1}).letter, U'┐');
-    same(made.at({40, 1}).letter, U'┌');
-    same(made.at({79, 1}).letter, U'┐');
-    ought(edge.find("/lewy") != std::string::npos);
-    ought(edge.find("/prawy") != std::string::npos);
+    SAME(made.at({0, 1}).letter, U'┌');
+    SAME(made.at({39, 1}).letter, U'┐');
+    SAME(made.at({40, 1}).letter, U'┌');
+    SAME(made.at({79, 1}).letter, U'┐');
+    OUGHT(edge.find("/lewy") != std::string::npos);
+    OUGHT(edge.find("/prawy") != std::string::npos);
 
     // Row 2: the column headers in both panels.
     const std::string head = read(made, 2);
 
-    ought(head.find("Name") != std::string::npos);
-    ought(head.find("Size") != std::string::npos);
-    ought(head.find("Modify time") != std::string::npos);
+    OUGHT(head.find("Name") != std::string::npos);
+    OUGHT(head.find("Size") != std::string::npos);
+    OUGHT(head.find("Modify time") != std::string::npos);
 
     // Row 20: the bottom edges; 21: the hint line; 22: the command line; 23: the key bar. As in
     // layout.c of MC: the panels' height is `lines - menubar - message - command - keybar`.
-    same(made.at({0, 20}).letter, U'└');
-    same(made.at({79, 20}).letter, U'┘');
-    same(read(made, 21), std::string{});
+    SAME(made.at({0, 20}).letter, U'└');
+    SAME(made.at({79, 20}).letter, U'┘');
+    SAME(read(made, 21), std::string{});
 
     const std::string bottom = read(made, 23);
 
-    ought(bottom.find("1") != std::string::npos && bottom.find("Help") != std::string::npos);
-    ought(bottom.find("10") != std::string::npos && bottom.find("Quit") != std::string::npos);
+    OUGHT(bottom.find("1") != std::string::npos && bottom.find("Help") != std::string::npos);
+    OUGHT(bottom.find("10") != std::string::npos && bottom.find("Quit") != std::string::npos);
 }
 
 TRIAL("Screen: the left panel has the focus from the start") {
@@ -212,7 +212,7 @@ TRIAL("Screen: the left panel has the focus from the start") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(one.left()->table()->focused());
+    OUGHT(one.left()->table()->focused());
 }
 
 TRIAL("Screen: F10 quits with the focus in a panel and in the command line") {
@@ -232,15 +232,15 @@ TRIAL("Screen: F10 quits with the focus in a panel and in the command line") {
 
     talcite::ui::KeyEvent first{talcite::ui::Key{talcite::ui::Code::f10}};
 
-    ought(one.dispatch(first));
-    same(ended, 1);
+    OUGHT(one.dispatch(first));
+    SAME(ended, 1);
 
     one.command()->focus();
 
     talcite::ui::KeyEvent second{talcite::ui::Key{talcite::ui::Code::f10}};
 
-    ought(one.dispatch(second));
-    same(ended, 2);
+    OUGHT(one.dispatch(second));
+    SAME(ended, 2);
 }
 
 TRIAL("Screen: the panel's path is its title") {
@@ -250,8 +250,8 @@ TRIAL("Screen: the panel's path is its title") {
 
     one.left()->hold("/home/user", {});
 
-    same(talcite::fs::to_string(one.left()->where()), std::string{"/home/user"});
-    same(one.left()->title(), std::string{"/home/user"});
+    SAME(talcite::fs::to_string(one.left()->where()), std::string{"/home/user"});
+    SAME(one.left()->title(), std::string{"/home/user"});
 }
 
 TRIAL("Screen: Tab moves to the other panel and back") {
@@ -261,19 +261,19 @@ TRIAL("Screen: Tab moves to the other panel and back") {
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(one.left()->table()->focused());
+    OUGHT(one.left()->table()->focused());
 
     talcite::ui::KeyEvent first{talcite::ui::Key{talcite::ui::Code::tab}};
 
-    ought(one.dispatch(first));
-    ought(one.right()->table()->focused());
-    same(one.right()->role(), std::string{"twa.panel.focus"});
-    same(one.left()->role(), std::string{"twa.panel"});
+    OUGHT(one.dispatch(first));
+    OUGHT(one.right()->table()->focused());
+    SAME(one.right()->role(), std::string{"twa.panel.focus"});
+    SAME(one.left()->role(), std::string{"twa.panel"});
 
     talcite::ui::KeyEvent second{talcite::ui::Key{talcite::ui::Code::tab}};
 
-    ought(one.dispatch(second));
-    ought(one.left()->table()->focused());
+    OUGHT(one.dispatch(second));
+    OUGHT(one.left()->table()->focused());
 
     // From the command line Tab also goes to a panel: to the one that is not the right one, the
     // left.
@@ -281,8 +281,8 @@ TRIAL("Screen: Tab moves to the other panel and back") {
 
     talcite::ui::KeyEvent third{talcite::ui::Key{talcite::ui::Code::tab}};
 
-    ought(one.dispatch(third));
-    ought(one.right()->table()->focused());
+    OUGHT(one.dispatch(third));
+    OUGHT(one.right()->table()->focused());
 }
 
 // Entering the bar from the keyboard, fully and not halfway. F9 takes the bar folded, and the
@@ -304,30 +304,30 @@ TRIAL("Screen: F9 enters the bar, and a title's letter unfolds its menu") {
 
     (void)one.dispatch(early);
 
-    ought(unfolded(*one.menubar()) == nullptr);
-    same(one.command()->text(), std::string{"F"});
+    OUGHT(unfolded(*one.menubar()) == nullptr);
+    SAME(one.command()->text(), std::string{"F"});
 
     talcite::ui::KeyEvent cleared{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(cleared));
-    ought(one.command()->text().empty());
-    ought(one.left()->table()->focused());
+    OUGHT(one.dispatch(cleared));
+    OUGHT(one.command()->text().empty());
+    OUGHT(one.left()->table()->focused());
 
     talcite::ui::KeyEvent pull{talcite::ui::Key{talcite::ui::Code::f9}};
 
-    ought(one.dispatch(pull));
+    OUGHT(one.dispatch(pull));
 
     // The bar is active but nothing is unfolded: this is the state in between.
-    same(one.menubar()->current(), one.menubar()->menus()[0].get());
-    ought(unfolded(*one.menubar()) == nullptr);
-    ought(!one.menubar()->expanded());
+    SAME(one.menubar()->current(), one.menubar()->menus()[0].get());
+    OUGHT(unfolded(*one.menubar()) == nullptr);
+    OUGHT(!one.menubar()->expanded());
 
     // `File` stands second, and its letter now reaches the title, because no item swallows it.
     talcite::ui::KeyEvent letter{talcite::ui::Key{U'F'}};
 
-    ought(one.dispatch(letter));
-    same(unfolded(*one.menubar()), one.menubar()->menus()[1].get());
-    ought(one.menubar()->expanded());
+    OUGHT(one.dispatch(letter));
+    SAME(unfolded(*one.menubar()), one.menubar()->menus()[1].get());
+    OUGHT(one.menubar()->expanded());
 
     // Every title has its own letter, and none repeats.
     const std::vector<talcite::ui::Key> these{
@@ -335,14 +335,14 @@ TRIAL("Screen: F9 enters the bar, and a title's letter unfolds its menu") {
         talcite::ui::Key{U'O'}, talcite::ui::Key{U'R'}};
 
     for (std::size_t which = 0; which < these.size(); ++which)
-        ought(one.menubar()->menus()[which]->keys().contains(these[which]));
+        OUGHT(one.menubar()->menus()[which]->keys().contains(these[which]));
 
     // F9 again closes, as in MC.
     talcite::ui::KeyEvent again{talcite::ui::Key{talcite::ui::Code::f9}};
 
-    ought(one.dispatch(again));
-    ought(unfolded(*one.menubar()) == nullptr);
-    ought(one.left()->table()->focused());
+    OUGHT(one.dispatch(again));
+    OUGHT(unfolded(*one.menubar()) == nullptr);
+    OUGHT(one.left()->table()->focused());
 }
 
 // The F9 field in the key bar and the F9 key are one way in. Both take the bar folded; clicking the
@@ -357,23 +357,23 @@ TRIAL("Screen: the F9 field of the key bar takes the bar folded and closes it, l
 
     const auto& fields = one.keybar()->items();
 
-    ought(fields.size() >= 9);
+    OUGHT(fields.size() >= 9);
 
     const std::shared_ptr<talcite::ui::KeyBarItem> pull = fields[8];
 
-    ought(pull->keys().contains(talcite::ui::Key{talcite::ui::Code::f9}));
+    OUGHT(pull->keys().contains(talcite::ui::Key{talcite::ui::Code::f9}));
 
     pull->pick();
 
-    same(one.menubar()->current(), one.menubar()->menus()[0].get());
-    ought(unfolded(*one.menubar()) == nullptr);
-    ought(!one.menubar()->expanded());
-    ought(!one.left()->table()->focused());
+    SAME(one.menubar()->current(), one.menubar()->menus()[0].get());
+    OUGHT(unfolded(*one.menubar()) == nullptr);
+    OUGHT(!one.menubar()->expanded());
+    OUGHT(!one.left()->table()->focused());
 
     pull->pick();
 
-    ought(one.menubar()->current() == nullptr);
-    ought(one.left()->table()->focused());
+    OUGHT(one.menubar()->current() == nullptr);
+    OUGHT(one.left()->table()->focused());
 }
 
 // Items take precedence over titles; what matters is when the titles get a say at all. With a menu
@@ -389,18 +389,18 @@ TRIAL("Screen: with a menu unfolded a letter belongs to an item, not to a title"
 
     talcite::ui::KeyEvent pull{talcite::ui::Key{talcite::ui::Code::f9}};
 
-    ought(one.dispatch(pull));
+    OUGHT(one.dispatch(pull));
 
     talcite::ui::KeyEvent drop{talcite::ui::Key{talcite::ui::Code::down}};
 
-    ought(one.dispatch(drop));
-    same(unfolded(*one.menubar()), one.menubar()->menus()[0].get());
+    OUGHT(one.dispatch(drop));
+    SAME(unfolded(*one.menubar()), one.menubar()->menus()[0].get());
 
     // `Left` has an item on F (Filter…), so the letter does not move to the title `File`.
     talcite::ui::KeyEvent letter{talcite::ui::Key{U'F'}};
 
-    ought(one.dispatch(letter));
-    ought(unfolded(*one.menubar()) != one.menubar()->menus()[1].get());
+    OUGHT(one.dispatch(letter));
+    OUGHT(unfolded(*one.menubar()) != one.menubar()->menus()[1].get());
 }
 
 // The `Left` and `Right` menus as in MC: five modes, a separator, four settings, a separator, three
@@ -415,12 +415,12 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
 
     const std::vector<std::shared_ptr<talcite::ui::Menu>>& menus = one.menubar()->menus();
 
-    same(menus.size(), std::size_t{5});
+    SAME(menus.size(), std::size_t{5});
 
     for (const std::size_t which : {std::size_t{0}, std::size_t{4}}) {
         const talcite::ui::Menu& menu = *menus[which];
 
-        same(menu.children().many(), std::size_t{21});
+        SAME(menu.children().many(), std::size_t{21});
 
         const auto* deeper = dynamic_cast<const talcite::ui::Submenu*>(menu.children()[0].get());
         const auto* first = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[2].get());
@@ -428,38 +428,38 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         const auto* destination = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[18].get());
         const auto* last = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[20].get());
 
-        ought(deeper != nullptr && first != nullptr && last != nullptr && computer != nullptr && destination != nullptr);
+        OUGHT(deeper != nullptr && first != nullptr && last != nullptr && computer != nullptr && destination != nullptr);
 
         if (deeper == nullptr || computer == nullptr || destination == nullptr) continue;
 
-        same(deeper->text(), std::string{"Library"});
-        ought(deeper->keys().contains(talcite::ui::Key{U'b'}));
-        same(first->text(), std::string{"File listing"});
-        same(last->text(), std::string{"Rescan"});
-        ought(first->keys().contains(talcite::ui::Key{U'g'}));
-        ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[1].get()) != nullptr);
-        ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[7].get()) != nullptr);
-        ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[19].get()) != nullptr);
+        SAME(deeper->text(), std::string{"Library"});
+        OUGHT(deeper->keys().contains(talcite::ui::Key{U'b'}));
+        SAME(first->text(), std::string{"File listing"});
+        SAME(last->text(), std::string{"Rescan"});
+        OUGHT(first->keys().contains(talcite::ui::Key{U'g'}));
+        OUGHT(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[1].get()) != nullptr);
+        OUGHT(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[7].get()) != nullptr);
+        OUGHT(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[19].get()) != nullptr);
 
-        same(computer->text(), std::string{"This computer"});
-        same(computer->hint(), std::string{which == 0 ? "Alt+F1" : "Alt+F2"});
-        ought(computer->keys().contains(talcite::ui::Key{U'c'}));
-        same(destination->text(), std::string{"Go to…"});
-        same(destination->hint(), std::string{"Ctrl+G"});
-        ought(destination->keys().contains(talcite::ui::Key{U'o'}));
+        SAME(computer->text(), std::string{"This computer"});
+        SAME(computer->hint(), std::string{which == 0 ? "Alt+F1" : "Alt+F2"});
+        OUGHT(computer->keys().contains(talcite::ui::Key{U'c'}));
+        SAME(destination->text(), std::string{"Go to…"});
+        SAME(destination->hint(), std::string{"Ctrl+G"});
+        OUGHT(destination->keys().contains(talcite::ui::Key{U'o'}));
 
         // Panelize, Listing format, Encoding and the three connections do nothing yet, so they
         // stand dimmed; the working items, Tree among them, stay live.
         for (const std::size_t at : {6, 8, 11, 13, 14, 15}) {
             const auto* dead = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[at].get());
 
-            ought(dead != nullptr && !dead->enabled());
+            OUGHT(dead != nullptr && !dead->enabled());
         }
 
         for (const std::size_t at : {0, 2, 3, 4, 5, 9, 10, 17, 18, 20}) {
             const auto* working = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[at].get());
 
-            ought(working != nullptr && working->enabled());
+            OUGHT(working != nullptr && working->enabled());
         }
 
         // The Library submenu: founding, settings, history and the trash; tidying up, recognizing
@@ -467,10 +467,10 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
         // key.
         const talcite::ui::Menu& list = deeper->menu();
 
-        same(list.children().many(), std::size_t{13});
+        SAME(list.children().many(), std::size_t{13});
 
         for (const std::size_t at : {4, 8, 11})
-            ought(dynamic_cast<const talcite::ui::MenuSeparator*>(list.children()[at].get()) != nullptr);
+            OUGHT(dynamic_cast<const talcite::ui::MenuSeparator*>(list.children()[at].get()) != nullptr);
 
         for (const auto& [at, text, key, hint] :
              {std::tuple{0, "New library…", U'e', ""}, std::tuple{1, "Library settings…", U'L', ""},
@@ -480,13 +480,13 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
               std::tuple{10, "Redo", U'R', "Ctrl+Y"}, std::tuple{12, "Remove library…", U'm', ""}}) {
             const auto* item = dynamic_cast<const talcite::ui::MenuItem*>(list.children()[static_cast<std::size_t>(at)].get());
 
-            ought(item != nullptr);
+            OUGHT(item != nullptr);
 
             if (item == nullptr) continue;
 
-            same(item->text(), std::string{text});
-            same(item->hint(), std::string{hint});
-            ought(item->keys().contains(talcite::ui::Key{key}));
+            SAME(item->text(), std::string{text});
+            SAME(item->hint(), std::string{hint});
+            OUGHT(item->keys().contains(talcite::ui::Key{key}));
         }
     }
 
@@ -494,53 +494,53 @@ TRIAL("Screen: Left and Right have items as in MC, with the active letter in the
     // Share..., Accept invitation..., Sharing... and Screen list (Alt and the backquote),
     // because only these have something to do: swapping panels, finding a file and comparing
     // folders do not exist yet, and the commands of a library live in the Library submenu.
-    same(menus[2]->children().many(), std::size_t{7});
+    SAME(menus[2]->children().many(), std::size_t{7});
 
     const auto* user = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[0].get());
 
-    ought(user != nullptr);
-    same(user->text(), std::string{"User menu"});
-    same(user->hint(), std::string{"F2"});
-    ought(user->keys().contains(talcite::ui::Key{U'U'}));
+    OUGHT(user != nullptr);
+    SAME(user->text(), std::string{"User menu"});
+    SAME(user->hint(), std::string{"F2"});
+    OUGHT(user->keys().contains(talcite::ui::Key{U'U'}));
 
     const auto* tree = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[1].get());
 
-    ought(tree != nullptr && tree->enabled());
-    same(tree->text(), std::string{"Directory tree"});
-    ought(tree->keys().contains(talcite::ui::Key{U'D'}));
+    OUGHT(tree != nullptr && tree->enabled());
+    SAME(tree->text(), std::string{"Directory tree"});
+    OUGHT(tree->keys().contains(talcite::ui::Key{U'D'}));
 
     const auto* mailed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[2].get());
 
-    ought(mailed != nullptr);
-    same(mailed->text(), std::string{"Mailboxes…"});
-    ought(mailed->keys().contains(talcite::ui::Key{U'M'}));
+    OUGHT(mailed != nullptr);
+    SAME(mailed->text(), std::string{"Mailboxes…"});
+    OUGHT(mailed->keys().contains(talcite::ui::Key{U'M'}));
 
     for (const auto& [at, text, key] : {std::tuple{3, "Share…", U'a'}, std::tuple{4, "Accept invitation…", U'c'},
                                          std::tuple{5, "Sharing…", U'h'}}) {
         const auto* shared = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[static_cast<std::size_t>(at)].get());
 
-        ought(shared != nullptr);
+        OUGHT(shared != nullptr);
 
         if (shared == nullptr) continue;
 
-        same(shared->text(), std::string{text});
-        ought(shared->keys().contains(talcite::ui::Key{key}));
+        SAME(shared->text(), std::string{text});
+        OUGHT(shared->keys().contains(talcite::ui::Key{key}));
     }
 
     const auto* listed = dynamic_cast<const talcite::ui::MenuItem*>(menus[2]->children()[6].get());
 
-    ought(listed != nullptr);
-    same(listed->text(), std::string{"Screen list"});
-    same(listed->hint(), std::string{"Alt+`"});
-    ought(listed->keys().contains(talcite::ui::Key{U'S'}));
+    OUGHT(listed != nullptr);
+    SAME(listed->text(), std::string{"Screen list"});
+    SAME(listed->hint(), std::string{"Alt+`"});
+    OUGHT(listed->keys().contains(talcite::ui::Key{U'S'}));
 
-    same(menus[3]->children().many(), std::size_t{2});
+    SAME(menus[3]->children().many(), std::size_t{2});
 
     const auto* about = dynamic_cast<const talcite::ui::MenuItem*>(menus[3]->children()[1].get());
 
-    ought(about != nullptr);
-    same(about->text(), std::string{"About…"});
-    ought(about->keys().contains(talcite::ui::Key{U'A'}));
+    OUGHT(about != nullptr);
+    SAME(about->text(), std::string{"About…"});
+    OUGHT(about->keys().contains(talcite::ui::Key{U'A'}));
 }
 
 // The `File` menu as in MC, with opening first: Open and Open with..., a separator, six actions
@@ -555,53 +555,53 @@ TRIAL("Screen: File has the key bar's actions, and the hint carries their key") 
 
     const talcite::ui::Menu& menu = *one.menubar()->menus()[1];
 
-    same(menu.children().many(), std::size_t{18});
+    SAME(menu.children().many(), std::size_t{18});
 
     const auto* open = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[0].get());
     const auto* with = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[1].get());
     const auto* first = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[3].get());
     const auto* last = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[17].get());
 
-    ought(open != nullptr && with != nullptr && first != nullptr && last != nullptr);
-    same(open->text(), std::string{"Open"});
-    same(open->hint(), std::string{"Enter"});
-    same(with->text(), std::string{"Open with…"});
-    same(with->hint(), std::string{"Shift+Enter"});
-    same(first->text(), std::string{"View"});
-    same(last->text(), std::string{"Quit"});
+    OUGHT(open != nullptr && with != nullptr && first != nullptr && last != nullptr);
+    SAME(open->text(), std::string{"Open"});
+    SAME(open->hint(), std::string{"Enter"});
+    SAME(with->text(), std::string{"Open with…"});
+    SAME(with->hint(), std::string{"Shift+Enter"});
+    SAME(first->text(), std::string{"View"});
+    SAME(last->text(), std::string{"Quit"});
 
-    ought(open->keys().contains(talcite::ui::Key{U'O'}));
-    ought(first->keys().contains(talcite::ui::Key{U'V'}));
+    OUGHT(open->keys().contains(talcite::ui::Key{U'O'}));
+    OUGHT(first->keys().contains(talcite::ui::Key{U'V'}));
 
     // The separators stand after opening, after the key-bar actions and after the selections.
-    ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[2].get()) != nullptr);
-    ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[12].get()) != nullptr);
-    ought(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[16].get()) != nullptr);
+    OUGHT(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[2].get()) != nullptr);
+    OUGHT(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[12].get()) != nullptr);
+    OUGHT(dynamic_cast<const talcite::ui::MenuSeparator*>(menu.children()[16].get()) != nullptr);
 
     const auto* unpack = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[7].get());
 
-    ought(unpack != nullptr);
-    same(unpack->text(), std::string{"Unpack…"});
-    same(unpack->hint(), std::string{});
+    OUGHT(unpack != nullptr);
+    SAME(unpack->text(), std::string{"Unpack…"});
+    SAME(unpack->hint(), std::string{});
 
     const auto* stop = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[11].get());
 
-    ought(stop != nullptr);
-    same(stop->text(), std::string{"Stop file operations"});
-    same(stop->hint(), std::string{"Ctrl+X A"});
-    ought(!stop->enabled());
+    OUGHT(stop != nullptr);
+    SAME(stop->text(), std::string{"Stop file operations"});
+    SAME(stop->hint(), std::string{"Ctrl+X A"});
+    OUGHT(!stop->enabled());
 
     const auto* paste = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[8].get());
 
-    ought(paste != nullptr);
-    same(paste->text(), std::string{"Paste files"});
-    same(paste->hint(), std::string{"Ctrl+V"});
+    OUGHT(paste != nullptr);
+    SAME(paste->text(), std::string{"Paste files"});
+    SAME(paste->hint(), std::string{"Ctrl+V"});
 
     const auto* mkdir = dynamic_cast<const talcite::ui::MenuItem*>(menu.children()[9].get());
 
-    ought(mkdir != nullptr);
-    same(mkdir->text(), std::string{"Mkdir"});
-    same(mkdir->hint(), std::string{"F7"});
+    OUGHT(mkdir != nullptr);
+    SAME(mkdir->text(), std::string{"Mkdir"});
+    SAME(mkdir->hint(), std::string{"F7"});
 }
 
 // A menu item has to lead to the action, not announce it, so we ask what happens after it is
@@ -616,17 +616,17 @@ TRIAL("Screen: Mkdir from the File menu opens the folder name window") {
     auto* mkdir =
         dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[9].get());
 
-    ought(mkdir != nullptr);
+    OUGHT(mkdir != nullptr);
 
     mkdir->pick();
 
-    ought(one.modals()->current() != nullptr);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "directory"));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "directory"));
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
 }
 
 // View and Edit in the menu open the viewer and the editor, not just switch the key bar. A
@@ -642,7 +642,7 @@ TRIAL("Screen: View and Edit from the File menu open the viewer and the editor")
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -652,7 +652,7 @@ TRIAL("Screen: View and Edit from the File menu open the viewer and the editor")
     auto* view = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[3].get());
     auto* edit = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[4].get());
 
-    ought(view != nullptr && edit != nullptr);
+    OUGHT(view != nullptr && edit != nullptr);
 
     // The viewer and the editor are separate screens: the items only say which file.
     std::vector<stdfs::path> viewed;
@@ -672,15 +672,15 @@ TRIAL("Screen: View and Edit from the File menu open the viewer and the editor")
 
     view->pick();
 
-    same(viewed.size(), std::size_t{1});
-    same(viewed[0], where / "plik.txt");
-    ought(asked.empty());
+    SAME(viewed.size(), std::size_t{1});
+    SAME(viewed[0], where / "plik.txt");
+    OUGHT(asked.empty());
 
     edit->pick();
 
-    same(viewed.size(), std::size_t{1});
-    same(asked.size(), std::size_t{1});
-    same(asked[0], where / "plik.txt");
+    SAME(viewed.size(), std::size_t{1});
+    SAME(asked.size(), std::size_t{1});
+    SAME(asked[0], where / "plik.txt");
 }
 
 // The same from the other side: `Quit` in the menu announces the end just like F10, because it
@@ -703,11 +703,11 @@ TRIAL("Screen: Quit from the File menu announces the end of the program") {
     auto* leaving =
         dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[1]->children()[17].get());
 
-    ought(leaving != nullptr);
+    OUGHT(leaving != nullptr);
 
     leaving->pick();
 
-    same(ended, 1);
+    SAME(ended, 1);
 }
 
 // The `Preferences` window from the `Options` menu: one window with a list of sections, open on
@@ -730,30 +730,30 @@ TRIAL("Screen: Options from the menu opens the window on appearance, Esc and OK 
 
     auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(menu.children()[0].get());
 
-    ought(wanted != nullptr);
-    same(wanted->text(), std::string{"Options…"});
-    ought(wanted->keys().contains(talcite::ui::Key{U'O'}));
+    OUGHT(wanted != nullptr);
+    SAME(wanted->text(), std::string{"Options…"});
+    OUGHT(wanted->keys().contains(talcite::ui::Key{U'O'}));
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
-    ought(one.modals()->current() != nullptr);
+    OUGHT(one.modals()->current() != nullptr);
 
     const Snapshot shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Options"));
-    ought(anywhere(shown, "Appearance"));
-    ought(anywhere(shown, "Skin"));
-    ought(anywhere(shown, "Colors"));
-    ought(anywhere(shown, "Characters"));
-    ought(anywhere(shown, "Find…"));
+    OUGHT(anywhere(shown, "Options"));
+    OUGHT(anywhere(shown, "Appearance"));
+    OUGHT(anywhere(shown, "Skin"));
+    OUGHT(anywhere(shown, "Colors"));
+    OUGHT(anywhere(shown, "Characters"));
+    OUGHT(anywhere(shown, "Find…"));
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
-    ought(!settings.changed("appearance", "skin"));
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(!settings.changed("appearance", "skin"));
 
     int heard = 0;
 
@@ -765,51 +765,51 @@ TRIAL("Screen: Options from the menu opens the window on appearance, Esc and OK 
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
     // Enter in the Find field is OK: the focus stands there on opening, so the letter O would go
     // into the search.
     talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(ok));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(ok));
+    OUGHT(one.modals()->current() == nullptr);
 
-    ought(!settings.changed("appearance", "skin"));
-    ought(!settings.changed("appearance", "colors"));
-    same(heard, 0);
+    OUGHT(!settings.changed("appearance", "skin"));
+    OUGHT(!settings.changed("appearance", "colors"));
+    SAME(heard, 0);
 
     // A change of color depth through the window: `SetupEvent` goes out once, and the value lands
     // in the file.
     wanted->pick();
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
     auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     settings.set("appearance", "colors", "rgb");
     window->revert();
 
-    ought(one.dispatch(ok));
+    OUGHT(one.dispatch(ok));
 
-    same(settings.get<std::string>("appearance", "colors"), std::string{"rgb"});
-    same(heard, 1);
+    SAME(settings.get<std::string>("appearance", "colors"), std::string{"rgb"});
+    SAME(heard, 1);
 
     // Images also live in `Setup`: a change retunes the terminal at once.
     wanted->pick();
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
     window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     settings.set("appearance", "pictures", "sextants");
     window->revert();
 
-    ought(one.dispatch(ok));
+    OUGHT(one.dispatch(ok));
 
-    same(settings.get<std::string>("appearance", "pictures"), std::string{"sextants"});
-    same(heard, 2);
+    SAME(settings.get<std::string>("appearance", "pictures"), std::string{"sextants"});
+    SAME(heard, 2);
 }
 
 // Columns from the options window reach the panels after OK, without a restart, like `hidden` and
@@ -827,36 +827,36 @@ TRIAL("Screen: OK in Options with new columns changes the panel's header") {
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     // The header of the left panel: the row under the frame, the left half of the screen.
     const auto header = [&one] { return read(one.render({{0, 0}, {80, 24}}), 2).substr(0, 40); };
 
-    ought(header().find("Size") != std::string::npos);
-    ought(header().find("Year") == std::string::npos);
+    OUGHT(header().find("Size") != std::string::npos);
+    OUGHT(header().find("Year") == std::string::npos);
 
     auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-    ought(wanted != nullptr);
+    OUGHT(wanted != nullptr);
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
     auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     settings.set("panel", "columns", std::vector<std::string>{"name", "year"});
     window->revert();
 
     talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(ok));
+    OUGHT(one.dispatch(ok));
 
     // The visits go through the pool: we turn the loop until the header changes.
-    ought(awaited(loop, [&] { return header().find("Year") != std::string::npos; }));
-    ought(header().find("Size") == std::string::npos);
+    OUGHT(awaited(loop, [&] { return header().find("Year") != std::string::npos; }));
+    OUGHT(header().find("Size") == std::string::npos);
 }
 
 // The default order in Options is a decision about both panels: a new one replaces the order each
@@ -876,36 +876,36 @@ TRIAL("Screen: a new default order in Options sorts both panels, an unchanged on
     const auto confirmed = [&](const std::function<void()>& changed) {
         auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-        ought(wanted != nullptr);
+        OUGHT(wanted != nullptr);
 
         wanted->pick();
 
-        ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+        OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
         auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-        ought(window != nullptr);
+        OUGHT(window != nullptr);
 
         changed();
         window->revert();
 
         talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
 
-        ought(one.dispatch(ok));
-        ought(one.modals()->current() == nullptr);
+        OUGHT(one.dispatch(ok));
+        OUGHT(one.modals()->current() == nullptr);
     };
 
     confirmed([] {});
 
-    ought(one.left()->sort().order == twa::ui::Order::size);
-    ought(one.left()->sort().reverse);
-    ought(one.right()->sort().order == twa::ui::Order::name);
+    OUGHT(one.left()->sort().order == twa::ui::Order::size);
+    OUGHT(one.left()->sort().reverse);
+    OUGHT(one.right()->sort().order == twa::ui::Order::name);
 
     confirmed([&settings] { settings.set("panel", "sort", std::string{"written"}); });
 
-    ought(one.left()->sort().order == twa::ui::Order::modified);
-    ought(!one.left()->sort().reverse);
-    ought(one.right()->sort().order == twa::ui::Order::modified);
+    OUGHT(one.left()->sort().order == twa::ui::Order::modified);
+    OUGHT(!one.left()->sort().reverse);
+    OUGHT(one.right()->sort().order == twa::ui::Order::modified);
 }
 
 // "Drop down menus" as in MC: by default F9 takes the bar with the title alone; with the flag it
@@ -922,39 +922,39 @@ TRIAL("Screen: appearance.dropdown unfolds the menu on F9 and takes effect after
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(!one.menubar()->dropdown());
+    OUGHT(!one.menubar()->dropdown());
 
     talcite::ui::KeyEvent pull{talcite::ui::Key{talcite::ui::Code::f9}};
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(pull));
-    ought(one.menubar()->current() != nullptr);
-    ought(unfolded(*one.menubar()) == nullptr);
-    ought(one.dispatch(escape));
+    OUGHT(one.dispatch(pull));
+    OUGHT(one.menubar()->current() != nullptr);
+    OUGHT(unfolded(*one.menubar()) == nullptr);
+    OUGHT(one.dispatch(escape));
 
     auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-    ought(wanted != nullptr);
+    OUGHT(wanted != nullptr);
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
     auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     settings.set("appearance", "dropdown", true);
     window->revert();
 
     talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(ok));
-    ought(one.menubar()->dropdown());
+    OUGHT(one.dispatch(ok));
+    OUGHT(one.menubar()->dropdown());
 
-    ought(one.dispatch(pull));
-    ought(unfolded(*one.menubar()) == one.menubar()->menus()[0].get());
-    ought(one.dispatch(escape));
+    OUGHT(one.dispatch(pull));
+    OUGHT(unfolded(*one.menubar()) == one.menubar()->menus()[0].get());
+    OUGHT(one.dispatch(escape));
 
     settings.reset();
 
@@ -965,7 +965,7 @@ TRIAL("Screen: appearance.dropdown unfolds the menu on F9 and takes effect after
 
     (void)other.render({{0, 0}, {80, 24}});
 
-    ought(other.menubar()->dropdown());
+    OUGHT(other.menubar()->dropdown());
 }
 
 // Saving a choice is not the same as putting it on, and the latter has to be asked about
@@ -984,36 +984,36 @@ TRIAL("Screen: OK in Options puts the chosen skin on the root, not only saves it
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(one.skin().style("talcite.normal").foreground.transparent);
+    OUGHT(one.skin().style("talcite.normal").foreground.transparent);
 
     auto* wanted =
         dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-    ought(wanted != nullptr);
+    OUGHT(wanted != nullptr);
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
     auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     settings.set("appearance", "skin", "proba");
     window->revert();
 
     talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(ok));
+    OUGHT(one.dispatch(ok));
 
     // The pool reads the skin; it goes on when it arrives.
-    ought(awaited(loop, [&one] { return !one.skin().style("talcite.normal").foreground.transparent; }));
+    OUGHT(awaited(loop, [&one] { return !one.skin().style("talcite.normal").foreground.transparent; }));
 
     const talcite::Style got = one.skin().style("talcite.normal");
 
-    ought(!got.foreground.transparent);
-    same(static_cast<int>(got.foreground.red), 255);
-    same(static_cast<int>(got.foreground.green), 0);
+    OUGHT(!got.foreground.transparent);
+    SAME(static_cast<int>(got.foreground.red), 255);
+    SAME(static_cast<int>(got.foreground.green), 0);
 
     std::error_code why;
 
@@ -1038,20 +1038,20 @@ TRIAL("Screen: Options shows the chosen skin even when its file is missing") {
     auto* wanted =
         dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-    ought(wanted != nullptr);
+    OUGHT(wanted != nullptr);
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "nie-ma-takiej"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "nie-ma-takiej"));
 
     talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(ok));
+    OUGHT(one.dispatch(ok));
 
-    same(settings.get<std::string>("appearance", "skin"), std::string{"nie-ma-takiej"});
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Cannot read the skin file"); }));
+    SAME(settings.get<std::string>("appearance", "skin"), std::string{"nie-ma-takiej"});
+    OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Cannot read the skin file"); }));
 }
 
 // --- Shelf --------------------------------------------------------------------------------------
@@ -1075,24 +1075,24 @@ TRIAL("Screen: visit on a shelf gives the panel items, outside a shelf it does n
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
-    ought(one.left()->items().empty());
-    ought(!one.left()->shelved());
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(one.left()->items().empty());
+    OUGHT(!one.left()->shelved());
 
     twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
 
     one.visit(one.left(), where / "podkatalog");
 
-    ought(turned(loop, *one.left(), where / "podkatalog"));
-    ought(one.left()->shelved());
-    ought(one.left()->items().empty());
+    OUGHT(turned(loop, *one.left(), where / "podkatalog"));
+    OUGHT(one.left()->shelved());
+    OUGHT(one.left()->items().empty());
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
-    ought(one.left()->shelved());
-    same(one.left()->items().size(), std::size_t{1});
-    same(one.left()->items().front().card.identity.title, std::string{"Heat"});
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(one.left()->shelved());
+    SAME(one.left()->items().size(), std::size_t{1});
+    SAME(one.left()->items().front().card.identity.title, std::string{"Heat"});
 }
 
 namespace {
@@ -1167,9 +1167,9 @@ TRIAL("Screen: the memory of a library gives the titles at once, and the scan co
 
         first.visit(first.left(), where);
 
-        ought(turned(loop, *first.left(), where));
-        same(first.left()->items().size(), std::size_t{3});
-        ought(!stdfs::exists(file));
+        OUGHT(turned(loop, *first.left(), where));
+        SAME(first.left()->items().size(), std::size_t{3});
+        OUGHT(!stdfs::exists(file));
     }
 
     {
@@ -1178,14 +1178,14 @@ TRIAL("Screen: the memory of a library gives the titles at once, and the scan co
         first.recall_at(memory);
         first.visit(first.left(), where);
 
-        ought(turned(loop, *first.left(), where));
-        ought(awaited(loop, [&file] { return stdfs::exists(file); }));
+        OUGHT(turned(loop, *first.left(), where));
+        OUGHT(awaited(loop, [&file] { return stdfs::exists(file); }));
     }
 
     const twa::shelf::Recall kept = twa::shelf::read_recall(file, twa::codecs::json());
 
-    ought(kept.rows.contains(twa::shelf::relative_to(where, where)));
-    same(kept.notes.size(), std::size_t{1});
+    OUGHT(kept.rows.contains(twa::shelf::relative_to(where, where)));
+    SAME(kept.notes.size(), std::size_t{1});
 
     // An entry whose date or size has changed since gets nothing from the memory.
     stdfs::last_write_time(where / "Show (2001)", stdfs::last_write_time(where / "Show (2001)", why) + std::chrono::hours{1}, why);
@@ -1202,23 +1202,23 @@ TRIAL("Screen: the memory of a library gives the titles at once, and the scan co
     next.recall_at(memory);
     next.visit(next.left(), where);
 
-    ought(awaited(loop, [&next, &where] { return next.left()->where() == where && !next.left()->entries().empty(); }));
+    OUGHT(awaited(loop, [&next, &where] { return next.left()->where() == where && !next.left()->entries().empty(); }));
 
     const Snapshot held = next.render({{0, 0}, {120, 20}});
 
-    ought(next.left()->shelving());
-    ought(next.left()->items().empty());
-    ought(next.left()->remembered(where / "Heat (1995)") != nullptr);
-    same(next.left()->remembered(where / "Heat (1995)")->title, std::string{"Gorączka"});
-    ought(next.left()->remembered(where / "Show (2001)") == nullptr);
-    ought(next.left()->remembered(where / "Alien (1979).mkv") == nullptr);
-    ought(anywhere(held, "Gorączka"));
+    OUGHT(next.left()->shelving());
+    OUGHT(next.left()->items().empty());
+    OUGHT(next.left()->remembered(where / "Heat (1995)") != nullptr);
+    SAME(next.left()->remembered(where / "Heat (1995)")->title, std::string{"Gorączka"});
+    OUGHT(next.left()->remembered(where / "Show (2001)") == nullptr);
+    OUGHT(next.left()->remembered(where / "Alien (1979).mkv") == nullptr);
+    OUGHT(anywhere(held, "Gorączka"));
 
     gate->open = true;
 
-    ought(turned(loop, *next.left(), where));
-    same(next.left()->items().size(), std::size_t{3});
-    ought(anywhere(next.render({{0, 0}, {120, 20}}), "Gorączka"));
+    OUGHT(turned(loop, *next.left(), where));
+    SAME(next.left()->items().size(), std::size_t{3});
+    OUGHT(anywhere(next.render({{0, 0}, {120, 20}}), "Gorączka"));
 
     // A folder inside keeps its own rows; once it is gone from the library, the next scan of the
     // folder above takes them out of the memory.
@@ -1226,15 +1226,15 @@ TRIAL("Screen: the memory of a library gives the titles at once, and the scan co
 
     next.visit(next.left(), where / "Show (2001)");
 
-    ought(turned(loop, *next.left(), where / "Show (2001)"));
-    ought(awaited(loop, [&file, &show] { return twa::shelf::read_recall(file, twa::codecs::json()).rows.contains(show); }));
+    OUGHT(turned(loop, *next.left(), where / "Show (2001)"));
+    OUGHT(awaited(loop, [&file, &show] { return twa::shelf::read_recall(file, twa::codecs::json()).rows.contains(show); }));
 
     stdfs::remove_all(where / "Show (2001)", why);
 
     next.visit(next.left(), where);
 
-    ought(turned(loop, *next.left(), where));
-    ought(awaited(loop, [&file, &show] { return !twa::shelf::read_recall(file, twa::codecs::json()).rows.contains(show); }));
+    OUGHT(turned(loop, *next.left(), where));
+    OUGHT(awaited(loop, [&file, &show] { return !twa::shelf::read_recall(file, twa::codecs::json()).rows.contains(show); }));
 }
 
 // An NFO the memory knows with the size and date the file has stands in for the file, in the scan
@@ -1273,18 +1273,18 @@ TRIAL("Screen: the memory's NFO stands in for an unchanged file, and Ctrl+R read
     one.recall_at(memory);
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one] { return !one.left()->lens_due(); }));
-    same(one.left()->items().size(), std::size_t{1});
-    same(one.left()->items().front().card.identity.title, std::string{"Z pamięci"});
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one] { return !one.left()->lens_due(); }));
+    SAME(one.left()->items().size(), std::size_t{1});
+    SAME(one.left()->items().front().card.identity.title, std::string{"Z pamięci"});
 
     one.rescan(one.left());
 
-    ought(awaited(loop, [&one] { return !one.left()->items().empty() && one.left()->items().front().card.identity.title == "Gorączka"; }));
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one] { return !one.left()->lens_due(); }));
-    ought(anywhere(one.render({{0, 0}, {120, 20}}), "Gorączka"));
-    ought(!anywhere(one.render({{0, 0}, {120, 20}}), "Z pamięci"));
+    OUGHT(awaited(loop, [&one] { return !one.left()->items().empty() && one.left()->items().front().card.identity.title == "Gorączka"; }));
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one] { return !one.left()->lens_due(); }));
+    OUGHT(anywhere(one.render({{0, 0}, {120, 20}}), "Gorączka"));
+    OUGHT(!anywhere(one.render({{0, 0}, {120, 20}}), "Z pamięci"));
 }
 
 // The first portion of the scan is the whole screen: on a screen of sixty rows forty films come in
@@ -1316,9 +1316,9 @@ TRIAL("Screen: the first portion of the scan is the whole screen") {
 
     one.visit(one.left(), where);
 
-    ought(awaited(loop, [&one] { return !one.left()->items().empty(); }));
-    ought(one.left()->high() > 40);
-    same(one.left()->items().size(), std::size_t{40});
+    OUGHT(awaited(loop, [&one] { return !one.left()->items().empty(); }));
+    OUGHT(one.left()->high() > 40);
+    SAME(one.left()->items().size(), std::size_t{40});
 }
 
 // New library... from the Library submenu: the folder is looked at on the pool, then the New
@@ -1341,80 +1341,80 @@ TRIAL("Screen: New library from the Library submenu founds the library, and noth
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
-    ought(one.left()->items().empty());
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(one.left()->items().empty());
 
     (void)one.render({{0, 0}, {80, 24}});
 
     talcite::ui::MenuItem* found = library_item(one, LibraryItem::found);
     talcite::ui::MenuItem* initialize = library_item(one, LibraryItem::settings);
 
-    ought(found != nullptr && initialize != nullptr);
+    OUGHT(found != nullptr && initialize != nullptr);
 
     if (found == nullptr || initialize == nullptr) return;
 
-    ought(found->enabled());
-    ought(!initialize->enabled());
-    same(library_submenu(one)->hint(), std::string{});
+    OUGHT(found->enabled());
+    OUGHT(!initialize->enabled());
+    SAME(library_submenu(one)->hint(), std::string{});
 
     found->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::FoundingDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::FoundingDialog*>(one.modals()->current()) != nullptr; }));
 
     const Snapshot shown = one.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(shown, "New library"));
-    ought(anywhere(shown, "What is here"));
-    ought(anywhere(shown, "Played by"));
-    ought(anywhere(shown, "Films"));
-    ought(anywhere(shown, "No server"));
-    ought(anywhere(shown, "guessed from content"));
-    ought(anywhere(shown, "no NFO files found"));
-    ought(anywhere(shown, "Heat (1995)"));
+    OUGHT(anywhere(shown, "New library"));
+    OUGHT(anywhere(shown, "What is here"));
+    OUGHT(anywhere(shown, "Played by"));
+    OUGHT(anywhere(shown, "Films"));
+    OUGHT(anywhere(shown, "No server"));
+    OUGHT(anywhere(shown, "guessed from content"));
+    OUGHT(anywhere(shown, "no NFO files found"));
+    OUGHT(anywhere(shown, "Heat (1995)"));
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
 
     settled(loop);
 
-    ought(!stdfs::exists(where / ".twa"));
-    ought(one.libraries().empty());
+    OUGHT(!stdfs::exists(where / ".twa"));
+    OUGHT(one.libraries().empty());
 
     found->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::FoundingDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::FoundingDialog*>(one.modals()->current()) != nullptr; }));
 
     talcite::ui::Button* create = button(*one.modals()->current(), "Create");
 
-    ought(create != nullptr);
+    OUGHT(create != nullptr);
 
     if (create == nullptr) return;
 
     pressed(one, *create);
 
-    ought(one.modals()->current() == nullptr);
-    ought(awaited(loop, [&one] { return !one.left()->items().empty(); }));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(awaited(loop, [&one] { return !one.left()->items().empty(); }));
 
     const std::optional<twa::shelf::Library> made = twa::shelf::found(where, twa::codecs::json()).get();
 
-    ought(made.has_value());
+    OUGHT(made.has_value());
 
     if (!made) return;
 
-    same(made->root, where);
-    same(made->layout, twa::shelf::Layout::neutral);
-    same(made->realm, twa::shelf::Realm::film);
-    ought(made->tidy == std::optional{twa::shelf::Tidy::plan});
-    ought(made->trash_days == std::optional{30});
-    ought(made->recheck_days == std::optional{30});
-    same(one.libraries(), std::vector<stdfs::path>{where});
-    ought(one.hint()->text().find("Library twa-ekran created. Alt+T tidies it up") != std::string::npos);
+    SAME(made->root, where);
+    SAME(made->layout, twa::shelf::Layout::neutral);
+    SAME(made->realm, twa::shelf::Realm::film);
+    OUGHT(made->tidy == std::optional{twa::shelf::Tidy::plan});
+    OUGHT(made->trash_days == std::optional{30});
+    OUGHT(made->recheck_days == std::optional{30});
+    SAME(one.libraries(), std::vector<stdfs::path>{where});
+    OUGHT(one.hint()->text().find("Library twa-ekran created. Alt+T tidies it up") != std::string::npos);
 
-    ought(!found->enabled());
-    ought(initialize->enabled());
-    same(library_submenu(one)->hint(), std::string{"twa-ekran"});
+    OUGHT(!found->enabled());
+    OUGHT(initialize->enabled());
+    SAME(library_submenu(one)->hint(), std::string{"twa-ekran"});
 }
 
 // Library settings... shows what the library is and since when, and changes its own values: another
@@ -1446,7 +1446,7 @@ TRIAL("Screen: Library settings change the library, Forget and Restore keep its 
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -1454,27 +1454,27 @@ TRIAL("Screen: Library settings change the library, Forget and Restore keep its 
     talcite::ui::MenuItem* initialize = library_item(one, LibraryItem::settings);
     talcite::ui::MenuItem* remove = library_item(one, LibraryItem::remove);
 
-    ought(found != nullptr && initialize != nullptr && remove != nullptr);
+    OUGHT(found != nullptr && initialize != nullptr && remove != nullptr);
 
     if (found == nullptr || initialize == nullptr || remove == nullptr) return;
 
     initialize->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::LibraryDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::LibraryDialog*>(one.modals()->current()) != nullptr; }));
 
     const Snapshot shown = one.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(shown, "Library settings"));
-    ought(anywhere(shown, "Films · founded "));
-    ought(anywhere(shown, "1 history entry"));
-    ought(anywhere(shown, "Played by"));
-    ought(anywhere(shown, "Jellyfin"));
-    ought(anywhere(shown, "Keep in trash"));
-    ought(anywhere(shown, "in the trash now: 0 files"));
+    OUGHT(anywhere(shown, "Library settings"));
+    OUGHT(anywhere(shown, "Films · founded "));
+    OUGHT(anywhere(shown, "1 history entry"));
+    OUGHT(anywhere(shown, "Played by"));
+    OUGHT(anywhere(shown, "Jellyfin"));
+    OUGHT(anywhere(shown, "Keep in trash"));
+    OUGHT(anywhere(shown, "in the trash now: 0 files"));
 
     std::vector<talcite::ui::Select*> choices = all<talcite::ui::Select>(*one.modals()->current());
 
-    ought(!choices.empty());
+    OUGHT(!choices.empty());
 
     if (choices.empty()) return;
 
@@ -1482,72 +1482,72 @@ TRIAL("Screen: Library settings change the library, Forget and Restore keep its 
 
     talcite::ui::Button* ok = button(*one.modals()->current(), "OK");
 
-    ought(ok != nullptr);
+    OUGHT(ok != nullptr);
 
     if (ok == nullptr) return;
 
     pressed(one, *ok);
 
-    ought(awaited(loop, [&where] { return peeked(where / ".twa" / "library.json").find("\"kodi\"") != std::string::npos; }));
-    ought(stdfs::exists(where / ".twa" / "history" / "00000001.json"));
+    OUGHT(awaited(loop, [&where] { return peeked(where / ".twa" / "library.json").find("\"kodi\"") != std::string::npos; }));
+    OUGHT(stdfs::exists(where / ".twa" / "history" / "00000001.json"));
 
     // Forget: the marker in the description, the lens out, the library no longer known.
     remove->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::RemovalDialog*>(one.modals()->current()) != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {100, 40}}), "Your media files, NFO files and pictures stay where they are."));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::RemovalDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 40}}), "Your media files, NFO files and pictures stay where they are."));
 
     talcite::ui::Button* forget = button(*one.modals()->current(), "Forget");
 
-    ought(forget != nullptr);
+    OUGHT(forget != nullptr);
 
     if (forget == nullptr) return;
 
     pressed(one, *forget);
 
-    ought(awaited(loop, [&where] { return peeked(where / ".twa" / "library.json").find("\"forgotten\": true") != std::string::npos; }));
-    ought(awaited(loop, [&one] { return one.left()->items().empty(); }));
-    ought(one.libraries().empty());
-    ought(one.hint()->text().find("Library twa-ekran forgotten.") != std::string::npos);
-    ought(found->enabled());
-    ought(!initialize->enabled());
+    OUGHT(awaited(loop, [&where] { return peeked(where / ".twa" / "library.json").find("\"forgotten\": true") != std::string::npos; }));
+    OUGHT(awaited(loop, [&one] { return one.left()->items().empty(); }));
+    OUGHT(one.libraries().empty());
+    OUGHT(one.hint()->text().find("Library twa-ekran forgotten.") != std::string::npos);
+    OUGHT(found->enabled());
+    OUGHT(!initialize->enabled());
 
     // Restore: the old program, the history counted, and back with it.
     found->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::FoundingDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::FoundingDialog*>(one.modals()->current()) != nullptr; }));
 
     const Snapshot restoring = one.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(restoring, "Restore library"));
-    ought(anywhere(restoring, "A forgotten library is here. History entries: 1."));
-    ought(anywhere(restoring, "Kodi"));
+    OUGHT(anywhere(restoring, "Restore library"));
+    OUGHT(anywhere(restoring, "A forgotten library is here. History entries: 1."));
+    OUGHT(anywhere(restoring, "Kodi"));
 
     talcite::ui::Button* restore = button(*one.modals()->current(), "Restore");
 
-    ought(restore != nullptr);
+    OUGHT(restore != nullptr);
 
     if (restore == nullptr) return;
 
     pressed(one, *restore);
 
-    ought(awaited(loop, [&one] { return !one.left()->items().empty(); }));
+    OUGHT(awaited(loop, [&one] { return !one.left()->items().empty(); }));
 
     const std::optional<twa::shelf::Library> back = twa::shelf::found(where, twa::codecs::json()).get();
 
-    ought(back.has_value() && back->layout == twa::shelf::Layout::kodi);
-    ought(stdfs::exists(where / ".twa" / "history" / "00000001.json"));
-    same(one.libraries(), std::vector<stdfs::path>{where});
+    OUGHT(back.has_value() && back->layout == twa::shelf::Layout::kodi);
+    OUGHT(stdfs::exists(where / ".twa" / "history" / "00000001.json"));
+    SAME(one.libraries(), std::vector<stdfs::path>{where});
 
     // Delete: the library's part of `.twa` goes, and with nothing else in it `.twa` itself; the
     // media file stays.
     remove->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::RemovalDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::RemovalDialog*>(one.modals()->current()) != nullptr; }));
 
     talcite::ui::Button* erase = button(*one.modals()->current(), "Delete");
 
-    ought(erase != nullptr && erase->enabled());
+    OUGHT(erase != nullptr && erase->enabled());
 
     if (erase == nullptr) return;
 
@@ -1555,11 +1555,11 @@ TRIAL("Screen: Library settings change the library, Forget and Restore keep its 
 
     // The library leaves the list in the continuation after the erasing, together with the hint;
     // the panel changes in turns of its own, so each is awaited.
-    ought(awaited(loop, [&where] { return !stdfs::exists(where / ".twa"); }));
-    ought(stdfs::exists(where / "Alien (1979).mkv"));
-    ought(awaited(loop, [&one] { return one.libraries().empty(); }));
-    ought(one.hint()->text().find("Library twa-ekran deleted.") != std::string::npos);
-    ought(awaited(loop, [&one] { return one.left()->items().empty(); }));
+    OUGHT(awaited(loop, [&where] { return !stdfs::exists(where / ".twa"); }));
+    OUGHT(stdfs::exists(where / "Alien (1979).mkv"));
+    OUGHT(awaited(loop, [&one] { return one.libraries().empty(); }));
+    OUGHT(one.hint()->text().find("Library twa-ekran deleted.") != std::string::npos);
+    OUGHT(awaited(loop, [&one] { return one.left()->items().empty(); }));
 }
 
 // Delete with files in the trash waits for the tick that they cannot be brought back, and Cancel
@@ -1585,47 +1585,47 @@ TRIAL("Screen: Delete waits for the tick over a full trash, and a running plan k
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
     talcite::ui::MenuItem* remove = library_item(one, LibraryItem::remove);
 
-    ought(remove != nullptr);
+    OUGHT(remove != nullptr);
 
     if (remove == nullptr) return;
 
     remove->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::RemovalDialog*>(one.modals()->current()) != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {100, 40}}), "1 file"));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::RemovalDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 40}}), "1 file"));
 
     talcite::ui::Button* erase = button(*one.modals()->current(), "Delete");
     std::vector<talcite::ui::Tick*> ticks = all<talcite::ui::Tick>(*one.modals()->current());
 
-    ought(erase != nullptr && !erase->enabled());
-    same(ticks.size(), std::size_t{1});
+    OUGHT(erase != nullptr && !erase->enabled());
+    SAME(ticks.size(), std::size_t{1});
 
     if (erase == nullptr || ticks.size() != 1) return;
 
-    same(ticks.front()->text(), std::string{"The files in the trash cannot be brought back"});
+    SAME(ticks.front()->text(), std::string{"The files in the trash cannot be brought back"});
 
     ticks.front()->pick();
 
-    ought(erase->enabled());
+    OUGHT(erase->enabled());
 
     talcite::ui::Button* cancel = button(*one.modals()->current(), "Cancel");
 
-    ought(cancel != nullptr);
+    OUGHT(cancel != nullptr);
 
     if (cancel == nullptr) return;
 
     pressed(one, *cancel);
     settled(loop);
 
-    ought(one.modals()->current() == nullptr);
-    ought(stdfs::exists(where / ".twa" / "library.json"));
-    ought(stdfs::exists(where / ".twa" / "trash" / "1" / "Heat.mkv"));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(stdfs::exists(where / ".twa" / "library.json"));
+    OUGHT(stdfs::exists(where / ".twa" / "trash" / "1" / "Heat.mkv"));
 
     // An entry open in the history, its owner alive: the removal waits.
     twa::shelf::History history{where, twa::codecs::json()};
@@ -1636,11 +1636,11 @@ TRIAL("Screen: Delete waits for the tick over a full trash, and a running plan k
 
     remove->pick();
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         return one.modals()->current() != nullptr &&
                anywhere(one.render({{0, 0}, {100, 40}}), "A plan is being carried out in this library.");
     }));
-    ought(dynamic_cast<twa::ui::RemovalDialog*>(one.modals()->current()) == nullptr);
+    OUGHT(dynamic_cast<twa::ui::RemovalDialog*>(one.modals()->current()) == nullptr);
 }
 
 // Each panel has its own Library submenu: the Right one acts on the right panel's library, makes
@@ -1666,27 +1666,27 @@ TRIAL("Screen: the Library submenu of each side acts on that side's library") {
     one.visit(one.left(), beside);
     one.visit(one.right(), where);
 
-    ought(turned(loop, *one.right(), where));
-    ought(turned(loop, *one.left(), beside));
+    OUGHT(turned(loop, *one.right(), where));
+    OUGHT(turned(loop, *one.left(), beside));
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(one.active() == one.left());
-    same(library_submenu(one, 1)->hint(), std::string{"twa-ekran"});
-    same(library_submenu(one, 0)->hint(), std::string{});
-    ought(!library_item(one, LibraryItem::settings, 0)->enabled());
+    OUGHT(one.active() == one.left());
+    SAME(library_submenu(one, 1)->hint(), std::string{"twa-ekran"});
+    SAME(library_submenu(one, 0)->hint(), std::string{});
+    OUGHT(!library_item(one, LibraryItem::settings, 0)->enabled());
 
     talcite::ui::MenuItem* initialize = library_item(one, LibraryItem::settings, 1);
 
-    ought(initialize != nullptr);
+    OUGHT(initialize != nullptr);
 
     if (initialize == nullptr) return;
 
     initialize->pick();
 
-    ought(one.active() == one.right());
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::LibraryDialog*>(one.modals()->current()) != nullptr; }));
-    ought(anywhere(one.render({{0, 0}, {100, 40}}), talcite::fs::to_string(where)));
+    OUGHT(one.active() == one.right());
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::LibraryDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 40}}), talcite::fs::to_string(where)));
 }
 
 // The card window: Library → Card... and Alt+C on the item under the cursor open it without reading
@@ -1710,63 +1710,63 @@ TRIAL("Screen: Card from the Command menu and Alt+C open the item's card, and af
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
     talcite::ui::KeyEvent carded{talcite::ui::Key{U'c', talcite::ui::Mods{.alt = true}}};
 
     // Outside a shelf and on .. nothing opens.
-    ought(one.dispatch(carded));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(carded));
+    OUGHT(one.modals()->current() == nullptr);
 
     twa::shelf::founded(twa::shelf::Library{where, twa::shelf::Layout::jellyfin, twa::shelf::Realm::film}, twa::codecs::json()).get();
 
     one.visit(one.left(), where / "podkatalog");
 
-    ought(turned(loop, *one.left(), where / "podkatalog"));
+    OUGHT(turned(loop, *one.left(), where / "podkatalog"));
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
-    same(one.left()->items().size(), std::size_t{1});
+    OUGHT(turned(loop, *one.left(), where));
+    SAME(one.left()->items().size(), std::size_t{1});
 
-    ought(one.dispatch(carded));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(carded));
+    OUGHT(one.modals()->current() == nullptr);
 
     for (std::size_t at = 0; at < one.left()->entries().size(); ++at)
         if (one.left()->entries()[at].where.filename() == "Heat (1995)") one.left()->table()->which(at);
 
-    ought(one.left()->item() != nullptr);
+    OUGHT(one.left()->item() != nullptr);
 
     talcite::ui::MenuItem* wanted = library_item(one, LibraryItem::card);
 
-    ought(wanted != nullptr);
-    same(wanted->text(), std::string{"Card…"});
+    OUGHT(wanted != nullptr);
+    SAME(wanted->text(), std::string{"Card…"});
 
     wanted->pick();
 
-    ought(one.modals()->current() != nullptr);
+    OUGHT(one.modals()->current() != nullptr);
 
     Snapshot shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Card"));
-    ought(anywhere(shown, "Movie"));
-    ought(anywhere(shown, "Heat"));
-    ought(anywhere(shown, "Write"));
+    OUGHT(anywhere(shown, "Card"));
+    OUGHT(anywhere(shown, "Movie"));
+    OUGHT(anywhere(shown, "Heat"));
+    OUGHT(anywhere(shown, "Write"));
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
-    ought(!stdfs::exists(where / "Heat (1995)" / "Heat (1995).nfo"));
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(!stdfs::exists(where / "Heat (1995)" / "Heat (1995).nfo"));
 
-    ought(one.dispatch(carded));
-    ought(one.modals()->current() != nullptr);
+    OUGHT(one.dispatch(carded));
+    OUGHT(one.modals()->current() != nullptr);
 
     auto* card = dynamic_cast<twa::ui::CardDialog*>(one.modals()->current());
 
-    ought(card != nullptr);
+    OUGHT(card != nullptr);
 
     // The title from the field goes into the NFO; after the write the panel reads the folder again
     // and shows it instead of the name.
@@ -1780,7 +1780,7 @@ TRIAL("Screen: Card from the Command menu and Alt+C open the item's card, and af
 
     gathered(*card);
 
-    ought(!fields.empty());
+    OUGHT(!fields.empty());
 
     fields[0]->text("Gorączka");
 
@@ -1797,18 +1797,18 @@ TRIAL("Screen: Card from the Command menu and Alt+C open the item's card, and af
 
     sought(*card);
 
-    ought(write != nullptr);
+    OUGHT(write != nullptr);
 
     write->pick();
 
-    ought(card->busy());
+    OUGHT(card->busy());
 
-    ought(awaited(loop, [&] { return one.modals()->current() == nullptr; }));
-    ought(stdfs::exists(where / "Heat (1995)" / "Heat (1995).nfo"));
+    OUGHT(awaited(loop, [&] { return one.modals()->current() == nullptr; }));
+    OUGHT(stdfs::exists(where / "Heat (1995)" / "Heat (1995).nfo"));
 
     (void)awaited(loop, [&] { return one.left()->items().front().card.identity.title == "Gorączka"; });
 
-    same(one.left()->items().front().card.identity.title, std::string{"Gorączka"});
+    SAME(one.left()->items().front().card.identity.title, std::string{"Gorączka"});
 }
 
 // F4 on a file: the editor is a separate screen the panels do not know, so the screen announces
@@ -1825,7 +1825,7 @@ TRIAL("Screen: F4 on a file announces EditEvent with the path, on a folder nothi
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -1842,17 +1842,17 @@ TRIAL("Screen: F4 on a file announces EditEvent with the path, on a folder nothi
     // Row 1 is `podkatalog`.
     one.left()->table()->which(1);
 
-    ought(one.dispatch(edit));
-    ought(asked.empty());
+    OUGHT(one.dispatch(edit));
+    OUGHT(asked.empty());
 
     // Row 2 is plik.txt.
     one.left()->table()->which(2);
 
-    ought(one.dispatch(edit));
-    same(asked.size(), std::size_t{1});
-    same(asked[0], where / "plik.txt");
-    ought(one.left()->table()->focused());
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Left"));
+    OUGHT(one.dispatch(edit));
+    SAME(asked.size(), std::size_t{1});
+    SAME(asked[0], where / "plik.txt");
+    OUGHT(one.left()->table()->focused());
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Left"));
 }
 
 // After OK in the options the screen announces `PreferencesEvent`, since the options also concern
@@ -1878,32 +1878,32 @@ TRIAL("Screen: OK in Options announces PreferencesEvent, Cancel nothing") {
 
     auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-    ought(wanted != nullptr);
+    OUGHT(wanted != nullptr);
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
-    ought(dynamic_cast<twa::ui::Preferences*>(one.modals()->current()) != nullptr);
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(dynamic_cast<twa::ui::Preferences*>(one.modals()->current()) != nullptr);
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
-    same(told, 0);
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(told, 0);
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
     talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(ok));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(ok));
+    OUGHT(one.modals()->current() == nullptr);
 
     // `PreferencesEvent` goes out once the skin after the options has arrived, so the screens are
     // tuned with the same one.
-    ought(awaited(loop, [&told] { return told == 1; }));
-    same(told, 1);
+    OUGHT(awaited(loop, [&told] { return told == 1; }));
+    SAME(told, 1);
 
     // A skin that cannot be read: a message, and the options are confirmed anyway; the screens are
     // tuned with the rest of the settings, and the skin stays as it was.
@@ -1911,10 +1911,10 @@ TRIAL("Screen: OK in Options announces PreferencesEvent, Cancel nothing") {
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
-    ought(one.dispatch(ok));
-    ought(awaited(loop, [&told] { return told == 2; }));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Cannot read the skin file"));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(one.dispatch(ok));
+    OUGHT(awaited(loop, [&told] { return told == 2; }));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Cannot read the skin file"));
 }
 
 // Language live: OK with another language reads it on the pool, and once it speaks, the screen
@@ -1943,7 +1943,7 @@ TRIAL("Screen: OK with another language rebuilds the menu, the key bar and the p
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     one.left()->table()->which(0);
 
@@ -1958,41 +1958,41 @@ TRIAL("Screen: OK with another language rebuilds the menu, the key bar and the p
     const auto opened = [&one, &loop] {
         auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-        ought(wanted != nullptr);
+        OUGHT(wanted != nullptr);
 
         wanted->pick();
 
-        ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+        OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
         auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-        ought(window != nullptr);
+        OUGHT(window != nullptr);
 
         return window;
     };
 
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "Lewy"));
+    OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), "Lewy"));
 
     twa::ui::Preferences* window = opened();
 
     settings.set("appearance", "language", "xx-PL");
     window->revert();
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&told] { return told == 1; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&told] { return told == 1; }));
 
-    same(twa::Lang::instance().code(), std::string{"xx-PL"});
+    SAME(twa::Lang::instance().code(), std::string{"xx-PL"});
 
     Snapshot shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Lewy"));
-    ought(anywhere(shown, "Wyjdź"));
-    ought(anywhere(shown, "Nazwa"));
-    ought(anywhere(shown, "W-GÓRĘ"));
+    OUGHT(anywhere(shown, "Lewy"));
+    OUGHT(anywhere(shown, "Wyjdź"));
+    OUGHT(anywhere(shown, "Nazwa"));
+    OUGHT(anywhere(shown, "W-GÓRĘ"));
 
     // Rebuilt, not added to: as many menus and fields as at the start.
-    same(one.menubar()->menus().size(), std::size_t{5});
-    same(one.keybar()->items().size(), std::size_t{10});
+    SAME(one.menubar()->menus().size(), std::size_t{5});
+    SAME(one.keybar()->items().size(), std::size_t{10});
 
     // Without English: `Lang` refuses and keeps the old words, and the screen says so. The file
     // goes away after the window opens, because otherwise English would not be on the list of
@@ -2004,19 +2004,19 @@ TRIAL("Screen: OK with another language rebuilds the menu, the key bar and the p
     settings.set("appearance", "language", "en-US");
     window->revert();
 
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&told] { return told == 2; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&told] { return told == 2; }));
 
     shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Cannot load the language file"));
-    ought(anywhere(shown, "Lewy"));
-    same(twa::Lang::instance().code(), std::string{"xx-PL"});
+    OUGHT(anywhere(shown, "Cannot load the language file"));
+    OUGHT(anywhere(shown, "Lewy"));
+    SAME(twa::Lang::instance().code(), std::string{"xx-PL"});
 
     stdfs::rename(twa::Lang::where() / "en-US.json.odlozony", twa::Lang::where() / "en-US.json", why);
     stdfs::remove(twa::Lang::where() / "xx-PL.json", why);
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
 // The card has a shortcut of twa's own, so it is in the user's language: in Polish Alt+K, and Alt+C
@@ -2039,47 +2039,47 @@ TRIAL("Screen: in Polish the card is under Alt+K, and the menu and the help say 
 
     const Bundled tongue{"pl-PL"};
 
-    same(outcome(loop, twa::Lang::instance().read("pl-PL")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("pl-PL")), std::string{});
 
     twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     for (std::size_t at = 0; at < one.left()->entries().size(); ++at)
         if (one.left()->entries()[at].where.filename() == "Heat (1995)") one.left()->table()->which(at);
 
-    ought(one.left()->item() != nullptr);
+    OUGHT(one.left()->item() != nullptr);
 
     talcite::ui::MenuItem* wanted = library_item(one, LibraryItem::card);
 
-    ought(wanted != nullptr);
-    same(wanted->text(), std::string{"Karta…"});
-    same(wanted->hint(), std::string{"Alt+K"});
+    OUGHT(wanted != nullptr);
+    SAME(wanted->text(), std::string{"Karta…"});
+    SAME(wanted->hint(), std::string{"Alt+K"});
 
     talcite::ui::KeyEvent latin{talcite::ui::Key{U'c', talcite::ui::Mods{.alt = true}}};
 
     (void)one.dispatch(latin);
 
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
     talcite::ui::KeyEvent polish{talcite::ui::Key{U'k', talcite::ui::Mods{.alt = true}}};
 
-    ought(one.dispatch(polish));
-    ought(dynamic_cast<twa::ui::CardDialog*>(one.modals()->current()) != nullptr);
+    OUGHT(one.dispatch(polish));
+    OUGHT(dynamic_cast<twa::ui::CardDialog*>(one.modals()->current()) != nullptr);
 
     one.modals()->close();
 
     // The help's chapter of the panels, on a screen where every description stands whole on the row
     // of its key.
-    ought(pressed(one, talcite::ui::Code::f1));
-    ought(anywhere(one.render({{0, 0}, {132, 80}}), "Alt+K"));
-    ought(anywhere(one.render({{0, 0}, {132, 80}}), "Karta pozycji pod wskazaniem"));
+    OUGHT(pressed(one, talcite::ui::Code::f1));
+    OUGHT(anywhere(one.render({{0, 0}, {132, 80}}), "Alt+K"));
+    OUGHT(anywhere(one.render({{0, 0}, {132, 80}}), "Karta pozycji pod wskazaniem"));
 
     one.modals()->close();
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
 // Every shipped language from the start to the card. The screen comes up, the menu and the help
@@ -2106,56 +2106,56 @@ TRIAL("Screen: in every shipped language the screen comes up, and the card is un
     for (const auto& file : stdfs::directory_iterator{stdfs::path{__FILE__}.parent_path().parent_path() / "lang", why})
         if (file.path().extension() == ".json") tongues.push_back(talcite::fs::to_string(file.path().stem()));
 
-    ought(tongues.size() >= 14);
+    OUGHT(tongues.size() >= 14);
 
     for (const std::string& code : tongues) {
         std::optional<Bundled> tongue;
 
         if (code != "en-US") tongue.emplace(code);
 
-        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
-        same(twa::Lang::instance().code(), code);
+        SAME(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+        SAME(twa::Lang::instance().code(), code);
 
         twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
 
         one.visit(one.left(), where);
 
-        ought(turned(loop, *one.left(), where));
+        OUGHT(turned(loop, *one.left(), where));
 
         for (std::size_t at = 0; at < one.left()->entries().size(); ++at)
             if (one.left()->entries()[at].where.filename() == "Heat (1995)") one.left()->table()->which(at);
 
-        ought(one.left()->item() != nullptr);
+        OUGHT(one.left()->item() != nullptr);
 
         // Every key of the card, which by default is the language's own; in Russian and Ukrainian
         // the second one is the Cyrillic letter on the same physical key.
         const std::vector<talcite::ui::Key> cards = one.shortcuts().keys(twa::ui::Act::card);
 
-        ought(!cards.empty());
+        OUGHT(!cards.empty());
 
         for (const talcite::ui::Key card : cards) {
             talcite::ui::KeyEvent asked{card};
 
             if (!one.dispatch(asked) || dynamic_cast<twa::ui::CardDialog*>(one.modals()->current()) == nullptr)
-                ::proving::fell(__FILE__, __LINE__, code + ": the card does not open under " + to_string(card));
+                ::tal::testing::fell(__FILE__, __LINE__, code + ": the card does not open under " + to_string(card));
 
             one.modals()->close();
         }
 
-        ought(pressed(one, talcite::ui::Code::f1));
-        ought(anywhere(one.render({{0, 0}, {80, 40}}), twa::Lang::instance().get("help", "title")));
+        OUGHT(pressed(one, talcite::ui::Code::f1));
+        OUGHT(anywhere(one.render({{0, 0}, {80, 40}}), twa::Lang::instance().get("help", "title")));
 
         one.modals()->close();
 
         // F9 takes the bar, the down arrow unfolds the first menu, the left panel's, and the file
         // listing stands in it.
-        ought(!anywhere(one.render({{0, 0}, {80, 24}}), twa::Lang::instance().get("panel", "listing", "text")));
-        ought(pressed(one, talcite::ui::Code::f9));
-        ought(pressed(one, talcite::ui::Code::down));
-        ought(anywhere(one.render({{0, 0}, {80, 24}}), twa::Lang::instance().get("panel", "listing", "text")));
+        OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), twa::Lang::instance().get("panel", "listing", "text")));
+        OUGHT(pressed(one, talcite::ui::Code::f9));
+        OUGHT(pressed(one, talcite::ui::Code::down));
+        OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), twa::Lang::instance().get("panel", "listing", "text")));
     }
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
 // Column headers and the texts in the size column fit in every language. The columns other than
@@ -2185,34 +2185,34 @@ TRIAL("Screen: in every shipped language the column headers fit") {
     for (const auto& file : stdfs::directory_iterator{stdfs::path{__FILE__}.parent_path().parent_path() / "lang", why})
         if (file.path().extension() == ".json") tongues.push_back(talcite::fs::to_string(file.path().stem()));
 
-    ought(tongues.size() >= 14);
+    OUGHT(tongues.size() >= 14);
 
     for (const std::string& code : tongues) {
         std::optional<Bundled> tongue;
 
         if (code != "en-US") tongue.emplace(code);
 
-        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+        SAME(outcome(loop, twa::Lang::instance().read(code)), std::string{});
 
         twa::ui::Panels one{settings, twa::codecs::Xml{talcite::adapters::pugixml::codec()}};
 
         one.visit(one.left(), where);
 
-        ought(turned(loop, *one.left(), where));
+        OUGHT(turned(loop, *one.left(), where));
 
         const Snapshot shown = one.render({{0, 0}, {240, 24}});
 
-        if (anywhere(shown, "…")) ::proving::fell(__FILE__, __LINE__, code + ": " + row(shown, "…"));
+        if (anywhere(shown, "…")) ::tal::testing::fell(__FILE__, __LINE__, code + ": " + row(shown, "…"));
 
         for (const char* key : {"name", "size", "time", "title", "year", "genre", "runtime", "rated", "updir", "subdir"})
             if (!anywhere(shown, twa::Lang::instance().get("panel", key)))
-                ::proving::fell(__FILE__, __LINE__, code + ": " + twa::Lang::instance().get("panel", key));
+                ::tal::testing::fell(__FILE__, __LINE__, code + ": " + twa::Lang::instance().get("panel", key));
 
         if (talcite::measured(twa::Lang::instance().get("places", "free")).wide > 7)
-            ::proving::fell(__FILE__, __LINE__, code + ": " + twa::Lang::instance().get("places", "free"));
+            ::tal::testing::fell(__FILE__, __LINE__, code + ": " + twa::Lang::instance().get("places", "free"));
     }
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
 // A header with the sort order, and the gap between columns. The sort column carries a direction
@@ -2238,20 +2238,20 @@ TRIAL("Screen: a header with the sort order fits and does not touch its neighbor
     for (const auto& file : stdfs::directory_iterator{stdfs::path{__FILE__}.parent_path().parent_path() / "lang", why})
         if (file.path().extension() == ".json") tongues.push_back(talcite::fs::to_string(file.path().stem()));
 
-    ought(tongues.size() >= 14);
+    OUGHT(tongues.size() >= 14);
 
     for (const std::string& code : tongues) {
         std::optional<Bundled> tongue;
 
         if (code != "en-US") tongue.emplace(code);
 
-        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+        SAME(outcome(loop, twa::Lang::instance().read(code)), std::string{});
 
         for (const char* key : {"size", "time"}) {
             const int wide = std::string_view{key} == "size" ? 7 : 12;
 
             if (talcite::measured(twa::Lang::instance().get("panel", key)).wide > wide - 1)
-                ::proving::fell(__FILE__, __LINE__, code + ": " + twa::Lang::instance().get("panel", key));
+                ::tal::testing::fell(__FILE__, __LINE__, code + ": " + twa::Lang::instance().get("panel", key));
         }
 
         for (const twa::ui::Order order : {twa::ui::Order::size, twa::ui::Order::modified})
@@ -2266,15 +2266,15 @@ TRIAL("Screen: a header with the sort order fits and does not touch its neighbor
                 one.left()->sort(sort);
                 one.visit(one.left(), where);
 
-                ought(turned(loop, *one.left(), where));
+                OUGHT(turned(loop, *one.left(), where));
 
                 const Snapshot shown = one.render({{0, 0}, {120, 24}});
 
-                if (anywhere(shown, "…")) ::proving::fell(__FILE__, __LINE__, code + ": " + row(shown, "…"));
+                if (anywhere(shown, "…")) ::tal::testing::fell(__FILE__, __LINE__, code + ": " + row(shown, "…"));
             }
     }
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
 // Each panel has its own library: the card from the right panel comes from the right panel's
@@ -2303,23 +2303,23 @@ TRIAL("Screen: the card from the right panel takes the right panel's library") {
     one.visit(one.left(), outside);
     one.visit(one.right(), where);
 
-    ought(turned(loop, *one.left(), outside));
-    ought(turned(loop, *one.right(), where));
+    OUGHT(turned(loop, *one.left(), outside));
+    OUGHT(turned(loop, *one.right(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(one.active() == one.right());
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(one.active() == one.right());
 
     for (std::size_t at = 0; at < one.right()->entries().size(); ++at)
         if (one.right()->entries()[at].where.filename() == "Heat (1995)") one.right()->table()->which(at);
 
-    ought(one.right()->item() != nullptr);
+    OUGHT(one.right()->item() != nullptr);
 
     talcite::ui::KeyEvent carded{talcite::ui::Key{U'c', talcite::ui::Mods{.alt = true}}};
 
-    ought(one.dispatch(carded));
-    ought(dynamic_cast<twa::ui::CardDialog*>(one.modals()->current()) != nullptr);
+    OUGHT(one.dispatch(carded));
+    OUGHT(dynamic_cast<twa::ui::CardDialog*>(one.modals()->current()) != nullptr);
 }
 
 // A folder deep inside a library gets no library of its own: a library inside a library would take
@@ -2346,26 +2346,26 @@ TRIAL("Screen: in a library's subfolder New library is dimmed and the settings a
 
     one.visit(one.left(), where / "Seriale");
 
-    ought(turned(loop, *one.left(), where / "Seriale"));
+    OUGHT(turned(loop, *one.left(), where / "Seriale"));
 
     (void)one.render({{0, 0}, {80, 24}});
 
     talcite::ui::MenuItem* found = library_item(one, LibraryItem::found);
     talcite::ui::MenuItem* initialize = library_item(one, LibraryItem::settings);
 
-    ought(found != nullptr && !found->enabled());
-    ought(initialize != nullptr && initialize->enabled());
+    OUGHT(found != nullptr && !found->enabled());
+    OUGHT(initialize != nullptr && initialize->enabled());
 
     if (initialize == nullptr) return;
 
     initialize->pick();
 
-    ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::LibraryDialog*>(one.modals()->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::LibraryDialog*>(one.modals()->current()) != nullptr; }));
 
     const Snapshot shown = one.render({{0, 0}, {100, 40}});
 
-    ought(anywhere(shown, talcite::fs::to_string(where)));
-    ought(!stdfs::exists(where / "Seriale" / ".twa"));
+    OUGHT(anywhere(shown, talcite::fs::to_string(where)));
+    OUGHT(!stdfs::exists(where / "Seriale" / ".twa"));
 }
 
 // Columns from the settings from the start: the screen passes them to the panels before anything
@@ -2379,8 +2379,8 @@ TRIAL("Screen: columns from the settings from the start, before the first folder
 
     const Snapshot shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Year"));
-    ought(!anywhere(shown, "Size"));
+    OUGHT(anywhere(shown, "Year"));
+    OUGHT(!anywhere(shown, "Size"));
 }
 
 // The options window does not write settings: a change in the window reaches the store only when
@@ -2399,41 +2399,41 @@ TRIAL("Screen: the screen applies a change from the options window after OK, aft
 
     auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-    ought(wanted != nullptr);
+    OUGHT(wanted != nullptr);
 
     const auto flipped = [&one](talcite::ui::Code code) {
         auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-        ought(window != nullptr);
+        OUGHT(window != nullptr);
 
         for (twa::ui::Setting<bool>* node : all<twa::ui::Setting<bool>>(*window))
             if (node->road() == std::vector<std::string>{"appearance", "dropdown"}) node->value(true);
 
         talcite::ui::KeyEvent closed{talcite::ui::Key{code}};
 
-        ought(one.dispatch(closed));
-        ought(one.modals()->current() == nullptr);
+        OUGHT(one.dispatch(closed));
+        OUGHT(one.modals()->current() == nullptr);
     };
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
     flipped(talcite::ui::Code::escape);
 
-    ought(!settings.get<bool>("appearance", "dropdown"));
-    ought(!one.menubar()->dropdown());
+    OUGHT(!settings.get<bool>("appearance", "dropdown"));
+    OUGHT(!one.menubar()->dropdown());
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
     flipped(talcite::ui::Code::enter);
 
-    ought(settings.get<bool>("appearance", "dropdown"));
-    ought(one.menubar()->dropdown());
+    OUGHT(settings.get<bool>("appearance", "dropdown"));
+    OUGHT(one.menubar()->dropdown());
 
     // The write after OK goes through the pool. The trial waits until the file has it; a late write
     // would land in the settings file of the next trial.
-    ought(awaited(loop, [&settings] {
+    OUGHT(awaited(loop, [&settings] {
         const std::string text = peeked(settings.where());
 
         return text.find("\"dropdown\"") != std::string::npos;
@@ -2454,8 +2454,8 @@ TRIAL("Screen: writing settings with a damaged file ends with a message") {
     stdfs::create_directories(settings.where().parent_path(), why);
     std::ofstream{settings.where(), std::ios::binary | std::ios::trunc} << broken;
 
-    same(outcome(loop, settings.read()), std::string{});
-    ought(settings.damaged());
+    SAME(outcome(loop, settings.read()), std::string{});
+    OUGHT(settings.damaged());
 
     twa::ui::Panels one{settings};
 
@@ -2464,14 +2464,14 @@ TRIAL("Screen: writing settings with a damaged file ends with a message") {
     // Alt+period toggles hidden files and saves.
     talcite::ui::KeyEvent hide{talcite::ui::Key{U'.', talcite::ui::Mods{.alt = true}}};
 
-    ought(one.dispatch(hide));
+    OUGHT(one.dispatch(hide));
 
-    ought(opened(loop, one));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Cannot write"));
+    OUGHT(opened(loop, one));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Cannot write"));
 
     const std::string kept = peeked(settings.where());
 
-    same(kept, broken);
+    SAME(kept, broken);
 
     stdfs::remove(settings.where(), why);
 }
@@ -2524,14 +2524,14 @@ TRIAL("Screen: a library folder shows its entries before the shelf scan ends") {
 
     one.visit(one.left(), root / "Artysta");
 
-    ought(awaited(loop, [&one, &root] { return one.left()->where() == root / "Artysta" && !one.left()->entries().empty(); }));
-    ought(one.left()->shelving());
-    ought(one.left()->items().empty());
+    OUGHT(awaited(loop, [&one, &root] { return one.left()->where() == root / "Artysta" && !one.left()->entries().empty(); }));
+    OUGHT(one.left()->shelving());
+    OUGHT(one.left()->items().empty());
 
     held->released.store(true);
 
-    ought(awaited(loop, [&one] { return !one.left()->shelving(); }));
-    same(one.left()->items().size(), std::size_t{1});
+    OUGHT(awaited(loop, [&one] { return !one.left()->shelving(); }));
+    SAME(one.left()->items().size(), std::size_t{1});
 }
 
 namespace {
@@ -2598,19 +2598,19 @@ TRIAL("Screen: a failed entry leaves the library's scan running") {
 
     one.visit(one.left(), root / "Artysta");
 
-    ought(awaited(loop, [&one, &held] { return one.left()->shelving() && held->asked.load() == 1; }));
+    OUGHT(awaited(loop, [&one, &held] { return one.left()->shelving() && held->asked.load() == 1; }));
 
     one.visit(one.left(), root / "Artysta" / "brak");
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
-    same(one.left()->where(), root / "Artysta");
-    ought(one.left()->shelving());
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    SAME(one.left()->where(), root / "Artysta");
+    OUGHT(one.left()->shelving());
 
     held->released.store(true);
 
-    ought(awaited(loop, [&one] { return !one.left()->shelving(); }));
-    same(one.left()->items().size(), std::size_t{1});
-    ought(!held->stopped.load());
+    OUGHT(awaited(loop, [&one] { return !one.left()->shelving(); }));
+    SAME(one.left()->items().size(), std::size_t{1});
+    OUGHT(!held->stopped.load());
 }
 
 // Refreshes asked for while the shelf scan of a library folder runs read only the listing, so a new
@@ -2631,7 +2631,7 @@ TRIAL("Screen: refreshes during a shelf scan read the listing and leave the scan
 
     one.visit(one.left(), root / "Artysta");
 
-    ought(awaited(loop, [&one, &held] { return one.left()->shelving() && held->asked.load() == 1; }));
+    OUGHT(awaited(loop, [&one, &held] { return one.left()->shelving() && held->asked.load() == 1; }));
 
     std::ofstream{root / "Artysta" / "folder.jpg"} << "x";
 
@@ -2641,25 +2641,25 @@ TRIAL("Screen: refreshes during a shelf scan read the listing and leave the scan
         settled(loop);
     }
 
-    ought(awaited(loop, [&one, &root] {
+    OUGHT(awaited(loop, [&one, &root] {
         for (const talcite::fs::Entry& each : one.left()->entries())
             if (each.where == root / "Artysta" / "folder.jpg") return true;
 
         return false;
     }));
-    ought(one.left()->shelving());
-    same(held->asked.load(), 1);
-    ought(!held->stopped.load());
+    OUGHT(one.left()->shelving());
+    SAME(held->asked.load(), 1);
+    OUGHT(!held->stopped.load());
 
     held->released.store(true);
 
-    ought(awaited(loop, [&held] { return held->asked.load() == 2; }));
-    ought(awaited(loop, [&one] { return !one.left()->shelving(); }));
+    OUGHT(awaited(loop, [&held] { return held->asked.load() == 2; }));
+    OUGHT(awaited(loop, [&one] { return !one.left()->shelving(); }));
 
     settled(loop);
 
-    same(held->asked.load(), 2);
-    same(one.left()->items().size(), std::size_t{1});
+    SAME(held->asked.load(), 2);
+    SAME(one.left()->items().size(), std::size_t{1});
 }
 
 // A job that has ended earns a folder its owed full reading at once, even while the next job is
@@ -2691,7 +2691,7 @@ TRIAL("Screen: a job ended gives a folder the full reading while the next job ru
     one.visit(one.right(), into);
     one.visit(one.left(), root / "Artysta");
 
-    ought(awaited(loop, [&one] { return !one.left()->shelving() && one.left()->items().size() == 1 && !one.right()->entries().empty(); }));
+    OUGHT(awaited(loop, [&one] { return !one.left()->shelving() && one.left()->items().size() == 1 && !one.right()->entries().empty(); }));
 
     const auto pointed = [&one](const char* name) {
         for (std::size_t at = 0; at < one.left()->entries().size(); ++at)
@@ -2706,7 +2706,7 @@ TRIAL("Screen: a job ended gives a folder the full reading while the next job ru
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr && !one.left()->shelving(); }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr && !one.left()->shelving(); }));
 
     // While the first job waits, a new album comes and the library folder is refreshed: in the
     // middle of a job that reads the listing alone, and the full reading is owed.
@@ -2717,23 +2717,23 @@ TRIAL("Screen: a job ended gives a folder the full reading while the next job ru
 
     one.revisit(root / "Artysta");
 
-    ought(awaited(loop, [&one, &root] {
+    OUGHT(awaited(loop, [&one, &root] {
         for (const talcite::fs::Entry& each : one.left()->entries())
             if (each.where == root / "Artysta" / "Nowy (2001)") return true;
 
         return false;
     }));
-    same(one.left()->items().size(), std::size_t{1});
+    SAME(one.left()->items().size(), std::size_t{1});
 
     // The first job ends; the second asks at once, and the folder gets its full reading meanwhile.
     pressed(one, U'S');
 
-    ought(awaited(loop, [&one] { return one.left()->items().size() == 2; }));
-    ought(one.modals()->current() != nullptr && one.hauling());
+    OUGHT(awaited(loop, [&one] { return one.left()->items().size() == 2; }));
+    OUGHT(one.modals()->current() != nullptr && one.hauling());
 
     pressed(one, U'S');
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 }
 
 // Leaving a library folder for "This computer" stops its shelf scan, as entering another folder
@@ -2753,13 +2753,13 @@ TRIAL("Screen: This computer stops the shelf scan of the folder left") {
 
     one.visit(one.left(), root / "Artysta");
 
-    ought(awaited(loop, [&one, &held] { return one.left()->shelving() && held->asked.load() == 1; }));
+    OUGHT(awaited(loop, [&one, &held] { return one.left()->shelving() && held->asked.load() == 1; }));
 
     one.visit(one.left(), {});
 
-    ought(awaited(loop, [&one] { return one.left()->computer(); }));
-    ought(awaited(loop, [&held] { return held->stopped.load(); }));
-    ought(!one.left()->shelving());
+    OUGHT(awaited(loop, [&one] { return one.left()->computer(); }));
+    OUGHT(awaited(loop, [&held] { return held->stopped.load(); }));
+    OUGHT(!one.left()->shelving());
 }
 
 // In a library F8 can go without the question (shelf.confirm_erase off); outside a library, and in
@@ -2780,8 +2780,8 @@ TRIAL("Screen: F8 in a library asks only with confirm_erase on") {
 
     one.visit(one.left(), root);
 
-    ought(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty() && !one.left()->shelving(); }));
-    ought(one.left()->shelved());
+    OUGHT(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty() && !one.left()->shelving(); }));
+    OUGHT(one.left()->shelved());
 
     const auto pointed = [&one](const char* name) {
         for (std::size_t at = 0; at < one.left()->entries().size(); ++at)
@@ -2790,8 +2790,8 @@ TRIAL("Screen: F8 in a library asks only with confirm_erase on") {
 
     pointed("notatki.txt");
 
-    ought(pressed(one, talcite::ui::Code::f8));
-    ought(one.modals()->current() != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::f8));
+    OUGHT(one.modals()->current() != nullptr);
 
     one.modals()->close();
 
@@ -2799,14 +2799,14 @@ TRIAL("Screen: F8 in a library asks only with confirm_erase on") {
 
     pointed("notatki.txt");
 
-    ought(pressed(one, talcite::ui::Code::f8));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::f8));
+    OUGHT(one.modals()->current() == nullptr);
     // On Windows a file being deleted answers "access denied" until the last handle on it is
     // closed; it is gone only when the question has an answer and the answer is no.
-    ought(awaited(loop, [&root] {
+    OUGHT(awaited(loop, [&root] {
         std::error_code why;
 
         return !stdfs::exists(root / "notatki.txt", why) && !why;
     }));
-    ought(stdfs::exists(root / "lista.txt"));
+    OUGHT(stdfs::exists(root / "lista.txt"));
 }

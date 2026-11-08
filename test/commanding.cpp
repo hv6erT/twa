@@ -18,7 +18,7 @@
 #include "twa/handbook.hpp"
 #include "twa/settings.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The command line under the panels: what is typed over a panel goes into it, Enter runs it in the
@@ -53,7 +53,7 @@ bool turned(talcite::Loop& loop, const twa::ui::Panel& one, const stdfs::path& u
 void opened(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where) {
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 }
@@ -91,33 +91,33 @@ TRIAL("Command line: letters go to the line, + marks only when the line is empty
 
     typed(one, "ls");
 
-    same(one.command()->text(), std::string{"ls"});
-    ought(one.command()->focused());
-    same(pointed(one), before);
+    SAME(one.command()->text(), std::string{"ls"});
+    OUGHT(one.command()->focused());
+    SAME(pointed(one), before);
 
-    ought(pressed(one, U'+'));
-    same(one.command()->text(), std::string{"ls+"});
-    ought(one.modals()->current() == nullptr);
+    OUGHT(pressed(one, U'+'));
+    SAME(one.command()->text(), std::string{"ls+"});
+    OUGHT(one.modals()->current() == nullptr);
 
-    for (int step = 0; step < 3; ++step) ought(pressed(one, talcite::ui::Code::backspace));
+    for (int step = 0; step < 3; ++step) OUGHT(pressed(one, talcite::ui::Code::backspace));
 
-    ought(one.command()->text().empty());
-    ought(one.left()->table()->focused());
+    OUGHT(one.command()->text().empty());
+    OUGHT(one.left()->table()->focused());
 
     (void)pressed(one, U' ');
-    ought(one.command()->text().empty());
+    OUGHT(one.command()->text().empty());
 
     // The empty line leaves + to the screen: marking by a pattern.
-    ought(pressed(one, U'+'));
-    ought(one.modals()->current() != nullptr);
-    ought(one.command()->text().empty());
+    OUGHT(pressed(one, U'+'));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(one.command()->text().empty());
 
     one.modals()->close();
 
     typed(one, "echo");
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(one.command()->text().empty());
-    ought(one.left()->table()->focused());
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(one.command()->text().empty());
+    OUGHT(one.left()->table()->focused());
 }
 
 // While a line is written the up and down arrows still walk the panel, and Enter, wherever the
@@ -152,35 +152,35 @@ TRIAL("Command line: the arrows walk the panel, and Enter runs the line in the p
 
     const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
-    ought(row(shown, "echo hi").find(talcite::fs::to_string(where.filename()) + "> echo hi") != std::string::npos);
+    OUGHT(row(shown, "echo hi").find(talcite::fs::to_string(where.filename()) + "> echo hi") != std::string::npos);
 
     const std::string before = pointed(one);
 
-    ought(pressed(one, talcite::ui::Code::down));
-    ought(pointed(one) != before);
-    same(one.command()->text(), std::string{"echo hi"});
-    ought(one.left()->table()->focused());
+    OUGHT(pressed(one, talcite::ui::Code::down));
+    OUGHT(pointed(one) != before);
+    SAME(one.command()->text(), std::string{"echo hi"});
+    OUGHT(one.left()->table()->focused());
 
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
-    ought(awaited(loop, [&handed] { return handed.has_value(); }));
-    ought(handed->where == where);
-    ought(script.find("echo hi") != std::string::npos);
-    ought(script.find("Press Enter to return") != std::string::npos);
+    OUGHT(awaited(loop, [&handed] { return handed.has_value(); }));
+    OUGHT(handed->where == where);
+    OUGHT(script.find("echo hi") != std::string::npos);
+    OUGHT(script.find("Press Enter to return") != std::string::npos);
 
-    ought(one.command()->text().empty());
-    ought(one.left()->table()->focused());
-    ought(one.commands() == std::vector<std::string>{"echo hi"});
+    OUGHT(one.command()->text().empty());
+    OUGHT(one.left()->table()->focused());
+    OUGHT(one.commands() == std::vector<std::string>{"echo hi"});
 
     // The same command again stands once in the history, at the top.
     typed(one, "pwd");
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
     typed(one, "echo hi");
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
 
     settled(loop);
 
-    ought(one.commands() == (std::vector<std::string>{"echo hi", "pwd"}));
+    OUGHT(one.commands() == (std::vector<std::string>{"echo hi", "pwd"}));
 }
 
 // `cd` is the screen's own: it moves the active panel into a folder relative to its own, in quotes
@@ -206,36 +206,36 @@ TRIAL("Command line: cd moves the panel, and This computer takes only cd") {
     opened(loop, one, where);
 
     typed(one, "cd \"pod katalog\"");
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where / "pod katalog"; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where / "pod katalog"; }));
 
     typed(one, "cd ..");
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(turned(loop, *one.left(), where));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(turned(loop, *one.left(), where));
 
     typed(one, "cd -");
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one, &where] { return one.left()->where() == where / "pod katalog"; }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where / "pod katalog"; }));
 
     typed(one, "cd");
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(awaited(loop, [&one] { return one.left()->where() == talcite::fs::home(); }));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&one] { return one.left()->where() == talcite::fs::home(); }));
 
-    ought(!handed.has_value());
+    OUGHT(!handed.has_value());
 
     // This computer: a command has no folder to run in, cd goes on working.
-    ought(pressed(one, talcite::ui::Code::f1, alt));
-    ought(awaited(loop, [&one] { return one.left()->computer(); }));
+    OUGHT(pressed(one, talcite::ui::Code::f1, alt));
+    OUGHT(awaited(loop, [&one] { return one.left()->computer(); }));
 
     typed(one, "ls");
-    ought(pressed(one, talcite::ui::Code::enter));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
     settled(loop);
-    ought(!handed.has_value());
-    same(one.hint()->text(), std::string{"A command runs in a folder; here only cd works."});
+    OUGHT(!handed.has_value());
+    SAME(one.hint()->text(), std::string{"A command runs in a folder; here only cd works."});
 
     typed(one, "cd " + talcite::fs::to_string(where));
-    ought(pressed(one, talcite::ui::Code::enter));
-    ought(turned(loop, *one.left(), where));
+    OUGHT(pressed(one, talcite::ui::Code::enter));
+    OUGHT(turned(loop, *one.left(), where));
 }
 
 // Alt+P and Alt+N walk the commands run before, newest first; Ctrl+Up and Ctrl+Down do the same. The
@@ -255,29 +255,29 @@ TRIAL("Command line: Alt+P and Alt+N walk earlier commands and bring back what w
 
     typed(one, "x");
 
-    ought(pressed(one, U'p', alt));
-    same(one.command()->text(), std::string{"third"});
-    ought(pressed(one, U'p', alt));
-    same(one.command()->text(), std::string{"second"});
-    ought(pressed(one, talcite::ui::Code::up, ctrl));
-    same(one.command()->text(), std::string{"first"});
+    OUGHT(pressed(one, U'p', alt));
+    SAME(one.command()->text(), std::string{"third"});
+    OUGHT(pressed(one, U'p', alt));
+    SAME(one.command()->text(), std::string{"second"});
+    OUGHT(pressed(one, talcite::ui::Code::up, ctrl));
+    SAME(one.command()->text(), std::string{"first"});
 
     // There is nothing older: the line stays.
-    ought(pressed(one, U'p', alt));
-    same(one.command()->text(), std::string{"first"});
+    OUGHT(pressed(one, U'p', alt));
+    SAME(one.command()->text(), std::string{"first"});
 
-    ought(pressed(one, U'n', alt));
-    same(one.command()->text(), std::string{"second"});
-    ought(pressed(one, talcite::ui::Code::down, ctrl));
-    same(one.command()->text(), std::string{"third"});
-    ought(pressed(one, U'n', alt));
-    same(one.command()->text(), std::string{"x"});
+    OUGHT(pressed(one, U'n', alt));
+    SAME(one.command()->text(), std::string{"second"});
+    OUGHT(pressed(one, talcite::ui::Code::down, ctrl));
+    SAME(one.command()->text(), std::string{"third"});
+    OUGHT(pressed(one, U'n', alt));
+    SAME(one.command()->text(), std::string{"x"});
 
     // After Esc the walk starts again from the newest.
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(pressed(one, U'p', alt));
-    ought(pressed(one, U'p', alt));
-    same(one.command()->text(), std::string{"second"});
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(pressed(one, U'p', alt));
+    OUGHT(pressed(one, U'p', alt));
+    SAME(one.command()->text(), std::string{"second"});
 }
 
 // Alt+Enter and Ctrl+Enter put the name under the cursor into the line with a space after it, quoted
@@ -296,13 +296,13 @@ TRIAL("Command line: Alt+Enter puts the name under the cursor, Ctrl+X P the pane
     typed(one, "cat ");
 
     aimed(one, "a.txt");
-    ought(pressed(one, talcite::ui::Code::enter, alt));
-    same(one.command()->text(), std::string{"cat a.txt "});
+    OUGHT(pressed(one, talcite::ui::Code::enter, alt));
+    SAME(one.command()->text(), std::string{"cat a.txt "});
 
     // Ctrl+Enter does the same, for Windows Terminal, which keeps Alt+Enter for full screen.
     aimed(one, "b c.txt");
-    ought(pressed(one, talcite::ui::Code::enter, ctrl));
-    same(one.command()->text(), "cat a.txt " + twa::quoted("b c.txt") + " ");
+    OUGHT(pressed(one, talcite::ui::Code::enter, ctrl));
+    SAME(one.command()->text(), "cat a.txt " + twa::quoted("b c.txt") + " ");
 
     // The folder goes in quoted only when something in it needs the quotes; for `cmd` a backslash and
     // a colon do not, for `sh` a slash does not.
@@ -322,10 +322,10 @@ TRIAL("Command line: Alt+Enter puts the name under the cursor, Ctrl+X P the pane
 
     const std::string folder = plain ? path : twa::quoted(path);
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'p'));
-    same(one.command()->text(), "cat a.txt " + twa::quoted("b c.txt") + " " + folder + " ");
-    ought(one.command()->focused());
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'p'));
+    SAME(one.command()->text(), "cat a.txt " + twa::quoted("b c.txt") + " " + folder + " ");
+    OUGHT(one.command()->focused());
 }
 
 // The quick search starts with Ctrl+S, as in Midnight Commander, since the letters belong to the
@@ -344,27 +344,27 @@ TRIAL("Command line: Ctrl+S starts the quick search, and after Esc the letters g
 
     opened(loop, one, where);
 
-    ought(pressed(one, U's', ctrl));
-    ought(one.left()->seeking());
+    OUGHT(pressed(one, U's', ctrl));
+    OUGHT(one.left()->seeking());
 
     typed(one, "ab");
-    same(one.left()->search(), std::string{"ab"});
-    same(pointed(one), std::string{"abc.txt"});
-    ought(one.command()->text().empty());
+    SAME(one.left()->search(), std::string{"ab"});
+    SAME(pointed(one), std::string{"abc.txt"});
+    OUGHT(one.command()->text().empty());
 
-    ought(pressed(one, U's', ctrl));
-    same(pointed(one), std::string{"abd.txt"});
+    OUGHT(pressed(one, U's', ctrl));
+    SAME(pointed(one), std::string{"abd.txt"});
 
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(!one.left()->seeking());
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(!one.left()->seeking());
 
     typed(one, "z");
-    same(one.command()->text(), std::string{"z"});
-    ought(one.left()->search().empty());
+    SAME(one.command()->text(), std::string{"z"});
+    OUGHT(one.left()->search().empty());
 
     // From a written line Ctrl+S takes the letters to the search, and the line keeps its text.
-    ought(pressed(one, U's', ctrl));
+    OUGHT(pressed(one, U's', ctrl));
     typed(one, "ab");
-    same(one.left()->search(), std::string{"ab"});
-    same(one.command()->text(), std::string{"z"});
+    SAME(one.left()->search(), std::string{"ab"});
+    SAME(one.command()->text(), std::string{"z"});
 }

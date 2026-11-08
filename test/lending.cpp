@@ -29,7 +29,7 @@
 #include "twa/sharingdialog.hpp"
 
 #include "cells.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The sharing windows without the daemon: what a window shows, which buttons may be pressed in a
@@ -111,12 +111,12 @@ TRIAL("Sharing windows: accepting without a film library says how to create one"
 
     desk.opened(window);
 
-    ought(desk.says("Make a film library first"));
-    ought(desk.says("(no film library)"));
+    OUGHT(desk.says("Make a film library first"));
+    OUGHT(desk.says("(no film library)"));
 
     const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*window);
 
-    same(typed.size(), std::size_t{2});
+    SAME(typed.size(), std::size_t{2});
 
     if (typed.size() != 2) return;
 
@@ -127,13 +127,13 @@ TRIAL("Sharing windows: accepting without a film library says how to create one"
 
     (void)desk.dispatch(pasted);
 
-    ought(desk.says("Make a film library first"));
-    ought(!desk.says("Key recognized."));
+    OUGHT(desk.says("Make a film library first"));
+    OUGHT(!desk.says("Key recognized."));
 
     picked(*window, "Accept");
 
-    ought(!window->accepted().has_value());
-    ought(desk.modals->current() == window.get());
+    OUGHT(!window->accepted().has_value());
+    OUGHT(desk.modals->current() == window.get());
 }
 
 TRIAL("Sharing windows: accepting hands back the key, the addresses and the chosen library") {
@@ -145,8 +145,8 @@ TRIAL("Sharing windows: accepting hands back the key, the addresses and the chos
     const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*window);
     const std::vector<talcite::ui::Select*> chosen = all<talcite::ui::Select>(*window);
 
-    same(typed.size(), std::size_t{2});
-    same(chosen.size(), std::size_t{1});
+    SAME(typed.size(), std::size_t{2});
+    SAME(chosen.size(), std::size_t{1});
 
     if (typed.size() != 2 || chosen.size() != 1) return;
 
@@ -163,12 +163,12 @@ TRIAL("Sharing windows: accepting hands back the key, the addresses and the chos
 
     (void)desk.dispatch(enter);
 
-    ought(window->accepted().has_value());
+    OUGHT(window->accepted().has_value());
 
     if (window->accepted()) {
-        ought(window->accepted()->key == key);
-        same(window->accepted()->reaches, std::string{"203.0.113.7:50000, [2001:db8::7]:50000"});
-        same(window->accepted()->library, stdfs::path{"/seriale"});
+        OUGHT(window->accepted()->key == key);
+        SAME(window->accepted()->reaches, std::string{"203.0.113.7:50000, [2001:db8::7]:50000"});
+        SAME(window->accepted()->library, stdfs::path{"/seriale"});
     }
 }
 
@@ -179,38 +179,38 @@ TRIAL("Sharing windows: an invitation has default limits and is named after the 
 
     desk.opened(window);
 
-    ought(desk.says("Heat (1995), Ronin (1998)"));
+    OUGHT(desk.says("Heat (1995), Ronin (1998)"));
 
     // The last row sums the invitation up before anything is pressed, and the validity says when it
     // ends.
-    ought(desk.says("1 computer, for a week"));
-    ought(desk.says("until " + twa::ui::cells::moment(noon + 24h * 7)));
+    OUGHT(desk.says("1 computer, for a week"));
+    OUGHT(desk.says("until " + twa::ui::cells::moment(noon + 24h * 7)));
 
     const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*window);
 
-    same(typed.size(), std::size_t{5});
+    SAME(typed.size(), std::size_t{5});
 
     if (typed.size() != 5) return;
 
-    same(typed[0]->text(), std::string{"Heat (1995) +1"});
+    SAME(typed[0]->text(), std::string{"Heat (1995) +1"});
     typed[0]->text("");
 
     picked(*window, "Share");
 
-    ought(window->proposal().has_value());
+    OUGHT(window->proposal().has_value());
 
     if (!window->proposal()) return;
 
     const twa::share::Proposal made = *window->proposal();
 
-    same(made.name, std::string{"Heat (1995) +1"});
-    same(made.media, twa::share::usual_media());
-    ought(made.limits.until == std::optional<std::chrono::sys_seconds>{noon + 24h * 7});
-    ought(!made.limits.files.has_value());
-    ought(!made.limits.bytes.has_value());
-    ought(made.limits.persons == std::optional<std::uint32_t>{1});
-    ought(!made.limits.speed.has_value());
-    ought(made.alphabet == twa::share::Alphabet::mixed);
+    SAME(made.name, std::string{"Heat (1995) +1"});
+    SAME(made.media, twa::share::usual_media());
+    OUGHT(made.limits.until == std::optional<std::chrono::sys_seconds>{noon + 24h * 7});
+    OUGHT(!made.limits.files.has_value());
+    OUGHT(!made.limits.bytes.has_value());
+    OUGHT(made.limits.persons == std::optional<std::uint32_t>{1});
+    OUGHT(!made.limits.speed.has_value());
+    OUGHT(made.alphabet == twa::share::Alphabet::mixed);
 }
 
 TRIAL("Sharing windows: an invitation takes the chosen kinds, validity and alphabet") {
@@ -219,14 +219,14 @@ TRIAL("Sharing windows: an invitation takes the chosen kinds, validity and alpha
 
     desk.opened(window);
 
-    ought(desk.says("Heat (1995)"));
+    OUGHT(desk.says("Heat (1995)"));
 
     const std::vector<talcite::ui::Tick*> ticks = all<talcite::ui::Tick>(*window);
     const std::vector<talcite::ui::Select*> chosen = all<talcite::ui::Select>(*window);
     const std::vector<talcite::ui::Field*> typed = all<talcite::ui::Field>(*window);
 
-    same(ticks.size(), std::size_t{6});
-    same(chosen.size(), std::size_t{2});
+    SAME(ticks.size(), std::size_t{6});
+    SAME(chosen.size(), std::size_t{2});
 
     if (ticks.size() != 6 || chosen.size() != 2 || typed.size() != 5) return;
 
@@ -234,8 +234,8 @@ TRIAL("Sharing windows: an invitation takes the chosen kinds, validity and alpha
 
     picked(*window, "Share");
 
-    ought(!window->proposal().has_value());
-    ought(desk.says("Tick at least one kind of files."));
+    OUGHT(!window->proposal().has_value());
+    OUGHT(desk.says("Tick at least one kind of files."));
 
     ticks[1]->ticked(true);
     ticks[4]->ticked(true);
@@ -246,33 +246,33 @@ TRIAL("Sharing windows: an invitation takes the chosen kinds, validity and alpha
 
     picked(*window, "Share");
 
-    ought(!window->proposal().has_value());
-    ought(desk.says("Limits take whole numbers above zero."));
+    OUGHT(!window->proposal().has_value());
+    OUGHT(desk.says("Limits take whole numbers above zero."));
 
     typed[1]->text("1000");
     typed[3]->text("dużo");
 
     picked(*window, "Share");
 
-    ought(!window->proposal().has_value());
+    OUGHT(!window->proposal().has_value());
 
     typed[3]->text("");
     typed[2]->text("1000000");
 
     picked(*window, "Share");
 
-    ought(window->proposal().has_value());
+    OUGHT(window->proposal().has_value());
 
     if (!window->proposal()) return;
 
     const twa::share::Proposal made = *window->proposal();
 
-    same(made.name, std::string{"Dla Ani"});
-    same(made.media, (std::vector{twa::shelf::Media::subtitle, twa::shelf::Media::other}));
-    ought(made.limits.until == std::optional<std::chrono::sys_seconds>{noon + 1h});
-    ought(made.limits.files == std::optional<std::uint64_t>{1'000'000});
-    ought(made.limits.persons == std::optional<std::uint32_t>{1000});
-    ought(made.alphabet == twa::share::Alphabet::digits);
+    SAME(made.name, std::string{"Dla Ani"});
+    SAME(made.media, (std::vector{twa::shelf::Media::subtitle, twa::shelf::Media::other}));
+    OUGHT(made.limits.until == std::optional<std::chrono::sys_seconds>{noon + 1h});
+    OUGHT(made.limits.files == std::optional<std::uint64_t>{1'000'000});
+    OUGHT(made.limits.persons == std::optional<std::uint32_t>{1000});
+    OUGHT(made.alphabet == twa::share::Alphabet::digits);
 
     Desk other;
     const auto forever = std::make_shared<twa::ui::InviteDialog>(std::vector<stdfs::path>{"/filmy/Heat (1995)"}, noon);
@@ -284,22 +284,22 @@ TRIAL("Sharing windows: an invitation takes the chosen kinds, validity and alpha
 
     picked(*forever, "Share");
 
-    ought(!forever->proposal().has_value());
+    OUGHT(!forever->proposal().has_value());
 
     // 2⁶⁴ + 1: without a limit on the length, the multiplication would wrap around to one.
     all<talcite::ui::Field>(*forever)[2]->text("18446744073709551617");
 
     picked(*forever, "Share");
 
-    ought(!forever->proposal().has_value());
+    OUGHT(!forever->proposal().has_value());
 
     all<talcite::ui::Field>(*forever)[2]->text("");
 
     picked(*forever, "Share");
 
-    ought(forever->proposal().has_value());
+    OUGHT(forever->proposal().has_value());
 
-    if (forever->proposal()) ought(!forever->proposal()->limits.until.has_value());
+    if (forever->proposal()) OUGHT(!forever->proposal()->limits.until.has_value());
 }
 
 // The key window keeps the key covered until Show, and Show turns into Hide. Copy puts a ready
@@ -321,32 +321,32 @@ TRIAL("Sharing windows: the key window covers the key and copies a ready message
 
     desk.opened(window);
 
-    ought(!desk.says(invited.key));
-    ought(desk.says("Heat (1995), Ronin (1998)"));
-    ought(desk.says("until " + twa::ui::cells::moment(noon + 24h * 7) + " · 1 computer"));
-    ought(desk.says("192.168.1.20:50000"));
-    ought(!desk.says("The router did not open a port"));
+    OUGHT(!desk.says(invited.key));
+    OUGHT(desk.says("Heat (1995), Ronin (1998)"));
+    OUGHT(desk.says("until " + twa::ui::cells::moment(noon + 24h * 7) + " · 1 computer"));
+    OUGHT(desk.says("192.168.1.20:50000"));
+    OUGHT(!desk.says("The router did not open a port"));
 
     picked(*window, "Show");
 
-    ought(desk.says(invited.key));
-    ought(desk.says("Hide"));
+    OUGHT(desk.says(invited.key));
+    OUGHT(desk.says("Hide"));
 
     picked(*window, "Hide");
 
-    ought(!desk.says(invited.key));
+    OUGHT(!desk.says(invited.key));
 
     picked(*window, "Copy");
 
-    same(pocket->kept, std::optional<std::string>{"Invitation to twa: key k7m2-a8x3q-7hp2k, address 203.0.113.7:50000"});
-    ought(desk.says("Copied to the clipboard."));
-    ought(desk.modals->current() == window.get());
+    SAME(pocket->kept, std::optional<std::string>{"Invitation to twa: key k7m2-a8x3q-7hp2k, address 203.0.113.7:50000"});
+    OUGHT(desk.says("Copied to the clipboard."));
+    OUGHT(desk.modals->current() == window.get());
 
     // What was copied is what Accept invitation reads back.
     const twa::share::Handed read = twa::share::handed(*pocket->kept);
 
-    ought(read.key == twa::share::heard(invited.key));
-    same(read.reaches, std::vector<std::string>{"203.0.113.7:50000"});
+    OUGHT(read.key == twa::share::heard(invited.key));
+    SAME(read.reaches, std::vector<std::string>{"203.0.113.7:50000"});
 
     // A closed port: the key alone, and the warning; no clipboard: what to do instead.
     Desk other;
@@ -355,12 +355,12 @@ TRIAL("Sharing windows: the key window covers the key and copies a ready message
 
     other.opened(closed);
 
-    ought(other.says("The router did not open a port"));
-    same(closed->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k"});
+    OUGHT(other.says("The router did not open a port"));
+    SAME(closed->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k"});
 
     picked(*closed, "Copy");
 
-    ought(other.says("Could not copy"));
+    OUGHT(other.says("Could not copy"));
 
     // A port from the options held by another program: a forwarding on the router for it reaches
     // nothing, and the window says so.
@@ -370,8 +370,8 @@ TRIAL("Sharing windows: the key window covers the key and copies a ready message
 
     busy.opened(moved);
 
-    ought(busy.says("Port 4000 from the options is taken"));
-    ought(!busy.says("The router did not open a port"));
+    OUGHT(busy.says("Port 4000 from the options is taken"));
+    OUGHT(!busy.says("The router did not open a port"));
 
     // The port from the options held, an address from the world and no port from the router: the
     // window says the address works once that port is forwarded by hand, and Copy gives it. Without
@@ -383,9 +383,9 @@ TRIAL("Sharing windows: the key window covers the key and copies a ready message
 
     forwarded.opened(handmade);
 
-    ought(forwarded.says("The address works if port 9418"));
-    ought(!forwarded.says("may not work"));
-    same(handmade->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k, address 203.0.113.9:9418"});
+    OUGHT(forwarded.says("The address works if port 9418"));
+    OUGHT(!forwarded.says("may not work"));
+    SAME(handmade->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k, address 203.0.113.9:9418"});
 
     Desk nowhere;
     const auto unseen = std::make_shared<twa::ui::KeyDialog>(
@@ -393,9 +393,9 @@ TRIAL("Sharing windows: the key window covers the key and copies a ready message
 
     nowhere.opened(unseen);
 
-    ought(nowhere.says("may not work"));
-    ought(!nowhere.says("The address works"));
-    same(unseen->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k"});
+    OUGHT(nowhere.says("may not work"));
+    OUGHT(!nowhere.says("The address works"));
+    SAME(unseen->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k"});
 
     Desk carried;
     const auto behind = std::make_shared<twa::ui::KeyDialog>(
@@ -404,9 +404,9 @@ TRIAL("Sharing windows: the key window covers the key and copies a ready message
 
     carried.opened(behind);
 
-    ought(carried.says("nobody gets here"));
-    ought(!carried.says("The address works"));
-    same(behind->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k"});
+    OUGHT(carried.says("nobody gets here"));
+    OUGHT(!carried.says("The address works"));
+    SAME(behind->message(), std::string{"Invitation to twa: key k7m2-a8x3q-7hp2k"});
 
     // An invitation without a scope only makes friends; no answer from the daemon, no addresses.
     invited.scope.clear();
@@ -416,8 +416,8 @@ TRIAL("Sharing windows: the key window covers the key and copies a ready message
 
     third.opened(friendly);
 
-    ought(third.says("a friendship, no files"));
-    ought(third.says("The sharing service gave no addresses."));
+    OUGHT(third.says("a friendship, no files"));
+    OUGHT(third.says("The sharing service gave no addresses."));
 }
 
 // A message pasted from anywhere: the words of the sentence do not matter, punctuation around the
@@ -429,30 +429,30 @@ TRIAL("Sharing windows: the key and the addresses are read out of a message") {
 
     const twa::share::Handed polish = twa::share::handed("Zaproszenie do twa: klucz „" + spelled + "”, adres 203.0.113.7:50000, [2001:db8::7]:50000; 203.0.113.7:50000.");
 
-    ought(polish.key == std::optional<twa::share::Key>{key});
-    same(polish.reaches, (std::vector<std::string>{"203.0.113.7:50000", "[2001:db8::7]:50000"}));
+    OUGHT(polish.key == std::optional<twa::share::Key>{key});
+    SAME(polish.reaches, (std::vector<std::string>{"203.0.113.7:50000", "[2001:db8::7]:50000"}));
 
     const twa::share::Handed japanese = twa::share::handed("twa への招待: キー " + spelled + " アドレス nas.local:50000");
 
-    ought(japanese.key == std::optional<twa::share::Key>{key});
-    same(japanese.reaches, std::vector<std::string>{"nas.local:50000"});
+    OUGHT(japanese.key == std::optional<twa::share::Key>{key});
+    SAME(japanese.reaches, std::vector<std::string>{"nas.local:50000"});
 
     const twa::share::Handed none = twa::share::handed("twa: key nie-klucz, address 203.0.113.7");
 
-    ought(!none.key.has_value());
-    ought(none.reaches.empty());
+    OUGHT(!none.key.has_value());
+    OUGHT(none.reaches.empty());
 
     // The first key counts.
     const twa::share::Key other = twa::share::coined(twa::share::Alphabet::digits, {});
 
-    ought(twa::share::handed(spelled + " " + twa::share::spelled(other)).key == std::optional<twa::share::Key>{key});
+    OUGHT(twa::share::handed(spelled + " " + twa::share::spelled(other)).key == std::optional<twa::share::Key>{key});
 
     // Brackets around an address go, those of an IPv6 host stay.
-    same(twa::share::handed("(nas.local:50000) <[2001:db8::7]:50000>").reaches,
+    SAME(twa::share::handed("(nas.local:50000) <[2001:db8::7]:50000>").reaches,
          (std::vector<std::string>{"nas.local:50000", "[2001:db8::7]:50000"}));
 
     // More than two shared items: the first two and how many more.
-    same(twa::ui::cells::items({"/filmy/Heat (1995)", "/filmy/Ronin (1998)", "/filmy/Seriale", "/filmy/Inne"}),
+    SAME(twa::ui::cells::items({"/filmy/Heat (1995)", "/filmy/Ronin (1998)", "/filmy/Seriale", "/filmy/Inne"}),
          std::string{"Heat (1995), Ronin (1998) +2"});
 }
 
@@ -469,7 +469,7 @@ TRIAL("Sharing windows: the invitation sums itself up while it is filled in") {
     const std::vector<talcite::ui::Select*> chosen = all<talcite::ui::Select>(*window);
     const std::vector<talcite::ui::Tick*> ticks = all<talcite::ui::Tick>(*window);
 
-    if (typed.size() != 5 || chosen.size() != 2 || ticks.size() != 6) return ::proving::fell(__FILE__, __LINE__, "unexpected window");
+    if (typed.size() != 5 || chosen.size() != 2 || ticks.size() != 6) return ::tal::testing::fell(__FILE__, __LINE__, "unexpected window");
 
     // A key goes to the field with the focus, and the window hears it after the field.
     const auto pressed = [&desk](talcite::ui::Key one) {
@@ -478,21 +478,21 @@ TRIAL("Sharing windows: the invitation sums itself up while it is filled in") {
         (void)desk.dispatch(what);
     };
 
-    ought(desk.says("e.g. k7m2-a8x3q-7hp2k"));
+    OUGHT(desk.says("e.g. k7m2-a8x3q-7hp2k"));
 
     typed[1]->focus();
     pressed(talcite::ui::Key{talcite::ui::Code::backspace});
 
-    ought(desk.says("any number of computers, for a week"));
+    OUGHT(desk.says("any number of computers, for a week"));
 
     pressed(talcite::ui::Key{U'3'});
 
-    ought(desk.says("3 computers, for a week"));
+    OUGHT(desk.says("3 computers, for a week"));
 
     pressed(talcite::ui::Key{talcite::ui::Code::backspace});
     pressed(talcite::ui::Key{U'0'});
 
-    ought(desk.says("Limits take whole numbers above zero."));
+    OUGHT(desk.says("Limits take whole numbers above zero."));
 
     pressed(talcite::ui::Key{talcite::ui::Code::backspace});
     pressed(talcite::ui::Key{U'3'});
@@ -500,19 +500,19 @@ TRIAL("Sharing windows: the invitation sums itself up while it is filled in") {
     chosen[1]->which(2);
     pressed(talcite::ui::Key{talcite::ui::Code::end});
 
-    ought(desk.says("3 computers, with no end"));
-    ought(desk.says("never ends"));
-    ought(desk.says("e.g. 4821-30957-11846-27305"));
+    OUGHT(desk.says("3 computers, with no end"));
+    OUGHT(desk.says("never ends"));
+    OUGHT(desk.says("e.g. 4821-30957-11846-27305"));
 
     for (std::size_t at = 0; at < 5; ++at) ticks[at]->ticked(false);
 
     ticks[0]->pick();
 
-    ought(desk.says("3 computers, with no end"));
+    OUGHT(desk.says("3 computers, with no end"));
 
     ticks[0]->pick();
 
-    ought(desk.says("Tick at least one kind of files."));
+    OUGHT(desk.says("Tick at least one kind of files."));
 }
 
 // In every language the sharing windows fit in 80 columns: every button and switch in full (the row
@@ -537,7 +537,7 @@ TRIAL("Sharing windows: they fit in 80 columns in every language") {
     for (const auto& file : stdfs::directory_iterator{stdfs::path{__FILE__}.parent_path().parent_path() / "lang", why})
         if (file.path().extension() == ".json") tongues.push_back(talcite::fs::to_string(file.path().stem()));
 
-    ought(tongues.size() >= 14);
+    OUGHT(tongues.size() >= 14);
 
     twa::ui::Acquainted known;
 
@@ -572,7 +572,7 @@ TRIAL("Sharing windows: they fit in 80 columns in every language") {
 
         if (key != "en-US") tongue.emplace(key);
 
-        same(outcome(loop, twa::Lang::instance().read(key)), std::string{});
+        SAME(outcome(loop, twa::Lang::instance().read(key)), std::string{});
 
         const twa::Lang& said = twa::Lang::instance();
 
@@ -618,9 +618,9 @@ TRIAL("Sharing windows: they fit in 80 columns in every language") {
             for (talcite::ui::Tick* one : all<talcite::ui::Tick>(*window)) wanted.push_back(one->text());
 
             for (const std::string& each : wanted)
-                if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, key + ": does not fit: " + each);
+                if (!anywhere(shown, each)) ::tal::testing::fell(__FILE__, __LINE__, key + ": does not fit: " + each);
         }
     }
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }

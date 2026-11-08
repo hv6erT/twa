@@ -14,7 +14,7 @@
 
 #include "wikidata/wikidata.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The Wikidata source over a fake fetcher: answers are chosen by the request's target, and a target
@@ -201,22 +201,22 @@ TRIAL("Wikidata: a film search gives candidates with the Polish and original tit
 
     const std::vector<Candidate> found = stage.source->seek(wanted("Heat"), polish).get();
 
-    same(stage.web->targets(), (std::vector<std::string>{searched("Heat", "pl"), entities("Q496255%7CQ42%7CQ1079")}));
-    same(stage.web->requests.front().url.host, std::string{"www.wikidata.org"});
-    ought(stage.web->requests.front().url.secure);
-    same(found.size(), std::size_t{1});
+    SAME(stage.web->targets(), (std::vector<std::string>{searched("Heat", "pl"), entities("Q496255%7CQ42%7CQ1079")}));
+    SAME(stage.web->requests.front().url.host, std::string{"www.wikidata.org"});
+    OUGHT(stage.web->requests.front().url.secure);
+    SAME(found.size(), std::size_t{1});
 
     const Candidate& one = found.front();
 
-    same(one.source, std::string{"wikidata"});
-    same(one.id, std::string{"Q496255"});
-    ought(one.poster.empty());
-    same(one.card.identity.kind, Kind::movie);
-    same(one.card.identity.title, std::string{"Gorączka"});
-    same(one.card.identity.years, (Years{1995, std::nullopt}));
-    same(*one.card.description.get<std::string>(Trait::original), std::string{"Heat"});
-    same(*one.card.description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{170});
-    same(ids_of(one), (std::map<std::string, std::string>{{"wikidata", "Q496255"}, {"imdb", "tt0113277"}, {"tmdb", "949"}}));
+    SAME(one.source, std::string{"wikidata"});
+    SAME(one.id, std::string{"Q496255"});
+    OUGHT(one.poster.empty());
+    SAME(one.card.identity.kind, Kind::movie);
+    SAME(one.card.identity.title, std::string{"Gorączka"});
+    SAME(one.card.identity.years, (Years{1995, std::nullopt}));
+    SAME(*one.card.description.get<std::string>(Trait::original), std::string{"Heat"});
+    SAME(*one.card.description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{170});
+    SAME(ids_of(one), (std::map<std::string, std::string>{{"wikidata", "Q496255"}, {"imdb", "tt0113277"}, {"tmdb", "949"}}));
 
     // The same hits searched for a series: only the series remains.
     stage.web->said(searched("Breaking%20Bad", "pl"), {answer(200, R"({"search": [{"id": "Q496255"}, {"id": "Q1079"}]})")});
@@ -224,14 +224,14 @@ TRIAL("Wikidata: a film search gives candidates with the Polish and original tit
 
     const std::vector<Candidate> shows = stage.source->seek(wanted("Breaking Bad", Kind::series), polish).get();
 
-    same(shows.size(), std::size_t{1});
-    same(shows.front().id, std::string{"Q1079"});
+    SAME(shows.size(), std::size_t{1});
+    SAME(shows.front().id, std::string{"Q1079"});
 
-    ought(stage.source->suits(Kind::movie));
-    ought(stage.source->suits(Kind::series));
-    ought(!stage.source->suits(Kind::episode));
-    same(stage.source->name(), std::string_view{"Wikidata"});
-    same(stage.source->id(), std::string_view{"wikidata"});
+    OUGHT(stage.source->suits(Kind::movie));
+    OUGHT(stage.source->suits(Kind::series));
+    OUGHT(!stage.source->suits(Kind::episode));
+    SAME(stage.source->name(), std::string_view{"Wikidata"});
+    SAME(stage.source->id(), std::string_view{"wikidata"});
 }
 
 // A series: the years it aired (P580–P582), the series' TMDB number (P4983) and TVmaze (P8600).
@@ -245,16 +245,16 @@ TRIAL("Wikidata: a series with its airing years and TMDB and TVmaze numbers") {
 
     const std::vector<Candidate> found = stage.source->seek(wanted("Breaking Bad", Kind::series), polish).get();
 
-    same(found.size(), std::size_t{1});
+    SAME(found.size(), std::size_t{1});
 
     const Card& card = found.front().card;
 
-    same(card.identity.kind, Kind::series);
-    same(card.identity.title, std::string{"Breaking Bad"});
-    same(*card.description.get<std::string>(Trait::original), std::string{"Breaking Bad"});
-    same(card.identity.years, (Years{2008, 2013}));
-    same(*card.description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{60});
-    same(ids_of(found.front()),
+    SAME(card.identity.kind, Kind::series);
+    SAME(card.identity.title, std::string{"Breaking Bad"});
+    SAME(*card.description.get<std::string>(Trait::original), std::string{"Breaking Bad"});
+    SAME(card.identity.years, (Years{2008, 2013}));
+    SAME(*card.description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{60});
+    SAME(ids_of(found.front()),
          (std::map<std::string, std::string>{{"wikidata", "Q1079"}, {"imdb", "tt0903747"}, {"tmdb", "1396"}, {"tvmaze", "169"}}));
 
     // Bad data: a P345 number that is not a title in IMDb (a person) gives no IMDb number, and an end
@@ -269,9 +269,9 @@ TRIAL("Wikidata: a series with its airing years and TMDB and TVmaze numbers") {
 
     const std::vector<Candidate> again = stage.source->seek(wanted("Breaking Bad", Kind::series), polish).get();
 
-    same(again.size(), std::size_t{1});
-    ought(!ids_of(again.front()).contains("imdb"));
-    same(again.front().card.identity.years, (Years{2008, std::nullopt}));
+    SAME(again.size(), std::size_t{1});
+    OUGHT(!ids_of(again.front()).contains("imdb"));
+    SAME(again.front().card.identity.years, (Years{2008, std::nullopt}));
 }
 
 // Without hits in the configured language the search runs a second time in English; without any hits
@@ -285,23 +285,23 @@ TRIAL("Wikidata: without hits in the configured language it searches in English,
     stage.web->said(searched("Heat", "en"), {answer(200, R"({"search": [{"id": "Q496255"}]})")});
     stage.web->said(entities("Q496255"), {answer(200, R"({"entities": {"Q496255": )" + heat + "}}")});
 
-    same(stage.source->seek(wanted("Heat"), polish).get().size(), std::size_t{1});
-    same(stage.web->targets(), (std::vector<std::string>{searched("Heat", "pl"), searched("Heat", "en"), entities("Q496255")}));
+    SAME(stage.source->seek(wanted("Heat"), polish).get().size(), std::size_t{1});
+    SAME(stage.web->targets(), (std::vector<std::string>{searched("Heat", "pl"), searched("Heat", "en"), entities("Q496255")}));
 
     Stage empty;
 
     empty.web->said(searched("Nic", "pl"), {answer(200, R"({"search": []})")});
     empty.web->said(searched("Nic", "en"), {answer(200, R"({"search": []})")});
 
-    ought(empty.source->seek(wanted("Nic"), polish).get().empty());
-    same(empty.web->requests.size(), std::size_t{2});
+    OUGHT(empty.source->seek(wanted("Nic"), polish).get().empty());
+    SAME(empty.web->requests.size(), std::size_t{2});
 
     Stage english;
 
     english.web->said(searched("Nic", "en"), {answer(200, R"({"search": []})")});
 
-    ought(english.source->seek(wanted("Nic"), Tongue{"en-US", "en-US"}).get().empty());
-    same(english.web->requests.size(), std::size_t{1});
+    OUGHT(english.source->seek(wanted("Nic"), Tongue{"en-US", "en-US"}).get().empty());
+    SAME(english.web->requests.size(), std::size_t{1});
 
     Stage brazil;
 
@@ -310,12 +310,12 @@ TRIAL("Wikidata: without hits in the configured language it searches in English,
 
     const std::vector<Candidate> found = brazil.source->seek(wanted("Nic"), Tongue{"pt-BR", "pl-PL"}).get();
 
-    same(found.size(), std::size_t{1});
-    same(found.front().card.identity.title, std::string{"Gorączka"});
+    SAME(found.size(), std::size_t{1});
+    SAME(found.front().card.identity.title, std::string{"Gorączka"});
 
-    ought(english.source->seek(wanted(""), polish).get().empty());
-    ought(english.source->seek(wanted("Heat", Kind::episode), polish).get().empty());
-    same(english.web->requests.size(), std::size_t{1});
+    OUGHT(english.source->seek(wanted(""), polish).get().empty());
+    OUGHT(english.source->seek(wanted("Heat", Kind::episode), polish).get().empty());
+    SAME(english.web->requests.size(), std::size_t{1});
 }
 
 // Details: the entity again, plus one request for the labels of the directors, writers, genres and
@@ -338,12 +338,12 @@ TRIAL("Wikidata: details with directors, writers, genres and countries in the co
 
     const Card card = stage.source->detail(one, polish).get().card;
 
-    same(card.identity.title, std::string{"Gorączka"});
-    same(*card.description.get<std::vector<std::string>>(Trait::director), std::vector<std::string>{"Michael Mann"});
-    same(*card.description.get<std::vector<std::string>>(Trait::writer), std::vector<std::string>{"Michael Mann"});
-    same(*card.description.get<std::vector<std::string>>(Trait::genre), std::vector<std::string>{"film kryminalny"});
-    same(*card.description.get<std::vector<std::string>>(Trait::country), std::vector<std::string>{"Stany Zjednoczone"});
-    same(stage.web->requests.size(), std::size_t{2});
+    SAME(card.identity.title, std::string{"Gorączka"});
+    SAME(*card.description.get<std::vector<std::string>>(Trait::director), std::vector<std::string>{"Michael Mann"});
+    SAME(*card.description.get<std::vector<std::string>>(Trait::writer), std::vector<std::string>{"Michael Mann"});
+    SAME(*card.description.get<std::vector<std::string>>(Trait::genre), std::vector<std::string>{"film kryminalny"});
+    SAME(*card.description.get<std::vector<std::string>>(Trait::country), std::vector<std::string>{"Stany Zjednoczone"});
+    SAME(stage.web->requests.size(), std::size_t{2});
 
     Stage human;
 
@@ -351,7 +351,7 @@ TRIAL("Wikidata: details with directors, writers, genres and countries in the co
 
     one.id = "Q42";
 
-    threw((void)human.source->detail(one, polish).get());
+    THREW((void)human.source->detail(one, polish).get());
 
     // An entity that points at no other items makes no request for labels.
     Stage bare;
@@ -360,8 +360,8 @@ TRIAL("Wikidata: details with directors, writers, genres and countries in the co
 
     one.id = "Q1079";
 
-    same(bare.source->detail(one, polish).get().card.identity.title, std::string{"Breaking Bad"});
-    same(bare.web->requests.size(), std::size_t{1});
+    SAME(bare.source->detail(one, polish).get().card.identity.title, std::string{"Breaking Bad"});
+    SAME(bare.web->requests.size(), std::size_t{1});
 }
 
 // A broken exchange: an API error with Wikidata's message, a response that is not JSON, one without
@@ -387,11 +387,11 @@ TRIAL("Wikidata: an API error, non-JSON and 404 are a broken exchange, 429 is re
     stage.web->said(searched("Wpisy", "pl"), {answer(200, R"({"search": [{"id": "Q1"}]})")});
     stage.web->said(entities("Q1"), {answer(200, R"({"success": 1})")});
 
-    same(why(stage.source->seek(wanted("Blad"), polish)), std::optional{SourceTrouble::Why::broken});
-    same(why(stage.source->seek(wanted("Smieci"), polish)), std::optional{SourceTrouble::Why::broken});
-    same(why(stage.source->seek(wanted("Puste"), polish)), std::optional{SourceTrouble::Why::broken});
-    same(why(stage.source->seek(wanted("Wpisy"), polish)), std::optional{SourceTrouble::Why::broken});
-    same(why(stage.source->seek(wanted("Brak"), polish)), std::optional{SourceTrouble::Why::broken});
+    SAME(why(stage.source->seek(wanted("Blad"), polish)), std::optional{SourceTrouble::Why::broken});
+    SAME(why(stage.source->seek(wanted("Smieci"), polish)), std::optional{SourceTrouble::Why::broken});
+    SAME(why(stage.source->seek(wanted("Puste"), polish)), std::optional{SourceTrouble::Why::broken});
+    SAME(why(stage.source->seek(wanted("Wpisy"), polish)), std::optional{SourceTrouble::Why::broken});
+    SAME(why(stage.source->seek(wanted("Brak"), polish)), std::optional{SourceTrouble::Why::broken});
 
     std::string said;
 
@@ -401,19 +401,19 @@ TRIAL("Wikidata: an API error, non-JSON and 404 are a broken exchange, 429 is re
         said = trouble.what();
     }
 
-    ought(said.find("Unrecognized value.") != std::string::npos);
+    OUGHT(said.find("Unrecognized value.") != std::string::npos);
 
     stage.web->said(searched("Tlok", "pl"), {answer(429, ""), answer(200, R"({"search": []})")});
     stage.web->said(searched("Tlok", "en"), {answer(200, R"({"search": []})")});
 
-    ought(stage.source->seek(wanted("Tlok"), polish).get().empty());
+    OUGHT(stage.source->seek(wanted("Tlok"), polish).get().empty());
 
     Candidate one;
 
     one.source = "wikidata";
     one.id = "Q496255";
 
-    same(why(stage.source->poster(one)), std::optional{SourceTrouble::Why::broken});
+    SAME(why(stage.source->poster(one)), std::optional{SourceTrouble::Why::broken});
 }
 
 // A Wikidata address names the entry, by its page as `address` writes it or by its entity URI. It
@@ -424,18 +424,18 @@ TRIAL("Wikidata: an address of an entry points at it in the kind looked for, oth
 
     const std::optional<std::vector<Candidate>> film = linked_by(*stage.source, "https://www.wikidata.org/wiki/Q190050", Kind::movie);
 
-    ought(film.has_value() && film->size() == 1);
-    same(film->front().id, std::string{"Q190050"});
-    same(film->front().source, std::string{"wikidata"});
-    same(film->front().card.identity.kind, Kind::movie);
+    OUGHT(film.has_value() && film->size() == 1);
+    SAME(film->front().id, std::string{"Q190050"});
+    SAME(film->front().source, std::string{"wikidata"});
+    SAME(film->front().card.identity.kind, Kind::movie);
 
-    same(linked_by(*stage.source, "http://www.wikidata.org/entity/Q1079", Kind::series)->front().card.identity.kind, Kind::series);
-    same(linked_by(*stage.source, "https://m.wikidata.org/wiki/Q193406", Kind::album)->front().card.identity.kind, Kind::album);
+    SAME(linked_by(*stage.source, "http://www.wikidata.org/entity/Q1079", Kind::series)->front().card.identity.kind, Kind::series);
+    SAME(linked_by(*stage.source, "https://m.wikidata.org/wiki/Q193406", Kind::album)->front().card.identity.kind, Kind::album);
 
-    ought(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Q190050", Kind::episode));
-    ought(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Property:P345", Kind::movie));
-    ought(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Q", Kind::movie));
-    ought(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Q19x", Kind::movie));
-    ought(!linked_by(*stage.source, "https://en.wikipedia.org/wiki/Q190050", Kind::movie));
-    same(stage.web->requests.size(), std::size_t{0});
+    OUGHT(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Q190050", Kind::episode));
+    OUGHT(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Property:P345", Kind::movie));
+    OUGHT(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Q", Kind::movie));
+    OUGHT(!linked_by(*stage.source, "https://www.wikidata.org/wiki/Q19x", Kind::movie));
+    OUGHT(!linked_by(*stage.source, "https://en.wikipedia.org/wiki/Q190050", Kind::movie));
+    SAME(stage.web->requests.size(), std::size_t{0});
 }

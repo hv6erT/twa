@@ -7,7 +7,7 @@
 #include "talcite/modals.hpp"
 #include "talcite/root.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 
 // A button that only leaves closes its window when picked, and the window stays alive through its
 // own closing; a button that was not handed over does nothing.
@@ -31,9 +31,9 @@ TRIAL("Hooked: closes makes a button close its window") {
     window.reset();
 
     other->pick();
-    ought(modals->current() == seen.lock().get());
+    OUGHT(modals->current() == seen.lock().get());
 
     leave->pick();
-    ought(modals->current() == nullptr);
-    ought(seen.expired());
+    OUGHT(modals->current() == nullptr);
+    OUGHT(seen.expired());
 }

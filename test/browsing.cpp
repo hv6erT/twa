@@ -47,7 +47,7 @@
 #include "talcite/tick.hpp"
 
 #include "batch.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 namespace {
@@ -122,12 +122,12 @@ TRIAL("Panel: folders before files, by name ignoring case, .. first") {
 
     const std::vector<Entry>& held = one->entries();
 
-    same(held.size(), std::size_t{5});
-    same(talcite::fs::to_string(held[0].where), std::string{"/"});
-    same(talcite::fs::to_string(held[1].where.filename()), std::string{"Aa"});
-    same(talcite::fs::to_string(held[2].where.filename()), std::string{"zz"});
-    same(talcite::fs::to_string(held[3].where.filename()), std::string{"A.txt"});
-    same(talcite::fs::to_string(held[4].where.filename()), std::string{"b.txt"});
+    SAME(held.size(), std::size_t{5});
+    SAME(talcite::fs::to_string(held[0].where), std::string{"/"});
+    SAME(talcite::fs::to_string(held[1].where.filename()), std::string{"Aa"});
+    SAME(talcite::fs::to_string(held[2].where.filename()), std::string{"zz"});
+    SAME(talcite::fs::to_string(held[3].where.filename()), std::string{"A.txt"});
+    SAME(talcite::fs::to_string(held[4].where.filename()), std::string{"b.txt"});
 }
 
 // `..` stands in every folder, the root included, where it leads to This computer (the empty path),
@@ -137,9 +137,9 @@ TRIAL("Panel: in the root .. leads to This computer") {
 
     const auto one = shown(top, {made("x", Kind::file)}, "/");
 
-    same(one->entries().size(), std::size_t{2});
-    ought(one->entries()[0].where.empty());
-    same(talcite::fs::to_string(one->entries()[1].where.filename()), std::string{"x"});
+    SAME(one->entries().size(), std::size_t{2});
+    OUGHT(one->entries()[0].where.empty());
+    SAME(talcite::fs::to_string(one->entries()[1].where.filename()), std::string{"x"});
 }
 
 TRIAL("Panel: rows as in MC, a slash before a folder, UP--DIR and SUB-DIR") {
@@ -154,24 +154,24 @@ TRIAL("Panel: rows as in MC, a slash before a folder, UP--DIR and SUB-DIR") {
     const std::string second = read(view, 3);
     const std::string third = read(view, 4);
 
-    ought(first.starts_with("│.."));
-    ought(first.find("UP--DIR") != std::string::npos);
-    ought(second.starts_with("│/obraz"));
-    ought(second.find("SUB-DIR") != std::string::npos);
-    ought(third.starts_with("│plik.txt"));
-    ought(third.find("1234") != std::string::npos);
-    ought(third.find("Jun  7  2020") != std::string::npos);
+    OUGHT(first.starts_with("│.."));
+    OUGHT(first.find("UP--DIR") != std::string::npos);
+    OUGHT(second.starts_with("│/obraz"));
+    OUGHT(second.find("SUB-DIR") != std::string::npos);
+    OUGHT(third.starts_with("│plik.txt"));
+    OUGHT(third.find("1234") != std::string::npos);
+    OUGHT(third.find("Jun  7  2020") != std::string::npos);
 
     // The size and the time are right-aligned in fixed-width columns, as in Midnight Commander: the
     // number sits against the time and the time against the frame, not against the name.
-    ought(third.find("   1234 Jun  7  2020│") != std::string::npos);
+    OUGHT(third.find("   1234 Jun  7  2020│") != std::string::npos);
 }
 
 // The dictionary of columns for the options window: all nine, in table order, so the window does not
 // keep its own copy. The lens state comes last in the dictionary, although on a shelf it is first by
 // default.
 TRIAL("Panel: columns is the dictionary of every column the panel knows") {
-    same(twa::ui::Panel::columns(), (std::vector<std::string>{"name", "size", "written", "title", "year", "genre",
+    SAME(twa::ui::Panel::columns(), (std::vector<std::string>{"name", "size", "written", "title", "year", "genre",
                                                               "runtime", "rated", "state"}));
 }
 
@@ -184,9 +184,9 @@ TRIAL("Panel: the size fits in seven cells, bytes, then K, M, G") {
 
     const Snapshot view = top.render({{0, 0}, {40, 10}});
 
-    ought(read(view, 3).find("9999999") != std::string::npos);
-    ought(read(view, 4).find("12056K") != std::string::npos);
-    ought(read(view, 5).find("117737M") != std::string::npos);
+    OUGHT(read(view, 3).find("9999999") != std::string::npos);
+    OUGHT(read(view, 4).find("12056K") != std::string::npos);
+    OUGHT(read(view, 5).find("117737M") != std::string::npos);
 }
 
 TRIAL("Panel: a time in the current year shows the hour, an older one the year") {
@@ -202,8 +202,8 @@ TRIAL("Panel: a time in the current year shows the hour, an older one the year")
 
     const Snapshot view = top.render({{0, 0}, {40, 10}});
 
-    ought(read(view, 3).find("Jan  5 03:04") != std::string::npos);
-    ought(read(view, 4).find("Dec 31  " + std::to_string(year - 3)) != std::string::npos);
+    OUGHT(read(view, 3).find("Jan  5 03:04") != std::string::npos);
+    OUGHT(read(view, 4).find("Dec 31  " + std::to_string(year - 3)) != std::string::npos);
 }
 
 #ifndef _WIN32
@@ -244,9 +244,9 @@ TRIAL("Panel: a file time in local time, with the summer time of that moment") {
 
     ::tzset();
 
-    ought(summer.find("Jun  7 10:09") != std::string::npos);
-    ought(winter.find("Jan  5 09:09") != std::string::npos);
-    ought(night.find("Jan  1 00:30") != std::string::npos);
+    OUGHT(summer.find("Jun  7 10:09") != std::string::npos);
+    OUGHT(winter.find("Jan  5 09:09") != std::string::npos);
+    OUGHT(night.find("Jan  1 00:30") != std::string::npos);
 }
 
 #endif
@@ -280,8 +280,8 @@ TRIAL("Panel: executable and stale link come before the extension, as in MC") {
 
     // skrypt.sh has a source-code extension, but the executable bit comes before the extension. The
     // first row is `..`.
-    same(view.at({1, 3}).style.foreground, red.foreground);
-    same(view.at({1, 4}).style.foreground, green.foreground);
+    SAME(view.at({1, 3}).style.foreground, red.foreground);
+    SAME(view.at({1, 4}).style.foreground, green.foreground);
 }
 
 TRIAL("Panel: the name role by kind and by extension") {
@@ -313,10 +313,10 @@ TRIAL("Panel: the name role by kind and by extension") {
 
     // The order: `..`, the folder, then the files by name, paczka.TAR before skrot before
     // zwykly.xyz.
-    same(view.at({1, 3}).style.foreground, red.foreground);
-    same(view.at({1, 4}).style.foreground, green.foreground);
-    same(view.at({1, 5}).style.foreground, blue.foreground);
-    ought(view.at({1, 6}).style.foreground.transparent);
+    SAME(view.at({1, 3}).style.foreground, red.foreground);
+    SAME(view.at({1, 4}).style.foreground, green.foreground);
+    SAME(view.at({1, 5}).style.foreground, blue.foreground);
+    OUGHT(view.at({1, 6}).style.foreground.transparent);
 }
 
 // An entry waiting in the queue of file operations is dimmed: its row takes the skin's queued
@@ -360,24 +360,24 @@ TRIAL("Panel: an entry waiting in the queue is dimmed, and marking it withdraws 
         return top.render({{0, 0}, {40, 10}}).at({2, y}).style.foreground;
     };
 
-    ought(line_of("plik") > 0);
-    ought(color_of("plik").transparent);
-    same(color_of("kat"), red.foreground);
+    OUGHT(line_of("plik") > 0);
+    OUGHT(color_of("plik").transparent);
+    SAME(color_of("kat"), red.foreground);
 
     one->queued(folder, true);
     one->queued(folder, true);
 
-    ought(one->queued(folder));
-    same(color_of("kat"), gray.foreground);
+    OUGHT(one->queued(folder));
+    SAME(color_of("kat"), gray.foreground);
 
     one->queued(folder, false);
 
-    same(color_of("kat"), gray.foreground);
+    SAME(color_of("kat"), gray.foreground);
 
     one->queued(folder, false);
 
-    ought(!one->queued(folder));
-    same(color_of("kat"), red.foreground);
+    OUGHT(!one->queued(folder));
+    SAME(color_of("kat"), red.foreground);
 
     // A mark, then the entry waits: marking it again takes it out of the queue.
     std::vector<stdfs::path> withdrawn;
@@ -391,14 +391,14 @@ TRIAL("Panel: an entry waiting in the queue is dimmed, and marking it withdraws 
     one->table()->which(2);
     one->flip();
 
-    same(one->marked().size(), std::size_t{1});
+    SAME(one->marked().size(), std::size_t{1});
 
     one->queued(file, true);
     one->table()->which(2);
     one->flip();
 
-    ought(one->marked().empty());
-    same(withdrawn, std::vector<stdfs::path>{file});
+    OUGHT(one->marked().empty());
+    SAME(withdrawn, std::vector<stdfs::path>{file});
 }
 
 TRIAL("Panel: entry() is the current entry, pick() asks to enter a folder, not a file; Enter goes to the screen") {
@@ -421,30 +421,30 @@ TRIAL("Panel: entry() is the current entry, pick() asks to enter a folder, not a
     one->table()->focus();
 
     // Row 0 is `..`, which asks for the parent folder.
-    ought(one->current() != nullptr);
-    same(talcite::fs::to_string(one->current()->where), std::string{"/"});
+    OUGHT(one->current() != nullptr);
+    SAME(talcite::fs::to_string(one->current()->where), std::string{"/"});
 
     // Enter is the screen's key (opening, `Act::open`): the panel lets it go on, asking nothing.
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(!top.dispatch(enter));
-    ought(asked.empty());
+    OUGHT(!top.dispatch(enter));
+    OUGHT(asked.empty());
 
     one->pick();
 
-    same(asked.size(), std::size_t{1});
-    same(talcite::fs::to_string(asked[0]), std::string{"/"});
+    SAME(asked.size(), std::size_t{1});
+    SAME(talcite::fs::to_string(asked[0]), std::string{"/"});
 
     one->table()->which(1);
     one->pick();
 
-    same(asked.size(), std::size_t{2});
-    same(talcite::fs::to_string(asked[1]), talcite::fs::to_string(stdfs::path{"/dom"} / "kat"));
+    SAME(asked.size(), std::size_t{2});
+    SAME(talcite::fs::to_string(asked[1]), talcite::fs::to_string(stdfs::path{"/dom"} / "kat"));
 
     one->table()->which(2);
     one->pick();
 
-    same(asked.size(), std::size_t{2});
+    SAME(asked.size(), std::size_t{2});
 }
 
 TRIAL("Panel: the role follows the table focus, twa.panel without, twa.panel.focus with focus") {
@@ -452,15 +452,15 @@ TRIAL("Panel: the role follows the table focus, twa.panel without, twa.panel.foc
 
     const auto one = shown(top, {made("plik", Kind::file)});
 
-    same(one->role(), std::string{"twa.panel"});
+    SAME(one->role(), std::string{"twa.panel"});
 
     one->table()->focus();
 
-    same(one->role(), std::string{"twa.panel.focus"});
+    SAME(one->role(), std::string{"twa.panel.focus"});
 
     one->table()->unfocus();
 
-    same(one->role(), std::string{"twa.panel"});
+    SAME(one->role(), std::string{"twa.panel"});
 }
 
 // The active panel's title has its own color (reverse video in Midnight Commander), while the passive
@@ -487,12 +487,12 @@ TRIAL("Panel: the active panel title takes twa.panel.focus.title, the passive on
 
     while (x < 40 && first.at({x, 0}).letter != U'/') ++x;
 
-    ought(x > 0 && x < 40);
-    same(top.render({{0, 0}, {40, 10}}).at({x, 0}).style.foreground.red, static_cast<std::uint8_t>(10));
+    OUGHT(x > 0 && x < 40);
+    SAME(top.render({{0, 0}, {40, 10}}).at({x, 0}).style.foreground.red, static_cast<std::uint8_t>(10));
 
     one->table()->focus();
 
-    same(top.render({{0, 0}, {40, 10}}).at({x, 0}).style.foreground.red, static_cast<std::uint8_t>(40));
+    SAME(top.render({{0, 0}, {40, 10}}).at({x, 0}).style.foreground.red, static_cast<std::uint8_t>(40));
 }
 
 // The status line of Midnight Commander: above the bottom edge, below a rule with junctions, not in
@@ -508,27 +508,27 @@ TRIAL("Panel: the status line below the rule shows the current entry, UP--DIR, /
 
     Snapshot view = top.render({{0, 0}, {40, 10}});
 
-    same(read(view, 7), std::string{"├──────────────────────────────────────┤"});
-    same(read(view, 8), std::string{"│UP--DIR                               │"});
-    same(read(view, 9), std::string{"└──────────────────────────────────────┘"});
+    SAME(read(view, 7), std::string{"├──────────────────────────────────────┤"});
+    SAME(read(view, 8), std::string{"│UP--DIR                               │"});
+    SAME(read(view, 9), std::string{"└──────────────────────────────────────┘"});
 
     one->table()->which(1);
 
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│/kat                                  │"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│/kat                                  │"});
 
     one->table()->which(2);
 
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│plik                                  │"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│plik                                  │"});
 
     one->table()->which(3);
 
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│-> /gdzie/indziej                     │"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│-> /gdzie/indziej                     │"});
 
     // New content puts the cursor on the first row. The status line has to follow the content, not
     // the movement, because the table reports no movement here.
     one->hold("/", {made("inny", Kind::file)});
 
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│UP--DIR                               │"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│UP--DIR                               │"});
 
     // Without rows there is nothing to show, but the status line stays, as in Midnight Commander. Only
     // This computer without places has no rows, since a folder always has `..`.
@@ -536,8 +536,8 @@ TRIAL("Panel: the status line below the rule shows the current entry, UP--DIR, /
 
     view = top.render({{0, 0}, {40, 10}});
 
-    same(read(view, 7), std::string{"├──────────────────────────────────────┤"});
-    same(read(view, 8), std::string{"│                                      │"});
+    SAME(read(view, 7), std::string{"├──────────────────────────────────────┤"});
+    SAME(read(view, 8), std::string{"│                                      │"});
 }
 
 // The shelf item under the cursor: matched by the entry's path, nothing for `..` and for an entry the
@@ -583,50 +583,50 @@ TRIAL("Panel: item() is the item under the cursor, and the status line says what
                made("Show S01E05.mkv", Kind::file), made("notes.txt", Kind::file), made("Specials", Kind::folder)},
               std::vector<twa::shelf::Item>{film, show, part, specials});
 
-    same(one->items().size(), std::size_t{4});
+    SAME(one->items().size(), std::size_t{4});
 
-    ought(one->item() == nullptr);
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│UP--DIR                               │"});
+    OUGHT(one->item() == nullptr);
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│UP--DIR                               │"});
 
     one->table()->which(1);
 
-    ought(one->item() != nullptr);
-    same(one->item()->card.identity.title, std::string{"Heat"});
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Movie · 1995                          │"});
+    OUGHT(one->item() != nullptr);
+    SAME(one->item()->card.identity.title, std::string{"Heat"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Movie · 1995                          │"});
 
     one->table()->which(2);
 
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Series · 2001-2004                    │"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Series · 2001-2004                    │"});
 
     // Season zero is shown as a word, not "Season 0" (folders come before files, so Specials is
     // third).
     one->table()->which(3);
 
-    ought(one->item() != nullptr);
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Specials                              │"});
+    OUGHT(one->item() != nullptr);
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Specials                              │"});
 
     one->table()->which(4);
 
-    ought(one->item() == nullptr);
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│notes.txt                             │"});
+    OUGHT(one->item() == nullptr);
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│notes.txt                             │"});
 
     one->table()->which(5);
 
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Episode 5                             │"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Episode 5                             │"});
 
     one->filter({"Show*", false, false});
     one->table()->which(1);
 
-    ought(one->item() != nullptr);
-    same(one->item()->card.identity.kind, twa::shelf::Kind::series);
+    OUGHT(one->item() != nullptr);
+    SAME(one->item()->card.identity.kind, twa::shelf::Kind::series);
 
     one->hold(stdfs::path{"/dom"}, {made("Heat (1995)", Kind::folder)});
 
-    ought(one->items().empty());
+    OUGHT(one->items().empty());
 
     one->table()->which(1);
 
-    ought(one->item() == nullptr);
+    OUGHT(one->item() == nullptr);
 
     // An episode under a season is shown by its code, as in the file name, and a file with two
     // episodes by a range.
@@ -654,11 +654,11 @@ TRIAL("Panel: item() is the item under the cursor, and the status line says what
 
     one->table()->which(1);
 
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Episode S01E05                        │"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Episode S01E05                        │"});
 
     one->table()->which(2);
 
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Episode S01E06-E07                    │"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Episode S01E06-E07                    │"});
 }
 
 // Items as an optional: nothing means "not a shelf", an empty vector means a shelf without recognized
@@ -685,45 +685,45 @@ TRIAL("Panel: shelved tells of a shelf, and only keeps just the recognized items
 
     one->hold(stdfs::path{"/dom"}, entries);
 
-    ought(!one->shelved());
-    ought(!one->only());
-    same(one->entries().size(), std::size_t{4});
+    OUGHT(!one->shelved());
+    OUGHT(!one->only());
+    SAME(one->entries().size(), std::size_t{4});
 
     one->only(true);
 
-    ought(one->only());
-    same(one->entries().size(), std::size_t{4});
+    OUGHT(one->only());
+    SAME(one->entries().size(), std::size_t{4});
 
     one->hold(stdfs::path{"/dom"}, entries, std::vector<twa::shelf::Item>{film});
 
-    ought(one->shelved());
-    same(one->entries().size(), std::size_t{2});
-    same(one->entries()[0].where, stdfs::path{"/dom"}.parent_path());
-    same(talcite::fs::to_string(one->entries()[1].where.filename()), std::string{"Heat (1995)"});
+    OUGHT(one->shelved());
+    SAME(one->entries().size(), std::size_t{2});
+    SAME(one->entries()[0].where, stdfs::path{"/dom"}.parent_path());
+    SAME(talcite::fs::to_string(one->entries()[1].where.filename()), std::string{"Heat (1995)"});
 
     one->table()->which(1);
 
-    ought(one->item() != nullptr);
+    OUGHT(one->item() != nullptr);
 
     one->only(false);
 
-    same(one->entries().size(), std::size_t{4});
-    ought(one->item() != nullptr);
-    same(one->item()->card.identity.title, std::string{"Heat"});
+    SAME(one->entries().size(), std::size_t{4});
+    OUGHT(one->item() != nullptr);
+    SAME(one->item()->card.identity.title, std::string{"Heat"});
 
     one->only(true);
 
-    same(one->entries().size(), std::size_t{2});
+    SAME(one->entries().size(), std::size_t{2});
 
     one->hold(stdfs::path{"/dom"}, entries, std::vector<twa::shelf::Item>{});
 
-    ought(one->shelved());
-    same(one->entries().size(), std::size_t{1});
+    OUGHT(one->shelved());
+    SAME(one->entries().size(), std::size_t{1});
 
     one->hold(stdfs::path{"/dom"}, entries);
 
-    ought(!one->shelved());
-    same(one->entries().size(), std::size_t{4});
+    OUGHT(!one->shelved());
+    SAME(one->entries().size(), std::size_t{4});
 }
 
 // A container's weight arrives after the scan: until then the item's folder shows the folder caption
@@ -747,20 +747,20 @@ TRIAL("Panel: a container weight goes into the size column when it arrives") {
 
     one->hold(stdfs::path{"/dom"}, {made("Heat (1995)", Kind::folder)}, std::vector<twa::shelf::Item>{film});
 
-    ought(read(top.render({{0, 0}, {40, 10}}), 3).find("SUB-DIR") != std::string::npos);
+    OUGHT(read(top.render({{0, 0}, {40, 10}}), 3).find("SUB-DIR") != std::string::npos);
 
     one->weighed(stdfs::path{"/dom"} / "Alien (1979)", 777);
 
-    ought(read(top.render({{0, 0}, {40, 10}}), 3).find("SUB-DIR") != std::string::npos);
-    ought(!one->items().front().size);
+    OUGHT(read(top.render({{0, 0}, {40, 10}}), 3).find("SUB-DIR") != std::string::npos);
+    OUGHT(!one->items().front().size);
 
     one->weighed(stdfs::path{"/dom"} / "Heat (1995)", 12345);
 
     const std::string shown = read(top.render({{0, 0}, {40, 10}}), 3);
 
-    ought(shown.find("SUB-DIR") == std::string::npos);
-    ought(shown.find("  12345│") != std::string::npos);
-    same(one->items().front().size.value_or(0), std::uintmax_t{12345});
+    OUGHT(shown.find("SUB-DIR") == std::string::npos);
+    OUGHT(shown.find("  12345│") != std::string::npos);
+    SAME(one->items().front().size.value_or(0), std::uintmax_t{12345});
 }
 
 // Columns from the settings: `panel.columns` outside a shelf, `shelf.columns` on a shelf, with the
@@ -802,27 +802,27 @@ TRIAL("Panel: columns from the settings, from the card on a shelf, unknown ones 
 
     Snapshot view = top.render({{0, 0}, {60, 10}});
 
-    ought(read(view, 1).find("Name") != std::string::npos);
-    ought(read(view, 1).find("Size") != std::string::npos);
-    ought(read(view, 1).find("Modify time") != std::string::npos);
-    ought(read(view, 1).find("Title") == std::string::npos);
+    OUGHT(read(view, 1).find("Name") != std::string::npos);
+    OUGHT(read(view, 1).find("Size") != std::string::npos);
+    OUGHT(read(view, 1).find("Modify time") != std::string::npos);
+    OUGHT(read(view, 1).find("Title") == std::string::npos);
 
     one->hold(stdfs::path{"/dom"}, entries, std::vector<twa::shelf::Item>{film, show});
 
     view = top.render({{0, 0}, {60, 10}});
 
-    ought(read(view, 1).find("Name") != std::string::npos);
-    ought(read(view, 1).find("Title") != std::string::npos);
-    ought(read(view, 1).find("Year") != std::string::npos);
-    ought(read(view, 1).find("Size") == std::string::npos);
-    ought(read(view, 3).starts_with("│/Heat (1995)"));
-    ought(read(view, 3).find("Gorączka") != std::string::npos);
-    ought(read(view, 3).find("1995") != std::string::npos);
-    ought(read(view, 4).find("Show") != std::string::npos);
-    ought(read(view, 4).find("2001-2004") != std::string::npos);
-    ought(read(view, 5).starts_with("│notes.txt"));
-    ought(read(view, 5).find("notes.txt") == read(view, 5).rfind("notes.txt"));
-    same(read(view, 5), std::string{"│notes.txt                                                 │"});
+    OUGHT(read(view, 1).find("Name") != std::string::npos);
+    OUGHT(read(view, 1).find("Title") != std::string::npos);
+    OUGHT(read(view, 1).find("Year") != std::string::npos);
+    OUGHT(read(view, 1).find("Size") == std::string::npos);
+    OUGHT(read(view, 3).starts_with("│/Heat (1995)"));
+    OUGHT(read(view, 3).find("Gorączka") != std::string::npos);
+    OUGHT(read(view, 3).find("1995") != std::string::npos);
+    OUGHT(read(view, 4).find("Show") != std::string::npos);
+    OUGHT(read(view, 4).find("2001-2004") != std::string::npos);
+    OUGHT(read(view, 5).starts_with("│notes.txt"));
+    OUGHT(read(view, 5).find("notes.txt") == read(view, 5).rfind("notes.txt"));
+    SAME(read(view, 5), std::string{"│notes.txt                                                 │"});
 
     // A running series has an open range, shown in the column as in the card field: 2001-.
     show.card.identity.years = {2001, std::nullopt};
@@ -831,8 +831,8 @@ TRIAL("Panel: columns from the settings, from the card on a shelf, unknown ones 
 
     view = top.render({{0, 0}, {60, 10}});
 
-    ought(read(view, 4).ends_with(" 2001-│"));
-    ought(read(view, 3).ends_with(" 1995│"));
+    OUGHT(read(view, 4).ends_with(" 2001-│"));
+    OUGHT(read(view, 3).ends_with(" 1995│"));
 
     show.card.identity.years = {2001, 2004};
 
@@ -840,28 +840,28 @@ TRIAL("Panel: columns from the settings, from the card on a shelf, unknown ones 
 
     view = top.render({{0, 0}, {60, 10}});
 
-    ought(read(view, 1).find("Genre") != std::string::npos);
-    ought(read(view, 1).find("Min") != std::string::npos);
-    ought(read(view, 1).find("Rated") != std::string::npos);
-    ought(read(view, 1).find("Title") == std::string::npos);
-    ought(read(view, 3).find("Crime, Drama") != std::string::npos);
-    ought(read(view, 3).find("170") != std::string::npos);
-    ought(read(view, 3).find(" R ") != std::string::npos);
+    OUGHT(read(view, 1).find("Genre") != std::string::npos);
+    OUGHT(read(view, 1).find("Min") != std::string::npos);
+    OUGHT(read(view, 1).find("Rated") != std::string::npos);
+    OUGHT(read(view, 1).find("Title") == std::string::npos);
+    OUGHT(read(view, 3).find("Crime, Drama") != std::string::npos);
+    OUGHT(read(view, 3).find("170") != std::string::npos);
+    OUGHT(read(view, 3).find(" R ") != std::string::npos);
 
     one->columns({"name", "size", "written"}, {"nonsense"});
 
     view = top.render({{0, 0}, {60, 10}});
 
-    ought(read(view, 1).find("Size") != std::string::npos);
-    ought(read(view, 1).find("Modify time") != std::string::npos);
+    OUGHT(read(view, 1).find("Size") != std::string::npos);
+    OUGHT(read(view, 1).find("Modify time") != std::string::npos);
 
     one->hold(stdfs::path{"/dom"}, entries);
     one->columns({"name", "year"}, {"nonsense"});
 
     view = top.render({{0, 0}, {60, 10}});
 
-    ought(read(view, 1).find("Year") != std::string::npos);
-    ought(read(view, 1).find("Size") == std::string::npos);
+    OUGHT(read(view, 1).find("Year") != std::string::npos);
+    OUGHT(read(view, 1).find("Size") == std::string::npos);
 }
 
 // The memory of the library gives a row its title, year and turning mark at once, before the
@@ -895,29 +895,29 @@ TRIAL("Panel: a row shows what the memory of the library says until its item com
 
     Snapshot view = top.render({{0, 0}, {60, 10}});
 
-    ought(read(view, 3).find("Gorączka") != std::string::npos);
-    ought(read(view, 3).find("1995") != std::string::npos);
-    ought(read(view, 3).find(talcite::utf8::encode(one->sign("twa.state.pending.0"))) != std::string::npos);
-    ought(read(view, 4).find(talcite::utf8::encode(one->sign("twa.state.pending.0"))) == std::string::npos);
-    ought(one->item() == nullptr);
-    ought(one->remembered(stdfs::path{"/dom"} / "Heat (1995)") != nullptr);
-    ought(one->remembered(stdfs::path{"/dom"} / "notes.txt") == nullptr);
+    OUGHT(read(view, 3).find("Gorączka") != std::string::npos);
+    OUGHT(read(view, 3).find("1995") != std::string::npos);
+    OUGHT(read(view, 3).find(talcite::utf8::encode(one->sign("twa.state.pending.0"))) != std::string::npos);
+    OUGHT(read(view, 4).find(talcite::utf8::encode(one->sign("twa.state.pending.0"))) == std::string::npos);
+    OUGHT(one->item() == nullptr);
+    OUGHT(one->remembered(stdfs::path{"/dom"} / "Heat (1995)") != nullptr);
+    OUGHT(one->remembered(stdfs::path{"/dom"} / "notes.txt") == nullptr);
 
     one->table()->which(1);
 
     view = top.render({{0, 0}, {60, 10}});
 
-    same(read(view, 8), std::string{"│Movie · 1995                                              │"});
+    SAME(read(view, 8), std::string{"│Movie · 1995                                              │"});
 
     one->only(true);
 
-    same(one->entries().size(), std::size_t{2});
+    SAME(one->entries().size(), std::size_t{2});
 
     one->only(false);
 
     // Before its item comes, the row goes back to the memory with what the memory gave it.
-    same(one->recalled().size(), std::size_t{1});
-    same(one->recalled()[0].identity.title, std::string{"Gorączka"});
+    SAME(one->recalled().size(), std::size_t{1});
+    SAME(one->recalled()[0].identity.title, std::string{"Gorączka"});
 
     // An item from before a refresh is replaced by the one the scan brings for the same path.
     twa::shelf::Item film;
@@ -932,19 +932,19 @@ TRIAL("Panel: a row shows what the memory of the library says until its item com
 
     one->shelved({film});
 
-    same(one->items().size(), std::size_t{1});
+    SAME(one->items().size(), std::size_t{1});
 
     view = top.render({{0, 0}, {60, 10}});
 
-    ought(read(view, 3).find("Heat ") != std::string::npos);
-    ought(read(view, 3).find("Gorączka") == std::string::npos);
+    OUGHT(read(view, 3).find("Heat ") != std::string::npos);
+    OUGHT(read(view, 3).find("Gorączka") == std::string::npos);
 
     const std::vector<twa::shelf::Recalled> rows = one->recalled();
 
-    same(rows.size(), std::size_t{1});
-    same(rows[0].name, std::string{"Heat (1995)"});
-    same(rows[0].modified, dated(2020, 6, 7, 8, 9));
-    same(rows[0].identity.title, std::string{"Heat"});
+    SAME(rows.size(), std::size_t{1});
+    SAME(rows[0].name, std::string{"Heat (1995)"});
+    SAME(rows[0].modified, dated(2020, 6, 7, 8, 9));
+    SAME(rows[0].identity.title, std::string{"Heat"});
 }
 
 // Under Files only, a portion of the scan shows its rows at once, and the next portions within a
@@ -979,21 +979,21 @@ TRIAL("Panel: portions of the scan under Files only show in paced steps") {
 
     one->shelved({item("Alien (1979)")});
 
-    same(one->entries().size(), bare + 1);
+    SAME(one->entries().size(), bare + 1);
 
     one->shelved({item("Brazil (1985)")});
 
-    same(one->entries().size(), bare + 1);
+    SAME(one->entries().size(), bare + 1);
 
     std::this_thread::sleep_for(std::chrono::milliseconds{300});
 
     one->shelved({item("Casablanca (1942)")});
 
-    same(one->entries().size(), bare + 3);
+    SAME(one->entries().size(), bare + 3);
 
     one->shelve({item("Alien (1979)"), item("Brazil (1985)")});
 
-    same(one->entries().size(), bare + 2);
+    SAME(one->entries().size(), bare + 2);
 }
 
 // The memory's titles sort the rows by title before the items come, as the items' titles do after.
@@ -1020,8 +1020,8 @@ TRIAL("Panel: an order by title takes the memory's titles while the items are on
 
     one->sort(twa::ui::Sort{twa::ui::Order::title});
 
-    same(one->entries()[1].where, stdfs::path{"/dom"} / "Kleks (1984)");
-    same(one->entries()[2].where, stdfs::path{"/dom"} / "A View to a Kill (1985)");
+    SAME(one->entries()[1].where, stdfs::path{"/dom"} / "Kleks (1984)");
+    SAME(one->entries()[2].where, stdfs::path{"/dom"} / "A View to a Kill (1985)");
 }
 
 // The scan takes the rows on the screen first, then the rows after them, then the rows before them
@@ -1053,20 +1053,20 @@ TRIAL("Panel: ahead gives the rows on the screen first, then after, then before,
 
     const std::vector<stdfs::path> order = one->ahead(pending, 100);
 
-    same(order.size(), std::size_t{31});
-    same(order.front(), stdfs::path{"/dom"} / "e20");
-    same(order[19], stdfs::path{"/dom"} / "e39");
-    same(order[20], stdfs::path{"/dom"} / "e19");
-    same(order[29], stdfs::path{"/dom"} / "e10");
-    same(order[30], stdfs::path{"/dom"} / ".ukryty");
+    SAME(order.size(), std::size_t{31});
+    SAME(order.front(), stdfs::path{"/dom"} / "e20");
+    SAME(order[19], stdfs::path{"/dom"} / "e39");
+    SAME(order[20], stdfs::path{"/dom"} / "e19");
+    SAME(order[29], stdfs::path{"/dom"} / "e10");
+    SAME(order[30], stdfs::path{"/dom"} / ".ukryty");
 
     for (int at = 20; at < 25; ++at) pending.erase(stdfs::path{"/dom"} / ("e" + std::to_string(at)));
 
     const std::vector<stdfs::path> next = one->ahead(pending, 3);
 
-    same(next.size(), std::size_t{3});
-    same(next.front(), stdfs::path{"/dom"} / "e25");
-    same(next.back(), stdfs::path{"/dom"} / "e27");
+    SAME(next.size(), std::size_t{3});
+    SAME(next.front(), stdfs::path{"/dom"} / "e25");
+    SAME(next.back(), stdfs::path{"/dom"} / "e27");
 }
 
 // The rule above the status line is part of the frame and follows its role; the status line has its
@@ -1089,15 +1089,15 @@ TRIAL("Panel: the rule takes the panel role, the status line twa.panel.status") 
 
     Snapshot view = top.render({{0, 0}, {40, 10}});
 
-    same(view.at({5, 7}).style.foreground.red, static_cast<std::uint8_t>(10));
-    same(view.at({1, 8}).style.foreground.red, static_cast<std::uint8_t>(70));
+    SAME(view.at({5, 7}).style.foreground.red, static_cast<std::uint8_t>(10));
+    SAME(view.at({1, 8}).style.foreground.red, static_cast<std::uint8_t>(70));
 
     one->table()->focus();
 
     view = top.render({{0, 0}, {40, 10}});
 
-    same(view.at({5, 7}).style.foreground.red, static_cast<std::uint8_t>(40));
-    same(view.at({1, 8}).style.foreground.red, static_cast<std::uint8_t>(70));
+    SAME(view.at({5, 7}).style.foreground.red, static_cast<std::uint8_t>(40));
+    SAME(view.at({1, 8}).style.foreground.red, static_cast<std::uint8_t>(70));
 }
 
 namespace {
@@ -1134,15 +1134,15 @@ TRIAL("Panel: equal extensions go by name, and extension case counts with exact"
     // stable sort would hide a missing "then by name" rule.
     how.order = twa::ui::Order::size;
     one->sort(how);
-    same(names(*one), (std::vector<std::string>{"b.TXT", "a.txt", "c.md"}));
+    SAME(names(*one), (std::vector<std::string>{"b.TXT", "a.txt", "c.md"}));
 
     how.order = twa::ui::Order::extension;
     one->sort(how);
-    same(names(*one), (std::vector<std::string>{"c.md", "a.txt", "b.TXT"}));
+    SAME(names(*one), (std::vector<std::string>{"c.md", "a.txt", "b.TXT"}));
 
     how.exact = true;
     one->sort(how);
-    same(names(*one), (std::vector<std::string>{"b.TXT", "c.md", "a.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"b.TXT", "c.md", "a.txt"}));
 }
 
 // The order of Midnight Commander: folders always before files, the key within each group, and
@@ -1158,39 +1158,39 @@ TRIAL("Panel: sorting by keys, reversed, by case, executables first") {
                                  sized("C.txt", 20, 1), made("kat", Kind::folder)},
                            "/");
 
-    same(names(*one), (std::vector<std::string>{"kat", "a.md", "b.txt", "C.txt", "run.sh"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "a.md", "b.txt", "C.txt", "run.sh"}));
 
     twa::ui::Sort how;
 
     how.order = twa::ui::Order::extension;
     one->sort(how);
-    same(names(*one), (std::vector<std::string>{"kat", "a.md", "run.sh", "b.txt", "C.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "a.md", "run.sh", "b.txt", "C.txt"}));
 
     how.order = twa::ui::Order::size;
     one->sort(how);
-    same(names(*one), (std::vector<std::string>{"kat", "run.sh", "a.md", "C.txt", "b.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "run.sh", "a.md", "C.txt", "b.txt"}));
 
     how.order = twa::ui::Order::modified;
     one->sort(how);
-    same(names(*one), (std::vector<std::string>{"kat", "C.txt", "b.txt", "run.sh", "a.md"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "C.txt", "b.txt", "run.sh", "a.md"}));
 
     how.reverse = true;
     one->sort(how);
-    same(names(*one), (std::vector<std::string>{"kat", "a.md", "run.sh", "b.txt", "C.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "a.md", "run.sh", "b.txt", "C.txt"}));
 
     how = twa::ui::Sort{};
     how.exact = true;
     one->sort(how);
-    same(names(*one), (std::vector<std::string>{"kat", "C.txt", "a.md", "b.txt", "run.sh"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "C.txt", "a.md", "b.txt", "run.sh"}));
 
     how = twa::ui::Sort{};
     how.runnable = true;
     one->sort(how);
-    same(names(*one), (std::vector<std::string>{"kat", "run.sh", "a.md", "b.txt", "C.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "run.sh", "a.md", "b.txt", "C.txt"}));
 
     // The order set also applies to new content.
     one->hold(one->where(), {sized("z", 1), sized("y", 2)});
-    same(names(*one), (std::vector<std::string>{"y", "z"}));
+    SAME(names(*one), (std::vector<std::string>{"y", "z"}));
 }
 
 namespace {
@@ -1263,30 +1263,30 @@ TRIAL("Panel: in a library every column sorts, the items by their values") {
 
     using Names = std::vector<std::string>;
 
-    same(by(twa::ui::Order::title), (Names{"Alien (1979)", "heat", "Solaris.mkv", "Zz", "notes.txt"}));
-    same(by(twa::ui::Order::year), (Names{"Solaris.mkv", "Alien (1979)", "heat", "Zz", "notes.txt"}));
-    same(by(twa::ui::Order::year, true), (Names{"heat", "Alien (1979)", "Solaris.mkv", "Zz", "notes.txt"}));
-    same(by(twa::ui::Order::genre), (Names{"heat", "Solaris.mkv", "Alien (1979)", "Zz", "notes.txt"}));
-    same(by(twa::ui::Order::runtime), (Names{"Alien (1979)", "Solaris.mkv", "heat", "Zz", "notes.txt"}));
-    same(by(twa::ui::Order::rated), (Names{"Solaris.mkv", "heat", "Alien (1979)", "Zz", "notes.txt"}));
+    SAME(by(twa::ui::Order::title), (Names{"Alien (1979)", "heat", "Solaris.mkv", "Zz", "notes.txt"}));
+    SAME(by(twa::ui::Order::year), (Names{"Solaris.mkv", "Alien (1979)", "heat", "Zz", "notes.txt"}));
+    SAME(by(twa::ui::Order::year, true), (Names{"heat", "Alien (1979)", "Solaris.mkv", "Zz", "notes.txt"}));
+    SAME(by(twa::ui::Order::genre), (Names{"heat", "Solaris.mkv", "Alien (1979)", "Zz", "notes.txt"}));
+    SAME(by(twa::ui::Order::runtime), (Names{"Alien (1979)", "Solaris.mkv", "heat", "Zz", "notes.txt"}));
+    SAME(by(twa::ui::Order::rated), (Names{"Solaris.mkv", "heat", "Alien (1979)", "Zz", "notes.txt"}));
 
     // Without the lens no item has a state; they go by name, before the entry that is no item.
-    same(by(twa::ui::Order::state), (Names{"Alien (1979)", "heat", "Solaris.mkv", "Zz", "notes.txt"}));
+    SAME(by(twa::ui::Order::state), (Names{"Alien (1979)", "heat", "Solaris.mkv", "Zz", "notes.txt"}));
 
     one->judged({lensed("Alien (1979)", twa::shelf::Verdict::clashing), lensed("heat", twa::shelf::Verdict::tidy),
                  lensed("Solaris.mkv", twa::shelf::Verdict::guessed),
                  lensed("Zz", twa::shelf::Verdict::proposed, "Antonioni")});
 
     // The most urgent first: collision, waiting for the person, proposed by a source, tidy.
-    same(names(*one), (Names{"Alien (1979)", "Solaris.mkv", "Zz", "heat", "notes.txt"}));
+    SAME(names(*one), (Names{"Alien (1979)", "Solaris.mkv", "Zz", "heat", "notes.txt"}));
 
     // The lens names the candidate of Zz, and the title column with it.
-    same(by(twa::ui::Order::title), (Names{"Alien (1979)", "Zz", "heat", "Solaris.mkv", "notes.txt"}));
+    SAME(by(twa::ui::Order::title), (Names{"Alien (1979)", "Zz", "heat", "Solaris.mkv", "notes.txt"}));
 
     // Outside a library the card orders have nothing to go by and keep the order by name.
     one->hold(stdfs::path{"/inne"}, {made("b", Kind::file), made("a", Kind::file), made("k", Kind::folder)});
 
-    same(names(*one), (Names{"k", "a", "b"}));
+    SAME(names(*one), (Names{"k", "a", "b"}));
 }
 
 // Equal values of the card go by the title the panel shows, as the eye reads the column, and only
@@ -1311,7 +1311,7 @@ TRIAL("Panel: equal values of the card go by the title") {
         how.order = order;
         one->sort(how);
 
-        same(names(*one), (Names{"c", "b", "a"}));
+        SAME(names(*one), (Names{"c", "b", "a"}));
     }
 }
 
@@ -1353,58 +1353,58 @@ TRIAL("Panel: in a library the filter asks the card, and the bottom edge says wh
 
     how.genres = {"Drama", "Crime"};
 
-    same(by(how), (Names{"heat", "Show", "Solaris.mkv"}));
-    same(one->tally(), (twa::ui::Tally{3, 6}));
-    same(one->footer(), std::string{"3 of 6 · Drama, Crime"});
+    SAME(by(how), (Names{"heat", "Show", "Solaris.mkv"}));
+    SAME(one->tally(), (twa::ui::Tally{3, 6}));
+    SAME(one->footer(), std::string{"3 of 6 · Drama, Crime"});
 
     how = {};
     how.years = twa::ui::Bounds{1980, 1989};
 
-    same(by(how), (Names{"Show"}));
+    SAME(by(how), (Names{"Show"}));
 
     how.years = twa::ui::Bounds{std::nullopt, 1980};
 
-    same(by(how), (Names{"Alien (1979)", "Show", "Solaris.mkv"}));
-    same(one->footer(), std::string{"3 of 6 · to 1980"});
+    SAME(by(how), (Names{"Alien (1979)", "Show", "Solaris.mkv"}));
+    SAME(one->footer(), std::string{"3 of 6 · to 1980"});
 
     how = {};
     how.minutes = twa::ui::Bounds{100, 120};
     how.rated = "R";
 
-    same(by(how), (Names{"Alien (1979)"}));
-    same(one->footer(), std::string{"1 of 6 · 100–120 min · R"});
+    SAME(by(how), (Names{"Alien (1979)"}));
+    SAME(one->footer(), std::string{"1 of 6 · 100–120 min · R"});
 
     // The marks: without the lens nothing has one, so a filter by marks lets nothing through yet.
     how = {};
     how.dropped = {twa::ui::Mark::tidy};
 
-    same(by(how), (Names{}));
+    SAME(by(how), (Names{}));
 
     one->judged({lensed("Alien (1979)", twa::shelf::Verdict::clashing), lensed("heat", twa::shelf::Verdict::tidy),
                  lensed("Solaris.mkv", twa::shelf::Verdict::guessed), lensed("notes.txt", twa::shelf::Verdict::unknown)});
 
-    same(names(*one), (Names{"Alien (1979)", "notes.txt", "Solaris.mkv"}));
-    ought(one->footer().find("3 of 6 · ") == 0);
+    SAME(names(*one), (Names{"Alien (1979)", "notes.txt", "Solaris.mkv"}));
+    OUGHT(one->footer().find("3 of 6 · ") == 0);
 
     // A pattern and the card together; on a shelf the pattern takes the items, folders too, though
     // Files only lets the other folders through.
     how.pattern = "*.mkv";
 
-    same(by(how), (Names{"Solaris.mkv"}));
-    ought(one->filtered());
+    SAME(by(how), (Names{"Solaris.mkv"}));
+    OUGHT(one->filtered());
 
     // Elsewhere only the name counts, and Files only lets the folders through.
     one->hold(stdfs::path{"/inne"}, {made("b.mkv", Kind::file), made("a.txt", Kind::file), made("k", Kind::folder)});
 
-    same(names(*one), (Names{"k", "b.mkv"}));
-    same(one->footer(), std::string{"2 of 3 · *.mkv"});
+    SAME(names(*one), (Names{"k", "b.mkv"}));
+    SAME(one->footer(), std::string{"2 of 3 · *.mkv"});
 
     how.pattern.clear();
     one->filter(how);
 
-    same(names(*one), (Names{"k", "a.txt", "b.mkv"}));
-    ought(!one->filtered());
-    same(one->footer(), std::string{});
+    SAME(names(*one), (Names{"k", "a.txt", "b.mkv"}));
+    OUGHT(!one->filtered());
+    SAME(one->footer(), std::string{});
 }
 
 // Several patterns separated by semicolons let through what any of them matches, and one with an
@@ -1423,19 +1423,19 @@ TRIAL("Panel: several patterns, and an exclamation mark leaves out") {
 
     how.pattern = "*.mkv; *.mp4 ;!*sample*";
     one->filter(how);
-    same(names(*one), (Names{"a.mkv", "b.mp4"}));
+    SAME(names(*one), (Names{"a.mkv", "b.mp4"}));
 
     how.pattern = "!*.txt";
     one->filter(how);
-    same(names(*one), (Names{"a.mkv", "a.sample.mkv", "b.mp4"}));
+    SAME(names(*one), (Names{"a.mkv", "a.sample.mkv", "b.mp4"}));
 
     how.pattern = "c[;]d.*";
     one->filter(how);
-    same(names(*one), (Names{"c;d.txt"}));
+    SAME(names(*one), (Names{"c;d.txt"}));
 
     how.pattern = ";;";
     one->filter(how);
-    same(names(*one).size(), std::size_t{5});
+    SAME(names(*one).size(), std::size_t{5});
 }
 
 // The quick filter (Ctrl+F) narrows the list by the letters typed, anywhere in a name, case aside,
@@ -1467,50 +1467,50 @@ TRIAL("Panel: the quick filter narrows by the letters typed, Enter keeps it, Esc
         for (const char letter : text) {
             talcite::ui::KeyEvent key{talcite::ui::Key{static_cast<char32_t>(letter)}};
 
-            ought(top.dispatch(key));
+            OUGHT(top.dispatch(key));
         }
     };
 
     one->narrow();
-    ought(one->narrowing());
+    OUGHT(one->narrowing());
 
     typed("HEA");
 
-    same(names(*one), (Names{"Heathrow", "heat.2.mkv", "Heat.1995.mkv"}));
-    ought(anywhere(top.render({{0, 0}, {60, 12}}), "Filter: HEA"));
+    SAME(names(*one), (Names{"Heathrow", "heat.2.mkv", "Heat.1995.mkv"}));
+    OUGHT(anywhere(top.render({{0, 0}, {60, 12}}), "Filter: HEA"));
 
     talcite::ui::KeyEvent backspace{talcite::ui::Key{talcite::ui::Code::backspace}};
 
-    ought(top.dispatch(backspace));
-    same(one->narrowed(), std::string{"HE"});
+    OUGHT(top.dispatch(backspace));
+    SAME(one->narrowed(), std::string{"HE"});
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(top.dispatch(escape));
-    ought(!one->narrowing());
-    same(names(*one).size(), std::size_t{5});
-    same(kept, 0);
+    OUGHT(top.dispatch(escape));
+    OUGHT(!one->narrowing());
+    SAME(names(*one).size(), std::size_t{5});
+    SAME(kept, 0);
 
     // The signs of a pattern are letters here.
     one->narrow();
     typed(";b[");
 
-    same(names(*one), (Names{"a;b[1].txt"}));
+    SAME(names(*one), (Names{"a;b[1].txt"}));
 
-    ought(top.dispatch(escape));
+    OUGHT(top.dispatch(escape));
 
     one->narrow();
     typed("heat.");
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(top.dispatch(enter));
-    ought(!one->narrowing());
-    same(one->where(), stdfs::path{"/"});
-    same(names(*one), (Names{"heat.2.mkv", "Heat.1995.mkv"}));
-    same(one->filter().pattern, std::string{"*heat.*"});
-    same(kept, 1);
-    ought(anywhere(top.render({{0, 0}, {60, 12}}), "2 of 5 · *heat.*"));
+    OUGHT(top.dispatch(enter));
+    OUGHT(!one->narrowing());
+    SAME(one->where(), stdfs::path{"/"});
+    SAME(names(*one), (Names{"heat.2.mkv", "Heat.1995.mkv"}));
+    SAME(one->filter().pattern, std::string{"*heat.*"});
+    SAME(kept, 1);
+    OUGHT(anywhere(top.render({{0, 0}, {60, 12}}), "2 of 5 · *heat.*"));
 }
 
 // A quick filter kept with Enter comes back with its text at the next Ctrl+F, so that erasing it
@@ -1539,7 +1539,7 @@ TRIAL("Panel: a kept quick filter comes back with its text, and erasing it takes
         for (const char letter : text) {
             talcite::ui::KeyEvent key{talcite::ui::Key{static_cast<char32_t>(letter)}};
 
-            ought(top.dispatch(key));
+            OUGHT(top.dispatch(key));
         }
     };
 
@@ -1547,7 +1547,7 @@ TRIAL("Panel: a kept quick filter comes back with its text, and erasing it takes
         for (int at = 0; at < times; ++at) {
             talcite::ui::KeyEvent key{talcite::ui::Key{code}};
 
-            ought(top.dispatch(key));
+            OUGHT(top.dispatch(key));
         }
     };
 
@@ -1560,26 +1560,26 @@ TRIAL("Panel: a kept quick filter comes back with its text, and erasing it takes
     typed("heat");
     pressed(talcite::ui::Code::enter);
 
-    same(one->filter().pattern, std::string{"*heat*"});
-    same(kept, 1);
+    SAME(one->filter().pattern, std::string{"*heat*"});
+    SAME(kept, 1);
 
     one->narrow();
 
-    same(one->narrowed(), std::string{"heat"});
-    ought(anywhere(top.render({{0, 0}, {60, 12}}), "Filter: heat"));
+    SAME(one->narrowed(), std::string{"heat"});
+    OUGHT(anywhere(top.render({{0, 0}, {60, 12}}), "Filter: heat"));
 
     pressed(talcite::ui::Code::backspace, 4);
 
-    same(one->narrowed(), std::string{});
-    same(names(*one).size(), std::size_t{4});
+    SAME(one->narrowed(), std::string{});
+    SAME(names(*one).size(), std::size_t{4});
 
     pressed(talcite::ui::Code::enter);
 
-    ought(!one->narrowing());
-    same(one->filter().pattern, std::string{});
-    ought(one->filter().genres == std::vector<std::string>{"Drama"});
-    same(names(*one).size(), std::size_t{4});
-    same(kept, 2);
+    OUGHT(!one->narrowing());
+    SAME(one->filter().pattern, std::string{});
+    OUGHT(one->filter().genres == std::vector<std::string>{"Drama"});
+    SAME(names(*one).size(), std::size_t{4});
+    SAME(kept, 2);
 
     // Esc brings back the kept filter, not the one being typed.
     one->narrow();
@@ -1588,12 +1588,12 @@ TRIAL("Panel: a kept quick filter comes back with its text, and erasing it takes
     one->narrow();
     typed("x");
 
-    same(one->narrowed(), std::string{"alx"});
+    SAME(one->narrowed(), std::string{"alx"});
 
     pressed(talcite::ui::Code::escape);
 
-    same(one->filter().pattern, std::string{"*al*"});
-    same(names(*one).size(), std::size_t{1});
+    SAME(one->filter().pattern, std::string{"*al*"});
+    SAME(names(*one).size(), std::size_t{1});
 
     // The signs of a pattern come back as they were typed.
     one->narrow();
@@ -1601,11 +1601,11 @@ TRIAL("Panel: a kept quick filter comes back with its text, and erasing it takes
     typed(";b[");
     pressed(talcite::ui::Code::enter);
 
-    same(one->filter().pattern, std::string{"*[;]b[[]*"});
+    SAME(one->filter().pattern, std::string{"*[;]b[[]*"});
 
     one->narrow();
 
-    same(one->narrowed(), std::string{";b["});
+    SAME(one->narrowed(), std::string{";b["});
 
     pressed(talcite::ui::Code::escape);
 
@@ -1617,14 +1617,14 @@ TRIAL("Panel: a kept quick filter comes back with its text, and erasing it takes
 
     one->narrow();
 
-    same(one->narrowed(), std::string{});
+    SAME(one->narrowed(), std::string{});
 
     typed("x");
     pressed(talcite::ui::Code::backspace);
     pressed(talcite::ui::Code::enter);
 
-    same(one->filter().pattern, std::string{"*.mkv;!h*"});
-    same(names(*one), (std::vector<std::string>{"Alien.mkv"}));
+    SAME(one->filter().pattern, std::string{"*.mkv;!h*"});
+    SAME(names(*one), (std::vector<std::string>{"Alien.mkv"}));
 
     // A bracket of the window's own, a class of signs, is no sign typed in the quick filter.
     how = one->filter();
@@ -1633,7 +1633,7 @@ TRIAL("Panel: a kept quick filter comes back with its text, and erasing it takes
 
     one->narrow();
 
-    same(one->narrowed(), std::string{});
+    SAME(one->narrowed(), std::string{});
 
     pressed(talcite::ui::Code::escape);
 }
@@ -1654,19 +1654,19 @@ TRIAL("Panel: Filter… of the quick filter speaks the language of the moment") 
     one->table()->focus();
     one->narrow();
 
-    ought(anywhere(top.render({{0, 0}, {60, 12}}), "[ Filter… ]"));
+    OUGHT(anywhere(top.render({{0, 0}, {60, 12}}), "[ Filter… ]"));
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(top.dispatch(escape));
+    OUGHT(top.dispatch(escape));
 
-    same(outcome(loop, twa::Lang::instance().read("pl-PL")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("pl-PL")), std::string{});
 
     one->narrow();
 
-    ought(anywhere(top.render({{0, 0}, {60, 12}}), "[ Filtr\xE2\x80\xA6 ]"));
+    OUGHT(anywhere(top.render({{0, 0}, {60, 12}}), "[ Filtr\xE2\x80\xA6 ]"));
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }
 
 // While the panel reads where it goes, Stop holds the end of the status line: a quick filter
@@ -1685,17 +1685,17 @@ TRIAL("Panel: during a reading Stop takes the place of Filter…, which comes ba
 
     Snapshot seen = top.render({{0, 0}, {60, 12}});
 
-    ought(anywhere(seen, "[ Stop ]"));
-    ought(!anywhere(seen, "[ Filter… ]"));
-    ought(anywhere(seen, "Reading “dalej”…"));
+    OUGHT(anywhere(seen, "[ Stop ]"));
+    OUGHT(!anywhere(seen, "[ Filter… ]"));
+    OUGHT(anywhere(seen, "Reading “dalej”…"));
 
     one->reading(std::nullopt);
 
     seen = top.render({{0, 0}, {60, 12}});
 
-    ought(!anywhere(seen, "[ Stop ]"));
-    ought(anywhere(seen, "[ Filter… ]"));
-    ought(!anywhere(seen, "Reading “"));
+    OUGHT(!anywhere(seen, "[ Stop ]"));
+    OUGHT(anywhere(seen, "[ Filter… ]"));
+    OUGHT(!anywhere(seen, "Reading “"));
 }
 
 // Names sort in the alphabet of the program's language: in Polish ą after a, ł after l and ż at
@@ -1706,7 +1706,7 @@ TRIAL("Panel: names sort in the alphabet of the program's language") {
 
     const Bundled polish{"pl-PL"};
 
-    same(outcome(loop, twa::Lang::instance().read("pl-PL")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("pl-PL")), std::string{});
 
     talcite::ui::Root top;
 
@@ -1715,22 +1715,22 @@ TRIAL("Panel: names sort in the alphabet of the program's language") {
 
     using Names = std::vector<std::string>;
 
-    same(names(*one), (Names{"az", "ąb", "Lublin", "Łódź", "Zorro", "Żółw"}));
+    SAME(names(*one), (Names{"az", "ąb", "Lublin", "Łódź", "Zorro", "Żółw"}));
 
     twa::ui::Sort how;
 
     how.exact = true;
     one->sort(how);
 
-    same(names(*one), (Names{"Lublin", "Zorro", "az", "ąb", "Łódź", "Żółw"}));
+    SAME(names(*one), (Names{"Lublin", "Zorro", "az", "ąb", "Łódź", "Żółw"}));
 
     one->sort(twa::ui::Sort{});
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 
     one->reword();
 
-    same(names(*one), (Names{"ąb", "az", "Łódź", "Lublin", "Żółw", "Zorro"}));
+    SAME(names(*one), (Names{"ąb", "az", "Łódź", "Lublin", "Żółw", "Zorro"}));
 }
 
 // Numbers in names are numbers: Part 2 before Part 10, also when the sort is case-sensitive, where
@@ -1742,14 +1742,14 @@ TRIAL("Panel: numbers in names sort as numbers, case-sensitive too") {
 
     using Names = std::vector<std::string>;
 
-    same(names(*one), (Names{"Part 1.mkv", "Part 2.mkv", "part 3.mkv", "Part 10.mkv"}));
+    SAME(names(*one), (Names{"Part 1.mkv", "Part 2.mkv", "part 3.mkv", "Part 10.mkv"}));
 
     twa::ui::Sort how;
 
     how.exact = true;
     one->sort(how);
 
-    same(names(*one), (Names{"Part 1.mkv", "Part 2.mkv", "Part 10.mkv", "part 3.mkv"}));
+    SAME(names(*one), (Names{"Part 1.mkv", "Part 2.mkv", "Part 10.mkv", "part 3.mkv"}));
 }
 
 TRIAL("Panel: sorting with none keeps the order from the disk, .. stays first") {
@@ -1758,8 +1758,8 @@ TRIAL("Panel: sorting with none keeps the order from the disk, .. stays first") 
     const auto one = shown(top, {sized("c", 1), sized("a", 2), sized("b", 3)});
 
     // The first is `..`, whose path is the root.
-    same(talcite::fs::to_string(one->entries().front().where), std::string{"/"});
-    same(names(*one), (std::vector<std::string>{"a", "b", "c"}));
+    SAME(talcite::fs::to_string(one->entries().front().where), std::string{"/"});
+    SAME(names(*one), (std::vector<std::string>{"a", "b", "c"}));
 
     twa::ui::Sort how;
 
@@ -1769,8 +1769,8 @@ TRIAL("Panel: sorting with none keeps the order from the disk, .. stays first") 
     // Content already sorted by name no longer knows the order from the disk, so the stable sort
     // keeps what was there; only new content comes in the order given.
     one->hold(one->where(), {sized("c", 1), sized("a", 2), sized("b", 3)});
-    same(talcite::fs::to_string(one->entries().front().where), std::string{"/"});
-    same(names(*one), (std::vector<std::string>{"c", "a", "b"}));
+    SAME(talcite::fs::to_string(one->entries().front().where), std::string{"/"});
+    SAME(names(*one), (std::vector<std::string>{"c", "a", "b"}));
 }
 
 TRIAL("Panel: sorting keeps the cursor on the same entry") {
@@ -1782,16 +1782,16 @@ TRIAL("Panel: sorting keeps the cursor on the same entry") {
 
     one->table()->which(3);
 
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"c"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"c"});
 
     twa::ui::Sort how;
 
     how.order = twa::ui::Order::size;
     one->sort(how);
 
-    same(names(*one), (std::vector<std::string>{"c", "b", "a"}));
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"c"});
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│c                                     │"});
+    SAME(names(*one), (std::vector<std::string>{"c", "b", "a"}));
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"c"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│c                                     │"});
 }
 
 // --- The screen reads real folders --------------------------------------------------------------
@@ -1837,14 +1837,14 @@ TRIAL("Screen: visit reads the folder in the background and fills the panel on t
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     const std::vector<Entry>& held = one.left()->entries();
 
-    same(held.size(), std::size_t{3});
-    same(talcite::fs::to_string(held[1].where.filename()), std::string{"podkatalog"});
-    same(talcite::fs::to_string(held[2].where.filename()), std::string{"plik.txt"});
-    same(held[2].size, std::uintmax_t{3});
+    SAME(held.size(), std::size_t{3});
+    SAME(talcite::fs::to_string(held[1].where.filename()), std::string{"podkatalog"});
+    SAME(talcite::fs::to_string(held[2].where.filename()), std::string{"plik.txt"});
+    SAME(held[2].size, std::uintmax_t{3});
 }
 
 TRIAL("Screen: Enter in the panel enters the folder") {
@@ -1858,7 +1858,7 @@ TRIAL("Screen: Enter in the panel enters the folder") {
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -1866,13 +1866,13 @@ TRIAL("Screen: Enter in the panel enters the folder") {
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(enter));
-    ought(turned(loop, *one.left(), where / "podkatalog"));
+    OUGHT(one.dispatch(enter));
+    OUGHT(turned(loop, *one.left(), where / "podkatalog"));
 
-    same(one.left()->entries().size(), std::size_t{2});
-    same(talcite::fs::to_string(one.left()->entries()[1].where.filename()),
+    SAME(one.left()->entries().size(), std::size_t{2});
+    SAME(talcite::fs::to_string(one.left()->entries()[1].where.filename()),
          std::string{"wewnatrz.md"});
-    same(one.left()->title(), talcite::fs::to_string((where / "podkatalog")));
+    SAME(one.left()->title(), talcite::fs::to_string((where / "podkatalog")));
 }
 
 // A link to a folder is a folder to enter, as in Midnight Commander: talcite says where an entry
@@ -1892,7 +1892,7 @@ TRIAL("Screen: Enter on a link to a folder enters it, on a link to a file stays 
 
     one.visit(one.left(), where);
 
-    ought(awaited(loop, [&one] { return one.left()->entries().size() == 5; }));
+    OUGHT(awaited(loop, [&one] { return one.left()->entries().size() == 5; }));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -1904,15 +1904,15 @@ TRIAL("Screen: Enter on a link to a folder enters it, on a link to a file stays 
     (void)one.dispatch(enter);
 
     settled(loop);
-    same(one.left()->where(), where);
+    SAME(one.left()->where(), where);
 
     one.left()->table()->which(3);
 
-    ought(one.dispatch(enter));
-    ought(turned(loop, *one.left(), where / talcite::fs::from_string("skrót")));
+    OUGHT(one.dispatch(enter));
+    OUGHT(turned(loop, *one.left(), where / talcite::fs::from_string("skrót")));
 
-    same(one.left()->entries().size(), std::size_t{2});
-    same(talcite::fs::to_string(one.left()->entries()[1].where.filename()), std::string{"wewnatrz.md"});
+    SAME(one.left()->entries().size(), std::size_t{2});
+    SAME(talcite::fs::to_string(one.left()->entries()[1].where.filename()), std::string{"wewnatrz.md"});
 }
 
 // The shelf's containers are weighed after the items are shown: when the panel gets the items, no
@@ -1952,16 +1952,16 @@ TRIAL("Screen: shelf containers are weighed after the items are shown, all of th
 
         one.visit(one.left(), where);
 
-        ought(turned(loop, *one.left(), where));
+        OUGHT(turned(loop, *one.left(), where));
 
         const std::vector<twa::shelf::Item>& items = one.left()->items();
 
-        same(items.size(), std::size_t{8});
+        SAME(items.size(), std::size_t{8});
 
         for (const twa::shelf::Item& item : items)
-            if (item.content != item.path) ought(!item.size);
+            if (item.content != item.path) OUGHT(!item.size);
 
-        same(items.back().size.value_or(0), std::uintmax_t{5});
+        SAME(items.back().size.value_or(0), std::uintmax_t{5});
 
         const auto weighed = [&items] {
             for (const twa::shelf::Item& item : items)
@@ -1970,9 +1970,9 @@ TRIAL("Screen: shelf containers are weighed after the items are shown, all of th
             return true;
         };
 
-        ought(awaited(loop, [&] { return weighed(); }));
+        OUGHT(awaited(loop, [&] { return weighed(); }));
 
-        for (std::size_t at = 0; at < 7; ++at) same(items[at].size.value_or(0), std::uintmax_t{at + 1 + 2});
+        for (std::size_t at = 0; at < 7; ++at) SAME(items[at].size.value_or(0), std::uintmax_t{at + 1 + 2});
     }
 
     stdfs::remove_all(where, why);
@@ -2007,7 +2007,7 @@ TRIAL("Screen: F3 on a file sends ViewEvent with the path, the panels stay, F10 
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -2016,22 +2016,22 @@ TRIAL("Screen: F3 on a file sends ViewEvent with the path, the panels stay, F10 
 
     talcite::ui::KeyEvent view{talcite::ui::Key{talcite::ui::Code::f3}};
 
-    ought(one.dispatch(view));
+    OUGHT(one.dispatch(view));
 
     // The preview is a separate screen: the panels say which file and stay as they were.
-    same(asked.size(), std::size_t{1});
-    same(asked[0], where / "plik.txt");
-    ought(one.left()->table()->focused());
+    SAME(asked.size(), std::size_t{1});
+    SAME(asked[0], where / "plik.txt");
+    OUGHT(one.left()->table()->focused());
 
     const Snapshot made = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(made, "Left  File"));
-    ought(read(made, 23).find("View") != std::string::npos);
+    OUGHT(anywhere(made, "Left  File"));
+    OUGHT(read(made, 23).find("View") != std::string::npos);
 
     talcite::ui::KeyEvent last{talcite::ui::Key{talcite::ui::Code::f10}};
 
-    ought(one.dispatch(last));
-    same(ended, 1);
+    OUGHT(one.dispatch(last));
+    SAME(ended, 1);
 }
 
 TRIAL("Screen: F3 on a folder and on .. does nothing") {
@@ -2053,7 +2053,7 @@ TRIAL("Screen: F3 on a folder and on .. does nothing") {
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -2062,11 +2062,11 @@ TRIAL("Screen: F3 on a folder and on .. does nothing") {
 
         talcite::ui::KeyEvent view{talcite::ui::Key{talcite::ui::Code::f3}};
 
-        ought(one.dispatch(view));
-        ought(one.left()->table()->focused());
+        OUGHT(one.dispatch(view));
+        OUGHT(one.left()->table()->focused());
     }
 
-    same(asked, 0);
+    SAME(asked, 0);
 }
 
 TRIAL("Screen: a folder that cannot be read gives a message and leaves the panel") {
@@ -2080,32 +2080,32 @@ TRIAL("Screen: a folder that cannot be read gives a message and leaves the panel
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
     one.visit(one.left(), where / "nie-ma-takiego");
 
     // The message comes back on the loop just like content: without a turn nothing happens.
-    ought(awaited(loop, [&] { return one.modals()->current() != nullptr; }));
-    same(one.left()->where(), where);
+    OUGHT(awaited(loop, [&] { return one.modals()->current() != nullptr; }));
+    SAME(one.left()->where(), where);
 
     Snapshot made = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(made, "Error"));
-    ought(anywhere(made, "Cannot change directory to"));
-    ought(anywhere(made, "OK"));
+    OUGHT(anywhere(made, "Error"));
+    OUGHT(anywhere(made, "Cannot change directory to"));
+    OUGHT(anywhere(made, "OK"));
 
     // Esc closes the message and the focus returns to the panel.
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
-    ought(one.left()->table()->focused());
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.left()->table()->focused());
 
     made = one.render({{0, 0}, {80, 24}});
 
-    ought(!anywhere(made, "Error"));
+    OUGHT(!anywhere(made, "Error"));
 }
 
 TRIAL("Screen: Rescan from the menu and Ctrl+R read the active panel again") {
@@ -2119,7 +2119,7 @@ TRIAL("Screen: Rescan from the menu and Ctrl+R read the active panel again") {
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -2128,11 +2128,11 @@ TRIAL("Screen: Rescan from the menu and Ctrl+R read the active panel again") {
     // Ctrl+R: the panel reads the folder again and sees the new file.
     talcite::ui::KeyEvent again{talcite::ui::Key{U'r', talcite::ui::Mods{.ctrl = true}}};
 
-    ought(one.dispatch(again));
+    OUGHT(one.dispatch(again));
 
     (void)awaited(loop, [&] { return one.left()->entries().size() == 4; });
 
-    same(one.left()->entries().size(), std::size_t{4});
+    SAME(one.left()->entries().size(), std::size_t{4});
 
     // From the Left menu: the last item is Rescan.
     std::ofstream{where / "drugi.txt"} << "y";
@@ -2141,13 +2141,13 @@ TRIAL("Screen: Rescan from the menu and Ctrl+R read the active panel again") {
 
     auto* rescan = dynamic_cast<talcite::ui::MenuItem*>(menu.children()[menu.children().many() - 1].get());
 
-    ought(rescan != nullptr);
+    OUGHT(rescan != nullptr);
 
     rescan->pick();
 
     (void)awaited(loop, [&] { return one.left()->entries().size() == 5; });
 
-    same(one.left()->entries().size(), std::size_t{5});
+    SAME(one.left()->entries().size(), std::size_t{5});
 }
 
 // The Sort order window: from the Left menu, OK sets the left panel alone and asks for the state to
@@ -2166,7 +2166,7 @@ TRIAL("Screen: Sort order offers the orders by the card in a library, and Year s
 
     auto* sort = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().front()->children()[9].get());
 
-    ought(sort != nullptr);
+    OUGHT(sort != nullptr);
 
     if (sort == nullptr) return;
 
@@ -2177,13 +2177,13 @@ TRIAL("Screen: Sort order offers the orders by the card in a library, and Year s
 
     Snapshot shown = one.render({{0, 0}, {80, 24}});
 
-    for (const char* said : {"Name", "Modify time", "Unsorted", "[< OK >]"}) ought(anywhere(shown, said));
+    for (const char* said : {"Name", "Modify time", "Unsorted", "[< OK >]"}) OUGHT(anywhere(shown, said));
 
-    for (const char* said : {"Title", "Year", "Genre", "Running time", "Age rating"}) ought(!anywhere(shown, said));
+    for (const char* said : {"Title", "Year", "Genre", "Running time", "Age rating"}) OUGHT(!anywhere(shown, said));
 
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
+    OUGHT(one.dispatch(escape));
 
     one.left()->hold(stdfs::path{"/dom"}, {made("a", Kind::folder)}, std::vector<twa::shelf::Item>{filmed("a", "Heat", 1995, {}, std::nullopt, nullptr)});
 
@@ -2193,7 +2193,7 @@ TRIAL("Screen: Sort order offers the orders by the card in a library, and Year s
 
     for (const char* said : {"Name", "Modify time", "Title", "Year", "Genre", "Running time", "Age rating", "State", "Unsorted",
                              "[< OK >]"})
-        ought(anywhere(shown, said));
+        OUGHT(anywhere(shown, said));
 
     const std::function<talcite::ui::Choice*(talcite::ui::Node&)> chosen = [&chosen](talcite::ui::Node& under) -> talcite::ui::Choice* {
         if (auto* mine = dynamic_cast<talcite::ui::Choice*>(&under)) return mine;
@@ -2206,7 +2206,7 @@ TRIAL("Screen: Sort order offers the orders by the card in a library, and Year s
 
     talcite::ui::Choice* choice = one.modals()->current() != nullptr ? chosen(*one.modals()->current()) : nullptr;
 
-    ought(choice != nullptr);
+    OUGHT(choice != nullptr);
 
     if (choice == nullptr) return;
 
@@ -2214,10 +2214,10 @@ TRIAL("Screen: Sort order offers the orders by the card in a library, and Year s
 
     talcite::ui::KeyEvent ok{talcite::ui::Key{U'O'}};
 
-    ought(one.dispatch(ok));
-    ought(one.modals()->current() == nullptr);
-    ought(one.left()->sort().order == twa::ui::Order::year);
-    ought(one.right()->sort().order == twa::ui::Order::name);
+    OUGHT(one.dispatch(ok));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.left()->sort().order == twa::ui::Order::year);
+    OUGHT(one.right()->sort().order == twa::ui::Order::name);
 }
 
 TRIAL("Screen: Sort order from a side's menu sets the order of that panel alone") {
@@ -2241,76 +2241,76 @@ TRIAL("Screen: Sort order from a side's menu sets the order of that panel alone"
 
     auto* sort = dynamic_cast<talcite::ui::MenuItem*>(menu.children()[9].get());
 
-    ought(sort != nullptr);
-    same(sort->text(), std::string{"Sort order…"});
+    OUGHT(sort != nullptr);
+    SAME(sort->text(), std::string{"Sort order…"});
 
     sort->pick();
 
-    ought(one.modals()->current() != nullptr);
+    OUGHT(one.modals()->current() != nullptr);
 
     // OK is the default button (with arrow brackets), Cancel a plain one, as in Midnight Commander.
     const Snapshot shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Sort order"));
-    ought(anywhere(shown, "[< OK >]"));
-    ought(anywhere(shown, "[ Cancel ]"));
+    OUGHT(anywhere(shown, "Sort order"));
+    OUGHT(anywhere(shown, "[< OK >]"));
+    OUGHT(anywhere(shown, "[ Cancel ]"));
 
     // Esc: nothing changes.
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
-    ought(one.left()->sort().order == twa::ui::Order::name);
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.left()->sort().order == twa::ui::Order::name);
 
     // Cancel by its letter also closes and also touches nothing, after Reverse has been toggled.
     sort->pick();
 
     talcite::ui::KeyEvent flipped{talcite::ui::Key{U'R'}};
 
-    ought(one.dispatch(flipped));
+    OUGHT(one.dispatch(flipped));
 
     talcite::ui::KeyEvent cancel{talcite::ui::Key{U'C'}};
 
-    ought(one.dispatch(cancel));
-    ought(one.modals()->current() == nullptr);
-    ought(!one.left()->sort().reverse);
+    OUGHT(one.dispatch(cancel));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(!one.left()->sort().reverse);
 
     // Once more: the letter R toggles Reverse, and O presses OK.
     sort->pick();
 
     talcite::ui::KeyEvent reverse{talcite::ui::Key{U'R'}};
 
-    ought(one.dispatch(reverse));
+    OUGHT(one.dispatch(reverse));
 
     talcite::ui::KeyEvent ok{talcite::ui::Key{U'O'}};
 
-    ought(one.dispatch(ok));
-    ought(one.modals()->current() == nullptr);
-    ought(one.left()->sort().reverse);
-    ought(!one.right()->sort().reverse);
-    ought(!settings.changed("panel", "reverse"));
-    same(placed, 1);
+    OUGHT(one.dispatch(ok));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.left()->sort().reverse);
+    OUGHT(!one.right()->sort().reverse);
+    OUGHT(!settings.changed("panel", "reverse"));
+    SAME(placed, 1);
 
     // The Right menu with the left panel still active: the right panel takes the order.
     const auto& right = *one.menubar()->menus().back();
 
     auto* other = dynamic_cast<talcite::ui::MenuItem*>(right.children()[9].get());
 
-    ought(other != nullptr && one.active() == one.left());
+    OUGHT(other != nullptr && one.active() == one.left());
 
     other->pick();
 
     talcite::ui::KeyEvent again{talcite::ui::Key{U'R'}};
 
-    ought(one.dispatch(again));
+    OUGHT(one.dispatch(again));
 
     talcite::ui::KeyEvent confirmed{talcite::ui::Key{U'O'}};
 
-    ought(one.dispatch(confirmed));
-    ought(one.right()->sort().reverse);
-    ought(one.left()->sort().reverse);
-    same(placed, 2);
-    ought(!settings.changed("panel", "reverse"));
+    OUGHT(one.dispatch(confirmed));
+    OUGHT(one.right()->sort().reverse);
+    OUGHT(one.left()->sort().reverse);
+    SAME(placed, 2);
+    OUGHT(!settings.changed("panel", "reverse"));
 }
 
 // A bracket that is never closed stands for itself, as in the shell, rather than matching nothing.
@@ -2324,12 +2324,12 @@ TRIAL("Panel: an unclosed bracket in a pattern is an ordinary character") {
     how.pattern = "a[b*";
     one->filter(how);
 
-    same(names(*one), (std::vector<std::string>{"a[b.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"a[b.txt"}));
 
     how.pattern = "a[[]b*";
     one->filter(how);
 
-    same(names(*one), (std::vector<std::string>{"a[b.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"a[b.txt"}));
 }
 
 TRIAL("Panel: filter with shell patterns, files only, case, the cursor stays") {
@@ -2342,7 +2342,7 @@ TRIAL("Panel: filter with shell patterns, files only, case, the cursor stays") {
     (void)top.render({{0, 0}, {40, 10}});
 
     one->table()->which(3);
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"b.md"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"b.md"});
 
     twa::ui::Filter how;
 
@@ -2351,51 +2351,51 @@ TRIAL("Panel: filter with shell patterns, files only, case, the cursor stays") {
 
     // The folder passes, because the filter applies to files only; case does not matter. The order is
     // that of the language: ł is l with a stroke, so łódź stands before Notes.
-    same(names(*one), (std::vector<std::string>{"kat", "a.txt", "łódź.txt", "Notes.TXT"}));
-    same(one->filter().pattern, std::string{"*.txt"});
+    SAME(names(*one), (std::vector<std::string>{"kat", "a.txt", "łódź.txt", "Notes.TXT"}));
+    SAME(one->filter().pattern, std::string{"*.txt"});
 
     // The entry under the cursor was filtered out, so the cursor goes to the first one, which is
     // `..`.
-    ought(one->current()->where.empty());
+    OUGHT(one->current()->where.empty());
 
     how.exact = true;
     one->filter(how);
-    same(names(*one), (std::vector<std::string>{"kat", "a.txt", "łódź.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "a.txt", "łódź.txt"}));
 
     how.only = false;
     one->filter(how);
-    same(names(*one), (std::vector<std::string>{"a.txt", "łódź.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"a.txt", "łódź.txt"}));
 
     // ? takes a whole character, multibyte ones too; […] matches one of those listed, [!…] one
     // outside them.
     how = twa::ui::Filter{};
     how.pattern = "????.txt";
     one->filter(how);
-    same(names(*one), (std::vector<std::string>{"kat", "łódź.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "łódź.txt"}));
 
     how.pattern = "[ab].*";
     one->filter(how);
-    same(names(*one), (std::vector<std::string>{"kat", "a.txt", "b.md"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "a.txt", "b.md"}));
 
     how.pattern = "[!ab]*";
     one->filter(how);
-    same(names(*one), (std::vector<std::string>{"kat", "łódź.txt", "Notes.TXT"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "łódź.txt", "Notes.TXT"}));
 
     how.pattern = "*o*e*";
     one->filter(how);
-    same(names(*one), (std::vector<std::string>{"kat", "Notes.TXT"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "Notes.TXT"}));
 
     // An empty pattern removes the filter: everything comes back, without reading the disk.
     one->table()->which(2);
     one->filter(twa::ui::Filter{});
-    same(one->entries().size(), std::size_t{6});
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"Notes.TXT"});
+    SAME(one->entries().size(), std::size_t{6});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"Notes.TXT"});
 
     // The filter also applies to new content.
     how.pattern = "*.md";
     one->filter(how);
     one->hold(one->where(), {sized("x.md", 1), sized("y.txt", 2)});
-    same(names(*one), (std::vector<std::string>{"x.md"}));
+    SAME(names(*one), (std::vector<std::string>{"x.md"}));
 }
 
 // A name made on a Mac writes the accent after its letter; ? takes the letter with its accent, as
@@ -2412,7 +2412,7 @@ TRIAL("Panel: a pattern's ? takes a letter with its accent written after it") {
     how.pattern = "Zo?.txt";
     one->filter(how);
 
-    same(names(*one), (std::vector<std::string>{"Zoe\xcc\x81.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"Zoe\xcc\x81.txt"}));
 }
 // The Filter window: from the Left menu, Enter in the field accepts, and the filter applies to the
 // left panel and does not go into the settings.
@@ -2427,7 +2427,7 @@ TRIAL("Screen: Filter from the menu filters the panel of its side") {
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -2435,8 +2435,8 @@ TRIAL("Screen: Filter from the menu filters the panel of its side") {
 
     auto* filter = dynamic_cast<talcite::ui::MenuItem*>(menu.children()[10].get());
 
-    ought(filter != nullptr);
-    same(filter->text(), std::string{"Filter…"});
+    OUGHT(filter != nullptr);
+    SAME(filter->text(), std::string{"Filter…"});
 
     // A changed filter goes into the panels' state: the screen announces a save just as after entering
     // a folder.
@@ -2450,26 +2450,26 @@ TRIAL("Screen: Filter from the menu filters the panel of its side") {
 
     filter->pick();
 
-    ought(one.modals()->current() != nullptr);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Files only"));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Files only"));
 
     for (const char letter : std::string{"*.md"}) {
         talcite::ui::KeyEvent typed{talcite::ui::Key{static_cast<char32_t>(letter)}};
 
-        ought(one.dispatch(typed));
+        OUGHT(one.dispatch(typed));
     }
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(enter));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(enter));
+    OUGHT(one.modals()->current() == nullptr);
 
-    same(one.left()->filter().pattern, std::string{"*.md"});
-    same(placed, 1);
-    same(one.left()->entries().size(), std::size_t{2});
-    same(talcite::fs::to_string(one.left()->entries()[1].where.filename()), std::string{"podkatalog"});
-    ought(one.right()->filter().pattern.empty());
-    ought(!settings.changed("panel", "sort"));
+    SAME(one.left()->filter().pattern, std::string{"*.md"});
+    SAME(placed, 1);
+    SAME(one.left()->entries().size(), std::size_t{2});
+    SAME(talcite::fs::to_string(one.left()->entries()[1].where.filename()), std::string{"podkatalog"});
+    OUGHT(one.right()->filter().pattern.empty());
+    OUGHT(!settings.changed("panel", "sort"));
 
     // The Files only switch goes from the window to the panel: Tab to it, space, two Tabs to OK,
     // Enter.
@@ -2478,15 +2478,15 @@ TRIAL("Screen: Filter from the menu filters the panel of its side") {
     talcite::ui::KeyEvent tab{talcite::ui::Key{talcite::ui::Code::tab}};
     talcite::ui::KeyEvent space{talcite::ui::Key{U' '}};
 
-    ought(one.dispatch(tab));
-    ought(one.dispatch(space));
-    ought(one.dispatch(tab));
-    ought(one.dispatch(tab));
-    ought(one.dispatch(enter));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.dispatch(tab));
+    OUGHT(one.dispatch(space));
+    OUGHT(one.dispatch(tab));
+    OUGHT(one.dispatch(tab));
+    OUGHT(one.dispatch(enter));
+    OUGHT(one.modals()->current() == nullptr);
 
-    ought(!one.left()->filter().only);
-    same(one.left()->filter().pattern, std::string{"*.md"});
+    OUGHT(!one.left()->filter().only);
+    SAME(one.left()->filter().pattern, std::string{"*.md"});
 }
 
 namespace {
@@ -2531,26 +2531,26 @@ TRIAL("Screen: the quick filter goes on to the Filter window by Tab or by Filter
         for (const char letter : text) {
             talcite::ui::KeyEvent key{talcite::ui::Key{static_cast<char32_t>(letter)}};
 
-            ought(one.dispatch(key));
+            OUGHT(one.dispatch(key));
         }
     };
 
-    ought(!anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
+    OUGHT(!anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
 
     one.left()->narrow();
     typed("he");
 
-    ought(anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
-    ought(row(one.render({{0, 0}, {100, 30}}), "Filter: he").find("[ Filter… ]") != std::string::npos);
+    OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
+    OUGHT(row(one.render({{0, 0}, {100, 30}}), "Filter: he").find("[ Filter… ]") != std::string::npos);
 
     talcite::ui::KeyEvent tab{talcite::ui::Key{talcite::ui::Code::tab}};
 
-    ought(one.dispatch(tab));
-    ought(!one.left()->narrowing());
+    OUGHT(one.dispatch(tab));
+    OUGHT(!one.left()->narrowing());
 
     talcite::ui::Node* window = one.modals()->current();
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
@@ -2558,26 +2558,26 @@ TRIAL("Screen: the quick filter goes on to the Filter window by Tab or by Filter
 
     fielded(*window, fields);
 
-    ought(!fields.empty() && fields.front()->text() == "*he*");
+    OUGHT(!fields.empty() && fields.front()->text() == "*he*");
 
     const Snapshot shown = one.render({{0, 0}, {100, 30}});
 
-    ought(!anywhere(shown, "[ Filter… ]"));
-    ought(!anywhere(shown, "Filter: he"));
-    ought(anywhere(shown, "Matches 2 of 3"));
+    OUGHT(!anywhere(shown, "[ Filter… ]"));
+    OUGHT(!anywhere(shown, "Filter: he"));
+    OUGHT(anywhere(shown, "Matches 2 of 3"));
 
     talcite::ui::Button* cancel = labeled<talcite::ui::Button>(*window, "Cancel");
 
-    ought(cancel != nullptr);
+    OUGHT(cancel != nullptr);
 
     if (cancel == nullptr) return;
 
     cancel->pick();
 
-    ought(one.modals()->current() == nullptr);
-    same(one.left()->filter().pattern, std::string{});
-    same(one.left()->tally().shown, std::size_t{3});
-    ought(one.left()->table()->focused());
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(one.left()->filter().pattern, std::string{});
+    SAME(one.left()->tally().shown, std::size_t{3});
+    OUGHT(one.left()->table()->focused());
 
     // The button, as a click presses it: it does not take the focus, and OK keeps the filter.
     one.left()->narrow();
@@ -2585,44 +2585,44 @@ TRIAL("Screen: the quick filter goes on to the Filter window by Tab or by Filter
 
     talcite::ui::Button* button = labeled<talcite::ui::Button>(*one.left(), "Filter…");
 
-    ought(button != nullptr);
+    OUGHT(button != nullptr);
 
     if (button == nullptr) return;
 
-    ought(!button->focusable());
+    OUGHT(!button->focusable());
 
     button->pick();
 
     window = one.modals()->current();
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
     talcite::ui::Button* ok = labeled<talcite::ui::Button>(*window, "OK");
 
-    ought(ok != nullptr);
+    OUGHT(ok != nullptr);
 
     if (ok == nullptr) return;
 
     ok->pick();
 
-    ought(one.modals()->current() == nullptr);
-    same(one.left()->filter().pattern, std::string{"*al*"});
-    same(one.left()->tally().shown, std::size_t{1});
-    ought(one.left()->table()->focused());
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(one.left()->filter().pattern, std::string{"*al*"});
+    SAME(one.left()->tally().shown, std::size_t{1});
+    OUGHT(one.left()->table()->focused());
 
     // Enter and Esc end the quick filter, and the button goes with it.
     for (const talcite::ui::Code ending : {talcite::ui::Code::enter, talcite::ui::Code::escape}) {
         one.left()->narrow();
         typed("a");
 
-        ought(anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
+        OUGHT(anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
 
         talcite::ui::KeyEvent key{talcite::ui::Key{ending}};
 
-        ought(one.dispatch(key));
-        ought(!anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
+        OUGHT(one.dispatch(key));
+        OUGHT(!anywhere(one.render({{0, 0}, {100, 30}}), "[ Filter… ]"));
     }
 }
 
@@ -2689,7 +2689,7 @@ TRIAL("Screen: the Filter window keeps its labels and values in two columns, the
 
     auto* filter = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().front()->children()[10].get());
 
-    ought(filter != nullptr);
+    OUGHT(filter != nullptr);
 
     if (filter == nullptr) return;
 
@@ -2701,58 +2701,58 @@ TRIAL("Screen: the Filter window keeps its labels and values in two columns, the
     const int frame = column_of(named, "\xE2\x95\x91");
     const int labels = column_of(named, "Pattern:");
 
-    same(labels, frame + 3);
+    SAME(labels, frame + 3);
 
     const int values = labels + static_cast<int>(std::string_view{"Running time:"}.size()) + 2;
 
-    same(after_of(named, "Pattern:"), values);
+    SAME(after_of(named, "Pattern:"), values);
 
     for (const char* label : {"State:", "Genres:", "Years:", "Running time:", "Age rating:"}) {
         const std::string line = row(shown, label);
 
-        same(column_of(line, label), labels);
-        same(after_of(line, label), values);
+        SAME(column_of(line, label), labels);
+        SAME(after_of(line, label), values);
     }
 
-    same(column_of(row(shown, "separates patterns"), "; separates"), values);
-    same(column_of(row(shown, "Files only"), "Files only") - 4, values);
+    SAME(column_of(row(shown, "separates patterns"), "; separates"), values);
+    SAME(column_of(row(shown, "Files only"), "Files only") - 4, values);
 
     // The second column of marks and the button of the genres stand one under the other.
-    same(column_of(row(shown, "waits for a decision"), "[x] ? waits"), column_of(row(shown, "Choose"), "[ Choose"));
+    SAME(column_of(row(shown, "waits for a decision"), "[x] ? waits"), column_of(row(shown, "Choose"), "[ Choose"));
 
     const std::string ruled = row(shown, "From the card");
 
-    same(column_of(ruled, "\xE2\x94\x80"), labels);
+    SAME(column_of(ruled, "\xE2\x94\x80"), labels);
 
     // The pattern is as wide as the values: here the two columns of marks, wider than the hint.
     std::vector<talcite::ui::Field*> fields;
 
     fielded(*one.modals()->current(), fields);
 
-    ought(!fields.empty());
+    OUGHT(!fields.empty());
 
     if (!fields.empty())
-        same(fields.front()->area().size.wide,
+        SAME(fields.front()->area().size.wide,
              column_of(row(shown, "waits for a decision"), "[x] ? waits") + static_cast<int>(std::string_view{"[x] ? waits for a decision"}.size()) -
                  values);
 
     // An empty row under the title, above the line of the card and above the last row.
-    same(line_of(shown, "Pattern:") - line_of(shown, " Filter "), 2);
-    same(line_of(shown, "From the card") - line_of(shown, "Files only"), 2);
-    same(line_of(shown, "Matches 1 of 2") - line_of(shown, "Age rating:"), 2);
+    SAME(line_of(shown, "Pattern:") - line_of(shown, " Filter "), 2);
+    SAME(line_of(shown, "From the card") - line_of(shown, "Files only"), 2);
+    SAME(line_of(shown, "Matches 1 of 2") - line_of(shown, "Age rating:"), 2);
 
     // The count on the left of the last row, the buttons at its right end, two cells off the frame.
     const std::string last = row(shown, "Matches 1 of 2");
 
-    same(column_of(last, "Matches"), labels);
-    ought(last.find("[< OK >]") != std::string::npos);
-    same(column_of(last, "[ Cancel ]") + static_cast<int>(std::string_view{"[ Cancel ]"}.size()) + 2,
+    SAME(column_of(last, "Matches"), labels);
+    OUGHT(last.find("[< OK >]") != std::string::npos);
+    SAME(column_of(last, "[ Cancel ]") + static_cast<int>(std::string_view{"[ Cancel ]"}.size()) + 2,
          column_at(last, last.rfind("\xE2\x95\x91")));
 
     // An ordinary folder: one label, so the values start two cells after it.
     talcite::ui::Node* window = one.modals()->current();
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
@@ -2760,13 +2760,13 @@ TRIAL("Screen: the Filter window keeps its labels and values in two columns, the
 
     (void)one.dispatch(escape);
 
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
     one.right()->hold(stdfs::path{"/inne"}, {sized("a.txt", 1), sized("b.mkv", 2)});
 
     auto* other = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().back()->children()[10].get());
 
-    ought(other != nullptr);
+    OUGHT(other != nullptr);
 
     if (other == nullptr) return;
 
@@ -2775,11 +2775,11 @@ TRIAL("Screen: the Filter window keeps its labels and values in two columns, the
     const Snapshot plain = one.render({{0, 0}, {100, 36}});
     const std::string pattern = row(plain, "Pattern:");
 
-    same(column_of(pattern, "Pattern:"), column_of(pattern, "\xE2\x95\x91") + 3);
-    same(column_of(row(plain, "Files only"), "Files only") - 4,
+    SAME(column_of(pattern, "Pattern:"), column_of(pattern, "\xE2\x95\x91") + 3);
+    SAME(column_of(row(plain, "Files only"), "Files only") - 4,
          column_of(pattern, "Pattern:") + static_cast<int>(std::string_view{"Pattern:"}.size()) + 2);
-    ought(!anywhere(plain, "State:"));
-    ought(row(plain, "Matches 2 of 2").find("[< OK >]") != std::string::npos);
+    OUGHT(!anywhere(plain, "State:"));
+    OUGHT(row(plain, "Matches 2 of 2").find("[< OK >]") != std::string::npos);
 }
 
 // In a library root the Filter window asks the card too: a switch for every mark of the lens, the
@@ -2804,7 +2804,7 @@ TRIAL("Screen: in a library the Filter window asks the card and sifts as it chan
 
     auto* filter = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus().front()->children()[10].get());
 
-    ought(filter != nullptr);
+    OUGHT(filter != nullptr);
 
     if (filter == nullptr) return;
 
@@ -2812,7 +2812,7 @@ TRIAL("Screen: in a library the Filter window asks the card and sifts as it chan
 
     talcite::ui::Node* window = one.modals()->current();
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
@@ -2820,14 +2820,14 @@ TRIAL("Screen: in a library the Filter window asks the card and sifts as it chan
 
     for (const char* said : {"From the card", "in order", "target taken", "Genres:", "any", "Years:", "Running time:", "Age rating:",
                              "Matches 4 of 4", "[ Clear ]"})
-        ought(anywhere(shown, said));
+        OUGHT(anywhere(shown, said));
 
     // The years: typed into their fields, the panel follows at once.
     std::vector<talcite::ui::Field*> fields;
 
     fielded(*window, fields);
 
-    same(fields.size(), std::size_t{5});
+    SAME(fields.size(), std::size_t{5});
 
     if (fields.size() != 5) return;
 
@@ -2836,17 +2836,17 @@ TRIAL("Screen: in a library the Filter window asks the card and sifts as it chan
     for (const char letter : std::string{"1975"}) {
         talcite::ui::KeyEvent typed{talcite::ui::Key{static_cast<char32_t>(letter)}};
 
-        ought(one.dispatch(typed));
+        OUGHT(one.dispatch(typed));
     }
 
-    same(one.left()->filter().years, (twa::ui::Bounds{std::nullopt, 1975}));
-    same(names(*one.left()), (std::vector<std::string>{"Zz", "Solaris.mkv"}));
-    ought(anywhere(one.render({{0, 0}, {100, 36}}), "Matches 2 of 4"));
+    SAME(one.left()->filter().years, (twa::ui::Bounds{std::nullopt, 1975}));
+    SAME(names(*one.left()), (std::vector<std::string>{"Zz", "Solaris.mkv"}));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 36}}), "Matches 2 of 4"));
 
     // The genres: a window with the genres of the cards, the chosen ones ticked.
     talcite::ui::Button* choose = labeled<talcite::ui::Button>(*window, "Choose");
 
-    ought(choose != nullptr);
+    OUGHT(choose != nullptr);
 
     if (choose == nullptr) return;
 
@@ -2854,90 +2854,90 @@ TRIAL("Screen: in a library the Filter window asks the card and sifts as it chan
 
     talcite::ui::Node* genres = one.modals()->current();
 
-    ought(genres != nullptr && genres != window);
+    OUGHT(genres != nullptr && genres != window);
 
     if (genres == nullptr || genres == window) return;
 
     shown = one.render({{0, 0}, {100, 36}});
 
-    for (const char* said : {"Crime", "Drama", "Horror", "Sci-Fi"}) ought(anywhere(shown, said));
+    for (const char* said : {"Crime", "Drama", "Horror", "Sci-Fi"}) OUGHT(anywhere(shown, said));
 
     talcite::ui::Tick* drama = labeled<talcite::ui::Tick>(*genres, "Drama");
 
-    ought(drama != nullptr);
+    OUGHT(drama != nullptr);
 
     if (drama != nullptr) drama->pick();
 
     talcite::ui::Button* ok = labeled<talcite::ui::Button>(*genres, "OK");
 
-    ought(ok != nullptr);
+    OUGHT(ok != nullptr);
 
     if (ok != nullptr) ok->pick();
 
-    ought(one.modals()->current() == window);
-    ought(one.left()->filter().genres == std::vector<std::string>{"Drama"});
-    same(names(*one.left()), (std::vector<std::string>{"Zz", "Solaris.mkv"}));
-    ought(anywhere(one.render({{0, 0}, {100, 36}}), "Drama"));
+    OUGHT(one.modals()->current() == window);
+    OUGHT(one.left()->filter().genres == std::vector<std::string>{"Drama"});
+    SAME(names(*one.left()), (std::vector<std::string>{"Zz", "Solaris.mkv"}));
+    OUGHT(anywhere(one.render({{0, 0}, {100, 36}}), "Drama"));
 
     // A mark switched off: no lens yet, so nothing passes.
     talcite::ui::Tick* tidy = labeled<talcite::ui::Tick>(*window, "in order");
 
-    ought(tidy != nullptr);
+    OUGHT(tidy != nullptr);
 
     if (tidy != nullptr) tidy->pick();
 
-    ought(one.left()->filter().dropped == std::set<twa::ui::Mark>{twa::ui::Mark::tidy});
-    same(names(*one.left()), (std::vector<std::string>{}));
+    OUGHT(one.left()->filter().dropped == std::set<twa::ui::Mark>{twa::ui::Mark::tidy});
+    SAME(names(*one.left()), (std::vector<std::string>{}));
 
     // Cancel: the filter from before.
     talcite::ui::Button* cancel = labeled<talcite::ui::Button>(*window, "Cancel");
 
-    ought(cancel != nullptr);
+    OUGHT(cancel != nullptr);
 
     if (cancel != nullptr) cancel->pick();
 
-    ought(one.modals()->current() == nullptr);
-    ought(one.left()->filter() == twa::ui::Filter{});
-    same(names(*one.left()).size(), std::size_t{4});
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.left()->filter() == twa::ui::Filter{});
+    SAME(names(*one.left()).size(), std::size_t{4});
 
     // OK keeps what the window shows; Clear takes everything off.
     filter->pick();
     window = one.modals()->current();
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
     for (const char letter : std::string{"*.mkv"}) {
         talcite::ui::KeyEvent typed{talcite::ui::Key{static_cast<char32_t>(letter)}};
 
-        ought(one.dispatch(typed));
+        OUGHT(one.dispatch(typed));
     }
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(enter));
-    ought(one.modals()->current() == nullptr);
-    same(one.left()->filter().pattern, std::string{"*.mkv"});
-    ought(anywhere(one.render({{0, 0}, {100, 36}}), "1 of 4 · *.mkv"));
+    OUGHT(one.dispatch(enter));
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(one.left()->filter().pattern, std::string{"*.mkv"});
+    OUGHT(anywhere(one.render({{0, 0}, {100, 36}}), "1 of 4 · *.mkv"));
 
     filter->pick();
     window = one.modals()->current();
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
     talcite::ui::Button* clear = labeled<talcite::ui::Button>(*window, "Clear");
 
-    ought(clear != nullptr);
+    OUGHT(clear != nullptr);
 
     if (clear != nullptr) clear->pick();
 
-    ought(one.modals()->current() == nullptr);
-    ought(one.left()->filter().pattern.empty());
-    ought(!one.left()->filtered());
-    same(names(*one.left()).size(), std::size_t{4});
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.left()->filter().pattern.empty());
+    OUGHT(!one.left()->filtered());
+    SAME(names(*one.left()).size(), std::size_t{4});
 }
 
 // --- F5–F8 --------------------------------------------------------------------------------------
@@ -3003,12 +3003,12 @@ TRIAL("Screen: a new visit cancels the previous one without an error window") {
     one.visit(one.left(), where / "nie ma takiego");
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     settled(loop, 30);
 
-    ought(one.modals()->current() == nullptr);
-    same(one.left()->where(), where);
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(one.left()->where(), where);
 }
 
 TRIAL("Screen: F7 makes a folder and the panel sees it") {
@@ -3022,37 +3022,37 @@ TRIAL("Screen: F7 makes a folder and the panel sees it") {
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
     pressed(one, talcite::ui::Code::f7);
 
-    ought(one.modals()->current() != nullptr);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Enter directory name:"));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Enter directory name:"));
 
     typed(one, "nowy");
     pressed(one, talcite::ui::Code::enter);
 
-    ought(one.modals()->current() == nullptr);
-    ought(awaited(loop, [&one] { return listed(*one.left(), "nowy"); }));
-    ought(stdfs::is_directory(where / "nowy"));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(awaited(loop, [&one] { return listed(*one.left(), "nowy"); }));
+    OUGHT(stdfs::is_directory(where / "nowy"));
 
     // An empty name does nothing: neither a folder nor an error window after a turn of the loop; the
     // same goes for Esc.
     pressed(one, talcite::ui::Code::f7);
     pressed(one, talcite::ui::Code::enter);
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
     settled(loop);
 
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
     pressed(one, talcite::ui::Code::f7);
     typed(one, "drugi");
     pressed(one, talcite::ui::Code::escape);
-    ought(one.modals()->current() == nullptr);
-    ought(!stdfs::exists(where / "drugi"));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(!stdfs::exists(where / "drugi"));
 
     // Spaces at the end of a name are cut off, in every part of it, since Windows Explorer cannot
     // handle such a name; a name of spaces alone makes nothing.
@@ -3060,9 +3060,9 @@ TRIAL("Screen: F7 makes a folder and the panel sees it") {
     typed(one, "trzeci  /czwarty ");
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&where] { return stdfs::is_directory(where / "trzeci" / "czwarty"); }));
-    ought(spelled_in(where, "trzeci") && !spelled_in(where, "trzeci  "));
-    ought(spelled_in(where / "trzeci", "czwarty") && !spelled_in(where / "trzeci", "czwarty "));
+    OUGHT(awaited(loop, [&where] { return stdfs::is_directory(where / "trzeci" / "czwarty"); }));
+    OUGHT(spelled_in(where, "trzeci") && !spelled_in(where, "trzeci  "));
+    OUGHT(spelled_in(where / "trzeci", "czwarty") && !spelled_in(where / "trzeci", "czwarty "));
 
     pressed(one, talcite::ui::Code::f7);
     typed(one, "   ");
@@ -3070,7 +3070,7 @@ TRIAL("Screen: F7 makes a folder and the panel sees it") {
 
     settled(loop);
 
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 }
 
 TRIAL("Screen: F8 asks and deletes, No and Esc keep, on .. nothing") {
@@ -3084,48 +3084,48 @@ TRIAL("Screen: F8 asks and deletes, No and Esc keep, on .. nothing") {
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
     // On `..`, F8 does nothing.
     pressed(one, talcite::ui::Code::f8);
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
     // Row 2: plik.txt. The question carries the name, and No leaves the file.
     one.left()->table()->which(2);
     pressed(one, talcite::ui::Code::f8);
-    ought(one.modals()->current() != nullptr);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Delete file"));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "\"plik.txt\"?"));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Delete file"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "\"plik.txt\"?"));
 
     // Deleting goes through the pool, so "leaves the file" is checked after turns of the loop, not at
     // once.
     pressed(one, U'N');
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
     settled(loop);
-    ought(stdfs::exists(where / "plik.txt"));
+    OUGHT(stdfs::exists(where / "plik.txt"));
 
     pressed(one, talcite::ui::Code::f8);
     pressed(one, talcite::ui::Code::escape);
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
     settled(loop);
-    ought(stdfs::exists(where / "plik.txt"));
+    OUGHT(stdfs::exists(where / "plik.txt"));
 
     // Yes deletes, and the panel is read again. No window stands while the pool deletes: the
     // progress is in the hint line.
     pressed(one, talcite::ui::Code::f8);
     pressed(one, U'Y');
-    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr && !listed(*one.left(), "plik.txt"); }));
-    ought(!stdfs::exists(where / "plik.txt"));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() == nullptr && !listed(*one.left(), "plik.txt"); }));
+    OUGHT(!stdfs::exists(where / "plik.txt"));
 
     // A folder: a different question, the same result.
     one.left()->table()->which(1);
     pressed(one, talcite::ui::Code::f8);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Delete directory"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Delete directory"));
     pressed(one, U'Y');
-    ought(awaited(loop, [&one] { return !listed(*one.left(), "podkatalog"); }));
-    ought(!stdfs::exists(where / "podkatalog"));
+    OUGHT(awaited(loop, [&one] { return !listed(*one.left(), "podkatalog"); }));
+    OUGHT(!stdfs::exists(where / "podkatalog"));
 }
 
 // The kind named in the question comes from the entry itself, also when it is selected, so a single
@@ -3141,7 +3141,7 @@ TRIAL("Screen: one selected folder is a folder in the F8, F5 and F6 questions") 
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -3151,21 +3151,21 @@ TRIAL("Screen: one selected folder is a folder in the F8, F5 and F6 questions") 
     one.left()->table()->which(2);
 
     pressed(one, talcite::ui::Code::f8);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Delete directory"));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "\"podkatalog\"?"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Delete directory"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "\"podkatalog\"?"));
     pressed(one, talcite::ui::Code::escape);
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
     pressed(one, talcite::ui::Code::f5);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Copy directory \"podkatalog\" to:"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Copy directory \"podkatalog\" to:"));
     pressed(one, talcite::ui::Code::escape);
 
     pressed(one, talcite::ui::Code::f6);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Move directory \"podkatalog\" to:"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Move directory \"podkatalog\" to:"));
     pressed(one, talcite::ui::Code::escape);
 
-    ought(one.modals()->current() == nullptr);
-    ought(stdfs::exists(where / "podkatalog"));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(stdfs::exists(where / "podkatalog"));
 }
 
 // A job shows its progress in the hint line, not in a window: which entry out of how many, the
@@ -3197,8 +3197,8 @@ TRIAL("Screen: F5 shows its progress in the hint line, and Esc on a question end
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -3206,43 +3206,43 @@ TRIAL("Screen: F5 shows its progress in the hint line, and Esc on a question end
     one.left()->table()->which(2);
     pressed(one, talcite::ui::Code::insert);
     pressed(one, talcite::ui::Code::insert);
-    same(one.left()->marked().size(), std::size_t{2});
+    SAME(one.left()->marked().size(), std::size_t{2});
 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
     // The job has not started either entry yet: both wait, dimmed, and their marks went with them
     // into the job.
-    ought(one.left()->queued(where / "a.txt") && one.left()->queued(where / "b.txt"));
-    ought(one.left()->marked().empty());
+    OUGHT(one.left()->queued(where / "a.txt") && one.left()->queued(where / "b.txt"));
+    OUGHT(one.left()->marked().empty());
 
     // a.txt goes over at once; b.txt exists in the target, so the clash window comes. It is the
     // only window: there is none beneath it. Neither waits now: a.txt is done, b.txt is under way.
-    ought(clashed(loop, one));
-    ought(stdfs::exists(where / "cel" / "a.txt"));
-    ought(!one.left()->queued(where / "a.txt") && !one.left()->queued(where / "b.txt"));
+    OUGHT(clashed(loop, one));
+    OUGHT(stdfs::exists(where / "cel" / "a.txt"));
+    OUGHT(!one.left()->queued(where / "a.txt") && !one.left()->queued(where / "b.txt"));
 
     // The hint line, one row above the command line, speaks of the second entry of two. The pool
     // weighs the entries meanwhile; once it has, the bytes follow (seven of thirty), and the bar
     // counts by weight: a.txt weighs its 7 bytes and one step, b.txt its 23 bytes and one step, so
     // the bar stands at 8 of 32, not at one entry of two.
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "7 B of 30 B"); }));
+    OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "7 B of 30 B"); }));
 
     const Snapshot told = one.render({{0, 0}, {80, 24}});
 
-    ought(read(told, 21).find("Copying 2/2") != std::string::npos);
-    ought(read(told, 21).find("25%") != std::string::npos);
-    ought(one.hauling());
+    OUGHT(read(told, 21).find("Copying 2/2") != std::string::npos);
+    OUGHT(read(told, 21).find("25%") != std::string::npos);
+    OUGHT(one.hauling());
 
     pressed(one, talcite::ui::Code::escape);
 
-    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr && !one.hauling(); }));
-    same(inside(where / "cel" / "b.txt"), std::string{"old"});
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() == nullptr && !one.hauling(); }));
+    SAME(inside(where / "cel" / "b.txt"), std::string{"old"});
 
     // The job is over, so the hint line is the panel's again, and nothing is marked: the file not
     // copied is told by the job's end, not by a mark that would take it into the next operation.
-    ought(read(one.render({{0, 0}, {80, 24}}), 21).find("Copying") == std::string::npos);
-    ought(one.left()->marked().empty());
+    OUGHT(read(one.render({{0, 0}, {80, 24}}), 21).find("Copying") == std::string::npos);
+    OUGHT(one.left()->marked().empty());
 }
 
 namespace {
@@ -3288,8 +3288,8 @@ TRIAL("Screen: a question from the queue holds its answers for a moment after it
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -3300,43 +3300,43 @@ TRIAL("Screen: a question from the queue holds its answers for a moment after it
     pressed(one, talcite::ui::Code::enter);
 
     // The question opens while nothing is drawn, and it waits longer than the moment unseen.
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
     time.advance(std::chrono::milliseconds{400});
 
-    ought(one.withholding());
+    OUGHT(one.withholding());
 
-    ought(clashed(loop, one));
+    OUGHT(clashed(loop, one));
 
     talcite::ui::Button* overwrite = button(*one.modals()->current(), "Replace");
 
-    ought(overwrite != nullptr && !overwrite->enabled());
+    OUGHT(overwrite != nullptr && !overwrite->enabled());
 
     // Typing goes nowhere: neither a letter of a button, nor Enter, nor Esc answers.
     pressed(one, U'S');
     pressed(one, talcite::ui::Code::enter);
     pressed(one, talcite::ui::Code::escape);
 
-    ought(one.modals()->current() != nullptr);
-    ought(one.hauling());
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(one.hauling());
 
     // The real clock does not count here: only the screen's clock lifts the guard.
-    ought(one.withholding());
+    OUGHT(one.withholding());
 
     time.advance(std::chrono::milliseconds{300});
 
-    ought(!one.withholding());
+    OUGHT(!one.withholding());
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(overwrite->enabled());
+    OUGHT(overwrite->enabled());
 
     // Skip had the focus when the question opened, so Enter now skips: Enter pressed out of habit
     // loses nothing.
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
-    ought(inside(where / "cel" / "a.txt") != "nowy");
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(inside(where / "cel" / "a.txt") != "nowy");
 }
 
 namespace {
@@ -3359,8 +3359,8 @@ stdfs::path queued(talcite::Loop& loop, twa::ui::Panels& one, twa::Settings& set
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -3393,36 +3393,36 @@ TRIAL("Screen: copying and then deleting the source wait in one queue and go in 
 
     const stdfs::path where = queued(loop, one, settings, "twa-kolejnosc");
 
-    ought(stopping(one) != nullptr && !stopping(one)->enabled());
+    OUGHT(stopping(one) != nullptr && !stopping(one)->enabled());
 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
-    ought(one.left()->marked().empty());
+    OUGHT(one.left()->marked().empty());
 
     // Row 3: b.txt, after `..`, cel and a.txt.
     one.left()->table()->which(3);
     pressed(one, talcite::ui::Code::f8);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "\"b.txt\"?"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "\"b.txt\"?"));
     pressed(one, U'Y');
 
     const std::string told = read(one.render({{0, 0}, {80, 24}}), 21);
 
-    ought(told.find("Copying 1/2") != std::string::npos);
-    ought(told.find("+1 waiting") != std::string::npos);
-    ought(one.hauling());
-    ought(stopping(one)->enabled());
+    OUGHT(told.find("Copying 1/2") != std::string::npos);
+    OUGHT(told.find("+1 waiting") != std::string::npos);
+    OUGHT(one.hauling());
+    OUGHT(stopping(one)->enabled());
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
-    same(inside(where / "cel" / "a.txt"), std::string{"aaa"});
-    same(inside(where / "cel" / "b.txt"), std::string{"bbb"});
-    same(inside(where / "a.txt"), std::string{"aaa"});
-    ought(!stdfs::exists(where / "b.txt"));
-    ought(!stopping(one)->enabled());
+    SAME(inside(where / "cel" / "a.txt"), std::string{"aaa"});
+    SAME(inside(where / "cel" / "b.txt"), std::string{"bbb"});
+    SAME(inside(where / "a.txt"), std::string{"aaa"});
+    OUGHT(!stdfs::exists(where / "b.txt"));
+    OUGHT(!stopping(one)->enabled());
 
-    ought(awaited(loop, [&one] { return !listed(*one.left(), "b.txt"); }));
-    ought(listed(*one.left(), "a.txt"));
-    ought(one.left()->marked().empty());
+    OUGHT(awaited(loop, [&one] { return !listed(*one.left(), "b.txt"); }));
+    OUGHT(listed(*one.left(), "a.txt"));
+    OUGHT(one.left()->marked().empty());
 }
 
 // Stop asks first and names how many jobs wait, since they go too. No leaves everything running; Yes
@@ -3439,7 +3439,7 @@ TRIAL("Screen: Stop asks, No goes on, Yes drops the waiting jobs and ends the ru
     // With nothing running, Stop has nothing to ask about.
     pressed(one, U'x', talcite::ui::Mods{.ctrl = true});
     pressed(one, U'a');
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
@@ -3452,31 +3452,31 @@ TRIAL("Screen: Stop asks, No goes on, Yes drops the waiting jobs and ends the ru
 
     Snapshot asked = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(asked, "Stop the running file operation?"));
-    ought(anywhere(asked, "Dropped from the queue as well: 1"));
+    OUGHT(anywhere(asked, "Stop the running file operation?"));
+    OUGHT(anywhere(asked, "Dropped from the queue as well: 1"));
 
     pressed(one, U'N');
-    ought(one.modals()->current() == nullptr);
-    ought(one.hauling());
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.hauling());
 
     pressed(one, U'x', talcite::ui::Mods{.ctrl = true});
     pressed(one, U'a');
     pressed(one, U'Y');
 
-    ought(!one.hauling());
-    ought(read(one.render({{0, 0}, {80, 24}}), 21).find("Copying") == std::string::npos);
+    OUGHT(!one.hauling());
+    OUGHT(read(one.render({{0, 0}, {80, 24}}), 21).find("Copying") == std::string::npos);
 
     // The copy was stopped before its first file and the deletion never started: the pool may still
     // answer the copy's first question, but nobody acts on the answer.
     settled(loop);
 
-    ought(stdfs::exists(where / "a.txt"));
-    ought(stdfs::exists(where / "b.txt"));
-    ought(!stdfs::exists(where / "cel" / "a.txt"));
-    ought(!stdfs::exists(where / "cel" / "b.txt"));
+    OUGHT(stdfs::exists(where / "a.txt"));
+    OUGHT(stdfs::exists(where / "b.txt"));
+    OUGHT(!stdfs::exists(where / "cel" / "a.txt"));
+    OUGHT(!stdfs::exists(where / "cel" / "b.txt"));
 
     // The marks went with the copy into the queue and do not come back with Stop.
-    ought(one.left()->marked().empty());
+    OUGHT(one.left()->marked().empty());
 }
 
 // Quitting while jobs run asks first and names them: the copy at its first entry and the deletion
@@ -3513,43 +3513,43 @@ TRIAL("Screen: F10 while jobs run names them, Cancel goes on, Stop and quit ends
 
     const Snapshot asked = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(asked, "Quit twa?"));
-    ought(anywhere(asked, "• copying 2 items into “cel” — now 1 of 2"));
-    ought(anywhere(asked, "• deleting “b.txt” — waiting"));
-    ought(anywhere(asked, "Quitting stops them safely"));
-    ought(!anywhere(asked, "a command in the terminal"));
+    OUGHT(anywhere(asked, "Quit twa?"));
+    OUGHT(anywhere(asked, "• copying 2 items into “cel” — now 1 of 2"));
+    OUGHT(anywhere(asked, "• deleting “b.txt” — waiting"));
+    OUGHT(anywhere(asked, "Quitting stops them safely"));
+    OUGHT(!anywhere(asked, "a command in the terminal"));
 
     pressed(one, talcite::ui::Code::escape);
-    same(ended, 0);
-    ought(one.hauling());
-    ought(one.modals()->current() == nullptr);
+    SAME(ended, 0);
+    OUGHT(one.hauling());
+    OUGHT(one.modals()->current() == nullptr);
 
     pressed(one, talcite::ui::Code::f10);
     pressed(one, U'S');
-    same(ended, 0);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Quitting…"));
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Stopping safely: copying 2 items into “cel”."));
+    SAME(ended, 0);
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Quitting…"));
+    OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Stopping safely: copying 2 items into “cel”."));
 
     const talcite::ui::Modal* waiting = one.modals()->current();
 
     pressed(one, talcite::ui::Code::f10);
-    ought(one.modals()->current() == waiting);
+    OUGHT(one.modals()->current() == waiting);
 
     pressed(one, talcite::ui::Code::escape);
-    ought(one.modals()->current() == waiting);
+    OUGHT(one.modals()->current() == waiting);
 
-    ought(awaited(loop, [&ended] { return ended == 1; }));
-    ought(!one.hauling());
-    ought(one.modals()->current() == nullptr);
+    OUGHT(awaited(loop, [&ended] { return ended == 1; }));
+    OUGHT(!one.hauling());
+    OUGHT(one.modals()->current() == nullptr);
 
     settled(loop);
 
-    same(ended, 1);
-    ought(!stdfs::exists(where / "cel" / "a.txt"));
-    ought(!stdfs::exists(where / "cel" / "b.txt"));
-    ought(stdfs::exists(where / "a.txt"));
-    ought(stdfs::exists(where / "b.txt"));
+    SAME(ended, 1);
+    OUGHT(!stdfs::exists(where / "cel" / "a.txt"));
+    OUGHT(!stdfs::exists(where / "cel" / "b.txt"));
+    OUGHT(stdfs::exists(where / "a.txt"));
+    OUGHT(stdfs::exists(where / "b.txt"));
 }
 
 // The entry under way when the person quits is not cut short: the copy of a.txt ends whole, and
@@ -3574,16 +3574,16 @@ TRIAL("Screen: Stop and quit lets the entry under way finish and starts no other
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one, &where] { return !one.left()->queued(where / "a.txt") && one.left()->busy(where / "a.txt"); }));
+    OUGHT(awaited(loop, [&one, &where] { return !one.left()->queued(where / "a.txt") && one.left()->busy(where / "a.txt"); }));
 
     pressed(one, talcite::ui::Code::f10);
     { const Snapshot dbg = one.render({{0, 0}, {80, 24}}); for (int y = 0; y < 24; ++y) std::fprintf(stderr, "%s\n", read(dbg, y).c_str()); }
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "• copying 2 items into “cel” — now 1 of 2"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "• copying 2 items into “cel” — now 1 of 2"));
 
     pressed(one, U'S');
-    same(ended, 0);
+    SAME(ended, 0);
 
-    ought(awaited(loop, [&ended] { return ended == 1; }));
+    OUGHT(awaited(loop, [&ended] { return ended == 1; }));
 
     settled(loop);
 
@@ -3591,10 +3591,10 @@ TRIAL("Screen: Stop and quit lets the entry under way finish and starts no other
 
     std::getline(std::ifstream{where / "cel" / "a.txt"}, copied);
 
-    same(copied, std::string{"aaa"});
-    ought(!stdfs::exists(where / "cel" / "b.txt"));
-    ought(stdfs::exists(where / "b.txt"));
-    ought(!one.left()->busy(where / "b.txt"));
+    SAME(copied, std::string{"aaa"});
+    OUGHT(!stdfs::exists(where / "cel" / "b.txt"));
+    OUGHT(stdfs::exists(where / "b.txt"));
+    OUGHT(!one.left()->busy(where / "b.txt"));
 }
 
 TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing target gives a message") {
@@ -3615,38 +3615,38 @@ TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing targ
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
 
     (void)one.render({{0, 0}, {80, 24}});
 
     // The left panel: `..`, cel, podkatalog, plik.txt.
     one.left()->table()->which(3);
-    same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"plik.txt"});
+    SAME(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"plik.txt"});
 
     pressed(one, talcite::ui::Code::f5);
-    ought(one.modals()->current() != nullptr);
+    OUGHT(one.modals()->current() != nullptr);
 
     const Snapshot asked = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(asked, "Copy file \"plik.txt\" to:"));
+    OUGHT(anywhere(asked, "Copy file \"plik.txt\" to:"));
 
     // The destination is checked in the field, not on the screen: the long path of the temporary
     // folder on Windows (C:\Users\…\AppData\Local\Temp\…) does not fit in the field and scrolls out
     // of view.
     const talcite::ui::Field* aim = fielded(*one.modals()->current());
 
-    ought(aim != nullptr);
-    same(aim->text(), talcite::fs::to_string(where / "cel"));
+    OUGHT(aim != nullptr);
+    SAME(aim->text(), talcite::fs::to_string(where / "cel"));
 
     // The entry shows in the right panel while the copy still runs, so the trial waits for the job
     // to end: a source changed before the copy reads it would arrive whole, and the second copy
     // would find its twin.
     pressed(one, talcite::ui::Code::enter);
-    ought(one.modals()->current() == nullptr);
-    ought(awaited(loop, [&one] { return listed(*one.right(), "plik.txt") && !one.hauling(); }));
-    same(inside(where / "cel" / "plik.txt"), std::string{"abc"});
-    ought(stdfs::exists(where / "plik.txt"));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(awaited(loop, [&one] { return listed(*one.right(), "plik.txt") && !one.hauling(); }));
+    SAME(inside(where / "cel" / "plik.txt"), std::string{"abc"});
+    OUGHT(stdfs::exists(where / "plik.txt"));
 
     // The second time the destination exists, and the source has changed meanwhile: the clash
     // window comes instead of a message, because existence is checked before anything moves. The
@@ -3655,7 +3655,7 @@ TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing targ
 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
-    ought(clashed(loop, one));
+    OUGHT(clashed(loop, one));
     pressed(one, talcite::ui::Code::escape);
 
     // A move asks about an existing destination just like a copy; only the destination is never
@@ -3663,23 +3663,23 @@ TRIAL("Screen: F5 copies to the other panel's folder, F6 moves, an existing targ
     one.left()->table()->which(3);
     pressed(one, talcite::ui::Code::f6);
     pressed(one, talcite::ui::Code::enter);
-    ought(clashed(loop, one));
+    OUGHT(clashed(loop, one));
     pressed(one, talcite::ui::Code::escape);
-    ought(stdfs::exists(where / "plik.txt"));
+    OUGHT(stdfs::exists(where / "plik.txt"));
 
     // F6: the moved file disappears from the source and appears in the destination; both panels are
     // read again.
     one.left()->table()->which(2);
-    same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"podkatalog"});
+    SAME(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"podkatalog"});
 
     pressed(one, talcite::ui::Code::f6);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Move directory \"podkatalog\" to:"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Move directory \"podkatalog\" to:"));
     pressed(one, talcite::ui::Code::enter);
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         return listed(*one.right(), "podkatalog") && !listed(*one.left(), "podkatalog");
     }));
-    ought(stdfs::exists(where / "cel" / "podkatalog" / "wewnatrz.md"));
-    ought(!stdfs::exists(where / "podkatalog"));
+    OUGHT(stdfs::exists(where / "cel" / "podkatalog" / "wewnatrz.md"));
+    OUGHT(!stdfs::exists(where / "podkatalog"));
 }
 
 // A relative target counts from the active panel, as in F7 and in Midnight Commander, not from the
@@ -3703,9 +3703,9 @@ TRIAL("Screen: a relative F5 or F6 target counts from the active panel, a bare n
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
-    ought(stdfs::current_path(why) != where);
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+    OUGHT(stdfs::current_path(why) != where);
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -3716,19 +3716,19 @@ TRIAL("Screen: a relative F5 or F6 target counts from the active panel, a bare n
     fielded(*one.modals()->current())->text("podkatalog");
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [where] { return stdfs::exists(where / "podkatalog" / "plik.txt"); }));
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [where] { return stdfs::exists(where / "podkatalog" / "plik.txt"); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
     one.left()->table()->which(3);
-    same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"plik.txt"});
+    SAME(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"plik.txt"});
 
     pressed(one, talcite::ui::Code::f6);
     fielded(*one.modals()->current())->text("nowy.txt");
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one] { return listed(*one.left(), "nowy.txt") && !listed(*one.left(), "plik.txt"); }));
-    same(inside(where / "nowy.txt"), std::string{"abc"});
-    ought(!stdfs::exists(where / "cel" / "nowy.txt"));
+    OUGHT(awaited(loop, [&one] { return listed(*one.left(), "nowy.txt") && !listed(*one.left(), "plik.txt"); }));
+    SAME(inside(where / "nowy.txt"), std::string{"abc"});
+    OUGHT(!stdfs::exists(where / "cel" / "nowy.txt"));
 }
 
 // --- Selection ----------------------------------------------------------------------------------
@@ -3744,11 +3744,11 @@ TRIAL("Panel: targets are the selected entries, or else the current one, never .
 
     // Rows: `..`, kat, a.txt, b.txt. On `..` there is nothing to act on.
     one->table()->which(0);
-    ought(one->targets().empty());
+    OUGHT(one->targets().empty());
 
     one->table()->which(2);
-    same(one->targets().size(), std::size_t{1});
-    same(talcite::fs::to_string(one->targets().front()->where.filename()), std::string{"a.txt"});
+    SAME(one->targets().size(), std::size_t{1});
+    SAME(talcite::fs::to_string(one->targets().front()->where.filename()), std::string{"a.txt"});
 
     // The selected entries win over the current one. A row chosen directly in the table is no mark,
     // `..` least of all: the panel keeps the marks, and the table only shows them.
@@ -3761,9 +3761,9 @@ TRIAL("Panel: targets are the selected entries, or else the current one, never .
 
     const std::vector<const Entry*> marked = one->targets();
 
-    same(marked.size(), std::size_t{2});
-    same(talcite::fs::to_string(marked[0]->where.filename()), std::string{"kat"});
-    same(talcite::fs::to_string(marked[1]->where.filename()), std::string{"b.txt"});
+    SAME(marked.size(), std::size_t{2});
+    SAME(talcite::fs::to_string(marked[0]->where.filename()), std::string{"kat"});
+    SAME(talcite::fs::to_string(marked[1]->where.filename()), std::string{"b.txt"});
 
     // In the root `..` exists too (it leads to This computer) and is not a target either; the entry
     // below it is.
@@ -3774,10 +3774,10 @@ TRIAL("Panel: targets are the selected entries, or else the current one, never .
     (void)other.render({{0, 0}, {40, 10}});
 
     root->table()->which(0);
-    same(root->targets().size(), std::size_t{0});
+    SAME(root->targets().size(), std::size_t{0});
 
     root->table()->which(1);
-    same(root->targets().size(), std::size_t{1});
+    SAME(root->targets().size(), std::size_t{1});
 }
 
 TRIAL("Panel: flipping toggles the selection and moves down, .. is never selected, the footer counts") {
@@ -3789,20 +3789,20 @@ TRIAL("Panel: flipping toggles the selection and moves down, .. is never selecte
 
     one->table()->focus();
 
-    ought(one->marked().empty());
-    same(one->footer(), std::string{""});
+    OUGHT(one->marked().empty());
+    SAME(one->footer(), std::string{""});
 
     // On `..` nothing gets selected, also not in the table, which would paint it as selected, but the
     // cursor moves down.
     one->flip();
-    ought(one->marked().empty());
-    ought(!one->table()->chosen().contains(0));
-    same(*one->table()->which(), std::size_t{1});
+    OUGHT(one->marked().empty());
+    OUGHT(!one->table()->chosen().contains(0));
+    SAME(*one->table()->which(), std::size_t{1});
 
     // Selected from outside, directly in the table, `..` still does not count as selected.
     one->table()->chosen().add(0);
 
-    ought(one->marked().empty());
+    OUGHT(one->marked().empty());
 
     one->table()->chosen().remove(0);
 
@@ -3810,37 +3810,37 @@ TRIAL("Panel: flipping toggles the selection and moves down, .. is never selecte
     // it as selected. Two inversions return to the state before.
     one->invert();
 
-    ought(!one->table()->chosen().contains(0));
-    same(one->marked().size(), std::size_t{3});
+    OUGHT(!one->table()->chosen().contains(0));
+    SAME(one->marked().size(), std::size_t{3});
 
     one->invert();
 
-    ought(one->marked().empty());
+    OUGHT(one->marked().empty());
 
     // Rows: `..`, kat, a.txt, b.txt.
     one->flip();
     one->flip();
 
-    same(one->marked().size(), std::size_t{2});
-    same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"kat"});
-    same(talcite::fs::to_string(one->marked()[1]->where.filename()), std::string{"a.txt"});
-    same(one->footer(), std::string{"100 in 2 files"});
+    SAME(one->marked().size(), std::size_t{2});
+    SAME(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"kat"});
+    SAME(talcite::fs::to_string(one->marked()[1]->where.filename()), std::string{"a.txt"});
+    SAME(one->footer(), std::string{"100 in 2 files"});
 
     // Once more on the same entry: deselects it.
     one->table()->which(2);
 
     one->flip();
-    same(one->marked().size(), std::size_t{1});
-    same(one->footer(), std::string{"0 in 1 file"});
+    SAME(one->marked().size(), std::size_t{1});
+    SAME(one->footer(), std::string{"0 in 1 file"});
 
     // Large numbers with thousands separated by spaces.
     one->table()->which(3);
 
     one->flip();
-    same(one->footer(), std::string{"2,000 in 2 files"});
+    SAME(one->footer(), std::string{"2,000 in 2 files"});
 
     // It is drawn in the bottom edge.
-    ought(read(top.render({{0, 0}, {40, 10}}), 9).find("2,000 in 2 files") != std::string::npos);
+    OUGHT(read(top.render({{0, 0}, {40, 10}}), 9).find("2,000 in 2 files") != std::string::npos);
 }
 
 // A mark stays on its entry while a filter hides it, as in Midnight Commander: the footer counts
@@ -3858,56 +3858,56 @@ TRIAL("Panel: a mark the filter hides stays on its entry and comes back with it"
     one->flip();
     one->flip();
 
-    same(one->footer(), std::string{"2,100 in 2 files"});
+    SAME(one->footer(), std::string{"2,100 in 2 files"});
 
     one->filter(twa::ui::Filter{"*.txt"});
 
     // Rows: `..`, a.txt, c.txt.
-    same(one->entries().size(), std::size_t{3});
-    same(one->marked().size(), std::size_t{1});
-    same(one->targets().size(), std::size_t{1});
-    ought(one->footer().starts_with("100 in 1 file"));
-    ought(one->table()->chosen().contains(1) && !one->table()->chosen().contains(2));
+    SAME(one->entries().size(), std::size_t{3});
+    SAME(one->marked().size(), std::size_t{1});
+    SAME(one->targets().size(), std::size_t{1});
+    OUGHT(one->footer().starts_with("100 in 1 file"));
+    OUGHT(one->table()->chosen().contains(1) && !one->table()->chosen().contains(2));
 
     // Marking what is in view leaves the hidden mark alone.
     one->invert();
 
-    same(one->marked().size(), std::size_t{1});
-    same(talcite::fs::to_string(one->marked().front()->where.filename()), std::string{"c.txt"});
+    SAME(one->marked().size(), std::size_t{1});
+    SAME(talcite::fs::to_string(one->marked().front()->where.filename()), std::string{"c.txt"});
 
     one->filter(twa::ui::Filter{});
 
-    same(one->marked().size(), std::size_t{2});
-    same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.mkv"});
-    same(talcite::fs::to_string(one->marked()[1]->where.filename()), std::string{"c.txt"});
-    same(one->footer(), std::string{"2,030 in 2 files"});
-    ought(one->table()->chosen().contains(2) && one->table()->chosen().contains(3));
+    SAME(one->marked().size(), std::size_t{2});
+    SAME(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.mkv"});
+    SAME(talcite::fs::to_string(one->marked()[1]->where.filename()), std::string{"c.txt"});
+    SAME(one->footer(), std::string{"2,030 in 2 files"});
+    OUGHT(one->table()->chosen().contains(2) && one->table()->chosen().contains(3));
 
     // A new order: the rows change places, the marks go with their entries.
     one->sort(twa::ui::Sort{twa::ui::Order::size, false});
 
-    same(one->marked().size(), std::size_t{2});
+    SAME(one->marked().size(), std::size_t{2});
 
     for (std::size_t at = 1; at < one->entries().size(); ++at)
-        same(one->table()->chosen().contains(at), one->entries()[at].where.filename() != stdfs::path{"a.txt"});
+        SAME(one->table()->chosen().contains(at), one->entries()[at].where.filename() != stdfs::path{"a.txt"});
 
     // The same folder read again without b.mkv: its mark goes, and it does not come back with a new
     // b.mkv.
     one->hold(stdfs::path{"/dom"}, {sized("a.txt", 100), sized("c.txt", 30)});
 
-    same(one->marked().size(), std::size_t{1});
-    same(one->footer(), std::string{"30 in 1 file"});
+    SAME(one->marked().size(), std::size_t{1});
+    SAME(one->footer(), std::string{"30 in 1 file"});
 
     one->hold(stdfs::path{"/dom"}, {sized("a.txt", 100), sized("b.mkv", 5), sized("c.txt", 30)});
 
-    same(one->marked().size(), std::size_t{1});
+    SAME(one->marked().size(), std::size_t{1});
 
     // A file operation done with an entry takes its mark off, in the table too.
     one->unmark(stdfs::path{"/dom"} / "c.txt");
 
-    ought(one->marked().empty());
-    ought(one->table()->chosen().empty());
-    same(one->footer(), std::string{""});
+    OUGHT(one->marked().empty());
+    OUGHT(one->table()->chosen().empty());
+    SAME(one->footer(), std::string{""});
 
     one->table()->which(1);
     one->flip();
@@ -3918,7 +3918,7 @@ TRIAL("Panel: a mark the filter hides stays on its entry and comes back with it"
     one->filter(twa::ui::Filter{});
     one->hold(stdfs::path{"/dom"}, {sized("a.txt", 100), sized("b.mkv", 5), sized("c.txt", 30)});
 
-    ought(one->marked().empty());
+    OUGHT(one->marked().empty());
 }
 
 // Marking with the keyboard beyond Insert, as in Midnight Commander: Shift with an arrow toggles
@@ -3937,7 +3937,7 @@ TRIAL("Screen: Shift with the cursor keys, Ctrl+T and Ctrl+A mark in the panel")
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -3947,32 +3947,32 @@ TRIAL("Screen: Shift with the cursor keys, Ctrl+T and Ctrl+A mark in the panel")
     pressed(one, talcite::ui::Code::down, talcite::ui::Mods{.shift = true});
     pressed(one, talcite::ui::Code::down, talcite::ui::Mods{.shift = true});
     pressed(one, talcite::ui::Code::down, talcite::ui::Mods{.shift = true});
-    same(one.left()->marked().size(), std::size_t{2});
-    same(*one.left()->table()->which(), std::size_t{3});
+    SAME(one.left()->marked().size(), std::size_t{2});
+    SAME(*one.left()->table()->which(), std::size_t{3});
 
     // Going back up toggles each row before leaving it: c.txt goes in, b.txt goes out.
     pressed(one, talcite::ui::Code::up, talcite::ui::Mods{.shift = true});
     pressed(one, talcite::ui::Code::up, talcite::ui::Mods{.shift = true});
-    same(one.left()->marked().size(), std::size_t{2});
-    same(talcite::fs::to_string(one.left()->marked()[0]->where.filename()), std::string{"a.txt"});
-    same(talcite::fs::to_string(one.left()->marked()[1]->where.filename()), std::string{"c.txt"});
+    SAME(one.left()->marked().size(), std::size_t{2});
+    SAME(talcite::fs::to_string(one.left()->marked()[0]->where.filename()), std::string{"a.txt"});
+    SAME(talcite::fs::to_string(one.left()->marked()[1]->where.filename()), std::string{"c.txt"});
 
     // From b.txt, unmarked, Shift+End marks b.txt to d.txt.
     one.left()->table()->which(2);
     pressed(one, talcite::ui::Code::end, talcite::ui::Mods{.shift = true});
-    same(one.left()->marked().size(), std::size_t{4});
-    same(*one.left()->table()->which(), std::size_t{4});
+    SAME(one.left()->marked().size(), std::size_t{4});
+    SAME(*one.left()->table()->which(), std::size_t{4});
 
     // Ctrl+T toggles like Insert and steps down.
     one.left()->table()->which(1);
     pressed(one, U't', talcite::ui::Mods{.ctrl = true});
-    same(one.left()->marked().size(), std::size_t{3});
-    same(*one.left()->table()->which(), std::size_t{2});
+    SAME(one.left()->marked().size(), std::size_t{3});
+    SAME(*one.left()->table()->which(), std::size_t{2});
 
     // Ctrl+A marks all four, never `..`.
     pressed(one, U'a', talcite::ui::Mods{.ctrl = true});
-    same(one.left()->marked().size(), std::size_t{4});
-    same(one.left()->footer(), std::string{"4 in 4 files"});
+    SAME(one.left()->marked().size(), std::size_t{4});
+    SAME(one.left()->footer(), std::string{"4 in 4 files"});
 }
 
 TRIAL("Panel: mark by pattern, invert, the selection survives sorting and refresh by name") {
@@ -3987,25 +3987,25 @@ TRIAL("Panel: mark by pattern, invert, the selection survives sorting and refres
     how.pattern = "*.txt";
     one->mark(how, true);
 
-    same(one->marked().size(), std::size_t{2});
-    same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"a.txt"});
+    SAME(one->marked().size(), std::size_t{2});
+    SAME(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"a.txt"});
 
     // `only` skips folders when selecting, unlike the filter, which lets them through.
     how.pattern = "*";
     one->mark(how, true);
-    same(one->marked().size(), std::size_t{3});
+    SAME(one->marked().size(), std::size_t{3});
 
     how.only = false;
     one->mark(how, true);
-    same(one->marked().size(), std::size_t{4});
+    SAME(one->marked().size(), std::size_t{4});
 
     how.pattern = "*.md";
     one->mark(how, false);
-    same(one->marked().size(), std::size_t{3});
+    SAME(one->marked().size(), std::size_t{3});
 
     one->invert();
-    same(one->marked().size(), std::size_t{1});
-    same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.md"});
+    SAME(one->marked().size(), std::size_t{1});
+    SAME(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.md"});
 
 
     // Sorting rearranges the rows, and the selection follows the name.
@@ -4013,17 +4013,17 @@ TRIAL("Panel: mark by pattern, invert, the selection survives sorting and refres
 
     order.reverse = true;
     one->sort(order);
-    same(one->marked().size(), std::size_t{1});
-    same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.md"});
+    SAME(one->marked().size(), std::size_t{1});
+    SAME(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.md"});
 
     // New content with the same name is selected; without it, nothing is.
     one->hold(one->where(), {sized("b.md", 9), sized("z", 1)});
-    same(one->marked().size(), std::size_t{1});
-    same(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.md"});
+    SAME(one->marked().size(), std::size_t{1});
+    SAME(talcite::fs::to_string(one->marked()[0]->where.filename()), std::string{"b.md"});
 
     one->hold(one->where(), {sized("z", 1)});
-    ought(one->marked().empty());
-    same(one->footer(), std::string{""});
+    OUGHT(one->marked().empty());
+    SAME(one->footer(), std::string{""});
 }
 
 // A mark belongs to the directory it was made in. Another directory with an entry of the same name
@@ -4038,11 +4038,11 @@ TRIAL("Panel: marks do not follow into another directory with the same names") {
 
     how.pattern = "poster.jpg";
     one->mark(how, true);
-    same(one->marked().size(), std::size_t{1});
+    SAME(one->marked().size(), std::size_t{1});
 
     one->hold(stdfs::path{"/inny"}, {sized("poster.jpg", 3), sized("inny.mkv", 4)});
-    ought(one->marked().empty());
-    same(one->footer(), std::string{""});
+    OUGHT(one->marked().empty());
+    SAME(one->footer(), std::string{""});
 }
 
 TRIAL("Screen: * inverts, + selects by pattern, F8 deletes the selected with a question giving the count") {
@@ -4058,40 +4058,40 @@ TRIAL("Screen: * inverts, + selects by pattern, F8 deletes the selected with a q
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
     // *: everything except `..`, which is the folder and two files.
     pressed(one, U'*');
-    same(one.left()->marked().size(), std::size_t{3});
+    SAME(one.left()->marked().size(), std::size_t{3});
 
     pressed(one, U'*');
-    ought(one.left()->marked().empty());
+    OUGHT(one.left()->marked().empty());
 
     // + with the pattern *.txt.
     pressed(one, U'+');
-    ought(one.modals()->current() != nullptr);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Select"));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Select"));
 
     // The field has its label, as in F5 and F7, and the focus starts in the field all the same.
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Pattern:"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Pattern:"));
 
     // The field starts with *, and .txt is typed after it.
     typed(one, ".txt");
     pressed(one, talcite::ui::Code::enter);
-    ought(one.modals()->current() == nullptr);
-    same(one.left()->marked().size(), std::size_t{2});
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(one.left()->marked().size(), std::size_t{2});
 
     // F8: "Delete 2 files?", and Yes deletes both.
     pressed(one, talcite::ui::Code::f8);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Delete 2 files?"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Delete 2 files?"));
     pressed(one, U'Y');
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         return !listed(*one.left(), "plik.txt") && !listed(*one.left(), "drugi.txt");
     }));
-    ought(stdfs::exists(where / "podkatalog"));
-    ought(one.left()->marked().empty());
+    OUGHT(stdfs::exists(where / "podkatalog"));
+    OUGHT(one.left()->marked().empty());
 }
 
 TRIAL("Screen: F5 copies the selected entries to the other panel's folder") {
@@ -4111,8 +4111,8 @@ TRIAL("Screen: F5 copies the selected entries to the other panel's folder") {
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -4120,19 +4120,19 @@ TRIAL("Screen: F5 copies the selected entries to the other panel's folder") {
 
     how.pattern = "*.txt";
     one.left()->mark(how, true);
-    same(one.left()->marked().size(), std::size_t{2});
+    SAME(one.left()->marked().size(), std::size_t{2});
 
     pressed(one, talcite::ui::Code::f5);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Copy 2 files to:"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Copy 2 files to:"));
     pressed(one, talcite::ui::Code::enter);
 
     // The trial waits for the end of the job, not only for the files on the list: a copy still
     // finishing on the pool would otherwise write into the folder the next trial makes anew.
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         return listed(*one.right(), "plik.txt") && listed(*one.right(), "drugi.txt") && !one.hauling();
     }));
-    ought(stdfs::exists(where / "plik.txt"));
-    ought(stdfs::exists(where / "cel" / "drugi.txt"));
+    OUGHT(stdfs::exists(where / "plik.txt"));
+    OUGHT(stdfs::exists(where / "cel" / "drugi.txt"));
 }
 
 // A job takes the marks off what it copies when it joins the queue, so moving to the other panel
@@ -4156,8 +4156,8 @@ TRIAL("Screen: the job unmarks what it copied in its panel, although another one
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one, where] {
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one, where] {
         return one.right()->where() == where / "cel" && listed(*one.right(), "swoj.txt");
     }));
 
@@ -4168,17 +4168,17 @@ TRIAL("Screen: the job unmarks what it copied in its panel, although another one
     how.pattern = "*.txt";
     one.left()->mark(how, true);
     one.right()->mark(how, true);
-    same(one.left()->marked().size(), std::size_t{2});
-    same(one.right()->marked().size(), std::size_t{1});
+    SAME(one.left()->marked().size(), std::size_t{2});
+    SAME(one.right()->marked().size(), std::size_t{1});
 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
     // Before the queue finishes, the focus moves to the right panel.
     one.right()->table()->focus();
-    same(one.active(), one.right());
+    SAME(one.active(), one.right());
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         return listed(*one.right(), "plik.txt") && listed(*one.right(), "drugi.txt") && !one.hauling();
     }));
 
@@ -4186,9 +4186,9 @@ TRIAL("Screen: the job unmarks what it copied in its panel, although another one
     // a reading keeps the marks by name.
     settled(loop);
 
-    ought(one.left()->marked().empty());
-    same(one.right()->marked().size(), std::size_t{1});
-    same(talcite::fs::to_string(one.right()->marked().front()->where.filename()), std::string{"swoj.txt"});
+    OUGHT(one.left()->marked().empty());
+    SAME(one.right()->marked().size(), std::size_t{1});
+    SAME(talcite::fs::to_string(one.right()->marked().front()->where.filename()), std::string{"swoj.txt"});
 }
 
 // Both panels in one folder show the same entries, so joining the queue takes the mark off in both
@@ -4213,8 +4213,8 @@ TRIAL("Screen: an entry joining the queue loses its mark in both panels that sho
     one.visit(one.left(), where);
     one.visit(one.right(), where);
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one] { return listed(*one.right(), "a.txt"); }));
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one] { return listed(*one.right(), "a.txt"); }));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -4223,24 +4223,24 @@ TRIAL("Screen: an entry joining the queue loses its mark in both panels that sho
     how.pattern = "*.txt";
     one.left()->mark(how, true);
     one.right()->mark(how, true);
-    same(one.right()->marked().size(), std::size_t{1});
+    SAME(one.right()->marked().size(), std::size_t{1});
 
     pressed(one, talcite::ui::Code::f5);
 
     talcite::ui::Field* field = fielded(*one.modals()->current());
 
-    ought(field != nullptr);
+    OUGHT(field != nullptr);
 
     if (field != nullptr) field->text(talcite::fs::to_string(where / "cel"));
 
     pressed(one, talcite::ui::Code::enter);
 
-    ought(one.left()->queued(where / "a.txt") && one.right()->queued(where / "a.txt"));
-    ought(one.left()->marked().empty());
-    ought(one.right()->marked().empty());
+    OUGHT(one.left()->queued(where / "a.txt") && one.right()->queued(where / "a.txt"));
+    OUGHT(one.left()->marked().empty());
+    OUGHT(one.right()->marked().empty());
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
-    same(inside(where / "cel" / "a.txt"), std::string{"aaa"});
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
+    SAME(inside(where / "cel" / "a.txt"), std::string{"aaa"});
 }
 
 // --- The queue: overwriting and errors ----------------------------------------------------------
@@ -4269,8 +4269,8 @@ void twain(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where) 
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
 
     (void)one.render({{0, 0}, {80, 24}});
 }
@@ -4300,33 +4300,33 @@ TRIAL("Screen: a clash shows both files, Skip skips, Replace replaces one, the r
 
     // The first one: the window names the folder and the file, and compares both: six bytes for the
     // new one, seven for the old. One more entry waits, so the window asks about the rest too.
-    ought(clashed_over(loop, one, "a.txt"));
+    OUGHT(clashed_over(loop, one, "a.txt"));
 
     Snapshot asked = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(asked, "The folder “cel” already has a file named “a.txt”."));
-    ought(anywhere(asked, "NEW from twa-kolejka"));
-    ought(anywhere(asked, "THERE in cel"));
-    ought(row(asked, "Size      6 B").find("7 B") != std::string::npos);
-    ought(anywhere(asked, "Next clashes:"));
+    OUGHT(anywhere(asked, "The folder “cel” already has a file named “a.txt”."));
+    OUGHT(anywhere(asked, "NEW from twa-kolejka"));
+    OUGHT(anywhere(asked, "THERE in cel"));
+    OUGHT(row(asked, "Size      6 B").find("7 B") != std::string::npos);
+    OUGHT(anywhere(asked, "Next clashes:"));
 
     pressed(one, U'S');
 
     // The second one asks separately: Skip applied to one file.
-    ought(clashed_over(loop, one, "b.txt"));
+    OUGHT(clashed_over(loop, one, "b.txt"));
 
     pressed(one, U'R');
 
-    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
-    ought(awaited(loop, [where] { return inside(where / "cel" / "b.txt") == "nowy b"; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    OUGHT(awaited(loop, [where] { return inside(where / "cel" / "b.txt") == "nowy b"; }));
 
-    same(inside(where / "cel" / "a.txt"), std::string{"stary a"});
+    SAME(inside(where / "cel" / "a.txt"), std::string{"stary a"});
 
     // The file on disk is ready before the loop turns the continuation that ends the job, so the
     // check has to wait rather than ask at once. Neither file is marked: the marks went into the
     // job, and the skipped one would otherwise go into the next operation again.
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
-    ought(one.left()->marked().empty());
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(one.left()->marked().empty());
 }
 
 // While twa waits to quit, the entry under way asks nothing more: a clash inside the folder it
@@ -4367,18 +4367,18 @@ TRIAL("Screen: a clash in the folder under way while quitting is not asked, and 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one, &where] { return !one.left()->queued(where / "dir") && one.left()->busy(where / "dir"); }));
+    OUGHT(awaited(loop, [&one, &where] { return !one.left()->queued(where / "dir") && one.left()->busy(where / "dir"); }));
 
     pressed(one, talcite::ui::Code::f10);
     pressed(one, U'S');
 
-    ought(awaited(loop, [&ended] { return ended == 1; }));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(awaited(loop, [&ended] { return ended == 1; }));
+    OUGHT(one.modals()->current() == nullptr);
 
     settled(loop);
 
-    same(ended, 1);
-    same(inside(where / "cel" / "dir" / "a.txt"), std::string{"stary a"});
+    SAME(ended, 1);
+    SAME(inside(where / "cel" / "dir" / "a.txt"), std::string{"stary a"});
 }
 
 // The same holds for a failure: the source of the entry under way goes before the copy begins,
@@ -4405,7 +4405,7 @@ TRIAL("Screen: a failure of the entry under way while quitting is not asked, and
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one, &where] { return !one.left()->queued(where / "a.txt") && one.left()->busy(where / "a.txt"); }));
+    OUGHT(awaited(loop, [&one, &where] { return !one.left()->queued(where / "a.txt") && one.left()->busy(where / "a.txt"); }));
 
     pressed(one, talcite::ui::Code::f10);
     pressed(one, U'S');
@@ -4414,14 +4414,14 @@ TRIAL("Screen: a failure of the entry under way while quitting is not asked, and
 
     stdfs::remove(where / "a.txt", why);
 
-    ought(awaited(loop, [&ended] { return ended == 1; }));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(awaited(loop, [&ended] { return ended == 1; }));
+    OUGHT(one.modals()->current() == nullptr);
 
     settled(loop);
 
-    same(ended, 1);
-    ought(!stdfs::exists(where / "cel" / "a.txt"));
-    ought(!stdfs::exists(where / "cel" / "b.txt"));
+    SAME(ended, 1);
+    OUGHT(!stdfs::exists(where / "cel" / "a.txt"));
+    OUGHT(!stdfs::exists(where / "cel" / "b.txt"));
 }
 
 // Cancel beside the bar stops the running job, and the job waiting behind it starts; the hint line
@@ -4451,8 +4451,8 @@ TRIAL("Screen: Cancel beside the bar stops the running job, and the next one sta
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -4467,29 +4467,29 @@ TRIAL("Screen: Cancel beside the bar stops the running job, and the next one sta
     const Snapshot shown = one.render({{0, 0}, {80, 24}});
     const std::string line = read(shown, 21);
 
-    ought(line.find("[Cancel]") != std::string::npos);
-    ought(line.find("+2 waiting") != std::string::npos);
+    OUGHT(line.find("[Cancel]") != std::string::npos);
+    OUGHT(line.find("+2 waiting") != std::string::npos);
 
     // A click on it: a.txt never goes, and the job of b.txt takes its turn at once, before its
     // first entry starts; the key stops that one, and c.txt goes.
     talcite::ui::ClickEvent click{{78, 21}, talcite::ui::Mouse::left};
 
-    ought(one.dispatch(click));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
-    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
-    ought(pressed(one, U'c'));
+    OUGHT(one.dispatch(click));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
+    OUGHT(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(pressed(one, U'c'));
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
     settled(loop);
 
-    ought(!stdfs::exists(where / "cel" / "a.txt"));
-    ought(!stdfs::exists(where / "cel" / "b.txt"));
-    ought(stdfs::exists(where / "cel" / "c.txt"));
+    OUGHT(!stdfs::exists(where / "cel" / "a.txt"));
+    OUGHT(!stdfs::exists(where / "cel" / "b.txt"));
+    OUGHT(stdfs::exists(where / "cel" / "c.txt"));
 
     // Nothing runs: the key does nothing.
-    ought(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
-    ought(pressed(one, U'c'));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(pressed(one, U'x', talcite::ui::Mods{.ctrl = true}));
+    OUGHT(pressed(one, U'c'));
+    OUGHT(one.modals()->current() == nullptr);
 }
 
 // Insert on an entry waiting in the queue takes it out of its job instead of toggling its mark: the
@@ -4521,8 +4521,8 @@ TRIAL("Screen: Insert on a waiting entry takes it out of the queue") {
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(turned(loop, *one.left(), where));
-    ought(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
+    OUGHT(turned(loop, *one.left(), where));
+    OUGHT(awaited(loop, [&one, where] { return one.right()->where() == where / "cel"; }));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -4533,7 +4533,7 @@ TRIAL("Screen: Insert on a waiting entry takes it out of the queue") {
     pressed(one, talcite::ui::Code::insert);
     one.left()->table()->which(4);
     pressed(one, talcite::ui::Code::insert);
-    same(one.left()->marked().size(), std::size_t{2});
+    SAME(one.left()->marked().size(), std::size_t{2});
 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
@@ -4547,36 +4547,36 @@ TRIAL("Screen: Insert on a waiting entry takes it out of the queue") {
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(one.left()->queued(where / "c.txt") && one.left()->queued(where / "b.txt"));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
+    OUGHT(one.left()->queued(where / "c.txt") && one.left()->queued(where / "b.txt"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
 
     // Insert on c.txt: out of the first job, and the cursor goes on.
     one.left()->table()->which(4);
     pressed(one, talcite::ui::Code::insert);
 
-    ought(!one.left()->queued(where / "c.txt"));
-    ought(one.left()->marked().empty());
+    OUGHT(!one.left()->queued(where / "c.txt"));
+    OUGHT(one.left()->marked().empty());
 
     // Insert on b.txt: the second job has nothing left and leaves the queue.
     one.left()->table()->which(3);
     pressed(one, talcite::ui::Code::insert);
 
-    ought(!one.left()->queued(where / "b.txt"));
-    ought(one.left()->marked().empty());
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
+    OUGHT(!one.left()->queued(where / "b.txt"));
+    OUGHT(one.left()->marked().empty());
+    OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), "+1 waiting"));
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
     settled(loop);
 
-    ought(stdfs::exists(where / "cel" / "a.txt"));
-    ought(!stdfs::exists(where / "cel" / "b.txt"));
-    ought(!stdfs::exists(where / "cel" / "c.txt"));
+    OUGHT(stdfs::exists(where / "cel" / "a.txt"));
+    OUGHT(!stdfs::exists(where / "cel" / "b.txt"));
+    OUGHT(!stdfs::exists(where / "cel" / "c.txt"));
 
     // c.txt waits no more, so Insert marks it.
     one.left()->table()->which(4);
     pressed(one, talcite::ui::Code::insert);
 
-    same(one.left()->marked().size(), std::size_t{1});
+    SAME(one.left()->marked().size(), std::size_t{1});
 }
 
 #ifndef _WIN32
@@ -4596,26 +4596,26 @@ TRIAL("Screen: an F5 target that is a link to a folder copies into it") {
     stdfs::create_directory(where / "gdzie", why);
     stdfs::create_directory_symlink(where / "gdzie", where / "cel" / "skrot", why);
 
-    ought(!why);
+    OUGHT(!why);
 
     twain(loop, one, where);
 
     // Rows: `..`, cel, gdzie, a.txt, b.txt.
     one.left()->table()->which(3);
-    same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"a.txt"});
+    SAME(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"a.txt"});
 
     pressed(one, talcite::ui::Code::f5);
 
     talcite::ui::Field* field = fielded(*one.modals()->current());
 
-    ought(field != nullptr);
+    OUGHT(field != nullptr);
 
     field->text(talcite::fs::to_string(where / "cel" / "skrot"));
 
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [where] { return inside(where / "gdzie" / "a.txt") == "nowy a"; }));
-    ought(stdfs::is_symlink(where / "cel" / "skrot"));
+    OUGHT(awaited(loop, [where] { return inside(where / "gdzie" / "a.txt") == "nowy a"; }));
+    OUGHT(stdfs::is_symlink(where / "cel" / "skrot"));
 }
 #endif
 
@@ -4656,23 +4656,23 @@ TRIAL("Screen: doing the same replaces or skips the rest without asking") {
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(clashed(loop, one));
+    OUGHT(clashed(loop, one));
 
     talcite::ui::Select* rest = selected(*one.modals()->current());
 
-    ought(rest != nullptr);
+    OUGHT(rest != nullptr);
 
     rest->which(1);
 
     pressed(one, U'R');
 
-    ought(awaited(loop, [where] {
+    OUGHT(awaited(loop, [where] {
         return inside(where / "cel" / "a.txt") == "nowy a" &&
                inside(where / "cel" / "b.txt") == "nowy b";
     }));
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
-    ought(one.modals()->current() == nullptr);
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(one.modals()->current() == nullptr);
 
     // Now the other way round: Skip for the rest asks no more and touches nothing.
     std::ofstream{where / "a.txt"} << "jeszcze nowszy";
@@ -4682,21 +4682,21 @@ TRIAL("Screen: doing the same replaces or skips the rest without asking") {
 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
-    ought(clashed(loop, one));
+    OUGHT(clashed(loop, one));
 
     rest = selected(*one.modals()->current());
 
-    ought(rest != nullptr);
+    OUGHT(rest != nullptr);
 
     rest->which(1);
 
     pressed(one, U'S');
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
-    same(inside(where / "cel" / "a.txt"), std::string{"nowy a"});
-    same(inside(where / "cel" / "b.txt"), std::string{"nowy b"});
-    ought(one.modals()->current() == nullptr);
+    SAME(inside(where / "cel" / "a.txt"), std::string{"nowy a"});
+    SAME(inside(where / "cel" / "b.txt"), std::string{"nowy b"});
+    OUGHT(one.modals()->current() == nullptr);
 }
 
 // Keeping the better file decides only on grounds of quality; two text files have none, only
@@ -4725,26 +4725,26 @@ TRIAL("Screen: keeping the better asks when nothing tells which is better") {
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(clashed_over(loop, one, "a.txt"));
+    OUGHT(clashed_over(loop, one, "a.txt"));
 
     talcite::ui::Select* rest = selected(*one.modals()->current());
 
-    ought(rest != nullptr);
+    OUGHT(rest != nullptr);
 
     rest->which(2);
 
     pressed(one, U'i');
     pressed(one, U'S');
 
-    ought(clashed_over(loop, one, "b.txt"));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "The same file: the bytes match."));
+    OUGHT(clashed_over(loop, one, "b.txt"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "The same file: the bytes match."));
 
     pressed(one, U'S');
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
-    same(inside(where / "cel" / "a.txt"), std::string{"stary a"});
-    same(inside(where / "cel" / "b.txt"), std::string{"nowy b"});
+    SAME(inside(where / "cel" / "a.txt"), std::string{"stary a"});
+    SAME(inside(where / "cel" / "b.txt"), std::string{"nowy b"});
 }
 
 TRIAL("Screen: an error halfway asks, Ignore all finishes without questions") {
@@ -4776,7 +4776,7 @@ TRIAL("Screen: an error halfway asks, Ignore all finishes without questions") {
 
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         return one.modals()->current() != nullptr &&
                anywhere(one.render({{0, 0}, {80, 24}}), "Cannot copy");
     }));
@@ -4786,9 +4786,9 @@ TRIAL("Screen: an error halfway asks, Ignore all finishes without questions") {
 
     // Nothing was copied, and nothing is marked: the marks went into the job, which told what
     // failed.
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
-    ought(one.modals()->current() == nullptr);
-    ought(one.left()->marked().empty());
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(one.left()->marked().empty());
 }
 
 // Replace applies to one file: the next one that collides asks again.
@@ -4813,18 +4813,18 @@ TRIAL("Screen: Replace replaces only one, the next asks again") {
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(clashed_over(loop, one, "a.txt"));
+    OUGHT(clashed_over(loop, one, "a.txt"));
 
     pressed(one, U'R');
 
-    ought(clashed_over(loop, one, "b.txt"));
+    OUGHT(clashed_over(loop, one, "b.txt"));
 
     pressed(one, U'S');
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
-    same(inside(where / "cel" / "a.txt"), std::string{"nowy a"});
-    same(inside(where / "cel" / "b.txt"), std::string{"stary b"});
+    SAME(inside(where / "cel" / "a.txt"), std::string{"nowy a"});
+    SAME(inside(where / "cel" / "b.txt"), std::string{"stary b"});
 }
 
 // Identical files are skipped without a question while the window's box says so, which it does
@@ -4853,11 +4853,11 @@ TRIAL("Screen: identical files are skipped without asking, and a move counts the
     pressed(one, talcite::ui::Code::f6);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Identical files skipped, their sources left in place: 2"); }));
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
-    ought(one.modals()->current() == nullptr);
-    ought(stdfs::exists(where / "a.txt"));
-    ought(stdfs::exists(where / "b.txt"));
+    OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Identical files skipped, their sources left in place: 2"); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(one.modals()->current() == nullptr);
+    OUGHT(stdfs::exists(where / "a.txt"));
+    OUGHT(stdfs::exists(where / "b.txt"));
 }
 
 // Keep both brings the new file in under the name Explorer would give it, and leaves the old one;
@@ -4883,19 +4883,19 @@ TRIAL("Screen: Keep both brings the new file in beside, and renames the old one 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(clashed_over(loop, one, "a.txt"));
+    OUGHT(clashed_over(loop, one, "a.txt"));
 
     pressed(one, U'K');
 
     talcite::ui::Field* name = fielded(*one.modals()->current());
 
-    ought(name != nullptr);
-    same(name->text(), std::string{"a (2).txt"});
+    OUGHT(name != nullptr);
+    SAME(name->text(), std::string{"a (2).txt"});
 
     pressed(one, talcite::ui::Code::enter);
 
     // b.txt: the old one becomes b-old.txt, and the new one comes under the name proposed for it.
-    ought(clashed_over(loop, one, "b.txt"));
+    OUGHT(clashed_over(loop, one, "b.txt"));
 
     pressed(one, U'K');
     pressed(one, talcite::ui::Code::down);
@@ -4905,13 +4905,13 @@ TRIAL("Screen: Keep both brings the new file in beside, and renames the old one 
     typed(one, "-old.txt");
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
-    same(inside(where / "cel" / "a.txt"), std::string{"stary a"});
-    same(inside(where / "cel" / "a (2).txt"), std::string{"nowy a"});
-    same(inside(where / "cel" / "b-old.txt"), std::string{"stary b"});
-    same(inside(where / "cel" / "b (2).txt"), std::string{"nowy b"});
-    ought(!stdfs::exists(where / "cel" / "b.txt"));
+    SAME(inside(where / "cel" / "a.txt"), std::string{"stary a"});
+    SAME(inside(where / "cel" / "a (2).txt"), std::string{"nowy a"});
+    SAME(inside(where / "cel" / "b-old.txt"), std::string{"stary b"});
+    SAME(inside(where / "cel" / "b (2).txt"), std::string{"nowy b"});
+    OUGHT(!stdfs::exists(where / "cel" / "b.txt"));
 }
 
 namespace {
@@ -4934,7 +4934,7 @@ stdfs::path doubled(talcite::Loop& loop, twa::ui::Panels& one) {
 
     // Rows: `..`, cel, dir.
     one.left()->table()->which(2);
-    same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"dir"});
+    SAME(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"dir"});
 
     return where;
 }
@@ -4958,15 +4958,15 @@ TRIAL("Screen: a folder onto a folder merges, and only the clashing file asks") 
         pressed(one, talcite::ui::Code::f6);
         pressed(one, talcite::ui::Code::enter);
 
-        ought(clashed_over(loop, one, "x.txt"));
+        OUGHT(clashed_over(loop, one, "x.txt"));
 
         pressed(one, U'R');
 
-        ought(awaited(loop, [&one] { return !one.hauling(); }));
+        OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
-        same(inside(where / "cel" / "dir" / "x.txt"), std::string{"nowy x"});
-        same(inside(where / "cel" / "dir" / "y.txt"), std::string{"y"});
-        ought(!stdfs::exists(where / "dir"));
+        SAME(inside(where / "cel" / "dir" / "x.txt"), std::string{"nowy x"});
+        SAME(inside(where / "cel" / "dir" / "y.txt"), std::string{"y"});
+        OUGHT(!stdfs::exists(where / "dir"));
     }
 
     twa::ui::Panels one{settings};
@@ -4976,16 +4976,16 @@ TRIAL("Screen: a folder onto a folder merges, and only the clashing file asks") 
     pressed(one, talcite::ui::Code::f6);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(clashed_over(loop, one, "x.txt"));
+    OUGHT(clashed_over(loop, one, "x.txt"));
 
     pressed(one, U'S');
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 
-    same(inside(where / "cel" / "dir" / "x.txt"), std::string{"stary x"});
-    same(inside(where / "cel" / "dir" / "y.txt"), std::string{"y"});
-    same(inside(where / "dir" / "x.txt"), std::string{"nowy x"});
-    ought(!stdfs::exists(where / "dir" / "y.txt"));
+    SAME(inside(where / "cel" / "dir" / "x.txt"), std::string{"stary x"});
+    SAME(inside(where / "cel" / "dir" / "y.txt"), std::string{"y"});
+    SAME(inside(where / "dir" / "x.txt"), std::string{"nowy x"});
+    OUGHT(!stdfs::exists(where / "dir" / "y.txt"));
 }
 
 // A file onto a folder of the same name cannot replace it: the window offers no Replace, and Skip
@@ -5014,13 +5014,13 @@ TRIAL("Screen: a file onto a folder of its name offers no Replace") {
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "already has a folder named “a.txt”"); }));
-    ought(button(*one.modals()->current(), "Replace") == nullptr);
+    OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "already has a folder named “a.txt”"); }));
+    OUGHT(button(*one.modals()->current(), "Replace") == nullptr);
 
     pressed(one, U'S');
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
-    ought(stdfs::is_directory(where / "cel" / "a.txt"));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(stdfs::is_directory(where / "cel" / "a.txt"));
 }
 
 // F1 in the clash window opens the help at its own chapter: the keys of the window first, then
@@ -5044,7 +5044,7 @@ TRIAL("Screen: F1 in the clash window opens the help at the chapter of the clash
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(clashed(loop, one));
+    OUGHT(clashed(loop, one));
 
     pressed(one, talcite::ui::Code::f1);
 
@@ -5054,15 +5054,15 @@ TRIAL("Screen: F1 in the clash window opens the help at the chapter of the clash
     // How the descriptions wrap depends on the width beside the table of contents, which is wider
     // on Windows, with the chapter on the old console; so only the start of a description is looked
     // for.
-    ought(help != nullptr && help->shown() == "clash");
-    ought(anywhere(seen, "Name clash"));
-    ought(anywhere(seen, "Press the button"));
+    OUGHT(help != nullptr && help->shown() == "clash");
+    OUGHT(anywhere(seen, "Name clash"));
+    OUGHT(anywhere(seen, "Press the button"));
 
     pressed(one, talcite::ui::Code::escape);
     pressed(one, talcite::ui::Code::escape);
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
-    same(inside(where / "cel" / "a.txt"), std::string{"stary a"});
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
+    SAME(inside(where / "cel" / "a.txt"), std::string{"stary a"});
 }
 
 // The destination is read again after every file, not only at the end of the queue, so it can be
@@ -5094,12 +5094,12 @@ TRIAL("Screen: the queue refreshes the target folder after every file") {
 
     // a.txt went through without a question, b.txt waits for an answer, and the right panel already
     // sees a.txt.
-    ought(clashed(loop, one));
-    ought(awaited(loop, [&one] { return listed(*one.right(), "a.txt"); }));
+    OUGHT(clashed(loop, one));
+    OUGHT(awaited(loop, [&one] { return listed(*one.right(), "a.txt"); }));
 
     pressed(one, U'A');
 
-    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
 }
 
 // Retry repeats the same file: once the cause is gone, the file goes through.
@@ -5123,13 +5123,13 @@ TRIAL("Screen: Retry after an error repeats the same file") {
 
     talcite::ui::Field* field = fielded(*one.modals()->current());
 
-    ought(field != nullptr);
+    OUGHT(field != nullptr);
 
     field->text(talcite::fs::to_string(where / "brak" / "a.txt"));
 
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Cannot copy"); }));
+    OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Cannot copy"); }));
 
     std::error_code why;
 
@@ -5137,8 +5137,8 @@ TRIAL("Screen: Retry after an error repeats the same file") {
 
     pressed(one, U'R');
 
-    ought(awaited(loop, [where] { return inside(where / "brak" / "a.txt") == "nowy a"; }));
-    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    OUGHT(awaited(loop, [where] { return inside(where / "brak" / "a.txt") == "nowy a"; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
 }
 
 // Several files always go "into a folder", also when the destination does not exist yet. They do not
@@ -5165,18 +5165,18 @@ TRIAL("Screen: several files onto a missing target do not merge into one file") 
 
     talcite::ui::Field* field = fielded(*one.modals()->current());
 
-    ought(field != nullptr);
+    OUGHT(field != nullptr);
 
     field->text(talcite::fs::to_string(where / "nowe"));
 
     pressed(one, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Cannot copy"); }));
+    OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "Cannot copy"); }));
 
     pressed(one, U'A');
 
-    ought(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
-    ought(!stdfs::exists(where / "nowe"));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() == nullptr; }));
+    OUGHT(!stdfs::exists(where / "nowe"));
 }
 
 // Copying a file onto itself would destroy it, so talcite refuses, and the screen does not ask about
@@ -5195,25 +5195,25 @@ TRIAL("Screen: copying onto itself does not ask and does not destroy the file") 
     // Both panels are in the same folder, so the destination falls on the source.
     one.visit(one.right(), where);
 
-    ought(awaited(loop, [&one, where] { return one.right()->where() == where; }));
+    OUGHT(awaited(loop, [&one, where] { return one.right()->where() == where; }));
 
     // Rows: `..`, /cel, a.txt, b.txt.
     one.left()->table()->which(2);
-    same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"a.txt"});
+    SAME(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"a.txt"});
 
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
     // No question about replacing: it is clear at once that this cannot be done.
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "already has a file named"));
-    ought(awaited(loop, [&one] {
+    OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), "already has a file named"));
+    OUGHT(awaited(loop, [&one] {
         return one.modals()->current() != nullptr &&
                anywhere(one.render({{0, 0}, {80, 24}}), "onto itself");
     }));
 
     pressed(one, U'A');
 
-    same(inside(where / "a.txt"), std::string{"nowy a"});
+    SAME(inside(where / "a.txt"), std::string{"nowy a"});
 }
 
 // --- Hidden files, search, trail ----------------------------------------------------------------
@@ -5238,19 +5238,19 @@ TRIAL("Panel: hidden files pass only on request, without reading the disk") {
                                  made("kat", Kind::folder)},
                            "/");
 
-    same(names(*one), (std::vector<std::string>{"kat", "widok.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "widok.txt"}));
 
     one->hidden(true);
-    same(names(*one), (std::vector<std::string>{"kat", ".drugi", ".skryty", "widok.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", ".drugi", ".skryty", "widok.txt"}));
 
     // The cursor stays on the same entry although its row number changed: widok.txt stood after `..`
     // and the folder, and now it also stands after the two hidden files.
     one->table()->which(4);
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"widok.txt"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"widok.txt"});
 
     one->hidden(false);
-    same(names(*one), (std::vector<std::string>{"kat", "widok.txt"}));
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"widok.txt"});
+    SAME(names(*one), (std::vector<std::string>{"kat", "widok.txt"}));
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"widok.txt"});
 
     // Hidden files come back together with the filter: one sieve, two questions.
     twa::ui::Filter how;
@@ -5259,7 +5259,7 @@ TRIAL("Panel: hidden files pass only on request, without reading the disk") {
     one->filter(how);
     one->hidden(true);
 
-    same(names(*one), (std::vector<std::string>{"kat", "widok.txt"}));
+    SAME(names(*one), (std::vector<std::string>{"kat", "widok.txt"}));
 }
 
 TRIAL("Panel: search jumps to the entry, Backspace shortens, Esc and movement end it") {
@@ -5276,77 +5276,77 @@ TRIAL("Panel: search jumps to the entry, Backspace shortens, Esc and movement en
 
     one->table()->focus();
 
-    ought(one->search().empty());
-    ought(one->current()->where.empty());
-    same(names(*one).front(), std::string{"_notes.txt"});
+    OUGHT(one->search().empty());
+    OUGHT(one->current()->where.empty());
+    SAME(names(*one).front(), std::string{"_notes.txt"});
 
     // Without the search key a letter is not the panel's: on the screen it goes to the command line.
     talcite::ui::KeyEvent first{talcite::ui::Key{U'a'}};
 
-    ought(!top.dispatch(first));
-    ought(one->search().empty() && !one->seeking());
+    OUGHT(!top.dispatch(first));
+    OUGHT(one->search().empty() && !one->seeking());
 
     // The search key starts the search, with a slash in the status line, and a letter extends it,
     // ignoring case: a lowercase a finds an uppercase A.
     one->seek();
 
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│/                                     │"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│/                                     │"});
 
-    ought(top.dispatch(first));
-    same(one->search(), std::string{"a"});
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"Abecadło.txt"});
+    OUGHT(top.dispatch(first));
+    SAME(one->search(), std::string{"a"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"Abecadło.txt"});
 
     // The status line shows the search text after a slash, as in Midnight Commander.
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│/a                                    │"});
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│/a                                    │"});
 
     // Further letters extend the search; when nothing matches, the cursor stays.
     for (const char32_t letter : {U'b', U'e', U'x'}) {
         talcite::ui::KeyEvent next{talcite::ui::Key{letter}};
 
-        ought(top.dispatch(next));
+        OUGHT(top.dispatch(next));
     }
 
-    same(one->search(), std::string{"abex"});
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"Abecadło.txt"});
+    SAME(one->search(), std::string{"abex"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"Abecadło.txt"});
 
     // Backspace shortens it, by a whole multibyte character too.
     talcite::ui::KeyEvent shorter{talcite::ui::Key{talcite::ui::Code::backspace}};
 
-    ought(top.dispatch(shorter));
-    same(one->search(), std::string{"abe"});
+    OUGHT(top.dispatch(shorter));
+    SAME(one->search(), std::string{"abe"});
 
     // Esc ends it, and the status line goes back to the entry.
     talcite::ui::KeyEvent done{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(top.dispatch(done));
-    ought(one->search().empty());
-    same(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Abecadło.txt                          │"});
+    OUGHT(top.dispatch(done));
+    OUGHT(one->search().empty());
+    SAME(read(top.render({{0, 0}, {40, 10}}), 8), std::string{"│Abecadło.txt                          │"});
 
     // An underscore searches too: file names start with one more often than one would like.
     talcite::ui::KeyEvent underscore{talcite::ui::Key{U'_'}};
 
     one->seek();
 
-    ought(top.dispatch(underscore));
-    same(one->search(), std::string{"_"});
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"_notes.txt"});
+    OUGHT(top.dispatch(underscore));
+    SAME(one->search(), std::string{"_"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"_notes.txt"});
 
-    ought(top.dispatch(done));
+    OUGHT(top.dispatch(done));
 
     // A new search, and a move in the table that ends it.
     talcite::ui::KeyEvent again{talcite::ui::Key{U'b'}};
 
     one->seek();
 
-    ought(top.dispatch(again));
-    same(one->search(), std::string{"b"});
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzask.md"});
+    OUGHT(top.dispatch(again));
+    SAME(one->search(), std::string{"b"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzask.md"});
 
     talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::down}};
 
-    ought(top.dispatch(down));
-    ought(one->search().empty());
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzoza.txt"});
+    OUGHT(top.dispatch(down));
+    OUGHT(one->search().empty());
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzoza.txt"});
 }
 
 // The person's other moves end the search too: the wheel over the table, and marking with Shift or
@@ -5374,29 +5374,29 @@ TRIAL("Panel: the wheel and marking end the search") {
 
         talcite::ui::KeyEvent letter{talcite::ui::Key{U'b'}};
 
-        ought(top.dispatch(letter));
-        ought(one->seeking());
+        OUGHT(top.dispatch(letter));
+        OUGHT(one->seeking());
     };
 
     begun();
 
     talcite::ui::WheelEvent wheel{{5, 4}, -1};
 
-    ought(top.dispatch(wheel));
-    ought(!one->seeking());
+    OUGHT(top.dispatch(wheel));
+    OUGHT(!one->seeking());
 
     begun();
 
     talcite::ui::Mods shifted;
     shifted.shift = true;
 
-    ought(one->stretched(talcite::ui::KeyEvent{talcite::ui::Key{talcite::ui::Code::down, shifted}}));
-    ought(!one->seeking());
+    OUGHT(one->stretched(talcite::ui::KeyEvent{talcite::ui::Key{talcite::ui::Code::down, shifted}}));
+    OUGHT(!one->seeking());
 
     begun();
 
     one->flip();
-    ought(!one->seeking());
+    OUGHT(!one->seeking());
 }
 
 // Whether a node with the role `wanted` stands somewhere under `one`.
@@ -5421,23 +5421,23 @@ TRIAL("Panel: the status line has the color of a field during a search and a qui
 
     one->table()->focus();
 
-    ought(!roled(*one, "twa.input"));
+    OUGHT(!roled(*one, "twa.input"));
 
     one->seek();
 
-    ought(roled(*one, "twa.input"));
+    OUGHT(roled(*one, "twa.input"));
 
     talcite::ui::KeyEvent done{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(top.dispatch(done));
-    ought(!roled(*one, "twa.input"));
+    OUGHT(top.dispatch(done));
+    OUGHT(!roled(*one, "twa.input"));
 
     one->narrow();
 
-    ought(roled(*one, "twa.input"));
+    OUGHT(roled(*one, "twa.input"));
 
-    ought(top.dispatch(done));
-    ought(!roled(*one, "twa.input"));
+    OUGHT(top.dispatch(done));
+    OUGHT(!roled(*one, "twa.input"));
 }
 
 TRIAL("Panel: search does not swallow + - and *, because they select") {
@@ -5453,8 +5453,8 @@ TRIAL("Panel: search does not swallow + - and *, because they select") {
     for (const char32_t letter : {U'+', U'-', U'*'}) {
         talcite::ui::KeyEvent what{talcite::ui::Key{letter}};
 
-        ought(!top.dispatch(what));
-        ought(one->search().empty());
+        OUGHT(!top.dispatch(what));
+        OUGHT(one->search().empty());
     }
 }
 
@@ -5490,23 +5490,23 @@ TRIAL("Panel: going up stands on the folder we came from, entering starts at the
     one->hold("/dom/kat", {foldered("/dom/kat/a"), foldered("/dom/kat/glebiej"), foldered("/dom/kat/kat"),
                            foldered("/dom/kat/z")});
 
-    ought(one->current() != nullptr);
-    same(one->current()->where, stdfs::path{"/dom/kat/glebiej"});
+    OUGHT(one->current() != nullptr);
+    SAME(one->current()->where, stdfs::path{"/dom/kat/glebiej"});
 
     one->hold("/dom/kat/glebiej", {foldered("/dom/kat/glebiej/glebiej"), foldered("/dom/kat/glebiej/kat")});
 
-    same(one->table()->which(), std::optional<std::size_t>{0});
+    SAME(one->table()->which(), std::optional<std::size_t>{0});
 
     // Up two levels at once (the trail, Go to...): the cursor stands on the first folder on the way.
     one->hold("/dom", {foldered("/dom/kat"), foldered("/dom/zeszyt")});
 
-    same(one->current()->where, stdfs::path{"/dom/kat"});
+    SAME(one->current()->where, stdfs::path{"/dom/kat"});
 
     // A refresh with the cursor on `..` keeps it there.
     one->table()->which(0);
     one->hold("/dom", {foldered("/dom/kat"), foldered("/dom/zeszyt")});
 
-    same(one->table()->which(), std::optional<std::size_t>{0});
+    SAME(one->table()->which(), std::optional<std::size_t>{0});
 }
 
 // A search goes on when the folder is read again under it (a scan, watching, the end of a copy):
@@ -5525,14 +5525,14 @@ TRIAL("Panel: a refresh does not end the search") {
 
     talcite::ui::KeyEvent letter{talcite::ui::Key{U'b'}};
 
-    ought(top.dispatch(letter));
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzask.md"});
+    OUGHT(top.dispatch(letter));
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzask.md"});
 
     one->hold("/dom", entries);
 
-    ought(one->seeking());
-    same(one->search(), std::string{"b"});
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzask.md"});
+    OUGHT(one->seeking());
+    SAME(one->search(), std::string{"b"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"brzask.md"});
 }
 
 // A size weighed for the folder under the cursor is announced, so that Info next to the panel shows
@@ -5565,12 +5565,12 @@ TRIAL("Panel: a weighed size under the cursor is announced") {
 
     one->weighed("/dom/zeszyt", 1234);
 
-    same(announced, 0);
+    SAME(announced, 0);
 
     one->weighed("/dom/kat", 4321);
 
-    same(announced, 1);
-    ought(one->item() != nullptr && one->item()->size == std::optional<std::uintmax_t>{4321});
+    SAME(announced, 1);
+    OUGHT(one->item() != nullptr && one->item()->size == std::optional<std::uintmax_t>{4321});
 }
 
 // Walking between two folders all day keeps the trail bounded.
@@ -5583,8 +5583,8 @@ TRIAL("Panel: the trail stays bounded") {
 
     for (int step = 0; step < 1000; ++step) one->hold(step % 2 == 0 ? "/dom" : "/dom/kat", {});
 
-    ought(one->trail().many() <= 100);
-    same(talcite::fs::to_string(one->trail().back()), std::string{"/dom/kat"});
+    OUGHT(one->trail().many() <= 100);
+    SAME(talcite::fs::to_string(one->trail().back()), std::string{"/dom/kat"});
 }
 
 TRIAL("Panel: the trail adds new places, and a refresh is not a journey") {
@@ -5594,69 +5594,69 @@ TRIAL("Panel: the trail adds new places, and a refresh is not a journey") {
 
     top.children().add(one);
 
-    same(one->trail().many(), std::size_t{0});
-    ought(one->trail().empty());
+    SAME(one->trail().many(), std::size_t{0});
+    OUGHT(one->trail().empty());
 
     // An empty trail has no cursor: nothing, rather than a conventional zero pointing at a place that
     // does not exist.
-    ought(!one->trail().which().has_value());
-    ought(one->trail().current() == nullptr);
+    OUGHT(!one->trail().which().has_value());
+    OUGHT(one->trail().current() == nullptr);
 
     one->hold("/dom", {});
-    same(one->trail().many(), std::size_t{1});
-    same(one->trail().which(), std::optional<std::size_t>{0});
+    SAME(one->trail().many(), std::size_t{1});
+    SAME(one->trail().which(), std::optional<std::size_t>{0});
 
     one->hold("/dom", {});
-    same(one->trail().many(), std::size_t{1});
+    SAME(one->trail().many(), std::size_t{1});
 
     one->hold("/dom/kat", {});
     one->hold("/dom/kat/glebiej", {});
 
-    same(one->trail().many(), std::size_t{3});
-    same(one->trail().which(), std::optional<std::size_t>{2});
-    same(talcite::fs::to_string(one->trail()[0]), std::string{"/dom"});
-    same(talcite::fs::to_string(one->trail().back()), std::string{"/dom/kat/glebiej"});
-    same(talcite::fs::to_string(one->trail().front()), std::string{"/dom"});
-    ought(one->trail().contains(stdfs::path{"/dom/kat"}));
-    ought(!one->trail().contains(stdfs::path{"/gdzie/indziej"}));
+    SAME(one->trail().many(), std::size_t{3});
+    SAME(one->trail().which(), std::optional<std::size_t>{2});
+    SAME(talcite::fs::to_string(one->trail()[0]), std::string{"/dom"});
+    SAME(talcite::fs::to_string(one->trail().back()), std::string{"/dom/kat/glebiej"});
+    SAME(talcite::fs::to_string(one->trail().front()), std::string{"/dom"});
+    OUGHT(one->trail().contains(stdfs::path{"/dom/kat"}));
+    OUGHT(!one->trail().contains(stdfs::path{"/gdzie/indziej"}));
 
     // Going back moves the index but erases nothing; `current()` follows the index.
-    ought(one->trail().step(-1));
-    same(one->trail().which(), std::optional<std::size_t>{1});
-    ought(one->trail().current() != nullptr);
-    same(talcite::fs::to_string(*one->trail().current()), std::string{"/dom/kat"});
-    same(one->trail().many(), std::size_t{3});
+    OUGHT(one->trail().step(-1));
+    SAME(one->trail().which(), std::optional<std::size_t>{1});
+    OUGHT(one->trail().current() != nullptr);
+    SAME(talcite::fs::to_string(*one->trail().current()), std::string{"/dom/kat"});
+    SAME(one->trail().many(), std::size_t{3});
 
-    ought(one->trail().step(1));
-    same(one->trail().which(), std::optional<std::size_t>{2});
+    OUGHT(one->trail().step(1));
+    SAME(one->trail().which(), std::optional<std::size_t>{2});
 
-    ought(!one->trail().step(1));
+    OUGHT(!one->trail().step(1));
 
     // A step of zero is not a move, and a step beyond the trail stops at its edge.
-    ought(!one->trail().step(0));
-    ought(one->trail().step(-9));
-    same(one->trail().which(), std::optional<std::size_t>{0});
-    ought(one->trail().step(9));
-    same(one->trail().which(), std::optional<std::size_t>{2});
+    OUGHT(!one->trail().step(0));
+    OUGHT(one->trail().step(-9));
+    SAME(one->trail().which(), std::optional<std::size_t>{0});
+    OUGHT(one->trail().step(9));
+    SAME(one->trail().which(), std::optional<std::size_t>{2});
 
     // Entering somewhere else after going back cuts off the branch that was left behind.
-    ought(one->trail().step(-1));
+    OUGHT(one->trail().step(-1));
     one->hold("/dom/kat", {});
     one->hold("/dom/inny", {});
 
-    same(one->trail().many(), std::size_t{3});
-    same(talcite::fs::to_string(one->trail().back()), std::string{"/dom/inny"});
+    SAME(one->trail().many(), std::size_t{3});
+    SAME(talcite::fs::to_string(one->trail().back()), std::string{"/dom/inny"});
 
-    ought(!one->trail().step(1));
+    OUGHT(!one->trail().step(1));
 
-    threw((void)one->trail()[9]);
+    THREW((void)one->trail()[9]);
 
     // A cleared trail again has no cursor, although the vector underneath already has room
     // reserved.
     one->trail().clear();
 
-    ought(!one->trail().which().has_value());
-    ought(one->trail().current() == nullptr);
+    OUGHT(!one->trail().which().has_value());
+    OUGHT(one->trail().current() == nullptr);
 }
 
 TRIAL("Screen: Alt+period switches both panels and saves, Alt+arrow walks the trail") {
@@ -5681,54 +5681,54 @@ TRIAL("Screen: Alt+period switches both panels and saves, Alt+arrow walks the tr
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
-    ought(!listed(*one.left(), ".skryty"));
+    OUGHT(!listed(*one.left(), ".skryty"));
 
     talcite::ui::KeyEvent hidden{talcite::ui::Key{U'.', talcite::ui::Mods{.alt = true}}};
 
-    ought(one.dispatch(hidden));
-    ought(listed(*one.left(), ".skryty"));
-    ought(one.right()->hidden());
-    ought(settings.get<bool>("panel", "hidden"));
+    OUGHT(one.dispatch(hidden));
+    OUGHT(listed(*one.left(), ".skryty"));
+    OUGHT(one.right()->hidden());
+    OUGHT(settings.get<bool>("panel", "hidden"));
 
-    ought(one.dispatch(hidden));
-    ought(!listed(*one.left(), ".skryty"));
-    ought(!settings.get<bool>("panel", "hidden"));
+    OUGHT(one.dispatch(hidden));
+    OUGHT(!listed(*one.left(), ".skryty"));
+    OUGHT(!settings.get<bool>("panel", "hidden"));
 
     // The trail: into the subfolder and back with Alt+↑, then Alt+↓.
     one.left()->table()->which(1);
 
     talcite::ui::KeyEvent enter{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(enter));
-    ought(turned(loop, *one.left(), where / "podkatalog"));
+    OUGHT(one.dispatch(enter));
+    OUGHT(turned(loop, *one.left(), where / "podkatalog"));
 
-    same(one.left()->trail().many(), std::size_t{2});
+    SAME(one.left()->trail().many(), std::size_t{2});
 
     talcite::ui::KeyEvent back{
         talcite::ui::Key{talcite::ui::Code::up, talcite::ui::Mods{.alt = true}}};
 
-    ought(one.dispatch(back));
-    ought(awaited(loop, [&one, where] { return one.left()->where() == where; }));
+    OUGHT(one.dispatch(back));
+    OUGHT(awaited(loop, [&one, where] { return one.left()->where() == where; }));
 
     // Going back is not a new journey: the trail still has two places.
-    same(one.left()->trail().many(), std::size_t{2});
-    same(one.left()->trail().which(), std::optional<std::size_t>{0});
+    SAME(one.left()->trail().many(), std::size_t{2});
+    SAME(one.left()->trail().which(), std::optional<std::size_t>{0});
 
     talcite::ui::KeyEvent ahead{
         talcite::ui::Key{talcite::ui::Code::down, talcite::ui::Mods{.alt = true}}};
 
-    ought(one.dispatch(ahead));
-    ought(awaited(loop, [&one, where] { return one.left()->where() == where / "podkatalog"; }));
-    same(one.left()->trail().many(), std::size_t{2});
+    OUGHT(one.dispatch(ahead));
+    OUGHT(awaited(loop, [&one, where] { return one.left()->where() == where / "podkatalog"; }));
+    SAME(one.left()->trail().many(), std::size_t{2});
 
     // There is nowhere further back, but the key is still taken, so that it does not go anywhere
     // else.
-    ought(one.dispatch(ahead));
-    same(one.left()->trail().which(), std::optional<std::size_t>{1});
+    OUGHT(one.dispatch(ahead));
+    SAME(one.left()->trail().which(), std::optional<std::size_t>{1});
 }
 
 // A search that only grew by a character continues from the current hit; a shortened one searches
@@ -5747,16 +5747,16 @@ TRIAL("Panel: a longer search goes from the hit, a shorter one from the start") 
     for (const char32_t letter : {U'b', U'c'}) {
         talcite::ui::KeyEvent typed{talcite::ui::Key{letter}};
 
-        ought(top.dispatch(typed));
+        OUGHT(top.dispatch(typed));
     }
 
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"bc.txt"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"bc.txt"});
 
     talcite::ui::KeyEvent back{talcite::ui::Key{talcite::ui::Code::backspace}};
 
-    ought(top.dispatch(back));
-    same(one->search(), std::string{"b"});
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"ba.txt"});
+    OUGHT(top.dispatch(back));
+    SAME(one->search(), std::string{"b"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"ba.txt"});
 }
 
 // The names to search are recomputed after every refiltering, since after a change of order the same
@@ -5772,7 +5772,7 @@ TRIAL("Panel: search after a change of order finds the new place") {
 
     one->search("b");
 
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"ba.txt"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"ba.txt"});
 
     one->search("");
 
@@ -5783,7 +5783,7 @@ TRIAL("Panel: search after a change of order finds the new place") {
 
     one->search("a");
 
-    same(talcite::fs::to_string(one->current()->where.filename()), std::string{"ab.txt"});
+    SAME(talcite::fs::to_string(one->current()->where.filename()), std::string{"ab.txt"});
 }
 
 // After a save in the editor, which lives under another root, the panels standing in the file's folder
@@ -5799,20 +5799,20 @@ TRIAL("Screen: revisit reads again the panels standing in the folder") {
     const stdfs::path where = nook();
 
     one.visit(one.left(), where);
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     one.visit(one.right(), where / "podkatalog");
-    ought(turned(loop, *one.right(), where / "podkatalog"));
+    OUGHT(turned(loop, *one.right(), where / "podkatalog"));
 
     std::ofstream{where / "nowy.txt"} << "x";
 
     one.revisit(where);
 
-    ought(awaited(loop, [&one] { return listed(*one.left(), "nowy.txt"); }));
+    OUGHT(awaited(loop, [&one] { return listed(*one.left(), "nowy.txt"); }));
 
     settled(loop);
 
-    ought(!listed(*one.right(), "nowy.txt"));
+    OUGHT(!listed(*one.right(), "nowy.txt"));
 }
 
 // Refresh requests made during a reading merge into one reading after it. The reading has already
@@ -5829,7 +5829,7 @@ TRIAL("Screen: refresh requests during a reading give one reading after it") {
     const stdfs::path where = nook();
 
     one.visit(one.left(), where);
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     one.visit(one.left(), where);
 
@@ -5840,7 +5840,7 @@ TRIAL("Screen: refresh requests during a reading give one reading after it") {
     one.revisit(where);
     one.revisit(where);
 
-    ought(awaited(loop, [&one] { return listed(*one.left(), "pozny.txt"); }));
+    OUGHT(awaited(loop, [&one] { return listed(*one.left(), "pozny.txt"); }));
 }
 
 // A pending refresh belongs to the reading that was interrupted: a new visit elsewhere takes it away
@@ -5855,7 +5855,7 @@ TRIAL("Screen: a visit elsewhere during a reading does not come back for the pen
     const stdfs::path where = nook();
 
     one.visit(one.left(), where);
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     one.visit(one.left(), where);
 
@@ -5865,11 +5865,11 @@ TRIAL("Screen: a visit elsewhere during a reading does not come back for the pen
 
     one.visit(one.left(), where / "podkatalog");
 
-    ought(turned(loop, *one.left(), where / "podkatalog"));
+    OUGHT(turned(loop, *one.left(), where / "podkatalog"));
 
     settled(loop);
 
-    same(one.left()->where(), where / "podkatalog");
+    SAME(one.left()->where(), where / "podkatalog");
 }
 
 // The footer's count and total are kept by each change of the marks instead of being added up
@@ -5943,7 +5943,7 @@ TRIAL("Panel: the footer agrees with the marks after every change") {
             }
         }
 
-        same(one->footer(), expected());
+        SAME(one->footer(), expected());
     }
 }
 
@@ -5963,27 +5963,27 @@ TRIAL("Queue: the bar and the bytes come from the running sums of the weights") 
 
     const auto line = [&shown] { return read(shown.render({{0, 0}, {80, 1}}), 0); };
 
-    ought(line().find("Copying 2/3") != std::string::npos);
-    ought(line().find(" of ") == std::string::npos);
-    ought(line().find(" 33%") != std::string::npos);
+    OUGHT(line().find("Copying 2/3") != std::string::npos);
+    OUGHT(line().find(" of ") == std::string::npos);
+    OUGHT(line().find(" 33%") != std::string::npos);
 
     // 100, 300 and 600 bytes with one step each: behind the second entry 101 of 1003.
     meter->sums = {twa::ui::Weight{0, 0}, twa::ui::Weight{100, 1}, twa::ui::Weight{400, 2}, twa::ui::Weight{1000, 3}};
 
-    ought(line().find(" 10%") != std::string::npos);
-    ought(line().find(twa::ui::spoken(100) + " of " + twa::ui::spoken(1000)) != std::string::npos);
+    OUGHT(line().find(" 10%") != std::string::npos);
+    OUGHT(line().find(twa::ui::spoken(100) + " of " + twa::ui::spoken(1000)) != std::string::npos);
 
     meter->at = 3;
 
-    ought(line().find("100%") != std::string::npos);
-    ought(line().find(twa::ui::spoken(1000) + " of " + twa::ui::spoken(1000)) != std::string::npos);
+    OUGHT(line().find("100%") != std::string::npos);
+    OUGHT(line().find(twa::ui::spoken(1000) + " of " + twa::ui::spoken(1000)) != std::string::npos);
 
     meter->doing = twa::ui::Operation::erase;
     meter->at = 1;
 
-    ought(line().find("Deleting 2/3") != std::string::npos);
-    ought(line().find(" 33%") != std::string::npos);
-    ought(line().find(" of ") == std::string::npos);
+    OUGHT(line().find("Deleting 2/3") != std::string::npos);
+    OUGHT(line().find(" 33%") != std::string::npos);
+    OUGHT(line().find(" of ") == std::string::npos);
 }
 
 // The bar of a running job moves without keys. Drawn while the job runs, it makes an appointment
@@ -6000,22 +6000,22 @@ TRIAL("Queue: the bar beats every 100 ms while a job runs, and the beat ends wit
 
     top.children().add(std::make_shared<twa::ui::Underway>(meter));
 
-    ought(!top.schedule().next().has_value());
+    OUGHT(!top.schedule().next().has_value());
 
     (void)top.render({{0, 0}, {80, 1}});
 
-    ought(top.schedule().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
+    OUGHT(top.schedule().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
 
     time.advance(std::chrono::milliseconds{100});
 
-    ought(top.elapse());
-    ought(top.schedule().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
+    OUGHT(top.elapse());
+    OUGHT(top.schedule().next() == std::optional{time.now() + std::chrono::milliseconds{100}});
 
     meter->doing.reset();
     time.advance(std::chrono::milliseconds{100});
 
-    ought(top.elapse());
-    ought(!top.schedule().next().has_value());
+    OUGHT(top.elapse());
+    OUGHT(!top.schedule().next().has_value());
 }
 
 // Entering a folder that takes a while to be read: the panel shows where it stands until the
@@ -6048,7 +6048,7 @@ TRIAL("Panel: a reading that takes a while is said in the status line with Stop,
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -6063,72 +6063,72 @@ TRIAL("Panel: a reading that takes a while is said in the status line with Stop,
     time.advance(std::chrono::milliseconds{299});
     (void)one.elapse();
 
-    ought(!left.reading());
-    ought(turned(loop, left, where / "dalej"));
+    OUGHT(!left.reading());
+    OUGHT(turned(loop, left, where / "dalej"));
 
     time.advance(std::chrono::milliseconds{1});
     (void)one.elapse();
 
-    ought(!left.reading());
+    OUGHT(!left.reading());
 
     // Longer: said, with Stop, while the panel still stands where it was.
     one.visit(one.left(), where);
     time.advance(std::chrono::milliseconds{300});
 
-    ought(one.elapse());
-    ought(left.reading());
-    ought(left.where() == where / "dalej");
+    OUGHT(one.elapse());
+    OUGHT(left.reading());
+    OUGHT(left.where() == where / "dalej");
 
     const std::size_t at = left.beat();
 
-    ought(turning(at) != turning(at + 1));
+    OUGHT(turning(at) != turning(at + 1));
 
     Snapshot seen = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(seen, turning(at) + " Reading “twa-odczyt”…"));
-    ought(anywhere(seen, "[ Stop ]"));
+    OUGHT(anywhere(seen, turning(at) + " Reading “twa-odczyt”…"));
+    OUGHT(anywhere(seen, "[ Stop ]"));
 
     time.advance(std::chrono::milliseconds{100});
 
-    ought(one.elapse());
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), turning(at + 1) + " Reading “twa-odczyt”…"));
+    OUGHT(one.elapse());
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), turning(at + 1) + " Reading “twa-odczyt”…"));
 
     // Another entry meanwhile: the line names it at once.
     one.visit(one.left(), where / "inny");
 
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), " Reading “inny”…"));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), " Reading “inny”…"));
 
     // The folder comes: the sentence and Stop go, and the beat ends at its next turn and does not
     // start again with the next frame.
-    ought(turned(loop, left, where / "inny"));
-    ought(!left.reading());
+    OUGHT(turned(loop, left, where / "inny"));
+    OUGHT(!left.reading());
 
     seen = one.render({{0, 0}, {80, 24}});
 
-    ought(!anywhere(seen, "Reading “"));
-    ought(!anywhere(seen, "[ Stop ]"));
+    OUGHT(!anywhere(seen, "Reading “"));
+    OUGHT(!anywhere(seen, "[ Stop ]"));
 
     time.advance(std::chrono::milliseconds{100});
     (void)one.elapse();
     (void)one.render({{0, 0}, {80, 24}});
 
-    same(left.beat(), at + 1);
-    ought(!one.schedule().next().has_value());
+    SAME(left.beat(), at + 1);
+    OUGHT(!one.schedule().next().has_value());
 
     // Esc gives the reading up: the panel stays where it stands.
     one.visit(one.left(), where / "dalej");
     time.advance(std::chrono::milliseconds{300});
     (void)one.elapse();
 
-    ought(left.reading());
+    OUGHT(left.reading());
 
     pressed(one, talcite::ui::Code::escape);
 
-    ought(!left.reading());
+    OUGHT(!left.reading());
 
     settled(loop);
 
-    ought(left.where() == where / "inny");
+    OUGHT(left.where() == where / "inny");
 
     // So does Stop, which does not take the focus from the table.
     one.visit(one.left(), where / "dalej");
@@ -6138,20 +6138,20 @@ TRIAL("Panel: a reading that takes a while is said in the status line with Stop,
 
     talcite::ui::Button* stop = labeled<talcite::ui::Button>(left, "Stop");
 
-    ought(stop != nullptr);
+    OUGHT(stop != nullptr);
 
     if (stop == nullptr) return;
 
-    ought(!stop->focusable());
+    OUGHT(!stop->focusable());
 
     stop->pick();
 
-    ought(!left.reading());
+    OUGHT(!left.reading());
 
     settled(loop);
 
-    ought(left.where() == where / "inny");
-    ought(left.table()->focused());
+    OUGHT(left.where() == where / "inny");
+    OUGHT(left.table()->focused());
 }
 
 // Going to a remembered place (the start, Go to...): a panel that holds nothing yet says at once
@@ -6178,22 +6178,22 @@ TRIAL("Panel: going to a remembered place is said at once in an empty panel, aft
 
     one.arrive(one.left(), where);
 
-    ought(left.reading());
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Reading “twa-pamiec”…"));
-    ought(turned(loop, left, where));
-    ought(awaited(loop, [&left] { return !left.reading(); }));
+    OUGHT(left.reading());
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Reading “twa-pamiec”…"));
+    OUGHT(turned(loop, left, where));
+    OUGHT(awaited(loop, [&left] { return !left.reading(); }));
 
     one.arrive(one.left(), where / "dalej");
 
-    ought(!left.reading());
+    OUGHT(!left.reading());
 
     time.advance(std::chrono::milliseconds{300});
 
-    ought(one.elapse());
-    ought(left.reading());
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Reading “dalej”…"));
-    ought(turned(loop, left, where / "dalej"));
-    ought(awaited(loop, [&left] { return !left.reading(); }));
+    OUGHT(one.elapse());
+    OUGHT(left.reading());
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Reading “dalej”…"));
+    OUGHT(turned(loop, left, where / "dalej"));
+    OUGHT(awaited(loop, [&left] { return !left.reading(); }));
 }
 
 // --- Refreshing: the view stays, and a folder hears its changes --------------------------------
@@ -6213,7 +6213,7 @@ stdfs::path crowded(talcite::Loop& loop, twa::ui::Panels& one) {
 
     one.visit(one.left(), where);
 
-    ought(turned(loop, *one.left(), where));
+    OUGHT(turned(loop, *one.left(), where));
 
     (void)one.render({{0, 0}, {80, 24}});
 
@@ -6257,15 +6257,15 @@ TRIAL("Screen: a refresh keeps the view, a new entry only comes in at its place"
     const std::string top = topmost(*one.left());
     const std::string under = pointed(*one.left());
 
-    ought(one.left()->table()->first() > 20 && one.left()->table()->first() < 42);
+    OUGHT(one.left()->table()->first() > 20 && one.left()->table()->first() < 42);
 
     std::ofstream{where / "a.txt"} << "x";
     one.revisit(where);
 
-    ought(awaited(loop, [&one] { return listed(*one.left(), "a.txt"); }));
+    OUGHT(awaited(loop, [&one] { return listed(*one.left(), "a.txt"); }));
 
-    same(pointed(*one.left()), under);
-    same(topmost(*one.left()), top);
+    SAME(pointed(*one.left()), under);
+    SAME(topmost(*one.left()), top);
 
     // A new entry inside the view, between its first row and the cursor: the first row stays, and
     // the cursor goes one row down with its entry.
@@ -6274,11 +6274,11 @@ TRIAL("Screen: a refresh keeps the view, a new entry only comes in at its place"
     std::ofstream{where / "f48x.txt"} << "x";
     one.revisit(where);
 
-    ought(awaited(loop, [&one] { return listed(*one.left(), "f48x.txt"); }));
+    OUGHT(awaited(loop, [&one] { return listed(*one.left(), "f48x.txt"); }));
 
-    same(topmost(*one.left()), top);
-    same(pointed(*one.left()), under);
-    same(*one.left()->table()->which() - one.left()->table()->first(), height + 1);
+    SAME(topmost(*one.left()), top);
+    SAME(pointed(*one.left()), under);
+    SAME(*one.left()->table()->which() - one.left()->table()->first(), height + 1);
 
     // At the top: the view stays there, and the cursor moves down with its entry.
     one.left()->table()->which(5);
@@ -6290,10 +6290,10 @@ TRIAL("Screen: a refresh keeps the view, a new entry only comes in at its place"
     std::ofstream{where / "b.txt"} << "x";
     one.revisit(where);
 
-    ought(awaited(loop, [&one] { return listed(*one.left(), "b.txt"); }));
+    OUGHT(awaited(loop, [&one] { return listed(*one.left(), "b.txt"); }));
 
-    same(one.left()->table()->first(), std::size_t{0});
-    same(pointed(*one.left()), near);
+    SAME(one.left()->table()->first(), std::size_t{0});
+    SAME(pointed(*one.left()), near);
 }
 
 // When the entry under the cursor goes, the cursor stays where it was in the list: on the next
@@ -6311,7 +6311,7 @@ TRIAL("Screen: an entry gone from under the cursor leaves it on its neighbour") 
     midway(one, 42);
 
     // Rows: `..`, then f10.txt at 1, so row 42 is f51.txt.
-    same(pointed(*one.left()), std::string{"f51.txt"});
+    SAME(pointed(*one.left()), std::string{"f51.txt"});
 
     std::error_code why;
 
@@ -6319,22 +6319,22 @@ TRIAL("Screen: an entry gone from under the cursor leaves it on its neighbour") 
     stdfs::remove(where / "f52.txt", why);
     one.revisit(where);
 
-    ought(awaited(loop, [&one] { return !listed(*one.left(), "f51.txt"); }));
+    OUGHT(awaited(loop, [&one] { return !listed(*one.left(), "f51.txt"); }));
 
-    same(pointed(*one.left()), std::string{"f53.txt"});
+    SAME(pointed(*one.left()), std::string{"f53.txt"});
 
     // At the end of the list there is nothing after: the one before.
     one.left()->table()->end();
     (void)one.render({{0, 0}, {80, 24}});
 
-    same(pointed(*one.left()), std::string{"f69.txt"});
+    SAME(pointed(*one.left()), std::string{"f69.txt"});
 
     stdfs::remove(where / "f69.txt", why);
     one.revisit(where);
 
-    ought(awaited(loop, [&one] { return !listed(*one.left(), "f69.txt"); }));
+    OUGHT(awaited(loop, [&one] { return !listed(*one.left(), "f69.txt"); }));
 
-    same(pointed(*one.left()), std::string{"f68.txt"});
+    SAME(pointed(*one.left()), std::string{"f68.txt"});
 }
 
 // A new order keeps the cursor on its entry and at the same height in the view.
@@ -6356,8 +6356,8 @@ TRIAL("Screen: a new order keeps the cursor at its height in the view") {
     how.reverse = true;
     one.left()->sort(how);
 
-    same(pointed(*one.left()), std::string{"f51.txt"});
-    same(*one.left()->table()->which() - one.left()->table()->first(), height);
+    SAME(pointed(*one.left()), std::string{"f51.txt"});
+    SAME(*one.left()->table()->which() - one.left()->table()->first(), height);
 }
 
 // A folder hears its own changes: a file another program makes, renames or deletes shows in the
@@ -6373,17 +6373,17 @@ TRIAL("Screen: a change made outside twa shows by itself") {
 
     std::ofstream{where / "z-nowy.txt"} << "x";
 
-    ought(awaited(loop, [&one] { return listed(*one.left(), "z-nowy.txt"); }));
+    OUGHT(awaited(loop, [&one] { return listed(*one.left(), "z-nowy.txt"); }));
 
     std::error_code why;
 
     stdfs::rename(where / "z-nowy.txt", where / "z-inny.txt", why);
 
-    ought(awaited(loop, [&one] { return listed(*one.left(), "z-inny.txt") && !listed(*one.left(), "z-nowy.txt"); }));
+    OUGHT(awaited(loop, [&one] { return listed(*one.left(), "z-inny.txt") && !listed(*one.left(), "z-nowy.txt"); }));
 
     std::ofstream{where / "z-inny.txt", std::ios::app} << "and more";
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         for (const Entry& each : one.left()->entries())
             if (each.where.filename() == "z-inny.txt") return each.size == 9;
 
@@ -6392,7 +6392,7 @@ TRIAL("Screen: a change made outside twa shows by itself") {
 
     stdfs::remove(where / "z-inny.txt", why);
 
-    ought(awaited(loop, [&one] { return !listed(*one.left(), "z-inny.txt"); }));
+    OUGHT(awaited(loop, [&one] { return !listed(*one.left(), "z-inny.txt"); }));
 }
 
 // The folder is watched before it is read: a file made the moment the panel shows a folder it has
@@ -6415,11 +6415,11 @@ TRIAL("Screen: a change right after entering a folder shows by itself") {
 
         one.visit(one.left(), where);
 
-        ought(turned(loop, *one.left(), where));
+        OUGHT(turned(loop, *one.left(), where));
 
         std::ofstream{where / "nowy.txt"} << "x";
 
-        ought(awaited(loop, [&one] { return listed(*one.left(), "nowy.txt"); }));
+        OUGHT(awaited(loop, [&one] { return listed(*one.left(), "nowy.txt"); }));
     }
 }
 
@@ -6444,14 +6444,14 @@ TRIAL("Screen: while a copy waits on a question, the other folder still shows it
     pressed(one, talcite::ui::Code::f5);
     pressed(one, talcite::ui::Code::enter);
 
-    ought(clashed(loop, one));
+    OUGHT(clashed(loop, one));
 
     std::ofstream{where / "obcy.txt"} << "x";
     std::ofstream{where / "cel" / "obcy.txt"} << "x";
 
-    ought(awaited(loop, [&one] { return listed(*one.left(), "obcy.txt") && listed(*one.right(), "obcy.txt"); }));
+    OUGHT(awaited(loop, [&one] { return listed(*one.left(), "obcy.txt") && listed(*one.right(), "obcy.txt"); }));
 
     pressed(one, talcite::ui::Code::escape);
 
-    ought(awaited(loop, [&one] { return !one.hauling(); }));
+    OUGHT(awaited(loop, [&one] { return !one.hauling(); }));
 }

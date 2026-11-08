@@ -39,7 +39,7 @@
 #include "sourced.hpp"
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Filling in what the items in order lack: an approved film in its place without an NFO, without a
@@ -260,7 +260,7 @@ void approved_as(const stdfs::path& root, const stdfs::path& video, const std::s
 
     const std::optional<std::string> print = printed(video);
 
-    ought(print.has_value());
+    OUGHT(print.has_value());
 
     if (!print) return;
 
@@ -337,17 +337,17 @@ TRIAL("Fill in: an approved film in its place without a story or a poster is to 
 
     const Placement& heat = at(made, "Heat (1995)");
 
-    same(heat.standing, Standing::tidy);
-    ought(heat.lacking.has_value());
+    SAME(heat.standing, Standing::tidy);
+    OUGHT(heat.lacking.has_value());
 
     if (heat.lacking) {
-        ought(heat.lacking->nfos == std::vector<Fill>{Fill{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}}});
-        ought(heat.lacking->posters == std::vector<Poster>{Poster{pathed("Heat (1995)/poster")}});
+        OUGHT(heat.lacking->nfos == std::vector<Fill>{Fill{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}}});
+        OUGHT(heat.lacking->posters == std::vector<Poster>{Poster{pathed("Heat (1995)/poster")}});
     }
 
-    ought(!at(made, "Alien (1979)").lacking.has_value());
-    ought(!at(made, "Ronin (1998)").lacking.has_value());
-    ought(!at(made, "Lalka (1968)").lacking.has_value());
+    OUGHT(!at(made, "Alien (1979)").lacking.has_value());
+    OUGHT(!at(made, "Ronin (1998)").lacking.has_value());
+    OUGHT(!at(made, "Lalka (1968)").lacking.has_value());
 }
 
 // What only a source gives is offered only when it can come: without posters wanted only the story,
@@ -360,12 +360,12 @@ TRIAL("Fill in: only what can come is offered") {
 
     const std::optional<Lacking> unpictured = at(looked(film(root), wanted(false)), "Heat (1995)").lacking;
 
-    ought(unpictured.has_value() && unpictured->nfos.size() == 1 && unpictured->posters.empty());
-    ought(!at(looked(film(root), wanted(true, false)), "Heat (1995)").lacking.has_value());
+    OUGHT(unpictured.has_value() && unpictured->nfos.size() == 1 && unpictured->posters.empty());
+    OUGHT(!at(looked(film(root), wanted(true, false)), "Heat (1995)").lacking.has_value());
 
     const std::optional<Lacking> plain = at(looked(film(root, false)), "Heat (1995)").lacking;
 
-    ought(plain.has_value() && plain->nfos.empty() && plain->posters.size() == 1);
+    OUGHT(plain.has_value() && plain->nfos.empty() && plain->posters.size() == 1);
 }
 
 // What a source said lately stays fresh for the library's period: a film it was asked about ten
@@ -393,16 +393,16 @@ TRIAL("Fill in: what a source said lately is not offered again until the library
     memory.checked({"tmdb:782"}, now - std::chrono::days{10});
     memory.kept(root, json).get();
 
-    ought(!at(looked(film(root)), "Heat (1995)").lacking.has_value());
-    ought(at(looked(film(root), wanted(true, true, std::chrono::days{5})), "Heat (1995)").lacking.has_value());
-    ought(!at(looked(film(root), wanted(true, true, std::chrono::days{0})), "Heat (1995)").lacking.has_value());
+    OUGHT(!at(looked(film(root)), "Heat (1995)").lacking.has_value());
+    OUGHT(at(looked(film(root), wanted(true, true, std::chrono::days{5})), "Heat (1995)").lacking.has_value());
+    OUGHT(!at(looked(film(root), wanted(true, true, std::chrono::days{0})), "Heat (1995)").lacking.has_value());
 
     const Plan made = looked(film(root));
     const Placement& missing = at(made, "Gattaca (1997)");
 
-    same(missing.standing, Standing::tidy);
-    ought(missing.lacking.has_value() && missing.lacking->nfos == std::vector<Fill>{Fill{Wrote{pathed("Gattaca (1997)/Gattaca (1997).nfo"), true}}});
-    ought(missing.lacking.has_value() && missing.lacking->posters.empty());
+    SAME(missing.standing, Standing::tidy);
+    OUGHT(missing.lacking.has_value() && missing.lacking->nfos == std::vector<Fill>{Fill{Wrote{pathed("Gattaca (1997)/Gattaca (1997).nfo"), true}}});
+    OUGHT(missing.lacking.has_value() && missing.lacking->posters.empty());
 }
 
 // The memory of the sources knows a work by any of its ids: a record learnt by TMDB's id and one by
@@ -427,23 +427,23 @@ TRIAL("Sources' memory: a work by any of its ids, kept and read back") {
     const Sourcing read = Sourcing::recalled(root, json);
     const Sourced* found = read.find({"imdb:tt0113277"});
 
-    ought(found != nullptr);
+    OUGHT(found != nullptr);
 
     if (found != nullptr) {
-        ought(found->checked == std::optional{late});
-        same(found->ids.size(), std::size_t{2});
+        OUGHT(found->checked == std::optional{late});
+        SAME(found->ids.size(), std::size_t{2});
     }
 
-    ought(read.find({"tmdb:348"}) == nullptr);
+    OUGHT(read.find({"tmdb:348"}) == nullptr);
 
-    ought(fresh(found, std::chrono::days{30}, late + std::chrono::days{29}));
-    ought(!fresh(found, std::chrono::days{30}, late + std::chrono::days{31}));
-    ought(fresh(found, std::chrono::days{0}, late + std::chrono::days{3000}));
-    ought(!fresh(nullptr, std::chrono::days{0}, late));
+    OUGHT(fresh(found, std::chrono::days{30}, late + std::chrono::days{29}));
+    OUGHT(!fresh(found, std::chrono::days{30}, late + std::chrono::days{31}));
+    OUGHT(fresh(found, std::chrono::days{0}, late + std::chrono::days{3000}));
+    OUGHT(!fresh(nullptr, std::chrono::days{0}, late));
 
     put(root, ".twa/sourced.json", "{zepsute");
 
-    ought(Sourcing::recalled(root, json).empty());
+    OUGHT(Sourcing::recalled(root, json).empty());
 }
 
 // --- The plan window -----------------------------------------------------------------------------
@@ -465,31 +465,31 @@ TRIAL("Fill in: the plan window keeps the item apart, ticked, and carries out wh
     const std::size_t heat = *review.item_of(pathed("Heat (1995)"));
     const std::size_t alien = *review.item_of(pathed("Alien (1979)"));
 
-    same(review.section(heat), twa::ui::Section::fill);
-    same(review.section(alien), twa::ui::Section::tidy);
-    ought(review.ticked(heat));
-    same(review.ticked_many(), std::size_t{1});
+    SAME(review.section(heat), twa::ui::Section::fill);
+    SAME(review.section(alien), twa::ui::Section::tidy);
+    OUGHT(review.ticked(heat));
+    SAME(review.ticked_many(), std::size_t{1});
 
     const auto source = std::make_shared<Told>();
     const Plan carried = review.chosen(true, searched(source));
 
-    same(carried.placements.size(), std::size_t{1});
+    SAME(carried.placements.size(), std::size_t{1});
 
     if (carried.placements.size() == 1) {
         const Placement& one = carried.placements.front();
 
-        same(one.from, pathed("Heat (1995)"));
-        same(one.standing, Standing::certain);
-        ought(one.steps == std::vector<Step>{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}});
-        ought(one.pictured);
+        SAME(one.from, pathed("Heat (1995)"));
+        SAME(one.standing, Standing::certain);
+        OUGHT(one.steps == std::vector<Step>{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}});
+        OUGHT(one.pictured);
     }
 
-    ought(!review.chosen(true, Search{}).placements.front().pictured);
-    ought(!review.chosen(false, searched(source)).placements.front().pictured);
+    OUGHT(!review.chosen(true, Search{}).placements.front().pictured);
+    OUGHT(!review.chosen(false, searched(source)).placements.front().pictured);
 
-    ought(review.tick(heat) == twa::ui::Refusal::none);
-    ought(!review.ticked(heat));
-    ought(review.chosen(true, searched(source)).placements.empty());
+    OUGHT(review.tick(heat) == twa::ui::Refusal::none);
+    OUGHT(!review.ticked(heat));
+    OUGHT(review.chosen(true, searched(source)).placements.empty());
 }
 
 // --- Before and during the execution -------------------------------------------------------------
@@ -508,14 +508,14 @@ TRIAL("Fill in: the candidate of a work comes from its ids, without a search") {
 
     const std::optional<Candidate> own = identified(searched(source), heat, {{"tmdb", "949"}, {"imdb", "tt0113277"}}).get();
 
-    ought(own.has_value() && own->source == "tmdb" && own->id == "949" && own->card.identity.title == "Heat");
+    OUGHT(own.has_value() && own->source == "tmdb" && own->id == "949" && own->card.identity.title == "Heat");
 
     const std::optional<Candidate> found = identified(searched(source), heat, {{"imdb", "tt0113277"}}).get();
 
-    ought(found.has_value() && found->id == "949");
-    ought(!identified(searched(source), heat, {{"imdb", "tt0000001"}}).get().has_value());
-    ought(!identified(searched(source), heat, {}).get().has_value());
-    same(source->sought.load(), 0);
+    OUGHT(found.has_value() && found->id == "949");
+    OUGHT(!identified(searched(source), heat, {{"imdb", "tt0000001"}}).get().has_value());
+    OUGHT(!identified(searched(source), heat, {}).get().has_value());
+    SAME(source->sought.load(), 0);
 }
 
 // Carried out, an item to fill in known only by the ids of its NFO gets its candidate from them,
@@ -534,42 +534,42 @@ TRIAL("Fill in: carried out, the NFO gets its story and the film its poster, and
 
     const Plan ready = readied(review.chosen(true, searched(source)), searched(source), images()).get();
 
-    same(ready.placements.size(), std::size_t{1});
+    SAME(ready.placements.size(), std::size_t{1});
 
     if (ready.placements.size() != 1) return;
 
     const Placement& one = ready.placements.front();
 
-    ought(one.chosen.has_value() && one.candidates[*one.chosen].candidate.id == "949");
-    ought(one.described.has_value());
-    ought(std::find(one.sourced.begin(), one.sourced.end(), "tmdb:949") != one.sourced.end());
-    ought(std::find(one.sourced.begin(), one.sourced.end(), "imdb:tt0113277") != one.sourced.end());
-    same(source->posters(), std::vector<std::string>{"https://image.tmdb.org/t/p/original/heat.jpg"});
+    OUGHT(one.chosen.has_value() && one.candidates[*one.chosen].candidate.id == "949");
+    OUGHT(one.described.has_value());
+    OUGHT(std::find(one.sourced.begin(), one.sourced.end(), "tmdb:949") != one.sourced.end());
+    OUGHT(std::find(one.sourced.begin(), one.sourced.end(), "imdb:tt0113277") != one.sourced.end());
+    SAME(source->posters(), std::vector<std::string>{"https://image.tmdb.org/t/p/original/heat.jpg"});
 
     const std::optional<Entry> entry = carried(History{root, json}, ready, {}, coded()).get();
 
-    ought(entry.has_value());
+    OUGHT(entry.has_value());
 
     const Description told = read_nfo(root / "Heat (1995)" / "Heat (1995).nfo");
 
-    ought(told.get<std::string>(Trait::plot) != nullptr && *told.get<std::string>(Trait::plot) == "Złodziej i policjant.");
-    ought(stdfs::exists(root / "Heat (1995)" / "poster.png"));
+    OUGHT(told.get<std::string>(Trait::plot) != nullptr && *told.get<std::string>(Trait::plot) == "Złodziej i policjant.");
+    OUGHT(stdfs::exists(root / "Heat (1995)" / "poster.png"));
 
     const Sourcing memory = Sourcing::recalled(root, json);
     const Sourced* asked = memory.find({"tmdb:949"});
 
-    ought(asked != nullptr && asked->checked.has_value());
+    OUGHT(asked != nullptr && asked->checked.has_value());
 
     // What twa wrote from the source is known as the source's: the story it added, and the title
     // that already stood as the source has it; the poster by its bytes and its address.
-    ought(told.get<std::string>(Trait::plot) != nullptr && ours(asked, "", Trait::plot, Value{*told.get<std::string>(Trait::plot)}));
-    ought(!ours(asked, "", Trait::plot, Value{std::string{"Opis kogoś."}}));
-    ought(ours(asked, talcite::bytes(inside(root / "Heat (1995)" / "poster.png"))));
-    ought(!ours(asked, talcite::bytes(std::string{"inny plakat"})));
-    same(asked != nullptr && asked->addresses.contains("") ? asked->addresses.at("") : std::string{},
+    OUGHT(told.get<std::string>(Trait::plot) != nullptr && ours(asked, "", Trait::plot, Value{*told.get<std::string>(Trait::plot)}));
+    OUGHT(!ours(asked, "", Trait::plot, Value{std::string{"Opis kogoś."}}));
+    OUGHT(ours(asked, talcite::bytes(inside(root / "Heat (1995)" / "poster.png"))));
+    OUGHT(!ours(asked, talcite::bytes(std::string{"inny plakat"})));
+    SAME(asked != nullptr && asked->addresses.contains("") ? asked->addresses.at("") : std::string{},
          std::string{"https://image.tmdb.org/t/p/original/heat.jpg"});
 
-    ought(!at(looked(film(root)), "Heat (1995)").lacking.has_value());
+    OUGHT(!at(looked(film(root)), "Heat (1995)").lacking.has_value());
 }
 
 // What an NFO holds as the source's card has it: a field of the same value, after both went through
@@ -590,14 +590,14 @@ TRIAL("Sources' memory: the fields that stand as the source has them, and the la
 
     const std::map<std::string, std::string> fields = sourced_in(talcite::bytes(written), {card}, Layout::jellyfin, coded());
 
-    ought(fields.contains(std::string{rule(Trait::plot).name}));
-    ought(!fields.contains(std::string{rule(Trait::director).name}));
-    ought(!fields.contains(std::string{rule(Trait::ids).name}));
-    ought(sourced_in(talcite::bytes(std::string{"nie xml"}), {card}, Layout::jellyfin, coded()).empty());
+    OUGHT(fields.contains(std::string{rule(Trait::plot).name}));
+    OUGHT(!fields.contains(std::string{rule(Trait::director).name}));
+    OUGHT(!fields.contains(std::string{rule(Trait::ids).name}));
+    OUGHT(sourced_in(talcite::bytes(std::string{"nie xml"}), {card}, Layout::jellyfin, coded()).empty());
 
-    ought(digest_of(Value{std::string{"a"}}) != digest_of(Value{std::vector<std::string>{"a"}}));
-    ought(digest_of(Value{std::vector<std::string>{"a", "b"}}) != digest_of(Value{std::vector<std::string>{"ab"}}));
-    same(digest_of(Value{std::string{"a"}}), digest_of(Value{std::string{"a"}}));
+    OUGHT(digest_of(Value{std::string{"a"}}) != digest_of(Value{std::vector<std::string>{"a"}}));
+    OUGHT(digest_of(Value{std::vector<std::string>{"a", "b"}}) != digest_of(Value{std::vector<std::string>{"ab"}}));
+    SAME(digest_of(Value{std::string{"a"}}), digest_of(Value{std::string{"a"}}));
 
     Sourcing memory;
 
@@ -611,10 +611,10 @@ TRIAL("Sources' memory: the fields that stand as the source has them, and the la
 
     const Sourced* found = memory.find({"tmdb:949"});
 
-    ought(found != nullptr && found->written.at(std::string{rule(Trait::plot).name}).size() == digests_kept);
-    ought(ours(found, "", Trait::plot, Value{std::string{"opis 5"}}));
-    ought(ours(found, "", Trait::plot, Value{std::string{"opis 2"}}));
-    ought(!ours(found, "", Trait::plot, Value{std::string{"opis 1"}}));
+    OUGHT(found != nullptr && found->written.at(std::string{rule(Trait::plot).name}).size() == digests_kept);
+    OUGHT(ours(found, "", Trait::plot, Value{std::string{"opis 5"}}));
+    OUGHT(ours(found, "", Trait::plot, Value{std::string{"opis 2"}}));
+    OUGHT(!ours(found, "", Trait::plot, Value{std::string{"opis 1"}}));
 }
 
 // --- Changes in the sources ----------------------------------------------------------------------
@@ -643,29 +643,29 @@ TRIAL("Changes in the sources: a field is added, and replaced only when twa wrot
 
     const Changed ours_changed = changed_in(talcite::bytes(old), {card}, memory.find({"tmdb:949"}), Layout::jellyfin, coded());
 
-    ought(!ours_changed.adds);
-    ought(ours_changed.replaced == (std::map<std::string, std::vector<Trait>>{{"", {Trait::plot}}}));
+    OUGHT(!ours_changed.adds);
+    OUGHT(ours_changed.replaced == (std::map<std::string, std::vector<Trait>>{{"", {Trait::plot}}}));
 
     const Changed someones = changed_in(talcite::bytes(old), {card}, nullptr, Layout::jellyfin, coded());
 
-    ought(!someones.adds && someones.replaced.empty());
+    OUGHT(!someones.adds && someones.replaced.empty());
 
     const std::string bare = "<movie><title>Heat</title><year>1995</year><uniqueid type=\"tmdb\">949</uniqueid></movie>";
 
     const Changed added = changed_in(talcite::bytes(bare), {card}, nullptr, Layout::jellyfin, coded());
 
-    ought(added.adds && added.replaced.empty());
+    OUGHT(added.adds && added.replaced.empty());
 
     card.description.set(Trait::ids, Value{std::map<std::string, std::string>{{"tmdb", "949"}, {"imdb", "tt0113277"}}});
 
-    ought(changed_in(talcite::bytes(old), {card}, nullptr, Layout::jellyfin, coded()).adds);
+    OUGHT(changed_in(talcite::bytes(old), {card}, nullptr, Layout::jellyfin, coded()).adds);
 
     card.description.set(Trait::plot, Value{std::string{"Stary opis."}});
     card.description.set(Trait::ids, Value{std::map<std::string, std::string>{{"tmdb", "949"}}});
 
     const Changed same_values = changed_in(talcite::bytes(old), {card}, memory.find({"tmdb:949"}), Layout::jellyfin, coded());
 
-    ought(!same_values.adds && same_values.replaced.empty());
+    OUGHT(!same_values.adds && same_values.replaced.empty());
 }
 
 // By itself tidying up asks only about the films whose memory went stale, those never asked first,
@@ -701,50 +701,50 @@ TRIAL("Changes in the sources: by itself only what went stale, a few at a time; 
 
     const Plan base = looked(film(root), wanted(false));
 
-    ought(std::none_of(base.placements.begin(), base.placements.end(), [](const Placement& one) { return one.lacking.has_value(); }));
+    OUGHT(std::none_of(base.placements.begin(), base.placements.end(), [](const Placement& one) { return one.lacking.has_value(); }));
 
     const Plan stale = rechecked(base, searched(source), Rechecks{false, false, std::chrono::days{30}, 2}, json).get();
 
-    same(source->details.load(), 2);
-    ought(!stale.checked);
-    ought(at(stale, "Heat (1995)").lacking.has_value());
-    ought(!at(stale, "Lalka (1968)").lacking.has_value());
-    ought(!at(stale, "Alien (1979)").lacking.has_value());
+    SAME(source->details.load(), 2);
+    OUGHT(!stale.checked);
+    OUGHT(at(stale, "Heat (1995)").lacking.has_value());
+    OUGHT(!at(stale, "Lalka (1968)").lacking.has_value());
+    OUGHT(!at(stale, "Alien (1979)").lacking.has_value());
 
     if (const std::optional<Lacking>& heat = at(stale, "Heat (1995)").lacking) {
-        ought(heat->nfos == std::vector<Fill>{Fill{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}}});
-        ought(heat->posters.empty());
+        OUGHT(heat->nfos == std::vector<Fill>{Fill{Wrote{pathed("Heat (1995)/Heat (1995).nfo"), false}}});
+        OUGHT(heat->posters.empty());
     }
 
     const Sourcing after = Sourcing::recalled(root, json);
 
-    ought(fresh(after.find({"tmdb:50701"}), std::chrono::days{30}, now));
-    ought(!fresh(after.find({"tmdb:949"}), std::chrono::days{30}, now));
-    ought(!fresh(after.find({"tmdb:348"}), std::chrono::days{30}, now));
+    OUGHT(fresh(after.find({"tmdb:50701"}), std::chrono::days{30}, now));
+    OUGHT(!fresh(after.find({"tmdb:949"}), std::chrono::days{30}, now));
+    OUGHT(!fresh(after.find({"tmdb:348"}), std::chrono::days{30}, now));
 
     const std::vector<std::string>& sourced = at(stale, "Heat (1995)").sourced;
 
-    ought(std::find(sourced.begin(), sourced.end(), "imdb:tt0113277") != sourced.end());
+    OUGHT(std::find(sourced.begin(), sourced.end(), "imdb:tt0113277") != sourced.end());
 
     // The next tidy-up asks about Heat again, the longest unasked, and about Alien.
     const Plan next = rechecked(base, searched(source), Rechecks{false, false, std::chrono::days{30}, 2}, json).get();
 
-    same(source->details.load(), 4);
-    ought(at(next, "Heat (1995)").lacking.has_value());
+    SAME(source->details.load(), 4);
+    OUGHT(at(next, "Heat (1995)").lacking.has_value());
 
     (void)rechecked(base, searched(source), Rechecks{false, false, std::chrono::days{0}, 2}, json).get();
 
-    same(source->details.load(), 4);
+    SAME(source->details.load(), 4);
 
     const Plan all = rechecked(base, searched(source), Rechecks{true, false, std::chrono::days{0}, 2}, json).get();
 
-    same(source->details.load(), 8);
-    ought(all.checked == std::optional{stdfs::path{}});
+    SAME(source->details.load(), 8);
+    OUGHT(all.checked == std::optional{stdfs::path{}});
 
     const Plan unsourced = rechecked(base, Search{}, Rechecks{true, false, std::chrono::days{30}, 2}, json).get();
 
-    ought(unsourced.checked == std::optional{stdfs::path{}});
-    same(source->details.load(), 8);
+    OUGHT(unsourced.checked == std::optional{stdfs::path{}});
+    SAME(source->details.load(), 8);
 
     // On request for one folder only its films are asked about, and the plan says that folder was
     // checked; a request for the whole library afterwards covers it, and one for a folder after the
@@ -755,18 +755,18 @@ TRIAL("Changes in the sources: by itself only what went stale, a few at a time; 
 
     const Plan one = rechecked(base, searched(source), alien, json).get();
 
-    same(source->details.load(), 9);
-    ought(one.checked == std::optional{stdfs::path{"Alien (1979)"}});
+    SAME(source->details.load(), 9);
+    OUGHT(one.checked == std::optional{stdfs::path{"Alien (1979)"}});
 
     const Plan wider = rechecked(one, searched(source), Rechecks{true, false, std::chrono::days{0}, 2}, json).get();
 
-    same(source->details.load(), 13);
-    ought(wider.checked == std::optional{stdfs::path{}});
+    SAME(source->details.load(), 13);
+    OUGHT(wider.checked == std::optional{stdfs::path{}});
 
     const Plan still = rechecked(wider, searched(source), alien, json).get();
 
-    same(source->details.load(), 14);
-    ought(still.checked == std::optional{stdfs::path{}});
+    SAME(source->details.load(), 14);
+    OUGHT(still.checked == std::optional{stdfs::path{}});
 
     // A folder after another one it does not hold is the one checked now.
     Rechecks heat = alien;
@@ -775,7 +775,7 @@ TRIAL("Changes in the sources: by itself only what went stale, a few at a time; 
 
     const Plan other = rechecked(one, searched(source), heat, json).get();
 
-    ought(other.checked == std::optional{stdfs::path{"Heat (1995)"}});
+    OUGHT(other.checked == std::optional{stdfs::path{"Heat (1995)"}});
 }
 
 // A story and a poster twa once wrote from the source are replaced by what the source has now: the
@@ -816,54 +816,54 @@ TRIAL("Changes in the sources: what twa wrote is replaced, someone's stays, and 
     const auto source = std::make_shared<Told>();
     const Plan plan = rechecked(looked(film(root)), searched(source), Rechecks{true, true, std::chrono::days{30}}, json).get();
 
-    ought(!at(plan, "Alien (1979)").lacking.has_value());
+    OUGHT(!at(plan, "Alien (1979)").lacking.has_value());
 
     const std::optional<Lacking>& lacks = at(plan, "Heat (1995)").lacking;
 
-    ought(lacks.has_value());
+    OUGHT(lacks.has_value());
 
     if (!lacks) return;
 
-    same(lacks->nfos.size(), std::size_t{1});
-    ought(!lacks->nfos.empty() && lacks->nfos.front().replaced == (std::map<std::string, std::vector<Trait>>{{"", {Trait::plot}}}));
-    ought(lacks->posters == std::vector<Poster>{Poster{pathed("Heat (1995)/poster"), std::nullopt, pathed("Heat (1995)/poster.jpg")}});
+    SAME(lacks->nfos.size(), std::size_t{1});
+    OUGHT(!lacks->nfos.empty() && lacks->nfos.front().replaced == (std::map<std::string, std::vector<Trait>>{{"", {Trait::plot}}}));
+    OUGHT(lacks->posters == std::vector<Poster>{Poster{pathed("Heat (1995)/poster"), std::nullopt, pathed("Heat (1995)/poster.jpg")}});
 
     const twa::ui::Review review{plan};
 
-    same(review.section(*review.item_of(pathed("Heat (1995)"))), twa::ui::Section::fill);
+    SAME(review.section(*review.item_of(pathed("Heat (1995)"))), twa::ui::Section::fill);
 
     const int asked = source->details.load();
     const Plan ready = readied(review.chosen(true, searched(source)), searched(source), images()).get();
 
-    same(source->details.load(), asked);
+    SAME(source->details.load(), asked);
 
     const History history{root, json};
     const std::optional<Entry> entry = carried(history, ready, {}, coded()).get();
 
-    ought(entry.has_value());
+    OUGHT(entry.has_value());
 
     if (!entry) return;
 
     const Description told = read_nfo(root / "Heat (1995)" / "Heat (1995).nfo");
 
-    ought(told.get<std::string>(Trait::plot) != nullptr && *told.get<std::string>(Trait::plot) == "Złodziej i policjant.");
-    ought(stdfs::exists(root / "Heat (1995)" / "poster.png"));
-    ought(!stdfs::exists(root / "Heat (1995)" / "poster.jpg"));
-    same(inside(root / "Alien (1979)" / "poster.jpg"), std::string{"plakat kogoś"});
+    OUGHT(told.get<std::string>(Trait::plot) != nullptr && *told.get<std::string>(Trait::plot) == "Złodziej i policjant.");
+    OUGHT(stdfs::exists(root / "Heat (1995)" / "poster.png"));
+    OUGHT(!stdfs::exists(root / "Heat (1995)" / "poster.jpg"));
+    SAME(inside(root / "Alien (1979)" / "poster.jpg"), std::string{"plakat kogoś"});
 
     const Sourcing learnt = Sourcing::recalled(root, json);
     const Sourced* known = learnt.find({"tmdb:949"});
 
-    same(known != nullptr && known->addresses.contains("") ? known->addresses.at("") : std::string{},
+    SAME(known != nullptr && known->addresses.contains("") ? known->addresses.at("") : std::string{},
          std::string{"https://image.tmdb.org/t/p/original/heat.jpg"});
 
-    ought(carried(history, reversed(history, *entry).get(), {}, coded()).get().value().missed.empty());
+    OUGHT(carried(history, reversed(history, *entry).get(), {}, coded()).get().value().missed.empty());
 
     const Description back = read_nfo(root / "Heat (1995)" / "Heat (1995).nfo");
 
-    ought(back.get<std::string>(Trait::plot) != nullptr && *back.get<std::string>(Trait::plot) == "Stary opis.");
-    same(inside(root / "Heat (1995)" / "poster.jpg"), std::string{"stary plakat"});
-    ought(!stdfs::exists(root / "Heat (1995)" / "poster.png"));
+    OUGHT(back.get<std::string>(Trait::plot) != nullptr && *back.get<std::string>(Trait::plot) == "Stary opis.");
+    SAME(inside(root / "Heat (1995)" / "poster.jpg"), std::string{"stary plakat"});
+    OUGHT(!stdfs::exists(root / "Heat (1995)" / "poster.png"));
 }
 
 // The check of the sources in a folder: tidying up the folder of a film in order and asking for the
@@ -903,9 +903,9 @@ TRIAL("Changes in the sources: in a folder the check covers what the list shows,
 
     one.visit(one.left(), root / "Heat (1995)");
 
-    ought(awaited(loop, [&one, &root] { return one.left()->where() == root / "Heat (1995)" && !one.left()->entries().empty(); }));
-    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one] { return planning(one) != nullptr; }));
+    OUGHT(awaited(loop, [&one, &root] { return one.left()->where() == root / "Heat (1995)" && !one.left()->entries().empty(); }));
+    OUGHT(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    OUGHT(awaited(loop, [&one] { return planning(one) != nullptr; }));
 
     const std::string name = "Tidy up: twa-zmiany-katalog";
     const std::string folder = name + std::string(1, static_cast<char>(stdfs::path::preferred_separator)) + "Heat (1995)";
@@ -914,7 +914,7 @@ TRIAL("Changes in the sources: in a folder the check covers what the list shows,
     const auto checked_anew = [&loop, &one](twa::ui::ReviewDialog& window) {
         talcite::ui::Tick* check = ticked_as(window, "Check the sources for changes");
 
-        ought(check != nullptr && !check->ticked() && check->enabled());
+        OUGHT(check != nullptr && !check->ticked() && check->enabled());
 
         if (check == nullptr) return false;
 
@@ -933,49 +933,49 @@ TRIAL("Changes in the sources: in a folder the check covers what the list shows,
 
     if (first == nullptr) return;
 
-    same(source->details.load(), 0);
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), folder));
-    ought(checked_anew(*first));
+    SAME(source->details.load(), 0);
+    OUGHT(anywhere(one.render({{0, 0}, {140, 30}}), folder));
+    OUGHT(checked_anew(*first));
 
     twa::ui::ReviewDialog* again = planning(one);
 
     if (again == nullptr) return;
 
-    same(source->details.load(), 1);
-    ought(again->plan().checked == std::optional{stdfs::path{"Heat (1995)"}});
-    ought(again->plan().scope == stdfs::path{"Heat (1995)"});
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), folder));
+    SAME(source->details.load(), 1);
+    OUGHT(again->plan().checked == std::optional{stdfs::path{"Heat (1995)"}});
+    OUGHT(again->plan().scope == stdfs::path{"Heat (1995)"});
+    OUGHT(anywhere(one.render({{0, 0}, {140, 30}}), folder));
 
     const talcite::ui::Tick* done = ticked_as(*again, "Check the sources for changes");
 
-    ought(done != nullptr && done->ticked() && !done->enabled());
+    OUGHT(done != nullptr && done->ticked() && !done->enabled());
 
     // Widened: the folder's check does not cover the library, so it is to be done again.
     talcite::ui::Choice* breadth = chosen_in(*again);
 
-    ought(breadth != nullptr);
+    OUGHT(breadth != nullptr);
 
     if (breadth == nullptr) return;
 
     breadth->focus();
 
-    ought(pressed(one, talcite::ui::Code::down));
+    OUGHT(pressed(one, talcite::ui::Code::down));
 
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), name + " "));
-    ought(!anywhere(one.render({{0, 0}, {140, 30}}), folder));
-    ought(checked_anew(*again));
+    OUGHT(anywhere(one.render({{0, 0}, {140, 30}}), name + " "));
+    OUGHT(!anywhere(one.render({{0, 0}, {140, 30}}), folder));
+    OUGHT(checked_anew(*again));
 
     twa::ui::ReviewDialog* third = planning(one);
 
     if (third == nullptr) return;
 
-    same(source->details.load(), 3);
-    ought(third->plan().checked == std::optional{stdfs::path{}});
-    ought(!anywhere(one.render({{0, 0}, {140, 30}}), folder));
+    SAME(source->details.load(), 3);
+    OUGHT(third->plan().checked == std::optional{stdfs::path{}});
+    OUGHT(!anywhere(one.render({{0, 0}, {140, 30}}), folder));
 
     const talcite::ui::Tick* whole = ticked_as(*third, "Check the sources for changes");
 
-    ought(whole != nullptr && whole->ticked() && !whole->enabled());
+    OUGHT(whole != nullptr && whole->ticked() && !whole->enabled());
 
     one.modals()->close();
 }
@@ -1016,19 +1016,19 @@ TRIAL("Changes in the sources: in the panels the check comes again with what cha
 
     one.visit(one.left(), root);
 
-    ought(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty() && !one.left()->shelving(); }));
-    ought(pressed(one, U't', talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one] { return planning(one) != nullptr; }));
+    OUGHT(awaited(loop, [&one, &root] { return one.left()->where() == root && !one.left()->entries().empty() && !one.left()->shelving(); }));
+    OUGHT(pressed(one, U't', talcite::ui::Mods{.alt = true}));
+    OUGHT(awaited(loop, [&one] { return planning(one) != nullptr; }));
 
     twa::ui::ReviewDialog* first = planning(one);
 
     if (first == nullptr) return;
 
-    same(source->details.load(), 0);
+    SAME(source->details.load(), 0);
 
     talcite::ui::Tick* check = ticked_as(*first, "Check the sources for changes");
 
-    ought(check != nullptr && !check->ticked() && check->enabled());
+    OUGHT(check != nullptr && !check->ticked() && check->enabled());
 
     if (check == nullptr) return;
 
@@ -1041,20 +1041,20 @@ TRIAL("Changes in the sources: in the panels the check comes again with what cha
         check->pick();
     }
 
-    ought(awaited(loop, [&one, &gone] { return gone.expired() && planning(one) != nullptr; }));
+    OUGHT(awaited(loop, [&one, &gone] { return gone.expired() && planning(one) != nullptr; }));
 
     twa::ui::ReviewDialog* again = planning(one);
 
     if (again == nullptr) return;
 
-    same(source->details.load(), 1);
-    ought(again->plan().checked == std::optional{stdfs::path{}});
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "Heat (1995) · approved · NFO gets updated"));
-    ought(anywhere(one.render({{0, 0}, {140, 30}}), "NFO gets updated: Heat (1995).nfo (Plot)"));
+    SAME(source->details.load(), 1);
+    OUGHT(again->plan().checked == std::optional{stdfs::path{}});
+    OUGHT(anywhere(one.render({{0, 0}, {140, 30}}), "Heat (1995) · approved · NFO gets updated"));
+    OUGHT(anywhere(one.render({{0, 0}, {140, 30}}), "NFO gets updated: Heat (1995).nfo (Plot)"));
 
     const talcite::ui::Tick* checked = ticked_as(*again, "Check the sources for changes");
 
-    ought(checked != nullptr && checked->ticked() && !checked->enabled());
+    OUGHT(checked != nullptr && checked->ticked() && !checked->enabled());
 
     one.modals()->close();
     settled(loop);

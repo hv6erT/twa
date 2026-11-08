@@ -30,7 +30,7 @@
 
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Matching a plan against sources, on a fake source that answers from a table: the recognized title
@@ -401,31 +401,31 @@ TRIAL("Matching: a doubtful item follows the candidate that settles it") {
 
     const Plan local = plan(film(root));
 
-    same(at(local, "heat.mkv").standing, Standing::doubtful);
+    SAME(at(local, "heat.mkv").standing, Standing::doubtful);
 
     const auto source = std::make_shared<Scripted>(table());
     const Plan made = hunted(film(root), source);
     const Placement& one = at(made, "heat.mkv");
 
-    same(one.standing, Standing::doubtful);
-    same(one.candidates.size(), std::size_t{1});
-    same(one.chosen, std::optional<std::size_t>{0});
-    ought(!one.confirmed);
-    ought(!approved(one));
-    same(slashed(one.to), std::string{"Heat (1995)"});
-    same(one.steps.size(), std::size_t{4});
-    ought(std::holds_alternative<Moved>(one.steps[1]));
-    same(slashed(std::get<Moved>(one.steps[1]).to), std::string{"Heat (1995)/Heat (1995).mkv"});
-    same(slashed(std::get<Moved>(one.steps[2]).to), std::string{"Heat (1995)/Heat (1995).en.srt"});
+    SAME(one.standing, Standing::doubtful);
+    SAME(one.candidates.size(), std::size_t{1});
+    SAME(one.chosen, std::optional<std::size_t>{0});
+    OUGHT(!one.confirmed);
+    OUGHT(!approved(one));
+    SAME(slashed(one.to), std::string{"Heat (1995)"});
+    SAME(one.steps.size(), std::size_t{4});
+    OUGHT(std::holds_alternative<Moved>(one.steps[1]));
+    SAME(slashed(std::get<Moved>(one.steps[1]).to), std::string{"Heat (1995)/Heat (1995).mkv"});
+    SAME(slashed(std::get<Moved>(one.steps[2]).to), std::string{"Heat (1995)/Heat (1995).en.srt"});
 
     // Following the candidate also brings an NFO with its description: the last step, new, under
     // the video's name.
-    ought(std::get<Wrote>(one.steps[3]) == (Wrote{"Heat (1995)/Heat (1995).nfo", true}));
+    OUGHT(std::get<Wrote>(one.steps[3]) == (Wrote{"Heat (1995)/Heat (1995).nfo", true}));
 
     // The local recognition stays as it was; undoing the pick returns to it.
-    same(one.recognition->identity.title, at(local, "heat.mkv").recognition->identity.title);
-    ought(made.hitches.empty());
-    ought(made.clashes.empty());
+    SAME(one.recognition->identity.title, at(local, "heat.mkv").recognition->identity.title);
+    OUGHT(made.hitches.empty());
+    OUGHT(made.clashes.empty());
 }
 
 // A name with both titles finds nothing as a whole; the title is asked again shorter, word by word
@@ -442,10 +442,10 @@ TRIAL("Matching: a title that finds nothing is asked again shorter, and the whol
     const Plan made = hunted(film(root), source);
     const Placement& one = at(made, "A.place. in.the. Sun. Miejsce. pod. słońcem. 1951.mkv");
 
-    same(source->asked(), (std::vector<std::string>{"A place in the Sun", "A place in the Sun Miejsce", "A place in the Sun Miejsce pod",
+    SAME(source->asked(), (std::vector<std::string>{"A place in the Sun", "A place in the Sun Miejsce", "A place in the Sun Miejsce pod",
                                                     "A place in the Sun Miejsce pod słońcem"}));
-    same(one.chosen, std::optional<std::size_t>{0});
-    same(slashed(one.to), std::string{"A Place in the Sun (1951)"});
+    SAME(one.chosen, std::optional<std::size_t>{0});
+    SAME(slashed(one.to), std::string{"A Place in the Sun (1951)"});
 
     // A title that finds nothing at all stops at two words.
     const stdfs::path none = nooked("twa-dopasowanie-krotszy-nic");
@@ -456,7 +456,7 @@ TRIAL("Matching: a title that finds nothing is asked again shorter, and the whol
 
     (void)hunted(film(none), empty);
 
-    same(empty->asked(), (std::vector<std::string>{"Jakis zupelnie", "Jakis zupelnie nieznany", "Jakis zupelnie nieznany film"}));
+    SAME(empty->asked(), (std::vector<std::string>{"Jakis zupelnie", "Jakis zupelnie nieznany", "Jakis zupelnie nieznany film"}));
 }
 
 // An IMDb id from the release's NFO finds the film by id; the title is not asked, and the film
@@ -478,9 +478,9 @@ TRIAL("Matching: an IMDb id from the release's NFO finds the film by id") {
     const Plan made = hunted(film(root), source);
     const Placement& one = at(made, "Dyrygent. 1979. Film-edited");
 
-    same(source->asked(), std::vector<std::string>{"id:tt0080681"});
-    same(one.chosen, std::optional<std::size_t>{0});
-    same(slashed(one.to), std::string{"Dyrygent (1980)"});
+    SAME(source->asked(), std::vector<std::string>{"id:tt0080681"});
+    SAME(one.chosen, std::optional<std::size_t>{0});
+    SAME(slashed(one.to), std::string{"Dyrygent (1980)"});
 
     const stdfs::path other = nooked("twa-dopasowanie-imdb-obcy");
 
@@ -491,7 +491,7 @@ TRIAL("Matching: an IMDb id from the release's NFO finds the film by id") {
 
     (void)hunted(film(other), stranger);
 
-    same(stranger->asked(), (std::vector<std::string>{"Dyrygent", "id:tt0080681"}));
+    SAME(stranger->asked(), (std::vector<std::string>{"Dyrygent", "id:tt0080681"}));
 }
 
 TRIAL("Matching: without a settling candidate the item waits with its candidates") {
@@ -504,11 +504,11 @@ TRIAL("Matching: without a settling candidate the item waits with its candidates
     const Plan made = hunted(film(root), source);
     const Placement& one = at(made, "solaris.mkv");
 
-    same(one.standing, Standing::doubtful);
-    same(one.candidates.size(), std::size_t{2});
-    ought(!one.chosen.has_value());
-    same(slashed(one.to), slashed(at(local, "solaris.mkv").to));
-    same(one.candidates.front().candidate.id, std::string{"593"});
+    SAME(one.standing, Standing::doubtful);
+    SAME(one.candidates.size(), std::size_t{2});
+    OUGHT(!one.chosen.has_value());
+    SAME(slashed(one.to), slashed(at(local, "solaris.mkv").to));
+    SAME(one.candidates.front().candidate.id, std::string{"593"});
 }
 
 // A remake under the same title, without a year in the name: the running time of the file parts the
@@ -529,12 +529,12 @@ TRIAL("Matching: the running time of the file decides between two films under on
     const Plan made = matched(plan(film(root)), search, twa::codecs::json()).get();
     const Placement& one = at(made, "solaris.mkv");
 
-    same(one.standing, Standing::doubtful);
-    same(one.chosen, std::optional<std::size_t>{0});
-    same(one.candidates.front().candidate.id, std::string{"2103"});
-    same(slashed(one.to), std::string{"Solaris (2002)"});
-    same(source->details.load(), 2);
-    ought(remembered(root).find("\"runtime\": 99") != std::string::npos);
+    SAME(one.standing, Standing::doubtful);
+    SAME(one.chosen, std::optional<std::size_t>{0});
+    SAME(one.candidates.front().candidate.id, std::string{"2103"});
+    SAME(slashed(one.to), std::string{"Solaris (2002)"});
+    SAME(source->details.load(), 2);
+    OUGHT(remembered(root).find("\"runtime\": 99") != std::string::npos);
 
     Search offline = search;
 
@@ -543,10 +543,10 @@ TRIAL("Matching: the running time of the file decides between two films under on
     const int calls = source->calls.load();
     const Plan again = matched(plan(film(root)), offline, twa::codecs::json()).get();
 
-    same(at(again, "solaris.mkv").chosen, std::optional<std::size_t>{0});
-    same(at(again, "solaris.mkv").candidates.front().candidate.id, std::string{"2103"});
-    same(source->calls.load(), calls);
-    same(source->details.load(), 2);
+    SAME(at(again, "solaris.mkv").chosen, std::optional<std::size_t>{0});
+    SAME(at(again, "solaris.mkv").candidates.front().candidate.id, std::string{"2103"});
+    SAME(source->calls.load(), calls);
+    SAME(source->details.load(), 2);
 }
 
 // Abort before the first question stops also the reading of the files: the window shows no progress
@@ -570,8 +570,8 @@ TRIAL("Matching: Abort and the lens read no film files") {
 
     (void)matched(plan(film(root)), search, twa::codecs::json(), tally).get();
 
-    same(watch->read.load(), 0);
-    same(source->calls.load(), 0);
+    SAME(watch->read.load(), 0);
+    SAME(source->calls.load(), 0);
 
     Search offline = search;
 
@@ -579,7 +579,7 @@ TRIAL("Matching: Abort and the lens read no film files") {
 
     (void)matched(plan(film(root)), offline, twa::codecs::json()).get();
 
-    same(watch->read.load(), 0);
+    SAME(watch->read.load(), 0);
 }
 
 // Without a reader of the files, and with a file that fits neither film, the tie stays: the first
@@ -592,8 +592,8 @@ TRIAL("Matching: without the file's running time, or with one that fits nobody, 
     const auto blind = std::make_shared<Timed>(table(), lengths());
     const Plan unread = matched(plan(film(root)), searched(blind), twa::codecs::json()).get();
 
-    ought(!at(unread, "solaris.mkv").chosen.has_value());
-    same(blind->details.load(), 0);
+    OUGHT(!at(unread, "solaris.mkv").chosen.has_value());
+    SAME(blind->details.load(), 0);
 
     const stdfs::path other = nooked("twa-dopasowanie-czas-obcy");
 
@@ -607,9 +607,9 @@ TRIAL("Matching: without the file's running time, or with one that fits nobody, 
 
     const Plan made = matched(plan(film(other)), search, twa::codecs::json()).get();
 
-    same(at(made, "solaris.mkv").standing, Standing::doubtful);
-    ought(!at(made, "solaris.mkv").chosen.has_value());
-    same(source->details.load(), 2);
+    SAME(at(made, "solaris.mkv").standing, Standing::doubtful);
+    OUGHT(!at(made, "solaris.mkv").chosen.has_value());
+    SAME(source->details.load(), 2);
 }
 
 // What is approved is not asked about: an item in its place and a loose one, both approved by their
@@ -626,11 +626,11 @@ TRIAL("Matching: approved items do not ask the source") {
     const auto tally = std::make_shared<Tally>();
     const Plan made = hunted(film(root), source, tally);
 
-    same(source->calls.load(), 0);
-    same(tally->whole.load(), std::size_t{0});
-    same(at(made, "Heat (1995)").standing, Standing::tidy);
-    same(at(made, "Alien (1979).mkv").standing, Standing::certain);
-    ought(!stdfs::exists(root / ".twa" / "matches.json"));
+    SAME(source->calls.load(), 0);
+    SAME(tally->whole.load(), std::size_t{0});
+    SAME(at(made, "Heat (1995)").standing, Standing::tidy);
+    SAME(at(made, "Alien (1979).mkv").standing, Standing::certain);
+    OUGHT(!stdfs::exists(root / ".twa" / "matches.json"));
 }
 
 TRIAL("Matching: a source that does not suit the kind is not asked") {
@@ -641,8 +641,8 @@ TRIAL("Matching: a source that does not suit the kind is not asked") {
     const auto source = std::make_shared<Scripted>(table(), false);
     const Plan made = hunted(film(root), source);
 
-    same(source->calls.load(), 0);
-    same(at(made, "heat.mkv").standing, Standing::doubtful);
+    SAME(source->calls.load(), 0);
+    SAME(at(made, "heat.mkv").standing, Standing::doubtful);
 }
 
 TRIAL("Matching: a missing key is one hitch and closes the source for the rest of the run") {
@@ -659,16 +659,16 @@ TRIAL("Matching: a missing key is one hitch and closes the source for the rest o
     const auto tally = std::make_shared<Tally>();
     const Plan made = hunted(film(root), source, tally);
 
-    same(made.hitches.size(), std::size_t{1});
-    same(made.hitches.front().source, std::string{"atrapa"});
-    ought(made.hitches.front().why == SourceTrouble::Why::keyless);
-    same(made.hitches.front().said, std::string{"The fake refuses."});
+    SAME(made.hitches.size(), std::size_t{1});
+    SAME(made.hitches.front().source, std::string{"atrapa"});
+    OUGHT(made.hitches.front().why == SourceTrouble::Why::keyless);
+    SAME(made.hitches.front().said, std::string{"The fake refuses."});
 
     // After the first refusal nobody asks any more: at most as many questions as pumps ran at once.
-    ought(source->calls.load() <= 4);
-    same(tally->done.load(), std::size_t{8});
+    OUGHT(source->calls.load() <= 4);
+    SAME(tally->done.load(), std::size_t{8});
 
-    for (const Placement& one : made.placements) same(one.standing, Standing::doubtful);
+    for (const Placement& one : made.placements) SAME(one.standing, Standing::doubtful);
 }
 
 TRIAL("Matching: a broken exchange does not close the source") {
@@ -680,10 +680,10 @@ TRIAL("Matching: a broken exchange does not close the source") {
     const auto source = std::make_shared<Scripted>(table());
     const Plan made = hunted(film(root), source);
 
-    same(made.hitches.size(), std::size_t{1});
-    ought(made.hitches.front().why == SourceTrouble::Why::broken);
-    same(at(made, "heat.mkv").chosen, std::optional<std::size_t>{0});
-    same(source->asked(), (std::vector<std::string>{"heat", "popsute"}));
+    SAME(made.hitches.size(), std::size_t{1});
+    OUGHT(made.hitches.front().why == SourceTrouble::Why::broken);
+    SAME(at(made, "heat.mkv").chosen, std::optional<std::size_t>{0});
+    SAME(source->asked(), (std::vector<std::string>{"heat", "popsute"}));
 }
 
 // A TLS handshake refusal with a reason reaches the plan with the reason and the server name, once
@@ -708,34 +708,34 @@ TRIAL("Matching: a TLS handshake refusal reaches the plan with the reason and th
     const auto source = std::make_shared<Scripted>(refused);
     const Plan made = hunted(film(root), source);
 
-    same(made.hitches.size(), std::size_t{3});
-    same(source->calls.load(), 5);
+    SAME(made.hitches.size(), std::size_t{3});
+    SAME(source->calls.load(), 5);
 
     std::size_t ciphers = 0;
     std::size_t untrusted = 0;
     std::size_t plain = 0;
 
     for (const Hitch& one : made.hitches) {
-        same(one.source, std::string{"atrapa"});
-        ought(one.why == SourceTrouble::Why::broken);
-        same(one.said, std::string{"Handshake rejected."});
+        SAME(one.source, std::string{"atrapa"});
+        OUGHT(one.why == SourceTrouble::Why::broken);
+        SAME(one.said, std::string{"Handshake rejected."});
 
         if (one.secure == talcite::net::TlsTrouble::Why::other) {
             ++plain;
-            ought(one.host.empty());
+            OUGHT(one.host.empty());
 
             continue;
         }
 
-        same(one.host, std::string{"api.atrapa.test"});
+        SAME(one.host, std::string{"api.atrapa.test"});
 
         if (one.secure == talcite::net::TlsTrouble::Why::ciphers) ++ciphers;
         if (one.secure == talcite::net::TlsTrouble::Why::untrusted) ++untrusted;
     }
 
-    same(ciphers, std::size_t{1});
-    same(untrusted, std::size_t{1});
-    same(plain, std::size_t{1});
+    SAME(ciphers, std::size_t{1});
+    SAME(untrusted, std::size_t{1});
+    SAME(plain, std::size_t{1});
 }
 
 // Two items a source takes for one film are two copies of it: they do not take its place from each
@@ -748,11 +748,11 @@ TRIAL("Matching: two items following one candidate are two copies of one film") 
 
     const Plan made = hunted(film(root), std::make_shared<Scripted>(table()));
 
-    ought(made.clashes.empty());
-    ought(at(made, "goraczka.mkv").standing != Standing::clashing);
-    ought(!at(made, "goraczka.mkv").rival.has_value());
-    same(at(made, "heat.mkv").standing, Standing::doubtful);
-    same(slashed(*at(made, "heat.mkv").rival), std::string{"Heat (1995)/Heat (1995).mkv"});
+    OUGHT(made.clashes.empty());
+    OUGHT(at(made, "goraczka.mkv").standing != Standing::clashing);
+    OUGHT(!at(made, "goraczka.mkv").rival.has_value());
+    SAME(at(made, "heat.mkv").standing, Standing::doubtful);
+    SAME(slashed(*at(made, "heat.mkv").rival), std::string{"Heat (1995)/Heat (1995).mkv"});
 }
 
 // The disk is asked anew about the items the sources answered: an item that follows a candidate
@@ -764,12 +764,12 @@ TRIAL("Matching: an answered item meets the other version standing at its new pl
     put(root, "Heat (1995)/Heat (1995).mkv", "stara");
     put(root, "heat.mkv", "nowa");
 
-    ought(!at(plan(film(root)), "heat.mkv").rival.has_value());
+    OUGHT(!at(plan(film(root)), "heat.mkv").rival.has_value());
 
     const Plan made = hunted(film(root), std::make_shared<Scripted>(table()));
 
-    same(slashed(at(made, "heat.mkv").to), std::string{"Heat (1995)"});
-    same(slashed(*at(made, "heat.mkv").rival), std::string{"Heat (1995)/Heat (1995).mkv"});
+    SAME(slashed(at(made, "heat.mkv").to), std::string{"Heat (1995)"});
+    SAME(slashed(*at(made, "heat.mkv").rival), std::string{"Heat (1995)/Heat (1995).mkv"});
 }
 
 TRIAL("Matching: at most as many candidates as the search allows") {
@@ -780,10 +780,10 @@ TRIAL("Matching: at most as many candidates as the search allows") {
     const auto source = std::make_shared<Scripted>(table());
     const Plan made = matched(plan(film(root)), searched(source, 1), twa::codecs::json()).get();
 
-    same(at(made, "solaris.mkv").candidates.size(), std::size_t{1});
+    SAME(at(made, "solaris.mkv").candidates.size(), std::size_t{1});
 
     // One candidate left after trimming settles the item: trimming comes after ranking, not before.
-    same(at(made, "solaris.mkv").chosen, std::optional<std::size_t>{0});
+    SAME(at(made, "solaris.mkv").chosen, std::optional<std::size_t>{0});
 }
 
 TRIAL("Matching: halted before the start, it asks nothing") {
@@ -799,11 +799,11 @@ TRIAL("Matching: halted before the start, it asks nothing") {
 
     const Plan made = hunted(film(root), source, tally);
 
-    same(source->calls.load(), 0);
-    same(tally->whole.load(), std::size_t{2});
-    same(tally->done.load(), std::size_t{0});
-    same(at(made, "heat.mkv").standing, Standing::doubtful);
-    ought(at(made, "heat.mkv").candidates.empty());
+    SAME(source->calls.load(), 0);
+    SAME(tally->whole.load(), std::size_t{2});
+    SAME(tally->done.load(), std::size_t{0});
+    SAME(at(made, "heat.mkv").standing, Standing::doubtful);
+    OUGHT(at(made, "heat.mkv").candidates.empty());
 }
 
 TRIAL("Cache: a second run does not ask the network, a changed file does") {
@@ -816,23 +816,23 @@ TRIAL("Cache: a second run does not ask the network, a changed file does") {
 
     (void)hunted(film(root), first);
 
-    same(first->calls.load(), 2);
+    SAME(first->calls.load(), 2);
 
     const std::string written = remembered(root);
 
-    ought(written.find("\"heat.mkv\"") != std::string::npos);
-    ought(written.find("\"949\"") != std::string::npos);
-    ought(written.find("\"Heat\"") != std::string::npos);
-    ought(written.find("\"/949.jpg\"") != std::string::npos);
+    OUGHT(written.find("\"heat.mkv\"") != std::string::npos);
+    OUGHT(written.find("\"949\"") != std::string::npos);
+    OUGHT(written.find("\"Heat\"") != std::string::npos);
+    OUGHT(written.find("\"/949.jpg\"") != std::string::npos);
 
     const auto second = std::make_shared<Scripted>(table());
     const Plan again = hunted(film(root), second);
 
-    same(second->calls.load(), 0);
-    same(at(again, "heat.mkv").chosen, std::optional<std::size_t>{0});
-    same(slashed(at(again, "heat.mkv").to), std::string{"Heat (1995)"});
-    same(at(again, "solaris.mkv").candidates.size(), std::size_t{2});
-    same(at(again, "solaris.mkv").candidates[1].candidate.card.identity.years.from, std::optional<int>{2002});
+    SAME(second->calls.load(), 0);
+    SAME(at(again, "heat.mkv").chosen, std::optional<std::size_t>{0});
+    SAME(slashed(at(again, "heat.mkv").to), std::string{"Heat (1995)"});
+    SAME(at(again, "solaris.mkv").candidates.size(), std::size_t{2});
+    SAME(at(again, "solaris.mkv").candidates[1].candidate.card.identity.years.from, std::optional<int>{2002});
 
     put(root, "heat.mkv", "dłuższa treść");
 
@@ -840,7 +840,7 @@ TRIAL("Cache: a second run does not ask the network, a changed file does") {
 
     (void)hunted(film(root), third);
 
-    same(third->asked(), (std::vector<std::string>{"heat"}));
+    SAME(third->asked(), (std::vector<std::string>{"heat"}));
 }
 
 // A JSON seam that reads like the real one and refuses every write: this is what a memory that
@@ -873,8 +873,8 @@ TRIAL("Cache: a refused save does not stop the matching") {
 
     const Plan made = matched(plan(film(root)), searched(source), refusing, {}).get();
 
-    same(at(made, "heat.mkv").chosen, std::optional<std::size_t>{0});
-    ought(!stdfs::exists(root / ".twa" / "matches.json"));
+    SAME(at(made, "heat.mkv").chosen, std::optional<std::size_t>{0});
+    OUGHT(!stdfs::exists(root / ".twa" / "matches.json"));
 }
 
 // An item with a name outside UTF-8 (a folder in Latin-1 from an old archive): the memory is saved
@@ -894,14 +894,14 @@ TRIAL("Cache: an item with a non-UTF-8 name is saved and comes back") {
 
     (void)hunted(film(root), first);
 
-    ought(first->calls.load() > 0);
-    ought(remembered(root).find("\xEF\xBF\xBFHeat (1995) %E9") != std::string::npos);
+    OUGHT(first->calls.load() > 0);
+    OUGHT(remembered(root).find("\xEF\xBF\xBFHeat (1995) %E9") != std::string::npos);
 
     const auto second = std::make_shared<Scripted>(table());
 
     (void)hunted(film(root), second);
 
-    same(second->calls.load(), 0);
+    SAME(second->calls.load(), 0);
 #endif
 }
 
@@ -915,8 +915,8 @@ TRIAL("Cache: a broken file is an empty cache, and entries outside the plan are 
 
     (void)hunted(film(root), source);
 
-    same(source->calls.load(), 1);
-    ought(remembered(root).find("\"heat.mkv\"") != std::string::npos);
+    SAME(source->calls.load(), 1);
+    OUGHT(remembered(root).find("\"heat.mkv\"") != std::string::npos);
 
     put(root, "solaris.mkv");
 
@@ -926,8 +926,8 @@ TRIAL("Cache: a broken file is an empty cache, and entries outside the plan are 
 
     (void)hunted(film(root), std::make_shared<Scripted>(table()));
 
-    ought(remembered(root).find("\"heat.mkv\"") == std::string::npos);
-    ought(remembered(root).find("\"solaris.mkv\"") != std::string::npos);
+    OUGHT(remembered(root).find("\"heat.mkv\"") == std::string::npos);
+    OUGHT(remembered(root).find("\"solaris.mkv\"") != std::string::npos);
 }
 
 TRIAL("Cache: another version of the file is an empty cache") {
@@ -940,7 +940,7 @@ TRIAL("Cache: another version of the file is an empty cache") {
 
     (void)hunted(film(root), source);
 
-    same(source->calls.load(), 1);
+    SAME(source->calls.load(), 1);
 }
 
 TRIAL("Choice: a person's candidate and none of them") {
@@ -955,22 +955,22 @@ TRIAL("Choice: a person's candidate and none of them") {
     const Plan picked = chosen(made, which, 1).get();
     const Placement& one = picked.placements[which];
 
-    same(one.chosen, std::optional<std::size_t>{1});
-    ought(one.confirmed);
-    same(one.standing, Standing::certain);
-    same(slashed(one.to), std::string{"Solaris (2002)"});
+    SAME(one.chosen, std::optional<std::size_t>{1});
+    OUGHT(one.confirmed);
+    SAME(one.standing, Standing::certain);
+    SAME(slashed(one.to), std::string{"Solaris (2002)"});
 
     // "None of them" returns to the local recognition, but that is a person's decision too.
     const Plan undone = chosen(picked, which, std::nullopt).get();
     const Placement& back = undone.placements[which];
 
-    ought(!back.chosen.has_value());
-    ought(back.confirmed);
-    same(back.standing, Standing::doubtful);
-    same(slashed(back.to), local);
+    OUGHT(!back.chosen.has_value());
+    OUGHT(back.confirmed);
+    SAME(back.standing, Standing::doubtful);
+    SAME(slashed(back.to), local);
 
-    threw(chosen(made, which, 2).get());
-    threw(chosen(made, 9, std::nullopt).get());
+    THREW(chosen(made, which, 2).get());
+    THREW(chosen(made, 9, std::nullopt).get());
 }
 
 TRIAL("Matching: at most four items in flight at once") {
@@ -997,7 +997,7 @@ TRIAL("Matching: at most four items in flight at once") {
 
     std::this_thread::sleep_for(std::chrono::milliseconds{100});
 
-    same(source->parked(), std::size_t{4});
+    SAME(source->parked(), std::size_t{4});
 
     while (!over->load() && std::chrono::steady_clock::now() < until) {
         source->released();
@@ -1005,7 +1005,7 @@ TRIAL("Matching: at most four items in flight at once") {
         std::this_thread::sleep_for(std::chrono::milliseconds{5});
     }
 
-    ought(over->load());
+    OUGHT(over->load());
 }
 
 // Abort while the sources are being asked does not wait for their answers: the questions in flight
@@ -1033,20 +1033,20 @@ TRIAL("Matching: Abort ends the run without waiting for the questions in flight"
     while (source->parked() < 4 && std::chrono::steady_clock::now() < until)
         std::this_thread::sleep_for(std::chrono::milliseconds{5});
 
-    same(source->parked(), std::size_t{4});
+    SAME(source->parked(), std::size_t{4});
 
     tally->halt();
 
     while (!over->load() && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds{5});
 
-    ought(over->load());
-    ought(tally->done.load() < std::size_t{6});
+    OUGHT(over->load());
+    OUGHT(tally->done.load() < std::size_t{6});
 
     // The questions it let go of stop too. A source hears that through its hook on the question's
     // stop, which talcite runs on the pool, so the stop may come a moment after the run's end.
     while (source->parked() > 0 && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds{5});
 
-    same(source->parked(), std::size_t{0});
+    SAME(source->parked(), std::size_t{0});
 }
 
 TRIAL("Matching: a folder with a film follows the candidate whole, and the cache knows the film inside") {
@@ -1059,11 +1059,11 @@ TRIAL("Matching: a folder with a film follows the candidate whole, and the cache
     const Plan picked = chosen(made, index_of(made, "solaris.720p"), 1).get();
     const Placement& one = at(picked, "solaris.720p");
 
-    same(slashed(one.to), std::string{"Solaris (2002)"});
-    same(one.steps.size(), std::size_t{4});
-    same(slashed(std::get<Moved>(one.steps[1]).to), std::string{"Solaris (2002)/Solaris (2002).mkv"});
-    same(slashed(std::get<Moved>(one.steps[2]).to), std::string{"Solaris (2002)/Solaris (2002).pl.srt"});
-    ought(std::get<Wrote>(one.steps[3]) == (Wrote{"Solaris (2002)/Solaris (2002).nfo", true}));
+    SAME(slashed(one.to), std::string{"Solaris (2002)"});
+    SAME(one.steps.size(), std::size_t{4});
+    SAME(slashed(std::get<Moved>(one.steps[1]).to), std::string{"Solaris (2002)/Solaris (2002).mkv"});
+    SAME(slashed(std::get<Moved>(one.steps[2]).to), std::string{"Solaris (2002)/Solaris (2002).pl.srt"});
+    OUGHT(std::get<Wrote>(one.steps[3]) == (Wrote{"Solaris (2002)/Solaris (2002).nfo", true}));
 
     // The folder's mark is the film inside: changing the film does not touch the folder's time, and
     // the memory asks anyway.
@@ -1073,7 +1073,7 @@ TRIAL("Matching: a folder with a film follows the candidate whole, and the cache
 
     (void)hunted(film(root), again);
 
-    same(again->calls.load(), 1);
+    SAME(again->calls.load(), 1);
 }
 
 // A film on discs is marked by the first disc's film, not by its folder, whose time changes when a
@@ -1088,7 +1088,7 @@ TRIAL("Cache: a film on discs keeps its memory when its folder gets a poster") {
 
     (void)hunted(film(root), first);
 
-    ought(first->calls.load() > 0);
+    OUGHT(first->calls.load() > 0);
 
     std::error_code why;
 
@@ -1101,7 +1101,7 @@ TRIAL("Cache: a film on discs keeps its memory when its folder gets a poster") {
 
     (void)hunted(film(root), again);
 
-    same(again->calls.load(), 0);
+    SAME(again->calls.load(), 0);
 }
 
 TRIAL("Cache: a changed time with the same size asks too") {
@@ -1119,7 +1119,7 @@ TRIAL("Cache: a changed time with the same size asks too") {
 
     (void)hunted(film(root), again);
 
-    same(again->calls.load(), 1);
+    SAME(again->calls.load(), 1);
 }
 
 TRIAL("Cache: a run from the cache counts progress and returns posters") {
@@ -1133,9 +1133,9 @@ TRIAL("Cache: a run from the cache counts progress and returns posters") {
     const auto tally = std::make_shared<Tally>();
     const Plan again = hunted(film(root), std::make_shared<Scripted>(table()), tally);
 
-    same(tally->whole.load(), std::size_t{2});
-    same(tally->done.load(), std::size_t{2});
-    same(at(again, "solaris.mkv").candidates[1].candidate.poster, std::string{"/2103.jpg"});
+    SAME(tally->whole.load(), std::size_t{2});
+    SAME(tally->done.load(), std::size_t{2});
+    SAME(at(again, "solaris.mkv").candidates[1].candidate.poster, std::string{"/2103.jpg"});
 }
 
 TRIAL("Cache: a candidate of an unknown kind drops out, another file version voids everything") {
@@ -1151,7 +1151,7 @@ TRIAL("Cache: a candidate of an unknown kind drops out, another file version voi
 
     const std::size_t kind = text.find("\"movie\"");
 
-    ought(kind != std::string::npos);
+    OUGHT(kind != std::string::npos);
 
     text.replace(kind, 7, "\"nonsense\"");
 
@@ -1159,14 +1159,14 @@ TRIAL("Cache: a candidate of an unknown kind drops out, another file version voi
 
     const Plan once = hunted(film(root), std::make_shared<Scripted>(table()));
 
-    same(at(once, "solaris.mkv").candidates.size(), std::size_t{1});
+    SAME(at(once, "solaris.mkv").candidates.size(), std::size_t{1});
 
     // The same file under another version is an empty memory, despite matching entries.
     text = remembered(root);
 
     const std::size_t version = text.find("\"version\": 1");
 
-    ought(version != std::string::npos);
+    OUGHT(version != std::string::npos);
 
     text.replace(version, 12, "\"version\": 2");
 
@@ -1176,7 +1176,7 @@ TRIAL("Cache: a candidate of an unknown kind drops out, another file version voi
 
     (void)hunted(film(root), again);
 
-    same(again->calls.load(), 1);
+    SAME(again->calls.load(), 1);
 }
 
 TRIAL("Choice: an unknown item with a candidate someone gave follows it") {
@@ -1187,20 +1187,20 @@ TRIAL("Choice: an unknown item with a candidate someone gave follows it") {
     Plan made = plan(film(root));
     const std::size_t which = index_of(made, "zbior");
 
-    same(made.placements[which].standing, Standing::unknown);
+    SAME(made.placements[which].standing, Standing::unknown);
 
     made.placements[which].candidates = ranked(Recognition{}, {movie("Gorączka", 1995, "949", "Heat")});
 
     const Plan picked = chosen(made, which, 0).get();
 
-    same(picked.placements[which].standing, Standing::certain);
-    same(slashed(picked.placements[which].to), std::string{"Heat (1995)"});
+    SAME(picked.placements[which].standing, Standing::certain);
+    SAME(slashed(picked.placements[which].to), std::string{"Heat (1995)"});
 
     const Plan undone = chosen(picked, which, std::nullopt).get();
 
-    same(undone.placements[which].standing, Standing::unknown);
-    ought(undone.placements[which].steps.empty());
-    ought(undone.placements[which].confirmed);
+    SAME(undone.placements[which].standing, Standing::unknown);
+    OUGHT(undone.placements[which].steps.empty());
+    OUGHT(undone.placements[which].confirmed);
 }
 
 namespace {
@@ -1308,26 +1308,26 @@ TRIAL("Manual search: all sources, ranking against the wanted identity, trimming
     const std::vector<Ranked> found =
         sought(both({std::make_shared<Scripted>(table()), second}), asked_for("solaris", 2002)).get();
 
-    same(found.size(), std::size_t{3});
-    same(found.front().candidate.id, std::string{"2103"});
-    same(second->told.language, std::string{"pl-PL"});
+    SAME(found.size(), std::size_t{3});
+    SAME(found.front().candidate.id, std::string{"2103"});
+    SAME(second->told.language, std::string{"pl-PL"});
 
     const std::vector<Ranked> one = sought(both({std::make_shared<Scripted>(table()), second}, 1), asked_for("solaris", 1972)).get();
 
-    same(one.size(), std::size_t{1});
-    same(one.front().candidate.id, std::string{"593"});
+    SAME(one.size(), std::size_t{1});
+    SAME(one.front().candidate.id, std::string{"593"});
 
     // A source that does not know the kind is not asked; without any source the result is empty.
     const auto skipped = std::make_shared<Scripted>(table(), false);
 
-    ought(sought(both({skipped}), asked_for("solaris")).get().empty());
-    same(skipped->calls.load(), 0);
+    OUGHT(sought(both({skipped}), asked_for("solaris")).get().empty());
+    SAME(skipped->calls.load(), 0);
 
     Identity series = asked_for("solaris");
 
     series.kind = Kind::series;
 
-    ought(sought(both({std::make_shared<Scripted>(table())}), series).get().empty());
+    OUGHT(sought(both({std::make_shared<Scripted>(table())}), series).get().empty());
 }
 
 // A refusal by one source does not spoil the results of the others; when none answers, the promise
@@ -1339,7 +1339,7 @@ TRIAL("Manual search: one source's refusal does not spoil the others, a refusal 
                asked_for("heat"))
             .get();
 
-    same(found.size(), std::size_t{1});
+    SAME(found.size(), std::size_t{1});
 
     // A key refusal wins over a broken exchange in either order.
     const auto why_of = [](std::vector<std::shared_ptr<Source>> sources) -> std::optional<SourceTrouble::Why> {
@@ -1352,16 +1352,16 @@ TRIAL("Manual search: one source's refusal does not spoil the others, a refusal 
         return std::nullopt;
     };
 
-    same(why_of({std::make_shared<Second>(SourceTrouble::Why::broken), std::make_shared<Second>(SourceTrouble::Why::keyless)}),
+    SAME(why_of({std::make_shared<Second>(SourceTrouble::Why::broken), std::make_shared<Second>(SourceTrouble::Why::keyless)}),
          std::optional{SourceTrouble::Why::keyless});
-    same(why_of({std::make_shared<Second>(SourceTrouble::Why::keyless), std::make_shared<Second>(SourceTrouble::Why::broken)}),
+    SAME(why_of({std::make_shared<Second>(SourceTrouble::Why::keyless), std::make_shared<Second>(SourceTrouble::Why::broken)}),
          std::optional{SourceTrouble::Why::keyless});
     // Two key refusals come from the pool in any order; one of them remains.
     const std::optional<SourceTrouble::Why> keyed =
         why_of({std::make_shared<Second>(SourceTrouble::Why::refused), std::make_shared<Second>(SourceTrouble::Why::keyless)});
 
-    ought(keyed == SourceTrouble::Why::refused || keyed == SourceTrouble::Why::keyless);
-    same(why_of({std::make_shared<Second>(SourceTrouble::Why::broken), std::make_shared<Second>(SourceTrouble::Why::broken)}),
+    OUGHT(keyed == SourceTrouble::Why::refused || keyed == SourceTrouble::Why::keyless);
+    SAME(why_of({std::make_shared<Second>(SourceTrouble::Why::broken), std::make_shared<Second>(SourceTrouble::Why::broken)}),
          std::optional{SourceTrouble::Why::broken});
 
     bool broken = false;
@@ -1372,7 +1372,7 @@ TRIAL("Manual search: one source's refusal does not spoil the others, a refusal 
         broken = trouble.why() == SourceTrouble::Why::broken;
     }
 
-    ought(broken);
+    OUGHT(broken);
 }
 
 // Details come from the source whose id the candidate carries; a candidate of an unknown source is
@@ -1386,17 +1386,17 @@ TRIAL("Details: from the candidate's source, and an error without it") {
 
     const Card got = detailed(search, theirs).get().card;
 
-    same(*got.description.get<std::string>(Trait::tagline), std::string{"z drugiej"});
+    SAME(*got.description.get<std::string>(Trait::tagline), std::string{"z drugiej"});
 
     const Card ours = detailed(search, movie("Heat", 1995, "949")).get().card;
 
-    ought(ours.description.get<std::string>(Trait::tagline) == nullptr);
+    OUGHT(ours.description.get<std::string>(Trait::tagline) == nullptr);
 
     Candidate stray = movie("Heat", 1995, "1");
 
     stray.source = "nikt";
 
-    threw(detailed(search, stray).get());
+    THREW(detailed(search, stray).get());
 }
 
 // A source that throws before it hands over a promise, for the search and the details (the poster
@@ -1433,7 +1433,7 @@ TRIAL("A source throwing before its promise gives a rejection, not an exception 
 
     const Search search = both({std::make_shared<Throwing>()});
 
-    // The promises are made outside `threw`, which catches everything, including an exception from
+    // The promises are made outside `THREW`, which catches everything, including an exception from
     // the call itself.
     std::optional<talcite::Promise<std::vector<Ranked>>> found;
     std::optional<talcite::Promise<Candidate>> card;
@@ -1444,10 +1444,10 @@ TRIAL("A source throwing before its promise gives a rejection, not an exception 
     } catch (const std::exception&) {
     }
 
-    ought(found.has_value() && card.has_value());
+    OUGHT(found.has_value() && card.has_value());
 
-    if (found) threw(std::move(*found).get());
-    if (card) threw(std::move(*card).get());
+    if (found) THREW(std::move(*found).get());
+    if (card) THREW(std::move(*card).get());
 }
 
 // The memory keeps all candidates from the network, the item only those trimmed to `Search::most`.
@@ -1458,7 +1458,7 @@ TRIAL("Cache: the memory keeps every candidate from the network, the item those 
 
     const Plan made = matched(plan(film(root)), searched(std::make_shared<Scripted>(table()), 1), twa::codecs::json()).get();
 
-    same(at(made, "solaris.mkv").candidates.size(), std::size_t{1});
-    ought(remembered(root).find("\"2103\"") != std::string::npos);
-    ought(remembered(root).find("\"593\"") != std::string::npos);
+    SAME(at(made, "solaris.mkv").candidates.size(), std::size_t{1});
+    OUGHT(remembered(root).find("\"2103\"") != std::string::npos);
+    OUGHT(remembered(root).find("\"593\"") != std::string::npos);
 }

@@ -23,7 +23,7 @@
 
 #include "giving.hpp"
 #include "keeping.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Mailboxes with friends: the core without the network (a mailbox, its record on disk, the staging
@@ -102,7 +102,7 @@ struct Pair {
                                                         {"reaches", Value{giver.address().spelled()}},
                                                         {"name", Value{"Daje"}}}));
 
-        ought(eventually([this] {
+        OUGHT(eventually([this] {
             const std::vector<Value> all = listed(taker, "friends", "friends");
 
             return all.size() == 1 && text_of(talcite::json::member(all.front(), "bond")) == "agreed";
@@ -149,9 +149,9 @@ stdfs::path filled_with(const std::string& name) {
 }
 
 TRIAL("Mailboxes with friends: the direction seen from the other side, the record and the staging area at our end") {
-    ought(mirrored(twa::mail::Kind::sending) == twa::mail::Kind::receiving);
-    ought(mirrored(twa::mail::Kind::receiving) == twa::mail::Kind::sending);
-    ought(mirrored(twa::mail::Kind::both) == twa::mail::Kind::both);
+    OUGHT(mirrored(twa::mail::Kind::sending) == twa::mail::Kind::receiving);
+    OUGHT(mirrored(twa::mail::Kind::receiving) == twa::mail::Kind::sending);
+    OUGHT(mirrored(twa::mail::Kind::both) == twa::mail::Kind::both);
 
     Box one;
 
@@ -176,24 +176,24 @@ TRIAL("Mailboxes with friends: the direction seen from the other side, the recor
 
     kept_boxes(folder, twa::codecs::json(), {one, proposed}).get();
 
-    same(recalled_boxes(folder, twa::codecs::json()).get(), (std::vector<Box>{one, proposed}));
+    SAME(recalled_boxes(folder, twa::codecs::json()).get(), (std::vector<Box>{one, proposed}));
 
     // An agreed mailbox without our end, and a malformed id, do not come back.
     Box broken = one;
 
     broken.here.clear();
 
-    ought(!box_of(described(broken)).has_value());
+    OUGHT(!box_of(described(broken)).has_value());
 
     broken = one;
     broken.kin = "krzywy";
 
-    ought(!box_of(described(broken)).has_value());
+    OUGHT(!box_of(described(broken)).has_value());
 
     broken = one;
     broken.id = "krzywy";
 
-    ought(!box_of(described(broken)).has_value());
+    OUGHT(!box_of(described(broken)).has_value());
 
     // A name that is too long is cut; the same id twice is the same mailbox; a record of another
     // version is not our record.
@@ -203,25 +203,25 @@ TRIAL("Mailboxes with friends: the direction seen from the other side, the recor
 
     const std::optional<Box> cut = box_of(described(named));
 
-    ought(cut && cut->name.size() == 200);
+    OUGHT(cut && cut->name.size() == 200);
 
     kept_boxes(folder, twa::codecs::json(), {one, one}).get();
 
-    same(recalled_boxes(folder, twa::codecs::json()).get().size(), std::size_t{1});
+    SAME(recalled_boxes(folder, twa::codecs::json()).get().size(), std::size_t{1});
 
     written(folder / "boxes.json", text(encoded(twa::codecs::json(), Value{Object{{"version", Value{std::int64_t{2}}},
                                                                                    {"boxes", Value{Array{described(one)}}}}})));
 
-    ought(recalled_boxes(folder, twa::codecs::json()).get().empty());
+    OUGHT(recalled_boxes(folder, twa::codecs::json()).get().empty());
 
-    same(staging_of(one), one.here / ".twa" / "boxes" / one.id);
+    SAME(staging_of(one), one.here / ".twa" / "boxes" / one.id);
 
     const twa::mail::Mailbox box = mailbox_of(one);
 
-    same(box.here, one.here);
-    same(box.there, staging_of(one));
-    ought(box.moving);
-    ought(box.kind == twa::mail::Kind::receiving);
+    SAME(box.here, one.here);
+    SAME(box.there, staging_of(one));
+    OUGHT(box.moving);
+    OUGHT(box.kind == twa::mail::Kind::receiving);
 }
 
 // A drop from the staging area moves the file, but the file stays at the friend's; the ledger
@@ -251,13 +251,13 @@ TRIAL("Mailboxes with friends: a drop from the staging area records the friend's
     twa::mail::Survey survey =
         twa::mail::compared(box, twa::mail::recalled(post, box).get(), twa::mail::listed(box.here, box.media).get(), remote);
 
-    same(survey.differences.size(), std::size_t{1});
+    SAME(survey.differences.size(), std::size_t{1});
 
     const twa::mail::Delivery got = twa::mail::delivered(post, survey, {twa::mail::Choice{at, twa::mail::Side::there}}, nullptr, remote).get();
 
-    ought(stdfs::exists(one.here / at));
-    ought(!stdfs::exists(staging_of(one) / at));
-    ought(std::any_of(got.ledger.records.begin(), got.ledger.records.end(),
+    OUGHT(stdfs::exists(one.here / at));
+    OUGHT(!stdfs::exists(staging_of(one) / at));
+    OUGHT(std::any_of(got.ledger.records.begin(), got.ledger.records.end(),
                       [&at](const twa::mail::Record& each) { return each.at == at && each.here && each.there; }));
 }
 
@@ -267,15 +267,15 @@ TRIAL("Mailboxes with friends: a fetch of chosen files remembers the choice and 
     Fetch one = pulled(friend_id(), box_id(), {"203.0.113.7:50000"}, here, {stdfs::path{"Heat (1995)"} / "Heat.srt"},
                        std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
 
-    same(fetching_in(one), here / ".twa" / "boxes" / one.box);
+    SAME(fetching_in(one), here / ".twa" / "boxes" / one.box);
 
     const std::vector<Shared> forest{Shared{0, stdfs::path{"Heat (1995)"} / "Heat.mkv", 300'000, {}, twa::shelf::Media::video},
                                      Shared{1, stdfs::path{"Heat (1995)"} / "Heat.srt", 40, {}, twa::shelf::Media::subtitle}};
 
     relisted(one, forest);
 
-    same(one.files.size(), std::size_t{1});
-    same(wanted_bytes(one), std::uint64_t{40});
+    SAME(one.files.size(), std::size_t{1});
+    SAME(wanted_bytes(one), std::uint64_t{40});
 
     const stdfs::path folder = nooked("twa-skrzynki-pobranie");
 
@@ -283,11 +283,11 @@ TRIAL("Mailboxes with friends: a fetch of chosen files remembers the choice and 
 
     const Fetches back = recalled_fetches(folder, twa::codecs::json()).get();
 
-    same(back.all.size(), std::size_t{1});
+    SAME(back.all.size(), std::size_t{1});
 
     if (back.all.size() == 1) {
-        same(back.all.front(), one);
-        same(back.all.front().refusal, std::string{});
+        SAME(back.all.front(), one);
+        SAME(back.all.front().refusal, std::string{});
     }
 }
 
@@ -306,7 +306,7 @@ TRIAL("Mailboxes with friends: the same on both sides leaves nothing to move") {
     const twa::mail::Survey same_both = twa::mail::compared(box, ledger, {{"film.mkv", twa::mail::Found{stamp, false}}},
                                                             {{"film.mkv", twa::mail::Found{stamp, false}}});
 
-    ought(same_both.differences.empty());
+    OUGHT(same_both.differences.empty());
 }
 
 TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetching and closing") {
@@ -325,19 +325,19 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
 #endif
 
     // Without a friend it goes to nobody; without media kinds it is a malformed request.
-    same(pair.giver.asked("offer-box", Object{{"friend", Value{friend_id()}}, {"name", Value{"x"}}, {"here", Value{talcite::fs::stored(given)}},
+    SAME(pair.giver.asked("offer-box", Object{{"friend", Value{friend_id()}}, {"name", Value{"x"}}, {"here", Value{talcite::fs::stored(given)}},
                                               {"kind", Value{"sending"}}, {"media", Value{"video"}}})
              .error,
          std::string{"unknown-friend"});
-    same(pair.giver.asked("offer-box", Object{{"friend", Value{pair.kin}}, {"name", Value{"x"}}, {"here", Value{talcite::fs::stored(given)}},
+    SAME(pair.giver.asked("offer-box", Object{{"friend", Value{pair.kin}}, {"name", Value{"x"}}, {"here", Value{talcite::fs::stored(given)}},
                                               {"kind", Value{"sending"}}, {"media", Value{""}}})
              .error,
          std::string{"bad"});
-    same(pair.giver.asked("offer-box", Object{{"friend", Value{pair.kin}}, {"name", Value{""}}, {"here", Value{talcite::fs::stored(given)}},
+    SAME(pair.giver.asked("offer-box", Object{{"friend", Value{pair.kin}}, {"name", Value{""}}, {"here", Value{talcite::fs::stored(given)}},
                                               {"kind", Value{"sending"}}, {"media", Value{"video"}}})
              .error,
          std::string{"bad"});
-    same(pair.giver.asked("offer-box", Object{{"friend", Value{pair.kin}}, {"name", Value{"x"}}, {"here", Value{"wzgledny"}},
+    SAME(pair.giver.asked("offer-box", Object{{"friend", Value{pair.kin}}, {"name", Value{"x"}}, {"here", Value{"wzgledny"}},
                                               {"kind", Value{"sending"}}, {"media", Value{"video"}}})
              .error,
          std::string{"bad"});
@@ -360,7 +360,7 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
                                                             {"reaches", Value{pair.giver.address().spelled()}},
                                                             {"name", Value{"Daje"}}}));
 
-            ought(eventually([&pair, &gone] {
+            OUGHT(eventually([&pair, &gone] {
                 for (const Value& each : listed(pair.giver, "friends", "friends"))
                     if (const std::string id = text_of(talcite::json::member(each, "id")); id != pair.kin) gone = id;
 
@@ -368,11 +368,11 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
             }));
         }
 
-        ought(!pair.giver.asked("offer-box", Object{{"friend", Value{gone}}, {"name", Value{"Nikomu"}}, {"here", Value{talcite::fs::stored(given)}},
+        OUGHT(!pair.giver.asked("offer-box", Object{{"friend", Value{gone}}, {"name", Value{"Nikomu"}}, {"here", Value{talcite::fs::stored(given)}},
                                                     {"kind", Value{"sending"}}, {"media", Value{"video"}}})
                    .error.empty());
-        ought(listed(pair.giver, "boxes", "boxes").empty());
-        ought(pair.giver.asked("unfriend", Object{{"friend", Value{gone}}}).ok.has_value());
+        OUGHT(listed(pair.giver, "boxes", "boxes").empty());
+        OUGHT(pair.giver.asked("unfriend", Object{{"friend", Value{gone}}}).ok.has_value());
     }
 
     const Answer offered = pair.giver.asked("offer-box", Object{{"friend", Value{pair.kin}},
@@ -381,85 +381,85 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
                                                                 {"kind", Value{"sending"}},
                                                                 {"media", Value{media_of(usual_media())}}});
 
-    ought(offered.ok.has_value());
+    OUGHT(offered.ok.has_value());
 
     const std::optional<Box> mine = only_box(pair.giver);
     const std::optional<Box> theirs = only_box(pair.taker);
 
-    ought(mine && theirs);
+    OUGHT(mine && theirs);
 
     if (!mine || !theirs) return;
 
-    ought(mine->course == Course::offered);
-    ought(theirs->course == Course::proposed);
-    ought(theirs->kind == twa::mail::Kind::receiving);
-    same(theirs->id, mine->id);
-    same(theirs->name, std::string{"Dla NAS-a"});
-    ought(theirs->here.empty());
+    OUGHT(mine->course == Course::offered);
+    OUGHT(theirs->course == Course::proposed);
+    OUGHT(theirs->kind == twa::mail::Kind::receiving);
+    SAME(theirs->id, mine->id);
+    SAME(theirs->name, std::string{"Dla NAS-a"});
+    OUGHT(theirs->here.empty());
 
     // Before the agreement there is neither a news notice nor a forest, also for a friend who asks
     // directly.
-    same(pair.giver.asked("news-box", Object{{"box", Value{mine->id}}}).error, std::string{"bad"});
-    same(pair.taker.asked("survey-box", Object{{"box", Value{theirs->id}}}).error, std::string{"bad"});
+    SAME(pair.giver.asked("news-box", Object{{"box", Value{mine->id}}}).error, std::string{"bad"});
+    SAME(pair.taker.asked("survey-box", Object{{"box", Value{theirs->id}}}).error, std::string{"bad"});
 
     if (const std::optional<Kin> taker_kin = kin_in(stdfs::temp_directory_path() / "twa-skrzynki-droga-bierze" / "stan")) {
         Visit talk = Visit::called(pair.giver.address(), *taker_kin, "komputer-biorcy", ciphers(), twa::codecs::json()).timeout(patience).get();
 
-        same(refusal(talk.opened(mine->id)), std::string{"unknown"});
+        SAME(refusal(talk.opened(mine->id)), std::string{"unknown"});
 
         talk.close();
     } else {
-        ought(false);
+        OUGHT(false);
     }
 
     // The agreement: the other side's end, both sides ready.
-    same(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{"wzgledny"}}}).error, std::string{"bad"});
-    ought(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).ok.has_value());
-    ought(eventually([&pair] { return only_box(pair.giver) && only_box(pair.giver)->course == Course::agreed; }));
-    ought(only_box(pair.taker)->course == Course::agreed);
+    SAME(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{"wzgledny"}}}).error, std::string{"bad"});
+    OUGHT(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).ok.has_value());
+    OUGHT(eventually([&pair] { return only_box(pair.giver) && only_box(pair.giver)->course == Course::agreed; }));
+    OUGHT(only_box(pair.taker)->course == Course::agreed);
 
     // A second agreement has nothing to agree to.
-    same(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).error, std::string{"bad"});
+    SAME(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).error, std::string{"bad"});
 
     // The sending side does not take: the forest goes only in the direction the mailbox flows.
-    same(pair.giver.asked("survey-box", Object{{"box", Value{mine->id}}}).error, std::string{"unknown"});
-    ought(only_box(pair.giver) && only_box(pair.giver)->trouble == "unknown");
+    SAME(pair.giver.asked("survey-box", Object{{"box", Value{mine->id}}}).error, std::string{"unknown"});
+    OUGHT(only_box(pair.giver) && only_box(pair.giver)->trouble == "unknown");
 
     // The "something new" notice reaches the other side; a survey clears it.
-    ought(pair.giver.asked("news-box", Object{{"box", Value{mine->id}}}).ok.has_value());
-    ought(eventually([&pair] { return only_box(pair.taker) && only_box(pair.taker)->news; }));
+    OUGHT(pair.giver.asked("news-box", Object{{"box", Value{mine->id}}}).ok.has_value());
+    OUGHT(eventually([&pair] { return only_box(pair.taker) && only_box(pair.taker)->news; }));
 
     const Answer surveyed = pair.taker.asked("survey-box", Object{{"box", Value{theirs->id}}});
     const Value* forest = surveyed.ok ? talcite::json::member(*surveyed.ok, "forest") : nullptr;
 
-    ought(forest != nullptr);
+    OUGHT(forest != nullptr);
 
     if (forest == nullptr) return;
 
     const std::vector<Shared> seen = checked(*forest);
 
-    same(seen.size(), std::size_t{2});
+    SAME(seen.size(), std::size_t{2});
 
-    for (const Shared& each : seen) ought(talcite::fs::to_string(*each.shown.begin()) == "Heat (1995)");
+    for (const Shared& each : seen) OUGHT(talcite::fs::to_string(*each.shown.begin()) == "Heat (1995)");
 
 #ifndef _WIN32
-    ought(std::any_of(seen.begin(), seen.end(), [](const Shared& each) { return each.shown.filename() == "Heat.mkv" && each.runnable; }));
-    ought(std::none_of(seen.begin(), seen.end(), [](const Shared& each) { return each.shown.filename() == "Heat.srt" && each.runnable; }));
+    OUGHT(std::any_of(seen.begin(), seen.end(), [](const Shared& each) { return each.shown.filename() == "Heat.mkv" && each.runnable; }));
+    OUGHT(std::none_of(seen.begin(), seen.end(), [](const Shared& each) { return each.shown.filename() == "Heat.srt" && each.runnable; }));
 #endif
 
-    ought(eventually([&pair] { return only_box(pair.taker) && !only_box(pair.taker)->news; }));
+    OUGHT(eventually([&pair] { return only_box(pair.taker) && !only_box(pair.taker)->news; }));
 
     // Fetching only the subtitles, into the staging area at our end, with the modification time
     // as at the source.
-    same(pair.taker.asked("pull-box", Object{{"box", Value{theirs->id}}, {"files", Value{Array{}}}}).error, std::string{"bad"});
+    SAME(pair.taker.asked("pull-box", Object{{"box", Value{theirs->id}}, {"files", Value{Array{}}}}).error, std::string{"bad"});
 
     const Answer pulled_one = pair.taker.asked(
         "pull-box", Object{{"box", Value{theirs->id}}, {"files", Value{Array{Value{talcite::fs::stored(stdfs::path{"Heat (1995)"} / "Heat.srt")}}}}});
     const Value* fetch = pulled_one.ok ? talcite::json::member(*pulled_one.ok, "fetch") : nullptr;
     const std::string id = fetch != nullptr ? text_of(talcite::json::member(*fetch, "id")) : std::string{};
 
-    ought(!id.empty());
-    ought(eventually([&pair, &id] {
+    OUGHT(!id.empty());
+    OUGHT(eventually([&pair, &id] {
         for (const Value& each : listed(pair.taker, "fetches", "fetches"))
             if (text_of(talcite::json::member(each, "id")) == id) return text_of(talcite::json::member(each, "stage")) == "done";
 
@@ -468,9 +468,9 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
 
     const stdfs::path arrived = staging_of(*only_box(pair.taker)) / "Heat (1995)" / "Heat.srt";
 
-    ought(stdfs::exists(arrived));
-    ought(!stdfs::exists(staging_of(*only_box(pair.taker)) / "Heat (1995)" / "Heat.mkv"));
-    same(talcite::fs::modified(arrived).get(), talcite::fs::modified(given / "Heat (1995)" / "Heat.srt").get());
+    OUGHT(stdfs::exists(arrived));
+    OUGHT(!stdfs::exists(staging_of(*only_box(pair.taker)) / "Heat (1995)" / "Heat.mkv"));
+    SAME(talcite::fs::modified(arrived).get(), talcite::fs::modified(given / "Heat (1995)" / "Heat.srt").get());
 
     // A second fetch into the same mailbox shares its staging area: forgetting the first takes away
     // only what the first brought.
@@ -479,8 +479,8 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
     const Value* second = pulled_two.ok ? talcite::json::member(*pulled_two.ok, "fetch") : nullptr;
     const std::string other = second != nullptr ? text_of(talcite::json::member(*second, "id")) : std::string{};
 
-    ought(!other.empty());
-    ought(eventually([&pair, &other] {
+    OUGHT(!other.empty());
+    OUGHT(eventually([&pair, &other] {
         for (const Value& each : listed(pair.taker, "fetches", "fetches"))
             if (text_of(talcite::json::member(each, "id")) == other) return text_of(talcite::json::member(each, "stage")) == "done";
 
@@ -489,17 +489,17 @@ TRIAL("Mailboxes with friends: proposal, agreement, the mailbox's forest, fetchi
 
     const stdfs::path video = staging_of(*only_box(pair.taker)) / "Heat (1995)" / "Heat.mkv";
 
-    ought(stdfs::exists(video));
-    ought(pair.taker.asked("forget-fetch", Object{{"fetch", Value{id}}}).ok.has_value());
+    OUGHT(stdfs::exists(video));
+    OUGHT(pair.taker.asked("forget-fetch", Object{{"fetch", Value{id}}}).ok.has_value());
     // Asked as twa asks: on Windows a file being deleted while a handle to it is still open is
     // refused to `stdfs::exists`, which throws, while for talcite it is already gone.
-    ought(eventually([&arrived] { return !talcite::fs::exists(arrived).get(); }));
-    ought(stdfs::exists(video));
+    OUGHT(eventually([&arrived] { return !talcite::fs::exists(arrived).get(); }));
+    OUGHT(stdfs::exists(video));
 
     // Closing at the taker's: the mailbox disappears at the sharer's too.
-    ought(pair.taker.asked("close-box", Object{{"box", Value{theirs->id}}}).ok.has_value());
-    ought(!only_box(pair.taker));
-    ought(eventually([&pair] { return listed(pair.giver, "boxes", "boxes").empty(); }));
+    OUGHT(pair.taker.asked("close-box", Object{{"box", Value{theirs->id}}}).ok.has_value());
+    OUGHT(!only_box(pair.taker));
+    OUGHT(eventually([&pair] { return listed(pair.giver, "boxes", "boxes").empty(); }));
 }
 
 TRIAL("Mailboxes with friends: a stranger friend gets no forest, and an ended friendship takes the mailboxes away") {
@@ -511,7 +511,7 @@ TRIAL("Mailboxes with friends: a stranger friend gets no forest, and an ended fr
 
     stdfs::create_directories(taken, why);
 
-    ought(pair.giver.asked("offer-box", Object{{"friend", Value{pair.kin}},
+    OUGHT(pair.giver.asked("offer-box", Object{{"friend", Value{pair.kin}},
                                                {"name", Value{"Skrzynka"}},
                                                {"here", Value{talcite::fs::stored(given)}},
                                                {"kind", Value{"both"}},
@@ -520,16 +520,16 @@ TRIAL("Mailboxes with friends: a stranger friend gets no forest, and an ended fr
 
     const std::optional<Box> theirs = only_box(pair.taker);
 
-    ought(theirs && theirs->kind == twa::mail::Kind::both);
+    OUGHT(theirs && theirs->kind == twa::mail::Kind::both);
 
     if (!theirs) return;
 
-    ought(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).ok.has_value());
+    OUGHT(pair.taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).ok.has_value());
 
     // A friend with a malformed mailbox id, or with an id that already exists, is refused.
     const std::optional<Kin> taker_kin = kin_in(stdfs::temp_directory_path() / "twa-skrzynki-obcy-bierze" / "stan");
 
-    ought(taker_kin.has_value());
+    OUGHT(taker_kin.has_value());
 
     if (taker_kin) {
         Visit talk = Visit::called(pair.giver.address(), *taker_kin, "komputer-biorcy", ciphers(), twa::codecs::json()).timeout(patience).get();
@@ -538,11 +538,11 @@ TRIAL("Mailboxes with friends: a stranger friend gets no forest, and an ended fr
             return Object{{"ask", Value{"box"}}, {"id", Value{id}}, {"name", Value{"x"}}, {"kind", Value{"sending"}}, {"media", Value{"video"}}};
         };
 
-        ought(refused_with(talk.asked(proposal("krzywy"))).find("bad") != std::string::npos);
-        ought(refused_with(talk.asked(proposal(theirs->id))).find("bad") != std::string::npos);
+        OUGHT(refused_with(talk.asked(proposal("krzywy"))).find("bad") != std::string::npos);
+        OUGHT(refused_with(talk.asked(proposal(theirs->id))).find("bad") != std::string::npos);
 
         // Agreeing to a mailbox that is already agreed agrees to nothing.
-        same(refused_with(talk.asked(Object{{"ask", Value{"box-agreed"}}, {"id", Value{theirs->id}}})), std::string{"unknown"});
+        SAME(refused_with(talk.asked(Object{{"ask", Value{"box-agreed"}}, {"id", Value{theirs->id}}})), std::string{"unknown"});
 
         talk.close();
     }
@@ -564,7 +564,7 @@ TRIAL("Mailboxes with friends: a stranger friend gets no forest, and an ended fr
 
         std::optional<Kin> stranger;
 
-        ought(eventually([&stranger] {
+        OUGHT(eventually([&stranger] {
             stranger = kin_in(stdfs::temp_directory_path() / "twa-skrzynki-obcy-inny" / "stan");
 
             return stranger.has_value();
@@ -573,23 +573,23 @@ TRIAL("Mailboxes with friends: a stranger friend gets no forest, and an ended fr
         if (stranger) {
             Visit talk = Visit::called(pair.giver.address(), *stranger, "komputer-innego", ciphers(), twa::codecs::json()).timeout(patience).get();
 
-            same(refused_with(talk.asked(Object{{"ask", Value{"box-closed"}}, {"id", Value{theirs->id}}})), std::string{"unknown"});
-            same(refusal(talk.opened(theirs->id)), std::string{"unknown"});
+            SAME(refused_with(talk.asked(Object{{"ask", Value{"box-closed"}}, {"id", Value{theirs->id}}})), std::string{"unknown"});
+            SAME(refusal(talk.opened(theirs->id)), std::string{"unknown"});
 
             talk.close();
         }
 
-        same(listed(pair.giver, "boxes", "boxes").size(), std::size_t{1});
+        SAME(listed(pair.giver, "boxes", "boxes").size(), std::size_t{1});
     }
 
     // Someone with another key has no business here: neither a friendship nor a forest.
-    same(refusal(Visit::called(pair.giver.address(), Kin{friend_id(), talcite::random(32)}, "obcy-komputer", ciphers(), twa::codecs::json())),
+    SAME(refusal(Visit::called(pair.giver.address(), Kin{friend_id(), talcite::random(32)}, "obcy-komputer", ciphers(), twa::codecs::json())),
          std::string{"unknown"});
 
     // A friendship ended on the sharing side: the mailboxes disappear on both sides.
-    ought(pair.giver.asked("unfriend", Object{{"friend", Value{pair.kin}}}).ok.has_value());
-    ought(listed(pair.giver, "boxes", "boxes").empty());
-    ought(eventually([&pair] { return listed(pair.taker, "boxes", "boxes").empty(); }));
+    OUGHT(pair.giver.asked("unfriend", Object{{"friend", Value{pair.kin}}}).ok.has_value());
+    OUGHT(listed(pair.giver, "boxes", "boxes").empty());
+    OUGHT(eventually([&pair] { return listed(pair.taker, "boxes", "boxes").empty(); }));
 }
 
 TRIAL("Mailboxes with friends: a survey that failed leaves a trouble, and the next one clears it") {
@@ -614,9 +614,9 @@ TRIAL("Mailboxes with friends: a survey that failed leaves a trouble, and the ne
                                                         {"name", Value{"Daje"}}}));
     }
 
-    ought(eventually([&giver] { return !friend_id_of(*giver).empty(); }));
+    OUGHT(eventually([&giver] { return !friend_id_of(*giver).empty(); }));
 
-    ought(giver->asked("offer-box", Object{{"friend", Value{friend_id_of(*giver)}},
+    OUGHT(giver->asked("offer-box", Object{{"friend", Value{friend_id_of(*giver)}},
                                            {"name", Value{"Skrzynka"}},
                                            {"here", Value{talcite::fs::stored(given)}},
                                            {"kind", Value{"sending"}},
@@ -625,7 +625,7 @@ TRIAL("Mailboxes with friends: a survey that failed leaves a trouble, and the ne
 
     const std::optional<Box> theirs = only_box(taker);
 
-    ought(theirs.has_value());
+    OUGHT(theirs.has_value());
 
     if (!theirs) return;
 
@@ -633,19 +633,19 @@ TRIAL("Mailboxes with friends: a survey that failed leaves a trouble, and the ne
 
     stdfs::create_directories(taken, why);
 
-    ought(taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).ok.has_value());
+    OUGHT(taker.asked("accept-box", Object{{"box", Value{theirs->id}}, {"here", Value{talcite::fs::stored(taken)}}}).ok.has_value());
 
     // The sharer goes down: the survey does not get through, and the mailbox remembers the trouble.
     giver.reset();
 
-    ought(!taker.asked("survey-box", Object{{"box", Value{theirs->id}}}).error.empty());
-    ought(only_box(taker) && !only_box(taker)->trouble.empty());
+    OUGHT(!taker.asked("survey-box", Object{{"box", Value{theirs->id}}}).error.empty());
+    OUGHT(only_box(taker) && !only_box(taker)->trouble.empty());
 
     // It comes back on its port: the next survey gets through and the trouble goes away.
     giver = started();
 
-    ought(eventually([&taker, &theirs] { return taker.asked("survey-box", Object{{"box", Value{theirs->id}}}).ok.has_value(); }));
-    ought(only_box(taker) && only_box(taker)->trouble.empty());
+    OUGHT(eventually([&taker, &theirs] { return taker.asked("survey-box", Object{{"box", Value{theirs->id}}}).ok.has_value(); }));
+    OUGHT(only_box(taker) && only_box(taker)->trouble.empty());
 }
 
 TRIAL("Mailboxes with friends: a friend proposes at most sixteen mailboxes, past that we refuse") {
@@ -660,11 +660,11 @@ TRIAL("Mailboxes with friends: a friend proposes at most sixteen mailboxes, past
                                                     {"media", Value{media_of(usual_media())}}});
     };
 
-    for (int which = 0; which < 16; ++which) ought(offer(which).ok.has_value());
+    for (int which = 0; which < 16; ++which) OUGHT(offer(which).ok.has_value());
 
-    same(offer(16).error, std::string{"crowded"});
-    same(listed(pair.taker, "boxes", "boxes").size(), std::size_t{16});
-    same(listed(pair.giver, "boxes", "boxes").size(), std::size_t{16});
+    SAME(offer(16).error, std::string{"crowded"});
+    SAME(listed(pair.taker, "boxes", "boxes").size(), std::size_t{16});
+    SAME(listed(pair.giver, "boxes", "boxes").size(), std::size_t{16});
 }
 
 // A friend's proposal with a name past the limit is cut at the limit, but never inside a letter:
@@ -675,7 +675,7 @@ TRIAL("Mailboxes with friends: a long proposed name is cut between letters") {
     // The giver learns of the agreement a moment after the taker does.
     std::optional<Kin> kin;
 
-    ought(eventually([&kin] { return (kin = kin_in(stdfs::temp_directory_path() / "twa-skrzynki-dluga-daje" / "stan")).has_value(); }));
+    OUGHT(eventually([&kin] { return (kin = kin_in(stdfs::temp_directory_path() / "twa-skrzynki-dluga-daje" / "stan")).has_value(); }));
 
     if (!kin) return;
 
@@ -696,8 +696,8 @@ TRIAL("Mailboxes with friends: a long proposed name is cut between letters") {
 
     const std::optional<Box> theirs = only_box(pair.taker);
 
-    ought(theirs.has_value());
+    OUGHT(theirs.has_value());
 
-    if (theirs) same(theirs->name, std::string(199, 'a'));
+    if (theirs) SAME(theirs->name, std::string(199, 'a'));
 }
 

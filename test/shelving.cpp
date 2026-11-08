@@ -26,7 +26,7 @@
 #include "probes.hpp"
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 #include "twa/codecs.hpp"
 
@@ -194,9 +194,9 @@ TRIAL("Shelf: a file is read whole or from a place, and a missing one says its p
         out << "abcdefghij";
     }
 
-    same(talcite::text(slurped(file)), std::string{"abcdefghij"});
-    same(talcite::text(glimpsed(file, 3, 4)), std::string{"defg"});
-    same(talcite::text(glimpsed(file, 8, 5)), std::string{"ij"});
+    SAME(talcite::text(slurped(file)), std::string{"abcdefghij"});
+    SAME(talcite::text(glimpsed(file, 3, 4)), std::string{"defg"});
+    SAME(talcite::text(glimpsed(file, 8, 5)), std::string{"ij"});
 
     const stdfs::path missing = tree.root / "brak.nfo";
     const std::string told = "Cannot read the file: " + talcite::fs::to_string(missing) + ".";
@@ -210,7 +210,7 @@ TRIAL("Shelf: a file is read whole or from a place, and a missing one says its p
             said = why.what();
         }
 
-        same(said, told);
+        SAME(said, told);
     }
 }
 
@@ -219,16 +219,16 @@ TRIAL("Shelf: the convention table knows all five layouts in full") {
                         Seasoned seasons, std::string_view specials) {
         const Convention& one = convention(layout);
 
-        same(one.layout, layout);
-        same(one.name, name);
-        same(one.ranged, ranged);
-        same(one.poster, poster);
-        same(one.thumb, thumb);
-        same(one.seasons, seasons);
-        same(one.specials, specials);
+        SAME(one.layout, layout);
+        SAME(one.name, name);
+        SAME(one.ranged, ranged);
+        SAME(one.poster, poster);
+        SAME(one.thumb, thumb);
+        SAME(one.seasons, seasons);
+        SAME(one.specials, specials);
     };
 
-    same(conventions().size(), std::size_t{5});
+    SAME(conventions().size(), std::size_t{5});
 
     // Season zero: Plex accepts `Season 00` and `Specials`, Jellyfin documents only `Season 00`,
     // Emby three names, and Kodi requires none (it recognizes the episodes by S00Exx); we write
@@ -241,40 +241,40 @@ TRIAL("Shelf: the convention table knows all five layouts in full") {
 }
 
 TRIAL("Shelf: the realm determines the kinds") {
-    ought(has(kinds(Realm::film), Kind::movie));
-    ought(has(kinds(Realm::film), Kind::episode));
-    ought(!has(kinds(Realm::film), Kind::album));
-    ought(has(kinds(Realm::music), Kind::album));
-    ought(has(kinds(Realm::music), Kind::track));
-    ought(!has(kinds(Realm::music), Kind::book));
-    ought(has(kinds(Realm::book), Kind::book));
-    ought(has(kinds(Realm::book), Kind::cycle));
-    ought(!has(kinds(Realm::book), Kind::movie));
+    OUGHT(has(kinds(Realm::film), Kind::movie));
+    OUGHT(has(kinds(Realm::film), Kind::episode));
+    OUGHT(!has(kinds(Realm::film), Kind::album));
+    OUGHT(has(kinds(Realm::music), Kind::album));
+    OUGHT(has(kinds(Realm::music), Kind::track));
+    OUGHT(!has(kinds(Realm::music), Kind::book));
+    OUGHT(has(kinds(Realm::book), Kind::book));
+    OUGHT(has(kinds(Realm::book), Kind::cycle));
+    OUGHT(!has(kinds(Realm::book), Kind::movie));
 }
 
 // The extension is the one `path::extension` gives: after the last dot of the name, not in the
 // folders above; a name that starts with its only dot has none.
 TRIAL("Shelf: media by extension, regardless of letter case") {
-    same(media(pathed("a.mkv")), Media::video);
-    same(media(pathed("a.MP4")), Media::video);
-    same(media(pathed("a.flac")), Media::audio);
-    same(media(pathed("a.epub")), Media::book);
-    same(media(pathed("a.Jpg")), Media::image);
-    same(media(pathed("a.srt")), Media::subtitle);
-    same(media(pathed("a.nfo")), Media::nfo);
-    same(media(pathed("a.txt")), Media::other);
-    same(media(pathed("a")), Media::other);
-    same(media(pathed("Heat (1995).MKV")), Media::video);
-    same(media(pathed("a.txt.mkv")), Media::video);
-    same(media(pathed("a.mkv.txt")), Media::other);
-    same(media(pathed("Filmy.mkv/a")), Media::other);
-    same(media(pathed("Filmy.2020/a.Webm")), Media::video);
-    same(media(pathed(".mkv")), Media::other);
-    same(media(pathed("a.")), Media::other);
-    same(media(pathed("a.mk")), Media::other);
-    same(media(pathed("a.mkvv")), Media::other);
-    same(media(pathed("a.mkvmkvmkv")), Media::other);
-    same(media(pathed("a.mk\xc5\x82")), Media::other);
+    SAME(media(pathed("a.mkv")), Media::video);
+    SAME(media(pathed("a.MP4")), Media::video);
+    SAME(media(pathed("a.flac")), Media::audio);
+    SAME(media(pathed("a.epub")), Media::book);
+    SAME(media(pathed("a.Jpg")), Media::image);
+    SAME(media(pathed("a.srt")), Media::subtitle);
+    SAME(media(pathed("a.nfo")), Media::nfo);
+    SAME(media(pathed("a.txt")), Media::other);
+    SAME(media(pathed("a")), Media::other);
+    SAME(media(pathed("Heat (1995).MKV")), Media::video);
+    SAME(media(pathed("a.txt.mkv")), Media::video);
+    SAME(media(pathed("a.mkv.txt")), Media::other);
+    SAME(media(pathed("Filmy.mkv/a")), Media::other);
+    SAME(media(pathed("Filmy.2020/a.Webm")), Media::video);
+    SAME(media(pathed(".mkv")), Media::other);
+    SAME(media(pathed("a.")), Media::other);
+    SAME(media(pathed("a.mk")), Media::other);
+    SAME(media(pathed("a.mkvv")), Media::other);
+    SAME(media(pathed("a.mkvmkvmkv")), Media::other);
+    SAME(media(pathed("a.mk\xc5\x82")), Media::other);
 }
 
 // --- Spelling ---------------------------------------------------------------------------------
@@ -282,64 +282,64 @@ TRIAL("Shelf: media by extension, regardless of letter case") {
 TRIAL("Shelf: film and series according to the layout") {
     const Tree tree;
 
-    same(text(placed(movie(), tree.shelf())), std::string{"Heat (1995)"});
-    same(named(movie(), tree.shelf(), ".mkv"), std::string{"Heat (1995).mkv"});
-    same(text(placed(series(), tree.shelf(Layout::jellyfin))), std::string{"Show (2001-2004)"});
-    same(text(placed(series(), tree.shelf(Layout::emby))), std::string{"Show (2001-2004)"});
-    same(text(placed(series(), tree.shelf(Layout::kodi))), std::string{"Show (2001)"});
-    same(text(placed(series(), tree.shelf(Layout::plex))), std::string{"Show (2001)"});
+    SAME(text(placed(movie(), tree.shelf())), std::string{"Heat (1995)"});
+    SAME(named(movie(), tree.shelf(), ".mkv"), std::string{"Heat (1995).mkv"});
+    SAME(text(placed(series(), tree.shelf(Layout::jellyfin))), std::string{"Show (2001-2004)"});
+    SAME(text(placed(series(), tree.shelf(Layout::emby))), std::string{"Show (2001-2004)"});
+    SAME(text(placed(series(), tree.shelf(Layout::kodi))), std::string{"Show (2001)"});
+    SAME(text(placed(series(), tree.shelf(Layout::plex))), std::string{"Show (2001)"});
     // An open range is not written: without an end the series has the start year alone.
-    same(text(placed(series(std::nullopt), tree.shelf(Layout::jellyfin))), std::string{"Show (2001)"});
-    same(named(series(), tree.shelf(), ".mkv"), std::string{});
+    SAME(text(placed(series(std::nullopt), tree.shelf(Layout::jellyfin))), std::string{"Show (2001)"});
+    SAME(named(series(), tree.shelf(), ".mkv"), std::string{});
 
     const Identity dateless = built(Kind::movie, "Heat");
 
-    same(text(placed(dateless, tree.shelf())), std::string{"Heat"});
+    SAME(text(placed(dateless, tree.shelf())), std::string{"Heat"});
 }
 
 TRIAL("Shelf: a season within the series, an episode within the season with code and title") {
     const Tree tree;
 
-    same(text(placed(season(), tree.shelf())), text(pathed("Show (2001-2004)") / "Season 02"));
-    same(text(placed(episode(), tree.shelf())), text(pathed("Show (2001-2004)") / "Season 02"));
-    same(named(episode(), tree.shelf(), ".mkv"), std::string{"Show S02E05 - Pilot.mkv"});
-    same(named(episode({}), tree.shelf(), ".mkv"), std::string{"Show S02E05.mkv"});
-    same(named(season(), tree.shelf(), ".mkv"), std::string{});
+    SAME(text(placed(season(), tree.shelf())), text(pathed("Show (2001-2004)") / "Season 02"));
+    SAME(text(placed(episode(), tree.shelf())), text(pathed("Show (2001-2004)") / "Season 02"));
+    SAME(named(episode(), tree.shelf(), ".mkv"), std::string{"Show S02E05 - Pilot.mkv"});
+    SAME(named(episode({}), tree.shelf(), ".mkv"), std::string{"Show S02E05.mkv"});
+    SAME(named(season(), tree.shelf(), ".mkv"), std::string{});
 
     // Season zero is named the way the layout wants; an episode in it has the code S00Exx.
-    same(text(placed(season(0), tree.shelf(Layout::jellyfin))), text(pathed("Show (2001-2004)") / "Season 00"));
-    same(text(placed(season(0), tree.shelf(Layout::plex))), text(pathed("Show (2001)") / "Season 00"));
-    same(text(placed(season(0), tree.shelf(Layout::emby))), text(pathed("Show (2001-2004)") / "Season 00"));
-    same(text(placed(season(0), tree.shelf(Layout::kodi))), text(pathed("Show (2001)") / "Specials"));
-    same(text(placed(season(0), tree.shelf(Layout::neutral))), text(pathed("Show (2001)") / "Specials"));
+    SAME(text(placed(season(0), tree.shelf(Layout::jellyfin))), text(pathed("Show (2001-2004)") / "Season 00"));
+    SAME(text(placed(season(0), tree.shelf(Layout::plex))), text(pathed("Show (2001)") / "Season 00"));
+    SAME(text(placed(season(0), tree.shelf(Layout::emby))), text(pathed("Show (2001-2004)") / "Season 00"));
+    SAME(text(placed(season(0), tree.shelf(Layout::kodi))), text(pathed("Show (2001)") / "Specials"));
+    SAME(text(placed(season(0), tree.shelf(Layout::neutral))), text(pathed("Show (2001)") / "Specials"));
 
     const Identity special = within(Kind::episode, "Bloopers", 1, season(0));
 
-    same(named(special, tree.shelf(), ".mkv"), std::string{"Show S00E01 - Bloopers.mkv"});
+    SAME(named(special, tree.shelf(), ".mkv"), std::string{"Show S00E01 - Bloopers.mkv"});
 }
 
 TRIAL("Shelf: an album under the artist, a track with its number") {
     const Tree tree;
 
-    same(text(placed(album(), tree.shelf())), text(pathed("Band") / "Album (1999)"));
-    same(text(placed(album({}), tree.shelf())), std::string{"Album (1999)"});
-    same(text(placed(track(), tree.shelf())), text(pathed("Band") / "Album (1999)"));
-    same(named(track(), tree.shelf(), ".flac"), std::string{"05 - Song.flac"});
-    same(named(album(), tree.shelf(), ".flac"), std::string{});
+    SAME(text(placed(album(), tree.shelf())), text(pathed("Band") / "Album (1999)"));
+    SAME(text(placed(album({}), tree.shelf())), std::string{"Album (1999)"});
+    SAME(text(placed(track(), tree.shelf())), text(pathed("Band") / "Album (1999)"));
+    SAME(named(track(), tree.shelf(), ".flac"), std::string{"05 - Song.flac"});
+    SAME(named(album(), tree.shelf(), ".flac"), std::string{});
 }
 
 TRIAL("Shelf: a book under the author, alone or in a cycle") {
     const Tree tree;
 
-    same(text(placed(book(), tree.shelf())), std::string{"Herbert"});
-    same(named(book(), tree.shelf(), ".epub"), std::string{"Dune (1965).epub"});
-    same(text(placed(cycle(), tree.shelf())), text(pathed("Herbert") / "Dune (1965-1985)"));
-    same(text(placed(volume(), tree.shelf())), text(pathed("Herbert") / "Dune (1965-1985)"));
-    same(named(volume(), tree.shelf(), ".epub"), std::string{"02 - Dune Messiah.epub"});
+    SAME(text(placed(book(), tree.shelf())), std::string{"Herbert"});
+    SAME(named(book(), tree.shelf(), ".epub"), std::string{"Dune (1965).epub"});
+    SAME(text(placed(cycle(), tree.shelf())), text(pathed("Herbert") / "Dune (1965-1985)"));
+    SAME(text(placed(volume(), tree.shelf())), text(pathed("Herbert") / "Dune (1965-1985)"));
+    SAME(named(volume(), tree.shelf(), ".epub"), std::string{"02 - Dune Messiah.epub"});
 
     const Identity nameless = built(Kind::book, "Dune", {1965, std::nullopt});
 
-    same(text(placed(nameless, tree.shelf())), std::string{});
+    SAME(text(placed(nameless, tree.shelf())), std::string{});
 }
 
 // A name has to get through three file systems: characters forbidden on Windows, DOS device names,
@@ -347,12 +347,12 @@ TRIAL("Shelf: a book under the author, alone or in a cycle") {
 TRIAL("Shelf: spelling gets around Windows restrictions and does not cut a character in half") {
     const Tree tree;
 
-    same(named(built(Kind::movie, "A: B/C?", {2000, std::nullopt}), tree.shelf(), ".mkv"),
+    SAME(named(built(Kind::movie, "A: B/C?", {2000, std::nullopt}), tree.shelf(), ".mkv"),
          std::string{"A - B_C_ (2000).mkv"});
-    same(named(built(Kind::movie, "con", {2000, std::nullopt}), tree.shelf(), ".mkv"),
+    SAME(named(built(Kind::movie, "con", {2000, std::nullopt}), tree.shelf(), ".mkv"),
          std::string{"con_ (2000).mkv"});
-    same(text(placed(built(Kind::movie, "Ends..."), tree.shelf())), std::string{"Ends"});
-    same(text(placed(built(Kind::movie, "   "), tree.shelf())), std::string{"_"});
+    SAME(text(placed(built(Kind::movie, "Ends..."), tree.shelf())), std::string{"Ends"});
+    SAME(text(placed(built(Kind::movie, "   "), tree.shelf())), std::string{"_"});
 
     std::string wide;
 
@@ -360,9 +360,9 @@ TRIAL("Shelf: spelling gets around Windows restrictions and does not cut a chara
 
     const std::string made = named(built(Kind::movie, wide, {2000, std::nullopt}), tree.shelf(), ".mkv");
 
-    ought(made.size() <= 250);
-    ought(made.ends_with(" (2000).mkv"));
-    same(made.size() % 2, std::size_t{1});
+    OUGHT(made.size() <= 250);
+    OUGHT(made.ends_with(" (2000).mkv"));
+    SAME(made.size() % 2, std::size_t{1});
 
     // Nor a letter from its accent: a title with its accents written after the letters (as macOS
     // writes them) is cut between letters, three bytes at a time.
@@ -372,8 +372,8 @@ TRIAL("Shelf: spelling gets around Windows restrictions and does not cut a chara
 
     const std::string cut = named(built(Kind::movie, apart, {2000, std::nullopt}), tree.shelf(), ".mkv");
 
-    ought(cut.size() <= 250);
-    same((cut.size() - std::string{" (2000).mkv"}.size()) % 3, std::size_t{0});
+    OUGHT(cut.size() <= 250);
+    SAME((cut.size() - std::string{" (2000).mkv"}.size()) % 3, std::size_t{0});
 }
 
 // A colon followed by a space is a subtitle and becomes a spaced dash, as with Plex and Jellyfin,
@@ -382,12 +382,12 @@ TRIAL("Shelf: spelling gets around Windows restrictions and does not cut a chara
 TRIAL("Shelf: a subtitle after a colon gets a dash") {
     const Tree tree;
 
-    same(named(built(Kind::movie, "Star Wars: A New Hope", {1977, std::nullopt}), tree.shelf(), ".mkv"),
+    SAME(named(built(Kind::movie, "Star Wars: A New Hope", {1977, std::nullopt}), tree.shelf(), ".mkv"),
          std::string{"Star Wars - A New Hope (1977).mkv"});
-    same(text(placed(built(Kind::movie, "Mission : Impossible"), tree.shelf())), std::string{"Mission - Impossible"});
-    same(text(placed(built(Kind::movie, "10:30 Express"), tree.shelf())), std::string{"10_30 Express"});
-    same(text(placed(built(Kind::movie, "Koniec:"), tree.shelf())), std::string{"Koniec_"});
-    same(named(within(Kind::episode, "Część: druga", 5, season()), tree.shelf(), ".mkv"),
+    SAME(text(placed(built(Kind::movie, "Mission : Impossible"), tree.shelf())), std::string{"Mission - Impossible"});
+    SAME(text(placed(built(Kind::movie, "10:30 Express"), tree.shelf())), std::string{"10_30 Express"});
+    SAME(text(placed(built(Kind::movie, "Koniec:"), tree.shelf())), std::string{"Koniec_"});
+    SAME(named(within(Kind::episode, "Część: druga", 5, season()), tree.shelf(), ".mkv"),
          std::string{"Show S02E05 - Część - druga.mkv"});
 }
 
@@ -401,13 +401,13 @@ TRIAL("Shelf: Windows device names get an underscore right after them") {
     const auto spelt = [&tree](const std::string& title) { return text(placed(built(Kind::movie, title), tree.shelf())); };
 
     for (const std::string device : {"COM0", "lpt0", "com\xC2\xB9", "LPT\xC2\xB3", "CONIN$", "conout$", "Nul", "aux"})
-        same(spelt(device), device + "_");
+        SAME(spelt(device), device + "_");
 
-    same(spelt("con.txt"), std::string{"con_.txt"});
-    same(spelt("nul .x"), std::string{"nul_ .x"});
-    same(spelt("COM10"), std::string{"COM10"});
-    same(spelt("console"), std::string{"console"});
-    same(spelt("conin"), std::string{"conin"});
+    SAME(spelt("con.txt"), std::string{"con_.txt"});
+    SAME(spelt("nul .x"), std::string{"nul_ .x"});
+    SAME(spelt("COM10"), std::string{"COM10"});
+    SAME(spelt("console"), std::string{"console"});
+    SAME(spelt("conin"), std::string{"conin"});
 }
 
 // --- Recognition ------------------------------------------------------------------------------
@@ -424,31 +424,31 @@ TRIAL("Shelf: what is written can be read back, film and series in every layout"
         const stdfs::path part = planted(tree, season(), on, "");
         const stdfs::path one = planted(tree, episode(), on, ".mkv");
 
-        ought(guessed(film, on) == movie());
-        ought(guessed(film.parent_path(), on) == movie());
+        OUGHT(guessed(film, on) == movie());
+        OUGHT(guessed(film.parent_path(), on) == movie());
 
         const std::optional<Identity> told = guessed(show, on);
 
-        ought(told.has_value());
-        same(told->kind, Kind::series);
-        same(told->title, std::string{"Show"});
-        same(told->years.from, 2001);
-        same(told->years.to, convention(layout).ranged ? std::optional{2004} : std::nullopt);
+        OUGHT(told.has_value());
+        SAME(told->kind, Kind::series);
+        SAME(told->title, std::string{"Show"});
+        SAME(told->years.from, 2001);
+        SAME(told->years.to, convention(layout).ranged ? std::optional{2004} : std::nullopt);
 
         const std::optional<Identity> counted = guessed(part, on);
 
-        ought(counted.has_value());
-        same(counted->kind, Kind::season);
-        same(counted->number, 2);
-        ought(*counted->parent == *told);
+        OUGHT(counted.has_value());
+        SAME(counted->kind, Kind::season);
+        SAME(counted->number, 2);
+        OUGHT(*counted->parent == *told);
 
         const std::optional<Identity> found = guessed(one, on);
 
-        ought(found.has_value());
-        same(found->kind, Kind::episode);
-        same(found->number, 5);
-        same(found->title, std::string{"Pilot"});
-        ought(*found->parent == *counted);
+        OUGHT(found.has_value());
+        SAME(found->kind, Kind::episode);
+        SAME(found->number, 5);
+        SAME(found->title, std::string{"Pilot"});
+        OUGHT(*found->parent == *counted);
 
         // Season zero in every layout: as we wrote it, and under each of the other names.
         const stdfs::path zero = planted(tree, season(0), on, "");
@@ -456,18 +456,18 @@ TRIAL("Shelf: what is written can be read back, film and series in every layout"
 
         const std::optional<Identity> specials = guessed(zero, on);
 
-        ought(specials.has_value());
-        same(specials->kind, Kind::season);
-        same(specials->number, 0);
-        ought(*specials->parent == *told);
-        ought(guessed(bonus, on) == within(Kind::episode, "Bloopers", 1, *specials));
+        OUGHT(specials.has_value());
+        SAME(specials->kind, Kind::season);
+        SAME(specials->number, 0);
+        OUGHT(*specials->parent == *told);
+        OUGHT(guessed(bonus, on) == within(Kind::episode, "Bloopers", 1, *specials));
 
         for (const char* other : {"Specials", "Season 00", "Season 0"}) {
             const stdfs::path alias = tree.folder(show.lexically_relative(tree.root) / other);
             const std::optional<Identity> seen = guessed(alias, on);
 
-            ought(seen.has_value());
-            same(seen->number, 0);
+            OUGHT(seen.has_value());
+            SAME(seen->number, 0);
         }
     }
 }
@@ -478,9 +478,9 @@ TRIAL("Shelf: what is written can be read back, music and books") {
 
     const stdfs::path song = planted(tree, track(), music, ".flac");
 
-    ought(guessed(song, music) == track());
-    ought(guessed(song.parent_path(), music) == album());
-    ought(!guessed(song.parent_path().parent_path(), music));
+    OUGHT(guessed(song, music) == track());
+    OUGHT(guessed(song.parent_path(), music) == album());
+    OUGHT(!guessed(song.parent_path().parent_path(), music));
 
     const Tree other;
     const Library books = other.shelf(Layout::jellyfin, Realm::book);
@@ -488,10 +488,10 @@ TRIAL("Shelf: what is written can be read back, music and books") {
     const stdfs::path lone = planted(other, book(), books, ".epub");
     const stdfs::path tome = planted(other, volume(), books, ".epub");
 
-    ought(guessed(lone, books) == book());
-    ought(guessed(tome, books) == volume());
-    ought(guessed(tome.parent_path(), books) == cycle());
-    ought(!guessed(lone.parent_path(), books));
+    OUGHT(guessed(lone, books) == book());
+    OUGHT(guessed(tome, books) == volume());
+    OUGHT(guessed(tome.parent_path(), books) == cycle());
+    OUGHT(!guessed(lone.parent_path(), books));
 }
 
 TRIAL("Shelf: an album without an artist lies in the root and is recognized by its audio files") {
@@ -500,11 +500,11 @@ TRIAL("Shelf: an album without an artist lies in the root and is recognized by i
 
     const stdfs::path folder = tree.folder(pathed("Album (1999)"));
 
-    ought(!guessed(folder, music));
+    OUGHT(!guessed(folder, music));
 
     tree.file(pathed("Album (1999)") / "01 - Song.flac");
 
-    ought(guessed(folder, music) == album({}));
+    OUGHT(guessed(folder, music) == album({}));
 }
 
 TRIAL("Shelf: a film folder needs video or NFO, a series a season, NFO or an episode code") {
@@ -513,26 +513,26 @@ TRIAL("Shelf: a film folder needs video or NFO, a series a season, NFO or an epi
 
     const stdfs::path empty = tree.folder(pathed("Heat (1995)"));
 
-    ought(!guessed(empty, on));
+    OUGHT(!guessed(empty, on));
 
     tree.file(pathed("Heat (1995)") / "Heat (1995).nfo");
 
-    ought(guessed(empty, on) == movie());
+    OUGHT(guessed(empty, on) == movie());
 
     const stdfs::path show = tree.folder(pathed("Show (2001)"));
 
-    ought(!guessed(show, on));
+    OUGHT(!guessed(show, on));
 
     tree.file(pathed("Show (2001)") / "tvshow.nfo");
 
-    ought(guessed(show, on).has_value());
-    same(guessed(show, on)->kind, Kind::series);
+    OUGHT(guessed(show, on).has_value());
+    SAME(guessed(show, on)->kind, Kind::series);
 
     const stdfs::path other = tree.folder(pathed("Other (2001)"));
 
     tree.file(pathed("Other (2001)") / "Other S01E01.mkv");
 
-    same(guessed(other, on)->kind, Kind::series);
+    SAME(guessed(other, on)->kind, Kind::series);
 }
 
 TRIAL("Shelf: an episode without a season folder takes the season from its code, and in a folder from the folder") {
@@ -541,17 +541,17 @@ TRIAL("Shelf: an episode without a season folder takes the season from its code,
 
     const stdfs::path flat = tree.file(pathed("Show (2001-2004)") / "Show S02E05 - Pilot.mkv");
 
-    ought(guessed(flat, on) == episode());
+    OUGHT(guessed(flat, on) == episode());
 
     const stdfs::path odd = tree.file(pathed("Show (2001-2004)") / "Season 03" / "Show S02E05 - Pilot.mkv");
     const std::optional<Identity> found = guessed(odd, on);
 
-    ought(found.has_value());
-    same(found->parent->number, 3);
+    OUGHT(found.has_value());
+    SAME(found->parent->number, 3);
 
     const stdfs::path alternate = tree.file(pathed("Show (2001-2004)") / "Season 02" / "Show 2x05 Pilot.mkv");
 
-    ought(guessed(alternate, on) == episode());
+    OUGHT(guessed(alternate, on) == episode());
 }
 
 TRIAL("Shelf: brackets with foreign identifiers come off the name") {
@@ -560,12 +560,12 @@ TRIAL("Shelf: brackets with foreign identifiers come off the name") {
     tree.file(pathed("Heat (1995) {tmdb-949}") / "Heat (1995) {tmdb-949}.mkv");
     tree.file(pathed("Show (2001-2004) [tmdbid=1396]") / "tvshow.nfo");
 
-    ought(guessed(tree.root / pathed("Heat (1995) {tmdb-949}"), tree.shelf(Layout::plex)) == movie());
-    ought(guessed(tree.root / pathed("Show (2001-2004) [tmdbid=1396]"), tree.shelf()) == series());
+    OUGHT(guessed(tree.root / pathed("Heat (1995) {tmdb-949}"), tree.shelf(Layout::plex)) == movie());
+    OUGHT(guessed(tree.root / pathed("Show (2001-2004) [tmdbid=1396]"), tree.shelf()) == series());
 
     tree.file(pathed("Show [tmdbid=1396] Extra (2001-2004)") / "tvshow.nfo");
 
-    same(guessed(tree.root / pathed("Show [tmdbid=1396] Extra (2001-2004)"), tree.shelf())->title,
+    SAME(guessed(tree.root / pathed("Show [tmdbid=1396] Extra (2001-2004)"), tree.shelf())->title,
          std::string{"Show Extra"});
 }
 
@@ -579,22 +579,22 @@ TRIAL("Shelf: parentheses without a year, a year instead of a number and a resol
 
     const std::optional<Identity> odd = guessed(tree.root / pathed("Heat (99)"), tree.shelf());
 
-    ought(odd.has_value());
-    same(odd->title, std::string{"Heat (99)"});
-    ought(!odd->years.from.has_value());
+    OUGHT(odd.has_value());
+    SAME(odd->title, std::string{"Heat (99)"});
+    OUGHT(!odd->years.from.has_value());
 
     tree.file(pathed("Show (2001)") / "Season 02" / "Show S02E01.mkv");
 
     const stdfs::path sized = tree.file(pathed("Show (2001)") / "Season 02" / "Show 720x480.mkv");
 
-    ought(!guessed(sized, tree.shelf()));
+    OUGHT(!guessed(sized, tree.shelf()));
 
     const Library music = tree.shelf(Layout::jellyfin, Realm::music);
     const stdfs::path dated = tree.file(pathed("Band") / "Album (1999)" / "1999 - Song.flac");
     const stdfs::path counted = tree.file(pathed("Band") / "Album (1999)" / "05 - Song.flac");
 
-    ought(!guessed(dated, music));
-    ought(guessed(counted, music) == track());
+    OUGHT(!guessed(dated, music));
+    OUGHT(guessed(counted, music) == track());
 }
 
 // A season's name in another language is a season in every layout: the layout says how twa names a
@@ -610,7 +610,7 @@ TRIAL("Shelf: the Polish word Sezon makes a season in every layout") {
     for (const Layout layout : {Layout::kodi, Layout::plex, Layout::neutral, Layout::jellyfin, Layout::emby}) {
         const std::optional<Identity> found = guessed(part, tree.shelf(layout));
 
-        ought(found.has_value() && found->kind == Kind::season && found->number == std::optional<int>{2});
+        OUGHT(found.has_value() && found->kind == Kind::season && found->number == std::optional<int>{2});
     }
 }
 
@@ -639,10 +639,10 @@ TRIAL("Shelf: season names in every language of twa") {
              {"Sezon 2 (1990)", 2},
              {"Season 1 [1080p]", 1},
          })
-        same(seasoned(name), std::optional<int>{number});
+        SAME(seasoned(name), std::optional<int>{number});
 
     for (const std::string name : {"Seasoned", "Sezony", "Season", "Season 2008 extras", "Staffel", "Season (2008)"})
-        ought(!seasoned(name).has_value());
+        OUGHT(!seasoned(name).has_value());
 }
 
 // A letter from a to d right after the episode number names a part of one episode in several
@@ -654,19 +654,19 @@ TRIAL("Shelf: an episode in several files has its parts by letters") {
         return made ? made->part : std::optional<int>{-1};
     };
 
-    same(part("S02E01a - Samotny Dom"), std::optional<int>{1});
-    same(part("S02E01B - Samotny Dom"), std::optional<int>{2});
-    same(part("Show.2x05d"), std::optional<int>{4});
-    same(part("S02E01 - Samotny Dom"), std::optional<int>{});
-    same(part("S02E01E02"), std::optional<int>{});
-    same(part("S02E01ab"), std::optional<int>{-1});
-    same(part("S02E01e"), std::optional<int>{-1});
+    SAME(part("S02E01a - Samotny Dom"), std::optional<int>{1});
+    SAME(part("S02E01B - Samotny Dom"), std::optional<int>{2});
+    SAME(part("Show.2x05d"), std::optional<int>{4});
+    SAME(part("S02E01 - Samotny Dom"), std::optional<int>{});
+    SAME(part("S02E01E02"), std::optional<int>{});
+    SAME(part("S02E01ab"), std::optional<int>{-1});
+    SAME(part("S02E01e"), std::optional<int>{-1});
 
     const std::optional<Episodic> first = episodic("S02E01a - Samotny Dom [cz\xC4\x99\xC5\x9B\xC4\x87 I, HD]");
 
-    ought(first.has_value());
-    same(first ? first->number : 0, 1);
-    same(first ? first->title : std::string{}, std::string{"Samotny Dom"});
+    OUGHT(first.has_value());
+    SAME(first ? first->number : 0, 1);
+    SAME(first ? first->title : std::string{}, std::string{"Samotny Dom"});
 }
 
 // A code glued to the series before it counts in capitals: the series is what precedes it, and
@@ -675,20 +675,20 @@ TRIAL("Shelf: an episode in several files has its parts by letters") {
 TRIAL("Shelf: an episode code glued to the series' name counts in capitals") {
     const std::optional<Episodic> numbered = episodic("1670S03E02-copy");
 
-    ought(numbered.has_value());
+    OUGHT(numbered.has_value());
 
     if (numbered) {
-        same(numbered->season, 3);
-        same(numbered->number, 2);
-        same(numbered->before, std::string{"1670"});
-        same(numbered->title, std::string{"copy"});
+        SAME(numbered->season, 3);
+        SAME(numbered->number, 2);
+        SAME(numbered->before, std::string{"1670"});
+        SAME(numbered->title, std::string{"copy"});
     }
 
     const std::optional<Episodic> named = episodic("PoirotS07E01");
 
-    ought(named.has_value() && named->before == "Poirot" && named->season == 7 && named->number == 1);
+    OUGHT(named.has_value() && named->before == "Poirot" && named->season == 7 && named->number == 1);
 
-    for (const std::string_view stem : {"Grasss03e02", "PoirotS07e01", "Poirot7x01", "Glass2E1x", "1920x1080"}) ought(!episodic(stem).has_value());
+    for (const std::string_view stem : {"Grasss03e02", "PoirotS07e01", "Poirot7x01", "Glass2E1x", "1920x1080"}) OUGHT(!episodic(stem).has_value());
 }
 
 // An episode's name as twa writes it reads back as written: in the spaced form the title after the
@@ -704,24 +704,24 @@ TRIAL("Shelf: an episode name twa writes reads back as written") {
             const std::string name = named(episode(title), on, ending);
             const std::optional<Episodic> read = episodic(name.substr(0, name.size() - 4));
 
-            ought(read.has_value());
+            OUGHT(read.has_value());
 
             if (!read) continue;
 
-            same(read->title, title);
-            same(read->part, piece);
-            same(read->number, 5);
-            same(read->before, std::string{"Show "});
+            SAME(read->title, title);
+            SAME(read->part, piece);
+            SAME(read->number, 5);
+            SAME(read->before, std::string{"Show "});
         }
     }
 
     const std::optional<Episodic> untitled = episodic("Show S02E05 - part2");
 
-    ought(untitled.has_value() && untitled->title.empty() && untitled->part == std::optional<int>{2});
+    OUGHT(untitled.has_value() && untitled->title.empty() && untitled->part == std::optional<int>{2});
 
-    same(episodic("Show.S01E03.I.F.T.720p.HDTV")->title, std::string{"I F T"});
-    same(episodic("S01E03 - I nie ma ptaszka [720p]")->title, std::string{"I nie ma ptaszka"});
-    same(episodic("Show S01E03 - The Department, part2")->part, std::optional<int>{});
+    SAME(episodic("Show.S01E03.I.F.T.720p.HDTV")->title, std::string{"I F T"});
+    SAME(episodic("S01E03 - I nie ma ptaszka [720p]")->title, std::string{"I nie ma ptaszka"});
+    SAME(episodic("Show S01E03 - The Department, part2")->part, std::optional<int>{});
 }
 
 // A folder inside a series whose videos are all episodes of one season by their codes is that
@@ -743,13 +743,13 @@ TRIAL("Shelf: a folder of the episodes of one season is a season, whatever its n
     tree.file(pathed("Paczka") / "Mieszane" / "Dark.S01E01.mkv");
     tree.file(pathed("Paczka") / "Mieszane" / "Lost.S01E01.mkv");
 
-    same(season_of(tree.root / pathed("Serial") / "Pierwsza seria"), std::optional<int>{1});
-    same(season_of(tree.root / pathed("Breaking Bad (2008)") / "Pierwszy"), std::optional<int>{1});
-    ought(!season_of(tree.root / pathed("Mixed") / "Odcinki").has_value());
-    ought(!season_of(tree.root / pathed("TV") / "Breaking Bad").has_value());
-    ought(!season_of(tree.root / pathed("Heat (1995)") / "Featurettes").has_value());
-    ought(!season_of(tree.root / pathed("Tale (2010)") / "Extras").has_value());
-    ought(!season_of(tree.root / pathed("Paczka") / "Mieszane").has_value());
+    SAME(season_of(tree.root / pathed("Serial") / "Pierwsza seria"), std::optional<int>{1});
+    SAME(season_of(tree.root / pathed("Breaking Bad (2008)") / "Pierwszy"), std::optional<int>{1});
+    OUGHT(!season_of(tree.root / pathed("Mixed") / "Odcinki").has_value());
+    OUGHT(!season_of(tree.root / pathed("TV") / "Breaking Bad").has_value());
+    OUGHT(!season_of(tree.root / pathed("Heat (1995)") / "Featurettes").has_value());
+    OUGHT(!season_of(tree.root / pathed("Tale (2010)") / "Extras").has_value());
+    OUGHT(!season_of(tree.root / pathed("Paczka") / "Mieszane").has_value());
 }
 
 // One rule says whether a folder looks like a series, for the scan and for the drop alike: a season
@@ -778,12 +778,12 @@ TRIAL("Shelf: a folder looks like a series by one rule, and a bonus makes none")
         return serieslike(folder, files, folders);
     };
 
-    ought(looks("A"));
-    ought(looks("B"));
-    ought(looks("C"));
-    ought(!looks("D"));
-    ought(!looks("E"));
-    ought(looks("F"));
+    OUGHT(looks("A"));
+    OUGHT(looks("B"));
+    OUGHT(looks("C"));
+    OUGHT(!looks("D"));
+    OUGHT(!looks("E"));
+    OUGHT(looks("F"));
 }
 
 // Season zero (`Specials`) has an identity (see the spelling inverse trial above); what remains
@@ -797,13 +797,13 @@ TRIAL("Shelf: off the shelf, in the root, too deep, hidden or without an extensi
     tree.file(pathed("Notes (1995)") / "notes.txt");
     tree.file(pathed("Show (2001-2004)") / "Season 02" / "Show S02E05.srt");
 
-    ought(!guessed(tree.root, on));
-    ought(!guessed(tree.root.parent_path(), on));
-    ought(!guessed(tree.root / pathed("Show (2001-2004)") / "Season 02" / "Extras" / "Show S02E05.mkv", on));
-    ought(!guessed(tree.root / pathed(".hidden (1995)"), on));
-    ought(!guessed(tree.root / pathed("Notes (1995)"), on));
-    ought(!guessed(tree.root / pathed("Show (2001-2004)") / "Season 02" / "Show S02E05.srt", on));
-    ought(!guessed(tree.root / pathed("Missing (1995)"), on));
+    OUGHT(!guessed(tree.root, on));
+    OUGHT(!guessed(tree.root.parent_path(), on));
+    OUGHT(!guessed(tree.root / pathed("Show (2001-2004)") / "Season 02" / "Extras" / "Show S02E05.mkv", on));
+    OUGHT(!guessed(tree.root / pathed(".hidden (1995)"), on));
+    OUGHT(!guessed(tree.root / pathed("Notes (1995)"), on));
+    OUGHT(!guessed(tree.root / pathed("Show (2001-2004)") / "Season 02" / "Show S02E05.srt", on));
+    OUGHT(!guessed(tree.root / pathed("Missing (1995)"), on));
 }
 
 TRIAL("Shelf: the shelf's realm rejects other kinds") {
@@ -811,9 +811,9 @@ TRIAL("Shelf: the shelf's realm rejects other kinds") {
 
     tree.file(pathed("Heat (1995)") / "Heat (1995).mkv");
 
-    ought(guessed(tree.root / pathed("Heat (1995)"), tree.shelf()).has_value());
-    ought(!guessed(tree.root / pathed("Heat (1995)"), tree.shelf(Layout::jellyfin, Realm::music)));
-    ought(!guessed(tree.root / pathed("Heat (1995)"), tree.shelf(Layout::jellyfin, Realm::book)));
+    OUGHT(guessed(tree.root / pathed("Heat (1995)"), tree.shelf()).has_value());
+    OUGHT(!guessed(tree.root / pathed("Heat (1995)"), tree.shelf(Layout::jellyfin, Realm::music)));
+    OUGHT(!guessed(tree.root / pathed("Heat (1995)"), tree.shelf(Layout::jellyfin, Realm::book)));
 }
 
 // --- Scan -------------------------------------------------------------------------------------
@@ -842,32 +842,32 @@ TRIAL("Shelf: a scan of the root gives films and series in name order, with file
 
     const std::vector<Item> found = scanned(tree.root, on, {});
 
-    same(found.size(), std::size_t{3});
+    SAME(found.size(), std::size_t{3});
 
-    same(found[0].card.identity.title, std::string{"Alien"});
-    same(found[0].path, tree.root / pathed("Alien (1979).mkv"));
-    same(found[0].content, tree.root / pathed("Alien (1979).mkv"));
-    same(found[0].size.value_or(0), std::uintmax_t{3});
-    same(found[0].poster, tree.root / pathed("Alien (1979)-poster.jpg"));
-    ought(found[0].fanart.empty());
+    SAME(found[0].card.identity.title, std::string{"Alien"});
+    SAME(found[0].path, tree.root / pathed("Alien (1979).mkv"));
+    SAME(found[0].content, tree.root / pathed("Alien (1979).mkv"));
+    SAME(found[0].size.value_or(0), std::uintmax_t{3});
+    SAME(found[0].poster, tree.root / pathed("Alien (1979)-poster.jpg"));
+    OUGHT(found[0].fanart.empty());
 
-    same(found[1].card.identity.title, std::string{"Heat"});
-    same(found[1].path, tree.root / pathed("Heat (1995)"));
-    same(found[1].content, tree.root / pathed("Heat (1995)") / "Heat (1995).mkv");
-    ought(!found[1].size);
-    same(weight(found[1].path), std::uintmax_t{7});
-    same(found[1].poster, tree.root / pathed("Heat (1995)") / "poster.jpg");
-    same(found[1].fanart, tree.root / pathed("Heat (1995)") / "fanart.png");
-    ought(found[1].added.time_since_epoch().count() > 0);
-    ought(found[1].added < std::chrono::system_clock::now() - std::chrono::hours{24 * 20});
+    SAME(found[1].card.identity.title, std::string{"Heat"});
+    SAME(found[1].path, tree.root / pathed("Heat (1995)"));
+    SAME(found[1].content, tree.root / pathed("Heat (1995)") / "Heat (1995).mkv");
+    OUGHT(!found[1].size);
+    SAME(weight(found[1].path), std::uintmax_t{7});
+    SAME(found[1].poster, tree.root / pathed("Heat (1995)") / "poster.jpg");
+    SAME(found[1].fanart, tree.root / pathed("Heat (1995)") / "fanart.png");
+    OUGHT(found[1].added.time_since_epoch().count() > 0);
+    OUGHT(found[1].added < std::chrono::system_clock::now() - std::chrono::hours{24 * 20});
 
-    same(found[2].card.identity.kind, Kind::series);
-    same(found[2].path, tree.root / pathed("Show (2001-2004)"));
-    ought(found[2].content.empty());
-    ought(!found[2].size);
-    same(weight(found[2].path), std::uintmax_t{7});
-    same(found[2].poster, tree.root / pathed("Show (2001-2004)") / "poster.jpg");
-    ought(found[2].card.description.empty());
+    SAME(found[2].card.identity.kind, Kind::series);
+    SAME(found[2].path, tree.root / pathed("Show (2001-2004)"));
+    OUGHT(found[2].content.empty());
+    OUGHT(!found[2].size);
+    SAME(weight(found[2].path), std::uintmax_t{7});
+    SAME(found[2].poster, tree.root / pathed("Show (2001-2004)") / "poster.jpg");
+    OUGHT(found[2].card.description.empty());
 }
 
 // The content of a film in a folder: first the file named after the folder, then the first one
@@ -900,13 +900,13 @@ TRIAL("Shelf: a film in a folder takes the file named after the folder as conten
 
     const std::vector<Item> found = scanned(tree.root, on, {});
 
-    same(found.size(), std::size_t{4});
+    SAME(found.size(), std::size_t{4});
 
-    same(found[0].content, tree.root / pathed("Alien (1979)") / "Alien.1979.1080p.mkv");
-    ought(found[1].content.empty());
-    same(found[2].content, tree.root / pathed("Heat (1995)") / "Heat (1995).mkv");
-    same(weight(found[2].path), std::uintmax_t{11});
-    same(found[3].content, tree.root / pathed("Zodiac (2007)") / "zodiac.2007.mkv");
+    SAME(found[0].content, tree.root / pathed("Alien (1979)") / "Alien.1979.1080p.mkv");
+    OUGHT(found[1].content.empty());
+    SAME(found[2].content, tree.root / pathed("Heat (1995)") / "Heat (1995).mkv");
+    SAME(weight(found[2].path), std::uintmax_t{11});
+    SAME(found[3].content, tree.root / pathed("Zodiac (2007)") / "zodiac.2007.mkv");
 }
 
 // A film with only an NFO and no video looks for artwork in its own folder, not in the folder
@@ -923,10 +923,10 @@ TRIAL("Shelf: a film without video takes the poster and backdrop from its own fo
 
     const std::vector<Item> found = scanned(tree.root, on, {});
 
-    same(found.size(), std::size_t{1});
-    ought(found[0].content.empty());
-    same(found[0].poster, tree.root / pathed("Brazil (1985)") / "poster.jpg");
-    same(found[0].fanart, tree.root / pathed("Brazil (1985)") / "fanart.jpg");
+    SAME(found.size(), std::size_t{1});
+    OUGHT(found[0].content.empty());
+    SAME(found[0].poster, tree.root / pathed("Brazil (1985)") / "poster.jpg");
+    SAME(found[0].fanart, tree.root / pathed("Brazil (1985)") / "fanart.jpg");
 }
 
 TRIAL("Shelf: a season poster lies where the layout says") {
@@ -942,15 +942,15 @@ TRIAL("Shelf: a season poster lies where the layout says") {
     const auto poster = [&](Layout layout) {
         const std::vector<Item> found = scanned(show, tree.shelf(layout), {});
 
-        same(found.size(), std::size_t{1});
-        same(found.front().card.identity.kind, Kind::season);
+        SAME(found.size(), std::size_t{1});
+        SAME(found.front().card.identity.kind, Kind::season);
 
         return found.front().poster;
     };
 
-    same(poster(Layout::jellyfin), show / "Season 02" / "poster.jpg");
-    same(poster(Layout::plex), show / "Season02.jpg");
-    same(poster(Layout::kodi), show / "season02-poster.jpg");
+    SAME(poster(Layout::jellyfin), show / "Season 02" / "poster.jpg");
+    SAME(poster(Layout::plex), show / "Season02.jpg");
+    SAME(poster(Layout::kodi), show / "season02-poster.jpg");
 
     // Season zero: in Plex and Kodi the poster goes under one name, `season-specials-poster`, not
     // under a number.
@@ -965,15 +965,15 @@ TRIAL("Shelf: a season poster lies where the layout says") {
     const auto special = [&](Layout layout) {
         const std::vector<Item> found = scanned(zero, other.shelf(layout), {});
 
-        same(found.size(), std::size_t{1});
-        same(found.front().card.identity.number, 0);
+        SAME(found.size(), std::size_t{1});
+        SAME(found.front().card.identity.number, 0);
 
         return found.front().poster;
     };
 
-    same(special(Layout::jellyfin), zero / "Specials" / "poster.jpg");
-    same(special(Layout::plex), zero / "season-specials-poster.jpg");
-    same(special(Layout::kodi), zero / "season-specials-poster.jpg");
+    SAME(special(Layout::jellyfin), zero / "Specials" / "poster.jpg");
+    SAME(special(Layout::plex), zero / "season-specials-poster.jpg");
+    SAME(special(Layout::kodi), zero / "season-specials-poster.jpg");
 }
 
 TRIAL("Shelf: a season scan gives episodes with the thumbnail beside the file") {
@@ -987,12 +987,12 @@ TRIAL("Shelf: a season scan gives episodes with the thumbnail beside the file") 
     const stdfs::path part = tree.root / pathed("Show (2001)") / "Season 02";
     const std::vector<Item> found = scanned(part, tree.shelf(), {});
 
-    same(found.size(), std::size_t{2});
-    same(found[0].card.identity.number, 5);
-    same(found[0].thumb, part / "Show S02E05 - Pilot-thumb.jpg");
-    same(found[1].card.identity.number, 6);
-    ought(found[1].thumb.empty());
-    ought(found[1].card.identity.title.empty());
+    SAME(found.size(), std::size_t{2});
+    SAME(found[0].card.identity.number, 5);
+    SAME(found[0].thumb, part / "Show S02E05 - Pilot-thumb.jpg");
+    SAME(found[1].card.identity.number, 6);
+    OUGHT(found[1].thumb.empty());
+    OUGHT(found[1].card.identity.title.empty());
 }
 
 // A container's weight is all the regular files in its folder, recursively: content, artwork, NFO,
@@ -1014,14 +1014,14 @@ TRIAL("Shelf: a container's weight is all its files recursively, without links")
     stdfs::create_symlink(tree.root / "Other" / "big.mkv", tree.root / pathed("Show (2001-2004)") / "link.mkv", why);
     stdfs::create_directory_symlink(tree.root / "Other", tree.root / pathed("Show (2001-2004)") / "Other", why);
 
-    same(weight(tree.root / pathed("Show (2001-2004)")), std::uintmax_t{15});
-    same(weight(tree.root / pathed("Show (2001-2004)") / "Season 01"), std::uintmax_t{9});
-    same(weight(tree.root / "missing"), std::uintmax_t{0});
+    SAME(weight(tree.root / pathed("Show (2001-2004)")), std::uintmax_t{15});
+    SAME(weight(tree.root / pathed("Show (2001-2004)") / "Season 01"), std::uintmax_t{9});
+    SAME(weight(tree.root / "missing"), std::uintmax_t{0});
 
     const std::vector<Item> found = scanned(tree.root / pathed("Show (2001-2004)") / "Season 01", tree.shelf(), {});
 
-    same(found.size(), std::size_t{1});
-    same(found[0].size.value_or(0), std::uintmax_t{4});
+    SAME(found.size(), std::size_t{1});
+    SAME(found[0].size.value_or(0), std::uintmax_t{4});
 }
 
 TRIAL("Shelf: a music scan goes artist, album, tracks") {
@@ -1033,29 +1033,29 @@ TRIAL("Shelf: a music scan goes artist, album, tracks") {
     tree.file(pathed("Band") / "Album (1999)" / "folder.jpg");
     tree.file(pathed("Band") / "Album (1999)" / "notes.txt");
 
-    ought(scanned(tree.root, music, {}).empty());
+    OUGHT(scanned(tree.root, music, {}).empty());
 
     const std::vector<Item> albums = scanned(tree.root / "Band", music, {});
 
-    same(albums.size(), std::size_t{1});
-    ought(albums.front().card.identity == album());
-    ought(!albums.front().size);
-    same(weight(albums.front().path), std::uintmax_t{5});
-    same(albums.front().poster, tree.root / "Band" / pathed("Album (1999)") / "folder.jpg");
+    SAME(albums.size(), std::size_t{1});
+    OUGHT(albums.front().card.identity == album());
+    OUGHT(!albums.front().size);
+    SAME(weight(albums.front().path), std::uintmax_t{5});
+    SAME(albums.front().poster, tree.root / "Band" / pathed("Album (1999)") / "folder.jpg");
 
     tree.file(pathed("Band") / "Album (1999)" / "cover.jpg");
 
-    same(scanned(tree.root / "Band", music, {}).front().poster,
+    SAME(scanned(tree.root / "Band", music, {}).front().poster,
          tree.root / "Band" / pathed("Album (1999)") / "cover.jpg");
 
     const std::vector<Item> tracks = scanned(albums.front().path, music, {});
 
-    same(tracks.size(), std::size_t{2});
-    same(tracks[0].card.identity.title, std::string{"One"});
-    same(tracks[0].content, tracks[0].path);
-    ought(albums.front().content.empty());
-    same(tracks[1].card.identity.number, 2);
-    ought(*tracks[1].card.identity.parent == album());
+    SAME(tracks.size(), std::size_t{2});
+    SAME(tracks[0].card.identity.title, std::string{"One"});
+    SAME(tracks[0].content, tracks[0].path);
+    OUGHT(albums.front().content.empty());
+    SAME(tracks[1].card.identity.number, 2);
+    OUGHT(*tracks[1].card.identity.parent == album());
 }
 
 TRIAL("Shelf: a book scan goes author, cycle, volumes") {
@@ -1066,42 +1066,42 @@ TRIAL("Shelf: a book scan goes author, cycle, volumes") {
     tree.file(pathed("Herbert") / "Dune (1965-1985)" / "02 - Dune Messiah.epub");
     tree.file(pathed("Herbert") / "Dune (1965-1985)" / "03 - Children of Dune.epub");
 
-    ought(scanned(tree.root, books, {}).empty());
+    OUGHT(scanned(tree.root, books, {}).empty());
 
     const std::vector<Item> shelved = scanned(tree.root / "Herbert", books, {});
 
-    same(shelved.size(), std::size_t{2});
-    ought(shelved[0].card.identity == book());
-    ought(shelved[1].card.identity == cycle());
+    SAME(shelved.size(), std::size_t{2});
+    OUGHT(shelved[0].card.identity == book());
+    OUGHT(shelved[1].card.identity == cycle());
 
     const std::vector<Item> tomes = scanned(shelved[1].path, books, {});
 
-    same(tomes.size(), std::size_t{2});
-    ought(tomes[0].card.identity == volume());
-    same(tomes[1].card.identity.number, 3);
+    SAME(tomes.size(), std::size_t{2});
+    OUGHT(tomes[0].card.identity == volume());
+    SAME(tomes[1].card.identity.number, 3);
 }
 
 // --- List of shelves --------------------------------------------------------------------------
 
 TRIAL("Shelf: names of realms and layouts go both ways") {
-    same(name_of(Realm::film), std::string_view{"film"});
-    same(name_of(Realm::music), std::string_view{"music"});
-    same(name_of(Realm::book), std::string_view{"book"});
-    same(realm("music"), std::optional{Realm::music});
-    same(realm("book"), std::optional{Realm::book});
-    ought(!realm("Music").has_value());
-    ought(!realm("").has_value());
-    same(layout("kodi"), std::optional{Layout::kodi});
-    same(layout("neutral"), std::optional{Layout::neutral});
-    ought(!layout("xbmc").has_value());
+    SAME(name_of(Realm::film), std::string_view{"film"});
+    SAME(name_of(Realm::music), std::string_view{"music"});
+    SAME(name_of(Realm::book), std::string_view{"book"});
+    SAME(realm("music"), std::optional{Realm::music});
+    SAME(realm("book"), std::optional{Realm::book});
+    OUGHT(!realm("Music").has_value());
+    OUGHT(!realm("").has_value());
+    SAME(layout("kodi"), std::optional{Layout::kodi});
+    SAME(layout("neutral"), std::optional{Layout::neutral});
+    OUGHT(!layout("xbmc").has_value());
 
     // The realms in the order of the library window: all three, each coming back from its name.
     const std::span<const Realm> all = realms();
 
-    same(all.size(), std::size_t{3});
-    same(all[0], Realm::film);
-    same(all[1], Realm::music);
-    same(all[2], Realm::book);
+    SAME(all.size(), std::size_t{3});
+    SAME(all[0], Realm::film);
+    SAME(all[1], Realm::music);
+    SAME(all[2], Realm::book);
 }
 
 // The shelf a path lies on: a root itself lies on its own shelf; with nested roots the deeper one
@@ -1113,16 +1113,16 @@ TRIAL("Shelf: library finds the shelf of a path, deeper before shallower") {
         {pathed("/books/"), Layout::jellyfin, Realm::book},
     };
 
-    same(library(pathed("/media/films/Heat (1995)"), shelves)->realm, Realm::film);
-    same(library(pathed("/media/music/Band/Album (1999)"), shelves)->realm, Realm::music);
-    same(library(pathed("/media/music"), shelves)->realm, Realm::music);
-    same(library(pathed("/media"), shelves)->realm, Realm::film);
-    same(library(pathed("/media/./films/../music/x"), shelves)->realm, Realm::music);
-    same(library(pathed("/books/Herbert"), shelves)->realm, Realm::book);
-    ought(!library(pathed("/mediafilms"), shelves).has_value());
-    ought(!library(pathed("/home/x"), shelves).has_value());
-    ought(!library(pathed("/"), shelves).has_value());
-    ought(!library(pathed("/media"), {}).has_value());
+    SAME(library(pathed("/media/films/Heat (1995)"), shelves)->realm, Realm::film);
+    SAME(library(pathed("/media/music/Band/Album (1999)"), shelves)->realm, Realm::music);
+    SAME(library(pathed("/media/music"), shelves)->realm, Realm::music);
+    SAME(library(pathed("/media"), shelves)->realm, Realm::film);
+    SAME(library(pathed("/media/./films/../music/x"), shelves)->realm, Realm::music);
+    SAME(library(pathed("/books/Herbert"), shelves)->realm, Realm::book);
+    OUGHT(!library(pathed("/mediafilms"), shelves).has_value());
+    OUGHT(!library(pathed("/home/x"), shelves).has_value());
+    OUGHT(!library(pathed("/"), shelves).has_value());
+    OUGHT(!library(pathed("/media"), {}).has_value());
 }
 
 // --- Scan with NFO and recognition ------------------------------------------------------------
@@ -1157,17 +1157,17 @@ TRIAL("Shelf: the scan reads the NFO beside an item and skips a broken one") {
 
     const std::vector<Item> found = scanned(tree.root, on, coded());
 
-    same(found.size(), std::size_t{3});
-    same(found[0].card.identity.title, std::string{"Obcy"});
-    same(found[1].card.identity.title, std::string{"Gorączka"});
-    same(found[1].card.identity.kind, Kind::movie);
-    ought(found[1].card.description.has(Trait::plot));
-    same(found[2].card.identity.title, std::string{"Rocky"});
+    SAME(found.size(), std::size_t{3});
+    SAME(found[0].card.identity.title, std::string{"Obcy"});
+    SAME(found[1].card.identity.title, std::string{"Gorączka"});
+    SAME(found[1].card.identity.kind, Kind::movie);
+    OUGHT(found[1].card.description.has(Trait::plot));
+    SAME(found[2].card.identity.title, std::string{"Rocky"});
 
     const std::vector<Item> plain = scanned(tree.root, on, {});
 
-    same(plain[1].card.identity.title, std::string{"Heat"});
-    ought(!plain[1].card.description.has(Trait::plot));
+    SAME(plain[1].card.identity.title, std::string{"Heat"});
+    OUGHT(!plain[1].card.description.has(Trait::plot));
 }
 
 // A scan with the library's memory: an NFO whose size and date are the same as when it was noted
@@ -1186,15 +1186,15 @@ TRIAL("Shelf: a scan takes an unchanged NFO from the memory and reads a changed 
 
     const Scanned first = scanned(tree.root, listed, listed, on, coded(), Recall{});
 
-    same(first.items.size(), std::size_t{2});
-    same(first.items[1].card.identity.title, std::string{"Gorączka"});
-    same(first.notes.size(), std::size_t{1});
+    SAME(first.items.size(), std::size_t{2});
+    SAME(first.items[1].card.identity.title, std::string{"Gorączka"});
+    SAME(first.notes.size(), std::size_t{1});
 
     const stdfs::path relative = relative_to(tree.root, nfo);
 
-    ought(first.notes.contains(relative));
-    same(first.notes.at(relative).folder, relative_to(tree.root, tree.root));
-    same(first.notes.at(relative).size, static_cast<std::uintmax_t>(std::string_view{heated}.size()));
+    OUGHT(first.notes.contains(relative));
+    SAME(first.notes.at(relative).folder, relative_to(tree.root, tree.root));
+    SAME(first.notes.at(relative).size, static_cast<std::uintmax_t>(std::string_view{heated}.size()));
 
     Recall kept;
 
@@ -1203,15 +1203,15 @@ TRIAL("Shelf: a scan takes an unchanged NFO from the memory and reads a changed 
 
     const Scanned second = scanned(tree.root, listed, listed, on, coded(), kept);
 
-    same(second.items[1].card.identity.title, std::string{"Z pamięci"});
-    same(second.notes.at(relative).bytes, kept.notes.at(relative).bytes);
+    SAME(second.items[1].card.identity.title, std::string{"Z pamięci"});
+    SAME(second.notes.at(relative).bytes, kept.notes.at(relative).bytes);
 
     tree.file(pathed("Heat (1995)") / "Heat (1995).nfo", "<movie><title>Z dysku</title></movie>");
 
     const Scanned third = scanned(tree.root, listed, listed, on, coded(), kept);
 
-    same(third.items[1].card.identity.title, std::string{"Z dysku"});
-    same(third.notes.at(relative).bytes, talcite::bytes("<movie><title>Z dysku</title></movie>"));
+    SAME(third.items[1].card.identity.title, std::string{"Z dysku"});
+    SAME(third.notes.at(relative).bytes, talcite::bytes("<movie><title>Z dysku</title></movie>"));
 }
 
 // The recognition the plan makes reads the NFO through the library's memory, when the readers carry
@@ -1225,7 +1225,7 @@ TRIAL("Shelf: a recognition with the memory takes an unchanged NFO from it") {
 
     twa::codecs::Readers readers{coded()};
 
-    same(recognition(tree.root / pathed("Heat (1995)"), on, readers)->identity.title, std::string{"Gorączka"});
+    SAME(recognition(tree.root / pathed("Heat (1995)"), on, readers)->identity.title, std::string{"Gorączka"});
 
     std::error_code why;
 
@@ -1238,7 +1238,7 @@ TRIAL("Shelf: a recognition with the memory takes an unchanged NFO from it") {
 
     readers.recall = kept;
 
-    same(recognition(tree.root / pathed("Heat (1995)"), on, readers)->identity.title, std::string{"Z pamięci"});
+    SAME(recognition(tree.root / pathed("Heat (1995)"), on, readers)->identity.title, std::string{"Z pamięci"});
 }
 
 // On a disk that tells case apart, a picture spelled exactly as asked wins over one that differs
@@ -1269,10 +1269,10 @@ TRIAL("Shelf: of pictures that differ only in case the exact name wins, then the
 
     const std::vector<Item> found = scanned(tree.root, on, coded());
 
-    same(found.size(), std::size_t{2});
-    same(found[0].poster, tree.root / pathed("Heat (1995)") / "poster.jpg");
-    same(found[0].fanart, tree.root / pathed("Heat (1995)") / "FANART.jpg");
-    same(found[1].poster, tree.root / pathed("Rocky (1976)-poster.jpg"));
+    SAME(found.size(), std::size_t{2});
+    SAME(found[0].poster, tree.root / pathed("Heat (1995)") / "poster.jpg");
+    SAME(found[0].fanart, tree.root / pathed("Heat (1995)") / "FANART.jpg");
+    SAME(found[1].poster, tree.root / pathed("Rocky (1976)-poster.jpg"));
 }
 
 // A portion of the listing is scanned on its own: only its items come, while the pictures and the
@@ -1295,10 +1295,10 @@ TRIAL("Shelf: a scan of a portion gives its items and finds what lies beside the
 
     const Scanned got = scanned(tree.root, listed, these, on, coded(), Recall{});
 
-    same(got.items.size(), std::size_t{1});
-    same(got.items[0].poster, tree.root / pathed("Rocky (1976)-poster.jpg"));
-    same(got.items[0].nfo, tree.root / pathed("Rocky (1976).nfo"));
-    same(got.notes.size(), std::size_t{1});
+    SAME(got.items.size(), std::size_t{1});
+    SAME(got.items[0].poster, tree.root / pathed("Rocky (1976)-poster.jpg"));
+    SAME(got.items[0].nfo, tree.root / pathed("Rocky (1976).nfo"));
+    SAME(got.notes.size(), std::size_t{1});
 }
 
 // Pictures and NFOs are found in the listing by name without regard to case, as the plan finds the
@@ -1319,15 +1319,15 @@ TRIAL("Shelf: the scan finds pictures and NFOs whatever the case of their names"
 
     const std::vector<Item> found = scanned(tree.root, on, coded());
 
-    same(found.size(), std::size_t{3});
-    same(found[0].card.identity.title, std::string{"Obcy"});
-    same(found[0].nfo, tree.root / pathed("ALIEN (1979).NFO"));
-    same(found[1].poster, tree.root / pathed("Heat (1995)") / "Poster.JPG");
-    same(found[1].fanart, tree.root / pathed("Heat (1995)") / "FANART.png");
-    same(found[1].nfo, tree.root / pathed("Heat (1995)") / "MOVIE.NFO");
-    same(found[1].card.identity.title, std::string{"Gorączka"});
-    same(found[2].card.identity.kind, Kind::series);
-    same(found[2].card.identity.title, std::string{"Serial"});
+    SAME(found.size(), std::size_t{3});
+    SAME(found[0].card.identity.title, std::string{"Obcy"});
+    SAME(found[0].nfo, tree.root / pathed("ALIEN (1979).NFO"));
+    SAME(found[1].poster, tree.root / pathed("Heat (1995)") / "Poster.JPG");
+    SAME(found[1].fanart, tree.root / pathed("Heat (1995)") / "FANART.png");
+    SAME(found[1].nfo, tree.root / pathed("Heat (1995)") / "MOVIE.NFO");
+    SAME(found[1].card.identity.title, std::string{"Gorączka"});
+    SAME(found[2].card.identity.kind, Kind::series);
+    SAME(found[2].card.identity.title, std::string{"Serial"});
 }
 
 // Every item knows where its NFO is: the existing one when there is one, and otherwise the first
@@ -1345,15 +1345,15 @@ TRIAL("Shelf: the scan gives the NFO place, existing or the first candidate") {
 
     const std::vector<Item> found = scanned(tree.root, on, coded());
 
-    same(found.size(), std::size_t{4});
-    same(found[0].nfo, tree.root / pathed("Alien (1979)") / "Alien (1979).nfo");
-    same(found[1].nfo, tree.root / pathed("Heat (1995)") / "movie.nfo");
-    same(found[2].nfo, tree.root / pathed("Rocky (1976).nfo"));
-    same(found[3].nfo, tree.root / pathed("Show (2001)") / "tvshow.nfo");
+    SAME(found.size(), std::size_t{4});
+    SAME(found[0].nfo, tree.root / pathed("Alien (1979)") / "Alien (1979).nfo");
+    SAME(found[1].nfo, tree.root / pathed("Heat (1995)") / "movie.nfo");
+    SAME(found[2].nfo, tree.root / pathed("Rocky (1976).nfo"));
+    SAME(found[3].nfo, tree.root / pathed("Show (2001)") / "tvshow.nfo");
 
     const std::vector<Item> plain = scanned(tree.root, on, {});
 
-    same(plain[1].nfo, tree.root / pathed("Heat (1995)") / "movie.nfo");
+    SAME(plain[1].nfo, tree.root / pathed("Heat (1995)") / "movie.nfo");
 
     const Tree music;
     Library tuned = music.shelf();
@@ -1365,10 +1365,10 @@ TRIAL("Shelf: the scan gives the NFO place, existing or the first candidate") {
     const std::vector<Item> albums = scanned(music.root / "Band", tuned, coded());
     const std::vector<Item> tracks = scanned(music.root / "Band" / "Album (1999)", tuned, coded());
 
-    same(albums.size(), std::size_t{1});
-    same(albums[0].nfo, music.root / "Band" / "Album (1999)" / "album.nfo");
-    same(tracks.size(), std::size_t{1});
-    ought(tracks[0].nfo.empty());
+    SAME(albums.size(), std::size_t{1});
+    SAME(albums[0].nfo, music.root / "Band" / "Album (1999)" / "album.nfo");
+    SAME(tracks.size(), std::size_t{1});
+    OUGHT(tracks[0].nfo.empty());
 }
 
 // Only layouts that keep a season's things in its own folder (Jellyfin, Emby, neutral) have a
@@ -1383,13 +1383,13 @@ TRIAL("Shelf: a season has an NFO place only in layouts with a season NFO") {
 
         const std::vector<Item> seasons = scanned(tree.root / pathed("Show (2001)"), on, coded());
 
-        same(seasons.size(), std::size_t{1});
-        same(seasons[0].card.identity.kind, Kind::season);
+        SAME(seasons.size(), std::size_t{1});
+        SAME(seasons[0].card.identity.kind, Kind::season);
 
         const bool own = layout == Layout::jellyfin || layout == Layout::emby || layout == Layout::neutral;
 
-        if (own) same(seasons[0].nfo, tree.root / pathed("Show (2001)") / "Season 01" / "season.nfo");
-        else ought(seasons[0].nfo.empty());
+        if (own) SAME(seasons[0].nfo, tree.root / pathed("Show (2001)") / "Season 01" / "season.nfo");
+        else OUGHT(seasons[0].nfo.empty());
     }
 }
 
@@ -1408,18 +1408,18 @@ TRIAL("Shelf: inspected guesses the realm and layout, counting folders with NFO"
 
     const Inspection made = inspected(tree.root, coded());
 
-    ought(made.realm.has_value());
-    same(*made.realm, Realm::film);
-    ought(made.layout.has_value());
-    same(*made.layout, Layout::jellyfin);
-    same(made.folders, std::size_t{3});
-    same(made.described, std::size_t{2});
+    OUGHT(made.realm.has_value());
+    SAME(*made.realm, Realm::film);
+    OUGHT(made.layout.has_value());
+    SAME(*made.layout, Layout::jellyfin);
+    SAME(made.folders, std::size_t{3});
+    SAME(made.described, std::size_t{2});
 
     const Inspection blind = inspected(tree.root, {});
 
-    same(*blind.realm, Realm::film);
-    ought(!blind.layout.has_value());
-    same(blind.described, std::size_t{0});
+    SAME(*blind.realm, Realm::film);
+    OUGHT(!blind.layout.has_value());
+    SAME(blind.described, std::size_t{0});
 
     const Tree empty;
 
@@ -1427,15 +1427,15 @@ TRIAL("Shelf: inspected guesses the realm and layout, counting folders with NFO"
 
     const Inspection nothing = inspected(empty.root, coded());
 
-    ought(!nothing.realm.has_value());
-    ought(!nothing.layout.has_value());
+    OUGHT(!nothing.realm.has_value());
+    OUGHT(!nothing.layout.has_value());
 
     const Tree music;
 
     music.file(pathed("Band") / "Album (2001)" / "01 - One.flac");
     music.file(pathed("Band") / "Album (2001)" / "02 - Two.flac");
 
-    same(*inspected(music.root, coded()).realm, Realm::music);
+    SAME(*inspected(music.root, coded()).realm, Realm::music);
 }
 
 // No `.twa` is walked, neither the folder's own nor one lying deeper, so the trash and the memories
@@ -1453,16 +1453,16 @@ TRIAL("Shelf: inspected names a library lying below and walks no .twa") {
 
     const Inspection made = inspected(tree.root, coded());
 
-    ought(made.realm.has_value());
-    same(*made.realm, Realm::film);
-    ought(made.below == std::optional{tree.root / pathed("Muzyka")});
-    same(made.folders, std::size_t{2});
+    OUGHT(made.realm.has_value());
+    SAME(*made.realm, Realm::film);
+    OUGHT(made.below == std::optional{tree.root / pathed("Muzyka")});
+    SAME(made.folders, std::size_t{2});
 
     const Tree plain;
 
     plain.file(pathed("Heat (1995)") / "Heat (1995).mkv");
 
-    ought(!inspected(plain.root, coded()).below.has_value());
+    OUGHT(!inspected(plain.root, coded()).below.has_value());
 }
 
 // What the shelf does not see is not counted: a NAS snapshot with copies of films, a recycle bin
@@ -1485,9 +1485,9 @@ TRIAL("Shelf: inspected counts nothing the shelf does not see") {
 
     const Inspection made = inspected(tree.root, coded());
 
-    ought(made.realm.has_value());
-    same(*made.realm, Realm::music);
-    same(made.folders, std::size_t{1});
+    OUGHT(made.realm.has_value());
+    SAME(*made.realm, Realm::music);
+    SAME(made.folders, std::size_t{1});
 }
 
 // --- Scan with a listing of the level -----------------------------------------------------------
@@ -1517,19 +1517,19 @@ std::vector<talcite::fs::Entry> listed(const stdfs::path& folder) {
 
 // Checks that two scans give the same items, field by field.
 void agreed(const std::vector<Item>& left, const std::vector<Item>& right) {
-    same(left.size(), right.size());
+    SAME(left.size(), right.size());
 
     for (std::size_t at = 0; at < left.size() && at < right.size(); ++at) {
-        ought(left[at].card == right[at].card);
-        same(left[at].path, right[at].path);
-        same(left[at].content, right[at].content);
-        same(left[at].size.has_value(), right[at].size.has_value());
-        same(left[at].size.value_or(0), right[at].size.value_or(0));
-        same(left[at].added.time_since_epoch().count(), right[at].added.time_since_epoch().count());
-        same(left[at].poster, right[at].poster);
-        same(left[at].fanart, right[at].fanart);
-        same(left[at].thumb, right[at].thumb);
-        same(left[at].nfo, right[at].nfo);
+        OUGHT(left[at].card == right[at].card);
+        SAME(left[at].path, right[at].path);
+        SAME(left[at].content, right[at].content);
+        SAME(left[at].size.has_value(), right[at].size.has_value());
+        SAME(left[at].size.value_or(0), right[at].size.value_or(0));
+        SAME(left[at].added.time_since_epoch().count(), right[at].added.time_since_epoch().count());
+        SAME(left[at].poster, right[at].poster);
+        SAME(left[at].fanart, right[at].fanart);
+        SAME(left[at].thumb, right[at].thumb);
+        SAME(left[at].nfo, right[at].nfo);
     }
 }
 
@@ -1572,12 +1572,12 @@ TRIAL("Shelf: a scan with the panel's listing gives the same as a scan reading b
          {tree.root, tree.root / pathed("Show (2001-2004)"), tree.root / pathed("Show (2001-2004)") / "Season 01"}) {
         const std::vector<Item> own = scanned(folder, on, coded());
 
-        ought(!own.empty());
+        OUGHT(!own.empty());
 
         agreed(own, scanned(folder, listed(folder), on, coded()));
     }
 
-    same(scanned(tree.root, listed(tree.root), on, coded()).size(), std::size_t{5});
+    SAME(scanned(tree.root, listed(tree.root), on, coded()).size(), std::size_t{5});
 
     const Tree music;
     const Library tuned = music.shelf(Layout::jellyfin, Realm::music);
@@ -1588,7 +1588,7 @@ TRIAL("Shelf: a scan with the panel's listing gives the same as a scan reading b
     for (const stdfs::path& folder : {music.root / "Band", music.root / "Band" / pathed("Album (1999)")}) {
         const std::vector<Item> own = scanned(folder, tuned, coded());
 
-        ought(!own.empty());
+        OUGHT(!own.empty());
 
         agreed(own, scanned(folder, listed(folder), tuned, coded()));
     }
@@ -1602,7 +1602,7 @@ TRIAL("Shelf: a scan with the panel's listing gives the same as a scan reading b
     for (const stdfs::path& folder : {books.root / "Herbert", books.root / "Herbert" / pathed("Dune (1965-1985)")}) {
         const std::vector<Item> own = scanned(folder, read, coded());
 
-        ought(!own.empty());
+        OUGHT(!own.empty());
 
         agreed(own, scanned(folder, listed(folder), read, coded()));
     }
@@ -1623,7 +1623,7 @@ TRIAL("Shelf: a scan with a listing takes kind, size and date from the listing")
 
     std::vector<talcite::fs::Entry> made = listed(tree.root);
 
-    same(made.size(), std::size_t{4});
+    SAME(made.size(), std::size_t{4});
 
     for (talcite::fs::Entry& one : made) {
         if (one.where == alien) {
@@ -1638,13 +1638,13 @@ TRIAL("Shelf: a scan with a listing takes kind, size and date from the listing")
 
     const std::vector<Item> found = scanned(tree.root, made, on, {});
 
-    same(found.size(), std::size_t{2});
+    SAME(found.size(), std::size_t{2});
 
-    same(found[0].path, alien);
-    same(found[0].size.value_or(0), std::uintmax_t{42});
-    same(found[0].added.time_since_epoch().count(), std::chrono::seconds::rep{1000});
+    SAME(found[0].path, alien);
+    SAME(found[0].size.value_or(0), std::uintmax_t{42});
+    SAME(found[0].added.time_since_epoch().count(), std::chrono::seconds::rep{1000});
 
-    same(found[1].path, rocky.parent_path());
-    same(found[1].content, rocky);
-    ought(found[1].added.time_since_epoch().count() > 2000);
+    SAME(found[1].path, rocky.parent_path());
+    SAME(found[1].content, rocky);
+    OUGHT(found[1].added.time_since_epoch().count() > 2000);
 }

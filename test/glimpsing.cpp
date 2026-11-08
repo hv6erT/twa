@@ -26,7 +26,7 @@
 #include "twa/settings.hpp"
 #include "twa/skins.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Quick view and Info in place of the other panel: the Ctrl+X prefix as in Midnight Commander, a
@@ -98,47 +98,47 @@ TRIAL("Ctrl+X: Q and I toggle the view on the other side, a foreign key and Esc 
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
-    ought(pressed(one, U'x', ctrl));
-    ought(one.prefixed());
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "…"));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(one.prefixed());
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "…"));
 
-    ought(pressed(one, U'q'));
-    ought(!one.prefixed());
-    ought(one.look(1) == Look::quick);
-    ought(one.look(0) == Look::listing);
-    same(one.left()->search(), std::string{});
+    OUGHT(pressed(one, U'q'));
+    OUGHT(!one.prefixed());
+    OUGHT(one.look(1) == Look::quick);
+    OUGHT(one.look(0) == Look::listing);
+    SAME(one.left()->search(), std::string{});
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'Q'));
-    ought(one.look(1) == Look::listing);
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'Q'));
+    OUGHT(one.look(1) == Look::listing);
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'i'));
-    ought(one.look(1) == Look::info);
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'i'));
+    OUGHT(one.look(1) == Look::info);
 
     // A foreign key: the prefix goes away, nothing happens, and the letter goes nowhere.
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'b'));
-    ought(!one.prefixed());
-    ought(one.look(1) == Look::info);
-    same(one.left()->search(), std::string{});
-    same(one.command()->text(), std::string{});
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'b'));
+    OUGHT(!one.prefixed());
+    OUGHT(one.look(1) == Look::info);
+    SAME(one.left()->search(), std::string{});
+    SAME(one.command()->text(), std::string{});
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, talcite::ui::Code::escape));
-    ought(!one.prefixed());
-    ought(one.look(1) == Look::info);
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    OUGHT(!one.prefixed());
+    OUGHT(one.look(1) == Look::info);
 
     // Quick view in place of Info: one view at a time on this side.
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'q'));
-    ought(one.look(1) == Look::quick);
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'q'));
+    OUGHT(one.look(1) == Look::quick);
 
     // Without the prefix a letter goes back to the command line.
-    ought(pressed(one, U'b'));
-    same(one.command()->text(), std::string{"b"});
+    OUGHT(pressed(one, U'b'));
+    SAME(one.command()->text(), std::string{"b"});
 }
 
 // With a window open, Ctrl+X is not a prefix: the window has its own keys.
@@ -146,12 +146,12 @@ TRIAL("Ctrl+X: with a window open there is no prefix") {
     twa::Settings settings;
     twa::ui::Panels one{settings};
 
-    ought(pressed(one, talcite::ui::Code::f1));
-    ought(one.modals()->current() != nullptr);
+    OUGHT(pressed(one, talcite::ui::Code::f1));
+    OUGHT(one.modals()->current() != nullptr);
 
     (void)pressed(one, U'x', ctrl);
 
-    ought(!one.prefixed());
+    OUGHT(!one.prefixed());
 }
 
 // --- Quick view -----------------------------------------------------------------------------------
@@ -168,31 +168,31 @@ TRIAL("Quick view: follows what the active panel points at") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     pointed_at(*one.left(), "a.txt");
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'q'));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'q'));
 
-    ought(seen(loop, one, "pierwsza"));
-    same(one.quick()->where(), base / "a.txt");
+    OUGHT(seen(loop, one, "pierwsza"));
+    SAME(one.quick()->where(), base / "a.txt");
 
     pointed_at(*one.left(), "b.txt");
 
-    ought(seen(loop, one, "druga"));
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "pierwsza"));
+    OUGHT(seen(loop, one, "druga"));
+    OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), "pierwsza"));
 
     pointed_at(*one.left(), "kat");
 
-    ought(seen(loop, one, "0 files · 0 folders"));
-    same(one.quick()->title(), std::string{"kat"});
+    OUGHT(seen(loop, one, "0 files · 0 folders"));
+    SAME(one.quick()->title(), std::string{"kat"});
 
     // `..` shows nothing, not even a name.
     one.left()->table()->which(0);
 
-    ought(one.quick()->blank());
-    same(one.quick()->title(), std::string{});
+    OUGHT(one.quick()->blank());
+    SAME(one.quick()->title(), std::string{});
 }
 
 // A folder shows how many files and folders it holds, then its size once weighed; one outside any
@@ -216,21 +216,21 @@ TRIAL("Quick view: a folder shows what it holds, its size, and whether it looks 
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     pointed_at(*one.left(), "kat");
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'q'));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'q'));
 
-    ought(seen(loop, one, "1 file · 1 folder"));
-    ought(seen(loop, one, "Size: 12"));
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "Looks like films"));
+    OUGHT(seen(loop, one, "1 file · 1 folder"));
+    OUGHT(seen(loop, one, "Size: 12"));
+    OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), "Looks like films"));
 
     pointed_at(*one.left(), "Filmy");
 
-    ought(seen(loop, one, "0 files · 3 folders"));
-    ought(seen(loop, one, "Looks like films: 3 items."));
+    OUGHT(seen(loop, one, "0 files · 3 folders"));
+    OUGHT(seen(loop, one, "Looks like films: 3 items."));
 }
 
 // With tidying up offered only from the menu (`shelf.recognize` set to menu), the panels propose
@@ -253,18 +253,18 @@ TRIAL("Quick view: no sentence about films when tidying up is only in the menu")
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     pointed_at(*one.left(), "Filmy");
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'q'));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'q'));
 
-    ought(seen(loop, one, "0 files · 3 folders"));
+    OUGHT(seen(loop, one, "0 files · 3 folders"));
 
     settled(loop);
 
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "Looks like films"));
+    OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), "Looks like films"));
 }
 
 // A piece of music outside the shelf shows its tags rather than its bytes.
@@ -292,14 +292,14 @@ TRIAL("Quick view: a piece of music shows its tags") {
 
     view->look(what);
 
-    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {80, 24}}), "Track: 3/12"); }));
+    OUGHT(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {80, 24}}), "Track: 3/12"); }));
 
     const talcite::Snapshot shown = top.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "Jednego serca"));
-    ought(anywhere(shown, "Czesław Niemen"));
-    ought(anywhere(shown, "Album: Nagrania"));
-    ought(!view->blank());
+    OUGHT(anywhere(shown, "Jednego serca"));
+    OUGHT(anywhere(shown, "Czesław Niemen"));
+    OUGHT(anywhere(shown, "Album: Nagrania"));
+    OUGHT(!view->blank());
 }
 
 // Switched off, the view lets go of what it showed: the file and its contents do not stay in memory
@@ -314,28 +314,28 @@ TRIAL("Quick view: switched off, it lets go of the file") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     pointed_at(*one.left(), "a.txt");
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'q'));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'q'));
 
-    ought(seen(loop, one, "pierwsza"));
-    same(one.quick()->where(), base / "a.txt");
+    OUGHT(seen(loop, one, "pierwsza"));
+    SAME(one.quick()->where(), base / "a.txt");
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'q'));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'q'));
 
-    ought(one.quick()->where().empty());
-    ought(one.quick()->blank());
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "pierwsza"));
+    OUGHT(one.quick()->where().empty());
+    OUGHT(one.quick()->blank());
+    OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), "pierwsza"));
 
     // Switched on again, it reads the file anew.
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'q'));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'q'));
 
-    ought(seen(loop, one, "pierwsza"));
+    OUGHT(seen(loop, one, "pierwsza"));
 }
 
 // Fast scrolling: each pointing cancels reading the previous one, and the last one stays.
@@ -349,22 +349,22 @@ TRIAL("Quick view: the last pointing wins") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'q'));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'q'));
 
     for (int round = 0; round < 5; ++round) {
         pointed_at(*one.left(), "a.txt");
         pointed_at(*one.left(), "b.txt");
     }
 
-    ought(seen(loop, one, "druga"));
+    OUGHT(seen(loop, one, "druga"));
 
     settled(loop);
 
-    same(one.quick()->where(), base / "b.txt");
-    ought(!anywhere(one.render({{0, 0}, {80, 24}}), "pierwsza"));
+    SAME(one.quick()->where(), base / "b.txt");
+    OUGHT(!anywhere(one.render({{0, 0}, {80, 24}}), "pierwsza"));
 }
 
 // A file that cannot be opened: a message inside, no window, since the view follows the pointing
@@ -389,8 +389,8 @@ TRIAL("Quick view: a file that cannot be opened gives a message instead of a win
 
     view->look(what);
 
-    ought(awaited(loop, [&view] { return view->blank(); }));
-    ought(anywhere(top.render({{0, 0}, {60, 10}}), "Cannot open"));
+    OUGHT(awaited(loop, [&view] { return view->blank(); }));
+    OUGHT(anywhere(top.render({{0, 0}, {60, 10}}), "Cannot open"));
 }
 
 // A shelf item: the card as text (title with year, kind, traits, plot as a paragraph) with the
@@ -430,15 +430,15 @@ TRIAL("Quick view: a shelf item is a poster and a card") {
 
     view->look(what);
 
-    ought(view->carded());
+    OUGHT(view->carded());
 
     const talcite::Snapshot shown = top.render({{0, 0}, {60, 30}});
 
-    ought(anywhere(shown, "Heat (1995)"));
-    ought(anywhere(shown, "Michael Mann"));
-    ought(anywhere(shown, "Złodziej i policjant."));
+    OUGHT(anywhere(shown, "Heat (1995)"));
+    OUGHT(anywhere(shown, "Michael Mann"));
+    OUGHT(anywhere(shown, "Złodziej i policjant."));
 
-    ought(awaited(loop, [&view, &top] {
+    OUGHT(awaited(loop, [&view, &top] {
         (void)top.render({{0, 0}, {60, 30}});
 
         return view->poster()->held() && !view->poster()->busy();
@@ -450,8 +450,8 @@ TRIAL("Quick view: a shelf item is a poster and a card") {
 
     view->look(what);
 
-    ought(anywhere(top.render({{0, 0}, {60, 30}}), "Inna fabuła."));
-    ought(view->poster()->held());
+    OUGHT(anywhere(top.render({{0, 0}, {60, 30}}), "Inna fabuła."));
+    OUGHT(view->poster()->held());
 }
 
 // Without a poster the card takes the whole room; without an image seam nobody reads the poster.
@@ -477,9 +477,9 @@ TRIAL("Quick view: an item without a poster shows the card alone") {
 
     view->look(what);
 
-    ought(view->carded());
-    ought(!view->poster()->held());
-    ought(anywhere(top.render({{0, 0}, {60, 10}}), "Ronin (1998)"));
+    OUGHT(view->carded());
+    OUGHT(!view->poster()->held());
+    OUGHT(anywhere(top.render({{0, 0}, {60, 10}}), "Ronin (1998)"));
 }
 
 // The quick view asks the disk only once the cursor has rested on a thing, as Info does: a folder
@@ -520,8 +520,8 @@ TRIAL("Quick view: the disk is asked only after the cursor rests") {
     view->look(what);
     passing();
 
-    ought(anywhere(top.render({{0, 0}, {60, 20}}), "Reading"));
-    ought(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {60, 20}}), "1 file · 0 folders"); }));
+    OUGHT(anywhere(top.render({{0, 0}, {60, 20}}), "Reading"));
+    OUGHT(awaited(loop, [&top] { return anywhere(top.render({{0, 0}, {60, 20}}), "1 file · 0 folders"); }));
 
     twa::shelf::Item film;
 
@@ -535,9 +535,9 @@ TRIAL("Quick view: the disk is asked only after the cursor rests") {
     view->look(what);
     passing();
 
-    ought(anywhere(top.render({{0, 0}, {60, 20}}), "Heat"));
-    ought(!view->poster()->held());
-    ought(awaited(loop, [&view, &top] {
+    OUGHT(anywhere(top.render({{0, 0}, {60, 20}}), "Heat"));
+    OUGHT(!view->poster()->held());
+    OUGHT(awaited(loop, [&view, &top] {
         (void)top.render({{0, 0}, {60, 20}});
 
         return view->poster()->held();
@@ -558,28 +558,28 @@ TRIAL("Info: the file and its volume") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     pointed_at(*one.left(), "a.txt");
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'i'));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'i'));
 
     const std::string& text = one.info()->text();
 
-    ought(text.find("a.txt") != std::string::npos);
-    ought(text.find("17 B") != std::string::npos);
-    ought(text.find("Modified") != std::string::npos);
+    OUGHT(text.find("a.txt") != std::string::npos);
+    OUGHT(text.find("17 B") != std::string::npos);
+    OUGHT(text.find("Modified") != std::string::npos);
 
-    ought(awaited(loop, [&one] { return one.info()->text().find("File system") != std::string::npos; }));
-    ought(one.info()->text().find("Free space") != std::string::npos);
-    ought(seen(loop, one, "Info"));
+    OUGHT(awaited(loop, [&one] { return one.info()->text().find("File system") != std::string::npos; }));
+    OUGHT(one.info()->text().find("Free space") != std::string::npos);
+    OUGHT(seen(loop, one, "Info"));
 
     // The file is text, so Info says how it is written: UTF-8, one line ending with LF, two words,
     // two characters outside ASCII.
-    ought(awaited(loop, [&one] { return one.info()->text().find("UTF-8") != std::string::npos; }));
-    ought(one.info()->text().find("LF (Unix)") != std::string::npos);
-    ought(one.info()->text().find("ć ś") != std::string::npos);
+    OUGHT(awaited(loop, [&one] { return one.info()->text().find("UTF-8") != std::string::npos; }));
+    OUGHT(one.info()->text().find("LF (Unix)") != std::string::npos);
+    OUGHT(one.info()->text().find("ć ś") != std::string::npos);
 
     // The volume is the root the file lies on, not the file itself.
     {
@@ -587,18 +587,18 @@ TRIAL("Info: the file and its volume") {
         const std::size_t from = all.find("Volume");
         const std::string volume = from == std::string::npos ? std::string{} : all.substr(from, all.find('\n', from) - from);
 
-        ought(!volume.empty());
-        ought(volume.find("a.txt") == std::string::npos);
+        OUGHT(!volume.empty());
+        OUGHT(volume.find("a.txt") == std::string::npos);
     }
 
 #ifndef _WIN32
-    ought(one.info()->text().find("rw") != std::string::npos);
+    OUGHT(one.info()->text().find("rw") != std::string::npos);
 #endif
 
     pointed_at(*one.left(), "b.txt");
 
-    ought(one.info()->text().find("b.txt") != std::string::npos);
-    ought(one.info()->text().find("a.txt") == std::string::npos);
+    OUGHT(one.info()->text().find("b.txt") != std::string::npos);
+    OUGHT(one.info()->text().find("a.txt") == std::string::npos);
 }
 
 #ifndef _WIN32
@@ -626,7 +626,7 @@ TRIAL("Info: a file names its owner and group") {
 
     view->look(what);
 
-    ought(awaited(loop, [&view] { return view->text().find("root / root") != std::string::npos; }));
+    OUGHT(awaited(loop, [&view] { return view->text().find("root / root") != std::string::npos; }));
 }
 #endif
 
@@ -661,10 +661,10 @@ TRIAL("Info: a shelf item shows its folder, its title and its contents") {
 
     view->look(what);
 
-    ought(view->text().find("Folder") != std::string::npos);
-    ought(view->text().find("Heat") < view->text().find("Folder"));
-    ought(view->text().find("Director's Cut") != std::string::npos);
-    ought(view->text().find("Extras: 1") != std::string::npos);
+    OUGHT(view->text().find("Folder") != std::string::npos);
+    OUGHT(view->text().find("Heat") < view->text().find("Folder"));
+    OUGHT(view->text().find("Director's Cut") != std::string::npos);
+    OUGHT(view->text().find("Extras: 1") != std::string::npos);
 
     settled(loop);
 }
@@ -707,7 +707,7 @@ TRIAL("Info: a shelf item's head stands beside its poster") {
 
     view->look(what);
 
-    ought(awaited(loop, [&] {
+    OUGHT(awaited(loop, [&] {
         const talcite::Snapshot shown = top.render({{0, 0}, {100, 40}});
 
         const std::size_t at = row(shown, "Michael Mann").find("Directors");
@@ -718,9 +718,9 @@ TRIAL("Info: a shelf item's head stands beside its poster") {
     const talcite::Snapshot shown = top.render({{0, 0}, {100, 40}});
     const std::string head = row(shown, "Heat");
 
-    ought(head.find("Heat") != std::string::npos && head.find("Heat") > 20);
-    ought(read(shown, 1).find("Heat") == std::string::npos);
-    ought(row(shown, "Złodziej").find("Złodziej") < 8);
+    OUGHT(head.find("Heat") != std::string::npos && head.find("Heat") > 20);
+    OUGHT(read(shown, 1).find("Heat") == std::string::npos);
+    OUGHT(row(shown, "Złodziej").find("Złodziej") < 8);
 
     settled(loop);
 }
@@ -738,27 +738,27 @@ TRIAL("View: Tab into the view and back") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     pointed_at(*one.left(), "a.txt");
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'q'));
-    ought(seen(loop, one, "pierwsza"));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'q'));
+    OUGHT(seen(loop, one, "pierwsza"));
 
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(!one.left()->table()->focused());
-    ought(one.active() == one.left());
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(!one.left()->table()->focused());
+    OUGHT(one.active() == one.left());
 
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(one.left()->table()->focused());
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(one.left()->table()->focused());
 
     // Ctrl+X Q with the focus in the view also takes it away, and the focus returns to the panel.
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'q'));
-    ought(one.look(1) == Look::listing);
-    ought(one.left()->table()->focused());
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'q'));
+    OUGHT(one.look(1) == Look::listing);
+    OUGHT(one.left()->table()->focused());
 }
 
 // The "Left" → "Quick view" menu with the left panel active: the left side becomes a view of the
@@ -775,40 +775,40 @@ TRIAL("View: from the side menu, and the panel under the view waits with its fol
     one.visit(one.left(), base);
     one.visit(one.right(), base / "kat");
 
-    ought(stood(loop, *one.left(), base));
-    ought(awaited(loop, [&one, &base] { return one.right()->where() == base / "kat"; }));
+    OUGHT(stood(loop, *one.left(), base));
+    OUGHT(awaited(loop, [&one, &base] { return one.right()->where() == base / "kat"; }));
 
     auto* quick = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[0]->children()[3].get());
     auto* listing = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[0]->children()[2].get());
 
-    ought(quick != nullptr && listing != nullptr);
+    OUGHT(quick != nullptr && listing != nullptr);
 
     if (quick == nullptr || listing == nullptr) return;
 
     quick->pick();
 
-    ought(one.look(0) == Look::quick);
-    ought(one.active() == one.right());
-    ought(one.right()->table()->focused());
+    OUGHT(one.look(0) == Look::quick);
+    OUGHT(one.active() == one.right());
+    OUGHT(one.right()->table()->focused());
 
     listing->pick();
 
-    ought(one.look(0) == Look::listing);
-    same(one.left()->where(), base);
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "a.txt"));
+    OUGHT(one.look(0) == Look::listing);
+    SAME(one.left()->where(), base);
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "a.txt"));
 
     // There is one view at a time: Info on the right, then a quick view from the left menu; the
     // right side goes back to the listing, and the focus is on it.
     one.left()->table()->focus();
     one.look(1, Look::info);
 
-    ought(one.look(1) == Look::info);
+    OUGHT(one.look(1) == Look::info);
 
     quick->pick();
 
-    ought(one.look(0) == Look::quick);
-    ought(one.look(1) == Look::listing);
-    ought(one.right()->table()->focused());
+    OUGHT(one.look(0) == Look::quick);
+    OUGHT(one.look(1) == Look::listing);
+    OUGHT(one.right()->table()->focused());
 }
 
 // Alt+F1 on a side with a view brings the panel back and gives it the focus, since "This computer"
@@ -823,15 +823,15 @@ TRIAL("View: Alt+F1 brings back the left panel") {
 
     one.visit(one.right(), base);
 
-    ought(awaited(loop, [&one, &base] { return one.right()->where() == base; }));
+    OUGHT(awaited(loop, [&one, &base] { return one.right()->where() == base; }));
 
     one.right()->table()->focus();
     one.look(0, Look::info);
 
-    ought(one.look(0) == Look::info);
+    OUGHT(one.look(0) == Look::info);
 
-    ought(pressed(one, talcite::ui::Code::f1, talcite::ui::Mods{.alt = true}));
+    OUGHT(pressed(one, talcite::ui::Code::f1, talcite::ui::Mods{.alt = true}));
 
-    ought(one.look(0) == Look::listing);
-    ought(one.left()->table()->focused());
+    OUGHT(one.look(0) == Look::listing);
+    OUGHT(one.left()->table()->focused());
 }

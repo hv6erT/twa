@@ -26,7 +26,7 @@
 #include "twa/settings.hpp"
 #include "twa/skins.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // The mouse and the writing of sizes. The writing is checked directly (every form, divisor and set
@@ -89,17 +89,17 @@ int line_of(const talcite::Snapshot& shown, std::string_view said) {
 TRIAL("Size: the whole number while it fits, then a unit, in every writing") {
     const std::uintmax_t big = 3601 * gibi;
 
-    same(twa::ui::sized(big, 7, mc, "."), std::string{"3601G"});
-    same(twa::ui::sized(big, 7, norm, "."), std::string{"3601Gi"});
-    same(twa::ui::sized(big, 7, mc_thousand, "."), std::string{"3866g"});
-    same(twa::ui::sized(big, 7, norm_thousand, "."), std::string{"3866G"});
+    SAME(twa::ui::sized(big, 7, mc, "."), std::string{"3601G"});
+    SAME(twa::ui::sized(big, 7, norm, "."), std::string{"3601Gi"});
+    SAME(twa::ui::sized(big, 7, mc_thousand, "."), std::string{"3866g"});
+    SAME(twa::ui::sized(big, 7, norm_thousand, "."), std::string{"3866G"});
 
     // Bytes while they fit; seven digits are still bytes.
-    same(twa::ui::sized(512, 7, mc, "."), std::string{"512"});
-    same(twa::ui::sized(1234567, 7, norm, "."), std::string{"1234567"});
-    same(twa::ui::sized(12345678, 7, mc, "."), std::string{"12056K"});
-    same(twa::ui::sized(12345678, 7, mc_thousand, "."), std::string{"12345k"});
-    same(twa::ui::sized(12345678, 7, norm_thousand, "."), std::string{"12345k"});
+    SAME(twa::ui::sized(512, 7, mc, "."), std::string{"512"});
+    SAME(twa::ui::sized(1234567, 7, norm, "."), std::string{"1234567"});
+    SAME(twa::ui::sized(12345678, 7, mc, "."), std::string{"12056K"});
+    SAME(twa::ui::sized(12345678, 7, mc_thousand, "."), std::string{"12345k"});
+    SAME(twa::ui::sized(12345678, 7, norm_thousand, "."), std::string{"12345k"});
 }
 
 // The two forms in the options show one size written both ways, as the column of seven cells writes
@@ -109,34 +109,34 @@ TRIAL("Size: the examples of the two forms in the options are what the column wr
     const twa::Lang& said = twa::Lang::instance();
     const std::string point = said.get("meta", "decimal");
 
-    ought(said.get("sizes", "long").ends_with(twa::ui::sized(1234567, 7, mc, point)));
-    ought(said.get("sizes", "short").ends_with(twa::ui::sized(1234567, 7, brief(mc), point)));
-    same(twa::ui::sized(1234567, 7, brief(mc), point), std::string{"1.2M"});
+    OUGHT(said.get("sizes", "long").ends_with(twa::ui::sized(1234567, 7, mc, point)));
+    OUGHT(said.get("sizes", "short").ends_with(twa::ui::sized(1234567, 7, brief(mc), point)));
+    SAME(twa::ui::sized(1234567, 7, brief(mc), point), std::string{"1.2M"});
 }
 
 TRIAL("Size: the short form has three digits, the language's decimal mark, rounding across a boundary") {
     const std::uintmax_t big = 3601 * gibi;
 
-    same(twa::ui::sized(big, 7, brief(mc), ","), std::string{"3,5T"});
-    same(twa::ui::sized(big, 7, brief(norm), ","), std::string{"3,5Ti"});
-    same(twa::ui::sized(big, 7, brief(mc_thousand), "."), std::string{"3.9t"});
-    same(twa::ui::sized(big, 7, brief(norm_thousand), "."), std::string{"3.9T"});
+    SAME(twa::ui::sized(big, 7, brief(mc), ","), std::string{"3,5T"});
+    SAME(twa::ui::sized(big, 7, brief(norm), ","), std::string{"3,5Ti"});
+    SAME(twa::ui::sized(big, 7, brief(mc_thousand), "."), std::string{"3.9t"});
+    SAME(twa::ui::sized(big, 7, brief(norm_thousand), "."), std::string{"3.9T"});
 
-    same(twa::ui::sized(980 * gibi, 7, brief(mc), ","), std::string{"980G"});
-    same(twa::ui::sized(999, 7, brief(norm_thousand), ","), std::string{"999"});
-    same(twa::ui::sized(5, 7, brief(mc), ","), std::string{"5"});
-    same(twa::ui::spoken(99, norm, ","), std::string{"99 B"});
-    same(twa::ui::sized(1000, 7, brief(norm_thousand), ","), std::string{"1,0k"});
-    same(twa::ui::sized(1000, 7, brief(norm), ","), std::string{"1,0Ki"});
-    same(twa::ui::sized(1023, 7, brief(mc), ","), std::string{"1,0K"});
+    SAME(twa::ui::sized(980 * gibi, 7, brief(mc), ","), std::string{"980G"});
+    SAME(twa::ui::sized(999, 7, brief(norm_thousand), ","), std::string{"999"});
+    SAME(twa::ui::sized(5, 7, brief(mc), ","), std::string{"5"});
+    SAME(twa::ui::spoken(99, norm, ","), std::string{"99 B"});
+    SAME(twa::ui::sized(1000, 7, brief(norm_thousand), ","), std::string{"1,0k"});
+    SAME(twa::ui::sized(1000, 7, brief(norm), ","), std::string{"1,0Ki"});
+    SAME(twa::ui::sized(1023, 7, brief(mc), ","), std::string{"1,0K"});
 
     // 99.949 keeps its decimal comma, 99.95 rounds to a hundred and loses it; 999.5 goes to the next
     // unit.
-    same(twa::ui::sized(99949, 7, brief(norm_thousand), ","), std::string{"99,9k"});
-    same(twa::ui::sized(99950, 7, brief(norm_thousand), ","), std::string{"100k"});
-    same(twa::ui::sized(999499, 7, brief(norm_thousand), ","), std::string{"999k"});
-    same(twa::ui::sized(999500, 7, brief(norm_thousand), ","), std::string{"1,0M"});
-    same(twa::ui::sized(12583 * std::uintmax_t{1024}, 7, brief(norm), ","), std::string{"12,3Mi"});
+    SAME(twa::ui::sized(99949, 7, brief(norm_thousand), ","), std::string{"99,9k"});
+    SAME(twa::ui::sized(99950, 7, brief(norm_thousand), ","), std::string{"100k"});
+    SAME(twa::ui::sized(999499, 7, brief(norm_thousand), ","), std::string{"999k"});
+    SAME(twa::ui::sized(999500, 7, brief(norm_thousand), ","), std::string{"1,0M"});
+    SAME(twa::ui::sized(12583 * std::uintmax_t{1024}, 7, brief(norm), ","), std::string{"12,3Mi"});
 }
 
 TRIAL("Size: no writing goes beyond seven cells") {
@@ -148,7 +148,7 @@ TRIAL("Size: no writing goes beyond seven cells") {
                                 brief(norm_thousand)}) {
             const std::string made = twa::ui::sized(much, 7, how, ",");
 
-            ought(!made.empty() && made.size() <= 7);
+            OUGHT(!made.empty() && made.size() <= 7);
         }
 
         much = much * 7 / 3 + 1;
@@ -156,11 +156,11 @@ TRIAL("Size: no writing goes beyond seven cells") {
 }
 
 TRIAL("Size: the viewer frame says it briefly, with the unit B") {
-    same(twa::ui::spoken(12345, mc, "."), std::string{"12.1 KB"});
-    same(twa::ui::spoken(12345, norm, ","), std::string{"12,1 KiB"});
-    same(twa::ui::spoken(12345, norm_thousand, ","), std::string{"12,3 kB"});
-    same(twa::ui::spoken(12345, mc_thousand, "."), std::string{"12.3 kB"});
-    same(twa::ui::spoken(512, norm, ","), std::string{"512 B"});
+    SAME(twa::ui::spoken(12345, mc, "."), std::string{"12.1 KB"});
+    SAME(twa::ui::spoken(12345, norm, ","), std::string{"12,1 KiB"});
+    SAME(twa::ui::spoken(12345, norm_thousand, ","), std::string{"12,3 kB"});
+    SAME(twa::ui::spoken(12345, mc_thousand, "."), std::string{"12.3 kB"});
+    SAME(twa::ui::spoken(512, norm, ","), std::string{"512 B"});
 }
 
 // The settings reach the panel: the size column writes as `panel.sizes`, `panel.units` and
@@ -189,8 +189,8 @@ TRIAL("Size: the panel writes as the settings say") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "5.0Gi"));
+    OUGHT(stood(loop, *one.left(), base));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "5.0Gi"));
 
     settings.set("panel", "sizes", std::string{"long"});
     settings.set("panel", "prefixes", std::string{"mc"});
@@ -199,8 +199,8 @@ TRIAL("Size: the panel writes as the settings say") {
 
     other.visit(other.left(), base);
 
-    ought(stood(loop, *other.left(), base));
-    ought(anywhere(other.render({{0, 0}, {80, 24}}), "5120M"));
+    OUGHT(stood(loop, *other.left(), base));
+    OUGHT(anywhere(other.render({{0, 0}, {80, 24}}), "5120M"));
 
     twa::ui::sizes({});
 }
@@ -227,22 +227,22 @@ TRIAL("Size: OK in Options switches the writing on the panel") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "5120M"));
+    OUGHT(stood(loop, *one.left(), base));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "5120M"));
 
     auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-    ought(wanted != nullptr);
+    OUGHT(wanted != nullptr);
 
     if (wanted == nullptr) return;
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
     auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
@@ -252,8 +252,8 @@ TRIAL("Size: OK in Options switches the writing on the panel") {
 
     talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(ok));
-    ought(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "5.4g"); }));
+    OUGHT(one.dispatch(ok));
+    OUGHT(awaited(loop, [&one] { return anywhere(one.render({{0, 0}, {80, 24}}), "5.4g"); }));
 
     twa::ui::sizes({});
 }
@@ -277,7 +277,7 @@ TRIAL("Mouse: the right button marks, dragging marks a range, Ctrl+click toggles
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
@@ -285,7 +285,7 @@ TRIAL("Mouse: the right button marks, dragging marks a range, Ctrl+click toggles
     const int c = line_of(shown, "c.txt");
     const int up = line_of(shown, "..");
 
-    ought(a > 0 && c > a && up > 0);
+    OUGHT(a > 0 && c > a && up > 0);
 
     const auto pressed_at = [&one](int y, talcite::ui::Press press, talcite::ui::Mouse button) {
         talcite::ui::MouseEvent what{{5, y}, press, button};
@@ -296,23 +296,23 @@ TRIAL("Mouse: the right button marks, dragging marks a range, Ctrl+click toggles
     // A right click toggles: on, then off.
     pressed_at(a, talcite::ui::Press::down, talcite::ui::Mouse::right);
     pressed_at(a, talcite::ui::Press::up, talcite::ui::Mouse::right);
-    same(one.left()->marked().size(), std::size_t{1});
+    SAME(one.left()->marked().size(), std::size_t{1});
 
     pressed_at(a, talcite::ui::Press::down, talcite::ui::Mouse::right);
     pressed_at(a, talcite::ui::Press::up, talcite::ui::Mouse::right);
-    ought(one.left()->marked().empty());
+    OUGHT(one.left()->marked().empty());
 
     // A drag from a.txt to c.txt marks all three.
     pressed_at(a, talcite::ui::Press::down, talcite::ui::Mouse::right);
     pressed_at(a + 1, talcite::ui::Press::move, talcite::ui::Mouse::right);
     pressed_at(c, talcite::ui::Press::move, talcite::ui::Mouse::right);
     pressed_at(c, talcite::ui::Press::up, talcite::ui::Mouse::right);
-    same(one.left()->marked().size(), std::size_t{3});
+    SAME(one.left()->marked().size(), std::size_t{3});
 
     // `..` stays unmarked under the right button.
     pressed_at(up, talcite::ui::Press::down, talcite::ui::Mouse::right);
     pressed_at(up, talcite::ui::Press::up, talcite::ui::Mouse::right);
-    same(one.left()->marked().size(), std::size_t{3});
+    SAME(one.left()->marked().size(), std::size_t{3});
 
     // Ctrl with the left button takes b.txt out again.
     for (const talcite::ui::Press press : {talcite::ui::Press::down, talcite::ui::Press::up}) {
@@ -321,7 +321,7 @@ TRIAL("Mouse: the right button marks, dragging marks a range, Ctrl+click toggles
         (void)one.dispatch(what);
     }
 
-    same(one.left()->marked().size(), std::size_t{2});
+    SAME(one.left()->marked().size(), std::size_t{2});
 }
 
 // The scrollbar of a panel stands on the frame's right side, as in Far Manager, while the list is
@@ -352,8 +352,8 @@ TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves th
     one.visit(one.left(), base);
     one.visit(one.right(), few);
 
-    ought(stood(loop, *one.left(), base));
-    ought(stood(loop, *one.right(), few));
+    OUGHT(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.right(), few));
 
     talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
@@ -372,35 +372,35 @@ TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves th
     const int side = whole.at.x + whole.size.wide - 1;
     const int other = placed(*one.right()).at.x + one.right()->area().size.wide - 1;
 
-    same(list.at.x + list.size.wide - 1, side);
+    SAME(list.at.x + list.size.wide - 1, side);
 
     int thumbs = 0;
 
     for (int y = list.at.y; y < list.at.y + list.size.high; ++y) {
         const char32_t letter = shown.at({side, y}).letter;
 
-        ought(letter == U'█' || letter == U'│');
+        OUGHT(letter == U'█' || letter == U'│');
 
         if (letter == U'█') ++thumbs;
 
-        same(shown.at({other, y}).letter, U'│');
+        SAME(shown.at({other, y}).letter, U'│');
     }
 
     // The heading does not scroll: the bar starts under it, beside the first row, and the side
     // beside the heading is the frame's line.
-    ought(thumbs > 0);
-    same(shown.at({side, list.at.y}).letter, U'│');
-    same(shown.at({side, list.at.y + 1}).letter, U'█');
+    OUGHT(thumbs > 0);
+    SAME(shown.at({side, list.at.y}).letter, U'│');
+    SAME(shown.at({side, list.at.y + 1}).letter, U'█');
 
     // Below the list: the separator's joint and the status line's side, which a name longer than
     // the line does not reach.
     left.table()->which(1);
     shown = one.render({{0, 0}, {80, 24}});
 
-    ought(read(shown, list.at.y + list.size.high + 1).find("a-nnn") != std::string::npos);
-    same(shown.at({side, list.at.y + list.size.high}).letter, U'┤');
-    same(shown.at({side, list.at.y + list.size.high + 1}).letter, U'│');
-    same(shown.at({other, list.at.y + list.size.high + 1}).letter, U'│');
+    OUGHT(read(shown, list.at.y + list.size.high + 1).find("a-nnn") != std::string::npos);
+    SAME(shown.at({side, list.at.y + list.size.high}).letter, U'┤');
+    SAME(shown.at({side, list.at.y + list.size.high + 1}).letter, U'│');
+    SAME(shown.at({other, list.at.y + list.size.high + 1}).letter, U'│');
 
     // In a skin whose lines are dotted the track is dotted too: it is the frame's own line.
     shipped("sand");
@@ -409,12 +409,12 @@ TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves th
 
     const char32_t line = shown.at({side, list.at.y + list.size.high + 1}).letter;
 
-    same(line, U'┆');
+    SAME(line, U'┆');
 
     for (int y = list.at.y; y < list.at.y + list.size.high; ++y) {
         const char32_t letter = shown.at({side, y}).letter;
 
-        ought(letter == U'█' || letter == line);
+        OUGHT(letter == U'█' || letter == line);
     }
 
     one.skin(twa::skins::read("mono").get());
@@ -423,12 +423,12 @@ TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves th
     const int low = list.at.y + list.size.high - 1;
     const std::optional<std::size_t> cursor = left.table()->which();
 
-    same(left.table()->first(), std::size_t{0});
+    SAME(left.table()->first(), std::size_t{0});
 
     clicked(one, {side, low});
 
-    ought(left.table()->first() > 0);
-    ought(left.table()->which() == cursor);
+    OUGHT(left.table()->first() > 0);
+    OUGHT(left.table()->which() == cursor);
 
     // A gesture on the side marks nothing: the press is the bar's.
     for (const talcite::ui::Press press : {talcite::ui::Press::down, talcite::ui::Press::up}) {
@@ -443,7 +443,7 @@ TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves th
         (void)one.dispatch(what);
     }
 
-    ought(left.marked().empty());
+    OUGHT(left.marked().empty());
 
     // Without the bar the columns are as wide: every row reads the same up to the side.
     const talcite::Snapshot barred = one.render({{0, 0}, {80, 24}});
@@ -453,26 +453,26 @@ TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves th
     const talcite::Snapshot plain = one.render({{0, 0}, {80, 24}});
 
     for (int y = list.at.y; y < list.at.y + list.size.high; ++y)
-        for (int x = whole.at.x; x < side; ++x) same(plain.at({x, y}).letter, barred.at({x, y}).letter);
+        for (int x = whole.at.x; x < side; ++x) SAME(plain.at({x, y}).letter, barred.at({x, y}).letter);
 
-    same(plain.at({side, list.at.y}).letter, U'│');
+    SAME(plain.at({side, list.at.y}).letter, U'│');
 
     // Options → Panel switches it, in both panels.
     left.scrollbar(true);
 
     auto* wanted = dynamic_cast<talcite::ui::MenuItem*>(one.menubar()->menus()[3]->children()[0].get());
 
-    ought(wanted != nullptr);
+    OUGHT(wanted != nullptr);
 
     if (wanted == nullptr) return;
 
     wanted->pick();
 
-    ought(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
+    OUGHT(awaited(loop, [&one] { return one.modals()->current() != nullptr; }));
 
     auto* window = dynamic_cast<twa::ui::Preferences*>(one.modals()->current());
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
@@ -481,9 +481,9 @@ TRIAL("Mouse: a long list has its scrollbar on the frame, a click on it moves th
 
     talcite::ui::KeyEvent ok{talcite::ui::Key{talcite::ui::Code::enter}};
 
-    ought(one.dispatch(ok));
-    ought(awaited(loop, [&left] { return !left.scrollbar(); }));
-    ought(!one.right()->scrollbar());
+    OUGHT(one.dispatch(ok));
+    OUGHT(awaited(loop, [&left] { return !left.scrollbar(); }));
+    OUGHT(!one.right()->scrollbar());
 }
 
 TRIAL("Mouse: a double click in a panel opens the clicked row") {
@@ -500,23 +500,23 @@ TRIAL("Mouse: a double click in a panel opens the clicked row") {
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     // The column header: nothing.
     const int head = line_of(shown, "Name");
 
-    ought(head > 0);
+    OUGHT(head > 0);
 
     doubled(one, {5, head});
     settled(loop);
 
-    same(one.left()->where(), base);
+    SAME(one.left()->where(), base);
 
     const int folder = line_of(shown, "/kat");
 
-    ought(folder > 0);
+    OUGHT(folder > 0);
 
     // A double click with the right button is not Enter.
     talcite::ui::DoubleClickEvent right{{5, folder}, talcite::ui::Mouse::right};
@@ -524,21 +524,21 @@ TRIAL("Mouse: a double click in a panel opens the clicked row") {
     (void)one.dispatch(right);
     settled(loop);
 
-    same(one.left()->where(), base);
+    SAME(one.left()->where(), base);
 
     doubled(one, {5, folder});
 
-    ought(stood(loop, *one.left(), base / "kat"));
+    OUGHT(stood(loop, *one.left(), base / "kat"));
 
     shown = one.render({{0, 0}, {80, 24}});
 
     const int up = line_of(shown, "..");
 
-    ought(up > 0);
+    OUGHT(up > 0);
 
     doubled(one, {5, up});
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     // Two clicks far apart in time are two clicks, not a double click.
     shown = one.render({{0, 0}, {80, 24}});
@@ -559,7 +559,7 @@ TRIAL("Mouse: a double click in a panel opens the clicked row") {
 
     settled(loop);
 
-    same(one.left()->where(), base);
+    SAME(one.left()->where(), base);
 }
 
 // A double click in "This computer" enters the place, like Enter.
@@ -571,18 +571,18 @@ TRIAL("Mouse: a double click in This computer enters the place") {
 
     one.arrive(one.left(), {});
 
-    ought(awaited(loop, [&one] { return one.left()->computer() && !one.left()->places().empty(); }));
+    OUGHT(awaited(loop, [&one] { return one.left()->computer() && !one.left()->places().empty(); }));
 
     const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     // The first place row: right below the header.
     const int head = line_of(shown, "Name");
 
-    ought(head > 0);
+    OUGHT(head > 0);
 
     doubled(one, {5, head + 1});
 
-    ought(awaited(loop, [&one] { return !one.left()->computer() && !one.left()->where().empty(); }));
+    OUGHT(awaited(loop, [&one] { return !one.left()->computer() && !one.left()->where().empty(); }));
 }
 
 // [✕] stands at the right end of the help's top frame, just before the corner (the glyph comes from
@@ -596,8 +596,8 @@ TRIAL("Mouse: [✕] on the frame closes help") {
 
     talcite::ui::KeyEvent open{talcite::ui::Key{talcite::ui::Code::f1}};
 
-    ought(one.dispatch(open));
-    ought(one.modals()->current() != nullptr);
+    OUGHT(one.dispatch(open));
+    OUGHT(one.modals()->current() != nullptr);
 
     const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
@@ -614,18 +614,18 @@ TRIAL("Mouse: [✕] on the frame closes help") {
                 break;
             }
 
-    ought(x > 0 && y >= 0);
+    OUGHT(x > 0 && y >= 0);
 
     if (x < 0) return;
 
     // A click on the frame next to the glyph does nothing.
     clicked(one, {x - 2, y});
 
-    ought(one.modals()->current() != nullptr);
+    OUGHT(one.modals()->current() != nullptr);
 
     clicked(one, {x + 1, y});
 
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 }
 
 // --- Column header -------------------------------------------------------------------------------
@@ -646,19 +646,19 @@ TRIAL("Mouse: a header click sorts, a second reverses, the direction mark is in 
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
     const int head = line_of(shown, "Name");
 
-    ought(head > 0);
+    OUGHT(head > 0);
 
     // The size column: where the header says "Size".
     const std::string line = read(shown, head);
     const std::size_t at = line.find("Size");
 
-    ought(at != std::string::npos);
+    OUGHT(at != std::string::npos);
 
     if (at == std::string::npos) return;
 
@@ -667,41 +667,41 @@ TRIAL("Mouse: a header click sorts, a second reverses, the direction mark is in 
     clicked(one, {x, head});
     settled(loop);
 
-    ought(one.left()->sort().order == twa::ui::Order::size);
-    ought(!one.left()->sort().reverse);
-    ought(one.right()->sort().order == twa::ui::Order::name);
-    same(settings.get<std::string>("panel", "sort"), std::string{"name"});
+    OUGHT(one.left()->sort().order == twa::ui::Order::size);
+    OUGHT(!one.left()->sort().reverse);
+    OUGHT(one.right()->sort().order == twa::ui::Order::name);
+    SAME(settings.get<std::string>("panel", "sort"), std::string{"name"});
 
     // The smaller first: b.txt before a.txt.
     shown = one.render({{0, 0}, {80, 24}});
 
-    ought(line_of(shown, "b.txt") < line_of(shown, "a.txt"));
+    OUGHT(line_of(shown, "b.txt") < line_of(shown, "a.txt"));
 
     // The direction mark now stands before "Size", not before "Name".
     const std::string marked = read(shown, head);
     const std::size_t size_at = marked.find("Size");
 
-    ought(size_at != std::string::npos && size_at > 0 && marked[size_at - 1] != ' ');
-    ought(marked.find(" Name") != std::string::npos || marked.find("│Name") != std::string::npos);
+    OUGHT(size_at != std::string::npos && size_at > 0 && marked[size_at - 1] != ' ');
+    OUGHT(marked.find(" Name") != std::string::npos || marked.find("│Name") != std::string::npos);
 
     // A second click on the same column reverses the order.
     clicked(one, {x + 2, head});
     settled(loop);
 
-    ought(one.left()->sort().reverse);
-    ought(!one.right()->sort().reverse);
-    ought(!settings.get<bool>("panel", "reverse"));
+    OUGHT(one.left()->sort().reverse);
+    OUGHT(!one.right()->sort().reverse);
+    OUGHT(!settings.get<bool>("panel", "reverse"));
 
     shown = one.render({{0, 0}, {80, 24}});
 
-    ought(line_of(shown, "a.txt") < line_of(shown, "b.txt"));
+    OUGHT(line_of(shown, "a.txt") < line_of(shown, "b.txt"));
 
     // A click on the name header: by name, in the normal direction again.
     clicked(one, {3, head});
     settled(loop);
 
-    ought(one.left()->sort().order == twa::ui::Order::name);
-    ought(!one.left()->sort().reverse);
+    OUGHT(one.left()->sort().order == twa::ui::Order::name);
+    OUGHT(!one.left()->sort().reverse);
 }
 
 // On "This computer" the header does not sort: the order applies to files, not places.
@@ -713,19 +713,19 @@ TRIAL("Mouse: a header click in This computer does not sort") {
 
     one.arrive(one.left(), {});
 
-    ought(awaited(loop, [&one] { return one.left()->computer() && !one.left()->places().empty(); }));
+    OUGHT(awaited(loop, [&one] { return one.left()->computer() && !one.left()->places().empty(); }));
 
     const talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
     const int head = line_of(shown, "Name");
 
-    ought(head > 0);
+    OUGHT(head > 0);
 
     for (const int x : {3, 25, 32, 37}) clicked(one, {x, head});
 
     settled(loop);
 
-    ought(one.left()->sort().order == twa::ui::Order::name);
-    same(settings.get<std::string>("panel", "sort"), std::string{"name"});
+    OUGHT(one.left()->sort().order == twa::ui::Order::name);
+    SAME(settings.get<std::string>("panel", "sort"), std::string{"name"});
 }
 
 // The filter stands on the bottom edge of the panel while it applies: how many entries of how many
@@ -747,60 +747,60 @@ TRIAL("Filter: what it lets through on the bottom edge, and a click there opens 
 
     one.visit(one.left(), base);
 
-    ought(stood(loop, *one.left(), base));
+    OUGHT(stood(loop, *one.left(), base));
 
     one.left()->filter(twa::ui::Filter{"*.mkv", true, false});
 
     talcite::Snapshot shown = one.render({{0, 0}, {80, 24}});
 
-    ought(anywhere(shown, "1 of 3 · *.mkv"));
-    ought(!anywhere(shown, "[*.mkv]"));
-    ought(!anywhere(shown, "b.txt"));
+    OUGHT(anywhere(shown, "1 of 3 · *.mkv"));
+    OUGHT(!anywhere(shown, "[*.mkv]"));
+    OUGHT(!anywhere(shown, "b.txt"));
 
     int edge = -1;
 
     for (int y = 0; y < shown.size().high && edge < 0; ++y)
         if (read(shown, y).find("1 of 3") != std::string::npos) edge = y;
 
-    ought(edge > 0);
+    OUGHT(edge > 0);
 
     clicked(one, {20, edge});
     settled(loop);
 
     shown = one.render({{0, 0}, {80, 24}});
 
-    ought(one.modals()->current() != nullptr);
-    ought(anywhere(shown, "Matches 1 of 3"));
+    OUGHT(one.modals()->current() != nullptr);
+    OUGHT(anywhere(shown, "Matches 1 of 3"));
 
     // Typing sifts the panel at once: a second pattern lets the mp4 through.
     for (const char letter : std::string{";*.mp4"}) {
         talcite::ui::KeyEvent typed{talcite::ui::Key{static_cast<char32_t>(letter)}};
 
-        ought(one.dispatch(typed));
+        OUGHT(one.dispatch(typed));
     }
 
-    same(one.left()->filter().pattern, std::string{"*.mkv;*.mp4"});
-    same(one.left()->tally(), (twa::ui::Tally{2, 3}));
-    ought(anywhere(one.render({{0, 0}, {80, 24}}), "Matches 2 of 3"));
+    SAME(one.left()->filter().pattern, std::string{"*.mkv;*.mp4"});
+    SAME(one.left()->tally(), (twa::ui::Tally{2, 3}));
+    OUGHT(anywhere(one.render({{0, 0}, {80, 24}}), "Matches 2 of 3"));
 
     // Esc: the filter from before.
     talcite::ui::KeyEvent escape{talcite::ui::Key{talcite::ui::Code::escape}};
 
-    ought(one.dispatch(escape));
-    ought(one.modals()->current() == nullptr);
-    same(one.left()->filter().pattern, std::string{"*.mkv"});
-    same(one.left()->tally(), (twa::ui::Tally{1, 3}));
+    OUGHT(one.dispatch(escape));
+    OUGHT(one.modals()->current() == nullptr);
+    SAME(one.left()->filter().pattern, std::string{"*.mkv"});
+    SAME(one.left()->tally(), (twa::ui::Tally{1, 3}));
 
     one.left()->filter(twa::ui::Filter{});
 
     shown = one.render({{0, 0}, {80, 24}});
 
-    ought(!anywhere(shown, "of 3"));
-    ought(anywhere(shown, "b.txt"));
+    OUGHT(!anywhere(shown, "of 3"));
+    OUGHT(anywhere(shown, "b.txt"));
 
     // Without a filter a click on the edge opens nothing.
     clicked(one, {20, edge});
     settled(loop);
 
-    ought(one.modals()->current() == nullptr);
+    OUGHT(one.modals()->current() == nullptr);
 }

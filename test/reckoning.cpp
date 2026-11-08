@@ -19,7 +19,7 @@
 #include "approvals.hpp"
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // A choice in the plan window settles the plan again, and asks the disk only about the item it
@@ -180,7 +180,7 @@ TRIAL("Plan: a choice settles as the whole plan settled anew would") {
         for (std::size_t candidate = 0; candidate < offered.size(); ++candidate) {
             const Plan picked = chosen(made, item, candidate).get();
 
-            same(written(picked), written(resettled(picked)));
+            SAME(written(picked), written(resettled(picked)));
         }
 
     // A chain of choices, each on the plan the last one left.
@@ -189,7 +189,7 @@ TRIAL("Plan: a choice settles as the whole plan settled anew would") {
     for (std::size_t step = 0; step < 12; ++step) {
         chain = chosen(chain, (step * 5) % chain.placements.size(), (step * 3) % offered.size()).get();
 
-        same(written(chain), written(resettled(chain)));
+        SAME(written(chain), written(resettled(chain)));
     }
 
     // The disk is asked about the chosen item alone: the folder that stands where Alien.1979 goes,
@@ -198,11 +198,11 @@ TRIAL("Plan: a choice settles as the whole plan settled anew would") {
     const Placement* alien = at(made, "Alien.1979");
     const Placement* solaris = at(made, "Solaris.mkv");
 
-    ought(alien != nullptr && solaris != nullptr);
+    OUGHT(alien != nullptr && solaris != nullptr);
 
     if (alien == nullptr || solaris == nullptr) return;
 
-    same(alien->standing, Standing::clashing);
+    SAME(alien->standing, Standing::clashing);
 
     std::error_code why;
 
@@ -210,8 +210,8 @@ TRIAL("Plan: a choice settles as the whole plan settled anew would") {
 
     const Plan later = chosen(made, static_cast<std::size_t>(solaris - made.placements.data()), 4).get();
 
-    same(at(later, "Alien.1979")->standing, Standing::clashing);
-    ought(at(resettled(later), "Alien.1979")->standing != Standing::clashing);
+    SAME(at(later, "Alien.1979")->standing, Standing::clashing);
+    OUGHT(at(resettled(later), "Alien.1979")->standing != Standing::clashing);
 }
 
 namespace {
@@ -340,7 +340,7 @@ TRIAL("Plan: choices and answers about versions settle as a settling from the di
 
     for (Placement& one : made.placements) one.candidates = offered;
 
-    same(differing(made, offered), std::size_t{0});
+    SAME(differing(made, offered), std::size_t{0});
 }
 
 // The same for a drop: another version of a film in the library, a film already there byte for
@@ -380,5 +380,5 @@ TRIAL("Drop in: choices and answers about versions settle as a settling from the
 
     for (Placement& one : made.placements) one.candidates = offered;
 
-    same(differing(made, offered), std::size_t{0});
+    SAME(differing(made, offered), std::size_t{0});
 }

@@ -28,7 +28,7 @@
 #include "image.hpp"
 #include "xml.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // NFO for series: tvshow.nfo, season.nfo in layouts with a season directory, and the NFO of every
@@ -327,7 +327,7 @@ TRIAL("Series: NFO for the series, seasons and episodes after the candidate") {
 
     const Placement one = chose(shelf_of(root)).placements.front();
 
-    same(notes(one), std::string{"+ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo | + Breaking Bad (2008-2013)/Season 02/season.nfo | + Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01 - Grilled.nfo | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E02-E03.nfo"});
+    SAME(notes(one), std::string{"+ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo | + Breaking Bad (2008-2013)/Season 02/season.nfo | + Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01 - Grilled.nfo | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E02-E03.nfo"});
 }
 
 // Kodi describes seasons in the series NFO, so there is no season.nfo (and it names the series by
@@ -338,12 +338,12 @@ TRIAL("Series: no season.nfo in Kodi, no NFO in a library without descriptions o
 
     put(root, "Breaking.Bad.S01E01.720p.mkv", "e1");
 
-    same(notes(chose(shelf_of(root, Layout::kodi)).placements.front()),
+    SAME(notes(chose(shelf_of(root, Layout::kodi)).placements.front()),
          std::string{"+ Breaking Bad (2008)/tvshow.nfo | + Breaking Bad (2008)/Season 01/Breaking Bad S01E01.nfo"});
 
-    ought(notes(chose(shelf_of(root, Layout::jellyfin, false)).placements.front()).empty());
+    OUGHT(notes(chose(shelf_of(root, Layout::jellyfin, false)).placements.front()).empty());
 
-    for (const Placement& each : planned(shelf_of(root), coded()).get().placements) ought(notes(each).empty());
+    for (const Placement& each : planned(shelf_of(root), coded()).get().placements) OUGHT(notes(each).empty());
 }
 
 // An NFO that already exists is filled in (`~`): tvshow.nfo in a series directory that is being
@@ -356,7 +356,7 @@ TRIAL("Series: NFO filled in, in a renamed directory and travelling with the vid
     put(root, "Breaking.Bad.2008.1080p/Season 01/Breaking.Bad.S01E01.mkv", "e1");
     put(root, "Breaking.Bad.2008.1080p/Season 01/Breaking.Bad.S01E01.nfo", "<episodedetails/>");
 
-    same(notes(chose(shelf_of(root)).placements.front()),
+    SAME(notes(chose(shelf_of(root)).placements.front()),
          std::string{"~ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo | ~ Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo"});
 }
 
@@ -371,7 +371,7 @@ TRIAL("Series: an episode in a clash and its empty season get no NFO") {
     put(root, "Breaking.Bad.S02E01.srt", "napisy");
     put(root, "Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01.srt", "inne");
 
-    same(notes(chose(shelf_of(root)).placements.front()),
+    SAME(notes(chose(shelf_of(root)).placements.front()),
          std::string{"+ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo"});
 
     const stdfs::path twice = nooked("twa-l9b2-dwa-pliki");
@@ -380,7 +380,7 @@ TRIAL("Series: an episode in a clash and its empty season get no NFO") {
     put(twice, "Breaking.Bad.S02E01.720p.mkv", "e4");
     put(twice, "Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01 - Grilled.mkv", "inny");
 
-    same(notes(chose(shelf_of(twice)).placements.front()),
+    SAME(notes(chose(shelf_of(twice)).placements.front()),
          std::string{"+ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo"
                      " | + Breaking Bad (2008-2013)/Season 02/season.nfo | + Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01 - Grilled.nfo"
                      " | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo"});
@@ -392,7 +392,7 @@ TRIAL("Series: an episode in a clash and its empty season get no NFO") {
     put(same_name, "Breaking.Bad.S02E01.mkv", "e4");
     put(same_name, "Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01.mkv", "inny");
 
-    same(notes(chose(shelf_of(same_name)).placements.front()),
+    SAME(notes(chose(shelf_of(same_name)).placements.front()),
          std::string{"+ Breaking Bad (2008-2013)/tvshow.nfo | + Breaking Bad (2008-2013)/Season 01/season.nfo"
                      " | + Breaking Bad (2008-2013)/Season 02/season.nfo | + Breaking Bad (2008-2013)/Season 02/Breaking Bad S02E01.nfo"
                      " | + Breaking Bad (2008-2013)/Season 01/Breaking Bad S01E01.nfo"});
@@ -414,7 +414,7 @@ TRIAL("Series: a fully blocked series has no NFO steps") {
 
     made.placements[at].candidates = {Ranked{breaking(), 1.0}};
 
-    ought(notes(chosen(std::move(made), at, 0).get().placements[at]).empty());
+    OUGHT(notes(chosen(std::move(made), at, 0).get().placements[at]).empty());
 }
 
 // --- Readying and running -----------------------------------------------------------------------
@@ -435,19 +435,19 @@ TRIAL("Series: readying gives episode details, the run writes NFO, undo removes 
     const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).get();
     const Placement& one = ready.placements.front();
 
-    same(source->details.load(), 1);
-    same(source->seasons, (std::set<int>{1}));
-    same(source->languages, (std::vector<std::string>{"en"}));
-    ought(one.described.has_value());
-    same(one.parts.size(), std::size_t{2});
+    SAME(source->details.load(), 1);
+    SAME(source->seasons, (std::set<int>{1}));
+    SAME(source->languages, (std::vector<std::string>{"en"}));
+    OUGHT(one.described.has_value());
+    SAME(one.parts.size(), std::size_t{2});
 
-    for (const Part& part : one.parts) same(part.described.size(), std::size_t{part.identity.through ? 2U : 1U});
+    for (const Part& part : one.parts) SAME(part.described.size(), std::size_t{part.identity.through ? 2U : 1U});
 
     History history = chronicle(root);
 
     const Entry entry = carried(history, ready, {}, coded()).get().value();
 
-    ought(entry.missed.empty());
+    OUGHT(entry.missed.empty());
 
     const stdfs::path show = root / "Breaking Bad (2008-2013)";
 
@@ -455,37 +455,37 @@ TRIAL("Series: readying gives episode details, the run writes NFO, undo removes 
 
     series.bytes(talcite::bytes(inside(show / "tvshow.nfo")));
 
-    same(series.kind(), std::optional{Kind::series});
-    same(series.title(), std::string{"Breaking Bad"});
+    SAME(series.kind(), std::optional{Kind::series});
+    SAME(series.title(), std::string{"Breaking Bad"});
     const Description about = series.description();
 
-    same(*about.get<std::string>(Trait::plot), std::string{"Nauczyciel chemii."});
+    SAME(*about.get<std::string>(Trait::plot), std::string{"Nauczyciel chemii."});
 
     Nfo season{coded()};
 
     season.bytes(talcite::bytes(inside(show / "Season 01" / "season.nfo")));
 
-    same(season.kind(), std::optional{Kind::season});
-    same(season.title(), std::string{"Season 1"});
-    ought(inside(show / "Season 01" / "season.nfo").find("<seasonnumber>1</seasonnumber>") != std::string::npos);
+    SAME(season.kind(), std::optional{Kind::season});
+    SAME(season.title(), std::string{"Season 1"});
+    OUGHT(inside(show / "Season 01" / "season.nfo").find("<seasonnumber>1</seasonnumber>") != std::string::npos);
 
     const Told first = episode_in(show / "Season 01" / "Breaking Bad S01E01.nfo", 1);
 
-    same(first.title, std::string{"Odcinek 1x1"});
-    same(first.plot, std::string{"Zarys 1x1."});
+    SAME(first.title, std::string{"Odcinek 1x1"});
+    SAME(first.plot, std::string{"Zarys 1x1."});
 
     const stdfs::path double_nfo = show / "Season 01" / "Breaking Bad S01E02-E03.nfo";
 
-    same(roots_in(double_nfo), std::size_t{2});
-    same(episode_in(double_nfo, 2).title, std::string{"Odcinek 1x2"});
-    same(episode_in(double_nfo, 3).title, std::string{"Odcinek 1x3"});
-    same(episode_in(double_nfo, 3).plot, std::string{"Zarys 1x3."});
+    SAME(roots_in(double_nfo), std::size_t{2});
+    SAME(episode_in(double_nfo, 2).title, std::string{"Odcinek 1x2"});
+    SAME(episode_in(double_nfo, 3).title, std::string{"Odcinek 1x3"});
+    SAME(episode_in(double_nfo, 3).plot, std::string{"Zarys 1x3."});
 
     const Entry undone = carried(history, reversed(history, entry).get()).get().value();
 
-    ought(undone.missed.empty());
-    ought(!there(root, "Breaking Bad (2008-2013)"));
-    ought(there(root, "Breaking.Bad.S01E02E03.mkv"));
+    OUGHT(undone.missed.empty());
+    OUGHT(!there(root, "Breaking Bad (2008-2013)"));
+    OUGHT(there(root, "Breaking.Bad.S01E02E03.mkv"));
 }
 
 // A season that did not arrive leaves its episodes without details; their NFO is written from the
@@ -502,17 +502,17 @@ TRIAL("Series: episodes without details get NFO from their identity, and a secon
 
     const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).get();
 
-    ought(ready.placements.front().parts.front().described.empty());
+    OUGHT(ready.placements.front().parts.front().described.empty());
 
     History history = chronicle(root);
 
-    ought(carried(history, ready, {}, coded()).get().value().missed.empty());
+    OUGHT(carried(history, ready, {}, coded()).get().value().missed.empty());
 
     const stdfs::path nfo = root / "Breaking Bad (2008-2013)" / "Season 01" / "Breaking Bad S01E01 - Pilot.nfo";
 
-    same(episode_in(nfo, 1).title, std::string{"Pilot"});
-    ought(inside(nfo).find("<season>1</season>") != std::string::npos);
-    ought(inside(nfo).find("<episode>1</episode>") != std::string::npos);
+    SAME(episode_in(nfo, 1).title, std::string{"Pilot"});
+    OUGHT(inside(nfo).find("<season>1</season>") != std::string::npos);
+    OUGHT(inside(nfo).find("<episode>1</episode>") != std::string::npos);
 
     source->failing = false;
 
@@ -523,9 +523,9 @@ TRIAL("Series: episodes without details get NFO from their identity, and a secon
 
     // The details arrived this time, so the outline is added, but the title from the disk stays,
     // because an NFO is only filled in.
-    same(episode_in(nfo, 1).title, std::string{"Pilot"});
-    same(episode_in(nfo, 1).plot, std::string{"Zarys 1x1."});
-    ought(inside(nfo) != before);
+    SAME(episode_in(nfo, 1).title, std::string{"Pilot"});
+    SAME(episode_in(nfo, 1).plot, std::string{"Zarys 1x1."});
+    OUGHT(inside(nfo) != before);
 
     const std::string after = inside(nfo);
 
@@ -536,10 +536,10 @@ TRIAL("Series: episodes without details get NFO from their identity, and a secon
         carried(history, readied(chose(shelf_of(root)), searched(source), images()).get(), {}, coded()).get();
 
     if (third)
-        for (const Step& step : third->steps) ought(!std::holds_alternative<Wrote>(step));
+        for (const Step& step : third->steps) OUGHT(!std::holds_alternative<Wrote>(step));
 
-    same(inside(nfo), after);
-    ought(second.has_value());
+    SAME(inside(nfo), after);
+    OUGHT(second.has_value());
 }
 
 // A file with two episodes whose NFO describes only the first: the second is added as another root,
@@ -555,14 +555,14 @@ TRIAL("Series: the NFO of a file with two episodes gets a second root") {
 
     const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).get();
 
-    ought(carried(chronicle(root), ready, {}, coded()).get().value().missed.empty());
+    OUGHT(carried(chronicle(root), ready, {}, coded()).get().value().missed.empty());
 
     const stdfs::path nfo = root / "Breaking Bad (2008-2013)" / "Season 01" / "Breaking Bad S01E02-E03.nfo";
 
-    same(roots_in(nfo), std::size_t{2});
-    same(episode_in(nfo, 2).title, std::string{"Własny"});
-    same(episode_in(nfo, 2).plot, std::string{"Zarys 1x2."});
-    same(episode_in(nfo, 3).title, std::string{"Odcinek 1x3"});
+    SAME(roots_in(nfo), std::size_t{2});
+    SAME(episode_in(nfo, 2).title, std::string{"Własny"});
+    SAME(episode_in(nfo, 2).plot, std::string{"Zarys 1x2."});
+    SAME(episode_in(nfo, 3).title, std::string{"Odcinek 1x3"});
 }
 
 // The series poster lies in its directory as "poster". A series that already has a poster, even if
@@ -581,15 +581,15 @@ TRIAL("Series: the series poster goes in its directory, and an existing one is e
 
     const Plan ready = readied(plan, searched(source), images()).get();
 
-    same(source->posters.load(), 1);
+    SAME(source->posters.load(), 1);
 
     const auto* moved = std::get_if<Moved>(&ready.placements.front().steps.back());
 
-    ought(moved != nullptr);
-    same(slashed(moved->to), std::string{"Breaking Bad (2008-2013)/poster.png"});
+    OUGHT(moved != nullptr);
+    SAME(slashed(moved->to), std::string{"Breaking Bad (2008-2013)/poster.png"});
 
-    ought(carried(chronicle(root), ready, {}, coded()).get().value().missed.empty());
-    ought(there(root, "Breaking Bad (2008-2013)/poster.png"));
+    OUGHT(carried(chronicle(root), ready, {}, coded()).get().value().missed.empty());
+    OUGHT(there(root, "Breaking Bad (2008-2013)/poster.png"));
 
     put(root, "Breaking.Bad.S02.720p/Breaking.Bad.S02E01.mkv", "e4");
 
@@ -599,8 +599,8 @@ TRIAL("Series: the series poster goes in its directory, and an existing one is e
 
     const Plan second = readied(more, searched(source), images()).get();
 
-    same(source->posters.load(), 1);
-    ought(!second.placements.front().pictured);
+    SAME(source->posters.load(), 1);
+    OUGHT(!second.placements.front().pictured);
 }
 
 // --- NFO with several episodes ------------------------------------------------------------------
@@ -616,16 +616,16 @@ TRIAL("NFO: aim points at the episode's root, and a missing one is appended at t
     one.bytes(talcite::bytes("<episodedetails><title>A</title><episode>1</episode><plot>Pierwszy.</plot></episodedetails>"
                              "<episodedetails><title>B</title><episode>2</episode><plot>Drugi.</plot></episodedetails>"));
 
-    same(one.title(), std::string{"A"});
+    SAME(one.title(), std::string{"A"});
 
     one.aim(2);
 
-    same(one.title(), std::string{"B"});
+    SAME(one.title(), std::string{"B"});
 
     {
         const Description told = one.description();
 
-        same(*told.get<std::string>(Trait::plot), std::string{"Drugi."});
+        SAME(*told.get<std::string>(Trait::plot), std::string{"Drugi."});
     }
 
     one.drop(Trait::plot);
@@ -634,17 +634,17 @@ TRIAL("NFO: aim points at the episode's root, and a missing one is appended at t
     {
         const Description told = one.description();
 
-        same(*told.get<std::string>(Trait::plot), std::string{"Pierwszy."});
+        SAME(*told.get<std::string>(Trait::plot), std::string{"Pierwszy."});
     }
 
     one.aim(3);
 
-    same(one.title(), std::string{});
-    ought(one.description().all().empty());
+    SAME(one.title(), std::string{});
+    OUGHT(one.description().all().empty());
 
     one.describe(episode_card(1, 3, "C"), Layout::jellyfin);
 
-    same(one.title(), std::string{"C"});
+    SAME(one.title(), std::string{"C"});
 
     const std::string text = talcite::text(one.bytes());
 
@@ -652,18 +652,18 @@ TRIAL("NFO: aim points at the episode's root, and a missing one is appended at t
 
     for (std::size_t at = text.find("<episodedetails>"); at != std::string::npos; at = text.find("<episodedetails>", at + 1)) ++roots;
 
-    same(roots, std::size_t{3});
-    ought(text.find("<plot>Drugi.</plot>") == std::string::npos);
-    ought(text.find("Twilight Archivist") < text.find("<episodedetails>"));
-    same(text.find("Twilight Archivist"), text.rfind("Twilight Archivist"));
+    SAME(roots, std::size_t{3});
+    OUGHT(text.find("<plot>Drugi.</plot>") == std::string::npos);
+    OUGHT(text.find("Twilight Archivist") < text.find("<episodedetails>"));
+    SAME(text.find("Twilight Archivist"), text.rfind("Twilight Archivist"));
 
     Nfo bare{coded()};
 
     bare.bytes(talcite::bytes("<episodedetails><title>Bez numeru</title></episodedetails>"));
     bare.aim(5);
 
-    same(bare.title(), std::string{"Bez numeru"});
-    ought(bare.unnumbered());
+    SAME(bare.title(), std::string{"Bez numeru"});
+    OUGHT(bare.unnumbered());
 
     // The number counts as a number: 02 is episode 2, written by hand or by another program.
     Nfo padded{coded()};
@@ -672,16 +672,16 @@ TRIAL("NFO: aim points at the episode's root, and a missing one is appended at t
                                 "<episodedetails><title>B</title><episode> 02 </episode></episodedetails>"));
     padded.aim(2);
 
-    same(padded.title(), std::string{"B"});
+    SAME(padded.title(), std::string{"B"});
 
     padded.aim(1);
 
-    same(padded.title(), std::string{"A"});
-    ought(!padded.unnumbered());
+    SAME(padded.title(), std::string{"A"});
+    OUGHT(!padded.unnumbered());
 
     padded.aim(3);
 
-    ought(!padded.unnumbered());
+    OUGHT(!padded.unnumbered());
 
     // A root of a kind other than an episode does not accept an appended episode.
     Nfo show{coded()};
@@ -689,7 +689,7 @@ TRIAL("NFO: aim points at the episode's root, and a missing one is appended at t
     show.bytes(talcite::bytes("<tvshow><title>Serial</title></tvshow>"));
     show.aim(1);
 
-    threw(show.describe(episode_card(1, 1, "X"), Layout::jellyfin));
+    THREW(show.describe(episode_card(1, 1, "X"), Layout::jellyfin));
 }
 
 // An episode whose title the source does not know keeps the title from the disk: an empty title
@@ -703,12 +703,12 @@ TRIAL("Series: an empty title from the source keeps the title from the disk") {
 
     const Plan ready = readied(chose(shelf_of(root)), searched(source), images()).get();
 
-    ought(carried(chronicle(root), ready, {}, coded()).get().value().missed.empty());
+    OUGHT(carried(chronicle(root), ready, {}, coded()).get().value().missed.empty());
 
     const Told one = episode_in(root / "Breaking Bad (2008-2013)" / "Season 02" / "Breaking Bad S02E01 - Grilled.nfo", 1);
 
-    same(one.title, std::string{"Grilled"});
-    same(one.plot, std::string{"Zarys 2x1."});
+    SAME(one.title, std::string{"Grilled"});
+    SAME(one.plot, std::string{"Zarys 2x1."});
 }
 
 // An episode the source does not know, which an old reading named after the tags of its release
@@ -736,35 +736,35 @@ TRIAL("Series: an episode named after the tags of its release is named anew, its
 
     History history = chronicle(root);
 
-    ought(carried(history, ready, {}, coded()).get().value().missed.empty());
+    OUGHT(carried(history, ready, {}, coded()).get().value().missed.empty());
 
     const std::string season = "Breaking Bad (2008-2013)/Season 01/";
 
-    ought(there(root, season + "Breaking Bad S01E04.mkv"));
-    ought(there(root, season + "Breaking Bad S01E04.nfo"));
-    ought(!there(root, season + "Breaking Bad S01E04 - 720p].mkv"));
-    ought(!there(root, season + "Breaking Bad S01E04 - 720p].nfo"));
+    OUGHT(there(root, season + "Breaking Bad S01E04.mkv"));
+    OUGHT(there(root, season + "Breaking Bad S01E04.nfo"));
+    OUGHT(!there(root, season + "Breaking Bad S01E04 - 720p].mkv"));
+    OUGHT(!there(root, season + "Breaking Bad S01E04 - 720p].nfo"));
 
     const std::string written = inside(root / pathed(season + "Breaking Bad S01E04.nfo"));
 
-    ought(written.find("<title>") == std::string::npos);
-    ought(written.find("<episode>4</episode>") != std::string::npos);
-    ought(written.find("<plot>Czwarty.</plot>") != std::string::npos);
+    OUGHT(written.find("<title>") == std::string::npos);
+    OUGHT(written.find("<episode>4</episode>") != std::string::npos);
+    OUGHT(written.find("<plot>Czwarty.</plot>") != std::string::npos);
 
     // An NFO without a title gets the one the source has; an episode no one has named gets an NFO
     // with its numbers, and so does a hand-written one without them.
-    same(episode_in(root / pathed(season + "Breaking Bad S01E02 - Odcinek 1x2.nfo"), 2).title, std::string{"Odcinek 1x2"});
-    ought(inside(root / pathed(season + "Breaking Bad S01E05.nfo")).find("<episode>5</episode>") != std::string::npos);
-    ought(inside(root / pathed(season + "Breaking Bad S01E06.nfo")).find("<episode>6</episode>") != std::string::npos);
+    SAME(episode_in(root / pathed(season + "Breaking Bad S01E02 - Odcinek 1x2.nfo"), 2).title, std::string{"Odcinek 1x2"});
+    OUGHT(inside(root / pathed(season + "Breaking Bad S01E05.nfo")).find("<episode>5</episode>") != std::string::npos);
+    OUGHT(inside(root / pathed(season + "Breaking Bad S01E06.nfo")).find("<episode>6</episode>") != std::string::npos);
 
     const Plan again = readied(chose(shelf_of(root)), searched(source), images()).get();
 
-    for (const Step& step : again.placements.front().steps) ought(!std::holds_alternative<Moved>(step));
+    for (const Step& step : again.placements.front().steps) OUGHT(!std::holds_alternative<Moved>(step));
 
     const std::optional<Entry> second = carried(history, again, {}, coded()).get();
 
     if (second)
-        for (const Step& step : second->steps) ought(!std::holds_alternative<Wrote>(step));
+        for (const Step& step : second->steps) OUGHT(!std::holds_alternative<Wrote>(step));
 
-    same(inside(root / pathed(season + "Breaking Bad S01E04.nfo")), written);
+    SAME(inside(root / pathed(season + "Breaking Bad S01E04.nfo")), written);
 }

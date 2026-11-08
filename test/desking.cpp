@@ -8,7 +8,7 @@
 #include "talcite/root.hpp"
 #include "talcite/span.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 namespace {
@@ -58,16 +58,16 @@ TRIAL("Desk: the bottom children take their height first, the top one gets the r
     // although it wants one, because the rest belongs to it by right: it is the content. The
     // rectangles are compared number by number, not whole, so that a mismatch can be read from
     // the message.
-    same(above->area().at.y, 0);
-    same(above->area().size.high, 8);
-    same(middle->area().at.y, 8);
-    same(middle->area().size.high, 1);
-    same(below->area().at.y, 9);
-    same(below->area().size.high, 1);
+    SAME(above->area().at.y, 0);
+    SAME(above->area().size.high, 8);
+    SAME(middle->area().at.y, 8);
+    SAME(middle->area().size.high, 1);
+    SAME(below->area().at.y, 9);
+    SAME(below->area().size.high, 1);
 
-    same(read(made, 0), std::string{"góra"});
-    same(read(made, 8), std::string{"stan"});
-    same(read(made, 9), std::string{"klawisze"});
+    SAME(read(made, 0), std::string{"góra"});
+    SAME(read(made, 8), std::string{"stan"});
+    SAME(read(made, 9), std::string{"klawisze"});
 }
 
 // A terminal squeezed to two rows: the bottom wishes are larger than the whole room. Without
@@ -90,23 +90,23 @@ TRIAL("Desk: the bottom children take no more than there is, the top one gets ze
 
     const Snapshot made = top.render({{0, 0}, {40, 2}});
 
-    same(tall->area().at.y, 0);
-    same(tall->area().size.high, 2);
-    same(above->area().size.high, 0);
+    SAME(tall->area().at.y, 0);
+    SAME(tall->area().size.high, 2);
+    SAME(above->area().size.high, 0);
 
-    same(read(made, 0), std::string{"nisko"});
-    same(read(made, 1), std::string{""});
+    SAME(read(made, 0), std::string{"nisko"});
+    SAME(read(made, 1), std::string{""});
 }
 
 TRIAL("Bar: always one row, also under an empty text") {
     const auto empty = row("");
     const auto full = row("coś");
 
-    same(empty->wants({40, 5}), (Size{40, 1}));
-    same(full->wants({40, 5}), (Size{40, 1}));
+    SAME(empty->wants({40, 5}), (Size{40, 1}));
+    SAME(full->wants({40, 5}), (Size{40, 1}));
 
     // In a room without rows there is nothing to take.
-    same(empty->wants({40, 0}), (Size{40, 0}));
+    SAME(empty->wants({40, 0}), (Size{40, 0}));
 }
 
 // A bar with a role is one band across its row: the background of the role lies under the text and
@@ -131,10 +131,10 @@ TRIAL("Bar: with a role it fills the whole row, without one it stays transparent
 
     const Snapshot painted = top.render({{0, 0}, {10, 1}});
 
-    same(read(painted, 0), std::string{"ab"});
-    same(painted.at({0, 0}).style.background, navy.background);
-    same(painted.at({5, 0}).style.background, navy.background);
-    same(painted.at({9, 0}).style.background, navy.background);
+    SAME(read(painted, 0), std::string{"ab"});
+    SAME(painted.at({0, 0}).style.background, navy.background);
+    SAME(painted.at({5, 0}).style.background, navy.background);
+    SAME(painted.at({9, 0}).style.background, navy.background);
 
     talcite::ui::Root other;
 
@@ -146,7 +146,7 @@ TRIAL("Bar: with a role it fills the whole row, without one it stays transparent
 
     const Snapshot bare = other.render({{0, 0}, {10, 1}});
 
-    ought(bare.at({5, 0}).style.background != navy.background);
+    OUGHT(bare.at({5, 0}).style.background != navy.background);
 }
 
 TRIAL("Desk takes any number of children, a bar two") {
@@ -154,12 +154,12 @@ TRIAL("Desk takes any number of children, a bar two") {
 
     for (int which = 0; which < 5; ++which) desk->children().add(row("wiersz"));
 
-    same(desk->children().many(), std::size_t{5});
+    SAME(desk->children().many(), std::size_t{5});
 
     const auto one = std::make_shared<twa::ui::Strip>();
 
     one->children().add(std::make_shared<talcite::ui::Span>("pierwszy"));
     one->children().add(std::make_shared<talcite::ui::Span>("drugi"));
 
-    threw(one->children().add(std::make_shared<talcite::ui::Span>("trzeci")));
+    THREW(one->children().add(std::make_shared<talcite::ui::Span>("trzeci")));
 }

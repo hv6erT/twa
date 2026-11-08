@@ -18,7 +18,7 @@
 #include "twa/panel.hpp"
 #include "twa/settings.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 namespace {
@@ -56,7 +56,7 @@ void opened(talcite::Loop& loop, twa::ui::Panels& one, const stdfs::path& where)
     one.visit(one.left(), where);
     one.visit(one.right(), where / "cel");
 
-    ought(awaited(loop, [&one, where] {
+    OUGHT(awaited(loop, [&one, where] {
         return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving() && one.right()->where() == where / "cel";
     }));
 
@@ -92,27 +92,27 @@ TRIAL("Clipboard: Ctrl+C gives the entries as copied, Ctrl+X X as cut, and the h
 
     // The left panel: `..`, cel, podkatalog, a.txt, b.txt.
     one.left()->table()->which(3);
-    same(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"a.txt"});
+    SAME(talcite::fs::to_string(one.left()->current()->where.filename()), std::string{"a.txt"});
 
-    ought(pressed(one, U'c', ctrl));
-    ought(pocket->files.has_value());
-    ought(pocket->files.has_value() && pocket->files->paths == std::vector<stdfs::path>{where / "a.txt"});
-    ought(pocket->files.has_value() && pocket->files->how == talcite::Handing::copy);
-    same(one.hint()->text(), std::string{"Clipboard: 1 to copy"});
+    OUGHT(pressed(one, U'c', ctrl));
+    OUGHT(pocket->files.has_value());
+    OUGHT(pocket->files.has_value() && pocket->files->paths == std::vector<stdfs::path>{where / "a.txt"});
+    OUGHT(pocket->files.has_value() && pocket->files->how == talcite::Handing::copy);
+    SAME(one.hint()->text(), std::string{"Clipboard: 1 to copy"});
 
-    ought(pressed(one, U'a', ctrl));
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'x'));
-    ought(!one.prefixed());
-    ought(pocket->files.has_value() && pocket->files->paths.size() == 4);
-    ought(pocket->files.has_value() && pocket->files->how == talcite::Handing::cut);
-    same(one.hint()->text(), std::string{"Clipboard: 4 to move"});
+    OUGHT(pressed(one, U'a', ctrl));
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'x'));
+    OUGHT(!one.prefixed());
+    OUGHT(pocket->files.has_value() && pocket->files->paths.size() == 4);
+    OUGHT(pocket->files.has_value() && pocket->files->how == talcite::Handing::cut);
+    SAME(one.hint()->text(), std::string{"Clipboard: 4 to move"});
 
     // A clipboard that keeps the files only within the program says so.
     pocket->system = false;
 
-    ought(pressed(one, U'c', ctrl));
-    same(one.hint()->text(), std::string{"Clipboard within twa only: 4 to paste"});
+    OUGHT(pressed(one, U'c', ctrl));
+    SAME(one.hint()->text(), std::string{"Clipboard within twa only: 4 to paste"});
 }
 
 // Without a clipboard for files nothing pretends to work.
@@ -129,11 +129,11 @@ TRIAL("Clipboard: without a clipboard Ctrl+C says the files were not taken, Ctrl
 
     one.left()->table()->which(3);
 
-    ought(pressed(one, U'c', ctrl));
-    same(one.hint()->text(), std::string{"The clipboard did not take the files"});
+    OUGHT(pressed(one, U'c', ctrl));
+    SAME(one.hint()->text(), std::string{"The clipboard did not take the files"});
 
-    ought(pressed(one, U'v', ctrl));
-    same(one.hint()->text(), std::string{"There are no files on the clipboard"});
+    OUGHT(pressed(one, U'v', ctrl));
+    SAME(one.hint()->text(), std::string{"There are no files on the clipboard"});
 }
 
 // Ctrl+V pastes into the active panel's folder: a copy leaves the files and the clipboard as they
@@ -151,26 +151,26 @@ TRIAL("Clipboard: Ctrl+V copies into the active panel, after a cut Ctrl+X V move
 
     opened(loop, one, where);
 
-    ought(pressed(one, talcite::ui::Code::tab));
-    ought(one.active() == one.right());
+    OUGHT(pressed(one, talcite::ui::Code::tab));
+    OUGHT(one.active() == one.right());
 
     pocket->files = files({where / "a.txt"}, talcite::Handing::copy);
 
-    ought(pressed(one, U'v', ctrl));
-    ought(awaited(loop, [&one] { return listed(*one.right(), "a.txt") && one.modals()->current() == nullptr; }));
-    ought(stdfs::exists(where / "a.txt"));
-    ought(pocket->files.has_value());
+    OUGHT(pressed(one, U'v', ctrl));
+    OUGHT(awaited(loop, [&one] { return listed(*one.right(), "a.txt") && one.modals()->current() == nullptr; }));
+    OUGHT(stdfs::exists(where / "a.txt"));
+    OUGHT(pocket->files.has_value());
 
     pocket->files = files({where / "b.txt"}, talcite::Handing::cut);
 
-    ought(pressed(one, U'x', ctrl));
-    ought(pressed(one, U'v'));
-    ought(awaited(loop, [&one] { return listed(*one.right(), "b.txt") && one.modals()->current() == nullptr; }));
-    ought(!stdfs::exists(where / "b.txt"));
-    ought(!pocket->files.has_value());
+    OUGHT(pressed(one, U'x', ctrl));
+    OUGHT(pressed(one, U'v'));
+    OUGHT(awaited(loop, [&one] { return listed(*one.right(), "b.txt") && one.modals()->current() == nullptr; }));
+    OUGHT(!stdfs::exists(where / "b.txt"));
+    OUGHT(!pocket->files.has_value());
 
-    ought(pressed(one, U'v', ctrl));
-    same(one.hint()->text(), std::string{"There are no files on the clipboard"});
+    OUGHT(pressed(one, U'v', ctrl));
+    SAME(one.hint()->text(), std::string{"There are no files on the clipboard"});
 }
 
 // Windows Terminal turns Ctrl+V into a paste of the clipboard's text, so a terminal paste in a panel
@@ -191,23 +191,23 @@ TRIAL("Clipboard: a terminal paste in a panel pastes files, and plain text goes 
 
     talcite::ui::PasteEvent plain{"zwykły tekst"};
 
-    ought(one.dispatch(plain));
-    same(one.command()->text(), std::string{"zwykły tekst"});
-    ought(one.command()->focused());
+    OUGHT(one.dispatch(plain));
+    SAME(one.command()->text(), std::string{"zwykły tekst"});
+    OUGHT(one.command()->focused());
 
     // Esc empties the line and gives the keys back to the panel.
-    ought(pressed(one, talcite::ui::Code::escape));
-    same(one.command()->text(), std::string{});
-    ought(one.left()->table()->focused());
+    OUGHT(pressed(one, talcite::ui::Code::escape));
+    SAME(one.command()->text(), std::string{});
+    OUGHT(one.left()->table()->focused());
 
-    ought(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, talcite::ui::Code::tab));
 
     pocket->files = files({where / "a.txt"}, talcite::Handing::copy);
 
     talcite::ui::PasteEvent pasted{talcite::fs::to_string(where / "a.txt")};
 
-    ought(one.dispatch(pasted));
-    ought(awaited(loop, [&one] { return listed(*one.right(), "a.txt"); }));
+    OUGHT(one.dispatch(pasted));
+    OUGHT(awaited(loop, [&one] { return listed(*one.right(), "a.txt"); }));
 }
 
 // Paste files in the File menu does what Ctrl+V does, and its hint column says so.
@@ -224,7 +224,7 @@ TRIAL("Clipboard: Paste files in the File menu pastes into the active panel") {
 
     opened(loop, one, where);
 
-    ought(pressed(one, talcite::ui::Code::tab));
+    OUGHT(pressed(one, talcite::ui::Code::tab));
 
     pocket->files = files({where / "a.txt", where / "podkatalog"}, talcite::Handing::copy);
 
@@ -236,13 +236,13 @@ TRIAL("Clipboard: Paste files in the File menu pastes into the active panel") {
                 item != nullptr && item->hint() == "Ctrl+V")
                 found = item;
 
-    ought(found != nullptr);
+    OUGHT(found != nullptr);
 
     if (found == nullptr) return;
 
     found->pick();
 
-    ought(awaited(loop, [&one] {
+    OUGHT(awaited(loop, [&one] {
         return listed(*one.right(), "a.txt") && listed(*one.right(), "podkatalog") && one.modals()->current() == nullptr;
     }));
 }
@@ -262,14 +262,14 @@ TRIAL("Clipboard: This computer gives nothing to the clipboard and takes no past
 
     opened(loop, one, where);
 
-    ought(pressed(one, talcite::ui::Code::f1, talcite::ui::Mods{.alt = true}));
-    ought(awaited(loop, [&one] { return one.left()->computer(); }));
+    OUGHT(pressed(one, talcite::ui::Code::f1, talcite::ui::Mods{.alt = true}));
+    OUGHT(awaited(loop, [&one] { return one.left()->computer(); }));
 
-    ought(pressed(one, U'c', ctrl));
-    ought(!pocket->files.has_value());
+    OUGHT(pressed(one, U'c', ctrl));
+    OUGHT(!pocket->files.has_value());
 
     pocket->files = files({where / "a.txt"}, talcite::Handing::copy);
 
-    ought(pressed(one, U'v', ctrl));
-    same(one.hint()->text(), std::string{"Files cannot be pasted here"});
+    OUGHT(pressed(one, U'v', ctrl));
+    SAME(one.hint()->text(), std::string{"Files cannot be pasted here"});
 }

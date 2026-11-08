@@ -13,7 +13,7 @@
 
 #include "lanes.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 // Trials of the lanes (`spread`): the results come in the order of the indices whichever lane
@@ -39,16 +39,16 @@ TRIAL("Lanes: every index once, in its place, from several lanes") {
                                               });
                                           }).get();
 
-    ought(made.size() == 60);
+    OUGHT(made.size() == 60);
 
-    for (std::size_t at = 0; at < made.size(); ++at) ought(made[at] == at * 3);
+    for (std::size_t at = 0; at < made.size(); ++at) OUGHT(made[at] == at * 3);
 
-    ought(*lanes_seen > 1);
-    ought(*lanes_seen <= static_cast<int>(twa::lanes));
+    OUGHT(*lanes_seen > 1);
+    OUGHT(*lanes_seen <= static_cast<int>(twa::lanes));
 
     const std::vector<int> none = talcite::run(talcite::io(), [] { return twa::spread<int>(0, [](std::size_t) { return 1; }); }).get();
 
-    ought(none.empty());
+    OUGHT(none.empty());
 }
 
 // An error in one thing is the caller's error.
@@ -67,7 +67,7 @@ TRIAL("Lanes: an error in one thing reaches the caller") {
         thrown = std::string{why.what()} == "siedem";
     }
 
-    ought(thrown);
+    OUGHT(thrown);
 }
 
 // A caller cancelled while its lanes work lets go of them: they stop soon after, long before the
@@ -95,6 +95,6 @@ TRIAL("Lanes: a cancelled caller stops the lanes at their next index") {
 
     std::this_thread::sleep_for(std::chrono::milliseconds{100});
 
-    ought(*done == stopped);
-    ought(stopped < 2000);
+    OUGHT(*done == stopped);
+    OUGHT(stopped < 2000);
 }

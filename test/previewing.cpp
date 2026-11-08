@@ -15,7 +15,7 @@
 #include "talcite/skin.hpp"
 #include "image.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 namespace {
@@ -59,7 +59,7 @@ void texted(talcite::Loop& loop, talcite::ui::Root& top, twa::ui::Preview& one, 
     one.await(where);
     one.show(where, fed(text), twa::ui::Head{{}, text.size()});
 
-    ought(turned(loop, top, [&] { return one.viewer()->lines().has_value() || !read(top.render({{0, 0}, {40, 8}}), 1).empty(); }));
+    OUGHT(turned(loop, top, [&] { return one.viewer()->lines().has_value() || !read(top.render({{0, 0}, {40, 8}}), 1).empty(); }));
 }
 
 // A red 4x2 PNG and a 3x3 GIF with three frames of 100 ms each: the smallest files the decoder
@@ -112,32 +112,32 @@ TRIAL("Preview: empty before the announcement, a frame after it, lines after the
 
     Snapshot made = top.render({{0, 0}, {40, 8}});
 
-    same(read(made, 0), std::string{""});
-    same(read(made, 1), std::string{""});
-    ought(!one->awaiting());
+    SAME(read(made, 0), std::string{""});
+    SAME(read(made, 1), std::string{""});
+    OUGHT(!one->awaiting());
 
     one->await("/dom/plik.txt");
 
-    ought(one->awaiting());
-    same(one->format(), talcite::Format::none);
-    same(talcite::fs::to_string(one->where()), std::string{"/dom/plik.txt"});
+    OUGHT(one->awaiting());
+    SAME(one->format(), talcite::Format::none);
+    SAME(talcite::fs::to_string(one->where()), std::string{"/dom/plik.txt"});
 
     made = top.render({{0, 0}, {40, 8}});
 
-    same(read(made, 0), std::string{"plik.txt   loading…"});
-    ought(read(made, 1).find("plik.txt") != std::string::npos);
+    SAME(read(made, 0), std::string{"plik.txt   loading…"});
+    OUGHT(read(made, 1).find("plik.txt") != std::string::npos);
 
     const std::string text = "pierwszy\ndrugi\ntrzeci\n";
 
     one->show("/dom/plik.txt", fed(text), twa::ui::Head{{}, text.size()});
 
-    ought(!one->awaiting());
-    ought(turned(loop, top, [&] { return read(top.render({{0, 0}, {40, 8}}), 1) == "pierwszy"; }));
+    OUGHT(!one->awaiting());
+    OUGHT(turned(loop, top, [&] { return read(top.render({{0, 0}, {40, 8}}), 1) == "pierwszy"; }));
 
     made = top.render({{0, 0}, {40, 8}});
 
-    same(read(made, 2), std::string{"drugi"});
-    same(read(made, 3), std::string{"trzeci"});
+    SAME(read(made, 2), std::string{"drugi"});
+    SAME(read(made, 3), std::string{"trzeci"});
 }
 
 // A head with the source warms up the spool: the first frame after the fulfilment has lines without
@@ -159,8 +159,8 @@ TRIAL("Preview: a head with the source gives lines in the first frame, without a
 
     const Snapshot made = top.render({{0, 0}, {40, 8}});
 
-    same(read(made, 1), std::string{"pierwszy"});
-    ought(one->viewer()->at().has_value());
+    SAME(read(made, 1), std::string{"pierwszy"});
+    OUGHT(one->viewer()->at().has_value());
     (void)loop;
 }
 
@@ -179,30 +179,30 @@ TRIAL("Preview: a fulfilment without an announcement, for another path or after 
 
     one->show("/dom/plik.txt", fed(text), twa::ui::Head{{}, text.size()});
 
-    ought(!one->awaiting());
-    same(read(top.render({{0, 0}, {40, 8}}), 0), std::string{""});
+    OUGHT(!one->awaiting());
+    SAME(read(top.render({{0, 0}, {40, 8}}), 0), std::string{""});
 
     one->await("/dom/inny.txt");
     one->show("/dom/plik.txt", fed(text), twa::ui::Head{{}, text.size()});
 
-    ought(one->awaiting());
+    OUGHT(one->awaiting());
 
     one->show("/dom/inny.txt", figure(reddish));
 
-    ought(!one->awaiting());
-    same(one->format(), talcite::Format::png);
+    OUGHT(!one->awaiting());
+    SAME(one->format(), talcite::Format::png);
 
     one->await("/dom/trzeci.txt");
     one->clear();
 
-    ought(!one->awaiting());
-    same(talcite::fs::to_string(one->where()), std::string{""});
+    OUGHT(!one->awaiting());
+    SAME(talcite::fs::to_string(one->where()), std::string{""});
 
     one->show("/dom/trzeci.txt", fed(text), twa::ui::Head{{}, text.size()});
 
-    ought(!one->awaiting());
-    same(read(top.render({{0, 0}, {40, 8}}), 0), std::string{""});
-    same(*one->viewer()->whole(), std::size_t{0});
+    OUGHT(!one->awaiting());
+    SAME(read(top.render({{0, 0}, {40, 8}}), 0), std::string{""});
+    SAME(*one->viewer()->whole(), std::size_t{0});
 }
 
 // --- Text ----------------------------------------------------------------------------------------
@@ -223,8 +223,8 @@ TRIAL("Preview: the status line tells where we are") {
 
     const Snapshot made = top.render({{0, 0}, {40, 8}});
 
-    ought(read(made, 0).starts_with("plik.txt   1/"));
-    ought(read(made, 0).ends_with("0/22  0%"));
+    OUGHT(read(made, 0).starts_with("plik.txt   1/"));
+    OUGHT(read(made, 0).ends_with("0/22  0%"));
 }
 
 TRIAL("Preview: the status line follows scrolling") {
@@ -243,16 +243,16 @@ TRIAL("Preview: the status line follows scrolling") {
 
     one->focus();
 
-    ought(one->viewer()->focused());
+    OUGHT(one->viewer()->focused());
 
     talcite::ui::KeyEvent down{talcite::ui::Key{talcite::ui::Code::down}};
 
-    ought(top.dispatch(down));
+    OUGHT(top.dispatch(down));
 
     const Snapshot made = top.render({{0, 0}, {40, 8}});
 
-    same(read(made, 1), std::string{"wiersz 1"});
-    ought(read(made, 0).starts_with("dlugi.txt   2/"));
+    SAME(read(made, 1), std::string{"wiersz 1"});
+    OUGHT(read(made, 0).starts_with("dlugi.txt   2/"));
 }
 
 TRIAL("Preview: clear releases the source and clears the status line") {
@@ -275,8 +275,8 @@ TRIAL("Preview: clear releases the source and clears the status line") {
         },
         twa::ui::Head{{}, 4});
 
-    ought(turned(loop, top, [&] { return read(top.render({{0, 0}, {40, 8}}), 1) == "abc"; }));
-    ought(asked > 0);
+    OUGHT(turned(loop, top, [&] { return read(top.render({{0, 0}, {40, 8}}), 1) == "abc"; }));
+    OUGHT(asked > 0);
 
     one->clear();
 
@@ -284,10 +284,10 @@ TRIAL("Preview: clear releases the source and clears the status line") {
 
     const Snapshot made = top.render({{0, 0}, {40, 8}});
 
-    same(asked, was);
-    same(read(made, 0), std::string{""});
-    same(read(made, 1), std::string{""});
-    same(talcite::fs::to_string(one->where()), std::string{""});
+    SAME(asked, was);
+    SAME(read(made, 0), std::string{""});
+    SAME(read(made, 1), std::string{""});
+    SAME(talcite::fs::to_string(one->where()), std::string{""});
 }
 
 TRIAL("Preview: roles: twa.status on the status line, twa.viewer on the content") {
@@ -310,8 +310,8 @@ TRIAL("Preview: roles: twa.status on the status line, twa.viewer on the content"
 
     const Snapshot made = top.render({{0, 0}, {40, 8}});
 
-    same(made.at({0, 0}).style.foreground.red, static_cast<std::uint8_t>(10));
-    same(made.at({0, 1}).style.foreground.red, static_cast<std::uint8_t>(40));
+    SAME(made.at({0, 0}).style.foreground.red, static_cast<std::uint8_t>(10));
+    SAME(made.at({0, 1}).style.foreground.red, static_cast<std::uint8_t>(40));
 }
 
 // --- Image ---------------------------------------------------------------------------------------
@@ -328,50 +328,50 @@ TRIAL("Preview: an image from bytes with a seam shows format and size in the sta
     top.children().add(one);
     (void)top.render({{0, 0}, {40, 8}});
 
-    ought(!one->focusable());
+    OUGHT(!one->focusable());
 
     one->await("/dom/obraz.png");
 
     // The frame takes the focus like an image: keys must not fall below the slate while the file
     // loads.
-    ought(one->focusable());
+    OUGHT(one->focusable());
 
     one->show("/dom/obraz.png", figure(reddish));
 
-    ought(!one->awaiting());
-    same(one->format(), talcite::Format::png);
-    ought(one->focusable());
+    OUGHT(!one->awaiting());
+    SAME(one->format(), talcite::Format::png);
+    OUGHT(one->focusable());
 
     Snapshot made = top.render({{0, 0}, {40, 8}});
 
-    same(read(made, 0), std::string{"obraz.png   PNG 4x2"});
-    ought(one->image()->busy());
+    SAME(read(made, 0), std::string{"obraz.png   PNG 4x2"});
+    OUGHT(one->image()->busy());
 
-    ought(pictured(loop, top, *one));
-    same(one->image()->frames(), std::size_t{1});
-    same(read(top.render({{0, 0}, {40, 8}}), 0), std::string{"obraz.png   PNG 4x2"});
+    OUGHT(pictured(loop, top, *one));
+    SAME(one->image()->frames(), std::size_t{1});
+    SAME(read(top.render({{0, 0}, {40, 8}}), 0), std::string{"obraz.png   PNG 4x2"});
 
     one->focus();
 
-    same(top.focused_node(), static_cast<talcite::ui::Node*>(one.get()));
+    SAME(top.focused_node(), static_cast<talcite::ui::Node*>(one.get()));
 
     texted(loop, top, *one, "/dom/plik.txt", "abc\n");
 
-    same(one->format(), talcite::Format::none);
-    ought(!one->focusable());
+    SAME(one->format(), talcite::Format::none);
+    OUGHT(!one->focusable());
 
     made = top.render({{0, 0}, {40, 8}});
 
-    same(read(made, 1), std::string{"abc"});
+    SAME(read(made, 1), std::string{"abc"});
 
     one->focus();
 
-    same(top.focused_node(), static_cast<talcite::ui::Node*>(one->viewer().get()));
+    SAME(top.focused_node(), static_cast<talcite::ui::Node*>(one->viewer().get()));
 
     one->clear();
 
-    same(one->format(), talcite::Format::none);
-    ought(!one->image()->held());
+    SAME(one->format(), talcite::Format::none);
+    OUGHT(!one->image()->held());
 
     // A source without a provider: the image is empty but still an image, with the format from the
     // header for the status line and the focus on the slate, as for every image. The caller decided
@@ -379,9 +379,9 @@ TRIAL("Preview: an image from bytes with a seam shows format and size in the sta
     one->await("/dom/obraz.png");
     one->show("/dom/obraz.png", talcite::figured(pictured(reddish), {}));
 
-    same(one->format(), talcite::Format::png);
-    ought(!one->image()->held());
-    ought(one->focusable());
+    SAME(one->format(), talcite::Format::png);
+    OUGHT(!one->image()->held());
+    OUGHT(one->focusable());
     (void)loop;
 }
 
@@ -408,41 +408,41 @@ TRIAL("Preview: await with a header writes the dimensions or the length in the f
     one->await("/dom/obraz.png");
     one->await("/dom/obraz.png", twa::ui::Head{pictured(heading), 900000});
 
-    ought(one->awaiting());
+    OUGHT(one->awaiting());
 
     Snapshot made = top.render({{0, 0}, {40, 8}});
 
-    ought(anywhere(made, "640x480"));
-    ought(!anywhere(made, "KB"));
-    same(read(made, 0), std::string{"obraz.png   loading…"});
+    OUGHT(anywhere(made, "640x480"));
+    OUGHT(!anywhere(made, "KB"));
+    SAME(read(made, 0), std::string{"obraz.png   loading…"});
 
     // In the middle: the frame takes lines 1 to 7 and the caption stands in its middle, not under the
     // title.
-    ought(read(made, 2).find("640x480") == std::string::npos);
-    ought(read(made, 4).find("640x480") != std::string::npos);
+    OUGHT(read(made, 2).find("640x480") == std::string::npos);
+    OUGHT(read(made, 4).find("640x480") != std::string::npos);
 
     one->show("/dom/obraz.png", figure(reddish));
 
-    ought(!anywhere(top.render({{0, 0}, {40, 8}}), "640x480"));
+    OUGHT(!anywhere(top.render({{0, 0}, {40, 8}}), "640x480"));
 
     // Text: a header without dimensions, so the length, which tells how much is coming.
     one->await("/dom/plik.txt", twa::ui::Head{Bytes{std::byte{'a'}, std::byte{'b'}}, 12345});
 
     made = top.render({{0, 0}, {40, 8}});
 
-    ought(anywhere(made, "12.1 KB"));
-    same(read(made, 0), std::string{"plik.txt   loading…"});
+    OUGHT(anywhere(made, "12.1 KB"));
+    SAME(read(made, 0), std::string{"plik.txt   loading…"});
 
     // An announcement for another file without a header: an empty frame.
     one->await("/dom/drugi.png");
 
-    ought(!anywhere(top.render({{0, 0}, {40, 8}}), "12.1 KB"));
+    OUGHT(!anywhere(top.render({{0, 0}, {40, 8}}), "12.1 KB"));
 
     // Without a length and without dimensions there is nothing to write: zero bytes means
     // "nothing has been read".
     one->await("/dom/drugi.png", twa::ui::Head{});
 
-    ought(!anywhere(top.render({{0, 0}, {40, 8}}), " B"));
+    OUGHT(!anywhere(top.render({{0, 0}, {40, 8}}), " B"));
 }
 
 // Animation: the frames are computed after the first paint; Space pauses and resumes, the arrows
@@ -460,52 +460,52 @@ TRIAL("Preview: animation: Space pauses, the arrows step with a pause") {
     one->show("/dom/ruch.gif", figure(spinning));
     one->focus();
 
-    ought(pictured(loop, top, *one));
+    OUGHT(pictured(loop, top, *one));
 
-    same(one->image()->frames(), std::size_t{3});
-    ought(one->image()->play());
+    SAME(one->image()->frames(), std::size_t{3});
+    OUGHT(one->image()->play());
 
     pressed(top, U' ');
 
-    ought(!one->image()->play());
+    OUGHT(!one->image()->play());
 
     Snapshot made = top.render({{0, 0}, {40, 8}});
 
-    ought(read(made, 0).find("GIF 3x3") != std::string::npos);
-    ought(read(made, 0).find("/3") != std::string::npos);
-    ought(read(made, 0).find("paused") != std::string::npos);
+    OUGHT(read(made, 0).find("GIF 3x3") != std::string::npos);
+    OUGHT(read(made, 0).find("/3") != std::string::npos);
+    OUGHT(read(made, 0).find("paused") != std::string::npos);
 
     one->image()->still(0);
 
     pressed(top, talcite::ui::Code::right);
 
-    same(one->image()->still(), std::size_t{1});
+    SAME(one->image()->still(), std::size_t{1});
 
     pressed(top, talcite::ui::Code::right);
     pressed(top, talcite::ui::Code::right);
 
-    same(one->image()->still(), std::size_t{0});
+    SAME(one->image()->still(), std::size_t{0});
 
     pressed(top, talcite::ui::Code::left);
 
-    same(one->image()->still(), std::size_t{2});
+    SAME(one->image()->still(), std::size_t{2});
 
     pressed(top, talcite::ui::Code::home);
 
-    same(one->image()->still(), std::size_t{0});
+    SAME(one->image()->still(), std::size_t{0});
 
     made = top.render({{0, 0}, {40, 8}});
 
-    ought(read(made, 0).find("1/3") != std::string::npos);
+    OUGHT(read(made, 0).find("1/3") != std::string::npos);
 
     pressed(top, U' ');
 
-    ought(one->image()->play());
+    OUGHT(one->image()->play());
 
     // An arrow on a running animation pauses it and makes a step.
     pressed(top, talcite::ui::Code::right);
 
-    ought(!one->image()->play());
+    OUGHT(!one->image()->play());
 
     // A still image: the keys are not its own.
     one->await("/dom/obraz.png");
@@ -514,5 +514,5 @@ TRIAL("Preview: animation: Space pauses, the arrows step with a pause") {
 
     talcite::ui::KeyEvent space{talcite::ui::Key{U' '}};
 
-    ought(!top.dispatch(space));
+    OUGHT(!top.dispatch(space));
 }

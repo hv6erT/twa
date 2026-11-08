@@ -40,7 +40,7 @@
 #include "talcite/tick.hpp"
 #include "twa/episodesdialog.hpp"
 #include "image.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 #include "xml.hpp"
 
@@ -356,12 +356,12 @@ TRIAL("Card: without sources there is no web search") {
 
     Stage bare{filmed(tree), shelved(tree), std::nullopt};
 
-    ought(button(*bare.window, "Search the web") == nullptr);
+    OUGHT(button(*bare.window, "Search the web") == nullptr);
 
     Stage empty{filmed(tree), shelved(tree), searched({})};
 
-    ought(button(*empty.window, "Search the web") == nullptr);
-    ought(!anywhere(empty.seen(), "Search the web"));
+    OUGHT(button(*empty.window, "Search the web") == nullptr);
+    OUGHT(!anywhere(empty.seen(), "Search the web"));
 }
 
 // "Search the web" asks the source with the title and year from the fields, the candidates dialog
@@ -382,46 +382,46 @@ TRIAL("Card: the web search fills the fields with the candidate's description") 
 
     Stage stage{film, shelved(tree), searched(source)};
 
-    ought(anywhere(stage.seen(), "Search the web"));
+    OUGHT(anywhere(stage.seen(), "Search the web"));
 
     twa::ui::CandidatesDialog* window = candidates(loop, stage);
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     const std::vector<Identity> asked = source->asked();
 
-    same(asked.size(), std::size_t{1});
-    same(asked.front().title, std::string{"Heat"});
-    same(asked.front().years.from, std::optional<int>{1996});
+    SAME(asked.size(), std::size_t{1});
+    SAME(asked.front().title, std::string{"Heat"});
+    SAME(asked.front().years.from, std::optional<int>{1996});
 
     // The details of the candidate under the cursor arrive in the candidates dialog; the pick takes
     // them from there.
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
-    ought(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
-    same(source->details.load(), 1);
-    same(stage.window->status(), std::string{"Description ready — “Write” saves it."});
-    same(stage.window->whence(), std::string{"Sources: TMDB"});
+    OUGHT(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
+    SAME(source->details.load(), 1);
+    SAME(stage.window->status(), std::string{"Description ready — “Write” saves it."});
+    SAME(stage.window->whence(), std::string{"Sources: TMDB"});
 
     const Card got = stage.window->value();
 
-    same(got.identity.title, std::string{"Gorączka"});
-    same(got.identity.years.from, std::optional<int>{1995});
-    same(*got.description.get<std::string>(Trait::original), std::string{"Heat"});
-    same(*got.description.get<std::string>(Trait::outline), std::string{"Nowy zarys."});
-    same(*got.description.get<std::string>(Trait::rated), std::string{"R"});
-    same(*got.description.get<std::vector<std::string>>(Trait::director), std::vector<std::string>{"Michael Mann"});
-    same(*got.description.get<std::vector<std::string>>(Trait::studio),
+    SAME(got.identity.title, std::string{"Gorączka"});
+    SAME(got.identity.years.from, std::optional<int>{1995});
+    SAME(*got.description.get<std::string>(Trait::original), std::string{"Heat"});
+    SAME(*got.description.get<std::string>(Trait::outline), std::string{"Nowy zarys."});
+    SAME(*got.description.get<std::string>(Trait::rated), std::string{"R"});
+    SAME(*got.description.get<std::vector<std::string>>(Trait::director), std::vector<std::string>{"Michael Mann"});
+    SAME(*got.description.get<std::vector<std::string>>(Trait::studio),
          (std::vector<std::string>{"Warner Bros., Inc.", "Forward Pass"}));
-    same(got.description.get<std::vector<Actor>>(Trait::cast)->front().thumb, std::string{"https://obraz/pacino.jpg"});
+    SAME(got.description.get<std::vector<Actor>>(Trait::cast)->front().thumb, std::string{"https://obraz/pacino.jpg"});
     using Ids = std::map<std::string, std::string>;
 
-    same(got.description.get<Ids>(Trait::ids)->at("imdb"), std::string{"tt0113277"});
-    same(*got.description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{170});
+    SAME(got.description.get<Ids>(Trait::ids)->at("imdb"), std::string{"tt0113277"});
+    SAME(*got.description.get<std::chrono::minutes>(Trait::runtime), std::chrono::minutes{170});
 
     // Nothing on disk until the user says so.
-    ought(!stdfs::exists(tree.root / "Heat (1995)" / "movie.nfo"));
+    OUGHT(!stdfs::exists(tree.root / "Heat (1995)" / "movie.nfo"));
 }
 
 // A pick before the details reached the candidates dialog: the card fetches the description itself
@@ -438,19 +438,19 @@ TRIAL("Card: a pick before the details, and the card fetches the description its
 
     twa::ui::CandidatesDialog* window = candidates(loop, stage);
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     clicked(*window, "Pick");
 
-    ought(stage.modals->current() == stage.window.get());
-    ought(stage.window->status().find("Fetching the description") != std::string::npos);
+    OUGHT(stage.modals->current() == stage.window.get());
+    OUGHT(stage.window->status().find("Fetching the description") != std::string::npos);
 
-    ought(awaited(loop, [&source] { return source->parked() == 2; }));
+    OUGHT(awaited(loop, [&source] { return source->parked() == 2; }));
 
     source->released();
 
-    ought(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
-    same(stage.window->value().identity.title, std::string{"Gorączka"});
+    OUGHT(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
+    SAME(stage.window->value().identity.title, std::string{"Gorączka"});
 }
 
 // Troubles: a refused search is reported in the card's status line, without a candidates dialog; so
@@ -465,8 +465,8 @@ TRIAL("Card: a source refusal goes to the status line, and None of them changes 
 
         clicked(*stage.window, "Search the web");
 
-        ought(awaited(loop, [&stage] { return stage.window->status().find("needs a key") != std::string::npos; }));
-        ought(stage.modals->current() == stage.window.get());
+        OUGHT(awaited(loop, [&stage] { return stage.window->status().find("needs a key") != std::string::npos; }));
+        OUGHT(stage.modals->current() == stage.window.get());
     }
 
     {
@@ -479,19 +479,19 @@ TRIAL("Card: a source refusal goes to the status line, and None of them changes 
 
         twa::ui::CandidatesDialog* window = candidates(loop, stage);
 
-        ought(window != nullptr);
+        OUGHT(window != nullptr);
 
         clicked(*window, "Pick");
 
-        ought(awaited(loop, [&stage] { return stage.window->status().find("does not answer") != std::string::npos; }));
-        same(stage.window->value().identity.title, std::string{"Heat"});
+        OUGHT(awaited(loop, [&stage] { return stage.window->status().find("does not answer") != std::string::npos; }));
+        SAME(stage.window->value().identity.title, std::string{"Heat"});
     }
 
     Stage stage{filmed(tree), shelved(tree), searched(std::make_shared<Detailing>())};
 
     twa::ui::CandidatesDialog* window = candidates(loop, stage);
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     clicked(*window, "None of them");
 
@@ -499,9 +499,9 @@ TRIAL("Card: a source refusal goes to the status line, and None of them changes 
 
     const Card got = stage.window->value();
 
-    same(got.identity.title, std::string{"Heat"});
-    same(*got.description.get<std::string>(Trait::outline), std::string{"Stary zarys."});
-    ought(stage.window->whence().find("TMDB") == std::string::npos);
+    SAME(got.identity.title, std::string{"Heat"});
+    SAME(*got.description.get<std::string>(Trait::outline), std::string{"Stary zarys."});
+    OUGHT(stage.window->whence().find("TMDB") == std::string::npos);
 }
 
 // The description from the web goes to disk only through "Write", and then in full, with the title
@@ -515,20 +515,20 @@ TRIAL("Card: Write saves the description from the web") {
 
     twa::ui::CandidatesDialog* window = candidates(loop, stage);
 
-    ought(window != nullptr);
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
+    OUGHT(window != nullptr);
+    OUGHT(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy(); }));
 
     const std::string written = tree.slurped(tree.root / "Heat (1995)" / "movie.nfo");
 
-    ought(written.find("Gorączka") != std::string::npos);
-    ought(written.find("Michael Mann") != std::string::npos);
-    ought(written.find("Warner Bros., Inc.") != std::string::npos);
+    OUGHT(written.find("Gorączka") != std::string::npos);
+    OUGHT(written.find("Michael Mann") != std::string::npos);
+    OUGHT(written.find("Warner Bros., Inc.") != std::string::npos);
 }
 
 // A field the person emptied takes its trait out of the NFO; the traits left alone stay there.
@@ -543,10 +543,10 @@ TRIAL("Card: Write takes an emptied trait out of the NFO") {
 
         clicked(*stage.window, "Write");
 
-        ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
+        OUGHT(awaited(loop, [&stage] { return !stage.window->busy(); }));
     }
 
-    ought(tree.slurped(nfo).find("<mpaa>R</mpaa>") != std::string::npos);
+    OUGHT(tree.slurped(nfo).find("<mpaa>R</mpaa>") != std::string::npos);
 
     Stage stage{filmed(tree), shelved(tree), std::nullopt};
 
@@ -559,12 +559,12 @@ TRIAL("Card: Write takes an emptied trait out of the NFO") {
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy(); }));
 
     const std::string written = tree.slurped(nfo);
 
-    ought(written.find("<mpaa>") == std::string::npos);
-    ought(written.find("Stary zarys.") != std::string::npos);
+    OUGHT(written.find("<mpaa>") == std::string::npos);
+    OUGHT(written.find("Stary zarys.") != std::string::npos);
 }
 
 // The screen gives the card a search from the current settings when it has sources; without them
@@ -597,27 +597,27 @@ TRIAL("Card: a screen with sources gives the card a web search in the language f
 
         one.visit(one.left(), where);
 
-        ought(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
+        OUGHT(awaited(loop, [&one, &where] { return one.left()->where() == where && !one.left()->entries().empty() && !one.left()->shelving(); }));
 
         (void)one.render({{0, 0}, {100, 30}});
 
         for (std::size_t at = 0; at < one.left()->entries().size(); ++at)
             if (one.left()->entries()[at].where.filename() == "Heat (1995)") one.left()->table()->which(at);
 
-        ought(pressed(one, U'c', talcite::ui::Mods{.alt = true}));
+        OUGHT(pressed(one, U'c', talcite::ui::Mods{.alt = true}));
 
         auto* card = dynamic_cast<twa::ui::CardDialog*>(one.modals()->current());
 
-        ought(card != nullptr);
-        same(button(*card, "Search the web") != nullptr, sourced);
+        OUGHT(card != nullptr);
+        SAME(button(*card, "Search the web") != nullptr, sourced);
 
         if (!sourced) continue;
 
         clicked(*card, "Search the web");
 
-        ought(awaited(loop, [&one] { return dynamic_cast<twa::ui::CandidatesDialog*>(one.modals()->current()) != nullptr; }));
-        ought(!source->asked().empty());
-        same(source->language(), std::string{"de-DE"});
+        OUGHT(awaited(loop, [&one] { return dynamic_cast<twa::ui::CandidatesDialog*>(one.modals()->current()) != nullptr; }));
+        OUGHT(!source->asked().empty());
+        SAME(source->language(), std::string{"de-DE"});
     }
 }
 
@@ -646,20 +646,20 @@ TRIAL("Card: a yes/no trait from the candidate lands in its choice") {
 
     Stage stage{album, shelved(tree), searched(source)};
 
-    ought(!stage.window->value().description.has(Trait::compilation));
+    OUGHT(!stage.window->value().description.has(Trait::compilation));
 
     twa::ui::CandidatesDialog* window = candidates(loop, stage);
 
-    ought(window != nullptr);
-    ought(awaited(loop, [&source] { return source->details.load() == 1; }));
-    ought(awaited(loop, [&stage] { return !anywhere(stage.seen(), "Fetching"); }));
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
+    OUGHT(window != nullptr);
+    OUGHT(awaited(loop, [&source] { return source->details.load() == 1; }));
+    OUGHT(awaited(loop, [&stage] { return !anywhere(stage.seen(), "Fetching"); }));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
 
     const Card got = stage.window->value();
     const bool* flag = got.description.get<bool>(Trait::compilation);
 
-    ought(flag != nullptr && *flag);
+    OUGHT(flag != nullptr && *flag);
 }
 
 // The search takes the title and year from the fields, not from the card as it was opened, since
@@ -673,28 +673,28 @@ TRIAL("Card: the search takes the title and year from the fields, once per press
     Stage stage{filmed(tree), shelved(tree), searched(source)};
 
     // On opening, the focus is in the title field.
-    for (int one = 0; one < 4; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
+    for (int one = 0; one < 4; ++one) OUGHT(pressed(stage, talcite::ui::Code::backspace));
 
     typed(stage, "Gorączka");
 
-    ought(pressed(stage, talcite::ui::Code::tab));
+    OUGHT(pressed(stage, talcite::ui::Code::tab));
 
-    for (int one = 0; one < 4; ++one) ought(pressed(stage, talcite::ui::Code::backspace));
+    for (int one = 0; one < 4; ++one) OUGHT(pressed(stage, talcite::ui::Code::backspace));
 
     typed(stage, "1994");
 
     clicked(*stage.window, "Search the web");
     clicked(*stage.window, "Search the web");
 
-    ought(awaited(loop, [&stage] { return dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current()) != nullptr; }));
+    OUGHT(awaited(loop, [&stage] { return dynamic_cast<twa::ui::CandidatesDialog*>(stage.modals->current()) != nullptr; }));
 
     settled(loop, 10);
 
     const std::vector<Identity> asked = source->asked();
 
-    same(asked.size(), std::size_t{1});
-    same(asked.front().title, std::string{"Gorączka"});
-    same(asked.front().years.from, std::optional<int>{1994});
+    SAME(asked.size(), std::size_t{1});
+    SAME(asked.front().title, std::string{"Gorączka"});
+    SAME(asked.front().years.from, std::optional<int>{1994});
 }
 
 namespace {
@@ -737,14 +737,14 @@ talcite::ui::Tick* tick(talcite::ui::Node& under, const std::string& text) {
 // Picks the candidate in the candidates dialog, once its card has the details and its poster has
 // come or is known to be missing, and waits until the description is in the fields.
 void picked(talcite::Loop& loop, Stage& stage) {
-    ought(candidates(loop, stage) != nullptr);
-    ought(awaited(loop, [&stage] {
+    OUGHT(candidates(loop, stage) != nullptr);
+    OUGHT(awaited(loop, [&stage] {
         const talcite::Snapshot shown = stage.seen();
 
         return anywhere(shown, "Michael Mann") && (pictured(*stage.modals->current()) || anywhere(shown, "no poster"));
     }));
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
 }
 
 }
@@ -765,23 +765,23 @@ TRIAL("Card: the candidate's poster goes next to the NFO") {
 
     Stage stage{filmed(tree), shelved(tree), searched(source), images()};
 
-    ought(tick(*stage.window, "Fetch the poster") == nullptr);
+    OUGHT(tick(*stage.window, "Fetch the poster") == nullptr);
 
     picked(loop, stage);
 
     talcite::ui::Tick* poster = tick(*stage.window, "Fetch the poster");
 
-    ought(poster != nullptr);
-    ought(poster->enabled());
-    ought(poster->ticked());
+    OUGHT(poster != nullptr);
+    OUGHT(poster->enabled());
+    OUGHT(poster->ticked());
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
-    ought(stage.window->changed());
-    same(source->posters.load(), 1);
-    ought(tree.slurped(tree.root / "Heat (1995)" / "movie.nfo").find("Gorączka") != std::string::npos);
-    same(tree.slurped(tree.root / "Heat (1995)" / "poster.png"), spelled(picture()));
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy(); }));
+    OUGHT(stage.window->changed());
+    SAME(source->posters.load(), 1);
+    OUGHT(tree.slurped(tree.root / "Heat (1995)" / "movie.nfo").find("Gorączka") != std::string::npos);
+    SAME(tree.slurped(tree.root / "Heat (1995)" / "poster.png"), spelled(picture()));
 }
 
 // A poster that did not arrive or is not an image: the NFO file stays, the dialog stays open with the
@@ -804,22 +804,22 @@ TRIAL("Card: a bad poster leaves the NFO, keeps the dialog, and the second write
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
-    ought(stage.modals->current() == stage.window.get());
-    ought(stage.window->changed());
-    ought(stage.window->status().find("The NFO is written, the poster is not") != std::string::npos);
-    ought(stage.window->status().find("neither JPEG nor PNG") != std::string::npos);
-    ought(!tick(*stage.window, "Fetch the poster")->ticked());
-    ought(tree.slurped(tree.root / "Heat (1995)" / "movie.nfo").find("Gorączka") != std::string::npos);
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy(); }));
+    OUGHT(stage.modals->current() == stage.window.get());
+    OUGHT(stage.window->changed());
+    OUGHT(stage.window->status().find("The NFO is written, the poster is not") != std::string::npos);
+    OUGHT(stage.window->status().find("neither JPEG nor PNG") != std::string::npos);
+    OUGHT(!tick(*stage.window, "Fetch the poster")->ticked());
+    OUGHT(tree.slurped(tree.root / "Heat (1995)" / "movie.nfo").find("Gorączka") != std::string::npos);
 
     std::error_code why;
 
-    ought(!stdfs::exists(tree.root / "Heat (1995)" / "poster.jpg", why));
+    OUGHT(!stdfs::exists(tree.root / "Heat (1995)" / "poster.jpg", why));
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return stage.modals->current() != stage.window.get(); }));
-    same(source->posters.load(), 2);
+    OUGHT(awaited(loop, [&stage] { return stage.modals->current() != stage.window.get(); }));
+    SAME(source->posters.load(), 2);
 }
 
 // A candidate without a poster, a dialog without a decoder, a card without sources: no box.
@@ -835,20 +835,20 @@ TRIAL("Card: no poster box without a candidate poster, without a decoder or with
 
     picked(loop, stage);
 
-    ought(tick(*stage.window, "Fetch the poster") == nullptr);
+    OUGHT(tick(*stage.window, "Fetch the poster") == nullptr);
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
-    same(source->posters.load(), 0);
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy(); }));
+    SAME(source->posters.load(), 0);
 
     Stage blind{filmed(tree), shelved(tree), searched(source)};
 
-    ought(tick(*blind.window, "Fetch the poster") == nullptr);
+    OUGHT(tick(*blind.window, "Fetch the poster") == nullptr);
 
     Stage offline{filmed(tree), shelved(tree), std::nullopt, images()};
 
-    ought(tick(*offline.window, "Fetch the poster") == nullptr);
+    OUGHT(tick(*offline.window, "Fetch the poster") == nullptr);
 }
 
 // A card that only describes (the plan window's "Describe by hand") writes nothing. The web search
@@ -868,25 +868,25 @@ TRIAL("Card: describing by hand writes nothing, Use this description answers wit
 
     Stage stage{filmed(tree), shelved(tree), searched(source), images(), describing};
 
-    ought(button(*stage.window, "Write") == nullptr);
-    ought(button(*stage.window, "Use this description") != nullptr);
-    ought(button(*stage.window, "Poster from file…") == nullptr);
-    ought(!stage.window->described().has_value());
+    OUGHT(button(*stage.window, "Write") == nullptr);
+    OUGHT(button(*stage.window, "Use this description") != nullptr);
+    OUGHT(button(*stage.window, "Poster from file…") == nullptr);
+    OUGHT(!stage.window->described().has_value());
 
     twa::ui::CandidatesDialog* window = candidates(loop, stage);
 
-    ought(window != nullptr);
-    ought(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
-    same(stage.window->status(), std::string{"Description ready — “Use this description” takes it."});
-    ought(tick(*stage.window, "Fetch the poster") == nullptr);
+    OUGHT(window != nullptr);
+    OUGHT(awaited(loop, [&stage] { return anywhere(stage.seen(), "Michael Mann"); }));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&stage] { return stage.window->whence().find("TMDB") != std::string::npos; }));
+    SAME(stage.window->status(), std::string{"Description ready — “Use this description” takes it."});
+    OUGHT(tick(*stage.window, "Fetch the poster") == nullptr);
 
     std::vector<talcite::ui::Field*> fields;
 
     gathered(*stage.window, fields);
 
-    ought(fields.size() > 1);
+    OUGHT(fields.size() > 1);
 
     if (fields.size() < 2) return;
 
@@ -894,10 +894,10 @@ TRIAL("Card: describing by hand writes nothing, Use this description answers wit
 
     clicked(*stage.window, "Use this description");
 
-    ought(stage.modals->current() != nullptr);
-    ought(!stage.window->described().has_value());
-    ought(!stage.window->status().empty());
-    ought(stage.window->status() != "Description ready — “Use this description” takes it.");
+    OUGHT(stage.modals->current() != nullptr);
+    OUGHT(!stage.window->described().has_value());
+    OUGHT(!stage.window->status().empty());
+    OUGHT(stage.window->status() != "Description ready — “Use this description” takes it.");
 
     fields[1]->text("1995");
 
@@ -905,15 +905,15 @@ TRIAL("Card: describing by hand writes nothing, Use this description answers wit
 
     clicked(*stage.window, "Use this description");
 
-    ought(stage.modals->current() == nullptr);
-    ought(stage.window->described().has_value());
-    ought(*stage.window->described() == wanted);
-    same(stage.window->described()->identity.title, std::string{"Gorączka"});
-    same(*stage.window->described()->description.get<std::vector<std::string>>(Trait::director),
+    OUGHT(stage.modals->current() == nullptr);
+    OUGHT(stage.window->described().has_value());
+    OUGHT(*stage.window->described() == wanted);
+    SAME(stage.window->described()->identity.title, std::string{"Gorączka"});
+    SAME(*stage.window->described()->description.get<std::vector<std::string>>(Trait::director),
          std::vector<std::string>{"Michael Mann"});
-    ought(!stage.window->changed());
-    ought(!stdfs::exists(tree.root / "Heat (1995)" / "movie.nfo"));
-    same(source->posters.load(), 0);
+    OUGHT(!stage.window->changed());
+    OUGHT(!stdfs::exists(tree.root / "Heat (1995)" / "movie.nfo"));
+    SAME(source->posters.load(), 0);
 
     // Without a place for an NFO a card that describes still takes the description: it writes
     // nothing to need one for.
@@ -923,14 +923,14 @@ TRIAL("Card: describing by hand writes nothing, Use this description answers wit
 
     Stage bare{placeless, shelved(tree), std::nullopt, {}, describing};
 
-    ought(button(*bare.window, "Use this description")->enabled());
-    same(bare.window->status(), std::string{});
+    OUGHT(button(*bare.window, "Use this description")->enabled());
+    SAME(bare.window->status(), std::string{});
 
     clicked(*bare.window, "Use this description");
 
-    ought(bare.modals->current() == nullptr);
-    ought(bare.window->described().has_value());
-    same(bare.window->described()->identity.title, std::string{"Heat"});
+    OUGHT(bare.modals->current() == nullptr);
+    OUGHT(bare.window->described().has_value());
+    SAME(bare.window->described()->identity.title, std::string{"Heat"});
 }
 
 // Where the poster goes: for a loose film, next to the video, under its name with the layout's
@@ -961,8 +961,8 @@ TRIAL("Card: the poster of a loose film goes next to the video, an existing one 
 
         clicked(*stage.window, "Write");
 
-        ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
-        same(tree.slurped(tree.root / "Heat.1995-poster.png"), spelled(picture()));
+        OUGHT(awaited(loop, [&stage] { return !stage.window->busy(); }));
+        SAME(tree.slurped(tree.root / "Heat.1995-poster.png"), spelled(picture()));
     }
 
     // A poster of another type stays, and the new one goes next to it under its own extension.
@@ -979,9 +979,9 @@ TRIAL("Card: the poster of a loose film goes next to the video, an existing one 
 
         clicked(*stage.window, "Write");
 
-        ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
-        same(tree.slurped(other.poster), std::string{"jpeg"});
-        same(tree.slurped(other.path / "poster.png"), spelled(picture()));
+        OUGHT(awaited(loop, [&stage] { return !stage.window->busy(); }));
+        SAME(tree.slurped(other.poster), std::string{"jpeg"});
+        SAME(tree.slurped(other.path / "poster.png"), spelled(picture()));
     }
 
     Item boxed = filmed(tree);
@@ -996,10 +996,10 @@ TRIAL("Card: the poster of a loose film goes next to the video, an existing one 
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
-    same(tree.slurped(boxed.poster), spelled(picture()));
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy(); }));
+    SAME(tree.slurped(boxed.poster), spelled(picture()));
 
-    same(tree.slurped(boxed.path / "poster.png"), spelled(picture()));
+    SAME(tree.slurped(boxed.path / "poster.png"), spelled(picture()));
 }
 
 namespace {
@@ -1080,28 +1080,28 @@ TRIAL("Card: an album cover without an address comes from the image source as fo
 
     Stage stage{album, Library{tree.root, Layout::jellyfin, Realm::music}, searched(source), images()};
 
-    ought(tick(*stage.window, "Fetch the cover") == nullptr);
-    ought(candidates(loop, stage) != nullptr);
-    ought(awaited(loop, [&stage] { return pictured(*stage.modals->current()); }));
-    same(source->posters.load(), 1);
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(awaited(loop, [&stage] { return stage.window->whence().find("MusicBrainz") != std::string::npos; }));
+    OUGHT(tick(*stage.window, "Fetch the cover") == nullptr);
+    OUGHT(candidates(loop, stage) != nullptr);
+    OUGHT(awaited(loop, [&stage] { return pictured(*stage.modals->current()); }));
+    SAME(source->posters.load(), 1);
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&stage] { return stage.window->whence().find("MusicBrainz") != std::string::npos; }));
 
     talcite::ui::Tick* cover = tick(*stage.window, "Fetch the cover");
 
-    ought(cover != nullptr);
+    OUGHT(cover != nullptr);
 
     if (cover == nullptr) return;
 
-    ought(cover->enabled());
-    ought(cover->ticked());
+    OUGHT(cover->enabled());
+    OUGHT(cover->ticked());
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
-    same(source->posters.load(), 1);
-    ought(tree.slurped(album.path / "album.nfo").find("Pink Floyd") != std::string::npos);
-    same(tree.slurped(album.path / "folder.png"), spelled(picture()));
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy(); }));
+    SAME(source->posters.load(), 1);
+    OUGHT(tree.slurped(album.path / "album.nfo").find("Pink Floyd") != std::string::npos);
+    SAME(tree.slurped(album.path / "folder.png"), spelled(picture()));
 }
 
 // A TLS handshake refusal with a reason is reported as a sentence about the server, by name: for the
@@ -1122,7 +1122,7 @@ TRIAL("Card: a TLS handshake refusal names the server") {
 
         clicked(*stage.window, "Search the web");
 
-        ought(awaited(loop, [&stage] {
+        OUGHT(awaited(loop, [&stage] {
             return stage.window->status().find("does not trust the issuer of the certificate of api.themoviedb.org") !=
                    std::string::npos;
         }));
@@ -1137,7 +1137,7 @@ TRIAL("Card: a TLS handshake refusal names the server") {
 
         clicked(*stage.window, "Search the web");
 
-        ought(awaited(loop, [&stage] { return stage.window->status().find("does not answer") != std::string::npos; }));
+        OUGHT(awaited(loop, [&stage] { return stage.window->status().find("does not answer") != std::string::npos; }));
     }
 
     const auto source = std::make_shared<Detailing>();
@@ -1151,9 +1151,9 @@ TRIAL("Card: a TLS handshake refusal names the server") {
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy(); }));
-    ought(stage.window->status().find("The NFO is written, the poster is not") != std::string::npos);
-    ought(stage.window->status().find("The certificate of image.tmdb.org has expired or is not valid yet") !=
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy(); }));
+    OUGHT(stage.window->status().find("The NFO is written, the poster is not") != std::string::npos);
+    OUGHT(stage.window->status().find("The certificate of image.tmdb.org has expired or is not valid yet") !=
           std::string::npos);
 }
 
@@ -1174,35 +1174,35 @@ TRIAL("Card: a poster from a file waits for Write and goes where a downloaded on
         made << spelled(picture());
     }
 
-    ought(button(*stage.window, "Poster from file…") != nullptr);
+    OUGHT(button(*stage.window, "Poster from file…") != nullptr);
 
     clicked(*stage.window, "Poster from file…");
 
-    ought(stage.modals->current() != stage.window.get());
-    ought(anywhere(stage.seen(), "Picture file (JPEG or PNG):"));
-    ought(anywhere(stage.seen(), native("Heat (1995)/")));
+    OUGHT(stage.modals->current() != stage.window.get());
+    OUGHT(anywhere(stage.seen(), "Picture file (JPEG or PNG):"));
+    OUGHT(anywhere(stage.seen(), native("Heat (1995)/")));
 
     // The field starts in the film's folder; the name goes after it.
     typed(stage, "skan.png");
 
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(awaited(loop, [&stage] { return stage.window->status().find("The poster from skan.png is ready") != std::string::npos; }));
-    ought(stage.modals->current() == stage.window.get());
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(awaited(loop, [&stage] { return stage.window->status().find("The poster from skan.png is ready") != std::string::npos; }));
+    OUGHT(stage.modals->current() == stage.window.get());
 
     std::error_code why;
 
-    ought(!stdfs::exists(tree.root / "Heat (1995)" / "poster.png", why));
+    OUGHT(!stdfs::exists(tree.root / "Heat (1995)" / "poster.png", why));
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
-    ought(stage.window->changed());
-    same(tree.slurped(tree.root / "Heat (1995)" / "poster.png"), spelled(picture()));
-    ought(tree.slurped(tree.root / "Heat (1995)" / "movie.nfo").find("Heat") != std::string::npos);
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+    OUGHT(stage.window->changed());
+    SAME(tree.slurped(tree.root / "Heat (1995)" / "poster.png"), spelled(picture()));
+    OUGHT(tree.slurped(tree.root / "Heat (1995)" / "movie.nfo").find("Heat") != std::string::npos);
 
     Stage blind{filmed(tree), shelved(tree), std::nullopt};
 
-    ought(button(*blind.window, "Poster from file…") == nullptr);
+    OUGHT(button(*blind.window, "Poster from file…") == nullptr);
 }
 
 namespace {
@@ -1218,7 +1218,7 @@ void filed(talcite::Loop& loop, Stage& stage, const std::string& button, const s
 
     (void)pressed(stage, talcite::ui::Code::enter);
 
-    ought(awaited(loop, [&stage] {
+    OUGHT(awaited(loop, [&stage] {
         return stage.modals->current() == stage.window.get() && stage.window->status().find("Reading") == std::string::npos;
     }));
 }
@@ -1248,28 +1248,28 @@ TRIAL("Card: a poster from a file that is no picture is refused before Write") {
 
     filed(loop, stage, "Poster from file…", "skan.png");
 
-    ought(stage.window->status().find("The poster from skan.png is ready") != std::string::npos);
-    ought(tick(*stage.window, "Poster from skan.png") != nullptr && tick(*stage.window, "Poster from skan.png")->ticked());
+    OUGHT(stage.window->status().find("The poster from skan.png is ready") != std::string::npos);
+    OUGHT(tick(*stage.window, "Poster from skan.png") != nullptr && tick(*stage.window, "Poster from skan.png")->ticked());
 
     filed(loop, stage, "Poster from file…", "opis.txt");
 
-    ought(stage.window->status().find("neither JPEG nor PNG") != std::string::npos);
-    ought(tick(*stage.window, "Poster from skan.png") == nullptr);
+    OUGHT(stage.window->status().find("neither JPEG nor PNG") != std::string::npos);
+    OUGHT(tick(*stage.window, "Poster from skan.png") == nullptr);
 
     filed(loop, stage, "Poster from file…", "brak.png");
 
-    ought(stage.window->status().find("ready") == std::string::npos);
-    ought(stage.window->status().find("neither JPEG nor PNG") == std::string::npos);
+    OUGHT(stage.window->status().find("ready") == std::string::npos);
+    OUGHT(stage.window->status().find("neither JPEG nor PNG") == std::string::npos);
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
 
     std::error_code why;
 
-    ought(!stdfs::exists(tree.root / "Heat (1995)" / "poster.png", why));
-    ought(!stdfs::exists(tree.root / "Heat (1995)" / "poster.jpg", why));
-    ought(stdfs::exists(tree.root / "Heat (1995)" / "movie.nfo", why));
+    OUGHT(!stdfs::exists(tree.root / "Heat (1995)" / "poster.png", why));
+    OUGHT(!stdfs::exists(tree.root / "Heat (1995)" / "poster.jpg", why));
+    OUGHT(stdfs::exists(tree.root / "Heat (1995)" / "movie.nfo", why));
 }
 
 // The picture is the one chosen last: a candidate's poster after a picture from a file takes its
@@ -1298,17 +1298,17 @@ TRIAL("Card: of a poster from a file and one from the web, the later goes") {
 
         filed(loop, stage, "Poster from file…", scan);
 
-        ought(tick(*stage.window, "Poster from skan.png") != nullptr);
+        OUGHT(tick(*stage.window, "Poster from skan.png") != nullptr);
 
         picked(loop, stage);
 
-        ought(tick(*stage.window, "Poster from skan.png") == nullptr);
-        ought(tick(*stage.window, "Fetch the poster") != nullptr && tick(*stage.window, "Fetch the poster")->ticked());
+        OUGHT(tick(*stage.window, "Poster from skan.png") == nullptr);
+        OUGHT(tick(*stage.window, "Fetch the poster") != nullptr && tick(*stage.window, "Fetch the poster")->ticked());
 
         clicked(*stage.window, "Write");
 
-        ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
-        same(source->posters.load(), 1);
+        OUGHT(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+        SAME(source->posters.load(), 1);
     }
 
     std::error_code why;
@@ -1325,13 +1325,13 @@ TRIAL("Card: of a poster from a file and one from the web, the later goes") {
     picked(loop, stage);
     filed(loop, stage, "Poster from file…", scan);
 
-    ought(tick(*stage.window, "Poster from skan.png") != nullptr && tick(*stage.window, "Poster from skan.png")->ticked());
+    OUGHT(tick(*stage.window, "Poster from skan.png") != nullptr && tick(*stage.window, "Poster from skan.png")->ticked());
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
-    same(source->posters.load(), 1);
-    same(tree.slurped(tree.root / "Heat (1995)" / "poster.png"), spelled(picture()));
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+    SAME(source->posters.load(), 1);
+    SAME(tree.slurped(tree.root / "Heat (1995)" / "poster.png"), spelled(picture()));
 }
 
 // The picture from a file goes where a downloaded one would: for a loose film next to the video
@@ -1363,8 +1363,8 @@ TRIAL("Card: a picture from a file lands next to a loose film and in an album's 
         filed(loop, stage, "Poster from file…", scan);
         clicked(*stage.window, "Write");
 
-        ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
-        same(tree.slurped(tree.root / "Heat.1995-poster.png"), spelled(picture()));
+        OUGHT(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+        SAME(tree.slurped(tree.root / "Heat.1995-poster.png"), spelled(picture()));
     }
 
     Item album;
@@ -1381,16 +1381,16 @@ TRIAL("Card: a picture from a file lands next to a loose film and in an album's 
 
     Stage stage{album, Library{tree.root, Layout::jellyfin, Realm::music}, std::nullopt, images()};
 
-    ought(button(*stage.window, "Poster from file…") == nullptr);
+    OUGHT(button(*stage.window, "Poster from file…") == nullptr);
 
     filed(loop, stage, "Cover from file…", scan);
 
-    ought(stage.window->status().find("The cover from skan.png is ready") != std::string::npos);
+    OUGHT(stage.window->status().find("The cover from skan.png is ready") != std::string::npos);
 
     clicked(*stage.window, "Write");
 
-    ought(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
-    same(tree.slurped(album.path / "folder.png"), spelled(picture()));
+    OUGHT(awaited(loop, [&stage] { return !stage.window->busy() && stage.modals->current() != stage.window.get(); }));
+    SAME(tree.slurped(album.path / "folder.png"), spelled(picture()));
 }
 
 namespace {
@@ -1463,13 +1463,13 @@ void retitled(Stage& stage, twa::ui::EpisodesDialog& window, const std::string& 
 
     gathered(window, fields);
 
-    ought(fields.size() == 1);
+    OUGHT(fields.size() == 1);
 
     if (fields.empty()) return;
 
     fields.front()->text(title);
 
-    ought(pressed(stage, key));
+    OUGHT(pressed(stage, key));
 }
 
 // How many times a piece of text occurs in another.
@@ -1490,15 +1490,15 @@ TRIAL("Card: a series card has Episodes…, a film card and a describing one do 
 
     Stage film{filmed(tree), shelved(tree), std::nullopt};
 
-    ought(button(*film.window, "Episodes…") == nullptr);
+    OUGHT(button(*film.window, "Episodes…") == nullptr);
 
     Stage series{seriesed(tree), shelved(tree), std::nullopt};
 
-    ought(button(*series.window, "Episodes…") != nullptr);
+    OUGHT(button(*series.window, "Episodes…") != nullptr);
 
     Stage described{seriesed(tree), shelved(tree), std::nullopt, {}, twa::ui::CardDialog::Purpose::describing};
 
-    ought(button(*described.window, "Episodes…") == nullptr);
+    OUGHT(button(*described.window, "Episodes…") == nullptr);
 }
 
 // The window lists the episodes in the order of the season, the episodes of a file with two under
@@ -1519,67 +1519,67 @@ TRIAL("Episodes: the titles changed in the window go to the NFO files of their e
 
     twa::ui::EpisodesDialog* window = listed(loop, stage);
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
     const talcite::Snapshot shown = stage.seen();
 
-    ought(anywhere(shown, "Lügen"));
-    ought(anywhere(shown, "Vergangenheit"));
-    ought(anywhere(shown, "Doppelleben"));
-    ought(row(shown, "Lügen").find('2') != std::string::npos);
-    ought(row(shown, "Vergangenheit").find('3') != std::string::npos);
+    OUGHT(anywhere(shown, "Lügen"));
+    OUGHT(anywhere(shown, "Vergangenheit"));
+    OUGHT(anywhere(shown, "Doppelleben"));
+    OUGHT(row(shown, "Lügen").find('2') != std::string::npos);
+    OUGHT(row(shown, "Vergangenheit").find('3') != std::string::npos);
 
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
     retitled(stage, *window, "   ", talcite::ui::Code::enter);
 
-    ought(fielded(*window) == 1);
-    ought(anywhere(stage.seen(), "The title cannot be empty."));
+    OUGHT(fielded(*window) == 1);
+    OUGHT(anywhere(stage.seen(), "The title cannot be empty."));
 
     retitled(stage, *window, "Origins", talcite::ui::Code::enter);
     retitled(stage, *window, "  Lies  ", talcite::ui::Code::enter);
     retitled(stage, *window, "Ignored", talcite::ui::Code::escape);
 
-    ought(fielded(*window) == 0);
-    ought(stage.modals->current() == window);
-    ought(anywhere(stage.seen(), "Origins"));
-    ought(!anywhere(stage.seen(), "Ignored"));
-    ought(row(stage.seen(), "Lies").find("•") != std::string::npos);
-    ought(row(stage.seen(), "Vergangenheit").find("•") == std::string::npos);
+    OUGHT(fielded(*window) == 0);
+    OUGHT(stage.modals->current() == window);
+    OUGHT(anywhere(stage.seen(), "Origins"));
+    OUGHT(!anywhere(stage.seen(), "Ignored"));
+    OUGHT(row(stage.seen(), "Lies").find("•") != std::string::npos);
+    OUGHT(row(stage.seen(), "Vergangenheit").find("•") == std::string::npos);
 
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(pressed(stage, talcite::ui::Code::down));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
     retitled(stage, *window, "Fourth", talcite::ui::Code::enter);
 
-    ought(fielded(*window) == 0);
+    OUGHT(fielded(*window) == 0);
 
     clicked(*window, "Write");
 
-    ought(awaited(loop, [&stage] { return stage.modals->current() == stage.window.get(); }));
-    ought(stage.window->changed());
+    OUGHT(awaited(loop, [&stage] { return stage.modals->current() == stage.window.get(); }));
+    OUGHT(stage.window->changed());
 
     const stdfs::path season = series.path / "Season 01";
     const std::string first = tree.slurped(season / "Dark S01E01.nfo");
     const std::string both = tree.slurped(season / "Dark S01E02-E03.nfo");
     const std::string fourth = tree.slurped(season / "Dark S01E04.nfo");
 
-    ought(first.find("<title>Origins</title>") != std::string::npos);
-    ought(first.find("<showtitle>Dunkel</showtitle>") != std::string::npos);
-    same(occurrences(both, "<episodedetails>"), std::size_t{2});
-    ought(both.find("<title>Lies</title>") != std::string::npos);
-    ought(both.find("Lügen") == std::string::npos);
-    ought(both.find("<title>Vergangenheit</title>") != std::string::npos);
-    ought(both.find("<episode>2</episode>") != std::string::npos);
-    ought(both.find("<episode>3</episode>") != std::string::npos);
-    ought(both.find("Zweite.") != std::string::npos);
-    ought(both.find("Dritte.") != std::string::npos);
-    ought(both.find("Lies") < both.find("Vergangenheit"));
-    same(occurrences(fourth, "<episodedetails>"), std::size_t{1});
-    ought(fourth.find("<title>Fourth</title>") != std::string::npos);
-    ought(fourth.find("Vierte.") != std::string::npos);
+    OUGHT(first.find("<title>Origins</title>") != std::string::npos);
+    OUGHT(first.find("<showtitle>Dunkel</showtitle>") != std::string::npos);
+    SAME(occurrences(both, "<episodedetails>"), std::size_t{2});
+    OUGHT(both.find("<title>Lies</title>") != std::string::npos);
+    OUGHT(both.find("Lügen") == std::string::npos);
+    OUGHT(both.find("<title>Vergangenheit</title>") != std::string::npos);
+    OUGHT(both.find("<episode>2</episode>") != std::string::npos);
+    OUGHT(both.find("<episode>3</episode>") != std::string::npos);
+    OUGHT(both.find("Zweite.") != std::string::npos);
+    OUGHT(both.find("Dritte.") != std::string::npos);
+    OUGHT(both.find("Lies") < both.find("Vergangenheit"));
+    SAME(occurrences(fourth, "<episodedetails>"), std::size_t{1});
+    OUGHT(fourth.find("<title>Fourth</title>") != std::string::npos);
+    OUGHT(fourth.find("Vierte.") != std::string::npos);
 }
 
 // A file that cannot be written does not hold back the others: the window stays and names it, the
@@ -1601,11 +1601,11 @@ TRIAL("Episodes: a file that cannot be written is named, and the rest is written
 
     twa::ui::EpisodesDialog* window = listed(loop, stage);
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
     retitled(stage, *window, "Origins", talcite::ui::Code::enter);
     retitled(stage, *window, "Lies", talcite::ui::Code::enter);
@@ -1613,13 +1613,13 @@ TRIAL("Episodes: a file that cannot be written is named, and the rest is written
 
     clicked(*window, "Write");
 
-    ought(awaited(loop, [window] { return !window->busy(); }));
-    ought(stage.modals->current() == window);
-    ought(anywhere(stage.seen(), "Dark S01E02-E03.nfo was not written"));
-    ought(window->changed());
-    ought(row(stage.seen(), "Origins").find("•") == std::string::npos);
-    ought(row(stage.seen(), "Lies").find("•") != std::string::npos);
-    ought(tree.slurped(season / "Dark S01E01.nfo").find("<title>Origins</title>") != std::string::npos);
+    OUGHT(awaited(loop, [window] { return !window->busy(); }));
+    OUGHT(stage.modals->current() == window);
+    OUGHT(anywhere(stage.seen(), "Dark S01E02-E03.nfo was not written"));
+    OUGHT(window->changed());
+    OUGHT(row(stage.seen(), "Origins").find("•") == std::string::npos);
+    OUGHT(row(stage.seen(), "Lies").find("•") != std::string::npos);
+    OUGHT(tree.slurped(season / "Dark S01E01.nfo").find("<title>Origins</title>") != std::string::npos);
 
     stdfs::remove(season / "Dark S01E02-E03.nfo", why);
 
@@ -1627,10 +1627,10 @@ TRIAL("Episodes: a file that cannot be written is named, and the rest is written
 
     clicked(*window, "Write");
 
-    ought(awaited(loop, [&stage] { return stage.modals->current() == stage.window.get(); }));
-    ought(stage.window->changed());
-    ought(tree.slurped(season / "Dark S01E02-E03.nfo").find("<title>Lies</title>") != std::string::npos);
-    same(tree.slurped(season / "Dark S01E01.nfo"), std::string{"<episodedetails><title>Origins</title></episodedetails>"});
+    OUGHT(awaited(loop, [&stage] { return stage.modals->current() == stage.window.get(); }));
+    OUGHT(stage.window->changed());
+    OUGHT(tree.slurped(season / "Dark S01E02-E03.nfo").find("<title>Lies</title>") != std::string::npos);
+    SAME(tree.slurped(season / "Dark S01E01.nfo"), std::string{"<episodedetails><title>Origins</title></episodedetails>"});
 }
 
 // A file with two episodes whose hand-written NFO has a single root without a number: the root is
@@ -1662,7 +1662,7 @@ TRIAL("Episodes: a single root without a number stays with the first episode of 
 
     twa::ui::EpisodesDialog* window = listed(loop, stage);
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
@@ -1672,30 +1672,30 @@ TRIAL("Episodes: a single root without a number stays with the first episode of 
     for (int y = 0; y < 30; ++y)
         if (read(shown, y).find("Einsam") != std::string::npos) ++lines;
 
-    same(lines, std::size_t{1});
-    ought(row(shown, "Einsam").find('5') != std::string::npos);
+    SAME(lines, std::size_t{1});
+    OUGHT(row(shown, "Einsam").find('5') != std::string::npos);
 
-    ought(pressed(stage, talcite::ui::Code::down));
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(pressed(stage, talcite::ui::Code::down));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
     retitled(stage, *window, "Alone", talcite::ui::Code::enter);
 
-    ought(row(stage.seen(), "Alone").find('6') != std::string::npos);
+    OUGHT(row(stage.seen(), "Alone").find('6') != std::string::npos);
 
     clicked(*window, "Write");
 
-    ought(awaited(loop, [&stage] { return stage.modals->current() == stage.window.get(); }));
+    OUGHT(awaited(loop, [&stage] { return stage.modals->current() == stage.window.get(); }));
 
     const std::string both = tree.slurped(season / "Dark S01E05-E06.nfo");
 
-    same(occurrences(both, "<episodedetails>"), std::size_t{2});
-    ought(both.find("<title>Einsam</title>") != std::string::npos);
-    ought(both.find("<episode>5</episode>") != std::string::npos);
-    ought(both.find("Fünfte.") != std::string::npos);
-    ought(both.find("<title>Alone</title>") != std::string::npos);
-    ought(both.find("<episode>6</episode>") != std::string::npos);
-    ought(both.find("Einsam") < both.find("Alone"));
-    same(occurrences(both, "<showtitle>"), std::size_t{1});
+    SAME(occurrences(both, "<episodedetails>"), std::size_t{2});
+    OUGHT(both.find("<title>Einsam</title>") != std::string::npos);
+    OUGHT(both.find("<episode>5</episode>") != std::string::npos);
+    OUGHT(both.find("Fünfte.") != std::string::npos);
+    OUGHT(both.find("<title>Alone</title>") != std::string::npos);
+    OUGHT(both.find("<episode>6</episode>") != std::string::npos);
+    OUGHT(both.find("Einsam") < both.find("Alone"));
+    SAME(occurrences(both, "<showtitle>"), std::size_t{1});
 }
 
 // Cancel with a changed title asks whether to let it go: No keeps the window, Yes closes it and
@@ -1711,24 +1711,24 @@ TRIAL("Episodes: Cancel with changed titles asks, and writes nothing") {
 
     twa::ui::EpisodesDialog* window = listed(loop, stage);
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
     retitled(stage, *window, "Origins", talcite::ui::Code::enter);
 
     clicked(*window, "Cancel");
 
-    ought(stage.modals->current() != window);
-    ought(anywhere(stage.seen(), "Discard the changed titles?"));
+    OUGHT(stage.modals->current() != window);
+    OUGHT(anywhere(stage.seen(), "Discard the changed titles?"));
 
     if (stage.modals->current() == window) return;
 
     clicked(*stage.modals->current(), "No");
 
-    ought(stage.modals->current() == window);
+    OUGHT(stage.modals->current() == window);
 
     clicked(*window, "Cancel");
 
@@ -1736,23 +1736,23 @@ TRIAL("Episodes: Cancel with changed titles asks, and writes nothing") {
 
     clicked(*stage.modals->current(), "Yes");
 
-    ought(stage.modals->current() == stage.window.get());
-    ought(!stage.window->changed());
-    ought(!stdfs::exists(series.path / "Season 01" / "Dark S01E01.nfo"));
+    OUGHT(stage.modals->current() == stage.window.get());
+    OUGHT(!stage.window->changed());
+    OUGHT(!stdfs::exists(series.path / "Season 01" / "Dark S01E01.nfo"));
 
     window = listed(loop, stage);
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
-    ought(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
 
     std::vector<talcite::ui::Field*> fields;
 
     gathered(*window, fields);
 
-    ought(fields.size() == 1);
+    OUGHT(fields.size() == 1);
 
     if (fields.empty()) return;
 
@@ -1760,34 +1760,34 @@ TRIAL("Episodes: Cancel with changed titles asks, and writes nothing") {
 
     clicked(*window, "Cancel");
 
-    ought(stage.modals->current() != window);
+    OUGHT(stage.modals->current() != window);
 
     if (stage.modals->current() == window) return;
 
     clicked(*stage.modals->current(), "Yes");
 
-    ought(stage.modals->current() == stage.window.get());
+    OUGHT(stage.modals->current() == stage.window.get());
 
     window = listed(loop, stage);
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
     clicked(*window, "Cancel");
 
-    ought(stage.modals->current() == stage.window.get());
+    OUGHT(stage.modals->current() == stage.window.get());
 
     window = listed(loop, stage);
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
     clicked(*window, "Write");
 
-    ought(stage.modals->current() == stage.window.get());
-    ought(!stage.window->changed());
+    OUGHT(stage.modals->current() == stage.window.get());
+    OUGHT(!stage.window->changed());
 }
 
 // A series folder without episodes says so, and its window has nothing to change.
@@ -1811,15 +1811,15 @@ TRIAL("Episodes: a series folder without episodes says so") {
 
     twa::ui::EpisodesDialog* window = listed(loop, stage);
 
-    ought(window != nullptr);
+    OUGHT(window != nullptr);
 
     if (window == nullptr) return;
 
-    ought(anywhere(stage.seen(), "This series folder holds no episodes."));
+    OUGHT(anywhere(stage.seen(), "This series folder holds no episodes."));
 
-    ought(pressed(stage, talcite::ui::Code::enter));
-    ought(stage.modals->current() == window);
-    ought(fielded(*window) == 0);
+    OUGHT(pressed(stage, talcite::ui::Code::enter));
+    OUGHT(stage.modals->current() == window);
+    OUGHT(fielded(*window) == 0);
 }
 
 // In every language the card keeps its buttons whole at 80 columns, with all of them there: Write,
@@ -1834,7 +1834,7 @@ TRIAL("Card: the buttons fit in 80 columns in every language") {
     for (const auto& file : stdfs::directory_iterator{stdfs::path{__FILE__}.parent_path().parent_path() / "lang", why})
         if (file.path().extension() == ".json") tongues.push_back(talcite::fs::to_string(file.path().stem()));
 
-    ought(tongues.size() >= 14);
+    OUGHT(tongues.size() >= 14);
 
     const Tree tree{"twa-karta-przyciski"};
     const auto source = std::make_shared<Detailing>();
@@ -1854,7 +1854,7 @@ TRIAL("Card: the buttons fit in 80 columns in every language") {
 
         if (code != "en-US") tongue.emplace(code);
 
-        same(outcome(loop, twa::Lang::instance().read(code)), std::string{});
+        SAME(outcome(loop, twa::Lang::instance().read(code)), std::string{});
 
         const twa::Lang& said = twa::Lang::instance();
 
@@ -1873,7 +1873,7 @@ TRIAL("Card: the buttons fit in 80 columns in every language") {
             if (kind == Kind::series) wanted.push_back(said.get("card", "episodes", "text"));
 
             for (const std::string& each : wanted)
-                if (!anywhere(shown, each)) ::proving::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
+                if (!anywhere(shown, each)) ::tal::testing::fell(__FILE__, __LINE__, code + ": does not fit: " + each);
 
             Stage describing{one, shelved(tree), searched(source), images(), twa::ui::CardDialog::Purpose::describing};
 
@@ -1882,9 +1882,9 @@ TRIAL("Card: the buttons fit in 80 columns in every language") {
             for (const std::string& each : {said.get("card", "use", "text"), said.get("card", "online", "text"),
                                             said.get("dialog", "cancel", "text")})
                 if (!anywhere(described, each))
-                    ::proving::fell(__FILE__, __LINE__, code + ": does not fit when describing: " + each);
+                    ::tal::testing::fell(__FILE__, __LINE__, code + ": does not fit when describing: " + each);
         }
     }
 
-    same(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
+    SAME(outcome(loop, twa::Lang::instance().read("en-US")), std::string{});
 }

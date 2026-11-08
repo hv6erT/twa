@@ -25,7 +25,7 @@
 
 #include "giving.hpp"
 #include "messages.hpp"
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "scanner.hpp"
 #include "stage.hpp"
 #include "xml.hpp"
@@ -101,9 +101,9 @@ struct Screen {
     // Picks an item of the Command menu by its letter: F9, then C, then the letter.
     void commanded(char32_t letter) {
         (void)panels.render({{0, 0}, {120, 34}});
-        ought(pressed(panels, talcite::ui::Code::f9));
-        ought(pressed(panels, U'C'));
-        ought(pressed(panels, letter));
+        OUGHT(pressed(panels, talcite::ui::Code::f9));
+        OUGHT(pressed(panels, U'C'));
+        OUGHT(pressed(panels, letter));
     }
 
     // The window on top of the screen's overlays, or `nullptr`.
@@ -119,14 +119,14 @@ struct Screen {
     void boxes(talcite::Loop& loop) {
         commanded(U'h');
 
-        ought(showing<twa::ui::SharingDialog>(loop));
+        OUGHT(showing<twa::ui::SharingDialog>(loop));
 
         (void)panels.render({{0, 0}, {120, 34}});
-        ought(pressed(panels, U'f'));
+        OUGHT(pressed(panels, U'f'));
 
         picked(top(), "Mailboxes…");
 
-        ought(showing<twa::ui::BoxesDialog>(loop));
+        OUGHT(showing<twa::ui::BoxesDialog>(loop));
     }
 };
 
@@ -164,7 +164,7 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
                                                          {"reaches", Value{giver.address().spelled()}},
                                                          {"name", Value{"Komputer Ani"}}}));
 
-        ought(awaited(loop, [&giver] { return listed(giver, "friends", "friends").size() == 1; }));
+        OUGHT(awaited(loop, [&giver] { return listed(giver, "friends", "friends").size() == 1; }));
     }
 
     const stdfs::path given = nooked("twa-skrzynki-ekran-tu") / "Dla Basi";
@@ -184,23 +184,23 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
     giving.panels.sharing_at(giver.runtime(), std::nullopt);
     giving.panels.visit(giving.panels.left(), given);
 
-    ought(awaited(loop, [&giving, &given] { return giving.panels.left()->where() == given; }));
+    OUGHT(awaited(loop, [&giving, &given] { return giving.panels.left()->where() == given; }));
 
     giving.boxes(loop);
 
-    ought(giving.says("No mailboxes with friends yet"));
+    OUGHT(giving.says("No mailboxes with friends yet"));
 
     picked(giving.top(), "New…");
 
-    ought(giving.showing<twa::ui::OfferDialog>(loop));
-    ought(giving.says("Here: " + talcite::fs::to_string(given)));
+    OUGHT(giving.showing<twa::ui::OfferDialog>(loop));
+    OUGHT(giving.says("Here: " + talcite::fs::to_string(given)));
 
     picked(giving.top(), "OK");
 
-    ought(giving.showing<twa::ui::BoxesDialog>(loop));
-    ought(awaited(loop, [&giving] { return giving.says("waiting for friend"); }));
-    ought(giving.says("Dla Basi"));
-    ought(giving.settings.get<bool>("share", "boxes"));
+    OUGHT(giving.showing<twa::ui::BoxesDialog>(loop));
+    OUGHT(awaited(loop, [&giving] { return giving.says("waiting for friend"); }));
+    OUGHT(giving.says("Dla Basi"));
+    OUGHT(giving.settings.get<bool>("share", "boxes"));
 
     giving.panels.modals()->close();
 
@@ -214,16 +214,16 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
     taking.panels.sharing_at(taker.runtime(), std::nullopt);
     taking.panels.visit(taking.panels.left(), taken);
 
-    ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken; }));
+    OUGHT(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken; }));
 
     taking.boxes(loop);
 
-    ought(awaited(loop, [&taking] { return taking.says("proposed to you"); }));
-    ought(taking.says("Komputer Ani"));
+    OUGHT(awaited(loop, [&taking] { return taking.says("proposed to you"); }));
+    OUGHT(taking.says("Komputer Ani"));
 
     picked(taking.top(), "Accept here");
 
-    ought(awaited(loop, [&taking] { return dynamic_cast<twa::ui::BoxesDialog*>(taking.top()) != nullptr && taking.says("ready"); }));
+    OUGHT(awaited(loop, [&taking] { return dynamic_cast<twa::ui::BoxesDialog*>(taking.top()) != nullptr && taking.says("ready"); }));
 
     taking.panels.modals()->close();
 
@@ -231,22 +231,22 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
     // transfer into place.
     taking.panels.visit(taking.panels.left(), taken.parent_path());
 
-    ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
+    OUGHT(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
 
     taking.panels.visit(taking.panels.left(), taken);
 
-    ought(taking.showing<twa::ui::SyncDialog>(loop));
-    ought(taking.says("Komputer Ani"));
+    OUGHT(taking.showing<twa::ui::SyncDialog>(loop));
+    OUGHT(taking.says("Komputer Ani"));
 
     picked(taking.top(), "Sync");
 
-    ought(awaited(loop, [&taken] { return stdfs::exists(taken / "Heat (1995)" / "Heat.mkv") && stdfs::exists(taken / "Heat (1995)" / "Heat.srt"); }));
-    ought(awaited(loop, [&taking] { return taking.says("Brought in 2 files"); }));
+    OUGHT(awaited(loop, [&taken] { return stdfs::exists(taken / "Heat (1995)" / "Heat.mkv") && stdfs::exists(taken / "Heat (1995)" / "Heat.srt"); }));
+    OUGHT(awaited(loop, [&taking] { return taking.says("Brought in 2 files"); }));
 
-    same(talcite::fs::modified(taken / "Heat (1995)" / "Heat.mkv").get(), talcite::fs::modified(given / "Heat (1995)" / "Heat.mkv").get());
+    SAME(talcite::fs::modified(taken / "Heat (1995)" / "Heat.mkv").get(), talcite::fs::modified(given / "Heat (1995)" / "Heat.mkv").get());
 
     // The waiting room is empty and the download order forgotten.
-    ought(awaited(loop, [&taker] {
+    OUGHT(awaited(loop, [&taker] {
         for (const Value& each : listed(taker, "fetches", "fetches"))
             if (!text_of(talcite::json::member(each, "box")).empty()) return false;
 
@@ -261,17 +261,17 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
 
     taking.panels.visit(taking.panels.left(), taken.parent_path());
 
-    ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
+    OUGHT(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
 
     taking.panels.visit(taking.panels.left(), taken);
 
-    ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken; }));
+    OUGHT(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken; }));
     for (int turn = 0; turn < 75; ++turn) {
         static_cast<void>(loop.turn());
         std::this_thread::sleep_for(20ms);
     }
 
-    ought(dynamic_cast<twa::ui::SyncDialog*>(taking.top()) == nullptr);
+    OUGHT(dynamic_cast<twa::ui::SyncDialog*>(taking.top()) == nullptr);
 
 #ifndef _WIN32
     // The third entry: subtitles the sieve does not let in are not shown in the window at all; a
@@ -288,25 +288,25 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
 
     taking.panels.visit(taking.panels.left(), taken.parent_path());
 
-    ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
+    OUGHT(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
 
     taking.panels.visit(taking.panels.left(), taken);
 
-    ought(taking.showing<twa::ui::SyncDialog>(loop));
-    ought(taking.says("Heat.pl.srt"));
-    ought(taking.says("Heat.de.srt"));
-    ought(!taking.says("Heat.en.srt"));
+    OUGHT(taking.showing<twa::ui::SyncDialog>(loop));
+    OUGHT(taking.says("Heat.pl.srt"));
+    OUGHT(taking.says("Heat.de.srt"));
+    OUGHT(!taking.says("Heat.en.srt"));
 
     picked(taking.top(), "Sync");
 
-    ought(awaited(loop, [&taking] { return taking.says("Scan 2 incoming files"); }));
+    OUGHT(awaited(loop, [&taking] { return taking.says("Scan 2 incoming files"); }));
 
     picked(taking.top(), "Yes");
 
-    ought(awaited(loop, [&taking] { return taking.says("flagged: Heat.pl.srt"); }));
-    ought(awaited(loop, [&taken] { return stdfs::exists(taken / "Heat (1995)" / "Heat.de.srt"); }));
-    ought(!stdfs::exists(taken / "Heat (1995)" / "Heat.pl.srt"));
-    ought(!stdfs::exists(taken / "Heat (1995)" / "Heat.en.srt"));
+    OUGHT(awaited(loop, [&taking] { return taking.says("flagged: Heat.pl.srt"); }));
+    OUGHT(awaited(loop, [&taken] { return stdfs::exists(taken / "Heat (1995)" / "Heat.de.srt"); }));
+    OUGHT(!stdfs::exists(taken / "Heat (1995)" / "Heat.pl.srt"));
+    OUGHT(!stdfs::exists(taken / "Heat (1995)" / "Heat.en.srt"));
 
     // Esc on the question decides nothing, as with a drop-in from a share: what waits stays in the
     // waiting room, and the next entry asks again.
@@ -317,7 +317,7 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
             for (int attempt = 0; attempt < 10 && dynamic_cast<twa::ui::SyncDialog*>(taking.top()) == nullptr; ++attempt) {
                 taking.panels.visit(taking.panels.left(), taken.parent_path());
 
-                ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
+                OUGHT(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
 
                 taking.panels.visit(taking.panels.left(), taken);
 
@@ -327,22 +327,22 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
                 }
             }
 
-            ought(dynamic_cast<twa::ui::SyncDialog*>(taking.top()) != nullptr);
+            OUGHT(dynamic_cast<twa::ui::SyncDialog*>(taking.top()) != nullptr);
         };
 
         again();
 
         picked(taking.top(), "Sync");
 
-        ought(awaited(loop, [&taking] { return taking.says("Scan 1 incoming file"); }));
-        ought(pressed(taking.panels, talcite::ui::Code::escape));
+        OUGHT(awaited(loop, [&taking] { return taking.says("Scan 1 incoming file"); }));
+        OUGHT(pressed(taking.panels, talcite::ui::Code::escape));
 
         for (int turn = 0; turn < 50; ++turn) {
             static_cast<void>(loop.turn());
             std::this_thread::sleep_for(20ms);
         }
 
-        ought(!stdfs::exists(taken / "Heat (1995)" / "Heat.pl.srt"));
+        OUGHT(!stdfs::exists(taken / "Heat (1995)" / "Heat.pl.srt"));
     }
 
     // The fourth: a scan after a question, but "no", so what waited in the waiting room goes
@@ -355,7 +355,7 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
         for (int attempt = 0; attempt < 10 && dynamic_cast<twa::ui::SyncDialog*>(taking.top()) == nullptr; ++attempt) {
             taking.panels.visit(taking.panels.left(), taken.parent_path());
 
-            ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
+            OUGHT(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
 
             taking.panels.visit(taking.panels.left(), taken);
 
@@ -365,20 +365,20 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
             }
         }
 
-        ought(dynamic_cast<twa::ui::SyncDialog*>(taking.top()) != nullptr);
+        OUGHT(dynamic_cast<twa::ui::SyncDialog*>(taking.top()) != nullptr);
     };
 
     entered();
 
-    ought(taking.says("Heat.pl.srt"));
+    OUGHT(taking.says("Heat.pl.srt"));
 
     picked(taking.top(), "Sync");
 
-    ought(awaited(loop, [&taking] { return taking.says("Scan 1 incoming file"); }));
+    OUGHT(awaited(loop, [&taking] { return taking.says("Scan 1 incoming file"); }));
 
     picked(taking.top(), "No");
 
-    ought(awaited(loop, [&taken] { return stdfs::exists(taken / "Heat (1995)" / "Heat.pl.srt"); }));
+    OUGHT(awaited(loop, [&taken] { return stdfs::exists(taken / "Heat (1995)" / "Heat.pl.srt"); }));
 
     // The fifth: the scan is off, so a new file goes without asking; a file with the execute bit is
     // shown separately in the window and not checked.
@@ -390,18 +390,18 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
 
     entered();
 
-    ought(taking.says("Runnable files (1)"));
+    OUGHT(taking.says("Runnable files (1)"));
 
     picked(taking.top(), "Sync");
 
-    ought(awaited(loop, [&taken] { return stdfs::exists(taken / "Heat (1995)" / "Heat.it.srt"); }));
-    ought(!taking.says("incoming files"));
-    ought(!stdfs::exists(taken / "Heat (1995)" / "Heat.fr.srt"));
+    OUGHT(awaited(loop, [&taken] { return stdfs::exists(taken / "Heat (1995)" / "Heat.it.srt"); }));
+    OUGHT(!taking.says("incoming files"));
+    OUGHT(!stdfs::exists(taken / "Heat (1995)" / "Heat.fr.srt"));
 #endif
 
     // Closing the mailbox asks first, with Cancel as the primary answer: Enter leaves it open, and
     // only the deed's own button closes it.
-    ought(awaited(loop, [&taking] { return !taking.panels.hauling(); }));
+    OUGHT(awaited(loop, [&taking] { return !taking.panels.hauling(); }));
 
     for (int turn = 0; turn < 25; ++turn) {
         static_cast<void>(loop.turn());
@@ -415,11 +415,11 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
     // says so.
     taking.boxes(loop);
 
-    ought(awaited(loop, [&taking] { return taking.says("ready"); }));
+    OUGHT(awaited(loop, [&taking] { return taking.says("ready"); }));
 
     picked(taking.top(), "Sync now");
 
-    ought(awaited(loop, [&taking] {
+    OUGHT(awaited(loop, [&taking] {
         return dynamic_cast<twa::ui::SyncDialog*>(taking.top()) != nullptr || taking.says("nothing new from the friend");
     }));
 
@@ -428,16 +428,16 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
     // queue instead of being lost, and its turn comes when this one ends.
     taking.panels.visit(taking.panels.left(), taken.parent_path());
 
-    ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
+    OUGHT(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken.parent_path(); }));
 
     taking.panels.visit(taking.panels.left(), taken);
 
-    ought(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken; }));
+    OUGHT(awaited(loop, [&taking, &taken] { return taking.panels.left()->where() == taken; }));
 
     picked(taking.top(), "Not now");
 
-    ought(awaited(loop, [&taking] { return dynamic_cast<twa::ui::SyncDialog*>(taking.top()) == nullptr; }));
-    ought(taking.showing<twa::ui::SyncDialog>(loop));
+    OUGHT(awaited(loop, [&taking] { return dynamic_cast<twa::ui::SyncDialog*>(taking.top()) == nullptr; }));
+    OUGHT(taking.showing<twa::ui::SyncDialog>(loop));
 
     picked(taking.top(), "Not now");
 #endif
@@ -446,33 +446,33 @@ TRIAL("Mailboxes with friends on screen: proposal, agreement, approval window an
 
     taking.boxes(loop);
 
-    ought(awaited(loop, [&taking] { return taking.says("ready"); }));
+    OUGHT(awaited(loop, [&taking] { return taking.says("ready"); }));
 
     picked(taking.top(), "Close mailbox");
 
-    ought(taking.showing<twa::ui::Confirm>(loop));
-    ought(pressed(taking.panels, talcite::ui::Code::enter));
-    ought(dynamic_cast<twa::ui::Confirm*>(taking.top()) == nullptr);
+    OUGHT(taking.showing<twa::ui::Confirm>(loop));
+    OUGHT(pressed(taking.panels, talcite::ui::Code::enter));
+    OUGHT(dynamic_cast<twa::ui::Confirm*>(taking.top()) == nullptr);
 
     for (int turn = 0; turn < 25; ++turn) {
         static_cast<void>(loop.turn());
         std::this_thread::sleep_for(20ms);
     }
 
-    same(listed(taker, "boxes", "boxes").size(), std::size_t{1});
+    SAME(listed(taker, "boxes", "boxes").size(), std::size_t{1});
 
     // The mailboxes window opened over the Sharing window, which still stands.
     while (taking.top() != nullptr) taking.panels.modals()->close();
 
     taking.boxes(loop);
 
-    ought(awaited(loop, [&taking] { return taking.says("ready"); }));
+    OUGHT(awaited(loop, [&taking] { return taking.says("ready"); }));
 
     picked(taking.top(), "Close mailbox");
 
-    ought(taking.showing<twa::ui::Confirm>(loop));
+    OUGHT(taking.showing<twa::ui::Confirm>(loop));
 
     picked(taking.top(), "Close mailbox");
 
-    ought(awaited(loop, [&taker] { return listed(taker, "boxes", "boxes").empty(); }));
+    OUGHT(awaited(loop, [&taker] { return listed(taker, "boxes", "boxes").empty(); }));
 }

@@ -26,7 +26,7 @@
 #include "twa/paths.hpp"
 #include "twa/store.hpp"
 
-#include "proving.hpp"
+#include "tal/testing.hpp"
 #include "stage.hpp"
 
 namespace {
@@ -70,7 +70,7 @@ Lang& fresh() {
 
     Lang& one = Lang::instance();
 
-    ought(spoken(one, "en-US"));
+    OUGHT(spoken(one, "en-US"));
 
     return one;
 }
@@ -149,9 +149,9 @@ twa::ui::Shortcuts carded(const char* written) {
 TRIAL("Language: English from the start") {
     Lang& one = fresh();
 
-    same(one.code(), std::string{"en-US"});
-    same(one.get("menu", "file", "text"), std::string{"File"});
-    same(one.get("keybar", "quit"), std::string{"Quit"});
+    SAME(one.code(), std::string{"en-US"});
+    SAME(one.get("menu", "file", "text"), std::string{"File"});
+    SAME(one.get("keybar", "quit"), std::string{"Quit"});
 }
 
 TRIAL("Language: a file overlays key by key, the rest stays in English") {
@@ -159,11 +159,11 @@ TRIAL("Language: a file overlays key by key, the rest stays in English") {
 
     planted("pl-PL", R"({"menu":{"file":{"text":"Plik"}}})");
 
-    ought(spoken(one, "pl-PL"));
+    OUGHT(spoken(one, "pl-PL"));
 
-    same(one.code(), std::string{"pl-PL"});
-    same(one.get("menu", "file", "text"), std::string{"Plik"});
-    same(one.get("menu", "left", "text"), std::string{"Left"});
+    SAME(one.code(), std::string{"pl-PL"});
+    SAME(one.get("menu", "file", "text"), std::string{"Plik"});
+    SAME(one.get("menu", "left", "text"), std::string{"Left"});
 }
 
 // A translation written for an older twa has the key bar's labels under `legend`: they are read as
@@ -174,20 +174,20 @@ TRIAL("Language: the key bar's section under its old name is read as the new one
 
     planted("pl-PL", R"({"legend":{"quit":"Wyjdź"}})");
 
-    ought(spoken(one, "pl-PL"));
-    same(one.get("keybar", "quit"), std::string{"Wyjdź"});
+    OUGHT(spoken(one, "pl-PL"));
+    SAME(one.get("keybar", "quit"), std::string{"Wyjdź"});
 
     planted("pl-PL", R"({"keybar":{"quit":"Nowe"},"legend":{"quit":"Stare"}})");
 
-    ought(spoken(one, "pl-PL"));
-    same(one.get("keybar", "quit"), std::string{"Nowe"});
+    OUGHT(spoken(one, "pl-PL"));
+    SAME(one.get("keybar", "quit"), std::string{"Nowe"});
 
     std::ifstream input{root() / "lang" / "en-US.json", std::ios::binary};
     std::string english{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 
     const std::size_t at = english.find("\"keybar\": {");
 
-    ought(at != std::string::npos);
+    OUGHT(at != std::string::npos);
 
     if (at == std::string::npos) return;
 
@@ -195,8 +195,8 @@ TRIAL("Language: the key bar's section under its old name is read as the new one
 
     planted("en-US", english);
 
-    ought(spoken(one, "en-US"));
-    same(one.get("keybar", "quit"), std::string{"Quit"});
+    OUGHT(spoken(one, "en-US"));
+    SAME(one.get("keybar", "quit"), std::string{"Quit"});
 }
 
 TRIAL("Language: plain is always English") {
@@ -204,16 +204,16 @@ TRIAL("Language: plain is always English") {
 
     planted("pl-PL", R"({"menu":{"file":{"text":"Plik"}}})");
 
-    ought(spoken(one, "pl-PL"));
+    OUGHT(spoken(one, "pl-PL"));
 
-    same(one.plain("menu", "file", "text"), std::string{"File"});
+    SAME(one.plain("menu", "file", "text"), std::string{"File"});
 }
 
 TRIAL("Language: a key outside English throws") {
     Lang& one = fresh();
 
-    threw((void)one.get("menu", "nie-ma", "text"));
-    threw((void)one.plain("nie-ma"));
+    THREW((void)one.get("menu", "nie-ma", "text"));
+    THREW((void)one.plain("nie-ma"));
 }
 
 TRIAL("Language: a value that is not a string gives way to English") {
@@ -221,10 +221,10 @@ TRIAL("Language: a value that is not a string gives way to English") {
 
     planted("pl-PL", R"({"menu":{"file":{"text":5},"left":{"text":{"x":1}}}})");
 
-    ought(spoken(one, "pl-PL"));
+    OUGHT(spoken(one, "pl-PL"));
 
-    same(one.get("menu", "file", "text"), std::string{"File"});
-    same(one.get("menu", "left", "text"), std::string{"Left"});
+    SAME(one.get("menu", "file", "text"), std::string{"File"});
+    SAME(one.get("menu", "left", "text"), std::string{"Left"});
 }
 
 // `read` tells about English, not about the chosen language: a failure means "there is nothing to
@@ -232,10 +232,10 @@ TRIAL("Language: a value that is not a string gives way to English") {
 TRIAL("Language: a code without a file keeps English, and read still succeeds") {
     Lang& one = fresh();
 
-    ought(spoken(one, "xx-XX"));
+    OUGHT(spoken(one, "xx-XX"));
 
-    same(one.code(), std::string{"en-US"});
-    same(one.get("menu", "file", "text"), std::string{"File"});
+    SAME(one.code(), std::string{"en-US"});
+    SAME(one.get("menu", "file", "text"), std::string{"File"});
 }
 
 TRIAL("Language: a broken file keeps English") {
@@ -243,17 +243,17 @@ TRIAL("Language: a broken file keeps English") {
 
     planted("pl-PL", "{to nie jest json");
 
-    ought(spoken(one, "pl-PL"));
+    OUGHT(spoken(one, "pl-PL"));
 
-    same(one.code(), std::string{"en-US"});
+    SAME(one.code(), std::string{"en-US"});
 
     // Valid JSON that is not an object is breakage too, not content.
     planted("pl-PL", "42");
 
-    ought(spoken(one, "pl-PL"));
+    OUGHT(spoken(one, "pl-PL"));
 
-    same(one.code(), std::string{"en-US"});
-    same(one.get("menu", "file", "text"), std::string{"File"});
+    SAME(one.code(), std::string{"en-US"});
+    SAME(one.get("menu", "file", "text"), std::string{"File"});
 }
 
 // Without the English file, `read` rejects and touches nothing: the dictionary from before the call
@@ -265,7 +265,7 @@ TRIAL("Language: without en-US, read rejects and changes nothing") {
 
     planted("pl-PL", R"({"menu":{"file":{"text":"Plik"}}})");
 
-    ought(spoken(one, "pl-PL"));
+    OUGHT(spoken(one, "pl-PL"));
 
     std::error_code why;
 
@@ -278,23 +278,23 @@ TRIAL("Language: without en-US, read rejects and changes nothing") {
 
         const std::string said = outcome(loop, one.read("de-DE"));
 
-        ought(said.find("Cannot load the language file:") == 0);
-        ought(said.find("en-US.json") != std::string::npos);
+        OUGHT(said.find("Cannot load the language file:") == 0);
+        OUGHT(said.find("en-US.json") != std::string::npos);
     }
 
-    same(Lang::all().get().size(), std::size_t{2});
+    SAME(Lang::all().get().size(), std::size_t{2});
 
-    same(one.code(), std::string{"pl-PL"});
-    same(one.get("menu", "file", "text"), std::string{"Plik"});
-    same(one.get("menu", "left", "text"), std::string{"Left"});
+    SAME(one.code(), std::string{"pl-PL"});
+    SAME(one.get("menu", "file", "text"), std::string{"Plik"});
+    SAME(one.get("menu", "left", "text"), std::string{"Left"});
 
     planted("en-US", "{zepsuty");
 
-    ought(!spoken(one, "de-DE"));
+    OUGHT(!spoken(one, "de-DE"));
 
-    same(one.code(), std::string{"pl-PL"});
-    same(one.get("menu", "file", "text"), std::string{"Plik"});
-    same(one.plain("menu", "file", "text"), std::string{"File"});
+    SAME(one.code(), std::string{"pl-PL"});
+    SAME(one.get("menu", "file", "text"), std::string{"Plik"});
+    SAME(one.plain("menu", "file", "text"), std::string{"File"});
 
     // English comes back, because there is one `Lang` for the whole program and the following trials
     // need it.
@@ -309,10 +309,10 @@ TRIAL("Language: the list is en-US first, then the files in alphabetical order")
 
     const std::vector<std::string> all = Lang::all().get();
 
-    same(all.size(), std::size_t{3});
-    same(all[0], std::string{"en-US"});
-    same(all[1], std::string{"de-DE"});
-    same(all[2], std::string{"pl-PL"});
+    SAME(all.size(), std::size_t{3});
+    SAME(all[0], std::string{"en-US"});
+    SAME(all[1], std::string{"de-DE"});
+    SAME(all[2], std::string{"pl-PL"});
 }
 
 TRIAL("Language: shipped translations have only keys that English knows") {
@@ -353,12 +353,12 @@ TRIAL("Language: shipped translations have only keys that English knows") {
             }
 
             if (plural(english, parts)) {
-                ought(std::find(forms.begin(), forms.end(), parts.back()) != forms.end());
+                OUGHT(std::find(forms.begin(), forms.end(), parts.back()) != forms.end());
 
                 parts.back() = "other";
             }
 
-            ought(parts.size() >= 2 && parts.size() <= 4);
+            OUGHT(parts.size() >= 2 && parts.size() <= 4);
 
             if (parts.size() == 2) (void)one.plain(parts[0], parts[1]);
             if (parts.size() == 3) (void)one.plain(parts[0], parts[1], parts[2]);
@@ -368,7 +368,7 @@ TRIAL("Language: shipped translations have only keys that English knows") {
         ++seen;
     }
 
-    ought(seen > 0);
+    OUGHT(seen > 0);
 }
 
 // Shipped files lie next to the program, like /usr/share/mc next to mc; the user's folder covers
@@ -378,7 +378,7 @@ TRIAL("Language: a file next to the program counts, and the user's file covers i
 
     const stdfs::path beside = twa::paths::shipped();
 
-    ought(!beside.empty());
+    OUGHT(!beside.empty());
 
     std::error_code why;
 
@@ -392,17 +392,17 @@ TRIAL("Language: a file next to the program counts, and the user's file covers i
 
     const std::vector<std::string> all = Lang::all().get();
 
-    ought(std::find(all.begin(), all.end(), "de-DE") != all.end());
+    OUGHT(std::find(all.begin(), all.end(), "de-DE") != all.end());
 
-    ought(spoken(one, "de-DE"));
-    same(one.code(), std::string{"de-DE"});
-    same(one.get("menu", "file", "text"), std::string{"Datei"});
+    OUGHT(spoken(one, "de-DE"));
+    SAME(one.code(), std::string{"de-DE"});
+    SAME(one.get("menu", "file", "text"), std::string{"Datei"});
 
     planted("de-DE", R"({"menu":{"file":{"text":"Akte"}}})");
 
-    ought(spoken(one, "de-DE"));
-    same(one.get("menu", "file", "text"), std::string{"Akte"});
-    same(Lang::all().get().size(), std::size_t{2});
+    OUGHT(spoken(one, "de-DE"));
+    SAME(one.get("menu", "file", "text"), std::string{"Akte"});
+    SAME(Lang::all().get().size(), std::size_t{2});
 
     stdfs::remove_all(beside / "lang", why);
 }
@@ -427,7 +427,7 @@ TRIAL("Language: the hotkey letter stands in its text and does not repeat within
 
         const talcite::json::Value doc = twa::codecs::json().decoded(talcite::bytes(text));
 
-        ought(doc.object() != nullptr);
+        OUGHT(doc.object() != nullptr);
 
         const std::string named = talcite::fs::to_string(file.path().stem());
 
@@ -454,9 +454,9 @@ TRIAL("Language: the hotkey letter stands in its text and does not repeat within
                 const char32_t letter = talcite::utf8::decode(said, at);
 
                 if (at != said.size())
-                    ::proving::fell(__FILE__, __LINE__,
-                                    named + ": " + section + "." + key + " — the hotkey letter is " +
-                                        said + ", but it must be one character");
+                    ::tal::testing::fell(__FILE__, __LINE__,
+                                         named + ": " + section + "." + key + " — the hotkey letter is " +
+                                             said + ", but it must be one character");
 
                 std::size_t where = 0;
                 bool found = false;
@@ -465,15 +465,15 @@ TRIAL("Language: the hotkey letter stands in its text and does not repeat within
                     if (talcite::utf8::decode(text, where) == letter) { found = true; break; }
 
                 if (!found)
-                    ::proving::fell(__FILE__, __LINE__,
-                                    named + ": " + section + "." + key + " — the letter " + said +
-                                        " is not in the text \"" + text + "\"");
+                    ::tal::testing::fell(__FILE__, __LINE__,
+                                         named + ": " + section + "." + key + " — the letter " + said +
+                                             " is not in the text \"" + text + "\"");
 
                 for (const char32_t one : letters)
                     if (one == letter)
-                        ::proving::fell(__FILE__, __LINE__,
-                                        named + ": " + section + "." + key + " — the letter " + said +
-                                            " is already taken in the same section");
+                        ::tal::testing::fell(__FILE__, __LINE__,
+                                             named + ": " + section + "." + key + " — the letter " + said +
+                                                 " is already taken in the same section");
 
                 letters.push_back(letter);
             }
@@ -482,18 +482,18 @@ TRIAL("Language: the hotkey letter stands in its text and does not repeat within
         ++seen;
     }
 
-    ought(seen >= 2);
+    OUGHT(seen >= 2);
 }
 
 // Filling a text: each {} takes one value in turn, from the left. Braces inside a value (a path may
 // have them) stay, and the next value goes into the next place of the text.
 TRIAL("Language: filled inserts values in turn and does not look for places in what it inserted") {
-    same(twa::filled("Cannot open {}", {"a.txt"}), std::string{"Cannot open a.txt"});
-    same(twa::filled("{} · {}", {"Movie", "1995"}), std::string{"Movie · 1995"});
-    same(twa::filled("{} of {}", {"x{}y", "3"}), std::string{"x{}y of 3"});
-    same(twa::filled("{} and {}", {"one"}), std::string{"one and {}"});
-    same(twa::filled("plain", {"lost"}), std::string{"plain"});
-    same(twa::filled("{}{}", {"", "b"}), std::string{"b"});
+    SAME(twa::filled("Cannot open {}", {"a.txt"}), std::string{"Cannot open a.txt"});
+    SAME(twa::filled("{} · {}", {"Movie", "1995"}), std::string{"Movie · 1995"});
+    SAME(twa::filled("{} of {}", {"x{}y", "3"}), std::string{"x{}y of 3"});
+    SAME(twa::filled("{} and {}", {"one"}), std::string{"one and {}"});
+    SAME(twa::filled("plain", {"lost"}), std::string{"plain"});
+    SAME(twa::filled("{}{}", {"", "b"}), std::string{"b"});
 }
 
 // A shortcut entry is one key or several separated by a comma and a space (Cyrillic next to
@@ -505,40 +505,40 @@ TRIAL("Language: a shortcut of several keys is read whole or not at all") {
 
     const std::vector<talcite::ui::Key> two = keyed_from("Alt+K, Alt+\xd0\x9b");
 
-    same(two.size(), std::size_t{2});
-    ought(two.size() == 2 && two[0] == talcite::ui::Key{U'k', alt} && two[1] == talcite::ui::Key{U'л', alt});
+    SAME(two.size(), std::size_t{2});
+    OUGHT(two.size() == 2 && two[0] == talcite::ui::Key{U'k', alt} && two[1] == talcite::ui::Key{U'л', alt});
 
-    same(keyed_from("Ctrl+Z").size(), std::size_t{1});
+    SAME(keyed_from("Ctrl+Z").size(), std::size_t{1});
 
     // The separator is a comma followed by a space, so a comma alone can be a key.
-    same(keyed_from("Ctrl+,").size(), std::size_t{1});
-    same(keyed_from("Ctrl+,, Alt+K").size(), std::size_t{2});
+    SAME(keyed_from("Ctrl+,").size(), std::size_t{1});
+    SAME(keyed_from("Ctrl+,, Alt+K").size(), std::size_t{2});
 
     for (const char* bad : {"Alt+K,", "Alt+K, ", "Alt+K,Alt+L", "Alt+K, Foo", ", Alt+K", "Alt+K, , Alt+L"})
-        ought(!twa::ui::Shortcuts::parsed(bad).has_value());
+        OUGHT(!twa::ui::Shortcuts::parsed(bad).has_value());
 
     const twa::ui::Shortcuts cyrillic = carded("Alt+K, Alt+\xd0\x9b");
 
-    same(cyrillic.shown(twa::ui::Act::card), std::string{"Alt+K"});
-    same(carded("alt+u").shown(twa::ui::Act::card), std::string{"Alt+U"});
+    SAME(cyrillic.shown(twa::ui::Act::card), std::string{"Alt+K"});
+    SAME(carded("alt+u").shown(twa::ui::Act::card), std::string{"Alt+U"});
 
-    ought(cyrillic.struck(talcite::ui::Key{U'k', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
-    ought(cyrillic.struck(talcite::ui::Key{U'л', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
-    ought(cyrillic.struck(talcite::ui::Key{U'Л', talcite::ui::Mods{.alt = true, .shift = true}}) ==
+    OUGHT(cyrillic.struck(talcite::ui::Key{U'k', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
+    OUGHT(cyrillic.struck(talcite::ui::Key{U'л', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
+    OUGHT(cyrillic.struck(talcite::ui::Key{U'Л', talcite::ui::Mods{.alt = true, .shift = true}}) ==
           std::optional<twa::ui::Act>{twa::ui::Act::card});
-    ought(cyrillic.struck(talcite::ui::Key{U'к', alt}) != std::optional<twa::ui::Act>{twa::ui::Act::card});
-    ought(!cyrillic.struck(talcite::ui::Key{U'k'}).has_value());
+    OUGHT(cyrillic.struck(talcite::ui::Key{U'к', alt}) != std::optional<twa::ui::Act>{twa::ui::Act::card});
+    OUGHT(!cyrillic.struck(talcite::ui::Key{U'k'}).has_value());
 
     // Korean: with the IME on, the terminal sends the jamo of the same key, ㅊ for C.
     const std::vector<talcite::ui::Key> jamo = keyed_from("Alt+C, Alt+\xe3\x85\x8a");
 
-    ought(jamo.size() == 2 && jamo[1] == talcite::ui::Key{U'\u314A', alt});
+    OUGHT(jamo.size() == 2 && jamo[1] == talcite::ui::Key{U'\u314A', alt});
 
     const twa::ui::Shortcuts korean = carded("Alt+C, Alt+\xe3\x85\x8a");
 
-    ought(korean.struck(talcite::ui::Key{U'\u314A', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
-    ought(korean.struck(talcite::ui::Key{U'c', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
-    ought(korean.struck(talcite::ui::Key{U'\u3145', alt}) != std::optional<twa::ui::Act>{twa::ui::Act::card});
+    OUGHT(korean.struck(talcite::ui::Key{U'\u314A', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
+    OUGHT(korean.struck(talcite::ui::Key{U'c', alt}) == std::optional<twa::ui::Act>{twa::ui::Act::card});
+    OUGHT(korean.struck(talcite::ui::Key{U'\u3145', alt}) != std::optional<twa::ui::Act>{twa::ui::Act::card});
 }
 
 // twa's own shortcuts in the language files ("shortcut"): each one reads, none repeats within one
@@ -560,7 +560,7 @@ TRIAL("Language: the shortcuts in every language file read, do not repeat and av
 
         const talcite::json::Value whole = twa::codecs::json().decoded(talcite::bytes(text));
 
-        ought(whole.object() != nullptr);
+        OUGHT(whole.object() != nullptr);
 
         if (whole.object() == nullptr) continue;
 
@@ -577,12 +577,12 @@ TRIAL("Language: the shortcuts in every language file read, do not repeat and av
                 if (member.name == "shortcut" && member.value.string() != nullptr) {
                     const std::vector<talcite::ui::Key> keys = keyed_from(*member.value.string());
 
-                    ought(!keys.empty());
+                    OUGHT(!keys.empty());
 
                     for (const talcite::ui::Key key : keys) {
-                        for (const talcite::ui::Key other : seen) ought(!talcite::ui::alike(key, other));
+                        for (const talcite::ui::Key other : seen) OUGHT(!talcite::ui::alike(key, other));
 
-                        ought(key.letter() == 0 || !key.mods().alt || altgr.find(key.letter()) == std::u32string::npos);
+                        OUGHT(key.letter() == 0 || !key.mods().alt || altgr.find(key.letter()) == std::u32string::npos);
 
                         seen.push_back(key);
                     }
@@ -601,10 +601,10 @@ TRIAL("Language: the shortcuts in every language file read, do not repeat and av
 
         walked(whole);
 
-        ought(!seen.empty());
+        OUGHT(!seen.empty());
     }
 
-    ought(files >= 2);
+    OUGHT(files >= 2);
 }
 
 // A translation is complete. A missing key does not break the program (English comes out silently),
@@ -627,7 +627,7 @@ TRIAL("Language: shipped translations are complete and have the same places for 
         const std::function<void(const talcite::json::Value&, const talcite::json::Value*, const std::string&)> compared =
             [&](const talcite::json::Value& base, const talcite::json::Value* mine, const std::string& road) {
                 if (mine == nullptr) {
-                    ::proving::fell(__FILE__, __LINE__, named + ": missing " + road);
+                    ::tal::testing::fell(__FILE__, __LINE__, named + ": missing " + road);
 
                     return;
                 }
@@ -639,7 +639,7 @@ TRIAL("Language: shipped translations are complete and have the same places for 
                     const std::size_t places = holes(*most->string());
 
                     if (mine->object() == nullptr) {
-                        ::proving::fell(__FILE__, __LINE__, named + ": " + road + " has no plural forms");
+                        ::tal::testing::fell(__FILE__, __LINE__, named + ": " + road + " has no plural forms");
 
                         return;
                     }
@@ -650,14 +650,14 @@ TRIAL("Language: shipped translations are complete and have the same places for 
                         const talcite::json::Value* text = talcite::json::member(*mine, form);
 
                         if (text == nullptr || text->string() == nullptr)
-                            ::proving::fell(__FILE__, __LINE__, named + ": " + road + " lacks the form " + std::string{form});
+                            ::tal::testing::fell(__FILE__, __LINE__, named + ": " + road + " lacks the form " + std::string{form});
                         else if (holes(*text->string()) != places)
-                            ::proving::fell(__FILE__, __LINE__, named + ": " + road + "." + std::string{form} + " has a different number of {} than English");
+                            ::tal::testing::fell(__FILE__, __LINE__, named + ": " + road + "." + std::string{form} + " has a different number of {} than English");
                     }
 
                     for (const talcite::json::Member& member : *mine->object())
                         if (std::find(forms.begin(), forms.end(), member.name) == forms.end())
-                            ::proving::fell(__FILE__, __LINE__, named + ": " + road + " has the form " + member.name + ", which the language does not use");
+                            ::tal::testing::fell(__FILE__, __LINE__, named + ": " + road + " has the form " + member.name + ", which the language does not use");
 
                     return;
                 }
@@ -673,19 +673,19 @@ TRIAL("Language: shipped translations are complete and have the same places for 
                 if (base.string() == nullptr) return;
 
                 if (mine->string() == nullptr) {
-                    ::proving::fell(__FILE__, __LINE__, named + ": " + road + " is not a string");
+                    ::tal::testing::fell(__FILE__, __LINE__, named + ": " + road + " is not a string");
 
                     return;
                 }
 
                 if (holes(*base.string()) != holes(*mine->string()))
-                    ::proving::fell(__FILE__, __LINE__, named + ": " + road + " has a different number of {} than English");
+                    ::tal::testing::fell(__FILE__, __LINE__, named + ": " + road + " has a different number of {} than English");
             };
 
         compared(english, &other, "");
     }
 
-    ought(files >= 14);
+    OUGHT(files >= 14);
 }
 
 // An ellipsis is one character everywhere: "Open with…" in the File menu and "Go to..." in the
@@ -702,10 +702,10 @@ TRIAL("Language: an ellipsis is one character in every language file") {
         const std::string text{std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{}};
 
         if (text.find("...") != std::string::npos)
-            ::proving::fell(__FILE__, __LINE__, talcite::fs::to_string(file.path().filename()) + " writes three dots for an ellipsis");
+            ::tal::testing::fell(__FILE__, __LINE__, talcite::fs::to_string(file.path().filename()) + " writes three dots for an ellipsis");
     }
 
-    ought(files >= 14);
+    OUGHT(files >= 14);
 }
 
 // The name of a language in its own language comes from the file (`meta.name`); a file without it
@@ -730,15 +730,15 @@ TRIAL("Language: the named list takes meta.name from each file") {
         return nullptr;
     };
 
-    ought(!made.empty());
-    same(made.front().code, std::string{"en-US"});
-    same(made.front().name, std::string{"English"});
+    OUGHT(!made.empty());
+    SAME(made.front().code, std::string{"en-US"});
+    SAME(made.front().name, std::string{"English"});
 
-    ought(found("xx-XX") != nullptr);
-    same(found("xx-XX")->name, std::string{});
+    OUGHT(found("xx-XX") != nullptr);
+    SAME(found("xx-XX")->name, std::string{});
 
-    ought(found("yy-YY") != nullptr);
-    same(found("yy-YY")->name, std::string{"Ypsilon"});
+    OUGHT(found("yy-YY") != nullptr);
+    SAME(found("yy-YY")->name, std::string{"Ypsilon"});
 }
 
 // The plural forms follow the rules of each language for whole numbers: Polish one, few and many
@@ -746,43 +746,43 @@ TRIAL("Language: the named list takes meta.name from each file") {
 // zero, the Romance languages many for whole millions, and languages without inflection one form.
 // A counted text takes its language's form, and a file without that form gives way to English.
 TRIAL("Language: a counted text takes the plural form of the language") {
-    same(Lang::form("pl-PL", 1), std::string_view{"one"});
-    same(Lang::form("pl-PL", 2), std::string_view{"few"});
-    same(Lang::form("pl-PL", 5), std::string_view{"many"});
-    same(Lang::form("pl-PL", 12), std::string_view{"many"});
-    same(Lang::form("pl-PL", 22), std::string_view{"few"});
-    same(Lang::form("pl-PL", 112), std::string_view{"many"});
-    same(Lang::form("pl-PL", 0), std::string_view{"many"});
-    same(Lang::form("ru-RU", 21), std::string_view{"one"});
-    same(Lang::form("ru-RU", 11), std::string_view{"many"});
-    same(Lang::form("uk-UA", 34), std::string_view{"few"});
-    same(Lang::form("cs-CZ", 4), std::string_view{"few"});
-    same(Lang::form("cs-CZ", 22), std::string_view{"other"});
-    same(Lang::form("fr-FR", 0), std::string_view{"one"});
-    same(Lang::form("pt-BR", 1), std::string_view{"one"});
-    same(Lang::form("es-ES", 2'000'000), std::string_view{"many"});
-    same(Lang::form("es-ES", 2'000'001), std::string_view{"other"});
-    same(Lang::form("en-US", 0), std::string_view{"other"});
-    same(Lang::form("de-DE", 1), std::string_view{"one"});
-    same(Lang::form("ja-JP", 1), std::string_view{"other"});
-    same(Lang::form("xx-XX", 1), std::string_view{"other"});
+    SAME(Lang::form("pl-PL", 1), std::string_view{"one"});
+    SAME(Lang::form("pl-PL", 2), std::string_view{"few"});
+    SAME(Lang::form("pl-PL", 5), std::string_view{"many"});
+    SAME(Lang::form("pl-PL", 12), std::string_view{"many"});
+    SAME(Lang::form("pl-PL", 22), std::string_view{"few"});
+    SAME(Lang::form("pl-PL", 112), std::string_view{"many"});
+    SAME(Lang::form("pl-PL", 0), std::string_view{"many"});
+    SAME(Lang::form("ru-RU", 21), std::string_view{"one"});
+    SAME(Lang::form("ru-RU", 11), std::string_view{"many"});
+    SAME(Lang::form("uk-UA", 34), std::string_view{"few"});
+    SAME(Lang::form("cs-CZ", 4), std::string_view{"few"});
+    SAME(Lang::form("cs-CZ", 22), std::string_view{"other"});
+    SAME(Lang::form("fr-FR", 0), std::string_view{"one"});
+    SAME(Lang::form("pt-BR", 1), std::string_view{"one"});
+    SAME(Lang::form("es-ES", 2'000'000), std::string_view{"many"});
+    SAME(Lang::form("es-ES", 2'000'001), std::string_view{"other"});
+    SAME(Lang::form("en-US", 0), std::string_view{"other"});
+    SAME(Lang::form("de-DE", 1), std::string_view{"one"});
+    SAME(Lang::form("ja-JP", 1), std::string_view{"other"});
+    SAME(Lang::form("xx-XX", 1), std::string_view{"other"});
 
-    same(Lang::forms("pl-PL"), (std::vector<std::string_view>{"many", "one", "few"}));
-    same(Lang::forms("en-US"), (std::vector<std::string_view>{"other", "one"}));
-    same(Lang::forms("zh-CN"), std::vector<std::string_view>{"other"});
+    SAME(Lang::forms("pl-PL"), (std::vector<std::string_view>{"many", "one", "few"}));
+    SAME(Lang::forms("en-US"), (std::vector<std::string_view>{"other", "one"}));
+    SAME(Lang::forms("zh-CN"), std::vector<std::string_view>{"other"});
 
     Lang& one = fresh();
 
-    same(one.counted(1, "erase", "many"), std::string{"Delete {} file?"});
-    same(one.counted(3, "erase", "many"), std::string{"Delete {} files?"});
+    SAME(one.counted(1, "erase", "many"), std::string{"Delete {} file?"});
+    SAME(one.counted(3, "erase", "many"), std::string{"Delete {} files?"});
 
     planted("pl-PL", R"({"erase":{"many":{"one":"Usunąć {} plik?","few":"Usunąć {} pliki?"}}})");
 
-    ought(spoken(one, "pl-PL"));
+    OUGHT(spoken(one, "pl-PL"));
 
-    same(one.counted(1, "erase", "many"), std::string{"Usunąć {} plik?"});
-    same(one.counted(22, "erase", "many"), std::string{"Usunąć {} pliki?"});
-    same(one.counted(5, "erase", "many"), std::string{"Delete {} files?"});
+    SAME(one.counted(1, "erase", "many"), std::string{"Usunąć {} plik?"});
+    SAME(one.counted(22, "erase", "many"), std::string{"Usunąć {} pliki?"});
+    SAME(one.counted(5, "erase", "many"), std::string{"Delete {} files?"});
 
-    threw((void)one.counted(1, "erase", "nie-ma"));
+    THREW((void)one.counted(1, "erase", "nie-ma"));
 }
