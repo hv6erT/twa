@@ -152,6 +152,11 @@ writes `summary.txt` and the whole output of every step into a folder of its own
 the folder the `TWA_VERIFY_LOGS` environment variable names, or `out/verify/logs`; the exit code
 is 0 only when every test passed and no sanitizer reported anything.
 
+`scripts/bench.py --build <dir>` measures the start, frames, cursor movement and a folder of
+20 000 files (test/benching.cpp) and compares them with a saved baseline (`--save` keeps one, by
+default in `out/bench/`). Under valgrind it counts instructions, which repeat closely; elsewhere it
+compares median times.
+
 ## Release builds
 
 `scripts/build.cmake` builds release packages for every system from one host, without virtual
