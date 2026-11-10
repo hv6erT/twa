@@ -457,5 +457,16 @@
       "talcite.tab.left",
       "talcite.tab.right"
     ]
+  },
+  "hovered": {
+    "button:hover": "button:focus",
+    "choice:hover": "choice:focus",
+    "error button:hover": "error button:focus",
+    "link:hover": "link:focus",
+    "menu:hover": "menu:focus",
+    "menubar:hover": "menubar:focus",
+    "message button:hover": "message button:focus",
+    "select:hover": "select:focus",
+    "tick:hover": "tick:focus"
   }
 }

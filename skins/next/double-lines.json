@@ -106,6 +106,19 @@
       }
     },
     {
+      "select": "button:hover",
+      "style": {
+        "ink": "black",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
       "select": "candidates.aside",
       "style": {
         "ink": "lightgray",
@@ -494,6 +507,19 @@
     },
     {
       "select": "choice:focus",
+      "style": {
+        "ink": "black",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "choice:hover",
       "style": {
         "ink": "black",
         "paper": "cyan",
@@ -992,6 +1018,19 @@
     },
     {
       "select": "error button:focus",
+      "style": {
+        "ink": "black",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "error button:hover",
       "style": {
         "ink": "black",
         "paper": "lightgray",
@@ -1797,6 +1836,19 @@
       }
     },
     {
+      "select": "menu:hover",
+      "style": {
+        "ink": "white",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
       "select": "menubar",
       "style": {
         "ink": "lightgray",
@@ -1824,6 +1876,19 @@
     },
     {
       "select": "menubar:focus",
+      "style": {
+        "ink": "white",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "menubar:hover",
       "style": {
         "ink": "white",
         "paper": "black",
@@ -1889,6 +1954,19 @@
     },
     {
       "select": "message button:focus",
+      "style": {
+        "ink": "black",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "message button:hover",
       "style": {
         "ink": "black",
         "paper": "cyan",
@@ -2516,6 +2594,19 @@
       }
     },
     {
+      "select": "select:hover",
+      "style": {
+        "ink": "black",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
       "select": "setting",
       "style": {
         "ink": "default",
@@ -2920,6 +3011,19 @@
     },
     {
       "select": "tick:focus",
+      "style": {
+        "ink": "black",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "tick:hover",
       "style": {
         "ink": "black",
         "paper": "cyan",

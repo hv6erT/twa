@@ -25,7 +25,8 @@
 // The skins converted by scripts/skins.py into style sheets of tal (skins/next) against the old
 // skins twa wears today: for every skin, every old key at every color level and every glyph at
 // both levels, the new sheet gives what the old skin gives; the built-in sheet of tal gives what
-// talcite's built-in roles give.
+// talcite's built-in roles give; a node the mouse is over looks as it looks in focus wherever the
+// converter twins them.
 
 namespace {
 
@@ -88,7 +89,7 @@ std::set<std::string, std::less<>> listed(const Value& keys, std::string_view ou
 // A selection taken from the selector `said`, `[ancestor ]class(.class)*(:state)*(::part)?`, with
 // the strings it points at kept in `classes` and `part`.
 tal::Selection selection(std::string_view said, std::vector<std::vector<std::string>>& classes, std::string& part) {
-    static constexpr std::array<std::string_view, 6> names{"focus", "disabled", "select", "current", "mark", "drag"};
+    static constexpr std::array<std::string_view, 7> names{"focus", "disabled", "select", "current", "mark", "drag", "hover"};
 
     classes.assign(1, {});
 
@@ -188,6 +189,21 @@ void compared(talcite::ui::Skin old, const tal::StyleSheet& sheet, const std::ve
     }
 }
 
+// Checks that every hovered twin in `twins` (hover selector, focus selector) gives in `sheet` what
+// its focus rule gives, at every level, adding a line to `wrong` for every difference.
+void hovered(const tal::StyleSheet& sheet, const std::vector<std::pair<std::string, std::string>>& twins, std::string_view skin,
+             std::vector<std::string>& wrong) {
+    std::vector<std::vector<std::string>> classes;
+    std::vector<std::vector<std::string>> others;
+    std::string part;
+    std::string other;
+
+    for (const tal::Colors level : new_levels)
+        for (const auto& [hover, focus] : twins)
+            if (sheet.style(selection(hover, classes, part), level) != sheet.style(selection(focus, others, other), level))
+                wrong.push_back(std::string{skin} + ": " + hover + " is not " + focus);
+}
+
 // Ends the trial with the first differences, when there are any.
 void reported(const std::vector<std::string>& wrong) {
     if (wrong.empty()) return;
@@ -199,7 +215,7 @@ void reported(const std::vector<std::string>& wrong) {
     tal::testing::fell(__FILE__, __LINE__, said);
 }
 
-TRIAL("Skins: every converted skin gives what the old one gives, key by key, level by level") {
+TRIAL("Skins: every converted skin gives what the old one gives, key by key, level by level, hover as focus") {
     const Value keys = twa::codecs::json().decoded(talcite::bytes(read(converted() / "keys.json")));
     const auto styles = paired(keys, "styles");
     const auto glyphs = paired(keys, "glyphs");
@@ -218,11 +234,19 @@ TRIAL("Skins: every converted skin gives what the old one gives, key by key, lev
     for (const std::string& name : names)
         if (name != "mono") shipped(name);
 
+    const auto twins = paired(keys, "hovered");
     std::vector<std::string> wrong;
 
-    for (const std::string& name : names)
-        compared(twa::skins::read(name).get(), tal::StyleSheet::parsed(read(converted() / (name + ".json"))), styles, glyphs, name,
-                 wrong);
+    OUGHT(twins.size() == 9);
+
+    for (const std::string& name : names) {
+        const tal::StyleSheet sheet = tal::StyleSheet::parsed(read(converted() / (name + ".json")));
+
+        compared(twa::skins::read(name).get(), sheet, styles, glyphs, name, wrong);
+        hovered(sheet, twins, name, wrong);
+    }
+
+    hovered(tal::StyleSheet{}, twins, "built-in", wrong);
 
     reported(wrong);
 }

@@ -362,6 +362,51 @@
       }
     },
     {
+      "select": "button:hover",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "magenta",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color231",
+          "paper": "color97",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#6d3fa0",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
       "select": "candidates.aside",
       "style": {
         "mono": {
@@ -1038,6 +1083,51 @@
     },
     {
       "select": "choice:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "magenta",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color231",
+          "paper": "color97",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#6d3fa0",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "choice:hover",
       "style": {
         "mono": {
           "ink": "default",
@@ -2176,6 +2266,51 @@
     },
     {
       "select": "error button:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "red",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color88",
+          "paper": "color215",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#7a2e3d",
+          "paper": "#f0b45e",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "error button:hover",
       "style": {
         "mono": {
           "ink": "default",
@@ -4945,6 +5080,51 @@
       }
     },
     {
+      "select": "menu:hover",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "magenta",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color231",
+          "paper": "color97",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#6d3fa0",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
       "select": "menubar",
       "style": {
         "mono": {
@@ -5036,6 +5216,51 @@
     },
     {
       "select": "menubar:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "magenta",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color231",
+          "paper": "color97",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#6d3fa0",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "menubar:hover",
       "style": {
         "mono": {
           "ink": "default",
@@ -5261,6 +5486,51 @@
     },
     {
       "select": "message button:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "magenta",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color231",
+          "paper": "color97",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#6d3fa0",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "message button:hover",
       "style": {
         "mono": {
           "ink": "default",
@@ -6612,6 +6882,51 @@
     },
     {
       "select": "select:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "magenta",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color231",
+          "paper": "color97",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#6d3fa0",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "select:hover",
       "style": {
         "mono": {
           "ink": "default",
@@ -8020,6 +8335,51 @@
     },
     {
       "select": "tick:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "magenta",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color231",
+          "paper": "color97",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#6d3fa0",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "tick:hover",
       "style": {
         "mono": {
           "ink": "default",

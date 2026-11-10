@@ -7,8 +7,8 @@ Reads the skins in skins/*.json, twa's built-in skin `mono` (src/mono.hpp) and t
 and glyphs of talcite (talcite/src/skin.cpp and lining.hpp), and writes:
 
     skins/next/<name>.json    every skin, `mono` included, as a style sheet of tal
-    skins/next/keys.json      the old keys with the selectors and glyph names they became, and
-                              which of them talcite has built in
+    skins/next/keys.json      the old keys with the selectors and glyph names they became, which
+                              of them talcite has built in, and the hover twins of focus rules
     <talcite>/tal/src/built.inc   the built-in sheet of tal, from the built-in roles of talcite
 
 The old meaning is computed exactly, as twa assembles a skin today: the old names renamed, every
@@ -22,8 +22,10 @@ skins, so that a key asked of any skin gives what the old skin gave.
 The keys become selectors by a fixed table: the first part of a key (after twa. or talcite.) is
 the node's class, the parts in STATES are states, the last remaining part is a part of the node
 when it is in PARTS, `button` and `scroll` after another part take that part as an ancestor, and
-the rest are further classes of the node. Two old keys that would become one selector with
-different styles stop the conversion, as does anything in the sources this script does not know.
+the rest are further classes of the node. A node of HOVERED in the state focus gets a twin rule
+in the state hover with the same look, since the mouse over it shows it as the keys would. Two
+old keys that would become one selector with different styles stop the conversion, as does
+anything in the sources this script does not know.
 
 Needs only the standard library of Python 3.8 or newer.
 """
@@ -42,6 +44,8 @@ STATE_WORDS["active"] = "current"
 PARTS = {"key", "title", "head", "thumb", "text", "box", "tag", "number", "status", "frame", "done", "guess"}
 
 WIDGETS = {"button", "scroll"}
+
+HOVERED = {"button", "link", "menu", "menubar", "tick", "choice", "select"}
 
 FLAGS = ("bold", "faint", "italic", "under", "reverse", "crossed")
 
@@ -427,6 +431,20 @@ def selected(key):
     return made + ("::" + part if part else "")
 
 
+def hovering(selector):
+    """The selector of the hovered twin of `selector`, or None: a node of HOVERED in the state focus
+    alone, without a part, looks the same when the mouse is over it."""
+    node = selector.split(" ")[-1]
+
+    if "::" in node or not node.endswith(":focus") or node.count(":") != 1:
+        return None
+
+    if node.split(":")[0].split(".")[0] not in HOVERED:
+        return None
+
+    return selector[:-len(":focus")] + ":hover"
+
+
 def glyph_named(key):
     """The name an old glyph key becomes: the key without twa. or talcite."""
     head, _, rest = key.partition(".")
@@ -530,6 +548,12 @@ def converted(old, style_keys, glyph_keys, plain):
 
             if key in plain.built_signs and signs[name] == [plain.glyph(key, False), plain.glyph(key, True)]:
                 del signs[name]
+
+    for selector in list(rules):
+        twin = hovering(selector)
+
+        if twin is not None:
+            rules.setdefault(twin, rules[selector])
 
     return ([{"select": selector, "style": leveled(rules[selector])} for selector in sorted(rules)],
             {name: (one[0] if one[0] == one[1] else {"ascii": one[0], "unicode": one[1]})
@@ -646,7 +670,9 @@ def main(arguments):
 
         written(folder / "keys.json", {"styles": {key: selected(key) for key in sorted(style_keys)},
                                        "glyphs": {key: glyph_named(key) for key in sorted(glyph_keys)},
-                                       "built": {"styles": sorted(built), "glyphs": sorted(built_signs)}})
+                                       "built": {"styles": sorted(built), "glyphs": sorted(built_signs)},
+                                       "hovered": {twin: selector for selector in sorted({selected(key) for key in style_keys})
+                                                   if (twin := hovering(selector)) is not None}})
     except (Refused, OSError, ValueError) as why:
         print(f"skins.py: cannot convert: {why}", file=sys.stderr)
 
