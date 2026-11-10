@@ -272,12 +272,12 @@ add_custom_command(TARGET twa POST_BUILD
 # `share/doc/twa/`: talcite and talcite-adapters, pugixml, nlohmann/json and miniz (all MIT),
 # stb_image (MIT or public domain), and the Unicode license of the character tables generated from
 # the Unicode Character Database. The skins taken from Midnight Commander carry their license in
-# `skins/`.
+# `skins/`. `skins/next`, the same skins converted for tal, is not installed: nothing reads it yet.
 include(GNUInstallDirs)
 
 install(TARGETS twa twad RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 
-install(DIRECTORY lang skins images DESTINATION "${CMAKE_INSTALL_DATADIR}/twa")
+install(DIRECTORY lang skins images DESTINATION "${CMAKE_INSTALL_DATADIR}/twa" REGEX "skins/next$" EXCLUDE)
 
 install(FILES LICENSE NOTICES.md DESTINATION "${CMAKE_INSTALL_DOCDIR}")
 

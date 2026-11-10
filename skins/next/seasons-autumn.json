@@ -1,0 +1,6034 @@
+{
+  "description": "Four Seasons – Autumn",
+  "rules": [
+    {
+      "select": "about.address",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "about.license",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "about.name",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "about.source",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "button",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "button::key",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "button:disabled",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#555555",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "button:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#69880c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.aside",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.facts",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.heading",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.offer",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.sure.full",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightgreen",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#5cc46f",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.sure.high",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "green",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#a6d96a",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.sure.low",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brown",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f59a4a",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.sure.medium",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f2c94c",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.sure.minimal",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "red",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#e5534b",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.warning",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brown",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f59a4a",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.year",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates::frame",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates::title",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "choice",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "choice:disabled",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#555555",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "choice:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#69880c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.bad",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "red",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#e5534b",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.better",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightgreen",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#5cc46f",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.good",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightgreen",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#5cc46f",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.label",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.lead",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightgreen",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#5cc46f",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.said",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.value",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.warning",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brown",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f59a4a",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.whence",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.worse",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash::head",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "command",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "command:mark",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#69880c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "editor",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "editor.frame::title",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ff9909",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "editor.frame:current::title",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ff9909",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "editor.frame:drag::title",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ff9909",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "editor::frame",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "editor:current::frame",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "editor:drag::frame",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "editor:select",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#681400",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "error",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#840000",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "error button",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#840000",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "error button::key",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#840000",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "error button:disabled",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#555555",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "error button:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#bb0000",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "error::box",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#840000",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "error::text",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#840000",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "error::title",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffff",
+          "paper": "#840000",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.archive",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#b2e8ff",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.core",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "lightgray",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#d7c053",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.database",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "lightgray",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#e7a584",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.device",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#87af5f",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.directory",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.doc",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "lightgray",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#c27bff",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.executable",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#84ea84",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.graph",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightcyan",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#2dd2d4",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.hardlink",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.media",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightcyan",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#33aaef",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.queued",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "lightgray",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#bbbbbb",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.source",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffb55e",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.special",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#afaf5f",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.stalelink",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "lightgray",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffadad",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.symlink",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightmagenta",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ff58fd",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "file.temp",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "lightgray",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#bbbbbb",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "found",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ffc90c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "frame",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "frame::title",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "gauge",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "gauge::done",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#69880c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "hint",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "hint button",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "info.aside",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.badge",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.bar",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.cd",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": true,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.change",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": true,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.chosen",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": true,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.dot",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.inside",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.label",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.no",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.outline",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.pill",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": true,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.rule",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.sample",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": true,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.size",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.strong",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.warn",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.yes",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info::frame",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info::head",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "input",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#b5c400",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "input::guess",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#555555",
+          "paper": "#b5c400",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "input:disabled",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#555555",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "keybar::tag",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "keybar::text",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ffc90c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "keybar:disabled",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#888888",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "list",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "list:disabled",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#555555",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "list:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#69880c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "list:mark",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#69880c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "menu",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ffc90c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "menu::frame",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ffc90c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "menu::key",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ffc90c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "menu:disabled",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#555555",
+          "paper": "#ffc90c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "menu:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ff9909",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "menubar",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ff9909",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "menubar::key",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ffc90c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "menubar:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ff9909",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "message",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "message button",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "message button::key",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "message button:disabled",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#555555",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "message button:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#69880c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "message::box",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "message::text",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "message::title",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "meter.beam",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "meter.empty",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": true,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "meter.full",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightgreen",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color77",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#5cc46f",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "meter.high",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "green",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color150",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#a6d96a",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "meter.low",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brown",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color215",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f59a4a",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "meter.medium",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color221",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f2c94c",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "meter.minimal",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "red",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color167",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#e5534b",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "meter.trail",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "meter::guess",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "normal",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "options.match",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": true,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "panel",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "panel scroll",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "panel scroll::thumb",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "panel scroll:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "panel scroll:focus::thumb",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "panel::status",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "panel::title",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "panel:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "panel:focus::title",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ffc90c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "plan.file",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "plan.group",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "prompt",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "review.aside",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "review.source",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "scroll",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "scroll::thumb",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "scroll:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "scroll:focus::thumb",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "select",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "select:disabled",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#555555",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "select:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#69880c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "setting",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting.advice",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting.changed",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "setting.flag",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting.heading",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "setting.label:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "setting.plain",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": true,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting.rule",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "shade",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#7f7f55",
+          "paper": "#4c1002",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "state.certain",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.clashing",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.doubtful",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.pending",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.proposed",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.tidy",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.unknown",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "status",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ff9909",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "step.binned",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "step.moved",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "step.new",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "tab",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "tab::key",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "tab:current",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "table",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "table::head",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "table:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#681400",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "table:focus:mark",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "#681400",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "table:mark",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "red",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffff55",
+          "paper": "#992005",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "tick",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "tick::key",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "tick:disabled",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": true,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "gray",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#555555",
+          "paper": "#85a918",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "tick:focus",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "brown",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#69880c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "viewer",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "white",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#ffffaa",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "viewer:mark",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": true,
+          "crossed": false
+        },
+        "16": {
+          "ink": "black",
+          "paper": "yellow",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#000000",
+          "paper": "#ffc90c",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "warning",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brown",
+          "paper": "red",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f59a4a",
+          "paper": "#992005",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    }
+  ],
+  "glyphs": {
+    "chooser.mark": {
+      "ascii": ">",
+      "unicode": "▸"
+    },
+    "clash.lead": {
+      "ascii": "^",
+      "unicode": "▲"
+    },
+    "diff.closed": {
+      "ascii": ">",
+      "unicode": "▸"
+    },
+    "diff.open": {
+      "ascii": "v",
+      "unicode": "▾"
+    },
+    "editor.window.close": {
+      "ascii": "X",
+      "unicode": "✕"
+    },
+    "editor.window.full": {
+      "ascii": "*",
+      "unicode": "↕"
+    },
+    "elide": {
+      "ascii": "~",
+      "unicode": "…"
+    },
+    "info.bar.1": {
+      "ascii": " ",
+      "unicode": "▏"
+    },
+    "info.bar.2": {
+      "ascii": " ",
+      "unicode": "▎"
+    },
+    "info.bar.3": {
+      "ascii": " ",
+      "unicode": "▍"
+    },
+    "info.bar.4": {
+      "ascii": "#",
+      "unicode": "▌"
+    },
+    "info.bar.5": {
+      "ascii": "#",
+      "unicode": "▋"
+    },
+    "info.bar.6": {
+      "ascii": "#",
+      "unicode": "▊"
+    },
+    "info.bar.7": {
+      "ascii": "#",
+      "unicode": "▉"
+    },
+    "info.bar.full": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "info.dot": {
+      "ascii": "o",
+      "unicode": "●"
+    },
+    "info.no": {
+      "ascii": "-",
+      "unicode": "—"
+    },
+    "info.outline.across": {
+      "ascii": "-",
+      "unicode": "┄"
+    },
+    "info.outline.upright": {
+      "ascii": ":",
+      "unicode": "┆"
+    },
+    "info.pointer": {
+      "ascii": ">",
+      "unicode": "▸"
+    },
+    "info.rule": {
+      "ascii": "-",
+      "unicode": "─"
+    },
+    "info.spark.1": {
+      "ascii": "_",
+      "unicode": "▁"
+    },
+    "info.spark.2": {
+      "ascii": ".",
+      "unicode": "▂"
+    },
+    "info.spark.3": {
+      "ascii": ".",
+      "unicode": "▃"
+    },
+    "info.spark.4": {
+      "ascii": "-",
+      "unicode": "▄"
+    },
+    "info.spark.5": {
+      "ascii": "-",
+      "unicode": "▅"
+    },
+    "info.spark.6": {
+      "ascii": "=",
+      "unicode": "▆"
+    },
+    "info.spark.7": {
+      "ascii": "#",
+      "unicode": "▇"
+    },
+    "info.spark.8": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "info.stack": {
+      "ascii": "=",
+      "unicode": "━"
+    },
+    "info.times": {
+      "ascii": "x",
+      "unicode": "×"
+    },
+    "info.yes": {
+      "ascii": "+",
+      "unicode": "✓"
+    },
+    "line.thick.across": {
+      "ascii": "-",
+      "unicode": "━"
+    },
+    "line.thick.left.joint": {
+      "ascii": "+",
+      "unicode": "┣"
+    },
+    "line.thick.lower.left": {
+      "ascii": "+",
+      "unicode": "┗"
+    },
+    "line.thick.lower.right": {
+      "ascii": "+",
+      "unicode": "┛"
+    },
+    "line.thick.right.joint": {
+      "ascii": "+",
+      "unicode": "┫"
+    },
+    "line.thick.upper.left": {
+      "ascii": "+",
+      "unicode": "┏"
+    },
+    "line.thick.upper.right": {
+      "ascii": "+",
+      "unicode": "┓"
+    },
+    "line.thick.upright": {
+      "ascii": "|",
+      "unicode": "┃"
+    },
+    "line.thin.across": {
+      "ascii": "-",
+      "unicode": "─"
+    },
+    "line.thin.left.joint": {
+      "ascii": "+",
+      "unicode": "├"
+    },
+    "line.thin.lower.left": {
+      "ascii": "+",
+      "unicode": "└"
+    },
+    "line.thin.lower.right": {
+      "ascii": "+",
+      "unicode": "┘"
+    },
+    "line.thin.right.joint": {
+      "ascii": "+",
+      "unicode": "┤"
+    },
+    "line.thin.upper.left": {
+      "ascii": "+",
+      "unicode": "┌"
+    },
+    "line.thin.upper.right": {
+      "ascii": "+",
+      "unicode": "┐"
+    },
+    "line.thin.upright": {
+      "ascii": "|",
+      "unicode": "│"
+    },
+    "line.twin.across": {
+      "ascii": "=",
+      "unicode": "═"
+    },
+    "line.twin.left.joint": {
+      "ascii": "#",
+      "unicode": "╟"
+    },
+    "line.twin.lower.left": {
+      "ascii": "#",
+      "unicode": "╚"
+    },
+    "line.twin.lower.right": {
+      "ascii": "#",
+      "unicode": "╝"
+    },
+    "line.twin.right.joint": {
+      "ascii": "#",
+      "unicode": "╢"
+    },
+    "line.twin.upper.left": {
+      "ascii": "#",
+      "unicode": "╔"
+    },
+    "line.twin.upper.right": {
+      "ascii": "#",
+      "unicode": "╗"
+    },
+    "line.twin.upright": {
+      "ascii": "#",
+      "unicode": "║"
+    },
+    "meter.empty": {
+      "ascii": ".",
+      "unicode": "▬"
+    },
+    "meter.guess": {
+      "ascii": "=",
+      "unicode": "─"
+    },
+    "meter.lit": {
+      "ascii": "#",
+      "unicode": "▬"
+    },
+    "options.current": {
+      "ascii": ">",
+      "unicode": "›"
+    },
+    "outcome.brought": {
+      "ascii": "+",
+      "unicode": "✓"
+    },
+    "outcome.lacking": "!",
+    "outcome.later": {
+      "ascii": "v",
+      "unicode": "↓"
+    },
+    "outcome.outside": {
+      "ascii": "o",
+      "unicode": "○"
+    },
+    "outcome.present": "=",
+    "outcome.skipped": {
+      "ascii": "x",
+      "unicode": "✗"
+    },
+    "outcome.stopped": {
+      "ascii": "-",
+      "unicode": "⊘"
+    },
+    "outcome.stranded": "!",
+    "outcome.undone": {
+      "ascii": "<",
+      "unicode": "↶"
+    },
+    "panel.hidden.hidden": {
+      "ascii": ".",
+      "unicode": "○"
+    },
+    "panel.hidden.shown": {
+      "ascii": ".",
+      "unicode": "•"
+    },
+    "panel.history.list": {
+      "ascii": "^",
+      "unicode": "▾"
+    },
+    "panel.history.next": {
+      "ascii": ">",
+      "unicode": "▸"
+    },
+    "panel.history.prev": {
+      "ascii": "<",
+      "unicode": "◂"
+    },
+    "panel.name.left": {
+      "ascii": "{",
+      "unicode": "◂"
+    },
+    "panel.name.right": {
+      "ascii": "}",
+      "unicode": "▸"
+    },
+    "panel.scroll.thumb": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "panel.scroll.track.upright": {
+      "ascii": "|",
+      "unicode": "│"
+    },
+    "panel.sort.down": {
+      "ascii": ".",
+      "unicode": "▾"
+    },
+    "panel.sort.up": {
+      "ascii": "'",
+      "unicode": "▴"
+    },
+    "plan.folded": {
+      "ascii": "+",
+      "unicode": "▸"
+    },
+    "plan.unfolded": {
+      "ascii": "-",
+      "unicode": "▾"
+    },
+    "scroll.thumb": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "scroll.track.across": {
+      "ascii": "-",
+      "unicode": "─"
+    },
+    "scroll.track.upright": {
+      "ascii": "|",
+      "unicode": "│"
+    },
+    "setting.changed": {
+      "ascii": "*",
+      "unicode": "•"
+    },
+    "state.certain": {
+      "ascii": "+",
+      "unicode": "●"
+    },
+    "state.clashing": "!",
+    "state.doubtful": "?",
+    "state.pending": {
+      "ascii": "~",
+      "unicode": "…"
+    },
+    "state.pending.0": {
+      "ascii": "|",
+      "unicode": "⠋"
+    },
+    "state.pending.1": {
+      "ascii": "/",
+      "unicode": "⠙"
+    },
+    "state.pending.2": {
+      "ascii": "-",
+      "unicode": "⠹"
+    },
+    "state.pending.3": {
+      "ascii": "\\",
+      "unicode": "⠸"
+    },
+    "state.pending.4": {
+      "ascii": "|",
+      "unicode": "⠼"
+    },
+    "state.pending.5": {
+      "ascii": "/",
+      "unicode": "⠴"
+    },
+    "state.pending.6": {
+      "ascii": "-",
+      "unicode": "⠦"
+    },
+    "state.pending.7": {
+      "ascii": "\\",
+      "unicode": "⠧"
+    },
+    "state.pending.8": {
+      "ascii": "|",
+      "unicode": "⠇"
+    },
+    "state.pending.9": {
+      "ascii": "/",
+      "unicode": "⠏"
+    },
+    "state.proposed": {
+      "ascii": "*",
+      "unicode": "◇"
+    },
+    "state.tidy": {
+      "ascii": "=",
+      "unicode": "✓"
+    },
+    "state.unknown": {
+      "ascii": ".",
+      "unicode": "·"
+    },
+    "step.binned": {
+      "ascii": "x",
+      "unicode": "×"
+    },
+    "step.moved": {
+      "ascii": ">",
+      "unicode": "→"
+    },
+    "step.new": "+"
+  }
+}

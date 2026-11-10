@@ -1,0 +1,3414 @@
+{
+  "description": "Dark Far skin",
+  "rules": [
+    {
+      "select": "about.address",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "about.license",
+      "style": {
+        "ink": "yellow",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "about.name",
+      "style": {
+        "ink": "yellow",
+        "paper": "black",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "about.source",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "button",
+      "style": {
+        "ink": "brightcyan",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "button::key",
+      "style": {
+        "ink": "white",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "button:disabled",
+      "style": {
+        "ink": "gray",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "button:focus",
+      "style": {
+        "ink": "blue",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "candidates.aside",
+      "style": {
+        "ink": "lightgray",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "candidates.facts",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "candidates.heading",
+      "style": {
+        "ink": "yellow",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "candidates.offer",
+      "style": {
+        "ink": "lightgray",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "candidates.sure.full",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightgreen",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color77",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#5cc46f",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.sure.high",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "green",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color150",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#a6d96a",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.sure.low",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brown",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color215",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f59a4a",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.sure.medium",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color221",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f2c94c",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.sure.minimal",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "red",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color167",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#e5534b",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.warning",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brown",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color215",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f59a4a",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "candidates.year",
+      "style": {
+        "ink": "lightgray",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "candidates::frame",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "candidates::title",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "choice",
+      "style": {
+        "ink": "brightcyan",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "choice:disabled",
+      "style": {
+        "ink": "gray",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "choice:focus",
+      "style": {
+        "ink": "blue",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "clash.bad",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": true,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "red",
+          "paper": "black",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color167",
+          "paper": "black",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#e5534b",
+          "paper": "black",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.better",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightgreen",
+          "paper": "black",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color77",
+          "paper": "black",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#5cc46f",
+          "paper": "black",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.good",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightgreen",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color77",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#5cc46f",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.label",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "clash.lead",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightgreen",
+          "paper": "black",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color77",
+          "paper": "black",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#5cc46f",
+          "paper": "black",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.said",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "clash.value",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "clash.warning",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brown",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color215",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f59a4a",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "clash.whence",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "clash.worse",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "clash::head",
+      "style": {
+        "ink": "yellow",
+        "paper": "black",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "command",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "command:mark",
+      "style": {
+        "ink": "black",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "editor",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "editor.frame::title",
+      "style": {
+        "ink": "black",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "editor.frame:current::title",
+      "style": {
+        "ink": "black",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "editor.frame:drag::title",
+      "style": {
+        "ink": "black",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "editor::frame",
+      "style": {
+        "ink": "gray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "editor:current::frame",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "editor:drag::frame",
+      "style": {
+        "ink": "white",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "editor:select",
+      "style": {
+        "ink": "black",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "error",
+      "style": {
+        "ink": "white",
+        "paper": "red",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "error button",
+      "style": {
+        "ink": "white",
+        "paper": "red",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "error button::key",
+      "style": {
+        "ink": "yellow",
+        "paper": "red",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "error button:disabled",
+      "style": {
+        "ink": "gray",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "error button:focus",
+      "style": {
+        "ink": "black",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "error::box",
+      "style": {
+        "ink": "white",
+        "paper": "red",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "error::text",
+      "style": {
+        "ink": "white",
+        "paper": "red",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "error::title",
+      "style": {
+        "ink": "yellow",
+        "paper": "red",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.archive",
+      "style": {
+        "ink": "brightgreen",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.core",
+      "style": {
+        "ink": "red",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.database",
+      "style": {
+        "ink": "brightred",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.device",
+      "style": {
+        "ink": "brightmagenta",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.directory",
+      "style": {
+        "ink": "white",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.doc",
+      "style": {
+        "ink": "brown",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.executable",
+      "style": {
+        "ink": "brightmagenta",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.graph",
+      "style": {
+        "ink": "brightcyan",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.hardlink",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.media",
+      "style": {
+        "ink": "green",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.queued",
+      "style": {
+        "ink": "gray",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.source",
+      "style": {
+        "ink": "cyan",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.special",
+      "style": {
+        "ink": "brightblue",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.stalelink",
+      "style": {
+        "ink": "brightred",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.symlink",
+      "style": {
+        "ink": "lightgray",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "file.temp",
+      "style": {
+        "ink": "gray",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "found",
+      "style": {
+        "ink": "yellow",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "frame",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "frame::title",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "gauge",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "gauge::done",
+      "style": {
+        "ink": "white",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "hint",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "hint button",
+      "style": {
+        "ink": "brightcyan",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.aside",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.badge",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.bar",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.cd",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": true,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.change",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": true,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.chosen",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": true,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.dot",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.inside",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.label",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.no",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.outline",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.pill",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": true,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.rule",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.sample",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": true,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.size",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.strong",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.warn",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info.yes",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info::frame",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "info::head",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "input",
+      "style": {
+        "ink": "black",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "input::guess",
+      "style": {
+        "ink": "gray",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "input:disabled",
+      "style": {
+        "ink": "gray",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "keybar::tag",
+      "style": {
+        "ink": "red",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "keybar::text",
+      "style": {
+        "ink": "black",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "keybar:disabled",
+      "style": {
+        "ink": "gray",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "list",
+      "style": {
+        "ink": "brightcyan",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "list:disabled",
+      "style": {
+        "ink": "gray",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "list:focus",
+      "style": {
+        "ink": "white",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "list:mark",
+      "style": {
+        "ink": "blue",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "menu",
+      "style": {
+        "ink": "lightgray",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "menu::frame",
+      "style": {
+        "ink": "lightgray",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "menu::key",
+      "style": {
+        "ink": "white",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "menu:disabled",
+      "style": {
+        "ink": "gray",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "menu:focus",
+      "style": {
+        "ink": "black",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "menubar",
+      "style": {
+        "ink": "black",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "menubar::key",
+      "style": {
+        "ink": "white",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "menubar:focus",
+      "style": {
+        "ink": "black",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "message",
+      "style": {
+        "ink": "brightcyan",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "message button",
+      "style": {
+        "ink": "brightcyan",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "message button::key",
+      "style": {
+        "ink": "white",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "message button:disabled",
+      "style": {
+        "ink": "gray",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "message button:focus",
+      "style": {
+        "ink": "blue",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "message::box",
+      "style": {
+        "ink": "brightcyan",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "message::text",
+      "style": {
+        "ink": "brightcyan",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "message::title",
+      "style": {
+        "ink": "white",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "meter.beam",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "meter.empty",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": true,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "meter.full",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brightgreen",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color77",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#5cc46f",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "meter.high",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "green",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color150",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#a6d96a",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "meter.low",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brown",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color215",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f59a4a",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "meter.medium",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "yellow",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color221",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f2c94c",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "meter.minimal",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "red",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color167",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#e5534b",
+          "paper": "default",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    },
+    {
+      "select": "meter.trail",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "meter::guess",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "normal",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "options.match",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": true,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "panel",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "panel scroll",
+      "style": {
+        "ink": "lightgray",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "panel scroll::thumb",
+      "style": {
+        "ink": "lightgray",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "panel scroll:focus",
+      "style": {
+        "ink": "lightgray",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "panel scroll:focus::thumb",
+      "style": {
+        "ink": "yellow",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "panel::status",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "panel::title",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "panel:focus",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "panel:focus::title",
+      "style": {
+        "ink": "black",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "plan.file",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "plan.group",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "prompt",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "review.aside",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "review.source",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "scroll",
+      "style": {
+        "ink": "lightgray",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "scroll::thumb",
+      "style": {
+        "ink": "lightgray",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "scroll:focus",
+      "style": {
+        "ink": "yellow",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "scroll:focus::thumb",
+      "style": {
+        "ink": "yellow",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "select",
+      "style": {
+        "ink": "brightcyan",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "select:disabled",
+      "style": {
+        "ink": "gray",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "select:focus",
+      "style": {
+        "ink": "blue",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting.advice",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting.changed",
+      "style": {
+        "ink": "yellow",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting.flag",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting.heading",
+      "style": {
+        "ink": "yellow",
+        "paper": "black",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting.label:focus",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting.plain",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": true,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "setting.rule",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "shade",
+      "style": {
+        "ink": "gray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.certain",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.clashing",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.doubtful",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.pending",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.proposed",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.tidy",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "state.unknown",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "status",
+      "style": {
+        "ink": "black",
+        "paper": "lightgray",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "step.binned",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "step.moved",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "step.new",
+      "style": {
+        "ink": "default",
+        "paper": "default",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "tab",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "tab::key",
+      "style": {
+        "ink": "white",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "tab:current",
+      "style": {
+        "ink": "yellow",
+        "paper": "black",
+        "bold": true,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "table",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "table::head",
+      "style": {
+        "ink": "yellow",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "table:focus",
+      "style": {
+        "ink": "black",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "table:focus:mark",
+      "style": {
+        "ink": "yellow",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "table:mark",
+      "style": {
+        "ink": "yellow",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "tick",
+      "style": {
+        "ink": "brightcyan",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "tick::key",
+      "style": {
+        "ink": "white",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "tick:disabled",
+      "style": {
+        "ink": "gray",
+        "paper": "blue",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "tick:focus",
+      "style": {
+        "ink": "blue",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "viewer",
+      "style": {
+        "ink": "lightgray",
+        "paper": "black",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "viewer:mark",
+      "style": {
+        "ink": "yellow",
+        "paper": "cyan",
+        "bold": false,
+        "faint": false,
+        "italic": false,
+        "under": false,
+        "reverse": false,
+        "crossed": false
+      }
+    },
+    {
+      "select": "warning",
+      "style": {
+        "mono": {
+          "ink": "default",
+          "paper": "default",
+          "bold": true,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "16": {
+          "ink": "brown",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "256": {
+          "ink": "color215",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        },
+        "rgb": {
+          "ink": "#f59a4a",
+          "paper": "black",
+          "bold": false,
+          "faint": false,
+          "italic": false,
+          "under": false,
+          "reverse": false,
+          "crossed": false
+        }
+      }
+    }
+  ],
+  "glyphs": {
+    "chooser.mark": {
+      "ascii": ">",
+      "unicode": "▸"
+    },
+    "clash.lead": {
+      "ascii": "^",
+      "unicode": "▲"
+    },
+    "diff.closed": {
+      "ascii": ">",
+      "unicode": "▸"
+    },
+    "diff.open": {
+      "ascii": "v",
+      "unicode": "▾"
+    },
+    "editor.window.close": {
+      "ascii": "X",
+      "unicode": "×"
+    },
+    "editor.window.full": {
+      "ascii": "*",
+      "unicode": "↕"
+    },
+    "elide": {
+      "ascii": "~",
+      "unicode": "…"
+    },
+    "info.bar.1": {
+      "ascii": " ",
+      "unicode": "▏"
+    },
+    "info.bar.2": {
+      "ascii": " ",
+      "unicode": "▎"
+    },
+    "info.bar.3": {
+      "ascii": " ",
+      "unicode": "▍"
+    },
+    "info.bar.4": {
+      "ascii": "#",
+      "unicode": "▌"
+    },
+    "info.bar.5": {
+      "ascii": "#",
+      "unicode": "▋"
+    },
+    "info.bar.6": {
+      "ascii": "#",
+      "unicode": "▊"
+    },
+    "info.bar.7": {
+      "ascii": "#",
+      "unicode": "▉"
+    },
+    "info.bar.full": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "info.dot": {
+      "ascii": "o",
+      "unicode": "●"
+    },
+    "info.no": {
+      "ascii": "-",
+      "unicode": "—"
+    },
+    "info.outline.across": {
+      "ascii": "-",
+      "unicode": "┄"
+    },
+    "info.outline.upright": {
+      "ascii": ":",
+      "unicode": "┆"
+    },
+    "info.pointer": {
+      "ascii": ">",
+      "unicode": "▸"
+    },
+    "info.rule": {
+      "ascii": "-",
+      "unicode": "─"
+    },
+    "info.spark.1": {
+      "ascii": "_",
+      "unicode": "▁"
+    },
+    "info.spark.2": {
+      "ascii": ".",
+      "unicode": "▂"
+    },
+    "info.spark.3": {
+      "ascii": ".",
+      "unicode": "▃"
+    },
+    "info.spark.4": {
+      "ascii": "-",
+      "unicode": "▄"
+    },
+    "info.spark.5": {
+      "ascii": "-",
+      "unicode": "▅"
+    },
+    "info.spark.6": {
+      "ascii": "=",
+      "unicode": "▆"
+    },
+    "info.spark.7": {
+      "ascii": "#",
+      "unicode": "▇"
+    },
+    "info.spark.8": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "info.stack": {
+      "ascii": "=",
+      "unicode": "━"
+    },
+    "info.times": {
+      "ascii": "x",
+      "unicode": "×"
+    },
+    "info.yes": {
+      "ascii": "+",
+      "unicode": "✓"
+    },
+    "line.thick.across": {
+      "ascii": "-",
+      "unicode": "━"
+    },
+    "line.thick.left.joint": {
+      "ascii": "+",
+      "unicode": "┣"
+    },
+    "line.thick.lower.left": {
+      "ascii": "+",
+      "unicode": "┗"
+    },
+    "line.thick.lower.right": {
+      "ascii": "+",
+      "unicode": "┛"
+    },
+    "line.thick.right.joint": {
+      "ascii": "+",
+      "unicode": "┫"
+    },
+    "line.thick.upper.left": {
+      "ascii": "+",
+      "unicode": "┏"
+    },
+    "line.thick.upper.right": {
+      "ascii": "+",
+      "unicode": "┓"
+    },
+    "line.thick.upright": {
+      "ascii": "|",
+      "unicode": "┃"
+    },
+    "line.thin.across": {
+      "ascii": "-",
+      "unicode": "─"
+    },
+    "line.thin.left.joint": {
+      "ascii": "+",
+      "unicode": "├"
+    },
+    "line.thin.lower.left": {
+      "ascii": "+",
+      "unicode": "└"
+    },
+    "line.thin.lower.right": {
+      "ascii": "+",
+      "unicode": "┘"
+    },
+    "line.thin.right.joint": {
+      "ascii": "+",
+      "unicode": "┤"
+    },
+    "line.thin.upper.left": {
+      "ascii": "+",
+      "unicode": "┌"
+    },
+    "line.thin.upper.right": {
+      "ascii": "+",
+      "unicode": "┐"
+    },
+    "line.thin.upright": {
+      "ascii": "|",
+      "unicode": "│"
+    },
+    "line.twin.across": {
+      "ascii": "=",
+      "unicode": "═"
+    },
+    "line.twin.left.joint": {
+      "ascii": "#",
+      "unicode": "╟"
+    },
+    "line.twin.lower.left": {
+      "ascii": "#",
+      "unicode": "╚"
+    },
+    "line.twin.lower.right": {
+      "ascii": "#",
+      "unicode": "╝"
+    },
+    "line.twin.right.joint": {
+      "ascii": "#",
+      "unicode": "╢"
+    },
+    "line.twin.upper.left": {
+      "ascii": "#",
+      "unicode": "╔"
+    },
+    "line.twin.upper.right": {
+      "ascii": "#",
+      "unicode": "╗"
+    },
+    "line.twin.upright": {
+      "ascii": "#",
+      "unicode": "║"
+    },
+    "meter.empty": {
+      "ascii": ".",
+      "unicode": "▬"
+    },
+    "meter.guess": {
+      "ascii": "=",
+      "unicode": "─"
+    },
+    "meter.lit": {
+      "ascii": "#",
+      "unicode": "▬"
+    },
+    "options.current": {
+      "ascii": ">",
+      "unicode": "›"
+    },
+    "outcome.brought": {
+      "ascii": "+",
+      "unicode": "✓"
+    },
+    "outcome.lacking": "!",
+    "outcome.later": {
+      "ascii": "v",
+      "unicode": "↓"
+    },
+    "outcome.outside": {
+      "ascii": "o",
+      "unicode": "○"
+    },
+    "outcome.present": "=",
+    "outcome.skipped": {
+      "ascii": "x",
+      "unicode": "✗"
+    },
+    "outcome.stopped": {
+      "ascii": "-",
+      "unicode": "⊘"
+    },
+    "outcome.stranded": "!",
+    "outcome.undone": {
+      "ascii": "<",
+      "unicode": "↶"
+    },
+    "panel.hidden.hidden": {
+      "ascii": ".",
+      "unicode": "○"
+    },
+    "panel.hidden.shown": {
+      "ascii": ".",
+      "unicode": "•"
+    },
+    "panel.history.list": {
+      "ascii": "^",
+      "unicode": "↓"
+    },
+    "panel.history.next": {
+      "ascii": ">",
+      "unicode": "›"
+    },
+    "panel.history.prev": {
+      "ascii": "<",
+      "unicode": "‹"
+    },
+    "panel.name.left": {
+      "ascii": "{",
+      "unicode": "❰"
+    },
+    "panel.name.right": {
+      "ascii": "}",
+      "unicode": "❱"
+    },
+    "panel.scroll.thumb": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "panel.scroll.track.upright": {
+      "ascii": "|",
+      "unicode": "│"
+    },
+    "panel.sort.down": {
+      "ascii": ".",
+      "unicode": "↓"
+    },
+    "panel.sort.up": {
+      "ascii": "'",
+      "unicode": "↑"
+    },
+    "plan.folded": {
+      "ascii": "+",
+      "unicode": "▸"
+    },
+    "plan.unfolded": {
+      "ascii": "-",
+      "unicode": "▾"
+    },
+    "scroll.thumb": {
+      "ascii": "#",
+      "unicode": "█"
+    },
+    "scroll.track.across": {
+      "ascii": "-",
+      "unicode": "─"
+    },
+    "scroll.track.upright": {
+      "ascii": "|",
+      "unicode": "│"
+    },
+    "setting.changed": {
+      "ascii": "*",
+      "unicode": "•"
+    },
+    "state.certain": {
+      "ascii": "+",
+      "unicode": "●"
+    },
+    "state.clashing": "!",
+    "state.doubtful": "?",
+    "state.pending": {
+      "ascii": "~",
+      "unicode": "…"
+    },
+    "state.pending.0": {
+      "ascii": "|",
+      "unicode": "⠋"
+    },
+    "state.pending.1": {
+      "ascii": "/",
+      "unicode": "⠙"
+    },
+    "state.pending.2": {
+      "ascii": "-",
+      "unicode": "⠹"
+    },
+    "state.pending.3": {
+      "ascii": "\\",
+      "unicode": "⠸"
+    },
+    "state.pending.4": {
+      "ascii": "|",
+      "unicode": "⠼"
+    },
+    "state.pending.5": {
+      "ascii": "/",
+      "unicode": "⠴"
+    },
+    "state.pending.6": {
+      "ascii": "-",
+      "unicode": "⠦"
+    },
+    "state.pending.7": {
+      "ascii": "\\",
+      "unicode": "⠧"
+    },
+    "state.pending.8": {
+      "ascii": "|",
+      "unicode": "⠇"
+    },
+    "state.pending.9": {
+      "ascii": "/",
+      "unicode": "⠏"
+    },
+    "state.proposed": {
+      "ascii": "*",
+      "unicode": "◇"
+    },
+    "state.tidy": {
+      "ascii": "=",
+      "unicode": "✓"
+    },
+    "state.unknown": {
+      "ascii": ".",
+      "unicode": "·"
+    },
+    "step.binned": {
+      "ascii": "x",
+      "unicode": "×"
+    },
+    "step.moved": {
+      "ascii": ">",
+      "unicode": "→"
+    },
+    "step.new": "+"
+  }
+}

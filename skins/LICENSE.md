@@ -32,3 +32,7 @@ twa, not linked into it, so their licence does not extend to the program.
 
 `twilight-dark`, `tokyo-night` and `mashdark` do not come from Midnight
 Commander; they are part of twa and share its licence.
+
+`next/` holds the same skins, `mono` included, converted by
+`scripts/skins.py` into the style sheets of tal that twa is moving to. Each
+converted skin carries the licence of the skin it was converted from.

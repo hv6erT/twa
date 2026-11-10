@@ -157,6 +157,11 @@ is 0 only when every test passed and no sanitizer reported anything.
 default in `out/bench/`). Under valgrind it counts instructions, which repeat closely; elsewhere it
 compares median times.
 
+`scripts/skins.py` converts the skins in `skins/` (and the built-in `mono`) into the style sheets
+of tal in `skins/next/`, and talcite's built-in roles into tal's built-in sheet
+(`tal/src/built.inc`). Run it after changing a skin; the trials in test/reskinning.cpp check that
+every converted skin gives what the old one gives.
+
 ## Release builds
 
 `scripts/build.cmake` builds release packages for every system from one host, without virtual
