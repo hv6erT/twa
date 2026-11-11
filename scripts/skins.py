@@ -61,6 +61,15 @@ STEPS = (0, 95, 135, 175, 215, 255)
 RENAMES = (("twa.legend", "twa.keybar"), ("talcite.legend", "talcite.keybar"), ("twa.about.tab", "twa.tab"),
            ("twa.about.left", "twa.tab.left"), ("twa.about.right", "twa.tab.right"))
 
+# The layout of tal's built-in sheet, which the old roles did not have, since the old widgets drew their
+# own frames: windows have a thin frame, dialogs a double one and a shadow, the screen of a program
+# none. A skin may say otherwise; these rules only stand under it.
+LAYOUT_RULES = [
+    {"select": "window", "style": {"border": "thin"}},
+    {"select": "dialog", "style": {"border": "twin", "shadow": True}},
+    {"select": "window.screen", "style": {"border": "none", "shadow": False}},
+]
+
 BUILT_STYLES = {
     "Style{}": {},
     "faded()": {"faint": True},
@@ -656,6 +665,7 @@ def main(arguments):
             glyph_keys |= {key for key in old.glyphs if key.startswith("talcite.")}
 
         rules, glyphs = converted(plain, built, built_signs, None)
+        rules = rules + LAYOUT_RULES
 
         (talcite / "tal" / "src" / "built.inc").write_text(embedded(rules, glyphs), encoding="utf-8", newline="\n")
 
