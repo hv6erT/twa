@@ -74,6 +74,13 @@ LAYOUT_RULES = [
     {"select": "menu.box", "style": {"border": "thin"}},
 ]
 
+# Glyphs of tal's widgets that the old ones did not have: the mark of a closed and an open branch of
+# a tree. A skin may say otherwise.
+LAYOUT_GLYPHS = {
+    "tree.closed": {"ascii": "+", "unicode": "▸"},
+    "tree.open": {"ascii": "-", "unicode": "▾"},
+}
+
 BUILT_STYLES = {
     "Style{}": {},
     "faded()": {"faint": True},
@@ -670,6 +677,7 @@ def main(arguments):
 
         rules, glyphs = converted(plain, built, built_signs, None)
         rules = rules + LAYOUT_RULES
+        glyphs = dict(sorted({**glyphs, **LAYOUT_GLYPHS}.items()))
 
         (talcite / "tal" / "src" / "built.inc").write_text(embedded(rules, glyphs), encoding="utf-8", newline="\n")
 
