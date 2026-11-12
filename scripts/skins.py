@@ -64,14 +64,15 @@ RENAMES = (("twa.legend", "twa.keybar"), ("talcite.legend", "talcite.keybar"), (
 # The layout of tal's built-in sheet, which the old roles did not have, since the old widgets drew their
 # own frames: windows have a thin frame, dialogs a double one and a shadow, the screen of a program
 # none, and an open menu its list in a thin frame, in a window that has no frame but casts the shadow
-# (a shadow is clipped to the parent, so the list's own would not show). A skin may say otherwise;
-# these rules only stand under it.
+# (a shadow is clipped to the parent, so the list's own would not show), and the list of a field's
+# history a thin frame in such a window. A skin may say otherwise; these rules only stand under it.
 LAYOUT_RULES = [
     {"select": "window", "style": {"border": "thin"}},
     {"select": "dialog", "style": {"border": "twin", "shadow": True}},
     {"select": "window.screen", "style": {"border": "none", "shadow": False}},
     {"select": "window.popup", "style": {"border": "none", "shadow": True}},
     {"select": "menu.box", "style": {"border": "thin"}},
+    {"select": "history", "style": {"border": "thin"}},
 ]
 
 # Glyphs of tal's widgets that the old ones did not have: the mark of a closed and an open branch of
