@@ -23,7 +23,9 @@ The keys become selectors by a fixed table: the first part of a key (after twa. 
 the node's class, the parts in STATES are states, the last remaining part is a part of the node
 when it is in PARTS, `button` and `scroll` after another part take that part as an ancestor, and
 the rest are further classes of the node. A node of HOVERED in the state focus gets a twin rule
-in the state hover with the same look, since the mouse over it shows it as the keys would. Two
+in the state hover with the same look, since the mouse over it shows it as the keys would. Where
+an old widget drew a part with styles laid over one another (Style::merge), the rule of the part
+in COMPOSED is that composition of the old keys, since a rule of tal is whole. Two
 old keys that would become one selector with different styles stop the conversion, as does
 anything in the sources this script does not know.
 
@@ -41,11 +43,29 @@ STATES = ("focus", "disabled", "select", "current", "mark", "drag")
 STATE_WORDS = {name: name for name in STATES}
 STATE_WORDS["active"] = "current"
 
-PARTS = {"key", "title", "head", "thumb", "text", "box", "tag", "number", "status", "frame", "done", "guess"}
+PARTS = {"key", "title", "head", "thumb", "text", "box", "tag", "number", "status", "frame", "done", "guess", "came", "gone"}
 
 WIDGETS = {"button", "scroll"}
 
 HOVERED = {"button", "link", "menu", "menubar", "tick", "choice", "select"}
+
+# The parts the old DiffViewer drew merged over the look of its row (the viewer, or the viewer in
+# focus for the first row of the current hunk), and the marked words over their side: each such
+# selector is the old keys merged in this order.
+COMPOSED = {
+    "diff::gone": ("talcite.diff", "talcite.diff.gone"),
+    "diff::came": ("talcite.diff", "talcite.diff.came"),
+    "diff:mark::gone": ("talcite.diff", "talcite.diff.gone", "talcite.diff.gone.mark"),
+    "diff:mark::came": ("talcite.diff", "talcite.diff.came", "talcite.diff.came.mark"),
+    "diff::number": ("talcite.diff", "talcite.diff.number"),
+    "diff::title": ("talcite.diff", "talcite.diff.title"),
+    "diff:focus::gone": ("talcite.diff.focus", "talcite.diff.gone"),
+    "diff:focus::came": ("talcite.diff.focus", "talcite.diff.came"),
+    "diff:focus:mark::gone": ("talcite.diff.focus", "talcite.diff.gone", "talcite.diff.gone.mark"),
+    "diff:focus:mark::came": ("talcite.diff.focus", "talcite.diff.came", "talcite.diff.came.mark"),
+    "diff:focus::number": ("talcite.diff.focus", "talcite.diff.number"),
+    "diff:focus::title": ("talcite.diff.focus", "talcite.diff.title"),
+}
 
 FLAGS = ("bold", "faint", "italic", "under", "reverse", "crossed")
 
@@ -169,6 +189,23 @@ class Look:
             made[name] = self.flags[name]
 
         return made
+
+
+def merged(base, over):
+    """The look of `over` laid on `base` as Style::merge does: a color of `over` where it has one,
+    and every flag of either."""
+    return Look(over.ink or base.ink, over.paper or base.paper,
+                **{name: base.flags[name] or over.flags[name] for name in FLAGS})
+
+
+def composed(old, keys, level):
+    """The look of the old `keys` merged in order at `level`."""
+    made = Look()
+
+    for key in keys:
+        made = merged(made, old.style(key, level))
+
+    return made
 
 
 def styled(one):
@@ -561,7 +598,7 @@ def converted(old, style_keys, glyph_keys, plain):
         for selector in list(rules):
             key = whose[selector]
 
-            if key in plain.built and all(rules[selector][level] == plain.style(key, level) for level in range(4)):
+            if selector not in COMPOSED and key in plain.built and all(rules[selector][level] == plain.style(key, level) for level in range(4)):
                 del rules[selector]
 
         for name in list(signs):
@@ -569,6 +606,14 @@ def converted(old, style_keys, glyph_keys, plain):
 
             if key in plain.built_signs and signs[name] == [plain.glyph(key, False), plain.glyph(key, True)]:
                 del signs[name]
+
+    for selector, keys in COMPOSED.items():
+        looks = [composed(old, keys, level) for level in range(4)]
+
+        if plain is None or any(looks[level] != composed(plain, keys, level) for level in range(4)):
+            rules[selector] = looks
+        else:
+            rules.pop(selector, None)
 
     for selector in list(rules):
         twin = hovering(selector)
@@ -695,7 +740,8 @@ def main(arguments):
                                        "glyphs": {key: glyph_named(key) for key in sorted(glyph_keys)},
                                        "built": {"styles": sorted(built), "glyphs": sorted(built_signs)},
                                        "hovered": {twin: selector for selector in sorted({selected(key) for key in style_keys})
-                                                   if (twin := hovering(selector)) is not None}})
+                                                   if (twin := hovering(selector)) is not None},
+                                       "composed": {selector: list(keys) for selector, keys in sorted(COMPOSED.items())}})
     except (Refused, OSError, ValueError) as why:
         print(f"skins.py: cannot convert: {why}", file=sys.stderr)
 

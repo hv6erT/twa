@@ -38,11 +38,11 @@
     "talcite.command": "command",
     "talcite.command.mark": "command:mark",
     "talcite.diff": "diff",
-    "talcite.diff.came": "diff.came",
-    "talcite.diff.came.mark": "diff.came:mark",
+    "talcite.diff.came": "diff::came",
+    "talcite.diff.came.mark": "diff:mark::came",
     "talcite.diff.focus": "diff:focus",
-    "talcite.diff.gone": "diff.gone",
-    "talcite.diff.gone.mark": "diff.gone:mark",
+    "talcite.diff.gone": "diff::gone",
+    "talcite.diff.gone.mark": "diff:mark::gone",
     "talcite.diff.head": "diff::head",
     "talcite.diff.number": "diff::number",
     "talcite.diff.title": "diff::title",
@@ -468,5 +468,59 @@
     "message button:hover": "message button:focus",
     "select:hover": "select:focus",
     "tick:hover": "tick:focus"
+  },
+  "composed": {
+    "diff::came": [
+      "talcite.diff",
+      "talcite.diff.came"
+    ],
+    "diff::gone": [
+      "talcite.diff",
+      "talcite.diff.gone"
+    ],
+    "diff::number": [
+      "talcite.diff",
+      "talcite.diff.number"
+    ],
+    "diff::title": [
+      "talcite.diff",
+      "talcite.diff.title"
+    ],
+    "diff:focus::came": [
+      "talcite.diff.focus",
+      "talcite.diff.came"
+    ],
+    "diff:focus::gone": [
+      "talcite.diff.focus",
+      "talcite.diff.gone"
+    ],
+    "diff:focus::number": [
+      "talcite.diff.focus",
+      "talcite.diff.number"
+    ],
+    "diff:focus::title": [
+      "talcite.diff.focus",
+      "talcite.diff.title"
+    ],
+    "diff:focus:mark::came": [
+      "talcite.diff.focus",
+      "talcite.diff.came",
+      "talcite.diff.came.mark"
+    ],
+    "diff:focus:mark::gone": [
+      "talcite.diff.focus",
+      "talcite.diff.gone",
+      "talcite.diff.gone.mark"
+    ],
+    "diff:mark::came": [
+      "talcite.diff",
+      "talcite.diff.came",
+      "talcite.diff.came.mark"
+    ],
+    "diff:mark::gone": [
+      "talcite.diff",
+      "talcite.diff.gone",
+      "talcite.diff.gone.mark"
+    ]
   }
 }
