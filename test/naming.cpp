@@ -29,7 +29,7 @@
 //   C++ name     - the code of twa and talcite, with comments left out
 //   skin role    - keys under `styles` and `glyphs` in `skins/*.json` and in the built-in skin
 //   `Lang` key   - paths in `lang/en-US.json`
-//   settings key - paths in the built-in document in `settings.cpp`
+//   settings key - paths in the built-in values, `defaults.json`
 //   skin name    - file names in `skins/`
 //   file name    - the files of the project
 //
@@ -737,16 +737,10 @@ Named taken() {
     if (told.object() == nullptr) made.amiss.emplace_back("no keys found in lang/en-US.json");
     else flat(told, {}, made.said);
 
-    const std::string plain = raw(slurped(here / "src" / "settings.cpp"), "plain_text", "");
+    const Value plainly = parsed(slurped(here / "defaults.json"));
 
-    if (plain.empty()) {
-        made.amiss.emplace_back("built-in values not found in settings.cpp");
-    } else {
-        const Value plainly = parsed(plain);
-
-        if (plainly.object() == nullptr) made.amiss.emplace_back("unreadable built-in values");
-        else flat(plainly, {}, made.kept);
-    }
+    if (plainly.object() == nullptr) made.amiss.emplace_back("no keys found in defaults.json");
+    else flat(plainly, {}, made.kept);
 
     for (const auto& one : stdfs::directory_iterator{here})
         if (one.is_regular_file())

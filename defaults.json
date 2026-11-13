@@ -1,0 +1,181 @@
+{
+  "appearance": {
+    "skin": "twilight-dark",
+    "language": "auto",
+    "colors": "auto",
+    "glyphs": "auto",
+    "pictures": "pixels",
+    "dropdown": false,
+    "tips": true
+  },
+  "panel": {
+    "columns": ["name", "size", "written"],
+    "hidden": false,
+    "scrollbar": true,
+    "sort": "name",
+    "reverse": false,
+    "exact": false,
+    "runnable": false,
+    "start": "last",
+    "sizes": "long",
+    "units": "1024",
+    "prefixes": "mc",
+    "tree": "dynamic",
+    "guard": 750
+  },
+  "terminal": {
+    "shown": true,
+    "lines": 3,
+    "follow": true,
+    "cursor": "block",
+    "blink": true,
+    "shell": ""
+  },
+  "editor": {
+    "wrap": false,
+    "scrollbar": false,
+    "cursor": "block",
+    "blink": true,
+    "save": "auto"
+  },
+  "shortcuts": {
+    "panels": {
+      "help": "F1",
+      "menu": "F2",
+      "view": "F3",
+      "edit": "F4",
+      "copy": "F5",
+      "move": "F6",
+      "mkdir": "F7",
+      "delete": "F8",
+      "pull": "F9",
+      "quit": "F10",
+      "mark": "Ins, Ctrl+T, RightClick, Ctrl+Click",
+      "all": "Ctrl+A",
+      "select": "+",
+      "unselect": "-",
+      "invert": "*",
+      "clip": "Ctrl+C",
+      "cut": "Ctrl+X X",
+      "paste": "Ctrl+V, Ctrl+X V",
+      "halt": "Ctrl+X A",
+      "cancel": "Ctrl+X C",
+      "rescan": "Ctrl+R",
+      "hidden": "Alt+.",
+      "back": "Alt+Up",
+      "forward": "Alt+Down",
+      "left": "Alt+F1",
+      "right": "Alt+F2",
+      "quick": "Ctrl+X Q",
+      "info": "Ctrl+X I",
+      "card": "auto",
+      "tidy": "auto",
+      "undo": "auto",
+      "redo": "auto",
+      "destination": "auto",
+      "search": "auto",
+      "narrow": "Ctrl+F",
+      "name": "Alt+Enter, Ctrl+Enter",
+      "path": "Ctrl+X P",
+      "older": "auto",
+      "newer": "auto",
+      "terminal": "Ctrl+O",
+      "lend": "Ctrl+X O",
+      "open": "Enter, DoubleClick",
+      "open_with": "Shift+Enter, Ctrl+X Enter"
+    },
+    "editor": {
+      "open": "",
+      "save": "F2",
+      "quit": "F10",
+      "undo": "Ctrl+U",
+      "redo": "Alt+R",
+      "mark": "F3",
+      "copy": "F5",
+      "move": "F6",
+      "delete": "F8",
+      "clip": "Ctrl+Ins",
+      "cut": "Shift+Del",
+      "paste": "Shift+Ins",
+      "find": "F7",
+      "again": "Shift+F7",
+      "replace": "F4",
+      "jump": "Alt+L",
+      "drag": "",
+      "resize": "",
+      "full": "",
+      "next": "",
+      "previous": "",
+      "list": "",
+      "close": "",
+      "help": "F1",
+      "pull": "F9"
+    },
+    "tree": {
+      "rescan": "F2, Ctrl+R",
+      "forget": "F3",
+      "navigate": "F4",
+      "copy": "F5",
+      "move": "F6",
+      "mkdir": "F7",
+      "delete": "F8",
+      "search": "Ctrl+S, Alt+S"
+    },
+    "viewer": {
+      "help": "F1",
+      "quit": "F3, F10",
+      "pause": "F2",
+      "previous": "F5",
+      "next": "F6",
+      "first": "F7"
+    }
+  },
+  "mailboxes": [],
+  "programs": [],
+  "shelf": {
+    "confirm_erase": true,
+    "least_room": 512,
+    "trash_days": 30,
+    "recheck_days": 30,
+    "only": false,
+    "columns": ["state", "name", "title", "year"],
+    "drop": "place",
+    "recognize": "ask",
+    "tidy": "plan"
+  },
+  "metadata": {
+    "results": 8,
+    "pictures": true,
+    "language": "auto",
+    "fallback": "en-US",
+    "films": ["tmdb", "wikidata", "tvmaze", "anilist", "wikipedia", "imdb"],
+    "music": ["musicbrainz", "coverart", "wikidata", "wikipedia", "listenbrainz"]
+  },
+  "keys": {
+    "tmdb": ""
+  },
+  "share": {
+    "autostart": true,
+    "boxes": false,
+    "scan": "auto",
+    "blocked": [
+      "*.exe", "*.com", "*.scr", "*.pif", "*.bat", "*.cmd", "*.ps1", "*.vbs", "*.vbe", "*.js", "*.jse",
+      "*.wsf", "*.hta", "*.msi", "*.lnk", "*.jar", "*.sh", "*.app", "*.dmg"
+    ],
+    "largest": 0,
+    "port": 0,
+    "discovery": [
+      "stun.l.google.com:19302",
+      "stun.cloudflare.com:3478",
+      "stun.nextcloud.com:443"
+    ],
+    "limit": 0
+  },
+  "log": {
+    "level": "warned",
+    "keep": 1
+  },
+  "revision": {
+    "number": 0
+  }
+}

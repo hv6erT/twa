@@ -191,16 +191,16 @@ function(twa_host_tool kind result)
   set(${result} "${made}" PARENT_SCOPE)
 endfunction()
 
-# --- The generator of texts for the host ---------------------------------------------------------------------
-# A cross build cannot run what it builds, while the build of twa runs talcite's generator of texts
-# (tal-texts). So the generator is built first for this host, with Zig as the compiler for the
-# host's own system, and each cross target gets it as TAL_TEXTS. Ninja makes it again only when
-# talcite changed.
-function(twa_host_texts result)
+# --- The generators for the host -----------------------------------------------------------------------------
+# A cross build cannot run what it builds, while the build of twa runs talcite's generators of texts
+# and settings (tal-texts, tal-settings). So they are built first for this host, with Zig as the
+# compiler for the host's own system, and each cross target gets them as TAL_TEXTS and
+# TAL_SETTINGS. Ninja makes them again only when talcite changed.
+function(twa_host_generators texts settings)
   twa_host_tool(ninja ninja)
   twa_host_tool(zig zig)
 
-  set(where "${twa_out}/host-texts")
+  set(where "${twa_out}/host-generators")
   set(toolchain_file "${where}/toolchain.cmake")
 
   file(MAKE_DIRECTORY "${where}")
@@ -214,9 +214,10 @@ function(twa_host_texts result)
                   -DCMAKE_BUILD_TYPE=Release -DTALCITE_TESTS=OFF -DTALCITE_DEMOS=OFF "-DCMAKE_TOOLCHAIN_FILE=${toolchain_file}"
           ENVIRONMENT ${environment})
 
-  twa_run(COMMAND "${CMAKE_COMMAND}" --build "${where}/build" --target tal-texts --parallel ${jobs} ENVIRONMENT ${environment})
+  twa_run(COMMAND "${CMAKE_COMMAND}" --build "${where}/build" --target tal-texts tal-settings --parallel ${jobs} ENVIRONMENT ${environment})
 
-  set(${result} "${where}/build/bin/tal-texts${twa_exe}" PARENT_SCOPE)
+  set(${texts} "${where}/build/bin/tal-texts${twa_exe}" PARENT_SCOPE)
+  set(${settings} "${where}/build/bin/tal-settings${twa_exe}" PARENT_SCOPE)
 endfunction()
 
 # --- One target ---------------------------------------------------------------------------------------------
@@ -300,9 +301,9 @@ function(twa_one name)
 
   if("build" IN_LIST steps)
     if(toolchain MATCHES "^llvm-mingw-" OR toolchain STREQUAL "zig")
-      twa_host_texts(texts)
+      twa_host_generators(texts settings)
 
-      list(APPEND configure "-DTAL_TEXTS=${texts}")
+      list(APPEND configure "-DTAL_TEXTS=${texts}" "-DTAL_SETTINGS=${settings}")
     endif()
 
     if(with_tests)

@@ -152,6 +152,13 @@ target_link_libraries(twa-core PUBLIC talcite PRIVATE talcite-nlohmann)
 # to the sources take it from here.
 target_compile_definitions(twa-core PUBLIC TWA_VERSION="${PROJECT_VERSION}")
 
+# The built-in values of the settings, defaults.json, made into the program by talcite's generator
+# of settings (`tal_settings`): `settings::builtin()` gives them, and a handle with its type stands
+# for each setting. The core lays them under the person's file.
+add_library(twa-settings STATIC)
+tal_settings(twa-settings defaults.json settings)
+target_link_libraries(twa-core PUBLIC twa-settings)
+
 # The texts of twa as C++ functions, one for each text of lang/en-US.json (talcite's `tal_texts`),
 # with every other language checked against English at each build, so that a missing text, a lost
 # {} or a missing plural form stops the build. Nothing links them yet: the core still reads its

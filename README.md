@@ -184,9 +184,9 @@ Options: `--steps=fetch,build,test,package`, `--out=<dir>`, `--jobs=<n>`, `--con
 `--maintainer=<name>` and `--no-tests`. The script downloads its tools (llvm-mingw, Zig, Ninja,
 nfpm, NSIS and what OpenSSL needs) into the output directory and checks each against a pinned
 SHA-256; nothing is installed on the system. Only CMake is required, plus Wine for running the
-Windows tests on Linux. The build runs talcite's generator of texts (`tal-texts`), so the script
-first builds it for the host with Zig; a cross build by hand sets `TAL_TEXTS` to `tal-texts`
-built for the host.
+Windows tests on Linux. The build runs talcite's generators of texts and settings (`tal-texts`,
+`tal-settings`), so the script first builds them for the host with Zig; a cross build by hand sets
+`TAL_TEXTS` and `TAL_SETTINGS` to them built for the host.
 
 ## Status
 
