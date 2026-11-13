@@ -191,6 +191,34 @@ function(twa_host_tool kind result)
   set(${result} "${made}" PARENT_SCOPE)
 endfunction()
 
+# --- The generator of texts for the host ---------------------------------------------------------------------
+# A cross build cannot run what it builds, while the build of twa runs talcite's generator of texts
+# (tal-texts). So the generator is built first for this host, with Zig as the compiler for the
+# host's own system, and each cross target gets it as TAL_TEXTS. Ninja makes it again only when
+# talcite changed.
+function(twa_host_texts result)
+  twa_host_tool(ninja ninja)
+  twa_host_tool(zig zig)
+
+  set(where "${twa_out}/host-texts")
+  set(toolchain_file "${where}/toolchain.cmake")
+
+  file(MAKE_DIRECTORY "${where}")
+  file(WRITE "${toolchain_file}"
+       "set(TWA_ZIG \"${zig}\")\n"
+       "include(\"${twa_scripts}/toolchains/zig-host.cmake\")\n")
+
+  set(environment "ZIG_GLOBAL_CACHE_DIR=${twa_cache}/zig" "ZIG_LOCAL_CACHE_DIR=${where}/zig-cache")
+
+  twa_run(COMMAND "${CMAKE_COMMAND}" -S "${talcite_dir}" -B "${where}/build" -G Ninja "-DCMAKE_MAKE_PROGRAM=${ninja}"
+                  -DCMAKE_BUILD_TYPE=Release -DTALCITE_TESTS=OFF -DTALCITE_DEMOS=OFF "-DCMAKE_TOOLCHAIN_FILE=${toolchain_file}"
+          ENVIRONMENT ${environment})
+
+  twa_run(COMMAND "${CMAKE_COMMAND}" --build "${where}/build" --target tal-texts --parallel ${jobs} ENVIRONMENT ${environment})
+
+  set(${result} "${where}/build/bin/tal-texts${twa_exe}" PARENT_SCOPE)
+endfunction()
+
 # --- One target ---------------------------------------------------------------------------------------------
 function(twa_one name)
   twa_target_buildable(${name} can why)
@@ -271,6 +299,12 @@ function(twa_one name)
   endif()
 
   if("build" IN_LIST steps)
+    if(toolchain MATCHES "^llvm-mingw-" OR toolchain STREQUAL "zig")
+      twa_host_texts(texts)
+
+      list(APPEND configure "-DTAL_TEXTS=${texts}")
+    endif()
+
     if(with_tests)
       set(tests ON)
     else()

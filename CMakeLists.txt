@@ -152,6 +152,13 @@ target_link_libraries(twa-core PUBLIC talcite PRIVATE talcite-nlohmann)
 # to the sources take it from here.
 target_compile_definitions(twa-core PUBLIC TWA_VERSION="${PROJECT_VERSION}")
 
+# The texts of twa as C++ functions, one for each text of lang/en-US.json (talcite's `tal_texts`),
+# with every other language checked against English at each build, so that a missing text, a lost
+# {} or a missing plural form stops the build. Nothing links them yet: the core still reads its
+# texts through `Lang`.
+add_library(twa-texts STATIC)
+tal_texts(twa-texts lang/en-US.json texts)
+
 # The metadata sources live next to the core, not in it: the core knows only the seams (`Source`,
 # `Fetcher`, `Vault` in `source.hpp`), and each source is a separate library, linked by whoever
 # assembles the program or the tests, like the talcite adapters.
