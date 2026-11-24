@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "name": "Polski"
+  },
+  "title": "twa",
+  "commands": {
+    "palette": "Polecenia…",
+    "quit": "Wyjście",
+    "pane-next": "Następny panel",
+    "pane-previous": "Poprzedni panel",
+    "pane-number": "Panel {}",
+    "pane-split": "Podziel panel…",
+    "split-left": "Podziel panel w lewo",
+    "split-right": "Podziel panel w prawo",
+    "split-up": "Podziel panel w górę",
+    "split-down": "Podziel panel w dół",
+    "pane-close": "Zamknij panel",
+    "pane-left": "Panel z lewej",
+    "pane-right": "Panel z prawej",
+    "pane-up": "Panel wyżej",
+    "pane-down": "Panel niżej",
+    "tab-new": "Nowa karta",
+    "tab-close": "Zamknij kartę",
+    "tab-next": "Następna karta",
+    "tab-previous": "Poprzednia karta",
+    "folder-up": "Folder wyżej",
+    "folder-back": "Wstecz",
+    "folder-forward": "Naprzód",
+    "folder-refresh": "Odśwież",
+    "select-toggle": "Zaznacz",
+    "select-up": "Zaznacz i w górę",
+    "select-down": "Zaznacz i w dół",
+    "select-all": "Zaznacz wszystko",
+    "select-none": "Odznacz wszystko",
+    "sort-name": "Sortuj według nazwy",
+    "sort-size": "Sortuj według rozmiaru",
+    "sort-modified": "Sortuj według daty zmiany"
+  },
+  "palette": "Polecenia",
+  "split-hint": "Podziel: ← → ↑ ↓, Esc — anuluj",
+  "folder": {
+    "name": "Nazwa",
+    "size": "Rozmiar",
+    "modified": "Zmiana",
+    "up": "..",
+    "dir": "<DIR>",
+    "reading": "Odczyt {}…",
+    "stop": "Przerwij",
+    "summary": {
+      "one": "{} pozycja",
+      "few": "{} pozycje",
+      "many": "{} pozycji"
+    },
+    "marked": {
+      "one": "{} zaznaczona · {}",
+      "few": "{} zaznaczone · {}",
+      "many": "{} zaznaczonych · {}"
+    },
+    "unreadable": "Nie można odczytać {}: {}"
+  },
+  "layout": {
+    "broken": "Nie udało się odczytać zapisanego układu ({}); plik zostaje, a twa startuje z jednym panelem."
+  }
+}

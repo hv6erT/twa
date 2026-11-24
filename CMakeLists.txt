@@ -1,0 +1,82 @@
+# twa 0.2, written anew on tal. tal comes from a checkout of talcite beside this one (TWA_TAL), built
+# as a subdirectory without its trials and demos.
+cmake_minimum_required(VERSION 3.21)
+
+project(twa VERSION 0.2.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+get_property(multi GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+
+if(NOT multi AND NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+set(TWA_TAL "${CMAKE_CURRENT_SOURCE_DIR}/../talcite" CACHE PATH "The checkout of talcite that gives tal")
+option(TWA_TESTS "Build the trials of twa (twa-test)" ON)
+option(TWA_FUZZ "Build the fuzzers of twa (Clang with libFuzzer)" OFF)
+
+if(NOT EXISTS "${TWA_TAL}/CMakeLists.txt")
+  message(FATAL_ERROR "No talcite at TWA_TAL (\"${TWA_TAL}\"); give the path of a checkout of talcite.")
+endif()
+
+set(TALCITE_TESTS OFF CACHE BOOL "" FORCE)
+set(TALCITE_DEMOS OFF CACHE BOOL "" FORCE)
+add_subdirectory("${TWA_TAL}" talcite EXCLUDE_FROM_ALL)
+
+# The warnings asked of twa's own code (not of tal's): all the usual ones, as errors with
+# TWA_WERROR.
+option(TWA_WERROR "Make the warnings of twa's own code errors" OFF)
+
+function(twa_warned target)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4 $<$<BOOL:${TWA_WERROR}>:/WX>)
+  else()
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion $<$<BOOL:${TWA_WERROR}>:-Werror>)
+  endif()
+endfunction()
+
+# Everything of twa but its main: what the program and its trials share.
+add_library(twa-core STATIC
+  src/arrangement.cpp
+  src/commands.cpp
+  src/folder.cpp
+  src/pane.cpp
+  src/screen.cpp
+  src/speaking.cpp
+  src/view.cpp
+  src/workspace.cpp)
+target_include_directories(twa-core PUBLIC src)
+twa_warned(twa-core)
+target_link_libraries(twa-core PUBLIC tal-ui)
+# The texts of twa in its languages (texts/*.json), made into twa::said and checked while it is
+# built; the files travel inside the program (twa::languages), so nothing has to lie beside it.
+tal_texts(twa-core texts/en-US.json twa::said)
+tal_embedded(twa-core twa::languages texts/en-US.json texts/pl-PL.json)
+target_include_directories(twa-core PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/tal-embedded/twa-core")
+
+add_executable(twa src/main.cpp)
+target_link_libraries(twa PRIVATE twa-core)
+twa_warned(twa)
+
+# The probe of the keys a terminal lets through (tools/keys.cpp), a tool for development only.
+add_executable(twa-keys tools/keys.cpp)
+target_link_libraries(twa-keys PRIVATE tal-ui)
+twa_warned(twa-keys)
+
+if(TWA_TESTS)
+  file(GLOB TWA_TEST_SOURCES CONFIGURE_DEPENDS "test/*.cpp")
+  add_executable(twa-test ${TWA_TEST_SOURCES})
+  target_link_libraries(twa-test PRIVATE twa-core tal-testing tal-scene)
+  twa_warned(twa-test)
+endif()
+
+# The fuzzer of the reading of a layout (fuzz/arrangement.cpp), with libFuzzer.
+if(TWA_FUZZ)
+  add_executable(twa-arrangement-fuzz fuzz/arrangement.cpp)
+  target_link_libraries(twa-arrangement-fuzz PRIVATE twa-core)
+  target_compile_options(twa-arrangement-fuzz PRIVATE -fsanitize=fuzzer)
+  target_link_options(twa-arrangement-fuzz PRIVATE -fsanitize=fuzzer)
+endif()

@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "name": "English"
+  },
+  "title": "twa",
+  "commands": {
+    "palette": "Commands…",
+    "quit": "Quit",
+    "pane-next": "Next pane",
+    "pane-previous": "Previous pane",
+    "pane-number": "Pane {}",
+    "pane-split": "Split pane…",
+    "split-left": "Split pane to the left",
+    "split-right": "Split pane to the right",
+    "split-up": "Split pane upwards",
+    "split-down": "Split pane downwards",
+    "pane-close": "Close pane",
+    "pane-left": "Pane to the left",
+    "pane-right": "Pane to the right",
+    "pane-up": "Pane above",
+    "pane-down": "Pane below",
+    "tab-new": "New tab",
+    "tab-close": "Close tab",
+    "tab-next": "Next tab",
+    "tab-previous": "Previous tab",
+    "folder-up": "Up a folder",
+    "folder-back": "Back",
+    "folder-forward": "Forward",
+    "folder-refresh": "Refresh",
+    "select-toggle": "Select",
+    "select-up": "Select and move up",
+    "select-down": "Select and move down",
+    "select-all": "Select all",
+    "select-none": "Select none",
+    "sort-name": "Sort by name",
+    "sort-size": "Sort by size",
+    "sort-modified": "Sort by date modified"
+  },
+  "palette": "Commands",
+  "split-hint": "Split: ← → ↑ ↓, Esc to cancel",
+  "folder": {
+    "name": "Name",
+    "size": "Size",
+    "modified": "Modified",
+    "up": "..",
+    "dir": "<DIR>",
+    "reading": "Reading {}…",
+    "stop": "Stop",
+    "summary": {
+      "one": "{} item",
+      "other": "{} items"
+    },
+    "marked": {
+      "one": "{} selected · {}",
+      "other": "{} selected · {}"
+    },
+    "unreadable": "Cannot read {}: {}"
+  },
+  "layout": {
+    "broken": "The saved layout could not be read ({}); it is kept, and twa starts with one pane."
+  }
+}
