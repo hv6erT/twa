@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <chrono>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -16,12 +18,23 @@
 #include "tal/testing.hpp"
 
 #include "desk.hpp"
-#include "screen.hpp"
+#include "gallery.hpp"
+#include "layouts.hpp"
+#include "options.hpp"
+#include "journal.hpp"
+#include "queue.hpp"
+#include "browse.hpp"
+#include "forms.hpp"
 #include "said.hpp"
+#include "screen.hpp"
 
-// The screen: the commands on their keys (panes, tabs, the folder, the palette, quitting), the
-// split waiting for an arrow, and the layout kept and read back, a broken one kept until something
-// changes.
+// The screen: the commands on their keys (panes, cards, the folder, the palette, the options,
+// quitting), a pane chosen by keys and the mouse, the strips of cards and the foot of the screen
+// with the mouse, the bar over the panes closing a card dropped on it, an empty pane opening a card
+// through its window and the window of the folders (its tree under this computer), the window of
+// layouts (its gallery, the layouts the options offer, a click outside it), the palette keeping
+// what was typed, and the layout and the settings kept and read back, a broken layout kept until
+// something changes.
 
 namespace {
 
@@ -30,17 +43,20 @@ using tal::Code;
 using tal::Document;
 using tal::Key;
 using tal::Mods;
+using tal::MouseButton;
 using tal::Path;
+using tal::Press;
+using tal::Spot;
 using tal::testing::Scene;
 using twa::Screen;
 using twa::trial::Desk;
 
-// A screen of `layout` (none for the first time) over the disk of `desk`, home at /home, shown on
-// `scene` with the focus in its active pane.
+// A screen of `layout` and `settings` (none for the first time) over the disk of `desk`, home at
+// /home, shown on `scene` with the focus in its active pane.
 struct Shown {
-    Shown(Desk& desk, Scene& scene, std::optional<std::string> layout = std::nullopt) : document(scene.time()) {
+    Shown(Desk& desk, Scene& scene, std::optional<std::string> layout = std::nullopt, std::shared_ptr<tal::Settings> settings = nullptr) : document(scene.time()) {
         layers = &document.children().add<tal::Layers>();
-        screen = std::make_shared<Screen>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"}, std::move(layout));
+        screen = std::make_shared<Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes}, tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::move(layout), std::move(settings));
         (void)layers->open(screen);
         scene.show(document);
         screen->begun();
@@ -53,22 +69,69 @@ struct Shown {
     std::shared_ptr<Screen> screen;
 };
 
-// The titles of the shown tabs of the panes in order.
+// The titles of the cards the panes show, in order.
 std::vector<std::string> titles(const Screen& screen) {
     std::vector<std::string> made;
 
-    for (const twa::Pane* one : screen.workspace().panes()) made.push_back(one->shown_view()->title());
+    for (const twa::Pane* one : screen.workspace().panes()) made.push_back(one->card() != nullptr ? one->card()->title() : std::string{});
 
     return made;
 }
 
+// The titles of the cards of the pane numbered `number` (from 1), in order.
+std::vector<std::string> pile(const Screen& screen, std::size_t number) {
+    std::vector<std::string> made;
+
+    for (const std::shared_ptr<twa::Card>& one : screen.workspace().panes()[number - 1]->cards()) made.push_back(one->title());
+
+    return made;
 }
 
-// Alt+D then an arrow splits the active pane to that side, a twin of its view in the new pane, and
-// the arrow goes no further; any other key after Alt+D splits nothing and goes nowhere either. Tab
-// and Shift+Tab go round the panes, Alt with a number to that pane; Ctrl+T opens a twin tab, Ctrl+W
-// closes it; Backspace goes up in the active pane; Ctrl+P opens the palette, which runs a command;
-// Ctrl+Q tells `Quit`.
+// The column of the first `text` in the row `y` of `scene`; every character of the row takes a
+// cell. -1 when the row has no `text`.
+int column_of(Scene& scene, int y, std::string_view text) {
+    const std::string row = scene.row(y);
+    const std::size_t at = row.find(text);
+
+    if (at == std::string::npos) return -1;
+
+    int column = 0;
+
+    for (std::size_t one = 0; one < at; ++one)
+        if ((static_cast<unsigned char>(row[one]) & 0xC0) != 0x80) ++column;
+
+    return column;
+}
+
+// The first row of `scene` holding `text`, from the top; -1 when none does.
+int row_with(Scene& scene, std::string_view text) {
+    for (int y = 0; y < scene.screen().size().high; ++y)
+        if (scene.row(y).find(text) != std::string::npos) return y;
+
+    return -1;
+}
+
+// Lays the panes of `space` out as `layout` says, each new (empty) one given a card of /home on the
+// disk of `desk`; the active pane stays active.
+void laid(twa::Workspace& space, std::string_view layout, Desk& desk) {
+    space.lay(layout);
+
+    twa::Pane* was = space.active();
+
+    for (twa::Pane* one : space.panes())
+        if (one->cards().empty()) (void)space.add(std::make_shared<twa::FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"}), *one);
+
+    if (was != nullptr) space.activate(*was);
+}
+
+}
+
+// F8 opens the window of layouts, a digit lays the panes out so; the new pane is empty, and
+// Alt+T there adds a card of the home folder. Tab and Shift+Tab go round the panes, Alt with a
+// number to that pane. Alt+T adds a card of the active pane's folder there; Backspace goes up in
+// the active pane; Ctrl+PgDn and Ctrl+PgUp turn its card; Alt+W closes it, the pane's only card
+// too. F9 shows the card of the options in the active pane, and later goes to it. Ctrl+P opens the
+// palette, which runs a command; Ctrl+Q tells `Quit`.
 TRIAL("Screen: the commands on their keys") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
@@ -82,91 +145,99 @@ TRIAL("Screen: the commands on their keys") {
     const tal::Hook quitting = screen.on<twa::Quit>([&quits](twa::Quit&) { ++quits; });
 
     SAME(titles(screen), (std::vector<std::string>{"home"}));
+    OUGHT(scene.row(1).find(" home ") != std::string::npos);
 
-    const auto under = [&space](std::size_t pane) {
-        const std::optional<tal::fs::Entry> one = dynamic_cast<twa::FolderView&>(*space.panes()[pane]->shown_view()).current();
-
-        return one ? std::string{one->where.name()} : std::string{".."};
-    };
-
-    scene.press(Key{U'd', Mods{.alt = true}});
-    scene.press(Key{U'a'});
-    scene.press(Key{U'd', Mods{.alt = true}});
-    scene.press(Key{Code::down});
-    QUIETED(desk.loop);
-
-    SAME(space.panes().size(), std::size_t{2});
-    SAME(under(0), std::string{".."});
-
-    scene.press(Key{U'w', Mods{.ctrl = true}});
-    scene.press(Key{U'd', Mods{.alt = true}});
+    scene.press(Key{Code::f8});
     scene.wait(0ms);
 
-    OUGHT(scene.row(29).find(twa::said::split_hint()) != std::string::npos);
+    OUGHT(shown.layers->top() != shown.screen.get());
 
-    scene.press(Key{Code::right});
+    scene.press(Key{U'2'});
     QUIETED(desk.loop);
     scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    SAME(space.layout(), std::string{"cols2"});
+    SAME(titles(screen), (std::vector<std::string>{"home", ""}));
+
+    scene.press(Key{U'2', Mods{.alt = true}});
+    scene.press(Key{U't', Mods{.alt = true}});
+    QUIETED(desk.loop);
 
     SAME(titles(screen), (std::vector<std::string>{"home", "home"}));
-    SAME(space.active(), space.panes()[1]);
-    OUGHT(scene.row(29).find(twa::said::split_hint()) == std::string::npos);
-
-    scene.press(Key{U'd', Mods{.alt = true}});
-    scene.press(Key{U'x'});
-    QUIETED(desk.loop);
-
-    SAME(space.panes().size(), std::size_t{2});
-
-    scene.press(Key{Code::tab});
-
-    SAME(space.active(), space.panes()[0]);
-
-    scene.press(Key{Code::tab, Mods{.shift = true}});
-
-    SAME(space.active(), space.panes()[1]);
+    OUGHT(space.panes()[0]->card() != space.panes()[1]->card());
 
     scene.press(Key{U'1', Mods{.alt = true}});
 
+    scene.press(Key{Code::tab});
+
+    SAME(space.active(), space.panes()[1]);
+
+    scene.press(Key{Code::tab, Mods{.shift = true}});
+
     SAME(space.active(), space.panes()[0]);
+
+    scene.press(Key{U'2', Mods{.alt = true}});
+
+    SAME(space.active(), space.panes()[1]);
 
     scene.type("a");
     scene.press(Key{Code::enter});
     QUIETED(desk.loop);
 
-    SAME(titles(screen), (std::vector<std::string>{"A", "home"}));
+    SAME(titles(screen), (std::vector<std::string>{"home", "A"}));
 
-    scene.press(Key{U't', Mods{.ctrl = true}});
+    scene.press(Key{U't', Mods{.alt = true}});
     QUIETED(desk.loop);
+    scene.wait(0ms);
 
-    SAME(space.panes()[0]->count(), std::size_t{2});
-    SAME(space.panes()[0]->shown_view()->title(), std::string{"A"});
+    OUGHT(!space.choosing());
+    SAME(pile(screen, 2), (std::vector<std::string>{"A", "A"}));
+    SAME(space.active(), space.panes()[1]);
 
     scene.press(Key{Code::backspace});
     QUIETED(desk.loop);
 
+    SAME(pile(screen, 2), (std::vector<std::string>{"A", "home"}));
+
+    scene.press(Key{Code::pagedown, Mods{.ctrl = true}});
+
+    SAME(titles(screen), (std::vector<std::string>{"home", "A"}));
+
+    scene.press(Key{Code::pageup, Mods{.ctrl = true}});
+
     SAME(titles(screen), (std::vector<std::string>{"home", "home"}));
 
-    scene.press(Key{U'w', Mods{.ctrl = true}});
-    scene.press(Key{U'w', Mods{.ctrl = true}});
+    scene.press(Key{U'w', Mods{.alt = true}});
 
-    SAME(space.panes().size(), std::size_t{1});
+    SAME(pile(screen, 2), std::vector<std::string>{"A"});
 
-    scene.press(Key{U'w', Mods{.ctrl = true}});
+    scene.press(Key{U'w', Mods{.alt = true}});
 
-    SAME(space.panes().size(), std::size_t{1});
-    SAME(space.panes()[0]->count(), std::size_t{1});
+    OUGHT(pile(screen, 2).empty());
+
+    scene.press(Key{Code::f9});
+    scene.wait(0ms);
+
+    SAME(pile(screen, 2), (std::vector<std::string>{twa::said::options::title()}));
+    OUGHT(dynamic_cast<twa::OptionsCard*>(space.panes()[1]->card()) != nullptr);
+
+    scene.press(Key{U'1', Mods{.alt = true}});
+    scene.press(Key{Code::f9});
+
+    SAME(space.active(), space.panes()[1]);
+    SAME(pile(screen, 1), std::vector<std::string>{"home"});
 
     scene.press(Key{U'p', Mods{.ctrl = true}});
     scene.wait(0ms);
 
     OUGHT(shown.layers->top() != shown.screen.get());
 
-    scene.type(twa::said::commands::split_down());
+    scene.type(twa::said::commands::layout(twa::named_layout("rows2")));
     scene.press(Key{Code::enter});
     QUIETED(desk.loop);
 
-    SAME(space.panes().size(), std::size_t{2});
+    SAME(space.layout(), std::string{"rows2"});
     OUGHT(shown.layers->top() == shown.screen.get());
 
     scene.press(Key{U'q', Mods{.ctrl = true}});
@@ -174,38 +245,431 @@ TRIAL("Screen: the commands on their keys") {
     SAME(quits, 1);
 }
 
-// The layout of a screen read into another gives the same workspace; a layout that does not read is
-// said in a message, the screen starts with one pane on the home folder, and the broken text stays
-// unwritten until the layout changes.
-TRIAL("Screen: the layout kept and read back, a broken one kept until it changes") {
+// Open in: while a pane is chosen, the hint says what for; a press outside the workspace gives up,
+// and so does Esc; the letter of a new card puts the entry in a new card of the active pane, Enter
+// into the active pane's own card (a folder), a digit into a new card of that pane.
+TRIAL("Screen: a pane chosen by keys and the mouse") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    desk.folder("/home/A");
+
+    Shown shown{desk, scene};
+    Screen& screen = *shown.screen;
+    twa::Workspace& space = screen.workspace();
+
+    laid(space, "cols2", desk);
+    (void)space.focus(1);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+    scene.press(Key{U'a'});
+    screen.opened_in();
+    scene.wait(0ms);
+
+    OUGHT(space.choosing());
+    OUGHT(scene.row(29).find(twa::said::choose::open("A")) != std::string::npos);
+
+    scene.click({50, 29});
+
+    OUGHT(!space.choosing());
+    OUGHT(scene.row(29).find(twa::said::choose::open("A")) == std::string::npos);
+
+    screen.opened_in();
+    scene.press(Key{Code::escape});
+
+    OUGHT(!space.choosing());
+
+    screen.opened_in();
+    scene.press(Key{twa::said::choose::key().front() == 'K' ? U'k' : U'n'});
+    QUIETED(desk.loop);
+
+    SAME(pile(screen, 1), (std::vector<std::string>{"home", "A"}));
+    SAME(titles(screen), (std::vector<std::string>{"A", "home"}));
+
+    scene.press(Key{Code::pageup, Mods{.ctrl = true}});
+    screen.opened_in();
+    scene.press(Key{U'2'});
+    QUIETED(desk.loop);
+
+    SAME(pile(screen, 2), (std::vector<std::string>{"home", "A"}));
+    SAME(space.active(), space.panes()[1]);
+
+    (void)space.focus(1);
+    screen.opened_in();
+    scene.press(Key{Code::enter});
+    QUIETED(desk.loop);
+
+    SAME(pile(screen, 1), (std::vector<std::string>{"A", "A"}));
+}
+
+// "+" on a pane's strip adds a card of that pane's folder there. Alt+J shows the card of the queue
+// (◆ on its strip) and later goes to it from another pane. The foot of the screen holds the
+// commonest commands two cells apart, and Options at its right end: a click there shows the card
+// of the options. The bar over the panes holds "⊞ Layout" near its right end, which a click opens
+// the window of layouts with.
+TRIAL("Screen: the strips of cards and the foot of the screen with the mouse") {
+    Desk desk;
+    Scene scene{{.screen = {100, 30}}};
+
+    desk.folder("/home/A");
+
+    Shown shown{desk, scene};
+    Screen& screen = *shown.screen;
+    twa::Workspace& space = screen.workspace();
+
+    laid(space, "cols2", desk);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+    scene.click({column_of(scene, 1, " + ") + 1, 1});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    SAME(pile(screen, 1), (std::vector<std::string>{"home", "home"}));
+    SAME(space.active(), space.panes()[0]);
+
+    screen.queued();
+    scene.wait(0ms);
+
+    OUGHT(scene.row(1).find("◆ " + twa::said::operations::title()) != std::string::npos);
+
+    twa::Card* queue = space.active()->card();
+
+    SAME(space.panes()[0]->card(), queue);
+
+    (void)space.focus(2);
+    scene.press(Key{U'j', Mods{.alt = true}});
+
+    SAME(space.active(), space.panes()[0]);
+    SAME(space.panes()[0]->card(), queue);
+
+    const std::string foot = scene.row(29);
+    const int options = column_of(scene, 29, "F9");
+
+    OUGHT(foot.find(twa::said::commands::palette() + "    ") != std::string::npos || foot.find(twa::said::commands::palette() + "   ") != std::string::npos);
+    OUGHT(options > 85);
+    OUGHT(foot.find(twa::said::commands::layouts()) == std::string::npos);
+
+    scene.click({options + 4, 29});
+    scene.wait(0ms);
+
+    OUGHT(dynamic_cast<twa::OptionsCard*>(space.active()->card()) != nullptr);
+
+    const int layout = column_of(scene, 0, "⊞ " + twa::said::top::layout());
+
+    OUGHT(layout > 85);
+
+    scene.click({layout + 1, 0});
+    scene.wait(0ms);
+
+    OUGHT(dynamic_cast<twa::LayoutsForm*>(shown.layers->top()) != nullptr);
+}
+
+// The window of layouts: the cursor on the current layout, the arrows moving it, Enter laying the
+// panes out so; a click on a cell of a tile does too, the new empty pane there and the panes there
+// were in the other cells. The tile under the mouse (else the cursor's) shows where the panes go,
+// the cell under the mouse (else the one Tab moved to) chosen: a new one "+ empty", the one taking
+// in the cards of the panes that go "1 ← 2 3 4", shorter where the cell is narrow; moving the
+// cursor forgets the cell Tab chose. It offers the layouts the options offer, in their order, a
+// digit counting among those. A click outside it closes it and goes on to the pane under it, which
+// becomes active. The card of the options turns layouts off and on by Space or a click and moves
+// them by Alt with an arrow (the cursor going with the layout, the ends staying); the last one
+// offered stays.
+TRIAL("Screen: the window of layouts, and the options of its layouts") {
+    Desk desk;
+    Scene scene{{.screen = {110, 32}}};
+
+    Shown shown{desk, scene};
+    Screen& screen = *shown.screen;
+    twa::Workspace& space = screen.workspace();
+    const auto gallery = [&shown]() -> twa::Gallery& { return dynamic_cast<twa::LayoutsForm&>(*shown.layers->top()).gallery(); };
+
+    screen.layouted();
+    scene.wait(0ms);
+
+    SAME(*gallery().at, std::size_t{0});
+    SAME(gallery().offered().size(), std::size_t{8});
+
+    scene.press(Key{Code::right});
+    scene.press(Key{Code::down});
+
+    SAME(*gallery().at, std::size_t{5});
+
+    scene.press(Key{Code::up});
+    scene.press(Key{Code::up});
+    scene.press(Key{Code::left});
+    scene.press(Key{Code::left});
+
+    SAME(*gallery().at, std::size_t{0});
+
+    scene.press(Key{Code::right});
+    scene.press(Key{Code::right});
+    scene.press(Key{Code::right});
+    scene.wait(0ms);
+
+    OUGHT(row_with(scene, twa::said::layouts::empty()) > 0);
+
+    scene.press(Key{Code::right});
+    scene.press(Key{Code::right});
+    scene.wait(0ms);
+
+    SAME(gallery().offered()[*gallery().at], std::string{"cols3"});
+    OUGHT(row_with(scene, twa::said::layouts::empty()) < 0);
+    OUGHT(row_with(scene, twa::said::layouts::empty().substr(0, 3)) < 0);
+
+    scene.press(Key{Code::left});
+    scene.press(Key{Code::left});
+    scene.press(Key{Code::enter});
+    QUIETED(desk.loop);
+
+    SAME(space.layout(), std::string{"left1"});
+    SAME(pile(screen, 1), std::vector<std::string>{"home"});
+    OUGHT(pile(screen, 2).empty() && pile(screen, 3).empty());
+
+    screen.layouted();
+    scene.wait(0ms);
+
+    SAME(*gallery().at, std::size_t{3});
+
+    Spot seven{-1, -1};
+
+    for (int y = 0; y < 32 && seven.x < 0; ++y)
+        if (const int x = column_of(scene, y, " 7 "); x >= 0) seven = Spot{x + 2, y + 3};
+
+    OUGHT(seven.x >= 0);
+
+    scene.click(seven);
+    QUIETED(desk.loop);
+
+    SAME(space.layout(), std::string{"grid4"});
+    SAME(space.active(), space.panes()[1]);
+    SAME(pile(screen, 2), std::vector<std::string>{"home"});
+    OUGHT(pile(screen, 1).empty());
+
+    screen.layouted();
+    scene.wait(0ms);
+
+    Spot one{-1, -1};
+
+    for (int y = 0; y < 32 && one.x < 0; ++y)
+        if (const int x = column_of(scene, y, " 1 "); x >= 0) one = Spot{x + 2, y + 3};
+
+    scene.point(one);
+    scene.wait(0ms);
+
+    SAME(gallery().lit(), std::size_t{0});
+    SAME(gallery().chosen(), std::optional<std::size_t>{0});
+    OUGHT(row_with(scene, "1 ← 2 3 4") > 0);
+
+    scene.press(Key{Code::tab});
+    scene.wait(0ms);
+
+    SAME(gallery().lit(), std::size_t{6});
+    SAME(gallery().chosen(), std::optional<std::size_t>{0});
+    OUGHT(row_with(scene, "1 ← 2 3 4") < 0);
+
+    scene.press(Key{Code::left});
+
+    SAME(gallery().chosen(), std::nullopt);
+
+    scene.press(Key{Code::tab});
+    scene.press(Key{Code::tab});
+
+    SAME(gallery().chosen(), std::optional<std::size_t>{1});
+
+    scene.press(Key{Code::enter});
+    QUIETED(desk.loop);
+
+    SAME(space.layout(), std::string{"cols3"});
+    SAME(pile(screen, 2), std::vector<std::string>{"home"});
+
+    space.lay("grid4");
+
+    screen.layouted();
+    scene.wait(0ms);
+    scene.click({108, 29});
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    SAME(space.active(), space.panes()[3]);
+
+    screen.optioned(twa::OptionsPart::layouts);
+    scene.wait(0ms);
+
+    twa::Options& options = screen.options();
+
+    scene.press(*Key::from_string("Space"));
+    scene.press(Key{Code::right});
+    scene.press(Key{Code::right});
+    scene.press(Key{Code::down, Mods{.alt = true}});
+    scene.wait(0ms);
+
+    SAME(options.offered().front(), std::string{"cols2"});
+    SAME(options.offered()[1], std::string{"left1"});
+    SAME(options.offered()[2], std::string{"rows2"});
+
+    scene.press(*Key::from_string("Space"));
+
+    SAME(options.offered()[2], std::string{"top1"});
+
+    scene.press(*Key::from_string("Space"));
+    scene.press(Key{Code::up, Mods{.alt = true}});
+    scene.press(Key{Code::up, Mods{.alt = true}});
+    scene.press(Key{Code::up, Mods{.alt = true}});
+    scene.press(Key{Code::up, Mods{.alt = true}});
+
+    SAME(options.layouts().front().id, std::string{"rows2"});
+
+    scene.press(Key{Code::down, Mods{.alt = true}});
+    scene.press(Key{Code::down, Mods{.alt = true}});
+
+    SAME(options.offered()[1], std::string{"rows2"});
+
+    for (std::size_t at = 2; at < options.layouts().size(); ++at) (void)options.toggle(at);
+
+    SAME(options.offered(), std::vector<std::string>{"cols2"});
+    OUGHT(!options.toggle(1));
+
+    scene.press(Key{Code::up});
+    scene.press(Key{Code::up});
+    scene.wait(0ms);
+
+    Spot first{-1, -1};
+
+    for (int y = 0; y < 32 && first.x < 0; ++y)
+        if (const int x = column_of(scene, y, "[ ] " + twa::named_layout("one")); x >= 0) first = Spot{x + 1, y};
+
+    OUGHT(first.x >= 0);
+
+    scene.click(first);
+
+    SAME(options.offered(), (std::vector<std::string>{"one", "cols2"}));
+
+    screen.layouted();
+    scene.wait(0ms);
+
+    SAME(gallery().offered(), (std::vector<std::string>{"one", "cols2"}));
+
+    scene.press(Key{U'2'});
+    QUIETED(desk.loop);
+
+    SAME(space.layout(), std::string{"cols2"});
+}
+
+// The palette closes on Esc and on a click outside it (which goes on to the pane under it) and
+// keeps what was typed for the next time; a command run empties it.
+TRIAL("Screen: the palette keeps what was typed until a command runs") {
+    Desk desk;
+    Scene scene{{.screen = {100, 30}}};
+
+    Shown shown{desk, scene};
+    Screen& screen = *shown.screen;
+    twa::Workspace& space = screen.workspace();
+    const std::string rows = twa::said::commands::layout(twa::named_layout("rows2"));
+    const auto shows = [&scene](const std::string& text) {
+        bool made = false;
+
+        for (int y = 0; y < 30; ++y) made = made || scene.row(y).find(text) != std::string::npos;
+
+        return made;
+    };
+
+    laid(space, "cols2", desk);
+    (void)space.focus(1);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+    scene.press(Key{U'p', Mods{.ctrl = true}});
+    scene.type(rows);
+    scene.press(Key{Code::escape});
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+
+    scene.press(Key{U'p', Mods{.ctrl = true}});
+    scene.wait(0ms);
+
+    OUGHT(shows(rows));
+    OUGHT(!shows(twa::said::commands::quit()));
+
+    scene.click({95, 20});
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    SAME(space.active(), space.panes()[1]);
+
+    scene.press(Key{U'p', Mods{.ctrl = true}});
+    scene.press(Key{Code::enter});
+    QUIETED(desk.loop);
+
+    SAME(space.layout(), std::string{"rows2"});
+
+    scene.press(Key{U'p', Mods{.ctrl = true}});
+    scene.wait(0ms);
+
+    OUGHT(shows(twa::said::commands::quit()));
+}
+
+// The layout of a screen read into another gives the same workspace, the card of the journal of
+// changes showing the screen's journal again; the layouts of the times before read too. A layout
+// that does not read is said in a message, the screen starts with one pane on the home folder, and
+// the broken text stays unwritten until the layout changes. The settings kept read back into the
+// same options.
+TRIAL("Screen: the layout and the settings kept and read back, a broken layout kept until it changes") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
     desk.folder("/home/A");
 
     std::optional<std::string> kept;
+    std::string settings;
 
     {
-        Shown shown{desk, scene};
+        Shown shown{desk, scene, std::nullopt, twa::trial::settings_of(desk)};
 
-        scene.press(Key{U'd', Mods{.alt = true}});
-        scene.press(Key{Code::down});
+        laid(shown.screen->workspace(), "cols2", desk);
+        scene.wait(0ms);
+        scene.press(Key{U't', Mods{.alt = true}});
         QUIETED(desk.loop);
-        scene.press(Key{U't', Mods{.ctrl = true}});
+        scene.press(Key{U'z', Mods{.alt = true}});
         QUIETED(desk.loop);
-
+        (void)shown.screen->options().toggle(2);
+        (void)shown.screen->options().shift(0, false);
         kept = shown.screen->layout();
+        settings = twa::trial::kept(desk, shown.screen->options().settings());
     }
 
     OUGHT(kept.has_value());
+    OUGHT(kept->find(R"("version": 1)") != std::string::npos);
 
     {
-        Shown shown{desk, scene, kept};
+        Shown shown{desk, scene, kept, twa::trial::settings_of(desk)};
 
         OUGHT(shown.screen->broken().empty());
         SAME(shown.screen->layout(), kept);
-        SAME(shown.screen->workspace().panes()[1]->count(), std::size_t{2});
+        SAME(shown.screen->workspace().cards().size(), std::size_t{4});
+        const std::vector<twa::Card*> cards = shown.screen->workspace().cards();
+        const auto journal = std::find_if(cards.begin(), cards.end(), [](twa::Card* one) { return dynamic_cast<twa::JournalCard*>(one) != nullptr; });
+
+        OUGHT(journal != cards.end() && dynamic_cast<twa::JournalCard&>(**journal).journal().get() == &shown.screen->journal());
+        SAME(twa::trial::kept(desk, shown.screen->options().settings()), settings);
+        SAME(shown.screen->options().offered().front(), std::string{"cols2"});
+        SAME(shown.screen->options().offered().size(), std::size_t{7});
         OUGHT(shown.layers->top() == shown.screen.get());
+    }
+
+    {
+        Shown shown{desk, scene, std::string{R"({"root": {"pane": {"tabs": [{"kind": "folder", "path": "/home/A"}]}}, "active": 1})"}, twa::trial::settings_of(desk, "{")};
+
+        OUGHT(shown.screen->broken().empty());
+        SAME(titles(*shown.screen), std::vector<std::string>{"A"});
+        SAME(shown.screen->options().offered().size(), std::size_t{8});
+    }
+
+    {
+        Shown shown{desk, scene, std::string{R"({"cards": [{"kind": "folder", "path": "/home"}], "layout": "one", "saved": [{"name": "Mine", "layout": "cols3"}], "click": "go"})"}};
+
+        OUGHT(shown.screen->broken().empty());
+        SAME(titles(*shown.screen), std::vector<std::string>{"home"});
+        OUGHT(shown.screen->layout()->find("click") == std::string::npos);
     }
 
     for (const char* broken : {"{", R"({"root": 3})", R"({"active": 1})", R"([1, 2])"}) {
@@ -221,9 +685,393 @@ TRIAL("Screen: the layout kept and read back, a broken one kept until it changes
 
         OUGHT(shown.layers->top() == shown.screen.get());
 
-        scene.press(Key{U't', Mods{.ctrl = true}});
+        laid(shown.screen->workspace(), "cols2", desk);
+        scene.wait(0ms);
         QUIETED(desk.loop);
 
         OUGHT(shown.screen->layout().has_value());
     }
+}
+
+// The layouts as the settings give them: in the order kept, offered unless hidden; those twa does
+// not know and a layout twice passed over, the layouts left out added after, offered; none offered
+// offers the first. Settings that are not such give the built-in order, all offered. A change
+// tells `OptionsAltered`, and a change back leaves nothing of the layouts in the file.
+TRIAL("Options: the layouts read back") {
+    Desk desk;
+    const twa::Options options{twa::trial::settings_of(desk, R"({"layouts": {"order": ["grid4", "nine", "grid4", "one"], "hidden": ["grid4", "nine"]}})")};
+
+    SAME(options.layouts().size(), std::size_t{8});
+    SAME(options.layouts()[0].id, std::string{"grid4"});
+    OUGHT(!options.layouts()[0].shown);
+    SAME(options.layouts()[1].id, std::string{"one"});
+    OUGHT(options.layouts()[1].shown);
+    SAME(options.layouts()[2].id, std::string{"cols2"});
+    SAME(options.offered().size(), std::size_t{7});
+
+    std::string none = R"({"layouts": {"hidden": [)";
+
+    for (const twa::Layout& one : twa::layouts()) none += (none.back() == '[' ? "\"" : ", \"") + one.id + "\"";
+
+    const twa::Options hidden{twa::trial::settings_of(desk, none + "]}}")};
+
+    SAME(hidden.offered(), std::vector<std::string>{"one"});
+    OUGHT(!hidden.layouts()[1].shown);
+
+    twa::Options again{twa::trial::settings_of(desk, R"({"layouts": {"order": [1], "hidden": "x"}})")};
+    int altered = 0;
+    const tal::Hook hook = again.on<twa::OptionsAltered>([&altered](twa::OptionsAltered&) { ++altered; });
+
+    SAME(again.offered().size(), std::size_t{8});
+    SAME(again.layouts()[0].id, std::string{"one"});
+    OUGHT(!again.shift(0, true));
+    OUGHT(!again.shift(7, false));
+    OUGHT(!again.toggle(8));
+    SAME(altered, 0);
+    OUGHT(again.toggle(2));
+    OUGHT(again.shift(0, false));
+    SAME(altered, 2);
+    OUGHT(twa::trial::kept(desk, again.settings()).find(R"("hidden": [)") != std::string::npos);
+    OUGHT(again.toggle(2));
+    OUGHT(again.shift(0, false));
+    SAME(tal::json::written(tal::json::parsed(twa::trial::kept(desk, again.settings()))), std::string{R"({"version":1})"});
+}
+
+// The bar over the panes: "⊞ Layout" alone a cell from the right end, after its key F8 (a click on
+// either opens the window of layouts, elsewhere on the bar nothing), and while a card is carried "✕
+// Close" a cell left of it, lit under the card and unlit once it moves away (no pane aiming
+// meanwhile), the carrying given up with Esc; dropped there, the card closes, the pane's last one
+// too, which leaves the pane empty with "Open a card". Enter in the empty pane opens the window of
+// a new card's folder, the folder the pane showed last in its field; a folder not there keeps it
+// open, saying so until something is typed, as does a file, and an empty field does nothing.
+// "Browse…" opens the window of the folders, open down to the folder typed (as far as it goes;
+// "This computer", its root above the volumes, for none), the folder of a pane marked with its
+// number; the arrows close and open folders, read as they open, one without folders holding none,
+// one closed before it is read staying closed, a double click opening and closing them as well (the
+// window staying); Enter there puts the folder in the field, and Enter in the field opens a card of
+// it in the pane, which becomes active. "+" of an empty pane adds a card of the folder it showed
+// last. "This computer" chosen there goes into the field by that name, and opens a card of this
+// computer, where a new folder and the trash do nothing, and which the pane does not keep as the
+// folder it showed last.
+TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a card") {
+    Desk desk;
+    Scene scene{{.screen = {100, 30}}};
+
+    desk.folder("/home/A");
+    desk.folder("/home/B");
+    desk.file("/home/f.txt", "f");
+
+    Shown shown{desk, scene};
+    Screen& screen = *shown.screen;
+    twa::Workspace& space = screen.workspace();
+    const std::string close = "✕ " + twa::said::top::close();
+
+    laid(space, "cols2", desk);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    const std::string layout = "⊞ " + twa::said::top::layout();
+
+    SAME(column_of(scene, 0, layout) + 2 + static_cast<int>(twa::said::top::layout().size()) + 2, 100);
+    OUGHT(scene.row(0).find(close) == std::string::npos);
+
+    scene.click({2, 0});
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(scene.row(0).find("F8 " + layout) != std::string::npos);
+
+    scene.click({column_of(scene, 0, "F8 " + layout), 0});
+    scene.wait(0ms);
+
+    OUGHT(dynamic_cast<twa::LayoutsForm*>(shown.layers->top()) != nullptr);
+
+    scene.press(Key{Code::escape});
+    scene.wait(0ms);
+
+    const Spot card{column_of(scene, 1, "┌2") + 5, 1};
+
+    shown.document.mouse(Press::down, MouseButton::left, card);
+    shown.document.mouse(Press::move, MouseButton::left, Spot{card.x, 6});
+    scene.wait(0ms);
+
+    const int at = column_of(scene, 0, close);
+
+    OUGHT(at > 60);
+    OUGHT(scene.row(0).find(close + "  F8 " + layout) != std::string::npos);
+    OUGHT(!scene.at({at + 2, 0}).look.bold);
+
+    shown.document.mouse(Press::move, MouseButton::left, Spot{10, 1});
+    scene.wait(0ms);
+
+    OUGHT(space.panes()[0]->aimed().has_value());
+
+    shown.document.mouse(Press::move, MouseButton::left, Spot{at + 2, 0});
+    scene.wait(0ms);
+
+    OUGHT(scene.at({at + 2, 0}).look.bold);
+    OUGHT(!space.panes()[0]->aimed());
+
+    shown.document.mouse(Press::move, MouseButton::left, Spot{at + 2, 8});
+    scene.wait(0ms);
+
+    OUGHT(!scene.at({at + 2, 0}).look.bold);
+
+    shown.document.mouse(Press::move, MouseButton::left, Spot{at + 2, 0});
+    scene.wait(0ms);
+
+    OUGHT(scene.at({at + 2, 0}).look.bold);
+
+    scene.press(Key{Code::escape});
+    scene.wait(0ms);
+
+    OUGHT(scene.row(0).find(close) == std::string::npos);
+
+    shown.document.mouse(Press::down, MouseButton::left, card);
+    shown.document.mouse(Press::move, MouseButton::left, Spot{card.x, 6});
+    scene.wait(0ms);
+
+    OUGHT(scene.row(0).find(close) != std::string::npos);
+    OUGHT(!scene.at({at + 2, 0}).look.bold);
+
+    shown.document.mouse(Press::move, MouseButton::left, Spot{at + 2, 0});
+    scene.wait(0ms);
+
+    shown.document.mouse(Press::move, MouseButton::left, Spot{at - 4, 0});
+    scene.wait(0ms);
+
+    OUGHT(!scene.at({at + 2, 0}).look.bold);
+
+    shown.document.mouse(Press::move, MouseButton::left, Spot{at + 2, 0});
+    shown.document.mouse(Press::up, MouseButton::left, Spot{at + 2, 0});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(pile(screen, 2).empty());
+    SAME(pile(screen, 1), std::vector<std::string>{"home"});
+    OUGHT(scene.row(0).find(close) == std::string::npos);
+    OUGHT(row_with(scene, twa::said::panes::open()) > 0);
+
+    (void)space.focus(2);
+    scene.wait(0ms);
+    scene.press(Key{Code::enter});
+    scene.wait(0ms);
+
+    auto* form = dynamic_cast<twa::OpenForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr);
+    SAME(*form->field().text, std::string{"/home"});
+
+    form->field().text = std::string{};
+    scene.press(Key{Code::enter});
+    QUIETED(desk.loop);
+
+    SAME(*form->note().text, std::string{});
+
+    form->field().text = std::string{"/nowhere"};
+    scene.press(Key{Code::enter});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    SAME(shown.layers->top(), static_cast<tal::Window*>(form));
+    SAME(*form->note().text, twa::said::forms::no_folder("/nowhere"));
+
+    scene.type("x");
+
+    SAME(*form->note().text, std::string{});
+
+    form->field().text = std::string{"/home/B"};
+    scene.wait(0ms);
+
+    const int browse = row_with(scene, twa::said::forms::browse());
+
+    scene.click({column_of(scene, browse, twa::said::forms::browse()) + 1, browse});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    auto* folders = dynamic_cast<twa::BrowseForm*>(shown.layers->top());
+
+    OUGHT(folders != nullptr);
+    SAME(folders->folders().line(*folders->tree().current).where, Path{"/home/B"});
+    SAME(folders->folders().panes_at(*folders->tree().current - 2), std::vector<std::size_t>{1});
+    OUGHT(folders->folders().panes_at(*folders->tree().current).empty());
+    OUGHT(row_with(scene, "/home/B") > 0);
+
+    SAME(folders->folders().entry(0, 0).text, twa::said::folder::computer());
+    SAME(folders->folders().depth(1), 1);
+    OUGHT(folders->folders().line(1).where == Path{"/"});
+
+    scene.press(Key{Code::left});
+    scene.press(Key{Code::left});
+    scene.wait(0ms);
+
+    SAME(folders->folders().rows(), std::size_t{3});
+
+    scene.press(Key{Code::right});
+    scene.press(Key{Code::left});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    SAME(folders->folders().rows(), std::size_t{3});
+
+    scene.press(Key{Code::right});
+    QUIETED(desk.loop);
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::right});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    SAME(folders->folders().rows(), std::size_t{5});
+    SAME(folders->folders().line(*folders->tree().current).where, Path{"/home/A"});
+    OUGHT(folders->folders().branch(*folders->tree().current) == tal::Branch::leaf);
+
+    const int home = row_with(scene, "▾ home");
+    const Spot named{column_of(scene, home, "home") + 1, home};
+
+    scene.press(Key{Code::home});
+    scene.wait(1s);
+    scene.click(named);
+    scene.click(named);
+    scene.wait(0ms);
+
+    SAME(shown.layers->top(), static_cast<tal::Window*>(folders));
+    SAME(folders->folders().rows(), std::size_t{3});
+    SAME(folders->folders().line(*folders->tree().current).where, Path{"/home"});
+
+    scene.wait(1s);
+    scene.click(named);
+    scene.click(named);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    SAME(folders->folders().rows(), std::size_t{5});
+
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::enter});
+    scene.wait(0ms);
+
+    SAME(shown.layers->top(), static_cast<tal::Window*>(form));
+    SAME(*form->field().text, std::string{"/home/A"});
+
+    scene.press(Key{Code::enter});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    SAME(pile(screen, 2), std::vector<std::string>{"A"});
+    SAME(space.active(), space.panes()[1]);
+
+    scene.press(Key{U'w', Mods{.alt = true}});
+    scene.wait(0ms);
+    scene.click({column_of(scene, 1, "2═ + ") + 3, 1});
+    QUIETED(desk.loop);
+
+    SAME(pile(screen, 2), std::vector<std::string>{"A"});
+
+    scene.press(Key{U'w', Mods{.alt = true}});
+    scene.wait(0ms);
+    scene.press(Key{Code::enter});
+    scene.wait(0ms);
+
+    form = dynamic_cast<twa::OpenForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr);
+    SAME(*form->field().text, std::string{"/home/A"});
+
+    for (const auto& [typed, found] : {std::pair<const char*, const char*>{"", ""}, {"/home/Z", "/home"}}) {
+        form->field().text = std::string{typed};
+        form->field().focus();
+        scene.press(Key{Code::enter});
+        QUIETED(desk.loop);
+        scene.wait(1s);
+
+        const int button = row_with(scene, twa::said::forms::browse());
+
+        scene.click({column_of(scene, button, twa::said::forms::browse()) + 1, button});
+        QUIETED(desk.loop);
+        scene.wait(0ms);
+        folders = dynamic_cast<twa::BrowseForm*>(shown.layers->top());
+
+        OUGHT(folders != nullptr);
+        SAME(folders->folders().line(*folders->tree().current).where, Path{found});
+
+        scene.press(Key{Code::escape});
+        scene.wait(0ms);
+
+        SAME(shown.layers->top(), static_cast<tal::Window*>(form));
+    }
+
+    form->field().text = std::string{"/home/f.txt"};
+    form->field().focus();
+    scene.press(Key{Code::enter});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    SAME(*form->note().text, twa::said::forms::no_folder("/home/f.txt"));
+    OUGHT(pile(screen, 2).empty());
+
+    const int button = row_with(scene, twa::said::forms::browse());
+
+    scene.wait(1s);
+    scene.click({column_of(scene, button, twa::said::forms::browse()) + 1, button});
+    QUIETED(desk.loop);
+    scene.press(Key{Code::home});
+    scene.wait(0ms);
+
+    int computers = 0;
+
+    for (int y = 0; y < 30; ++y) computers += scene.row(y).find(twa::said::folder::computer()) != std::string::npos ? 1 : 0;
+
+    SAME(computers, 2);
+
+    scene.press(Key{Code::enter});
+    scene.wait(0ms);
+
+    SAME(*form->field().text, twa::said::folder::computer());
+
+    form->field().focus();
+    scene.press(Key{Code::enter});
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    SAME(pile(screen, 2), std::vector<std::string>{twa::said::folder::computer()});
+    OUGHT(dynamic_cast<twa::FolderCard&>(*space.panes()[1]->card()).computer());
+
+    scene.press(Key{U'n', Mods{.ctrl = true}});
+    scene.press(Key{Code::remove});
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(screen.operations().all().empty());
+
+    scene.press(Key{U'w', Mods{.alt = true}});
+    scene.wait(0ms);
+
+    SAME(space.panes()[1]->last_folder(), std::optional<Path>{Path{"/home/A"}});
+}
+
+// The tree of the folders stands under this computer, which marks the pane that shows it; a folder
+// inside a volume that lies inside another one opens through the inner volume.
+TRIAL("FolderTree: this computer over the volumes, the inner volume leading") {
+    Desk desk;
+
+    desk.folder("/media/stick/in");
+    desk.slow->added.push_back(tal::fs::Volume{Path{"/media/stick"}, "", "Stick", "fat", false, true, 1000, 250});
+
+    auto tree = std::make_shared<twa::FolderTree>(tal::Port<tal::fs::Files>{desk.slow}, std::vector<twa::PaneFolder>{twa::PaneFolder{Path{}, 2}});
+
+    tal::wait(desk.loop, tree->read());
+
+    SAME(tree->rows(), std::size_t{3});
+    OUGHT(tree->line(1).where == Path{"/media/stick"});
+    SAME(tree->panes_at(0), std::vector<std::size_t>{2});
+    OUGHT(tree->panes_at(1).empty());
+
+    const std::optional<std::size_t> row = tal::wait(desk.loop, tree->revealed(Path{"/media/stick/in"}));
+
+    OUGHT(row.has_value());
+    OUGHT(tree->line(*row).where == Path{"/media/stick/in"});
+    SAME(tree->depth(*row), 2);
+    SAME(tal::wait(desk.loop, tree->revealed(Path{})), std::optional<std::size_t>{0});
 }

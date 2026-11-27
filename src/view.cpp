@@ -1,13 +1,10 @@
 #include "view.hpp"
 
+#include <utility>
+
 namespace twa {
 
-// Tells `Retitled` to the view's own hooks: its title changed, and the tab that shows it takes the
-// new one.
-void View::retitled() {
-    Retitled told;
-
-    notified(told);
-}
+// A view of `card` for one pane, in the class "view"; the card lives at least as long as the view.
+View::View(std::shared_ptr<Card> card) : card_(std::move(card)) { add_class("view"); }
 
 }

@@ -1,15 +1,21 @@
 #include "arrangement.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "tal/layout.hpp"
 #include "tal/trouble.hpp"
 
 #include "folder.hpp"
-#include "pane.hpp"
+#include "journal.hpp"
+#include "layouts.hpp"
+#include "info.hpp"
+#include "preview.hpp"
+#include "queue.hpp"
+#include "tree.hpp"
 
 namespace twa {
 
@@ -30,26 +36,48 @@ const tal::json::Value* member(const tal::json::Value& one, std::string_view nam
 
 }
 
-// A view out of its record in a layout, by its kind. A record that is not an object, or of a kind
-// twa does not know, throws `Trouble` of kind `malformed`, as the view's own reading does.
-std::shared_ptr<View> view_of(const tal::json::Value& record, tal::Port<tal::fs::Files> files) {
-    if (record.kind() != tal::json::Kind::object) wrong("a tab that is not an object");
+// A card out of its record in a layout, by its kind (the card of the options showing `options`). A
+// record that is not an object, or of a kind twa does not know, throws `Trouble` of kind
+// `malformed`, as the card's own reading does.
+std::shared_ptr<Card> card_of(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options) {
+    if (record.kind() != tal::json::Kind::object) wrong("a card that is not an object");
 
     const tal::json::Value* kind = member(record, "kind", tal::json::Kind::string);
 
-    if (kind == nullptr) wrong("a tab without a kind");
+    if (kind == nullptr) wrong("a card without a kind");
 
-    if (kind->string() == "folder") return FolderView::restored(std::move(files), record);
+    if (kind->string() == "folder") return FolderCard::restored(std::move(files), record);
 
-    wrong("a tab of the unknown kind \"" + kind->string() + "\"");
+    if (kind->string() == "preview") return PreviewCard::restored(std::move(files), record);
+
+    if (kind->string() == "info") return InfoCard::restored(std::move(files), record);
+
+    if (kind->string() == "queue") return QueueCard::restored(record);
+
+    if (kind->string() == "journal") return JournalCard::restored(record);
+
+    if (kind->string() == "options") return OptionsCard::restored(options, record);
+
+    if (kind->string() == "tree") return TreeCard::restored(std::move(files), options->favourites(), options->listing().hidden, record);
+
+    wrong("a card of the unknown kind \"" + kind->string() + "\"");
 }
 
-// A tree of panes and splits out of its record in a layout (what `Workspace::saved` gives under
-// "root"): a pane with its tabs and the one shown (one past the last shows the last, as tabs do),
-// or a split with its axis, the parts of its children (a part that is not a positive number counts
-// as one; JSON has no infinities) and two children or more. Anything
-// else, a pane without tabs among it, throws `Trouble` of kind `malformed`.
-std::shared_ptr<tal::Node> arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> files) {
+namespace {
+
+// The number `one` as a count: a non-negative integer, else none.
+std::optional<std::size_t> counted(const tal::json::Value& one) {
+    if (one.kind() != tal::json::Kind::integer || one.integer() < 0) return std::nullopt;
+
+    return static_cast<std::size_t>(one.integer());
+}
+
+// The cards of the part `record` of a layout of the old kind (a tree of panes with tabs, before
+// cards) added to `into` as decks: a pane's tabs in order and the one shown (one past the last
+// shows the last), a split's children one after another. The axis of the first split goes to `axis`
+// ("across" or "down"). Anything else, a pane without tabs among it, throws `Trouble` of kind
+// `malformed`.
+void gathered(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options, Arrangement& into, std::string& axis) {
     if (record.kind() != tal::json::Kind::object) wrong("a part that is not an object");
 
     if (const tal::json::Value* pane = member(record, "pane", tal::json::Kind::object)) {
@@ -57,48 +85,220 @@ std::shared_ptr<tal::Node> arranged(const tal::json::Value& record, tal::Port<ta
 
         if (tabs == nullptr || tabs->size() == 0) wrong("a pane without tabs");
 
-        auto made = std::make_shared<Pane>();
+        Deck deck;
 
-        for (std::size_t at = 0; at < tabs->size(); ++at) (void)made->open(view_of(tabs->at(at), files));
-
-        std::size_t shown = 0;
+        for (std::size_t at = 0; at < tabs->size(); ++at) deck.cards.push_back(card_of(tabs->at(at), files, options));
 
         if (const tal::json::Value* which = member(*pane, "shown", tal::json::Kind::integer); which != nullptr && which->integer() > 0)
-            shown = static_cast<std::size_t>(which->integer());
+            deck.shown = std::min(static_cast<std::size_t>(which->integer()), tabs->size() - 1);
 
-        made->current = shown;
+        into.decks.push_back(std::move(deck));
 
-        return made;
+        return;
     }
 
     const tal::json::Value* split = member(record, "split", tal::json::Kind::object);
 
     if (split == nullptr) wrong("a part that is neither a pane nor a split");
 
-    const tal::json::Value* axis = member(*split, "axis", tal::json::Kind::string);
+    const tal::json::Value* direction = member(*split, "axis", tal::json::Kind::string);
     const tal::json::Value* children = member(*split, "children", tal::json::Kind::array);
-    const tal::json::Value* parts = member(*split, "parts", tal::json::Kind::array);
 
-    if (axis == nullptr || (axis->string() != "across" && axis->string() != "down")) wrong("a split without its axis");
+    if (direction == nullptr || (direction->string() != "across" && direction->string() != "down")) wrong("a split without its axis");
 
     if (children == nullptr || children->size() < 2) wrong("a split of fewer than two parts");
 
-    auto made = std::make_shared<tal::Split>(axis->string() == "across" ? tal::Axis::horizontal : tal::Axis::vertical);
+    if (axis.empty()) axis = direction->string();
 
-    made->share(tal::Share{1, 0});
+    for (std::size_t at = 0; at < children->size(); ++at) gathered(children->at(at), files, options, into, axis);
+}
 
-    for (std::size_t at = 0; at < children->size(); ++at) {
-        tal::Node& child = made->children().add(arranged(children->at(at), files));
-        double part = 1;
+// The decks past the `need`th joined to it, after its own cards.
+void joined(std::vector<Deck>& decks, std::size_t need) {
+    if (decks.size() <= need) return;
 
-        if (parts != nullptr && at < parts->size()) {
-            const tal::json::Value& given = parts->at(at);
+    Deck& last = decks[need - 1];
 
-            if (given.kind() == tal::json::Kind::number || given.kind() == tal::json::Kind::integer) part = given.number();
+    for (std::size_t at = need; at < decks.size(); ++at)
+        for (std::shared_ptr<Card>& one : decks[at].cards) last.cards.push_back(std::move(one));
+
+    decks.resize(need);
+}
+
+// The parts of the splits out of `parts`: numbers, one that is not positive (or not a number)
+// counting as one, JSON having no infinities.
+std::vector<double> parted(const tal::json::Value* parts) {
+    std::vector<double> made;
+
+    if (parts == nullptr) return made;
+
+    for (std::size_t at = 0; at < parts->size(); ++at) {
+        const tal::json::Value& given = parts->at(at);
+        const double part = given.kind() == tal::json::Kind::number || given.kind() == tal::json::Kind::integer ? given.number() : 1;
+
+        made.push_back(part > 0 ? part : 1);
+    }
+
+    return made;
+}
+
+// The decks out of a layout of the time all panes shared one bar of cards (`cards`, the records in
+// the order of the bar, and `panes`, the place on the bar of the card each pane showed), for `need`
+// panes, the one numbered `active` (from 1) being active: each card goes to the first pane that
+// showed it, in the order of the bar; a pane that showed a card an earlier pane showed too gets a
+// card of its own read again from that card's record (under a new id); a pane past those given
+// shows a card no pane showed, or else the first; the cards no pane showed go to the active pane.
+std::vector<Deck> shared(const tal::json::Value& cards, const std::vector<std::size_t>& panes, std::size_t need, std::size_t active, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options) {
+    const std::size_t many = cards.size();
+    std::vector<std::shared_ptr<Card>> read;
+    std::vector<std::optional<std::size_t>> owner(many);
+    std::vector<std::vector<std::pair<std::size_t, std::shared_ptr<Card>>>> held(need);
+    std::vector<const Card*> showing(need, nullptr);
+
+    for (std::size_t at = 0; at < many; ++at) read.push_back(card_of(cards.at(at), files, options));
+
+    for (std::size_t pane = 0; pane < need; ++pane) {
+        std::size_t shown = 0;
+
+        if (pane < panes.size()) {
+            shown = panes[pane];
+        } else {
+            const auto free = std::find(owner.begin(), owner.end(), std::nullopt);
+
+            shown = free != owner.end() ? static_cast<std::size_t>(free - owner.begin()) : 0;
         }
 
-        made->part(child, part > 0 ? part : 1);
+        if (!owner[shown]) {
+            owner[shown] = pane;
+            showing[pane] = read[shown].get();
+
+            continue;
+        }
+
+        tal::json::Value again = cards.at(shown);
+
+        again.put("id", std::string{});
+
+        std::shared_ptr<Card> twin = card_of(again, files, options);
+
+        showing[pane] = twin.get();
+        held[pane].emplace_back(shown, std::move(twin));
     }
+
+    for (std::size_t at = 0; at < many; ++at) held[owner[at].value_or(std::min(active, need) - 1)].emplace_back(at, read[at]);
+
+    std::vector<Deck> made;
+
+    for (std::size_t pane = 0; pane < need; ++pane) {
+        std::stable_sort(held[pane].begin(), held[pane].end(), [](const auto& one, const auto& two) { return one.first < two.first; });
+
+        Deck deck;
+
+        for (auto& [at, one] : held[pane]) {
+            if (one.get() == showing[pane]) deck.shown = deck.cards.size();
+
+            deck.cards.push_back(std::move(one));
+        }
+
+        made.push_back(std::move(deck));
+    }
+
+    return made;
+}
+
+}
+
+// The decks of the panes out of a saved layout (what `Workspace::saved` gives): the name of a
+// layout twa knows, pane after pane its cards' records (none for an empty pane) and the place of
+// the card it shows (one past the last shows the last), the number of the active pane, and the
+// parts of the splits (numbers; one that is not positive counts as one, JSON having no infinities).
+// Panes past the layout's join their cards to its last pane; fewer panes than it has are wrong. A
+// layout of the time all panes shared one bar of cards (`cards` and the places in `panes`) reads as
+// `shared` says, and one of the old kind (a tree of panes with tabs under "root") too: each pane's
+// tabs become its cards, and it takes the layout of as many panes (side by side or one over another
+// as its first split went; past four, the grid of four, the last pane taking the cards of those
+// beyond it). The card of the options shows `options`. A version above `layout_version` marks the
+// arrangement as one a newer twa saved (`newer`). Anything else throws `Trouble` of kind
+// `malformed`.
+Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options) {
+    if (record.kind() != tal::json::Kind::object) wrong("not an object");
+
+    Arrangement made;
+
+    if (const tal::json::Value* version = member(record, "version", tal::json::Kind::integer); version != nullptr && version->integer() > layout_version) made.newer = true;
+
+    if (const tal::json::Value* active = member(record, "active", tal::json::Kind::integer); active != nullptr && active->integer() > 0)
+        made.active = static_cast<std::size_t>(active->integer());
+
+    if (const tal::json::Value* root = member(record, "root", tal::json::Kind::object)) {
+        std::string axis;
+
+        gathered(*root, files, options, made, axis);
+
+        switch (made.decks.size()) {
+            case 1: made.layout = "one"; break;
+            case 2: made.layout = axis == "down" ? "rows2" : "cols2"; break;
+            case 3: made.layout = axis == "down" ? "top1" : "left1"; break;
+            default: made.layout = "grid4"; break;
+        }
+
+        joined(made.decks, 4);
+
+        return made;
+    }
+
+    const tal::json::Value* layout = member(record, "layout", tal::json::Kind::string);
+    const Layout* found = layout != nullptr ? layout_of(layout->string()) : nullptr;
+
+    if (found == nullptr) wrong("no layout twa knows");
+
+    const std::size_t need = panes_of(found->shape);
+    const tal::json::Value* panes = member(record, "panes", tal::json::Kind::array);
+
+    made.layout = found->id;
+    made.parts = parted(member(record, "parts", tal::json::Kind::array));
+
+    if (const tal::json::Value* cards = member(record, "cards", tal::json::Kind::array)) {
+        if (cards->size() == 0) wrong("no cards");
+
+        std::vector<std::size_t> shown;
+
+        if (panes != nullptr)
+            for (std::size_t at = 0; at < panes->size(); ++at) {
+                const std::optional<std::size_t> one = counted(panes->at(at));
+
+                if (!one || *one >= cards->size()) wrong("a pane showing no card");
+
+                shown.push_back(*one);
+            }
+
+        made.decks = shared(*cards, shown, need, made.active, std::move(files), options);
+
+        return made;
+    }
+
+    if (panes == nullptr || panes->size() < need) wrong("fewer panes than its layout has");
+
+    for (std::size_t at = 0; at < panes->size(); ++at) {
+        const tal::json::Value& pane = panes->at(at);
+
+        if (pane.kind() != tal::json::Kind::object) wrong("a pane that is not an object");
+
+        const tal::json::Value* cards = member(pane, "cards", tal::json::Kind::array);
+
+        if (cards == nullptr) wrong("a pane without cards");
+
+        Deck deck;
+
+        for (std::size_t one = 0; one < cards->size(); ++one) deck.cards.push_back(card_of(cards->at(one), files, options));
+
+        if (const tal::json::Value* which = member(pane, "shown", tal::json::Kind::integer); which != nullptr && which->integer() > 0 && cards->size() > 0)
+            deck.shown = std::min(static_cast<std::size_t>(which->integer()), cards->size() - 1);
+
+        made.decks.push_back(std::move(deck));
+    }
+
+    joined(made.decks, need);
 
     return made;
 }

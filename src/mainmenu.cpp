@@ -1,0 +1,194 @@
+#include "mainmenu.hpp"
+
+#include <algorithm>
+#include <set>
+#include <utility>
+
+#include "tal/text.hpp"
+
+#include "said.hpp"
+
+namespace twa {
+
+// A position of the plan of the menu: the command `id`, a line (`line`), a submenu shown as `text`
+// holding `below`, or, for an id no command has, a position shown as `text` that stays disabled
+// until twa has what it names.
+struct MainMenu::Planned {
+    std::string id;
+    std::string text;
+    std::vector<Planned> below;
+    bool line = false;
+};
+
+namespace {
+
+using Plan = std::vector<MainMenu::Planned>;
+
+// The letters of `texts`, one menu's positions in order: for each the first letter (or digit) of
+// its text that no position above took, in either case; none when every one is taken.
+std::vector<std::optional<char32_t>> lettered(const std::vector<std::string>& texts) {
+    std::set<char32_t> taken;
+    std::vector<std::optional<char32_t>> made;
+
+    for (const std::string& text : texts) {
+        std::optional<char32_t> found;
+
+        for (std::size_t at = 0; at < text.size() && !found;) {
+            const std::optional<char32_t> one = tal::text::decoded(text, at);
+
+            if (!one || !tal::text::in_word(*one) || taken.contains(tal::text::lowered(*one))) continue;
+
+            found = one;
+            taken.insert(tal::text::lowered(*one));
+        }
+
+        made.push_back(found);
+    }
+
+    return made;
+}
+
+// The command `id`.
+MainMenu::Planned command(std::string id) { return MainMenu::Planned{std::move(id), {}, {}, false}; }
+
+// A line between positions.
+MainMenu::Planned line() { return MainMenu::Planned{{}, {}, {}, true}; }
+
+// A submenu shown as `text` with `below` in it.
+MainMenu::Planned sub(std::string text, Plan below) { return MainMenu::Planned{{}, std::move(text), std::move(below), false}; }
+
+// A position for what twa does not have yet, shown as `text` and disabled.
+MainMenu::Planned coming(std::string id, std::string text) { return MainMenu::Planned{std::move(id), std::move(text), {}, false}; }
+
+}
+
+// The menus of the bar `bar`, each position a command of `commands` with its text and key: File,
+// Edit, View, Go, Library, Window, Tools and Help, as twa's texts name them. A position is an
+// action of its own that runs the command, so that its letter (the first free one of its menu) and
+// whether it is enabled or checked are the menu's and not the command's: a command disabled in the
+// menu still runs on its key.
+MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), commands_(commands) {
+    Plan panes{command("pane-left"), command("pane-right"), command("pane-up"), command("pane-down"), line()};
+
+    for (int number = 1; number <= 9; ++number) panes.push_back(command("pane-" + std::to_string(number)));
+
+    const std::vector<std::pair<std::string, Plan>> menus{
+        {said::mainmenu::file(),
+         {command("open"), command("open-in"), command("open-with"), command("preview"), command("info"), line(), command("folder-new"), command("rename"), line(),
+          command("copy-to"), command("move-to"), line(), command("trash"), command("erase"), line(), command("quit")}},
+        {said::mainmenu::edit(),
+         {command("undo"), command("redo"), line(), command("cut"), command("copy"), command("paste"), line(), command("select-toggle"), command("select-all"),
+          command("select-none"), line(), command("carry"), line(), command("journal")}},
+        {said::mainmenu::view(),
+         {command("filter"), command("hidden"), command("tree"), line(), sub(said::mainmenu::sort(), {command("sort-name"), command("sort-size"), command("sort-modified")}), command("folder-refresh"), line(),
+          command("layouts")}},
+        {said::mainmenu::go(), {command("folder-back"), command("folder-forward"), command("folder-up"), line(), command("history")}},
+        {said::mainmenu::library(), {command("library-new"), command("library-options")}},
+        {said::mainmenu::window(),
+         {command("card-new"), command("console-new"), command("card-close"), command("card-next"), command("card-previous"), line(), command("pane-next"), command("pane-previous"),
+          sub(said::mainmenu::pane(), std::move(panes)), line(), command("unfollow")}},
+        {said::mainmenu::tools(), {command("palette"), command("queue"), command("queue-clear"), line(), command("options")}},
+        {said::mainmenu::help(), {coming("help", said::mainmenu::guide()), command("keys"), line(), command("about")}},
+    };
+
+    for (const auto& [title, plan] : menus) filled(bar_.add(title), plan);
+}
+
+// Fills `menu` after `plan`, the letters given out among its positions and submenus.
+void MainMenu::filled(tal::Menu& menu, const std::vector<Planned>& plan) {
+    std::vector<std::string> texts;
+
+    for (const Planned& one : plan) {
+        const std::shared_ptr<tal::Action> action = one.line || !one.below.empty() || one.id.empty() ? nullptr : commands_.find(one.id);
+
+        texts.push_back(action != nullptr ? action->text() : one.text);
+    }
+
+    const std::vector<std::optional<char32_t>> letters = lettered(texts);
+
+    for (std::size_t at = 0; at < plan.size(); ++at) {
+        const Planned& one = plan[at];
+
+        if (one.line) {
+            menu.separator();
+
+            continue;
+        }
+
+        if (!one.below.empty()) {
+            filled(menu.sub(one.text, letters[at]), one.below);
+
+            continue;
+        }
+
+        auto made = std::make_unique<Position>();
+
+        made->id = one.id;
+        made->command = commands_.find(one.id);
+        made->shown = std::make_shared<tal::Action>(texts[at], letters[at]);
+
+        if (made->command == nullptr) {
+            made->shown->enable(false);
+        } else {
+            made->shown->key(made->command->key());
+
+            const std::weak_ptr<tal::Action> runs = made->command;
+
+            hooks_.add(made->shown->on<tal::Run>([runs](tal::Run&) {
+                if (const std::shared_ptr<tal::Action> command = runs.lock()) command->run();
+            }));
+
+            Position& kept = *made;
+
+            hooks_.add(made->command->on<tal::Altered>([this, &kept](tal::Altered&) { followed(kept); }));
+        }
+
+        menu.add(made->shown);
+        positions_.push_back(std::move(made));
+    }
+}
+
+// The position `one` follows its command: its text (with the mark of its check) and its key.
+void MainMenu::followed(Position& one) {
+    one.shown->text(one.mark.empty() ? one.command->text() : one.command->text() + " " + one.mark);
+    one.shown->key(one.command->key());
+}
+
+// Enables the position of the command `id`, or disables it while the command cannot do anything;
+// the command runs on its key all the same. A position for what twa does not have yet stays
+// disabled.
+void MainMenu::enable(std::string_view id, bool on) {
+    for (const std::unique_ptr<Position>& one : positions_)
+        if (one->id == id && one->command != nullptr) one->shown->enable(on);
+}
+
+// Checks the position of the command `id` (true), unchecks it (false) or makes it an ordinary one
+// (none), with `mark` after its text, such as the arrow of the order of sorting.
+void MainMenu::check(std::string_view id, std::optional<bool> on, std::string_view mark) {
+    for (const std::unique_ptr<Position>& one : positions_)
+        if (one->id == id && one->command != nullptr) {
+            one->shown->checked(on);
+            one->mark = std::string{mark};
+            followed(*one);
+        }
+}
+
+// The ids of the commands the menu holds, in the order of its menus.
+std::vector<std::string> MainMenu::ids() const {
+    std::vector<std::string> made;
+
+    for (const std::unique_ptr<Position>& one : positions_)
+        if (one->command != nullptr) made.push_back(one->id);
+
+    return made;
+}
+
+// The action of the position of the command (or the coming position) `id`, or none.
+std::shared_ptr<tal::Action> MainMenu::position(std::string_view id) const {
+    for (const std::unique_ptr<Position>& one : positions_)
+        if (one->id == id) return one->shown;
+
+    return nullptr;
+}
+
+}

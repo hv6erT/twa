@@ -1,0 +1,555 @@
+#include "tree.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "tal/controls.hpp"
+#include "tal/key.hpp"
+#include "tal/surface.hpp"
+#include "tal/text.hpp"
+#include "tal/trouble.hpp"
+
+#include "said.hpp"
+
+namespace twa {
+
+// The places of a tree card: the favourites, the known folders (`known`) and then the pinned ones
+// `favourites`, under a heading (none without favourites), then the folders of `folders`, whose
+// changes it tells on in its own rows.
+PlacesTree::PlacesTree(std::shared_ptr<FolderTree> folders, std::vector<tal::Path> favourites) : folders_(std::move(folders)), favourites_(std::move(favourites)) {
+    listed();
+    heard_ = folders_->on<tal::Changes>([this](tal::Changes& what) {
+        if (what.kind == tal::Changes::Kind::reset) {
+            told(tal::Changes{tal::Changes::Kind::reset});
+
+            return;
+        }
+
+        told(tal::Changes{what.kind, what.from + first(), what.count});
+    });
+}
+
+// The rows: the heading and the favourites, then the folders.
+std::size_t PlacesTree::rows() const { return first() + folders_->rows(); }
+
+// The row the folders begin at: after the heading and the favourites, when there are any.
+std::size_t PlacesTree::first() const { return listed_.empty() ? 0 : listed_.size() + 1; }
+
+// The text of a row: the heading of the favourites (the part "volume"), a favourite by its name
+// (a known folder by the name it is known by, a root by its whole path), or a row of the folders.
+tal::Entry PlacesTree::entry(std::size_t row, std::size_t column) const {
+    if (row >= first()) return folders_->entry(row - first(), column);
+
+    tal::Entry made;
+
+    made.elide = tal::Elide::end;
+
+    if (row == 0) {
+        made.text = said::tree::favourites();
+        made.part = "volume";
+    } else {
+        made.text = listed_[row - 1].second;
+    }
+
+    return made;
+}
+
+// How deep a row lies: the heading at the top, the favourites under it, the folders as they lie.
+int PlacesTree::depth(std::size_t row) const {
+    if (row >= first()) return folders_->depth(row - first());
+
+    return row == 0 ? 0 : 1;
+}
+
+// The heading is open, a favourite holds nothing, a folder is as it is.
+tal::Branch PlacesTree::branch(std::size_t row) const {
+    if (row >= first()) return folders_->branch(row - first());
+
+    return row == 0 ? tal::Branch::open : tal::Branch::leaf;
+}
+
+// Opens or closes a row of the folders; the heading and the favourites stay as they are.
+void PlacesTree::open(std::size_t row, bool on) {
+    if (row >= first()) folders_->open(row - first(), on);
+}
+
+// The folder of a row: a favourite, or a folder of the tree; none for the heading and for this
+// computer.
+std::optional<tal::Path> PlacesTree::place(std::size_t row) const {
+    if (row >= rows() || (row == 0 && !listed_.empty())) return std::nullopt;
+
+    if (row < first()) return listed_[row - 1].first;
+
+    const tal::Path& where = folders_->line(row - first()).where;
+
+    return where.empty() ? std::nullopt : std::optional<tal::Path>{where};
+}
+
+// Holds `given` as the pinned favourites, the rows told anew.
+void PlacesTree::favourites(std::vector<tal::Path> given) {
+    favourites_ = std::move(given);
+    listed();
+    told(tal::Changes{tal::Changes::Kind::reset});
+}
+
+// Holds `given` as the known folders, each with the name it is shown by, the rows told anew.
+void PlacesTree::known(std::vector<std::pair<tal::Path, std::string>> given) {
+    known_ = std::move(given);
+    listed();
+    told(tal::Changes{tal::Changes::Kind::reset});
+}
+
+// Whether `folder` is one of the known folders, which stay among the favourites.
+bool PlacesTree::knows(const tal::Path& folder) const {
+    return std::ranges::any_of(known_, [&folder](const auto& one) { return one.first.same(folder); });
+}
+
+// Lists the favourites: the known folders, then the pinned ones that are not among them, by name
+// (a root by its whole path).
+void PlacesTree::listed() {
+    listed_ = known_;
+
+    for (const tal::Path& one : favourites_)
+        if (!knows(one)) listed_.emplace_back(one, one.name().empty() ? one.text() : std::string{one.name()});
+}
+
+// The row the letters `typed` jump to from the row `from`: among the favourites the first that
+// begins with them, among the folders as `FolderTree::jumped` finds it; none when no row does.
+std::optional<std::size_t> PlacesTree::jumped(std::size_t from, std::string_view typed) const {
+    if (from >= first()) {
+        const std::optional<std::size_t> found = folders_->jumped(from - first(), typed);
+
+        return found ? std::optional<std::size_t>{*found + first()} : std::nullopt;
+    }
+
+    const std::string sought = tal::text::lowered(typed);
+
+    for (std::size_t row = 1; row < first(); ++row)
+        if (tal::text::lowered(entry(row, 0).text).starts_with(sought)) return row;
+
+    return std::nullopt;
+}
+
+// A card of the places of `files`: the favourites `favourites`, then this computer, its volumes and
+// folders, hidden ones as `hidden` says. The folder of the row under the cursor is shown by the
+// folder card it leads (`lead`); Enter asks to open it (`TreeOpened`), Ctrl+D to pin it among the
+// favourites or take it off (`TreePinned`), Alt+S weighs the folders shown.
+TreeCard::TreeCard(tal::Port<tal::fs::Files> files, std::vector<tal::Path> favourites, bool hidden)
+    : files_(files), folders_(std::make_shared<FolderTree>(files, std::vector<PaneFolder>{}, Browsing::folder, hidden)),
+      places_(std::make_shared<PlacesTree>(folders_, std::move(favourites))) {
+    reads_.run(folders_->read());
+    reads_.run(knew());
+}
+
+// Its work ends with it.
+TreeCard::~TreeCard() {
+    weighs_.cancel();
+    looks_.cancel();
+    reads_.cancel();
+}
+
+// A tree card out of its record in a layout: its id and the folder card it led, which it leads
+// again once the screen finds it.
+std::shared_ptr<TreeCard> TreeCard::restored(tal::Port<tal::fs::Files> files, std::vector<tal::Path> favourites, bool hidden, const tal::json::Value& record) {
+    auto made = std::make_shared<TreeCard>(std::move(files), std::move(favourites), hidden);
+
+    made->named_from(record);
+
+    if (record.kind() == tal::json::Kind::object)
+        if (const tal::json::Value* led = record.find("leads"); led != nullptr && led->kind() == tal::json::Kind::string) made->follower_id_ = led->string();
+
+    return made;
+}
+
+// "Tree".
+std::string TreeCard::title() const { return said::tree::title(); }
+
+// The card as the layout keeps it: its kind and id, and the folder card it leads.
+tal::json::Value TreeCard::saved() const {
+    tal::json::Value made = recorded();
+
+    if (!follower_id_.empty()) made.put("leads", follower_id_);
+
+    return made;
+}
+
+// A view of the card for a pane.
+std::shared_ptr<View> TreeCard::viewed() { return std::make_shared<TreeView>(std::static_pointer_cast<TreeCard>(shared_from_this())); }
+
+// Puts the cursor on `row`: the folder card led shows its folder, and the entry of the folder is
+// looked up for the commands on files; a look still under way for another row counts no more.
+void TreeCard::current(std::size_t row) {
+    current_ = row;
+    entry_.reset();
+    ++generation_;
+
+    const std::optional<tal::Path> where = place();
+
+    if (!where) return;
+
+    if (FolderCard* led = follower(); led != nullptr && !led->folder().same(*where)) led->go(*where);
+
+    looks_.run(looked(*where, generation_));
+}
+
+// The folder under the cursor, or none.
+std::optional<tal::Path> TreeCard::place() const { return places_->place(current_); }
+
+// Holds `given` as the favourites, the cursor kept on its folder among the folders (or on the
+// favourite it stood on, when that one stays), the views told (`Restated`).
+void TreeCard::favourites(std::vector<tal::Path> given) {
+    const std::optional<tal::Path> was = place();
+    const bool among = current_ >= places_->first();
+
+    places_->favourites(std::move(given));
+    kept(was, among);
+}
+
+// Puts the cursor back on the folder `was` after the favourites changed: among the folders when it
+// stood there (`among`), else on its favourite while that one stays, else where it was; the views
+// are told (`Restated`).
+void TreeCard::kept(const std::optional<tal::Path>& was, bool among) {
+    std::optional<std::size_t> row;
+
+    if (was && among)
+        if (const std::optional<std::size_t> found = folders_->row_of(*was)) row = *found + places_->first();
+
+    for (std::size_t at = 1; !row && was && at < places_->first(); ++at)
+        if (places_->place(at) == was) row = at;
+
+    current_ = row.value_or(std::min(current_, places_->rows() == 0 ? 0 : places_->rows() - 1));
+
+    Restated made;
+
+    told(made);
+}
+
+// Leads `follower`: it shows the folder under the cursor from now on; the record keeps its id.
+void TreeCard::lead(FolderCard& follower) {
+    follower_ = follower.weak_from_this();
+    follower_id_ = follower.id();
+}
+
+// The folder card led, while it lives.
+FolderCard* TreeCard::follower() const { return dynamic_cast<FolderCard*>(follower_.lock().get()); }
+
+// Opens the folders down to `folder`, whose row becomes current.
+void TreeCard::reveal(tal::Path folder) { reads_.run(revealed(std::move(folder))); }
+
+// Enter: asks to open the folder under the cursor (`TreeOpened`).
+void TreeCard::open() {
+    if (const std::optional<tal::Path> where = place()) {
+        TreeOpened made{*where};
+
+        told(made);
+    }
+}
+
+// Ctrl+D: asks to pin the folder under the cursor among the favourites, or take it off
+// (`TreePinned`); a known folder stays among them as it is.
+void TreeCard::pin() {
+    if (const std::optional<tal::Path> where = place(); where && !places_->knows(*where)) {
+        TreePinned made{*where};
+
+        told(made);
+    }
+}
+
+// Shows hidden and system folders, or not (`shown`); the tree is read again as it stood.
+void TreeCard::hide(bool shown) {
+    folders_->hidden(shown);
+    reads_.run(folders_->reread());
+}
+
+// Alt+S: weighs every folder shown, one after another, each "weighing…" until it is.
+void TreeCard::weigh() {
+    std::vector<tal::Path> folders;
+
+    for (std::size_t row = places_->first(); row < places_->rows(); ++row) {
+        const std::optional<tal::Path> where = places_->place(row);
+
+        if (!where || folders_->line(row - places_->first()).volume) continue;
+
+        weights_[std::string{where->stored()}] = std::nullopt;
+        folders.push_back(*where);
+    }
+
+    weighs_.cancel();
+    weighs_.run(weighed(std::move(folders)));
+}
+
+// How much the folder `folder` holds: none when it was not weighed, an empty value while it is.
+std::optional<std::optional<std::uint64_t>> TreeCard::weight(const tal::Path& folder) const {
+    const auto found = weights_.find(std::string{folder.stored()});
+
+    if (found == weights_.end()) return std::nullopt;
+
+    return found->second;
+}
+
+// Looks up the desktop, the documents and the downloads, and shows those that are there first
+// among the favourites, by the names they are known by.
+tal::Task<void> TreeCard::knew() {
+    using tal::fs::Known;
+
+    std::vector<std::pair<tal::Path, std::string>> found;
+
+    for (const auto& [which, name] : {std::pair{Known::desktop, said::tree::desktop()}, std::pair{Known::documents, said::tree::documents()},
+                                      std::pair{Known::downloads, said::tree::downloads()}}) {
+        std::optional<tal::Path> where;
+
+        try {
+            tal::Task<std::optional<tal::Path>> looking = files_->known(which);
+
+            where = co_await std::move(looking);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (where) found.emplace_back(*where, name);
+    }
+
+    if (found.empty()) co_return;
+
+    const std::optional<tal::Path> was = place();
+    const bool among = current_ >= places_->first();
+
+    places_->known(std::move(found));
+    kept(was, among);
+}
+
+// Opens the folders down to `folder` and puts the cursor on its row.
+tal::Task<void> TreeCard::revealed(tal::Path folder) {
+    tal::Task<void> reading = folders_->read();
+
+    co_await std::move(reading);
+
+    tal::Task<std::optional<std::size_t>> opening = folders_->revealed(std::move(folder));
+    const std::optional<std::size_t> row = co_await std::move(opening);
+
+    if (row) current(*row + places_->first());
+
+    Restated made;
+
+    told(made);
+}
+
+// Looks up the entry of `folder`, as long as the cursor stayed (`generation`).
+tal::Task<void> TreeCard::looked(tal::Path folder, std::size_t generation) {
+    std::optional<tal::fs::Entry> found;
+
+    try {
+        tal::Task<tal::fs::Entry> looking = files_->look(folder);
+
+        found = co_await std::move(looking);
+    } catch (const tal::Trouble&) {
+    }
+
+    if (generation == generation_) entry_ = std::move(found);
+}
+
+// Weighs `folders` one after another; the rows show each weight as it comes.
+tal::Task<void> TreeCard::weighed(std::vector<tal::Path> folders) {
+    for (const tal::Path& one : folders) {
+        tal::Task<std::uint64_t> summing = summed(one);
+        const std::uint64_t total = co_await std::move(summing);
+
+        weights_[std::string{one.stored()}] = total;
+
+        Restated made;
+
+        told(made);
+    }
+}
+
+// What the files under `folder` hold together, its folders walked down (not the links to other
+// folders); what cannot be read counts nothing.
+tal::Task<std::uint64_t> TreeCard::summed(tal::Path folder) {
+    std::uint64_t total = 0;
+    std::vector<tal::Path> waiting{std::move(folder)};
+
+    while (!waiting.empty()) {
+        const tal::Path here = std::move(waiting.back());
+
+        waiting.pop_back();
+
+        std::vector<tal::fs::Entry> found;
+
+        try {
+            tal::Task<std::vector<tal::fs::Entry>> listing = files_->list(here);
+
+            found = co_await std::move(listing);
+        } catch (const tal::Trouble&) {
+        }
+
+        for (const tal::fs::Entry& one : found) {
+            if (one.type == tal::fs::Type::folder) waiting.push_back(one.where);
+            else if (one.type == tal::fs::Type::file) total += one.size;
+        }
+    }
+
+    co_return total;
+}
+
+// The rows of the places of `card`, with the lines of the branches; a folder weighed ends with what
+// it holds (the part "free"), or "weighing…" while it is weighed.
+PlacesView::PlacesView(std::shared_ptr<TreeCard> card) : Tree(card->places_held()), card_(card) {
+    add_class("folders");
+    branches = true;
+}
+
+// Shows `row` as the one entries carried over it would be dropped into (none for no row).
+void PlacesView::aim(std::optional<std::size_t> row) {
+    if (row == aim_) return;
+
+    const std::optional<std::size_t> was = aim_;
+
+    aim_ = row;
+
+    if (was) redrawn(*was, 1);
+
+    if (aim_) redrawn(*aim_, 1);
+}
+
+// The row under `screen`, a spot of the screen, or none off the rows.
+std::optional<std::size_t> PlacesView::row_at(tal::Spot screen) const {
+    const std::optional<tal::Spot> here = local(screen);
+
+    if (!here) return std::nullopt;
+
+    const int y = here->y - inset().top - above();
+
+    if (y < 0 || static_cast<std::size_t>(y) >= window() || top() + static_cast<std::size_t>(y) >= model().rows()) return std::nullopt;
+
+    return top() + static_cast<std::size_t>(y);
+}
+
+// The weights came: the rows are drawn again.
+void PlacesView::weighed() { repaint(); }
+
+// The row as a tree draws it, then from the right end the weight of a folder weighed; the row aimed
+// at shows only as such (the state `drag`).
+void PlacesView::drawn(tal::Canvas& onto, std::size_t row, tal::States states) const {
+    if (aim_ == row) {
+        tal::States lit;
+
+        lit.set(tal::State::drag, true);
+        states = lit;
+        onto.fill(tal::Area{{0, 0}, onto.size()}, look({}, states));
+    }
+
+    Tree::drawn(onto, row, states);
+
+    const std::shared_ptr<TreeCard> card = card_.lock();
+    const std::optional<tal::Path> where = card != nullptr ? card->places().place(row) : std::nullopt;
+
+    if (!where) return;
+
+    const std::optional<std::optional<std::uint64_t>> weight = card->weight(*where);
+
+    if (!weight) return;
+
+    const std::string said = *weight ? tal::text::size(**weight) : said::tree::weighing();
+    const int wide = tal::text::width(said, rendering());
+
+    (void)onto.put({onto.size().wide - wide - 1, 0}, said, look("free", states));
+}
+
+// A view of a tree card, in the class "tree-view": its places with the lines of their branches, the
+// letters typed to jump beside the hints of the keys. The cursor leads the card (`current`); Enter
+// opens, → ← open and close, letters jump to a row of the level that begins with them (Backspace
+// takes one back, Esc forgets them), Alt+. shows or hides hidden folders, Ctrl+D pins, Alt+S
+// weighs. A row aimed at while entries are carried is lit (the state `select`).
+TreeView::TreeView(std::shared_ptr<TreeCard> card) : View(card) {
+    add_class("tree-view");
+
+    tal::Column& column = children().add<tal::Column>();
+
+    column.share(tal::Share{1, 0});
+    list_ = &column.children().add<PlacesView>(card);
+    list_->share(tal::Share{1, 0});
+    list_->current = card->current();
+    jump_ = &column.children().add<tal::Label>();
+    jump_->add_class("hint");
+    column.children().add<tal::Label>(said::tree::hint_open()).add_class("hint");
+    column.children().add<tal::Label>(said::tree::hint_files()).add_class("hint");
+    column.children().add<tal::Label>(said::tree::hint_more()).add_class("hint");
+
+    hooks_.add(list_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(list_->current)) tree_card().current(*list_->current);
+    }));
+    hooks_.add(list_->on<tal::Picked>([this](tal::Picked& what) {
+        what.take();
+        tree_card().open();
+    }));
+    hooks_.add(list_->on<tal::KeyEvent>([this](tal::KeyEvent& what) { keyed(what); }));
+    hooks_.add(card->on<Restated>([this](Restated&) {
+        if (*list_->current != tree_card().current()) list_->current = tree_card().current();
+
+        list_->weighed();
+    }));
+}
+
+// The card shown.
+TreeCard& TreeView::tree_card() const { return static_cast<TreeCard&>(card()); }
+
+// The focus goes to the places.
+void TreeView::focus_in() { list_->focus(); }
+
+// The keys of the places before their own: Ctrl+D pins, Alt+S weighs, Alt+. shows or hides hidden
+// folders; a letter typed adds to those typed and jumps (`PlacesTree::jumped`), the part "warn"
+// when no row begins with them; Backspace takes the last letter back, Esc forgets them; any other
+// key forgets them too and goes on to the places.
+void TreeView::keyed(tal::KeyEvent& what) {
+    const tal::Mods mods = what.key.mods();
+    TreeCard& card = tree_card();
+
+    if (what.key == tal::Key{U'd', tal::Mods{.ctrl = true}}) {
+        what.take();
+        card.pin();
+
+        return;
+    }
+
+    if (what.key == tal::Key{U's', tal::Mods{.alt = true}}) {
+        what.take();
+        card.weigh();
+
+        return;
+    }
+
+    if (what.key == tal::Key{U'.', tal::Mods{.alt = true}}) {
+        what.take();
+        typed_.clear();
+        card.hide(!card.places().folders().hidden());
+    } else if (!typed_.empty() && mods == tal::Mods{} && what.key.code() == tal::Code::escape) {
+        what.take();
+        typed_.clear();
+    } else if (!typed_.empty() && mods == tal::Mods{} && what.key.code() == tal::Code::backspace) {
+        what.take();
+
+        std::size_t at = typed_.size() - 1;
+
+        while (at > 0 && (static_cast<unsigned char>(typed_[at]) & 0xC0U) == 0x80U) --at;
+
+        typed_.erase(at);
+    } else if (const char32_t letter = mods == tal::Mods{} || mods == tal::Mods{.shift = true} ? what.key.letter() : 0; letter > U' ') {
+        what.take();
+        tal::text::encoded(typed_, letter);
+    } else {
+        typed_.clear();
+        jump_->text = std::string{};
+
+        return;
+    }
+
+    const std::optional<std::size_t> row = typed_.empty() ? std::nullopt : card.places().jumped(*list_->current, typed_);
+
+    if (row) list_->current = *row;
+
+    jump_->text = typed_.empty() ? std::string{} : said::browse::jump(typed_);
+
+    if (!typed_.empty() && !row) jump_->add_class("warn");
+    else jump_->drop_class("warn");
+}
+
+}

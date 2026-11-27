@@ -1,0 +1,238 @@
+#pragma once
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "tal/fs.hpp"
+#include "tal/model.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/progress.hpp"
+#include "tal/task.hpp"
+
+#include "photos.hpp"
+
+namespace twa {
+
+enum class Stage { waiting, counting, running, asking, done, failed, cancelled };
+
+enum class Answer { replace, both, merge, skip, retry, erase, abort };
+
+struct Question {
+    enum class Concern { clash, trouble, trashless };
+
+    Concern concern = Concern::trouble;
+    tal::fs::Entry source;
+    std::optional<tal::fs::Entry> target;
+    std::string trouble;
+    std::vector<Answer> offered;
+};
+
+struct Alteration {
+    std::optional<tal::fs::Attributes> attributes;
+    std::optional<std::chrono::system_clock::time_point> modified;
+    std::optional<std::uint16_t> rights;
+    std::optional<PhotoMeta> photo{};
+
+    friend bool operator==(const Alteration&, const Alteration&) = default;
+};
+
+[[nodiscard]] tal::fs::Changing changing_of(const Alteration& one);
+
+[[nodiscard]] bool changes_entry(const Alteration& one);
+
+class Operations;
+
+class Operation : public std::enable_shared_from_this<Operation> {
+public:
+    enum class Kind { copy, move, trash, erase, undo, redo };
+
+    enum class Deed { copied, moved, trashed, erased, made, altered };
+
+    struct Trace {
+        Deed deed = Deed::copied;
+        tal::Path from;
+        tal::Path to;
+        tal::Path kept;
+        Alteration before;
+        Alteration after;
+
+        friend bool operator==(const Trace&, const Trace&) = default;
+    };
+
+    Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target);
+
+    Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<Trace> steps, std::string label);
+
+    Operation(const Operation&) = delete;
+    Operation& operator=(const Operation&) = delete;
+
+    [[nodiscard]] Kind kind() const { return kind_; }
+
+    [[nodiscard]] Stage stage() const { return stage_; }
+
+    [[nodiscard]] bool finished() const;
+
+    [[nodiscard]] const std::vector<tal::fs::Entry>& sources() const { return sources_; }
+
+    [[nodiscard]] const std::optional<tal::Path>& target() const { return target_; }
+
+    [[nodiscard]] std::uint64_t bytes() const;
+
+    [[nodiscard]] std::uint64_t size() const { return size_; }
+
+    [[nodiscard]] std::size_t done() const { return done_; }
+
+    [[nodiscard]] std::size_t total() const { return replaying() ? steps_.size() : sources_.size(); }
+
+    [[nodiscard]] bool replaying() const { return kind_ == Kind::undo || kind_ == Kind::redo; }
+
+    [[nodiscard]] const std::vector<Trace>& steps() const { return steps_; }
+
+    [[nodiscard]] const std::vector<std::size_t>& replayed() const { return replayed_; }
+
+    [[nodiscard]] const std::string& label() const { return label_; }
+
+    [[nodiscard]] const std::string& current() const { return current_; }
+
+    [[nodiscard]] const std::vector<std::string>& troubles() const { return troubles_; }
+
+    [[nodiscard]] const std::vector<tal::Path>& skipped() const { return skipped_; }
+
+    [[nodiscard]] const std::vector<Trace>& traces() const { return traces_; }
+
+    [[nodiscard]] const std::optional<Question>& question() const { return question_; }
+
+    [[nodiscard]] const std::vector<std::string>& claims() const { return claims_; }
+
+    void answer(Answer chosen, bool always = false);
+
+    void answered(Question::Concern concern, Answer chosen);
+
+    void cancel();
+
+private:
+    friend class Operations;
+
+    struct Halted {
+        bool failing = false;
+    };
+
+    void start();
+
+    tal::Task<void> claimed();
+
+    tal::Task<void> ran();
+
+    tal::Task<void> counted();
+
+    tal::Task<void> placed(tal::fs::Entry source, tal::Path folder);
+
+    tal::Task<void> merged(tal::fs::Entry source, tal::Path folder);
+
+    tal::Task<void> carried(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how);
+
+    tal::Task<void> thrown(tal::fs::Entry source);
+
+    tal::Task<bool> displaced(tal::fs::Entry target);
+
+    tal::Task<void> replay(std::size_t at);
+
+    tal::Task<void> undone(Trace& step, bool& erasing);
+
+    tal::Task<void> redone(Trace& step);
+
+    tal::Task<Answer> asked(Question one);
+
+    tal::Task<Answer> settled(Question one);
+
+    tal::Task<tal::Path> vacant(tal::Path taken);
+
+    tal::Task<std::optional<tal::fs::Entry>> looked(tal::Path where);
+
+    [[nodiscard]] std::optional<Answer> remembered(const Question& one) const;
+
+    void remember(const Question& one, Answer chosen);
+
+    void ended(Stage how);
+
+    void changed();
+
+    Operations* queue_;
+    Kind kind_;
+    tal::Port<tal::fs::Files> files_;
+    std::vector<tal::fs::Entry> sources_;
+    std::optional<tal::Path> target_;
+    Stage stage_ = Stage::waiting;
+    std::vector<std::string> claims_;
+    bool claimed_ = false;
+    std::vector<std::uint64_t> sizes_;
+    std::uint64_t size_ = 0;
+    std::uint64_t banked_ = 0;
+    std::uint64_t partial_ = 0;
+    std::shared_ptr<tal::Progress> progress_;
+    std::size_t done_ = 0;
+    std::string current_;
+    std::vector<std::string> troubles_;
+    std::vector<tal::Path> skipped_;
+    std::vector<Trace> traces_;
+    std::vector<Trace> steps_;
+    std::vector<std::size_t> replayed_;
+    std::string label_;
+    std::optional<Question> question_;
+    std::optional<tal::Pending<Answer>> answering_;
+    std::vector<std::pair<int, Answer>> always_;
+    tal::Scope scope_;
+};
+
+class Operations : public tal::Model {
+public:
+    Operations();
+
+    ~Operations() override;
+
+    std::shared_ptr<Operation> add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target = std::nullopt);
+
+    std::shared_ptr<Operation> replay(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label);
+
+    [[nodiscard]] const std::vector<std::shared_ptr<Operation>>& all() const { return held_; }
+
+    [[nodiscard]] bool busy() const;
+
+    void cleared();
+
+    void stopped();
+
+    [[nodiscard]] std::size_t rows() const override;
+
+    [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override;
+
+private:
+    friend class Operation;
+
+    void dispatched();
+
+    void changed(const Operation& one);
+
+    tal::Task<void> beating();
+
+    std::vector<std::shared_ptr<Operation>> held_;
+    bool beating_ = false;
+    tal::Scope scope_;
+};
+
+[[nodiscard]] std::string described(const Operation& one);
+
+[[nodiscard]] std::string progressed(const Operation& one);
+
+[[nodiscard]] std::string barred(const Operation& one);
+
+[[nodiscard]] std::string staged(Stage one);
+
+}

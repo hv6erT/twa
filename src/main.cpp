@@ -6,16 +6,20 @@
 
 #include "tal/app.hpp"
 #include "tal/bytes.hpp"
+#include "tal/clipboard.hpp"
 #include "tal/document.hpp"
 #include "tal/fs.hpp"
 #include "tal/path.hpp"
+#include "tal/desktop.hpp"
 #include "tal/port.hpp"
+#include "tal/process.hpp"
 #include "tal/task.hpp"
-#include "tal/text.hpp"
 #include "tal/trouble.hpp"
 #include "tal/window.hpp"
 
+#include "preset.hpp"
 #include "screen.hpp"
+#include "skins.hpp"
 #include "speaking.hpp"
 
 namespace {
@@ -48,24 +52,45 @@ tal::Task<void> kept(tal::Port<tal::fs::Files> files, tal::Path file, std::strin
 
 }
 
-// twa: the language of the system (among those twa speaks), the layout saved last time, the screen
-// shown until the command Quit, and the layout kept for the next time in twa's folder of settings.
+// twa: the settings saved last time and the language they choose (the system's, among those twa
+// speaks, unless they name one), twa's languages and the person's from the folder "texts" of twa's
+// folder of settings, twa's skins and the person's from its folder "skins", the layout saved last
+// time, the journal of changes kept there (and written there after every change), the screen shown
+// until the command Quit, and the layout and the settings kept for the next time in twa's folder of
+// settings.
 int main() {
     tal::App app;
     tal::Document document;
     tal::Layers& layers = document.children().add<tal::Layers>();
 
-    if (const std::optional<tal::text::Language> language = tal::text::proposed()) {
-        tal::text::choose(*language);
-        tal::wait(app.loop(), twa::spoken(std::string{language->tag()}));
-    }
-
     tal::Port<tal::fs::Files> files;
     const std::optional<tal::Path> home = tal::wait(app.loop(), files->known(tal::fs::Known::home));
     const std::optional<tal::Path> settings = tal::wait(app.loop(), files->known(tal::fs::Known::settings));
     const std::optional<tal::Path> file = settings ? std::optional<tal::Path>{*settings / "twa" / "layout.json"} : std::nullopt;
+    const std::optional<tal::Path> options = settings ? std::optional<tal::Path>{*settings / "twa" / "settings.json"} : std::nullopt;
     const std::optional<std::string> layout = file ? tal::wait(app.loop(), text_of(files, *file)) : std::nullopt;
-    auto screen = std::make_shared<twa::Screen>(files, home.value_or(tal::Path{"."}), layout);
+    const std::optional<tal::Path> changes = settings ? std::optional<tal::Path>{*settings / "twa" / "journal.json"} : std::nullopt;
+    auto chosen = std::make_shared<tal::Settings>(twa::preset::builtin(), options.value_or(tal::Path{}));
+
+    if (options) tal::wait(app.loop(), chosen->read());
+
+    auto translations = std::make_shared<twa::Translations>();
+
+    if (settings) tal::wait(app.loop(), translations->read(files, *settings / "twa" / "texts"));
+
+    tal::wait(app.loop(), twa::spoken(chosen->get(twa::preset::language::spoken), translations));
+
+    auto skins = std::make_shared<twa::Skins>();
+
+    if (settings) tal::wait(app.loop(), skins->read(files, *settings / "twa" / "skins"));
+
+    auto screen = std::make_shared<twa::Screen>(files, tal::Port<tal::Clipboard>{}, tal::Port<tal::Processes>{}, tal::Port<tal::Desktop>{}, home.value_or(tal::Path{"."}), layout, chosen, skins, translations);
+
+    if (changes) {
+        if (const std::optional<std::string> text = tal::wait(app.loop(), text_of(files, *changes))) (void)screen->journal().read(*text);
+
+        screen->journal().keep(files, *changes);
+    }
 
     (void)layers.open(screen);
 
@@ -79,6 +104,18 @@ int main() {
     if (const std::optional<std::string> text = screen->layout(); text && file) {
         try {
             tal::wait(app.loop(), kept(files, *file, *text));
+        } catch (const std::exception&) {
+        }
+    }
+
+    if (options) {
+        try {
+            tal::wait(app.loop(), files->make(options->parent()));
+        } catch (const std::exception&) {
+        }
+
+        try {
+            tal::wait(app.loop(), chosen->write());
         } catch (const std::exception&) {
         }
     }

@@ -1,7 +1,9 @@
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "tal/document.hpp"
@@ -10,10 +12,12 @@
 #include "tal/geometry.hpp"
 #include "tal/json.hpp"
 #include "tal/key.hpp"
+#include "tal/layout.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/scene.hpp"
 #include "tal/style.hpp"
+#include "tal/text.hpp"
 
 #include "tal/testing.hpp"
 
@@ -24,7 +28,8 @@
 // A folder view: the entries of a folder in order under the way up, going in and out with the
 // cursor where it belongs and a history, marks by keys and clicks kept over a new read, a read that
 // takes long showing a spinner and stopping, a read that fails leaving the view, the folder read
-// again when it changes on disk, letters moving the cursor, and the view's record.
+// again when it changes on disk, letters moving the cursor, the view's record, and this computer
+// with its volumes.
 
 namespace {
 
@@ -35,6 +40,7 @@ using tal::Mods;
 using tal::Path;
 using tal::Spot;
 using tal::testing::Scene;
+using twa::FolderCard;
 using twa::FolderView;
 using twa::Order;
 using twa::Sorting;
@@ -50,21 +56,24 @@ void furnished(Desk& desk) {
     desk.file("/home/a9.txt", "01234");
 }
 
-// The names of the marked entries of `view` in order.
-std::vector<std::string> marked_names(const FolderView& view) {
+// The names of the marked entries of `folder` in order.
+std::vector<std::string> marked_names(const FolderCard& folder) {
     std::vector<std::string> made;
 
-    for (const tal::fs::Entry& one : view.marked()) made.emplace_back(one.where.name());
+    for (const tal::fs::Entry& one : folder.marked()) made.emplace_back(one.where.name());
 
     return made;
 }
 
-// The name under the cursor of `view`, ".." on the way up.
-std::string under(const FolderView& view) {
-    const std::optional<tal::fs::Entry> one = view.current();
+// The name under the cursor of `folder`, ".." on the way up.
+std::string under(const FolderCard& folder) {
+    const std::optional<tal::fs::Entry> one = folder.current();
 
     return one ? std::string{one->where.name()} : "..";
 }
+
+// A view of `card` put in `document`.
+FolderView& viewed(Document& document, const std::shared_ptr<FolderCard>& card) { return static_cast<FolderView&>(document.children().add(card->viewed())); }
 
 }
 
@@ -79,51 +88,55 @@ TRIAL("FolderView: entries in order, folders first, the way up first") {
 
     furnished(desk);
 
-    FolderView& view = document.children().add<FolderView>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
+    FolderCard& folder = *card;
+    (void)viewed(document, card);
 
     scene.show(document);
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    SAME(view.names(), (std::vector<std::string>{"..", "A", "b", "a9.txt", "a10.txt", "c.txt"}));
-    SAME(view.title(), std::string{"home"});
+    SAME(folder.names(), (std::vector<std::string>{"..", "A", "b", "a9.txt", "a10.txt", "c.txt"}));
+    SAME(folder.title(), std::string{"home"});
     OUGHT(scene.row(11).find(twa::said::folder::summary(5, "5")) != std::string::npos);
 
-    view.sort(Sorting{Order::size, false});
+    folder.sort(Sorting{Order::size, false});
 
-    SAME(view.names(), (std::vector<std::string>{"..", "A", "b", "a10.txt", "a9.txt", "c.txt"}));
+    SAME(folder.names(), (std::vector<std::string>{"..", "A", "b", "a10.txt", "a9.txt", "c.txt"}));
 
-    view.sort(Sorting{Order::size, true});
+    folder.sort(Sorting{Order::size, true});
 
-    SAME(view.names(), (std::vector<std::string>{"..", "b", "A", "c.txt", "a9.txt", "a10.txt"}));
+    SAME(folder.names(), (std::vector<std::string>{"..", "b", "A", "c.txt", "a9.txt", "a10.txt"}));
 
-    view.sort(Sorting{Order::name, true});
+    folder.sort(Sorting{Order::name, true});
 
-    SAME(view.names(), (std::vector<std::string>{"..", "b", "A", "c.txt", "a10.txt", "a9.txt"}));
+    SAME(folder.names(), (std::vector<std::string>{"..", "b", "A", "c.txt", "a10.txt", "a9.txt"}));
 
     scene.wait(0ms);
 
     OUGHT(scene.row(0).find("↓") != std::string::npos);
 
-    FolderView& root = document.children().add<FolderView>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/"});
+    const auto root = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/"});
 
     QUIETED(desk.loop);
 
-    SAME(root.names(), (std::vector<std::string>{"home"}));
+    SAME(root->names(), (std::vector<std::string>{"home"}));
 
     desk.slow->sizes = {{"A", 5}, {"b", 1}};
 
-    FolderView& sized = document.children().add<FolderView>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/home"}, Sorting{Order::size, false});
+    const auto sized = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/home"}, Sorting{Order::size, false});
 
     QUIETED(desk.loop);
 
-    SAME(sized.names(), (std::vector<std::string>{"..", "A", "b", "a10.txt", "a9.txt", "c.txt"}));
+    SAME(sized->names(), (std::vector<std::string>{"..", "A", "b", "a10.txt", "a9.txt", "c.txt"}));
 }
 
 // Enter on a folder goes in, the cursor on the first row; going up puts the cursor on the folder
 // left; back and forward walk the history, the cursor where it stood; a new folder after going back
 // forgets what lay forward. A folder that cannot be read leaves the view, its history and its title
-// as they were, the trouble in the status row.
+// as they were, the trouble in the status row. Up from a root is this computer: its volumes with
+// their labels, nothing marked, carried or sorted, nothing above it; Enter goes into a volume, and
+// it comes back with the history and with the layout.
 TRIAL("FolderView: in and out, the cursor on the folder left, back and forward") {
     Desk desk;
     Scene scene{{.screen = {60, 12}}};
@@ -131,87 +144,129 @@ TRIAL("FolderView: in and out, the cursor on the folder left, back and forward")
 
     furnished(desk);
 
-    FolderView& view = document.children().add<FolderView>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
+    FolderCard& folder = *card;
+    FolderView& view = viewed(document, card);
 
     scene.show(document);
     QUIETED(desk.loop);
     view.focus_in();
-    view.point("A");
+    folder.point("A");
     scene.press(Key{tal::Code::enter});
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    OUGHT(view.folder().same(Path{"/home/A"}));
-    SAME(view.names(), (std::vector<std::string>{"..", "inner"}));
-    SAME(view.title(), std::string{"A"});
-    SAME(under(view), std::string{".."});
+    OUGHT(folder.folder().same(Path{"/home/A"}));
+    SAME(folder.names(), (std::vector<std::string>{"..", "inner"}));
+    SAME(folder.title(), std::string{"A"});
+    SAME(under(folder), std::string{".."});
 
-    view.point("inner");
-    view.go(Path{"/home/A/inner"});
+    folder.point("inner");
+    folder.go(Path{"/home/A/inner"});
     QUIETED(desk.loop);
-    view.up();
-    QUIETED(desk.loop);
-
-    OUGHT(view.folder().same(Path{"/home/A"}));
-    SAME(under(view), std::string{"inner"});
-
-    view.up();
+    folder.up();
     QUIETED(desk.loop);
 
-    SAME(under(view), std::string{"A"});
+    OUGHT(folder.folder().same(Path{"/home/A"}));
+    SAME(under(folder), std::string{"inner"});
 
-    view.back();
+    folder.up();
     QUIETED(desk.loop);
 
-    OUGHT(view.folder().same(Path{"/home/A"}));
-    SAME(under(view), std::string{"inner"});
+    SAME(under(folder), std::string{"A"});
 
-    view.back();
+    folder.back();
     QUIETED(desk.loop);
 
-    OUGHT(view.folder().same(Path{"/home/A/inner"}));
+    OUGHT(folder.folder().same(Path{"/home/A"}));
+    SAME(under(folder), std::string{"inner"});
 
-    view.forward();
+    folder.back();
     QUIETED(desk.loop);
 
-    OUGHT(view.folder().same(Path{"/home/A"}));
-    SAME(under(view), std::string{"inner"});
+    OUGHT(folder.folder().same(Path{"/home/A/inner"}));
 
-    view.go(Path{"/home/b"});
-    QUIETED(desk.loop);
-    view.forward();
+    folder.forward();
     QUIETED(desk.loop);
 
-    OUGHT(view.folder().same(Path{"/home/b"}));
+    OUGHT(folder.folder().same(Path{"/home/A"}));
+    SAME(under(folder), std::string{"inner"});
 
-    view.go(Path{"/home/none"});
+    folder.go(Path{"/home/b"});
+    QUIETED(desk.loop);
+    folder.forward();
+    QUIETED(desk.loop);
+
+    OUGHT(folder.folder().same(Path{"/home/b"}));
+
+    folder.go(Path{"/home/none"});
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    OUGHT(view.folder().same(Path{"/home/b"}));
-    SAME(view.title(), std::string{"b"});
-    OUGHT(!view.trouble().empty());
+    OUGHT(folder.folder().same(Path{"/home/b"}));
+    SAME(folder.title(), std::string{"b"});
+    OUGHT(!folder.trouble().empty());
     OUGHT(scene.row(11).find("/home/none") != std::string::npos);
 
-    view.back();
+    folder.back();
     QUIETED(desk.loop);
 
-    OUGHT(view.folder().same(Path{"/home/A"}));
-    OUGHT(view.trouble().empty());
+    OUGHT(folder.folder().same(Path{"/home/A"}));
+    OUGHT(folder.trouble().empty());
 
-    view.up();
+    folder.up();
     QUIETED(desk.loop);
-    view.point("..");
+    folder.point("..");
     scene.press(Key{tal::Code::enter});
     QUIETED(desk.loop);
 
-    OUGHT(view.folder().same(Path{"/"}));
-    SAME(under(view), std::string{"home"});
+    OUGHT(folder.folder().same(Path{"/"}));
+    SAME(under(folder), std::string{"home"});
 
-    view.up();
+    folder.up();
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(folder.computer());
+    SAME(folder.title(), twa::said::folder::computer());
+    SAME(folder.names(), std::vector<std::string>{"/"});
+    SAME(folder.cursor(), std::size_t{0});
+    OUGHT(!folder.current());
+    OUGHT(scene.row(0).find(twa::said::folder::volume()) != std::string::npos);
+    OUGHT(scene.row(0).find(twa::said::folder::label()) != std::string::npos);
+    OUGHT(scene.row(1).find("Memory") != std::string::npos);
+    SAME(view.status(), twa::said::folder::volumes(1, "1"));
+
+    folder.toggle();
+    folder.select_all(true);
+    folder.clicked(0, tal::Mods{.ctrl = true}, 0);
+
+    OUGHT(folder.marks().empty());
+    OUGHT(folder.lifted(0).empty());
+
+    folder.up();
+    folder.sort(twa::Sorting{twa::Order::size, true});
     QUIETED(desk.loop);
 
-    OUGHT(view.folder().same(Path{"/"}));
+    OUGHT(folder.computer());
+    SAME(folder.sorting(), twa::Sorting{});
+
+    scene.press(Key{tal::Code::enter});
+    QUIETED(desk.loop);
+
+    OUGHT(folder.folder().same(Path{"/"}));
+
+    folder.back();
+    QUIETED(desk.loop);
+
+    OUGHT(folder.computer());
+
+    const auto again = FolderCard::restored(tal::Port<tal::fs::Files>{desk.memory}, folder.saved());
+
+    QUIETED(desk.loop);
+
+    OUGHT(again->computer());
+    SAME(again->names(), std::vector<std::string>{"/"});
 }
 
 // Space marks the entry under the cursor (or unmarks it) and moves down; marking and stepping goes
@@ -226,92 +281,94 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
 
     furnished(desk);
 
-    FolderView& view = document.children().add<FolderView>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
+    FolderCard& folder = *card;
+    (void)viewed(document, card);
 
     scene.show(document);
     document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "table:mark::folder", "style": {"bold": true}}], "glyphs": {}})"));
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    view.toggle();
+    folder.toggle();
 
-    SAME(marked_names(view), std::vector<std::string>{});
-    SAME(under(view), std::string{"A"});
+    SAME(marked_names(folder), std::vector<std::string>{});
+    SAME(under(folder), std::string{"A"});
 
-    view.toggle();
-    view.toggle();
+    folder.toggle();
+    folder.toggle();
     scene.wait(0ms);
 
-    SAME(marked_names(view), (std::vector<std::string>{"A", "b"}));
+    SAME(marked_names(folder), (std::vector<std::string>{"A", "b"}));
     OUGHT(!scene.at({0, 1}).look.bold);
     OUGHT(scene.at({0, 2}).look.bold);
 
-    view.point("b");
-    view.toggle();
+    folder.point("b");
+    folder.toggle();
 
-    SAME(marked_names(view), (std::vector<std::string>{"A"}));
+    SAME(marked_names(folder), (std::vector<std::string>{"A"}));
 
-    view.point("c.txt");
-    view.stepped(true);
-    view.stepped(true);
+    folder.point("c.txt");
+    folder.stepped(true);
+    folder.stepped(true);
 
-    SAME(marked_names(view), (std::vector<std::string>{"A", "a10.txt", "c.txt"}));
-    SAME(under(view), std::string{"a9.txt"});
+    SAME(marked_names(folder), (std::vector<std::string>{"A", "a10.txt", "c.txt"}));
+    SAME(under(folder), std::string{"a9.txt"});
 
     scene.wait(0ms);
 
     OUGHT(scene.row(11).find(twa::said::folder::marked(3, "3", tal::text::size(11))) != std::string::npos);
 
-    view.select_all(false);
+    folder.select_all(false);
 
-    SAME(marked_names(view), std::vector<std::string>{});
+    SAME(marked_names(folder), std::vector<std::string>{});
 
-    view.select_all(true);
+    folder.select_all(true);
 
-    SAME(marked_names(view), (std::vector<std::string>{"A", "b", "a9.txt", "a10.txt", "c.txt"}));
+    SAME(marked_names(folder), (std::vector<std::string>{"A", "b", "a9.txt", "a10.txt", "c.txt"}));
 
-    view.select_all(false);
-    view.point("A");
+    folder.select_all(false);
+    folder.point("A");
     scene.wait(0ms);
     document.mouse(tal::Press::down, tal::MouseButton::left, Spot{2, 5}, Mods{.ctrl = true});
     document.mouse(tal::Press::up, tal::MouseButton::left, Spot{2, 5}, Mods{.ctrl = true});
     scene.wait(1s);
 
-    SAME(marked_names(view), (std::vector<std::string>{"a10.txt"}));
+    SAME(marked_names(folder), (std::vector<std::string>{"a10.txt"}));
 
-    view.point("b");
+    folder.point("b");
     document.mouse(tal::Press::down, tal::MouseButton::left, Spot{2, 6}, Mods{.shift = true});
     document.mouse(tal::Press::up, tal::MouseButton::left, Spot{2, 6}, Mods{.shift = true});
     scene.wait(1s);
 
-    SAME(marked_names(view), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
-    SAME(under(view), std::string{"c.txt"});
+    SAME(marked_names(folder), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
+    SAME(under(folder), std::string{"c.txt"});
 
     scene.click({2, 1});
     scene.wait(1s);
 
-    SAME(marked_names(view), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
-    SAME(under(view), std::string{".."});
+    SAME(marked_names(folder), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
+    SAME(under(folder), std::string{".."});
 
-    view.point("b");
-    view.refresh();
+    folder.point("b");
+    folder.refresh();
     QUIETED(desk.loop);
 
-    SAME(marked_names(view), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
-    SAME(under(view), std::string{"b"});
+    SAME(marked_names(folder), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
+    SAME(under(folder), std::string{"b"});
 
     desk.file("/home/a1.txt", "new");
     QUIETED(desk.loop);
 
-    SAME(view.names(), (std::vector<std::string>{"..", "A", "b", "a1.txt", "a9.txt", "a10.txt", "c.txt"}));
-    SAME(marked_names(view), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
-    SAME(under(view), std::string{"b"});
+    SAME(folder.names(), (std::vector<std::string>{"..", "A", "b", "a1.txt", "a9.txt", "a10.txt", "c.txt"}));
+    SAME(marked_names(folder), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
+    SAME(under(folder), std::string{"b"});
 
     desk.gone("/home/b");
     QUIETED(desk.loop);
 
-    SAME(marked_names(view), (std::vector<std::string>{"a9.txt", "a10.txt", "c.txt"}));
-    SAME(under(view), std::string{".."});
+    SAME(marked_names(folder), (std::vector<std::string>{"a9.txt", "a10.txt", "c.txt"}));
+    SAME(under(folder), std::string{".."});
 }
 
 // A read that takes more than 150 ms shows the spinner with the folder and the button "Stop";
@@ -324,16 +381,18 @@ TRIAL("FolderView: a long read spins and stops") {
 
     furnished(desk);
 
-    FolderView& view = document.children().add<FolderView>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/home"});
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/home"});
+    FolderCard& folder = *card;
+    (void)viewed(document, card);
 
     scene.show(document);
     QUIETED(desk.loop);
     desk.slow->hold();
-    view.go(Path{"/home/A"});
+    folder.go(Path{"/home/A"});
     QUIETED(desk.loop);
     scene.wait(100ms);
 
-    OUGHT(view.reading());
+    OUGHT(folder.reading());
     OUGHT(scene.row(11).find(twa::said::folder::reading("/home/A")) == std::string::npos);
 
     scene.wait(100ms);
@@ -350,18 +409,18 @@ TRIAL("FolderView: a long read spins and stops") {
     scene.click({57, 11});
     scene.wait(0ms);
 
-    OUGHT(!view.reading());
-    OUGHT(view.folder().same(Path{"/home"}));
+    OUGHT(!folder.reading());
+    OUGHT(folder.folder().same(Path{"/home"}));
     OUGHT(scene.row(11).find(twa::said::folder::stop()) == std::string::npos);
 
     desk.slow->release();
     QUIETED(desk.loop);
 
-    OUGHT(view.folder().same(Path{"/home"}));
+    OUGHT(folder.folder().same(Path{"/home"}));
 
     desk.slow->hold();
-    view.go(Path{"/home/A"});
-    view.go(Path{"/home/b"});
+    folder.go(Path{"/home/A"});
+    folder.go(Path{"/home/b"});
     QUIETED(desk.loop);
 
     SAME(desk.slow->waiting(), 2);
@@ -370,12 +429,12 @@ TRIAL("FolderView: a long read spins and stops") {
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    OUGHT(view.folder().same(Path{"/home/b"}));
+    OUGHT(folder.folder().same(Path{"/home/b"}));
     OUGHT(scene.row(11).find(twa::said::folder::stop()) == std::string::npos);
 
-    view.stop();
+    folder.stop();
 
-    OUGHT(view.folder().same(Path{"/home/b"}));
+    OUGHT(folder.folder().same(Path{"/home/b"}));
 }
 
 // Letters typed within a second of each other make the start of a name, case aside; the cursor goes
@@ -387,70 +446,225 @@ TRIAL("FolderView: letters move the cursor to a name") {
 
     furnished(desk);
 
-    FolderView& view = document.children().add<FolderView>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
+    FolderCard& folder = *card;
+    FolderView& view = viewed(document, card);
 
     scene.show(document);
     QUIETED(desk.loop);
     view.focus_in();
     scene.type("a1");
 
-    SAME(under(view), std::string{"a10.txt"});
+    SAME(under(folder), std::string{"a10.txt"});
 
     scene.wait(2s);
     scene.type("C");
 
-    SAME(under(view), std::string{"c.txt"});
+    SAME(under(folder), std::string{"c.txt"});
 
     scene.wait(2s);
     scene.type("a");
 
-    SAME(under(view), std::string{"A"});
+    SAME(under(folder), std::string{"A"});
 
     scene.type("9");
 
-    SAME(under(view), std::string{"a9.txt"});
+    SAME(under(folder), std::string{"a9.txt"});
 
     scene.wait(2s);
     scene.type("z");
 
-    SAME(under(view), std::string{"a9.txt"});
+    SAME(under(folder), std::string{"a9.txt"});
 }
 
-// The record of a view keeps its folder, order and cursor, and a view made from it shows the same;
-// a twin shows the same folder in its own way. A record without a path is malformed.
-TRIAL("FolderView: its record and its twin") {
+// The record of a card keeps its id, folder, order and cursor, and a card made from it shows the
+// same under the same id. A record without a path is malformed.
+TRIAL("FolderCard: its record") {
     Desk desk;
     Scene scene{{.screen = {60, 12}}};
     Document document{scene.time()};
 
     furnished(desk);
 
-    FolderView& view = document.children().add<FolderView>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"}, Sorting{Order::size, true});
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"}, Sorting{Order::size, true});
+    FolderCard& folder = *card;
+
+    QUIETED(desk.loop);
+    folder.point("a9.txt");
+
+    const tal::json::Value record = folder.saved();
+
+    SAME(tal::json::written(record), R"({"kind":"folder","id":")" + folder.id() + R"(","path":"/home","sort":"size","down":true,"cursor":"a9.txt"})");
+
+    const std::shared_ptr<FolderCard> again = FolderCard::restored(tal::Port<tal::fs::Files>{desk.memory}, record);
+
+    QUIETED(desk.loop);
+
+    SAME(again->names(), folder.names());
+    SAME(under(*again), std::string{"a9.txt"});
+    SAME(again->id(), folder.id());
+    OUGHT(again->sorting() == (Sorting{Order::size, true}));
+    OUGHT(!again->programmed());
+
+    THREW((void)FolderCard::restored(tal::Port<tal::fs::Files>{desk.memory}, tal::json::parsed(R"({"kind":"folder"})")));
+    THREW((void)FolderCard::restored(tal::Port<tal::fs::Files>{desk.memory}, tal::json::parsed(R"([1])")));
+}
+
+// Two views of one card, side by side, show the same rows with the same cursor and marks: the
+// cursor moved by keys in one moves in the other, marks made in one show in the other, a folder
+// gone into from one shows in both, the row of state of each says the same. A view made later
+// starts where the card stands; a view taken away leaves the other as it was.
+TRIAL("FolderView: two views of one card share the cursor and the marks") {
+    Desk desk;
+    Scene scene{{.screen = {80, 12}}};
+    Document document{scene.time()};
+
+    furnished(desk);
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
+    tal::Row& row = document.children().add<tal::Row>();
+    FolderView& left = static_cast<FolderView&>(row.children().add(card->viewed()));
+    FolderView& right = static_cast<FolderView&>(row.children().add(card->viewed()));
+
+    left.share(tal::Share{1, 0});
+    right.share(tal::Share{1, 0});
+    scene.show(document);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+    left.focus_in();
+    scene.press(Key{tal::Code::down});
+    scene.press(Key{tal::Code::down});
+
+    SAME(*left.table().current, std::size_t{2});
+    SAME(*right.table().current, std::size_t{2});
+    SAME(under(*card), std::string{"b"});
+
+    right.focus_in();
+    scene.press(Key{tal::Code::up});
+
+    SAME(*left.table().current, std::size_t{1});
+
+    card->toggle();
+    scene.wait(0ms);
+
+    SAME(left.table().marks(), std::vector<std::size_t>{1});
+    SAME(right.table().marks(), std::vector<std::size_t>{1});
+    SAME(left.status(), right.status());
+    SAME(*left.table().current, std::size_t{2});
+
+    card->point("A");
+    card->toggle();
+
+    OUGHT(left.table().marks().empty());
+    OUGHT(right.table().marks().empty());
+
+    card->point("A");
+    card->toggle();
+
+    left.focus_in();
+    scene.press(Key{tal::Code::enter});
+    QUIETED(desk.loop);
+
+    OUGHT(card->folder().same(Path{"/home/b"}));
+    SAME(*right.table().current, std::size_t{0});
+    OUGHT(right.table().marks().empty());
+
+    card->back();
+    QUIETED(desk.loop);
+
+    FolderView& late = static_cast<FolderView&>(row.children().add(card->viewed()));
+
+    SAME(*late.table().current, card->cursor());
+    SAME(late.table().marks(), card->marks());
+
+    const std::shared_ptr<tal::Node> gone = row.children().remove(left);
+
+    card->point("c.txt");
+
+    SAME(*right.table().current, card->cursor());
+}
+
+// This computer shows the volumes in the system's order, each with its label, free room, size and
+// fill; the cursor stays on its volume when the volumes are read again, and Enter goes into one.
+// Entries dropped on a row go into the folder it stands for: a folder, the folder above for "..",
+// and where a link to a folder leads, its target read from the link's own folder (".." by name);
+// none for a file, a link to one, a row past the end, or this computer.
+TRIAL("FolderCard: where entries dropped on a row go") {
+    Desk desk;
+
+    furnished(desk);
+    (void)tal::wait(desk.loop, desk.memory->link(Path{"/home/near"}, Path{"A/inner"}));
+    (void)tal::wait(desk.loop, desk.memory->link(Path{"/home/back"}, Path{"../home/A"}));
+    (void)tal::wait(desk.loop, desk.memory->link(Path{"/home/far"}, Path{"/home/A/inner"}));
+    (void)tal::wait(desk.loop, desk.memory->link(Path{"/home/paper"}, Path{"c.txt"}));
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"});
+
+    QUIETED(desk.loop);
+
+    const auto row_of = [&card](std::string_view name) {
+        const std::vector<std::string> names = card->names();
+
+        return static_cast<std::size_t>(std::find(names.begin(), names.end(), name) - names.begin());
+    };
+    const auto into = [&card, &row_of](std::string_view name) { return card->destination(row_of(name)); };
+
+    SAME(into(".."), std::optional<Path>{Path{"/"}});
+    SAME(into("A"), std::optional<Path>{Path{"/home/A"}});
+    SAME(into("near"), std::optional<Path>{Path{"/home/A/inner"}});
+    SAME(into("back"), std::optional<Path>{Path{"/home/A"}});
+    SAME(into("far"), std::optional<Path>{Path{"/home/A/inner"}});
+    OUGHT(!into("paper").has_value());
+    OUGHT(!into("c.txt").has_value());
+    OUGHT(!card->destination(card->names().size()).has_value());
+
+    const auto root = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/"});
+
+    QUIETED(desk.loop);
+
+    SAME(root->names(), (std::vector<std::string>{"home"}));
+    SAME(root->destination(0), std::optional<Path>{Path{"/home"}});
+
+    const auto computer = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{});
+
+    QUIETED(desk.loop);
+
+    OUGHT(computer->count() > 0);
+    OUGHT(!computer->destination(0).has_value());
+}
+
+TRIAL("FolderView: this computer, its volumes") {
+    Desk desk;
+    Scene scene{{.screen = {70, 8}}};
+    Document document{scene.time()};
+
+    desk.folder("/media/stick");
+    desk.slow->added.push_back(tal::fs::Volume{Path{"/media/stick"}, "", "Stick", "fat", false, true, 1000, 250});
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{});
+    FolderCard& folder = *card;
+    FolderView& view = viewed(document, card);
 
     scene.show(document);
     QUIETED(desk.loop);
-    view.point("a9.txt");
+    scene.wait(0ms);
 
-    const tal::json::Value record = view.saved();
+    SAME(folder.names(), (std::vector<std::string>{"/media/stick", "/"}));
+    OUGHT(scene.row(1).find("Stick") != std::string::npos);
+    OUGHT(scene.row(1).find("▰▰▰▰▰▰▰▰▱▱") != std::string::npos);
+    OUGHT(scene.row(1).find(tal::text::size(250)) != std::string::npos);
+    SAME(view.status(), twa::said::folder::volumes(2, "2"));
 
-    SAME(tal::json::written(record), std::string{R"({"kind":"folder","path":"/home","sort":"size","down":true,"cursor":"a9.txt"})"});
-
-    const std::shared_ptr<FolderView> again = FolderView::restored(tal::Port<tal::fs::Files>{desk.memory}, record);
-    FolderView& shown = static_cast<FolderView&>(document.children().add(again));
-
+    folder.point("/");
+    folder.refresh();
     QUIETED(desk.loop);
 
-    SAME(shown.names(), view.names());
-    SAME(under(shown), std::string{"a9.txt"});
-    OUGHT(shown.sorting() == (Sorting{Order::size, true}));
+    SAME(folder.cursor(), std::size_t{1});
 
-    FolderView& twin = static_cast<FolderView&>(document.children().add(view.twin()));
-
+    folder.point("/media/stick");
+    view.focus_in();
+    scene.press(Key{tal::Code::enter});
     QUIETED(desk.loop);
 
-    SAME(twin.names(), view.names());
-    SAME(under(twin), std::string{"a9.txt"});
-
-    THREW((void)FolderView::restored(tal::Port<tal::fs::Files>{desk.memory}, tal::json::parsed(R"({"kind":"folder"})")));
-    THREW((void)FolderView::restored(tal::Port<tal::fs::Files>{desk.memory}, tal::json::parsed(R"([1])")));
+    OUGHT(folder.folder().same(Path{"/media/stick"}));
 }

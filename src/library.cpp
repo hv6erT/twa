@@ -1,0 +1,406 @@
+#include "library.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <charconv>
+#include <cstdio>
+#include <regex>
+#include <system_error>
+
+#include "tal/bytes.hpp"
+#include "tal/json.hpp"
+#include "tal/text.hpp"
+#include "tal/trouble.hpp"
+
+#include "said.hpp"
+
+namespace twa {
+
+namespace {
+
+// The version of library.json this twa writes; one before it, or none, is the old twa's.
+constexpr std::int64_t version = 2;
+
+// The files that keep the media servers out of `.twa`: Plex and Emby 4.9 read patterns, where a
+// star means everything at any depth; Jellyfin and Emby 4.8 skip a folder with an empty .ignore
+// file, Kodi one with an empty .nomedia file.
+constexpr std::array<std::pair<std::string_view, std::string_view>, 4> markers{{
+    {".plexignore", "*\n"},
+    {".embyignore", "*\n"},
+    {".ignore", ""},
+    {".nomedia", ""},
+}};
+
+// The endings of films and of sound, in lower case.
+constexpr std::array<std::string_view, 14> film_endings{"mkv", "mp4", "avi", "m4v", "mov", "wmv", "mpg", "mpeg", "ts", "m2ts", "webm", "ogv", "flv", "vob"};
+
+constexpr std::array<std::string_view, 10> sound_endings{"mp3", "flac", "m4a", "ogg", "opus", "wav", "wma", "aac", "ape", "wv"};
+
+// The words of `Holding` and `Server` as library.json writes them.
+constexpr std::array<std::pair<Holding, std::string_view>, 2> holding_words{{{Holding::films, "films"}, {Holding::music, "music"}}};
+
+constexpr std::array<std::pair<Server, std::string_view>, 3> server_words{{{Server::jellyfin, "jellyfin"}, {Server::plex, "plex"}, {Server::kodi, "kodi"}}};
+
+// Whether the ending of `name`, case aside, is one of `endings`.
+template <std::size_t N>
+bool ends_in(std::string_view name, const std::array<std::string_view, N>& endings) {
+    const std::string ending = tal::text::lowered(tal::Path{std::string{name}}.extension());
+
+    return std::find(endings.begin(), endings.end(), ending) != endings.end();
+}
+
+// `text` with no spaces around it.
+std::string trimmed(std::string_view text) {
+    const auto first = text.find_first_not_of(" \t-");
+    const auto last = text.find_last_not_of(" \t-");
+
+    return first == std::string_view::npos ? std::string{} : std::string{text.substr(first, last - first + 1)};
+}
+
+// The number `text` holds whole, or none.
+std::optional<int> number_of(std::string_view text) {
+    int made = 0;
+    const auto [end, fault] = std::from_chars(text.data(), text.data() + text.size(), made);
+
+    return fault == std::errc{} && end == text.data() + text.size() ? std::optional<int>{made} : std::nullopt;
+}
+
+// `stem` read as a name of a release: its dots and underscores as spaces when it has no spaces,
+// the tags in brackets left out, then the title up to the year in parentheses ("Heat (1995)",
+// "Poirot (1989-2013)") or up to the last lone year after it ("Diuna.2021.2160p", "1917.2019"), the
+// year and the year it ended taken from there. A name without a year is all title.
+Named titled(std::string_view stem) {
+    std::string text{stem};
+
+    if (text.find(' ') == std::string::npos) std::replace_if(text.begin(), text.end(), [](char one) { return one == '.' || one == '_'; }, ' ');
+
+    Named made;
+    std::smatch found;
+    const std::regex lone{R"((?=(?:^|\s)((?:19|20)\d{2})(?:\s|$)))"};
+    std::optional<std::smatch> last;
+
+    for (auto at = std::sregex_iterator{text.begin(), text.end(), lone}; at != std::sregex_iterator{}; ++at)
+        if (at->position(1) > 0) last = *at;
+
+    if (std::regex_search(text, found, std::regex{R"(\((\d{4})(?:\s*(?:-|–)\s*(\d{4}))?\))"})) {
+        made.title = trimmed(std::string_view{text}.substr(0, static_cast<std::size_t>(found.position(0))));
+        made.year = number_of(found.str(1));
+
+        if (found[2].matched) made.last_year = number_of(found.str(2));
+    } else if (last) {
+        made.title = trimmed(std::string_view{text}.substr(0, static_cast<std::size_t>(last->position(1))));
+        made.year = number_of(last->str(1));
+    } else {
+        made.title = trimmed(text);
+    }
+
+    made.title = std::regex_replace(made.title, std::regex{R"(\s*\[[^\]]*\]\s*)"}, " ");
+    made.title = trimmed(made.title);
+
+    return made;
+}
+
+// The season of a folder named "Season 01", "Specials" (0) or "S01", or none.
+std::optional<int> season_of(std::string_view folder) {
+    std::smatch found;
+    const std::string text{folder};
+
+    if (tal::text::lowered(text) == "specials") return 0;
+
+    if (std::regex_match(text, found, std::regex{R"((?:[Ss]eason|[Ss]ezon|S)\s*(\d{1,2}))"})) return number_of(found.str(1));
+
+    return std::nullopt;
+}
+
+// The number `value` in at least two digits.
+std::string two(int value) {
+    char made[12] = {};
+
+    (void)std::snprintf(made, sizeof made, "%02d", value);
+
+    return made;
+}
+
+// The trouble of library.json at `root`, said for people.
+std::string broken_at(const std::string& why) { return said::library::broken(why); }
+
+}
+
+// The word of `one` in library.json.
+std::string_view holding_word(Holding one) {
+    for (const auto& [value, word] : holding_words)
+        if (value == one) return word;
+
+    return "films";
+}
+
+// The word of `one` in library.json.
+std::string_view server_word(Server one) {
+    for (const auto& [value, word] : server_words)
+        if (value == one) return word;
+
+    return "jellyfin";
+}
+
+// library.json of `one`, its version first.
+std::string written(const Library& one) {
+    tal::json::Value made = tal::json::Value::object();
+
+    made.put("version", tal::json::Value{version});
+    made.put("kind", tal::json::Value{std::string{holding_word(one.holding)}});
+    made.put("server", tal::json::Value{std::string{server_word(one.server)}});
+    made.put("nfo", tal::json::Value{one.nfo});
+    made.put("certain", tal::json::Value{one.certain});
+
+    return tal::json::written(made, true) + "\n";
+}
+
+// What library.json `text` says: a library of this twa; one of the old twa (a version before this
+// one, or none); or broken, with why and where, for a text that is not JSON, not an object, or
+// whose fields are missing or unknown.
+Shelf read_shelf(std::string_view text) {
+    Shelf made;
+    tal::json::Value document;
+
+    try {
+        document = tal::json::parsed(text);
+    } catch (const tal::Trouble& why) {
+        return Shelf{Found::broken, {}, broken_at(why.what())};
+    }
+
+    if (document.kind() != tal::json::Kind::object) return Shelf{Found::broken, {}, broken_at(said::library::not_object())};
+
+    const tal::json::Value* given = document.find("version");
+
+    if (given == nullptr || given->kind() != tal::json::Kind::integer || given->integer() < version) return Shelf{Found::old, {}, {}};
+
+    if (given->integer() > version) return Shelf{Found::broken, {}, broken_at(said::library::newer(std::to_string(given->integer())))};
+
+    const auto field = [&document](std::string_view name, tal::json::Kind kind) -> const tal::json::Value* {
+        const tal::json::Value* one = document.find(name);
+
+        return one != nullptr && one->kind() == kind ? one : nullptr;
+    };
+    const auto wrong = [](std::string_view name, const tal::json::Value* where) {
+        const std::string place = where == nullptr ? std::string{} : said::library::place(std::to_string(where->line()), std::to_string(where->column()));
+
+        return Shelf{Found::broken, {}, broken_at(said::library::field(std::string{name}) + place)};
+    };
+
+    const tal::json::Value* kind = field("kind", tal::json::Kind::string);
+    const tal::json::Value* server = field("server", tal::json::Kind::string);
+    const tal::json::Value* nfo = field("nfo", tal::json::Kind::boolean);
+    const tal::json::Value* certain = field("certain", tal::json::Kind::boolean);
+
+    made.found = Found::library;
+
+    const auto holding = std::find_if(holding_words.begin(), holding_words.end(), [kind](const auto& one) { return kind != nullptr && one.second == kind->string(); });
+
+    if (holding == holding_words.end()) return wrong("kind", document.find("kind"));
+
+    const auto served = std::find_if(server_words.begin(), server_words.end(), [server](const auto& one) { return server != nullptr && one.second == server->string(); });
+
+    if (served == server_words.end()) return wrong("server", document.find("server"));
+
+    if (nfo == nullptr) return wrong("nfo", document.find("nfo"));
+
+    if (certain == nullptr) return wrong("certain", document.find("certain"));
+
+    made.library = Library{holding->first, served->first, nfo->boolean(), certain->boolean()};
+
+    return made;
+}
+
+// What `.twa` at exactly `root` of `files` says: none without library.json (or without `.twa`),
+// else as `read_shelf` reads it; a file that cannot be read is broken with the reason.
+tal::Task<Shelf> shelf_at(tal::Port<tal::fs::Files> files, tal::Path root) {
+    const tal::Path file = root / den / described_in;
+    std::optional<tal::Bytes> bytes;
+    std::string trouble;
+
+    try {
+        tal::Task<tal::Bytes> reading = files->read(file);
+
+        bytes = co_await std::move(reading);
+    } catch (const tal::Trouble& why) {
+        if (why.kind() != tal::Kind::missing) trouble = why.what();
+    }
+
+    if (!trouble.empty()) co_return Shelf{Found::broken, {}, broken_at(trouble)};
+
+    if (!bytes) co_return Shelf{};
+
+    co_return read_shelf(tal::text::of(*bytes));
+}
+
+// The library `folder` of `files` lies in: the nearest of it and the folders above it that holds
+// library.json, with what that says; none when no folder up to the root does.
+tal::Task<std::optional<std::pair<tal::Path, Shelf>>> shelf_of(tal::Port<tal::fs::Files> files, tal::Path folder) {
+    for (tal::Path at = folder;; at = at.parent()) {
+        tal::Task<Shelf> reading = shelf_at(files, at);
+        const Shelf found = co_await std::move(reading);
+
+        if (found.found != Found::none) co_return std::pair{at, found};
+
+        if (at.root() || at.parent().same(at)) co_return std::nullopt;
+    }
+}
+
+// Founds the library `library` at `root` of `files`: `.twa` with the markers that keep the media
+// servers out of it, hidden as `.git` is on Windows, and library.json last, since that is what
+// makes the folder a library, so that founding cut short leaves no library behind. Founding again
+// writes what is given. Throws `Trouble` exists for a root within another library.
+tal::Task<void> founded(tal::Port<tal::fs::Files> files, tal::Path root, Library library) {
+    if (!root.root() && !root.parent().same(root)) {
+        tal::Task<std::optional<std::pair<tal::Path, Shelf>>> looking = shelf_of(files, root.parent());
+        const std::optional<std::pair<tal::Path, Shelf>> above = co_await std::move(looking);
+
+        if (above && above->second.found == Found::library) throw tal::Trouble{tal::Kind::exists, said::library::within(above->first.text()), root.text()};
+    }
+
+    const tal::Path folder = root / den;
+
+    try {
+        tal::Task<void> making = files->make(folder);
+
+        co_await std::move(making);
+    } catch (const tal::Trouble& why) {
+        if (why.kind() != tal::Kind::exists) throw;
+    }
+
+    for (const auto& [name, text] : markers) {
+        tal::Task<void> writing = files->write(folder / name, tal::bytes(text));
+
+        co_await std::move(writing);
+    }
+
+#ifdef _WIN32
+    tal::Task<tal::fs::Entry> looking = files->look(folder);
+    const tal::fs::Entry entry = co_await std::move(looking);
+    tal::fs::Attributes attributes = entry.attributes;
+
+    attributes.hidden = true;
+
+    tal::Task<void> hiding = files->change(folder, tal::fs::Changing{attributes});
+
+    co_await std::move(hiding);
+#endif
+
+    tal::Task<void> describing = rewritten(files, root, library);
+
+    co_await std::move(describing);
+}
+
+// Writes library.json of `library` at `root` of `files`, whole or not at all.
+tal::Task<void> rewritten(tal::Port<tal::fs::Files> files, tal::Path root, Library library) {
+    tal::Task<void> writing = files->write(root / den / described_in, tal::bytes(written(library)));
+
+    co_await std::move(writing);
+}
+
+// Moves `.twa` at `root` of `files` aside, as `.twa-stara`, or `.twa-stara-2` and on when that is
+// taken; nothing is deleted. The place it went to.
+tal::Task<tal::Path> set_aside(tal::Port<tal::fs::Files> files, tal::Path root) {
+    for (int number = 1;; ++number) {
+        const tal::Path to = root / (std::string{aside} + (number == 1 ? std::string{} : "-" + std::to_string(number)));
+        bool taken = false;
+
+        try {
+            tal::Task<void> moving = files->move(root / den, to, tal::fs::Conflict::fail);
+
+            co_await std::move(moving);
+        } catch (const tal::Trouble& why) {
+            if (why.kind() != tal::Kind::exists) throw;
+
+            taken = true;
+        }
+
+        if (!taken) co_return to;
+    }
+}
+
+// Whether `name` is a film by its ending.
+bool video(std::string_view name) { return ends_in(name, film_endings); }
+
+// Whether `name` is sound by its ending.
+bool sound(std::string_view name) { return ends_in(name, sound_endings); }
+
+// What a library of what `census` counted holds: music where sound outnumbers films, films
+// otherwise.
+Holding guessed(const Census& census) { return census.sounds > census.videos ? Holding::music : Holding::films; }
+
+// The film or the episode `file` is by its name: the title and the year from the name of the file,
+// or from its folder where the file's own name has no year; an episode ("S01E05", "1x05") with the
+// title after " - " as the episode's, the series from the folder above "Season 01" or from its
+// own folder. A part at the end after a dash, a dot or an underscore ("- part1", ".cd2") is kept
+// apart.
+Named named(const tal::Path& file) {
+    std::string stem{file.stem()};
+    std::optional<int> part;
+    std::smatch found;
+
+    if (std::regex_search(stem, found, std::regex{R"((?:\s*-\s*|[._])(?:part|pt|cd|disc|disk)[\s._-]?(\d{1,2})$)", std::regex::icase})) {
+        part = number_of(found.str(1));
+        stem = found.prefix().str();
+    }
+
+    if (std::regex_search(stem, found, std::regex{R"([Ss](\d{1,2})[Ee](\d{1,3})|(?:^|[\s._])(\d{1,2})x(\d{2,3})(?=$|[\s._]))"})) {
+        const bool lettered = found[1].matched;
+        const std::string after = found.suffix().str();
+        const std::size_t dash = after.find(" - ");
+        tal::Path series = file.parent();
+
+        if (season_of(series.name())) series = series.parent();
+
+        Named made = titled(series.name());
+        const Named own = titled(found.prefix().str());
+
+        if (!made.year && !own.title.empty()) made = own;
+
+        made.season = number_of(found.str(lettered ? 1 : 3));
+        made.episode = number_of(found.str(lettered ? 2 : 4));
+        made.episode_title = dash == std::string::npos ? std::string{} : trimmed(std::string_view{after}.substr(dash + 3));
+        made.part = part;
+
+        return made;
+    }
+
+    Named made = titled(stem);
+
+    if (!made.year) {
+        const Named folder = titled(file.parent().name());
+
+        if (folder.year) made = folder;
+    }
+
+    made.part = part;
+
+    return made;
+}
+
+// Where the film or episode `name` goes under the root of a library for `server`, with the ending
+// `extension`: "Title (Year)/Title (Year).mkv" for a film on every server; an episode in its series
+// folder (the years it ran on Jellyfin, the year it began elsewhere), its season folder ("Season
+// 01", season 0 "Specials" on Kodi and "Season 00" elsewhere), as "Title S01E05 - Episode.mkv"; a
+// part after the name as " - part1", which every server stacks.
+std::string placed(const Named& name, Server server, std::string_view extension) {
+    const std::string ending = (name.part ? " - part" + std::to_string(*name.part) : std::string{}) + (extension.empty() ? std::string{} : "." + std::string{extension});
+
+    if (!name.season || !name.episode) {
+        const std::string titled = name.title + (name.year ? " (" + std::to_string(*name.year) + ")" : std::string{});
+
+        return titled + "/" + titled + ending;
+    }
+
+    std::string years;
+
+    if (name.year) years = " (" + std::to_string(*name.year) + (server == Server::jellyfin && name.last_year ? "-" + std::to_string(*name.last_year) : std::string{}) + ")";
+
+    const std::string season = *name.season == 0 && server == Server::kodi ? std::string{"Specials"} : "Season " + two(*name.season);
+    const std::string episode = name.title + " S" + two(*name.season) + "E" + two(*name.episode) + (name.episode_title.empty() ? std::string{} : " - " + name.episode_title);
+
+    return name.title + years + "/" + season + "/" + episode + ending;
+}
+
+}

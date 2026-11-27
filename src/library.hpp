@@ -1,0 +1,96 @@
+#pragma once
+
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "tal/fs.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/task.hpp"
+
+namespace twa {
+
+enum class Holding { films, music };
+
+enum class Server { jellyfin, plex, kodi };
+
+struct Library {
+    Holding holding = Holding::films;
+    Server server = Server::jellyfin;
+    bool nfo = true;
+    bool certain = false;
+
+    friend bool operator==(const Library&, const Library&) = default;
+};
+
+enum class Found { none, library, old, broken };
+
+struct Shelf {
+    Found found = Found::none;
+    Library library;
+    std::string trouble;
+
+    friend bool operator==(const Shelf&, const Shelf&) = default;
+};
+
+inline constexpr std::string_view den = ".twa";
+
+inline constexpr std::string_view described_in = "library.json";
+
+inline constexpr std::string_view aside = ".twa-stara";
+
+[[nodiscard]] std::string_view holding_word(Holding one);
+
+[[nodiscard]] std::string_view server_word(Server one);
+
+[[nodiscard]] std::string written(const Library& one);
+
+[[nodiscard]] Shelf read_shelf(std::string_view text);
+
+[[nodiscard]] tal::Task<Shelf> shelf_at(tal::Port<tal::fs::Files> files, tal::Path root);
+
+[[nodiscard]] tal::Task<std::optional<std::pair<tal::Path, Shelf>>> shelf_of(tal::Port<tal::fs::Files> files, tal::Path folder);
+
+[[nodiscard]] tal::Task<void> founded(tal::Port<tal::fs::Files> files, tal::Path root, Library library);
+
+[[nodiscard]] tal::Task<void> rewritten(tal::Port<tal::fs::Files> files, tal::Path root, Library library);
+
+[[nodiscard]] tal::Task<tal::Path> set_aside(tal::Port<tal::fs::Files> files, tal::Path root);
+
+[[nodiscard]] bool video(std::string_view name);
+
+[[nodiscard]] bool sound(std::string_view name);
+
+struct Census {
+    std::size_t folders = 0;
+    std::size_t videos = 0;
+    std::size_t sounds = 0;
+    std::size_t nfos = 0;
+    std::vector<tal::Path> samples;
+
+    friend bool operator==(const Census&, const Census&) = default;
+};
+
+[[nodiscard]] Holding guessed(const Census& census);
+
+struct Named {
+    std::string title;
+    std::optional<int> year;
+    std::optional<int> last_year;
+    std::optional<int> season;
+    std::optional<int> episode;
+    std::string episode_title;
+    std::optional<int> part;
+
+    friend bool operator==(const Named&, const Named&) = default;
+};
+
+[[nodiscard]] Named named(const tal::Path& file);
+
+[[nodiscard]] std::string placed(const Named& name, Server server, std::string_view extension);
+
+}

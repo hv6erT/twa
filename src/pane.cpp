@@ -1,95 +1,683 @@
 #include "pane.hpp"
 
 #include <algorithm>
-#include <cstdint>
-#include <string>
+#include <cstdlib>
+#include <stdexcept>
+#include <string_view>
 #include <utility>
+#include <vector>
 
-#include "tal/layout.hpp"
+#include "tal/style.hpp"
+#include "tal/surface.hpp"
+#include "tal/text.hpp"
+
+#include "carried.hpp"
+#include "filter.hpp"
+#include "info.hpp"
+#include "said.hpp"
+#include "tree.hpp"
 
 namespace twa {
 
-// A pane, in the class "pane": tabs framed, their names in the top edge after the pane's number,
-// each showing one view. The middle button on a name closes its tab, as `close` does; the last tab
-// closed tells `Emptied`, for the workspace to take the pane away.
-Pane::Pane() {
-    add_class("pane");
-    share(tal::Share{1, 0});
-    framed = true;
+namespace {
 
-    hooks_.add(on<tal::Closing>([this](tal::Closing& what) {
-        what.take();
-        close(what.which);
-    }));
+// The widest a title stands on a strip of cards, and the narrowest it is cut to before the strip
+// scrolls instead.
+constexpr int widest = 20;
+constexpr int narrowest = 8;
+
+// The width of "‹" and "›" with a space on either side.
+constexpr int arrow = 3;
+
+// `text` cut to `columns` cells, with "…" where it was cut.
+std::string clipped(std::string_view text, int columns, tal::text::Rendering how) {
+    if (columns <= 0) return {};
+
+    if (tal::text::width(text, how) <= columns) return std::string{text};
+
+    std::string made;
+    int used = 0;
+
+    for (std::string_view one : tal::text::clusters(text, how)) {
+        const int wide = tal::text::width(one, how);
+
+        if (used + wide > columns - 1) break;
+
+        made += one;
+        used += wide;
+    }
+
+    return made + "…";
 }
 
-// Puts `view` in a new tab after the shown one (at `at`, when given), shows it and gives it. The
-// tab takes the view's title, and a new title later.
-View& Pane::open(std::shared_ptr<View> view, std::optional<std::size_t> at) {
-    const std::size_t place = at ? std::min(*at, count()) : count() == 0 ? 0 : std::min(*current, count() - 1) + 1;
-    tal::Column& page = insert(place, view->title());
-    View& made = static_cast<View&>(page.children().add(view));
+// `words` in the middle of the row `y` of `onto`, a space on either side, in the look `look`.
+void centered(tal::Canvas& onto, int y, const std::string& words, const tal::Look& look, tal::text::Rendering how) {
+    const std::string said = "  " + clipped(words, onto.size().wide - 6, how) + "  ";
 
-    made.share(tal::Share{1, 0});
-    titles_[&made] = made.on<Retitled>([this, &made](Retitled&) {
-        for (std::size_t which = 0; which < count(); ++which)
-            if (this->view(which) == &made) title(which, made.title());
-    });
+    (void)onto.put({std::max((onto.size().wide - tal::text::width(said, how)) / 2, 0), y}, said, look);
+}
 
-    current = place;
+}
+
+// The veil over a pane that takes entries carried to it, in the class "zone" (a veil in the skin:
+// the view's letters stay, in its look), with what a drop does in the middle (the part "words").
+// The pane places it only while it takes entries (`receiving`).
+class Pane::Shade : public tal::Node {
+public:
+    // A veil in the class "zone".
+    Shade() {
+        classes({"zone"});
+        hoverable(false);
+    }
+
+protected:
+    // The words.
+    void paint(tal::Canvas& onto) const override { centered(onto, onto.size().high / 2, said::zones::entries(), look("words"), rendering()); }
+};
+
+// The veil over a pane while a pane is being chosen, in the class "target" ("target here" for the
+// pane the choice keeps things in; a veil in the skin, the view's letters staying in its look),
+// with what choosing the pane does in the middle (the part "words"). Under the pointer it is in
+// the state `hover`; taking a card carried, in `drag`. The pane places it only while it has a
+// target.
+class Pane::Mark : public tal::Node {
+public:
+    // A veil in the class "target".
+    Mark() { classes({"target"}); }
+
+protected:
+    // The words.
+    void paint(tal::Canvas& onto) const override {
+        const auto* pane = dynamic_cast<const Pane*>(parent());
+
+        if (pane != nullptr && pane->target()) centered(onto, onto.size().high / 2, pane->target()->words, look("words"), rendering());
+    }
+};
+
+// A pane, in the class "pane": a frame whose top edge holds the strip of the pane's cards, and
+// inside the view of the card it shows. The strip has the pane's number (the part "heading"), the
+// cards one after another (the part "card": in the state `mark` the one shown, in `select` one
+// carried away), a card of the program after ◆ (the part "sign"), and "+" (the part "add"), each
+// followed by a line of the edge (the part "edge"). Titles longer than 20 columns are cut, and down
+// to 8 when the cards would not fit otherwise; when even then they do not, the strip shows them
+// from the first it scrolled to, with "‹" and "›" (the part "more") where more lie beyond, and
+// brings the shown card back into view when it changes. A click on a card tells `CardPicked`, the
+// middle button `CloseAsked`, a click on "+" `CardAsked`, one on "‹" or "›" and the wheel scroll. A
+// card pressed and moved more than a cell away is carried (`CardLifted`, then `CardLanded` once it
+// lands), the pane's only one too; entries carried off one of its cards landing are told on as
+// `EntriesLanded`. A pane without cards shows "Open a card" in the middle, a button that tells
+// `OpenAsked`. Over the view the veil of entries carried there (`receiving`) and of a choice of
+// panes (`target`); what is dropped on the veil of a choice is told on as dropped on the pane.
+Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
+    add_class("pane");
+    share(tal::Share{1, 0});
+    opener_ = &children().add<tal::Button>(open_);
+    shade_ = &children().add<Shade>();
+    mark_ = &children().add<Mark>();
+
+    hooks_.add(open_->on<tal::Run>([this](tal::Run&) {
+        OpenAsked asked{*this};
+
+        notified(asked);
+    }));
+
+    hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) { stripped(what); }));
+
+    hooks_.add(mark_->on<tal::Dropped>([this](tal::Dropped& what) { notified(what); }));
+}
+
+// Holds the cards of `deck` (none missing, else std::invalid_argument; none at all leaves the pane
+// empty) in place of those it held, showing the one numbered `shown` (the last for a number past
+// them).
+void Pane::hold(Deck deck) {
+    if (std::find(deck.cards.begin(), deck.cards.end(), nullptr) != deck.cards.end()) throw std::invalid_argument{"twa::Pane::hold: a card missing"};
+
+    cards_ = std::move(deck.cards);
+    shown_ = cards_.empty() ? 0 : std::min(deck.shown, cards_.size() - 1);
+    first_ = 0;
+    reveal_ = true;
+    heard();
+    viewed();
+}
+
+// The place of `one` among the pane's cards, or none for a card not there.
+std::optional<std::size_t> Pane::place_of(const Card& one) const {
+    for (std::size_t at = 0; at < cards_.size(); ++at)
+        if (cards_[at].get() == &one) return at;
+
+    return std::nullopt;
+}
+
+// Puts `card` at the place `at` among the cards (past them, at the end), leaving the shown card
+// shown.
+void Pane::put(std::shared_ptr<Card> card, std::size_t at) {
+    if (card == nullptr) return;
+
+    at = std::min(at, cards_.size());
+
+    if (!cards_.empty() && at <= shown_) ++shown_;
+
+    cards_.insert(cards_.begin() + static_cast<std::ptrdiff_t>(at), std::move(card));
+    heard();
+
+    if (view_ == nullptr) viewed();
+
+    relayout();
+}
+
+// Takes `one` away and gives it; the pane then shows the card that stood before it (after it, for
+// the first) when it showed `one`, and nothing when it was the only one. A card not here is not
+// given.
+std::shared_ptr<Card> Pane::take(const Card& one) {
+    const std::optional<std::size_t> at = place_of(one);
+
+    if (!at) return nullptr;
+
+    std::shared_ptr<Card> made = std::move(cards_[*at]);
+
+    cards_.erase(cards_.begin() + static_cast<std::ptrdiff_t>(*at));
+
+    if (*at < shown_) {
+        --shown_;
+    } else if (*at == shown_) {
+        shown_ = *at > 0 ? *at - 1 : 0;
+        reveal_ = true;
+        viewed();
+    }
+
+    heard();
+    relayout();
 
     return made;
 }
 
-// Takes away the tab `which` with its view; the last one gone tells `Emptied`. A tab that does not
-// stand does nothing, and so does the last tab of a pane `kept` (the only pane of the workspace).
-// The pane lives to the end of the call even when the workspace takes it away on `Emptied`.
-void Pane::close(std::size_t which) {
-    if (which >= count() || (count() == 1 && *kept)) return;
+// Shows `one`, one of the pane's cards (another does nothing), the strip scrolling to it.
+void Pane::show(const Card& one) {
+    const std::optional<std::size_t> at = place_of(one);
 
-    const std::shared_ptr<tal::Node> alive = shared_from_this();
+    if (!at) return;
 
-    titles_.erase(view(which));
-    remove(which);
-
-    if (count() != 0) return;
-
-    Emptied told;
-
-    notified(told);
+    shown_ = *at;
+    reveal_ = true;
+    viewed();
 }
 
-// The view of the tab `which`, or none for a tab that does not stand.
-View* Pane::view(std::size_t which) const {
-    if (which >= count()) return nullptr;
+// The card shown, or none while the pane holds none.
+Card* Pane::card() const { return cards_.empty() ? nullptr : cards_[shown_].get(); }
 
-    tal::Column& one = page(which);
-
-    return one.children().empty() ? nullptr : dynamic_cast<View*>(&*one.children().begin());
+// The focus into the view of the card shown, or onto "Open a card" while there is none.
+void Pane::focus_in() {
+    if (view_ != nullptr) {
+        view_->focus_in();
+    } else {
+        opener_->focus();
+    }
 }
 
-// The view of the tab shown, or none in a pane without tabs.
-View* Pane::shown_view() const { return count() == 0 ? nullptr : view(std::min(*current, count() - 1)); }
+// The pane in the language spoken now: "Open a card", the titles on the strip, and the view of the
+// card shown made again from the card, which keeps its state.
+void Pane::respoken() {
+    open_->text(said::panes::open());
+
+    if (view_ != nullptr) {
+        (void)children().remove(*view_);
+        view_ = nullptr;
+        viewed();
+    }
+
+    relayout();
+}
+
+// Remembers `one` as the folder the last card of the pane showed, which "Open a card" starts from.
+void Pane::last_folder(tal::Path one) { last_folder_ = std::move(one); }
 
 // Writes the pane's number `one` in its top edge.
-void Pane::number(std::size_t one) { heading = std::to_string(one); }
+void Pane::number(std::size_t one) {
+    if (one == number_) return;
+
+    number_ = one;
+    relayout();
+}
 
 // Marks the pane as the one the commands act on (the state `current`, which the skin shows), or
 // not.
 void Pane::active(bool on) { state(tal::State::current, on); }
 
-// The pane as the layout keeps it: its tabs, each the view's own record, and which one is shown.
-tal::json::Value Pane::saved() const {
-    tal::json::Value made = tal::json::Value::object();
-    tal::json::Value tabs = tal::json::Value::array();
+// Shows the veil of a choice of panes, with `one`'s words (and in the class "here" when it keeps
+// things here), or none.
+void Pane::target(std::optional<Target> one) {
+    target_ = std::move(one);
+    mark_->classes(target_ && target_->here ? std::vector<std::string>{"target", "here"} : std::vector<std::string>{"target"});
+    relayout();
+}
 
-    for (std::size_t which = 0; which < count(); ++which)
-        if (const View* one = view(which)) tabs.push(one->saved());
+// Whether the pane takes entries carried over it (to copy or move them there), which the veil
+// shows while it holds them.
+void Pane::receiving(bool on) {
+    if (on == receiving_) return;
 
-    made.put("tabs", std::move(tabs));
-    made.put("shown", static_cast<std::int64_t>(count() == 0 ? 0 : std::min(*current, count() - 1)));
+    receiving_ = on;
+    relayout();
+}
+
+// The card of the pane's own that is carried away, or none; it shows so on the strip.
+void Pane::holding(const Card* one) {
+    holding_ = one;
+    repaint();
+}
+
+// What a card carried over the strip would do there (`aim_at`), shown on it: the gap it would go
+// into marked ▌ (the part "slot"); none off the strip.
+void Pane::aim(std::optional<Aim> one) {
+    if (one == aim_) return;
+
+    aim_ = std::move(one);
+    repaint();
+}
+
+// What the card `carried` brought to `screen`, a spot of the screen, would do on the strip: go into
+// the gap past the cards whose middle lies before the spot (the first gap on a strip without cards;
+// none where it stands already, the gaps on either side of it). None off the strip.
+std::optional<Pane::Aim> Pane::aim_at(tal::Spot screen, const Card& carried) const {
+    const std::optional<tal::Spot> here = local(screen);
+
+    if (!here || here->y != 0) return std::nullopt;
+
+    Aim made;
+    std::optional<std::size_t> slot;
+
+    if (cards_.empty()) slot = 0;
+
+    for (const Piece& one : pieces(area().size.wide)) {
+        if (one.kind != Piece::Kind::card) continue;
+
+        if (!slot) slot = one.card;
+
+        if (one.x + one.wide / 2 < here->x) slot = one.card + 1;
+    }
+
+    const std::optional<std::size_t> at = place_of(carried);
+
+    if (slot && at && (*slot == *at || *slot == *at + 1)) slot.reset();
+
+    made.slot = slot;
 
     return made;
+}
+
+// The node that takes what is carried over the pane: the veil of a choice while it shows (which is
+// lit so), else the pane.
+tal::Node& Pane::taker() { return target_ ? static_cast<tal::Node&>(*mark_) : *this; }
+
+// Whether `screen` lies on "+".
+bool Pane::adding_at(tal::Spot screen) const {
+    const std::optional<Piece> piece = piece_at(screen);
+
+    return piece && piece->kind == Piece::Kind::add;
+}
+
+// The size the view wants.
+tal::Size Pane::measure(tal::Limits room) const { return view_ != nullptr ? view_->measured(room) : tal::Size{0, 0}; }
+
+// The view over the whole inside (or, without one, "Open a card" in the middle), the veils over it
+// while they show; the strip scrolled to the shown card when that changed.
+void Pane::arrange(tal::Area inside) {
+    const tal::Area none{inside.at, {0, 0}};
+
+    if (!cards_.empty()) {
+        const Fit fit = fitted(area().size.wide);
+
+        if (fit.whole) {
+            first_ = 0;
+        } else {
+            first_ = std::min(first_, furthest(fit));
+
+            if (reveal_) {
+                first_ = std::min(first_, shown_);
+
+                while (first_ < shown_ && last_from(fit, first_) < shown_) ++first_;
+            }
+        }
+
+        reveal_ = false;
+    }
+
+    if (view_ != nullptr) view_->placed(inside);
+
+    const tal::Size button = opener_->measured(tal::Limits{{0, 0}, inside.size});
+    const tal::Spot middle{inside.at.x + std::max((inside.size.wide - button.wide) / 2, 0), inside.at.y + std::max((inside.size.high - button.high) / 2, 0)};
+
+    opener_->placed(view_ == nullptr ? tal::Area{middle, button} : none);
+    shade_->placed(receiving_ ? inside : none);
+    mark_->placed(target_ ? inside : none);
+}
+
+// The strip in the top edge: the number, the pieces in their looks, a line of the edge after each,
+// and the gap a card carried over it would go into.
+void Pane::outline(tal::Canvas& box) const {
+    const int wide = box.size().wide;
+
+    if (wide < 4) return;
+
+    (void)box.put({1, 0}, std::to_string(number_), look("heading"));
+
+    const std::vector<Piece> all = pieces(wide);
+    const tal::Look edge = look("edge");
+
+    for (const Piece& one : all) {
+        if (one.kind == Piece::Kind::add) {
+            (void)box.put({one.x, 0}, one.text, look("add"));
+
+            continue;
+        }
+
+        if (one.kind != Piece::Kind::card) {
+            (void)box.put({one.x, 0}, one.text, look("more"));
+            (void)box.put({one.x + one.wide, 0}, "│", edge);
+
+            continue;
+        }
+
+        const Card& card = *cards_[one.card];
+        tal::States states = this->states();
+
+        states.set(tal::State::mark, one.card == shown_);
+        states.set(tal::State::select, &card == holding_);
+
+        const tal::Look plain = look("card", states);
+        int x = one.x + box.put({one.x, 0}, " ", plain);
+
+        if (card.programmed()) {
+            x += box.put({x, 0}, "◆", look("sign", states));
+            x += box.put({x, 0}, " ", plain);
+        }
+
+        x += box.put({x, 0}, one.text, plain);
+        (void)box.put({x, 0}, " ", plain);
+        (void)box.put({one.x + one.wide, 0}, "│", edge);
+    }
+
+    if (!aim_ || !aim_->slot) return;
+
+    if (cards_.empty()) (void)box.put({fitted(wide).start - 1, 0}, "▌", look("slot"));
+
+    for (const Piece& one : all) {
+        if (one.kind != Piece::Kind::card) continue;
+
+        if (one.card == *aim_->slot) (void)box.put({one.x - 1, 0}, "▌", look("slot"));
+
+        if (one.card + 1 == *aim_->slot) (void)box.put({one.x + one.wide, 0}, "▌", look("slot"));
+    }
+}
+
+// How the cards fit a strip `wide` cells long: where the first stands (past the corner, the number
+// and a cell of the edge), how much room they have before "+" and a cell of the edge before the
+// other corner, the width titles are cut to (20, less while they do not fit, 8 at least), whether
+// all of them fit, and each one's width with its spaces (and ◆).
+Pane::Fit Pane::fitted(int wide) const {
+    const tal::text::Rendering how = rendering();
+    Fit made;
+
+    made.start = 2 + tal::text::width(std::to_string(number_), how);
+    made.room = wide - made.start - 4;
+
+    for (made.cap = widest;; --made.cap) {
+        int sum = 0;
+
+        made.wide.clear();
+
+        for (const std::shared_ptr<Card>& one : cards_) {
+            made.wide.push_back(2 + (one->programmed() ? 2 : 0) + std::min(tal::text::width(one->title(), how), made.cap));
+            sum += made.wide.back() + 1;
+        }
+
+        made.whole = sum <= made.room;
+
+        if (made.whole || made.cap == narrowest) break;
+    }
+
+    return made;
+}
+
+// The last card a strip shows from the card `first` on, as `fit` measured them: past "‹" when there
+// are cards before it, as many as fit before "›" (none needed after the last card).
+std::size_t Pane::last_from(const Fit& fit, std::size_t first) const {
+    const std::size_t many = fit.wide.size();
+
+    if (fit.whole) return many - 1;
+
+    int used = first > 0 ? arrow + 1 : 0;
+    std::size_t at = first;
+
+    while (at < many && used + fit.wide[at] + 1 + (at + 1 < many ? arrow + 1 : 0) <= fit.room) used += fit.wide[at++] + 1;
+
+    return at > first ? at - 1 : first;
+}
+
+// The furthest card a strip as `fit` measured it starts from: one past the first from which the
+// last card shows, which leaves a little room after it; 0 for a strip that shows every card.
+std::size_t Pane::furthest(const Fit& fit) const {
+    const std::size_t many = fit.wide.size();
+
+    if (fit.whole || many == 0) return 0;
+
+    std::size_t first = 0;
+
+    while (last_from(fit, first) + 1 < many) ++first;
+
+    return std::min(first + 1, many - 1);
+}
+
+// The pieces of the strip in a frame `wide` cells long, each at its column: "‹" when it shows the
+// cards from a later one than the first, the cards it shows, "›" when some lie after them, then "+"
+// where there is room for it (right after the number, without cards).
+std::vector<Pane::Piece> Pane::pieces(int wide) const {
+    std::vector<Piece> made;
+
+    if (wide < 8) return made;
+
+    const Fit fit = fitted(wide);
+
+    if (cards_.empty()) {
+        made.push_back(Piece{Piece::Kind::add, 0, fit.start, 3, " + "});
+
+        return made;
+    }
+
+    const tal::text::Rendering how = rendering();
+    const std::size_t first = fit.whole ? 0 : std::min(first_, cards_.size() - 1);
+    const std::size_t last = last_from(fit, first);
+    int x = fit.start;
+
+    if (first > 0) {
+        made.push_back(Piece{Piece::Kind::earlier, 0, x, arrow, " ‹ "});
+        x += arrow + 1;
+    }
+
+    for (std::size_t at = first; at <= last; ++at) {
+        made.push_back(Piece{Piece::Kind::card, at, x, fit.wide[at], clipped(cards_[at]->title(), fit.cap, how)});
+        x += fit.wide[at] + 1;
+    }
+
+    if (last + 1 < cards_.size()) {
+        made.push_back(Piece{Piece::Kind::later, 0, x, arrow, " › "});
+        x += arrow + 1;
+    }
+
+    if (x + 3 <= wide - 1) made.push_back(Piece{Piece::Kind::add, 0, x, 3, " + "});
+
+    return made;
+}
+
+// The piece of the strip under `screen`, a spot of the screen; none off the pieces.
+std::optional<Pane::Piece> Pane::piece_at(tal::Spot screen) const {
+    const std::optional<tal::Spot> here = local(screen);
+
+    if (!here || here->y != 0) return std::nullopt;
+
+    for (Piece& one : pieces(area().size.wide))
+        if (here->x >= one.x && here->x < one.x + one.wide) return std::move(one);
+
+    return std::nullopt;
+}
+
+// Puts in the view of the card shown, in place of the view there was (unless it is that card's);
+// with no card, no view.
+void Pane::viewed() {
+    if (cards_.empty()) {
+        if (view_ != nullptr) (void)children().remove(*view_);
+
+        view_ = nullptr;
+        relayout();
+
+        return;
+    }
+
+    Card& card = *cards_[shown_];
+
+    if (view_ == nullptr || &view_->card() != &card) {
+        if (view_ != nullptr) (void)children().remove(*view_);
+
+        view_ = &static_cast<View&>(children().insert(0, card.viewed()));
+        view_->share(tal::Share{1, 0});
+    }
+
+    relayout();
+}
+
+// Hears the cards: a new title is laid out on the strip again, which scrolls to the shown card;
+// entries carried off a card landing, a card asking to be closed, a file asked to be opened, a
+// filter given, an option asked to be changed and a property asked to be changed or copied are told
+// on (`EntriesLanded`, `CloseAsked`, `FileOpenAsked`, `Filtered`, `OptionAsked`, `PropertyAsked`).
+void Pane::heard() {
+    heard_.clear();
+
+    for (const std::shared_ptr<Card>& one : cards_) {
+        heard_.push_back(one->on<Retitled>([this](Retitled&) {
+            reveal_ = true;
+            relayout();
+        }));
+        heard_.push_back(one->on<EntriesLanded>([this](EntriesLanded& what) { notified(what); }));
+        heard_.push_back(one->on<CloseAsked>([this](CloseAsked& what) { notified(what); }));
+        heard_.push_back(one->on<FileOpenAsked>([this](FileOpenAsked& what) { notified(what); }));
+        heard_.push_back(one->on<Filtered>([this](Filtered& what) { notified(what); }));
+        heard_.push_back(one->on<OptionAsked>([this](OptionAsked& what) { notified(what); }));
+        heard_.push_back(one->on<PropertyAsked>([this](PropertyAsked& what) { notified(what); }));
+        heard_.push_back(one->on<TreeOpened>([this](TreeOpened& what) { notified(what); }));
+        heard_.push_back(one->on<TreePinned>([this](TreePinned& what) { notified(what); }));
+    }
+}
+
+// Scrolls the strip `by` cards (back when negative), no further than `furthest`.
+void Pane::scrolled(int by) {
+    if (cards_.empty()) return;
+
+    const auto most = static_cast<long long>(furthest(fitted(area().size.wide)));
+    const long long now = std::clamp(static_cast<long long>(first_) + by, 0LL, most);
+
+    first_ = static_cast<std::size_t>(now);
+    repaint();
+}
+
+// What the mouse did on the strip: a press on a card holds it until the release, and a move more
+// than a cell away carries it; the wheel scrolls; a click acts on the piece under it (see the
+// constructor).
+void Pane::stripped(tal::MouseEvent& what) {
+    if (what.press == tal::Press::up) {
+        pressed_.reset();
+
+        return;
+    }
+
+    if (what.press == tal::Press::move) {
+        if (!pressed_ || (std::abs(what.screen.x - pressed_->at.x) <= 1 && std::abs(what.screen.y - pressed_->at.y) <= 1)) return;
+
+        const std::shared_ptr<Card> card = pressed_->card.lock();
+
+        pressed_.reset();
+
+        if (card == nullptr || !place_of(*card)) return;
+
+        what.take();
+
+        const std::weak_ptr<tal::Node> self = weak_from_this();
+        CardLifted lifted{*card};
+
+        notified(lifted);
+        dragged(std::make_shared<CardCarried>(card, [self] {
+            const std::shared_ptr<tal::Node> held = self.lock();
+
+            if (auto* pane = dynamic_cast<Pane*>(held.get())) {
+                CardLanded landed;
+
+                pane->notified(landed);
+            }
+        }));
+
+        return;
+    }
+
+    const std::optional<tal::Spot> here = local(what.screen);
+
+    if (!here || here->y != 0) return;
+
+    if (what.press == tal::Press::wheel) {
+        if (what.steps == 0) return;
+
+        what.take();
+        scrolled(what.steps > 0 ? 1 : -1);
+
+        return;
+    }
+
+    const std::optional<Piece> piece = piece_at(what.screen);
+
+    if (what.press == tal::Press::down) {
+        pressed_.reset();
+
+        if (piece && piece->kind == Piece::Kind::card && what.button == tal::MouseButton::left) {
+            pressed_ = Hold{cards_[piece->card], what.screen};
+            capture();
+            what.take();
+        }
+
+        return;
+    }
+
+    if (what.press != tal::Press::click || !piece) return;
+
+    if (what.button == tal::MouseButton::middle && piece->kind == Piece::Kind::card) {
+        what.take();
+
+        CloseAsked asked{*cards_[piece->card]};
+
+        notified(asked);
+
+        return;
+    }
+
+    if (what.button != tal::MouseButton::left) return;
+
+    what.take();
+
+    switch (piece->kind) {
+        case Piece::Kind::card: {
+            CardPicked picked{*cards_[piece->card]};
+
+            notified(picked);
+
+            break;
+        }
+        case Piece::Kind::earlier: scrolled(-1); break;
+        case Piece::Kind::later: scrolled(1); break;
+        case Piece::Kind::add: {
+            CardAsked asked{*this};
+
+            notified(asked);
+
+            break;
+        }
+    }
 }
 
 }

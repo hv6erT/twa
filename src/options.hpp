@@ -1,0 +1,270 @@
+#pragma once
+
+#include <cstddef>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "tal/event.hpp"
+#include "tal/fs.hpp"
+#include "tal/key.hpp"
+#include "tal/layout.hpp"
+#include "tal/node.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/settings.hpp"
+#include "tal/views.hpp"
+
+#include "card.hpp"
+#include "filter.hpp"
+#include "folder.hpp"
+#include "skins.hpp"
+#include "translations.hpp"
+#include "view.hpp"
+
+namespace twa {
+
+class Tiles;
+
+struct OptionsAltered : tal::Event {};
+
+struct SkinTried : tal::Event {};
+
+struct TranslationsRead : tal::Event {};
+
+struct LayoutOption {
+    std::string id;
+    bool shown = true;
+};
+
+inline constexpr int fewest_kept = 10;
+inline constexpr int most_kept = 10000;
+
+struct KeyEntry {
+    std::string id;
+    std::string text;
+    bool line = false;
+};
+
+enum class CardStart { current, home, computer };
+
+enum class Trashless { ask, skip, erase };
+
+struct Rule {
+    std::string name;
+    std::string application;
+    std::string program;
+
+    friend bool operator==(const Rule&, const Rule&) = default;
+};
+
+class Options {
+public:
+    Options();
+
+    explicit Options(std::shared_ptr<tal::Settings> settings);
+
+    Options(const Options&) = delete;
+    Options& operator=(const Options&) = delete;
+
+    [[nodiscard]] tal::Settings& settings() const { return *settings_; }
+
+    [[nodiscard]] std::vector<LayoutOption> layouts() const;
+
+    [[nodiscard]] std::vector<std::string> offered() const;
+
+    bool toggle(std::size_t at);
+
+    bool shift(std::size_t at, bool up);
+
+    [[nodiscard]] std::map<std::string, Rule, std::less<>> rules() const;
+
+    [[nodiscard]] std::optional<Rule> rule_for(std::string_view extension) const;
+
+    void rule(std::string_view extension, Rule one);
+
+    void unrule(std::string_view extension);
+
+    [[nodiscard]] Filtering filtering() const;
+
+    void filtering(Filtering how);
+
+    [[nodiscard]] std::optional<tal::Key> key(std::string_view id) const;
+
+    [[nodiscard]] std::optional<tal::Key> builtin_key(std::string_view id) const;
+
+    [[nodiscard]] bool key_changed(std::string_view id) const;
+
+    [[nodiscard]] bool key_flawed(std::string_view id) const;
+
+    void key(std::string_view id, std::optional<tal::Key> one);
+
+    void key_reset(std::string_view id);
+
+    [[nodiscard]] const std::vector<KeyEntry>& catalogue() const { return catalogue_; }
+
+    void catalogue(std::vector<KeyEntry> entries);
+
+    [[nodiscard]] int journal_most() const;
+
+    void journal_most(int most);
+
+    [[nodiscard]] std::vector<tal::Path> favourites() const;
+
+    void favourites(const std::vector<tal::Path>& all);
+
+    [[nodiscard]] std::string console_shell() const;
+
+    void console_shell(std::string_view program);
+
+    [[nodiscard]] CardStart card_start() const;
+
+    void card_start(CardStart one);
+
+    [[nodiscard]] Listing listing() const;
+
+    void listing(const Listing& how);
+
+    [[nodiscard]] Sorting sorting() const;
+
+    void sorting(Sorting how);
+
+    [[nodiscard]] bool trash_asks() const;
+
+    void trash_asks(bool on);
+
+    [[nodiscard]] bool erase_asks() const;
+
+    void erase_asks(bool on);
+
+    [[nodiscard]] Trashless trashless() const;
+
+    void trashless(Trashless how);
+
+    [[nodiscard]] std::string language() const;
+
+    void language(std::string_view code);
+
+    [[nodiscard]] const Skins& skins() const { return *skins_; }
+
+    void skins(std::shared_ptr<const Skins> given);
+
+    [[nodiscard]] const Translations& translations() const { return *translations_; }
+
+    [[nodiscard]] std::shared_ptr<const Translations> translations_held() const { return translations_; }
+
+    void translations(std::shared_ptr<const Translations> given);
+
+    [[nodiscard]] std::string skin() const;
+
+    void skin(std::string_view name);
+
+    [[nodiscard]] const std::optional<std::string>& tried() const { return tried_; }
+
+    void tried(std::optional<std::string> name);
+
+    [[nodiscard]] const Skin& shown_skin() const;
+
+    template <typename E>
+    [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
+        return bell_.on<E>(std::move(what));
+    }
+
+private:
+    template <typename T>
+    void settled(tal::Setting<T> one, const T& value);
+
+    void altered() const;
+
+    void ruled(const std::map<std::string, Rule, std::less<>>& all);
+
+    std::shared_ptr<tal::Settings> settings_;
+    std::vector<KeyEntry> catalogue_;
+    std::shared_ptr<const Skins> skins_;
+    std::shared_ptr<const Translations> translations_;
+    std::optional<std::string> tried_;
+    tal::Bell bell_;
+};
+
+[[nodiscard]] tal::Path texts_folder(const Options& options);
+
+enum class OptionsPart { look, language, layouts, panes, removing, library, keys, opening, journal, console };
+
+class OptionsCard : public Card {
+public:
+    explicit OptionsCard(std::shared_ptr<Options> options, OptionsPart part = OptionsPart::look);
+
+    [[nodiscard]] static std::shared_ptr<OptionsCard> restored(std::shared_ptr<Options> options, const tal::json::Value& record);
+
+    [[nodiscard]] std::string kind() const override { return "options"; }
+
+    [[nodiscard]] std::string title() const override;
+
+    [[nodiscard]] bool programmed() const override { return true; }
+
+    [[nodiscard]] tal::json::Value saved() const override;
+
+    [[nodiscard]] std::shared_ptr<View> viewed() override;
+
+    [[nodiscard]] Options& options() const { return *options_; }
+
+    [[nodiscard]] OptionsPart part() const { return part_; }
+
+    void part(OptionsPart one);
+
+    void ask(OptionAsked::What what, std::string id) const;
+
+    void place(tal::Port<tal::fs::Files> files, tal::Path folder);
+
+    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
+
+    [[nodiscard]] const std::optional<tal::Path>& folder() const { return folder_; }
+
+private:
+    std::shared_ptr<Options> options_;
+    OptionsPart part_;
+    tal::Port<tal::fs::Files> files_;
+    std::optional<tal::Path> folder_;
+};
+
+class OptionsView : public View {
+public:
+    explicit OptionsView(std::shared_ptr<OptionsCard> card);
+
+    void focus_in() override;
+
+    [[nodiscard]] tal::List& parts() const { return *parts_; }
+
+    [[nodiscard]] tal::List* list() const;
+
+    [[nodiscard]] tal::Field* field() const;
+
+    [[nodiscard]] Tiles* tiles() const;
+
+private:
+    class Part;
+    class Look;
+    class Language;
+    class Layouts;
+    class Choices;
+    class Library;
+    class Keys;
+    class Opening;
+    class Journal;
+    class Console;
+
+    [[nodiscard]] OptionsCard& options_card() const;
+
+    void shown();
+
+    tal::List* parts_ = nullptr;
+    tal::Column* content_ = nullptr;
+    Part* part_ = nullptr;
+    tal::Hooks hooks_;
+};
+
+}

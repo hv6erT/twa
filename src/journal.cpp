@@ -1,0 +1,690 @@
+#include "journal.hpp"
+
+#include <algorithm>
+#include <array>
+#include <utility>
+
+#include "tal/bytes.hpp"
+#include "tal/layout.hpp"
+#include "tal/text.hpp"
+#include "tal/trouble.hpp"
+
+#include "said.hpp"
+
+namespace twa {
+
+namespace {
+
+constexpr std::array<std::string_view, 7> act_names{"copy", "move", "trash", "erase", "rename", "make", "alter"};
+
+constexpr std::array<std::string_view, 6> deed_names{"copied", "moved", "trashed", "erased", "made", "altered"};
+
+// The fields of a photo as the file keeps them: those set by their names (the keywords as a list),
+// those cleared as a list of names.
+tal::json::Value written_photo(const PhotoMeta& one) {
+    tal::json::Value made = tal::json::Value::object();
+    const tal::meta::Edit& set = one.set;
+
+    if (set.orientation) made.put("orientation", static_cast<std::int64_t>(*set.orientation));
+
+    if (set.taken) made.put("taken", *set.taken);
+
+    if (set.description) made.put("caption", *set.description);
+
+    if (set.creator) made.put("author", *set.creator);
+
+    if (set.copyright) made.put("copyright", *set.copyright);
+
+    if (set.rating) made.put("rating", *set.rating);
+
+    if (set.keywords) {
+        tal::json::Value words = tal::json::Value::array();
+
+        for (const std::string& word : *set.keywords) words.push(word);
+
+        made.put("keywords", std::move(words));
+    }
+
+    if (!one.cleared.empty()) {
+        tal::json::Value cleared = tal::json::Value::array();
+
+        for (const PhotoField field : one.cleared) cleared.push(std::string{photo_field_name(field)});
+
+        made.put("cleared", std::move(cleared));
+    }
+
+    return made;
+}
+
+// The fields of a photo read from their form in the file; what is missing or of another kind is
+// not held.
+PhotoMeta photo_of(const tal::json::Value& one) {
+    PhotoMeta made;
+    const auto text = [&one](std::string_view name, std::optional<std::string>& into) {
+        if (const tal::json::Value* found = one.find(name); found != nullptr && found->kind() == tal::json::Kind::string) into = found->string();
+    };
+
+    if (const tal::json::Value* found = one.find("orientation"); found != nullptr && found->kind() == tal::json::Kind::integer && found->integer() >= 1 && found->integer() <= 8)
+        made.set.orientation = static_cast<std::uint8_t>(found->integer());
+
+    text("taken", made.set.taken);
+    text("caption", made.set.description);
+    text("author", made.set.creator);
+    text("copyright", made.set.copyright);
+
+    if (const tal::json::Value* found = one.find("rating"); found != nullptr && found->kind() == tal::json::Kind::integer && found->integer() >= -1 && found->integer() <= 5)
+        made.set.rating = found->integer();
+
+    if (const tal::json::Value* found = one.find("keywords"); found != nullptr && found->kind() == tal::json::Kind::array) {
+        std::vector<std::string> words;
+
+        for (std::size_t at = 0; at < found->size(); ++at)
+            if (found->at(at).kind() == tal::json::Kind::string) words.push_back(found->at(at).string());
+
+        made.set.keywords = std::move(words);
+    }
+
+    if (const tal::json::Value* found = one.find("cleared"); found != nullptr && found->kind() == tal::json::Kind::array)
+        for (std::size_t at = 0; at < found->size(); ++at)
+            if (found->at(at).kind() == tal::json::Kind::string)
+                if (const std::optional<PhotoField> field = photo_field_named(found->at(at).string())) made.cleared.push_back(*field);
+
+    return made;
+}
+
+// Properties as the file keeps them: the attributes, the day of change in nanoseconds (so that an
+// undo gives it back whole), the rights and the fields of a photo, each only when it is held.
+tal::json::Value written_alteration(const Alteration& one) {
+    tal::json::Value made = tal::json::Value::object();
+
+    if (one.attributes) {
+        tal::json::Value attributes = tal::json::Value::object();
+
+        attributes.put("hidden", one.attributes->hidden);
+        attributes.put("readonly", one.attributes->readonly);
+        attributes.put("system", one.attributes->system);
+        attributes.put("executable", one.attributes->executable);
+        made.put("attributes", std::move(attributes));
+    }
+
+    if (one.modified) made.put("modified", static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(one.modified->time_since_epoch()).count()));
+
+    if (one.rights) made.put("rights", static_cast<std::int64_t>(*one.rights));
+
+    if (one.photo) made.put("photo", written_photo(*one.photo));
+
+    return made;
+}
+
+// Properties read from their form in the file; what is missing or of another kind is not held.
+Alteration alteration_of(const tal::json::Value* one) {
+    Alteration made;
+
+    if (one == nullptr || one->kind() != tal::json::Kind::object) return made;
+
+    if (const tal::json::Value* attributes = one->find("attributes"); attributes != nullptr && attributes->kind() == tal::json::Kind::object) {
+        const auto flag = [attributes](std::string_view name) {
+            const tal::json::Value* found = attributes->find(name);
+
+            return found != nullptr && found->kind() == tal::json::Kind::boolean && found->boolean();
+        };
+
+        made.attributes = tal::fs::Attributes{flag("hidden"), flag("readonly"), flag("system"), flag("executable")};
+    }
+
+    if (const tal::json::Value* modified = one->find("modified"); modified != nullptr && modified->kind() == tal::json::Kind::integer)
+        made.modified = std::chrono::system_clock::time_point{std::chrono::duration_cast<std::chrono::system_clock::duration>(std::chrono::nanoseconds{modified->integer()})};
+
+    if (const tal::json::Value* rights = one->find("rights"); rights != nullptr && rights->kind() == tal::json::Kind::integer && rights->integer() >= 0 && rights->integer() <= 07777)
+        made.rights = static_cast<std::uint16_t>(rights->integer());
+
+    if (const tal::json::Value* photo = one->find("photo"); photo != nullptr && photo->kind() == tal::json::Kind::object) made.photo = photo_of(*photo);
+
+    return made;
+}
+
+// The place of `name` among `names`, or none.
+template <std::size_t N>
+std::optional<std::size_t> place_of(const std::array<std::string_view, N>& names, std::string_view name) {
+    const auto found = std::find(names.begin(), names.end(), name);
+
+    return found == names.end() ? std::nullopt : std::optional<std::size_t>{static_cast<std::size_t>(found - names.begin())};
+}
+
+// What the journal calls an operation of the kind `kind`; none for an undo or a redo, which leave
+// no record of their own.
+std::optional<Journal::Act> act_of(Operation::Kind kind) {
+    switch (kind) {
+        case Operation::Kind::copy: return Journal::Act::copy;
+        case Operation::Kind::move: return Journal::Act::move;
+        case Operation::Kind::trash: return Journal::Act::trash;
+        case Operation::Kind::erase: return Journal::Act::erase;
+        case Operation::Kind::undo:
+        case Operation::Kind::redo: break;
+    }
+
+    return std::nullopt;
+}
+
+// Whether a step can be undone: all but what was erased.
+bool reversible(const Journal::Step& one) { return one.trace.deed != Operation::Deed::erased; }
+
+// The text of the string `name` of `object`, or nothing when it has none.
+std::string text_of(const tal::json::Value& object, std::string_view name) {
+    const tal::json::Value* found = object.find(name);
+
+    return found != nullptr && found->kind() == tal::json::Kind::string ? found->string() : std::string{};
+}
+
+// A record read from its JSON form; none when it is not one.
+std::optional<Journal::Record> record_of(const tal::json::Value& one) {
+    if (one.kind() != tal::json::Kind::object) return std::nullopt;
+
+    const tal::json::Value* id = one.find("id");
+    const tal::json::Value* when = one.find("when");
+    const tal::json::Value* steps = one.find("steps");
+    const std::optional<std::size_t> act = place_of(act_names, text_of(one, "act"));
+
+    if (id == nullptr || id->kind() != tal::json::Kind::integer || when == nullptr || when->kind() != tal::json::Kind::integer || steps == nullptr ||
+        steps->kind() != tal::json::Kind::array || !act)
+        return std::nullopt;
+
+    Journal::Record made;
+
+    made.id = static_cast<std::uint64_t>(id->integer());
+    made.when = std::chrono::system_clock::time_point{std::chrono::milliseconds{when->integer()}};
+    made.act = static_cast<Journal::Act>(*act);
+
+    if (const tal::json::Value* dropped = one.find("dropped"); dropped != nullptr && dropped->kind() == tal::json::Kind::boolean) made.dropped = dropped->boolean();
+
+    for (std::size_t at = 0; at < steps->size(); ++at) {
+        const tal::json::Value& step = steps->at(at);
+        const std::optional<std::size_t> deed = step.kind() == tal::json::Kind::object ? place_of(deed_names, text_of(step, "deed")) : std::nullopt;
+
+        if (!deed) return std::nullopt;
+
+        Journal::Step kept;
+
+        kept.trace = Operation::Trace{static_cast<Operation::Deed>(*deed), tal::Path::restored(text_of(step, "from")), tal::Path::restored(text_of(step, "to")),
+                                      tal::Path::restored(text_of(step, "kept")), alteration_of(step.find("before")), alteration_of(step.find("after"))};
+
+        if (const tal::json::Value* undone = step.find("undone"); undone != nullptr && undone->kind() == tal::json::Kind::boolean) kept.undone = undone->boolean();
+
+        made.steps.push_back(std::move(kept));
+    }
+
+    return made;
+}
+
+// The traces of `steps` at `at`, in that order.
+std::vector<Operation::Trace> traces_at(const std::vector<Journal::Step>& steps, const std::vector<std::size_t>& at) {
+    std::vector<Operation::Trace> made;
+
+    for (const std::size_t one : at) made.push_back(steps[one].trace);
+
+    return made;
+}
+
+}
+
+// An empty journal of at most `most` records, the oldest going first. It tells `Changes` whenever
+// its records change.
+Journal::Journal(std::size_t most) : most_(most) {}
+
+// Stops saving.
+Journal::~Journal() = default;
+
+// Hears `queue`: every operation that ends having done something becomes a record (`added`), and an
+// undo or a redo the journal started settles its record (`settled`). It also undoes and redoes
+// through it.
+void Journal::follow(std::shared_ptr<Operations> queue) {
+    queue_ = std::move(queue);
+    seen_.clear();
+    heard_ = queue_ != nullptr ? queue_->on<tal::Changes>([this](tal::Changes&) { heard(); }) : tal::Hook{};
+}
+
+// A record of what was done outside the queue (a rename, a new folder): `act` by `traces`.
+void Journal::noted(Act act, std::vector<Operation::Trace> traces) {
+    Record made;
+
+    made.act = act;
+
+    for (Operation::Trace& one : traces) made.steps.push_back(Step{std::move(one), false});
+
+    added(std::move(made));
+}
+
+// Undoes the newest record that has steps still to undo and is not being replayed: an operation
+// of the queue on its steps not undone yet (but erased ones, which cannot come back), through
+// `files`. None when there is nothing to undo or no queue.
+std::shared_ptr<Operation> Journal::undo(tal::Port<tal::fs::Files> files) {
+    if (queue_ == nullptr) return nullptr;
+
+    for (auto one = records_.rbegin(); one != records_.rend(); ++one) {
+        if (running(one->id)) continue;
+
+        std::vector<std::size_t> at;
+
+        for (std::size_t step = 0; step < one->steps.size(); ++step)
+            if (!one->steps[step].undone && reversible(one->steps[step])) at.push_back(step);
+
+        if (at.empty()) continue;
+
+        std::shared_ptr<Operation> made = queue_->replay(Operation::Kind::undo, std::move(files), traces_at(one->steps, at), described(*one));
+
+        running_.push_back(Running{made, one->id, std::move(at)});
+
+        return made;
+    }
+
+    return nullptr;
+}
+
+// Redoes the oldest record that has undone steps, was not dropped by a change made since and is not
+// being replayed: an operation of the queue on its undone steps, through `files`. None when there
+// is nothing to redo or no queue.
+std::shared_ptr<Operation> Journal::redo(tal::Port<tal::fs::Files> files) {
+    if (queue_ == nullptr) return nullptr;
+
+    for (Record& one : records_) {
+        if (one.dropped || running(one.id)) continue;
+
+        std::vector<std::size_t> at;
+
+        for (std::size_t step = 0; step < one.steps.size(); ++step)
+            if (one.steps[step].undone) at.push_back(step);
+
+        if (at.empty()) continue;
+
+        std::shared_ptr<Operation> made = queue_->replay(Operation::Kind::redo, std::move(files), traces_at(one.steps, at), described(one));
+
+        running_.push_back(Running{made, one.id, std::move(at)});
+
+        return made;
+    }
+
+    return nullptr;
+}
+
+// The version of the journal's file that this twa writes.
+constexpr std::int64_t journal_version = 1;
+
+// Takes the records of `text`, the journal as `written` keeps it, in place of those it holds;
+// false, and nothing changed, when the text is not such. The newest records stay when there are
+// more than it keeps. A journal of a version above `journal_version` comes from a newer twa
+// (`newer`): its records are read as far as they are understood, and it is not written over.
+bool Journal::read(std::string_view text) {
+    std::vector<Record> made;
+    bool later = false;
+
+    try {
+        const tal::json::Value whole = tal::json::parsed(text);
+        const tal::json::Value* records = whole.kind() == tal::json::Kind::object ? whole.find("records") : nullptr;
+
+        if (records == nullptr || records->kind() != tal::json::Kind::array) return false;
+
+        const tal::json::Value* version = whole.find("version");
+
+        later = version != nullptr && version->kind() == tal::json::Kind::integer && version->integer() > journal_version;
+
+        for (std::size_t at = 0; at < records->size(); ++at) {
+            std::optional<Record> one = record_of(records->at(at));
+
+            if (!one) return false;
+
+            made.push_back(std::move(*one));
+        }
+    } catch (const tal::Trouble&) {
+        return false;
+    }
+
+    if (made.size() > most_) made.erase(made.begin(), made.end() - static_cast<std::ptrdiff_t>(most_));
+
+    records_ = std::move(made);
+    newer_ = later;
+    next_ = 1;
+
+    for (const Record& one : records_) next_ = std::max(next_, one.id + 1);
+
+    told(tal::Changes{tal::Changes::Kind::reset});
+
+    return true;
+}
+
+// The journal as its file keeps it: its version (`journal_version`), every record, oldest first,
+// with its time in milliseconds, what it did and its steps with their paths as kept
+// (`Path::stored`), and for properties altered what they were and what they became.
+std::string Journal::written() const {
+    tal::json::Value records = tal::json::Value::array();
+
+    for (const Record& one : records_) {
+        tal::json::Value record = tal::json::Value::object();
+        tal::json::Value steps = tal::json::Value::array();
+
+        for (const Step& step : one.steps) {
+            tal::json::Value kept = tal::json::Value::object();
+
+            kept.put("deed", std::string{deed_names[static_cast<std::size_t>(step.trace.deed)]});
+            kept.put("from", std::string{step.trace.from.stored()});
+            kept.put("to", std::string{step.trace.to.stored()});
+            kept.put("kept", std::string{step.trace.kept.stored()});
+
+            if (step.trace.deed == Operation::Deed::altered) {
+                kept.put("before", written_alteration(step.trace.before));
+                kept.put("after", written_alteration(step.trace.after));
+            }
+            kept.put("undone", step.undone);
+            steps.push(std::move(kept));
+        }
+
+        record.put("id", one.id);
+        record.put("when", std::chrono::duration_cast<std::chrono::milliseconds>(one.when.time_since_epoch()).count());
+        record.put("act", std::string{act_names[static_cast<std::size_t>(one.act)]});
+        record.put("dropped", one.dropped);
+        record.put("steps", std::move(steps));
+        records.push(std::move(record));
+    }
+
+    tal::json::Value whole = tal::json::Value::object();
+
+    whole.put("version", journal_version);
+    whole.put("records", std::move(records));
+
+    return tal::json::written(whole, true);
+}
+
+// Keeps the journal as `file` through `files` from now on, written whole after every change.
+void Journal::keep(tal::Port<tal::fs::Files> files, tal::Path file) {
+    files_ = std::move(files);
+    file_ = std::move(file);
+}
+
+// One row a record, the newest first.
+std::size_t Journal::rows() const { return records_.size(); }
+
+// When the record was made, what it did, and whether it is undone ("yes", "partly", or nothing);
+// a record undone whole is in the part "undone".
+tal::Entry Journal::entry(std::size_t row, std::size_t column) const {
+    const Record& one = records_.at(records_.size() - 1 - row);
+    const auto reversed = static_cast<std::size_t>(std::count_if(one.steps.begin(), one.steps.end(), [](const Step& step) { return step.undone; }));
+    const auto undoable = static_cast<std::size_t>(std::count_if(one.steps.begin(), one.steps.end(), reversible));
+    const bool whole = reversed > 0 && reversed == undoable;
+    const std::string part = whole ? "undone" : "";
+
+    switch (column) {
+        case 0: return tal::Entry{tal::text::date(one.when, tal::text::Style::stamp), part, {}, tal::Elide::none, false};
+        case 1: return tal::Entry{described(one), part, {}, tal::Elide::middle, false};
+        default: return tal::Entry{whole ? said::journal::yes() : reversed > 0 ? said::journal::partly() : std::string{}, part, {}, tal::Elide::none, false};
+    }
+}
+
+// The queue changed: operations that ended and were not seen ended yet become records, or settle
+// the record they replayed.
+void Journal::heard() {
+    std::erase_if(seen_, [](const std::weak_ptr<Operation>& one) { return one.expired(); });
+
+    for (const std::shared_ptr<Operation>& one : queue_->all()) {
+        if (!one->finished()) continue;
+
+        if (std::any_of(seen_.begin(), seen_.end(), [&one](const std::weak_ptr<Operation>& seen) { return seen.lock() == one; })) continue;
+
+        seen_.push_back(one);
+
+        const auto replaying = std::find_if(running_.begin(), running_.end(), [&one](const Running& running) { return running.operation.lock() == one; });
+
+        if (replaying != running_.end()) {
+            const Running running = *replaying;
+
+            running_.erase(replaying);
+            settled(*one, running);
+
+            continue;
+        }
+
+        const std::optional<Act> act = act_of(one->kind());
+
+        if (!act || one->traces().empty()) continue;
+
+        Record made;
+
+        made.act = *act;
+
+        for (const Operation::Trace& trace : one->traces()) made.steps.push_back(Step{trace, false});
+
+        added(std::move(made));
+    }
+}
+
+// The undo or redo `one` ended: the steps it replayed are undone, or done again (a step thrown into
+// the trash again keeps where the trash keeps it now).
+void Journal::settled(const Operation& one, const Running& running) {
+    Record* record = found(running.id);
+
+    if (record == nullptr) return;
+
+    const bool undoing = one.kind() == Operation::Kind::undo;
+
+    for (const std::size_t replayed : one.replayed()) {
+        Step& step = record->steps.at(running.at.at(replayed));
+
+        step.undone = undoing;
+
+        if (!undoing) step.trace.kept = one.steps().at(replayed).kept;
+    }
+
+    changed();
+}
+
+// Adds `made` as the newest record, now: what was undone before it can no longer be redone
+// (`dropped`), and the oldest records go past the most kept.
+void Journal::added(Record made) {
+    for (Record& one : records_)
+        if (std::any_of(one.steps.begin(), one.steps.end(), [](const Step& step) { return step.undone; })) one.dropped = true;
+
+    made.id = next_++;
+    made.when = std::chrono::system_clock::now();
+    records_.push_back(std::move(made));
+
+    if (records_.size() > most_) records_.erase(records_.begin(), records_.end() - static_cast<std::ptrdiff_t>(most_));
+
+    changed();
+}
+
+// Keeps at most `many` records (at least one) from now on; the oldest beyond go at once.
+void Journal::most(std::size_t many) {
+    most_ = std::max<std::size_t>(many, 1);
+
+    if (records_.size() <= most_) return;
+
+    records_.erase(records_.begin(), records_.end() - static_cast<std::ptrdiff_t>(most_));
+    changed();
+}
+
+// The records changed: the views hear it, and the file is written anew when the journal is kept.
+void Journal::changed() {
+    told(tal::Changes{tal::Changes::Kind::reset});
+
+    if (!files_ || file_.empty() || newer_) return;
+
+    if (saving_) {
+        again_ = true;
+
+        return;
+    }
+
+    saving_ = true;
+    scope_.run(saved());
+}
+
+// Writes the journal to its file, whole or not at all, in a folder made when missing, and again for
+// as long as it changed meanwhile; a write that fails waits for the next change.
+tal::Task<void> Journal::saved() {
+    do {
+        again_ = false;
+
+        const std::string text = written();
+
+        try {
+            try {
+                tal::Task<void> making = (**files_).make(file_.parent());
+
+                co_await std::move(making);
+            } catch (const tal::Trouble&) {
+            }
+
+            tal::Task<void> writing = (**files_).write(file_, tal::bytes(text));
+
+            co_await std::move(writing);
+        } catch (const tal::Trouble&) {
+        }
+    } while (again_);
+
+    saving_ = false;
+}
+
+// The record of the id `id`, or none.
+Journal::Record* Journal::found(std::uint64_t id) {
+    const auto at = std::find_if(records_.begin(), records_.end(), [id](const Record& one) { return one.id == id; });
+
+    return at == records_.end() ? nullptr : &*at;
+}
+
+// Whether an undo or a redo of the record of the id `id` is under way.
+bool Journal::running(std::uint64_t id) const {
+    return std::any_of(running_.begin(), running_.end(), [id](const Running& one) { return one.id == id && !one.operation.expired(); });
+}
+
+// What `one` did, as the journal says it: the name of a single entry, the count of several, and
+// where they went; a rename by both names, a new folder by its path, properties altered by the
+// name or the count.
+std::string described(const Journal::Record& one) {
+    const auto first = [&one](std::initializer_list<Operation::Deed> deeds) -> const Operation::Trace* {
+        for (const Journal::Step& step : one.steps)
+            if (std::find(deeds.begin(), deeds.end(), step.trace.deed) != deeds.end()) return &step.trace;
+
+        return nullptr;
+    };
+    const auto counted = [&one](std::initializer_list<Operation::Deed> deeds) {
+        return static_cast<std::size_t>(std::count_if(one.steps.begin(), one.steps.end(), [&deeds](const Journal::Step& step) {
+            return std::find(deeds.begin(), deeds.end(), step.trace.deed) != deeds.end();
+        }));
+    };
+
+    switch (one.act) {
+        case Journal::Act::copy:
+        case Journal::Act::move: {
+            const Operation::Deed deed = one.act == Journal::Act::copy ? Operation::Deed::copied : Operation::Deed::moved;
+            const Operation::Trace* trace = first({deed});
+            const std::size_t many = counted({deed});
+
+            if (trace == nullptr) return {};
+
+            const std::string name{trace->from.name()};
+            const std::string where = trace->to.parent().text();
+
+            if (one.act == Journal::Act::copy) return many == 1 ? said::journal::copy_named(name, where) : said::journal::copy(many, std::to_string(many), where);
+
+            return many == 1 ? said::journal::move_named(name, where) : said::journal::move(many, std::to_string(many), where);
+        }
+        case Journal::Act::trash:
+        case Journal::Act::erase: {
+            const Operation::Trace* trace = first({Operation::Deed::trashed, Operation::Deed::erased});
+            const std::size_t many = counted({Operation::Deed::trashed, Operation::Deed::erased});
+
+            if (trace == nullptr) return {};
+
+            const std::string name{trace->from.name()};
+
+            if (one.act == Journal::Act::trash) return many == 1 ? said::journal::trash_named(name) : said::journal::trash(many, std::to_string(many));
+
+            return many == 1 ? said::journal::erase_named(name) : said::journal::erase(many, std::to_string(many));
+        }
+        case Journal::Act::rename: {
+            const Operation::Trace* trace = first({Operation::Deed::moved});
+
+            return trace == nullptr ? std::string{} : said::journal::rename(std::string{trace->from.name()}, std::string{trace->to.name()});
+        }
+        case Journal::Act::make: {
+            const Operation::Trace* trace = first({Operation::Deed::made});
+
+            return trace == nullptr ? std::string{} : said::journal::make(trace->to.text());
+        }
+        case Journal::Act::alter: {
+            const Operation::Trace* trace = first({Operation::Deed::altered});
+            const std::size_t many = counted({Operation::Deed::altered});
+
+            if (trace == nullptr) return {};
+
+            return many == 1 ? said::journal::alter_named(std::string{trace->from.name()}) : said::journal::alter(many, std::to_string(many));
+        }
+    }
+
+    return {};
+}
+
+// The card of the journal of changes, `journal` when it is given at once; a card read from a layout
+// is given the screen's journal later (`show`), and tells `Restated` then.
+JournalCard::JournalCard(std::shared_ptr<Journal> journal) : journal_(std::move(journal)) {}
+
+// A card of the journal from the record of a layout; the screen gives it the journal.
+std::shared_ptr<JournalCard> JournalCard::restored(const tal::json::Value& record) {
+    auto made = std::make_shared<JournalCard>();
+
+    made->named_from(record);
+
+    return made;
+}
+
+// "Change log", whatever the journal holds.
+std::string JournalCard::title() const { return said::journal::title(); }
+
+// The card as the layout keeps it: its kind and id.
+tal::json::Value JournalCard::saved() const { return recorded(); }
+
+// A view of the card for a pane.
+std::shared_ptr<View> JournalCard::viewed() { return std::make_shared<JournalView>(std::static_pointer_cast<JournalCard>(shared_from_this())); }
+
+// Shows `journal`, once; a card showing a journal keeps it.
+void JournalCard::show(std::shared_ptr<Journal> journal) {
+    if (journal_ != nullptr || journal == nullptr) return;
+
+    journal_ = std::move(journal);
+
+    Restated made;
+
+    told(made);
+}
+
+// A view of the journal, in the class "journal": a row a record, the newest first, with when it
+// was made, what it did and whether it is undone, over a line of its keys. Until the card has the
+// journal it shows nothing.
+JournalView::JournalView(std::shared_ptr<JournalCard> card) : View(card) {
+    add_class("journal");
+    hooks_.add(card->on<Restated>([this](Restated&) { built(); }));
+    built();
+}
+
+// The card shown.
+JournalCard& JournalView::journal() const { return static_cast<JournalCard&>(card()); }
+
+// The focus goes to the table.
+void JournalView::focus_in() {
+    if (table_ != nullptr) table_->focus();
+}
+
+// The table of the journal over the line of its keys, in a column, once the card has the journal.
+void JournalView::built() {
+    if (table_ != nullptr || journal().journal() == nullptr) return;
+
+    tal::Column& column = children().add<tal::Column>();
+
+    table_ = &column.children().add<tal::Table>(journal().journal(),
+                                                std::vector<tal::Heading>{{said::journal::when(), tal::Share{0, 16}}, {said::journal::what(), tal::Share{3, 20}}, {said::journal::undone(), tal::Share{0, 8}}});
+    table_->share(tal::Share{1, 0});
+
+    tal::Label& keys = column.children().add<tal::Label>(said::journal::keys());
+
+    keys.add_class("status");
+}
+
+}

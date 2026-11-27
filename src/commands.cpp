@@ -35,6 +35,15 @@ std::vector<std::shared_ptr<tal::Action>> Commands::all() const {
     return made;
 }
 
+// The ids of all the commands in the order they were added.
+std::vector<std::string> Commands::ids() const {
+    std::vector<std::string> made;
+
+    for (const Command& one : commands_) made.push_back(one.id);
+
+    return made;
+}
+
 // Runs the first enabled command on `key` (keys alike as tal compares them) and says whether one
 // ran.
 bool Commands::run(tal::Key key) const {

@@ -1,0 +1,259 @@
+#pragma once
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "tal/action.hpp"
+#include "tal/controls.hpp"
+#include "tal/key.hpp"
+#include "tal/desktop.hpp"
+#include "tal/event.hpp"
+#include "tal/fs.hpp"
+#include "tal/model.hpp"
+#include "tal/geometry.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/task.hpp"
+#include "tal/views.hpp"
+#include "tal/window.hpp"
+
+#include "operations.hpp"
+
+namespace twa {
+
+#ifdef _WIN32
+inline constexpr bool windows_names = true;
+#else
+inline constexpr bool windows_names = false;
+#endif
+
+[[nodiscard]] std::optional<std::string> flaw(std::string_view name, bool windows = windows_names);
+
+[[nodiscard]] std::string chosen_said(const std::vector<tal::fs::Entry>& chosen);
+
+[[nodiscard]] tal::Button* button_of(tal::Node& from, const tal::Action& one);
+
+[[nodiscard]] tal::Hook standing(tal::Window& window, tal::Node& on);
+
+[[nodiscard]] tal::Path folder_of(std::string_view typed);
+
+struct Offer {
+    std::string mark;
+    std::string path;
+};
+
+class DestinationForm : public tal::Form {
+public:
+    DestinationForm(Operation::Kind kind, const std::vector<tal::fs::Entry>& chosen, tal::Port<tal::fs::Files> files, std::vector<Offer> offered, std::function<void(tal::Path)> settled);
+
+    [[nodiscard]] tal::Field& field() const { return *field_; }
+
+    [[nodiscard]] const std::vector<Offer>& offered() const { return offered_; }
+
+    [[nodiscard]] tal::Label& note() const { return *note_; }
+
+    void dropped();
+
+    void browsed(const tal::Path& folder);
+
+    void pointed(const tal::Path& folder, std::size_t pane);
+
+    void focused();
+
+private:
+    tal::Task<void> listed(tal::Path folder);
+
+    tal::Port<tal::fs::Files> files_;
+    std::vector<Offer> offered_;
+    std::function<void(tal::Path)> settled_;
+    tal::Field* field_ = nullptr;
+    tal::Label* note_ = nullptr;
+    std::shared_ptr<tal::Action> browse_;
+    std::shared_ptr<tal::Action> go_;
+    std::shared_ptr<tal::Action> cancel_;
+    std::map<std::string, std::vector<std::string>> folders_;
+    tal::Scope lists_;
+    tal::Hook standing_;
+    tal::Hooks heard_;
+};
+
+struct OutsideClicked : tal::Event {
+    explicit OutsideClicked(tal::Spot where) : screen(where) {}
+
+    tal::Spot screen;
+};
+
+struct BrowseAsked : tal::Event {
+    explicit BrowseAsked(tal::Path from) : folder(std::move(from)) {}
+
+    tal::Path folder;
+};
+
+class OpenForm : public tal::Form {
+public:
+    OpenForm(tal::Path folder, std::function<void(OpenForm&, tal::Path)> settled);
+
+    [[nodiscard]] tal::Field& field() const { return *field_; }
+
+    [[nodiscard]] tal::Label& note() const { return *note_; }
+
+    void refused(std::string why);
+
+    void browsed(const tal::Path& folder);
+
+    void focused();
+
+private:
+    std::function<void(OpenForm&, tal::Path)> settled_;
+    tal::Field* field_ = nullptr;
+    tal::Label* note_ = nullptr;
+    std::shared_ptr<tal::Action> browse_;
+    std::shared_ptr<tal::Action> go_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Hook standing_;
+    tal::Hooks heard_;
+};
+
+class QuestionForm : public tal::Form {
+public:
+    explicit QuestionForm(std::shared_ptr<Operation> asking);
+
+    [[nodiscard]] const std::shared_ptr<Operation>& operation() const { return asking_; }
+
+    [[nodiscard]] tal::Tick* always() const { return always_; }
+
+    void focused();
+
+private:
+    std::shared_ptr<Operation> asking_;
+    tal::Tick* always_ = nullptr;
+    tal::Button* first_ = nullptr;
+    tal::Hook standing_;
+    std::vector<std::shared_ptr<tal::Action>> answers_;
+    tal::Hooks heard_;
+};
+
+class NameForm : public tal::Form {
+public:
+    NameForm(std::string title, std::string answer, std::string name, std::function<void(NameForm&, std::string)> settled);
+
+    [[nodiscard]] tal::Field& field() const { return *field_; }
+
+    [[nodiscard]] tal::Label& note() const { return *note_; }
+
+    void refused(std::string why);
+
+    void focused();
+
+private:
+    void checked();
+
+    std::function<void(NameForm&, std::string)> settled_;
+    tal::Field* field_ = nullptr;
+    tal::Label* note_ = nullptr;
+    std::shared_ptr<tal::Action> go_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Hook standing_;
+    tal::Hooks heard_;
+};
+
+
+struct ProgramChosen : tal::Event {
+    ProgramChosen(tal::Application chosen, bool kept) : program(std::move(chosen)), always(kept) {}
+
+    tal::Application program;
+    bool always;
+};
+
+struct ProgramNamed : tal::Event {
+    explicit ProgramNamed(bool kept) : always(kept) {}
+
+    bool always;
+};
+
+struct SystemChosen : tal::Event {};
+
+class Programs : public tal::Model {
+public:
+    Programs(std::vector<tal::Application> programs, bool system);
+
+    [[nodiscard]] std::size_t rows() const override { return programs_.size() + (system_ ? 2 : 1); }
+
+    [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override;
+
+    [[nodiscard]] const std::vector<tal::Application>& programs() const { return programs_; }
+
+    [[nodiscard]] bool system() const { return system_; }
+
+private:
+    std::vector<tal::Application> programs_;
+    bool system_;
+};
+
+class OpenWithForm : public tal::Form {
+public:
+    OpenWithForm(std::string file, std::string extension, std::vector<tal::Application> programs, bool system);
+
+    [[nodiscard]] tal::List& list() const { return *list_; }
+
+    [[nodiscard]] tal::Tick* always() const { return always_; }
+
+private:
+    void picked(std::size_t row);
+
+    std::shared_ptr<Programs> programs_;
+    tal::List* list_ = nullptr;
+    tal::Tick* always_ = nullptr;
+    std::shared_ptr<tal::Action> go_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Hooks heard_;
+};
+
+struct ShortcutChosen : tal::Event {
+    enum class Way { key, builtin, none };
+
+    ShortcutChosen(Way chosen, std::optional<tal::Key> one, std::string owner) : way(chosen), key(one), from(std::move(owner)) {}
+
+    Way way;
+    std::optional<tal::Key> key;
+    std::string from;
+};
+
+struct Holder {
+    tal::Key key;
+    std::string id;
+    std::string text;
+};
+
+class RecordForm : public tal::Form {
+public:
+    RecordForm(std::string command, std::optional<tal::Key> now, std::optional<tal::Key> builtin, std::vector<Holder> holders);
+
+    [[nodiscard]] std::optional<tal::Key> got() const { return got_; }
+
+    [[nodiscard]] const Holder* holder() const { return holder_; }
+
+private:
+    void recorded(tal::Key one);
+
+    void chosen(ShortcutChosen::Way way);
+
+    std::vector<Holder> holders_;
+    std::optional<tal::Key> got_;
+    const Holder* holder_ = nullptr;
+    tal::Label* key_ = nullptr;
+    tal::Label* note_ = nullptr;
+    std::shared_ptr<tal::Action> assign_;
+    std::shared_ptr<tal::Action> builtin_;
+    std::shared_ptr<tal::Action> none_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Hooks heard_;
+};
+
+}

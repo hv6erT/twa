@@ -1,10 +1,12 @@
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,11 +16,15 @@
 #include "tal/document.hpp"
 #include "tal/fs.hpp"
 #include "tal/json.hpp"
+#include "tal/model.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 #include "tal/text.hpp"
+#include "tal/views.hpp"
 
+#include "card.hpp"
+#include "filter.hpp"
 #include "view.hpp"
 
 namespace twa {
@@ -32,37 +38,83 @@ struct Sorting {
     friend bool operator==(const Sorting&, const Sorting&) = default;
 };
 
-class FolderView : public View {
+struct Columns {
+    bool size = true;
+    bool modified = true;
+    bool created = false;
+    bool attributes = false;
+
+    friend bool operator==(const Columns&, const Columns&) = default;
+};
+
+struct Listing {
+    bool hidden = true;
+    bool folders_first = true;
+    Columns columns;
+    bool bytes = false;
+
+    friend bool operator==(const Listing&, const Listing&) = default;
+};
+
+class FolderCard : public Card {
 public:
-    FolderView(tal::Port<tal::fs::Files> files, tal::Path folder, Sorting sorting = {}, std::optional<std::string> cursor = std::nullopt);
+    FolderCard(tal::Port<tal::fs::Files> files, tal::Path folder, Sorting sorting = {}, std::optional<std::string> cursor = std::nullopt);
 
-    ~FolderView() override;
+    ~FolderCard() override;
 
-    [[nodiscard]] static std::shared_ptr<FolderView> restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record);
+    [[nodiscard]] static std::shared_ptr<FolderCard> restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record);
 
     [[nodiscard]] std::string kind() const override { return "folder"; }
 
     [[nodiscard]] std::string title() const override;
 
+    [[nodiscard]] bool programmed() const override { return false; }
+
     [[nodiscard]] tal::json::Value saved() const override;
 
-    [[nodiscard]] std::shared_ptr<View> twin() const override;
-
-    void focus_in() override;
+    [[nodiscard]] std::shared_ptr<View> viewed() override;
 
     [[nodiscard]] const tal::Path& folder() const { return folder_; }
+
+    [[nodiscard]] bool computer() const { return folder_.empty(); }
+
+    [[nodiscard]] const tal::Path& wanted() const { return wanted_; }
 
     [[nodiscard]] bool reading() const { return reading_; }
 
     [[nodiscard]] Sorting sorting() const { return sorting_; }
 
+    [[nodiscard]] const Listing& listing() const { return listing_; }
+
+    void listing(Listing how);
+
     [[nodiscard]] const std::string& trouble() const { return trouble_; }
+
+    [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
+
+    [[nodiscard]] std::shared_ptr<tal::Model> rows() const;
 
     [[nodiscard]] std::vector<std::string> names() const;
 
+    [[nodiscard]] std::size_t cursor() const { return cursor_; }
+
+    void cursor(std::size_t row);
+
     [[nodiscard]] std::optional<tal::fs::Entry> current() const;
 
+    [[nodiscard]] bool marked(std::size_t row) const;
+
+    [[nodiscard]] std::vector<std::size_t> marks() const;
+
     [[nodiscard]] std::vector<tal::fs::Entry> marked() const;
+
+    [[nodiscard]] std::size_t count() const;
+
+    [[nodiscard]] std::size_t total() const;
+
+    [[nodiscard]] const Filter& filter() const { return filter_; }
+
+    void filter(Filter one);
 
     void go(tal::Path to);
 
@@ -72,7 +124,13 @@ public:
 
     void forward();
 
-    void refresh();
+    void went(std::ptrdiff_t steps);
+
+    [[nodiscard]] std::vector<tal::Path> behind() const;
+
+    [[nodiscard]] std::vector<tal::Path> ahead() const;
+
+    void refresh(std::optional<std::string> cursor = std::nullopt);
 
     void stop();
 
@@ -86,30 +144,138 @@ public:
 
     void select_all(bool on);
 
+    void clicked(std::size_t row, tal::Mods mods, std::size_t anchor);
+
+    [[nodiscard]] std::vector<tal::fs::Entry> lifted(std::size_t row) const;
+
+    void picked(std::size_t row);
+
+    void landed() const;
+
+    void cut(const std::vector<tal::Path>& paths);
+
+    [[nodiscard]] std::optional<tal::Path> destination(std::size_t row) const;
+
+    void searched(std::string_view start);
+
 private:
     class Rows;
-    class Grid;
 
     struct Visit {
         tal::Path folder;
         std::optional<std::string> cursor;
     };
 
-    enum class Way { stay, go, back, forward };
+    enum class Way { stay, go, travel };
 
-    void started(tal::Path to, std::optional<std::string> cursor, Way way, bool keep);
+    void started(tal::Path to, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps = 0);
 
-    [[nodiscard]] tal::Task<void> read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep);
+    [[nodiscard]] tal::Task<void> read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps);
 
     [[nodiscard]] tal::Task<void> watched(tal::fs::Watch watch, std::uint64_t generation);
 
     void shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep);
 
-    void clicked(std::size_t row, tal::Mods mods, std::size_t anchor);
+    void restated() const;
 
-    void picked(std::size_t row);
+    void remarked() const;
+
+    void moved() const;
+
+    [[nodiscard]] std::optional<std::size_t> row_of(std::string_view name) const;
+
+    [[nodiscard]] bool markable(std::size_t row) const;
+
+    [[nodiscard]] bool seen(const tal::fs::Entry& one) const;
+
+    tal::Port<tal::fs::Files> files_;
+    tal::Path folder_;
+    tal::Path wanted_;
+    Sorting sorting_;
+    Listing listing_;
+    Filter filter_;
+    std::vector<tal::fs::Entry> entries_;
+    std::vector<tal::fs::Volume> volumes_;
+    std::shared_ptr<Rows> rows_;
+    std::size_t cursor_ = 0;
+    std::set<std::size_t> marks_;
+    bool settling_ = false;
+    std::vector<Visit> back_;
+    std::vector<Visit> forward_;
+    std::string trouble_;
+    std::uint64_t generation_ = 0;
+    std::uint64_t watching_ = 0;
+    bool reading_ = false;
+    tal::Scope reads_;
+    tal::Scope watches_;
+};
+
+using FilterKeys = std::array<std::optional<tal::Key>, 6>;
+
+class FilterSwitch : public tal::Node {
+public:
+    explicit FilterSwitch(std::string sign);
+
+    [[nodiscard]] const std::string& sign() const { return sign_; }
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override;
+
+    void paint(tal::Canvas& onto) const override;
+
+private:
+    std::string sign_;
+    tal::Hooks hooks_;
+};
+
+struct Switched : tal::Event {};
+
+class FolderView : public View {
+public:
+    explicit FolderView(std::shared_ptr<FolderCard> card);
+
+    [[nodiscard]] FolderCard& folder() const;
+
+    void focus_in() override;
+
+    [[nodiscard]] tal::Table& table() const;
+
+    [[nodiscard]] const std::string& status() const;
+
+    [[nodiscard]] std::optional<std::size_t> row_at(tal::Spot screen) const;
+
+    void aim(std::optional<std::size_t> row);
+
+    [[nodiscard]] std::optional<std::size_t> aimed() const;
+
+    void filtering(Filtering how, FilterKeys keys);
+
+    [[nodiscard]] tal::Field* filter_field() const { return field_; }
+
+    [[nodiscard]] const std::vector<FilterSwitch*>& switches() const { return switches_; }
+
+    [[nodiscard]] tal::Label* filter_count() const { return count_; }
+
+private:
+    class Grid;
+
+    void applied();
+
+    void closed(bool keep);
+
+    void toggled(std::size_t which);
+
+    void switched();
+
+    void lifted(std::size_t row);
 
     void searched(char32_t letter);
+
+    void synced();
+
+    void marked();
+
+    void stated();
 
     void spun();
 
@@ -117,32 +283,27 @@ private:
 
     void headed();
 
-    [[nodiscard]] std::optional<std::size_t> row_of(std::string_view name) const;
+    [[nodiscard]] std::vector<Order> sortable() const;
 
-    tal::Port<tal::fs::Files> files_;
-    tal::Path folder_;
-    tal::Path wanted_;
-    Sorting sorting_;
-    std::vector<tal::fs::Entry> entries_;
-    std::shared_ptr<Rows> rows_;
     Grid* table_ = nullptr;
+    tal::Column* column_ = nullptr;
+    tal::Row* line_ = nullptr;
+    tal::Field* field_ = nullptr;
+    tal::Label* count_ = nullptr;
+    std::vector<FilterSwitch*> switches_;
+    FilterKeys keys_;
+    Filtering how_;
+    bool focusing_ = false;
+    tal::Hooks line_hooks_;
     tal::Label* status_ = nullptr;
     tal::Row* bar_ = nullptr;
     std::shared_ptr<tal::Action> stopping_;
     tal::Button* stop_ = nullptr;
-    std::vector<Visit> back_;
-    std::vector<Visit> forward_;
-    std::string trouble_;
     std::string typed_;
     std::chrono::steady_clock::time_point typed_at_{};
-    std::uint64_t generation_ = 0;
-    std::uint64_t watching_ = 0;
-    bool reading_ = false;
     std::size_t spin_ = 0;
     tal::Timer spinner_;
     tal::Hooks hooks_;
-    tal::Scope reads_;
-    tal::Scope watches_;
 };
 
 }

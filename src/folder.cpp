@@ -1,16 +1,19 @@
 #include "folder.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <array>
+#include <cstdlib>
 #include <compare>
 #include <string_view>
 #include <utility>
 
 #include "tal/layout.hpp"
-#include "tal/model.hpp"
 #include "tal/trouble.hpp"
 #include "tal/views.hpp"
 
+#include "carried.hpp"
+#include "info.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -22,8 +25,73 @@ namespace {
 // The frames of the spinner of a slow read, one every tenth of a second.
 constexpr std::array<std::string_view, 10> spinning{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"};
 
+// The cells of the fill of a volume in the view of this computer.
+constexpr int fill_cells = 10;
+
+// How full `one` is, in `fill_cells` cells: ▰ for what is used, ▱ for what is free; nothing for a
+// volume whose size is not known.
+std::string filled(const tal::fs::Volume& one) {
+    if (one.total == 0) return {};
+
+    const double used = 1.0 - static_cast<double>(one.free) / static_cast<double>(one.total);
+    const int full = std::clamp(static_cast<int>(std::lround(used * fill_cells)), 0, fill_cells);
+    std::string made;
+
+    for (int cell = 0; cell < fill_cells; ++cell) made += cell < full ? "▰" : "▱";
+
+    return made;
+}
+
+// The signs of the switches of the filter's options: a mask, an expression, case, marks,
+// inverted, folders stay.
+constexpr std::array<std::string_view, 6> signs{"*?", ".*", "Aa", "ąa", "!", "▤"};
+
 // Whether `one` is a folder or a link to one.
 bool foldered(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::folder); }
+
+// The attributes of `one` as a column shows them: its rights as rwxr-xr-x where the system gives
+// them, else R, H and S for read-only, hidden and system, "-" for each not set.
+std::string attributed(const tal::fs::Entry& one) {
+    std::string made;
+
+    if (one.rights) return rights_text(*one.rights);
+
+    made += one.attributes.readonly ? 'R' : '-';
+    made += one.attributes.hidden ? 'H' : '-';
+    made += one.attributes.system ? 'S' : '-';
+
+    return made;
+}
+
+// Where `one` leads: a link to the place its target names (a relative target counted from the
+// link's own folder, ".." taken as the folder above by name, as the operations compare paths);
+// anything else, and a link whose target is not known (a junction), to itself.
+tal::Path reached(const tal::fs::Entry& one) {
+    if (!one.target) return one.where;
+
+    std::vector<std::string> names;
+    tal::Path rest = *one.target;
+
+    while (!rest.empty() && !rest.root()) {
+        names.emplace_back(rest.name());
+        rest = rest.parent();
+    }
+
+    tal::Path made = one.target->absolute() ? rest : one.where.parent();
+
+    for (auto name = names.rbegin(); name != names.rend(); ++name) made = *name == ".." ? made.parent() : made / *name;
+
+    return made;
+}
+
+// A path as the system compares it: as it stands, on Windows regardless of letter case.
+std::string compared(const tal::Path& one) {
+#ifdef _WIN32
+    return tal::text::folded(one.stored());
+#else
+    return std::string{one.stored()};
+#endif
+}
 
 // The name of an order in the layout's record.
 std::string_view order_name(Order one) {
@@ -38,20 +106,41 @@ std::string_view order_name(Order one) {
 
 }
 
-// The rows of a folder in a view: the way up (".."), which a root has not, then the entries in the
-// order of the view. The columns are the name (folders in the part "folder"), the size ("<DIR>" for
-// a folder) and the day of the last change.
-class FolderView::Rows : public tal::Model {
+// The rows of a folder card: the way up (".."), which a root has not, then the entries in the
+// card's order. The columns are the name (folders in the part "folder", entries cut to the
+// clipboard in the part "cut", what the card's filter finds marked "hit"), then those the card
+// shows (`Columns`): the size ("<DIR>" for a folder; in units, or in bytes with the digits grouped
+// when `bytes`), the day of the last change, the day of birth (nothing where the system keeps
+// none) and the attributes (the rights as rwxr-xr-x where the system gives them, else R, H and S
+// for read-only, hidden and system, "-" for each not set). A row of a volume (in the view of this
+// computer) has the place, the label, the free room, the size and the fill. Every view of the card
+// shows these same rows.
+class FolderCard::Rows : public tal::Model {
 public:
     struct Row {
         tal::fs::Entry entry;
         bool up = false;
+        std::optional<tal::fs::Volume> volume;
     };
 
-    // Shows `made` in place of what it showed.
-    void reset(std::vector<Row> made) {
+    // Shows `made` in place of what it showed, the names marked where `filter` finds its text, in
+    // the columns `columns`, the sizes in bytes when `bytes`.
+    void reset(std::vector<Row> made, Filter filter, Columns columns, bool bytes) {
         rows_ = std::move(made);
+        filter_ = std::move(filter);
+        columns_ = columns;
+        bytes_ = bytes;
         told(tal::Changes{tal::Changes::Kind::reset});
+    }
+
+    // The entries cut to the clipboard, as the system compares their paths (`compared`); every row
+    // is told changed when they change.
+    void cut(std::set<std::string> paths) {
+        if (paths == cut_) return;
+
+        cut_ = std::move(paths);
+
+        if (!rows_.empty()) told(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
     }
 
     // The row `row`.
@@ -65,120 +154,99 @@ public:
         const Row& one = rows_[row];
         const bool folder = one.up || foldered(one.entry);
 
-        switch (column) {
-            case 0: return tal::Entry{one.up ? said::folder::up() : std::string{one.entry.where.name()}, folder ? "folder" : "", {}, tal::Elide::end, false};
-            case 1: return tal::Entry{folder ? said::folder::dir() : tal::text::size(one.entry.size), {}, {}, tal::Elide::none, false};
-            default: return tal::Entry{one.up ? std::string{} : tal::text::date(one.entry.modified, tal::text::Style::date), {}, {}, tal::Elide::none, false};
+        if (one.volume) {
+            const bool known = one.volume->total != 0;
+
+            switch (column) {
+                case 0: return tal::Entry{one.volume->where.text(), "folder", {}, tal::Elide::end, false};
+                case 1: return tal::Entry{one.volume->label, {}, {}, tal::Elide::end, false};
+                case 2: return tal::Entry{known ? tal::text::size(one.volume->free) : std::string{}, {}, {}, tal::Elide::none, false};
+                case 3: return tal::Entry{known ? tal::text::size(one.volume->total) : std::string{}, {}, {}, tal::Elide::none, false};
+                default: return tal::Entry{filled(*one.volume), "fill", {}, tal::Elide::none, false};
+            }
         }
+
+        switch (column) {
+            case 0: {
+                const bool gone = !one.up && cut_.contains(compared(one.entry.where));
+
+                const std::string name = one.up ? said::folder::up() : std::string{one.entry.where.name()};
+
+                return tal::Entry{name, gone ? "cut" : folder ? "folder" : "", one.up ? std::vector<tal::Mark>{} : filter_.found(name).value_or(std::vector<tal::Mark>{}),
+                                  tal::Elide::end, false};
+            }
+            default: break;
+        }
+
+        switch (column_at(column)) {
+            case Column::size: {
+                const std::string size = bytes_ ? tal::text::number(static_cast<double>(one.entry.size), 0) : tal::text::size(one.entry.size);
+
+                return tal::Entry{folder ? said::folder::dir() : size, {}, {}, tal::Elide::none, false};
+            }
+            case Column::modified: return tal::Entry{one.up ? std::string{} : tal::text::date(one.entry.modified, tal::text::Style::date), {}, {}, tal::Elide::none, false};
+            case Column::created: {
+                const bool known = !one.up && one.entry.created.has_value();
+
+                return tal::Entry{known ? tal::text::date(*one.entry.created, tal::text::Style::date) : std::string{}, {}, {}, tal::Elide::none, false};
+            }
+            case Column::attributes: return tal::Entry{one.up ? std::string{} : attributed(one.entry), {}, {}, tal::Elide::none, false};
+        }
+
+        return tal::Entry{};
     }
 
 private:
+    enum class Column { size, modified, created, attributes };
+
+    // What the column `column` (from 1, after the name) of the rows shows, of those shown.
+    [[nodiscard]] Column column_at(std::size_t column) const {
+        std::vector<Column> shown;
+
+        if (columns_.size) shown.push_back(Column::size);
+
+        if (columns_.modified) shown.push_back(Column::modified);
+
+        if (columns_.created) shown.push_back(Column::created);
+
+        if (columns_.attributes) shown.push_back(Column::attributes);
+
+        return column - 1 < shown.size() ? shown[column - 1] : Column::attributes;
+    }
+
     std::vector<Row> rows_;
+    Columns columns_;
+    bool bytes_ = false;
+    std::set<std::string> cut_;
+    Filter filter_;
 };
 
-// The table of a folder view, in the class "folder" too: a click with Ctrl or Shift held marks rows
-// as the view says (`FolderView::clicked`), which needs the keys held and the row current before
-// the click, taken on the way down to the table.
-class FolderView::Grid : public tal::Table {
-public:
-    // A table of `model` in `headings`, for `owner`.
-    Grid(std::shared_ptr<tal::Model> model, std::vector<tal::Heading> headings, FolderView& owner) : Table(std::move(model), std::move(headings)), owner_(owner) {
-        add_class("folder");
-
-        held_.add(on<tal::MouseEvent>(
-            [this](tal::MouseEvent& what) {
-                if (what.press != tal::Press::click) return;
-
-                mods_ = what.mods;
-                anchor_ = *current;
-            },
-            tal::Phase::capture));
-    }
-
-protected:
-    // A click on `row`: the view hears of it with the keys held and the row current before.
-    void clicked(std::size_t row, int x) override {
-        tal::Table::clicked(row, x);
-        owner_.clicked(row, mods_, anchor_);
-    }
-
-private:
-    FolderView& owner_;
-    tal::Mods mods_;
-    std::size_t anchor_ = 0;
-    tal::Hooks held_;
-};
-
-// A view of `folder` through `files`, in the class "folder-view": a table of its entries in the
-// order `sorting` says over a row of state, the cursor on `cursor` once read when it names an
-// entry. Enter or a double click on a folder (or "..") goes there; a click on a column's title
-// sorts by it, again the other way; letters typed within a second of each other move the cursor to
-// the next name starting with them. The folder is read in a task: a read that takes over 150 ms
-// shows a spinner and the button "Stop", and a read that fails leaves the view where it was with
-// the trouble in the row of state. The folder shown is watched, and read again when it changes, the
-// cursor and the marks kept by name.
-FolderView::FolderView(tal::Port<tal::fs::Files> files, tal::Path folder, Sorting sorting, std::optional<std::string> cursor)
-    : files_(std::move(files)),
-      folder_(folder),
-      wanted_(folder),
-      sorting_(sorting),
-      rows_(std::make_shared<Rows>()),
-      stopping_(std::make_shared<tal::Action>(said::folder::stop())) {
-    classes({"view", "folder-view"});
-
-    tal::Column& column = children().add<tal::Column>();
-
-    column.share(tal::Share{1, 0});
-    table_ = &column.children().add<Grid>(rows_, std::vector<tal::Heading>{}, *this);
-    table_->share(tal::Share{1, 0});
-    bar_ = &column.children().add<tal::Row>(1);
-    status_ = &bar_->children().add<tal::Label>();
-    status_->share(tal::Share{1, 0});
-    status_->elide = tal::Elide::end;
-    status_->add_class("status");
-
-    hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
-        what.take();
-        picked(what.row);
-    }));
-
-    hooks_.add(table_->on<tal::Sorted>([this](tal::Sorted& what) {
-        what.take();
-
-        const Order by = what.column == 1 ? Order::size : what.column == 2 ? Order::modified : Order::name;
-
-        sort(Sorting{by, by == sorting_.by && !sorting_.down});
-    }));
-
-    hooks_.add(otherwise<tal::KeyEvent>([this](tal::KeyEvent& what) {
-        const char32_t letter = what.key.letter();
-        const tal::Mods mods = what.key.mods();
-
-        if (letter == 0 || letter == U' ' || mods.ctrl || mods.alt) return;
-
-        what.take();
-        searched(letter);
-    }));
-
-    hooks_.add(stopping_->on<tal::Run>([this](tal::Run&) { stop(); }));
-
-    headed();
+// A card of `folder` through `files`: its entries in the order `sorting` says, the cursor on
+// `cursor` once read when it names an entry, the marks, and the history of the folders shown. The
+// folder is read in a task; a read that fails leaves the card where it was, with the trouble. The
+// folder shown is watched, and read again when it changes, the cursor and the marks kept by name.
+// The card tells `Moved` when the cursor moves (or the rows change under it), `Remarked` when the
+// marks change, `Restated` when a read begins or ends or the order changes, `Retitled` when it
+// shows another folder, `Filtered` when it is given a filter. It shows only what its filter admits
+// (`filter`); the filter's text goes when the card shows another folder.
+FolderCard::FolderCard(tal::Port<tal::fs::Files> files, tal::Path folder, Sorting sorting, std::optional<std::string> cursor)
+    : files_(std::move(files)), folder_(folder), wanted_(folder), sorting_(sorting), rows_(std::make_shared<Rows>()) {
     started(std::move(folder), std::move(cursor), Way::stay, false);
 }
 
 // Stops the read and the watch before the rest goes.
-FolderView::~FolderView() {
+FolderCard::~FolderCard() {
     reads_.cancel();
     watches_.cancel();
 }
 
-// A view out of its record in a layout (`saved`): the folder, the order and the entry the cursor
-// stood on. A record that is not such throws `Trouble` of kind `malformed`.
-std::shared_ptr<FolderView> FolderView::restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record) {
+// A card out of its record in a layout (`saved`): its id, the folder (an empty one for this
+// computer), the order and the entry the cursor stood on. A record that is not such throws
+// `Trouble` of kind `malformed`.
+std::shared_ptr<FolderCard> FolderCard::restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record) {
     const tal::json::Value* path = record.kind() == tal::json::Kind::object ? record.find("path") : nullptr;
 
-    if (path == nullptr || path->kind() != tal::json::Kind::string || path->string().empty())
-        throw tal::Trouble{tal::Kind::malformed, "A folder view without a path."};
+    if (path == nullptr || path->kind() != tal::json::Kind::string) throw tal::Trouble{tal::Kind::malformed, "A folder card without a path."};
 
     Sorting sorting;
 
@@ -193,17 +261,25 @@ std::shared_ptr<FolderView> FolderView::restored(tal::Port<tal::fs::Files> files
 
     if (const tal::json::Value* at = record.find("cursor"); at != nullptr && at->kind() == tal::json::Kind::string) cursor = at->string();
 
-    return std::make_shared<FolderView>(std::move(files), tal::Path::restored(path->string()), sorting, std::move(cursor));
+    auto made = std::make_shared<FolderCard>(std::move(files), tal::Path::restored(path->string()), sorting, std::move(cursor));
+
+    made->named_from(record);
+
+    return made;
 }
 
-// The name of the folder shown, or the whole path of a root.
-std::string FolderView::title() const { return folder_.root() || folder_.name().empty() ? folder_.text() : std::string{folder_.name()}; }
+// The name of the folder shown, the whole path of a root, or "This computer".
+std::string FolderCard::title() const {
+    if (computer()) return said::folder::computer();
 
-// The view as the layout keeps it: its kind, the folder, the order and the entry under the cursor.
-tal::json::Value FolderView::saved() const {
-    tal::json::Value made = tal::json::Value::object();
+    return folder_.root() || folder_.name().empty() ? folder_.text() : std::string{folder_.name()};
+}
 
-    made.put("kind", kind());
+// The card as the layout keeps it: its kind and id, the folder, the order and the entry under the
+// cursor.
+tal::json::Value FolderCard::saved() const {
+    tal::json::Value made = recorded();
+
     made.put("path", std::string{folder_.stored()});
     made.put("sort", order_name(sorting_.by));
     made.put("down", sorting_.down);
@@ -213,18 +289,14 @@ tal::json::Value FolderView::saved() const {
     return made;
 }
 
-// Another view of the same folder in the same order, the cursor on the same entry.
-std::shared_ptr<View> FolderView::twin() const {
-    const std::optional<tal::fs::Entry> at = current();
+// A view of the card for a pane.
+std::shared_ptr<View> FolderCard::viewed() { return std::make_shared<FolderView>(std::static_pointer_cast<FolderCard>(shared_from_this())); }
 
-    return std::make_shared<FolderView>(files_, folder_, sorting_, at ? std::optional<std::string>{std::string{at->where.name()}} : std::nullopt);
-}
+// The rows, for the tables of the views.
+std::shared_ptr<tal::Model> FolderCard::rows() const { return rows_; }
 
-// The focus goes to the table.
-void FolderView::focus_in() { table_->focus(); }
-
-// The names of the rows in order, ".." among them: what the view shows.
-std::vector<std::string> FolderView::names() const {
+// The names of the rows in order, ".." among them (and the places of volumes): what the views show.
+std::vector<std::string> FolderCard::names() const {
     std::vector<std::string> made;
 
     for (std::size_t row = 0; row < rows_->rows(); ++row) made.push_back(rows_->entry(row, 0).text);
@@ -232,307 +304,243 @@ std::vector<std::string> FolderView::names() const {
     return made;
 }
 
-// The entry under the cursor; none on "..", or in an empty view.
-std::optional<tal::fs::Entry> FolderView::current() const {
+// Puts the cursor on `row` (a view's table moved it), telling `Moved`; a row past the last stands
+// for the last. Nothing while the rows are being replaced, when the tables follow the old ones.
+void FolderCard::cursor(std::size_t row) {
+    if (settling_ || rows_->rows() == 0) return;
+
+    row = std::min(row, rows_->rows() - 1);
+
+    if (row == cursor_) return;
+
+    cursor_ = row;
+    moved();
+}
+
+// The entry under the cursor; none on ".." or a volume, or in an empty card.
+std::optional<tal::fs::Entry> FolderCard::current() const {
     if (rows_->rows() == 0) return std::nullopt;
 
-    const Rows::Row& one = rows_->at(std::min(*table_->current, rows_->rows() - 1));
+    const Rows::Row& one = rows_->at(std::min(cursor_, rows_->rows() - 1));
 
-    if (one.up) return std::nullopt;
+    if (one.up || one.volume) return std::nullopt;
 
     return one.entry;
 }
 
+// Whether `row` is marked.
+bool FolderCard::marked(std::size_t row) const { return marks_.contains(row); }
+
+// The marked rows in order.
+std::vector<std::size_t> FolderCard::marks() const { return {marks_.begin(), marks_.end()}; }
+
 // The marked entries in the order of the rows.
-std::vector<tal::fs::Entry> FolderView::marked() const {
-    std::vector<std::size_t> rows = table_->marks();
+std::vector<tal::fs::Entry> FolderCard::marked() const {
     std::vector<tal::fs::Entry> made;
 
-    std::sort(rows.begin(), rows.end());
-
-    for (std::size_t row : rows)
-        if (row < rows_->rows() && !rows_->at(row).up) made.push_back(rows_->at(row).entry);
+    for (std::size_t row : marks_)
+        if (markable(row)) made.push_back(rows_->at(row).entry);
 
     return made;
 }
 
+// How many entries the card shows ("..", which is none, aside).
+std::size_t FolderCard::count() const {
+    std::size_t many = 0;
+
+    for (std::size_t row = 0; row < rows_->rows(); ++row)
+        if (!rows_->at(row).up) ++many;
+
+    return many;
+}
+
+// How many entries the folder holds, those the filter hides too (volumes, in this computer).
+std::size_t FolderCard::total() const {
+    if (computer()) return volumes_.size();
+
+    return static_cast<std::size_t>(std::count_if(entries_.begin(), entries_.end(), [this](const tal::fs::Entry& one) { return seen(one); }));
+}
+
+// Shows the entries as `how` says from now on: hidden ones or not, folders first or among the
+// files, the columns, the sizes in units or in bytes; the cursor and the marks stay on what stays
+// shown, and the views take the new columns (`Restated`).
+void FolderCard::listing(Listing how) {
+    if (how == listing_) return;
+
+    listing_ = how;
+    shown(entries_, std::nullopt, true);
+    restated();
+}
+
+// Whether `one` is shown as the card shows entries: a hidden or system one only when it shows them.
+bool FolderCard::seen(const tal::fs::Entry& one) const { return listing_.hidden || (!one.attributes.hidden && !one.attributes.system); }
+
+// Shows only the entries `one` admits, the cursor and the marks kept on those still shown (a hidden
+// entry loses its mark, so that nothing unseen is acted on); tells `Filtered` with its options.
+void FolderCard::filter(Filter one) {
+    filter_ = std::move(one);
+    shown(entries_, std::nullopt, true);
+
+    Filtered told_on{filter_.how()};
+
+    told(told_on);
+}
+
 // Shows the folder `to`, the cursor on its first row; the folder shown before goes into the
 // history.
-void FolderView::go(tal::Path to) { started(std::move(to), std::nullopt, Way::go, false); }
+void FolderCard::go(tal::Path to) { started(std::move(to), std::nullopt, Way::go, false); }
 
-// Shows the folder above, the cursor on the folder left; nothing at a root (which would only read
-// the root again).
-void FolderView::up() {
-    if (folder_.root() || folder_.parent().empty() || folder_.parent().same(folder_)) return;
+// Shows the folder above, the cursor on the folder left; from a root, this computer, the cursor on
+// that root's volume; nothing in this computer.
+void FolderCard::up() {
+    if (computer()) return;
+
+    if (folder_.root() || folder_.parent().empty() || folder_.parent().same(folder_)) {
+        started(tal::Path{}, folder_.text(), Way::go, false);
+
+        return;
+    }
 
     started(folder_.parent(), std::string{folder_.name()}, Way::go, false);
 }
 
 // Shows the folder before in the history, the cursor where it stood there.
-void FolderView::back() {
-    if (back_.empty()) return;
-
-    started(back_.back().folder, back_.back().cursor, Way::back, false);
-}
+void FolderCard::back() { went(-1); }
 
 // Shows the folder after in the history, the cursor where it stood there.
-void FolderView::forward() {
-    if (forward_.empty()) return;
+void FolderCard::forward() { went(1); }
 
-    started(forward_.back().folder, forward_.back().cursor, Way::forward, false);
+// Shows the folder `steps` back (negative) or forward (positive) in the history, the cursor where
+// it stood there; the folders passed over stay in the history on the other side. A step past either
+// end does nothing.
+void FolderCard::went(std::ptrdiff_t steps) {
+    const auto many = static_cast<std::size_t>(steps < 0 ? -steps : steps);
+    const std::vector<Visit>& side = steps < 0 ? back_ : forward_;
+
+    if (steps == 0 || many > side.size()) return;
+
+    const Visit& target = side[side.size() - many];
+
+    started(target.folder, target.cursor, Way::travel, false, steps);
 }
 
-// Reads the folder shown again, the cursor and the marks kept by name.
-void FolderView::refresh() { started(folder_, std::nullopt, Way::stay, true); }
+// The folders behind in the history, the nearest first.
+std::vector<tal::Path> FolderCard::behind() const {
+    std::vector<tal::Path> made;
 
-// Gives up the read under way: the view stays as it was.
-void FolderView::stop() {
+    for (auto at = back_.rbegin(); at != back_.rend(); ++at) made.push_back(at->folder);
+
+    return made;
+}
+
+// The folders ahead in the history, the nearest first.
+std::vector<tal::Path> FolderCard::ahead() const {
+    std::vector<tal::Path> made;
+
+    for (auto at = forward_.rbegin(); at != forward_.rend(); ++at) made.push_back(at->folder);
+
+    return made;
+}
+
+// Reads the folder shown again, the marks kept by name, and the cursor too, or on the entry named
+// `cursor` when it is given (one just made or renamed).
+void FolderCard::refresh(std::optional<std::string> cursor) { started(folder_, std::move(cursor), Way::stay, true); }
+
+// Gives up the read under way: the card stays as it was.
+void FolderCard::stop() {
     if (!reading_) return;
 
     ++generation_;
     reads_.cancel();
     reading_ = false;
-    spinner_ = tal::Timer{};
-
-    if (stop_ != nullptr) {
-        (void)bar_->children().remove(*stop_);
-        stop_ = nullptr;
-    }
-
-    told();
+    restated();
 }
 
-// Orders the rows as `how` says, the cursor and the marks kept.
-void FolderView::sort(Sorting how) {
+// Orders the rows as `how` says, the cursor and the marks kept; the volumes of this computer keep
+// the order the system gives them.
+void FolderCard::sort(Sorting how) {
+    if (computer()) return;
+
     sorting_ = how;
-    headed();
     shown(entries_, std::nullopt, true);
+    restated();
 }
 
 // Puts the cursor on the entry named `name`, when there is one.
-void FolderView::point(std::string_view name) {
-    if (const std::optional<std::size_t> row = row_of(name)) table_->current = *row;
+void FolderCard::point(std::string_view name) {
+    if (const std::optional<std::size_t> row = row_of(name)) cursor(*row);
 }
 
 // Marks the entry under the cursor, or unmarks a marked one, and moves the cursor down; ".." is
 // never marked.
-void FolderView::toggle() {
+void FolderCard::toggle() {
     const std::size_t many = rows_->rows();
 
     if (many == 0) return;
 
-    const std::size_t row = std::min(*table_->current, many - 1);
+    const std::size_t row = std::min(cursor_, many - 1);
 
-    if (!rows_->at(row).up) table_->mark(row, !table_->marked(row));
+    if (markable(row)) {
+        if (!marks_.erase(row)) marks_.insert(row);
 
-    table_->current = std::min(row + 1, many - 1);
-    told();
+        remarked();
+    }
+
+    cursor(row + 1);
 }
 
 // Marks the entry under the cursor and moves the cursor up (`upward`) or down.
-void FolderView::stepped(bool upward) {
+void FolderCard::stepped(bool upward) {
     const std::size_t many = rows_->rows();
 
     if (many == 0) return;
 
-    const std::size_t row = std::min(*table_->current, many - 1);
+    const std::size_t row = std::min(cursor_, many - 1);
 
-    if (!rows_->at(row).up) table_->mark(row, true);
+    if (markable(row) && marks_.insert(row).second) remarked();
 
-    table_->current = upward ? (row == 0 ? 0 : row - 1) : std::min(row + 1, many - 1);
-    told();
+    cursor(upward ? (row == 0 ? 0 : row - 1) : row + 1);
 }
 
 // Marks every entry (`on`), or none.
-void FolderView::select_all(bool on) {
-    for (std::size_t row = 0; row < rows_->rows(); ++row)
-        if (!rows_->at(row).up) table_->mark(row, on);
+void FolderCard::select_all(bool on) {
+    marks_.clear();
 
-    told();
-}
+    if (on)
+        for (std::size_t row = 0; row < rows_->rows(); ++row)
+            if (markable(row)) marks_.insert(row);
 
-// Begins reading `to`, giving up any read under way: the spinner after 150 ms, then the rows. The
-// history moves as `way` says once the read succeeds; `keep` keeps the cursor and marks by name.
-void FolderView::started(tal::Path to, std::optional<std::string> cursor, Way way, bool keep) {
-    ++generation_;
-    reads_.cancel();
-    wanted_ = to;
-    reading_ = true;
-    spin_ = 0;
-    spinner_ = tal::Timer{};
-
-    if (tal::Document* in = document()) {
-        spinner_ = in->after(150ms, [this](tal::Timer& again) {
-            spun();
-            again.again(100ms);
-        });
-    }
-
-    reads_.run(read(std::move(to), generation_, std::move(cursor), way, keep));
-}
-
-// Reads `to` and shows it, unless another read began meanwhile (`generation`); a read that fails
-// leaves the view as it was, the trouble in the row of state.
-tal::Task<void> FolderView::read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep) {
-    std::vector<tal::fs::Entry> entries;
-    std::string failed;
-
-    try {
-        entries = co_await files_->list(to);
-    } catch (const tal::Trouble& one) {
-        failed = one.what();
-    }
-
-    if (generation != generation_) co_return;
-
-    reading_ = false;
-    spinner_ = tal::Timer{};
-
-    if (stop_ != nullptr) {
-        (void)bar_->children().remove(*stop_);
-        stop_ = nullptr;
-    }
-
-    if (!failed.empty()) {
-        trouble_ = said::folder::unreadable(to.text(), failed);
-        status_->text = trouble_;
-
-        co_return;
-    }
-
-    trouble_.clear();
-
-    const bool moved = !to.same(folder_);
-    const std::optional<tal::fs::Entry> was = current();
-    const Visit left{folder_, was ? std::optional<std::string>{std::string{was->where.name()}} : std::nullopt};
-
-    switch (way) {
-        case Way::go:
-            if (moved) {
-                back_.push_back(left);
-                forward_.clear();
-            }
-
-            break;
-        case Way::back:
-            forward_.push_back(left);
-            back_.pop_back();
-            break;
-        case Way::forward:
-            back_.push_back(left);
-            forward_.pop_back();
-            break;
-        case Way::stay: break;
-    }
-
-    const bool unwatched = watching_ == 0 || moved;
-
-    folder_ = to;
-    entries_ = std::move(entries);
-    shown(entries_, std::move(cursor), keep);
-
-    if (moved) retitled();
-
-    if (unwatched) {
-        ++watching_;
-        watches_.cancel();
-
-        tal::fs::Watch watch = files_->watch(folder_);
-
-        if (watch.held()) watches_.run(watched(std::move(watch), watching_));
-    }
-}
-
-// Reads the folder again whenever it changes, while it is the one watched (`generation`).
-tal::Task<void> FolderView::watched(tal::fs::Watch watch, std::uint64_t generation) {
-    while (true) {
-        const std::vector<tal::fs::Change> changes = co_await watch.next();
-
-        if (generation != watching_ || changes.empty()) co_return;
-
-        if (!reading_) refresh();
-    }
-}
-
-// Shows `entries` in the order of the view: folders first, then files, each by the order's key and
-// then by name, as people sort names (case aside, numbers by value); the way up first. With `keep`
-// the cursor and the marks stay on the names they were on; else the cursor goes to `cursor` when it
-// names an entry, or to the first row.
-void FolderView::shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep) {
-    std::vector<std::string> marked_names;
-    std::optional<std::string> at;
-
-    if (keep) {
-        for (const tal::fs::Entry& one : marked()) marked_names.emplace_back(one.where.name());
-
-        if (const std::optional<tal::fs::Entry> here = current()) at = std::string{here->where.name()};
-        else if (rows_->rows() != 0) at = said::folder::up();
-    }
-
-    if (cursor) at = cursor;
-
-    const tal::text::Collation collation;
-    const Sorting how = sorting_;
-
-    std::stable_sort(entries.begin(), entries.end(), [&](const tal::fs::Entry& one, const tal::fs::Entry& two) {
-        const bool first = foldered(one);
-        const bool second = foldered(two);
-
-        if (first != second) return first;
-
-        std::strong_ordering order = std::strong_ordering::equal;
-
-        if (how.by == Order::size && !first) order = one.size <=> two.size;
-        else if (how.by == Order::modified) order = one.modified <=> two.modified;
-
-        if (order == std::strong_ordering::equal) order = collation.compare(one.where.name(), two.where.name());
-
-        return how.down ? order > 0 : order < 0;
-    });
-
-    std::vector<Rows::Row> made;
-
-    if (!folder_.root() && !folder_.parent().empty() && !folder_.parent().same(folder_)) {
-        tal::fs::Entry up;
-
-        up.where = folder_.parent();
-        up.type = tal::fs::Type::folder;
-        made.push_back(Rows::Row{std::move(up), true});
-    }
-
-    for (tal::fs::Entry& one : entries) made.push_back(Rows::Row{std::move(one), false});
-
-    rows_->reset(std::move(made));
-    table_->unmark();
-
-    for (const std::string& name : marked_names)
-        if (const std::optional<std::size_t> row = row_of(name)) table_->mark(*row, true);
-
-    const std::optional<std::size_t> row = at ? row_of(*at) : std::nullopt;
-
-    table_->current = row.value_or(0);
-    told();
+    remarked();
 }
 
 // A click on `row` with `mods` held, `anchor` the row current before it: with Ctrl the entry is
 // marked or unmarked, with Shift every entry from `anchor` to `row` is marked.
-void FolderView::clicked(std::size_t row, tal::Mods mods, std::size_t anchor) {
+void FolderCard::clicked(std::size_t row, tal::Mods mods, std::size_t anchor) {
     if (row >= rows_->rows()) return;
 
     if (mods.ctrl) {
-        if (!rows_->at(row).up) table_->mark(row, !table_->marked(row));
+        if (markable(row) && !marks_.erase(row)) marks_.insert(row);
     } else if (mods.shift) {
         for (std::size_t one = std::min(anchor, row); one <= std::max(anchor, row) && one < rows_->rows(); ++one)
-            if (!rows_->at(one).up) table_->mark(one, true);
+            if (markable(one)) marks_.insert(one);
     } else {
         return;
     }
 
-    told();
+    remarked();
 }
 
-// Enter or a double click on `row`: into a folder, or up from "..".
-void FolderView::picked(std::size_t row) {
+// The entries of `row` carried away with the mouse: all the marked ones when it is marked, else its
+// own; nothing from the way up or a volume.
+std::vector<tal::fs::Entry> FolderCard::lifted(std::size_t row) const {
+    if (!markable(row)) return {};
+
+    return marked(row) ? marked() : std::vector<tal::fs::Entry>{rows_->at(row).entry};
+}
+
+// Enter or a double click on `row`: into a folder or a volume, or up from ".."; any other entry is
+// told on as `FileOpenAsked`, for the screen to open.
+void FolderCard::picked(std::size_t row) {
     if (row >= rows_->rows()) return;
 
     const Rows::Row& one = rows_->at(row);
@@ -543,11 +551,685 @@ void FolderView::picked(std::size_t row) {
         return;
     }
 
-    if (foldered(one.entry)) go(one.entry.where);
+    if (foldered(one.entry)) {
+        go(one.entry.where);
+
+        return;
+    }
+
+    FileOpenAsked asked{files_, one.entry};
+
+    told(asked);
 }
 
-// A letter typed: with the letters typed before it within a second, the start of a name to find,
-// from the cursor on, round the end; the cursor goes to the first name that starts so (case aside).
+// The entries cut to the clipboard, `paths`: their rows show so (the part "cut") in whatever
+// folder the card shows.
+void FolderCard::cut(const std::vector<tal::Path>& paths) {
+    std::set<std::string> kept;
+
+    for (const tal::Path& one : paths) kept.insert(compared(one));
+
+    rows_->cut(std::move(kept));
+}
+
+// The entries carried off the card landed, or the carrying was given up: tells `EntriesLanded`.
+void FolderCard::landed() const {
+    EntriesLanded told_on;
+
+    told(told_on);
+}
+
+// The folder that entries dropped on `row` go into: where a folder or a link to one leads
+// (`reached`), so the folder above for ".."; none for another row, a row past the end or this
+// computer.
+std::optional<tal::Path> FolderCard::destination(std::size_t row) const {
+    if (computer() || row >= rows_->rows()) return std::nullopt;
+
+    const Rows::Row& one = rows_->at(row);
+
+    return foldered(one.entry) ? std::optional<tal::Path>{reached(one.entry)} : std::nullopt;
+}
+
+// The cursor to the first name, from the cursor on and round the end, that starts with `start`
+// (case aside); the way up is passed over.
+void FolderCard::searched(std::string_view start) {
+    const std::size_t many = rows_->rows();
+    const std::string wanted = tal::text::folded(start);
+
+    for (std::size_t step = 0; step < many; ++step) {
+        const std::size_t row = (std::min(cursor_, many - 1) + step) % many;
+
+        if (rows_->at(row).up) continue;
+
+        if (tal::text::folded(rows_->entry(row, 0).text).rfind(wanted, 0) == 0) {
+            cursor(row);
+
+            return;
+        }
+    }
+}
+
+// Begins reading `to`, giving up any read under way, and tells `Restated`. The history moves as
+// `way` says (by `steps` for a travel) once the read succeeds; `keep` keeps the cursor and marks by
+// name.
+void FolderCard::started(tal::Path to, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps) {
+    ++generation_;
+    reads_.cancel();
+    wanted_ = to;
+    reading_ = true;
+    restated();
+    reads_.run(read(std::move(to), generation_, std::move(cursor), way, keep, steps));
+}
+
+// Reads `to` (the volumes, for this computer, an empty path) and shows it, unless another read
+// began meanwhile (`generation`); a read that fails leaves the card as it was, with the trouble.
+tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps) {
+    std::vector<tal::fs::Entry> entries;
+    std::vector<tal::fs::Volume> volumes;
+    std::string failed;
+
+    try {
+        if (to.empty()) {
+            volumes = co_await files_->volumes();
+        } else {
+            entries = co_await files_->list(to);
+        }
+    } catch (const tal::Trouble& one) {
+        failed = one.what();
+    }
+
+    if (generation != generation_) co_return;
+
+    reading_ = false;
+
+    if (!failed.empty()) {
+        trouble_ = said::folder::unreadable(to.text(), failed);
+        restated();
+
+        co_return;
+    }
+
+    trouble_.clear();
+
+    const bool moved_away = !to.same(folder_);
+    const std::optional<tal::fs::Entry> was = current();
+    const Visit left{folder_, was ? std::optional<std::string>{std::string{was->where.name()}} : std::nullopt};
+
+    switch (way) {
+        case Way::go:
+            if (moved_away) {
+                back_.push_back(left);
+                forward_.clear();
+            }
+
+            break;
+        case Way::travel: {
+            std::vector<Visit>& from = steps < 0 ? back_ : forward_;
+            std::vector<Visit>& onto = steps < 0 ? forward_ : back_;
+
+            onto.push_back(left);
+
+            for (std::ptrdiff_t one = 1; one < (steps < 0 ? -steps : steps); ++one) {
+                onto.push_back(from.back());
+                from.pop_back();
+            }
+
+            from.pop_back();
+            break;
+        }
+        case Way::stay: break;
+    }
+
+    const bool unwatched = watching_ == 0 || moved_away;
+
+    if (moved_away) filter_ = Filter{{}, filter_.how()};
+
+    folder_ = to;
+    entries_ = std::move(entries);
+    volumes_ = std::move(volumes);
+    shown(entries_, std::move(cursor), keep);
+    restated();
+
+    if (moved_away) retitled();
+
+    if (unwatched) {
+        ++watching_;
+        watches_.cancel();
+    }
+
+    if (unwatched && !computer()) {
+        tal::fs::Watch watch = files_->watch(folder_);
+
+        if (watch.held()) watches_.run(watched(std::move(watch), watching_));
+    }
+}
+
+// Reads the folder again whenever it changes, while it is the one watched (`generation`).
+tal::Task<void> FolderCard::watched(tal::fs::Watch watch, std::uint64_t generation) {
+    while (true) {
+        const std::vector<tal::fs::Change> changes = co_await watch.next();
+
+        if (generation != watching_ || changes.empty()) co_return;
+
+        if (!reading_) refresh();
+    }
+}
+
+// Shows the entries of `entries` the filter admits in the order of the card: folders first, then
+// files, each by the order's key and then by name, as people sort names (case aside, numbers by
+// value); the way up first. With `keep` the cursor and the marks stay on the names they were on,
+// when they are still shown; else the cursor goes to `cursor` when it names an entry, or to the
+// first row. With a filter, a cursor that would stand on ".." or on nothing goes to the first
+// entry, when one is shown. This computer shows its volumes in the system's
+// order. The views hear `Remarked` and `Moved` once the rows are in.
+void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep) {
+    std::vector<std::string> marked_names;
+    std::optional<std::string> at;
+
+    if (keep) {
+        for (const tal::fs::Entry& one : marked()) marked_names.emplace_back(one.where.name());
+
+        if (rows_->rows() != 0) at = rows_->entry(std::min(cursor_, rows_->rows() - 1), 0).text;
+    }
+
+    if (cursor) at = cursor;
+
+    const tal::text::Collation collation;
+    const Sorting how = sorting_;
+    const bool folders_first = listing_.folders_first;
+
+    std::stable_sort(entries.begin(), entries.end(), [&](const tal::fs::Entry& one, const tal::fs::Entry& two) {
+        const bool first = foldered(one);
+        const bool second = foldered(two);
+
+        if (first != second && folders_first) return first;
+
+        std::strong_ordering order = std::strong_ordering::equal;
+
+        if (how.by == Order::size && !first && !second) order = one.size <=> two.size;
+        else if (how.by == Order::size && first != second) order = first ? std::strong_ordering::less : std::strong_ordering::greater;
+        else if (how.by == Order::modified) order = one.modified <=> two.modified;
+
+        if (order == std::strong_ordering::equal) order = collation.compare(one.where.name(), two.where.name());
+
+        return how.down ? order > 0 : order < 0;
+    });
+
+    std::vector<Rows::Row> made;
+
+    for (const tal::fs::Volume& one : volumes_) {
+        tal::fs::Entry place;
+
+        place.where = one.where;
+        place.type = tal::fs::Type::folder;
+        made.push_back(Rows::Row{std::move(place), false, one});
+    }
+
+    if (!computer() && !folder_.root() && !folder_.parent().empty() && !folder_.parent().same(folder_)) {
+        tal::fs::Entry up;
+
+        up.where = folder_.parent();
+        up.type = tal::fs::Type::folder;
+        made.push_back(Rows::Row{std::move(up), true, std::nullopt});
+    }
+
+    for (tal::fs::Entry& one : entries)
+        if (seen(one) && filter_.admits(one)) made.push_back(Rows::Row{std::move(one), false, std::nullopt});
+
+    settling_ = true;
+    rows_->reset(std::move(made), filter_, listing_.columns, listing_.bytes);
+    settling_ = false;
+    marks_.clear();
+
+    for (const std::string& name : marked_names)
+        if (const std::optional<std::size_t> row = row_of(name)) marks_.insert(*row);
+
+    std::optional<std::size_t> row = at ? row_of(*at) : std::nullopt;
+
+    if (!filter_.empty() && (!row || rows_->at(*row).up))
+        for (std::size_t one = 0; one < rows_->rows(); ++one)
+            if (!rows_->at(one).up) {
+                row = one;
+
+                break;
+            }
+
+    cursor_ = row.value_or(0);
+    remarked();
+    moved();
+}
+
+// Tells `Restated`.
+void FolderCard::restated() const {
+    Restated made;
+
+    told(made);
+}
+
+// Tells `Remarked`.
+void FolderCard::remarked() const {
+    Remarked made;
+
+    told(made);
+}
+
+// Tells `Moved`.
+void FolderCard::moved() const {
+    Moved made;
+
+    told(made);
+}
+
+// The row of the entry named `name` (".." for the way up, the place for a volume); none when no row
+// has it.
+std::optional<std::size_t> FolderCard::row_of(std::string_view name) const {
+    for (std::size_t row = 0; row < rows_->rows(); ++row)
+        if (rows_->entry(row, 0).text == name) return row;
+
+    return std::nullopt;
+}
+
+// Whether `row` is an entry that may be marked or carried: not the way up, nor a volume.
+bool FolderCard::markable(std::size_t row) const { return row < rows_->rows() && !rows_->at(row).up && !rows_->at(row).volume; }
+
+// The table of a folder view, in the class "folder" too: a click with Ctrl or Shift held marks rows
+// as the card says (`FolderCard::clicked`), which needs the keys held and the row current before
+// the click, taken on the way down to the table. The right button makes the row under it current
+// (for the menu that follows); the left one, pressed on a row and moved more than a cell away,
+// carries the entries of that row as the card says (`FolderCard::lifted`). The row that entries
+// carried over it would go into (`aim`) shows in the state `drag` alone, till the rows change.
+class FolderView::Grid : public tal::Table {
+public:
+    // A table of the rows of `owner`'s card.
+    explicit Grid(FolderView& owner) : Table(owner.folder().rows(), std::vector<tal::Heading>{}), owner_(owner) {
+        add_class("folder");
+
+        held_.add(owner.folder().rows()->on<tal::Changes>([this](tal::Changes&) { aim(std::nullopt); }));
+
+        held_.add(on<tal::MouseEvent>(
+            [this](tal::MouseEvent& what) {
+                if (what.press == tal::Press::click) {
+                    mods_ = what.mods;
+                    anchor_ = *current;
+
+                    return;
+                }
+
+                if (what.press == tal::Press::down) {
+                    pressed_.reset();
+
+                    const std::optional<std::size_t> row = row_at(what.screen);
+
+                    if (!row) return;
+
+                    if (what.button == tal::MouseButton::right) current = *row;
+
+                    if (what.button == tal::MouseButton::left) pressed_ = Hold{what.screen, *row};
+
+                    return;
+                }
+
+                if (what.press == tal::Press::up) {
+                    pressed_.reset();
+
+                    return;
+                }
+
+                if (what.press != tal::Press::move || !pressed_ || what.button != tal::MouseButton::left) return;
+
+                if (std::abs(what.screen.x - pressed_->at.x) <= 1 && std::abs(what.screen.y - pressed_->at.y) <= 1) return;
+
+                const std::size_t row = pressed_->row;
+
+                pressed_.reset();
+                what.take();
+                owner_.lifted(row);
+            },
+            tal::Phase::capture));
+    }
+
+    // Carries `carried` from the table.
+    void carry(std::shared_ptr<tal::Carried> carried) { dragged(std::move(carried)); }
+
+    // Shows `row` as the one entries carried over it would be dropped into (none for no row).
+    void aim(std::optional<std::size_t> row) {
+        if (row == aim_) return;
+
+        const std::optional<std::size_t> was = aim_;
+
+        aim_ = row;
+
+        if (was) redrawn(*was, 1);
+
+        if (aim_) redrawn(*aim_, 1);
+    }
+
+    // The row aimed at, or none.
+    [[nodiscard]] std::optional<std::size_t> aimed() const { return aim_; }
+
+    // The row of the model under `screen`, a spot of the screen; none above the rows, below the
+    // last one, or beside the table.
+    [[nodiscard]] std::optional<std::size_t> row_at(tal::Spot screen) const {
+        const std::optional<tal::Spot> here = local(screen);
+        const tal::Sides in = inset();
+
+        if (!here || here->x < in.left || here->x >= area().size.wide - in.right) return std::nullopt;
+
+        const int y = here->y - in.top - above();
+
+        if (y < 0 || y >= static_cast<int>(window())) return std::nullopt;
+
+        const std::size_t row = top() + static_cast<std::size_t>(y);
+
+        return row < extent() ? std::optional<std::size_t>{row} : std::nullopt;
+    }
+
+protected:
+    // A click on `row`: the card hears of it with the keys held and the row current before.
+    void clicked(std::size_t row, int x) override {
+        tal::Table::clicked(row, x);
+        owner_.folder().clicked(row, mods_, anchor_);
+    }
+
+    // The row `row` on `onto`; the row aimed at shows only as such (the state `drag`), whatever
+    // else it is.
+    void drawn(tal::Canvas& onto, std::size_t row, tal::States states) const override {
+        if (aim_ == row) {
+            tal::States lit;
+
+            lit.set(tal::State::disabled, states.has(tal::State::disabled));
+            lit.set(tal::State::drag, true);
+            states = lit;
+            onto.fill(tal::Area{{0, 0}, onto.size()}, look({}, states));
+        }
+
+        tal::Table::drawn(onto, row, states);
+    }
+
+private:
+    struct Hold {
+        tal::Spot at;
+        std::size_t row = 0;
+    };
+
+    FolderView& owner_;
+    tal::Mods mods_;
+    std::size_t anchor_ = 0;
+    std::optional<Hold> pressed_;
+    std::optional<std::size_t> aim_;
+    tal::Hooks held_;
+};
+
+// A view of a folder card, in the class "folder-view": a table of its rows over a row of state. The
+// cursor and the marks are the card's, so every view of the card shows the same; the table moving
+// its cursor moves the card's. Enter or a double click on a folder (or "..") goes there; a click on
+// a column's title sorts by it, again the other way (not in this computer, whose columns are those
+// of volumes); letters typed within a second of each other move the cursor to the next name
+// starting with them. A read that takes over 150 ms shows a spinner and the button "Stop" in the
+// row of state, and a read that fails the trouble there.
+FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_(std::make_shared<tal::Action>(said::folder::stop())) {
+    add_class("folder-view");
+
+    column_ = &children().add<tal::Column>();
+    column_->share(tal::Share{1, 0});
+    table_ = &column_->children().add<Grid>(*this);
+    table_->share(tal::Share{1, 0});
+    bar_ = &column_->children().add<tal::Row>(1);
+    status_ = &bar_->children().add<tal::Label>();
+    status_->share(tal::Share{1, 0});
+    status_->elide = tal::Elide::end;
+    status_->add_class("status");
+
+    hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
+        what.take();
+        folder().picked(what.row);
+    }));
+
+    hooks_.add(table_->on<tal::Sorted>([this](tal::Sorted& what) {
+        what.take();
+
+        if (folder().computer()) return;
+
+        const std::vector<Order> orders = sortable();
+
+        if (what.column >= orders.size()) return;
+
+        const Order by = orders[what.column];
+        const Sorting now = folder().sorting();
+
+        folder().sort(Sorting{by, by == now.by && !now.down});
+    }));
+
+    hooks_.add(otherwise<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        const char32_t letter = what.key.letter();
+        const tal::Mods mods = what.key.mods();
+
+        if (what.key == tal::Key{tal::Code::escape} && !folder().filter().empty()) {
+            what.take();
+            folder().filter(Filter{{}, folder().filter().how()});
+
+            return;
+        }
+
+        if (letter == 0 || letter == U' ' || mods.ctrl || mods.alt) return;
+
+        what.take();
+        searched(letter);
+    }));
+
+    hooks_.add(stopping_->on<tal::Run>([this](tal::Run&) { folder().stop(); }));
+
+    hooks_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(table_->current)) folder().cursor(*table_->current);
+    }));
+
+    hooks_.add(card->on<Retitled>([this](Retitled&) {
+        if (line_ != nullptr) closed(true);
+    }));
+    hooks_.add(card->on<Moved>([this](Moved&) { synced(); }));
+    hooks_.add(card->on<Remarked>([this](Remarked&) { marked(); }));
+    hooks_.add(card->on<Restated>([this](Restated&) { stated(); }));
+
+    headed();
+    marked();
+    synced();
+    stated();
+}
+
+// The card shown.
+FolderCard& FolderView::folder() const { return static_cast<FolderCard&>(card()); }
+
+// A switch of the line of the filter shown as `sign`, in the class "switch": the sign between two
+// spaces, a capsule lit by the sheet when on (class "on"). It takes no focus, which stays in the
+// field; a click tells `Switched`.
+FilterSwitch::FilterSwitch(std::string sign) : sign_(std::move(sign)) {
+    classes({"switch"});
+
+    hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
+        if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
+
+        what.take();
+
+        Switched made;
+
+        notified(made);
+    }));
+}
+
+// The sign between two spaces.
+tal::Size FilterSwitch::measure(tal::Limits room) const {
+    (void)room;
+
+    return tal::Size{tal::text::width(sign_, rendering()) + 2, 1};
+}
+
+// The sign between two spaces, in its look.
+void FilterSwitch::paint(tal::Canvas& onto) const { (void)onto.put({0, 0}, " " + sign_ + " ", look()); }
+
+// Opens the line of the filter (class "filter") over the row of state, or goes back to it: the sign
+// "⌕", the field with the card's filter, how many entries it lets through of how many (class
+// "count"), and the switches of its options (`FilterSwitch`), lit when on: "*?" a mask, ".*" an
+// expression, "Aa" case, "ąa" marks, "!" inverted, "▤" folders stay. The options are the card's
+// filter's, or `how` when it has none. Each letter typed filters at once (`applied`); the keys
+// `keys` (in the order of the switches), or a click, switch an option; ↑ and ↓ move the cursor;
+// Enter closes the line, the filter staying; Esc takes the filter away as well. The focus goes to
+// the field once it is laid out.
+void FolderView::filtering(Filtering how, FilterKeys keys) {
+    keys_ = keys;
+
+    if (line_ != nullptr) {
+        field_->focus();
+
+        return;
+    }
+
+    how_ = folder().filter().empty() ? how : folder().filter().how();
+    line_ = &static_cast<tal::Row&>(column_->children().insert(1, std::make_shared<tal::Row>(1)));
+    line_->add_class("filter");
+    (void)line_->children().add<tal::Label>(said::filter::sign());
+    field_ = &line_->children().add<tal::Field>(folder().filter().text());
+    field_->share(tal::Share{1, 8});
+    count_ = &line_->children().add<tal::Label>();
+    count_->add_class("count");
+    switches_.clear();
+
+    for (std::size_t which = 0; which < signs.size(); ++which) {
+        FilterSwitch& made = line_->children().add<FilterSwitch>(std::string{signs[which]});
+
+        switches_.push_back(&made);
+        line_hooks_.add(made.on<Switched>([this, which](Switched&) { toggled(which); }));
+    }
+
+    line_hooks_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(field_->text)) applied();
+    }));
+    line_hooks_.add(field_->on<tal::Arranged>([this](tal::Arranged&) {
+        if (std::exchange(focusing_, false)) field_->focus();
+    }));
+    line_hooks_.add(line_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        const tal::Mods mods = what.key.mods();
+        const std::size_t many = folder().rows()->rows();
+
+        if (what.key == tal::Key{tal::Code::enter} || what.key == tal::Key{tal::Code::escape}) {
+            what.take();
+            closed(what.key.code() == tal::Code::enter);
+
+            return;
+        }
+
+        if (mods == tal::Mods{} && (what.key.code() == tal::Code::up || what.key.code() == tal::Code::down) && many != 0) {
+            what.take();
+            folder().cursor(what.key.code() == tal::Code::up ? (folder().cursor() == 0 ? 0 : folder().cursor() - 1) : std::min(folder().cursor() + 1, many - 1));
+
+            return;
+        }
+
+        for (std::size_t which = 0; which < keys_.size(); ++which)
+            if (keys_[which] && tal::alike(*keys_[which], what.key)) {
+                what.take();
+                toggled(which);
+
+                return;
+            }
+    }));
+
+    switched();
+    told();
+    focusing_ = true;
+}
+
+// The filter as the field and the options give it, for the card at once; an expression that does
+// not compile turns the field red (class "wrong") and says why in the row of state, the card
+// keeping the filter it had.
+void FolderView::applied() {
+    Filter made{*field_->text, how_};
+
+    if (const auto fault = made.fault()) {
+        field_->add_class("wrong");
+        status_->text = fault_said(*fault);
+
+        return;
+    }
+
+    field_->drop_class("wrong");
+    folder().filter(std::move(made));
+}
+
+// Closes the line of the filter, the filter staying when `keep`, else taken away; the focus goes
+// to the table.
+void FolderView::closed(bool keep) {
+    if (!keep) folder().filter(Filter{{}, how_});
+
+    line_hooks_ = tal::Hooks{};
+    switches_.clear();
+    field_ = nullptr;
+    count_ = nullptr;
+    (void)column_->children().remove(*std::exchange(line_, nullptr));
+    told();
+    table_->focus();
+}
+
+// Switches the option `which` (as `signs` orders them): a mask and an expression each turn the
+// other off, and both off is plain text. The filter follows at once.
+void FolderView::toggled(std::size_t which) {
+    switch (which) {
+        case 0: how_.matching = how_.matching == Matching::mask ? Matching::text : Matching::mask; break;
+        case 1: how_.matching = how_.matching == Matching::pattern ? Matching::text : Matching::pattern; break;
+        case 2: how_.cased = !how_.cased; break;
+        case 3: how_.unmarked = !how_.unmarked; break;
+        case 4: how_.inverted = !how_.inverted; break;
+        default: how_.folders = !how_.folders; break;
+    }
+
+    switched();
+    applied();
+
+    if (field_ != nullptr) field_->focus();
+}
+
+// The switches lit as the options are.
+void FolderView::switched() {
+    const std::array<bool, 6> on{how_.matching == Matching::mask, how_.matching == Matching::pattern, how_.cased, how_.unmarked, how_.inverted, how_.folders};
+
+    for (std::size_t which = 0; which < switches_.size(); ++which) {
+        if (on[which]) {
+            switches_[which]->add_class("on");
+        } else {
+            switches_[which]->drop_class("on");
+        }
+    }
+}
+
+// The focus goes to the table.
+void FolderView::focus_in() { table_->focus(); }
+
+// The table of the rows.
+tal::Table& FolderView::table() const { return *table_; }
+
+// The text of the row of state.
+const std::string& FolderView::status() const { return *status_->text; }
+
+// The row of the card under `screen`, a spot of the screen; none off the rows.
+std::optional<std::size_t> FolderView::row_at(tal::Spot screen) const { return table_->row_at(screen); }
+
+// Shows `row` lit as the folder entries carried over it would go into (green); none for no row.
+void FolderView::aim(std::optional<std::size_t> row) { table_->aim(row); }
+
+// The row lit as where carried entries would go, or none.
+std::optional<std::size_t> FolderView::aimed() const { return table_->aimed(); }
+
+// The entries of `row` carried away with the mouse, as the card gives them; the card hears when
+// the carrying ends (`FolderCard::landed`).
+void FolderView::lifted(std::size_t row) {
+    std::vector<tal::fs::Entry> chosen = folder().lifted(row);
+
+    if (chosen.empty()) return;
+
+    table_->carry(std::make_shared<EntriesCarried>(folder().files(), std::move(chosen), std::static_pointer_cast<FolderCard>(folder().shared_from_this())));
+}
+
+// A letter typed: with the letters typed before it within a second, the start of a name the card
+// puts the cursor on.
 void FolderView::searched(char32_t letter) {
     const tal::Document* in = document();
     const auto now = in != nullptr ? in->now() : std::chrono::steady_clock::time_point{};
@@ -556,48 +1238,91 @@ void FolderView::searched(char32_t letter) {
 
     tal::text::encoded(typed_, letter);
     typed_at_ = now;
+    folder().searched(typed_);
+}
 
-    const std::size_t many = rows_->rows();
-    const std::string wanted = tal::text::folded(typed_);
+// The table's cursor where the card's is.
+void FolderView::synced() {
+    if (*table_->current != folder().cursor()) table_->current = folder().cursor();
+}
 
-    for (std::size_t step = 0; step < many; ++step) {
-        const std::size_t row = (std::min(*table_->current, many - 1) + step) % many;
+// The table's marks as the card's, and the row of state.
+void FolderView::marked() {
+    table_->unmark();
 
-        if (rows_->at(row).up) continue;
+    for (std::size_t row : folder().marks()) table_->mark(row, true);
 
-        if (tal::text::folded(rows_->at(row).entry.where.name()).rfind(wanted, 0) == 0) {
-            table_->current = row;
+    told();
+}
 
-            return;
+// The read, the trouble and the order of the card shown: a read under way shows the spinner after
+// 150 ms (once the view is in a document), one ended takes the spinner and the button away; the
+// titles of the columns show the order.
+void FolderView::stated() {
+    headed();
+
+    if (folder().reading()) {
+        if (!spinner_.waiting()) {
+            spin_ = 0;
+
+            if (tal::Document* in = document()) {
+                spinner_ = in->after(150ms, [this](tal::Timer& again) {
+                    spun();
+                    again.again(100ms);
+                });
+            }
         }
+
+        return;
     }
+
+    spinner_ = tal::Timer{};
+
+    if (stop_ != nullptr) {
+        (void)bar_->children().remove(*stop_);
+        stop_ = nullptr;
+    }
+
+    if (!folder().trouble().empty()) {
+        status_->text = folder().trouble();
+
+        return;
+    }
+
+    told();
 }
 
 // The spinner's next frame in the row of state, with the folder being read and the button "Stop".
 void FolderView::spun() {
-    if (!reading_) return;
+    if (!folder().reading()) return;
 
     const std::string_view frame = spinning[spin_ % spinning.size()];
 
     ++spin_;
-    status_->text = std::string{frame} + " " + said::folder::reading(wanted_.text());
+    status_->text = std::string{frame} + " " + said::folder::reading(folder().wanted().text());
 
     if (stop_ == nullptr) stop_ = &bar_->children().add<tal::Button>(stopping_);
 }
 
-// The row of state: how many entries the folder holds, or how many are marked and their size.
+// The row of state: how many entries the folder holds (volumes, in this computer), with a filter
+// how many of how many it shows, or how many are marked and their size.
 void FolderView::told() {
-    if (reading_ && stop_ != nullptr) return;
+    if (folder().reading() && stop_ != nullptr) return;
 
-    std::uint64_t many = 0;
+    const std::size_t many = folder().count();
+    const std::vector<tal::fs::Entry> chosen = folder().marked();
 
-    for (std::size_t row = 0; row < rows_->rows(); ++row)
-        if (!rows_->at(row).up) ++many;
+    if (folder().computer()) {
+        status_->text = said::folder::volumes(many, std::to_string(many));
 
-    const std::vector<tal::fs::Entry> chosen = marked();
+        return;
+    }
+
+    if (count_ != nullptr) count_->text = said::folder::counted(std::to_string(many), std::to_string(folder().total()));
 
     if (chosen.empty()) {
-        status_->text = said::folder::summary(many, std::to_string(many));
+        status_->text = folder().filter().empty() || line_ != nullptr ? said::folder::summary(many, std::to_string(many))
+                                                                      : said::folder::filtered(folder().filter().text(), std::to_string(many), std::to_string(folder().total()));
 
         return;
     }
@@ -610,26 +1335,49 @@ void FolderView::told() {
     status_->text = said::folder::marked(chosen.size(), std::to_string(chosen.size()), tal::text::size(bytes));
 }
 
-// The titles of the columns, the one the rows are sorted by with an arrow of the way.
+// The titles of the columns, the one the rows are sorted by with an arrow of the way; in this
+// computer, those of volumes.
 void FolderView::headed() {
-    const auto titled = [this](std::string title, Order by) { return sorting_.by == by ? title + (sorting_.down ? " ↓" : " ↑") : title; };
+    if (folder().computer()) {
+        table_->columns = std::vector<tal::Heading>{
+            tal::Heading{said::folder::volume(), tal::Share{1, 8}, tal::Edge::start},
+            tal::Heading{said::folder::label(), tal::Share{1, 8}, tal::Edge::start},
+            tal::Heading{said::folder::free(), tal::Share{0, 10}, tal::Edge::end},
+            tal::Heading{said::folder::size(), tal::Share{0, 10}, tal::Edge::end},
+            tal::Heading{said::folder::used(), tal::Share{0, 10}, tal::Edge::start},
+        };
 
-    table_->columns = std::vector<tal::Heading>{
-        tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 8}, tal::Edge::start},
-        tal::Heading{titled(said::folder::size(), Order::size), tal::Share{0, 10}, tal::Edge::end},
-        tal::Heading{titled(said::folder::modified(), Order::modified), tal::Share{0, 12}, tal::Edge::end},
-    };
-}
-
-// The row of the entry named `name` (".." for the way up); none when no row has it.
-std::optional<std::size_t> FolderView::row_of(std::string_view name) const {
-    for (std::size_t row = 0; row < rows_->rows(); ++row) {
-        const Rows::Row& one = rows_->at(row);
-
-        if (one.up ? name == said::folder::up() : one.entry.where.name() == name) return row;
+        return;
     }
 
-    return std::nullopt;
+    const Sorting sorting = folder().sorting();
+    const Columns shown = folder().listing().columns;
+    const auto titled = [sorting](std::string title, Order by) { return sorting.by == by ? title + (sorting.down ? " ↓" : " ↑") : title; };
+    std::vector<tal::Heading> made{tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 8}, tal::Edge::start}};
+
+    if (shown.size) made.push_back(tal::Heading{titled(said::folder::size(), Order::size), tal::Share{0, folder().listing().bytes ? 15 : 10}, tal::Edge::end});
+
+    if (shown.modified) made.push_back(tal::Heading{titled(said::folder::modified(), Order::modified), tal::Share{0, 12}, tal::Edge::end});
+
+    if (shown.created) made.push_back(tal::Heading{said::folder::created(), tal::Share{0, 12}, tal::Edge::end});
+
+    if (shown.attributes) made.push_back(tal::Heading{said::folder::attributes(), tal::Share{0, 10}, tal::Edge::start});
+
+    table_->columns = std::move(made);
+}
+
+// The order each column of the table sorts by when its title is clicked, as the card shows its
+// columns: the name, then the size and the day of change when shown; those after them (the day of
+// birth, the attributes) do not sort.
+std::vector<Order> FolderView::sortable() const {
+    const Columns shown = folder().listing().columns;
+    std::vector<Order> made{Order::name};
+
+    if (shown.size) made.push_back(Order::size);
+
+    if (shown.modified) made.push_back(Order::modified);
+
+    return made;
 }
 
 }

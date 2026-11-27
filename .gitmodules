@@ -1,0 +1,4 @@
+[submodule "external/talcite"]
+	path = external/talcite
+	url = https://github.com/hv6erT/talcite.git
+	branch = next

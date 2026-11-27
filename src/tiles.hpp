@@ -1,0 +1,106 @@
+#pragma once
+
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "tal/event.hpp"
+#include "tal/geometry.hpp"
+#include "tal/node.hpp"
+#include "tal/style.hpp"
+#include "tal/surface.hpp"
+
+#include "options.hpp"
+
+namespace twa {
+
+struct TileChosen : tal::Event {
+    explicit TileChosen(std::size_t given) : which(given) {}
+
+    std::size_t which;
+};
+
+class Tiles : public tal::Node {
+public:
+    explicit Tiles(tal::Size inside);
+
+    tal::Property<std::size_t> at{*this, tal::Effect::paint, 0};
+
+    [[nodiscard]] virtual std::size_t count() const = 0;
+
+    [[nodiscard]] std::size_t across() const;
+
+    [[nodiscard]] std::optional<std::size_t> under(tal::Spot screen) const;
+
+    [[nodiscard]] tal::Area tile(std::size_t which) const;
+
+    void refreshed();
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override;
+
+    void paint(tal::Canvas& onto) const override;
+
+    virtual void drawn(tal::Canvas& inside, std::size_t which, tal::States states) const = 0;
+
+    [[nodiscard]] virtual std::string caption(std::size_t which) const = 0;
+
+    [[nodiscard]] virtual std::string tag(std::size_t which) const;
+
+    [[nodiscard]] virtual bool marked(std::size_t which) const = 0;
+
+    [[nodiscard]] virtual bool numbered() const;
+
+    [[nodiscard]] virtual bool faded() const;
+
+private:
+    [[nodiscard]] std::size_t across_in(int wide) const;
+
+    [[nodiscard]] int first_row() const;
+
+    tal::Size inside_;
+    tal::Hooks hooks_;
+};
+
+class SkinTiles : public Tiles {
+public:
+    explicit SkinTiles(const Options& options);
+
+    [[nodiscard]] std::size_t count() const override;
+
+protected:
+    void drawn(tal::Canvas& inside, std::size_t which, tal::States states) const override;
+
+    [[nodiscard]] std::string caption(std::size_t which) const override;
+
+    [[nodiscard]] std::string tag(std::size_t which) const override;
+
+    [[nodiscard]] bool marked(std::size_t which) const override;
+
+private:
+    const Options& options_;
+};
+
+class LayoutTiles : public Tiles {
+public:
+    explicit LayoutTiles(const Options& options);
+
+    [[nodiscard]] std::size_t count() const override;
+
+protected:
+    void drawn(tal::Canvas& inside, std::size_t which, tal::States states) const override;
+
+    [[nodiscard]] std::string caption(std::size_t which) const override;
+
+    [[nodiscard]] bool marked(std::size_t which) const override;
+
+    [[nodiscard]] bool numbered() const override;
+
+    [[nodiscard]] bool faded() const override;
+
+private:
+    const Options& options_;
+};
+
+}

@@ -3,14 +3,20 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "tal/bytes.hpp"
+#include "tal/clipboard.hpp"
+#include "tal/desktop.hpp"
+#include "tal/process.hpp"
 #include "tal/executor.hpp"
 #include "tal/fs.hpp"
 #include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/settings.hpp"
 #include "tal/task.hpp"
 #include "tal/testing.hpp"
 
@@ -30,27 +36,49 @@ public:
 
     void release();
 
+    void freeze() { frozen_ = true; }
+
+    void thaw();
+
+    bool trashless = false;
+
+    bool rightless = false;
+
+    bool volumes_held = false;
+
+    bool known_held = false;
+
+    std::map<std::string, std::string> roots;
+
+    std::vector<tal::fs::Volume> added;
+
     [[nodiscard]] int waiting() const { return waiting_; }
+
+    [[nodiscard]] int stalled() const { return stalled_; }
 
     [[nodiscard]] tal::Task<std::vector<tal::fs::Entry>> list(const tal::Path& folder) override;
 
-    [[nodiscard]] tal::Task<std::vector<tal::fs::Entry>> walk(const tal::Path& folder) override { return memory_->walk(folder); }
+    [[nodiscard]] tal::Task<std::vector<tal::fs::Entry>> walk(const tal::Path& folder) override;
 
-    [[nodiscard]] tal::Task<tal::fs::Entry> look(const tal::Path& one) override { return memory_->look(one); }
+    [[nodiscard]] tal::Task<tal::fs::Entry> look(const tal::Path& one) override;
 
     [[nodiscard]] tal::Task<tal::Bytes> read(const tal::Path& file, tal::fs::Range part = {}) override { return memory_->read(file, part); }
 
-    [[nodiscard]] tal::Task<void> write(const tal::Path& file, tal::Bytes what, tal::fs::Writing how = {}) override { return memory_->write(file, std::move(what), how); }
+    [[nodiscard]] tal::Task<void> write(const tal::Path& file, tal::Bytes what, tal::fs::Writing how = {}) override;
 
     [[nodiscard]] tal::Task<tal::fs::File> open(const tal::Path& file, tal::fs::Mode how = tal::fs::Mode::read) override { return memory_->open(file, how); }
 
     [[nodiscard]] tal::Task<void> make(const tal::Path& folder) override { return memory_->make(folder); }
 
-    [[nodiscard]] tal::Task<void> move(const tal::Path& from, const tal::Path& to, tal::fs::Conflict how = tal::fs::Conflict::fail) override { return memory_->move(from, to, how); }
+    [[nodiscard]] tal::Task<void> move(const tal::Path& from, const tal::Path& to, tal::fs::Conflict how = tal::fs::Conflict::fail) override;
 
-    [[nodiscard]] tal::Task<void> copy(const tal::Path& from, const tal::Path& to, tal::fs::Copying how = {}) override { return memory_->copy(from, to, how); }
+    [[nodiscard]] tal::Task<void> copy(const tal::Path& from, const tal::Path& to, tal::fs::Copying how = {}) override;
 
-    [[nodiscard]] tal::Task<void> remove(const tal::Path& what, tal::fs::Removing how = {}) override { return memory_->remove(what, how); }
+    [[nodiscard]] tal::Task<void> remove(const tal::Path& what, tal::fs::Removing how = {}) override;
+
+    [[nodiscard]] tal::Task<tal::fs::Trashed> trash(const tal::Path& what) override;
+
+    [[nodiscard]] tal::Task<void> restore(const tal::fs::Trashed& one, tal::fs::Conflict how = tal::fs::Conflict::fail) override;
 
     [[nodiscard]] tal::Task<void> change(const tal::Path& what, tal::fs::Changing how) override { return memory_->change(what, how); }
 
@@ -58,23 +86,33 @@ public:
 
     [[nodiscard]] tal::Task<tal::Path> canonical(const tal::Path& one) override { return memory_->canonical(one); }
 
-    [[nodiscard]] tal::Task<tal::fs::Volume> volume(const tal::Path& one) override { return memory_->volume(one); }
+    [[nodiscard]] tal::Task<tal::fs::Volume> volume(const tal::Path& one) override;
 
-    [[nodiscard]] tal::Task<std::vector<tal::fs::Volume>> volumes() override { return memory_->volumes(); }
+    [[nodiscard]] tal::Task<std::vector<tal::fs::Volume>> volumes() override;
 
-    [[nodiscard]] tal::Task<std::optional<tal::Path>> known(tal::fs::Known which) override { return memory_->known(which); }
+    [[nodiscard]] tal::Task<std::optional<tal::Path>> known(tal::fs::Known which) override;
 
     [[nodiscard]] tal::fs::Watch watch(const tal::Path& folder, bool deep = false) override { return memory_->watch(folder, deep); }
 
 private:
     std::shared_ptr<tal::fs::Memory> memory_;
+    [[nodiscard]] tal::Task<void> stalling();
+
     std::vector<tal::Pending<void>> gates_;
+    std::vector<tal::Pending<void>> dams_;
     bool held_ = false;
+    bool frozen_ = false;
     int waiting_ = 0;
+    int stalled_ = 0;
 };
 
 struct Desk {
     Desk();
+
+    ~Desk();
+
+    Desk(const Desk&) = delete;
+    Desk& operator=(const Desk&) = delete;
 
     void folder(std::string_view where);
 
@@ -85,6 +123,14 @@ struct Desk {
     tal::Loop loop;
     std::shared_ptr<tal::fs::Memory> memory = std::make_shared<tal::fs::Memory>();
     std::shared_ptr<Slow> slow = std::make_shared<Slow>(memory);
+    std::shared_ptr<tal::ScriptedClipboard> clipboard = std::make_shared<tal::ScriptedClipboard>();
+    std::shared_ptr<tal::Scripted> processes = std::make_shared<tal::Scripted>(loop);
+    std::shared_ptr<tal::ScriptedDesktop> desktop = std::make_shared<tal::ScriptedDesktop>();
+    std::shared_ptr<tal::fs::Files> before = tal::defaults().held<tal::fs::Files>();
 };
+
+[[nodiscard]] std::shared_ptr<tal::Settings> settings_of(Desk& desk, std::optional<std::string_view> text = std::nullopt);
+
+[[nodiscard]] std::string kept(Desk& desk, const tal::Settings& settings);
 
 }

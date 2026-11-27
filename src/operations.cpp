@@ -1,0 +1,935 @@
+#include "operations.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <set>
+#include <utility>
+
+#include "tal/text.hpp"
+#include "tal/trouble.hpp"
+
+#include "said.hpp"
+
+namespace twa {
+
+namespace {
+
+using namespace std::chrono_literals;
+
+// How often the rows of operations under way are told anew, so that their progress shows.
+constexpr auto beat = 250ms;
+
+// The sorts of question an answer given "for the rest" is kept for: a clash of two files, of two
+// folders, of a folder and a file, of an entry with itself; a trouble; a place without a trash.
+enum Sort : int { files, folders, mixed, itself, trouble, trashless };
+
+// Whether `one` is a folder itself (a link to a folder is carried as a link).
+bool folder(const tal::fs::Entry& one) { return one.type == tal::fs::Type::folder; }
+
+// The sort of question `one` is, for the answers kept "for the rest".
+int sort_of(const Question& one) {
+    if (one.concern == Question::Concern::trashless) return trashless;
+
+    if (one.concern == Question::Concern::trouble || !one.target) return trouble;
+
+    if (one.target->where.same(one.source.where)) return itself;
+
+    if (folder(one.source) && folder(*one.target)) return folders;
+
+    if (!folder(one.source) && !folder(*one.target)) return files;
+
+    return mixed;
+}
+
+// The answers a clash of `source` with `target` offers: Merge for two folders, Replace for two
+// files, Keep both and Skip always, and nothing more for an entry met by itself.
+std::vector<Answer> clash_answers(const tal::fs::Entry& source, const tal::fs::Entry& target) {
+    if (target.where.same(source.where)) return {Answer::both, Answer::skip, Answer::abort};
+
+    if (folder(source) && folder(target)) return {Answer::merge, Answer::both, Answer::skip, Answer::abort};
+
+    if (!folder(source) && !folder(target)) return {Answer::replace, Answer::both, Answer::skip, Answer::abort};
+
+    return {Answer::both, Answer::skip, Answer::abort};
+}
+
+// The claim on the volume with the root `root` through `files`: the adapter and the root, so that
+// two adapters never share a volume.
+std::string claim_of(const tal::Port<tal::fs::Files>& files, const tal::Path& root) {
+    return std::to_string(reinterpret_cast<std::uintptr_t>(files.shared().get())) + "|" + root.text();
+}
+
+}
+
+// The change of the file system that gives an entry the properties `one` holds.
+tal::fs::Changing changing_of(const Alteration& one) { return tal::fs::Changing{one.attributes, one.modified, one.rights}; }
+
+// Whether `one` changes the entry itself (its attributes, its last change or its rights), not only
+// the fields of a photo.
+bool changes_entry(const Alteration& one) { return one.attributes || one.modified || one.rights; }
+
+// An operation of `queue`, of the kind `kind`, on `sources` (into the folder `target` for a copy
+// and a move) through `files`; it waits until the queue starts it.
+Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target)
+    : queue_(&queue), kind_(kind), files_(std::move(files)), sources_(std::move(sources)), target_(std::move(target)), sizes_(sources_.size(), 0) {}
+
+// An operation of `queue` that undoes or redoes (`kind`) the traces `steps` through `files`,
+// undoing from the last to the first, redoing from the first; `label` says what they did. It waits
+// until the queue starts it.
+Operation::Operation(Operations& queue, Kind kind, tal::Port<tal::fs::Files> files, std::vector<Trace> steps, std::string label)
+    : queue_(&queue), kind_(kind), files_(std::move(files)), sizes_(steps.size(), 0), steps_(std::move(steps)), label_(std::move(label)) {}
+
+// Whether the operation came to an end: done, failed or cancelled.
+bool Operation::finished() const { return stage_ == Stage::done || stage_ == Stage::failed || stage_ == Stage::cancelled; }
+
+// The bytes done so far: those of the sources finished and of the one under way, never more than
+// that one was counted to have.
+std::uint64_t Operation::bytes() const {
+    if (done_ >= sources_.size()) return banked_;
+
+    const std::uint64_t going = partial_ + (progress_ != nullptr ? progress_->done() : 0);
+
+    return banked_ + std::min(going, sizes_[done_]);
+}
+
+// Answers every question about `concern` with `chosen` from the start, unasked, as if it had been
+// chosen for all of them: where there is no trash, skip or erase.
+void Operation::answered(Question::Concern concern, Answer chosen) { remember(Question{concern, {}, std::nullopt, {}, {chosen}}, chosen); }
+
+// Answers the question asked with `chosen`, one of those it offers; `always` answers every later
+// question of the same sort in this operation the same way (not Retry, which would never end).
+void Operation::answer(Answer chosen, bool always) {
+    if (!answering_ || !question_) return;
+
+    const std::vector<Answer>& offered = question_->offered;
+
+    if (std::find(offered.begin(), offered.end(), chosen) == offered.end()) return;
+
+    if (always && chosen != Answer::retry) remember(*question_, chosen);
+
+    tal::Pending<Answer> waiting = *answering_;
+
+    answering_.reset();
+    waiting.settle(chosen);
+}
+
+// Stops the operation: a waiting one goes without starting, one under way is cancelled, and tal
+// takes back what it had half written. A finished one stays as it is.
+void Operation::cancel() {
+    if (finished()) return;
+
+    if (stage_ != Stage::waiting) scope_.cancel();
+
+    answering_.reset();
+    question_.reset();
+    ended(Stage::cancelled);
+}
+
+// Starts the work: the count first, then the sources one by one.
+void Operation::start() {
+    stage_ = Stage::counting;
+    changed();
+    scope_.run(ran());
+}
+
+// Claims the volumes the operation works on (those of its sources and of its target), which the
+// queue gives to one operation at a time; a path whose volume cannot be asked about claims itself.
+tal::Task<void> Operation::claimed() {
+    std::vector<tal::Path> places;
+
+    for (const tal::fs::Entry& one : sources_) places.push_back(one.where);
+
+    if (target_) places.push_back(*target_);
+
+    for (const Trace& one : steps_)
+        for (const tal::Path& place : {one.from, one.to, one.kept})
+            if (!place.empty()) places.push_back(place);
+
+    for (const tal::Path& one : places) {
+        std::string claim;
+
+        try {
+            tal::Task<tal::fs::Volume> asking = files_->volume(one);
+            const tal::fs::Volume volume = co_await std::move(asking);
+
+            claim = claim_of(files_, volume.where);
+        } catch (const tal::Trouble&) {
+            claim = claim_of(files_, one);
+        }
+
+        if (std::find(claims_.begin(), claims_.end(), claim) == claims_.end()) claims_.push_back(claim);
+    }
+
+    claimed_ = true;
+
+    if (queue_ != nullptr) queue_->dispatched();
+}
+
+// The work: the count, then every source in turn. Abort in a question ends it as cancelled (after
+// a clash or at a place without a trash) or failed (after a trouble).
+tal::Task<void> Operation::ran() {
+    try {
+        tal::Task<void> counting = counted();
+
+        co_await std::move(counting);
+        stage_ = Stage::running;
+        changed();
+
+        for (std::size_t at = 0; at < steps_.size(); ++at) {
+            const std::size_t step = kind_ == Kind::undo ? steps_.size() - 1 - at : at;
+
+            current_ = std::string{(steps_[step].to.empty() ? steps_[step].from : steps_[step].to).name()};
+            changed();
+
+            tal::Task<void> replaying = replay(step);
+
+            co_await std::move(replaying);
+            ++done_;
+        }
+
+        for (const tal::fs::Entry& one : sources_) {
+            current_ = std::string{one.where.name()};
+            partial_ = 0;
+            changed();
+
+            if (kind_ == Kind::trash || kind_ == Kind::erase) {
+                tal::Task<void> throwing = thrown(one);
+
+                co_await std::move(throwing);
+            } else {
+                tal::Task<void> placing = placed(one, *target_);
+
+                co_await std::move(placing);
+            }
+
+            banked_ += sizes_[done_];
+            partial_ = 0;
+            progress_.reset();
+            ++done_;
+        }
+
+        ended(Stage::done);
+    } catch (const Halted& why) {
+        ended(why.failing ? Stage::failed : Stage::cancelled);
+    }
+}
+
+// The bytes of every source, for the progress: the files of a folder summed, a file by its size.
+// Only a copy and a move between volumes count; a move on one volume is a rename. What cannot be
+// read counts as nothing.
+tal::Task<void> Operation::counted() {
+    if (kind_ != Kind::copy && kind_ != Kind::move) co_return;
+
+    for (std::size_t at = 0; at < sources_.size(); ++at) {
+        const tal::fs::Entry& one = sources_[at];
+
+        if (kind_ == Kind::move) {
+            bool renamed = false;
+
+            try {
+                tal::Task<tal::fs::Volume> from = files_->volume(one.where);
+                const tal::fs::Volume source = co_await std::move(from);
+                tal::Task<tal::fs::Volume> to = files_->volume(*target_);
+                const tal::fs::Volume target = co_await std::move(to);
+
+                renamed = source.where == target.where;
+            } catch (const tal::Trouble&) {
+            }
+
+            if (renamed) continue;
+        }
+
+        if (!folder(one)) {
+            sizes_[at] = one.size;
+        } else {
+            try {
+                tal::Task<std::vector<tal::fs::Entry>> walking = files_->walk(one.where);
+                const std::vector<tal::fs::Entry> all = co_await std::move(walking);
+
+                for (const tal::fs::Entry& inner : all)
+                    if (!folder(inner)) sizes_[at] += inner.size;
+            } catch (const tal::Trouble&) {
+            }
+        }
+
+        size_ += sizes_[at];
+    }
+}
+
+// Copies or moves `source` into the folder `into`. A folder never goes into itself, nor a move
+// onto itself; a clash with what stands under the name asks (or takes the answer kept for its
+// sort): two folders merge, a file is replaced (thrown into the trash first, `displaced`, so that
+// it can come back), both are kept with the new one under a free name (`vacant`, so that the trace
+// knows it), or it is skipped.
+tal::Task<void> Operation::placed(tal::fs::Entry source, tal::Path into) {
+    tal::Path to = into / source.where.name();
+    const bool inside = folder(source) && into.within(source.where);
+
+    if (inside || (kind_ == Kind::move && to.same(source.where))) {
+        Question refused{Question::Concern::trouble, source, std::nullopt, inside ? said::operations::inside(source.where.text()) : said::operations::there(source.where.text()), {Answer::skip, Answer::abort}};
+        tal::Task<Answer> settling = settled(refused);
+        const Answer chosen = co_await std::move(settling);
+
+        if (chosen == Answer::abort) throw Halted{true};
+
+        skipped_.push_back(source.where);
+        troubles_.push_back(refused.trouble);
+
+        co_return;
+    }
+
+    tal::Task<std::optional<tal::fs::Entry>> looking = looked(to);
+    const std::optional<tal::fs::Entry> there = co_await std::move(looking);
+    tal::fs::Conflict how = tal::fs::Conflict::fail;
+
+    if (there) {
+        tal::Task<Answer> settling = settled(Question{Question::Concern::clash, source, there, {}, clash_answers(source, *there)});
+        const Answer chosen = co_await std::move(settling);
+
+        switch (chosen) {
+            case Answer::abort: throw Halted{false};
+            case Answer::skip: skipped_.push_back(source.where); co_return;
+            case Answer::merge: {
+                tal::Task<void> merging = merged(source, to);
+
+                co_await std::move(merging);
+
+                co_return;
+            }
+            case Answer::replace: {
+                tal::Task<bool> displacing = displaced(*there);
+                const bool binned = co_await std::move(displacing);
+
+                how = binned ? tal::fs::Conflict::fail : tal::fs::Conflict::replace;
+
+                break;
+            }
+            default: {
+                tal::Task<tal::Path> finding = vacant(to);
+
+                to = co_await std::move(finding);
+
+                break;
+            }
+        }
+    }
+
+    tal::Task<void> carrying = carried(source, to, how);
+
+    co_await std::move(carrying);
+}
+
+// Merges the folder `source` into the folder `to` that stands already: every entry of it goes in
+// by the same rules, and a moved folder left empty goes.
+tal::Task<void> Operation::merged(tal::fs::Entry source, tal::Path to) {
+    std::vector<tal::fs::Entry> inside;
+
+    for (;;) {
+        std::string failed;
+
+        try {
+            tal::Task<std::vector<tal::fs::Entry>> listing = files_->list(source.where);
+
+            inside = co_await std::move(listing);
+
+            break;
+        } catch (const tal::Trouble& why) {
+            failed = why.what();
+        }
+
+        tal::Task<Answer> settling = settled(Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
+        const Answer chosen = co_await std::move(settling);
+
+        if (chosen == Answer::abort) throw Halted{true};
+
+        if (chosen == Answer::skip) {
+            skipped_.push_back(source.where);
+            troubles_.push_back(failed);
+
+            co_return;
+        }
+    }
+
+    for (const tal::fs::Entry& one : inside) {
+        tal::Task<void> placing = placed(one, to);
+
+        co_await std::move(placing);
+    }
+
+    if (kind_ != Kind::move) co_return;
+
+    try {
+        tal::Task<void> removing = files_->remove(source.where, tal::fs::Removing{false, false});
+
+        co_await std::move(removing);
+    } catch (const tal::Trouble&) {
+    }
+}
+
+// Copies or moves `source` to `to` by the rule `how`, leaving a trace; a trouble asks whether to
+// try again, skip the entry or stop.
+tal::Task<void> Operation::carried(const tal::fs::Entry& source, const tal::Path& to, tal::fs::Conflict how) {
+    for (;;) {
+        std::string failed;
+
+        try {
+            progress_ = std::make_shared<tal::Progress>();
+
+            if (kind_ == Kind::copy) {
+                tal::Task<void> copying = files_->copy(source.where, to, tal::fs::Copying{how, progress_.get()});
+
+                co_await std::move(copying);
+            } else {
+                tal::Task<void> moving = files_->move(source.where, to, how);
+
+                co_await std::move(moving);
+            }
+
+            partial_ += progress_->total();
+            progress_.reset();
+            traces_.push_back(Trace{kind_ == Kind::copy ? Deed::copied : Deed::moved, source.where, to, {}, {}, {}});
+
+            co_return;
+        } catch (const tal::Trouble& why) {
+            failed = why.what();
+        }
+
+        progress_.reset();
+
+        tal::Task<Answer> settling = settled(Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}});
+        const Answer chosen = co_await std::move(settling);
+
+        if (chosen == Answer::abort) throw Halted{true};
+
+        if (chosen == Answer::skip) {
+            skipped_.push_back(source.where);
+            troubles_.push_back(failed);
+
+            co_return;
+        }
+    }
+}
+
+// Throws `source` into the trash, or erases it. Where there is no trash (tal refuses rather than
+// destroy), the operation asks whether to erase it instead.
+tal::Task<void> Operation::thrown(tal::fs::Entry source) {
+    bool trash = kind_ == Kind::trash;
+
+    for (;;) {
+        std::string failed;
+        bool trashless = false;
+
+        try {
+            if (trash) {
+                tal::Task<tal::fs::Trashed> throwing = files_->trash(source.where);
+                const tal::fs::Trashed went = co_await std::move(throwing);
+
+                traces_.push_back(Trace{Deed::trashed, source.where, {}, went.kept, {}, {}});
+            } else {
+                tal::Task<void> removing = files_->remove(source.where, tal::fs::Removing{false, true});
+
+                co_await std::move(removing);
+                traces_.push_back(Trace{Deed::erased, source.where, {}, {}, {}, {}});
+            }
+
+            co_return;
+        } catch (const tal::Trouble& why) {
+            failed = why.what();
+            trashless = trash && why.kind() == tal::Kind::unsupported;
+        }
+
+        Question one = trashless ? Question{Question::Concern::trashless, source, std::nullopt, failed, {Answer::erase, Answer::skip, Answer::abort}}
+                                 : Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}};
+        tal::Task<Answer> settling = settled(std::move(one));
+        const Answer chosen = co_await std::move(settling);
+
+        if (chosen == Answer::abort) throw Halted{!trashless};
+
+        if (chosen == Answer::erase) {
+            trash = false;
+
+            continue;
+        }
+
+        if (chosen == Answer::skip) {
+            skipped_.push_back(source.where);
+            troubles_.push_back(failed);
+
+            co_return;
+        }
+    }
+}
+
+// Throws `target`, which a file is about to replace, into the trash, leaving a trace; true when it
+// went there. Where there is no trash, or the trash will not take it, it stays to be replaced for
+// good, as before there was a way back.
+tal::Task<bool> Operation::displaced(tal::fs::Entry target) {
+    bool binned = false;
+
+    try {
+        tal::Task<tal::fs::Trashed> throwing = files_->trash(target.where);
+        const tal::fs::Trashed went = co_await std::move(throwing);
+
+        traces_.push_back(Trace{Deed::trashed, target.where, {}, went.kept, {}, {}});
+        binned = true;
+    } catch (const tal::Trouble&) {
+    }
+
+    co_return binned;
+}
+
+// Undoes or redoes the step `at` (`undone`, `redone`), noting it among those replayed. A trouble
+// asks whether to try again, skip the step or stop; a copy that cannot go back to the trash asks
+// whether to erase it instead.
+tal::Task<void> Operation::replay(std::size_t at) {
+    Trace& step = steps_[at];
+    bool erasing = false;
+
+    for (;;) {
+        std::string failed;
+        bool trashless = false;
+
+        try {
+            if (kind_ == Kind::undo) {
+                tal::Task<void> undoing = undone(step, erasing);
+
+                co_await std::move(undoing);
+            } else {
+                tal::Task<void> redoing = redone(step);
+
+                co_await std::move(redoing);
+            }
+
+            replayed_.push_back(at);
+
+            co_return;
+        } catch (const tal::Trouble& why) {
+            failed = why.what();
+            trashless = kind_ == Kind::undo && step.deed == Deed::copied && why.kind() == tal::Kind::unsupported;
+        }
+
+        tal::fs::Entry source;
+
+        source.where = step.to.empty() ? step.from : step.to;
+
+        Question one = trashless ? Question{Question::Concern::trashless, source, std::nullopt, failed, {Answer::erase, Answer::skip, Answer::abort}}
+                                 : Question{Question::Concern::trouble, source, std::nullopt, failed, {Answer::retry, Answer::skip, Answer::abort}};
+        tal::Task<Answer> settling = settled(std::move(one));
+        const Answer chosen = co_await std::move(settling);
+
+        if (chosen == Answer::abort) throw Halted{!trashless};
+
+        if (chosen == Answer::erase) erasing = true;
+
+        if (chosen == Answer::skip) {
+            skipped_.push_back(source.where);
+            troubles_.push_back(failed);
+
+            co_return;
+        }
+    }
+}
+
+// Undoes `step`: a copy goes to the trash (or, `erasing`, for good), a move goes back and an entry
+// thrown away comes back from the trash (into a folder made again when it is gone: `make` leaves
+// one that is there), a folder made goes when it is empty, an entry altered takes its properties
+// as they were. What stands in the way is never
+// replaced: the step fails.
+tal::Task<void> Operation::undone(Trace& step, bool& erasing) {
+    switch (step.deed) {
+        case Deed::copied: {
+            if (erasing) {
+                tal::Task<void> removing = files_->remove(step.to, tal::fs::Removing{false, true});
+
+                co_await std::move(removing);
+            } else {
+                tal::Task<tal::fs::Trashed> throwing = files_->trash(step.to);
+
+                (void)co_await std::move(throwing);
+            }
+
+            break;
+        }
+        case Deed::moved: {
+            tal::Task<void> founding = files_->make(step.from.parent());
+
+            co_await std::move(founding);
+
+            tal::Task<void> moving = files_->move(step.to, step.from, tal::fs::Conflict::fail);
+
+            co_await std::move(moving);
+
+            break;
+        }
+        case Deed::trashed: {
+            tal::Task<void> founding = files_->make(step.from.parent());
+
+            co_await std::move(founding);
+
+            tal::Task<void> restoring = files_->restore(tal::fs::Trashed{step.from, step.kept}, tal::fs::Conflict::fail);
+
+            co_await std::move(restoring);
+
+            break;
+        }
+        case Deed::made: {
+            tal::Task<void> removing = files_->remove(step.to, tal::fs::Removing{false, false});
+
+            co_await std::move(removing);
+
+            break;
+        }
+        case Deed::altered: {
+            if (step.before.photo) {
+                tal::Task<void> writing = photo_written(step.from, *step.before.photo, files_);
+
+                co_await std::move(writing);
+            }
+
+            if (changes_entry(step.before)) {
+                tal::Task<void> changing = files_->change(step.from, changing_of(step.before));
+
+                co_await std::move(changing);
+            }
+
+            break;
+        }
+        case Deed::erased: break;
+    }
+}
+
+// Redoes `step` as it was first done: the copy made again, the move made again (into a folder made
+// again when it is gone), the entry thrown into the trash again (where the trash keeps it now goes
+// into the step), the folder made again, the entry altered again. What stands in the way is never
+// replaced: the step fails.
+tal::Task<void> Operation::redone(Trace& step) {
+    switch (step.deed) {
+        case Deed::copied: {
+            tal::Task<void> copying = files_->copy(step.from, step.to, tal::fs::Copying{tal::fs::Conflict::fail, nullptr});
+
+            co_await std::move(copying);
+
+            break;
+        }
+        case Deed::moved: {
+            tal::Task<void> founding = files_->make(step.to.parent());
+
+            co_await std::move(founding);
+
+            tal::Task<void> moving = files_->move(step.from, step.to, tal::fs::Conflict::fail);
+
+            co_await std::move(moving);
+
+            break;
+        }
+        case Deed::trashed: {
+            tal::Task<tal::fs::Trashed> throwing = files_->trash(step.from);
+
+            step.kept = (co_await std::move(throwing)).kept;
+
+            break;
+        }
+        case Deed::made: {
+            tal::Task<void> making = files_->make(step.to);
+
+            co_await std::move(making);
+
+            break;
+        }
+        case Deed::altered: {
+            if (step.after.photo) {
+                tal::Task<void> writing = photo_written(step.from, *step.after.photo, files_);
+
+                co_await std::move(writing);
+            }
+
+            if (changes_entry(step.after)) {
+                tal::Task<void> changing = files_->change(step.from, changing_of(step.after));
+
+                co_await std::move(changing);
+            }
+
+            break;
+        }
+        case Deed::erased: break;
+    }
+}
+
+// Asks `one` and waits for the answer (`answer`); the operation stands in the stage `asking`
+// meanwhile.
+tal::Task<Answer> Operation::asked(Question one) {
+    tal::Pending<Answer> pending;
+
+    question_ = std::move(one);
+    answering_ = pending;
+    stage_ = Stage::asking;
+    changed();
+
+    tal::Task<Answer> waiting = pending.task();
+    const Answer chosen = co_await std::move(waiting);
+
+    question_.reset();
+    stage_ = Stage::running;
+    changed();
+
+    co_return chosen;
+}
+
+// The answer to `one`: the one kept for its sort, or else the one given when it is asked.
+tal::Task<Answer> Operation::settled(Question one) {
+    if (const std::optional<Answer> kept = remembered(one)) co_return *kept;
+
+    tal::Task<Answer> asking = asked(std::move(one));
+    const Answer chosen = co_await std::move(asking);
+
+    co_return chosen;
+}
+
+// The first free name beside `taken` as Explorer makes it: "name (2).ext", "name (3).ext", ….
+tal::Task<tal::Path> Operation::vacant(tal::Path taken) {
+    const std::string stem{taken.stem()};
+    const std::string extension = taken.extension().empty() ? std::string{} : "." + std::string{taken.extension()};
+
+    for (int number = 2;; ++number) {
+        const tal::Path free = taken.parent() / (stem + " (" + std::to_string(number) + ")" + extension);
+        tal::Task<std::optional<tal::fs::Entry>> looking = looked(free);
+        const std::optional<tal::fs::Entry> there = co_await std::move(looking);
+
+        if (!there) co_return free;
+    }
+}
+
+// The entry at `where`, or none when nothing stands there.
+tal::Task<std::optional<tal::fs::Entry>> Operation::looked(tal::Path where) {
+    std::optional<tal::fs::Entry> found;
+
+    try {
+        tal::Task<tal::fs::Entry> looking = files_->look(where);
+
+        found = co_await std::move(looking);
+    } catch (const tal::Trouble& why) {
+        if (why.kind() != tal::Kind::missing) throw;
+    }
+
+    co_return found;
+}
+
+// The answer kept for questions of the sort of `one`, when `one` offers it.
+std::optional<Answer> Operation::remembered(const Question& one) const {
+    const int sort = sort_of(one);
+
+    for (const auto& [kept, chosen] : always_)
+        if (kept == sort && std::find(one.offered.begin(), one.offered.end(), chosen) != one.offered.end()) return chosen;
+
+    return std::nullopt;
+}
+
+// Keeps `chosen` for every later question of the sort of `one`.
+void Operation::remember(const Question& one, Answer chosen) {
+    const int sort = sort_of(one);
+
+    for (auto& [kept, answer] : always_)
+        if (kept == sort) {
+            answer = chosen;
+
+            return;
+        }
+
+    always_.emplace_back(sort, chosen);
+}
+
+// Ends the operation as `how`, and lets the queue start what waited for its volumes.
+void Operation::ended(Stage how) {
+    stage_ = how;
+    current_.clear();
+    progress_.reset();
+    changed();
+
+    if (queue_ != nullptr) queue_->dispatched();
+}
+
+// Tells the queue that the operation changed, for its row.
+void Operation::changed() {
+    if (queue_ != nullptr) queue_->changed(*this);
+}
+
+// An empty queue.
+Operations::Operations() = default;
+
+// Stops every operation; those still held elsewhere know no queue any more.
+Operations::~Operations() {
+    for (const std::shared_ptr<Operation>& one : held_) {
+        one->scope_.cancel();
+        one->queue_ = nullptr;
+    }
+}
+
+// Puts an operation at the end of the queue: of the kind `kind` on `sources` through `files`, into
+// the folder `target` for a copy and a move. It starts once no earlier one holds its volumes.
+std::shared_ptr<Operation> Operations::add(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> sources, std::optional<tal::Path> target) {
+    auto made = std::make_shared<Operation>(*this, kind, std::move(files), std::move(sources), std::move(target));
+
+    held_.push_back(made);
+    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claimed());
+
+    return made;
+}
+
+// Puts at the end of the queue an operation that undoes or redoes (`kind`) the traces `steps`
+// through `files`, `label` saying what they did. It starts once no earlier one holds its volumes.
+std::shared_ptr<Operation> Operations::replay(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<Operation::Trace> steps, std::string label) {
+    auto made = std::make_shared<Operation>(*this, kind, std::move(files), std::move(steps), std::move(label));
+
+    held_.push_back(made);
+    told(tal::Changes{tal::Changes::Kind::inserted, held_.size() - 1, 1});
+    made->scope_.run(made->claimed());
+
+    return made;
+}
+
+// Whether an operation has not finished yet.
+bool Operations::busy() const {
+    return std::any_of(held_.begin(), held_.end(), [](const std::shared_ptr<Operation>& one) { return !one->finished(); });
+}
+
+// Takes the finished operations off the list.
+void Operations::cleared() {
+    std::erase_if(held_, [](const std::shared_ptr<Operation>& one) { return one->finished(); });
+    told(tal::Changes{tal::Changes::Kind::reset});
+}
+
+// Stops every operation: the waiting ones first, so that none of them starts as the others end.
+void Operations::stopped() {
+    const std::vector<std::shared_ptr<Operation>> all = held_;
+
+    for (const std::shared_ptr<Operation>& one : all)
+        if (one->stage() == Stage::waiting) one->cancel();
+
+    for (const std::shared_ptr<Operation>& one : all) one->cancel();
+}
+
+// One row an operation.
+std::size_t Operations::rows() const { return held_.size(); }
+
+// The stage, what the operation does, how far it is, and a bar of it (in the part "gauge"); the
+// cells of an operation that asks are in the part "asking".
+tal::Entry Operations::entry(std::size_t row, std::size_t column) const {
+    const Operation& one = *held_.at(row);
+    const std::string part = one.stage() == Stage::asking ? "asking" : "";
+
+    switch (column) {
+        case 0: return tal::Entry{staged(one.stage()), part, {}, tal::Elide::none, false};
+        case 1: return tal::Entry{described(one), part, {}, tal::Elide::middle, false};
+        case 2: return tal::Entry{progressed(one), part, {}, tal::Elide::none, false};
+        default: return tal::Entry{barred(one), "gauge", {}, tal::Elide::none, false};
+    }
+}
+
+// Starts every waiting operation whose volumes are free, in the order of the queue. A waiting one
+// keeps its volumes from those behind it, so that a large one is not passed by small ones forever,
+// and one whose volumes are not known yet keeps every volume.
+void Operations::dispatched() {
+    std::set<std::string> taken;
+
+    for (const std::shared_ptr<Operation>& one : held_)
+        if (one->stage() == Stage::counting || one->stage() == Stage::running || one->stage() == Stage::asking) taken.insert(one->claims().begin(), one->claims().end());
+
+    const std::vector<std::shared_ptr<Operation>> all = held_;
+
+    for (const std::shared_ptr<Operation>& one : all) {
+        if (one->stage() != Stage::waiting) continue;
+
+        if (!one->claimed_) break;
+
+        const bool free = std::none_of(one->claims().begin(), one->claims().end(), [&taken](const std::string& claim) { return taken.contains(claim); });
+
+        taken.insert(one->claims().begin(), one->claims().end());
+
+        if (free) one->start();
+    }
+
+    if (!beating_ && busy()) {
+        beating_ = true;
+        scope_.run(beating());
+    }
+}
+
+// Tells the row of `one` changed.
+void Operations::changed(const Operation& one) {
+    for (std::size_t at = 0; at < held_.size(); ++at)
+        if (held_[at].get() == &one) told(tal::Changes{tal::Changes::Kind::changed, at, 1});
+}
+
+// While operations are under way, tells their rows anew every beat, so that their progress shows.
+tal::Task<void> Operations::beating() {
+    while (busy()) {
+        co_await tal::after(beat);
+        told(tal::Changes{tal::Changes::Kind::changed, 0, held_.size()});
+    }
+
+    beating_ = false;
+}
+
+// What `one` does, as its row says it: the name of a single source, the count of several; an undo
+// or a redo by what it replays.
+std::string described(const Operation& one) {
+    const std::size_t many = one.sources().size();
+    const std::string name = many == 1 ? std::string{one.sources().front().where.name()} : std::string{};
+    const std::string where = one.target() ? one.target()->text() : std::string{};
+    const std::string counted = std::to_string(many);
+
+    switch (one.kind()) {
+        case Operation::Kind::copy: return many == 1 ? said::operations::copy_named(name, where) : said::operations::copy(many, counted, where);
+        case Operation::Kind::move: return many == 1 ? said::operations::move_named(name, where) : said::operations::move(many, counted, where);
+        case Operation::Kind::trash: return many == 1 ? said::operations::trash_named(name) : said::operations::trash(many, counted);
+        case Operation::Kind::erase: return many == 1 ? said::operations::erase_named(name) : said::operations::erase(many, counted);
+        case Operation::Kind::undo: return said::operations::undo(one.label());
+        case Operation::Kind::redo: return said::operations::redo(one.label());
+    }
+
+    return {};
+}
+
+// How far `one` is: the share of the bytes, or of the sources when no bytes were counted; for a
+// finished one, how many entries were skipped.
+std::string progressed(const Operation& one) {
+    if (one.stage() == Stage::waiting || one.stage() == Stage::counting) return {};
+
+    if (one.finished()) return one.skipped().empty() ? std::string{} : said::operations::skipped(one.skipped().size(), std::to_string(one.skipped().size()));
+
+    if (one.size() > 0) return said::operations::bytes(std::to_string(one.bytes() * 100 / one.size()), tal::text::size(one.bytes()), tal::text::size(one.size()));
+
+    return said::operations::items(std::to_string(one.done()), std::to_string(one.total()));
+}
+
+// The bar of how far `one` is, ten cells of █ and ░, while it is under way and its bytes were
+// counted; nothing otherwise.
+std::string barred(const Operation& one) {
+    if (one.finished() || one.size() == 0 || one.stage() == Stage::waiting || one.stage() == Stage::counting) return {};
+
+    const auto full = static_cast<std::size_t>(one.bytes() * 10 / one.size());
+    std::string made;
+
+    for (std::size_t at = 0; at < 10; ++at) made += at < full ? "█" : "░";
+
+    return made;
+}
+
+// The stage as a row says it.
+std::string staged(Stage one) {
+    switch (one) {
+        case Stage::waiting: return said::operations::waiting();
+        case Stage::counting: return said::operations::counting();
+        case Stage::running: return said::operations::running();
+        case Stage::asking: return said::operations::asking();
+        case Stage::done: return said::operations::done();
+        case Stage::failed: return said::operations::failed();
+        case Stage::cancelled: return said::operations::cancelled();
+    }
+
+    return {};
+}
+
+}

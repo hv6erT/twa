@@ -1,0 +1,159 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "tal/controls.hpp"
+#include "tal/event.hpp"
+#include "tal/fs.hpp"
+#include "tal/json.hpp"
+#include "tal/layout.hpp"
+#include "tal/model.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/task.hpp"
+#include "tal/views.hpp"
+
+#include "card.hpp"
+#include "library.hpp"
+#include "view.hpp"
+
+namespace twa {
+
+struct LibraryChosen : tal::Event {
+    explicit LibraryChosen(Library given) : library(given) {}
+
+    Library library;
+};
+
+class LibraryChoices : public tal::Column {
+public:
+    explicit LibraryChoices(bool certain);
+
+    void show(const Library& library, std::string holding_why, std::string server_why);
+
+    [[nodiscard]] const Library& library() const { return library_; }
+
+    [[nodiscard]] tal::Table& list() const { return *list_; }
+
+private:
+    enum class Pick { films, music, jellyfin, plex, kodi, nfo, certain };
+
+    struct Line {
+        std::optional<Pick> pick;
+        std::string text;
+        std::string hint;
+        bool radio = false;
+    };
+
+    class Rows;
+
+    void chosen(std::size_t row);
+
+    [[nodiscard]] bool picked(Pick one) const;
+
+    bool certain_;
+    Library library_;
+    std::string holding_why_;
+    std::string server_why_;
+    std::vector<Line> lines_;
+    std::shared_ptr<Rows> rows_;
+    tal::Table* list_ = nullptr;
+    tal::Hooks hooks_;
+};
+
+class FoundingCard : public Card {
+public:
+    FoundingCard(tal::Port<tal::fs::Files> files, tal::Path root);
+
+    ~FoundingCard() override;
+
+    [[nodiscard]] std::string kind() const override { return "library-new"; }
+
+    [[nodiscard]] std::string title() const override;
+
+    [[nodiscard]] bool programmed() const override { return true; }
+
+    [[nodiscard]] bool lasting() const override { return false; }
+
+    [[nodiscard]] bool busy() const override { return founding_; }
+
+    [[nodiscard]] tal::json::Value saved() const override { return recorded(); }
+
+    [[nodiscard]] std::shared_ptr<View> viewed() override;
+
+    [[nodiscard]] const tal::Path& root() const { return root_; }
+
+    [[nodiscard]] const Shelf& shelf() const { return shelf_; }
+
+    [[nodiscard]] const Census& census() const { return census_; }
+
+    [[nodiscard]] bool counting() const { return counting_; }
+
+    [[nodiscard]] const Library& library() const { return library_; }
+
+    void library(Library given);
+
+    [[nodiscard]] std::vector<std::pair<std::string, std::string>> examples() const;
+
+    [[nodiscard]] const std::string& trouble() const { return trouble_; }
+
+    void found();
+
+    void cancel();
+
+private:
+    [[nodiscard]] tal::Task<void> looked();
+
+    [[nodiscard]] tal::Task<void> counted();
+
+    [[nodiscard]] tal::Task<void> founding();
+
+    void restated();
+
+    tal::Port<tal::fs::Files> files_;
+    tal::Path root_;
+    Shelf shelf_;
+    Census census_;
+    Library library_;
+    bool chosen_ = false;
+    bool counting_ = true;
+    bool founding_ = false;
+    std::string trouble_;
+    tal::Scope reads_;
+    tal::Scope works_;
+};
+
+class FoundingView : public View {
+public:
+    explicit FoundingView(std::shared_ptr<FoundingCard> card);
+
+    void focus_in() override;
+
+    [[nodiscard]] LibraryChoices& choices() const { return *choices_; }
+
+    [[nodiscard]] tal::Button& found() const { return *found_; }
+
+    [[nodiscard]] tal::Button& cancel() const { return *cancel_; }
+
+private:
+    [[nodiscard]] FoundingCard& founding_card() const;
+
+    void shown();
+
+    tal::Label* heading_ = nullptr;
+    tal::Label* note_ = nullptr;
+    LibraryChoices* choices_ = nullptr;
+    tal::Label* examples_heading_ = nullptr;
+    tal::Column* examples_ = nullptr;
+    tal::Label* hint_ = nullptr;
+    tal::Button* found_ = nullptr;
+    tal::Button* cancel_ = nullptr;
+    tal::Hooks hooks_;
+};
+
+}

@@ -1,0 +1,101 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "tal/event.hpp"
+#include "tal/fs.hpp"
+#include "tal/json.hpp"
+#include "tal/port.hpp"
+
+namespace twa {
+
+class View;
+
+class Card;
+
+struct Retitled : tal::Event {};
+
+struct Moved : tal::Event {};
+
+struct Remarked : tal::Event {};
+
+struct Restated : tal::Event {};
+
+struct CloseAsked : tal::Event {
+    explicit CloseAsked(Card& one) : card(one) {}
+
+    Card& card;
+};
+
+struct FileOpenAsked : tal::Event {
+    FileOpenAsked(tal::Port<tal::fs::Files> given, tal::fs::Entry chosen) : files(std::move(given)), entry(std::move(chosen)) {}
+
+    tal::Port<tal::fs::Files> files;
+    tal::fs::Entry entry;
+};
+
+struct OptionAsked : tal::Event {
+    enum class What { key, rule, sample, fill };
+
+    OptionAsked(What asked, std::string about) : what(asked), id(std::move(about)) {}
+
+    What what;
+    std::string id;
+};
+
+class Card : public std::enable_shared_from_this<Card> {
+public:
+    Card();
+
+    virtual ~Card();
+
+    Card(const Card&) = delete;
+    Card& operator=(const Card&) = delete;
+
+    [[nodiscard]] const std::string& id() const { return id_; }
+
+    void id(std::string given);
+
+    [[nodiscard]] virtual std::string kind() const = 0;
+
+    [[nodiscard]] virtual std::string title() const = 0;
+
+    [[nodiscard]] virtual bool programmed() const = 0;
+
+    [[nodiscard]] virtual tal::json::Value saved() const = 0;
+
+    [[nodiscard]] virtual std::shared_ptr<View> viewed() = 0;
+
+    [[nodiscard]] virtual bool lasting() const { return true; }
+
+    [[nodiscard]] virtual bool busy() const { return false; }
+
+    template <typename E>
+    [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
+        return bell_.on<E>(std::move(what));
+    }
+
+protected:
+    void told(tal::Event& one) const;
+
+    void retitled() const;
+
+    [[nodiscard]] tal::json::Value recorded() const;
+
+    void named_from(const tal::json::Value& record);
+
+private:
+    tal::Bell bell_;
+    std::string id_;
+};
+
+struct Deck {
+    std::vector<std::shared_ptr<Card>> cards;
+    std::size_t shown = 0;
+};
+
+}

@@ -1,6 +1,13 @@
 #include "desk.hpp"
 
+#include <chrono>
 #include <utility>
+
+#include "tal/executor.hpp"
+#include "tal/text.hpp"
+#include "tal/trouble.hpp"
+
+#include "preset.hpp"
 
 namespace twa::trial {
 
@@ -16,7 +23,8 @@ void Slow::release() {
 }
 
 // The entries of `folder` from the disk in memory, once released while lists are held, each named
-// in `sizes` of that size (as some disks give folders sizes of their own).
+// in `sizes` of that size (as some disks give folders sizes of their own), without rights when
+// `rightless`.
 tal::Task<std::vector<tal::fs::Entry>> Slow::list(const tal::Path& folder) {
     const tal::Path wanted = folder;
 
@@ -38,12 +46,227 @@ tal::Task<std::vector<tal::fs::Entry>> Slow::list(const tal::Path& folder) {
     for (tal::fs::Entry& one : made)
         if (const auto size = sizes.find(std::string{one.where.name()}); size != sizes.end()) one.size = size->second;
 
+    if (rightless)
+        for (tal::fs::Entry& one : made) one.rights.reset();
+
     co_return made;
+}
+
+// Lets every copy, move and removal held so far go on, and stops holding the next ones.
+void Slow::thaw() {
+    frozen_ = false;
+    volumes_held = false;
+    known_held = false;
+
+    std::vector<tal::Pending<void>> open = std::move(dams_);
+
+    dams_.clear();
+
+    for (tal::Pending<void>& one : open) one.settle();
+}
+
+// Waits, while frozen, until thawed.
+tal::Task<void> Slow::stalling() {
+    if (!frozen_) co_return;
+
+    tal::Pending<void> dam;
+
+    dams_.push_back(dam);
+    ++stalled_;
+
+    tal::Task<void> waited = dam.task();
+
+    co_await std::move(waited);
+    --stalled_;
+}
+
+// Every entry below `folder` on the disk in memory, each named in `sizes` of that size.
+tal::Task<std::vector<tal::fs::Entry>> Slow::walk(const tal::Path& folder) {
+    const tal::Path wanted = folder;
+    tal::Task<std::vector<tal::fs::Entry>> walking = memory_->walk(wanted);
+    std::vector<tal::fs::Entry> made = co_await std::move(walking);
+
+    for (tal::fs::Entry& one : made)
+        if (const auto size = sizes.find(std::string{one.where.name()}); size != sizes.end()) one.size = size->second;
+
+    if (rightless)
+        for (tal::fs::Entry& one : made) one.rights.reset();
+
+    co_return made;
+}
+
+// The entry at `one` on the disk in memory, without rights when `rightless`, as on Windows.
+tal::Task<tal::fs::Entry> Slow::look(const tal::Path& one) {
+    const tal::Path wanted = one;
+    tal::Task<tal::fs::Entry> looking = memory_->look(wanted);
+    tal::fs::Entry made = co_await std::move(looking);
+
+    if (rightless) made.rights.reset();
+
+    co_return made;
+}
+
+// The volumes `added`, then those of the disk in memory.
+tal::Task<std::vector<tal::fs::Volume>> Slow::volumes() {
+    std::vector<tal::fs::Volume> found = added;
+    const std::vector<tal::fs::Volume> held = co_await memory_->volumes();
+
+    found.insert(found.end(), held.begin(), held.end());
+
+    co_return found;
+}
+
+// The known folder `which` of the disk in memory; with `known_held`, once thawed.
+tal::Task<std::optional<tal::Path>> Slow::known(tal::fs::Known which) {
+    if (known_held) {
+        tal::Pending<void> dam;
+
+        dams_.push_back(dam);
+        ++stalled_;
+
+        tal::Task<void> waited = dam.task();
+
+        co_await std::move(waited);
+        --stalled_;
+    }
+
+    tal::Task<std::optional<tal::Path>> asking = memory_->known(which);
+    std::optional<tal::Path> found = co_await std::move(asking);
+
+    co_return found;
+}
+
+// The volume of `one`: the root named in `roots` for the longest folder there that holds it, or
+// else that of the disk in memory; with `volumes_held`, once thawed.
+tal::Task<tal::fs::Volume> Slow::volume(const tal::Path& one) {
+    const tal::Path asked = one;
+
+    if (volumes_held) {
+        tal::Pending<void> dam;
+
+        dams_.push_back(dam);
+        ++stalled_;
+
+        tal::Task<void> waited = dam.task();
+
+        co_await std::move(waited);
+        --stalled_;
+    }
+
+    std::string root;
+    std::size_t longest = 0;
+
+    for (const auto& [folder, named] : roots)
+        if (asked.within(tal::Path{folder}) && folder.size() >= longest) {
+            root = named;
+            longest = folder.size();
+        }
+
+    tal::Task<tal::fs::Volume> asking = memory_->volume(asked);
+    tal::fs::Volume made = co_await std::move(asking);
+
+    if (!root.empty()) made.where = tal::Path{root};
+
+    co_return made;
+}
+
+// Moves `from` to `to` on the disk in memory, once thawed while frozen.
+tal::Task<void> Slow::move(const tal::Path& from, const tal::Path& to, tal::fs::Conflict how) {
+    const tal::Path source = from;
+    const tal::Path target = to;
+    tal::Task<void> waited = stalling();
+
+    co_await std::move(waited);
+
+    tal::Task<void> moving = memory_->move(source, target, how);
+
+    co_await std::move(moving);
+}
+
+// Copies `from` to `to` on the disk in memory, once thawed while frozen.
+tal::Task<void> Slow::copy(const tal::Path& from, const tal::Path& to, tal::fs::Copying how) {
+    const tal::Path source = from;
+    const tal::Path target = to;
+    tal::Task<void> waited = stalling();
+
+    co_await std::move(waited);
+
+    tal::Task<void> copying = memory_->copy(source, target, how);
+
+    co_await std::move(copying);
+}
+
+// Writes `file` on the disk in memory, once thawed while frozen.
+tal::Task<void> Slow::write(const tal::Path& file, tal::Bytes what, tal::fs::Writing how) {
+    const tal::Path into = file;
+    tal::Bytes kept = std::move(what);
+    tal::Task<void> waited = stalling();
+
+    co_await std::move(waited);
+
+    tal::Task<void> writing = memory_->write(into, std::move(kept), how);
+
+    co_await std::move(writing);
+}
+
+// Removes `what` from the disk in memory, once thawed while frozen; with `trashless`, a removal
+// into the trash is refused as where a medium has none.
+tal::Task<void> Slow::remove(const tal::Path& what, tal::fs::Removing how) {
+    const tal::Path gone = what;
+    tal::Task<void> waited = stalling();
+
+    co_await std::move(waited);
+
+    if (trashless && how.trash) throw tal::Trouble{tal::Kind::unsupported, "There is no trash here.", gone.text()};
+
+    tal::Task<void> removing = memory_->remove(gone, how);
+
+    co_await std::move(removing);
+}
+
+// Throws `what` into the trash of the memory, telling where it went, once thawed while frozen; with
+// `trashless` refused as where a medium has none.
+tal::Task<tal::fs::Trashed> Slow::trash(const tal::Path& what) {
+    const tal::Path gone = what;
+    tal::Task<void> waited = stalling();
+
+    co_await std::move(waited);
+
+    if (trashless) throw tal::Trouble{tal::Kind::unsupported, "There is no trash here.", gone.text()};
+
+    tal::Task<tal::fs::Trashed> throwing = memory_->trash(gone);
+
+    co_return co_await std::move(throwing);
+}
+
+// Gives an entry back from the trash of the memory, once thawed while frozen.
+tal::Task<void> Slow::restore(const tal::fs::Trashed& one, tal::fs::Conflict how) {
+    const tal::fs::Trashed given = one;
+    tal::Task<void> waited = stalling();
+
+    co_await std::move(waited);
+
+    tal::Task<void> restoring = memory_->restore(given, how);
+
+    co_await std::move(restoring);
 }
 
 // A disk in memory with the folders a home has, its files reached through `slow` or `memory`.
 Desk::Desk() {
+    tal::defaults().set<tal::fs::Files>(memory);
     folder("/home");
+}
+
+// The work still on its way ends first: the loop turns until it waited a while with nothing to do,
+// so that no work of the pool comes back to a loop that is gone (an Info reads its files in the
+// background). Then the default files are again what they were before the desk, so that nothing of
+// a trial reaches the disk of the machine (`tal::Settings` writes through them).
+Desk::~Desk() {
+    while (loop.turn(std::chrono::steady_clock::now() + std::chrono::milliseconds{50})) {
+    }
+
+    if (before != nullptr) tal::defaults().set<tal::fs::Files>(before);
+    else tal::defaults().clear<tal::fs::Files>();
 }
 
 // Makes the folder `where`.
@@ -54,5 +277,45 @@ void Desk::file(std::string_view where, std::string_view text) { tal::wait(loop,
 
 // Removes `where`, a folder with all it holds.
 void Desk::gone(std::string_view where) { tal::wait(loop, memory->remove(tal::Path{where}, tal::fs::Removing{false, true})); }
+
+namespace {
+
+// The file of twa's settings in the memory of a desk.
+constexpr std::string_view settings_file = "/settings/twa/settings.json";
+
+// Makes the folders of the settings file in the memory of `desk`, when they are not there.
+void placed(Desk& desk) {
+    for (const std::string_view folder : {"/settings", "/settings/twa"}) {
+        try {
+            desk.folder(folder);
+        } catch (const tal::Trouble&) {
+        }
+    }
+}
+
+}
+
+// twa's settings as the program has them, with the file in the memory of `desk` (the default files
+// while it lives) holding `text` first when it is given (the file there as it is otherwise), read.
+std::shared_ptr<tal::Settings> settings_of(Desk& desk, std::optional<std::string_view> text) {
+    if (text) {
+        placed(desk);
+        desk.file(settings_file, *text);
+    }
+
+    auto made = std::make_shared<tal::Settings>(twa::preset::builtin(), tal::Path{settings_file});
+
+    tal::wait(desk.loop, made->read());
+
+    return made;
+}
+
+// Writes `settings` to their file in the memory of `desk`, and gives the file's text.
+std::string kept(Desk& desk, const tal::Settings& settings) {
+    placed(desk);
+    tal::wait(desk.loop, settings.write());
+
+    return tal::text::of(tal::wait(desk.loop, desk.memory->read(tal::Path{settings_file})));
+}
 
 }

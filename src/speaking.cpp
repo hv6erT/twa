@@ -1,63 +1,62 @@
 #include "speaking.hpp"
 
-#include <cstddef>
 #include <memory>
-#include <string_view>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "tal/bytes.hpp"
 #include "tal/fs.hpp"
 #include "tal/path.hpp"
-#include "tal/port.hpp"
-#include "tal/texts.hpp"
+#include "tal/text.hpp"
 
-#include "languages.hpp"
 #include "said.hpp"
 
 namespace twa {
 
 namespace {
 
-// While it lives, files go to `disk` for whoever reaches them through the default port; then back
-// to the system's.
-struct Lent {
-    explicit Lent(std::shared_ptr<tal::fs::Memory> disk) { tal::defaults().set<tal::fs::Files>(std::move(disk)); }
-
-    ~Lent() { tal::defaults().clear<tal::fs::Files>(); }
-
-    Lent(const Lent&) = delete;
-    Lent& operator=(const Lent&) = delete;
-};
+// The folder of the languages on the disk in memory.
+const tal::Path folder{"/languages"};
 
 }
 
-// Speaks the language nearest `wanted` (a tag such as "pl-PL") among those twa carries inside it,
-// English when none is near. The files are read from a disk in memory, lent to the dictionary as
-// the default files while it reads, so twa needs none beside it; it runs before anything else
-// reaches the files.
-tal::Task<void> spoken(std::string wanted) {
-    const std::string chosen = tal::Texts::nearest(wanted, std::vector<std::string>{"en-US", "pl-PL"});
-    const std::shared_ptr<tal::fs::Memory> disk = std::make_shared<tal::fs::Memory>();
-    const tal::Path folder{"/languages"};
-    const tal::Path english = folder / "en-US.json";
-    const tal::Path polish = folder / "pl-PL.json";
-    tal::Task<void> making = disk->make(folder);
+// Speaks `wanted`: a language of `from` (twa's own when none) by its code, or "auto", the one
+// nearest the system's (English when none is near); a code it does not have leaves English. The
+// dictionary is read from a disk in memory that holds the texts of `from` (`Translations::text`),
+// so that the files the rest of twa reaches stay untouched while it reads. tal formats dates, sizes
+// and the order of names after the language spoken, or after the system's for "auto", which keeps
+// the system's ways when twa does not speak its language.
+tal::Task<void> spoken(std::string wanted, std::shared_ptr<const Translations> from) {
+    if (from == nullptr) from = std::make_shared<const Translations>();
+
+    const auto files = std::make_shared<tal::fs::Memory>();
+    tal::Task<void> making = files->make(folder);
 
     co_await std::move(making);
 
-    tal::Task<void> first = disk->write(english, tal::bytes(languages::en_US));
+    for (const Translation& one : from->all()) {
+        tal::Task<void> writing = files->write(folder / (one.code + ".json"), tal::bytes(*from->text(one.code)));
 
-    co_await std::move(first);
+        co_await std::move(writing);
+    }
 
-    tal::Task<void> second = disk->write(polish, tal::bytes(languages::pl_PL));
-
-    co_await std::move(second);
-
-    const std::unique_ptr<Lent> lent = std::make_unique<Lent>(disk);
-    tal::Task<void> reading = said::dictionary().read(std::vector<tal::Path>{folder}, chosen);
+    const std::string asked = wanted;
+    tal::Task<void> reading = said::dictionary().read(std::vector<tal::Path>{folder}, std::move(wanted), files);
 
     co_await std::move(reading);
+
+    const std::optional<tal::text::Language> system = tal::text::proposed();
+
+    if (asked == "auto" && system) tal::text::choose(*system);
+    else tal::text::choose(tal::text::Language{said::dictionary().code()});
 }
+
+// The languages twa carries, each with its code and its name in its own language.
+std::vector<tal::Spoken> carried_languages() { return Translations{}.spoken(); }
+
+// The code of the language twa speaks for "auto" among those it carries: the one nearest the
+// system's, English when none is.
+std::string system_language() { return Translations{}.system(); }
 
 }

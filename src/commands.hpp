@@ -19,6 +19,8 @@ public:
 
     [[nodiscard]] std::vector<std::shared_ptr<tal::Action>> all() const;
 
+    [[nodiscard]] std::vector<std::string> ids() const;
+
     bool run(tal::Key key) const;
 
 private:

@@ -1,26 +1,79 @@
 #pragma once
 
 #include <cstddef>
+#include <functional>
 #include <map>
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/event.hpp"
+#include "tal/fs.hpp"
+#include "tal/geometry.hpp"
 #include "tal/json.hpp"
 #include "tal/node.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
 
+#include "card.hpp"
+#include "carried.hpp"
 #include "pane.hpp"
-#include "view.hpp"
 
 namespace twa {
 
 enum class Side { left, right, up, down };
 
+struct CloseHeld : tal::Event {
+    explicit CloseHeld(Card& one) : card(one) {}
+
+    Card& card;
+};
+
+struct Delivered : tal::Event {
+    Delivered(tal::Port<tal::fs::Files> given, std::vector<tal::fs::Entry> carried, tal::Path into, tal::Spot screen)
+        : files(std::move(given)), entries(std::move(carried)), folder(std::move(into)), at(screen) {}
+
+    tal::Port<tal::fs::Files> files;
+    std::vector<tal::fs::Entry> entries;
+    tal::Path folder;
+    tal::Spot at;
+};
+
+struct Shown : tal::Event {};
+
+struct Choice {
+    enum class Kind { open, card };
+
+    Kind kind = Kind::open;
+    bool folder = false;
+    const Card* card = nullptr;
+    std::function<void(Pane&, bool)> chosen;
+};
+
 class Workspace : public tal::Node {
 public:
     Workspace();
 
-    void hold(std::shared_ptr<tal::Node> root);
+    void hold(std::vector<Deck> decks, std::string_view layout, std::vector<double> parts = {});
+
+    [[nodiscard]] std::vector<Card*> cards() const;
+
+    Card& add(std::shared_ptr<Card> card, Pane& into);
+
+    bool close(Card& card, bool anyway = false);
+
+    bool move(Card& card, Pane& into, std::optional<std::size_t> slot);
+
+    void pick(Card& card);
+
+    void cycle(bool back);
+
+    void lay(std::string_view layout, std::optional<std::size_t> chosen = std::nullopt);
+
+    [[nodiscard]] const std::string& layout() const { return layout_; }
 
     [[nodiscard]] std::vector<Pane*> panes() const;
 
@@ -28,9 +81,7 @@ public:
 
     void activate(Pane& pane);
 
-    Pane& split(Pane& pane, Side side, std::shared_ptr<View> view);
-
-    bool close(Pane& pane);
+    void respoken();
 
     bool focus(std::size_t number);
 
@@ -38,19 +89,68 @@ public:
 
     void next(bool back);
 
+    [[nodiscard]] std::vector<Pane*> recent() const;
+
+    [[nodiscard]] Pane* pane_of(const Card& one) const;
+
+    void arrowed();
+
+    void choose(Choice one);
+
+    [[nodiscard]] bool choosing() const { return choice_.has_value(); }
+
+    [[nodiscard]] std::optional<Choice::Kind> chosen_kind() const;
+
+    bool chosen(Pane& pane, bool anew = false);
+
+    void unchosen();
+
+    void bypassed();
+
     [[nodiscard]] tal::json::Value saved() const;
 
 private:
-    void hooked(Pane& pane);
+    struct Landing {
+        std::size_t row = 0;
+        tal::Path folder;
+        bool fits = false;
+    };
+
+    void placed(std::vector<std::shared_ptr<Pane>> panes, const std::string& layout, const std::vector<double>& parts);
+
+    void heard(Pane& pane);
 
     void renumbered();
 
+    void dropped(Pane& onto, const tal::Dropped& what);
+
+    void lifted(Card& card);
+
+    std::shared_ptr<Card> taken(Pane& pane, Card& card);
+
+    void landed();
+
     void lit(const Pane* pane);
 
-    [[nodiscard]] tal::Area placed(const tal::Node& one) const;
+    [[nodiscard]] bool receives(Pane& pane, const EntriesCarried& entries) const;
 
+    [[nodiscard]] std::optional<Landing> landing(Pane& pane, const EntriesCarried& entries, tal::Spot screen) const;
+
+    void touched(Pane& pane);
+
+    [[nodiscard]] tal::Area located(const tal::Node& one) const;
+
+    void targeted();
+
+    void told();
+
+    std::string layout_;
     std::weak_ptr<tal::Node> active_;
-    std::map<const Pane*, tal::Hook> emptied_;
+    std::weak_ptr<tal::Node> focusing_;
+    std::map<const Pane*, tal::Hooks> heard_;
+    tal::Spot over_;
+    std::vector<std::weak_ptr<tal::Node>> recent_;
+    std::optional<Choice> choice_;
     tal::Hooks hooks_;
 };
 

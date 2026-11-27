@@ -1,0 +1,1210 @@
+#include <chrono>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "tal/clipboard.hpp"
+#include "tal/desktop.hpp"
+#include "tal/document.hpp"
+#include "tal/fs.hpp"
+#include "tal/key.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/process.hpp"
+#include "tal/scene.hpp"
+#include "tal/settings.hpp"
+#include "tal/style.hpp"
+#include "tal/text.hpp"
+#include "tal/trouble.hpp"
+#include "tal/window.hpp"
+
+#include "tal/testing.hpp"
+
+#include "desk.hpp"
+#include "folder.hpp"
+#include "operations.hpp"
+#include "gallery.hpp"
+#include "forms.hpp"
+#include "journal.hpp"
+#include "options.hpp"
+#include "said.hpp"
+#include "screen.hpp"
+#include "skins.hpp"
+#include "speaking.hpp"
+#include "tiles.hpp"
+
+// The card of the options: its parts and the way between them, the skins tried and chosen, the
+// language spoken at once, the keys of the commands and the switches recorded anew, the rules of
+// opening changed and taken away, how much the journal keeps, and the settings written after
+// every change.
+
+namespace {
+
+using namespace std::chrono_literals;
+using tal::Code;
+using tal::Key;
+using tal::Mods;
+using tal::Path;
+using tal::testing::Scene;
+using twa::OptionsCard;
+using twa::OptionsPart;
+using twa::OptionsView;
+using twa::Screen;
+using twa::trial::Desk;
+
+// A screen over the disk of `desk` (or `files`), home at /home, with `settings` (kept in the
+// memory of `desk`), shown on `scene` with the focus in its pane.
+struct Shown {
+    Shown(Desk& desk, Scene& scene, std::shared_ptr<tal::Settings> given = nullptr, std::shared_ptr<tal::fs::Files> files = nullptr)
+        : document(scene.time()), settings(std::move(given)) {
+        layers = &document.children().add<tal::Layers>();
+        screen = std::make_shared<Screen>(tal::Port<tal::fs::Files>{files != nullptr ? files : desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+                                          tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::nullopt, settings);
+        (void)layers->open(screen);
+        scene.show(document);
+        screen->begun();
+        QUIETED(desk.loop);
+        scene.wait(0ms);
+    }
+
+    // The view of the options in the active pane.
+    [[nodiscard]] OptionsView& view() const { return dynamic_cast<OptionsView&>(*screen->workspace().active()->view()); }
+
+    // The card of the options in the active pane.
+    [[nodiscard]] OptionsCard& card() const { return dynamic_cast<OptionsCard&>(*screen->workspace().active()->card()); }
+
+    // The text of the row `row` of the list of the part shown, in the column `column`.
+    [[nodiscard]] std::string cell(std::size_t row, std::size_t column = 0) const { return view().list()->model().entry(row, column).text; }
+
+    tal::Document document;
+    tal::Layers* layers = nullptr;
+    std::shared_ptr<tal::Settings> settings;
+    std::shared_ptr<Screen> screen;
+};
+
+// Settles the loop of `desk` and then the scene.
+void settled(Desk& desk, Scene& scene) {
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+}
+
+// The text of the settings file in the memory of `desk`, or nothing while there is none.
+std::string settings_text(Desk& desk) {
+    try {
+        return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/settings/twa/settings.json"})));
+    } catch (const tal::Trouble&) {
+        return {};
+    }
+}
+
+// The row of the command `text` in the list of the part shown, or the number of rows.
+std::size_t row_of(const Shown& shown, const std::string& text) {
+    const tal::Model& model = shown.view().list()->model();
+    std::size_t row = 0;
+
+    while (row < model.rows() && model.entry(row, 0).text != text) ++row;
+
+    return row;
+}
+
+}
+
+// F9 opens the options on the look, the focus in the thumbnails of the skins. ← goes to the parts,
+// ↓ there shows the language, the layouts, the panes and cards, the trash and erasing, the library
+// and the keys,
+// Enter goes into them, Esc comes back. The card keeps its part in the layout and comes
+// back on it; Help → Keyboard shortcuts turns the card there to the keys.
+TRIAL("Options: the parts, the way between them, kept in the layout") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+    std::optional<std::string> kept;
+
+    {
+        Shown shown{desk, scene};
+
+        scene.press(Key{Code::f9});
+        settled(desk, scene);
+
+        OptionsView& view = shown.view();
+
+        SAME(shown.document.focused(), static_cast<tal::Node*>(view.tiles()));
+        OUGHT(scene.where(twa::said::options::skin()).has_value());
+
+        scene.press(Key{Code::left});
+        settled(desk, scene);
+
+        SAME(shown.document.focused(), static_cast<tal::Node*>(&view.parts()));
+
+        scene.press(Key{Code::down});
+        settled(desk, scene);
+
+        OUGHT(shown.card().part() == OptionsPart::language);
+        OUGHT(scene.where(twa::said::options::language_note()).has_value());
+
+        scene.press(Key{Code::down});
+        settled(desk, scene);
+
+        OUGHT(shown.card().part() == OptionsPart::layouts);
+        OUGHT(scene.where(twa::said::options::offered()).has_value());
+
+        scene.press(Key{Code::down});
+        settled(desk, scene);
+
+        OUGHT(shown.card().part() == OptionsPart::panes);
+        OUGHT(scene.where(twa::said::options::choices::start()).has_value());
+
+        scene.press(Key{Code::down});
+        settled(desk, scene);
+
+        OUGHT(shown.card().part() == OptionsPart::removing);
+        OUGHT(scene.where(twa::said::options::choices::trashless()).has_value());
+
+        scene.press(Key{Code::down});
+        settled(desk, scene);
+
+        OUGHT(shown.card().part() == OptionsPart::library);
+        OUGHT(scene.where(twa::said::library::options_none()).has_value());
+
+        scene.press(Key{Code::down});
+        settled(desk, scene);
+
+        OUGHT(shown.card().part() == OptionsPart::keys);
+        OUGHT(scene.where(twa::said::options::search()).has_value());
+
+        scene.press(Key{Code::enter});
+        settled(desk, scene);
+
+        SAME(shown.document.focused(), static_cast<tal::Node*>(view.list()));
+
+        scene.press(Key{Code::escape});
+        settled(desk, scene);
+
+        SAME(shown.document.focused(), static_cast<tal::Node*>(&view.parts()));
+
+        scene.press(Key{Code::down});
+        scene.press(Key{Code::down});
+        settled(desk, scene);
+
+        OUGHT(shown.card().part() == OptionsPart::journal);
+
+        kept = shown.screen->layout();
+    }
+
+    OUGHT(kept.has_value() && kept->find(R"("part": "journal")") != std::string::npos);
+
+    {
+        Desk other;
+        Scene elsewhere{{.screen = {120, 34}}};
+        tal::Document document{elsewhere.time()};
+        tal::Layers& layers = document.children().add<tal::Layers>();
+        auto screen = std::make_shared<Screen>(tal::Port<tal::fs::Files>{other.memory}, tal::Port<tal::Clipboard>{other.clipboard}, tal::Port<tal::Processes>{other.processes},
+                                               tal::Port<tal::Desktop>{other.desktop}, Path{"/home"}, kept);
+
+        (void)layers.open(screen);
+        elsewhere.show(document);
+        screen->begun();
+        settled(other, elsewhere);
+
+        auto* card = dynamic_cast<OptionsCard*>(screen->workspace().active()->card());
+
+        OUGHT(card != nullptr && card->part() == OptionsPart::journal);
+
+        screen->commands().find("keys")->run();
+        settled(other, elsewhere);
+
+        OUGHT(card->part() == OptionsPart::keys);
+        OUGHT(elsewhere.where(twa::said::options::search()).has_value());
+        SAME(screen->workspace().cards().size(), std::size_t{2});
+    }
+
+    Shown shown{desk, scene};
+
+    shown.screen->commands().find("keys")->run();
+    settled(desk, scene);
+
+    OUGHT(shown.card().part() == OptionsPart::keys);
+}
+
+// The keys: the commands of the main menu first, in its order, each with its key and "own" when
+// the person's differs; the switches of the filter after a row of their own. Letters typed narrow
+// the list, Backspace takes one away, Esc empties it. Del leaves a command without a key, in the
+// menu too; Enter records a new one: a free key is assigned, one another command has is taken from
+// it, Default gives back the built-in one, and Esc while recording changes nothing; Assign waits
+// for a key. A switch takes a key a command has, its scope being its own, and the line of the
+// filter takes it from then on. Every change goes to the file at once. Taking the card to the keys
+// again keeps what was searched; ← in the field stays there, ↓ goes to the table, and nothing
+// found leaves Enter and Del nothing to do.
+TRIAL("Options: the keys listed, searched, recorded and kept") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+    Shown shown{desk, scene, twa::trial::settings_of(desk, R"({"keys": {"copy-to": "Ctrl+K"}})")};
+    const twa::Commands& commands = shown.screen->commands();
+
+    shown.screen->optioned(OptionsPart::keys);
+    settled(desk, scene);
+
+    const std::string copy_to = commands.find("copy-to")->text();
+    const std::string rename = commands.find("rename")->text();
+
+    SAME(shown.cell(0), commands.find("open")->text());
+    SAME(shown.cell(0, 1), std::string{"Enter"});
+    SAME(shown.cell(row_of(shown, copy_to), 1), std::string{"Ctrl+K"});
+    SAME(shown.cell(row_of(shown, copy_to), 2), twa::said::options::own());
+    SAME(shown.cell(row_of(shown, rename), 2), std::string{});
+    OUGHT(row_of(shown, twa::said::options::line()) < row_of(shown, twa::said::options::switching::cased()));
+    OUGHT(row_of(shown, twa::said::options::switching::cased()) < shown.view().list()->model().rows());
+
+    scene.type("ren");
+    settled(desk, scene);
+
+    SAME(*shown.view().field()->text, std::string{"ren"});
+    SAME(shown.cell(0), rename);
+    SAME(row_of(shown, twa::said::options::line()), shown.view().list()->model().rows());
+
+    shown.screen->commands().find("keys")->run();
+    settled(desk, scene);
+
+    SAME(*shown.view().field()->text, std::string{"ren"});
+
+    shown.view().field()->focus();
+    scene.press(Key{Code::left});
+    settled(desk, scene);
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(shown.view().field()));
+
+    scene.press(Key{Code::down});
+    settled(desk, scene);
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(shown.view().list()));
+
+    shown.view().field()->text = twa::said::options::switching::cased();
+    settled(desk, scene);
+
+    SAME(shown.view().list()->model().rows(), std::size_t{1});
+    SAME(shown.cell(0), twa::said::options::switching::cased());
+
+    shown.view().field()->text = std::string{"qqqqq"};
+    settled(desk, scene);
+    scene.press(Key{Code::remove});
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(shown.view().list()->model().rows(), std::size_t{0});
+    OUGHT(shown.layers->top() == shown.screen.get());
+
+    shown.view().field()->text = std::string{"ren"};
+    settled(desk, scene);
+
+    scene.press(Key{Code::backspace});
+    settled(desk, scene);
+
+    SAME(*shown.view().field()->text, std::string{"re"});
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    SAME(*shown.view().field()->text, std::string{});
+    SAME(shown.document.focused(), static_cast<tal::Node*>(shown.view().list()));
+
+    shown.view().list()->current = row_of(shown, rename);
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    OUGHT(!commands.find("rename")->key().has_value());
+    OUGHT(!shown.screen->menu().position("rename")->key().has_value());
+    SAME(shown.cell(row_of(shown, rename), 1), std::string{"—"});
+    OUGHT(twa::trial::kept(desk, *shown.settings).find(R"("rename": "")") != std::string::npos);
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    auto* form = dynamic_cast<twa::RecordForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr);
+
+    scene.click(scene.where(twa::said::record::assign()).value_or(tal::Spot{}));
+    settled(desk, scene);
+
+    OUGHT(shown.layers->top() == form);
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    OUGHT(dynamic_cast<twa::RecordForm*>(shown.layers->top()) == nullptr);
+    OUGHT(!commands.find("rename")->key().has_value());
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+    scene.press(Key{Code::f6});
+    settled(desk, scene);
+
+    form = dynamic_cast<twa::RecordForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr && form->got() == std::optional<Key>{Key{Code::f6}} && form->holder() == nullptr);
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(commands.find("rename")->key(), std::optional<Key>{Key{Code::f6}});
+
+    shown.view().list()->current = row_of(shown, commands.find("undo")->text());
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+    scene.press(Key{U'k', Mods{.ctrl = true}});
+    settled(desk, scene);
+
+    form = dynamic_cast<twa::RecordForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr && form->holder() != nullptr && form->holder()->id == "copy-to");
+    OUGHT(scene.where(twa::said::record::take()).has_value());
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(commands.find("undo")->key(), Key::from_string("Ctrl+K"));
+    OUGHT(!commands.find("copy-to")->key().has_value());
+
+    shown.view().list()->current = row_of(shown, copy_to);
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+    scene.press(Key{Code::f7});
+    settled(desk, scene);
+    scene.press(Key{Code::tab});
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(commands.find("copy-to")->key(), Key::from_string("Alt+C"));
+    SAME(shown.cell(row_of(shown, copy_to), 2), std::string{});
+
+    shown.view().list()->current = row_of(shown, twa::said::options::switching::cased());
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+    scene.press(Key{U'o', Mods{.alt = true}});
+    settled(desk, scene);
+
+    form = dynamic_cast<twa::RecordForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr && form->holder() == nullptr);
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(shown.screen->options().key("filter-cased"), Key::from_string("Alt+O"));
+    SAME(commands.find("open-in")->key(), Key::from_string("Alt+O"));
+
+    UNTIL(desk.loop, settings_text(desk).find(R"("filter-cased": "Alt+O")") != std::string::npos);
+
+    const std::string file = settings_text(desk);
+
+    OUGHT(file.find(R"("undo": "Ctrl+K")") != std::string::npos);
+    OUGHT(file.find("copy-to") == std::string::npos);
+    OUGHT(file.find(R"("filter-cased": "Alt+O")") != std::string::npos);
+
+    shown.screen->workspace().pick(*shown.screen->workspace().active()->cards().front());
+    settled(desk, scene);
+    scene.press(Key{U'f', Mods{.ctrl = true}});
+    settled(desk, scene);
+    scene.press(Key{U'o', Mods{.alt = true}});
+    settled(desk, scene);
+
+    auto& folder = dynamic_cast<twa::FolderView&>(*shown.screen->workspace().active()->view());
+
+    OUGHT(folder.switches()[2]->has_class("on"));
+    OUGHT(!shown.screen->workspace().choosing());
+}
+
+// The opening: the rules by extension; Enter offers the programs the system has for the extension
+// and the one taken becomes the rule, Del takes a rule away, and none left says how they come.
+TRIAL("Options: the rules of opening changed and taken away") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+    Shown shown{desk, scene, twa::trial::settings_of(desk, R"({"rules": [{"extension": "txt", "name": "Notatnik", "application": "notepad"}]})")};
+
+    desk.desktop->offered[".txt"] = {tal::Application{"Edytor", "edytor", true, false}, tal::Application{"Vim", "vim", false, true}};
+    shown.screen->optioned(OptionsPart::opening);
+    settled(desk, scene);
+
+    SAME(shown.cell(0), std::string{".txt"});
+    SAME(shown.cell(0, 1), std::string{"Notatnik"});
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    auto* form = dynamic_cast<twa::OpenWithForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr && form->always() == nullptr);
+    SAME(form->list().model().rows(), std::size_t{3});
+
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(shown.screen->options().rule_for("txt"), (std::optional<twa::Rule>{twa::Rule{"Vim", "vim", {}}}));
+    SAME(shown.cell(0, 1), std::string{"Vim"});
+
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    OUGHT(!shown.screen->options().rule_for("txt"));
+    SAME(shown.cell(0), twa::said::options::no_rules());
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    OUGHT(twa::trial::kept(desk, *shown.settings).find("rules") == std::string::npos);
+}
+
+// The journal: how many changes it keeps, 500 at first; a number outside 10 to 10 000 turns the
+// field red on Enter and gives way to the number kept when the focus leaves; one inside is kept,
+// the journal dropping its oldest records at once, and goes to the file by itself. What is being
+// typed stays while other options change.
+TRIAL("Options: how many changes the journal keeps") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+    Shown shown{desk, scene, twa::trial::settings_of(desk)};
+
+    for (int one = 0; one < 15; ++one)
+        shown.screen->journal().noted(twa::Journal::Act::make, {twa::Operation::Trace{twa::Operation::Deed::made, {}, Path{"/home/new" + std::to_string(one)}, {}, {}, {}}});
+
+    shown.screen->optioned(OptionsPart::journal);
+    settled(desk, scene);
+    shown.view().focus_in();
+    settled(desk, scene);
+
+    tal::Field& field = *shown.view().field();
+
+    SAME(*field.text, std::string{"500"});
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&field));
+
+    field.text = std::string{"5"};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(field.has_class("wrong"));
+    SAME(shown.screen->options().journal_most(), 500);
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    SAME(*field.text, std::string{"500"});
+    OUGHT(!field.has_class("wrong"));
+
+    shown.view().focus_in();
+    field.text = std::string{"12"};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(shown.screen->options().journal_most(), 12);
+    SAME(shown.screen->journal().records().size(), std::size_t{12});
+    SAME(shown.screen->journal().most(), std::size_t{12});
+    UNTIL(desk.loop, settings_text(desk).find(R"("most": 12)") != std::string::npos);
+
+    field.text = std::string{"33"};
+    shown.screen->options().filtering(twa::Filtering{twa::Matching::mask});
+    settled(desk, scene);
+
+    SAME(*field.text, std::string{"33"});
+
+    for (const char* wrong : {"", "x12", "10001", "12a"}) {
+        field.text = std::string{wrong};
+        scene.press(Key{Code::enter});
+        settled(desk, scene);
+
+        OUGHT(field.has_class("wrong"));
+        SAME(shown.screen->options().journal_most(), 12);
+    }
+}
+
+// The options change only what differs: the same options of filtering, and taking away a rule
+// there is not, tell nothing; a key given as the built-in one leaves nothing in the file; the
+// journal's number stays within its bounds, given or read.
+TRIAL("Options: the same options tell nothing, the built-in ones leave nothing") {
+    Desk desk;
+    twa::Options options{twa::trial::settings_of(desk)};
+    int told = 0;
+    const tal::Hook hook = options.on<twa::OptionsAltered>([&told](twa::OptionsAltered&) { ++told; });
+
+    options.filtering(twa::Filtering{});
+
+    SAME(told, 0);
+
+    options.filtering(twa::Filtering{twa::Matching::mask});
+    options.filtering(twa::Filtering{twa::Matching::mask});
+
+    SAME(told, 1);
+
+    options.unrule("png");
+
+    SAME(told, 1);
+
+    options.key("rename", Key{Code::f2});
+    options.journal_most(3);
+
+    SAME(options.journal_most(), twa::fewest_kept);
+    OUGHT(twa::trial::kept(desk, options.settings()).find(R"("most": 10)") != std::string::npos);
+    SAME(twa::Options{twa::trial::settings_of(desk, R"({"journal": {"most": 3}})")}.journal_most(), twa::fewest_kept);
+    SAME(twa::Options{twa::trial::settings_of(desk, R"({"journal": {"most": 99999}})")}.journal_most(), twa::most_kept);
+
+    options.journal_most(20000);
+
+    SAME(options.journal_most(), twa::most_kept);
+
+    options.journal_most(500);
+
+    const std::string file = twa::trial::kept(desk, options.settings());
+
+    OUGHT(file.find("rename") == std::string::npos);
+    OUGHT(file.find("journal") == std::string::npos);
+}
+
+namespace {
+
+// The classes of the screen as a sheet matches them.
+const std::vector<std::vector<std::string>> screen_line{{"window", "screen"}};
+
+// The classes of the active pane, which a thumbnail frames first.
+const std::vector<std::vector<std::string>> pane_line{{"pane"}, {"workspace"}, {"window", "screen"}};
+
+// The look `sheet` gives the classes `line` in the states `states`, in full color.
+tal::Look look_in(const tal::StyleSheet& sheet, const std::vector<std::vector<std::string>>& line, tal::States states = {}) {
+    return sheet.style(tal::Selection{line, states, {}}, tal::Colors::rgb).look;
+}
+
+}
+
+// F9 opens the look, the cursor on the skin chosen (zmierzch), each skin a thumbnail in its own
+// colors. The cursor on another skin shows it on the whole screen without keeping it; Esc gives the
+// trial up. Enter, a click or Space chooses a skin, which goes to the file, and zmierzch again
+// leaves the file without it.
+TRIAL("Options: the skins as thumbnails, tried on the whole screen and chosen") {
+    Desk desk;
+    Scene scene{{.screen = {120, 40}}};
+    Shown shown{desk, scene, twa::trial::settings_of(desk, "{}")};
+    twa::Options& options = shown.screen->options();
+    const twa::Skins& skins = options.skins();
+    const auto ground = [&shown] { return look_in(shown.document.sheet(), screen_line).paper; };
+    const auto ground_of = [&skins](std::string_view name) { return look_in(skins.named(name).sheet, screen_line).paper; };
+
+    SAME(skins.all().size(), std::size_t{10});
+    OUGHT(ground_of("zmierzch") != ground_of("papier") && ground_of("papier") != ground_of("default"));
+    SAME(ground(), ground_of("zmierzch"));
+
+    scene.press(Key{Code::f9});
+    settled(desk, scene);
+
+    OptionsView& view = shown.view();
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(view.tiles()));
+    SAME(*view.tiles()->at, std::size_t{0});
+    OUGHT(scene.where("(•) zmierzch").has_value());
+
+    const std::optional<tal::Spot> caption = scene.where("( ) default");
+
+    OUGHT(caption.has_value() && scene.where(twa::said::options::from_mc()).has_value());
+
+    if (caption) {
+        const tal::Look corner = scene.at({caption->x, caption->y - 7}).look;
+
+        SAME(corner.ink, look_in(skins.named("default").sheet, pane_line, {tal::State::current}).ink);
+        OUGHT(corner.ink != look_in(skins.named("zmierzch").sheet, pane_line, {tal::State::current}).ink);
+    }
+
+    scene.press(Key{Code::right});
+    settled(desk, scene);
+
+    SAME(options.tried(), std::optional<std::string>{"papier"});
+    SAME(ground(), ground_of("papier"));
+    SAME(options.skin(), std::string{"zmierzch"});
+
+    scene.press(Key{Code::right});
+    settled(desk, scene);
+
+    SAME(ground(), ground_of("default"));
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&view.parts()));
+    SAME(options.tried(), std::nullopt);
+    SAME(ground(), ground_of("zmierzch"));
+    SAME(*view.tiles()->at, std::size_t{0});
+    OUGHT(settings_text(desk).find("skin") == std::string::npos);
+
+    scene.press(Key{Code::enter});
+    scene.press(Key{Code::right});
+    scene.press(Key{Code::right});
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(options.skin(), std::string{"default"});
+    SAME(options.tried(), std::nullopt);
+    SAME(ground(), ground_of("default"));
+    OUGHT(scene.where("(•) default").has_value());
+    OUGHT(settings_text(desk).find(R"("skin": "default")") != std::string::npos);
+
+    if (const std::optional<tal::Spot> papier = scene.where("( ) papier")) scene.click(*papier);
+
+    settled(desk, scene);
+
+    SAME(options.skin(), std::string{"papier"});
+    SAME(ground(), ground_of("papier"));
+    SAME(*view.tiles()->at, std::size_t{1});
+
+    scene.press(Key{Code::right});
+    scene.press(Key{Code::left});
+    settled(desk, scene);
+
+    SAME(options.tried(), std::nullopt);
+
+    scene.press(Key{Code::left});
+    settled(desk, scene);
+
+    SAME(options.tried(), std::optional<std::string>{"zmierzch"});
+
+    scene.press(*Key::from_string("Space"));
+    settled(desk, scene);
+
+    SAME(options.skin(), std::string{"zmierzch"});
+    SAME(ground(), ground_of("zmierzch"));
+    OUGHT(settings_text(desk).find("skin") == std::string::npos);
+
+    options.skin("gotar");
+
+    SAME(ground(), ground_of("gotar"));
+
+    scene.press(Key{Code::escape});
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::up});
+    settled(desk, scene);
+
+    SAME(*shown.view().tiles()->at, std::size_t{4});
+
+    options.skin("no such skin");
+
+    SAME(options.shown_skin().name, std::string{"zmierzch"});
+    SAME(ground(), ground_of("zmierzch"));
+}
+
+// The tiles in rows as many as fit: the arrows move along a row and down and up by rows, staying
+// at the ends; the rows scroll to keep the cursor's in sight; a caption too long is cut with "…".
+// The layouts are numbered; a click on one moves the cursor there and hides it, its panes shaded
+// and its caption faded.
+TRIAL("Options: tiles move by rows, scroll and cut their captions") {
+    Desk desk;
+    Scene scene{{.screen = {120, 24}}};
+    Shown shown{desk, scene};
+
+    scene.press(Key{Code::f9});
+    settled(desk, scene);
+
+    twa::Tiles& tiles = *shown.view().tiles();
+    const std::size_t across = tiles.across();
+
+    OUGHT(across > 1 && across < 10);
+    OUGHT(scene.where("(•) zmierzch").has_value());
+
+    scene.press(Key{Code::down});
+    SAME(*tiles.at, across);
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::down});
+    SAME(*tiles.at, 9 / across * across);
+
+    for (int step = 0; step < 12; ++step) scene.press(Key{Code::right});
+
+    SAME(*tiles.at, std::size_t{9});
+
+    settled(desk, scene);
+
+    OUGHT(!scene.where("(•) zmierzch").has_value());
+    OUGHT(scene.where("( ) xoria256").has_value());
+
+    scene.press(Key{Code::up});
+    scene.press(Key{Code::up});
+    scene.press(Key{Code::up});
+    scene.press(Key{Code::up});
+    settled(desk, scene);
+
+    SAME(*tiles.at, 9 % across);
+    OUGHT(scene.where("(•) zmierzch").has_value());
+
+    scene.press(Key{Code::escape});
+    shown.screen->optioned(OptionsPart::layouts);
+    settled(desk, scene);
+
+    twa::Options& options = shown.screen->options();
+    twa::Tiles& layouts = *shown.view().tiles();
+    const std::optional<tal::Spot> cut = scene.where("[x] " + twa::named_layout("rows2").substr(0, 5));
+
+    OUGHT(scene.where(twa::named_layout("one")).has_value());
+    OUGHT(scene.where("┌ 6 ─").has_value());
+    OUGHT(!scene.where(twa::named_layout("rows2")).has_value());
+    OUGHT(cut.has_value() && scene.at({cut->x + 19, cut->y}).cluster == "…");
+    OUGHT(!scene.where("░").has_value());
+
+    const std::optional<tal::Spot> three = scene.where("[x] " + twa::named_layout("cols3"));
+
+    OUGHT(three.has_value());
+
+    if (three) scene.click(*three);
+
+    settled(desk, scene);
+
+    SAME(*layouts.at, std::size_t{5});
+    SAME(options.offered().size(), std::size_t{7});
+    OUGHT(scene.where("░").has_value());
+
+    layouts.at = 0;
+    settled(desk, scene);
+
+    const std::optional<tal::Spot> hidden = scene.where("[ ] " + twa::named_layout("cols3"));
+    const std::optional<tal::Spot> offered = scene.where("[x] " + twa::named_layout("grid4"));
+
+    OUGHT(hidden.has_value() && offered.has_value());
+
+    if (hidden && offered) OUGHT(scene.at(*hidden).look.ink != scene.at(*offered).look.ink);
+}
+
+// The person's skins in the folder: one of a new name after twa's, one of a name twa has in its
+// place, files that are no skins (not JSON, no sheet, a sheet that does not read, where it comes
+// from that is no text, more than a skin holds) said and left out, other files and folders passed
+// over; no folder, no skins of the person. The screen says the broken ones at the start.
+TRIAL("Options: the person's skins beside twa's, broken ones said") {
+    Desk desk;
+    const std::string sheet = R"({"rules": [{"select": "window.screen", "style": {"paper": "#102030"}}]})";
+
+    for (const char* folder : {"/settings", "/settings/twa", "/settings/twa/skins", "/settings/twa/skins/folder.json"}) tal::wait(desk.loop, desk.memory->make(Path{folder}));
+
+    const auto put = [&desk](std::string_view name, const std::string& text) { tal::wait(desk.loop, desk.memory->write(Path{"/settings/twa/skins"} / std::string{name}, tal::bytes(text))); };
+
+    put("mine.json", R"({"from": "own", "sheet": )" + sheet + "}");
+    put("papier.json", R"({"sheet": )" + sheet + "}");
+    put("broken.json", "{");
+    put("bare.json", R"({"from": "own"})");
+    put("wrong.json", R"({"sheet": {"rules": 3}})");
+    put("number.json", R"({"from": 3, "sheet": )" + sheet + "}");
+    put("more.json", R"({"sheet": )" + sheet + R"(, "name": "x"})");
+    put("list.json", "[]");
+    put("notes.txt", "x");
+    put(".json", R"({"sheet": )" + sheet + "}");
+
+    auto skins = std::make_shared<twa::Skins>();
+
+    tal::wait(desk.loop, skins->read(tal::Port<tal::fs::Files>{desk.memory}, Path{"/settings/twa/skins"}));
+
+    SAME(skins->all().size(), std::size_t{11});
+    SAME(skins->all()[1].name, std::string{"papier"});
+    SAME(skins->all().back().name, std::string{"mine"});
+    SAME(skins->all().back().from, std::string{"own"});
+    const std::optional<tal::Color> paper{tal::Color{0x10, 0x20, 0x30}};
+
+    SAME(look_in(skins->named("papier").sheet, screen_line).paper, paper);
+    SAME(skins->troubles().size(), std::size_t{6});
+
+    std::vector<std::string> files;
+
+    for (const twa::SkinTrouble& one : skins->troubles()) files.push_back(one.file);
+
+    SAME(files, (std::vector<std::string>{"bare.json", "broken.json", "list.json", "more.json", "number.json", "wrong.json"}));
+
+    twa::Skins none;
+
+    tal::wait(desk.loop, none.read(tal::Port<tal::fs::Files>{desk.memory}, Path{"/nowhere"}));
+
+    SAME(none.all().size(), std::size_t{10});
+    OUGHT(none.troubles().empty());
+
+    Scene scene{{.screen = {120, 34}}};
+    tal::Document document{scene.time()};
+    auto screen = std::make_shared<Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+                                           tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::nullopt, nullptr, skins);
+
+    SAME(screen->notices().size(), std::size_t{6});
+    SAME(screen->notices().front(), twa::said::skins::broken("bare.json", skins->troubles().front().why));
+    SAME(screen->options().skins().all().size(), std::size_t{11});
+}
+
+// The language: "System" with the language it speaks now, then the languages twa carries, each in
+// its own. Choosing one speaks it at once, without a restart: the commands, the main menu, the
+// card of the options made again on the language, the focus still in its list; the choice goes to
+// the file, and "System" again leaves the file without it. Two choices one after another leave the
+// last one spoken.
+TRIAL("Options: the language chosen is spoken at once") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+    Shown shown{desk, scene, twa::trial::settings_of(desk, "{}")};
+    twa::Options& options = shown.screen->options();
+    const std::string quit = twa::said::commands::quit();
+    const std::string file = twa::said::mainmenu::file();
+    std::string system;
+
+    for (const tal::Spoken& one : twa::carried_languages())
+        if (one.code == twa::system_language()) system = one.name;
+
+    shown.screen->optioned(OptionsPart::language);
+    settled(desk, scene);
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(shown.view().list()));
+    SAME(shown.cell(0), "(•) " + twa::said::options::system(system));
+    SAME(shown.cell(1), std::string{"( ) English"});
+    SAME(shown.cell(2), std::string{"( ) Polski"});
+
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::down});
+    scene.press(*Key::from_string("Space"));
+    settled(desk, scene);
+    UNTIL(desk.loop, twa::said::dictionary().code() == "pl-PL");
+    settled(desk, scene);
+
+    SAME(options.language(), std::string{"pl-PL"});
+    OUGHT(scene.row(0).find(file) == std::string::npos);
+    SAME(twa::said::dictionary().code(), std::string{"pl-PL"});
+    OUGHT(settings_text(desk).find(R"("spoken": "pl-PL")") != std::string::npos);
+    OUGHT(shown.screen->commands().find("quit")->text() != quit);
+    SAME(shown.screen->commands().find("quit")->text(), twa::said::commands::quit());
+    OUGHT(scene.where(twa::said::mainmenu::file()).has_value());
+    OUGHT(scene.where(twa::said::options::title()).has_value());
+    OUGHT(scene.where(twa::said::options::look()).has_value());
+    OUGHT(shown.card().part() == OptionsPart::language);
+    SAME(shown.document.focused(), static_cast<tal::Node*>(shown.view().list()));
+    SAME(*shown.view().list()->current, std::size_t{2});
+    SAME(shown.cell(2), std::string{"(•) Polski"});
+
+    scene.press(Key{Code::up});
+    scene.press(Key{Code::up});
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+    UNTIL(desk.loop, twa::said::dictionary().code() == twa::system_language());
+    settled(desk, scene);
+
+    SAME(options.language(), std::string{"auto"});
+    SAME(twa::said::dictionary().code(), twa::system_language());
+
+    if (const std::optional<tal::text::Language> spoken = tal::text::proposed()) OUGHT(tal::text::current() == *spoken);
+    OUGHT(settings_text(desk).find("spoken") == std::string::npos);
+
+    if (const std::optional<tal::Spot> english = scene.where("( ) English")) scene.click(*english);
+
+    settled(desk, scene);
+    UNTIL(desk.loop, twa::said::dictionary().code() == "en-US");
+    settled(desk, scene);
+
+    SAME(options.language(), std::string{"en-US"});
+    SAME(twa::said::dictionary().code(), std::string{"en-US"});
+    SAME(shown.screen->commands().find("quit")->text(), quit);
+    OUGHT(scene.where(file).has_value());
+
+    options.language("pl-PL");
+    (void)desk.loop.turn();
+    options.language("en-US");
+    settled(desk, scene);
+    UNTIL(desk.loop, !shown.screen->speaking());
+    settled(desk, scene);
+
+    SAME(twa::said::dictionary().code(), std::string{"en-US"});
+    SAME(shown.screen->commands().find("quit")->text(), quit);
+}
+
+namespace {
+
+// Chooses the row `row` of the list of the part shown, by Space.
+void picked(Shown& shown, Desk& desk, Scene& scene, std::size_t row) {
+    shown.view().list()->current = row;
+    scene.press(*Key::from_string("Space"));
+    settled(desk, scene);
+}
+
+// The texts of the column `column` of the rows of `card` without "..".
+std::vector<std::string> column_of(const twa::FolderCard& card, std::size_t column) {
+    const std::shared_ptr<tal::Model> rows = card.rows();
+    std::vector<std::string> made;
+
+    for (std::size_t row = 0; row < rows->rows(); ++row)
+        if (rows->entry(row, 0).text != twa::said::folder::up()) made.push_back(rows->entry(row, column).text);
+
+    return made;
+}
+
+}
+
+// The panes and cards: groups of choices, (•) one of a group and [x] on and off. Hidden files go
+// and come back in the cards at once, by the choice and by the command; the columns follow, the
+// size in bytes grouped, the day of birth and the rights; a new card starts as chosen, in the order
+// chosen; folders first or among the files in the cards already open. The file keeps only what
+// differs from the built-in values.
+TRIAL("Options: panes and cards chosen, the folder cards following at once") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+
+    desk.folder("/home/B");
+    desk.file("/home/a.txt", std::string(1500, 'a'));
+    desk.file("/home/c.txt", "c");
+    desk.file("/home/secret.txt", "s");
+    tal::wait(desk.loop, desk.memory->change(Path{"/home/secret.txt"}, {tal::fs::Attributes{true, false, false, false}, {}, {}}));
+
+    Shown shown{desk, scene, twa::trial::settings_of(desk, "{}")};
+    twa::Options& options = shown.screen->options();
+    auto& home = dynamic_cast<twa::FolderCard&>(*shown.screen->workspace().active()->card());
+
+    SAME(column_of(home, 0), (std::vector<std::string>{"B", "a.txt", "c.txt", "secret.txt"}));
+
+    shown.screen->optioned(OptionsPart::panes);
+    settled(desk, scene);
+
+    SAME(shown.cell(0), twa::said::options::choices::start());
+    SAME(shown.cell(1), "  (•) " + twa::said::options::choices::start_current());
+    SAME(shown.cell(5), "  [x] " + twa::said::options::choices::hidden_shown());
+    SAME(shown.cell(4, 1), twa::said::options::choices::hidden_key("Alt+."));
+
+    picked(shown, desk, scene, 4);
+    picked(shown, desk, scene, 5);
+
+    SAME(column_of(home, 0), (std::vector<std::string>{"B", "a.txt", "c.txt"}));
+    SAME(home.total(), std::size_t{3});
+    SAME(shown.cell(5), "  [ ] " + twa::said::options::choices::hidden_shown());
+    OUGHT(settings_text(desk).find(R"("hidden": false)") != std::string::npos);
+
+    shown.screen->commands().find("hidden")->run();
+    settled(desk, scene);
+
+    SAME(column_of(home, 0).size(), std::size_t{4});
+    OUGHT(settings_text(desk).find("hidden") == std::string::npos);
+
+    picked(shown, desk, scene, 9);
+    picked(shown, desk, scene, 10);
+    picked(shown, desk, scene, 13);
+
+    SAME(column_of(home, 1)[1], tal::text::number(1500, 0));
+    SAME(column_of(home, 3)[1], tal::text::date(*tal::wait(desk.loop, desk.memory->look(Path{"/home/a.txt"})).created, tal::text::Style::date));
+    SAME(column_of(home, 4)[1], std::string{"rw-r--r--"});
+
+    picked(shown, desk, scene, 7);
+    picked(shown, desk, scene, 12);
+
+    SAME(column_of(home, 1)[1], tal::text::date(tal::wait(desk.loop, desk.memory->look(Path{"/home/a.txt"})).modified, tal::text::Style::date));
+    OUGHT(settings_text(desk).find(R"("created")") != std::string::npos);
+    OUGHT(settings_text(desk).find(R"("size")") == std::string::npos);
+
+    picked(shown, desk, scene, 19);
+
+    SAME(column_of(home, 0), (std::vector<std::string>{"a.txt", "B", "c.txt", "secret.txt"}));
+
+    picked(shown, desk, scene, 16);
+    picked(shown, desk, scene, 18);
+    picked(shown, desk, scene, 3);
+
+    OUGHT(options.sorting() == (twa::Sorting{twa::Order::size, true}));
+    OUGHT(options.card_start() == twa::CardStart::computer);
+
+    shown.screen->commands().find("card-new")->run();
+    settled(desk, scene);
+
+    auto* made = dynamic_cast<twa::FolderCard*>(shown.screen->workspace().active()->card());
+
+    OUGHT(made != nullptr && made->computer() && made->sorting() == (twa::Sorting{twa::Order::size, true}));
+
+    shown.screen->commands().find("card-close")->run();
+    shown.screen->optioned(OptionsPart::panes);
+    settled(desk, scene);
+    picked(shown, desk, scene, 2);
+    shown.screen->commands().find("card-new")->run();
+    settled(desk, scene);
+
+    made = dynamic_cast<twa::FolderCard*>(shown.screen->workspace().active()->card());
+
+    OUGHT(made != nullptr && made->folder() == Path{"/home"});
+    if (made != nullptr) SAME(column_of(*made, 0), (std::vector<std::string>{"a.txt", "secret.txt", "c.txt", "B"}));
+
+    for (const std::size_t row : {std::size_t{1}, std::size_t{7}, std::size_t{9}, std::size_t{10}, std::size_t{15}, std::size_t{18}, std::size_t{19}}) {
+        shown.screen->optioned(OptionsPart::panes);
+        settled(desk, scene);
+        picked(shown, desk, scene, row);
+    }
+
+    OUGHT(settings_text(desk).find("cards") == std::string::npos);
+}
+
+// The trash and erasing: Del asks when chosen, Shift+Del erases unasked when chosen; where there is
+// no trash, the operation asks, skips or erases as chosen.
+TRIAL("Options: the trash and erasing ask or not, and a place without a trash") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+
+    for (const char* name : {"a.txt", "b.txt", "c.txt", "d.txt", "e.txt"}) desk.file(std::string{"/home/"} + name, "x");
+
+    Shown shown{desk, scene, twa::trial::settings_of(desk, "{}"), desk.slow};
+    twa::Options& options = shown.screen->options();
+    auto& home = dynamic_cast<twa::FolderCard&>(*shown.screen->workspace().active()->card());
+    const auto there = [&desk](const char* name) {
+        try {
+            (void)tal::wait(desk.loop, desk.memory->look(Path{"/home"} / name));
+
+            return true;
+        } catch (const tal::Trouble&) {
+            return false;
+        }
+    };
+    const auto pressed = [&](const char* name, Key key) {
+        home.point(name);
+        scene.press(key);
+        settled(desk, scene);
+    };
+
+    options.trash_asks(true);
+    pressed("a.txt", Key{Code::remove});
+
+    OUGHT(scene.where(twa::said::forms::trash_title()).has_value());
+    OUGHT(there("a.txt"));
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(there("a.txt"));
+
+    pressed("a.txt", Key{Code::remove});
+    scene.press(Key{Code::tab, Mods{.shift = true}});
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(!there("a.txt"));
+
+    options.trash_asks(false);
+    options.erase_asks(false);
+    pressed("b.txt", Key{Code::remove, Mods{.shift = true}});
+
+    OUGHT(!there("b.txt"));
+    OUGHT(!scene.where(twa::said::forms::erase_title()).has_value());
+
+    desk.slow->trashless = true;
+    options.trashless(twa::Trashless::skip);
+    pressed("c.txt", Key{Code::remove});
+
+    OUGHT(there("c.txt"));
+    OUGHT(!scene.where(twa::said::forms::trashless()).has_value());
+    SAME(shown.screen->operations().all().back()->skipped().size(), std::size_t{1});
+
+    options.trashless(twa::Trashless::erase);
+    pressed("d.txt", Key{Code::remove});
+
+    OUGHT(!there("d.txt"));
+
+    options.trashless(twa::Trashless::ask);
+    pressed("e.txt", Key{Code::remove});
+
+    OUGHT(scene.where(twa::said::forms::trashless()).has_value());
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+    desk.slow->trashless = false;
+
+    shown.screen->optioned(OptionsPart::removing);
+    settled(desk, scene);
+
+    SAME(shown.cell(1), "  [ ] " + twa::said::options::choices::trash_asks());
+    SAME(shown.cell(3), "  [ ] " + twa::said::options::choices::erase_asks());
+    SAME(shown.cell(5), "  (•) " + twa::said::options::choices::trashless_ask());
+    SAME(shown.cell(0), twa::said::options::choices::trash("Del"));
+
+    picked(shown, desk, scene, 1);
+
+    OUGHT(settings_text(desk).find(R"("trash_asks": true)") != std::string::npos);
+
+    picked(shown, desk, scene, 3);
+    picked(shown, desk, scene, 7);
+    picked(shown, desk, scene, 0);
+
+    OUGHT(options.trash_asks() && options.erase_asks());
+    OUGHT(options.trashless() == twa::Trashless::erase);
+    OUGHT(settings_text(desk).find(R"("trashless": "erase")") != std::string::npos);
+    OUGHT(settings_text(desk).find("erase_asks") == std::string::npos);
+}
+
+// Settings twa does not know give the first choice; a new card, the first one and one opened in
+// another pane, starts in the order chosen; a system file hides with the hidden ones; the columns
+// shown go in their order, a title that does not sort does nothing when clicked; the main menu
+// checks hidden files while they show; a choice takes a click, and the key named in a note follows
+// the key of its command.
+TRIAL("Options: cards in the order chosen, columns, the menu, clicks and settings twa does not know") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+
+    desk.folder("/home/B");
+    desk.file("/home/a.txt", "aa");
+    desk.file("/home/c.txt", "c");
+    desk.file("/home/system.txt", "s");
+    tal::wait(desk.loop, desk.memory->change(Path{"/home/system.txt"}, {tal::fs::Attributes{false, false, true, false}, {}, {}}));
+
+    Shown shown{desk, scene,
+                twa::trial::settings_of(desk, R"({"cards": {"start": "nowhere", "order": "size", "down": true, "hidden": false, "columns": ["size", "attributes", "x"]}})")};
+    twa::Options& options = shown.screen->options();
+    twa::Workspace& space = shown.screen->workspace();
+    auto& home = dynamic_cast<twa::FolderCard&>(*space.active()->card());
+    const twa::Sorting by_size{twa::Order::size, true};
+
+    OUGHT(options.card_start() == twa::CardStart::current);
+    OUGHT(home.sorting() == by_size);
+    SAME(column_of(home, 0), (std::vector<std::string>{"B", "a.txt", "c.txt"}));
+    SAME(column_of(home, 2)[1], std::string{"rw-r--r--"});
+    OUGHT(!scene.where(twa::said::folder::created()).has_value());
+
+    twa::Listing listing = options.listing();
+
+    listing.columns.created = true;
+    options.listing(listing);
+    settled(desk, scene);
+
+    const std::optional<tal::Spot> created = scene.where(twa::said::folder::created());
+
+    OUGHT(created.has_value());
+
+    if (created) scene.click(*created);
+
+    settled(desk, scene);
+
+    OUGHT(home.sorting() == by_size);
+
+    shown.screen->commands().find("menu")->run();
+    scene.press(Key{Code::escape});
+
+    OUGHT(shown.screen->menu().position("hidden")->checked() == std::optional<bool>{false});
+
+    shown.screen->commands().find("hidden")->run();
+    shown.screen->commands().find("menu")->run();
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    OUGHT(shown.screen->menu().position("hidden")->checked() == std::optional<bool>{true});
+
+    space.lay("cols2");
+    (void)space.add(std::make_shared<twa::FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home"}), *space.panes()[1]);
+    (void)space.focus(1);
+    settled(desk, scene);
+    home.point("B");
+    shown.screen->opened_in();
+    scene.press(Key{U'2'});
+    settled(desk, scene);
+
+    auto* opened = dynamic_cast<twa::FolderCard*>(space.panes()[1]->card());
+
+    OUGHT(opened != nullptr && opened->folder() == Path{"/home/B"} && opened->sorting() == by_size);
+
+    shown.screen->optioned(OptionsPart::panes);
+    settled(desk, scene);
+    options.key("hidden", Key::from_string("Ctrl+B"));
+    settled(desk, scene);
+
+    SAME(shown.cell(4, 1), twa::said::options::choices::hidden_key("Ctrl+B"));
+
+    const std::optional<tal::Spot> home_row = scene.where("( ) " + twa::said::options::choices::start_home());
+
+    OUGHT(home_row.has_value());
+
+    if (home_row) scene.click(*home_row);
+
+    settled(desk, scene);
+
+    OUGHT(options.card_start() == twa::CardStart::home);
+}

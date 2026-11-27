@@ -1,0 +1,674 @@
+#include <chrono>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <ostream>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "tal/bytes.hpp"
+#include "tal/clipboard.hpp"
+#include "tal/desktop.hpp"
+#include "tal/document.hpp"
+#include "tal/fs.hpp"
+#include "tal/key.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/process.hpp"
+#include "tal/scene.hpp"
+#include "tal/task.hpp"
+#include "tal/text.hpp"
+#include "tal/trouble.hpp"
+#include "tal/window.hpp"
+
+#include "tal/testing.hpp"
+
+#include "desk.hpp"
+#include "folder.hpp"
+#include "founding.hpp"
+#include "library.hpp"
+#include "options.hpp"
+#include "said.hpp"
+#include "screen.hpp"
+
+// A library: library.json written and read back, the old twa's and a broken one told apart; the
+// founding of `.twa` with the markers that keep the media servers out and library.json last, the
+// old `.twa` set aside and a library within a library refused; what a folder holds guessed; the
+// names of films and episodes as the servers lay them out; the card that founds a library on
+// Alt+B and the part of the options that changes it.
+
+namespace {
+
+using namespace std::chrono_literals;
+using tal::Code;
+using tal::Key;
+using tal::Path;
+using tal::testing::Scene;
+using twa::Census;
+using twa::Found;
+using twa::FoundingCard;
+using twa::FoundingView;
+using twa::Holding;
+using twa::Library;
+using twa::Named;
+using twa::Server;
+using twa::Shelf;
+using twa::trial::Desk;
+
+// A disk in memory that keeps the names of the files written, in order, and refuses to write
+// the file named `refused`.
+class Kept : public tal::fs::Memory {
+public:
+    // Keeps the name of `file` and writes it, or refuses it.
+    [[nodiscard]] tal::Task<void> write(const Path& file, tal::Bytes what, tal::fs::Writing how = {}) override {
+        written.emplace_back(file.name());
+
+        return kept(file, std::move(what), how, file.name() == refused);
+    }
+
+    std::vector<std::string> written;
+    std::string refused;
+
+private:
+    // Writes `what` as `file`, or refuses it with `refusing`.
+    tal::Task<void> kept(Path file, tal::Bytes what, tal::fs::Writing how, bool refusing) {
+        if (refusing) throw tal::Trouble{tal::Kind::denied, "refused", file.text()};
+
+        tal::Task<void> writing = tal::fs::Memory::write(file, std::move(what), how);
+
+        co_await std::move(writing);
+    }
+};
+
+// The text of `file` in `files`, or nothing when there is no such file.
+std::optional<std::string> text_at(Desk& desk, tal::fs::Files& files, std::string_view file) {
+    try {
+        return tal::text::of(tal::wait(desk.loop, files.read(Path{std::string{file}})));
+    } catch (const tal::Trouble&) {
+        return std::nullopt;
+    }
+}
+
+// What `.twa` at `root` of the memory of `desk` says.
+Shelf shelf_in(Desk& desk, std::string_view root) { return tal::wait(desk.loop, twa::shelf_at(tal::Port<tal::fs::Files>{desk.memory}, Path{std::string{root}})); }
+
+// A screen over the disk of `desk`, home at /home, shown on `scene` with the focus in its pane.
+struct Shown {
+    Shown(Desk& desk, Scene& scene) : document(scene.time()) {
+        layers = &document.children().add<tal::Layers>();
+        screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+                                               tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"});
+        (void)layers->open(screen);
+        scene.show(document);
+        screen->begun();
+        QUIETED(desk.loop);
+        scene.wait(0ms);
+    }
+
+    // The card of the active pane.
+    [[nodiscard]] twa::Card* card() const { return screen->workspace().active()->card(); }
+
+    // The folder card of the active pane.
+    [[nodiscard]] twa::FolderCard& folder() const { return dynamic_cast<twa::FolderCard&>(*card()); }
+
+    // The founding card of the active pane, or none.
+    [[nodiscard]] FoundingCard* founding() const { return dynamic_cast<FoundingCard*>(card()); }
+
+    // The view of the founding card of the active pane.
+    [[nodiscard]] FoundingView& founding_view() const { return dynamic_cast<FoundingView&>(*screen->workspace().active()->view()); }
+
+    tal::Document document;
+    tal::Layers* layers = nullptr;
+    std::shared_ptr<twa::Screen> screen;
+};
+
+// Settles the loop of `desk` and then the scene.
+void settled(Desk& desk, Scene& scene) {
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+}
+
+// The text of the row `row` of the choices `choices`.
+std::string choice(const twa::LibraryChoices& choices, std::size_t row) { return choices.list().model().entry(row, 0).text; }
+
+// A desk with a library of films not founded yet at /home/Filmy: a film named as released, one
+// named as Jellyfin names it with its NFO, an episode of a series and a poster.
+void filmed(Desk& desk) {
+    desk.folder("/home/Filmy/Heat (1995)");
+    desk.file("/home/Filmy/Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv", "");
+    desk.folder("/home/Filmy/Dług (1999)");
+    desk.file("/home/Filmy/Dług (1999)/Dług (1999).mp4", "");
+    desk.file("/home/Filmy/Dług (1999)/Dług (1999).nfo", "");
+    desk.file("/home/Filmy/Dług (1999)/poster.jpg", "");
+    desk.folder("/home/Filmy/07 zgłoś się (1976-1987)/Season 01");
+    desk.file("/home/Filmy/07 zgłoś się (1976-1987)/Season 01/07 zgłoś się S01E01 - Major opóźnia akcję.mp4", "");
+}
+
+}
+
+namespace twa {
+
+// `one` for the trials that differ: its title, years, season, episode and the episode's title.
+std::ostream& operator<<(std::ostream& into, const Named& one) {
+    const auto number = [](std::optional<int> given) { return given ? std::to_string(*given) : std::string{"-"}; };
+
+    return into << one.title << " | " << number(one.year) << "-" << number(one.last_year) << " | S" << number(one.season) << "E" << number(one.episode) << " | " << one.episode_title << " | part " << number(one.part);
+}
+
+}
+
+// library.json: its version first, then what it holds, its server, NFO and "certain", read back
+// as it was for every choice. No version, or one before this twa's, is the old twa's; a newer one,
+// a text that is not JSON or not an object, and a field missing or unknown are broken, with why
+// and where.
+TRIAL("Library: library.json written and read back, the old and the broken told apart") {
+    for (const Holding holding : {Holding::films, Holding::music})
+        for (const Server server : {Server::jellyfin, Server::plex, Server::kodi})
+            for (const bool nfo : {false, true})
+                for (const bool certain : {false, true}) {
+                    const Library one{holding, server, nfo, certain};
+                    const Shelf read = twa::read_shelf(twa::written(one));
+
+                    OUGHT(read.found == Found::library);
+                    OUGHT(read.library == one);
+                    SAME(read.trouble, std::string{});
+                }
+
+    const std::string text = twa::written(Library{Holding::music, Server::kodi, false, true});
+
+    OUGHT(text.find(R"("version": 2)") < text.find(R"("kind": "music")"));
+    OUGHT(text.find(R"("server": "kodi")") != std::string::npos);
+    OUGHT(text.ends_with("}\n"));
+
+    for (const std::string_view old : {R"({"realm": "films"})", R"({"version": 1, "realm": "films", "layout": "jellyfin"})", R"({"version": "2"})"}) {
+        const Shelf read = twa::read_shelf(old);
+
+        OUGHT(read.found == Found::old);
+        SAME(read.trouble, std::string{});
+    }
+
+    const Shelf newer = twa::read_shelf(R"({"version": 3, "kind": "films"})");
+
+    OUGHT(newer.found == Found::broken);
+    SAME(newer.trouble, twa::said::library::broken(twa::said::library::newer("3")));
+    OUGHT(twa::read_shelf("{\"version\": 2,").found == Found::broken);
+    SAME(twa::read_shelf("[2]").trouble, twa::said::library::broken(twa::said::library::not_object()));
+
+    const Shelf server = twa::read_shelf("{\n  \"version\": 2,\n  \"kind\": \"films\",\n  \"server\": \"emby\",\n  \"nfo\": true,\n  \"certain\": false\n}");
+
+    OUGHT(server.found == Found::broken);
+    SAME(server.trouble, twa::said::library::broken(twa::said::library::field("server") + twa::said::library::place("4", "13")));
+
+    const Shelf missing = twa::read_shelf(R"({"version": 2, "kind": "films", "server": "plex", "nfo": true})");
+
+    SAME(missing.trouble, twa::said::library::broken(twa::said::library::field("certain")));
+    SAME(twa::read_shelf(R"({"version": 2, "kind": "films", "server": "plex", "certain": true})").trouble, twa::said::library::broken(twa::said::library::field("nfo")));
+    SAME(twa::read_shelf(R"({"version": 2, "kind": "both", "server": "plex", "nfo": true, "certain": true})").trouble,
+         twa::said::library::broken(twa::said::library::field("kind") + twa::said::library::place("1", "24")));
+    SAME(twa::read_shelf(R"({"version": 2, "kind": "films", "nfo": true, "certain": true})").trouble, twa::said::library::broken(twa::said::library::field("server")));
+    SAME(twa::read_shelf(R"({"version": 2, "kind": "films", "server": "plex", "nfo": 1, "certain": true})").trouble,
+         twa::said::library::broken(twa::said::library::field("nfo") + twa::said::library::place("1", "58")));
+}
+
+// Founding: `.twa` with .plexignore and .embyignore keeping everything out, an empty .ignore and
+// .nomedia, hidden on Windows, then library.json, last; the folder reads as a library after it, and
+// the library above a folder is found from any depth in it. Founding again writes the choices anew.
+// A write refused on the way leaves no library.json. A folder within a library is refused; one
+// beside it is not.
+TRIAL("Library: founded with the markers and library.json last, within a library refused") {
+    Desk desk;
+    auto kept = std::make_shared<Kept>();
+    const tal::Port<tal::fs::Files> files{kept};
+    const Library one{Holding::films, Server::plex, true, false};
+
+    tal::wait(desk.loop, kept->make(Path{"/Filmy/Heat (1995)"}));
+    tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, one));
+
+    SAME(kept->written, (std::vector<std::string>{".plexignore", ".embyignore", ".ignore", ".nomedia", "library.json"}));
+    SAME(text_at(desk, *kept, "/Filmy/.twa/.plexignore"), std::optional<std::string>{"*\n"});
+    SAME(text_at(desk, *kept, "/Filmy/.twa/.embyignore"), std::optional<std::string>{"*\n"});
+    SAME(text_at(desk, *kept, "/Filmy/.twa/.ignore"), std::optional<std::string>{""});
+    SAME(text_at(desk, *kept, "/Filmy/.twa/.nomedia"), std::optional<std::string>{""});
+    SAME(text_at(desk, *kept, "/Filmy/.twa/library.json"), std::optional<std::string>{twa::written(one)});
+
+#ifdef _WIN32
+    OUGHT(tal::wait(desk.loop, kept->look(Path{"/Filmy/.twa"})).attributes.hidden);
+#endif
+
+    const auto found = tal::wait(desk.loop, twa::shelf_of(files, Path{"/Filmy/Heat (1995)"}));
+
+    OUGHT(found && found->first.same(Path{"/Filmy"}) && found->second.found == Found::library && found->second.library == one);
+    OUGHT(!tal::wait(desk.loop, twa::shelf_of(files, Path{"/"})));
+
+    const Library other{Holding::music, Server::kodi, false, true};
+
+    tal::wait(desk.loop, twa::founded(files, Path{"/Filmy"}, other));
+
+    SAME(tal::wait(desk.loop, twa::shelf_at(files, Path{"/Filmy"})).library, other);
+
+    try {
+        tal::wait(desk.loop, twa::founded(files, Path{"/Filmy/Heat (1995)"}, one));
+        OUGHT(false);
+    } catch (const tal::Trouble& why) {
+        OUGHT(why.kind() == tal::Kind::exists);
+        SAME(std::string{why.what()}, twa::said::library::within("/Filmy"));
+    }
+
+    OUGHT(!text_at(desk, *kept, "/Filmy/Heat (1995)/.twa/library.json"));
+
+    tal::wait(desk.loop, kept->make(Path{"/Muzyka"}));
+    kept->refused = ".nomedia";
+    THREW(tal::wait(desk.loop, twa::founded(files, Path{"/Muzyka"}, one)));
+    OUGHT(!text_at(desk, *kept, "/Muzyka/.twa/library.json"));
+    OUGHT(tal::wait(desk.loop, twa::shelf_at(files, Path{"/Muzyka"})).found == Found::none);
+
+    kept->refused.clear();
+    tal::wait(desk.loop, twa::founded(files, Path{"/Muzyka"}, other));
+    OUGHT(tal::wait(desk.loop, twa::shelf_at(files, Path{"/Muzyka"})).found == Found::library);
+}
+
+// The old `.twa` goes aside as `.twa-stara` with all it holds, and the next as `.twa-stara-2`;
+// nothing is deleted. A library.json that cannot be read is broken with the reason; none, or no
+// `.twa`, is no library.
+TRIAL("Library: the old .twa set aside whole, an unreadable library.json broken") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    desk.folder("/Filmy/.twa/history");
+    desk.file("/Filmy/.twa/library.json", R"({"version": 1, "realm": "films"})");
+    desk.file("/Filmy/.twa/history/00000001.json", "{}");
+
+    OUGHT(shelf_in(desk, "/Filmy").found == Found::old);
+    SAME(tal::wait(desk.loop, twa::set_aside(files, Path{"/Filmy"})).text(), std::string{"/Filmy/.twa-stara"});
+    SAME(text_at(desk, *desk.memory, "/Filmy/.twa-stara/history/00000001.json"), std::optional<std::string>{"{}"});
+    OUGHT(shelf_in(desk, "/Filmy").found == Found::none);
+
+    desk.folder("/Filmy/.twa");
+    desk.file("/Filmy/.twa/library.json", "{}");
+
+    SAME(tal::wait(desk.loop, twa::set_aside(files, Path{"/Filmy"})).text(), std::string{"/Filmy/.twa-stara-2"});
+    SAME(text_at(desk, *desk.memory, "/Filmy/.twa-stara/library.json"), std::optional<std::string>{R"({"version": 1, "realm": "films"})"});
+    SAME(text_at(desk, *desk.memory, "/Filmy/.twa-stara-2/library.json"), std::optional<std::string>{"{}"});
+
+    desk.folder("/Puste/.twa");
+
+    OUGHT(shelf_in(desk, "/Puste").found == Found::none);
+    OUGHT(shelf_in(desk, "/Nigdzie").found == Found::none);
+
+    desk.folder("/Zepsute/.twa/library.json");
+
+    const Shelf broken = shelf_in(desk, "/Zepsute");
+
+    OUGHT(broken.found == Found::broken);
+    const std::string said = twa::said::library::broken({});
+
+    OUGHT(broken.trouble.size() > said.size() && broken.trouble.starts_with(said));
+}
+
+// Films and sound by their endings, case aside; music is guessed where sound outnumbers films.
+TRIAL("Library: films and sound by their endings, what a folder holds guessed") {
+    for (const std::string_view one : {"a.mkv", "a.MP4", "a.avi", "a.m4v", "a.ts", "a.webm"}) OUGHT(twa::video(one) && !twa::sound(one));
+    for (const std::string_view one : {"a.mp3", "a.FLAC", "a.m4a", "a.opus", "a.wv"}) OUGHT(twa::sound(one) && !twa::video(one));
+    for (const std::string_view one : {"a.nfo", "a.jpg", "mkv", "a.mkv.part", "a."}) OUGHT(!twa::sound(one) && !twa::video(one));
+
+    OUGHT(twa::guessed(Census{}) == Holding::films);
+    OUGHT(twa::guessed(Census{0, 2, 2, 0, {}}) == Holding::films);
+    OUGHT(twa::guessed(Census{0, 2, 3, 0, {}}) == Holding::music);
+    OUGHT(twa::guessed(Census{0, 3, 2, 0, {}}) == Holding::films);
+}
+
+// The names: a release with its tags ("Heat.1995.1080p.BluRay", "[YTS]"), a title that is a year
+// ("1917.2019"), a year in parentheses, the years a series ran, the year from the folder where the
+// file has none, a part at the end; episodes as S01E05 or 1x05 with their titles after " - ", the
+// series from the folder above "Season 01" or from their own. Where each server puts them: films
+// alike, the series with the years it ran on Jellyfin and the year it began elsewhere, season 0 as
+// Specials on Kodi.
+TRIAL("Library: the names of films and episodes, laid out for each server") {
+    SAME(twa::named(Path{"/F/x/Heat.1995.1080p.BluRay.x264.mkv"}), (Named{"Heat", 1995, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/1917.2019.2160p.mkv"}), (Named{"1917", 2019, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/Blade Runner 2049 2017 [YTS].mkv"}), (Named{"Blade Runner 2049", 2017, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/2001 A Space Odyssey (1968).mkv"}), (Named{"2001 A Space Odyssey", 1968, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/[YTS] Diuna (2021) [1080p].mkv"}), (Named{"Diuna", 2021, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/Dług (1999)/dlug.mp4"}), (Named{"Dług", 1999, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/Nowe/Rejs.mp4"}), (Named{"Rejs", {}, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/Potop (1974)/Potop (1974) - part2.mp4"}), (Named{"Potop", 1974, {}, {}, {}, {}, 2}));
+    SAME(twa::named(Path{"/F/x/Potop.1974.CD1.avi"}), (Named{"Potop", 1974, {}, {}, {}, {}, 1}));
+    SAME(twa::named(Path{"/F/x/Harry Potter and the Deathly Hallows - Part 1 (2010) - part1.mp4"}), (Named{"Harry Potter and the Deathly Hallows - Part 1", 2010, {}, {}, {}, {}, 1}));
+    SAME(twa::named(Path{"/F/x/Harry Potter and the Deathly Hallows Part 2.mp4"}), (Named{"Harry Potter and the Deathly Hallows Part 2", {}, {}, {}, {}, {}, {}}));
+
+    const Named first{"07 zgłoś się", 1976, 1987, 1, 1, "Major opóźnia akcję", {}};
+
+    SAME(twa::named(Path{"/F/07 zgłoś się (1976-1987)/Season 01/07 zgłoś się S01E01 - Major opóźnia akcję.mp4"}), first);
+    SAME(twa::named(Path{"/F/07 zgłoś się (1976–1987)/S01/07 zgłoś się 1x01 - Major opóźnia akcję.mp4"}), first);
+    SAME(twa::named(Path{"/F/Poirot (1989)/Poirot s02e10.mkv"}), (Named{"Poirot", 1989, {}, 2, 10, {}, {}}));
+    SAME(twa::named(Path{"/F/Seriale/Sherlock.2010.S01E01.mkv"}), (Named{"Sherlock", 2010, {}, 1, 1, {}, {}}));
+    SAME(twa::named(Path{"/F/Poirot (1989)/Specials/Poirot S00E01.mkv"}), (Named{"Poirot", 1989, {}, 0, 1, {}, {}}));
+    SAME(twa::named(Path{"/F/Poirot (1989)/Season 01/Poirot S01E01 - The Clapham Cook - part2.mkv"}), (Named{"Poirot", 1989, {}, 1, 1, "The Clapham Cook", 2}));
+
+    for (const Server server : {Server::jellyfin, Server::plex, Server::kodi}) {
+        SAME(twa::placed(Named{"Heat", 1995, {}, {}, {}, {}, {}}, server, "mkv"), std::string{"Heat (1995)/Heat (1995).mkv"});
+        SAME(twa::placed(Named{"Rejs", {}, {}, {}, {}, {}, {}}, server, "mp4"), std::string{"Rejs/Rejs.mp4"});
+        SAME(twa::placed(Named{"Potop", 1974, {}, {}, {}, {}, 2}, server, "mp4"), std::string{"Potop (1974)/Potop (1974) - part2.mp4"});
+    }
+
+    SAME(twa::placed(first, Server::jellyfin, "mp4"), std::string{"07 zgłoś się (1976-1987)/Season 01/07 zgłoś się S01E01 - Major opóźnia akcję.mp4"});
+    SAME(twa::placed(first, Server::plex, "mp4"), std::string{"07 zgłoś się (1976)/Season 01/07 zgłoś się S01E01 - Major opóźnia akcję.mp4"});
+    SAME(twa::placed(first, Server::kodi, "mp4"), std::string{"07 zgłoś się (1976)/Season 01/07 zgłoś się S01E01 - Major opóźnia akcję.mp4"});
+
+    const Named special{"Poirot", 1989, {}, 0, 1, {}, {}};
+
+    SAME(twa::placed(special, Server::kodi, "mkv"), std::string{"Poirot (1989)/Specials/Poirot S00E01.mkv"});
+    SAME(twa::placed(special, Server::jellyfin, "mkv"), std::string{"Poirot (1989)/Season 00/Poirot S00E01.mkv"});
+    SAME(twa::placed(Named{"Poirot", {}, {}, 12, 105, {}, {}}, Server::plex, ""), std::string{"Poirot/Season 12/Poirot S12E105"});
+}
+
+// Alt+B on a folder founds a library on it: the card counts what lies under it, `.twa` and hidden
+// files aside, and guesses films; the examples show where the names go, those that move first.
+// Music chosen by hand stays chosen and has no examples; Kodi changes where the series goes; Found
+// writes `.twa` and closes the card. On the library then the button is disabled. The menu Library
+// has the command; on this computer nothing comes.
+TRIAL("Library: founded on Alt+B, counted, guessed, chosen and written") {
+    Desk desk;
+    Scene scene{{.screen = {120, 40}}};
+
+    filmed(desk);
+    desk.folder("/home/Filmy/.ukryte");
+    desk.file("/home/Filmy/.ukryte/stary.mkv", "");
+
+    Shown shown{desk, scene};
+
+    OUGHT(shown.screen->menu().position("library-new") != nullptr);
+    OUGHT(shown.screen->menu().position("library-options") != nullptr);
+    OUGHT(shown.screen->commands().find("library-new")->key() && tal::alike(*shown.screen->commands().find("library-new")->key(), *tal::Key::from_string("Alt+B")));
+
+    shown.folder().go(Path{"/home/Filmy"});
+    settled(desk, scene);
+    scene.press(*tal::Key::from_string("Alt+B"));
+    settled(desk, scene);
+
+    FoundingCard* card = shown.founding();
+
+    OUGHT(card != nullptr);
+    SAME(card->title(), twa::said::library::new_title("Filmy"));
+    OUGHT(!card->lasting() && !card->counting() && !card->busy());
+    OUGHT(card->shelf().found == Found::none);
+    SAME(card->census().folders, std::size_t{5});
+    SAME(card->census().videos, std::size_t{3});
+    SAME(card->census().sounds, std::size_t{0});
+    SAME(card->census().nfos, std::size_t{1});
+    OUGHT(card->library() == Library{});
+
+    FoundingView& view = shown.founding_view();
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&view.choices().list()));
+    OUGHT(scene.where(twa::said::library::new_heading("/home/Filmy")).has_value());
+    OUGHT(scene.where(twa::said::library::counted("3", "0", "1")).has_value());
+    OUGHT(scene.where(twa::said::library::nfo_seen()).has_value());
+    OUGHT(scene.where("→ Heat (1995)/Heat (1995).mkv").has_value());
+    OUGHT(scene.where("✔ Dług (1999)/Dług (1999).mp4").has_value());
+
+    const auto examples = card->examples();
+
+    SAME(examples.size(), std::size_t{3});
+    SAME(examples[0].first, std::string{"Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv"});
+    SAME(choice(view.choices(), 1), "  (•) " + twa::said::library::films());
+    SAME(choice(view.choices(), 2), "  ( ) " + twa::said::library::music());
+    SAME(view.choices().list().model().rows(), std::size_t{9});
+
+    scene.press(Key{Code::down});
+    scene.press(*tal::Key::from_string("Space"));
+    settled(desk, scene);
+
+    OUGHT(card->library().holding == Holding::music);
+    SAME(choice(view.choices(), 2), "  (•) " + twa::said::library::music());
+    OUGHT(card->examples().empty());
+    OUGHT(scene.where(twa::said::library::music_later()).has_value());
+
+    scene.press(Key{Code::up});
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(card->library().holding == Holding::films);
+
+    for (int step = 0; step < 5; ++step) scene.press(Key{Code::down});
+
+    scene.press(*tal::Key::from_string("Space"));
+    settled(desk, scene);
+
+    OUGHT(card->library().server == Server::kodi);
+    OUGHT(scene.where("→ 07 zgłoś się (1976)/Season 01/07 zgłoś się S01E01 - Major opóźnia akcję.mp4").has_value());
+
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::down});
+    scene.press(*tal::Key::from_string("Space"));
+    settled(desk, scene);
+
+    OUGHT(!card->library().nfo);
+
+    scene.press(Key{Code::down});
+    settled(desk, scene);
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&view.found()));
+
+    scene.press(Key{Code::right});
+    settled(desk, scene);
+
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&view.cancel()));
+
+    scene.press(Key{Code::left});
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(shown.founding() == nullptr);
+    OUGHT(dynamic_cast<twa::FolderCard*>(shown.card()) != nullptr);
+
+    const Shelf founded = shelf_in(desk, "/home/Filmy");
+
+    OUGHT(founded.found == Found::library);
+    OUGHT(founded.library == (Library{Holding::films, Server::kodi, false, false}));
+    OUGHT(text_at(desk, *desk.memory, "/home/Filmy/Heat (1995)/Heat.1995.1080p.BluRay.x264.mkv").has_value());
+
+    scene.press(*tal::Key::from_string("Alt+B"));
+    settled(desk, scene);
+
+    OUGHT(shown.founding() != nullptr && shown.founding()->shelf().found == Found::library);
+    OUGHT(!shown.founding_view().found().action().enabled());
+    OUGHT(scene.where(twa::said::library::already()).has_value());
+    OUGHT(shown.founding()->library() == founded.library);
+
+    desk.file("/home/Filmy/.twa/.nomedia", "x");
+    shown.founding()->found();
+    settled(desk, scene);
+
+    OUGHT(shown.founding() != nullptr);
+    SAME(text_at(desk, *desk.memory, "/home/Filmy/.twa/.nomedia"), std::optional<std::string>{"x"});
+
+    shown.founding_view().cancel().action().run();
+    settled(desk, scene);
+
+    OUGHT(shown.founding() == nullptr);
+
+    shown.folder().go(Path{"/home/Filmy/Heat (1995)"});
+    settled(desk, scene);
+    scene.press(*tal::Key::from_string("Alt+B"));
+    settled(desk, scene);
+    shown.founding()->found();
+    settled(desk, scene);
+
+    OUGHT(shown.founding() != nullptr);
+    SAME(shown.founding()->trouble(), twa::said::library::within("/home/Filmy"));
+    OUGHT(scene.where(twa::said::library::unfounded(twa::said::library::within("/home/Filmy"))).has_value());
+    OUGHT(shelf_in(desk, "/home/Filmy/Heat (1995)").found == Found::none);
+
+    shown.founding()->cancel();
+    settled(desk, scene);
+    shown.folder().go(Path{"/"});
+    settled(desk, scene);
+    shown.folder().up();
+    settled(desk, scene);
+
+    OUGHT(shown.folder().computer());
+
+    scene.press(*tal::Key::from_string("Alt+B"));
+    settled(desk, scene);
+
+    OUGHT(shown.founding() == nullptr);
+}
+
+// A folder of music is guessed music. The old twa's `.twa` is told, and the button that founds says
+// it sets that aside; founding then keeps it as `.twa-stara`. A broken library.json is said with
+// why and written anew.
+TRIAL("Library: music guessed, the old .twa set aside on founding, a broken one written anew") {
+    Desk desk;
+    Scene scene{{.screen = {120, 40}}};
+
+    desk.folder("/home/Muzyka/Album");
+    desk.file("/home/Muzyka/Album/01.flac", "");
+    desk.file("/home/Muzyka/Album/02.flac", "");
+    desk.file("/home/Muzyka/Album/klip.mp4", "");
+    desk.folder("/home/Filmy/.twa");
+    desk.file("/home/Filmy/.twa/library.json", R"({"version": 1, "realm": "films"})");
+    desk.folder("/home/Inne/.twa");
+    desk.file("/home/Inne/.twa/library.json", "[]");
+
+    Shown shown{desk, scene};
+
+    shown.folder().go(Path{"/home/Muzyka"});
+    settled(desk, scene);
+    scene.press(*tal::Key::from_string("Alt+B"));
+    settled(desk, scene);
+
+    OUGHT(shown.founding()->library().holding == Holding::music);
+    SAME(shown.founding()->census().sounds, std::size_t{2});
+
+    shown.founding()->cancel();
+    settled(desk, scene);
+    shown.folder().go(Path{"/home/Filmy"});
+    settled(desk, scene);
+    scene.press(*tal::Key::from_string("Alt+B"));
+    settled(desk, scene);
+
+    OUGHT(shown.founding()->shelf().found == Found::old);
+    SAME(shown.founding_view().found().action().text(), twa::said::library::set_aside_and_found());
+    OUGHT(scene.where(twa::said::library::set_aside_and_found()).has_value());
+    OUGHT(scene.where(twa::said::library::old().substr(0, 30)).has_value());
+
+    shown.founding_view().found().action().run();
+    settled(desk, scene);
+
+    OUGHT(shown.founding() == nullptr);
+    OUGHT(shelf_in(desk, "/home/Filmy").found == Found::library);
+    SAME(text_at(desk, *desk.memory, "/home/Filmy/.twa-stara/library.json"), std::optional<std::string>{R"({"version": 1, "realm": "films"})"});
+
+    shown.folder().go(Path{"/home/Inne"});
+    settled(desk, scene);
+    scene.press(*tal::Key::from_string("Alt+B"));
+    settled(desk, scene);
+
+    OUGHT(shown.founding()->shelf().found == Found::broken);
+    SAME(shown.founding_view().found().action().text(), twa::said::library::found());
+
+    shown.founding()->found();
+    settled(desk, scene);
+
+    OUGHT(shelf_in(desk, "/home/Inne").found == Found::library);
+    OUGHT(!text_at(desk, *desk.memory, "/home/Inne/.twa-stara/library.json"));
+}
+
+// What is chosen by hand before the count ends stays chosen; the guess follows the count only
+// until then.
+TRIAL("Library: a choice made while counting outlasts the guess") {
+    Desk desk;
+
+    desk.folder("/home/Filmy/Heat (1995)");
+    desk.file("/home/Filmy/Heat (1995)/Heat (1995).mkv", "");
+    desk.slow->hold();
+
+    for (const bool choosing : {false, true}) {
+        auto card = std::make_shared<FoundingCard>(tal::Port<tal::fs::Files>{desk.slow}, Path{"/home/Filmy"});
+
+        UNTIL(desk.loop, desk.slow->waiting() > 0);
+        OUGHT(card->counting());
+
+        if (choosing) card->library(Library{Holding::music, Server::jellyfin, true, false});
+
+        desk.slow->release();
+        QUIETED(desk.loop);
+        desk.slow->hold();
+
+        OUGHT(!card->counting());
+        OUGHT(card->library().holding == (choosing ? Holding::music : Holding::films));
+    }
+
+    desk.slow->release();
+}
+
+// Options → Library: of the folder of the active pane, from any depth in the library; "certain"
+// among the choices there; a change written at once. Without a library, with the old twa's or a
+// broken one, a line says so; the card already open follows the folder it is opened from.
+TRIAL("Library: the options of the library of the active folder") {
+    Desk desk;
+    Scene scene{{.screen = {120, 40}}};
+
+    filmed(desk);
+    desk.folder("/home/Stare/.twa");
+    desk.file("/home/Stare/.twa/library.json", "[]");
+    desk.folder("/home/Dawne/.twa");
+    desk.file("/home/Dawne/.twa/library.json", "{}");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/Filmy"}, Library{}));
+
+    Shown shown{desk, scene};
+
+    shown.folder().go(Path{"/home/Filmy/Heat (1995)"});
+    settled(desk, scene);
+    shown.screen->commands().find("library-options")->run();
+    settled(desk, scene);
+
+    auto& view = dynamic_cast<twa::OptionsView&>(*shown.screen->workspace().active()->view());
+
+    OUGHT(dynamic_cast<twa::OptionsCard&>(*shown.card()).part() == twa::OptionsPart::library);
+    OUGHT(scene.where(twa::said::library::options_heading("/home/Filmy")).has_value());
+    OUGHT(view.list() != nullptr);
+    SAME(view.list()->model().rows(), std::size_t{10});
+    SAME(view.list()->model().entry(9, 0).text, "  [ ] " + twa::said::library::certain());
+
+    view.list()->focus();
+    view.list()->current = std::size_t{9};
+    scene.press(*tal::Key::from_string("Space"));
+    settled(desk, scene);
+
+    OUGHT(shelf_in(desk, "/home/Filmy").library == (Library{Holding::films, Server::jellyfin, true, true}));
+
+    view.list()->current = std::size_t{5};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(shelf_in(desk, "/home/Filmy").library == (Library{Holding::films, Server::plex, true, true}));
+
+    shown.screen->commands().find("card-previous")->run();
+    settled(desk, scene);
+    shown.folder().go(Path{"/home/Dawne"});
+    settled(desk, scene);
+    shown.screen->commands().find("library-options")->run();
+    settled(desk, scene);
+
+    OUGHT(scene.where(twa::said::library::options_old().substr(0, 30)).has_value());
+
+    for (const auto& [folder, note] : {std::pair{"/home/Stare", twa::said::library::options_broken(twa::said::library::broken(twa::said::library::not_object()))},
+                                       std::pair{"/home/Dawne", twa::said::library::options_old()}, std::pair{"/home", twa::said::library::options_none()}}) {
+        Scene other{{.screen = {160, 40}}};
+        Shown again{desk, other};
+
+        again.folder().go(Path{folder});
+        settled(desk, other);
+        again.screen->commands().find("library-options")->run();
+        settled(desk, other);
+
+        auto& part = dynamic_cast<twa::OptionsView&>(*again.screen->workspace().active()->view());
+
+        OUGHT(part.list() == nullptr);
+        OUGHT(other.where(note).has_value());
+    }
+}

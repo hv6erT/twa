@@ -1,42 +1,189 @@
 #pragma once
 
 #include <cstddef>
-#include <map>
 #include <memory>
 #include <optional>
+#include <string>
+#include <vector>
 
+#include "tal/action.hpp"
+#include "tal/controls.hpp"
 #include "tal/event.hpp"
-#include "tal/json.hpp"
-#include "tal/menu.hpp"
+#include "tal/geometry.hpp"
+#include "tal/node.hpp"
+#include "tal/path.hpp"
 
+#include "card.hpp"
 #include "view.hpp"
 
 namespace twa {
 
-struct Emptied : tal::Event {};
+class Pane;
 
-class Pane : public tal::Tabs {
+struct Target {
+    std::string words;
+    bool here = false;
+};
+
+struct CardPicked : tal::Event {
+    explicit CardPicked(Card& one) : card(one) {}
+
+    Card& card;
+};
+
+struct CardAsked : tal::Event {
+    explicit CardAsked(Pane& one) : pane(one) {}
+
+    Pane& pane;
+};
+
+struct CardLifted : tal::Event {
+    explicit CardLifted(Card& one) : card(one) {}
+
+    Card& card;
+};
+
+struct CardLanded : tal::Event {};
+
+struct OpenAsked : tal::Event {
+    explicit OpenAsked(Pane& one) : pane(one) {}
+
+    Pane& pane;
+};
+
+class Pane : public tal::Node {
 public:
+    struct Aim {
+        std::optional<std::size_t> slot;
+
+        friend bool operator==(const Aim&, const Aim&) = default;
+    };
+
     Pane();
 
-    View& open(std::shared_ptr<View> view, std::optional<std::size_t> at = std::nullopt);
+    void hold(Deck deck);
 
-    void close(std::size_t which);
+    [[nodiscard]] const std::vector<std::shared_ptr<Card>>& cards() const { return cards_; }
 
-    [[nodiscard]] View* view(std::size_t which) const;
+    [[nodiscard]] std::optional<std::size_t> place_of(const Card& one) const;
 
-    [[nodiscard]] View* shown_view() const;
+    void put(std::shared_ptr<Card> card, std::size_t at);
+
+    std::shared_ptr<Card> take(const Card& one);
+
+    void show(const Card& one);
+
+    [[nodiscard]] Card* card() const;
+
+    [[nodiscard]] View* view() const { return view_; }
+
+    void focus_in();
+
+    void respoken();
+
+    void last_folder(tal::Path one);
+
+    [[nodiscard]] const std::optional<tal::Path>& last_folder() const { return last_folder_; }
 
     void number(std::size_t one);
 
+    [[nodiscard]] std::size_t number() const { return number_; }
+
     void active(bool on);
 
-    [[nodiscard]] tal::json::Value saved() const;
+    void target(std::optional<Target> one);
 
-    tal::Property<bool> kept{*this, tal::Effect::none, false};
+    [[nodiscard]] const std::optional<Target>& target() const { return target_; }
+
+    void receiving(bool on);
+
+    [[nodiscard]] bool receiving() const { return receiving_; }
+
+    void holding(const Card* one);
+
+    [[nodiscard]] const Card* holding() const { return holding_; }
+
+    void aim(std::optional<Aim> one);
+
+    [[nodiscard]] const std::optional<Aim>& aimed() const { return aim_; }
+
+    [[nodiscard]] std::optional<Aim> aim_at(tal::Spot screen, const Card& carried) const;
+
+    [[nodiscard]] bool adding_at(tal::Spot screen) const;
+
+    [[nodiscard]] tal::Node& taker();
+
+    [[nodiscard]] std::size_t first() const { return first_; }
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override;
+
+    void arrange(tal::Area inside) override;
+
+    void outline(tal::Canvas& box) const override;
 
 private:
-    std::map<const View*, tal::Hook> titles_;
+    struct Piece {
+        enum class Kind { card, earlier, later, add };
+
+        Kind kind = Kind::card;
+        std::size_t card = 0;
+        int x = 0;
+        int wide = 0;
+        std::string text;
+    };
+
+    struct Fit {
+        int start = 0;
+        int room = 0;
+        int cap = 0;
+        bool whole = true;
+        std::vector<int> wide;
+    };
+
+    struct Hold {
+        std::weak_ptr<Card> card;
+        tal::Spot at;
+    };
+
+    class Shade;
+    class Mark;
+
+    [[nodiscard]] Fit fitted(int wide) const;
+
+    [[nodiscard]] std::size_t last_from(const Fit& fit, std::size_t first) const;
+
+    [[nodiscard]] std::size_t furthest(const Fit& fit) const;
+
+    [[nodiscard]] std::vector<Piece> pieces(int wide) const;
+
+    [[nodiscard]] std::optional<Piece> piece_at(tal::Spot screen) const;
+
+    void viewed();
+
+    void heard();
+
+    void scrolled(int by);
+
+    void stripped(tal::MouseEvent& what);
+
+    std::vector<std::shared_ptr<Card>> cards_;
+    std::size_t shown_ = 0;
+    std::size_t first_ = 0;
+    bool reveal_ = true;
+    View* view_ = nullptr;
+    tal::Button* opener_ = nullptr;
+    std::shared_ptr<tal::Action> open_;
+    std::optional<tal::Path> last_folder_;
+    Shade* shade_ = nullptr;
+    Mark* mark_ = nullptr;
+    std::size_t number_ = 0;
+    std::optional<Target> target_;
+    bool receiving_ = false;
+    const Card* holding_ = nullptr;
+    std::optional<Aim> aim_;
+    std::optional<Hold> pressed_;
+    std::vector<tal::Hook> heard_;
     tal::Hooks hooks_;
 };
 

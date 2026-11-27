@@ -1,0 +1,144 @@
+#pragma once
+
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "tal/action.hpp"
+#include "tal/event.hpp"
+#include "tal/fs.hpp"
+#include "tal/model.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/task.hpp"
+#include "tal/views.hpp"
+#include "tal/window.hpp"
+
+namespace twa {
+
+enum class Browsing { folder, program };
+
+struct PaneFolder {
+    tal::Path folder;
+    std::size_t number = 0;
+};
+
+class FolderTree : public tal::TreeModel {
+public:
+    struct Line {
+        tal::Path where;
+        int depth = 0;
+        tal::Branch branch = tal::Branch::closed;
+        bool filled = false;
+        std::optional<tal::fs::Volume> volume;
+        bool file = false;
+    };
+
+    FolderTree(tal::Port<tal::fs::Files> files, std::vector<PaneFolder> panes, Browsing choosing = Browsing::folder, bool hidden = false);
+
+    [[nodiscard]] std::size_t rows() const override { return lines_.size(); }
+
+    [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override;
+
+    [[nodiscard]] int depth(std::size_t row) const override;
+
+    [[nodiscard]] tal::Branch branch(std::size_t row) const override;
+
+    void open(std::size_t row, bool on) override;
+
+    [[nodiscard]] const Line& line(std::size_t row) const { return lines_.at(row); }
+
+    [[nodiscard]] std::vector<std::size_t> panes_at(std::size_t row) const;
+
+    tal::Task<void> read();
+
+    tal::Task<void> reread();
+
+    tal::Task<std::optional<std::size_t>> revealed(tal::Path folder);
+
+    tal::Task<tal::Path> created(tal::Path folder);
+
+    [[nodiscard]] std::optional<std::size_t> row_of(const tal::Path& folder) const;
+
+    [[nodiscard]] bool hidden() const { return hidden_; }
+
+    void hidden(bool shown);
+
+    [[nodiscard]] std::optional<std::size_t> jumped(std::size_t from, std::string_view typed) const;
+
+private:
+    tal::Task<void> listed(tal::Path folder);
+
+    tal::Port<tal::fs::Files> files_;
+    std::vector<PaneFolder> panes_;
+    Browsing choosing_;
+    bool hidden_ = false;
+    std::vector<Line> lines_;
+    tal::Scope reads_;
+};
+
+class FolderTreeView : public tal::Tree {
+public:
+    explicit FolderTreeView(std::shared_ptr<FolderTree> model);
+
+protected:
+    void drawn(tal::Canvas& onto, std::size_t row, tal::States states) const override;
+
+private:
+    std::shared_ptr<FolderTree> folders_;
+    tal::Hooks heard_;
+};
+
+class BrowseForm : public tal::Form {
+public:
+    BrowseForm(tal::Port<tal::fs::Files> files, tal::Path start, std::vector<PaneFolder> panes, bool computer, std::function<void(tal::Path)> settled,
+               Browsing choosing = Browsing::folder, bool hidden = false);
+
+    [[nodiscard]] FolderTree& folders() const { return *folders_; }
+
+    [[nodiscard]] FolderTreeView& tree() const { return *tree_; }
+
+    [[nodiscard]] tal::Label& note() const { return *note_; }
+
+    [[nodiscard]] tal::Label& jump() const { return *jump_; }
+
+    void focused();
+
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override;
+
+private:
+    tal::Task<void> shown(tal::Path start);
+
+    tal::Task<void> made(tal::Path folder);
+
+    tal::Task<void> reshown(tal::Path at);
+
+    void chosen();
+
+    void pointed();
+
+    void keyed(tal::KeyEvent& what);
+
+    std::shared_ptr<FolderTree> folders_;
+    bool computer_ = false;
+    Browsing choosing_;
+    std::function<void(tal::Path)> settled_;
+    FolderTreeView* tree_ = nullptr;
+    tal::Label* where_ = nullptr;
+    tal::Label* note_ = nullptr;
+    tal::Label* jump_ = nullptr;
+    std::string typed_;
+    std::shared_ptr<tal::Action> making_;
+    std::shared_ptr<tal::Action> pick_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Scope reads_;
+    tal::Hook standing_;
+    tal::Hooks heard_;
+};
+
+}

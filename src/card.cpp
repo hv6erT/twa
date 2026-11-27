@@ -1,0 +1,60 @@
+#include "card.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <string_view>
+#include <utility>
+
+namespace twa {
+
+namespace {
+
+// The number of the last id given out: ids are "v1", "v2" and so on, unique in a run of twa and,
+// as ids read from a layout move it on, unique among the cards of that layout too.
+std::uint64_t last = 0;
+
+}
+
+// A card with an id of its own.
+Card::Card() : id_("v" + std::to_string(++last)) {}
+
+// The card goes with its handlers.
+Card::~Card() = default;
+
+// Gives the card the id `given` (a layout's, read back); ids given out later come after it.
+void Card::id(std::string given) {
+    if (given.size() > 1 && given[0] == 'v' && given.find_first_not_of("0123456789", 1) == std::string::npos && given.size() < 19)
+        last = std::max<std::uint64_t>(last, std::stoull(given.substr(1)));
+
+    id_ = std::move(given);
+}
+
+// Tells `one` to the card's handlers: its views, the bar of cards, the cards that follow it.
+void Card::told(tal::Event& one) const { bell_.ring(one); }
+
+// Tells `Retitled`: the title changed, and the bar and the panes showing the card take the new one.
+void Card::retitled() const {
+    Retitled made;
+
+    told(made);
+}
+
+// The start of the card's record in a layout: its kind and id.
+tal::json::Value Card::recorded() const {
+    tal::json::Value made = tal::json::Value::object();
+
+    made.put("kind", kind());
+    made.put("id", id_);
+
+    return made;
+}
+
+// Takes the id of `record`, a card's record in a layout, when it has one.
+void Card::named_from(const tal::json::Value& record) {
+    if (record.kind() != tal::json::Kind::object) return;
+
+    if (const tal::json::Value* given = record.find("id"); given != nullptr && given->kind() == tal::json::Kind::string && !given->string().empty())
+        id(given->string());
+}
+
+}

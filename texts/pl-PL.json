@@ -6,24 +6,16 @@
   "commands": {
     "palette": "Polecenia…",
     "quit": "Wyjście",
+    "menu": "Menu",
+    "about": "O programie",
     "pane-next": "Następny panel",
     "pane-previous": "Poprzedni panel",
     "pane-number": "Panel {}",
-    "pane-split": "Podziel panel…",
-    "split-left": "Podziel panel w lewo",
-    "split-right": "Podziel panel w prawo",
-    "split-up": "Podziel panel w górę",
-    "split-down": "Podziel panel w dół",
-    "pane-close": "Zamknij panel",
-    "pane-left": "Panel z lewej",
-    "pane-right": "Panel z prawej",
+    "pane-left": "Panel po lewej",
+    "pane-right": "Panel po prawej",
     "pane-up": "Panel wyżej",
     "pane-down": "Panel niżej",
-    "tab-new": "Nowa karta",
-    "tab-close": "Zamknij kartę",
-    "tab-next": "Następna karta",
-    "tab-previous": "Poprzednia karta",
-    "folder-up": "Folder wyżej",
+    "folder-up": "Folder nadrzędny",
     "folder-back": "Wstecz",
     "folder-forward": "Naprzód",
     "folder-refresh": "Odśwież",
@@ -32,20 +24,69 @@
     "select-down": "Zaznacz i w dół",
     "select-all": "Zaznacz wszystko",
     "select-none": "Odznacz wszystko",
+    "open": "Otwórz",
     "sort-name": "Sortuj według nazwy",
     "sort-size": "Sortuj według rozmiaru",
-    "sort-modified": "Sortuj według daty zmiany"
+    "sort-modified": "Sortuj według daty modyfikacji",
+    "open-in": "Otwórz w…",
+    "open-with": "Otwórz za pomocą…",
+    "filter": "Filtr",
+    "hidden": "Pliki ukryte",
+    "preview": "Podgląd",
+    "info": "Właściwości",
+    "carry": "Przenieś parametry",
+    "unfollow": "Odłącz",
+    "history": "Historia…",
+    "copy": "Kopiuj",
+    "cut": "Wytnij",
+    "paste": "Wklej",
+    "undo": "Cofnij",
+    "redo": "Ponów",
+    "journal": "Dziennik zmian",
+    "copy-to": "Kopiuj do…",
+    "move-to": "Przenieś do…",
+    "trash": "Do kosza",
+    "erase": "Usuń trwale",
+    "rename": "Zmień nazwę",
+    "folder-new": "Nowy folder",
+    "queue": "Zadania",
+    "queue-clear": "Wyczyść ukończone zadania",
+    "layouts": "Układ…",
+    "layout": "Układ: {}",
+    "card-new": "Nowa karta",
+    "card-close": "Zamknij kartę",
+    "console-new": "Nowa konsola",
+    "library-new": "Nowa biblioteka…",
+    "library-options": "Ustawienia biblioteki",
+    "tree": "Drzewo",
+    "card-next": "Następna karta",
+    "card-previous": "Poprzednia karta",
+    "options": "Opcje",
+    "keys": "Skróty klawiszowe"
   },
   "palette": "Polecenia",
-  "split-hint": "Podziel: ← → ↑ ↓, Esc — anuluj",
+  "filter": {
+    "sign": "⌕",
+    "paren": "Niedomknięty nawias ( )",
+    "brack": "Niedomknięty nawias [ ]",
+    "brace": "Zły nawias { }",
+    "repeat": "Powtórzenie bez tego, co powtarzać",
+    "escape": "Zły znak po \\",
+    "range": "Zły zakres w [ ]",
+    "wrong": "Błędne wyrażenie"
+  },
   "folder": {
     "name": "Nazwa",
     "size": "Rozmiar",
-    "modified": "Zmiana",
+    "modified": "Modyfikacja",
+    "created": "Utworzono",
+    "attributes": "Atrybuty",
     "up": "..",
     "dir": "<DIR>",
-    "reading": "Odczyt {}…",
+    "reading": "Wczytywanie {}…",
     "stop": "Przerwij",
+    "filtered": "Filtr „{}”: {} z {}",
+    "counted": "{} z {}",
     "summary": {
       "one": "{} pozycja",
       "few": "{} pozycje",
@@ -56,9 +97,693 @@
       "few": "{} zaznaczone · {}",
       "many": "{} zaznaczonych · {}"
     },
-    "unreadable": "Nie można odczytać {}: {}"
+    "unreadable": "Nie można odczytać {}: {}",
+    "computer": "Ten komputer",
+    "volume": "Nośnik",
+    "label": "Etykieta",
+    "free": "Wolne",
+    "used": "Zajętość",
+    "volumes": {
+      "one": "{} nośnik",
+      "few": "{} nośniki",
+      "many": "{} nośników"
+    }
   },
   "layout": {
-    "broken": "Nie udało się odczytać zapisanego układu ({}); plik zostaje, a twa startuje z jednym panelem."
+    "broken": "Nie udało się odczytać zapisanego układu ({}); plik zostaje, a twa startuje z jednym panelem.",
+    "newer": "Układ zapisała nowsza wersja twa; ta wersja go odczytała, ale nie nadpisze."
+  },
+  "settings": {
+    "newer": "Ustawienia zapisała nowsza wersja twa; ta wersja je odczytała, ale nie nadpisze.",
+    "keys": "Te skróty z ustawień zostały pominięte i działają domyślne: {}.",
+    "flawed": "{} (nieczytelny zapis „{}”)",
+    "taken": "{} ({} ma już {})"
+  },
+  "skins": {
+    "broken": "Skórki {} nie da się wczytać, więc jej nie ma: {}"
+  },
+  "translations": {
+    "broken": "Języka {} nie da się wczytać, więc go nie ma: {}",
+    "uncoded": "nazwa pliku nie jest kodem języka, jak de-DE.json",
+    "plural": "twa nie zna reguły liczby mnogiej tego języka",
+    "shapeless": "to nie jest obiekt tekstów",
+    "nameless": "plik nie nazywa swojego języka (meta.name)"
+  },
+  "journal-newer": "Dziennik zmian zapisała nowsza wersja twa; ta wersja go odczytała, ale nie dopisze do niego zmian.",
+  "mainmenu": {
+    "file": "Plik",
+    "edit": "Edycja",
+    "view": "Widok",
+    "go": "Przejdź",
+    "library": "Biblioteka",
+    "window": "Okno",
+    "tools": "Narzędzia",
+    "help": "Pomoc",
+    "sort": "Sortuj",
+    "pane": "Panel",
+    "guide": "Pomoc"
+  },
+  "about": "twa {} — Twilight Archivist\nMenedżer plików na bibliotece tal.\nLicencja: GNU GPL 3.0 lub późniejsza.\nAutor: hv6erT",
+  "history": "Historia",
+  "menu": {
+    "open": {
+      "text": "Otwórz",
+      "key": "O"
+    },
+    "open-in": {
+      "text": "Otwórz w…",
+      "key": "W"
+    },
+    "open-with": {
+      "text": "Otwórz za pomocą…",
+      "key": "Z"
+    },
+    "preview": {
+      "text": "Podgląd",
+      "key": "P"
+    },
+    "info": {
+      "text": "Właściwości",
+      "key": "I"
+    },
+    "copy": {
+      "text": "Kopiuj",
+      "key": "J"
+    },
+    "cut": {
+      "text": "Wytnij",
+      "key": "Y"
+    },
+    "paste": {
+      "text": "Wklej",
+      "key": "L"
+    },
+    "copy-to": {
+      "text": "Kopiuj do…",
+      "key": "K"
+    },
+    "move-to": {
+      "text": "Przenieś do…",
+      "key": "R"
+    },
+    "rename": {
+      "text": "Zmień nazwę",
+      "key": "Z"
+    },
+    "trash": {
+      "text": "Do kosza",
+      "key": "D"
+    },
+    "erase": {
+      "text": "Usuń trwale",
+      "key": "U"
+    }
+  },
+  "library": {
+    "holds": "Co tu jest",
+    "films": "Filmy i seriale",
+    "music": "Muzyka",
+    "server": "Serwer",
+    "server-hint": "układ nazw, plakatów i NFO",
+    "description": "Opis",
+    "nfo": "Zapisuj NFO ze źródeł",
+    "nfo-hint": "serwer je czyta",
+    "certain": "Pewne bez pytania",
+    "certain-hint": "pewne przenosi bez planu; domyślnie wyłączone",
+    "new-title": "Nowa biblioteka: {}",
+    "new-heading": "Nowa biblioteka: {}",
+    "examples": "Po porządkowaniu nazwy będą wyglądać tak:",
+    "founding-hint": "Pliki zostają, jakie są, dopóki nie uporządkujesz biblioteki; każde porządkowanie pokaże plan i da się cofnąć. Folder .twa trzyma opis i historię.",
+    "found": "Załóż",
+    "cancel": "Anuluj",
+    "set-aside-and-found": "Odsuń i załóż",
+    "old": "Tu jest .twa starej twa (library.json, historia). Nowa twa jej nie czyta: za zgodą odsunie ją na bok jako .twa-stara i założy nową; nic nie kasuje. Filmy, NFO i plakaty zostają, jak są.",
+    "already": "Ten folder jest już biblioteką; jej ustawienia są w Opcje → Biblioteka.",
+    "rewritten-on-founding": "Założenie zapisze library.json od nowa.",
+    "unfounded": "Nie założono biblioteki: {}",
+    "counted": "wideo: {} · dźwięk: {} · NFO: {}",
+    "counting": "liczę… folderów: {}",
+    "nfo-seen": "są pliki NFO, które Jellyfin czyta",
+    "server-default": "domyślnie",
+    "music-later": "Nazwy muzyki biorą się ze znaczników; przykłady przyjdą razem z jej porządkowaniem.",
+    "no-films": "Nie znaleziono tu jeszcze filmów.",
+    "broken": "library.json jest uszkodzony: {}",
+    "not-object": "to nie jest obiekt JSON",
+    "newer": "zapisała go nowsza twa (wersja {})",
+    "field": "brak pola „{}” albo ma złą wartość",
+    "place": " (wiersz {}, kolumna {})",
+    "within": "Ten folder leży już w bibliotece {}.",
+    "options-heading": "Biblioteka: {}",
+    "options-none": "Folder w aktywnym panelu nie należy do żadnej biblioteki.",
+    "options-found-hint": "Biblioteka → Nowa… (Alt+B) zakłada ją na nim.",
+    "options-reading": "Czytam ustawienia biblioteki…",
+    "options-hint": "Zapis: .twa/library.json · zmiana od razu, nic na dysku się nie przenosi",
+    "options-broken": "Ustawień nie da się odczytać: {}",
+    "options-old": "Tu jest biblioteka starej twa; Biblioteka → Nowa… (Alt+B) odsunie ją i założy nową.",
+    "options-unwritten": "Nie zapisano: {}"
+  },
+  "tree": {
+    "title": "Drzewo",
+    "favourites": "★ Ulubione",
+    "desktop": "Pulpit",
+    "documents": "Dokumenty",
+    "downloads": "Pobrane",
+    "weighing": "liczę…",
+    "hint-open": "Enter otwiera obok · → ← rozwija, zwija · litery skaczą",
+    "hint-files": "F2, Ctrl+N, Del, Ctrl+C/X/V jak w karcie folderu",
+    "hint-more": "Alt+S liczy rozmiary · Ctrl+D przypina do Ulubionych · Alt+. ukryte"
+  },
+  "documents": {
+    "reading": "Czytam…",
+    "page": "Strona {} z {}",
+    "zoom": "{}%",
+    "text": "tekst",
+    "as-text": "Stron nie da się narysować ({}); poniżej ich tekst.",
+    "keys-pages": "PgUp PgDn Home End · + − 0 powiększenie · Ctrl+G strona · Ctrl+F szukaj",
+    "keys-text": "PgUp PgDn Home End · Ctrl+G strona · Ctrl+F szukaj",
+    "ask-page": "Strona:",
+    "ask-words": "Szukaj:",
+    "found": "{} z {}",
+    "none": "nie ma",
+    "find-keys": "Enter dalej · Shift+Enter wstecz · Esc",
+    "unread": "Dokumentu nie da się pokazać: {}",
+    "page-unread": "Strony {} nie da się przeczytać: {}"
+  },
+  "preview": {
+    "title": "Podgląd",
+    "nothing": "Nic do pokazania.",
+    "folder": "„{}” to folder.",
+    "empty": "„{}” jest pusty.",
+    "large": "„{}” jest za duży do pokazania ({}).",
+    "unreadable": "Nie można odczytać „{}”: {}",
+    "binary": "„{}” zawiera nie tylko tekst ({})."
+  },
+  "info": {
+    "title": "Właściwości",
+    "names": {
+      "marked": "Zaznaczone",
+      "name": "Nazwa",
+      "where": "Folder",
+      "kind": "Rodzaj",
+      "size": "Rozmiar",
+      "modified": "Modyfikacja",
+      "created": "Utworzono",
+      "readonly": "Tylko do odczytu",
+      "hidden": "Ukryty",
+      "system": "Systemowy",
+      "rights": "Prawa",
+      "target": "Cel",
+      "reading": "Odczyt",
+      "damaged": "Uwagi",
+      "dimensions": "Wymiary",
+      "camera": "Aparat",
+      "taken": "Wykonano",
+      "place": "Miejsce",
+      "orientation": "Orientacja",
+      "rating": "Ocena",
+      "caption": "Opis",
+      "keywords": "Słowa kluczowe",
+      "author": "Autor",
+      "copyright": "Prawa autorskie",
+      "duration": "Czas",
+      "sampling": "Próbkowanie",
+      "channels": "Kanały",
+      "bitrate": "Przepływność",
+      "title": "Tytuł",
+      "artist": "Wykonawca",
+      "album": "Album",
+      "year": "Rok",
+      "genre": "Gatunek",
+      "cover": "Okładka",
+      "video": "Obraz",
+      "audio": "Dźwięk",
+      "subtitles": "Napisy",
+      "version": "Wersja",
+      "pages": "Strony",
+      "page-size": "Format strony",
+      "text-pages": "Tekst",
+      "bookmarks": "Zakładki",
+      "encrypted": "Zaszyfrowany"
+    },
+    "groups": {
+      "photo": "Zdjęcie",
+      "photos": "Zdjęcia",
+      "sound": "Dźwięk",
+      "sounds": "Dźwięki",
+      "video": "Film",
+      "videos": "Filmy",
+      "pdf": "PDF",
+      "pdfs": "PDF-y"
+    },
+    "orientations": {
+      "normal": "pozioma",
+      "right": "obrócona w prawo",
+      "upside": "do góry nogami",
+      "left": "obrócona w lewo",
+      "mirrored": "lustrzana",
+      "mirrored-right": "lustrzana, obrócona w prawo",
+      "mirrored-upside": "lustrzana, do góry nogami",
+      "mirrored-left": "lustrzana, obrócona w lewo"
+    },
+    "count": {
+      "one": "{} pozycja",
+      "few": "{} pozycje",
+      "many": "{} pozycji"
+    },
+    "size-value": "{} ({} B)",
+    "rights-value": "{} ({})",
+    "rights-note": "({}) · ← → po literach · spacja przełącza · trzy cyfry ósemkowe zmieniają całość · Enter zmienia · Esc wycofuje",
+    "day-note": "dd.mm.rrrr gg:mm · Ctrl+N wstawia teraz · Enter zmienia · Esc wycofuje",
+    "text-note": "Enter albo inny wiersz zmienia · Esc wycofuje",
+    "rating-note": "cyfra 0–5 · Enter zmienia · Esc wycofuje",
+    "rating-wrong": "Ocena to cyfra od 0 do 5.",
+    "keywords-note": "po przecinku · Enter dopisuje do wszystkich · Ctrl+Enter zastępuje · Esc wycofuje",
+    "read": "{} z {}",
+    "of": "na {} z {} stron",
+    "mono": "1 (mono)",
+    "stereo": "2 (stereo)",
+    "pixels": "{} × {}",
+    "spot": "{} {}  {} {}",
+    "millimetres": "{} × {} mm",
+    "kilohertz": "{} kHz",
+    "sampled": "{} · {} bit",
+    "kilobits": "{} kb/s",
+    "bits": "{} bit",
+    "held-picture": "jest ({})",
+    "none": "brak",
+    "rejected": "odrzucone",
+    "yes": "tak",
+    "no": "nie",
+    "damaged": "plik uszkodzony",
+    "different": "różne",
+    "folder": "folder",
+    "file": "plik",
+    "link": "łącze",
+    "device": "urządzenie",
+    "other": "inne",
+    "hint": "Enter zmienia w wierszu · spacja zaznacza wiersz (•) · Ctrl+C kopiuje zaznaczone wiersze · Alt+P przenosi je na wpisy zaznaczone w śledzonym panelu"
+  },
+  "operations": {
+    "title": "Zadania",
+    "waiting": "czeka",
+    "counting": "liczy",
+    "running": "trwa",
+    "asking": "pyta",
+    "done": "gotowe",
+    "failed": "nieudane",
+    "cancelled": "przerwane",
+    "copy": {
+      "one": "Kopiowanie {} elementu do {}",
+      "few": "Kopiowanie {} elementów do {}",
+      "many": "Kopiowanie {} elementów do {}"
+    },
+    "copy-named": "Kopiowanie {} do {}",
+    "move": {
+      "one": "Przenoszenie {} elementu do {}",
+      "few": "Przenoszenie {} elementów do {}",
+      "many": "Przenoszenie {} elementów do {}"
+    },
+    "move-named": "Przenoszenie {} do {}",
+    "trash": {
+      "one": "Do kosza: {} element",
+      "few": "Do kosza: {} elementy",
+      "many": "Do kosza: {} elementów"
+    },
+    "trash-named": "Do kosza: {}",
+    "erase": {
+      "one": "Trwałe usuwanie {} elementu",
+      "few": "Trwałe usuwanie {} elementów",
+      "many": "Trwałe usuwanie {} elementów"
+    },
+    "erase-named": "Trwałe usuwanie: {}",
+    "undo": "Cofnięcie: {}",
+    "redo": "Ponowienie: {}",
+    "bytes": "{}% · {} z {}",
+    "items": "{} z {}",
+    "skipped": {
+      "one": "{} pominięty",
+      "few": "{} pominięte",
+      "many": "{} pominiętych"
+    },
+    "inside": "{} nie może trafić do samego siebie.",
+    "there": "{} już tam jest.",
+    "stage": "Stan",
+    "what": "Zadanie",
+    "progress": "Postęp",
+    "keys": "Del przerywa · Enter otwiera pytanie"
+  },
+  "clipboard": {
+    "copied": "Schowek: {} (kopiuj)",
+    "cut": "Schowek: {} (wytnij)",
+    "items": {
+      "one": "{} element",
+      "few": "{} elementy",
+      "many": "{} elementów"
+    }
+  },
+  "journal": {
+    "title": "Dziennik zmian",
+    "when": "Kiedy",
+    "what": "Co zrobiono",
+    "undone": "Cofnięte",
+    "yes": "tak",
+    "partly": "część",
+    "keys": "Ctrl+Z cofa ostatnie, Ctrl+Y ponawia · historia przetrwa wyjście z twa",
+    "copy": {
+      "one": "Kopia {} elementu do {}",
+      "few": "Kopia {} elementów do {}",
+      "many": "Kopia {} elementów do {}"
+    },
+    "copy-named": "Kopia {} do {}",
+    "move": {
+      "one": "Przeniesienie {} elementu do {}",
+      "few": "Przeniesienie {} elementów do {}",
+      "many": "Przeniesienie {} elementów do {}"
+    },
+    "move-named": "Przeniesienie {} do {}",
+    "trash": {
+      "one": "Do kosza: {} element",
+      "few": "Do kosza: {} elementy",
+      "many": "Do kosza: {} elementów"
+    },
+    "trash-named": "Do kosza: {}",
+    "erase": {
+      "one": "Usunięcie na zawsze: {} element",
+      "few": "Usunięcie na zawsze: {} elementy",
+      "many": "Usunięcie na zawsze: {} elementów"
+    },
+    "erase-named": "Usunięcie na zawsze: {}",
+    "rename": "Zmiana nazwy: {} → {}",
+    "make": "Nowy folder: {}",
+    "alter": {
+      "one": "Właściwości {} elementu",
+      "few": "Właściwości {} elementów",
+      "many": "Właściwości {} elementów"
+    },
+    "alter-named": "Właściwości: {}"
+  },
+  "console": {
+    "ended": "Program zakończył się (kod {}) · Enter zamyka kartę",
+    "killed": "Program przerwany · Enter zamyka kartę",
+    "lost": "Nie da się uruchomić programu · Enter zamyka kartę",
+    "shell": "Konsola: {}",
+    "shell-ended": "Powłoka zakończyła działanie (kod {}) · Enter uruchamia ją znowu · Ctrl+W zamyka kartę",
+    "shell-killed": "Powłoka została zatrzymana · Enter uruchamia ją znowu · Ctrl+W zamyka kartę",
+    "shell-lost": "Powłoki nie da się uruchomić · Enter próbuje znowu · Ctrl+W zamyka kartę"
+  },
+  "forms": {
+    "copy-to": "Kopiuj do",
+    "move-to": "Przenieś do",
+    "where": "Dokąd:",
+    "chosen": {
+      "one": "{} element, {}: {}",
+      "few": "{} elementy, {}: {}",
+      "many": "{} elementów, {}: {}"
+    },
+    "copy": "Kopiuj",
+    "move": "Przenieś",
+    "cancel": "Anuluj",
+    "clash-file": "Ten plik już tam jest",
+    "clash-folder": "Ten folder już tam jest",
+    "clash-mixed": "Ta nazwa jest już zajęta",
+    "coming": "Nowy:",
+    "standing": "Na miejscu:",
+    "cannot": {
+      "copy": "Nie da się skopiować",
+      "move": "Nie da się przenieść",
+      "trash": "Nie da się przenieść do kosza",
+      "erase": "Nie da się usunąć",
+      "undo": "Nie da się cofnąć",
+      "redo": "Nie da się ponowić"
+    },
+    "trashless": "Brak kosza",
+    "trashless-said": "Ten nośnik nie ma kosza; usunięcia nie da się cofnąć.",
+    "answers": {
+      "replace": {
+        "text": "Zastąp",
+        "key": "Z"
+      },
+      "both": {
+        "text": "Zachowaj oba",
+        "key": "O"
+      },
+      "merge": {
+        "text": "Scal",
+        "key": "S"
+      },
+      "skip": {
+        "text": "Pomiń",
+        "key": "P"
+      },
+      "retry": {
+        "text": "Ponów",
+        "key": "N"
+      },
+      "erase": {
+        "text": "Usuń trwale",
+        "key": "U"
+      },
+      "abort": {
+        "text": "Przerwij",
+        "key": "R"
+      }
+    },
+    "always": {
+      "files": "to samo dla pozostałych plików",
+      "folders": "to samo dla pozostałych folderów",
+      "troubles": "pomijaj kolejne błędy",
+      "rest": "to samo dla pozostałych"
+    },
+    "erase-title": "Usunąć trwale?",
+    "erase-said": "Tego nie da się cofnąć.",
+    "trash-title": "Wyrzucić do kosza?",
+    "trash": "Do kosza",
+    "remove": "Usuń",
+    "rename": "Zmień nazwę",
+    "folder-new": "Nowy folder",
+    "folder-named": "Nowy folder",
+    "create": "Utwórz",
+    "flaw": {
+      "empty": "Nazwa nie może być pusta.",
+      "letter": "Nazwa nie może zawierać znaku „{}”.",
+      "end": "Nazwa nie może kończyć się kropką ani spacją.",
+      "reserved": "{} to nazwa zastrzeżona przez Windows.",
+      "dots": "Nazwą nie może być . ani ...",
+      "taken": "{} już tam jest."
+    },
+    "running": {
+      "one": "Trwa {} zadanie",
+      "few": "Trwają {} zadania",
+      "many": "Trwa {} zadań"
+    },
+    "stop-quit": "Przerwij i wyjdź",
+    "quit-done": "Wyjdź po zakończeniu",
+    "back": "Wróć",
+    "internet-title": "Plik z internetu",
+    "internet": "„{}” pochodzi z internetu. Uruchomić?",
+    "run": "Uruchom",
+    "busy-title": "Program działa",
+    "busy": "„{}” jeszcze działa. Zakończyć go?",
+    "end": "Zakończ",
+    "unopened": "Nie da się otworzyć „{}”: {}",
+    "open-with": "Otwórz „{}” za pomocą",
+    "other-program": "Inny program…",
+    "system-choice": "Okno systemu…",
+    "on-terminal": "{} (w konsoli)",
+    "always-open": "Zawsze otwieraj pliki .{} tym programem",
+    "sessionless-title": "Tu nie ma okien",
+    "sessionless": "twa działa bez sesji graficznej, więc „{}” nie ma gdzie się otworzyć.",
+    "here-copy": {
+      "text": "Kopiuj tutaj",
+      "key": "K"
+    },
+    "here-move": {
+      "text": "Przenieś tutaj",
+      "key": "P"
+    },
+    "summary": "Zadania: {} · {}",
+    "change": "Zmień",
+    "missing": "{} nie istnieje. Utworzyć?",
+    "open-card": "Otwórz kartę",
+    "folder": "Folder:",
+    "browse": "Przeglądaj…",
+    "open": "Otwórz",
+    "no-folder": "Nie ma folderu {}",
+    "from-pane": "✓ folder panelu {}",
+    "date-wrong": "To nie jest data i godzina (dd.mm.rrrr gg:mm).",
+    "carry-title": "Przenieść parametry z {}?",
+    "carry-said": {
+      "one": "Na {} wpis zaznaczony w panelu {}:",
+      "few": "Na {} wpisy zaznaczone w panelu {}:",
+      "many": "Na {} wpisów zaznaczonych w panelu {}:"
+    },
+    "carry": "Przenieś",
+    "carry-none": "Zaznacz spacją parametry we Właściwościach śledzących panel, a w tym panelu wpisy, które mają je dostać.",
+    "alter-failed": "Nie można zmienić {}: {}"
+  },
+  "zones": {
+    "entries": "kopiuj lub przenieś tutaj"
+  },
+  "choose": {
+    "here": "Tutaj",
+    "new-card": "Nowa karta",
+    "already": "Już tutaj",
+    "move-here": "Przenieś tutaj",
+    "open": "Gdzie otworzyć „{}”?",
+    "key": "K"
+  },
+  "layouts": {
+    "title": "Układ paneli",
+    "names": {
+      "one": "Jeden panel",
+      "cols2": "Dwa obok siebie",
+      "rows2": "Dwa nad sobą",
+      "left1": "Duży i dwa obok",
+      "top1": "Duży i dwa pod nim",
+      "cols3": "Trzy kolumny",
+      "grid4": "Cztery w kratkę",
+      "left3": "Duży i trzy obok"
+    },
+    "empty": "+ pusty"
+  },
+  "options": {
+    "title": "Opcje",
+    "layouts": "Układy",
+    "panes": "Panele i karty",
+    "removing": "Kosz i usuwanie",
+    "choices": {
+      "start": "Nowa karta pokazuje",
+      "start-current": "folder karty bieżącej",
+      "start-home": "folder domowy",
+      "hidden": "Pliki ukryte i systemowe",
+      "hidden-key": "{} przełącza w biegu we wszystkich kartach",
+      "hidden-shown": "pokazywać",
+      "columns": "Kolumny folderu",
+      "columns-note": "Nazwa zostaje zawsze",
+      "attributes-hint": "RHS albo rwxr-xr-x",
+      "sizes": "Rozmiar plików",
+      "units": "w skrócie",
+      "bytes": "w bajtach",
+      "order": "Porządek nowej karty",
+      "by-name": "według nazwy",
+      "by-size": "według rozmiaru",
+      "by-modified": "według daty modyfikacji",
+      "down": "malejąco",
+      "folders-first": "foldery na początku",
+      "folders-hint": "także w kartach już otwartych",
+      "trash": "{}: do kosza",
+      "trash-asks": "pytać przed wyrzuceniem do kosza",
+      "erase": "{}: usunięcie trwałe",
+      "erase-asks": "pytać przed usunięciem",
+      "trashless": "Gdzie nie ma kosza (np. udział sieciowy)",
+      "trashless-ask": "pytać za każdym razem",
+      "trashless-skip": "pomijać",
+      "skip-hint": "zostaje, w zadaniach widać pominięte",
+      "trashless-erase": "usuwać trwale",
+      "erase-hint": "bez kosza i bez pytania",
+      "hint": "Enter lub spacja wybiera · Esc wraca"
+    },
+    "offered": "Okno układów pokazuje",
+    "keys": "Klawisze",
+    "opening": "Otwieranie",
+    "journal": "Dziennik",
+    "console": "Konsola",
+    "library": "Biblioteka",
+    "shell": "Nowa konsola (Ctrl+O) uruchamia",
+    "shell-hint": "Program powłoki, pełna ścieżka; puste: systemowa ({}). Enter zapamiętuje.",
+    "search": "Szukaj:",
+    "command": "Polecenie",
+    "key": "Skrót",
+    "own": "własny",
+    "line": "W wierszu filtra (osobno od poleceń)",
+    "keys-hint": "Enter nagrywa · Del zostawia bez skrótu · litery szukają · Esc wraca",
+    "rules": "Pliki otwierane zawsze tym samym programem",
+    "extension": "Rozszerzenie",
+    "program": "Program",
+    "no-rules": "Brak reguł; powstają w „Otwórz za pomocą…” z zaznaczonym „zawsze”.",
+    "rules-hint": "Enter zmienia program · Del usuwa regułę",
+    "kept": "Dziennik zmian pamięta",
+    "changes": "ostatnich zmian (od {} do {})",
+    "journal-hint": "Starsze wpisy wypadają od razu; cofnąć można tylko to, co dziennik pamięta.",
+    "switching": {
+      "mask": "Filtr: maska *?",
+      "pattern": "Filtr: wyrażenie .*",
+      "cased": "Filtr: wielkość liter Aa",
+      "unmarked": "Filtr: bez ogonków ąa",
+      "inverted": "Filtr: odwrócony !",
+      "folders": "Filtr: foldery zostają ▤"
+    },
+    "look": "Wygląd",
+    "language": "Język",
+    "skin": "Skórka",
+    "system": "Systemowy (teraz {})",
+    "language-note": "Daty, rozmiary i kolejność nazw idą za językiem.",
+    "language-hint": "Enter lub spacja wybiera; wszystko zmienia się od razu, bez ponownego uruchomienia.",
+    "own-share": "własny · {}% przetłumaczone",
+    "file-changes": {
+      "one": "{} zmienia {} tekst",
+      "few": "{} zmienia {} teksty",
+      "many": "{} zmienia {} tekstów"
+    },
+    "unread": "Nie wczytane",
+    "unread-line": "{} — {}",
+    "texts-hint": "Pliki: {} · <kod>.json, np. de-DE.json · zmianę w pliku widać od razu",
+    "texts-english": "Tekstów, których brak w pliku, twa używa po angielsku.",
+    "keep-template": "Zapisz wzór",
+    "fill": "Uzupełnij brakujące",
+    "fill-hint": "„Zapisz wzór” zapisuje {} do przetłumaczenia; „Uzupełnij brakujące” dopisuje do {} brakujące teksty po angielsku (brak: {}).",
+    "fill-none": "„Zapisz wzór” zapisuje {} do przetłumaczenia; „Uzupełnij brakujące” dopisuje brakujące teksty do języka własnego wybranego wyżej.",
+    "sampled": "Wzór zapisany jako {}. Przetłumacz go i zapisz jako <kod>.json w tym samym folderze.",
+    "filled": {
+      "one": "Dopisano {} tekst po angielsku do {}.",
+      "few": "Dopisano {} teksty po angielsku do {}.",
+      "many": "Dopisano {} tekstów po angielsku do {}."
+    },
+    "full": "W {} nie brakuje żadnego tekstu.",
+    "unwritten": "Nie da się zapisać {}: {}",
+    "skins-hint": "Strzałki pokazują skórkę na całym ekranie · Enter zostawia · Esc wraca",
+    "from-mc": "MC",
+    "tiles-hint": "Spacja pokazuje albo ukrywa · Alt ze strzałką przesuwa",
+    "sample": {
+      "folder": "Dokumenty",
+      "file": "notatki.txt",
+      "marked": "zdjęcie.png",
+      "question": "Usunąć?",
+      "yes": "Tak",
+      "no": "Nie",
+      "help": "Pomoc",
+      "options": "Opcje"
+    }
+  },
+  "record": {
+    "title": "Skrót: {}",
+    "press": "Naciśnij nowy skrót…",
+    "now": "Teraz: {} · domyślny: {}",
+    "nothing": "—",
+    "escape": "Esc rezygnuje; każdy inny klawisz się nagrywa.",
+    "free": "Wolny.",
+    "taken": "Ma go już „{}”; przypisanie mu go odbierze.",
+    "assign": "Przypisz",
+    "take": "Przypisz i odbierz",
+    "builtin": "Domyślny",
+    "none": "Bez skrótu"
+  },
+  "top": {
+    "layout": "Układ",
+    "close": "Zamknij"
+  },
+  "panes": {
+    "open": "Otwórz kartę"
+  },
+  "browse": {
+    "title": "Wybierz folder",
+    "pick": "Wybierz",
+    "free": "{} wolne z {}",
+    "new-folder": "Nowy folder",
+    "numbered": "{} ({})",
+    "hint": "→ ← rozwiń, zwiń · litery skaczą · Alt+. ukryte · Enter wybiera",
+    "jump": "skok: {}",
+    "program-title": "Wybierz program",
+    "program-hint": "↑↓ wybór · → rozwija · ← zwija · Enter wybiera plik"
   }
 }

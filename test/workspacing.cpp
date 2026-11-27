@@ -1,5 +1,6 @@
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -11,18 +12,24 @@
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/scene.hpp"
+#include "tal/style.hpp"
 
 #include "tal/testing.hpp"
 
 #include "arrangement.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
+#include "layouts.hpp"
 #include "pane.hpp"
+#include "preview.hpp"
+#include "options.hpp"
+#include "said.hpp"
 #include "workspace.hpp"
 
-// The workspace: panes split to any side, numbered in the order of the tree, closed with their
-// splits folding, the active one found by number, by side and in turn; a pane closes with its last
-// tab, but the only pane keeps its last; the tree saved and read back.
+// The workspace: panes laid out as one of eight layouts, numbered in order, each holding its own
+// cards; the layout changed with the cards kept; cards added, closed, moved, picked and turned; the
+// active pane by number, by side and in turn; a pane chosen; the whole saved and read back, the
+// layouts of the times before too; the cards that follow others pointing at their panes.
 
 namespace {
 
@@ -30,154 +37,180 @@ using namespace std::chrono_literals;
 using tal::Document;
 using tal::Path;
 using tal::testing::Scene;
-using twa::FolderView;
+using twa::Card;
+using twa::Choice;
+using twa::Deck;
+using twa::FolderCard;
 using twa::Pane;
 using twa::Side;
 using twa::Workspace;
 using twa::trial::Desk;
 
-// A view of `folder` on the disk of `desk`.
-std::shared_ptr<FolderView> viewed(Desk& desk, const char* folder) { return std::make_shared<FolderView>(tal::Port<tal::fs::Files>{desk.memory}, Path{folder}); }
+// A card of `folder` on the disk of `desk`.
+std::shared_ptr<Card> carded(Desk& desk, const char* folder) { return std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{folder}); }
 
-// A pane showing `folder`.
-std::shared_ptr<Pane> paned(Desk& desk, const char* folder) {
-    auto made = std::make_shared<Pane>();
+// A deck of cards of `folders` on the disk of `desk`, showing the one numbered `shown`.
+Deck decked(Desk& desk, std::vector<const char*> folders, std::size_t shown = 0) {
+    Deck made;
 
-    (void)made->open(viewed(desk, folder));
+    for (const char* one : folders) made.cards.push_back(carded(desk, one));
+
+    made.shown = shown;
 
     return made;
 }
 
-// The titles of the shown tabs of the panes of `space` in order.
-std::vector<std::string> titles(const Workspace& space) {
+// The cards of the panes of `space`, a pane's titles joined by commas, the shown one after *.
+std::vector<std::string> piles(const Workspace& space) {
     std::vector<std::string> made;
 
-    for (const Pane* one : space.panes()) made.push_back(one->shown_view()->title());
+    for (const Pane* pane : space.panes()) {
+        std::string one;
+
+        for (const std::shared_ptr<Card>& card : pane->cards()) one += (one.empty() ? "" : ",") + std::string{card.get() == pane->card() ? "*" : ""} + card->title();
+
+        made.push_back(one);
+    }
 
     return made;
 }
 
-// The numbers the panes of `space` show, in order.
-std::vector<std::string> numbers(const Workspace& space) {
-    std::vector<std::string> made;
+// Whether `one` is `view` or lies inside it.
+bool within(const tal::Node* one, const tal::Node& view) {
+    for (; one != nullptr; one = one->parent())
+        if (one == &view) return true;
 
-    for (const Pane* one : space.panes()) made.push_back(*one->heading);
-
-    return made;
+    return false;
 }
 
-// The title of the shown tab of the active pane of `space`.
-std::string active(const Workspace& space) { return space.active()->shown_view()->title(); }
+// The title of the card the active pane of `space` shows.
+std::string active(const Workspace& space) { return space.active()->card()->title(); }
+
+// Counts the `Shown` told by a workspace.
+struct Counted {
+    explicit Counted(Workspace& space) : hook(space.on<twa::Shown>([this](twa::Shown&) { ++told; })) {}
+
+    int told = 0;
+    tal::Hook hook;
+};
 
 }
 
-// A pane split to the right stands beside it, halving its room; split down inside a split across, a
-// split down takes its place; split again across inside the split across, the new pane stands
-// beside it in that split. The numbers follow the tree. Closing a pane gives its room to its
-// neighbours, and a split left with one pane gives that pane its place and part; the only pane
-// stays. A pane split to the left or up has the new pane before it.
-TRIAL("Workspace: panes split to any side, numbered, closed with their splits folding") {
+// Every layout holds its panes, numbered in order, where its shape lays them: two side by side, two
+// over each other, a large one beside two. Changing the layout seats the panes there were as
+// `seated` says, the cell chosen (or the last): with more cells the chosen one and the last ones
+// hold new empty panes, the panes there were taking the rest in order; with fewer, the chosen
+// cell's pane takes in the cards of the panes past the layout's. The active pane stays active while
+// it stays; when it goes, the pane its cards joined is, showing the card it showed. Turned, a pane
+// shows the card before or after its own, round the ends. A count of decks other than the layout's
+// panes, or a layout twa does not know throw, leaving the panes as they were; a deck without cards
+// leaves its pane empty.
+TRIAL("Workspace: the layouts, the cards kept as they change") {
     Desk desk;
     Scene scene{{.screen = {80, 24}}};
     Document document{scene.time()};
 
-    desk.folder("/a");
-    desk.folder("/b");
-    desk.folder("/c");
-    desk.folder("/d");
+    for (const char* one : {"/a", "/b", "/c", "/d", "/e"}) desk.folder(one);
 
     Workspace& space = document.children().add<Workspace>();
+    const auto pane_at = [](const std::vector<twa::Seat>& seats) {
+        std::vector<int> made;
 
-    space.hold(paned(desk, "/a"));
+        for (const twa::Seat& one : seats) made.push_back(one.pane ? static_cast<int>(*one.pane) : -1);
+
+        return made;
+    };
+
+    SAME(pane_at(twa::seated(2, 4, 1)), (std::vector<int>{0, -1, 1, -1}));
+    SAME(pane_at(twa::seated(2, 4, std::nullopt)), (std::vector<int>{0, 1, -1, -1}));
+    SAME(pane_at(twa::seated(1, 3, 0)), (std::vector<int>{-1, 0, -1}));
+    SAME(pane_at(twa::seated(3, 3, 9)), (std::vector<int>{0, 1, 2}));
+    SAME(twa::seated(4, 2, 0)[0].joined, (std::vector<std::size_t>{2, 3}));
+    OUGHT(twa::seated(4, 2, 0)[1].joined.empty());
+    SAME(twa::seated(3, 1, std::nullopt)[0].joined, (std::vector<std::size_t>{1, 2}));
+    OUGHT(twa::seated(3, 0, 0).empty());
+
+    space.hold({decked(desk, {"/a", "/b", "/c"}, 2), decked(desk, {"/d"})}, "cols2");
+    document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}], "glyphs": {}})"));
     scene.show(document);
     QUIETED(desk.loop);
-
-    Pane& a = *space.panes()[0];
-    Pane& b = space.split(a, Side::right, viewed(desk, "/b"));
-
-    QUIETED(desk.loop);
     scene.wait(0ms);
 
-    SAME(titles(space), (std::vector<std::string>{"a", "b"}));
-    SAME(numbers(space), (std::vector<std::string>{"1", "2"}));
-    SAME(a.area().size.wide, 40);
-    SAME(active(space), std::string{"b"});
+    SAME(space.layout(), std::string{"cols2"});
+    SAME(piles(space), (std::vector<std::string>{"a,b,*c", "*d"}));
+    SAME(space.panes()[1]->number(), std::size_t{2});
+    SAME(space.panes()[0]->area().size.wide, 40);
+    SAME(space.panes()[1]->area().at.x, 40);
+    OUGHT(space.panes()[0]->states().has(tal::State::current));
+    OUGHT(scene.row(0).rfind("┌1─ a │ b │ c │ + ─", 0) == 0);
 
-    Pane& c = space.split(b, Side::down, viewed(desk, "/c"));
-
-    QUIETED(desk.loop);
+    (void)space.focus(2);
+    space.lay("left1", 0);
     scene.wait(0ms);
 
-    SAME(titles(space), (std::vector<std::string>{"a", "b", "c"}));
-    SAME(c.area().size.high, 12);
-    SAME(b.area().size.wide, 40);
-
-    Pane& d = space.split(a, Side::right, viewed(desk, "/d"));
-
-    QUIETED(desk.loop);
-    scene.wait(0ms);
-
-    SAME(titles(space), (std::vector<std::string>{"a", "d", "b", "c"}));
-    SAME(numbers(space), (std::vector<std::string>{"1", "2", "3", "4"}));
-    SAME(a.area().size.wide, 20);
-    SAME(d.area().size.wide, 20);
-
-    (void)space.split(a, Side::left, viewed(desk, "/b"));
-    QUIETED(desk.loop);
-
-    SAME(titles(space), (std::vector<std::string>{"b", "a", "d", "b", "c"}));
-
-    OUGHT(space.close(*space.panes()[0]));
-    OUGHT(space.close(b));
-    scene.wait(0ms);
-
-    SAME(titles(space), (std::vector<std::string>{"a", "d", "c"}));
-    SAME(numbers(space), (std::vector<std::string>{"1", "2", "3"}));
+    SAME(piles(space), (std::vector<std::string>{"", "a,b,*c", "*d"}));
     SAME(active(space), std::string{"d"});
-    SAME(c.area().size.high, 24);
-    OUGHT(dynamic_cast<tal::Split*>(c.parent()) != nullptr && (*dynamic_cast<tal::Split*>(c.parent())->axis == tal::Axis::horizontal));
+    SAME(space.panes()[2]->area().at.y, 12);
+    SAME(space.panes()[2]->number(), std::size_t{3});
 
-    Pane& e = space.split(c, Side::down, viewed(desk, "/b"));
-    auto& root = dynamic_cast<tal::Split&>(*a.parent());
+    space.lay("left3");
 
-    root.part(a, 1);
-    root.part(d, 1);
-    root.part(*c.parent(), 3);
+    SAME(piles(space), (std::vector<std::string>{"", "a,b,*c", "*d", ""}));
+
+    space.lay("rows2", 0);
     scene.wait(0ms);
 
-    const int wide = c.area().size.wide;
+    SAME(piles(space), (std::vector<std::string>{"*d", "a,b,*c"}));
+    SAME(active(space), std::string{"d"});
+    SAME(space.panes()[1]->area().at.y, 12);
 
-    SAME(wide, 48);
+    space.lay("one");
 
-    OUGHT(space.close(e));
-    scene.wait(0ms);
+    SAME(piles(space), std::vector<std::string>{"*d,a,b,c"});
+    SAME(active(space), std::string{"d"});
 
-    SAME(c.area().size.wide, wide);
-    SAME(c.area().size.high, 24);
+    space.cycle(true);
 
-    OUGHT(space.close(d));
-    OUGHT(space.close(a));
+    SAME(piles(space), std::vector<std::string>{"d,a,b,*c"});
 
-    SAME(titles(space), (std::vector<std::string>{"c"}));
-    OUGHT(c.parent() == &space);
-    OUGHT(!space.close(c));
-    OUGHT(!space.close(a));
+    space.cycle(false);
 
-    (void)space.split(c, Side::left, viewed(desk, "/a"));
-    (void)space.split(c, Side::up, viewed(desk, "/b"));
-    QUIETED(desk.loop);
-    scene.wait(0ms);
+    SAME(piles(space), std::vector<std::string>{"*d,a,b,c"});
 
-    SAME(titles(space), (std::vector<std::string>{"a", "b", "c"}));
-    SAME(c.area().size.high, 12);
+    space.lay("nowhere");
 
-    THREW(space.hold(nullptr));
-    THREW(space.hold(std::make_shared<tal::Split>(tal::Axis::horizontal)));
+    SAME(space.layout(), std::string{"one"});
+
+    for (const twa::Layout& one : twa::layouts()) {
+        space.lay(one.id, 7);
+
+        SAME(space.panes().size(), twa::panes_of(one.shape));
+        SAME(space.layout(), one.id);
+    }
+
+    space.hold({decked(desk, {"/a", "/b"}, 1), decked(desk, {"/c"})}, "cols2");
+    (void)space.focus(2);
+    space.lay("one");
+
+    SAME(piles(space), std::vector<std::string>{"a,b,*c"});
+
+    THREW(space.hold({decked(desk, {"/a"}), decked(desk, {"/b"})}, "one"));
+    THREW(space.hold({decked(desk, {"/a"})}, "sideways"));
+    SAME(piles(space), std::vector<std::string>{"a,b,*c"});
+
+    space.hold({Deck{}}, "one");
+
+    SAME(piles(space), std::vector<std::string>{""});
+    OUGHT(space.panes()[0]->view() == nullptr);
+
+    space.lay("cols2");
+
+    SAME(piles(space), (std::vector<std::string>{"", ""}));
 }
 
 // By number, by side (the nearest pane beyond that edge which shares some of it; of equal ones, the
 // one sharing more, then the one whose middle lies nearer), and in turn round the ends; a number
-// or side without a pane changes nothing.
+// or side without a pane changes nothing. A press in a pane makes it active.
 TRIAL("Workspace: the active pane by number, by side and in turn") {
     Desk desk;
     Scene scene{{.screen = {80, 24}}};
@@ -187,18 +220,12 @@ TRIAL("Workspace: the active pane by number, by side and in turn") {
 
     Workspace& space = document.children().add<Workspace>();
 
-    space.hold(paned(desk, "/a"));
+    space.hold({decked(desk, {"/a"}), decked(desk, {"/b"}), decked(desk, {"/d"}), decked(desk, {"/c"})}, "grid4");
     scene.show(document);
-
-    Pane& a = *space.panes()[0];
-    Pane& b = space.split(a, Side::right, viewed(desk, "/b"));
-
-    (void)space.split(b, Side::down, viewed(desk, "/c"));
-    (void)space.split(a, Side::down, viewed(desk, "/d"));
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    SAME(titles(space), (std::vector<std::string>{"a", "d", "b", "c"}));
+    SAME(piles(space), (std::vector<std::string>{"*a", "*b", "*d", "*c"}));
 
     OUGHT(space.focus(1));
     SAME(active(space), std::string{"a"});
@@ -222,7 +249,7 @@ TRIAL("Workspace: the active pane by number, by side and in turn") {
     SAME(active(space), std::string{"a"});
 
     space.next(false);
-    SAME(active(space), std::string{"d"});
+    SAME(active(space), std::string{"b"});
 
     space.next(true);
     SAME(active(space), std::string{"a"});
@@ -241,125 +268,380 @@ TRIAL("Workspace: the active pane by number, by side and in turn") {
     SAME(active(space), std::string{"c"});
     OUGHT(space.panes()[3]->states().has(tal::State::current));
 
-    auto& right = dynamic_cast<tal::Split&>(*b.parent());
+    space.lay("left3");
 
-    right.moved(0, 6);
+    for (twa::Pane* one : space.panes())
+        if (one->cards().empty()) (void)space.add(carded(desk, "/a"), *one);
+
     scene.wait(0ms);
-    (void)space.focus(2);
+    (void)space.focus(1);
 
     OUGHT(space.focus(Side::right));
+    SAME(active(space), std::string{"d"});
+    OUGHT(within(document.focused(), *space.active()->view()));
+}
+
+// A card added goes to the end of the cards of the pane given, shown there, the pane made active. A
+// card moved to another pane goes into the gap given (none: at the end), shown there, the pane made
+// active; its own pane shows the card before it when it showed it. Moved within its pane it changes
+// places only; to the gaps on either side of it, nowhere. A card closed leaves its pane, which
+// shows the card before it (after it, for the first), the focus going into its view when the pane
+// is active; a pane's only card closed or moved away leaves it empty, with the folder it showed
+// last and the focus on "Open a card"; a card in no pane does nothing. Picked, a card shows in its
+// pane, made active; turned, the active pane shows its next card or the one before, round the ends.
+// Each change tells `Shown`.
+TRIAL("Workspace: cards added, closed, moved, picked and turned") {
+    Desk desk;
+    Scene scene{{.screen = {80, 24}}};
+    Document document{scene.time()};
+
+    for (const char* one : {"/a", "/b", "/c", "/d", "/e"}) desk.folder(one);
+
+    Workspace& space = document.children().add<Workspace>();
+    Counted counted{space};
+
+    space.hold({decked(desk, {"/a", "/b"}), decked(desk, {"/c"})}, "cols2");
+    scene.show(document);
+    QUIETED(desk.loop);
+
+    const int before = counted.told;
+    Pane& left = *space.panes()[0];
+    Pane& right = *space.panes()[1];
+    Card& d = space.add(carded(desk, "/d"), right);
+
+    QUIETED(desk.loop);
+
+    SAME(piles(space), (std::vector<std::string>{"*a,b", "c,*d"}));
+    SAME(space.active(), &right);
+    OUGHT(counted.told > before);
+
+    OUGHT(space.move(d, left, 1));
+
+    SAME(piles(space), (std::vector<std::string>{"a,*d,b", "*c"}));
+    SAME(space.active(), &left);
+
+    OUGHT(space.move(d, left, 0));
+
+    SAME(piles(space), (std::vector<std::string>{"*d,a,b", "*c"}));
+
+    OUGHT(space.move(d, left, 2));
+
+    SAME(piles(space), (std::vector<std::string>{"a,*d,b", "*c"}));
+
+    OUGHT(space.move(d, left, 3));
+
+    SAME(piles(space), (std::vector<std::string>{"a,b,*d", "*c"}));
+
+    OUGHT(!space.move(d, left, 2));
+    OUGHT(!space.move(d, left, 3));
+
+    space.pick(*left.cards()[0]);
+    OUGHT(space.close(*left.cards()[0]));
+
+    SAME(piles(space), (std::vector<std::string>{"*b,d", "*c"}));
+
+    space.pick(d);
+    scene.wait(0ms);
+    OUGHT(space.close(d));
+    scene.wait(0ms);
+
+    SAME(piles(space), (std::vector<std::string>{"*b", "*c"}));
+    OUGHT(within(document.focused(), *left.view()));
+
+    const std::shared_ptr<Card> stranger = carded(desk, "/a");
+
+    OUGHT(!space.close(*stranger));
+    OUGHT(!space.move(*stranger, left, 0));
+    space.pick(*stranger);
+
+    SAME(piles(space), (std::vector<std::string>{"*b", "*c"}));
+
+    Card& e = space.add(carded(desk, "/e"), right);
+
+    (void)space.focus(1);
+    space.pick(*right.cards()[0]);
+
+    SAME(piles(space), (std::vector<std::string>{"*b", "*c,e"}));
+    SAME(space.active(), &right);
+
+    space.cycle(false);
+
+    SAME(active(space), std::string{"e"});
+
+    space.cycle(false);
+
     SAME(active(space), std::string{"c"});
 
-    right.moved(0, 2);
-    scene.wait(0ms);
-    (void)space.focus(2);
+    space.cycle(true);
 
-    OUGHT(space.focus(Side::right));
-    SAME(active(space), std::string{"b"});
+    SAME(active(space), std::string{"e"});
+
+    OUGHT(space.move(e, left, std::nullopt));
+
+    SAME(piles(space), (std::vector<std::string>{"b,*e", "*c"}));
+    SAME(space.active(), &left);
+
+    OUGHT(space.move(*right.cards()[0], left, std::nullopt));
+
+    SAME(piles(space), (std::vector<std::string>{"b,e,*c", ""}));
+    SAME(right.last_folder(), std::optional<tal::Path>{tal::Path{"/c"}});
+    SAME(space.active(), &left);
+
+    while (!left.cards().empty()) OUGHT(space.close(*left.cards()[0]));
+
+    scene.wait(0ms);
+
+    SAME(piles(space), (std::vector<std::string>{"", ""}));
+    SAME(left.last_folder(), std::optional<tal::Path>{tal::Path{"/c"}});
+    OUGHT(within(document.focused(), left));
+    OUGHT(document.focused() != &left);
+
+    (void)space.add(carded(desk, "/a"), left);
+
+    SAME(piles(space), (std::vector<std::string>{"*a", ""}));
 }
 
-// A pane's tabs: opened after the shown one, closed by the middle button on a name; a pane whose
-// last tab closes goes, but the only pane keeps its last tab.
-TRIAL("Workspace: a pane goes with its last tab, the only pane keeps its last") {
+// A choice of panes veils every pane with what choosing it does: opening a folder the active pane
+// keeps it "here", a file there goes to a new card; the others take a new card; a card carried
+// moves to a pane, or is there already; the views stay readable under the veils. Chosen, the veils
+// go and the choice's effect has the pane, and whether "+" on its strip was chosen; given up,
+// nothing happens. A press in a pane chooses it, one on "+" of its strip anew. Choosing with no
+// choice under way does nothing.
+TRIAL("Workspace: a pane chosen") {
     Desk desk;
     Scene scene{{.screen = {80, 24}}};
     Document document{scene.time()};
+
+    for (const char* one : {"/a", "/b"}) desk.folder(one);
+
+    Workspace& space = document.children().add<Workspace>();
+
+    space.hold({decked(desk, {"/a"}), decked(desk, {"/b"})}, "cols2");
+    document.sheet(tal::StyleSheet::parsed(R"({"rules": [{"select": "pane", "style": {"border": "thin"}}, {"select": "target", "style": {"veil": true}},
+        {"select": "target:hover", "style": {"reverse": true}}], "glyphs": {}})"));
+    scene.show(document);
+    QUIETED(desk.loop);
+
+    std::vector<std::pair<Pane*, bool>> got;
+    const auto effect = [&got](Pane& pane, bool anew) { got.emplace_back(&pane, anew); };
+
+    OUGHT(!space.chosen(*space.panes()[0]));
+
+    space.choose(Choice{Choice::Kind::open, true, nullptr, effect});
+
+    OUGHT(space.choosing());
+    OUGHT(space.chosen_kind() == Choice::Kind::open);
+    SAME(space.panes()[0]->target()->words, twa::said::choose::here());
+    OUGHT(space.panes()[0]->target()->here);
+    SAME(space.panes()[1]->target()->words, twa::said::choose::new_card());
+    OUGHT(!space.panes()[1]->target()->here);
+
+    scene.wait(0ms);
+
+    bool said = false;
+
+    for (int y = 0; y < 24; ++y) said = said || scene.row(y).find(twa::said::choose::new_card()) != std::string::npos;
+
+    OUGHT(said);
+    OUGHT(scene.row(1).find(twa::said::folder::name()) != std::string::npos);
+
+    OUGHT(space.chosen(*space.panes()[1]));
+    OUGHT(!space.choosing());
+    OUGHT(!space.panes()[0]->target());
+    SAME(got.size(), std::size_t{1});
+    OUGHT(got.back() == std::make_pair(space.panes()[1], false));
+
+    space.choose(Choice{Choice::Kind::open, false, nullptr, effect});
+
+    SAME(space.panes()[0]->target()->words, twa::said::choose::new_card());
+    OUGHT(space.panes()[0]->target()->here);
+
+    space.unchosen();
+
+    SAME(got.size(), std::size_t{1});
+    OUGHT(!space.panes()[1]->target());
+
+    space.choose(Choice{Choice::Kind::open, true, nullptr, effect});
+    scene.wait(0ms);
+    scene.click({60, 10});
+
+    OUGHT(got.back() == std::make_pair(space.panes()[1], false));
+    SAME(active(space), std::string{"a"});
+
+    space.choose(Choice{Choice::Kind::open, true, nullptr, effect});
+    scene.wait(0ms);
+    scene.click({8, 0});
+
+    OUGHT(got.back() == std::make_pair(space.panes()[0], true));
+
+    space.choose(Choice{Choice::Kind::open, true, nullptr, effect});
+    scene.wait(0ms);
+    document.mouse(tal::Press::move, tal::MouseButton::none, tal::Spot{45, 3});
+    scene.wait(0ms);
+
+    OUGHT(scene.at({45, 3}).look.reverse);
+    OUGHT(!scene.at({5, 3}).look.reverse);
+
+    space.unchosen();
+    space.choose(Choice{Choice::Kind::card, false, space.panes()[1]->card(), effect});
+
+    SAME(space.panes()[0]->target()->words, twa::said::choose::move_here());
+    SAME(space.panes()[1]->target()->words, twa::said::choose::already());
+
+    OUGHT(space.chosen(*space.panes()[0]));
+    SAME(got.size(), std::size_t{4});
+}
+
+// Saved, the workspace gives the layout, pane after pane its cards and the one it shows, the active
+// pane by number and the parts of the splits; read back it gives the same. The layout of the time
+// one bar of cards served all panes reads too: a card goes to the first pane that showed it, a pane
+// that showed it again gets its own card read again under a new id, the cards no pane showed go to
+// the active pane. A layout of the old kind (a tree of panes with tabs) reads as well: each pane's
+// tabs become its cards, its panes the layout of as many, by the first split's axis, the panes past
+// four joining the fourth. Panes past the layout's join its last; a pane without cards is saved and
+// read back so; anything else is malformed.
+TRIAL("Workspace: saved and read back, the layouts of the times before too") {
+    Desk desk;
+    Scene scene{{.screen = {80, 24}}};
+    Document document{scene.time()};
+    const auto options = std::make_shared<twa::Options>();
+    const tal::Port<tal::fs::Files> files{desk.memory};
 
     for (const char* one : {"/a", "/b", "/c"}) desk.folder(one);
 
     Workspace& space = document.children().add<Workspace>();
 
-    space.hold(paned(desk, "/a"));
+    space.hold({decked(desk, {"/a", "/b"}, 1), decked(desk, {"/c"}), decked(desk, {"/a"})}, "left1");
     scene.show(document);
-
-    Pane& a = *space.panes()[0];
-    Pane& b = space.split(a, Side::right, viewed(desk, "/b"));
-
-    (void)b.open(viewed(desk, "/c"));
     QUIETED(desk.loop);
-    scene.wait(0ms);
-
-    SAME(b.count(), std::size_t{2});
-    SAME(b.shown_view()->title(), std::string{"c"});
-    OUGHT(scene.row(0).find(" c ") != std::string::npos);
-
-    b.current = 0;
-    (void)b.open(viewed(desk, "/a"));
-
-    SAME(b.title(1), std::string{"a"});
-    SAME(*b.current, std::size_t{1});
-
-    b.close(1);
-    b.close(1);
-
-    SAME(b.count(), std::size_t{1});
-
-    b.close(0);
-
-    SAME(titles(space), (std::vector<std::string>{"a"}));
-    OUGHT(space.panes()[0]->kept.operator*());
-
-    space.panes()[0]->close(0);
-
-    SAME(titles(space), (std::vector<std::string>{"a"}));
-
-    Pane& again = space.split(*space.panes()[0], Side::down, viewed(desk, "/b"));
-
-    (void)again;
-    QUIETED(desk.loop);
-    scene.wait(0ms);
-    scene.click({4, 12}, tal::MouseButton::middle);
-    scene.wait(0ms);
-
-    SAME(titles(space), (std::vector<std::string>{"a"}));
-}
-
-// The tree saved and read back gives the same panes, splits, parts, tabs and shown tabs, the active
-// pane by its number; records that are not a layout are malformed.
-TRIAL("Workspace: the tree saved and read back") {
-    Desk desk;
-    Scene scene{{.screen = {80, 24}}};
-    Document document{scene.time()};
-
-    for (const char* one : {"/a", "/b", "/c"}) desk.folder(one);
-
-    Workspace& space = document.children().add<Workspace>();
-
-    space.hold(paned(desk, "/a"));
-    scene.show(document);
-
-    Pane& a = *space.panes()[0];
-    Pane& b = space.split(a, Side::right, viewed(desk, "/b"));
-
-    (void)space.split(b, Side::down, viewed(desk, "/c"));
-    (void)b.open(viewed(desk, "/a"));
-    b.current = 0;
-    dynamic_cast<tal::Split&>(*a.parent()).moved(0, 10);
-    QUIETED(desk.loop);
+    (void)space.focus(3);
+    dynamic_cast<tal::Split&>(*space.panes()[0]->parent()).moved(0, 10);
     scene.wait(0ms);
 
     const std::string first = tal::json::written(space.saved());
-    Workspace& other = document.children().add<Workspace>();
     const tal::json::Value record = tal::json::parsed(first);
 
-    other.hold(twa::arranged(*record.find("root"), tal::Port<tal::fs::Files>{desk.memory}));
-    (void)other.focus(static_cast<std::size_t>(record.find("active")->integer()));
+    SAME(record.find("panes")->size(), std::size_t{3});
+    SAME(record.find("panes")->at(0).find("shown")->integer(), std::int64_t{1});
+    SAME(record.find("panes")->at(0).find("cards")->size(), std::size_t{2});
+    SAME(record.find("active")->integer(), std::int64_t{3});
+    SAME(record.find("layout")->string(), std::string{"left1"});
+    OUGHT(record.find("cards") == nullptr);
+
+    twa::Arrangement made = twa::arranged(record, files, options);
+    Workspace& other = document.children().add<Workspace>();
+
+    SAME(made.active, std::size_t{3});
+    other.hold(std::move(made.decks), made.layout, std::move(made.parts));
     QUIETED(desk.loop);
 
-    SAME(tal::json::written(other.saved()), first);
+    SAME(tal::json::written(other.saved()).substr(0, first.find("\"active\"")), first.substr(0, first.find("\"active\"")));
+    SAME(tal::json::written(*other.saved().find("parts")), tal::json::written(*record.find("parts")));
 
-    for (const char* bad : {R"([])", R"({"pane": {"tabs": []}})", R"({"split": {"axis": "across", "children": [{"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}]}})",
-                            R"({"split": {"axis": "sideways", "children": []}})", R"({"other": 1})", R"({"pane": {"tabs": [{"kind": "music"}]}})",
-                            R"({"pane": {"tabs": [{"kind": 3}]}})", R"({"pane": {"tabs": [7]}})"})
-        THREW((void)twa::arranged(tal::json::parsed(bad), tal::Port<tal::fs::Files>{desk.memory}));
+    const twa::Arrangement shared = twa::arranged(tal::json::parsed(R"({"cards": [{"kind": "folder", "path": "/a", "id": "v91"}, {"kind": "folder", "path": "/b"}, {"kind": "folder", "path": "/c", "id": "v93"}],
+        "layout": "cols2", "panes": [2, 2], "active": 2, "click": "go", "saved": []})"), files, options);
 
-    const tal::json::Value odd = tal::json::parsed(
-        R"({"split": {"axis": "down", "parts": [0, "x"], "children": [{"pane": {"tabs": [{"kind": "folder", "path": "/a"}], "shown": 9}}, {"pane": {"tabs": [{"kind": "folder", "path": "/b"}]}}]}})");
-    Workspace& third = document.children().add<Workspace>();
+    SAME(shared.decks.size(), std::size_t{2});
+    SAME(shared.decks[0].cards.size(), std::size_t{1});
+    SAME(shared.decks[0].cards[0]->id(), std::string{"v93"});
+    SAME(shared.decks[1].cards.size(), std::size_t{3});
+    SAME(shared.decks[1].cards[0]->id(), std::string{"v91"});
+    SAME(shared.decks[1].shown, std::size_t{2});
+    SAME(shared.decks[1].cards[2]->title(), std::string{"c"});
+    OUGHT(shared.decks[1].cards[2]->id() != std::string{"v93"});
 
-    third.hold(twa::arranged(odd, tal::Port<tal::fs::Files>{desk.memory}));
+    const twa::Arrangement fewer = twa::arranged(tal::json::parsed(R"({"cards": [{"kind": "folder", "path": "/a"}, {"kind": "folder", "path": "/b"}], "layout": "cols2", "panes": [1]})"), files, options);
+
+    SAME(fewer.decks[0].cards[0]->title(), std::string{"b"});
+    SAME(fewer.decks[1].cards[0]->title(), std::string{"a"});
+
+    const tal::json::Value old = tal::json::parsed(
+        R"({"root": {"split": {"axis": "down", "parts": [0, "x"], "children": [{"pane": {"tabs": [{"kind": "folder", "path": "/a"}, {"kind": "folder", "path": "/c"}], "shown": 8}}, {"pane": {"tabs": [{"kind": "folder", "path": "/b"}]}}]}}, "active": 2})");
+    const twa::Arrangement converted = twa::arranged(old, files, options);
+
+    SAME(converted.layout, std::string{"rows2"});
+    SAME(converted.decks.size(), std::size_t{2});
+    SAME(converted.decks[0].cards.size(), std::size_t{2});
+    SAME(converted.decks[0].shown, std::size_t{1});
+    SAME(converted.active, std::size_t{2});
+
+    const tal::json::Value five = tal::json::parsed(
+        R"({"root": {"split": {"axis": "across", "children": [{"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}]}}})");
+    const twa::Arrangement wide = twa::arranged(five, files, options);
+
+    SAME(wide.layout, std::string{"grid4"});
+    SAME(wide.decks.size(), std::size_t{4});
+    SAME(wide.decks[3].cards.size(), std::size_t{2});
+
+    for (const char* shape : {R"({"root": {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}})", R"({"root": {"split": {"axis": "across", "children": [{"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}]}}})",
+                              R"({"root": {"split": {"axis": "down", "children": [{"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}, {"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}]}}})"}) {
+        const twa::Arrangement one = twa::arranged(tal::json::parsed(shape), files, options);
+
+        OUGHT(one.layout == "one" || one.layout == "left1" || one.layout == "top1");
+    }
+
+    const twa::Arrangement past = twa::arranged(tal::json::parsed(R"({"layout": "one", "panes": [{"cards": [{"kind": "folder", "path": "/a"}]}, {"cards": [{"kind": "folder", "path": "/b"}], "shown": 5}]})"), files, options);
+
+    SAME(past.decks.size(), std::size_t{1});
+    SAME(past.decks[0].cards.size(), std::size_t{2});
+
+    const twa::Arrangement chosen = twa::arranged(tal::json::parsed(R"({"layout": "one", "panes": [{"cards": [{"kind": "options"}, {"kind": "folder", "path": "/a"}], "shown": 9}]})"), files, options);
+
+    SAME(&dynamic_cast<twa::OptionsCard&>(*chosen.decks[0].cards[0]).options(), options.get());
+    SAME(chosen.decks[0].shown, std::size_t{1});
+
+    for (const char* bad : {R"([])", R"({"cards": [], "layout": "one"})", R"({"cards": [{"kind": "folder", "path": "/a"}], "layout": "nine"})",
+                            R"({"cards": [{"kind": "folder", "path": "/a"}]})", R"({"cards": [{"kind": "folder", "path": "/a"}], "layout": "one", "panes": [3]})",
+                            R"({"cards": [{"kind": "folder", "path": "/a"}], "layout": "one", "panes": [-1]})", R"({"cards": [{"kind": "music"}], "layout": "one"})",
+                            R"({"cards": [7], "layout": "one"})", R"({"root": {"pane": {"tabs": []}}})", R"({"root": {"split": {"axis": "sideways", "children": []}}})",
+                            R"({"root": {"other": 1}})", R"({"root": {"split": {"axis": "across", "children": [{"pane": {"tabs": [{"kind": "folder", "path": "/a"}]}}]}}})",
+                            R"({"layout": "one"})", R"({"layout": "cols2", "panes": [{"cards": [{"kind": "folder", "path": "/a"}]}]})",
+                            R"({"layout": "one", "panes": [7]})", R"({"layout": "one", "panes": [{"shown": 0}]})"})
+        THREW((void)twa::arranged(tal::json::parsed(bad), files, options));
+
+    const twa::Arrangement odd = twa::arranged(tal::json::parsed(R"({"layout": "one", "panes": [{"cards": [{"kind": "folder", "path": "/a"}]}], "parts": [0, "x", 2]})"), files, options);
+
+    SAME(odd.parts, (std::vector<double>{1, 1, 2}));
+
+    const twa::Arrangement empty = twa::arranged(tal::json::parsed(R"({"layout": "cols2", "panes": [{"cards": [], "shown": 3}, {"cards": [{"kind": "folder", "path": "/a"}]}]})"), files, options);
+
+    OUGHT(empty.decks[0].cards.empty());
+    SAME(empty.decks[0].shown, std::size_t{0});
+    other.hold({Deck{}, decked(desk, {"/b"})}, "cols2");
+    SAME(other.saved().find("panes")->at(0).find("cards")->size(), std::size_t{0});
+}
+
+// A card that follows a folder card shows the number of the pane holding that card in its title,
+// and none when no pane holds it.
+TRIAL("Workspace: cards that follow point at their panes") {
+    Desk desk;
+    Scene scene{{.screen = {80, 24}}};
+    Document document{scene.time()};
+
+    desk.folder("/a");
+    desk.folder("/b");
+
+    Workspace& space = document.children().add<Workspace>();
+    const auto source = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/a"});
+    const auto preview = std::make_shared<twa::PreviewCard>(tal::Port<tal::fs::Files>{desk.memory});
+
+    preview->follow(*source);
+    space.hold({decked(desk, {"/b"}), Deck{{source, preview}, 1}}, "cols2");
+    scene.show(document);
     QUIETED(desk.loop);
 
-    SAME(titles(third), (std::vector<std::string>{"a", "b"}));
-    SAME(dynamic_cast<tal::Split&>(*third.panes()[0]->parent()).part(*third.panes()[0]), 1.0);
+    OUGHT(preview->programmed());
+    SAME(preview->arrow(), std::optional<std::size_t>{2});
+
+    OUGHT(space.move(*source, *space.panes()[0], std::nullopt));
+
+    SAME(preview->arrow(), std::optional<std::size_t>{1});
+
+    space.lay("rows2");
+
+    SAME(preview->arrow(), std::optional<std::size_t>{1});
+
+    OUGHT(space.close(*source));
+
+    SAME(preview->arrow(), std::nullopt);
 }
