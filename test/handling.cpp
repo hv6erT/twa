@@ -129,15 +129,16 @@ void settled(Desk& desk, Scene& scene) {
 // Beside the window of the target, a click on a pane puts its folder in the field and says so, till
 // something is typed; a click in the window, or on a pane of this computer, does not. "Browse…"
 // opens the window of the folders, where this computer cannot be chosen and Alt+N makes "New
-// folder", then "New folder (2)", in the folder of the current row (one gone meanwhile says why
-// not); the folder chosen goes into the field.
+// folder", then "New folder (2)", in the folder of the current row (one gone meanwhile, where no
+// watch tells the tree so, says why not); the folder chosen goes into the field.
 TRIAL("Copy to: a pane clicked, Browse… and a new folder") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
     furnished(desk);
+    desk.slow->unwatched = true;
 
-    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.memory}};
+    Shown shown{desk, scene, tal::Port<tal::fs::Files>{desk.slow}};
 
     shown.beside(2);
     QUIETED(desk.loop);

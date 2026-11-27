@@ -143,7 +143,6 @@
     "pane": "Panel",
     "guide": "Pomoc"
   },
-  "about": "twa {} — Twilight Archivist\nMenedżer plików na bibliotece tal.\nLicencja: GNU GPL 3.0 lub późniejsza.\nAutor: hv6erT",
   "history": "Historia",
   "menu": {
     "open": {
@@ -241,6 +240,34 @@
     "options-broken": "Ustawień nie da się odczytać: {}",
     "options-old": "Tu jest biblioteka starej twa; Biblioteka → Nowa… (Alt+B) odsunie ją i założy nową.",
     "options-unwritten": "Nie zapisano: {}"
+  },
+  "about-card": {
+    "title": "O programie",
+    "name": "twa — Twilight Archivist",
+    "version": "wersja {}",
+    "what": "Menedżer plików i bibliotek w terminalu",
+    "author": "hv6erT · github.com/hv6erT/twa · współtworzone z Claude AI (Anthropic)",
+    "licence": "Licencja",
+    "gpl": "GNU GPL 3.0 lub późniejsza",
+    "whole": "Enter: pełny tekst",
+    "built": "Zbudowane z",
+    "tal": "tal (talcite) · MIT",
+    "pdfium": "PDFium · BSD-3-Clause i inne",
+    "pdfium-where": "pełne teksty: tal-render-pdfium --licenses",
+    "skins": "Skórki z Midnight Commandera · GPL 3.0",
+    "data": "Dane o filmach",
+    "tmdb": "TMDB",
+    "tmdb-notice": "Ten program korzysta z API TMDB, ale nie jest przez TMDB popierany ani certyfikowany.",
+    "wikidata": "Wikidata · CC0",
+    "tvmaze": "TVmaze · CC BY-SA 4.0",
+    "anilist": "AniList",
+    "copy": "Ta kopia",
+    "copy-system": "twa {} · {}",
+    "copy-settings": "Ustawienia: {}",
+    "hint": "Enter na licencji otwiera pełny tekst · Ctrl+C kopiuje „Ta kopia” do zgłoszenia błędu",
+    "copied": "Skopiowano „Ta kopia” do schowka",
+    "uncopied": "Nie udało się skopiować do schowka",
+    "licence-title": "Licencja: {}"
   },
   "tree": {
     "title": "Drzewo",
@@ -652,6 +679,13 @@
     "panes": "Panele i karty",
     "removing": "Kosz i usuwanie",
     "choices": {
+      "restored": "Przy starcie",
+      "restored-note": "stan w state.json obok ustawień",
+      "restored-all": "ostatni układ z kartami",
+      "restored-all-hint": "foldery, podglądy, Opcje — jak przy wyjściu",
+      "restored-folders": "ostatni układ, same foldery",
+      "restored-folders-hint": "bez kart programu",
+      "restored-none": "jeden panel, folder domowy",
       "start": "Nowa karta pokazuje",
       "start-current": "folder karty bieżącej",
       "start-home": "folder domowy",
@@ -769,6 +803,7 @@
     "none": "Bez skrótu"
   },
   "top": {
+    "menu": "Menu",
     "layout": "Układ",
     "close": "Zamknij"
   },

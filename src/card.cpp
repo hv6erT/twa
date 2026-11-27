@@ -57,4 +57,17 @@ void Card::named_from(const tal::json::Value& record) {
         id(given->string());
 }
 
+// Shows in the title the number of the pane that shows the card this one points at (`pointed`),
+// none when no pane shows it; the bar and the panes take the new title.
+void Card::arrow(std::optional<std::size_t> pane) {
+    if (pane == arrow_) return;
+
+    arrow_ = pane;
+    retitled();
+}
+
+// `base` with an arrow to the pane of the card pointed at, as in "Preview → 1"; `base` alone when
+// no pane shows it.
+std::string Card::arrowed(std::string base) const { return arrow_ ? base + " → " + std::to_string(*arrow_) : base; }
+
 }

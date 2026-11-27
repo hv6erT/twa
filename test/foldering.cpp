@@ -120,7 +120,12 @@ TRIAL("FolderView: entries in order, folders first, the way up first") {
 
     QUIETED(desk.loop);
 
-    SAME(root->names(), (std::vector<std::string>{"home"}));
+    SAME(root->names(), (std::vector<std::string>{"..", "home"}));
+
+    root->picked(0);
+    QUIETED(desk.loop);
+
+    OUGHT(root->computer());
 
     desk.slow->sizes = {{"A", 5}, {"b", 1}};
 
@@ -622,8 +627,9 @@ TRIAL("FolderCard: where entries dropped on a row go") {
 
     QUIETED(desk.loop);
 
-    SAME(root->names(), (std::vector<std::string>{"home"}));
-    SAME(root->destination(0), std::optional<Path>{Path{"/home"}});
+    SAME(root->names(), (std::vector<std::string>{"..", "home"}));
+    OUGHT(!root->destination(0).has_value());
+    SAME(root->destination(1), std::optional<Path>{Path{"/home"}});
 
     const auto computer = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{});
 

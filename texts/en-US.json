@@ -140,7 +140,6 @@
     "pane": "Pane",
     "guide": "Help"
   },
-  "about": "twa {} — Twilight Archivist\nA file manager on the tal library.\nLicense: GNU GPL 3.0 or later.\nAuthor: hv6erT",
   "history": "History",
   "menu": {
     "open": {
@@ -238,6 +237,34 @@
     "options-broken": "The settings cannot be read: {}",
     "options-old": "This is a library of the old twa; Library → New… (Alt+B) sets it aside and founds a new one.",
     "options-unwritten": "Not written: {}"
+  },
+  "about-card": {
+    "title": "About",
+    "name": "twa — Twilight Archivist",
+    "version": "version {}",
+    "what": "A manager of files and libraries in the terminal",
+    "author": "hv6erT · github.com/hv6erT/twa · co-written by Claude AI (Anthropic)",
+    "licence": "Licence",
+    "gpl": "GNU GPL 3.0 or later",
+    "whole": "Enter: the whole text",
+    "built": "Built of",
+    "tal": "tal (talcite) · MIT",
+    "pdfium": "PDFium · BSD-3-Clause and others",
+    "pdfium-where": "whole texts: tal-render-pdfium --licenses",
+    "skins": "Skins from Midnight Commander · GPL 3.0",
+    "data": "Data of films",
+    "tmdb": "TMDB",
+    "tmdb-notice": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    "wikidata": "Wikidata · CC0",
+    "tvmaze": "TVmaze · CC BY-SA 4.0",
+    "anilist": "AniList",
+    "copy": "This copy",
+    "copy-system": "twa {} · {}",
+    "copy-settings": "Settings: {}",
+    "hint": "Enter on a licence opens its whole text · Ctrl+C copies “This copy” for a report of a fault",
+    "copied": "“This copy” is on the clipboard",
+    "uncopied": "Could not copy to the clipboard",
+    "licence-title": "Licence: {}"
   },
   "tree": {
     "title": "Tree",
@@ -634,6 +661,13 @@
     "panes": "Panes and cards",
     "removing": "Trash and erasing",
     "choices": {
+      "restored": "At the start",
+      "restored-note": "the state in state.json beside the settings",
+      "restored-all": "the last layout with its cards",
+      "restored-all-hint": "folders, previews, Options — as they were at the end",
+      "restored-folders": "the last layout, folders only",
+      "restored-folders-hint": "no cards of the program",
+      "restored-none": "one pane, the home folder",
       "start": "A new card shows",
       "start-current": "the folder of the card shown",
       "start-home": "the home folder",
@@ -749,6 +783,7 @@
     "none": "No key"
   },
   "top": {
+    "menu": "Menu",
     "layout": "Layout",
     "close": "Close"
   },

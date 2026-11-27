@@ -24,9 +24,7 @@ public:
 
     [[nodiscard]] const std::string& source_id() const { return source_id_; }
 
-    void arrow(std::optional<std::size_t> pane);
-
-    [[nodiscard]] std::optional<std::size_t> arrow() const { return arrow_; }
+    [[nodiscard]] const Card* pointed() const override { return source(); }
 
     [[nodiscard]] bool programmed() const override { return !source_id_.empty(); }
 
@@ -35,8 +33,6 @@ protected:
 
     virtual void marked();
 
-    [[nodiscard]] std::string arrowed(std::string base) const;
-
     void followed_into(tal::json::Value& record) const;
 
     void followed_from(const tal::json::Value& record);
@@ -44,7 +40,6 @@ protected:
 private:
     std::weak_ptr<Card> source_;
     std::string source_id_;
-    std::optional<std::size_t> arrow_;
     tal::Hook moved_;
     tal::Hook remarked_;
 };

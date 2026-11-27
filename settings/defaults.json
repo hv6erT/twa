@@ -12,6 +12,7 @@
   },
   "cards": {
     "start": "current",
+    "restored": "all",
     "hidden": true,
     "columns": ["size", "modified"],
     "bytes": false,

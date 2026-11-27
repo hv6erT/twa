@@ -63,10 +63,10 @@ MainMenu::Planned coming(std::string id, std::string text) { return MainMenu::Pl
 }
 
 // The menus of the bar `bar`, each position a command of `commands` with its text and key: File,
-// Edit, View, Go, Library, Window, Tools and Help, as twa's texts name them. A position is an
-// action of its own that runs the command, so that its letter (the first free one of its menu) and
-// whether it is enabled or checked are the menu's and not the command's: a command disabled in the
-// menu still runs on its key.
+// Edit, View (with Go and Window as its submenus, so that the bar keeps six titles), Library, Tools
+// and Help, as twa's texts name them. A position is an action of its own that runs the command, so
+// that its letter (the first free one of its menu) and whether it is enabled or checked are the
+// menu's and not the command's: a command disabled in the menu still runs on its key.
 MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), commands_(commands) {
     Plan panes{command("pane-left"), command("pane-right"), command("pane-up"), command("pane-down"), line()};
 
@@ -81,12 +81,12 @@ MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), com
           command("select-none"), line(), command("carry"), line(), command("journal")}},
         {said::mainmenu::view(),
          {command("filter"), command("hidden"), command("tree"), line(), sub(said::mainmenu::sort(), {command("sort-name"), command("sort-size"), command("sort-modified")}), command("folder-refresh"), line(),
-          command("layouts")}},
-        {said::mainmenu::go(), {command("folder-back"), command("folder-forward"), command("folder-up"), line(), command("history")}},
+          sub(said::mainmenu::go(), {command("folder-back"), command("folder-forward"), command("folder-up"), line(), command("history")}),
+          sub(said::mainmenu::window(),
+              {command("card-new"), command("console-new"), command("card-close"), command("card-next"), command("card-previous"), line(), command("pane-next"), command("pane-previous"),
+               sub(said::mainmenu::pane(), std::move(panes)), line(), command("unfollow")}),
+          line(), command("layouts")}},
         {said::mainmenu::library(), {command("library-new"), command("library-options")}},
-        {said::mainmenu::window(),
-         {command("card-new"), command("console-new"), command("card-close"), command("card-next"), command("card-previous"), line(), command("pane-next"), command("pane-previous"),
-          sub(said::mainmenu::pane(), std::move(panes)), line(), command("unfollow")}},
         {said::mainmenu::tools(), {command("palette"), command("queue"), command("queue-clear"), line(), command("options")}},
         {said::mainmenu::help(), {coming("help", said::mainmenu::guide()), command("keys"), line(), command("about")}},
     };

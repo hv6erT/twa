@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -73,11 +74,22 @@ public:
 private:
     tal::Task<void> listed(tal::Path folder);
 
+    tal::Task<std::vector<Line>> children(tal::Path folder);
+
+    void watch(const tal::Path& folder);
+
+    tal::Task<void> watched(tal::fs::Watch watch, tal::Path folder);
+
+    tal::Task<void> refreshed(tal::Path folder);
+
+    void removed(std::size_t from, std::size_t end);
+
     tal::Port<tal::fs::Files> files_;
     std::vector<PaneFolder> panes_;
     Browsing choosing_;
     bool hidden_ = false;
     std::vector<Line> lines_;
+    std::map<std::string, std::unique_ptr<tal::Scope>> watches_;
     tal::Scope reads_;
 };
 

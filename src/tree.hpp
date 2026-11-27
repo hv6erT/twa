@@ -93,6 +93,8 @@ public:
 
     [[nodiscard]] bool programmed() const override { return true; }
 
+    [[nodiscard]] const Card* pointed() const override { return follower(); }
+
     [[nodiscard]] tal::json::Value saved() const override;
 
     [[nodiscard]] std::shared_ptr<View> viewed() override;

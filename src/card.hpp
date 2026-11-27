@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -74,6 +75,12 @@ public:
 
     [[nodiscard]] virtual bool busy() const { return false; }
 
+    [[nodiscard]] virtual const Card* pointed() const { return nullptr; }
+
+    void arrow(std::optional<std::size_t> pane);
+
+    [[nodiscard]] std::optional<std::size_t> arrow() const { return arrow_; }
+
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
         return bell_.on<E>(std::move(what));
@@ -88,9 +95,12 @@ protected:
 
     void named_from(const tal::json::Value& record);
 
+    [[nodiscard]] std::string arrowed(std::string base) const;
+
 private:
     tal::Bell bell_;
     std::string id_;
+    std::optional<std::size_t> arrow_;
 };
 
 struct Deck {

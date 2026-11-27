@@ -25,6 +25,7 @@
 
 #include "arrangement.hpp"
 #include "console.hpp"
+#include "about.hpp"
 #include "founding.hpp"
 #include "photos.hpp"
 #include "layouts.hpp"
@@ -203,8 +204,9 @@ private:
 // when none come), that folder watched and a change in it read and spoken at once. The language the
 // options choose is the one spoken (main speaks it first); another chosen later is spoken at once,
 // every text of the screen with it, and a skin chosen or tried shows at once. The
-// panes and their cards come from `layout`, the text of a saved layout, when it reads; else, or
-// when it does not (`broken` then says why), one pane shows `home`. Files open through `desktop`,
+// panes and their cards come from `layout`, the text of a saved layout, when it reads and the
+// options bring it back (only its folder cards, when they say so); else, or when it does not
+// (`broken` then says why), one pane shows `home`. Files open through `desktop`,
 // programs run through `processes` (`launched`); a card whose program still runs asks before it
 // closes (`held`). Keys run the commands bound to them once nothing inside takes them, and F1–F20
 // before anything inside, so a program in a console never gets them; while panes are being chosen a
@@ -249,13 +251,16 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     menu_key_ = &over.children().add<tal::Label>();
     menu_key_->add_class("menukey");
     menubar_ = &over.children().add<tal::MenuBar>();
+    menubar_->folded = said::top::menu();
+    menubar_->share(tal::Share{1, 0});
     top_ = &over.children().add<TopBar>();
-    top_->share(tal::Share{1, 0});
+    over.share(tal::Share{0, 0, 2});
     workspace_ = &column.children().add<Workspace>();
 
     tal::Row& bar = column.children().add<tal::Row>(2);
 
     bar.add_class("bar");
+    bar.share(tal::Share{0, 0, 1});
     commanded();
     keys_checked();
     menu_ = std::make_unique<MainMenu>(*menubar_, commands_);
@@ -294,12 +299,25 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     summary_->share(tal::Share{1, 0});
     (void)bar.children().add<Shortcut>(commands_.find("options"));
 
+    const Restored restoring = options_->restored();
+    bool laid = false;
+
     if (layout) {
         try {
-            Arrangement made = arranged(tal::json::parsed(*layout), files_, options_);
+            const tal::json::Value record = tal::json::parsed(*layout);
 
-            workspace_->hold(std::move(made.decks), made.layout, std::move(made.parts));
-            starting_ = made.active;
+            if (const tal::json::Value* kept = record.kind() == tal::json::Kind::object ? record.find("folders") : nullptr) workspace_->sortings().read(*kept);
+
+            Arrangement made = arranged(record, files_, options_);
+
+            if (restoring == Restored::folders) foldered(made, files_, home_, options_->sorting());
+
+            if (restoring != Restored::none) {
+                workspace_->hold(std::move(made.decks), made.layout, std::move(made.parts));
+                starting_ = made.active;
+                laid = true;
+            }
+
             layout_newer_ = made.newer;
 
             if (made.newer) notices_.push_back(said::layout::newer());
@@ -308,7 +326,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         }
     }
 
-    if (!layout || !broken_.empty()) workspace_->hold({Deck{{std::make_shared<FolderCard>(files_, home_, options_->sorting())}, 0}}, "one");
+    if (!laid) workspace_->hold({Deck{{std::make_shared<FolderCard>(files_, home_, options_->sorting())}, 0}}, "one");
 
     first_ = tal::json::written(recorded(), true);
 
@@ -456,6 +474,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<OptionAsked>([this](OptionAsked& what) { asked_option(what); }));
     hooks_.add(workspace_->on<PropertyAsked>([this](PropertyAsked& what) { propertied(what); }));
     hooks_.add(workspace_->on<TreeOpened>([this](TreeOpened& what) { tree_opened(what.where); }));
+    hooks_.add(workspace_->on<LicenceAsked>([this](LicenceAsked& what) { licenced(what.licence); }));
     hooks_.add(workspace_->on<TreePinned>([this](TreePinned& what) { pinned(what.where); }));
     hooks_.add(workspace_->on<CardLifted>([this](CardLifted&) { top_->carrying(true); }));
     hooks_.add(workspace_->on<CardLanded>([this](CardLanded&) { top_->carrying(false); }));
@@ -483,8 +502,14 @@ std::optional<std::string> Screen::layout() const {
     return made;
 }
 
-// The layout as it is kept: the workspace's record.
-tal::json::Value Screen::recorded() const { return workspace_->saved(); }
+// The state as it is kept: the workspace's record, with the orders chosen by hand in the folders.
+tal::json::Value Screen::recorded() const {
+    tal::json::Value made = workspace_->saved();
+
+    if (workspace_->sortings().count() > 0) made.put("folders", workspace_->sortings().saved());
+
+    return made;
+}
 
 // Once shown: the sheet of twa, the focus in the pane that was active when the layout was kept (the
 // first, for a number no pane has), the main menu as things stand, and one message with what the
@@ -1340,6 +1365,8 @@ void Screen::reworded() {
     menu_.reset();
     (void)over.children().remove(*menubar_);
     menubar_ = &static_cast<tal::MenuBar&>(over.children().insert(at, std::make_shared<tal::MenuBar>()));
+    menubar_->folded = said::top::menu();
+    menubar_->share(tal::Share{1, 0});
     menu_ = std::make_unique<MainMenu>(*menubar_, commands_);
     palette_ = std::make_shared<tal::Palette>(commands_.all(), said::palette());
     catalogued();
@@ -1576,11 +1603,25 @@ tal::Task<void> Screen::reruled(std::string extension) {
     (void)shown(form);
 }
 
-// "About": twa's name, version, license and author in a short window.
+// "About": the card of the program in the active pane (`AboutCard`), or the one there is, picked.
 void Screen::about() {
-    auto ok = std::make_shared<tal::Action>("OK");
+    Pane* pane = workspace_->active();
 
-    (void)shown(std::make_shared<tal::Message>(said::title(), said::about(TWA_VERSION), std::vector<std::shared_ptr<tal::Action>>{ok}));
+    if (pane == nullptr) return;
+
+    for (Card* one : workspace_->cards())
+        if (dynamic_cast<AboutCard*>(one) != nullptr) {
+            workspace_->pick(*one);
+
+            return;
+        }
+
+    (void)workspace_->add(std::make_shared<AboutCard>(clipboard_, options_->settings().where()), *pane);
+}
+
+// The whole text of the licence `which` in a card of the active pane.
+void Screen::licenced(Licence which) {
+    if (Pane* pane = workspace_->active()) (void)workspace_->add(std::make_shared<LicenceCard>(which), *pane);
 }
 
 // The positions of the main menu as things stand, before it shows (the command "menu", a press on

@@ -106,12 +106,12 @@ bool there(Desk& desk, const char* where) {
 }
 
 // Alt+D lays out two panes and shows the tree beside the folder card, open down to its folder,
-// which it leads, the focus in the tree; a file carried onto a folder of the tree, lit, is copied
-// there; the cursor moved shows its folder in the card, Enter takes
-// the focus there. Ctrl+N makes a folder in the folder under the cursor and the tree goes onto it,
-// F2 renames it, Del puts it in the trash; Ctrl+C there and Ctrl+V on another folder copy it.
-// Ctrl+D pins a folder among the favourites at the top, kept in the settings, and again takes it
-// off; Alt+S weighs the folders shown. The layout keeps the tree and what it leads.
+// which it leads and whose pane its title names ("Tree → 2"), the focus in the tree; a file carried
+// onto a folder of the tree, lit, is copied there; the cursor moved shows its folder in the card,
+// Enter takes the focus there. Ctrl+N makes a folder in the folder under the cursor and the tree
+// goes onto it, F2 renames it, Del puts it in the trash; Ctrl+C there and Ctrl+V on another folder
+// copy it. Ctrl+D pins a folder among the favourites at the top, kept in the settings, and again
+// takes it off; Alt+S weighs the folders shown. The layout keeps the tree and what it leads.
 TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with the layout") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
@@ -135,6 +135,7 @@ TRIAL("Tree: a folder card led, files handled, favourites and weights, kept with
     SAME(space.panes().size(), std::size_t{2});
     SAME(space.pane_of(*tree), space.active());
     OUGHT(tree->follower() == &shown.folder());
+    SAME(tree->title(), twa::said::tree::title() + " → " + std::to_string(space.pane_of(shown.folder())->number()));
     SAME(tree->place(), std::optional<Path>{Path{"/home/Filmy"}});
     OUGHT(scene.where("├─▸ Dokumenty").has_value());
     OUGHT(scene.where("└─▸ Filmy").has_value());

@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/action.hpp"
@@ -56,6 +57,24 @@ struct Listing {
     friend bool operator==(const Listing&, const Listing&) = default;
 };
 
+class Sortings {
+public:
+    [[nodiscard]] std::optional<Sorting> of(const tal::Path& folder) const;
+
+    void keep(const tal::Path& folder, Sorting how);
+
+    [[nodiscard]] tal::json::Value saved() const;
+
+    void read(const tal::json::Value& record);
+
+    [[nodiscard]] std::size_t count() const { return kept_.size(); }
+
+    static constexpr std::size_t most = 200;
+
+private:
+    std::vector<std::pair<tal::Path, Sorting>> kept_;
+};
+
 class FolderCard : public Card {
 public:
     FolderCard(tal::Port<tal::fs::Files> files, tal::Path folder, Sorting sorting = {}, std::optional<std::string> cursor = std::nullopt);
@@ -63,6 +82,8 @@ public:
     ~FolderCard() override;
 
     [[nodiscard]] static std::shared_ptr<FolderCard> restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record);
+
+    void remember(std::shared_ptr<Sortings> kept);
 
     [[nodiscard]] std::string kind() const override { return "folder"; }
 
@@ -192,6 +213,8 @@ private:
     tal::Path folder_;
     tal::Path wanted_;
     Sorting sorting_;
+    std::shared_ptr<Sortings> sortings_;
+    bool fresh_ = true;
     Listing listing_;
     Filter filter_;
     std::vector<tal::fs::Entry> entries_;

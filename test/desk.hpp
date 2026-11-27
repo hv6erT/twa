@@ -48,6 +48,8 @@ public:
 
     bool known_held = false;
 
+    bool unwatched = false;
+
     std::map<std::string, std::string> roots;
 
     std::vector<tal::fs::Volume> added;
@@ -92,7 +94,7 @@ public:
 
     [[nodiscard]] tal::Task<std::optional<tal::Path>> known(tal::fs::Known which) override;
 
-    [[nodiscard]] tal::fs::Watch watch(const tal::Path& folder, bool deep = false) override { return memory_->watch(folder, deep); }
+    [[nodiscard]] tal::fs::Watch watch(const tal::Path& folder, bool deep = false) override { return unwatched ? tal::fs::Watch{} : memory_->watch(folder, deep); }
 
 private:
     std::shared_ptr<tal::fs::Memory> memory_;

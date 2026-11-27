@@ -15,6 +15,7 @@
 #include "filter.hpp"
 #include "info.hpp"
 #include "said.hpp"
+#include "about.hpp"
 #include "tree.hpp"
 
 namespace twa {
@@ -547,8 +548,10 @@ void Pane::viewed() {
 
 // Hears the cards: a new title is laid out on the strip again, which scrolls to the shown card;
 // entries carried off a card landing, a card asking to be closed, a file asked to be opened, a
-// filter given, an option asked to be changed and a property asked to be changed or copied are told
-// on (`EntriesLanded`, `CloseAsked`, `FileOpenAsked`, `Filtered`, `OptionAsked`, `PropertyAsked`).
+// filter given, an option asked to be changed, a property asked to be changed or copied, a place of
+// a tree opened or pinned and a licence asked for are told on (`EntriesLanded`, `CloseAsked`,
+// `FileOpenAsked`, `Filtered`, `OptionAsked`, `PropertyAsked`, `TreeOpened`, `TreePinned`,
+// `LicenceAsked`).
 void Pane::heard() {
     heard_.clear();
 
@@ -565,6 +568,7 @@ void Pane::heard() {
         heard_.push_back(one->on<PropertyAsked>([this](PropertyAsked& what) { notified(what); }));
         heard_.push_back(one->on<TreeOpened>([this](TreeOpened& what) { notified(what); }));
         heard_.push_back(one->on<TreePinned>([this](TreePinned& what) { notified(what); }));
+        heard_.push_back(one->on<LicenceAsked>([this](LicenceAsked& what) { notified(what); }));
     }
 }
 

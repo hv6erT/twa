@@ -52,6 +52,8 @@ struct KeyEntry {
 
 enum class CardStart { current, home, computer };
 
+enum class Restored { all, folders, none };
+
 enum class Trashless { ask, skip, erase };
 
 struct Rule {
@@ -124,6 +126,10 @@ public:
     [[nodiscard]] CardStart card_start() const;
 
     void card_start(CardStart one);
+
+    [[nodiscard]] Restored restored() const;
+
+    void restored(Restored one);
 
     [[nodiscard]] Listing listing() const;
 

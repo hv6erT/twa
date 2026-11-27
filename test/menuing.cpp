@@ -23,6 +23,7 @@
 
 #include "tal/testing.hpp"
 
+#include "about.hpp"
 #include "desk.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
@@ -99,15 +100,16 @@ bool lettered(const tal::Action& one) {
 
 }
 
-// The bar on top: F10, then the titles File, Edit, View, Go, Library, Window, Tools and Help in
-// order, with "⊞ Layout" still at the right end. F10 opens the first menu and Esc closes it. Every
-// position has a letter of its text no other position of its menu has, and the key of its command,
-// which no other command has built in; a letter runs its command. Positions follow things as they
-// stand each time the menu opens: "Open" only on an entry, "Open with" only on a file, Back only
-// with a way back, Paste only with something handed; Help waits for twa to have it, the list of
-// keys is there; the sorting of the card is checked with its way, and the active pane among the
-// panes there are. A press on a title opens its menu as things stand too. About tells twa's
-// version. A key the command takes later shows on its position.
+// The bar on top: F10, then the titles File, Edit, View, Library, Tools and Help in order (Go and
+// Window are submenus of View), with "⊞ Layout" still at the right end. F10 opens the first menu
+// and Esc closes it. Every position has a letter of its text no other position of its menu has, and
+// the key of its command, which no other command has built in; a letter runs its command. Positions
+// follow things as they stand each time the menu opens: "Open" only on an entry, "Open with" only
+// on a file, Back only with a way back, Paste only with something handed; Help waits for twa to
+// have it, the list of keys is there; the sorting of the card is checked with its way, and the
+// active pane among the panes there are. A press on a title opens its menu as things stand too.
+// About opens the card of the program, which tells twa's version. View holds Go and Window, Window
+// holds the panes. A key the command takes later shows on its position.
 TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as things stand") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
@@ -122,8 +124,8 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
 
     OUGHT(top.starts_with(" F10 "));
 
-    for (const std::string& title : {twa::said::mainmenu::file(), twa::said::mainmenu::edit(), twa::said::mainmenu::view(), twa::said::mainmenu::go(),
-                                     twa::said::mainmenu::library(), twa::said::mainmenu::window(), twa::said::mainmenu::tools(), twa::said::mainmenu::help()}) {
+    for (const std::string& title : {twa::said::mainmenu::file(), twa::said::mainmenu::edit(), twa::said::mainmenu::view(), twa::said::mainmenu::library(),
+                                     twa::said::mainmenu::tools(), twa::said::mainmenu::help()}) {
         const std::size_t at = top.find(" " + title + " ");
 
         OUGHT(at != std::string::npos && at > last);
@@ -131,6 +133,8 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     }
 
     OUGHT(top.find(twa::said::top::layout()) > last);
+    OUGHT(top.find(" " + twa::said::mainmenu::go() + " ") == std::string::npos);
+    OUGHT(top.find(" " + twa::said::mainmenu::window() + " ") == std::string::npos);
 
     scene.press(Key{Code::f10});
     settled(desk, scene);
@@ -209,8 +213,22 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     OUGHT(shown.screen->menubar().opened());
     OUGHT(!shown.at("open-with").enabled());
 
+    scene.click(scene.where(twa::said::mainmenu::window()).value_or(tal::Spot{}));
+    settled(desk, scene);
+
+    OUGHT(scene.where(shown.screen->commands().find("card-new")->text()).has_value());
+
+    scene.click(scene.where(twa::said::mainmenu::pane()).value_or(tal::Spot{}));
+    settled(desk, scene);
+
+    OUGHT(scene.where(shown.screen->commands().find("pane-2")->text()).has_value());
+
+    scene.press(Key{Code::escape});
+    scene.press(Key{Code::escape});
     scene.press(Key{Code::escape});
     settled(desk, scene);
+
+    OUGHT(!shown.screen->menubar().opened());
     scene.press(Key{Code::enter});
     settled(desk, scene);
     looked(desk, scene);
@@ -230,10 +248,10 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     shown.at("about").run();
     settled(desk, scene);
 
-    OUGHT(dynamic_cast<tal::Message*>(shown.layers->top()) != nullptr);
+    OUGHT(dynamic_cast<twa::AboutCard*>(shown.screen->workspace().active()->card()) != nullptr);
     OUGHT(scene.where(TWA_VERSION).has_value());
 
-    scene.press(Key{Code::enter});
+    shown.screen->commands().find("card-close")->run();
     settled(desk, scene);
     shown.screen->commands().find("copy-to")->key(Key::from_string("Ctrl+K"));
 

@@ -10,6 +10,11 @@ namespace twa {
 
 namespace {
 
+// The columns and the rows a pane keeps at least in a split; where a split has less room than that
+// for each, the panes not active give up their place.
+constexpr int least_wide = 24;
+constexpr int least_high = 6;
+
 // A pane.
 Shape pane() { return Shape{}; }
 
@@ -23,6 +28,7 @@ std::shared_ptr<tal::Node> grown(const Shape& shape, const std::vector<std::shar
     auto made = std::make_shared<tal::Split>(*shape.axis);
 
     made->share(tal::Share{1, 0});
+    made->least = *shape.axis == tal::Axis::horizontal ? least_wide : least_high;
 
     for (std::size_t at = 0; at < shape.kids.size(); ++at) {
         tal::Node& child = made->children().add(grown(shape.kids[at], panes, next));

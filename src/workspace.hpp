@@ -20,6 +20,7 @@
 
 #include "card.hpp"
 #include "carried.hpp"
+#include "folder.hpp"
 #include "pane.hpp"
 
 namespace twa {
@@ -95,6 +96,8 @@ public:
 
     void arrowed();
 
+    [[nodiscard]] Sortings& sortings() const { return *sortings_; }
+
     void choose(Choice one);
 
     [[nodiscard]] bool choosing() const { return choice_.has_value(); }
@@ -117,6 +120,8 @@ private:
     };
 
     void placed(std::vector<std::shared_ptr<Pane>> panes, const std::string& layout, const std::vector<double>& parts);
+
+    void remembered();
 
     void heard(Pane& pane);
 
@@ -150,6 +155,7 @@ private:
     std::map<const Pane*, tal::Hooks> heard_;
     tal::Spot over_;
     std::vector<std::weak_ptr<tal::Node>> recent_;
+    std::shared_ptr<Sortings> sortings_ = std::make_shared<Sortings>();
     std::optional<Choice> choice_;
     tal::Hooks hooks_;
 };

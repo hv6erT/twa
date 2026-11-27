@@ -3,10 +3,12 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "tal/document.hpp"
 #include "tal/fs.hpp"
 #include "tal/key.hpp"
+#include "tal/model.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/scene.hpp"
@@ -19,7 +21,7 @@
 #include "said.hpp"
 
 // The window of the folders: the lines of the branches of its tree, hidden folders shown and hidden
-// by Alt+., and letters typed that jump among the folders of a level.
+// by Alt+., letters typed that jump among the folders of a level, and the tree following the disk.
 
 namespace {
 
@@ -185,4 +187,76 @@ TRIAL("Browse: the lines of the branches, hidden folders, letters that jump") {
     Shown::settled(desk, again);
 
     OUGHT(hidden.form->folders().row_of(Path{"/home/.config"}).has_value());
+}
+
+namespace {
+
+// The names of the folders right under the row of `folder` in the tree of `shown`, in order.
+std::vector<std::string> under(const Shown& shown, const Path& folder) {
+    const twa::FolderTree& tree = shown.form->folders();
+    const std::optional<std::size_t> row = tree.row_of(folder);
+    std::vector<std::string> made;
+
+    if (!row) return made;
+
+    for (std::size_t at = *row + 1; at < tree.rows() && tree.depth(at) > tree.depth(*row); ++at)
+        if (tree.depth(at) == tree.depth(*row) + 1) made.emplace_back(tree.line(at).where.name());
+
+    return made;
+}
+
+}
+
+// The tree watches the folders it shows open: a folder made comes in at its place in the order, a
+// folder removed leaves with all below it, one emptied has no branch any more, and a file changes
+// nothing; a closed folder is not read again until it is opened, and then shows what is there.
+TRIAL("Browse: the tree follows the disk while its folders are open") {
+    Desk desk;
+    Scene scene{{.screen = {80, 24}}};
+
+    furnished(desk);
+
+    Shown shown{desk, scene, false};
+    twa::FolderTree& tree = shown.form->folders();
+
+    (void)tal::wait(desk.loop, tree.revealed(Path{"/home/Dom/Zeszyty"}));
+    (void)tal::wait(desk.loop, tree.revealed(Path{"/home/Dokumenty/Alfa"}));
+    Shown::settled(desk, scene);
+
+    SAME(under(shown, Path{"/home"}), (std::vector<std::string>{"Dokumenty", "Dom", "Dół", "Filmy"}));
+
+    desk.folder("/home/Ela");
+    desk.file("/home/notatki.txt", "x");
+    Shown::settled(desk, scene);
+
+    SAME(under(shown, Path{"/home"}), (std::vector<std::string>{"Dokumenty", "Dom", "Dół", "Ela", "Filmy"}));
+
+    desk.gone("/home/Dom");
+    Shown::settled(desk, scene);
+
+    SAME(under(shown, Path{"/home"}), (std::vector<std::string>{"Dokumenty", "Dół", "Ela", "Filmy"}));
+    OUGHT(!tree.row_of(Path{"/home/Dom/Zeszyty"}).has_value());
+
+    desk.gone("/home/Dokumenty/Alfa");
+    Shown::settled(desk, scene);
+
+    OUGHT(tree.branch(*tree.row_of(Path{"/home/Dokumenty"})) == tal::Branch::leaf);
+
+    desk.folder("/home/Dokumenty/Beta");
+    Shown::settled(desk, scene);
+
+    SAME(under(shown, Path{"/home/Dokumenty"}), (std::vector<std::string>{"Beta"}));
+    OUGHT(tree.branch(*tree.row_of(Path{"/home/Dokumenty"})) == tal::Branch::open);
+
+    tree.open(*tree.row_of(Path{"/home/Dokumenty"}), false);
+    desk.folder("/home/Dokumenty/Gamma");
+    Shown::settled(desk, scene);
+
+    OUGHT(under(shown, Path{"/home/Dokumenty"}).empty());
+    OUGHT(tree.branch(*tree.row_of(Path{"/home/Dokumenty"})) == tal::Branch::closed);
+
+    tree.open(*tree.row_of(Path{"/home/Dokumenty"}), true);
+    Shown::settled(desk, scene);
+
+    SAME(under(shown, Path{"/home/Dokumenty"}), (std::vector<std::string>{"Beta", "Gamma"}));
 }

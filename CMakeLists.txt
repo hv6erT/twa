@@ -41,6 +41,7 @@ endfunction()
 
 # Everything of twa but its main: what the program and its trials share.
 add_library(twa-core STATIC
+  src/about.cpp
   src/arrangement.cpp
   src/browse.cpp
   src/card.cpp
@@ -90,6 +91,11 @@ tal_embedded(twa-core twa::skinfiles skins/zmierzch.json skins/papier.json skins
 # The settings of twa: the built-in values (settings/defaults.json) made into twa::preset, the
 # file of the person's keeping only what they changed.
 tal_settings(twa-core settings/defaults.json twa::preset)
+# The licences the card "About" shows whole: twa's (LICENSE) and tal's, from the checkout of
+# talcite, under names of their own (twa::licences::twa, twa::licences::tal).
+configure_file(LICENSE "${CMAKE_CURRENT_BINARY_DIR}/licences/twa.txt" COPYONLY)
+configure_file("${TWA_TAL}/LICENSE" "${CMAKE_CURRENT_BINARY_DIR}/licences/tal.txt" COPYONLY)
+tal_embedded(twa-core twa::licences "${CMAKE_CURRENT_BINARY_DIR}/licences/twa.txt" "${CMAKE_CURRENT_BINARY_DIR}/licences/tal.txt")
 target_compile_definitions(twa-core PUBLIC TWA_VERSION="${PROJECT_VERSION}")
 target_include_directories(twa-core PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/tal-embedded/twa-core")
 

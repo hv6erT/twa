@@ -17,11 +17,16 @@
 #include "info.hpp"
 #include "layouts.hpp"
 #include "said.hpp"
+#include "about.hpp"
 #include "tree.hpp"
 
 namespace twa {
 
 namespace {
+
+// The rows the workspace keeps at least: with fewer on the screen, the bars over and under it give
+// up theirs.
+constexpr int roomy = 10;
 
 // The panes under `from` in the order of the tree: a split's children one after another, each
 // pane once.
@@ -72,7 +77,7 @@ bool takes(const tal::Path& folder, const EntriesCarried& entries) {
 // cards or the choice change.
 Workspace::Workspace() {
     classes({"workspace"});
-    share(tal::Share{1, 0});
+    share(tal::Share{1, roomy});
 
     hooks_.add(on<tal::MouseEvent>(
         [this](tal::MouseEvent& what) {
@@ -173,6 +178,7 @@ void Workspace::hold(std::vector<Deck> decks, std::string_view layout, std::vect
 
     active_ = made.front()->weak_from_this();
     placed(std::move(made), found->id, parts);
+    remembered();
     lit(active());
     renumbered();
     told();
@@ -193,11 +199,19 @@ Card& Workspace::add(std::shared_ptr<Card> card, Pane& into) {
     Card& made = *card;
 
     into.put(std::move(card), into.cards().size());
+    remembered();
     into.show(made);
     activate(into);
     arrowed();
 
     return made;
+}
+
+// Gives every folder card the orders chosen by hand in the folders (`sortings`), which it takes on
+// as it shows a folder and keeps its own in.
+void Workspace::remembered() {
+    for (Card* one : cards())
+        if (auto* folder = dynamic_cast<FolderCard*>(one)) folder->remember(sortings_);
 }
 
 // Closes `card`: its pane shows the card before it (after it, for the first), or nothing when it
@@ -502,18 +516,14 @@ Pane* Workspace::pane_of(const Card& one) const {
     return nullptr;
 }
 
-// Points every card that follows another at the number of the pane holding that one, and at
-// nothing when no pane does.
+// Points every card that points at another (`Card::pointed`: one that follows a folder card, a tree
+// that leads one) at the number of the pane holding that one, and at nothing when no pane does.
 void Workspace::arrowed() {
     for (Card* one : cards()) {
-        auto* following = dynamic_cast<Following*>(one);
+        const Card* to = one->pointed();
+        const Pane* pane = to != nullptr ? pane_of(*to) : nullptr;
 
-        if (following == nullptr) continue;
-
-        const FolderCard* source = following->source();
-        const Pane* pane = source != nullptr ? pane_of(*source) : nullptr;
-
-        following->arrow(pane != nullptr ? std::optional<std::size_t>{pane->number()} : std::nullopt);
+        one->arrow(pane != nullptr ? std::optional<std::size_t>{pane->number()} : std::nullopt);
     }
 }
 
@@ -633,8 +643,9 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 
 // Listens to `pane`: what is dropped on it, its strip picking, closing, asking for, lifting and
 // landing cards, entries carried from it landing, files asked to be opened, filters given, options
-// asked to be changed, and "Open a card" (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`,
-// `CardAsked` and `OpenAsked` of the workspace).
+// and properties asked to be changed, places of a tree opened and pinned, licences asked for, and
+// "Open a card" (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`, `PropertyAsked`,
+// `TreeOpened`, `TreePinned`, `LicenceAsked`, `CardAsked` and `OpenAsked` of the workspace).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -671,6 +682,11 @@ void Workspace::heard(Pane& pane) {
     }));
     hooks.add(pane.on<TreePinned>([this](TreePinned& what) {
         TreePinned told_on{what.where};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<LicenceAsked>([this](LicenceAsked& what) {
+        LicenceAsked told_on{what.licence};
 
         notified(told_on);
     }));
@@ -796,9 +812,24 @@ std::shared_ptr<Card> Workspace::taken(Pane& pane, Card& card) {
     return made;
 }
 
-// Shows `pane` as the active one and every other pane as not.
+// Shows `pane` as the active one and every other pane as not. Where the room is too short for the
+// panes side by side, the others give up their place to it: in every split, the children not
+// holding it yield (`tal::Share::yields`).
 void Workspace::lit(const Pane* pane) {
     for (Pane* one : panes()) one->active(one == pane);
+
+    std::vector<tal::Split*> held;
+
+    for (tal::Node& child : children()) splits(child, held);
+
+    for (tal::Split* split : held)
+        for (tal::Node& one : split->children()) {
+            bool holds = false;
+
+            for (const tal::Node* at = pane; at != nullptr && !holds; at = at->parent()) holds = at == &one;
+
+            one.share(tal::Share{1, 0, holds ? 0 : 1});
+        }
 }
 
 // Whether `pane` takes `entries`: it shows a folder of the same files (not this computer) that

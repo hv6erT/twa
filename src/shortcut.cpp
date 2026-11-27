@@ -11,14 +11,17 @@ namespace twa {
 
 namespace {
 
+// The columns of the bar from which a command shows its text beside its key.
+constexpr int roomy = 100;
+
 // The key of `one` as the foot of the screen writes it ("Ctrl+P"), or nothing.
 std::string key_of(const tal::Action& one) { return one.key() ? tal::to_string(*one.key()) : std::string{}; }
 
 }
 
 // A command at the foot of the screen, in the class "shortcut": its key in the look of the part
-// "key", then its text, which it follows when it changes. A click runs it (the document gives it
-// the state `hover` under the mouse).
+// "key", then its text, which it follows when it changes; in a bar narrower than 100 columns its
+// key alone. A click runs it (the document gives it the state `hover` under the mouse).
 Shortcut::Shortcut(std::shared_ptr<tal::Action> one) : action_(std::move(one)) {
     classes({"shortcut"});
 
@@ -31,21 +34,25 @@ Shortcut::Shortcut(std::shared_ptr<tal::Action> one) : action_(std::move(one)) {
     hooks_.add(action_->on<tal::Altered>([this](tal::Altered&) { relayout(); }));
 }
 
-// The key, a space, the text between spaces.
+// The key, a space, the text between spaces; in a bar narrower than 100 columns, the key and a
+// space, when the command has one.
 tal::Size Shortcut::measure(tal::Limits room) const {
-    (void)room;
-
     const std::string key = key_of(*action_);
+    const int keyed = tal::text::width(key, rendering());
 
-    return tal::Size{tal::text::width(key, rendering()) + tal::text::width(action_->text(), rendering()) + 2, 1};
+    if (!key.empty() && room.most.wide < roomy) return tal::Size{keyed + 1, 1};
+
+    return tal::Size{keyed + tal::text::width(action_->text(), rendering()) + 2, 1};
 }
 
-// The key in the look of "key", then " text " in the look of the command.
+// The key in the look of "key", then " text " in the look of the command, or a space alone where
+// it is given only room for the key.
 void Shortcut::paint(tal::Canvas& onto) const {
     const std::string key = key_of(*action_);
     const int x = onto.put({0, 0}, key, look("key"));
+    const bool bare = !key.empty() && onto.size().wide <= x + 1;
 
-    (void)onto.put({x, 0}, " " + action_->text() + " ", look());
+    (void)onto.put({x, 0}, bare ? std::string{" "} : " " + action_->text() + " ", look());
 }
 
 }

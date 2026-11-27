@@ -295,9 +295,14 @@ void SkinTiles::drawn(tal::Canvas& inside, std::size_t which, tal::States states
     const tal::Look window = styled(dialog_line, {}, {});
 
     row({10, 2}, 9, " " + said::options::sample::question(), styled(label_line, {}, {}));
-    inside.fill(tal::Area{{10, 3}, {9, 1}}, window);
-    (void)inside.put({11, 3}, " " + said::options::sample::yes() + " ", styled(button_line, focus, {}));
-    (void)inside.put({11 + 2 + tal::text::width(said::options::sample::yes()), 3}, " " + said::options::sample::no() + " ", styled(button_line, {}, {}));
+    const tal::Area buttons{{10, 3}, {9, 1}};
+    tal::Canvas held = inside.within(buttons);
+
+    inside.fill(buttons, window);
+
+    const int yes = held.put({1, 0}, said::options::sample::yes(), styled(button_line, focus, {}));
+
+    (void)held.put({1 + yes + 1, 0}, said::options::sample::no(), styled(button_line, {}, {}));
 
     inside.fill(tal::Area{{0, 5}, {wide, 1}}, styled(bar_line, {}, {}));
 

@@ -77,7 +77,7 @@ void TopBar::carrying(bool on) {
     if (on == carrying_) return;
 
     carrying_ = on;
-    repaint();
+    relayout();
 }
 
 // What is carried is no longer over "✕ Close".
@@ -91,17 +91,20 @@ void TopBar::unlit() {
 // Shows `key`, the key of the window of the layouts, before "⊞ Layout"; none shows nothing.
 void TopBar::shortcut(std::optional<tal::Key> key) {
     key_ = key;
-    repaint();
+    relayout();
 }
 
 // The bar in the language spoken now: its words measured again.
 void TopBar::respoken() { relayout(); }
 
-// A row as wide as it is given.
+// As wide as the key and "⊞ Layout" with a cell after them, and "✕ Close" with a cell before the
+// key while a card is carried.
 tal::Size TopBar::measure(tal::Limits room) const {
     (void)room;
 
-    return tal::Size{0, 1};
+    const int layout = tal::text::width(key_said() + layout_said(), rendering()) + 1;
+
+    return tal::Size{carrying_ ? layout + tal::text::width(close_said(), rendering()) + 1 : layout, 1};
 }
 
 // The bar's look across, the key and "⊞ Layout" and, while a card is carried, "✕ Close".

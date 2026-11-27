@@ -111,11 +111,11 @@ std::size_t row_of(const Shown& shown, const std::string& text) {
 
 }
 
-// F9 opens the options on the look, the focus in the thumbnails of the skins. ← goes to the parts,
-// ↓ there shows the language, the layouts, the panes and cards, the trash and erasing, the library
-// and the keys,
-// Enter goes into them, Esc comes back. The card keeps its part in the layout and comes
-// back on it; Help → Keyboard shortcuts turns the card there to the keys.
+// F9 opens the options on the look, the focus in the thumbnails of the skins, whose buttons stay
+// inside the window drawn in them. ← goes to the parts, ↓ there shows the language, the layouts,
+// the panes and cards, the trash and erasing, the library and the keys, Enter goes into them, Esc
+// comes back. The card keeps its part in the layout and comes back on it; Help → Keyboard shortcuts
+// turns the card there to the keys.
 TRIAL("Options: the parts, the way between them, kept in the layout") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
@@ -131,6 +131,16 @@ TRIAL("Options: the parts, the way between them, kept in the layout") {
 
         SAME(shown.document.focused(), static_cast<tal::Node*>(view.tiles()));
         OUGHT(scene.where(twa::said::options::skin()).has_value());
+
+        const std::optional<tal::Spot> asked = scene.where(" " + twa::said::options::sample::question());
+
+        OUGHT(asked.has_value());
+        OUGHT(scene.at({asked->x + 9, asked->y + 1}) == scene.at({asked->x + 9, asked->y}));
+        std::string buttons;
+
+        for (int x = asked->x; x < asked->x + 9; ++x) buttons += scene.at({x, asked->y + 1}).cluster;
+
+        OUGHT(buttons.find(twa::said::options::sample::no()) != std::string::npos);
 
         scene.press(Key{Code::left});
         settled(desk, scene);
@@ -930,11 +940,12 @@ std::vector<std::string> column_of(const twa::FolderCard& card, std::size_t colu
 
 }
 
-// The panes and cards: groups of choices, (•) one of a group and [x] on and off. Hidden files go
-// and come back in the cards at once, by the choice and by the command; the columns follow, the
-// size in bytes grouped, the day of birth and the rights; a new card starts as chosen, in the order
-// chosen; folders first or among the files in the cards already open. The file keeps only what
-// differs from the built-in values.
+// The panes and cards: groups of choices, (•) one of a group and [x] on and off; what twa brings
+// back at the start is one of them, kept in the settings. Hidden files go and come back in the
+// cards at once, by the choice and by the command; the columns follow, the size in bytes grouped,
+// the day of birth and the rights; a new card starts as chosen, in the order chosen; folders first
+// or among the files in the cards already open. The file keeps only what differs from the built-in
+// values.
 TRIAL("Options: panes and cards chosen, the folder cards following at once") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
@@ -954,17 +965,32 @@ TRIAL("Options: panes and cards chosen, the folder cards following at once") {
     shown.screen->optioned(OptionsPart::panes);
     settled(desk, scene);
 
-    SAME(shown.cell(0), twa::said::options::choices::start());
-    SAME(shown.cell(1), "  (•) " + twa::said::options::choices::start_current());
-    SAME(shown.cell(5), "  [x] " + twa::said::options::choices::hidden_shown());
-    SAME(shown.cell(4, 1), twa::said::options::choices::hidden_key("Alt+."));
+    SAME(shown.cell(0), twa::said::options::choices::restored());
+    SAME(shown.cell(1), "  (•) " + twa::said::options::choices::restored_all());
 
-    picked(shown, desk, scene, 4);
-    picked(shown, desk, scene, 5);
+    picked(shown, desk, scene, 2);
+
+    OUGHT(options.restored() == twa::Restored::folders);
+    OUGHT(settings_text(desk).find(R"("restored": "folders")") != std::string::npos);
+
+    picked(shown, desk, scene, 3);
+
+    OUGHT(options.restored() == twa::Restored::none);
+
+    picked(shown, desk, scene, 1);
+
+    OUGHT(options.restored() == twa::Restored::all);
+    SAME(shown.cell(4), twa::said::options::choices::start());
+    SAME(shown.cell(5), "  (•) " + twa::said::options::choices::start_current());
+    SAME(shown.cell(9), "  [x] " + twa::said::options::choices::hidden_shown());
+    SAME(shown.cell(8, 1), twa::said::options::choices::hidden_key("Alt+."));
+
+    picked(shown, desk, scene, 8);
+    picked(shown, desk, scene, 9);
 
     SAME(column_of(home, 0), (std::vector<std::string>{"B", "a.txt", "c.txt"}));
     SAME(home.total(), std::size_t{3});
-    SAME(shown.cell(5), "  [ ] " + twa::said::options::choices::hidden_shown());
+    SAME(shown.cell(9), "  [ ] " + twa::said::options::choices::hidden_shown());
     OUGHT(settings_text(desk).find(R"("hidden": false)") != std::string::npos);
 
     shown.screen->commands().find("hidden")->run();
@@ -973,28 +999,28 @@ TRIAL("Options: panes and cards chosen, the folder cards following at once") {
     SAME(column_of(home, 0).size(), std::size_t{4});
     OUGHT(settings_text(desk).find("hidden") == std::string::npos);
 
-    picked(shown, desk, scene, 9);
-    picked(shown, desk, scene, 10);
     picked(shown, desk, scene, 13);
+    picked(shown, desk, scene, 14);
+    picked(shown, desk, scene, 17);
 
     SAME(column_of(home, 1)[1], tal::text::number(1500, 0));
     SAME(column_of(home, 3)[1], tal::text::date(*tal::wait(desk.loop, desk.memory->look(Path{"/home/a.txt"})).created, tal::text::Style::date));
     SAME(column_of(home, 4)[1], std::string{"rw-r--r--"});
 
-    picked(shown, desk, scene, 7);
-    picked(shown, desk, scene, 12);
+    picked(shown, desk, scene, 11);
+    picked(shown, desk, scene, 16);
 
     SAME(column_of(home, 1)[1], tal::text::date(tal::wait(desk.loop, desk.memory->look(Path{"/home/a.txt"})).modified, tal::text::Style::date));
     OUGHT(settings_text(desk).find(R"("created")") != std::string::npos);
     OUGHT(settings_text(desk).find(R"("size")") == std::string::npos);
 
-    picked(shown, desk, scene, 19);
+    picked(shown, desk, scene, 23);
 
     SAME(column_of(home, 0), (std::vector<std::string>{"a.txt", "B", "c.txt", "secret.txt"}));
 
-    picked(shown, desk, scene, 16);
-    picked(shown, desk, scene, 18);
-    picked(shown, desk, scene, 3);
+    picked(shown, desk, scene, 20);
+    picked(shown, desk, scene, 22);
+    picked(shown, desk, scene, 7);
 
     OUGHT(options.sorting() == (twa::Sorting{twa::Order::size, true}));
     OUGHT(options.card_start() == twa::CardStart::computer);
@@ -1009,7 +1035,7 @@ TRIAL("Options: panes and cards chosen, the folder cards following at once") {
     shown.screen->commands().find("card-close")->run();
     shown.screen->optioned(OptionsPart::panes);
     settled(desk, scene);
-    picked(shown, desk, scene, 2);
+    picked(shown, desk, scene, 6);
     shown.screen->commands().find("card-new")->run();
     settled(desk, scene);
 
@@ -1018,7 +1044,7 @@ TRIAL("Options: panes and cards chosen, the folder cards following at once") {
     OUGHT(made != nullptr && made->folder() == Path{"/home"});
     if (made != nullptr) SAME(column_of(*made, 0), (std::vector<std::string>{"a.txt", "secret.txt", "c.txt", "B"}));
 
-    for (const std::size_t row : {std::size_t{1}, std::size_t{7}, std::size_t{9}, std::size_t{10}, std::size_t{15}, std::size_t{18}, std::size_t{19}}) {
+    for (const std::size_t row : {std::size_t{5}, std::size_t{11}, std::size_t{13}, std::size_t{14}, std::size_t{19}, std::size_t{22}, std::size_t{23}}) {
         shown.screen->optioned(OptionsPart::panes);
         settled(desk, scene);
         picked(shown, desk, scene, row);
@@ -1196,7 +1222,7 @@ TRIAL("Options: cards in the order chosen, columns, the menu, clicks and setting
     options.key("hidden", Key::from_string("Ctrl+B"));
     settled(desk, scene);
 
-    SAME(shown.cell(4, 1), twa::said::options::choices::hidden_key("Ctrl+B"));
+    SAME(shown.cell(8, 1), twa::said::options::choices::hidden_key("Ctrl+B"));
 
     const std::optional<tal::Spot> home_row = scene.where("( ) " + twa::said::options::choices::start_home());
 

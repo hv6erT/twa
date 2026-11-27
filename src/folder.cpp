@@ -106,7 +106,7 @@ std::string_view order_name(Order one) {
 
 }
 
-// The rows of a folder card: the way up (".."), which a root has not, then the entries in the
+// The rows of a folder card: the way up (".."), on a root to this computer, then the entries in the
 // card's order. The columns are the name (folders in the part "folder", entries cut to the
 // clipboard in the part "cut", what the card's filter finds marked "hit"), then those the card
 // shows (`Columns`): the size ("<DIR>" for a folder; in units, or in bytes with the digits grouped
@@ -240,6 +240,65 @@ FolderCard::~FolderCard() {
     watches_.cancel();
 }
 
+// The order last chosen by hand in `folder`, when one was.
+std::optional<Sorting> Sortings::of(const tal::Path& folder) const {
+    for (const auto& [where, how] : kept_)
+        if (where.same(folder)) return how;
+
+    return std::nullopt;
+}
+
+// Keeps `how` as the order of `folder`, first among the folders kept; the one kept longest ago goes
+// once there are more than `most`.
+void Sortings::keep(const tal::Path& folder, Sorting how) {
+    std::erase_if(kept_, [&folder](const std::pair<tal::Path, Sorting>& one) { return one.first.same(folder); });
+    kept_.insert(kept_.begin(), {folder, how});
+
+    if (kept_.size() > most) kept_.resize(most);
+}
+
+// The orders kept, as the state keeps them: each folder with its order and way, the newest first.
+tal::json::Value Sortings::saved() const {
+    tal::json::Value made = tal::json::Value::array();
+
+    for (const auto& [where, how] : kept_) {
+        tal::json::Value one = tal::json::Value::object();
+
+        one.put("path", std::string{where.stored()});
+        one.put("sort", std::string{order_name(how.by)});
+        one.put("down", how.down);
+        made.push(std::move(one));
+    }
+
+    return made;
+}
+
+// Takes the orders kept from `record` (`saved`), in place of those there were; what is not such a
+// record is passed over.
+void Sortings::read(const tal::json::Value& record) {
+    kept_.clear();
+
+    if (record.kind() != tal::json::Kind::array) return;
+
+    for (std::size_t at = 0; at < record.size() && kept_.size() < most; ++at) {
+        const tal::json::Value& one = record.at(at);
+        const tal::json::Value* path = one.kind() == tal::json::Kind::object ? one.find("path") : nullptr;
+
+        if (path == nullptr || path->kind() != tal::json::Kind::string) continue;
+
+        Sorting how;
+
+        if (const tal::json::Value* by = one.find("sort"); by != nullptr && by->kind() == tal::json::Kind::string) {
+            if (by->string() == "size") how.by = Order::size;
+            else if (by->string() == "modified") how.by = Order::modified;
+        }
+
+        if (const tal::json::Value* down = one.find("down"); down != nullptr && down->kind() == tal::json::Kind::boolean) how.down = down->boolean();
+
+        kept_.emplace_back(tal::Path::restored(path->string()), how);
+    }
+}
+
 // A card out of its record in a layout (`saved`): its id, the folder (an empty one for this
 // computer), the order and the entry the cursor stood on. A record that is not such throws
 // `Trouble` of kind `malformed`.
@@ -267,6 +326,10 @@ std::shared_ptr<FolderCard> FolderCard::restored(tal::Port<tal::fs::Files> files
 
     return made;
 }
+
+// Takes the orders chosen by hand in the folders from `kept` and keeps them there: a folder shown
+// anew takes its order, and an order chosen goes there for its folder.
+void FolderCard::remember(std::shared_ptr<Sortings> kept) { sortings_ = std::move(kept); }
 
 // The name of the folder shown, the whole path of a root, or "This computer".
 std::string FolderCard::title() const {
@@ -456,12 +519,15 @@ void FolderCard::stop() {
     restated();
 }
 
-// Orders the rows as `how` says, the cursor and the marks kept; the volumes of this computer keep
-// the order the system gives them.
+// Orders the rows as `how` says, the cursor and the marks kept, and keeps the order for the folder
+// (`remember`); the volumes of this computer keep the order the system gives them.
 void FolderCard::sort(Sorting how) {
     if (computer()) return;
 
     sorting_ = how;
+
+    if (sortings_ != nullptr) sortings_->keep(folder_, how);
+
     shown(entries_, std::nullopt, true);
     restated();
 }
@@ -580,12 +646,14 @@ void FolderCard::landed() const {
 }
 
 // The folder that entries dropped on `row` go into: where a folder or a link to one leads
-// (`reached`), so the folder above for ".."; none for another row, a row past the end or this
-// computer.
+// (`reached`), so the folder above for ".."; none for ".." on a root, which leads to this
+// computer, for another row, a row past the end or this computer.
 std::optional<tal::Path> FolderCard::destination(std::size_t row) const {
     if (computer() || row >= rows_->rows()) return std::nullopt;
 
     const Rows::Row& one = rows_->at(row);
+
+    if (one.up && one.entry.where.empty()) return std::nullopt;
 
     return foldered(one.entry) ? std::optional<tal::Path>{reached(one.entry)} : std::nullopt;
 }
@@ -684,6 +752,10 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
 
     if (moved_away) filter_ = Filter{{}, filter_.how()};
 
+    if ((moved_away || fresh_) && sortings_ != nullptr)
+        if (const std::optional<Sorting> kept = sortings_->of(to)) sorting_ = *kept;
+
+    fresh_ = false;
     folder_ = to;
     entries_ = std::move(entries);
     volumes_ = std::move(volumes);
@@ -765,10 +837,11 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
         made.push_back(Rows::Row{std::move(place), false, one});
     }
 
-    if (!computer() && !folder_.root() && !folder_.parent().empty() && !folder_.parent().same(folder_)) {
+    if (!computer()) {
+        const bool topmost = folder_.root() || folder_.parent().empty() || folder_.parent().same(folder_);
         tal::fs::Entry up;
 
-        up.where = folder_.parent();
+        up.where = topmost ? tal::Path{} : folder_.parent();
         up.type = tal::fs::Type::folder;
         made.push_back(Rows::Row{std::move(up), true, std::nullopt});
     }
@@ -1336,15 +1409,16 @@ void FolderView::told() {
 }
 
 // The titles of the columns, the one the rows are sorted by with an arrow of the way; in this
-// computer, those of volumes.
+// computer, those of volumes. In a narrow pane the columns give up their place from the right, the
+// name keeping 16 at least: attributes, created, modified, then size (used, size, then label).
 void FolderView::headed() {
     if (folder().computer()) {
         table_->columns = std::vector<tal::Heading>{
             tal::Heading{said::folder::volume(), tal::Share{1, 8}, tal::Edge::start},
-            tal::Heading{said::folder::label(), tal::Share{1, 8}, tal::Edge::start},
+            tal::Heading{said::folder::label(), tal::Share{1, 8, 1}, tal::Edge::start},
             tal::Heading{said::folder::free(), tal::Share{0, 10}, tal::Edge::end},
-            tal::Heading{said::folder::size(), tal::Share{0, 10}, tal::Edge::end},
-            tal::Heading{said::folder::used(), tal::Share{0, 10}, tal::Edge::start},
+            tal::Heading{said::folder::size(), tal::Share{0, 10, 2}, tal::Edge::end},
+            tal::Heading{said::folder::used(), tal::Share{0, 10, 3}, tal::Edge::start},
         };
 
         return;
@@ -1353,15 +1427,15 @@ void FolderView::headed() {
     const Sorting sorting = folder().sorting();
     const Columns shown = folder().listing().columns;
     const auto titled = [sorting](std::string title, Order by) { return sorting.by == by ? title + (sorting.down ? " ↓" : " ↑") : title; };
-    std::vector<tal::Heading> made{tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 8}, tal::Edge::start}};
+    std::vector<tal::Heading> made{tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start}};
 
-    if (shown.size) made.push_back(tal::Heading{titled(said::folder::size(), Order::size), tal::Share{0, folder().listing().bytes ? 15 : 10}, tal::Edge::end});
+    if (shown.size) made.push_back(tal::Heading{titled(said::folder::size(), Order::size), tal::Share{0, folder().listing().bytes ? 15 : 10, 1}, tal::Edge::end});
 
-    if (shown.modified) made.push_back(tal::Heading{titled(said::folder::modified(), Order::modified), tal::Share{0, 12}, tal::Edge::end});
+    if (shown.modified) made.push_back(tal::Heading{titled(said::folder::modified(), Order::modified), tal::Share{0, 12, 2}, tal::Edge::end});
 
-    if (shown.created) made.push_back(tal::Heading{said::folder::created(), tal::Share{0, 12}, tal::Edge::end});
+    if (shown.created) made.push_back(tal::Heading{said::folder::created(), tal::Share{0, 12, 3}, tal::Edge::end});
 
-    if (shown.attributes) made.push_back(tal::Heading{said::folder::attributes(), tal::Share{0, 10}, tal::Edge::start});
+    if (shown.attributes) made.push_back(tal::Heading{said::folder::attributes(), tal::Share{0, 10, 4}, tal::Edge::start});
 
     table_->columns = std::move(made);
 }

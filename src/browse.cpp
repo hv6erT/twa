@@ -1,6 +1,7 @@
 #include "browse.hpp"
 
 #include <algorithm>
+#include <memory>
 #include <cmath>
 #include <string_view>
 #include <utility>
@@ -33,7 +34,8 @@ std::string repeated(std::string_view one, int many) {
 }
 
 // The folders of `files` as a tree under this computer: its volumes below it, each folder read when
-// it is first opened (`open`); `panes` are the folders the panes show, with their numbers. To
+// it is first opened (`open`) and watched while it is open, so that what is made, renamed or
+// removed in it shows at once; `panes` are the folders the panes show, with their numbers. To
 // choose a program (`Browsing::program`) a folder shows its files too, after its folders. Hidden
 // and system ones show only when `hidden` says so.
 FolderTree::FolderTree(tal::Port<tal::fs::Files> files, std::vector<PaneFolder> panes, Browsing choosing, bool hidden)
@@ -94,10 +96,9 @@ void FolderTree::open(std::size_t row, bool on) {
     while (end < lines_.size() && lines_[end].depth > one.depth) ++end;
 
     one.branch = tal::Branch::closed;
-    lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(row + 1), lines_.begin() + static_cast<std::ptrdiff_t>(end));
+    watches_.erase(one.where.text());
     told(tal::Changes{tal::Changes::Kind::changed, row, 1});
-
-    if (end > row + 1) told(tal::Changes{tal::Changes::Kind::removed, row + 1, end - row - 1});
+    removed(row + 1, end);
 }
 
 // The numbers of the panes that show the folder of a row (this computer for the root).
@@ -112,6 +113,7 @@ std::vector<std::size_t> FolderTree::panes_at(std::size_t row) const {
 
 // Makes the rows anew: this computer, open, its volumes read below it.
 tal::Task<void> FolderTree::read() {
+    watches_.clear();
     lines_.clear();
     lines_.push_back(Line{tal::Path{}, 0, tal::Branch::open, false, std::nullopt});
     told(tal::Changes{tal::Changes::Kind::reset});
@@ -198,6 +200,9 @@ tal::Task<tal::Path> FolderTree::created(tal::Path folder) {
 
         while (end < lines_.size() && lines_[end].depth > lines_[*row].depth) ++end;
 
+        for (std::size_t at = *row + 1; at < end; ++at) watches_.erase(lines_[at].where.text());
+
+        watches_.erase(lines_[*row].where.text());
         lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(*row + 1), lines_.begin() + static_cast<std::ptrdiff_t>(end));
         lines_[*row].branch = tal::Branch::open;
         lines_[*row].filled = false;
@@ -239,33 +244,49 @@ std::optional<std::size_t> FolderTree::row_of(const tal::Path& folder) const {
     return std::nullopt;
 }
 
-// Reads what lies under `folder` and puts it under its row, when the row is still open and empty:
-// under this computer (an empty path) the volumes in the system's order, under a folder its folders
-// in order of their names. A row with nothing under it (or one that cannot be read) holds nothing.
+// What lies under `folder`: under this computer (an empty path) the volumes in the system's order,
+// under a folder its folders in order of their names (and its files after them when a program is
+// chosen), hidden and system ones only when they are shown. Throws `Trouble` for a folder that
+// cannot be read.
+tal::Task<std::vector<FolderTree::Line>> FolderTree::children(tal::Path folder) {
+    std::vector<Line> found;
+
+    if (folder.empty()) {
+        tal::Task<std::vector<tal::fs::Volume>> reading = files_->volumes();
+        std::vector<tal::fs::Volume> all = co_await std::move(reading);
+
+        for (tal::fs::Volume& one : all) found.push_back(Line{one.where, 0, tal::Branch::closed, false, std::move(one)});
+
+        co_return found;
+    }
+
+    tal::Task<std::vector<tal::fs::Entry>> listing = files_->list(folder);
+    const std::vector<tal::fs::Entry> all = co_await std::move(listing);
+
+    for (const tal::fs::Entry& one : all) {
+        if (!hidden_ && (one.attributes.hidden || one.attributes.system)) continue;
+
+        const bool filed = one.type == tal::fs::Type::file || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::file);
+
+        if (one.type == tal::fs::Type::folder) found.push_back(Line{one.where, 0, tal::Branch::closed, false, std::nullopt, false});
+        else if (filed && choosing_ == Browsing::program) found.push_back(Line{one.where, 0, tal::Branch::leaf, true, std::nullopt, true});
+    }
+
+    std::sort(found.begin(), found.end(), [](const Line& one, const Line& other) { return std::pair{one.file, one.where.name()} < std::pair{other.file, other.where.name()}; });
+
+    co_return found;
+}
+
+// Reads what lies under `folder` (`children`) and puts it under its row, when the row is still open
+// and empty; a folder is watched from then on (`watch`). A row with nothing under it (or one that
+// cannot be read) holds nothing.
 tal::Task<void> FolderTree::listed(tal::Path folder) {
     std::vector<Line> found;
 
     try {
-        if (folder.empty()) {
-            tal::Task<std::vector<tal::fs::Volume>> reading = files_->volumes();
-            std::vector<tal::fs::Volume> all = co_await std::move(reading);
+        tal::Task<std::vector<Line>> reading = children(folder);
 
-            for (tal::fs::Volume& one : all) found.push_back(Line{one.where, 0, tal::Branch::closed, false, std::move(one)});
-        } else {
-            tal::Task<std::vector<tal::fs::Entry>> listing = files_->list(folder);
-            const std::vector<tal::fs::Entry> all = co_await std::move(listing);
-
-            for (const tal::fs::Entry& one : all) {
-                if (!hidden_ && (one.attributes.hidden || one.attributes.system)) continue;
-
-                const bool filed = one.type == tal::fs::Type::file || (one.type == tal::fs::Type::link && one.reach == tal::fs::Type::file);
-
-                if (one.type == tal::fs::Type::folder) found.push_back(Line{one.where, 0, tal::Branch::closed, false, std::nullopt, false});
-                else if (filed && choosing_ == Browsing::program) found.push_back(Line{one.where, 0, tal::Branch::leaf, true, std::nullopt, true});
-            }
-
-            std::sort(found.begin(), found.end(), [](const Line& one, const Line& other) { return std::pair{one.file, one.where.name()} < std::pair{other.file, other.where.name()}; });
-        }
+        found = co_await std::move(reading);
     } catch (const tal::Trouble&) {
     }
 
@@ -274,6 +295,7 @@ tal::Task<void> FolderTree::listed(tal::Path folder) {
     if (!row || lines_[*row].branch != tal::Branch::open || lines_[*row].filled) co_return;
 
     lines_[*row].filled = true;
+    watch(folder);
 
     if (found.empty()) {
         lines_[*row].branch = tal::Branch::leaf;
@@ -288,6 +310,108 @@ tal::Task<void> FolderTree::listed(tal::Path folder) {
 
     lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(*row + 1), std::make_move_iterator(found.begin()), std::make_move_iterator(found.end()));
     told(tal::Changes{tal::Changes::Kind::inserted, *row + 1, many});
+}
+
+// Watches the folder of an open row, unless it is watched already or is this computer, so that
+// what changes in it shows in the tree (`watched`); the watch ends when the row closes or goes.
+void FolderTree::watch(const tal::Path& folder) {
+    if (folder.empty() || watches_.contains(folder.text())) return;
+
+    tal::fs::Watch made = files_->watch(folder);
+
+    if (!made.held()) return;
+
+    auto scope = std::make_unique<tal::Scope>();
+
+    scope->run(watched(std::move(made), folder));
+    watches_.emplace(folder.text(), std::move(scope));
+}
+
+// Reads `folder` again whenever it changes, until its watch ends.
+tal::Task<void> FolderTree::watched(tal::fs::Watch watch, tal::Path folder) {
+    while (true) {
+        const std::vector<tal::fs::Change> changes = co_await watch.next();
+
+        if (changes.empty()) co_return;
+
+        tal::Task<void> reading = refreshed(folder);
+
+        co_await std::move(reading);
+    }
+}
+
+// Brings the rows under the open row of `folder` in line with what lies there now: rows of what
+// is gone leave with all below them, what is new comes in at its place in the order, and the rest
+// stay as they are, open or closed. A folder that cannot be read keeps its rows.
+tal::Task<void> FolderTree::refreshed(tal::Path folder) {
+    std::vector<Line> found;
+
+    try {
+        tal::Task<std::vector<Line>> reading = children(folder);
+
+        found = co_await std::move(reading);
+    } catch (const tal::Trouble&) {
+        co_return;
+    }
+
+    const std::optional<std::size_t> row = row_of(folder);
+
+    if (!row || lines_[*row].branch == tal::Branch::closed || !lines_[*row].filled) co_return;
+
+    const int depth = lines_[*row].depth;
+    const auto order = [](const Line& one) { return std::pair{one.file, one.where.name()}; };
+    const auto present = [&found](const tal::Path& where) { return std::any_of(found.begin(), found.end(), [&where](const Line& one) { return one.where.same(where); }); };
+
+    for (std::size_t at = *row + 1; at < lines_.size() && lines_[at].depth > depth;) {
+        std::size_t end = at + 1;
+
+        while (end < lines_.size() && lines_[end].depth > depth + 1) ++end;
+
+        if (present(lines_[at].where)) {
+            at = end;
+
+            continue;
+        }
+
+        removed(at, end);
+    }
+
+    for (Line& one : found) {
+        std::size_t at = *row + 1;
+        bool there = false;
+
+        while (at < lines_.size() && lines_[at].depth > depth) {
+            if (lines_[at].depth == depth + 1 && lines_[at].where.same(one.where)) there = true;
+
+            if (there || (lines_[at].depth == depth + 1 && order(one) < order(lines_[at]))) break;
+
+            ++at;
+        }
+
+        if (there) continue;
+
+        one.depth = depth + 1;
+        lines_.insert(lines_.begin() + static_cast<std::ptrdiff_t>(at), std::move(one));
+        told(tal::Changes{tal::Changes::Kind::inserted, at, 1});
+    }
+
+    const bool any = *row + 1 < lines_.size() && lines_[*row + 1].depth > depth;
+    const tal::Branch now = any ? tal::Branch::open : tal::Branch::leaf;
+
+    if (lines_[*row].branch != now) {
+        lines_[*row].branch = now;
+        told(tal::Changes{tal::Changes::Kind::changed, *row, 1});
+    }
+}
+
+// Takes the rows from `from` up to `end` away, the watches of their folders with them.
+void FolderTree::removed(std::size_t from, std::size_t end) {
+    if (end <= from) return;
+
+    for (std::size_t at = from; at < end; ++at) watches_.erase(lines_[at].where.text());
+
+    lines_.erase(lines_.begin() + static_cast<std::ptrdiff_t>(from), lines_.begin() + static_cast<std::ptrdiff_t>(end));
+    told(tal::Changes{tal::Changes::Kind::removed, from, end - from});
 }
 
 // A tree of `model` in the class "tree", with the lines of its branches: a volume's row ends with

@@ -161,8 +161,8 @@ std::shared_ptr<TreeCard> TreeCard::restored(tal::Port<tal::fs::Files> files, st
     return made;
 }
 
-// "Tree".
-std::string TreeCard::title() const { return said::tree::title(); }
+// "Tree", with the arrow to the pane of the folder card it leads, as in "Tree → 2".
+std::string TreeCard::title() const { return arrowed(said::tree::title()); }
 
 // The card as the layout keeps it: its kind and id, and the folder card it leads.
 tal::json::Value TreeCard::saved() const {

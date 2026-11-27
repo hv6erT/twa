@@ -24,7 +24,7 @@ void Following::unfollow() {
     remarked_ = tal::Hook{};
     source_.reset();
     source_id_.clear();
-    arrow_.reset();
+    arrow(std::nullopt);
     retitled();
 }
 
@@ -33,19 +33,6 @@ void Following::marked() {}
 
 // The folder card followed, while it lives; none when nothing is followed.
 FolderCard* Following::source() const { return dynamic_cast<FolderCard*>(source_.lock().get()); }
-
-// Shows the number of the pane showing the card followed in the title (none when no pane shows it),
-// and the bar and the panes take the new title.
-void Following::arrow(std::optional<std::size_t> pane) {
-    if (pane == arrow_) return;
-
-    arrow_ = pane;
-    retitled();
-}
-
-// `base` with an arrow to the pane followed, as in "Preview → 1"; `base` alone when nothing shown
-// is followed.
-std::string Following::arrowed(std::string base) const { return arrow_ ? base + " → " + std::to_string(*arrow_) : base; }
 
 // Puts the id of the card followed in `record`, when one is followed.
 void Following::followed_into(tal::json::Value& record) const {

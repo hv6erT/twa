@@ -54,10 +54,10 @@ tal::Task<void> kept(tal::Port<tal::fs::Files> files, tal::Path file, std::strin
 
 // twa: the settings saved last time and the language they choose (the system's, among those twa
 // speaks, unless they name one), twa's languages and the person's from the folder "texts" of twa's
-// folder of settings, twa's skins and the person's from its folder "skins", the layout saved last
-// time, the journal of changes kept there (and written there after every change), the screen shown
-// until the command Quit, and the layout and the settings kept for the next time in twa's folder of
-// settings.
+// folder of settings, twa's skins and the person's from its folder "skins", the state saved last
+// time (state.json, or layout.json of a twa before it), the journal of changes kept there (and
+// written there after every change), the screen shown until the command Quit, and the state and the
+// settings kept for the next time in twa's folder of settings.
 int main() {
     tal::App app;
     tal::Document document;
@@ -66,9 +66,13 @@ int main() {
     tal::Port<tal::fs::Files> files;
     const std::optional<tal::Path> home = tal::wait(app.loop(), files->known(tal::fs::Known::home));
     const std::optional<tal::Path> settings = tal::wait(app.loop(), files->known(tal::fs::Known::settings));
-    const std::optional<tal::Path> file = settings ? std::optional<tal::Path>{*settings / "twa" / "layout.json"} : std::nullopt;
+    const std::optional<tal::Path> file = settings ? std::optional<tal::Path>{*settings / "twa" / "state.json"} : std::nullopt;
+    const std::optional<tal::Path> earlier = settings ? std::optional<tal::Path>{*settings / "twa" / "layout.json"} : std::nullopt;
     const std::optional<tal::Path> options = settings ? std::optional<tal::Path>{*settings / "twa" / "settings.json"} : std::nullopt;
-    const std::optional<std::string> layout = file ? tal::wait(app.loop(), text_of(files, *file)) : std::nullopt;
+    std::optional<std::string> layout = file ? tal::wait(app.loop(), text_of(files, *file)) : std::nullopt;
+
+    if (!layout && earlier) layout = tal::wait(app.loop(), text_of(files, *earlier));
+
     const std::optional<tal::Path> changes = settings ? std::optional<tal::Path>{*settings / "twa" / "journal.json"} : std::nullopt;
     auto chosen = std::make_shared<tal::Settings>(twa::preset::builtin(), options.value_or(tal::Path{}));
 

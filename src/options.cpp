@@ -37,6 +37,9 @@ constexpr std::array<std::string_view, 10> part_ids{"look", "language", "layouts
 // The names of the starts of a new card, the columns, the orders and the ways where there is no
 // trash, as the settings write them, in the order of their enums.
 constexpr std::array<std::string_view, 3> start_names{"current", "home", "computer"};
+
+// The words of `Restored` in the settings.
+constexpr std::array<std::string_view, 3> restored_names{"all", "folders", "none"};
 constexpr std::array<std::string_view, 4> column_names{"size", "modified", "created", "attributes"};
 constexpr std::array<std::string_view, 3> order_names{"name", "size", "modified"};
 constexpr std::array<std::string_view, 3> trashless_names{"ask", "skip", "erase"};
@@ -433,6 +436,17 @@ CardStart Options::card_start() const { return static_cast<CardStart>(named_at(s
 // Chooses what a new card shows.
 void Options::card_start(CardStart one) {
     settled(preset::cards::start, std::string{start_names[static_cast<std::size_t>(one)]});
+    altered();
+}
+
+// What twa brings back when it starts: the layout of last time with all its cards, the layout with
+// only its folder cards, or one pane with the home folder; a name the settings give that twa does
+// not know is the first.
+Restored Options::restored() const { return static_cast<Restored>(named_at(restored_names, settings_->get(preset::cards::restored), 0)); }
+
+// Chooses what twa brings back when it starts.
+void Options::restored(Restored one) {
+    settled(preset::cards::restored, std::string{restored_names[static_cast<std::size_t>(one)]});
     altered();
 }
 
@@ -937,6 +951,9 @@ public:
 
 private:
     enum class Pick {
+        restored_all,
+        restored_folders,
+        restored_none,
         start_current,
         start_home,
         start_computer,
@@ -987,6 +1004,10 @@ private:
         const std::optional<tal::Key> key = options().key("hidden");
 
         return {
+            Line{std::nullopt, said::options::choices::restored(), said::options::choices::restored_note(), false},
+            Line{Pick::restored_all, said::options::choices::restored_all(), said::options::choices::restored_all_hint(), true},
+            Line{Pick::restored_folders, said::options::choices::restored_folders(), said::options::choices::restored_folders_hint(), true},
+            Line{Pick::restored_none, said::options::choices::restored_none(), {}, true},
             Line{std::nullopt, said::options::choices::start(), {}, false},
             Line{Pick::start_current, said::options::choices::start_current(), {}, true},
             Line{Pick::start_home, said::options::choices::start_home(), {}, true},
@@ -1037,6 +1058,9 @@ private:
         const Sorting order = options().sorting();
 
         switch (one) {
+            case Pick::restored_all: return options().restored() == Restored::all;
+            case Pick::restored_folders: return options().restored() == Restored::folders;
+            case Pick::restored_none: return options().restored() == Restored::none;
             case Pick::start_current: return options().card_start() == CardStart::current;
             case Pick::start_home: return options().card_start() == CardStart::home;
             case Pick::start_computer: return options().card_start() == CardStart::computer;
@@ -1071,6 +1095,9 @@ private:
         Sorting order = options().sorting();
 
         switch (*lines_[row].pick) {
+            case Pick::restored_all: options().restored(Restored::all); return;
+            case Pick::restored_folders: options().restored(Restored::folders); return;
+            case Pick::restored_none: options().restored(Restored::none); return;
             case Pick::start_current: options().card_start(CardStart::current); return;
             case Pick::start_home: options().card_start(CardStart::home); return;
             case Pick::start_computer: options().card_start(CardStart::computer); return;

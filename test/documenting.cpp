@@ -360,8 +360,9 @@ TRIAL("Preview: a PDF by its pages, a page to go to, the zoom, words found") {
 // Words found in drawn pages whose renderer tells their letters are lit where they stand, each
 // place one light over its letters on a line (a letter of no box, as a line end, lighting nothing),
 // the current one marked; the next place takes the mark. As the letters of more pages come, the
-// current place stays and the view stays where it is (other words begin again from the page in
-// the view); a page whose letters fail has no text, the others keep theirs. Esc puts the lights out; asking again finds the same, the letters read once.
+// current place stays and the view stays where it is (other words begin again from the page in the
+// view); a page whose letters fail has no text, the others keep theirs. Esc puts the lights out;
+// asking again finds the same, the letters read once.
 TRIAL("Preview: words found in drawn pages lit where their letters stand") {
     Desk desk;
     Scene scene{{.screen = {80, 24}}};

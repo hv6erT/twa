@@ -22,6 +22,7 @@
 #include "tal/task.hpp"
 #include "tal/window.hpp"
 
+#include "about.hpp"
 #include "browse.hpp"
 #include "commands.hpp"
 #include "folder.hpp"
@@ -123,6 +124,8 @@ private:
     void keys_checked();
 
     void about();
+
+    void licenced(Licence which);
 
     void catalogued();
 

@@ -303,4 +303,20 @@ Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> f
     return made;
 }
 
+// Keeps only the folder cards of `made`, each pane's shown card staying shown when it is one; a
+// pane left with none shows `home` of `files`, sorted by `sorting`.
+void foldered(Arrangement& made, tal::Port<tal::fs::Files> files, const tal::Path& home, Sorting sorting) {
+    for (Deck& deck : made.decks) {
+        const Card* shown = deck.shown < deck.cards.size() ? deck.cards[deck.shown].get() : nullptr;
+
+        std::erase_if(deck.cards, [](const std::shared_ptr<Card>& one) { return dynamic_cast<const FolderCard*>(one.get()) == nullptr; });
+
+        if (deck.cards.empty()) deck.cards.push_back(std::make_shared<FolderCard>(files, home, sorting));
+
+        const auto at = std::find_if(deck.cards.begin(), deck.cards.end(), [shown](const std::shared_ptr<Card>& one) { return one.get() == shown; });
+
+        deck.shown = at == deck.cards.end() ? 0 : static_cast<std::size_t>(at - deck.cards.begin());
+    }
+}
+
 }
