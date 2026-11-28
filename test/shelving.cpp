@@ -43,6 +43,7 @@ void shelved(Desk& desk) {
     desk.folder("/Filmy/Alien (1979)");
     desk.file("/Filmy/Alien (1979)/Alien (1979).mkv", std::string(50, 'a'));
     desk.file("/Filmy/Alien (1979)/Alien (1979).nfo", "<movie><title>Alien</title><runtime>117</runtime></movie>");
+    desk.file("/Filmy/Alien (1979)/0-zwiastun.mkv", "z");
     desk.file("/Filmy/Diuna.2021.2160p.WEB-DL.mkv", "d");
     desk.file("/Filmy/Heat [1080p].mkv", "h");
     desk.file("/Filmy/VID_2024_wesele.mp4", "v");
@@ -111,6 +112,7 @@ TRIAL("Shelving: a folder of a library, its entries recognized and counted") {
     OUGHT(folder.recognition()->of("notatki.txt") == nullptr);
     OUGHT(folder.recognition()->of(".twa") == nullptr);
     SAME(folder.recognition()->of("Alien (1979)")->length, std::string{"1:57"});
+    SAME(folder.recognition()->of("Alien (1979)")->now, std::string{"Alien (1979)/Alien (1979).mkv"});
     SAME(folder.recognition()->of("Poirot (1989-2013)")->episodes, std::size_t{2});
     SAME(folder.recognition()->of("Diuna.2021.2160p.WEB-DL.mkv")->target, std::string{"Diuna (2021)/Diuna (2021).mkv"});
 
@@ -199,4 +201,15 @@ TRIAL("Shelving: the recognition waits on the disk and stops with Esc") {
     OUGHT(!folder.recognition()->running());
     SAME(standing(folder, "Alien (1979)"), Standing::placed);
     SAME(folder.recognition()->counted(Standing::waiting), std::size_t{0});
+
+    desk.slow->held_folders = {Path{"/Filmy/Alien (1979)"}.text()};
+    folder.refresh();
+    QUIETED(desk.loop);
+
+    OUGHT(!folder.recognition()->running());
+    SAME(standing(folder, "Alien (1979)"), Standing::placed);
+
+    desk.slow->held_folders.clear();
+    desk.slow->release();
+    QUIETED(desk.loop);
 }

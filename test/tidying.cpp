@@ -252,6 +252,11 @@ TRIAL("Tidying: the card, its choices and titles, carried out and taken back") {
     OUGHT(shown.layers->top() == shown.screen.get());
     SAME(card->chosen(), std::size_t{3});
 
+    card->name("Diuna.2021.2160p.WEB-DL.mkv", "Diuna");
+
+    for (const TidyCard::Item& one : card->items())
+        if (one.name == "Diuna.2021.2160p.WEB-DL.mkv") SAME(one.known.target, std::string{"Diuna (2021)/Diuna (2021).mkv"});
+
     const std::size_t records = shown.screen->journal().records().size();
 
     card->run();

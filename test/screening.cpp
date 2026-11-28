@@ -795,6 +795,18 @@ TRIAL("Screen: a card carried onto the layout goes into the pane of the cell pic
 
     OUGHT(scene.where("◆ " + carried->title()).has_value());
 
+    shown.document.mouse(Press::move, MouseButton::left, Spot{column_of(scene, 0, layout) + 2, 0});
+    scene.wait(0ms);
+
+    std::size_t forms = 0;
+
+    for (tal::Node& one : shown.layers->children()) forms += dynamic_cast<twa::LayoutsForm*>(&one) != nullptr ? 1 : 0;
+
+    SAME(forms, std::size_t{1});
+
+    shown.document.mouse(Press::move, MouseButton::left, cell);
+    scene.wait(0ms);
+
     shown.document.mouse(Press::up, MouseButton::left, cell);
     QUIETED(desk.loop);
     scene.wait(0ms);

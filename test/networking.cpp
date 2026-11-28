@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <memory>
@@ -183,6 +184,13 @@ TRIAL("Networking: the shares of this computer, reached with the login held or a
 
     OUGHT(record.find("places") != nullptr && record.find("places")->size() == 2);
 
+    card.go(Path{});
+    settled(desk, scene);
+
+    const std::vector<std::string> listed = card.names();
+
+    SAME(std::count(listed.begin(), listed.end(), waiting), std::ptrdiff_t{1});
+
     desk.slow->locked = {"teka/biblioteka"};
     desk.slow->admits = false;
     card.go(Path{});
@@ -278,15 +286,18 @@ TRIAL("Networking: a share that does not answer waits in its card and comes back
 }
 
 // Ctrl+L opens "Go to" with the folder shown; a folder typed suggests the folders in it beginning
-// so, Tab completes, Enter goes there, a folder not there is refused in the window. An address of a
-// share is reached; "\\server\" suggests its shares, connected or not. The row that adds a place
-// opens the window that adds, which keeps a server alone among the places, shown in this computer.
+// so, ↑ and ↓ choose one, Tab completes, Enter goes there, a folder not there and a server alone
+// are refused in the window. An address of a share is reached; "\\server\" suggests its shares,
+// connected or not. The row that adds a place opens the window that adds, which keeps a server
+// alone among the places, shown in this computer. A piece of the path over the table goes to its
+// folder; a click beside the pieces opens "Go to".
 TRIAL("Networking: Go to takes paths and shares and suggests; places are added") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
 
     networked(desk);
     desk.folder("/home/Archiwum");
+    desk.folder("/home/Ania");
 
     Shown shown{desk, scene};
     FolderCard& card = shown.card();
@@ -302,14 +313,24 @@ TRIAL("Networking: Go to takes paths and shares and suggests; places are added")
     form->field().text = "/home/A";
     settled(desk, scene);
 
-    SAME(form->suggestions().size(), std::size_t{2});
+    SAME(form->suggestions().size(), std::size_t{3});
     SAME(form->suggestions().at(0).text, std::string{"/home/A"});
 
     scene.press(Key{Code::down});
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::down});
+    scene.press(Key{Code::up});
     scene.press(Key{Code::tab});
     settled(desk, scene);
 
-    SAME(*form->field().text, std::string{"/home/Archiwum/"});
+    SAME(*form->field().text, std::string{"/home/Ania/"});
+
+    form->field().text = "smb://nas";
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(shown.going() == form);
+    OUGHT(scene.where(twa::said::network::not_share("smb://nas")).has_value());
 
     form->field().text = "/home/Nie";
     scene.press(Key{Code::enter});
@@ -370,4 +391,28 @@ TRIAL("Networking: Go to takes paths and shares and suggests; places are added")
 
     OUGHT(form != nullptr && !form->adding());
     SAME(*form->field().text, tal::fs::written(Share{"nas", "", "", ""}) + (tal::fs::written(Share{"nas", "", "", ""}).starts_with("\\\\") ? "\\" : "/"));
+
+    form->close();
+    scene.wait(0ms);
+    card.go(Path{"/net/teka/Biblioteka/Filmy"});
+    settled(desk, scene);
+
+    const std::optional<tal::Spot> root = scene.where(" › Filmy");
+
+    OUGHT(root.has_value());
+
+    const std::string up = std::string{Path{"/net/teka/Biblioteka"}.name()};
+    const std::optional<tal::Spot> piece = scene.where(up + " › Filmy");
+
+    OUGHT(piece.has_value());
+    scene.click(*piece);
+    settled(desk, scene);
+
+    OUGHT(card.folder().same(Path{"/net/teka/Biblioteka"}));
+
+    scene.wait(1s);
+    scene.click(tal::Spot{piece->x + 40, piece->y});
+    settled(desk, scene);
+
+    OUGHT(shown.going() != nullptr && !shown.going()->adding());
 }
