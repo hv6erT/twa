@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -9,12 +10,14 @@
 #include <string_view>
 #include <vector>
 
+#include "tal/clock.hpp"
 #include "tal/event.hpp"
 #include "tal/fs.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/task.hpp"
 
+#include "inquiry.hpp"
 #include "library.hpp"
 
 namespace twa {
@@ -30,6 +33,18 @@ struct Recognized {
     std::string target{};
     std::string length{};
     std::size_t episodes = 0;
+    std::optional<std::chrono::minutes> runtime{};
+    std::optional<std::chrono::seconds> duration{};
+    std::optional<int> described_year{};
+    bool edition = false;
+    std::vector<Identity> known{};
+    std::optional<Consulted> consulted{};
+
+    [[nodiscard]] bool askable() const;
+
+    [[nodiscard]] Clues clues() const;
+
+    [[nodiscard]] Form form() const { return episodes > 0 || name.season ? Form::series : Form::film; }
 
     friend bool operator==(const Recognized&, const Recognized&) = default;
 };
@@ -42,9 +57,19 @@ struct Recognizing : tal::Event {};
 
 [[nodiscard]] std::string runtime_of(std::string_view nfo);
 
+[[nodiscard]] std::optional<std::chrono::minutes> minutes_of(std::string_view nfo);
+
+[[nodiscard]] std::optional<int> year_of(std::string_view nfo, int now);
+
+[[nodiscard]] std::vector<Identity> identities_of(std::string_view nfo);
+
+[[nodiscard]] std::string clock_of(std::chrono::seconds length);
+
+[[nodiscard]] Recognized settled(Recognized one, Consulted said, Server server);
+
 class Recognition {
 public:
-    Recognition(tal::Port<tal::fs::Files> files, tal::Path root, Library library);
+    Recognition(tal::Port<tal::fs::Files> files, tal::Path root, Library library, tal::Port<tal::Clock> clock = {});
 
     Recognition(const Recognition&) = delete;
     Recognition& operator=(const Recognition&) = delete;
@@ -71,6 +96,20 @@ public:
 
     [[nodiscard]] bool running() const { return running_; }
 
+    [[nodiscard]] bool asking() const { return asking_; }
+
+    [[nodiscard]] std::size_t to_ask() const { return to_ask_; }
+
+    [[nodiscard]] std::size_t asked() const { return asked_; }
+
+    [[nodiscard]] bool silent() const;
+
+    [[nodiscard]] const std::shared_ptr<Inquiry>& inquiry() const { return inquiry_; }
+
+    void consult(std::vector<std::shared_ptr<Source>> sources);
+
+    void ask_again();
+
     template <typename E>
     [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
         return bell_.on<E>(std::move(what));
@@ -83,19 +122,33 @@ private:
 
     [[nodiscard]] tal::Task<Recognized> foldered(tal::Path folder);
 
-    [[nodiscard]] tal::Task<std::string> length_of(tal::Path video);
+    [[nodiscard]] tal::Task<void> described(Recognized& one, tal::Path video, std::vector<tal::Path> parts);
+
+    [[nodiscard]] tal::Task<void> consulting(std::uint64_t generation, bool again);
+
+    void begin_asking(bool again);
+
+    void keep_replies();
 
     void rang();
 
     tal::Port<tal::fs::Files> files_;
     tal::Path root_;
     Library library_;
+    tal::Port<tal::Clock> clock_;
+    int now_;
+    std::vector<std::shared_ptr<Source>> sources_;
+    std::shared_ptr<Inquiry> inquiry_;
+    bool asking_ = false;
+    std::size_t to_ask_ = 0;
+    std::size_t asked_ = 0;
     tal::Path folder_;
     std::map<std::string, Recognized> results_;
     bool running_ = false;
     std::uint64_t generation_ = 0;
     tal::Bell bell_;
     tal::Scope works_;
+    tal::Scope saving_;
 };
 
 }

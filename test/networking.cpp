@@ -24,7 +24,10 @@
 
 #include "desk.hpp"
 #include "folder.hpp"
+#include "forms.hpp"
 #include "going.hpp"
+#include "options.hpp"
+#include "journal.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 
@@ -45,13 +48,13 @@ using twa::FolderCard;
 using twa::Reaching;
 using twa::trial::Desk;
 
-// A screen over the slow disk of `desk`, home at /home, out of the state `layout`, shown on
-// `scene`.
+// A screen over the slow disk of `desk`, home at /home, out of the state `layout` and the settings
+// `settings`, shown on `scene`.
 struct Shown {
-    Shown(Desk& desk, Scene& scene, std::optional<std::string> layout = std::nullopt) : document(scene.time()) {
+    Shown(Desk& desk, Scene& scene, std::optional<std::string> layout = std::nullopt, std::optional<std::string_view> settings = std::nullopt) : document(scene.time()) {
         layers = &document.children().add<tal::Layers>();
         screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.slow}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
-                                               tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::move(layout), twa::trial::settings_of(desk));
+                                               tal::Port<tal::Desktop>{desk.desktop}, Path{"/home"}, std::move(layout), twa::trial::settings_of(desk, settings));
         (void)layers->open(screen);
         scene.show(document);
         screen->begun();
@@ -132,7 +135,7 @@ void networked(Desk& desk) {
 
 // This computer shows the drives, then the network: the shares connected and remembered, said so,
 // and the row that adds a place. Enter on a share connected goes into it; on one that wants a
-// login, the system's window is asked (the card saying so meanwhile) and the share gone into, kept
+// login, the system's window is asked (as the options choose it) (the card saying so meanwhile) and the share gone into, kept
 // among the places with the state. A login the system refuses says why, with "Try again",
 // "Another login" (the window asked anew) and "Back", which leaves the card where it was.
 TRIAL("Networking: the shares of this computer, reached with the login held or asked for") {
@@ -141,7 +144,7 @@ TRIAL("Networking: the shares of this computer, reached with the login held or a
 
     networked(desk);
 
-    Shown shown{desk, scene};
+    Shown shown{desk, scene, std::nullopt, R"({"network": {"login": "system"}})"};
     FolderCard& card = shown.card();
     const std::string library = tal::fs::written(Share{"teka", "Biblioteka", "", ""});
     const std::string waiting = tal::fs::written(Share{"teka", "Oczekujace", "", ""});
@@ -425,4 +428,252 @@ TRIAL("Networking: Go to takes paths and shares and suggests; places are added")
 
     OUGHT(shown.going() != nullptr && !shown.going()->adding());
     OUGHT(shown.going()->field().area().size.high == 1);
+}
+
+// Del in this computer on a place kept asks first, then forgets it: only the entry goes, and the
+// journal notes it; Ctrl+Z keeps it again and Ctrl+Y forgets it again. A share the system lists by
+// itself is not kept, so Del on it asks nothing.
+TRIAL("Networking: a place kept forgotten with Del, kept again with Ctrl+Z") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+
+    networked(desk);
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.card();
+    const Share nas{"nas", "Filmy", "", ""};
+    const std::string address = tal::fs::written(nas);
+
+    (void)shown.screen->workspace().places().add(nas);
+    card.go(Path{});
+    settled(desk, scene);
+
+    const auto row_at = [&card](const Share& one) {
+        std::size_t row = 0;
+
+        while (row < card.names().size() && !(card.place(row) && card.place(row)->kind == twa::Place::Kind::share && tal::fs::written(card.place(row)->share) == tal::fs::written(one))) ++row;
+
+        return row;
+    };
+
+    OUGHT(card.computer());
+    OUGHT(row_at(nas) < card.names().size());
+
+    card.cursor(row_at(Share{"teka", "Biblioteka", "", ""}));
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+
+    card.cursor(row_at(nas));
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    OUGHT(scene.where(twa::said::network::forget_title(address)).has_value());
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    OUGHT(shown.screen->workspace().places().holds(nas));
+
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(!shown.screen->workspace().places().holds(nas));
+    SAME(row_at(nas), card.names().size());
+    SAME(shown.screen->journal().records().back().act, twa::Journal::Act::place);
+    SAME(twa::described(shown.screen->journal().records().back()), twa::said::journal::place(address));
+
+    scene.press(*Key::from_string("Ctrl+Z"));
+    settled(desk, scene);
+
+    OUGHT(shown.screen->workspace().places().holds(nas));
+    OUGHT(row_at(nas) < card.names().size());
+    OUGHT(shown.screen->journal().records().back().restored);
+
+    const twa::Journal::Record kept = shown.screen->journal().records().back();
+    twa::Journal again;
+
+    OUGHT(again.read(shown.screen->journal().written()));
+    SAME(again.records().back().place, kept.place);
+    OUGHT(again.records().back().restored);
+
+    scene.press(*Key::from_string("Ctrl+Y"));
+    settled(desk, scene);
+
+    OUGHT(!shown.screen->workspace().places().holds(nas));
+}
+
+namespace {
+
+// The window of a login on top, or none.
+twa::LoginForm* login_of(const tal::Layers& layers) { return dynamic_cast<twa::LoginForm*>(layers.top()); }
+
+}
+
+// A share that wants a login asks in twa's window (the options' choice at first): the card says it
+// is connecting; a login the server refuses is said in the window, which stays open with the
+// password emptied; the right one goes into the share and keeps the place, and the password is in
+// no file of twa. The window has no "Remember" where the build cannot remember logins. Esc closes
+// the window and gives the share up.
+TRIAL("Networking: the login asked in twa's window, refused and given") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+
+    networked(desk);
+    desk.slow->login = "WORKGROUP\\hubert:dobre";
+
+    Shown shown{desk, scene};
+    FolderCard& card = shown.card();
+    const std::string waiting = tal::fs::written(Share{"teka", "Oczekujace", "", ""});
+
+    card.go(Path{});
+    settled(desk, scene);
+    card.picked(row_of(card, waiting));
+    settled(desk, scene);
+
+    twa::LoginForm* form = login_of(*shown.layers);
+
+    OUGHT(form != nullptr);
+    SAME(card.reaching().stage, Reaching::Stage::asking);
+    SAME(desk.slow->prompted, 0);
+    OUGHT(scene.where(twa::said::network::login_title(waiting)).has_value());
+    OUGHT(form->remember() == nullptr || tal::fs::keeps_logins());
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&form->user()));
+
+    form->user().text = "hubert";
+    form->domain().text = "WORKGROUP";
+    form->password().text = "zle";
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(login_of(*shown.layers), form);
+    SAME(desk.slow->logged, 1);
+    SAME(card.reaching().stage, Reaching::Stage::asking);
+    OUGHT(scene.where(twa::said::network::denied()).has_value());
+    OUGHT(form->password().text->empty());
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&form->password()));
+
+    form->password().text = "dobre";
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(login_of(*shown.layers) == nullptr);
+    OUGHT(card.folder().same(Path{"/net/teka/Oczekujace"}));
+    OUGHT(!desk.slow->remembered);
+    OUGHT(shown.screen->workspace().places().holds(Share{"teka", "Oczekujace", "", ""}));
+    OUGHT(shown.screen->layout()->find("dobre") == std::string::npos);
+    OUGHT(twa::trial::kept(desk, shown.screen->options().settings()).find("dobre") == std::string::npos);
+
+    desk.slow->locked = {"teka/biblioteka"};
+    card.go(Path{});
+    settled(desk, scene);
+    card.picked(row_of(card, tal::fs::written(Share{"teka", "Biblioteka", "", ""})));
+    settled(desk, scene);
+
+    OUGHT(login_of(*shown.layers) != nullptr);
+
+    scene.press(Key{Code::escape});
+    settled(desk, scene);
+
+    OUGHT(login_of(*shown.layers) == nullptr);
+    SAME(card.reaching().stage, Reaching::Stage::none);
+    OUGHT(card.computer());
+}
+
+// With the system's window chosen on a system that has none for another login (gio on Linux),
+// "Another login" runs gio mount in a console card beside the folder card, where gio asks itself;
+// once it ended well, the console goes and the card reaches the share.
+TRIAL("Networking: another login through gio in a console card") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+
+    networked(desk);
+    desk.slow->windowless = true;
+    desk.slow->admits = false;
+    desk.processes->add("gio", [&desk](tal::Running&) -> tal::Task<int> {
+        desk.slow->locked.erase("teka/oczekujace");
+
+        co_return 0;
+    });
+
+    Shown shown{desk, scene, std::nullopt, R"({"network": {"login": "system"}})"};
+    FolderCard& card = shown.card();
+    const std::string waiting = tal::fs::written(Share{"teka", "Oczekujace", "", ""});
+
+    card.go(Path{});
+    settled(desk, scene);
+    card.picked(row_of(card, waiting));
+    settled(desk, scene);
+
+    SAME(card.reaching().stage, Reaching::Stage::failed);
+
+    auto& view = dynamic_cast<twa::FolderView&>(*shown.screen->workspace().active()->view());
+
+    OUGHT(answered(view, twa::said::network::relogin()));
+    UNTIL(desk.loop, card.folder().same(Path{"/net/teka/Oczekujace"}));
+    settled(desk, scene);
+
+    const std::vector<tal::Command> ran = desk.processes->started();
+
+    SAME(ran.size(), std::size_t{1});
+    SAME(ran[0].arguments, (std::vector<std::string>{"mount", "smb://teka/Oczekujace"}));
+    const std::vector<twa::Card*> cards = shown.screen->workspace().cards();
+
+    OUGHT(std::none_of(cards.begin(), cards.end(), [](twa::Card* one) { return one->kind() == "console"; }));
+}
+
+// Options → Network: which window asks for a login, twa's chosen at first, the system's chosen
+// with Space and kept in the settings, the folder cards asking in it from then on; the places kept,
+// one forgotten with Del (asked first), the list then saying there are none.
+TRIAL("Networking: the options of the network, the window and the places") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+
+    networked(desk);
+
+    Shown shown{desk, scene};
+    const Share nas{"nas", "Filmy", "", ""};
+
+    (void)shown.screen->workspace().places().add(nas);
+    scene.press(Key{Code::f9});
+    settled(desk, scene);
+
+    auto* options = dynamic_cast<twa::OptionsCard*>(shown.screen->workspace().active()->card());
+
+    OUGHT(options != nullptr);
+    options->part(twa::OptionsPart::network);
+    settled(desk, scene);
+
+    auto& view = dynamic_cast<twa::OptionsView&>(*shown.screen->workspace().active()->view());
+
+    OUGHT(scene.where("(•) " + twa::said::options::network_twa()).has_value());
+    OUGHT(scene.where(tal::fs::written(nas)).has_value());
+    OUGHT(view.list() != nullptr);
+
+    view.list()->focus();
+    view.list()->current = 2;
+    scene.press(*Key::from_string("Space"));
+    settled(desk, scene);
+
+    SAME(shown.screen->options().login(), twa::Login::system);
+    OUGHT(scene.where("(•) " + twa::said::options::network_system()).has_value());
+    OUGHT(twa::trial::kept(desk, shown.screen->options().settings()).find("\"system\"") != std::string::npos);
+
+    for (twa::Card* one : shown.screen->workspace().cards())
+        if (auto* folder = dynamic_cast<FolderCard*>(one)) SAME(folder->login(), twa::Login::system);
+
+    view.list()->current = 4;
+    scene.press(Key{Code::remove});
+    settled(desk, scene);
+
+    OUGHT(scene.where(twa::said::network::forget_title(tal::fs::written(nas))).has_value());
+
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(!shown.screen->workspace().places().holds(nas));
+    OUGHT(scene.where(twa::said::options::network_none()).has_value());
 }

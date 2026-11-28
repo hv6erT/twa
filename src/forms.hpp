@@ -216,9 +216,10 @@ private:
 };
 
 struct KeyGiven : tal::Event {
-    explicit KeyGiven(std::string typed) : key(std::move(typed)) {}
+    KeyGiven(std::string typed, bool check) : key(std::move(typed)), checked(check) {}
 
     std::string key;
+    bool checked;
 };
 
 struct KeyForgotten : tal::Event {};
@@ -231,14 +232,57 @@ public:
 
     void refused(std::string why);
 
+    void unreached(std::string why);
+
     void focused();
 
 private:
     tal::Field* field_ = nullptr;
     tal::Label* note_ = nullptr;
     std::shared_ptr<tal::Action> save_;
+    std::shared_ptr<tal::Action> unchecked_;
+    bool unchecked_offered_ = false;
     std::shared_ptr<tal::Action> show_;
     std::shared_ptr<tal::Action> forget_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Hook standing_;
+    tal::Hooks heard_;
+};
+
+struct LoginGiven : tal::Event {
+    LoginGiven(std::string who, std::string secret, bool keep) : user(std::move(who)), password(std::move(secret)), remember(keep) {}
+
+    std::string user;
+    std::string password;
+    bool remember;
+};
+
+class LoginForm : public tal::Form {
+public:
+    LoginForm(std::string address, std::string server, std::string user, bool rememberable);
+
+    [[nodiscard]] tal::Field& user() const { return *user_; }
+
+    [[nodiscard]] tal::Field& domain() const { return *domain_; }
+
+    [[nodiscard]] tal::Field& password() const { return *password_; }
+
+    [[nodiscard]] tal::Tick* remember() const { return remember_; }
+
+    void refused(std::string why);
+
+    void focused();
+
+private:
+    [[nodiscard]] tal::Field& labeled(std::string label);
+
+    tal::Field* user_ = nullptr;
+    tal::Field* domain_ = nullptr;
+    tal::Field* password_ = nullptr;
+    tal::Tick* remember_ = nullptr;
+    tal::Label* note_ = nullptr;
+    std::shared_ptr<tal::Action> go_;
+    std::shared_ptr<tal::Action> show_;
     std::shared_ptr<tal::Action> cancel_;
     tal::Hook standing_;
     tal::Hooks heard_;

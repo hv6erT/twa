@@ -35,7 +35,7 @@ namespace {
 constexpr int parts_wide = 18;
 
 // The names of the parts in the settings of a layout, in the order of `OptionsPart`.
-constexpr std::array<std::string_view, 10> part_ids{"look", "language", "layouts", "panes", "removing", "library", "keys", "opening", "journal", "console"};
+constexpr std::array<std::string_view, 11> part_ids{"look", "language", "layouts", "panes", "removing", "library", "network", "keys", "opening", "journal", "console"};
 
 // The names of the starts of a new card, the columns, the orders and the ways where there is no
 // trash, as the settings write them, in the order of their enums.
@@ -46,6 +46,9 @@ constexpr std::array<std::string_view, 3> restored_names{"all", "folders", "none
 constexpr std::array<std::string_view, 4> column_names{"size", "modified", "created", "attributes"};
 constexpr std::array<std::string_view, 3> order_names{"name", "size", "modified"};
 constexpr std::array<std::string_view, 3> trashless_names{"ask", "skip", "erase"};
+
+// The windows that ask for the login of a share, as the settings name them.
+constexpr std::array<std::string_view, 2> login_names{"twa", "system"};
 
 // The place of `name` among `names`, or `fallback` for a name not among them.
 template <std::size_t N>
@@ -245,6 +248,43 @@ bool Options::shift(std::size_t at, bool up) {
     altered();
 
     return true;
+}
+
+// Moves the layout at `from` to `to`, those between moving over by one; false where nothing moves.
+bool Options::move_layout(std::size_t from, std::size_t to) {
+    std::vector<LayoutOption> all = layouts();
+
+    if (from >= all.size() || to >= all.size() || from == to) return false;
+
+    LayoutOption carried = all[from];
+
+    all.erase(all.begin() + static_cast<std::ptrdiff_t>(from));
+    all.insert(all.begin() + static_cast<std::ptrdiff_t>(to), std::move(carried));
+
+    std::vector<std::string> order;
+
+    for (const LayoutOption& one : all) order.push_back(one.id);
+
+    settled(preset::layouts::order, order);
+    altered();
+
+    return true;
+}
+
+// The name of the source `id` as people know it: "TMDB", "Wikidata"; the id itself for one twa does
+// not know.
+std::string source_named(std::string_view id) {
+    if (id == "tmdb") return said::sources::tmdb();
+
+    if (id == "wikidata") return said::sources::wikidata();
+
+    if (id == "tvmaze") return said::sources::tvmaze();
+
+    if (id == "anilist") return said::sources::anilist();
+
+    if (id == "imdb") return said::sources::imdb();
+
+    return std::string{id};
 }
 
 // The sources of the data of films in the order they come first (`sources.order`, the ids twa
@@ -609,6 +649,15 @@ void Options::trashless(Trashless how) {
     altered();
 }
 
+// The window that asks for the login of a share: twa's own, or the system's.
+Login Options::login() const { return static_cast<Login>(named_at(login_names, settings_->get(preset::network::login), 0)); }
+
+// Keeps which window asks for the login of a share.
+void Options::login(Login how) {
+    settled(preset::network::login, std::string{login_names[static_cast<std::size_t>(how)]});
+    altered();
+}
+
 // The language chosen: a code of one twa carries, or "auto" for the system's.
 std::string Options::language() const { return settings_->get(preset::language::spoken); }
 
@@ -715,6 +764,25 @@ void OptionsCard::place(tal::Port<tal::fs::Files> files, tal::Path folder) {
     Restated made;
 
     told(made);
+}
+
+// The places of the network kept in this computer, as the part "Network" shows them; the views
+// hear `Restated` when they changed.
+void OptionsCard::kept(std::vector<tal::fs::Share> places) {
+    if (places == kept_) return;
+
+    kept_ = std::move(places);
+
+    Restated made;
+
+    told(made);
+}
+
+// Asks for the place `one` to be forgotten (`PlaceForgetAsked`).
+void OptionsCard::forget(const tal::fs::Share& one) const {
+    PlaceForgetAsked asked{one};
+
+    told(asked);
 }
 
 // Tells `OptionAsked`: the program is to change the option `what` for `id` (a key or a rule).
@@ -955,9 +1023,9 @@ private:
 };
 
 // The layouts: a heading, the layouts in order as tiles (`LayoutTiles`), a bar beside them where
-// they do not all fit, and how to change them.
-// Enter, Space or a click offers a layout or not, Alt with an arrow moves it earlier (← ↑) or
-// later (→ ↓).
+// they do not all fit, and how to change them. Enter, Space or a click offers a layout or not, Alt
+// with an arrow moves it earlier (← ↑) or later (→ ↓), and so does carrying it with the mouse
+// (`Tiles::reorderable`).
 class OptionsView::Layouts : public Part {
 public:
     explicit Layouts(OptionsCard& card) : Part(card) {
@@ -968,6 +1036,7 @@ public:
         row.share(tal::Share{1, 3});
         tiles_ = &row.children().add<LayoutTiles>(options());
         tiles_->share(tal::Share{1, 0});
+        tiles_->reorderable = true;
         (void)row.children().add<tal::Scroll>(*tiles_);
         labeled(said::options::tiles_hint(), "hint");
 
@@ -983,6 +1052,7 @@ public:
             if (options().shift(now, earlier)) tiles_->at = earlier ? now - 1 : now + 1;
         }));
         hooks_.add(tiles_->on<TileChosen>([this](TileChosen& what) { (void)options().toggle(what.which); }));
+        hooks_.add(tiles_->on<tal::Reordered>([this](tal::Reordered& what) { (void)options().move_layout(what.from, what.to); }));
     }
 
     void focus_in() override { tiles_->focus(); }
@@ -1210,6 +1280,80 @@ private:
 
     bool panes_;
     std::vector<Line> lines_;
+    std::shared_ptr<Rows> rows_ = std::make_shared<Rows>();
+    tal::Table* table_ = nullptr;
+};
+
+// The network: which window asks for the name and the password of a share, twa's own (one window
+// everywhere; the password goes to the system and twa keeps nothing) or the system's (Windows'
+// window of credentials, gio in a console card on Linux), each "(•)" when chosen; then the places
+// kept in this computer, each with what it is, where Del forgets one (`PlaceForgetAsked`, asked
+// first and undone with Ctrl+Z). Enter, Space or a click chooses a window.
+class OptionsView::Network : public Part {
+public:
+    explicit Network(OptionsCard& card) : Part(card) {
+        labeled(said::options::network(), "heading");
+        table_ = &children().add<ClickTable>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 30}, tal::Edge::start}, {std::string{}, tal::Share{1, 10}, tal::Edge::start}});
+        table_->heading = false;
+        table_->share(tal::Share{1, 3});
+        labeled(said::options::network_kept(), "hint");
+        labeled(said::options::network_hint(), "hint");
+        refreshed();
+
+        hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (what.key == *tal::Key::from_string("Space")) {
+                what.take();
+                chosen(*table_->current);
+            } else if (what.key == tal::Key{tal::Code::remove}) {
+                what.take();
+                forgotten(*table_->current);
+            }
+        }));
+        hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
+            what.take();
+            chosen(what.row);
+        }));
+        hooks_.add(table_->on<Clicked>([this](Clicked& what) { chosen(what.row); }));
+    }
+
+    void focus_in() override { table_->focus(); }
+
+    // The windows, the one chosen marked, then the places kept.
+    void refreshed() override {
+        const Login now = options().login();
+        std::vector<std::vector<tal::Entry>> made{
+            {tal::Entry{said::options::network_asks(), "group", {}, tal::Elide::end, true}, entry_of({})},
+            {entry_of(std::string{now == Login::twa ? "  (•) " : "  ( ) "} + said::options::network_twa()), entry_of(said::options::network_twa_hint(), "hint")},
+            {entry_of(std::string{now == Login::system ? "  (•) " : "  ( ) "} + said::options::network_system()), entry_of(said::options::network_system_hint(), "hint")},
+            {tal::Entry{said::options::network_places(), "group", {}, tal::Elide::end, true}, entry_of({})}};
+
+        for (const tal::fs::Share& one : card_.kept())
+            made.push_back({entry_of("  " + tal::fs::written(one)), entry_of(one.name.empty() ? said::options::network_server() : said::options::network_share(), "hint")});
+
+        if (card_.kept().empty()) made.push_back({entry_of("  " + said::options::network_none(), "hint"), entry_of({})});
+
+        rows_->set(std::move(made));
+    }
+
+    [[nodiscard]] tal::List* list() const override { return table_; }
+
+private:
+    // The rows before the places: the heading, the two windows and the heading of the places.
+    static constexpr std::size_t before_places = 4;
+
+    // Chooses the window of the row `row`; another row does nothing.
+    void chosen(std::size_t row) {
+        if (row == 1) options().login(Login::twa);
+        else if (row == 2) options().login(Login::system);
+    }
+
+    // Asks for the place of the row `row` to be forgotten; another row does nothing.
+    void forgotten(std::size_t row) {
+        if (row < before_places || row - before_places >= card_.kept().size()) return;
+
+        card_.forget(card_.kept()[row - before_places]);
+    }
+
     std::shared_ptr<Rows> rows_ = std::make_shared<Rows>();
     tal::Table* table_ = nullptr;
 };
@@ -1497,7 +1641,9 @@ public:
         sources_->share(tal::Share{1, 6});
         labeled(said::sources::hint(), "hint");
         labeled(said::sources::offline(), "hint");
-        labeled(said::sources::store(std::string{tal::Port<tal::Secrets>{}->store()}), "hint");
+        const std::string store{tal::Port<tal::Secrets>{}->store()};
+
+        labeled(store == "file" ? said::sources::store_file() : said::sources::store(store), "hint");
 
         hooks_.add(sources_->on<tal::Reordered>([this](tal::Reordered& what) { (void)options().move_source(what.from, what.to); }));
         hooks_.add(sources_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
@@ -1613,25 +1759,14 @@ private:
         std::vector<std::array<tal::Entry, 3>> made;
 
         for (const SourceOption& one : options().sources()) {
-            std::string name;
+            const std::string name = source_named(one.id);
             std::string gives;
 
-            if (one.id == "tmdb") {
-                name = said::sources::tmdb();
-                gives = said::sources::gives_tmdb();
-            } else if (one.id == "wikidata") {
-                name = said::sources::wikidata();
-                gives = said::sources::gives_wikidata();
-            } else if (one.id == "tvmaze") {
-                name = said::sources::tvmaze();
-                gives = said::sources::gives_tvmaze();
-            } else if (one.id == "anilist") {
-                name = said::sources::anilist();
-                gives = said::sources::gives_anilist();
-            } else {
-                name = said::sources::imdb();
-                gives = said::sources::gives_imdb();
-            }
+            if (one.id == "tmdb") gives = said::sources::gives_tmdb();
+            else if (one.id == "wikidata") gives = said::sources::gives_wikidata();
+            else if (one.id == "tvmaze") gives = said::sources::gives_tvmaze();
+            else if (one.id == "anilist") gives = said::sources::gives_anilist();
+            else gives = said::sources::gives_imdb();
 
             std::string state = one.on ? said::sources::on() : said::sources::off();
 
@@ -1692,6 +1827,7 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
                 {entry_of(said::options::panes())},
                 {entry_of(said::options::removing())},
                 {entry_of(said::options::library())},
+                {entry_of(said::options::network())},
                 {entry_of(said::options::keys())},
                 {entry_of(said::options::opening())},
                 {entry_of(said::options::journal())},
@@ -1758,6 +1894,7 @@ void OptionsView::shown() {
         case OptionsPart::panes: part_ = &content_->children().add<Choices>(card, OptionsPart::panes); break;
         case OptionsPart::removing: part_ = &content_->children().add<Choices>(card, OptionsPart::removing); break;
         case OptionsPart::library: part_ = &content_->children().add<Library>(card); break;
+        case OptionsPart::network: part_ = &content_->children().add<Network>(card); break;
     }
 
     part_->share(tal::Share{1, 1});

@@ -16,11 +16,14 @@
 #include "tal/secrets.hpp"
 #include "tal/executor.hpp"
 #include "tal/fs.hpp"
+#include "tal/http.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/settings.hpp"
 #include "tal/task.hpp"
 #include "tal/testing.hpp"
+
+#include "web.hpp"
 
 #define QUIETED(loop) UNTIL((loop), !(loop).turn())
 
@@ -67,6 +70,14 @@ public:
     std::set<std::string> held_folders;
 
     bool admits = true;
+
+    bool windowless = false;
+
+    std::string login;
+
+    int logged = 0;
+
+    bool remembered = false;
 
     int prompted = 0;
 
@@ -120,6 +131,8 @@ public:
 
     [[nodiscard]] tal::Task<tal::Path> connect(tal::fs::Share one, bool again) override;
 
+    [[nodiscard]] tal::Task<tal::Path> connect(tal::fs::Share one, std::string user, std::string password, bool remember) override;
+
     [[nodiscard]] tal::Task<std::vector<std::string>> shares(tal::fs::Share server) override;
 
 private:
@@ -132,6 +145,24 @@ private:
     bool frozen_ = false;
     int waiting_ = 0;
     int stalled_ = 0;
+};
+
+class ScriptedWeb : public twa::Web {
+public:
+    struct Line {
+        std::string piece;
+        int status = 200;
+        std::string body;
+        std::vector<tal::net::Header> headers{};
+        int times = -1;
+    };
+
+    [[nodiscard]] std::string_view name() const override { return "scripted"; }
+
+    [[nodiscard]] tal::Task<tal::net::Response> fetched(tal::net::Request one) override;
+
+    std::vector<Line> script;
+    std::vector<tal::net::Request> asked;
 };
 
 struct Desk {
@@ -157,6 +188,8 @@ struct Desk {
     std::shared_ptr<tal::fs::Files> before = tal::defaults().held<tal::fs::Files>();
     std::shared_ptr<tal::MemorySecrets> secrets = std::make_shared<tal::MemorySecrets>();
     std::shared_ptr<tal::Secrets> secrets_before = tal::defaults().held<tal::Secrets>();
+    std::shared_ptr<ScriptedWeb> web = std::make_shared<ScriptedWeb>();
+    std::shared_ptr<twa::Web> web_before = tal::defaults().held<twa::Web>();
 };
 
 [[nodiscard]] std::shared_ptr<tal::Settings> settings_of(Desk& desk, std::optional<std::string_view> text = std::nullopt);

@@ -49,6 +49,10 @@ add_library(twa-core STATIC
   src/commands.cpp
   src/console.cpp
   src/folder.cpp
+  src/evidence.cpp
+  src/inquiry.cpp
+  src/sources.cpp
+  src/web.cpp
   src/following.cpp
   src/filter.cpp
   src/founding.cpp
@@ -82,7 +86,7 @@ add_library(twa-core STATIC
   src/workspace.cpp)
 target_include_directories(twa-core PUBLIC src)
 twa_warned(twa-core)
-target_link_libraries(twa-core PUBLIC tal-ui)
+target_link_libraries(twa-core PUBLIC tal-ui tal-net)
 # The texts of twa in its languages (texts/*.json), made into twa::said and checked while it is
 # built; the files travel inside the program (twa::languages), so nothing has to lie beside it.
 tal_texts(twa-core texts/en-US.json twa::said)

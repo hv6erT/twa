@@ -180,6 +180,12 @@ TRIAL("Options: the parts, the way between them, kept in the layout") {
         scene.press(Key{Code::down});
         settled(desk, scene);
 
+        OUGHT(shown.card().part() == OptionsPart::network);
+        OUGHT(scene.where(twa::said::options::network_asks()).has_value());
+
+        scene.press(Key{Code::down});
+        settled(desk, scene);
+
         OUGHT(shown.card().part() == OptionsPart::keys);
         OUGHT(scene.where(twa::said::options::search()).has_value());
 
@@ -800,6 +806,70 @@ TRIAL("Options: tiles move by rows, scroll and cut their captions") {
     OUGHT(hidden.has_value() && offered.has_value());
 
     if (hidden && offered) OUGHT(scene.at(*hidden).look.ink != scene.at(*offered).look.ink);
+}
+
+// The layouts carried with the mouse: pressed on one and moved onto another place, the others move
+// over and the one carried is drawn there; the release keeps the new order in the settings and the
+// cursor goes with it, and the click it ends in offers or hides nothing. Esc while carrying puts it
+// back.
+TRIAL("Options: the layouts carried with the mouse to another place, Esc puts one back") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+    Shown shown{desk, scene, twa::trial::settings_of(desk)};
+
+    shown.screen->optioned(OptionsPart::layouts);
+    settled(desk, scene);
+
+    twa::Options& options = shown.screen->options();
+    twa::Tiles& layouts = *shown.view().tiles();
+    const auto ids = [&options] {
+        std::vector<std::string> made;
+
+        for (const twa::LayoutOption& one : options.layouts()) made.push_back(one.id);
+
+        return made;
+    };
+    const std::vector<std::string> before = ids();
+    const auto centre = [&layouts](std::size_t which) {
+        const tal::Spot inside = layouts.local({0, 0}).value_or(tal::Spot{});
+        const tal::Area box = layouts.tile(which);
+
+        return tal::Spot{box.at.x - inside.x + box.size.wide / 2, box.at.y - inside.y + box.size.high / 2};
+    };
+
+    shown.document.mouse(tal::Press::down, tal::MouseButton::left, centre(0));
+    shown.document.mouse(tal::Press::move, tal::MouseButton::left, centre(1));
+    shown.document.mouse(tal::Press::move, tal::MouseButton::left, centre(2));
+    settled(desk, scene);
+
+    const std::optional<tal::Spot> carried = scene.where("╔ 3 ═");
+    const std::optional<tal::Spot> first = scene.where("┌ 1 ─");
+
+    OUGHT(carried.has_value() && first.has_value());
+    OUGHT(carried && scene.where(twa::named_layout(before.at(0))) && scene.where(twa::named_layout(before.at(0)))->x > carried->x - 2);
+    SAME(ids(), before);
+
+    shown.document.mouse(tal::Press::up, tal::MouseButton::left, centre(2));
+    shown.document.mouse(tal::Press::click, tal::MouseButton::left, centre(2));
+    settled(desk, scene);
+
+    const std::vector<std::string> after = ids();
+
+    SAME(after.at(2), before.at(0));
+    SAME(after.at(0), before.at(1));
+    SAME(after.at(1), before.at(2));
+    SAME(*layouts.at, std::size_t{2});
+    SAME(options.offered().size(), before.size());
+    OUGHT(twa::trial::kept(desk, options.settings()).find(after.at(0)) < twa::trial::kept(desk, options.settings()).find(after.at(2)));
+
+    shown.document.mouse(tal::Press::down, tal::MouseButton::left, centre(2));
+    shown.document.mouse(tal::Press::move, tal::MouseButton::left, centre(0));
+    scene.press(Key{Code::escape});
+    shown.document.mouse(tal::Press::up, tal::MouseButton::left, centre(0));
+    settled(desk, scene);
+
+    SAME(ids(), after);
+    OUGHT(shown.screen->workspace().active()->card()->kind() == "options");
 }
 
 // The person's skins in the folder: one of a new name after twa's, one of a name twa has in its

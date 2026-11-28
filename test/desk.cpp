@@ -254,18 +254,45 @@ tal::Task<void> Slow::restore(const tal::fs::Trashed& one, tal::fs::Conflict how
     co_await std::move(restoring);
 }
 
-// A disk in memory with the folders a home has, its files reached through `slow` or `memory`, and
-// the store of keys in memory too (`secrets`), both the defaults of their ports.
+// The answer of the script to `one`: the first line whose piece the address holds, a line used up
+// after its times; the requests kept. An address no line has is a network that is not there.
+tal::Task<tal::net::Response> ScriptedWeb::fetched(tal::net::Request one) {
+    asked.push_back(one);
+
+    const std::string address = one.url.text();
+
+    for (Line& line : script) {
+        if (address.find(line.piece) == std::string::npos || line.times == 0) continue;
+
+        if (line.times > 0) --line.times;
+
+        tal::net::Response made;
+
+        made.status = line.status;
+        made.body = tal::bytes(line.body);
+        made.headers = line.headers;
+        made.url = one.url;
+
+        co_return made;
+    }
+
+    throw tal::Trouble{tal::Kind::broken, "no network", one.url.host};
+}
+
+// A disk in memory with the folders a home has, its files reached through `slow` or `memory`, the
+// store of keys in memory too (`secrets`) and a web of a script (`web`, with no network until it is
+// given lines), all the defaults of their ports.
 Desk::Desk() {
     tal::defaults().set<tal::fs::Files>(memory);
     tal::defaults().set<tal::Secrets>(secrets);
+    tal::defaults().set<twa::Web>(web);
     folder("/home");
 }
 
 // The work still on its way ends first: the loop turns until it waited a while with nothing to do,
 // so that no work of the pool comes back to a loop that is gone (an Info reads its files in the
-// background). Then the default files and secrets are again what they were before the desk, so
-// that nothing of a trial reaches the disk or the store of keys of the machine.
+// background). Then the default files, secrets and web are again what they were before the desk,
+// so that nothing of a trial reaches the disk, the store of keys or the network of the machine.
 Desk::~Desk() {
     while (loop.turn(std::chrono::steady_clock::now() + std::chrono::milliseconds{50})) {
     }
@@ -275,6 +302,9 @@ Desk::~Desk() {
 
     if (secrets_before != nullptr) tal::defaults().set<tal::Secrets>(secrets_before);
     else tal::defaults().clear<tal::Secrets>();
+
+    if (web_before != nullptr) tal::defaults().set<twa::Web>(web_before);
+    else tal::defaults().clear<twa::Web>();
 }
 
 // Makes the folder `where`.
@@ -347,7 +377,7 @@ tal::Task<tal::Path> Slow::reach(tal::fs::Share one) {
 }
 
 // The system's window asked (`prompted`, `prompted_again` for another login): when it `admits`, the
-// share is let in and reached; else denied.
+// share is let in and reached; else denied. A system `windowless` has no window for another login.
 tal::Task<tal::Path> Slow::connect(tal::fs::Share one, bool again) {
     ++prompted;
 
@@ -355,7 +385,26 @@ tal::Task<tal::Path> Slow::connect(tal::fs::Share one, bool again) {
 
     const std::string key = tal::text::lowered(one.server + "/" + one.name);
 
+    if (again && windowless) throw tal::Trouble{tal::Kind::unsupported, "No window for another login.", key};
+
     if (!admits) throw tal::Trouble{tal::Kind::denied, "The login was wrong.", key};
+
+    locked.erase(key);
+
+    tal::Task<tal::Path> reaching = reach(std::move(one));
+
+    co_return co_await std::move(reaching);
+}
+
+// A login given (`logged`, `remembered`): the one the share wants (`login`, as "user:password")
+// lets it in and reaches it; another is denied.
+tal::Task<tal::Path> Slow::connect(tal::fs::Share one, std::string user, std::string password, bool remember) {
+    ++logged;
+    remembered = remember;
+
+    const std::string key = tal::text::lowered(one.server + "/" + one.name);
+
+    if (user + ":" + password != login) throw tal::Trouble{tal::Kind::denied, "The login was wrong.", key};
 
     locked.erase(key);
 

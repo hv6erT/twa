@@ -1,0 +1,414 @@
+#include "inquiry.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <exception>
+#include <utility>
+
+#include "tal/bytes.hpp"
+#include "tal/text.hpp"
+#include "tal/trouble.hpp"
+
+#include "library.hpp"
+
+namespace twa {
+
+namespace {
+
+using tal::json::Kind;
+using tal::json::Value;
+
+// The name of the folder in `.twa` that keeps what the sources answered.
+constexpr std::string_view replies_folder = "sources";
+
+// How the file of the answers marks its make, so that another make is not read as this one.
+constexpr int replies_version = 1;
+
+// The string at `name` in `one`, or empty.
+std::string text_at(const Value& one, std::string_view name) {
+    const Value* found = one.kind() == Kind::object ? one.find(name) : nullptr;
+
+    return found != nullptr && found->kind() == Kind::string ? found->string() : std::string{};
+}
+
+// The strings of `many`, as an array.
+Value strings(const std::vector<std::string>& many) {
+    Value made = Value::array();
+
+    for (const std::string& one : many) made.push(one);
+
+    return made;
+}
+
+// The strings of the array at `name` in `one`, skipping what is not a string.
+std::vector<std::string> strings_at(const Value& one, std::string_view name) {
+    const Value* found = one.find(name);
+    std::vector<std::string> made;
+
+    if (found == nullptr || found->kind() != Kind::array) return made;
+
+    for (std::size_t at = 0; at < found->size(); ++at)
+        if (found->at(at).kind() == Kind::string) made.push_back(found->at(at).string());
+
+    return made;
+}
+
+// Every title of `one`, normalized: its title, its original title and its others.
+std::vector<std::string> titles_of(const Candidate& one) {
+    std::vector<std::string> made;
+
+    for (const std::string* title : {&one.title, &one.original})
+        if (!title->empty()) made.push_back(normalized(*title));
+
+    for (const std::string& title : one.others)
+        if (!title.empty()) made.push_back(normalized(title));
+
+    return made;
+}
+
+}
+
+// The key under which the answer to `asked` is kept: its form and its title normalized, since the
+// sources are asked by the title alone and the year is weighed afterwards.
+std::string asked_key(const Query& asked) { return std::string{asked.form == Form::series ? "series:" : "film:"} + normalized(asked.title); }
+
+// The key under which the answer to the number `known` of a film or a series (`form`) is kept.
+std::string asked_key(Form form, const Identity& known) { return std::string{form == Form::series ? "series#" : "film#"} + known.kind + ":" + known.id; }
+
+// The file of what `source` answered for the library at `root`, in its `.twa`.
+tal::Path replies_file(const tal::Path& root, std::string_view source) { return root / den / replies_folder / (std::string{source} + ".json"); }
+
+// `one` as the file of the answers keeps it.
+Value candidate_saved(const Candidate& one) {
+    Value made = Value::object();
+    Value years = Value::array();
+
+    for (const int year : one.years) years.push(year);
+
+    made.put("source", one.source);
+    made.put("id", one.id);
+    made.put("form", one.form == Form::series ? "series" : "film");
+    made.put("title", one.title);
+
+    if (!one.original.empty()) made.put("original", one.original);
+
+    if (!one.others.empty()) made.put("others", strings(one.others));
+
+    made.put("years", std::move(years));
+
+    if (one.runtime) made.put("runtime", one.runtime->count());
+
+    if (!one.thumbnail.empty()) made.put("thumbnail", one.thumbnail);
+
+    return made;
+}
+
+// The candidate in `record` (`candidate_saved`), or none for what is not one: one without a source,
+// a number or a title.
+std::optional<Candidate> candidate_read(const Value& record) {
+    if (record.kind() != Kind::object) return std::nullopt;
+
+    Candidate made;
+
+    made.source = text_at(record, "source");
+    made.id = text_at(record, "id");
+    made.form = text_at(record, "form") == "series" ? Form::series : Form::film;
+    made.title = text_at(record, "title");
+    made.original = text_at(record, "original");
+    made.others = strings_at(record, "others");
+    made.thumbnail = text_at(record, "thumbnail");
+
+    if (made.source.empty() || made.id.empty() || made.title.empty()) return std::nullopt;
+
+    if (const Value* years = record.find("years"); years != nullptr && years->kind() == Kind::array)
+        for (std::size_t at = 0; at < years->size(); ++at)
+            if (years->at(at).kind() == Kind::integer) made.years.push_back(static_cast<int>(years->at(at).integer()));
+
+    if (const Value* runtime = record.find("runtime"); runtime != nullptr && runtime->kind() == Kind::integer && runtime->integer() > 0)
+        made.runtime = std::chrono::minutes{runtime->integer()};
+
+    return made;
+}
+
+// What `source` answered for the library at `root` of `files`, kept in its `.twa`
+// (`replies_file`): each question with the candidates it got and the day it was asked.
+Replies::Replies(tal::Port<tal::fs::Files> files, tal::Path root, std::string source) : files_(std::move(files)), root_(std::move(root)), source_(std::move(source)) {}
+
+// Reads the file of the answers; one there is not, or one that cannot be read or is not of this
+// make, gives no answers, to be asked again (the file is a cache, never the only copy of anything).
+tal::Task<void> Replies::read() {
+    held_.clear();
+    changed_ = false;
+
+    Value record;
+
+    try {
+        const tal::Bytes bytes = co_await files_->read(replies_file(root_, source_));
+
+        record = tal::json::parsed(tal::text::of(bytes));
+    } catch (const tal::Trouble&) {
+        co_return;
+    }
+
+    const Value* version = record.find("version");
+    const Value* asked = record.find("asked");
+
+    if (version == nullptr || version->kind() != Kind::integer || version->integer() != replies_version) co_return;
+
+    if (asked == nullptr || asked->kind() != Kind::object) co_return;
+
+    for (const std::string& key : asked->names()) {
+        const Value& one = *asked->find(key);
+        const Value* candidates = one.find("candidates");
+        Reply answer;
+
+        if (candidates == nullptr || candidates->kind() != Kind::array) continue;
+
+        answer.asked = text_at(one, "asked");
+
+        for (std::size_t at = 0; at < candidates->size(); ++at)
+            if (std::optional<Candidate> candidate = candidate_read(candidates->at(at))) answer.candidates.push_back(std::move(*candidate));
+
+        held_[key] = std::move(answer);
+    }
+}
+
+// The answer kept for the question `key`, or none.
+const Reply* Replies::of(const std::string& key) const {
+    const auto found = held_.find(key);
+
+    return found == held_.end() ? nullptr : &found->second;
+}
+
+// Keeps `given` as the answer to the question `key`, over the one there was.
+void Replies::keep(const std::string& key, Reply given) {
+    held_[key] = std::move(given);
+    changed_ = true;
+}
+
+// Writes the answers kept, when they changed, to their file: beside it first and then renamed onto
+// it (the atomic write of the files), so a write cut short leaves the file there was whole.
+tal::Task<void> Replies::write() {
+    if (!changed_) co_return;
+
+    Value record = Value::object();
+    Value asked = Value::object();
+
+    for (const auto& [key, answer] : held_) {
+        Value one = Value::object();
+        Value candidates = Value::array();
+
+        for (const Candidate& candidate : answer.candidates) candidates.push(candidate_saved(candidate));
+
+        one.put("asked", answer.asked);
+        one.put("candidates", std::move(candidates));
+        asked.put(key, std::move(one));
+    }
+
+    record.put("version", replies_version);
+    record.put("source", source_);
+    record.put("asked", std::move(asked));
+
+    const tal::Path file = replies_file(root_, source_);
+
+    co_await files_->make(file.parent());
+    co_await files_->write(file, tal::bytes(tal::json::written(record, true)), tal::fs::Writing{tal::fs::Conflict::replace, true});
+    changed_ = false;
+}
+
+// The candidate the sources speak for the most, or none when they gave none.
+const Candidate* Consulted::best() const { return judged.best < candidates.size() ? &candidates[judged.best] : nullptr; }
+
+// Whether `one` and `other`, of two sources, are the same film or series: of one form, a title of
+// one the same as a title of the other once normalized, and their years a year apart at most (the
+// premieres of countries differ) where both know any.
+bool same_film(const Candidate& one, const Candidate& other) {
+    if (one.form != other.form) return false;
+
+    const std::vector<std::string> titles = titles_of(one);
+    const std::vector<std::string> others = titles_of(other);
+    const bool named = std::any_of(titles.begin(), titles.end(), [&others](const std::string& title) { return std::find(others.begin(), others.end(), title) != others.end(); });
+
+    if (!named) return false;
+
+    if (one.years.empty() || other.years.empty()) return true;
+
+    for (const int year : one.years)
+        for (const int theirs : other.years)
+            if (year - theirs <= 1 && theirs - year <= 1) return true;
+
+    return false;
+}
+
+// `one` with what `other` (the same film, of a source asked later) adds: the titles and years it
+// lacks, its runtime and its picture where it has none; its source and number stay its own.
+Candidate merged(Candidate one, const Candidate& other) {
+    std::vector<std::string> known = titles_of(one);
+
+    for (const std::string* title : {&other.title, &other.original})
+        if (!title->empty() && std::find(known.begin(), known.end(), normalized(*title)) == known.end()) {
+            one.others.push_back(*title);
+            known.push_back(normalized(*title));
+        }
+
+    for (const std::string& title : other.others)
+        if (!title.empty() && std::find(known.begin(), known.end(), normalized(title)) == known.end()) {
+            one.others.push_back(title);
+            known.push_back(normalized(title));
+        }
+
+    for (const int year : other.years)
+        if (std::find(one.years.begin(), one.years.end(), year) == one.years.end()) one.years.push_back(year);
+
+    std::sort(one.years.begin(), one.years.end());
+
+    if (!one.runtime) one.runtime = other.runtime;
+
+    if (one.thumbnail.empty()) one.thumbnail = other.thumbnail;
+
+    return one;
+}
+
+// What the sources `sources` say of the films of the library at `root` of `files`, asked in their
+// order (the first the most trusted) and kept in the library (`Replies`), so that a question is
+// asked once; the year of `clock` bounds the years a file can have.
+Inquiry::Inquiry(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<std::shared_ptr<Source>> sources, tal::Port<tal::Clock> clock)
+    : files_(std::move(files)), root_(std::move(root)), sources_(std::move(sources)), clock_(std::move(clock)), now_(this_year(clock_)), asked_(sources_.size(), 0) {
+    for (const std::shared_ptr<Source>& one : sources_) replies_.push_back(std::make_unique<Replies>(files_, root_, std::string{one->id()}));
+}
+
+// How many questions the source `source` answered so far, from its answers kept or anew.
+std::size_t Inquiry::asked(std::string_view source) const {
+    for (std::size_t at = 0; at < sources_.size(); ++at)
+        if (sources_[at]->id() == source) return asked_[at];
+
+    return 0;
+}
+
+// What the sources say of the film on the disk of which `clues` tell, of the form `form`. Numbers
+// of it the disk knows (`known`, from its description) are asked first, source by source, and the
+// first that a source knows settles it. Else its title is asked, source after source; the
+// candidates of each join those of the sources before (the same film of two sources counting once,
+// `same_film`), weighed together with "none of them" (`judged`), and once one is certain the
+// sources after are not asked. A source that fails (no network, a key refused, too many questions)
+// is silent and the next one is asked; `again` asks anew what was answered before.
+tal::Task<Consulted> Inquiry::consulted(Clues clues, Form form, std::vector<Identity> known, bool again) {
+    co_await opened();
+
+    Consulted made;
+
+    for (const Identity& number : known)
+        for (std::size_t at = 0; at < sources_.size(); ++at) {
+            std::vector<Candidate> found;
+
+            try {
+                found = co_await answer_of(at, asked_key(form, number), form, std::nullopt, number, again);
+            } catch (const tal::Trouble&) {
+                made.silent.push_back(std::string{sources_[at]->id()});
+
+                continue;
+            }
+
+            if (found.empty()) continue;
+
+            made.answered.push_back(std::string{sources_[at]->id()});
+            made.candidates = {found.front()};
+            made.judged = Judged{0, 1.0, {1.0}, {weighed(clues, found.front(), now_)}, Verdict::certain};
+            made.identified = true;
+
+            co_return made;
+        }
+
+    if (clues.title.empty()) co_return made;
+
+    const Query query{form, clues.title, clues.year};
+
+    for (std::size_t at = 0; at < sources_.size(); ++at) {
+        std::vector<Candidate> found;
+
+        try {
+            found = co_await answer_of(at, asked_key(query), form, query, std::nullopt, again);
+        } catch (const tal::Trouble&) {
+            made.silent.push_back(std::string{sources_[at]->id()});
+
+            continue;
+        }
+
+        made.answered.push_back(std::string{sources_[at]->id()});
+
+        for (const Candidate& one : found) {
+            const auto same = std::find_if(made.candidates.begin(), made.candidates.end(), [&one](const Candidate& held) { return same_film(held, one); });
+
+            if (same != made.candidates.end()) *same = merged(std::move(*same), one);
+            else made.candidates.push_back(one);
+        }
+
+        made.judged = judged(clues, made.candidates, now_);
+
+        if (made.judged.verdict == Verdict::certain) break;
+    }
+
+    co_return made;
+}
+
+// Writes what the sources answered anew to the files of the library; a file that cannot be written
+// is passed (the answers are asked again another time).
+tal::Task<void> Inquiry::kept() {
+    for (const std::unique_ptr<Replies>& one : replies_) {
+        try {
+            co_await one->write();
+        } catch (const tal::Trouble&) {
+        }
+    }
+}
+
+// Reads the answers kept, the first time it is asked.
+tal::Task<void> Inquiry::opened() {
+    if (opened_) co_return;
+
+    opened_ = true;
+
+    for (const std::unique_ptr<Replies>& one : replies_) co_await one->read();
+}
+
+// The candidates the source at `source` gives for the question `key`: a title (`query`) or a
+// number (`known`) of a film or a series (`form`); the answer kept when there is one and not
+// `again`, else asked and kept with the day. Its trouble passes on, and nothing is kept then.
+tal::Task<std::vector<Candidate>> Inquiry::answer_of(std::size_t source, std::string key, Form form, std::optional<Query> query, std::optional<Identity> known, bool again) {
+    if (!again)
+        if (const Reply* kept_before = replies_[source]->of(key)) {
+            ++asked_[source];
+
+            co_return kept_before->candidates;
+        }
+
+    std::vector<Candidate> found;
+
+    if (query) {
+        tal::Task<std::vector<Candidate>> asking = sources_[source]->sought(*query);
+
+        found = co_await std::move(asking);
+    } else if (known) {
+        tal::Task<std::vector<Candidate>> asking = sources_[source]->identified(form, *known);
+
+        found = co_await std::move(asking);
+    }
+
+    replies_[source]->keep(key, Reply{found, today()});
+    ++asked_[source];
+
+    co_return found;
+}
+
+// The day of the clock, as "2026-11-28".
+std::string Inquiry::today() const {
+    const std::chrono::year_month_day day{std::chrono::floor<std::chrono::days>(clock_->calendar())};
+    char made[16];
+
+    (void)std::snprintf(made, sizeof made, "%04d-%02u-%02u", static_cast<int>(day.year()), static_cast<unsigned>(day.month()), static_cast<unsigned>(day.day()));
+
+    return made;
+}
+
+}

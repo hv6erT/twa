@@ -95,9 +95,10 @@ void settled(Desk& desk, Scene& scene) {
 // The library's options show the sources in their order, IMDb off, TMDB without a key, and where
 // keys are kept. Alt+↓ moves TMDB down, a drag moves it back; Space turns one off, a click on the
 // box or the name too, one on the grip or what it gives only makes it current; the order and what
-// is off are kept in the settings. Enter on TMDB asks for its key, hidden as it is typed;
-// saved, the system keeps it as "twa: TMDB" and TMDB says so; a store that refuses keeps the window
-// open saying why; "Forget the key" takes it out.
+// is off are kept in the settings. Enter on TMDB asks for its key, hidden as it is typed, checked
+// with TMDB before it is kept: refused (401), nothing is kept and the window says why; TMDB not
+// reached, it can be saved without checking; a store that refuses keeps the window open saying
+// why; saved, the system keeps it as "twa: TMDB" and TMDB says so; "Forget the key" takes it out.
 TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the system's store") {
     Desk desk;
     Scene scene{{.screen = {140, 34}}};
@@ -174,15 +175,35 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     OUGHT(*form->field().hidden);
     SAME(form->field().area().size.high, 1);
 
-    desk.secrets->refusing = true;
+    desk.web->script = {{"/3/authentication", 401, R"({"status_message": "Invalid API key."})", {}, 1}};
     form->field().text = "abc123";
     scene.press(Key{tal::Code::enter});
+    settled(desk, scene);
+
+    OUGHT(shown.layers->top() == form);
+    OUGHT(scene.where("✘ TMDB").has_value());
+    OUGHT(!scene.where(twa::said::sources::save_unchecked()).has_value());
+    OUGHT(!desk.secrets->held.contains("twa: TMDB"));
+    SAME(desk.web->asked.back().url.text(), std::string{"https://api.themoviedb.org/3/authentication"});
+    SAME(desk.web->asked.back().headers.back().value, std::string{"Bearer abc123"});
+
+    scene.press(Key{tal::Code::enter});
+    settled(desk, scene);
+
+    OUGHT(shown.layers->top() == form);
+    OUGHT(scene.where(twa::said::sources::save_unchecked()).has_value());
+    OUGHT(!desk.secrets->held.contains("twa: TMDB"));
+
+    desk.secrets->refusing = true;
+
+    OUGHT(pressed(*form, twa::said::sources::save_unchecked()));
     settled(desk, scene);
 
     OUGHT(shown.layers->top() == form);
     OUGHT(scene.where(twa::said::sources::unsaved("The store refuses.")).has_value());
 
     desk.secrets->refusing = false;
+    desk.web->script = {{"/3/authentication", 200, R"({"success": true})"}};
     scene.press(Key{tal::Code::enter});
     settled(desk, scene);
 

@@ -9,6 +9,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "evidence.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -185,9 +186,11 @@ std::vector<std::pair<std::string, std::string>> FoundingCard::examples() const 
 
     if (library_.holding == Holding::music) return moving;
 
+    const int year = this_year(tal::Port<tal::Clock>{});
+
     for (const tal::Path& one : census_.samples) {
         const std::string now = under(root_, one);
-        const std::string after = placed(named(one), library_.server, one.extension());
+        const std::string after = placed(named(one, year), library_.server, one.extension());
 
         (now == after ? staying : moving).emplace_back(now, after);
     }

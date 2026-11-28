@@ -1,4 +1,5 @@
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -10,14 +11,17 @@
 #include "tal/path.hpp"
 #include "tal/port.hpp"
 #include "tal/scene.hpp"
+#include "tal/secrets.hpp"
 
 #include "tal/testing.hpp"
 
 #include "desk.hpp"
 #include "folder.hpp"
 #include "library.hpp"
+#include "options.hpp"
 #include "said.hpp"
 #include "shelving.hpp"
+#include "sources.hpp"
 
 // A folder of a library of films, recognized in the background from what the disk says: each film
 // or folder of one in place, to be moved, to be decided or unknown, its title, year and length, the
@@ -212,4 +216,202 @@ TRIAL("Shelving: the recognition waits on the disk and stops with Esc") {
     desk.slow->held_folders.clear();
     desk.slow->release();
     QUIETED(desk.loop);
+}
+
+// What a description of a film (.nfo) says besides its runtime: its year (<year>, else the year of
+// <premiered>), and the numbers of its film at TMDB and IMDb, in the tags of Kodi or in the
+// addresses of their pages; lengths as hours and minutes.
+TRIAL("Shelving: the year and the numbers of a description") {
+    SAME(twa::year_of("<movie><year>1995</year></movie>", 2026), std::optional<int>{1995});
+    SAME(twa::year_of("<movie><premiered>1995-12-15</premiered></movie>", 2026), std::optional<int>{1995});
+    SAME(twa::year_of("<movie><year>2056</year><premiered>1956-01-01</premiered></movie>", 2026), std::optional<int>{1956});
+    SAME(twa::year_of("<movie><year>19955</year></movie>", 2026), std::optional<int>{});
+    SAME(twa::year_of("<movie><yearly>1995</yearly></movie>", 2026), std::optional<int>{});
+    SAME(twa::minutes_of("<runtime> 170 </runtime>"), std::optional<std::chrono::minutes>{170min});
+    SAME(twa::minutes_of("<runtime>2h</runtime>"), std::optional<std::chrono::minutes>{});
+    SAME(twa::clock_of(std::chrono::seconds{10169}), std::string{"2:49"});
+    SAME(twa::clock_of(std::chrono::seconds{29}), std::string{"0:00"});
+
+    const std::vector<twa::Identity> kodi = twa::identities_of(R"(<movie><uniqueid type="imdb" default="true">tt0113277</uniqueid><uniqueid type="tmdb">949</uniqueid><tmdbid>949</tmdbid></movie>)");
+
+    SAME(kodi, (std::vector<twa::Identity>{{"tmdb", "949"}, {"imdb", "tt0113277"}}));
+    SAME(twa::identities_of("Heat.1995.1080p\r\nhttps://www.imdb.com/title/tt0113277/\r\n"), (std::vector<twa::Identity>{{"imdb", "tt0113277"}}));
+    SAME(twa::identities_of("https://www.themoviedb.org/movie/949-heat"), (std::vector<twa::Identity>{{"tmdb", "949"}}));
+    SAME(twa::identities_of("<movie><id>tt12</id><title>Heat</title></movie>"), std::vector<twa::Identity>{});
+}
+
+namespace {
+
+// What TMDB answers in the trials: two films named Heat, one Diuna, and Heat found by its number of
+// IMDb under its Polish title.
+void answering(Desk& desk) {
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script = {
+        {"query=Heat", 200, R"({"results": [{"id": 949, "title": "Heat", "original_title": "Heat", "release_date": "1995-12-15"}, {"id": 10652, "title": "Heat", "release_date": "1986-03-14"}]})"},
+        {"query=Diuna", 200, R"({"results": [{"id": 438631, "title": "Diuna", "original_title": "Dune", "release_date": "2021-09-15"}]})"},
+        {"query=Wszysko", 200, R"({"results": [{"id": 545611, "title": "Wszystko wszędzie naraz", "original_title": "Everything Everywhere All at Once", "release_date": "2022-03-11"}]})"},
+        {"query=Rejs", 200, R"({"results": [{"id": 101, "title": "Rejs", "release_date": "1970-12-04"}, {"id": 102, "title": "Rejs", "release_date": "2010-05-05"}]})"},
+        {"/movie/545611?", 200, R"({"runtime": 139})"},
+        {"/movie/101?", 200, R"({"runtime": 73})"},
+        {"/movie/102?", 200, R"({"runtime": 90})"},
+        {"query=Ronin", 200, R"({"results": [{"id": 8195, "title": "Ronin", "release_date": "1998-09-12"}, {"id": 99999, "title": "Ronin", "release_date": "2010-01-01"}]})"},
+        {"/movie/8195?", 200, R"({"runtime": 122})"},
+        {"/movie/99999?", 200, R"({"runtime": 90})"},
+        {"/find/tt0113277", 200, R"({"movie_results": [{"id": 949, "title": "Gorączka", "original_title": "Heat", "release_date": "1995-12-15"}]})"},
+        {"/movie/949?", 200, R"({"runtime": 170, "release_dates": {"results": []}, "alternative_titles": {"titles": []}})"},
+        {"/movie/10652?", 200, R"({"runtime": 101, "release_dates": {"results": []}, "alternative_titles": {"titles": []}})"},
+        {"/movie/438631?", 200, R"({"runtime": 155, "release_dates": {"results": []}, "alternative_titles": {"titles": []}})"}};
+}
+
+// The headers of a film in AVI of `minutes`, at 25 frames a second: RIFF AVI with its list of
+// headers and the main header (microseconds a frame, the number of frames), nothing else.
+std::string avi_of(int minutes) {
+    const auto le32 = [](std::uint32_t one) {
+        std::string made(4, '\0');
+
+        for (std::size_t at = 0; at < 4; ++at) made[at] = static_cast<char>((one >> (8 * at)) & 0xff);
+
+        return made;
+    };
+    std::string header = le32(40000) + le32(0) + le32(0) + le32(0) + le32(static_cast<std::uint32_t>(minutes) * 60 * 25) + std::string(36, '\0');
+    std::string list = "hdrl" + std::string{"avih"} + le32(static_cast<std::uint32_t>(header.size())) + header;
+    std::string body = "AVI " + std::string{"LIST"} + le32(static_cast<std::uint32_t>(list.size())) + list;
+
+    return "RIFF" + le32(static_cast<std::uint32_t>(body.size())) + body;
+}
+
+// The sources of the trials, TMDB before Wikidata, through the web and the store of keys of `desk`.
+std::vector<std::shared_ptr<twa::Source>> sources_of(Desk& desk) {
+    return {std::make_shared<twa::TmdbSource>(tal::Port<twa::Web>{desk.web}, tal::Port<tal::Secrets>{desk.secrets}), std::make_shared<twa::WikidataSource>(tal::Port<twa::Web>{desk.web})};
+}
+
+}
+
+// After the disk, the sources are asked of what it does not settle: a film without a year finds two
+// Heats and stays to be decided with them; one to be moved is confirmed and keeps its name; one
+// whose description gives its number of IMDb is found by it and gets its year, and its length from
+// the source; one of two of a name is told apart by the length of its file, and gets the source's
+// year in place of one a year off; another by the year of its description; a name typed wrong
+// takes the source's title. What is in place
+// is not asked. Wikidata, with no network, is silent where TMDB is not certain. The answers stay in
+// the library, so a recognition anew asks only the source that was silent; asked again, the sources
+// are asked past them.
+TRIAL("Shelving: the sources asked of what the disk does not settle") {
+    Desk desk;
+
+    shelved(desk);
+    desk.file("/Filmy/Gorączka.mkv", "g");
+    desk.file("/Filmy/Gorączka.nfo", "<movie><id>tt0113277</id></movie>");
+    desk.file("/Filmy/Ronin 1999.avi", avi_of(122));
+    desk.file("/Filmy/Wszysko.wszedzie.narazz.2022.mkv", "w");
+    desk.file("/Filmy/Rejs.mkv", "r");
+    desk.file("/Filmy/Rejs.nfo", "<movie><year>1970</year></movie>");
+    answering(desk);
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
+
+    card->consult(sources_of(desk));
+    QUIETED(desk.loop);
+
+    const twa::Recognition& known = *card->recognition();
+    const twa::Recognized& heat = *known.of("Heat [1080p].mkv");
+    const twa::Recognized& dune = *known.of("Diuna.2021.2160p.WEB-DL.mkv");
+    const twa::Recognized& fever = *known.of("Gorączka.mkv");
+
+    OUGHT(!known.asking());
+    OUGHT(!known.silent());
+    SAME(heat.standing, Standing::deciding);
+    OUGHT(heat.consulted.has_value());
+    SAME(heat.consulted->judged.verdict, twa::Verdict::close);
+    SAME(heat.consulted->candidates.size(), std::size_t{2});
+    SAME(heat.consulted->silent, std::vector<std::string>{"wikidata"});
+    SAME(dune.standing, Standing::moving);
+    SAME(dune.consulted->judged.verdict, twa::Verdict::certain);
+    SAME(dune.name.title, std::string{"Diuna"});
+    SAME(dune.name.year, std::optional<int>{2021});
+    SAME(fever.known, (std::vector<twa::Identity>{{"imdb", "tt0113277"}}));
+    OUGHT(fever.consulted->identified);
+    SAME(fever.standing, Standing::moving);
+    SAME(fever.name.year, std::optional<int>{1995});
+    SAME(fever.target, std::string{"Gorączka (1995)/Gorączka (1995).mkv"});
+    SAME(fever.length, std::string{"2:50"});
+    OUGHT(!known.of("Alien (1979)")->consulted.has_value());
+
+    const twa::Recognized& ronin = *known.of("Ronin 1999.avi");
+    const twa::Recognized& everything = *known.of("Wszysko.wszedzie.narazz.2022.mkv");
+    const twa::Recognized& cruise = *known.of("Rejs.mkv");
+
+    SAME(ronin.duration, std::optional<std::chrono::seconds>{122min});
+    SAME(ronin.consulted->judged.verdict, twa::Verdict::certain);
+    SAME(ronin.consulted->judged.weighings[ronin.consulted->judged.best].length_fit, twa::LengthFit::same);
+    SAME(ronin.name.year, std::optional<int>{1998});
+    SAME(ronin.length, std::string{"2:02"});
+    SAME(ronin.consulted->judged.weighings[ronin.consulted->judged.best].year_fit, twa::YearFit::abroad);
+    SAME(everything.consulted->judged.verdict, twa::Verdict::certain);
+    SAME(everything.name.title, std::string{"Wszystko wszędzie naraz"});
+    SAME(everything.target, std::string{"Wszystko wszędzie naraz (2022)/Wszystko wszędzie naraz (2022).mkv"});
+    SAME(cruise.described_year, std::optional<int>{1970});
+    SAME(cruise.consulted->judged.verdict, twa::Verdict::certain);
+    SAME(cruise.consulted->best()->id, std::string{"101"});
+    SAME(cruise.name.year, std::optional<int>{1970});
+    OUGHT(tal::wait(desk.loop, desk.memory->look(Path{"/Filmy/.twa/sources/tmdb.json"})).type == tal::fs::Type::file);
+
+    const std::size_t asked = desk.web->asked.size();
+    const auto again = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
+
+    again->consult(sources_of(desk));
+    QUIETED(desk.loop);
+
+    SAME(again->recognition()->of("Diuna.2021.2160p.WEB-DL.mkv")->name.year, std::optional<int>{2021});
+    SAME(desk.web->asked.size() - asked, std::size_t{1});
+    OUGHT(desk.web->asked.back().url.host == "www.wikidata.org");
+
+    again->ask_again();
+    QUIETED(desk.loop);
+
+    OUGHT(desk.web->asked.size() - asked > 2);
+}
+
+// Without a network and without a key, the sources are silent: the entries stand as the disk says
+// and the row under the counts says the sources are silent.
+TRIAL("Shelving: the sources silent without a network") {
+    Desk desk;
+    Scene scene{{.screen = {120, 20}}};
+    tal::Document document{scene.time()};
+
+    shelved(desk);
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
+
+    (void)viewed(document, card);
+    card->consult(sources_of(desk));
+    scene.show(document);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(card->recognition()->silent());
+    SAME(standing(*card, "Heat [1080p].mkv"), Standing::deciding);
+    SAME(card->recognition()->of("Heat [1080p].mkv")->consulted->silent, (std::vector<std::string>{"tmdb", "wikidata"}));
+    OUGHT(scene.where(twa::said::shelf::silent()).has_value());
+}
+
+// One source silent beside one that answered is no silence: the row says nothing of it.
+TRIAL("Shelving: a source silent beside one answering is not silence") {
+    Desk desk;
+
+    desk.folder("/Filmy");
+    desk.file("/Filmy/Heat [1080p].mkv", "h");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+    answering(desk);
+
+    const auto card = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"});
+
+    card->consult(sources_of(desk));
+    QUIETED(desk.loop);
+
+    const twa::Recognized& heat = *card->recognition()->of("Heat [1080p].mkv");
+
+    SAME(heat.consulted->answered, std::vector<std::string>{"tmdb"});
+    SAME(heat.consulted->silent, std::vector<std::string>{"wikidata"});
+    OUGHT(!card->recognition()->silent());
 }

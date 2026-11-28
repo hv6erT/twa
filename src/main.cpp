@@ -13,6 +13,7 @@
 #include "tal/desktop.hpp"
 #include "tal/port.hpp"
 #include "tal/process.hpp"
+#include "tal/secrets.hpp"
 #include "tal/task.hpp"
 #include "tal/trouble.hpp"
 #include "tal/window.hpp"
@@ -57,7 +58,8 @@ tal::Task<void> kept(tal::Port<tal::fs::Files> files, tal::Path file, std::strin
 // folder of settings, twa's skins and the person's from its folder "skins", the state saved last
 // time (state.json, or layout.json of a twa before it), the journal of changes kept there (and
 // written there after every change), the screen shown until the command Quit, and the state and the
-// settings kept for the next time in twa's folder of settings.
+// settings kept for the next time in twa's folder of settings. Built with TAL_SECRETS_FILE, the
+// keys go to secrets.json there, readable by its owner alone, where the system has no store.
 int main() {
     tal::App app;
     tal::Document document;
@@ -74,6 +76,11 @@ int main() {
     if (!layout && earlier) layout = tal::wait(app.loop(), text_of(files, *earlier));
 
     const std::optional<tal::Path> changes = settings ? std::optional<tal::Path>{*settings / "twa" / "journal.json"} : std::nullopt;
+
+#ifdef TAL_SECRETS_FILE
+    if (settings) tal::defaults().set<tal::Secrets>(std::make_shared<tal::FileSecrets>(*settings / "twa" / "secrets.json"));
+#endif
+
     auto chosen = std::make_shared<tal::Settings>(twa::preset::builtin(), options.value_or(tal::Path{}));
 
     if (options) tal::wait(app.loop(), chosen->read());

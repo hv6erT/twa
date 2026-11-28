@@ -5,6 +5,7 @@
 #include <cctype>
 #include <utility>
 
+#include "tal/crypto.hpp"
 #include "tal/key.hpp"
 #include "tal/layout.hpp"
 #include "tal/menu.hpp"
@@ -16,6 +17,9 @@
 namespace twa {
 
 namespace {
+
+// How wide the labels before the fields of the window of a login are.
+constexpr int login_label_wide = 13;
 
 // The names Windows keeps for devices, whatever the extension after them.
 constexpr std::array<std::string_view, 22> reserved{"CON",  "PRN",  "AUX",  "NUL",  "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
@@ -660,9 +664,11 @@ void RecordForm::chosen(ShortcutChosen::Way way) {
 }
 
 // The window of the key of TMDB (in the class "keying"): what it takes, a field that hides what is
-// typed, where the key goes (`store`, the system's) and where a key is had for free; "Save" (Enter)
-// tells `KeyGiven` with it, which may be refused (`refused`); "Show" shows it and hides it again;
-// "Forget the key" tells `KeyForgotten`. twa holds the key only on its way to the store.
+// typed, where the key goes (`store`, the system's) and where a key is had for free; "Check and
+// save" (Enter) tells `KeyGiven` with it, to be checked with TMDB first, which may refuse it
+// (`refused`) or not be reached (`unreached`, which offers "Save without checking"); "Show" shows it
+// and hides it again; "Forget the key" tells `KeyForgotten`. twa holds the key only on its way to
+// the store.
 KeyForm::KeyForm(std::string_view store) : Form(said::sources::key_title()) {
     add_class("keying");
 
@@ -673,7 +679,8 @@ KeyForm::KeyForm(std::string_view store) : Form(said::sources::key_title()) {
     note_ = &body().children().add<tal::Label>(said::sources::key_goes(std::string{store}));
     note_->wrap = true;
     body().children().add<tal::Label>(said::sources::key_free()).add_class("hint");
-    save_ = std::make_shared<tal::Action>(said::sources::save(), std::nullopt, tal::Key{tal::Code::enter});
+    save_ = std::make_shared<tal::Action>(said::sources::check_save(), std::nullopt, tal::Key{tal::Code::enter});
+    unchecked_ = std::make_shared<tal::Action>(said::sources::save_unchecked());
     show_ = std::make_shared<tal::Action>(said::sources::show());
     forget_ = std::make_shared<tal::Action>(said::sources::forget());
     cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
@@ -685,7 +692,14 @@ KeyForm::KeyForm(std::string_view store) : Form(said::sources::key_title()) {
     heard_.add(save_->on<tal::Run>([this](tal::Run&) {
         if (field_->text->empty()) return;
 
-        KeyGiven given{*field_->text};
+        KeyGiven given{*field_->text, true};
+
+        notified(given);
+    }));
+    heard_.add(unchecked_->on<tal::Run>([this](tal::Run&) {
+        if (field_->text->empty()) return;
+
+        KeyGiven given{*field_->text, false};
 
         notified(given);
     }));
@@ -701,8 +715,93 @@ KeyForm::KeyForm(std::string_view store) : Form(said::sources::key_title()) {
     heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
 }
 
+// The window of the login of a share (in the class "login"), `address`, of `server`: what the
+// server asks, the user (`user` when the share names one), the domain, the password hidden as it is
+// typed, and "Remember" where the build lets the system remember logins (`rememberable`), with
+// who keeps it; "Connect" (Enter) tells `LoginGiven` with "DOMAIN\user" and the password, which
+// the field forgets at once; a login refused is said (`refused`), the window staying open. "Show"
+// shows the password and hides it again; where the system's window is chosen instead, the
+// options say.
+LoginForm::LoginForm(std::string address, std::string server, std::string user, bool rememberable) : Form(said::network::login_title(address)) {
+    add_class("login");
+
+    tal::Label& asks = body().children().add<tal::Label>(said::network::login_asks(server));
+
+    asks.wrap = true;
+    user_ = &labeled(said::network::login_user());
+    user_->text = std::move(user);
+    domain_ = &labeled(said::network::login_domain());
+    password_ = &labeled(said::network::login_password());
+    password_->hidden = true;
+    note_ = &body().children().add<tal::Label>();
+    note_->wrap = true;
+    note_->add_class("warning");
+
+    if (rememberable) {
+        remember_ = &body().children().add<tal::Tick>(std::make_shared<tal::Action>(said::network::login_remember()));
+        body().children().add<tal::Label>(said::network::login_kept()).add_class("hint");
+    }
+
+    body().children().add<tal::Label>(said::network::login_system()).add_class("hint");
+    go_ = std::make_shared<tal::Action>(said::network::login_go(), std::nullopt, tal::Key{tal::Code::enter});
+    show_ = std::make_shared<tal::Action>(said::sources::show());
+    cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
+    answer(go_);
+    answer(show_);
+    answer(cancel_);
+
+    heard_.add(go_->on<tal::Run>([this](tal::Run&) {
+        if (user_->text->empty()) return;
+
+        const std::string who = domain_->text->empty() ? *user_->text : *domain_->text + "\\" + *user_->text;
+        LoginGiven given{who, *password_->text, remember_ != nullptr && *remember_->ticked};
+
+        password_->text = std::string{};
+        notified(given);
+        tal::crypto::wiped(given.password);
+    }));
+    heard_.add(show_->on<tal::Run>([this](tal::Run&) {
+        password_->hidden = !*password_->hidden;
+        show_->text(*password_->hidden ? said::sources::show() : said::sources::hide());
+    }));
+    heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
+}
+
+// A field in a row after its label `label`, laid out as the others.
+tal::Field& LoginForm::labeled(std::string label) {
+    tal::Row& row = body().children().add<tal::Row>(1);
+    tal::Label& said = row.children().add<tal::Label>(std::move(label));
+
+    said.share(tal::Share{0, login_label_wide});
+
+    tal::Field& made = row.children().add<tal::Field>();
+
+    made.share(tal::Share{1, 40});
+
+    return made;
+}
+
+// Says why the login was refused; the window stays open, the focus on the password.
+void LoginForm::refused(std::string why) {
+    note_->text = std::move(why);
+    standing_ = standing(*this, *password_);
+}
+
+// The focus goes to the user, or to the password when the user is known, once the window is shown.
+void LoginForm::focused() { standing_ = standing(*this, user_->text->empty() ? *user_ : *password_); }
+
 // Says why the key was not kept; the window stays open.
 void KeyForm::refused(std::string why) { note_->text = std::move(why); }
+
+// Says why the key could not be checked (no network, TMDB not answering) and offers to save it
+// without checking, once; the window stays open.
+void KeyForm::unreached(std::string why) {
+    note_->text = std::move(why);
+
+    if (!unchecked_offered_) answer(unchecked_);
+
+    unchecked_offered_ = true;
+}
 
 // The focus goes to the field once the window is shown.
 void KeyForm::focused() { standing_ = standing(*this, *field_); }

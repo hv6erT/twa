@@ -1,0 +1,656 @@
+#include "sources.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <charconv>
+#include <cstdio>
+#include <set>
+#include <utility>
+
+#include "tal/bytes.hpp"
+#include "tal/crypto.hpp"
+#include "tal/json.hpp"
+#include "tal/trouble.hpp"
+
+#include "options.hpp"
+
+namespace twa {
+
+namespace {
+
+using tal::json::Kind;
+using tal::json::Value;
+
+// How many of the films a search gives are kept, and how many of them are asked for their details
+// (the runtime, the dates in every country, the other titles).
+constexpr std::size_t kept_found = 5;
+constexpr std::size_t detailed_found = 3;
+
+// The last of TMDB's kinds of a release that count as the film coming out: 1 a premiere, 2 a few
+// cinemas, 3 the cinemas; 4 and on (the web, discs, television) do not.
+constexpr std::int64_t release_in_cinemas = 3;
+
+// How many times an answer "too many" (429) is waited out before the source counts as silent, and
+// the wait when the source does not say how long.
+constexpr int most_waits = 3;
+constexpr std::chrono::milliseconds usual_wait{2000};
+
+// How twa names itself to the sources (Wikidata asks every program to).
+constexpr std::string_view agent = "twa/0.2 (https://github.com/hv6erT/twa)";
+
+// What Wikidata says a film or a series is (P31): films, short films, films for television; series,
+// miniseries, series of anime.
+constexpr std::array<std::string_view, 4> film_classes{"Q11424", "Q24862", "Q506240", "Q20650540"};
+constexpr std::array<std::string_view, 3> series_classes{"Q5398426", "Q1259759", "Q63952888"};
+
+// The minute as Wikidata's unit of a duration.
+constexpr std::string_view minute_unit = "http://www.wikidata.org/entity/Q7727";
+
+// The string at `name` in `one`, or empty.
+std::string text_at(const Value& one, std::string_view name) {
+    const Value* found = one.kind() == Kind::object ? one.find(name) : nullptr;
+
+    return found != nullptr && found->kind() == Kind::string ? found->string() : std::string{};
+}
+
+// The whole number at `name` in `one`, or none.
+std::optional<std::int64_t> number_at(const Value& one, std::string_view name) {
+    const Value* found = one.kind() == Kind::object ? one.find(name) : nullptr;
+
+    if (found == nullptr) return std::nullopt;
+
+    if (found->kind() == Kind::integer) return found->integer();
+
+    if (found->kind() == Kind::number) return static_cast<std::int64_t>(found->number());
+
+    return std::nullopt;
+}
+
+// The array at `name` in `one`, or none.
+const Value* array_at(const Value& one, std::string_view name) {
+    const Value* found = one.kind() == Kind::object ? one.find(name) : nullptr;
+
+    return found != nullptr && found->kind() == Kind::array ? found : nullptr;
+}
+
+// `minutes` as a runtime, none for none or for nothing at all.
+std::optional<std::chrono::minutes> runtime_of(std::optional<std::int64_t> minutes) {
+    return minutes && *minutes > 0 ? std::optional<std::chrono::minutes>{std::chrono::minutes{*minutes}} : std::nullopt;
+}
+
+// A request of `method` to the address `address`, which twa builds and which therefore parses;
+// one that does not is a fault of twa.
+tal::net::Request request_to(std::string address, std::string method = "GET") {
+    const std::optional<tal::net::Url> url = tal::net::Url::parsed(address);
+
+    if (!url) throw tal::Trouble{tal::Kind::malformed, "An address twa built does not parse: " + address};
+
+    tal::net::Request made;
+
+    made.method = std::move(method);
+    made.url = *url;
+    made.headers.push_back(tal::net::Header{"User-Agent", std::string{agent}});
+    made.headers.push_back(tal::net::Header{"Accept", "application/json"});
+
+    return made;
+}
+
+// A secret held by a coroutine, wiped from memory when the coroutine ends, however it ends.
+class Wiping {
+public:
+    explicit Wiping(std::string& secret) : secret_(secret) {}
+
+    Wiping(const Wiping&) = delete;
+    Wiping& operator=(const Wiping&) = delete;
+
+    // Wipes the secret.
+    ~Wiping() { tal::crypto::wiped(secret_); }
+
+private:
+    std::string& secret_;
+};
+
+// Whether `key` of TMDB is a key of the API v3 (32 hexadecimal digits) rather than a token v4.
+bool key_v3(std::string_view key) {
+    return key.size() == 32 && std::all_of(key.begin(), key.end(), [](char one) { return std::isxdigit(static_cast<unsigned char>(one)) != 0; });
+}
+
+}
+
+// A pace of `per` requests in every `window`, at most `most` of them going at once.
+Pacer::Pacer(std::size_t most, std::size_t per, std::chrono::milliseconds window) : most_(std::max<std::size_t>(most, 1)), per_(std::max<std::size_t>(per, 1)), window_(window) {}
+
+// Waits for the turn of a request: until fewer than `most` go, the window holds fewer than `per`
+// started, and a wait the source asked for (`hold`) is over; the request then counts as going until
+// `done`.
+tal::Task<void> Pacer::turn() {
+    for (;;) {
+        const auto now = std::chrono::steady_clock::now();
+
+        std::erase_if(started_, [&](std::chrono::steady_clock::time_point one) { return now - one >= window_; });
+
+        auto ready = std::max(now, held_until_);
+
+        if (started_.size() >= per_) ready = std::max(ready, started_.front() + window_);
+
+        if (going_ < most_ && ready <= now) break;
+
+        const auto wait = going_ < most_ ? std::chrono::ceil<std::chrono::milliseconds>(ready - now) : std::chrono::milliseconds{10};
+
+        co_await tal::after(std::max(wait, std::chrono::milliseconds{1}));
+    }
+
+    ++going_;
+    started_.push_back(std::chrono::steady_clock::now());
+}
+
+// A request ended: another may go.
+void Pacer::done() {
+    if (going_ > 0) --going_;
+}
+
+// The source asked to wait `much` before the next request.
+void Pacer::hold(std::chrono::milliseconds much) { held_until_ = std::max(held_until_, std::chrono::steady_clock::now() + much); }
+
+// What `one` to the source gives through `web` at the pace `pace`, read as JSON: an answer "too
+// many" (429) waited out as long as the source says (Retry-After, in seconds) up to `most_waits`
+// times; 401 and 403 refused, another failure broken, an answer that is no JSON malformed.
+tal::Task<Value> Source::answered(Web& web, Pacer& pace, tal::net::Request one) const {
+    for (int waits = 0;; ++waits) {
+        co_await pace.turn();
+
+        tal::net::Response got;
+        std::exception_ptr failed;
+
+        try {
+            got = co_await web.fetched(one);
+        } catch (...) {
+            failed = std::current_exception();
+        }
+
+        pace.done();
+
+        if (failed) std::rethrow_exception(failed);
+
+        if (got.status == 429 && waits < most_waits) {
+            std::chrono::milliseconds wait = usual_wait;
+
+            if (const std::string* after = got.header("Retry-After")) {
+                int seconds = 0;
+                const auto [end, fault] = std::from_chars(after->data(), after->data() + after->size(), seconds);
+
+                if (fault == std::errc{} && end == after->data() + after->size()) wait = std::chrono::seconds{std::max(seconds, 0)};
+            }
+
+            pace.hold(wait);
+
+            continue;
+        }
+
+        if (got.status == 401 || got.status == 403) throw tal::Trouble{tal::Kind::refused, std::string{id()} + ": " + std::to_string(got.status), one.url.host, got.status};
+
+        if (got.status < 200 || got.status >= 300) throw tal::Trouble{tal::Kind::broken, std::string{id()} + ": " + std::to_string(got.status), one.url.host, got.status};
+
+        try {
+            co_return tal::json::parsed(tal::text::of(got.body));
+        } catch (const tal::Trouble&) {
+        }
+
+        throw tal::Trouble{tal::Kind::malformed, std::string{id()} + ": no JSON", one.url.host};
+    }
+}
+
+// The film or the series the source knows by `known`, a number of its own or of another source:
+// none for a source that is not asked by numbers.
+tal::Task<std::vector<Candidate>> Source::identified(Form, Identity) { co_return std::vector<Candidate>{}; }
+
+// TMDB through `web`, with the key the system keeps in `secrets`: up to 40 requests a second, four
+// at once.
+TmdbSource::TmdbSource(tal::Port<Web> web, tal::Port<tal::Secrets> secrets) : web_(std::move(web)), secrets_(std::move(secrets)), pace_(4, 40, std::chrono::milliseconds{1000}) {}
+
+// A request of `target` (a path of the API v3 with its query) with `key`: in the query as api_key
+// for a key v3, as a bearer for a token v4; the answers in Polish.
+tal::net::Request TmdbSource::request(std::string_view key, std::string target) const {
+    const bool v3 = key_v3(key);
+    const char joiner = target.find('?') == std::string::npos ? '?' : '&';
+
+    target += joiner + std::string{"language=pl-PL"} + (v3 ? "&api_key=" + std::string{key} : std::string{});
+
+    tal::net::Request made = request_to("https://api.themoviedb.org/3" + target);
+
+    if (!v3) made.headers.push_back(tal::net::Header{"Authorization", "Bearer " + std::string{key}});
+
+    return made;
+}
+
+// The request that checks `key` with TMDB before it is kept: the authentication of the API, which
+// answers 200 for a key that works and 401 for one that does not.
+tal::net::Request TmdbSource::checking(std::string_view key) {
+    const bool v3 = key_v3(key);
+    tal::net::Request made = request_to("https://api.themoviedb.org/3/authentication" + (v3 ? "?api_key=" + std::string{key} : std::string{}));
+
+    if (!v3) made.headers.push_back(tal::net::Header{"Authorization", "Bearer " + std::string{key}});
+
+    return made;
+}
+
+// The films or the series TMDB finds for `asked`, the first `detailed_found` of them with their
+// runtime, the dates of their release in every country and their other titles. Without a key it is
+// refused, as TMDB answers nothing without one. The key is wiped from memory once it was used.
+tal::Task<std::vector<Candidate>> TmdbSource::sought(Query asked) {
+    std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
+
+    if (!key || key->empty()) throw tal::Trouble{tal::Kind::refused, "tmdb: no key"};
+
+    const Wiping forgotten{*key};
+    const bool series = asked.form == Form::series;
+    const Value found = co_await answered(*web_, pace_, request(*key, std::string{series ? "/search/tv" : "/search/movie"} + "?include_adult=false&query=" + query_encoded(asked.title)));
+    std::vector<Candidate> made;
+
+    if (const Value* results = array_at(found, "results"))
+        for (std::size_t at = 0; at < results->size() && made.size() < kept_found; ++at)
+            if (Candidate candidate = found_in(results->at(at), asked.form); !candidate.id.empty()) made.push_back(std::move(candidate));
+
+    for (std::size_t at = 0; at < made.size() && at < detailed_found; ++at) {
+        tal::Task<Candidate> asking = detailed(*key, made[at]);
+
+        made[at] = co_await std::move(asking);
+    }
+
+    co_return made;
+}
+
+// The film or the series TMDB knows by `known`: its own number ("tmdb") asked for at once, a number
+// of IMDb ("imdb") found first; each in detail. Nothing for another kind of number or for one TMDB
+// does not know; refused without a key.
+tal::Task<std::vector<Candidate>> TmdbSource::identified(Form form, Identity known) {
+    std::optional<std::string> key = co_await secrets_->read(std::string{tmdb_secret});
+    std::vector<Candidate> made;
+
+    if (!key || key->empty()) throw tal::Trouble{tal::Kind::refused, "tmdb: no key"};
+
+    if (known.id.empty()) co_return made;
+
+    const Wiping forgotten{*key};
+    Candidate one;
+
+    one.source = "tmdb";
+    one.form = form;
+
+    if (known.kind == "tmdb") {
+        one.id = known.id;
+    } else if (known.kind == "imdb") {
+        const Value found = co_await answered(*web_, pace_, request(*key, "/find/" + query_encoded(known.id) + "?external_source=imdb_id"));
+        const Value* results = array_at(found, form == Form::series ? "tv_results" : "movie_results");
+
+        if (results == nullptr || results->size() == 0) co_return made;
+
+        one = found_in(results->at(0), form);
+    }
+
+    if (one.id.empty()) co_return made;
+
+    tal::Task<Candidate> asking = detailed(*key, std::move(one));
+
+    made.push_back(co_await std::move(asking));
+
+    co_return made;
+}
+
+// A film or a series of the form `form` as a search of TMDB (or its details) gives it: its number,
+// its titles, the year of its release and its poster; no number for what is not one.
+Candidate TmdbSource::found_in(const Value& one, Form form) {
+    const bool series = form == Form::series;
+    const std::optional<std::int64_t> number = number_at(one, "id");
+    Candidate made;
+
+    if (!number) return made;
+
+    made.source = "tmdb";
+    made.id = std::to_string(*number);
+    made.form = form;
+    made.title = text_at(one, series ? "name" : "title");
+    made.original = text_at(one, series ? "original_name" : "original_title");
+    made.years = years_in({text_at(one, series ? "first_air_date" : "release_date")});
+
+    if (const std::string poster = text_at(one, "poster_path"); !poster.empty()) made.thumbnail = "https://image.tmdb.org/t/p/w92" + poster;
+
+    return made;
+}
+
+// `one` with what TMDB says of it in detail: the runtime (of an episode, for a series), the dates
+// it came out in cinemas in every country (premieres and releases in cinemas; not those on discs,
+// on the web or on television, which come years later) and every other title; its titles, year and
+// poster too where `one` has none yet.
+tal::Task<Candidate> TmdbSource::detailed(std::string key, Candidate one) {
+    const Wiping forgotten{key};
+    const bool series = one.form == Form::series;
+    const Value got = co_await answered(*web_, pace_, request(key, std::string{series ? "/tv/" : "/movie/"} + one.id + "?append_to_response=" + (series ? "alternative_titles" : "release_dates,alternative_titles")));
+    std::vector<std::string> dates;
+
+    if (one.title.empty()) {
+        const Candidate own = found_in(got, one.form);
+
+        one.title = own.title;
+        one.original = own.original;
+        one.years = own.years;
+        one.thumbnail = own.thumbnail;
+    }
+
+    if (series) {
+        if (const Value* runs = array_at(got, "episode_run_time"); runs != nullptr && runs->size() > 0 && runs->at(0).kind() == Kind::integer) one.runtime = runtime_of(runs->at(0).integer());
+    } else {
+        one.runtime = runtime_of(number_at(got, "runtime"));
+    }
+
+    if (const Value* releases = got.find("release_dates"); releases != nullptr)
+        if (const Value* countries = array_at(*releases, "results"))
+            for (std::size_t at = 0; at < countries->size(); ++at)
+                if (const Value* each = array_at(countries->at(at), "release_dates"))
+                    for (std::size_t date = 0; date < each->size(); ++date)
+                        if (number_at(each->at(date), "type").value_or(release_in_cinemas) <= release_in_cinemas) dates.push_back(text_at(each->at(date), "release_date"));
+
+    std::vector<int> years = years_in(dates);
+
+    for (const int year : one.years)
+        if (std::find(years.begin(), years.end(), year) == years.end()) years.push_back(year);
+
+    std::sort(years.begin(), years.end());
+    one.years = std::move(years);
+
+    if (const Value* alternative = got.find("alternative_titles"); alternative != nullptr)
+        if (const Value* titles = array_at(*alternative, series ? "results" : "titles"))
+            for (std::size_t at = 0; at < titles->size(); ++at)
+                if (std::string title = text_at(titles->at(at), "title"); !title.empty()) one.others.push_back(std::move(title));
+
+    co_return one;
+}
+
+// Wikidata through `web`: one request at a time, five a second.
+WikidataSource::WikidataSource(tal::Port<Web> web) : web_(std::move(web)), pace_(1, 5, std::chrono::milliseconds{1000}) {}
+
+// The films or the series Wikidata knows by the name in `asked`: the items its search finds, those
+// that are films or series of the form asked, each with its labels in Polish and English, its
+// title, its other names, every date of its publication and its duration in minutes.
+tal::Task<std::vector<Candidate>> WikidataSource::sought(Query asked) {
+    const Value found = co_await answered(*web_, pace_,
+                                          request_to("https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&type=item&language=pl&uselang=pl&limit=7&search=" + query_encoded(asked.title)));
+    std::vector<std::string> ids;
+
+    if (const Value* search = array_at(found, "search"))
+        for (std::size_t at = 0; at < search->size(); ++at)
+            if (std::string id = text_at(search->at(at), "id"); !id.empty()) ids.push_back(std::move(id));
+
+    tal::Task<std::vector<Candidate>> reading = entities(std::move(ids), asked.form);
+
+    co_return co_await std::move(reading);
+}
+
+// The film or the series Wikidata knows by `known`: the item that holds the number of IMDb (P345)
+// or of TMDB (P4947 for a film, P4983 for a series), found by its statement; nothing for another
+// kind of number.
+tal::Task<std::vector<Candidate>> WikidataSource::identified(Form form, Identity known) {
+    std::string property;
+
+    if (known.kind == "imdb") property = "P345";
+    else if (known.kind == "tmdb") property = form == Form::series ? "P4983" : "P4947";
+
+    if (property.empty() || known.id.empty()) co_return std::vector<Candidate>{};
+
+    const Value found = co_await answered(*web_, pace_,
+                                          request_to("https://www.wikidata.org/w/api.php?action=query&format=json&list=search&srlimit=3&srsearch=" +
+                                                     query_encoded("haswbstatement:" + property + "=" + known.id)));
+    const Value* query = found.find("query");
+    const Value* search = query != nullptr ? array_at(*query, "search") : nullptr;
+    std::vector<std::string> ids;
+
+    if (search != nullptr)
+        for (std::size_t at = 0; at < search->size(); ++at)
+            if (std::string id = text_at(search->at(at), "title"); !id.empty()) ids.push_back(std::move(id));
+
+    tal::Task<std::vector<Candidate>> reading = entities(std::move(ids), form);
+
+    co_return co_await std::move(reading);
+}
+
+// The items `ids` of Wikidata that are films or series of the form `form`, in the order of `ids`:
+// each with its labels in Polish and English, its title, its other names, every date of its
+// publication and its duration in minutes.
+tal::Task<std::vector<Candidate>> WikidataSource::entities(std::vector<std::string> ids, Form form) {
+    std::string listed;
+
+    for (const std::string& id : ids) listed += (listed.empty() ? "" : "%7C") + id;
+
+    if (listed.empty()) co_return std::vector<Candidate>{};
+
+    const Value items = co_await answered(*web_, pace_, request_to("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels%7Caliases%7Cclaims&languages=pl%7Cen&ids=" + listed));
+    const Value* entities = items.find("entities");
+    std::vector<Candidate> made;
+
+    if (entities == nullptr || entities->kind() != Kind::object) co_return made;
+
+    const auto claims_of = [](const Value& entity, std::string_view property) -> const Value* {
+        const Value* claims = entity.find("claims");
+
+        return claims != nullptr ? array_at(*claims, property) : nullptr;
+    };
+    const auto value_of = [](const Value& claim) -> const Value* {
+        const Value* snak = claim.find("mainsnak");
+        const Value* data = snak != nullptr ? snak->find("datavalue") : nullptr;
+
+        return data != nullptr ? data->find("value") : nullptr;
+    };
+
+    for (const std::string& id : ids) {
+        const Value* held = entities->find(id);
+
+        if (held == nullptr) continue;
+
+        const Value& entity = *held;
+        std::optional<Form> kind_of;
+
+        if (const Value* classes = claims_of(entity, "P31"))
+            for (std::size_t at = 0; at < classes->size(); ++at)
+                if (const Value* value = value_of(classes->at(at))) {
+                    const std::string kind = text_at(*value, "id");
+
+                    if (std::find(film_classes.begin(), film_classes.end(), kind) != film_classes.end()) kind_of = Form::film;
+
+                    if (std::find(series_classes.begin(), series_classes.end(), kind) != series_classes.end()) kind_of = Form::series;
+                }
+
+        if (!kind_of || *kind_of != form) continue;
+
+        Candidate candidate;
+        const Value* labels = entity.find("labels");
+
+        candidate.source = "wikidata";
+        candidate.id = id;
+        candidate.form = form;
+
+        if (labels != nullptr) {
+            for (const char* language : {"pl", "en"})
+                if (const Value* label = labels->find(language); label != nullptr && candidate.title.empty()) candidate.title = text_at(*label, "value");
+
+            if (const Value* english = labels->find("en"); english != nullptr && text_at(*english, "value") != candidate.title) candidate.others.push_back(text_at(*english, "value"));
+        }
+
+        if (const Value* titles = claims_of(entity, "P1476"); titles != nullptr && titles->size() > 0)
+            if (const Value* value = value_of(titles->at(0))) candidate.original = text_at(*value, "text");
+
+        if (const Value* aliases = entity.find("aliases"); aliases != nullptr && aliases->kind() == Kind::object)
+            for (const std::string& language : aliases->names())
+                if (const Value* names = array_at(*aliases, language))
+                    for (std::size_t at = 0; at < names->size(); ++at) candidate.others.push_back(text_at(names->at(at), "value"));
+
+        std::vector<std::string> dates;
+
+        if (const Value* published = claims_of(entity, "P577"))
+            for (std::size_t at = 0; at < published->size(); ++at)
+                if (const Value* value = value_of(published->at(at))) {
+                    std::string time = text_at(*value, "time");
+
+                    if (!time.empty() && (time.front() == '+' || time.front() == '-')) time.erase(0, 1);
+
+                    dates.push_back(std::move(time));
+                }
+
+        candidate.years = years_in(dates);
+
+        if (const Value* durations = claims_of(entity, "P2047"); durations != nullptr && durations->size() > 0)
+            if (const Value* value = value_of(durations->at(0)); value != nullptr && text_at(*value, "unit") == minute_unit) {
+                const std::string amount = text_at(*value, "amount");
+                double minutes = 0;
+
+                if (std::sscanf(amount.c_str(), "%lf", &minutes) == 1) candidate.runtime = runtime_of(static_cast<std::int64_t>(minutes + 0.5));
+            }
+
+        if (!candidate.title.empty()) made.push_back(std::move(candidate));
+    }
+
+    co_return made;
+}
+
+// TVmaze through `web`: twenty requests in ten seconds, two at once.
+TvmazeSource::TvmazeSource(tal::Port<Web> web) : web_(std::move(web)), pace_(2, 20, std::chrono::milliseconds{10000}) {}
+
+// The series TVmaze finds by the name in `asked`, each with its first date and the runtime of an
+// episode; TVmaze knows no films, so a film asked for finds nothing.
+tal::Task<std::vector<Candidate>> TvmazeSource::sought(Query asked) {
+    if (asked.form != Form::series) co_return std::vector<Candidate>{};
+
+    const Value found = co_await answered(*web_, pace_, request_to("https://api.tvmaze.com/search/shows?q=" + query_encoded(asked.title)));
+    std::vector<Candidate> made;
+
+    if (found.kind() != Kind::array) co_return made;
+
+    for (std::size_t at = 0; at < found.size() && made.size() < kept_found; ++at) {
+        const Value* show = found.at(at).kind() == Kind::object ? found.at(at).find("show") : nullptr;
+        const std::optional<std::int64_t> number = show != nullptr ? number_at(*show, "id") : std::nullopt;
+
+        if (!number) continue;
+
+        Candidate candidate;
+
+        candidate.source = "tvmaze";
+        candidate.id = std::to_string(*number);
+        candidate.form = Form::series;
+        candidate.title = text_at(*show, "name");
+        candidate.years = years_in({text_at(*show, "premiered")});
+        candidate.runtime = runtime_of(number_at(*show, "runtime"));
+
+        if (!candidate.runtime) candidate.runtime = runtime_of(number_at(*show, "averageRuntime"));
+
+        if (const Value* image = show->find("image"); image != nullptr && image->kind() == Kind::object) candidate.thumbnail = text_at(*image, "medium");
+
+        made.push_back(std::move(candidate));
+    }
+
+    co_return made;
+}
+
+// AniList through `web`: thirty requests a minute, one at once.
+AnilistSource::AnilistSource(tal::Port<Web> web) : web_(std::move(web)), pace_(1, 30, std::chrono::milliseconds{60000}) {}
+
+// The anime AniList finds by the name in `asked`, of the form asked: a film for a MOVIE, a series
+// for the rest; each with its titles (romaji, English, native), the year it began and the length of
+// an episode, or of the film.
+tal::Task<std::vector<Candidate>> AnilistSource::sought(Query asked) {
+    Value variables = Value::object();
+    Value body = Value::object();
+
+    variables.put("search", asked.title);
+    body.put("query", "query($search:String){Page(perPage:5){media(search:$search,type:ANIME){id format title{romaji english native} startDate{year} duration coverImage{medium}}}}");
+    body.put("variables", std::move(variables));
+
+    tal::net::Request request = request_to("https://graphql.anilist.co", "POST");
+
+    request.headers.push_back(tal::net::Header{"Content-Type", "application/json"});
+    request.body = tal::bytes(tal::json::written(body));
+
+    const Value found = co_await answered(*web_, pace_, std::move(request));
+    const Value* data = found.find("data");
+    const Value* page = data != nullptr ? data->find("Page") : nullptr;
+    const Value* media = page != nullptr ? array_at(*page, "media") : nullptr;
+    std::vector<Candidate> made;
+
+    if (media == nullptr) co_return made;
+
+    for (std::size_t at = 0; at < media->size(); ++at) {
+        const Value& one = media->at(at);
+        const std::optional<std::int64_t> number = number_at(one, "id");
+        const Form form = text_at(one, "format") == "MOVIE" ? Form::film : Form::series;
+
+        if (!number || form != asked.form) continue;
+
+        Candidate candidate;
+        const Value* titles = one.find("title");
+
+        candidate.source = "anilist";
+        candidate.id = std::to_string(*number);
+        candidate.form = form;
+
+        if (titles != nullptr) {
+            candidate.title = text_at(*titles, "english");
+            candidate.original = text_at(*titles, "native");
+
+            if (std::string romaji = text_at(*titles, "romaji"); !romaji.empty()) {
+                if (candidate.title.empty()) candidate.title = romaji;
+                else candidate.others.push_back(std::move(romaji));
+            }
+        }
+
+        if (const Value* start = one.find("startDate"); start != nullptr)
+            if (const std::optional<std::int64_t> year = number_at(*start, "year")) candidate.years.push_back(static_cast<int>(*year));
+
+        candidate.runtime = runtime_of(number_at(one, "duration"));
+
+        if (const Value* cover = one.find("coverImage"); cover != nullptr) candidate.thumbnail = text_at(*cover, "medium");
+
+        if (!candidate.title.empty()) made.push_back(std::move(candidate));
+    }
+
+    co_return made;
+}
+
+// `text` as a value in the query of an address: letters, digits and "-._~" as they are, the rest
+// as %XX of its UTF-8 bytes.
+std::string query_encoded(std::string_view text) {
+    std::string made;
+
+    for (const char one : text) {
+        const auto byte = static_cast<unsigned char>(one);
+
+        if (std::isalnum(byte) != 0 || one == '-' || one == '.' || one == '_' || one == '~') {
+            made += one;
+        } else {
+            char hex[4] = {};
+
+            (void)std::snprintf(hex, sizeof hex, "%%%02X", byte);
+            made += hex;
+        }
+    }
+
+    return made;
+}
+
+// The years of `dates` ("1995-12-15", "1995"), each once, in order; what does not begin with a
+// year passes.
+std::vector<int> years_in(const std::vector<std::string>& dates) {
+    std::set<int> made;
+
+    for (const std::string& date : dates) {
+        int year = 0;
+
+        if (date.size() < 4) continue;
+
+        const auto [end, fault] = std::from_chars(date.data(), date.data() + 4, year);
+
+        if (fault == std::errc{} && end == date.data() + 4) made.insert(year);
+    }
+
+    return {made.begin(), made.end()};
+}
+
+}

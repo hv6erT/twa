@@ -15,14 +15,17 @@
 #include "tal/port.hpp"
 #include "tal/process.hpp"
 #include "tal/scene.hpp"
+#include "tal/secrets.hpp"
 #include "tal/window.hpp"
 
 #include "tal/testing.hpp"
 
 #include "desk.hpp"
+#include "evidence.hpp"
 #include "folder.hpp"
 #include "journal.hpp"
 #include "library.hpp"
+#include "options.hpp"
 #include "said.hpp"
 #include "screen.hpp"
 #include "shelving.hpp"
@@ -382,4 +385,102 @@ TRIAL("Tidying: a tidying that stopped is finished, taken back or left for later
             OUGHT(tal::wait(desk.loop, twa::pending_tidy(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"})).has_value());
         }
     }
+}
+
+// What speaks for a candidate in words: the name, the year against the source's with the slips of
+// people, the length of the file against the runtime; the candidates offered the most certain
+// first.
+TRIAL("Tidying: the evidence in words, the candidates in order") {
+    twa::Candidate heat;
+
+    heat.title = "Heat";
+    heat.years = {1995};
+    heat.runtime = 170min;
+
+    const twa::Clues clues{"Heat", 1996, false, std::chrono::seconds{163 * 60}};
+
+    SAME(twa::evidence_said(clues, heat, twa::weighed(clues, heat, 2026)),
+         twa::said::tidy::name_same() + " · " + twa::said::tidy::year_abroad("1996", "1995") + " · " + twa::said::tidy::length_pal("2:43", "170"));
+    SAME(twa::evidence_said(twa::Clues{"Heat"}, heat, twa::weighed(twa::Clues{"Heat"}, heat, 2026)), twa::said::tidy::name_same());
+    SAME(twa::evidence_said(twa::Clues{"Heat", 2012}, heat, twa::weighed(twa::Clues{"Heat", 2012}, heat, 2026)), twa::said::tidy::name_same() + " · " + twa::said::tidy::year_other("2012", "1995"));
+
+    twa::Consulted said;
+
+    said.candidates = {heat, heat, heat};
+    said.judged.certainties = {0.1, 0.6, 0.3};
+
+    SAME(twa::ranked(said), (std::vector<std::size_t>{1, 2, 0}));
+}
+
+// The candidates the sources gave for a film without a year, each with what speaks for it, the
+// most certain first: a digit picks one, which names the film and chooses it. Asked again, what is
+// not certain is asked anew and named by the sources once they are certain.
+TRIAL("Tidying: the candidates of the sources picked by a digit, asked again") {
+    Desk desk;
+    Scene scene{{.screen = {140, 40}}};
+
+    shelved(desk);
+    desk.secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    desk.web->script = {
+        {"query=Heat", 200, R"({"results": [{"id": 949, "title": "Heat", "release_date": "1995-12-15"}, {"id": 10652, "title": "Heat", "release_date": "1986-03-14"}]})"},
+        {"/movie/949?", 200, R"({"runtime": 170})"},
+        {"/movie/10652?", 200, R"({"runtime": 101})"}};
+
+    Shown shown{desk, scene};
+
+    QUIETED(desk.loop);
+    scene.press(*tal::Key::from_string("Alt+U"));
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    auto* card = dynamic_cast<TidyCard*>(shown.screen->workspace().active()->card());
+
+    OUGHT(card != nullptr);
+    OUGHT(card->askable());
+    OUGHT(scene.where(twa::said::tidy::close("2")).has_value());
+    OUGHT(scene.where(twa::said::tidy::candidate("1", "Heat (1995)", "TMDB 949", "42%")).has_value());
+    OUGHT(scene.where(twa::said::tidy::candidate("2", "Heat (1986)", "TMDB 10652", "42%")).has_value());
+    OUGHT(scene.where(twa::said::tidy::ask_again()).has_value());
+
+    auto& view = dynamic_cast<twa::TidyView&>(*shown.screen->workspace().active()->view());
+    const auto line_of = [&view, card](const std::string& name) {
+        std::size_t row = 0;
+
+        while (row < view.lines().size() && !(view.lines()[row] && card->items()[*view.lines()[row]].name == name)) ++row;
+
+        return row;
+    };
+
+    view.table().current = line_of("Heat [1080p].mkv");
+    scene.press(tal::Key{U'7'});
+    scene.wait(0ms);
+
+    SAME(card->chosen(), std::size_t{2});
+
+    scene.press(tal::Key{U'2'});
+    scene.wait(0ms);
+
+    SAME(card->chosen(), std::size_t{3});
+
+    for (const TidyCard::Item& one : card->items())
+        if (one.name == "Heat [1080p].mkv") {
+            SAME(one.known.standing, Standing::moving);
+            SAME(one.known.target, std::string{"Heat (1986)/Heat (1986).mkv"});
+            SAME(one.known.length, std::string{"1:41"});
+        }
+
+    OUGHT(scene.where(twa::said::tidy::picked("TMDB 10652", twa::said::tidy::name_same())).has_value());
+    OUGHT(scene.where(twa::said::tidy::from_name()).has_value());
+
+    desk.web->script.push_back({"query=Diuna", 200, R"({"results": [{"id": 438631, "title": "Diuna", "release_date": "2021-09-15"}]})"});
+    desk.web->script.push_back({"/movie/438631?", 200, R"({"runtime": 155})"});
+    scene.click(*scene.where(twa::said::tidy::ask_again()));
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(!card->asking());
+    OUGHT(scene.where(twa::said::tidy::certain("TMDB 438631", twa::said::tidy::name_same() + " · " + twa::said::tidy::year_same("2021"))).has_value());
+
+    for (const TidyCard::Item& one : card->items())
+        if (one.name == "Heat [1080p].mkv") SAME(one.known.target, std::string{"Heat (1986)/Heat (1986).mkv"});
 }

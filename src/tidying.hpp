@@ -70,6 +70,10 @@ struct TitleAsked : tal::Event {
 
 [[nodiscard]] std::vector<TidyStep> planned(const tal::Path& root, const tal::Path& where, bool foldered, const Recognized& known);
 
+[[nodiscard]] std::vector<std::size_t> ranked(const Consulted& said);
+
+[[nodiscard]] std::string evidence_said(const Clues& clues, const Candidate& candidate, const Weighing& weighing);
+
 [[nodiscard]] tal::Task<std::optional<TidyLog>> pending_tidy(tal::Port<tal::fs::Files> files, tal::Path root);
 
 [[nodiscard]] tal::Task<std::vector<Operation::Trace>> carried_out(tal::Port<tal::fs::Files> files, tal::Path root, std::shared_ptr<TidyLog> log);
@@ -88,7 +92,7 @@ public:
         bool chosen = false;
     };
 
-    TidyCard(tal::Port<tal::fs::Files> files, tal::Path root, Library library, std::vector<Item> items);
+    TidyCard(tal::Port<tal::fs::Files> files, tal::Path root, Library library, std::vector<Item> items, std::shared_ptr<Inquiry> inquiry = nullptr);
 
     [[nodiscard]] std::string kind() const override { return "tidy"; }
 
@@ -98,7 +102,7 @@ public:
 
     [[nodiscard]] bool lasting() const override { return false; }
 
-    [[nodiscard]] bool busy() const override { return stage_ == Stage::running; }
+    [[nodiscard]] bool busy() const override { return stage_ == Stage::running || asking_; }
 
     [[nodiscard]] tal::json::Value saved() const override { return recorded(); }
 
@@ -118,6 +122,14 @@ public:
 
     void name(const std::string& item, const std::string& given);
 
+    void pick(std::size_t item, std::size_t candidate);
+
+    [[nodiscard]] bool askable() const { return inquiry_ != nullptr && stage_ == Stage::planning && !asking_; }
+
+    [[nodiscard]] bool asking() const { return asking_; }
+
+    void ask_again();
+
     void run();
 
     void undo();
@@ -127,10 +139,16 @@ private:
 
     [[nodiscard]] tal::Task<void> undoing();
 
+    [[nodiscard]] tal::Task<void> asking_again();
+
+    void restated();
+
     tal::Port<tal::fs::Files> files_;
     tal::Path root_;
     Library library_;
     std::vector<Item> items_;
+    std::shared_ptr<Inquiry> inquiry_;
+    bool asking_ = false;
     Stage stage_ = Stage::planning;
     std::shared_ptr<TidyLog> log_;
     tal::Scope works_;
@@ -160,6 +178,7 @@ private:
     tal::Row* answers_ = nullptr;
     std::shared_ptr<tal::Action> run_;
     std::shared_ptr<tal::Action> undo_;
+    std::shared_ptr<tal::Action> again_;
     std::vector<std::shared_ptr<tal::Node>> retired_;
     tal::Hooks hooks_;
 };

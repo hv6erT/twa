@@ -1,0 +1,117 @@
+#pragma once
+
+#include <cstddef>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "tal/clock.hpp"
+#include "tal/fs.hpp"
+#include "tal/json.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/task.hpp"
+
+#include "evidence.hpp"
+#include "sources.hpp"
+
+namespace twa {
+
+struct Reply {
+    std::vector<Candidate> candidates{};
+    std::string asked{};
+
+    friend bool operator==(const Reply&, const Reply&) = default;
+};
+
+[[nodiscard]] std::string asked_key(const Query& asked);
+
+[[nodiscard]] std::string asked_key(Form form, const Identity& known);
+
+[[nodiscard]] tal::Path replies_file(const tal::Path& root, std::string_view source);
+
+[[nodiscard]] tal::json::Value candidate_saved(const Candidate& one);
+
+[[nodiscard]] std::optional<Candidate> candidate_read(const tal::json::Value& record);
+
+class Replies {
+public:
+    Replies(tal::Port<tal::fs::Files> files, tal::Path root, std::string source);
+
+    Replies(const Replies&) = delete;
+    Replies& operator=(const Replies&) = delete;
+
+    [[nodiscard]] const std::string& source() const { return source_; }
+
+    [[nodiscard]] std::size_t size() const { return held_.size(); }
+
+    [[nodiscard]] bool changed() const { return changed_; }
+
+    [[nodiscard]] tal::Task<void> read();
+
+    [[nodiscard]] const Reply* of(const std::string& key) const;
+
+    void keep(const std::string& key, Reply given);
+
+    [[nodiscard]] tal::Task<void> write();
+
+private:
+    tal::Port<tal::fs::Files> files_;
+    tal::Path root_;
+    std::string source_;
+    std::map<std::string, Reply> held_;
+    bool changed_ = false;
+};
+
+struct Consulted {
+    std::vector<Candidate> candidates{};
+    Judged judged{};
+    std::vector<std::string> answered{};
+    std::vector<std::string> silent{};
+    bool identified = false;
+
+    [[nodiscard]] const Candidate* best() const;
+
+    friend bool operator==(const Consulted&, const Consulted&) = default;
+};
+
+[[nodiscard]] bool same_film(const Candidate& one, const Candidate& other);
+
+[[nodiscard]] Candidate merged(Candidate one, const Candidate& other);
+
+class Inquiry {
+public:
+    Inquiry(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<std::shared_ptr<Source>> sources, tal::Port<tal::Clock> clock = {});
+
+    Inquiry(const Inquiry&) = delete;
+    Inquiry& operator=(const Inquiry&) = delete;
+
+    [[nodiscard]] const std::vector<std::shared_ptr<Source>>& sources() const { return sources_; }
+
+    [[nodiscard]] std::size_t asked(std::string_view source) const;
+
+    [[nodiscard]] tal::Task<Consulted> consulted(Clues clues, Form form, std::vector<Identity> known, bool again);
+
+    [[nodiscard]] tal::Task<void> kept();
+
+private:
+    [[nodiscard]] tal::Task<void> opened();
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> answer_of(std::size_t source, std::string key, Form form, std::optional<Query> query, std::optional<Identity> known, bool again);
+
+    [[nodiscard]] std::string today() const;
+
+    tal::Port<tal::fs::Files> files_;
+    tal::Path root_;
+    std::vector<std::shared_ptr<Source>> sources_;
+    tal::Port<tal::Clock> clock_;
+    int now_;
+    std::vector<std::unique_ptr<Replies>> replies_;
+    std::vector<std::size_t> asked_;
+    bool opened_ = false;
+};
+
+}

@@ -552,9 +552,10 @@ void Pane::viewed() {
 // entries carried off a card landing, a card asking to be closed, a file asked to be opened, a
 // filter given, an option asked to be changed, a property asked to be changed or copied, a place of
 // a tree opened or pinned, a licence, a place of the network and the window "Go to" asked for are
-// told on, and so are a tidying done and a title asked for (`EntriesLanded`, `CloseAsked`,
-// `FileOpenAsked`, `Filtered`, `OptionAsked`, `PropertyAsked`, `TreeOpened`, `TreePinned`,
-// `LicenceAsked`, `PlaceAsked`, `GoAsked`, `Tidied`, `TitleAsked`).
+// told on, and so are a tidying done, a title, a login and a place forgotten asked for
+// (`EntriesLanded`, `CloseAsked`, `FileOpenAsked`, `Filtered`, `OptionAsked`, `PropertyAsked`,
+// `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `Tidied`, `TitleAsked`,
+// `LoginAsked`, `PlaceForgetAsked`).
 void Pane::heard() {
     heard_.clear();
 
@@ -576,6 +577,8 @@ void Pane::heard() {
         heard_.push_back(one->on<GoAsked>([this](GoAsked& what) { notified(what); }));
         heard_.push_back(one->on<Tidied>([this](Tidied& what) { notified(what); }));
         heard_.push_back(one->on<TitleAsked>([this](TitleAsked& what) { notified(what); }));
+        heard_.push_back(one->on<LoginAsked>([this](LoginAsked& what) { notified(what); }));
+        heard_.push_back(one->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { notified(what); }));
     }
 }
 

@@ -15,7 +15,7 @@ namespace twa {
 
 namespace {
 
-constexpr std::array<std::string_view, 7> act_names{"copy", "move", "trash", "erase", "rename", "make", "alter"};
+constexpr std::array<std::string_view, 8> act_names{"copy", "move", "trash", "erase", "rename", "make", "alter", "place"};
 
 constexpr std::array<std::string_view, 6> deed_names{"copied", "moved", "trashed", "erased", "made", "altered"};
 
@@ -197,6 +197,14 @@ std::optional<Journal::Record> record_of(const tal::json::Value& one) {
 
     if (const tal::json::Value* dropped = one.find("dropped"); dropped != nullptr && dropped->kind() == tal::json::Kind::boolean) made.dropped = dropped->boolean();
 
+    if (made.act == Journal::Act::place) {
+        made.place = text_of(one, "place");
+
+        if (const tal::json::Value* restored = one.find("restored"); restored != nullptr && restored->kind() == tal::json::Kind::boolean) made.restored = restored->boolean();
+
+        if (made.place.empty()) return std::nullopt;
+    }
+
     for (std::size_t at = 0; at < steps->size(); ++at) {
         const tal::json::Value& step = steps->at(at);
         const std::optional<std::size_t> deed = step.kind() == tal::json::Kind::object ? place_of(deed_names, text_of(step, "deed")) : std::nullopt;
@@ -256,12 +264,26 @@ void Journal::noted(Act act, std::vector<Operation::Trace> traces) {
 
 // Undoes the newest record that has steps still to undo and is not being replayed: an operation
 // of the queue on its steps not undone yet (but erased ones, which cannot come back), through
-// `files`. None when there is nothing to undo or no queue.
+// `files`; a place forgotten is kept again at once (`PlaceTurned`) with no operation. None when
+// there is no operation to undo or no queue.
 std::shared_ptr<Operation> Journal::undo(tal::Port<tal::fs::Files> files) {
     if (queue_ == nullptr) return nullptr;
 
     for (auto one = records_.rbegin(); one != records_.rend(); ++one) {
         if (running(one->id)) continue;
+
+        if (one->act == Act::place) {
+            if (one->restored) continue;
+
+            one->restored = true;
+            changed();
+
+            PlaceTurned turned{one->place, true};
+
+            bell_.ring(turned);
+
+            return nullptr;
+        }
 
         std::vector<std::size_t> at;
 
@@ -281,13 +303,27 @@ std::shared_ptr<Operation> Journal::undo(tal::Port<tal::fs::Files> files) {
 }
 
 // Redoes the oldest record that has undone steps, was not dropped by a change made since and is not
-// being replayed: an operation of the queue on its undone steps, through `files`. None when there
-// is nothing to redo or no queue.
+// being replayed: an operation of the queue on its undone steps, through `files`; a place kept again
+// is forgotten again at once (`PlaceTurned`) with no operation. None when there is no operation to
+// redo or no queue.
 std::shared_ptr<Operation> Journal::redo(tal::Port<tal::fs::Files> files) {
     if (queue_ == nullptr) return nullptr;
 
     for (Record& one : records_) {
         if (one.dropped || running(one.id)) continue;
+
+        if (one.act == Act::place) {
+            if (!one.restored) continue;
+
+            one.restored = false;
+            changed();
+
+            PlaceTurned turned{one.place, false};
+
+            bell_.ring(turned);
+
+            return nullptr;
+        }
 
         std::vector<std::size_t> at;
 
@@ -382,6 +418,11 @@ std::string Journal::written() const {
         record.put("act", std::string{act_names[static_cast<std::size_t>(one.act)]});
         record.put("dropped", one.dropped);
         record.put("steps", std::move(steps));
+
+        if (one.act == Act::place) {
+            record.put("place", one.place);
+            record.put("restored", one.restored);
+        }
         records.push(std::move(record));
     }
 
@@ -408,7 +449,7 @@ tal::Entry Journal::entry(std::size_t row, std::size_t column) const {
     const Record& one = records_.at(records_.size() - 1 - row);
     const auto reversed = static_cast<std::size_t>(std::count_if(one.steps.begin(), one.steps.end(), [](const Step& step) { return step.undone; }));
     const auto undoable = static_cast<std::size_t>(std::count_if(one.steps.begin(), one.steps.end(), reversible));
-    const bool whole = reversed > 0 && reversed == undoable;
+    const bool whole = one.act == Act::place ? one.restored : reversed > 0 && reversed == undoable;
     const std::string part = whole ? "undone" : "";
 
     switch (column) {
@@ -475,11 +516,28 @@ void Journal::settled(const Operation& one, const Running& running) {
     changed();
 }
 
+// Whether anything of the record was undone: a step, or the place it forgot, kept again.
+bool Journal::Record::undone_any() const {
+    if (act == Act::place) return restored;
+
+    return std::any_of(steps.begin(), steps.end(), [](const Step& step) { return step.undone; });
+}
+
+// Notes that the place of the network at `address` was forgotten: undone, it is kept again
+// (`PlaceTurned`), redone, forgotten again.
+void Journal::forgot(std::string address) {
+    Record made;
+
+    made.act = Act::place;
+    made.place = std::move(address);
+    added(std::move(made));
+}
+
 // Adds `made` as the newest record, now: what was undone before it can no longer be redone
 // (`dropped`), and the oldest records go past the most kept.
 void Journal::added(Record made) {
     for (Record& one : records_)
-        if (std::any_of(one.steps.begin(), one.steps.end(), [](const Step& step) { return step.undone; })) one.dropped = true;
+        if (one.undone_any()) one.dropped = true;
 
     made.id = next_++;
     made.when = std::chrono::system_clock::now();
@@ -555,8 +613,8 @@ bool Journal::running(std::uint64_t id) const {
 }
 
 // What `one` did, as the journal says it: the name of a single entry, the count of several, and
-// where they went; a rename by both names, a new folder by its path, properties altered by the
-// name or the count.
+// where they went; a rename by both names, a new folder by its path, a place forgotten by its
+// address, properties altered by the name or the count.
 std::string described(const Journal::Record& one) {
     const auto first = [&one](std::initializer_list<Operation::Deed> deeds) -> const Operation::Trace* {
         for (const Journal::Step& step : one.steps)
@@ -617,6 +675,7 @@ std::string described(const Journal::Record& one) {
 
             return many == 1 ? said::journal::alter_named(std::string{trace->from.name()}) : said::journal::alter(many, std::to_string(many));
         }
+        case Journal::Act::place: return said::journal::place(one.place);
     }
 
     return {};

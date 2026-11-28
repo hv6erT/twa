@@ -16,6 +16,7 @@
 
 #include "tal/crypto.hpp"
 #include "tal/secrets.hpp"
+#include "tal/share.hpp"
 #include "tal/json.hpp"
 #include "tal/meta.hpp"
 #include "tal/key.hpp"
@@ -26,6 +27,7 @@
 #include "tal/trouble.hpp"
 
 #include "arrangement.hpp"
+#include "evidence.hpp"
 #include "console.hpp"
 #include "about.hpp"
 #include "founding.hpp"
@@ -225,7 +227,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
                tal::Path home, std::optional<std::string> layout, std::shared_ptr<tal::Settings> settings, std::shared_ptr<const Skins> skins,
                std::shared_ptr<const Translations> translations)
     : files_(std::move(files)), clipboard_(std::move(clipboard)), processes_(std::move(processes)), desktop_(std::move(desktop)), home_(std::move(home)),
-      options_(settings != nullptr ? std::make_shared<Options>(std::move(settings)) : std::make_shared<Options>()) {
+      options_(settings != nullptr ? std::make_shared<Options>(std::move(settings)) : std::make_shared<Options>()),
+      every_source_{std::make_shared<TmdbSource>(), std::make_shared<WikidataSource>(), std::make_shared<TvmazeSource>(), std::make_shared<AnilistSource>()} {
     add_class("screen");
     full = true;
 
@@ -463,6 +466,16 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     }, tal::Phase::capture));
 
     journal_->follow(operations_);
+    hooks_.add(journal_->on<PlaceTurned>([this](PlaceTurned& what) {
+        const std::optional<tal::fs::Share> share = tal::fs::addressed(what.address);
+
+        if (!share) return;
+
+        if (what.kept) (void)workspace_->places().add(*share);
+        else (void)workspace_->places().remove(*share);
+
+        placed_anew();
+    }));
     hooks_.add(workspace_->on<Delivered>([this](Delivered& what) { delivered(what); }));
     hooks_.add(workspace_->on<Shown>([this](Shown&) {
         hinted();
@@ -480,6 +493,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<TreeOpened>([this](TreeOpened& what) { tree_opened(what.where); }));
     hooks_.add(workspace_->on<LicenceAsked>([this](LicenceAsked& what) { licenced(what.licence); }));
     hooks_.add(workspace_->on<GoAsked>([this](GoAsked&) { commands_.find("folder-go")->run(); }));
+    hooks_.add(workspace_->on<LoginAsked>([this](LoginAsked& what) { logging_in(what.card, what.share, what.system); }));
+    hooks_.add(workspace_->on<PlaceForgetAsked>([this](PlaceForgetAsked& what) { forgetting(what.share); }));
     hooks_.add(workspace_->on<Tidied>([this](Tidied& what) {
         if (!what.traces.empty()) journal_->noted(Journal::Act::move, what.traces);
     }));
@@ -914,6 +929,7 @@ void Screen::optioned(OptionsPart part) {
     for (Card* one : workspace_->cards())
         if (auto* card = dynamic_cast<OptionsCard*>(one)) {
             card->place(files_, folder);
+            card->kept(workspace_->places().all());
             card->part(part);
             workspace_->pick(*one);
 
@@ -924,6 +940,7 @@ void Screen::optioned(OptionsPart part) {
         auto made = std::make_shared<OptionsCard>(options_, part);
 
         made->place(files_, folder);
+        made->kept(workspace_->places().all());
         (void)workspace_->add(made, *pane);
     }
 }
@@ -1314,7 +1331,7 @@ void Screen::tidying() {
             break;
         }
 
-    auto made = std::make_shared<TidyCard>(files_, known->root(), known->library(), std::move(items));
+    auto made = std::make_shared<TidyCard>(files_, known->root(), known->library(), std::move(items), known->inquiry());
 
     (void)workspace_->add(made, *into);
     workspace_->activate(*into);
@@ -1333,7 +1350,7 @@ void Screen::titling(const std::string& item) {
 
         if (window == nullptr || card == nullptr) return;
 
-        const Named given = twa::named(tal::Path{what.text + ".mkv"});
+        const Named given = twa::named(tal::Path{what.text + ".mkv"}, this_year(tal::Port<tal::Clock>{}));
 
         if (given.title.empty() || !given.year) {
             window->refused(said::tidy::unparsed());
@@ -1609,12 +1626,34 @@ void Screen::applied() {
     }
 }
 
-// Every folder card shows its entries as the options say (`FolderCard::listing`).
+// Every folder card shows its entries as the options say (`FolderCard::listing`), asks the sources
+// they turn on, in their order (`consulted`), and asks for logins in the window they choose.
 void Screen::showed() {
     const Listing how = options_->listing();
+    const std::vector<std::shared_ptr<Source>> sources = consulted();
 
     for (Card* one : workspace_->cards())
-        if (auto* folder = dynamic_cast<FolderCard*>(one)) folder->listing(how);
+        if (auto* folder = dynamic_cast<FolderCard*>(one)) {
+            folder->listing(how);
+            folder->consult(sources);
+            folder->login(options_->login());
+        }
+}
+
+// The sources the options turn on, in their order, the first the most trusted; a source twa cannot
+// ask (IMDb gives files, not answers) is passed.
+std::vector<std::shared_ptr<Source>> Screen::consulted() const {
+    std::vector<std::shared_ptr<Source>> made;
+
+    for (const SourceOption& one : options_->sources()) {
+        if (!one.on) continue;
+
+        const auto found = std::find_if(every_source_.begin(), every_source_.end(), [&one](const std::shared_ptr<Source>& source) { return source->id() == one.id; });
+
+        if (found != every_source_.end()) made.push_back(*found);
+    }
+
+    return made;
 }
 
 // The skin to be seen (`Options::shown_skin`) on the screen: its sheet, unless it is there already.
@@ -1709,26 +1748,53 @@ void Screen::asked_option(const OptionAsked& what) {
     }
 }
 
-// The window of the key of TMDB: a key given goes to the system's store (`tal::Secrets`) and the
-// window closes, the options showing it kept; one the store refuses keeps the window open, saying
-// why. "Forget the key" takes it out of the store.
+// The window of the key of TMDB: a key given is checked with TMDB, then goes to the system's store
+// (`tal::Secrets`) and the window closes, the options showing it kept; one TMDB or the store
+// refuses keeps the window open, saying why. "Forget the key" takes it out of the store.
 void Screen::keying() {
-    auto form = std::make_shared<KeyForm>(tal::Port<tal::Secrets>{}->store());
+    const std::string store{tal::Port<tal::Secrets>{}->store()};
+    auto form = std::make_shared<KeyForm>(store == "file" ? said::sources::file_named() : store);
     const std::weak_ptr<KeyForm> held = form;
 
     hooks_.add(form->on<KeyGiven>([this, held](KeyGiven& what) {
-        works_.run(keyed(held, std::move(what.key)));
+        works_.run(keyed(held, std::move(what.key), what.checked));
         tal::crypto::wiped(what.key);
     }));
-    hooks_.add(form->on<KeyForgotten>([this, held](KeyForgotten&) { works_.run(keyed(held, std::nullopt)); }));
+    hooks_.add(form->on<KeyForgotten>([this, held](KeyForgotten&) { works_.run(keyed(held, std::nullopt, false)); }));
 
     if (shown(form) != nullptr) form->focused();
 }
 
-// Keeps `key` as the key of TMDB in the system's store, or forgets it without one; the window
-// `form` closes once that went, or says why it did not.
-tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::optional<std::string> key) {
+// Keeps `key` as the key of TMDB in the system's store, `checked` with TMDB first (the
+// authentication of its API), or forgets it without one; the window `form` closes once that went,
+// or says why it did not: TMDB refusing the key (nothing kept), or not reached (the key may be saved
+// without checking).
+tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::optional<std::string> key, bool checked) {
     std::string trouble;
+
+    if (key && checked) {
+        tal::net::Response answer;
+        std::string unreached;
+
+        try {
+            answer = co_await tal::Port<Web>{}->fetched(TmdbSource::checking(*key));
+        } catch (const tal::Trouble& why) {
+            unreached = why.what();
+        }
+
+        if (unreached.empty() && answer.status != 200 && answer.status != 401 && answer.status != 403) unreached = "HTTP " + std::to_string(answer.status);
+
+        const std::shared_ptr<KeyForm> window = form.lock();
+
+        if (!unreached.empty() || answer.status == 401 || answer.status == 403) {
+            if (window != nullptr && !unreached.empty()) window->unreached(said::sources::key_unreached(unreached));
+            else if (window != nullptr) window->refused(said::sources::key_refused(std::to_string(answer.status), refusal_of(answer)));
+
+            tal::crypto::wiped(*key);
+
+            co_return;
+        }
+    }
 
     try {
         if (key) co_await tal::Port<tal::Secrets>{}->write(std::string{tmdb_secret}, std::move(*key));
@@ -1750,6 +1816,19 @@ tal::Task<void> Screen::keyed(std::weak_ptr<KeyForm> form, std::optional<std::st
     if (window != nullptr) window->close();
 
     options_->touched();
+}
+
+// What TMDB says of a key it refuses in `answer` (its "status_message"), or nothing.
+std::string Screen::refusal_of(const tal::net::Response& answer) {
+    try {
+        const tal::json::Value said = tal::json::parsed(tal::text::of(answer.body));
+        const tal::json::Value* message = said.find("status_message");
+
+        if (message != nullptr && message->kind() == tal::json::Kind::string) return message->string();
+    } catch (const tal::Trouble&) {
+    }
+
+    return {};
 }
 
 // Reads the person's languages in `folder` (at once when `first`), then again whenever the folder
@@ -2226,6 +2305,133 @@ tal::Task<void> Screen::aimed(Operation::Kind kind, tal::Port<tal::fs::Files> fi
     (void)shown(asking);
 }
 
+// Del in this computer on a place of the network kept (a share or a server): a short question, then
+// the place is forgotten and the journal notes it (Ctrl+Z keeps it again). Only the entry goes: the
+// share, its files and the system's connection stay. A place the system lists by itself is not
+// kept and is not forgotten.
+void Screen::forgetting(const FolderCard& card) {
+    const std::optional<Place> place = card.place(card.cursor());
+
+    if (!place || (place->kind != Place::Kind::share && place->kind != Place::Kind::server)) return;
+
+    forgetting(place->share);
+}
+
+// The place `share` forgotten, after a short question, when it is kept: only the entry goes, the
+// journal notes it (Ctrl+Z keeps it again).
+void Screen::forgetting(const tal::fs::Share& share) {
+    if (!workspace_->places().holds(share)) return;
+
+    const std::string address = tal::fs::written(share);
+    auto forget = std::make_shared<tal::Action>(said::network::forget());
+    auto cancel = std::make_shared<tal::Action>(said::forms::cancel());
+    auto asking = std::make_shared<tal::Message>(said::network::forget_title(address), said::network::forget_said(), std::vector<std::shared_ptr<tal::Action>>{forget, cancel});
+
+    hooks_.add(forget->on<tal::Run>([this, share, address](tal::Run&) {
+        if (!workspace_->places().remove(share)) return;
+
+        journal_->forgot(address);
+        placed_anew();
+    }));
+    (void)shown(asking);
+}
+
+// A login asked for by `card` for `share`: twa's window (`LoginForm`), whose login the card connects
+// with (`FolderCard::log_in`), the window closing once it went or saying why it was refused, and
+// giving up the share when it closes otherwise; a system with no window of its own (`system`)
+// lets gio ask in a console card instead (`gio_login`).
+void Screen::logging_in(FolderCard& card, const tal::fs::Share& share, bool system) {
+    if (system) {
+        gio_login(card, share);
+
+        return;
+    }
+
+    auto form = std::make_shared<LoginForm>(tal::fs::written(share), share.server, share.user, tal::fs::keeps_logins());
+    const std::weak_ptr<LoginForm> held = form;
+    const std::weak_ptr<FolderCard> asking = std::static_pointer_cast<FolderCard>(card.shared_from_this());
+
+    hooks_.add(form->on<LoginGiven>([asking](LoginGiven& what) {
+        if (const std::shared_ptr<FolderCard> one = asking.lock()) one->log_in(std::move(what.user), std::move(what.password), what.remember);
+
+        tal::crypto::wiped(what.password);
+    }));
+    hooks_.add(form->on<tal::Closed>([asking](tal::Closed&) {
+        if (const std::shared_ptr<FolderCard> one = asking.lock(); one != nullptr && one->reaching().stage == Reaching::Stage::asking) one->unreached();
+    }));
+    hooks_.add(card.on<LoginAnswered>([held](LoginAnswered& what) {
+        const std::shared_ptr<LoginForm> window = held.lock();
+
+        if (window == nullptr) return;
+
+        if (what.refused.empty()) window->close();
+        else window->refused(what.refused);
+    }));
+
+    if (shown(form) != nullptr) form->focused();
+}
+
+// Another login of `share` for `card` where the system has no window of its own (gio on Linux):
+// `gio mount` in a console card beside it, where gio asks for the name and the password itself and
+// twa sees neither; once gio ends, the card reaches the share again (which goes, or says why not)
+// and a console that mounted it closes.
+void Screen::gio_login(FolderCard& card, const tal::fs::Share& share) {
+    Pane* from = workspace_->pane_of(card);
+
+    if (from == nullptr) return;
+
+    tal::Command command;
+
+    command.program = tal::Path{"gio"};
+    command.arguments = {"mount", "smb://" + share.server + "/" + share.name};
+
+    auto made = std::make_shared<ConsoleCard>(command, said::network::gio(tal::fs::written(share)), processes_, clipboard_);
+    const std::weak_ptr<ConsoleCard> console = made;
+    const std::weak_ptr<FolderCard> asking = std::static_pointer_cast<FolderCard>(card.shared_from_this());
+    tal::fs::Share wanted = share;
+
+    wanted.rest.clear();
+    hooks_.add(made->on<Restated>([this, console, asking, wanted](Restated&) {
+        const std::shared_ptr<ConsoleCard> one = console.lock();
+
+        if (one != nullptr && one->exit()) works_.run(gio_ended(console, asking, wanted));
+    }));
+    (void)workspace_->add(made, *from);
+    made->run();
+}
+
+// After gio ended in the console card `console`, once its card told it (not while it tells): the
+// folder card `asking` reaches `share` again and is shown, and a console whose gio mounted it
+// closes.
+tal::Task<void> Screen::gio_ended(std::weak_ptr<ConsoleCard> console, std::weak_ptr<FolderCard> asking, tal::fs::Share share) {
+    co_await tal::after(std::chrono::milliseconds{0});
+
+    const std::shared_ptr<ConsoleCard> one = console.lock();
+    const std::shared_ptr<FolderCard> folder = asking.lock();
+
+    if (one == nullptr || !one->exit()) co_return;
+
+    const bool mounted = one->exit()->ended == tal::Exit::Ended::normal && one->exit()->code == 0;
+
+    if (folder != nullptr) {
+        folder->reach(share);
+
+        if (Pane* there = workspace_->pane_of(*folder)) there->show(*folder);
+    }
+
+    if (mounted) (void)workspace_->close(*one);
+}
+
+// The places kept changed: every folder card of this computer and every card of the options shows
+// them anew.
+void Screen::placed_anew() {
+    for (Card* one : workspace_->cards()) {
+        if (auto* folder = dynamic_cast<FolderCard*>(one); folder != nullptr && folder->computer()) folder->refresh();
+
+        if (auto* options = dynamic_cast<OptionsCard*>(one)) options->kept(workspace_->places().all());
+    }
+}
+
 // Del (or, with `erase`, Shift+Del) for the entries chosen: into the trash, or for good, at once
 // or, as the options say, after a confirmation that says what and how much (for good in the class
 // "error"), Cancel standing first. Where there is no trash, the operation skips or erases unasked
@@ -2233,6 +2439,13 @@ tal::Task<void> Screen::aimed(Operation::Kind kind, tal::Port<tal::fs::Files> fi
 void Screen::discarded(bool erase) {
     FolderCard* card = folder_card();
     const TreeCard* tree = tree_card();
+
+    if (card != nullptr && card->computer()) {
+        forgetting(*card);
+
+        return;
+    }
+
     std::vector<tal::fs::Entry> entries = chosen();
 
     if ((card == nullptr && tree == nullptr) || entries.empty()) return;

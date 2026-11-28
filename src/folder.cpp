@@ -8,12 +8,14 @@
 #include <string_view>
 #include <utility>
 
+#include "tal/crypto.hpp"
 #include "tal/layout.hpp"
 #include "tal/trouble.hpp"
 #include "tal/views.hpp"
 
 #include "carried.hpp"
 #include "info.hpp"
+#include "options.hpp"
 #include "said.hpp"
 #include "shelving.hpp"
 
@@ -509,6 +511,11 @@ bool Places::remove(const tal::fs::Share& one) {
     return true;
 }
 
+// Whether the place `one` is kept.
+bool Places::holds(const tal::fs::Share& one) const {
+    return std::any_of(kept_.begin(), kept_.end(), [&one](const tal::fs::Share& kept) { return same_share(kept, one); });
+}
+
 // The places as they are kept with the state: their addresses, as the system writes them.
 tal::json::Value Places::saved() const {
     tal::json::Value made = tal::json::Value::array();
@@ -668,6 +675,22 @@ void FolderCard::listing(Listing how) {
     listing_ = how;
     shown(entries_, std::nullopt, true);
     restated();
+}
+
+// The sources a library of films shown asks of what its disk does not settle, in their order; none
+// asks nothing.
+void FolderCard::consult(std::vector<std::shared_ptr<Source>> sources) {
+    if (sources == sources_) return;
+
+    sources_ = std::move(sources);
+
+    if (recognition_ != nullptr) recognition_->consult(sources_);
+}
+
+// "Ask the sources again": what the library shown is not certain of, asked anew past the answers
+// kept.
+void FolderCard::ask_again() {
+    if (recognition_ != nullptr) recognition_->ask_again();
 }
 
 // The columns the folder shown has: its own when they were chosen for it (`Habits`), else the
@@ -963,19 +986,55 @@ void FolderCard::retry() {
     else if (reaching_.stage == Reaching::Stage::offline) refresh();
 }
 
-// Connects to the share that failed through the system's window asking for a login anew.
+// Connects to the share that failed with another login: asked in twa's window, or the system's,
+// as the options say (`login`).
 void FolderCard::relogin() {
     if (reaching_.stage != Reaching::Stage::failed) return;
 
     ++generation_;
-    reaching_.stage = Reaching::Stage::connecting;
-    restated();
-    reaches_.run(joined(reaching_.share, true, generation_));
+    asked_login(true);
 }
 
-// Gives up a share being connected to, or one that failed: the card shows what it showed.
+// Asks for a login of the share being reached (`again`: another one than the system holds): twa's
+// window is asked for (`LoginAsked`), or the system's, as the options say (`login`).
+void FolderCard::asked_login(bool again) {
+    if (login_ == Login::twa) {
+        reaching_.stage = Reaching::Stage::asking;
+        restated();
+
+        LoginAsked asked{*this, reaching_.share, false};
+
+        told(asked);
+
+        return;
+    }
+
+    reaching_.stage = Reaching::Stage::connecting;
+    restated();
+    reaches_.run(joined(reaching_.share, again, generation_));
+}
+
+// The login typed in twa's window for the share asked about: `user` (with its domain, as
+// "DOMAIN\user") and `password`, remembered by the system when `remember`; twa connects with it
+// and forgets the password at once, then goes into the share, or tells why it was refused
+// (`LoginAnswered`), asking still.
+void FolderCard::log_in(std::string user, std::string password, bool remember) {
+    if (reaching_.stage != Reaching::Stage::asking) {
+        tal::crypto::wiped(password);
+
+        return;
+    }
+
+    ++generation_;
+    reaching_.stage = Reaching::Stage::connecting;
+    restated();
+    reaches_.run(logging_in(reaching_.share, std::move(user), std::move(password), remember, generation_));
+}
+
+// Gives up a share being connected to, asked a login for, or one that failed: the card shows what
+// it showed.
 void FolderCard::unreached() {
-    if (reaching_.stage != Reaching::Stage::connecting && reaching_.stage != Reaching::Stage::failed) return;
+    if (reaching_.stage != Reaching::Stage::connecting && reaching_.stage != Reaching::Stage::asking && reaching_.stage != Reaching::Stage::failed) return;
 
     ++generation_;
     reaches_.cancel();
@@ -983,9 +1042,11 @@ void FolderCard::unreached() {
     restated();
 }
 
-// Reaches `one` with the login held, unless `again`; where that is refused, or with `again`,
-// connects through the system's window; then goes into it, keeping the place, or shows why not;
-// nothing once another read or reach began (`generation`).
+// Reaches `one` with the login held, unless `again`; where that is refused, or with `again`, asks
+// for a login in twa's window (`asked_login`) or connects through the system's; a system with no
+// window for another login (gio on Linux) lets the screen ask in a console (`LoginAsked`, of the
+// system). Then goes into it, keeping the place, or shows why not; nothing once another read or
+// reach began (`generation`).
 tal::Task<void> FolderCard::joined(tal::fs::Share one, bool again, std::uint64_t generation) {
     std::optional<tal::Path> path;
     tal::Kind kind = tal::Kind::other;
@@ -1002,6 +1063,12 @@ tal::Task<void> FolderCard::joined(tal::fs::Share one, bool again, std::uint64_t
 
     if (generation != generation_) co_return;
 
+    if (!path && !again && kind == tal::Kind::denied && login_ == Login::twa) {
+        asked_login(false);
+
+        co_return;
+    }
+
     if (!path && (again || kind == tal::Kind::denied)) {
         reaching_.stage = Reaching::Stage::connecting;
         restated();
@@ -1014,6 +1081,17 @@ tal::Task<void> FolderCard::joined(tal::fs::Share one, bool again, std::uint64_t
         }
 
         if (generation != generation_) co_return;
+
+        if (!path && again && kind == tal::Kind::unsupported) {
+            reaching_.stage = Reaching::Stage::asking;
+            restated();
+
+            LoginAsked asked{*this, one, true};
+
+            told(asked);
+
+            co_return;
+        }
     }
 
     if (!path) {
@@ -1026,6 +1104,44 @@ tal::Task<void> FolderCard::joined(tal::fs::Share one, bool again, std::uint64_t
     if (kept_places_ != nullptr) (void)kept_places_->add(one);
 
     reaching_ = Reaching{};
+    started(*path, std::nullopt, Way::go, false);
+}
+
+// Connects to `one` as `user` with `password` (remembered by the system when `remember`), which is
+// wiped once given; then goes into it, keeping the place, or asks still, telling why the server
+// refused (`LoginAnswered`). Nothing once another read or reach began (`generation`).
+tal::Task<void> FolderCard::logging_in(tal::fs::Share one, std::string user, std::string password, bool remember, std::uint64_t generation) {
+    std::optional<tal::Path> path;
+    std::string why;
+
+    try {
+        path = co_await files_->connect(one, std::move(user), std::move(password), remember);
+    } catch (const tal::Trouble& trouble) {
+        why = trouble.kind() == tal::Kind::denied ? said::network::denied() : std::string{trouble.what()};
+    }
+
+    tal::crypto::wiped(password);
+
+    if (generation != generation_) co_return;
+
+    if (!path) {
+        reaching_.stage = Reaching::Stage::asking;
+        restated();
+
+        LoginAnswered refused{why.empty() ? said::network::denied() : why};
+
+        told(refused);
+
+        co_return;
+    }
+
+    if (kept_places_ != nullptr) (void)kept_places_->add(one);
+
+    reaching_ = Reaching{};
+
+    LoginAnswered went;
+
+    told(went);
     started(*path, std::nullopt, Way::go, false);
 }
 
@@ -1265,6 +1381,7 @@ tal::Task<void> FolderCard::shelved(tal::Path folder, std::uint64_t generation) 
         recognition_ = std::make_shared<Recognition>(files_, found->first, found->second.library);
         recognizing_ = recognition_->on<Recognizing>([this](Recognizing&) { recognized(); });
         sift_.reset();
+        recognition_->consult(sources_);
     }
 
     recognition_->start(folder_, entries_);
@@ -1360,7 +1477,8 @@ void FolderCard::sift(std::optional<Standing> one) {
     tallied();
 }
 
-// Gives up the recognition in the background; what waits stays waiting.
+// Gives up the recognition in the background, or asking the sources; what waits stays waiting, what
+// the sources answered stays.
 void FolderCard::unrecognized() {
     if (recognition_ != nullptr) recognition_->stop();
 }
@@ -1789,14 +1907,14 @@ public:
     void retold() { relayout(); }
 
 protected:
-    // A row of the counts, and one of how far the recognition is while it goes; none outside a
-    // library.
+    // A row of the counts, and one of how far the recognition or the asking of the sources is while
+    // it goes, or that the sources are silent; none outside a library.
     [[nodiscard]] tal::Size measure(tal::Limits room) const override {
         const Recognition* known = owner_.folder().recognition();
 
         if (known == nullptr) return tal::Size{0, 0};
 
-        return tal::Size{room.least.wide, known->running() ? 2 : 1};
+        return tal::Size{room.least.wide, under(*known).empty() ? 1 : 2};
     }
 
     // The counts a cell in, three cells apart, the one sifted by lit; how far the recognition is
@@ -1815,7 +1933,7 @@ protected:
             (void)onto.put({one.from, 0}, said_of(one.standing, known->counted(one.standing)), look("count", states));
         }
 
-        if (known->running()) (void)onto.put({0, 1}, said::shelf::recognizing(std::to_string(known->done()), std::to_string(known->total())), look("hint"));
+        if (const std::string told = under(*known); !told.empty()) (void)onto.put({0, 1}, told, look("hint"));
     }
 
 private:
@@ -1824,6 +1942,23 @@ private:
         int from = 0;
         int to = 0;
     };
+
+    // What the row under the counts says of `known`: how far the disk is read, or how far the sources
+    // are asked and how many each answered, or that they are silent; nothing else.
+    [[nodiscard]] static std::string under(const Recognition& known) {
+        if (known.running()) return said::shelf::recognizing(std::to_string(known.done()), std::to_string(known.total()));
+
+        if (known.silent()) return said::shelf::silent();
+
+        if (!known.asking() || known.inquiry() == nullptr) return {};
+
+        std::string each;
+
+        for (const std::shared_ptr<Source>& one : known.inquiry()->sources())
+            each += (each.empty() ? "" : " · ") + source_named(one->id()) + " " + std::to_string(known.inquiry()->asked(one->id()));
+
+        return said::shelf::asking(std::to_string(known.asked()), std::to_string(known.to_ask()), each);
+    }
 
     // The sign and the words of the count of `many` entries that stand as `one`.
     [[nodiscard]] static std::string said_of(Standing one, std::size_t many) {
@@ -1906,7 +2041,7 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
         if (noticing_ && *noticing_ != Reaching::Stage::offline) {
             what.take();
             folder().unreached();
-        } else if (!noticing_ && folder().recognition() != nullptr && folder().recognition()->running()) {
+        } else if (!noticing_ && folder().recognition() != nullptr && (folder().recognition()->running() || folder().recognition()->asking())) {
             what.take();
             folder().unrecognized();
         }
@@ -2328,6 +2463,11 @@ void FolderView::noticed() {
 
     switch (*stage) {
         case Reaching::Stage::none: break;
+        case Reaching::Stage::asking:
+            line(said::network::connecting(where), "heading");
+            line(said::network::asks_twa());
+            line(said::network::stops(), "hint");
+            break;
         case Reaching::Stage::connecting:
             line(said::network::connecting(where), "heading");
             line(said::network::asks());

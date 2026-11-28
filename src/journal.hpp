@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -24,9 +25,16 @@
 
 namespace twa {
 
+struct PlaceTurned : tal::Event {
+    PlaceTurned(std::string where, bool back) : address(std::move(where)), kept(back) {}
+
+    std::string address;
+    bool kept;
+};
+
 class Journal : public tal::Model {
 public:
-    enum class Act { copy, move, trash, erase, rename, make, alter };
+    enum class Act { copy, move, trash, erase, rename, make, alter, place };
 
     struct Step {
         Operation::Trace trace;
@@ -41,6 +49,10 @@ public:
         Act act = Act::copy;
         std::vector<Step> steps;
         bool dropped = false;
+        std::string place{};
+        bool restored = false;
+
+        [[nodiscard]] bool undone_any() const;
     };
 
     explicit Journal(std::size_t most = 500);
@@ -53,6 +65,16 @@ public:
     void follow(std::shared_ptr<Operations> queue);
 
     void noted(Act act, std::vector<Operation::Trace> traces);
+
+    void forgot(std::string address);
+
+    using tal::Model::on;
+
+    template <typename E>
+        requires(!std::same_as<E, tal::Changes>)
+    [[nodiscard]] tal::Hook on(tal::Fn<E> what) {
+        return bell_.on<E>(std::move(what));
+    }
 
     std::shared_ptr<Operation> undo(tal::Port<tal::fs::Files> files);
 
@@ -109,6 +131,7 @@ private:
     bool saving_ = false;
     bool again_ = false;
     tal::Hook heard_;
+    tal::Bell bell_;
     tal::Scope scope_;
 };
 

@@ -1,0 +1,144 @@
+#pragma once
+
+#include <chrono>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "tal/http.hpp"
+#include "tal/json.hpp"
+#include "tal/port.hpp"
+#include "tal/secrets.hpp"
+#include "tal/task.hpp"
+
+#include "evidence.hpp"
+#include "web.hpp"
+
+namespace twa {
+
+struct Query {
+    Form form = Form::film;
+    std::string title{};
+    std::optional<int> year{};
+
+    friend bool operator==(const Query&, const Query&) = default;
+};
+
+struct Identity {
+    std::string kind{};
+    std::string id{};
+
+    friend bool operator==(const Identity&, const Identity&) = default;
+};
+
+class Pacer {
+public:
+    Pacer(std::size_t most, std::size_t per, std::chrono::milliseconds window);
+
+    Pacer(const Pacer&) = delete;
+    Pacer& operator=(const Pacer&) = delete;
+
+    [[nodiscard]] tal::Task<void> turn();
+
+    void done();
+
+    void hold(std::chrono::milliseconds much);
+
+private:
+    std::size_t most_;
+    std::size_t per_;
+    std::chrono::milliseconds window_;
+    std::size_t going_ = 0;
+    std::vector<std::chrono::steady_clock::time_point> started_;
+    std::chrono::steady_clock::time_point held_until_{};
+};
+
+class Source {
+public:
+    virtual ~Source() = default;
+
+    [[nodiscard]] virtual std::string_view id() const = 0;
+
+    [[nodiscard]] virtual tal::Task<std::vector<Candidate>> sought(Query asked) = 0;
+
+    [[nodiscard]] virtual tal::Task<std::vector<Candidate>> identified(Form form, Identity known);
+
+protected:
+    [[nodiscard]] tal::Task<tal::json::Value> answered(Web& web, Pacer& pace, tal::net::Request one) const;
+};
+
+class TmdbSource : public Source {
+public:
+    explicit TmdbSource(tal::Port<Web> web = {}, tal::Port<tal::Secrets> secrets = {});
+
+    [[nodiscard]] std::string_view id() const override { return "tmdb"; }
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> identified(Form form, Identity known) override;
+
+    [[nodiscard]] static tal::net::Request checking(std::string_view key);
+
+private:
+    [[nodiscard]] tal::net::Request request(std::string_view key, std::string target) const;
+
+    [[nodiscard]] static Candidate found_in(const tal::json::Value& one, Form form);
+
+    [[nodiscard]] tal::Task<Candidate> detailed(std::string key, Candidate one);
+
+    tal::Port<Web> web_;
+    tal::Port<tal::Secrets> secrets_;
+    Pacer pace_;
+};
+
+class WikidataSource : public Source {
+public:
+    explicit WikidataSource(tal::Port<Web> web = {});
+
+    [[nodiscard]] std::string_view id() const override { return "wikidata"; }
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> identified(Form form, Identity known) override;
+
+private:
+    [[nodiscard]] tal::Task<std::vector<Candidate>> entities(std::vector<std::string> ids, Form form);
+
+    tal::Port<Web> web_;
+    Pacer pace_;
+};
+
+class TvmazeSource : public Source {
+public:
+    explicit TvmazeSource(tal::Port<Web> web = {});
+
+    [[nodiscard]] std::string_view id() const override { return "tvmaze"; }
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
+
+private:
+    tal::Port<Web> web_;
+    Pacer pace_;
+};
+
+class AnilistSource : public Source {
+public:
+    explicit AnilistSource(tal::Port<Web> web = {});
+
+    [[nodiscard]] std::string_view id() const override { return "anilist"; }
+
+    [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query asked) override;
+
+private:
+    tal::Port<Web> web_;
+    Pacer pace_;
+};
+
+[[nodiscard]] std::string query_encoded(std::string_view text);
+
+[[nodiscard]] std::vector<int> years_in(const std::vector<std::string>& dates);
+
+}

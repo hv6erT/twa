@@ -101,6 +101,8 @@ public:
 
     bool remove(const tal::fs::Share& one);
 
+    [[nodiscard]] bool holds(const tal::fs::Share& one) const;
+
     [[nodiscard]] tal::json::Value saved() const;
 
     void read(const tal::json::Value& record);
@@ -118,14 +120,38 @@ struct Place {
     bool connected = false;
 };
 
+enum class Login { twa, system };
+
+class FolderCard;
+
+struct LoginAsked : tal::Event {
+    LoginAsked(FolderCard& from, tal::fs::Share wanted, bool system_one) : card(from), share(std::move(wanted)), system(system_one) {}
+
+    FolderCard& card;
+    tal::fs::Share share;
+    bool system;
+};
+
 struct Reaching {
-    enum class Stage { none, connecting, failed, offline };
+    enum class Stage { none, asking, connecting, failed, offline };
 
     Stage stage = Stage::none;
     std::string address{};
     tal::fs::Share share{};
     tal::Kind kind = tal::Kind::other;
     std::string why{};
+};
+
+struct PlaceForgetAsked : tal::Event {
+    explicit PlaceForgetAsked(tal::fs::Share one) : share(std::move(one)) {}
+
+    tal::fs::Share share;
+};
+
+struct LoginAnswered : tal::Event {
+    explicit LoginAnswered(std::string why = {}) : refused(std::move(why)) {}
+
+    std::string refused;
 };
 
 struct PlaceAsked : tal::Event {
@@ -172,6 +198,10 @@ public:
 
     void listing(Listing how);
 
+    void consult(std::vector<std::shared_ptr<Source>> sources);
+
+    void ask_again();
+
     [[nodiscard]] Columns columns() const;
 
     [[nodiscard]] bool columned() const;
@@ -190,7 +220,13 @@ public:
 
     void relogin();
 
+    void log_in(std::string user, std::string password, bool remember);
+
     void unreached();
+
+    [[nodiscard]] Login login() const { return login_; }
+
+    void login(Login how) { login_ = how; }
 
     void close();
 
@@ -304,6 +340,10 @@ private:
 
     [[nodiscard]] tal::Task<void> joined(tal::fs::Share one, bool again, std::uint64_t generation);
 
+    [[nodiscard]] tal::Task<void> logging_in(tal::fs::Share one, std::string user, std::string password, bool remember, std::uint64_t generation);
+
+    void asked_login(bool again);
+
     [[nodiscard]] std::vector<Place> networked(const std::vector<tal::fs::Connection>& connections) const;
 
     [[nodiscard]] tal::Task<void> shelved(tal::Path folder, std::uint64_t generation);
@@ -337,12 +377,14 @@ private:
     std::shared_ptr<Habits> habits_;
     bool fresh_ = true;
     Listing listing_;
+    std::vector<std::shared_ptr<Source>> sources_;
     Filter filter_;
     std::vector<tal::fs::Entry> entries_;
     std::vector<tal::fs::Volume> volumes_;
     std::vector<Place> places_;
     std::shared_ptr<Places> kept_places_;
     Reaching reaching_;
+    Login login_ = Login::twa;
     std::shared_ptr<Rows> rows_;
     std::size_t cursor_ = 0;
     std::set<std::size_t> marks_;

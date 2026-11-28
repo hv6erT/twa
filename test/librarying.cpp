@@ -320,32 +320,39 @@ TRIAL("Library: films and sound by their endings, what a folder holds guessed") 
 }
 
 // The names: a release with its tags ("Heat.1995.1080p.BluRay", "[YTS]"), a title that is a year
-// ("1917.2019"), a year in parentheses, the years a series ran, the year from the folder where the
+// ("1917.2019"), a number that is no year a film can have (after this year, before 1888) kept in
+// the title, a year in parentheses, the years a series ran, the year from the folder where the
 // file has none, a part at the end; episodes as S01E05 or 1x05 with their titles after " - ", the
 // series from the folder above "Season 01" or from their own. Where each server puts them: films
 // alike, the series with the years it ran on Jellyfin and the year it began elsewhere, season 0 as
 // Specials on Kodi.
 TRIAL("Library: the names of films and episodes, laid out for each server") {
-    SAME(twa::named(Path{"/F/x/Heat.1995.1080p.BluRay.x264.mkv"}), (Named{"Heat", 1995, {}, {}, {}, {}, {}}));
-    SAME(twa::named(Path{"/F/x/1917.2019.2160p.mkv"}), (Named{"1917", 2019, {}, {}, {}, {}, {}}));
-    SAME(twa::named(Path{"/F/x/Blade Runner 2049 2017 [YTS].mkv"}), (Named{"Blade Runner 2049", 2017, {}, {}, {}, {}, {}}));
-    SAME(twa::named(Path{"/F/x/2001 A Space Odyssey (1968).mkv"}), (Named{"2001 A Space Odyssey", 1968, {}, {}, {}, {}, {}}));
-    SAME(twa::named(Path{"/F/x/[YTS] Diuna (2021) [1080p].mkv"}), (Named{"Diuna", 2021, {}, {}, {}, {}, {}}));
-    SAME(twa::named(Path{"/F/Dług (1999)/dlug.mp4"}), (Named{"Dług", 1999, {}, {}, {}, {}, {}}));
-    SAME(twa::named(Path{"/F/Nowe/Rejs.mp4"}), (Named{"Rejs", {}, {}, {}, {}, {}, {}}));
-    SAME(twa::named(Path{"/F/Potop (1974)/Potop (1974) - part2.mp4"}), (Named{"Potop", 1974, {}, {}, {}, {}, 2}));
-    SAME(twa::named(Path{"/F/x/Potop.1974.CD1.avi"}), (Named{"Potop", 1974, {}, {}, {}, {}, 1}));
-    SAME(twa::named(Path{"/F/x/Harry Potter and the Deathly Hallows - Part 1 (2010) - part1.mp4"}), (Named{"Harry Potter and the Deathly Hallows - Part 1", 2010, {}, {}, {}, {}, 1}));
-    SAME(twa::named(Path{"/F/x/Harry Potter and the Deathly Hallows Part 2.mp4"}), (Named{"Harry Potter and the Deathly Hallows Part 2", {}, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/Heat.1995.1080p.BluRay.x264.mkv"}, 2026), (Named{"Heat", 1995, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/1917.2019.2160p.mkv"}, 2026), (Named{"1917", 2019, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/Blade Runner 2049 2017 [YTS].mkv"}, 2026), (Named{"Blade Runner 2049", 2017, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/2001 A Space Odyssey (1968).mkv"}, 2026), (Named{"2001 A Space Odyssey", 1968, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/Blade.Runner.2049.2017.1080p.mkv"}, 2026), (Named{"Blade Runner 2049", 2017, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/Blade Runner 2049.mkv"}, 2026), (Named{"Blade Runner 2049", {}, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/Kosmos (2056).mkv"}, 2026), (Named{"Kosmos (2056)", {}, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/Kosmos (2056).mkv"}, 2056), (Named{"Kosmos", 2056, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/Wjazd pociągu 1896.mkv"}, 2026), (Named{"Wjazd pociągu", 1896, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/Liczby 1887.mkv"}, 2026), (Named{"Liczby 1887", {}, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/x/[YTS] Diuna (2021) [1080p].mkv"}, 2026), (Named{"Diuna", 2021, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/Dług (1999)/dlug.mp4"}, 2026), (Named{"Dług", 1999, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/Nowe/Rejs.mp4"}, 2026), (Named{"Rejs", {}, {}, {}, {}, {}, {}}));
+    SAME(twa::named(Path{"/F/Potop (1974)/Potop (1974) - part2.mp4"}, 2026), (Named{"Potop", 1974, {}, {}, {}, {}, 2}));
+    SAME(twa::named(Path{"/F/x/Potop.1974.CD1.avi"}, 2026), (Named{"Potop", 1974, {}, {}, {}, {}, 1}));
+    SAME(twa::named(Path{"/F/x/Harry Potter and the Deathly Hallows - Part 1 (2010) - part1.mp4"}, 2026), (Named{"Harry Potter and the Deathly Hallows - Part 1", 2010, {}, {}, {}, {}, 1}));
+    SAME(twa::named(Path{"/F/x/Harry Potter and the Deathly Hallows Part 2.mp4"}, 2026), (Named{"Harry Potter and the Deathly Hallows Part 2", {}, {}, {}, {}, {}, {}}));
 
     const Named first{"07 zgłoś się", 1976, 1987, 1, 1, "Major opóźnia akcję", {}};
 
-    SAME(twa::named(Path{"/F/07 zgłoś się (1976-1987)/Season 01/07 zgłoś się S01E01 - Major opóźnia akcję.mp4"}), first);
-    SAME(twa::named(Path{"/F/07 zgłoś się (1976–1987)/S01/07 zgłoś się 1x01 - Major opóźnia akcję.mp4"}), first);
-    SAME(twa::named(Path{"/F/Poirot (1989)/Poirot s02e10.mkv"}), (Named{"Poirot", 1989, {}, 2, 10, {}, {}}));
-    SAME(twa::named(Path{"/F/Seriale/Sherlock.2010.S01E01.mkv"}), (Named{"Sherlock", 2010, {}, 1, 1, {}, {}}));
-    SAME(twa::named(Path{"/F/Poirot (1989)/Specials/Poirot S00E01.mkv"}), (Named{"Poirot", 1989, {}, 0, 1, {}, {}}));
-    SAME(twa::named(Path{"/F/Poirot (1989)/Season 01/Poirot S01E01 - The Clapham Cook - part2.mkv"}), (Named{"Poirot", 1989, {}, 1, 1, "The Clapham Cook", 2}));
+    SAME(twa::named(Path{"/F/07 zgłoś się (1976-1987)/Season 01/07 zgłoś się S01E01 - Major opóźnia akcję.mp4"}, 2026), first);
+    SAME(twa::named(Path{"/F/07 zgłoś się (1976–1987)/S01/07 zgłoś się 1x01 - Major opóźnia akcję.mp4"}, 2026), first);
+    SAME(twa::named(Path{"/F/Poirot (1989)/Poirot s02e10.mkv"}, 2026), (Named{"Poirot", 1989, {}, 2, 10, {}, {}}));
+    SAME(twa::named(Path{"/F/Seriale/Sherlock.2010.S01E01.mkv"}, 2026), (Named{"Sherlock", 2010, {}, 1, 1, {}, {}}));
+    SAME(twa::named(Path{"/F/Poirot (1989)/Specials/Poirot S00E01.mkv"}, 2026), (Named{"Poirot", 1989, {}, 0, 1, {}, {}}));
+    SAME(twa::named(Path{"/F/Poirot (1989)/Season 01/Poirot S01E01 - The Clapham Cook - part2.mkv"}, 2026), (Named{"Poirot", 1989, {}, 1, 1, "The Clapham Cook", 2}));
 
     for (const Server server : {Server::jellyfin, Server::plex, Server::kodi}) {
         SAME(twa::placed(Named{"Heat", 1995, {}, {}, {}, {}, {}}, server, "mkv"), std::string{"Heat (1995)/Heat (1995).mkv"});

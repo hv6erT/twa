@@ -27,6 +27,7 @@ public:
     explicit Tiles(tal::Size inside);
 
     tal::Property<std::size_t> at{*this, tal::Effect::paint, 0};
+    tal::Property<bool> reorderable{*this, tal::Effect::none, false};
 
     [[nodiscard]] virtual std::size_t count() const = 0;
 
@@ -68,6 +69,12 @@ protected:
 private:
     [[nodiscard]] std::size_t across_in(int wide) const;
 
+    [[nodiscard]] std::size_t nearest(tal::Spot screen) const;
+
+    [[nodiscard]] std::size_t standing(std::size_t place) const;
+
+    bool carried(const tal::MouseEvent& what);
+
     void followed();
 
     void scrolled();
@@ -75,6 +82,9 @@ private:
     tal::Size inside_;
     std::size_t top_ = 0;
     std::size_t window_ = 1;
+    std::optional<std::size_t> lifting_;
+    std::optional<std::size_t> landing_;
+    bool dropped_ = false;
     tal::Hooks hooks_;
 };
 

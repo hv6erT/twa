@@ -9,12 +9,21 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "evidence.hpp"
 #include "forms.hpp"
+#include "options.hpp"
 #include "said.hpp"
 
 namespace twa {
 
 namespace {
+
+// How many candidates of the sources a decision offers, each picked by its digit.
+constexpr std::size_t most_offered = 9;
+
+// The share of the certainty from which a candidate is the sources' own choice, not one picked by
+// hand among several (the threshold of `judged`).
+constexpr double certain_share = 0.95;
 
 // The names of `relative`, a path under a root parted by "/".
 std::vector<std::string> names_of(const std::string& relative) {
@@ -71,6 +80,45 @@ std::vector<Operation::Trace> traced(const TidyLog& log) {
 
 // "Title (Year)" of `name`, or the title alone.
 std::string titled(const Named& name) { return name.title + (name.year ? " (" + std::to_string(*name.year) + ")" : std::string{}); }
+
+// "Title (Year)" of `one`, a candidate of a source, by the first year it knows.
+std::string titled(const Candidate& one) { return one.title + (one.years.empty() ? std::string{} : " (" + std::to_string(one.years.front()) + ")"); }
+
+// `share` of a whole as a percent: "42%".
+std::string percent(double share) { return std::to_string(static_cast<int>(share * 100.0 + 0.5)) + "%"; }
+
+// What the line under an item says of what the sources answered of it (`said`), for one to be
+// decided: the candidates close to each other, the sources unsure, knowing no such name, or silent;
+// nothing when they were not asked.
+std::string undecided_said(const std::optional<Consulted>& said) {
+    if (!said) return said::tidy::no_year();
+
+    if (said->answered.empty() && !said->silent.empty()) return said::tidy::silent();
+
+    if (said->candidates.empty()) return said::tidy::unknown_to_sources();
+
+    if (said->judged.verdict == Verdict::close) return said::tidy::close(std::to_string(said->candidates.size()));
+
+    return said::tidy::unsure();
+}
+
+// What the line under an item to be moved says of where its name comes from: the disk alone, a
+// source certain of it (with what speaks for it), the number in its description, or a candidate
+// chosen by hand.
+std::string ready_said(const Recognized& known) {
+    const Candidate* best = known.consulted ? known.consulted->best() : nullptr;
+
+    if (best == nullptr || known.consulted->judged.verdict != Verdict::certain) return said::tidy::from_name();
+
+    const std::string source = source_named(best->source) + " " + best->id;
+
+    if (known.consulted->identified) return said::tidy::identified(source);
+
+    const Judged& judged = known.consulted->judged;
+    const std::string why = judged.best < judged.weighings.size() ? evidence_said(known.clues(), *best, judged.weighings[judged.best]) : std::string{};
+
+    return judged.certainty >= certain_share ? said::tidy::certain(source, why) : said::tidy::picked(source, why);
+}
 
 }
 
@@ -131,6 +179,74 @@ std::optional<TidyLog> TidyLog::read(const tal::json::Value& record) {
 
         made.steps.push_back(std::move(step));
     }
+
+    return made;
+}
+
+// The candidates of `said` as the decision offers them, the one the most speaks for first, nine at
+// most (a digit picks each).
+std::vector<std::size_t> ranked(const Consulted& said) {
+    std::vector<std::size_t> made;
+
+    for (std::size_t at = 0; at < said.candidates.size(); ++at) made.push_back(at);
+
+    const auto share = [&said](std::size_t at) { return at < said.judged.certainties.size() ? said.judged.certainties[at] : 0.0; };
+
+    std::stable_sort(made.begin(), made.end(), [&share](std::size_t one, std::size_t other) { return share(one) > share(other); });
+
+    if (made.size() > most_offered) made.resize(most_offered);
+
+    return made;
+}
+
+// What speaks for or against `candidate` in words, by its weighing `weighing` against what the disk
+// says (`clues`): the name, the year against the source's, the length of the file against the
+// runtime ("nazwa ✔ · rok 1996, premiera 1995 ✔ · czas 2:43 ≈ 170 min w PAL ✔"); what was not
+// weighed is not said.
+std::string evidence_said(const Clues& clues, const Candidate& candidate, const Weighing& weighing) {
+    std::vector<std::string> parts;
+
+    switch (weighing.name_fit) {
+        case NameFit::same: parts.push_back(said::tidy::name_same()); break;
+        case NameFit::shortened: parts.push_back(said::tidy::name_shortened()); break;
+        case NameFit::near: parts.push_back(said::tidy::name_near()); break;
+        case NameFit::far: parts.push_back(said::tidy::name_far()); break;
+        case NameFit::numbered: parts.push_back(said::tidy::name_numbered()); break;
+        case NameFit::none: break;
+    }
+
+    if (clues.year && weighing.year) {
+        const std::string mine = std::to_string(*clues.year);
+        const std::string theirs = std::to_string(*weighing.year);
+
+        switch (weighing.year_fit) {
+            case YearFit::same: parts.push_back(said::tidy::year_same(mine)); break;
+            case YearFit::abroad: parts.push_back(said::tidy::year_abroad(mine, theirs)); break;
+            case YearFit::late: parts.push_back(said::tidy::year_late(mine, theirs)); break;
+            case YearFit::century:
+            case YearFit::swapped: parts.push_back(said::tidy::year_slip(mine, theirs)); break;
+            case YearFit::other: parts.push_back(said::tidy::year_other(mine, theirs)); break;
+            case YearFit::none: break;
+        }
+    }
+
+    if (clues.length && candidate.runtime) {
+        const std::string mine = clock_of(*clues.length);
+        const std::string theirs = std::to_string(candidate.runtime->count());
+
+        switch (weighing.length_fit) {
+            case LengthFit::same: parts.push_back(said::tidy::length_same(mine, theirs)); break;
+            case LengthFit::pal: parts.push_back(said::tidy::length_pal(mine, theirs)); break;
+            case LengthFit::cut: parts.push_back(said::tidy::length_cut(mine, theirs)); break;
+            case LengthFit::sample: parts.push_back(said::tidy::length_sample(mine)); break;
+            case LengthFit::other: parts.push_back(said::tidy::length_other(mine, theirs)); break;
+            case LengthFit::none: break;
+        }
+    }
+
+    std::string made;
+
+    for (const std::string& one : parts) made += (made.empty() ? "" : " · ") + one;
 
     return made;
 }
@@ -302,12 +418,13 @@ tal::Task<void> taken_back(tal::Port<tal::fs::Files> files, tal::Path root, std:
 
 // The tidying of the library at `root` of `files`, which holds as `library` says, for the films
 // and folders `items` recognized there: those to be moved are chosen, those to be decided and
-// unknown wait for a title, those in place are only counted. Running carries out the steps of the
+// unknown wait for a title or for one of the candidates the sources gave (`pick`), those in place
+// are only counted; the sources of `inquiry` can be asked again of what is not certain. Running carries out the steps of the
 // chosen ones (`planned`) through a log in the library (`carried_out`), then tells `Tidied` with
 // their traces, for the journal, and shows what was done; a step that fails stops it, and "Undo"
 // takes back what was done.
-TidyCard::TidyCard(tal::Port<tal::fs::Files> files, tal::Path root, Library library, std::vector<Item> items)
-    : files_(std::move(files)), root_(std::move(root)), library_(library), items_(std::move(items)) {
+TidyCard::TidyCard(tal::Port<tal::fs::Files> files, tal::Path root, Library library, std::vector<Item> items, std::shared_ptr<Inquiry> inquiry)
+    : files_(std::move(files)), root_(std::move(root)), library_(library), items_(std::move(items)), inquiry_(std::move(inquiry)) {
     for (Item& one : items_) one.chosen = one.known.standing == Standing::moving;
 }
 
@@ -352,7 +469,7 @@ void TidyCard::name(const std::string& item, const std::string& given) {
     if (found == items_.end()) return;
 
     const std::string extension{found->foldered ? tal::Path{found->known.now}.extension() : found->where.extension()};
-    Named made = named(tal::Path{given + (extension.empty() ? ".mkv" : extension)});
+    Named made = named(tal::Path{given + (extension.empty() ? ".mkv" : extension)}, this_year(tal::Port<tal::Clock>{}));
 
     if (made.title.empty() || !made.year) return;
 
@@ -373,6 +490,80 @@ void TidyCard::name(const std::string& item, const std::string& given) {
     Restated told_on;
 
     told(told_on);
+}
+
+// The candidate `candidate` of what the sources answered of the item `item`, picked by hand: the item
+// named by it (`settled`), to be moved and chosen, or in place; nothing for a candidate there is
+// not.
+void TidyCard::pick(std::size_t item, std::size_t candidate) {
+    if (stage_ != Stage::planning || item >= items_.size()) return;
+
+    Item& one = items_[item];
+
+    if (!one.known.consulted || candidate >= one.known.consulted->candidates.size()) return;
+
+    Consulted chosen = *one.known.consulted;
+
+    chosen.judged.best = candidate;
+    chosen.judged.verdict = Verdict::certain;
+    chosen.judged.certainty = candidate < chosen.judged.certainties.size() ? chosen.judged.certainties[candidate] : 0.0;
+
+    const Recognized made = settled(one.known, std::move(chosen), library_.server);
+
+    if (made.standing != Standing::moving && made.standing != Standing::placed) return;
+
+    one.known = made;
+    one.chosen = made.standing == Standing::moving;
+    restated();
+}
+
+// "Ask the sources again": what is to be decided or not certain asked anew of every source, past the
+// answers kept, in the background.
+void TidyCard::ask_again() {
+    if (!askable()) return;
+
+    asking_ = true;
+    restated();
+    works_.run(asking_again());
+}
+
+// Asks the sources anew of each item to be decided or not certain, one after another, each settled
+// by what they say (`settled`) unless it was decided by hand meanwhile; then keeps the answers in
+// the library.
+tal::Task<void> TidyCard::asking_again() {
+    const std::shared_ptr<Inquiry> inquiry = inquiry_;
+
+    for (std::size_t at = 0; at < items_.size(); ++at) {
+        const Recognized before = items_[at].known;
+        const bool unsure = before.standing == Standing::deciding || (before.standing == Standing::moving && before.consulted && before.consulted->judged.verdict != Verdict::certain);
+
+        if (!unsure || before.name.title.empty()) continue;
+
+        Consulted said;
+
+        try {
+            said = co_await inquiry->consulted(before.clues(), before.form(), before.known, true);
+        } catch (const tal::Trouble&) {
+            continue;
+        }
+
+        if (!(items_[at].known == before)) continue;
+
+        items_[at].known = settled(before, std::move(said), library_.server);
+        items_[at].chosen = items_[at].known.standing == Standing::moving;
+        restated();
+    }
+
+    co_await inquiry->kept();
+    asking_ = false;
+    restated();
+}
+
+// Tells `Restated`.
+void TidyCard::restated() {
+    Restated made;
+
+    told(made);
 }
 
 // Carries out the tidying of the chosen items.
@@ -481,9 +672,11 @@ TidyView::TidyView(std::shared_ptr<TidyCard> card) : View(card), lines_(std::mak
     answers_ = &column.children().add<tal::Row>(2);
     run_ = std::make_shared<tal::Action>(said::tidy::run("0"));
     undo_ = std::make_shared<tal::Action>(said::tidy::undo());
+    again_ = std::make_shared<tal::Action>(said::tidy::ask_again());
 
     hooks_.add(run_->on<tal::Run>([this](tal::Run&) { tidy().run(); }));
     hooks_.add(undo_->on<tal::Run>([this](tal::Run&) { tidy().undo(); }));
+    hooks_.add(again_->on<tal::Run>([this](tal::Run&) { tidy().ask_again(); }));
     hooks_.add(card->on<Restated>([this](Restated&) { shown(); }));
     hooks_.add(on<tal::Arranged>([this](tal::Arranged&) { retired_.clear(); }));
     hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
@@ -492,13 +685,30 @@ TidyView::TidyView(std::shared_ptr<TidyCard> card) : View(card), lines_(std::mak
         if (what.row < items_of_.size() && items_of_[what.row]) tidy().ask(*items_of_[what.row]);
     }));
     hooks_.add(table_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        const std::size_t row = *table_->current;
+        const std::optional<std::size_t> item = row < items_of_.size() ? items_of_[row] : std::nullopt;
+        const char32_t letter = what.key.letter();
+
+        if (letter >= U'1' && letter <= U'9' && what.key.mods() == tal::Mods{}) {
+            what.take();
+
+            const TidyCard::Item* one = item ? &tidy().items()[*item] : nullptr;
+
+            if (one == nullptr || !one->known.consulted) return;
+
+            const std::vector<std::size_t> offered = ranked(*one->known.consulted);
+            const std::size_t digit = static_cast<std::size_t>(letter - U'1');
+
+            if (digit < offered.size()) tidy().pick(*item, offered[digit]);
+
+            return;
+        }
+
         if (what.key != *tal::Key::from_string("Space")) return;
 
         what.take();
 
-        const std::size_t row = *table_->current;
-
-        if (row < items_of_.size() && items_of_[row]) tidy().toggle(*items_of_[row]);
+        if (item) tidy().toggle(*item);
     }));
     shown();
 }
@@ -567,8 +777,26 @@ void TidyView::shown() {
         if (!deciding.empty()) line(said::tidy::deciding(std::to_string(deciding.size())), "group");
 
         for (const std::size_t at : deciding) {
+            const Recognized& known = card.items()[at].known;
+
             line("[ ] " + card.items()[at].name, {}, at);
-            line("    " + said::tidy::no_year(), "hint", at);
+            line("    " + undecided_said(known.consulted), "hint", at);
+
+            if (!known.consulted) continue;
+
+            const std::vector<std::size_t> offered = ranked(*known.consulted);
+
+            for (std::size_t place = 0; place < offered.size(); ++place) {
+                const std::size_t which = offered[place];
+                const Candidate& candidate = known.consulted->candidates[which];
+                const Judged& judged = known.consulted->judged;
+                const double share = which < judged.certainties.size() ? judged.certainties[which] : 0.0;
+
+                line("    " + said::tidy::candidate(std::to_string(place + 1), titled(candidate), source_named(candidate.source) + " " + candidate.id, percent(share)), {}, at);
+
+                if (which < judged.weighings.size())
+                    if (const std::string why = evidence_said(known.clues(), candidate, judged.weighings[which]); !why.empty()) line("       " + why, "hint", at);
+            }
         }
 
         if (!moving.empty()) line(said::tidy::ready(std::to_string(moving.size())), "group");
@@ -577,7 +805,7 @@ void TidyView::shown() {
             const TidyCard::Item& one = card.items()[at];
 
             line(std::string{one.chosen ? "[x] " : "[ ] "} + said::tidy::going(one.name, titled(one.known.name)), {}, at);
-            line("    " + said::tidy::from_name(), "hint", at);
+            line("    " + ready_said(one.known), "hint", at);
         }
 
         if (!unknown.empty()) line(said::tidy::unknown(std::to_string(unknown.size())), "group");
@@ -588,9 +816,11 @@ void TidyView::shown() {
         }
 
         line(said::tidy::placed(std::to_string(placed_ones.size())), "group");
-        hint_->text = said::tidy::hint();
+        hint_->text = card.asking() ? said::tidy::asking() : card.askable() ? said::tidy::hint_sources() : said::tidy::hint();
         run_->text(said::tidy::run(std::to_string(card.chosen())));
         (void)answers_->children().add<tal::Button>(run_);
+
+        if (card.askable()) (void)answers_->children().add<tal::Button>(again_);
     }
 
     items_of_ = std::move(items);

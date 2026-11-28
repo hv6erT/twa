@@ -91,7 +91,7 @@ struct Named {
     friend bool operator==(const Named&, const Named&) = default;
 };
 
-[[nodiscard]] Named named(const tal::Path& file);
+[[nodiscard]] Named named(const tal::Path& file, int now);
 
 [[nodiscard]] std::string placed(const Named& name, Server server, std::string_view extension);
 

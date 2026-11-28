@@ -13,6 +13,7 @@
 #include "tal/text.hpp"
 #include "tal/trouble.hpp"
 
+#include "evidence.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -66,24 +67,31 @@ std::optional<int> number_of(std::string_view text) {
     return fault == std::errc{} && end == text.data() + text.size() ? std::optional<int>{made} : std::nullopt;
 }
 
-// `stem` read as a name of a release: its dots and underscores as spaces when it has no spaces,
-// the tags in brackets left out, then the title up to the year in parentheses ("Heat (1995)",
-// "Poirot (1989-2013)") or up to the last lone year after it ("Diuna.2021.2160p", "1917.2019"), the
-// year and the year it ended taken from there. A name without a year is all title.
-Named titled(std::string_view stem) {
+// `stem` read as a name of a release in the year `now`: its dots and underscores as spaces when it
+// has no spaces, the tags in brackets left out, then the title up to the year in parentheses
+// ("Heat (1995)", "Poirot (1989-2013)") or up to the last lone year after it ("Diuna.2021.2160p",
+// "1917.2019"), the year and the year it ended taken from there. Only a year a film can have, from
+// 1888 to `now`, is a year; another number stays in the title ("Blade Runner 2049 (2017)", "Blade
+// Runner 2049"). A name without a year is all title.
+Named titled(std::string_view stem, int now) {
     std::string text{stem};
 
     if (text.find(' ') == std::string::npos) std::replace_if(text.begin(), text.end(), [](char one) { return one == '.' || one == '_'; }, ' ');
 
     Named made;
     std::smatch found;
-    const std::regex lone{R"((?=(?:^|\s)((?:19|20)\d{2})(?:\s|$)))"};
+    const std::regex lone{R"((?=(?:^|\s)(\d{4})(?:\s|$)))"};
+    const auto year_like = [now](const std::string& digits) {
+        const std::optional<int> year = number_of(digits);
+
+        return year && plausible_year(*year, now);
+    };
     std::optional<std::smatch> last;
 
     for (auto at = std::sregex_iterator{text.begin(), text.end(), lone}; at != std::sregex_iterator{}; ++at)
-        if (at->position(1) > 0) last = *at;
+        if (at->position(1) > 0 && year_like(at->str(1))) last = *at;
 
-    if (std::regex_search(text, found, std::regex{R"(\((\d{4})(?:\s*(?:-|–)\s*(\d{4}))?\))"})) {
+    if (std::regex_search(text, found, std::regex{R"(\((\d{4})(?:\s*(?:-|–)\s*(\d{4}))?\))"}) && year_like(found.str(1))) {
         made.title = trimmed(std::string_view{text}.substr(0, static_cast<std::size_t>(found.position(0))));
         made.year = number_of(found.str(1));
 
@@ -347,12 +355,12 @@ bool sound(std::string_view name) { return ends_in(name, sound_endings); }
 // otherwise.
 Holding guessed(const Census& census) { return census.sounds > census.videos ? Holding::music : Holding::films; }
 
-// The film or the episode `file` is by its name: the title and the year from the name of the file,
-// or from its folder where the file's own name has no year; an episode ("S01E05", "1x05") with the
-// title after " - " as the episode's, the series from the folder above "Season 01" or from its
-// own folder. A part at the end after a dash, a dot or an underscore ("- part1", ".cd2") is kept
-// apart.
-Named named(const tal::Path& file) {
+// The film or the episode `file` is by its name in the year `now`: the title and the year from the
+// name of the file, or from its folder where the file's own name has no year; an episode ("S01E05",
+// "1x05") with the title after " - " as the episode's, the series from the folder above "Season 01"
+// or from its own folder. A part at the end after a dash, a dot or an underscore ("- part1",
+// ".cd2") is kept apart.
+Named named(const tal::Path& file, int now) {
     std::string stem{file.stem()};
     std::optional<int> part;
     std::smatch found;
@@ -370,8 +378,8 @@ Named named(const tal::Path& file) {
 
         if (season_of(series.name())) series = series.parent();
 
-        Named made = titled(series.name());
-        const Named own = titled(found.prefix().str());
+        Named made = titled(series.name(), now);
+        const Named own = titled(found.prefix().str(), now);
 
         if (!made.year && !own.title.empty()) made = own;
 
@@ -383,10 +391,10 @@ Named named(const tal::Path& file) {
         return made;
     }
 
-    Named made = titled(stem);
+    Named made = titled(stem, now);
 
     if (!made.year) {
-        const Named folder = titled(file.parent().name());
+        const Named folder = titled(file.parent().name(), now);
 
         if (folder.year) made = folder;
     }

@@ -8,6 +8,9 @@
     "order": ["tmdb", "wikidata", "tvmaze", "anilist", "imdb"],
     "off": ["imdb"]
   },
+  "network": {
+    "login": "twa"
+  },
   "look": {
     "skin": "zmierzch"
   },

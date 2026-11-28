@@ -649,8 +649,8 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 // places of a tree opened and pinned, licences and places of the network and the window "Go to"
 // asked for, and "Open a card" (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`,
 // `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked`
-// and `OpenAsked` of the workspace), and tidyings done and titles asked for (`Tidied`,
-// `TitleAsked`).
+// and `OpenAsked` of the workspace), and tidyings done, titles, logins and places forgotten asked
+// for (`Tidied`, `TitleAsked`, `LoginAsked`, `PlaceForgetAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -707,6 +707,16 @@ void Workspace::heard(Pane& pane) {
     }));
     hooks.add(pane.on<GoAsked>([this](GoAsked&) {
         GoAsked told_on;
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<LoginAsked>([this](LoginAsked& what) {
+        LoginAsked told_on{what.card, what.share, what.system};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<PlaceForgetAsked>([this](PlaceForgetAsked& what) {
+        PlaceForgetAsked told_on{what.share};
 
         notified(told_on);
     }));

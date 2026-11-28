@@ -25,6 +25,7 @@
 #include "about.hpp"
 #include "browse.hpp"
 #include "commands.hpp"
+#include "console.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
 #include "going.hpp"
@@ -37,6 +38,7 @@
 #include "operations.hpp"
 #include "options.hpp"
 #include "skins.hpp"
+#include "sources.hpp"
 #include "translations.hpp"
 #include "tree.hpp"
 #include "topbar.hpp"
@@ -94,7 +96,9 @@ public:
 
     void keying();
 
-    tal::Task<void> keyed(std::weak_ptr<KeyForm> form, std::optional<std::string> key);
+    tal::Task<void> keyed(std::weak_ptr<KeyForm> form, std::optional<std::string> key, bool checked);
+
+    [[nodiscard]] static std::string refusal_of(const tal::net::Response& answer);
 
     void titling(const std::string& item);
 
@@ -156,6 +160,20 @@ private:
     [[nodiscard]] tal::Task<void> kept_settings();
 
     void showed();
+
+    void forgetting(const FolderCard& card);
+
+    void forgetting(const tal::fs::Share& share);
+
+    void logging_in(FolderCard& card, const tal::fs::Share& share, bool system);
+
+    void gio_login(FolderCard& card, const tal::fs::Share& share);
+
+    [[nodiscard]] tal::Task<void> gio_ended(std::weak_ptr<ConsoleCard> console, std::weak_ptr<FolderCard> asking, tal::fs::Share share);
+
+    void placed_anew();
+
+    [[nodiscard]] std::vector<std::shared_ptr<Source>> consulted() const;
 
     void skinned();
 
@@ -277,6 +295,7 @@ private:
     Commands commands_;
     std::vector<std::pair<std::string, std::function<std::string()>>> wording_;
     std::shared_ptr<Options> options_;
+    std::vector<std::shared_ptr<Source>> every_source_;
     TopBar* top_ = nullptr;
     tal::MenuBar* menubar_ = nullptr;
     tal::Label* menu_key_ = nullptr;

@@ -1,0 +1,84 @@
+#pragma once
+
+#include <chrono>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "tal/clock.hpp"
+#include "tal/port.hpp"
+
+namespace twa {
+
+enum class Form { film, series };
+
+struct Clues {
+    std::string title{};
+    std::optional<int> year{};
+    bool edition = false;
+    std::optional<std::chrono::seconds> length{};
+};
+
+struct Candidate {
+    std::string source{};
+    std::string id{};
+    Form form = Form::film;
+    std::string title{};
+    std::string original{};
+    std::vector<std::string> others{};
+    std::vector<int> years{};
+    std::optional<std::chrono::minutes> runtime{};
+    std::string thumbnail{};
+
+    friend bool operator==(const Candidate&, const Candidate&) = default;
+};
+
+enum class NameFit { same, shortened, near, far, numbered, none };
+
+enum class YearFit { same, abroad, late, century, swapped, other, none };
+
+enum class LengthFit { same, pal, cut, sample, other, none };
+
+struct Weighing {
+    NameFit name_fit = NameFit::none;
+    YearFit year_fit = YearFit::none;
+    LengthFit length_fit = LengthFit::none;
+    std::optional<int> year{};
+    double by_name = 1.0;
+    double by_year = 1.0;
+    double by_length = 1.0;
+
+    [[nodiscard]] double score() const { return by_name * by_year * by_length; }
+
+    friend bool operator==(const Weighing&, const Weighing&) = default;
+};
+
+enum class Verdict { certain, close, none };
+
+struct Judged {
+    std::size_t best = 0;
+    double certainty = 0.0;
+    std::vector<double> certainties{};
+    std::vector<Weighing> weighings{};
+    Verdict verdict = Verdict::none;
+
+    friend bool operator==(const Judged&, const Judged&) = default;
+};
+
+[[nodiscard]] std::string normalized(std::string_view title);
+
+[[nodiscard]] std::optional<int> part_of(std::string_view normalized_title);
+
+[[nodiscard]] int this_year(const tal::Port<tal::Clock>& clock);
+
+[[nodiscard]] bool plausible_year(int year, int now);
+
+[[nodiscard]] bool edition_marked(std::string_view stem);
+
+[[nodiscard]] Weighing weighed(const Clues& clues, const Candidate& one, int now);
+
+[[nodiscard]] Judged judged(const Clues& clues, const std::vector<Candidate>& candidates, int now);
+
+}

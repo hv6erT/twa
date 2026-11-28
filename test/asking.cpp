@@ -1,0 +1,499 @@
+#include <chrono>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "tal/bytes.hpp"
+#include "tal/clock.hpp"
+#include "tal/fs.hpp"
+#include "tal/json.hpp"
+#include "tal/path.hpp"
+#include "tal/executor.hpp"
+#include "tal/http.hpp"
+#include "tal/secrets.hpp"
+#include "tal/task.hpp"
+#include "tal/text.hpp"
+#include "tal/trouble.hpp"
+
+#include "tal/testing.hpp"
+
+#include "desk.hpp"
+#include "inquiry.hpp"
+#include "options.hpp"
+#include "sources.hpp"
+
+// The sources of the data of films asked through a web of the trials, which answers from a script
+// and keeps what it was asked: TMDB with a key of each kind and without one, Wikidata, TVmaze and
+// AniList, what each makes of its answers, and the failures every source meets the same way.
+
+namespace {
+
+using namespace std::chrono_literals;
+using twa::Candidate;
+using twa::Form;
+using twa::Query;
+
+using Scripted = twa::trial::ScriptedWeb;
+
+// The value of the header `name` of `one`, or none.
+std::optional<std::string> header_of(const tal::net::Request& one, std::string_view name) {
+    for (const tal::net::Header& header : one.headers)
+        if (header.name == name) return header.value;
+
+    return std::nullopt;
+}
+
+// The kind of trouble `work` ended in, or "none".
+template <typename T>
+std::string kind_of(tal::Loop& loop, tal::Task<T> work) {
+    try {
+        (void)tal::wait(loop, std::move(work));
+    } catch (const tal::Trouble& why) {
+        return std::string{tal::spoken(why.kind())};
+    }
+
+    return "none";
+}
+
+// What TMDB says of Heat: two films found, the details of each with its runtime, the dates of its
+// release and its other titles.
+void heats(Scripted& web) {
+    web.script.push_back({"/search/movie", 200,
+                          R"({"results": [{"id": 949, "title": "Gorączka", "original_title": "Heat", "release_date": "1995-12-15", "poster_path": "/h.jpg"},
+                                          {"id": 10652, "title": "Heat", "original_title": "Heat", "release_date": "1986-03-14"}]})"});
+    web.script.push_back({"/movie/949", 200,
+                          R"({"runtime": 170, "release_dates": {"results": [{"iso_3166_1": "US", "release_dates": [{"release_date": "1995-12-15T00:00:00.000Z", "type": 3}, {"release_date": "2017-09-05T00:00:00.000Z", "type": 5}]},
+                                                                             {"iso_3166_1": "PL", "release_dates": [{"release_date": "1996-02-23T00:00:00.000Z", "type": 3}]}]},
+                                 "alternative_titles": {"titles": [{"title": "Heat - Gorączka"}]}})"});
+    web.script.push_back({"/movie/10652", 200, R"({"runtime": 101, "release_dates": {"results": []}, "alternative_titles": {"titles": []}})"});
+}
+
+}
+
+// The value of a query and the years of dates, as the sources are asked and read.
+TRIAL("Asking: queries encoded, years read from dates") {
+    SAME(twa::query_encoded("Gorączka & co"), std::string{"Gor%C4%85czka%20%26%20co"});
+    SAME(twa::query_encoded("a-b.c_d~e"), std::string{"a-b.c_d~e"});
+    SAME(twa::years_in({"1995-12-15", "1996", "1995-01-01T00:00:00Z", "", "abc", "95"}), (std::vector<int>{1995, 1996}));
+}
+
+// TMDB with a key v3 (in the query) and a token v4 (as a bearer): the films found, the first ones
+// in detail, every date of release and every title; without a key nothing is asked and it is
+// refused. The check of a key asks the authentication of the API.
+TRIAL("Asking: TMDB finds films with a key of each kind, refused without one") {
+    tal::Loop loop;
+    const auto web = std::make_shared<Scripted>();
+    const auto secrets = std::make_shared<tal::MemorySecrets>();
+    twa::TmdbSource tmdb{tal::Port<twa::Web>{web}, tal::Port<tal::Secrets>{secrets}};
+
+    heats(*web);
+
+    SAME(kind_of(loop, tmdb.sought(Query{Form::film, "Heat", 1995})), std::string{tal::spoken(tal::Kind::refused)});
+    OUGHT(web->asked.empty());
+
+    secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+
+    const std::vector<Candidate> found = tal::wait(loop, tmdb.sought(Query{Form::film, "Heat", 1995}));
+
+    SAME(found.size(), std::size_t{2});
+    SAME(found[0].id, std::string{"949"});
+    SAME(found[0].title, std::string{"Gorączka"});
+    SAME(found[0].original, std::string{"Heat"});
+    SAME(found[0].years, (std::vector<int>{1995, 1996}));
+    SAME(found[0].runtime, std::optional<std::chrono::minutes>{170min});
+    SAME(found[0].others, std::vector<std::string>{"Heat - Gorączka"});
+    SAME(found[0].thumbnail, std::string{"https://image.tmdb.org/t/p/w92/h.jpg"});
+    SAME(found[1].runtime, std::optional<std::chrono::minutes>{101min});
+    SAME(found[1].years, std::vector<int>{1986});
+    SAME(web->asked.size(), std::size_t{3});
+    OUGHT(web->asked[0].url.text().find("query=Heat") != std::string::npos);
+    OUGHT(web->asked[0].url.text().find("api_key=0123456789abcdef0123456789abcdef") != std::string::npos);
+    OUGHT(web->asked[0].url.text().find("language=pl-PL") != std::string::npos);
+    OUGHT(!header_of(web->asked[0], "Authorization"));
+    SAME(header_of(web->asked[0], "User-Agent").value_or("").rfind("twa/", 0), std::size_t{0});
+
+    web->asked.clear();
+    secrets->held[std::string{twa::tmdb_secret}] = "eyJhbGciOiJIUzI1NiJ9.token";
+
+    SAME(tal::wait(loop, tmdb.sought(Query{Form::film, "Heat", {}})).size(), std::size_t{2});
+    OUGHT(web->asked[0].url.text().find("api_key") == std::string::npos);
+    SAME(header_of(web->asked[0], "Authorization"), std::optional<std::string>{"Bearer eyJhbGciOiJIUzI1NiJ9.token"});
+
+    const tal::net::Request check = twa::TmdbSource::checking("0123456789abcdef0123456789abcdef");
+
+    SAME(check.url.text(), std::string{"https://api.themoviedb.org/3/authentication?api_key=0123456789abcdef0123456789abcdef"});
+    SAME(header_of(twa::TmdbSource::checking("eyJ.token"), "Authorization"), std::optional<std::string>{"Bearer eyJ.token"});
+}
+
+// Every source meets the same failures the same way: 401 refused; 429 waited out as long as the
+// source says, then answered; 500 broken; an answer that is no JSON malformed; the network gone
+// broken.
+TRIAL("Asking: refused, too many, broken, malformed, no network") {
+    tal::Loop loop;
+    const auto web = std::make_shared<Scripted>();
+    const auto secrets = std::make_shared<tal::MemorySecrets>();
+    twa::TmdbSource tmdb{tal::Port<twa::Web>{web}, tal::Port<tal::Secrets>{secrets}};
+
+    secrets->held[std::string{twa::tmdb_secret}] = "0123456789abcdef0123456789abcdef";
+    web->script.push_back({"/search/movie", 401, R"({"status_message": "Invalid API key"})"});
+
+    SAME(kind_of(loop, tmdb.sought(Query{Form::film, "Heat", {}})), std::string{tal::spoken(tal::Kind::refused)});
+
+    web->script = {{"/search/movie", 429, "{}", {tal::net::Header{"Retry-After", "0"}}, 1}, {"/search/movie", 200, R"({"results": []})"}};
+    web->asked.clear();
+
+    SAME(kind_of(loop, tmdb.sought(Query{Form::film, "Heat", {}})), std::string{"none"});
+    SAME(web->asked.size(), std::size_t{2});
+
+    web->script = {{"/search/movie", 429, "{}", {tal::net::Header{"Retry-After", "0"}}}};
+    web->asked.clear();
+
+    SAME(kind_of(loop, tmdb.sought(Query{Form::film, "Heat", {}})), std::string{tal::spoken(tal::Kind::broken)});
+    SAME(web->asked.size(), std::size_t{4});
+
+    web->script = {{"/search/movie", 500, "{}"}};
+
+    SAME(kind_of(loop, tmdb.sought(Query{Form::film, "Heat", {}})), std::string{tal::spoken(tal::Kind::broken)});
+
+    web->script = {{"/search/movie", 200, "<html>"}};
+
+    SAME(kind_of(loop, tmdb.sought(Query{Form::film, "Heat", {}})), std::string{tal::spoken(tal::Kind::malformed)});
+
+    web->script.clear();
+
+    SAME(kind_of(loop, tmdb.sought(Query{Form::film, "Heat", {}})), std::string{tal::spoken(tal::Kind::broken)});
+}
+
+// Wikidata: the items its search finds, only the films (or the series) among them, each with its
+// label in Polish, its title, its other names, every date of its publication and its duration in
+// minutes; a duration in another unit is no runtime.
+TRIAL("Asking: Wikidata finds films by their class, with their dates and duration") {
+    tal::Loop loop;
+    const auto web = std::make_shared<Scripted>();
+    twa::WikidataSource wikidata{tal::Port<twa::Web>{web}};
+
+    web->script.push_back({"wbsearchentities", 200, R"({"search": [{"id": "Q1"}, {"id": "Q2"}, {"id": "Q3"}]})"});
+    web->script.push_back({"wbgetentities", 200, R"json({"entities": {
+        "Q1": {"labels": {"pl": {"value": "Rejs"}, "en": {"value": "The Cruise"}},
+               "aliases": {"pl": [{"value": "Rejs (film)"}]},
+               "claims": {"P31": [{"mainsnak": {"datavalue": {"value": {"id": "Q11424"}}}}],
+                          "P1476": [{"mainsnak": {"datavalue": {"value": {"text": "Rejs", "language": "pl"}}}}],
+                          "P577": [{"mainsnak": {"datavalue": {"value": {"time": "+1970-12-04T00:00:00Z"}}}}, {"mainsnak": {"datavalue": {"value": {"time": "+1971-01-01T00:00:00Z"}}}}],
+                          "P2047": [{"mainsnak": {"datavalue": {"value": {"amount": "+73", "unit": "http://www.wikidata.org/entity/Q7727"}}}}]}},
+        "Q2": {"labels": {"pl": {"value": "Rejs"}}, "claims": {"P31": [{"mainsnak": {"datavalue": {"value": {"id": "Q5"}}}}]}},
+        "Q3": {"labels": {"en": {"value": "Rejs"}},
+               "claims": {"P31": [{"mainsnak": {"datavalue": {"value": {"id": "Q506240"}}}}],
+                          "P2047": [{"mainsnak": {"datavalue": {"value": {"amount": "+4380", "unit": "http://www.wikidata.org/entity/Q11574"}}}}]}}}})json"});
+
+    const std::vector<Candidate> found = tal::wait(loop, wikidata.sought(Query{Form::film, "Rejs", {}}));
+
+    SAME(found.size(), std::size_t{2});
+    SAME(found[0].id, std::string{"Q1"});
+    SAME(found[0].title, std::string{"Rejs"});
+    SAME(found[0].original, std::string{"Rejs"});
+    SAME(found[0].others, (std::vector<std::string>{"The Cruise", "Rejs (film)"}));
+    SAME(found[0].years, (std::vector<int>{1970, 1971}));
+    SAME(found[0].runtime, std::optional<std::chrono::minutes>{73min});
+    SAME(found[1].id, std::string{"Q3"});
+    SAME(found[1].title, std::string{"Rejs"});
+    OUGHT(!found[1].runtime);
+    OUGHT(web->asked[1].url.text().find("ids=Q1%7CQ2%7CQ3") != std::string::npos);
+    SAME(tal::wait(loop, wikidata.sought(Query{Form::series, "Rejs", {}})).size(), std::size_t{0});
+
+    web->script = {{"wbsearchentities", 200, R"({"search": []})"}};
+    web->asked.clear();
+
+    SAME(tal::wait(loop, wikidata.sought(Query{Form::film, "Nic", {}})).size(), std::size_t{0});
+    SAME(web->asked.size(), std::size_t{1});
+}
+
+// TVmaze knows series only: a film asked for asks nothing; a series found with its first date and
+// the runtime of an episode (the average where the show has none of its own).
+TRIAL("Asking: TVmaze finds series, never films") {
+    tal::Loop loop;
+    const auto web = std::make_shared<Scripted>();
+    twa::TvmazeSource tvmaze{tal::Port<twa::Web>{web}};
+
+    web->script.push_back({"/search/shows", 200, R"([{"score": 0.9, "show": {"id": 9, "name": "Poirot", "premiered": "1989-01-08", "runtime": 50, "image": {"medium": "https://x/p.jpg"}}},
+                                                     {"score": 0.5, "show": {"id": 10, "name": "Poirot 2", "premiered": "2010-01-01", "runtime": null, "averageRuntime": 45}},
+                                                     {"score": 0.1}])"});
+
+    SAME(tal::wait(loop, tvmaze.sought(Query{Form::film, "Poirot", {}})).size(), std::size_t{0});
+    OUGHT(web->asked.empty());
+
+    const std::vector<Candidate> found = tal::wait(loop, tvmaze.sought(Query{Form::series, "Poirot", {}}));
+
+    SAME(found.size(), std::size_t{2});
+    SAME(found[0].form, Form::series);
+    SAME(found[0].years, std::vector<int>{1989});
+    SAME(found[0].runtime, std::optional<std::chrono::minutes>{50min});
+    SAME(found[0].thumbnail, std::string{"https://x/p.jpg"});
+    SAME(found[1].runtime, std::optional<std::chrono::minutes>{45min});
+    OUGHT(web->asked[0].url.text().find("q=Poirot") != std::string::npos);
+}
+
+// AniList is asked with a POST of GraphQL, the name in its variables; a MOVIE is a film, the rest
+// series, each with its titles, the year it began and its length.
+TRIAL("Asking: AniList finds anime films and series by their format") {
+    tal::Loop loop;
+    const auto web = std::make_shared<Scripted>();
+    twa::AnilistSource anilist{tal::Port<twa::Web>{web}};
+
+    web->script.push_back({"graphql.anilist.co", 200, R"({"data": {"Page": {"media": [
+        {"id": 199, "format": "MOVIE", "title": {"romaji": "Sen to Chihiro no Kamikakushi", "english": "Spirited Away", "native": "千と千尋の神隠し"}, "startDate": {"year": 2001}, "duration": 125},
+        {"id": 1, "format": "TV", "title": {"romaji": "Cowboy Bebop", "english": null, "native": "カウボーイビバップ"}, "startDate": {"year": 1998}, "duration": 24}]}}})"});
+
+    const std::vector<Candidate> films = tal::wait(loop, anilist.sought(Query{Form::film, "Spirited Away", {}}));
+
+    SAME(films.size(), std::size_t{1});
+    SAME(films[0].title, std::string{"Spirited Away"});
+    SAME(films[0].original, std::string{"千と千尋の神隠し"});
+    SAME(films[0].others, std::vector<std::string>{"Sen to Chihiro no Kamikakushi"});
+    SAME(films[0].years, std::vector<int>{2001});
+    SAME(films[0].runtime, std::optional<std::chrono::minutes>{125min});
+    SAME(web->asked[0].method, std::string{"POST"});
+    OUGHT(tal::text::of(web->asked[0].body).find(R"("search":"Spirited Away")") != std::string::npos);
+
+    const std::vector<Candidate> series = tal::wait(loop, anilist.sought(Query{Form::series, "Cowboy Bebop", {}}));
+
+    SAME(series.size(), std::size_t{1});
+    SAME(series[0].title, std::string{"Cowboy Bebop"});
+    SAME(series[0].runtime, std::optional<std::chrono::minutes>{24min});
+}
+
+// A pace of two requests in a window of 300 ms: the third waits for the window; a wait the source
+// asked for holds the next one.
+TRIAL("Asking: the pace of a source and its waits") {
+    tal::Loop loop;
+    twa::Pacer pace{2, 2, 300ms};
+    const auto started = std::chrono::steady_clock::now();
+
+    for (int one = 0; one < 3; ++one) {
+        tal::wait(loop, pace.turn());
+        pace.done();
+    }
+
+    OUGHT(std::chrono::steady_clock::now() - started >= 250ms);
+
+    twa::Pacer held{1, 100, 1000ms};
+    const auto before = std::chrono::steady_clock::now();
+
+    held.hold(200ms);
+    tal::wait(loop, held.turn());
+
+    OUGHT(std::chrono::steady_clock::now() - before >= 150ms);
+}
+
+namespace {
+
+// A source of the trials named `name`, which answers from `films` every question and keeps how many
+// it was asked; `broken` makes it fail as a source without a network does.
+class Canned : public twa::Source {
+public:
+    Canned(std::string name, std::vector<Candidate> films) : name_(std::move(name)), films_(std::move(films)) {}
+
+    [[nodiscard]] std::string_view id() const override { return name_; }
+
+    // The films of the source, every time; a trouble when it is broken.
+    [[nodiscard]] tal::Task<std::vector<Candidate>> sought(Query) override {
+        ++questions;
+
+        if (broken) throw tal::Trouble{tal::Kind::broken, "no network"};
+
+        co_return films_;
+    }
+
+    // The first film of the source for the number of IMDb "tt1", nothing for another.
+    [[nodiscard]] tal::Task<std::vector<Candidate>> identified(Form, twa::Identity known) override {
+        ++questions;
+
+        if (broken) throw tal::Trouble{tal::Kind::broken, "no network"};
+
+        if (known.kind != "imdb" || known.id != "tt1" || films_.empty()) co_return std::vector<Candidate>{};
+
+        co_return std::vector<Candidate>{films_.front()};
+    }
+
+    int questions = 0;
+    bool broken = false;
+
+private:
+    std::string name_;
+    std::vector<Candidate> films_;
+};
+
+// A film of `source` numbered `id`, named `title`, of the years `years` and the runtime `runtime`.
+Candidate film_of(std::string source, std::string id, std::string title, std::vector<int> years, std::optional<std::chrono::minutes> runtime = std::nullopt) {
+    Candidate made;
+
+    made.source = std::move(source);
+    made.id = std::move(id);
+    made.title = std::move(title);
+    made.years = std::move(years);
+    made.runtime = runtime;
+
+    return made;
+}
+
+// What the disk says of a film: `title` of `year` and `length`.
+twa::Clues clues_of(std::string title, std::optional<int> year = std::nullopt, std::optional<std::chrono::seconds> length = std::nullopt) { return twa::Clues{std::move(title), year, false, length}; }
+
+}
+
+// A candidate as the file of the answers keeps it and reads it back; what is not one is none.
+TRIAL("Asking: candidates kept and read back") {
+    Candidate one = film_of("tmdb", "949", "Gorączka", {1995, 1996}, 170min);
+
+    one.original = "Heat";
+    one.others = {"Heat - Gorączka"};
+    one.thumbnail = "https://image.tmdb.org/t/p/w92/h.jpg";
+
+    SAME(twa::candidate_read(twa::candidate_saved(one)), std::optional<Candidate>{one});
+    SAME(twa::candidate_read(tal::json::parsed(R"({"source": "tmdb", "id": "", "title": "Heat"})")), std::optional<Candidate>{});
+    SAME(twa::candidate_read(tal::json::parsed("[]")), std::optional<Candidate>{});
+    SAME(twa::asked_key(Query{Form::film, "The Heat!", 1995}), std::string{"film:heat"});
+    SAME(twa::asked_key(Form::series, twa::Identity{"imdb", "tt1"}), std::string{"series#imdb:tt1"});
+    SAME(twa::replies_file(tal::Path{"/Filmy"}, "tmdb").text(), std::string{"/Filmy/.twa/sources/tmdb.json"});
+}
+
+// The same film of two sources is one: a title of each the same once normalized, the years a year
+// apart at most; the one of the first source keeps its number and gains what the other adds.
+TRIAL("Asking: the same film of two sources counts once") {
+    Candidate tmdb = film_of("tmdb", "949", "Gorączka", {1995});
+    Candidate wikidata = film_of("wikidata", "Q1", "Heat", {1996}, 170min);
+
+    tmdb.original = "Heat";
+
+    OUGHT(twa::same_film(tmdb, wikidata));
+    OUGHT(!twa::same_film(tmdb, film_of("wikidata", "Q2", "Heat", {1986})));
+    OUGHT(twa::same_film(tmdb, film_of("wikidata", "Q3", "Heat", {})));
+    OUGHT(!twa::same_film(tmdb, film_of("wikidata", "Q4", "Amadeusz", {1995})));
+
+    Candidate series = wikidata;
+
+    series.form = Form::series;
+
+    OUGHT(!twa::same_film(tmdb, series));
+
+    const Candidate both = twa::merged(tmdb, wikidata);
+
+    SAME(both.id, std::string{"949"});
+    SAME(both.years, (std::vector<int>{1995, 1996}));
+    SAME(both.runtime, std::optional<std::chrono::minutes>{170min});
+    OUGHT(both.others.empty());
+}
+
+// The sources asked in their order: the first certain, the rest not asked; the first silent (no
+// network), the next asked and the first named silent; candidates of two sources weighed together,
+// the same film once; a number of the description settles it at once.
+TRIAL("Asking: the sources in their order, the silent ones passed") {
+    tal::Loop loop;
+    const auto files = std::make_shared<tal::fs::Memory>();
+    const auto first = std::make_shared<Canned>("tmdb", std::vector<Candidate>{film_of("tmdb", "949", "Heat", {1995}, 170min), film_of("tmdb", "10652", "Heat", {1986}, 101min)});
+    const auto second = std::make_shared<Canned>("wikidata", std::vector<Candidate>{film_of("wikidata", "Q1", "Heat", {1995}, 170min)});
+
+    tal::wait(loop, files->make(tal::Path{"/Filmy/.twa"}));
+
+    twa::Inquiry inquiry{tal::Port<tal::fs::Files>{files}, tal::Path{"/Filmy"}, {first, second}};
+
+    const twa::Consulted sure = tal::wait(loop, inquiry.consulted(clues_of("Heat", 1995, 170min), Form::film, {}, false));
+
+    SAME(sure.judged.verdict, twa::Verdict::certain);
+    SAME(sure.best()->id, std::string{"949"});
+    SAME(sure.answered, std::vector<std::string>{"tmdb"});
+    SAME(second->questions, 0);
+
+    const twa::Consulted close = tal::wait(loop, inquiry.consulted(clues_of("Heat"), Form::film, {}, true));
+
+    SAME(close.judged.verdict, twa::Verdict::close);
+    SAME(close.answered, (std::vector<std::string>{"tmdb", "wikidata"}));
+    SAME(close.candidates.size(), std::size_t{2});
+    SAME(second->questions, 1);
+
+    first->broken = true;
+
+    const twa::Consulted passed = tal::wait(loop, inquiry.consulted(clues_of("Heat", 1995), Form::film, {}, true));
+
+    SAME(passed.silent, std::vector<std::string>{"tmdb"});
+    SAME(passed.answered, std::vector<std::string>{"wikidata"});
+    SAME(passed.best()->id, std::string{"Q1"});
+
+    first->broken = false;
+
+    const twa::Consulted numbered = tal::wait(loop, inquiry.consulted(clues_of("Gorączka"), Form::film, {twa::Identity{"imdb", "tt1"}}, false));
+
+    OUGHT(numbered.identified);
+    SAME(numbered.judged.verdict, twa::Verdict::certain);
+    SAME(numbered.best()->id, std::string{"949"});
+}
+
+// What was answered is kept in the library: the same question again asks no source; "again" asks;
+// the answers written and read by another inquiry; a file of the answers broken or of another make
+// gives none and is written anew; a file that cannot be written leaves what there was.
+TRIAL("Asking: the answers kept, asked once, asked again") {
+    tal::Loop loop;
+    const auto files = std::make_shared<tal::fs::Memory>();
+    const auto tmdb = std::make_shared<Canned>("tmdb", std::vector<Candidate>{film_of("tmdb", "949", "Heat", {1995}, 170min)});
+    const tal::Path root{"/Filmy"};
+    const tal::Path file = twa::replies_file(root, "tmdb");
+
+    tal::wait(loop, files->make(root / ".twa"));
+
+    {
+        twa::Inquiry inquiry{tal::Port<tal::fs::Files>{files}, root, {tmdb}};
+
+        (void)tal::wait(loop, inquiry.consulted(clues_of("Heat", 1995), Form::film, {}, false));
+        (void)tal::wait(loop, inquiry.consulted(clues_of("Heat", 1995), Form::film, {}, false));
+
+        SAME(tmdb->questions, 1);
+        SAME(inquiry.asked("tmdb"), std::size_t{2});
+
+        (void)tal::wait(loop, inquiry.consulted(clues_of("Heat", 1995), Form::film, {}, true));
+
+        SAME(tmdb->questions, 2);
+
+        tal::wait(loop, inquiry.kept());
+    }
+
+    const tal::json::Value written = tal::json::parsed(tal::text::of(tal::wait(loop, files->read(file))));
+
+    OUGHT(written.find("asked")->find("film:heat") != nullptr);
+    SAME(written.find("asked")->find("film:heat")->find("asked")->string().size(), std::size_t{10});
+
+    {
+        twa::Inquiry again{tal::Port<tal::fs::Files>{files}, root, {tmdb}};
+        const twa::Consulted read = tal::wait(loop, again.consulted(clues_of("Heat", 1995), Form::film, {}, false));
+
+        SAME(tmdb->questions, 2);
+        SAME(read.best()->runtime, std::optional<std::chrono::minutes>{170min});
+    }
+
+    for (const char* broken : {R"({"version": 1, "asked": {"film:heat": {"cand)", R"({"version": 9, "asked": {"film:heat": {"asked": "2026-01-01", "candidates": [{"source": "tmdb", "id": "1", "title": "Heat"}]}}})", "[]"}) {
+        tal::wait(loop, files->write(file, tal::bytes(broken)));
+
+        twa::Inquiry anew{tal::Port<tal::fs::Files>{files}, root, {tmdb}};
+        const int before = tmdb->questions;
+
+        (void)tal::wait(loop, anew.consulted(clues_of("Heat", 1995), Form::film, {}, false));
+
+        SAME(tmdb->questions, before + 1);
+
+        tal::wait(loop, anew.kept());
+
+        OUGHT(tal::json::parsed(tal::text::of(tal::wait(loop, files->read(file)))).find("asked")->find("film:heat") != nullptr);
+    }
+
+    const tal::Bytes before = tal::wait(loop, files->read(file));
+
+    tal::wait(loop, files->remove(root / ".twa" / "sources", tal::fs::Removing{false, true}));
+    tal::wait(loop, files->write(root / ".twa" / "sources", tal::bytes("a file in the way")));
+
+    twa::Inquiry blocked{tal::Port<tal::fs::Files>{files}, root, {tmdb}};
+
+    (void)tal::wait(loop, blocked.consulted(clues_of("Heat", 1995), Form::film, {}, false));
+    tal::wait(loop, blocked.kept());
+
+    SAME(tal::text::of(tal::wait(loop, files->read(root / ".twa" / "sources"))), std::string{"a file in the way"});
+    OUGHT(!before.empty());
+}

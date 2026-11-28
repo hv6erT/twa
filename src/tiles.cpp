@@ -67,7 +67,11 @@ std::string fitted(const std::string& text, int room, const tal::text::Rendering
 // do not all fit scroll, a row of tiles a row of the view (a `tal::Scroll` beside them shows
 // where): the wheel moves the view only, a cursor moved brings its row into it. The arrows move the
 // cursor (← at the start of a row is left to what holds the tiles), Enter, Space or a click (which
-// moves it there first) choose its tile: `TileChosen`.
+// moves it there first) choose its tile: `TileChosen`. Tiles made `reorderable` let a tile be
+// carried with the mouse to another place: pressed and moved, the tiles show as they would stand
+// (the one carried in the state `drag`, which marks where it lands), Esc puts it back, and the
+// release tells `tal::Reordered` with where it was and where it goes, which becomes the cursor's.
+// The tiles move nothing themselves: the kind changes what it shows.
 Tiles::Tiles(tal::Size inside) : inside_(inside) {
     add_class("tiles");
     focusable(true);
@@ -75,6 +79,16 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
     hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) {
         const std::size_t many = count();
         const std::size_t row = across();
+
+        if (lifting_ && what.key == tal::Key{tal::Code::escape}) {
+            what.take();
+            lifting_.reset();
+            landing_.reset();
+            state(tal::State::drag, false);
+            repaint();
+
+            return;
+        }
 
         if (what.key.mods() != tal::Mods{} || many == 0) return;
 
@@ -128,7 +142,16 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
             return;
         }
 
+        if (carried(what)) return;
+
         if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
+
+        if (dropped_) {
+            dropped_ = false;
+            what.take();
+
+            return;
+        }
 
         const std::optional<std::size_t> which = under(what.screen);
 
@@ -141,6 +164,97 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
 
         notified(told);
     }));
+}
+
+// Carries a tile with the left button, the tiles `reorderable`: the press lifts the tile under it,
+// a move lands it on the place nearest, the release tells `tal::Reordered` where it went (and the
+// click after it is no choice); whether `what` was taken so.
+bool Tiles::carried(const tal::MouseEvent& what) {
+    if (!*reorderable || what.button != tal::MouseButton::left) return false;
+
+    if (what.press == tal::Press::down) {
+        dropped_ = false;
+        lifting_ = under(what.screen);
+        landing_.reset();
+
+        if (lifting_) capture();
+
+        return false;
+    }
+
+    if (!lifting_) return false;
+
+    if (what.press == tal::Press::move) {
+        const std::size_t place = nearest(what.screen);
+
+        if (place != landing_.value_or(*lifting_)) {
+            landing_ = place;
+            state(tal::State::drag, true);
+            repaint();
+        }
+
+        return true;
+    }
+
+    if (what.press != tal::Press::up) return false;
+
+    const std::size_t from = *lifting_;
+    const std::optional<std::size_t> to = landing_;
+
+    lifting_.reset();
+    landing_.reset();
+    state(tal::State::drag, false);
+    repaint();
+
+    if (!to || *to == from || std::max(from, *to) >= count()) return false;
+
+    dropped_ = true;
+    at = *to;
+
+    tal::Reordered told{from, *to};
+
+    notified(told);
+
+    return true;
+}
+
+// The place of a tile nearest to `screen`, a spot of the screen: the tile under it, else the one of
+// its row and column, the last one past the end.
+std::size_t Tiles::nearest(tal::Spot screen) const {
+    const std::size_t many = count();
+
+    if (many == 0) return 0;
+
+    if (const std::optional<std::size_t> which = under(screen)) return *which;
+
+    const std::optional<tal::Spot> here = local(screen);
+
+    if (!here) return landing_.value_or(lifting_.value_or(0));
+
+    const std::size_t row = across();
+    const int wide = inside_.wide + 2 + gap;
+    const int high = inside_.high + 3;
+    const std::size_t column = std::min<std::size_t>(static_cast<std::size_t>(std::max(here->x, 0) / wide), row - 1);
+    const std::size_t line = static_cast<std::size_t>(std::max(here->y, 0) / high) + top_;
+
+    return std::min(line * row + column, many - 1);
+}
+
+// Which tile stands at the place `place` while one is carried: the one carried at the place it
+// lands on, the others moved over by one between; each at its own place otherwise.
+std::size_t Tiles::standing(std::size_t place) const {
+    if (!lifting_ || !landing_ || *lifting_ == *landing_) return place;
+
+    const std::size_t from = *lifting_;
+    const std::size_t to = *landing_;
+
+    if (place == to) return from;
+
+    if (from < to && place >= from && place < to) return place + 1;
+
+    if (to < from && place > to && place <= from) return place - 1;
+
+    return place;
 }
 
 // How many tiles stand in a row as the tiles are laid out.
@@ -188,30 +302,34 @@ tal::Size Tiles::measure(tal::Limits room) const {
     return tal::Size{columns * (inside_.wide + 2) + (columns - 1) * gap, rows * (inside_.high + 3)};
 }
 
-// Every tile that shows: its frame, its number, what the kind draws inside and its caption.
+// Every tile that shows, where it stands (`standing`, while one is carried): its frame, its number
+// (of its place), what the kind draws inside and its caption.
 void Tiles::paint(tal::Canvas& onto) const {
     const tal::Document* in = document();
     const bool unicode = in == nullptr || display().unicode;
 
-    for (std::size_t which = 0; which < count(); ++which) {
-        const tal::Area box = tile(which);
+    for (std::size_t place = 0; place < count(); ++place) {
+        const tal::Area box = tile(place);
 
         if (box.at.y < 0) continue;
 
         if (box.at.y >= area().size.high) break;
 
-        const bool on = which == *at;
+        const std::size_t which = standing(place);
+        const bool lifted = lifting_ && landing_ && which == *lifting_;
+        const bool on = lifting_ && landing_ ? lifted : which == *at;
         tal::States states;
 
         states.set(tal::State::current, on);
         states.set(tal::State::focus, on && focused());
         states.set(tal::State::mark, marked(which));
+        states.set(tal::State::drag, lifted);
 
         const tal::Lines lines = in != nullptr ? in->sheet().lines(on ? tal::Border::twin : tal::Border::thin, unicode) : tal::StyleSheet{}.lines(tal::Border::thin, false);
 
         onto.frame(box, lines, look("tile", states));
 
-        if (numbered()) (void)onto.put({box.at.x + 1, box.at.y}, " " + std::to_string(which + 1) + " ", look("number", states));
+        if (numbered()) (void)onto.put({box.at.x + 1, box.at.y}, " " + std::to_string(place + 1) + " ", look("number", states));
 
         tal::Canvas inside = onto.within(tal::Area{{box.at.x + 1, box.at.y + 1}, inside_});
 

@@ -53,6 +53,8 @@ struct SourceOption {
     friend bool operator==(const SourceOption&, const SourceOption&) = default;
 };
 
+[[nodiscard]] std::string source_named(std::string_view id);
+
 inline constexpr int fewest_kept = 10;
 inline constexpr int most_kept = 10000;
 
@@ -94,6 +96,8 @@ public:
     bool toggle(std::size_t at);
 
     bool shift(std::size_t at, bool up);
+
+    bool move_layout(std::size_t from, std::size_t to);
 
     [[nodiscard]] std::vector<SourceOption> sources() const;
 
@@ -171,6 +175,10 @@ public:
 
     void trashless(Trashless how);
 
+    [[nodiscard]] Login login() const;
+
+    void login(Login how);
+
     [[nodiscard]] std::string language() const;
 
     void language(std::string_view code);
@@ -218,7 +226,7 @@ private:
 
 [[nodiscard]] tal::Path texts_folder(const Options& options);
 
-enum class OptionsPart { look, language, layouts, panes, removing, library, keys, opening, journal, console };
+enum class OptionsPart { look, language, layouts, panes, removing, library, network, keys, opening, journal, console };
 
 class OptionsCard : public Card {
 public:
@@ -246,6 +254,12 @@ public:
 
     void place(tal::Port<tal::fs::Files> files, tal::Path folder);
 
+    [[nodiscard]] const std::vector<tal::fs::Share>& kept() const { return kept_; }
+
+    void kept(std::vector<tal::fs::Share> places);
+
+    void forget(const tal::fs::Share& one) const;
+
     [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
 
     [[nodiscard]] const std::optional<tal::Path>& folder() const { return folder_; }
@@ -255,6 +269,7 @@ private:
     OptionsPart part_;
     tal::Port<tal::fs::Files> files_;
     std::optional<tal::Path> folder_;
+    std::vector<tal::fs::Share> kept_;
 };
 
 class OptionsView : public View {
@@ -278,6 +293,7 @@ private:
     class Layouts;
     class Choices;
     class Library;
+    class Network;
     class Keys;
     class Opening;
     class Journal;
