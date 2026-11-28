@@ -20,12 +20,16 @@
 #include "tal/model.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
+#include "tal/share.hpp"
 #include "tal/task.hpp"
 #include "tal/text.hpp"
+#include "tal/trouble.hpp"
 #include "tal/views.hpp"
 
 #include "card.hpp"
 #include "filter.hpp"
+#include "shelving.hpp"
+#include "tidying.hpp"
 #include "view.hpp"
 
 namespace twa {
@@ -75,6 +79,51 @@ private:
     std::vector<std::pair<tal::Path, Sorting>> kept_;
 };
 
+class Places {
+public:
+    [[nodiscard]] const std::vector<tal::fs::Share>& all() const { return kept_; }
+
+    bool add(tal::fs::Share one);
+
+    bool remove(const tal::fs::Share& one);
+
+    [[nodiscard]] tal::json::Value saved() const;
+
+    void read(const tal::json::Value& record);
+
+private:
+    std::vector<tal::fs::Share> kept_;
+};
+
+struct Place {
+    enum class Kind { heading, share, server, adding };
+
+    Kind kind = Kind::heading;
+    std::string text;
+    tal::fs::Share share{};
+    bool connected = false;
+};
+
+struct Reaching {
+    enum class Stage { none, connecting, failed, offline };
+
+    Stage stage = Stage::none;
+    std::string address{};
+    tal::fs::Share share{};
+    tal::Kind kind = tal::Kind::other;
+    std::string why{};
+};
+
+struct PlaceAsked : tal::Event {
+    explicit PlaceAsked(std::optional<tal::fs::Share> from = std::nullopt) : server(std::move(from)) {}
+
+    std::optional<tal::fs::Share> server;
+};
+
+struct GoAsked : tal::Event {};
+
+struct Tallied : tal::Event {};
+
 class FolderCard : public Card {
 public:
     FolderCard(tal::Port<tal::fs::Files> files, tal::Path folder, Sorting sorting = {}, std::optional<std::string> cursor = std::nullopt);
@@ -83,7 +132,7 @@ public:
 
     [[nodiscard]] static std::shared_ptr<FolderCard> restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record);
 
-    void remember(std::shared_ptr<Sortings> kept);
+    void remember(std::shared_ptr<Sortings> kept, std::shared_ptr<Places> places = nullptr);
 
     [[nodiscard]] std::string kind() const override { return "folder"; }
 
@@ -110,6 +159,40 @@ public:
     void listing(Listing how);
 
     [[nodiscard]] const std::string& trouble() const { return trouble_; }
+
+    [[nodiscard]] const Reaching& reaching() const { return reaching_; }
+
+    [[nodiscard]] std::optional<Place> place(std::size_t row) const;
+
+    void reach(tal::fs::Share one);
+
+    void retry();
+
+    void relogin();
+
+    void unreached();
+
+    void close();
+
+    void going();
+
+    [[nodiscard]] const Recognition* recognition() const { return recognition_.get(); }
+
+    [[nodiscard]] std::optional<Standing> sifted() const { return sift_; }
+
+    void sift(std::optional<Standing> one);
+
+    void unrecognized();
+
+    [[nodiscard]] const TidyLog* interrupted() const { return interrupted_.get(); }
+
+    [[nodiscard]] bool resuming() const { return resuming_; }
+
+    void resume();
+
+    void take_back();
+
+    void postpone();
 
     [[nodiscard]] const tal::Port<tal::fs::Files>& files() const { return files_; }
 
@@ -195,6 +278,18 @@ private:
 
     [[nodiscard]] tal::Task<void> watched(tal::fs::Watch watch, std::uint64_t generation);
 
+    [[nodiscard]] tal::Task<void> joined(tal::fs::Share one, bool again, std::uint64_t generation);
+
+    [[nodiscard]] std::vector<Place> networked(const std::vector<tal::fs::Connection>& connections) const;
+
+    [[nodiscard]] tal::Task<void> shelved(tal::Path folder, std::uint64_t generation);
+
+    void recognized();
+
+    void tallied() const;
+
+    [[nodiscard]] tal::Task<void> resumed(bool forward);
+
     void shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep);
 
     void restated() const;
@@ -219,6 +314,9 @@ private:
     Filter filter_;
     std::vector<tal::fs::Entry> entries_;
     std::vector<tal::fs::Volume> volumes_;
+    std::vector<Place> places_;
+    std::shared_ptr<Places> kept_places_;
+    Reaching reaching_;
     std::shared_ptr<Rows> rows_;
     std::size_t cursor_ = 0;
     std::set<std::size_t> marks_;
@@ -229,7 +327,16 @@ private:
     std::uint64_t generation_ = 0;
     std::uint64_t watching_ = 0;
     bool reading_ = false;
+    std::shared_ptr<Recognition> recognition_;
+    std::shared_ptr<TidyLog> interrupted_;
+    bool resuming_ = false;
+    bool postponed_ = false;
+    std::optional<Standing> sift_;
+    tal::Hook recognizing_;
     tal::Scope reads_;
+    tal::Scope reaches_;
+    tal::Scope shelves_;
+    tal::Scope resumes_;
     tal::Scope watches_;
 };
 
@@ -252,6 +359,11 @@ private:
 };
 
 struct Switched : tal::Event {};
+
+struct Retired {
+    std::vector<std::shared_ptr<tal::Action>> answers;
+    std::vector<std::shared_ptr<tal::Node>> nodes;
+};
 
 class FolderView : public View {
 public:
@@ -279,8 +391,14 @@ public:
 
     [[nodiscard]] tal::Label* filter_count() const { return count_; }
 
+    [[nodiscard]] tal::Column* notice() const { return noticing_ ? notice_.get() : nullptr; }
+
 private:
     class Grid;
+
+    class Crumbs;
+
+    class Tally;
 
     void applied();
 
@@ -300,6 +418,12 @@ private:
 
     void stated();
 
+    void noticed();
+
+    void bannered();
+
+    void retired(std::vector<std::shared_ptr<tal::Action>> answers, std::vector<std::shared_ptr<tal::Node>> nodes);
+
     void spun();
 
     void told();
@@ -309,6 +433,12 @@ private:
     [[nodiscard]] std::vector<Order> sortable() const;
 
     Grid* table_ = nullptr;
+    Crumbs* crumbs_ = nullptr;
+    Tally* tally_ = nullptr;
+    tal::Column* banner_ = nullptr;
+    std::vector<std::shared_ptr<tal::Action>> offers_;
+    Retired retired_;
+    tal::Hooks banner_hooks_;
     tal::Column* column_ = nullptr;
     tal::Row* line_ = nullptr;
     tal::Field* field_ = nullptr;
@@ -326,6 +456,13 @@ private:
     std::chrono::steady_clock::time_point typed_at_{};
     std::size_t spin_ = 0;
     tal::Timer spinner_;
+    std::shared_ptr<tal::Column> notice_;
+    std::shared_ptr<tal::Node> parked_;
+    std::optional<Reaching::Stage> noticing_;
+    bool refocus_ = false;
+    std::vector<std::shared_ptr<tal::Action>> answers_;
+    tal::Hooks notice_hooks_;
+    tal::Timer retrying_;
     tal::Hooks hooks_;
 };
 

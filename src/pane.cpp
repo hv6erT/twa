@@ -16,6 +16,7 @@
 #include "info.hpp"
 #include "said.hpp"
 #include "about.hpp"
+#include "tidying.hpp"
 #include "tree.hpp"
 
 namespace twa {
@@ -549,9 +550,10 @@ void Pane::viewed() {
 // Hears the cards: a new title is laid out on the strip again, which scrolls to the shown card;
 // entries carried off a card landing, a card asking to be closed, a file asked to be opened, a
 // filter given, an option asked to be changed, a property asked to be changed or copied, a place of
-// a tree opened or pinned and a licence asked for are told on (`EntriesLanded`, `CloseAsked`,
+// a tree opened or pinned, a licence, a place of the network and the window "Go to" asked for are
+// told on, and so are a tidying done and a title asked for (`EntriesLanded`, `CloseAsked`,
 // `FileOpenAsked`, `Filtered`, `OptionAsked`, `PropertyAsked`, `TreeOpened`, `TreePinned`,
-// `LicenceAsked`).
+// `LicenceAsked`, `PlaceAsked`, `GoAsked`, `Tidied`, `TitleAsked`).
 void Pane::heard() {
     heard_.clear();
 
@@ -569,6 +571,10 @@ void Pane::heard() {
         heard_.push_back(one->on<TreeOpened>([this](TreeOpened& what) { notified(what); }));
         heard_.push_back(one->on<TreePinned>([this](TreePinned& what) { notified(what); }));
         heard_.push_back(one->on<LicenceAsked>([this](LicenceAsked& what) { notified(what); }));
+        heard_.push_back(one->on<PlaceAsked>([this](PlaceAsked& what) { notified(what); }));
+        heard_.push_back(one->on<GoAsked>([this](GoAsked& what) { notified(what); }));
+        heard_.push_back(one->on<Tidied>([this](Tidied& what) { notified(what); }));
+        heard_.push_back(one->on<TitleAsked>([this](TitleAsked& what) { notified(what); }));
     }
 }
 

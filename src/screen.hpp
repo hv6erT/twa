@@ -27,6 +27,8 @@
 #include "commands.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
+#include "going.hpp"
+#include "tidying.hpp"
 #include "gallery.hpp"
 #include "info.hpp"
 #include "journal.hpp"
@@ -78,9 +80,19 @@ public:
 
     void refreshed();
 
-    void layouted();
+    void layouted(std::shared_ptr<Card> carried = nullptr);
 
     void opening(Pane& pane);
+
+    void going(std::string start, bool adding);
+
+    void tidying();
+
+    void keying();
+
+    tal::Task<void> keyed(std::weak_ptr<KeyForm> form, std::optional<std::string> key);
+
+    void titling(const std::string& item);
 
     void optioned(OptionsPart part = OptionsPart::look);
 
@@ -239,6 +251,8 @@ private:
     [[nodiscard]] std::vector<PaneFolder> pane_folders() const;
 
     tal::Task<void> opened_at(std::weak_ptr<OpenForm> form, std::weak_ptr<tal::Node> pane, tal::Path folder);
+
+    tal::Task<void> gone(std::weak_ptr<GoForm> form, std::string typed);
 
     tal::Task<void> named(std::weak_ptr<NameForm> form, tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to);
 

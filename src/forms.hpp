@@ -215,6 +215,35 @@ private:
     tal::Hooks heard_;
 };
 
+struct KeyGiven : tal::Event {
+    explicit KeyGiven(std::string typed) : key(std::move(typed)) {}
+
+    std::string key;
+};
+
+struct KeyForgotten : tal::Event {};
+
+class KeyForm : public tal::Form {
+public:
+    explicit KeyForm(std::string_view store);
+
+    [[nodiscard]] tal::Field& field() const { return *field_; }
+
+    void refused(std::string why);
+
+    void focused();
+
+private:
+    tal::Field* field_ = nullptr;
+    tal::Label* note_ = nullptr;
+    std::shared_ptr<tal::Action> save_;
+    std::shared_ptr<tal::Action> show_;
+    std::shared_ptr<tal::Action> forget_;
+    std::shared_ptr<tal::Action> cancel_;
+    tal::Hook standing_;
+    tal::Hooks heard_;
+};
+
 struct ShortcutChosen : tal::Event {
     enum class Way { key, builtin, none };
 

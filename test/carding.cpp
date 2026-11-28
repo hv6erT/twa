@@ -197,7 +197,7 @@ TRIAL("Pane: the number and the strip of its cards in the edge") {
     scene.wait(0ms);
 
     OUGHT(scene.row(0).rfind("┌1─ b │ ◆ " + twa::said::operations::title() + " │ + ─", 0) == 0);
-    OUGHT(scene.row(1).find(twa::said::folder::name()) != std::string::npos);
+    OUGHT(scene.row(2).find(twa::said::folder::name()) != std::string::npos);
     SAME(pane.card(), folder.get());
 
     dynamic_cast<FolderCard&>(*folder).go(Path{"/a-folder-with-a-rather-long-name"});

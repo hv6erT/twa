@@ -1,0 +1,380 @@
+#include <chrono>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "tal/clipboard.hpp"
+#include "tal/controls.hpp"
+#include "tal/desktop.hpp"
+#include "tal/document.hpp"
+#include "tal/fs.hpp"
+#include "tal/json.hpp"
+#include "tal/key.hpp"
+#include "tal/path.hpp"
+#include "tal/port.hpp"
+#include "tal/process.hpp"
+#include "tal/scene.hpp"
+#include "tal/window.hpp"
+
+#include "tal/testing.hpp"
+
+#include "desk.hpp"
+#include "folder.hpp"
+#include "journal.hpp"
+#include "library.hpp"
+#include "said.hpp"
+#include "screen.hpp"
+#include "shelving.hpp"
+#include "tidying.hpp"
+
+// Tidying a library: the steps that put films where the layout of the server wants them, carried
+// out through a log in the library that knows a step cut short, stopped by a step that fails and
+// finished or taken back after; the card of the tidying with its groups, choices and titles typed,
+// and the journal taking the whole tidying back at once.
+
+namespace {
+
+using namespace std::chrono_literals;
+using tal::Path;
+using tal::testing::Scene;
+using twa::Recognized;
+using twa::Standing;
+using twa::TidyCard;
+using twa::TidyLog;
+using twa::TidyStep;
+using twa::trial::Desk;
+
+// Whether `where` is on the disk of `desk`.
+bool on_disk(Desk& desk, const std::string& where) {
+    try {
+        (void)tal::wait(desk.loop, desk.memory->look(Path{where}));
+    } catch (const tal::Trouble&) {
+        return false;
+    }
+
+    return true;
+}
+
+// The library of films /Filmy of the disk of `desk`, for Jellyfin: a film to be moved, one in a
+// folder of another name, one without a year, one in place.
+void shelved(Desk& desk) {
+    desk.folder("/Filmy/Alien (1979)");
+    desk.file("/Filmy/Alien (1979)/Alien (1979).mkv", "a");
+    desk.file("/Filmy/Diuna.2021.2160p.WEB-DL.mkv", "d");
+    desk.folder("/Filmy/Solaris.1972.DVD");
+    desk.file("/Filmy/Solaris.1972.DVD/Solaris.1972.DVD.mkv", "s");
+    desk.file("/Filmy/Heat [1080p].mkv", "h");
+    tal::wait(desk.loop, twa::founded(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, twa::Library{}));
+}
+
+// A screen over the disk of `desk`, home at /Filmy, in two columns, shown on `scene`.
+struct Shown {
+    Shown(Desk& desk, Scene& scene) : document(scene.time()) {
+        layers = &document.children().add<tal::Layers>();
+        screen = std::make_shared<twa::Screen>(tal::Port<tal::fs::Files>{desk.memory}, tal::Port<tal::Clipboard>{desk.clipboard}, tal::Port<tal::Processes>{desk.processes},
+                                               tal::Port<tal::Desktop>{desk.desktop}, Path{"/Filmy"}, std::nullopt, twa::trial::settings_of(desk));
+        (void)layers->open(screen);
+        scene.show(document);
+        screen->begun();
+        QUIETED(desk.loop);
+        screen->workspace().lay("cols2");
+        QUIETED(desk.loop);
+        scene.wait(0ms);
+    }
+
+    tal::Document document;
+    tal::Layers* layers = nullptr;
+    std::shared_ptr<twa::Screen> screen;
+};
+
+}
+
+// A loose film goes into the folder of its target, made first; a folder of a film takes the name
+// of the target's folder and its film the target's name; a series keeps its episodes' names; what
+// is in place has no steps.
+TRIAL("Tidying: the steps that put a film in place") {
+    const Path root{"/Filmy"};
+    Recognized loose{Standing::moving, {}, "Diuna.2021.mkv", "Diuna (2021)/Diuna (2021).mkv"};
+
+    SAME(twa::planned(root, root / "Diuna.2021.mkv", false, loose),
+         (std::vector<TidyStep>{{TidyStep::Deed::make, {}, root / "Diuna (2021)"}, {TidyStep::Deed::move, root / "Diuna.2021.mkv", root / "Diuna (2021)" / "Diuna (2021).mkv"}}));
+
+    Recognized folder{Standing::moving, {}, "Solaris.1972/Solaris.1972.mkv", "Solaris (1972)/Solaris (1972).mkv"};
+
+    SAME(twa::planned(root, root / "Solaris.1972", true, folder),
+         (std::vector<TidyStep>{{TidyStep::Deed::move, root / "Solaris.1972", root / "Solaris (1972)"},
+                                {TidyStep::Deed::move, root / "Solaris (1972)" / "Solaris.1972.mkv", root / "Solaris (1972)" / "Solaris (1972).mkv"}}));
+
+    Recognized series{Standing::moving, {}, "Poirot/Season 01/Poirot S01E01.mkv", "Poirot (1989)/Season 01/Poirot S01E01.mkv", {}, 70};
+
+    SAME(twa::planned(root, root / "Poirot", true, series), (std::vector<TidyStep>{{TidyStep::Deed::move, root / "Poirot", root / "Poirot (1989)"}}));
+
+    Recognized placed{Standing::placed, {}, "Alien (1979)/Alien (1979).mkv", "Alien (1979)/Alien (1979).mkv"};
+
+    OUGHT(twa::planned(root, root / "Alien (1979)", true, placed).empty());
+
+    TidyLog log{std::chrono::system_clock::time_point{std::chrono::seconds{1000}}, twa::planned(root, root / "Diuna.2021.mkv", false, loose), "why"};
+
+    log.steps[0].done = true;
+    log.steps[1].doing = true;
+
+    SAME(TidyLog::read(log.saved()), std::optional<TidyLog>{log});
+    OUGHT(!TidyLog::read(tal::json::parsed(R"({"steps": [{"deed": "move"}]})")).has_value());
+    OUGHT(!TidyLog::read(tal::json::parsed("[]")).has_value());
+}
+
+// The steps go through a log in the library, written before each: one that fails stops the tidying,
+// the log keeping how far it went and why, where a later start finds it; once the way is free, the
+// rest is done, the log goes and the traces of all the steps come back. A step begun whose result
+// is there and whose source is gone counts as done. Taken back, what was done goes back and an
+// empty folder made goes.
+TRIAL("Tidying: carried out through a log, stopped, finished and taken back") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const Path root{"/Filmy"};
+
+    shelved(desk);
+    desk.folder("/Filmy/Heat (1995)");
+    desk.file("/Filmy/Heat (1995)/Heat (1995).mkv", "taken");
+
+    auto log = std::make_shared<TidyLog>();
+
+    log->steps = twa::planned(root, root / "Diuna.2021.2160p.WEB-DL.mkv", false, Recognized{Standing::moving, {}, "Diuna.2021.2160p.WEB-DL.mkv", "Diuna (2021)/Diuna (2021).mkv"});
+
+    for (TidyStep& one : twa::planned(root, root / "Heat [1080p].mkv", false, Recognized{Standing::moving, {}, "Heat [1080p].mkv", "Heat (1995)/Heat (1995).mkv"})) log->steps.push_back(one);
+
+    bool stopped = false;
+
+    try {
+        (void)tal::wait(desk.loop, twa::carried_out(files, root, log));
+    } catch (const tal::Trouble&) {
+        stopped = true;
+    }
+
+    OUGHT(stopped);
+    OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Heat [1080p].mkv"));
+
+    const std::optional<TidyLog> found = tal::wait(desk.loop, twa::pending_tidy(files, root));
+
+    OUGHT(found.has_value());
+    SAME(found->done(), std::size_t{3});
+    OUGHT(!found->trouble.empty());
+
+    desk.gone("/Filmy/Heat (1995)/Heat (1995).mkv");
+
+    auto again = std::make_shared<TidyLog>(*found);
+    const std::vector<twa::Operation::Trace> traces = tal::wait(desk.loop, twa::carried_out(files, root, again));
+
+    OUGHT(on_disk(desk, "/Filmy/Heat (1995)/Heat (1995).mkv"));
+    OUGHT(!tal::wait(desk.loop, twa::pending_tidy(files, root)).has_value());
+    SAME(traces.size(), std::size_t{3});
+
+    auto cut = std::make_shared<TidyLog>();
+
+    cut->steps = {TidyStep{TidyStep::Deed::move, root / "Solaris.1972.DVD", root / "Solaris (1972)", true, false}};
+    tal::wait(desk.loop, desk.memory->move(Path{"/Filmy/Solaris.1972.DVD"}, Path{"/Filmy/Solaris (1972)"}));
+
+    SAME(tal::wait(desk.loop, twa::carried_out(files, root, cut)).size(), std::size_t{1});
+
+    tal::wait(desk.loop, twa::taken_back(files, root, again));
+
+    OUGHT(on_disk(desk, "/Filmy/Diuna.2021.2160p.WEB-DL.mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Heat [1080p].mkv"));
+    OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)"));
+}
+
+// Alt+U on a folder of a library opens the tidying beside it: to be decided "Heat", ready the two
+// to be moved, chosen, and the count of those in place. Space leaves one out; Enter on "Heat" asks
+// for its title and year, a title without a year is refused, "Heat (1995)" makes it ready and
+// chosen. Carried out, the films are moved and the card says so; the journal has it as one entry,
+// and Ctrl+Z takes it all back.
+TRIAL("Tidying: the card, its choices and titles, carried out and taken back") {
+    Desk desk;
+    Scene scene{{.screen = {140, 34}}};
+
+    shelved(desk);
+
+    Shown shown{desk, scene};
+    auto* folder = dynamic_cast<twa::FolderCard*>(shown.screen->workspace().active()->card());
+
+    OUGHT(folder != nullptr && folder->recognition() != nullptr);
+
+    scene.press(*tal::Key::from_string("Alt+U"));
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    auto* card = dynamic_cast<TidyCard*>(shown.screen->workspace().active()->card());
+
+    OUGHT(card != nullptr);
+    OUGHT(shown.screen->workspace().active() == shown.screen->workspace().panes()[1]);
+    SAME(card->chosen(), std::size_t{2});
+    OUGHT(scene.where(twa::said::tidy::deciding("1")).has_value());
+    OUGHT(scene.where(twa::said::tidy::ready("2")).has_value());
+    OUGHT(scene.where(twa::said::tidy::placed("1")).has_value());
+
+    auto& view = dynamic_cast<twa::TidyView&>(*shown.screen->workspace().active()->view());
+    const auto line_of = [&view, card](const std::string& name) {
+        std::size_t row = 0;
+
+        while (row < view.lines().size() && !(view.lines()[row] && card->items()[*view.lines()[row]].name == name)) ++row;
+
+        return row;
+    };
+
+    view.table().current = line_of("Diuna.2021.2160p.WEB-DL.mkv");
+    scene.press(*tal::Key::from_string("Space"));
+    scene.wait(0ms);
+
+    SAME(card->chosen(), std::size_t{1});
+
+    scene.press(*tal::Key::from_string("Space"));
+    view.table().current = line_of("Heat [1080p].mkv");
+    scene.press(tal::Key{tal::Code::enter});
+    scene.wait(0ms);
+
+    auto* form = dynamic_cast<twa::TitleForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr);
+
+    form->field().text = "Heat";
+    scene.press(tal::Key{tal::Code::enter});
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == form);
+    OUGHT(scene.where(twa::said::tidy::unparsed()).has_value());
+
+    form->field().text = "Heat (1995)";
+    scene.press(tal::Key{tal::Code::enter});
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    SAME(card->chosen(), std::size_t{3});
+
+    const std::size_t records = shown.screen->journal().records().size();
+
+    card->run();
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    SAME(card->stage(), TidyCard::Stage::done);
+    OUGHT(on_disk(desk, "/Filmy/Diuna (2021)/Diuna (2021).mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Solaris (1972)/Solaris (1972).mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Heat (1995)/Heat (1995).mkv"));
+    OUGHT(scene.where(twa::said::tidy::undo_hint()).has_value());
+    SAME(shown.screen->journal().records().size(), records + 1);
+
+    shown.screen->commands().find("undo")->run();
+    QUIETED(desk.loop);
+
+    OUGHT(on_disk(desk, "/Filmy/Diuna.2021.2160p.WEB-DL.mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Solaris.1972.DVD/Solaris.1972.DVD.mkv"));
+    OUGHT(on_disk(desk, "/Filmy/Heat [1080p].mkv"));
+    OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)"));
+}
+
+namespace {
+
+// Runs the button `text` under `from`; whether there is one.
+bool pressed(tal::Node& from, const std::string& text) {
+    std::vector<tal::Node*> waiting{&from};
+
+    while (!waiting.empty()) {
+        tal::Node* one = waiting.back();
+
+        waiting.pop_back();
+
+        if (auto* button = dynamic_cast<tal::Button*>(one); button != nullptr && button->action().text() == text) {
+            button->action().run();
+
+            return true;
+        }
+
+        for (tal::Node& child : one->children()) waiting.push_back(&child);
+    }
+
+    return false;
+}
+
+// A tidying of /Filmy of `desk` stopped after its first two steps: Diuna moved, Heat refused by a
+// film of that name where it goes.
+void stopped(Desk& desk) {
+    const tal::Port<tal::fs::Files> files{desk.memory};
+    const Path root{"/Filmy"};
+    auto log = std::make_shared<TidyLog>();
+
+    desk.folder("/Filmy/Heat (1995)");
+    desk.file("/Filmy/Heat (1995)/Heat (1995).mkv", "taken");
+    log->steps = twa::planned(root, root / "Diuna.2021.2160p.WEB-DL.mkv", false, Recognized{Standing::moving, {}, "Diuna.2021.2160p.WEB-DL.mkv", "Diuna (2021)/Diuna (2021).mkv"});
+
+    for (TidyStep& one : twa::planned(root, root / "Heat [1080p].mkv", false, Recognized{Standing::moving, {}, "Heat [1080p].mkv", "Heat (1995)/Heat (1995).mkv"})) log->steps.push_back(one);
+
+    try {
+        (void)tal::wait(desk.loop, twa::carried_out(files, root, log));
+    } catch (const tal::Trouble&) {
+    }
+}
+
+}
+
+// A folder of a library whose tidying stopped says so over its table: when, after how many of how
+// many steps and why, that the files are whole, and "Finish", "Undo" and "Later". Finished, the
+// rest is done and the journal has the whole tidying; taken back, the steps done go back; "Later"
+// only hides it, and the next card of the library says it again.
+TRIAL("Tidying: a tidying that stopped is finished, taken back or left for later") {
+    for (int way = 0; way < 3; ++way) {
+        Desk desk;
+        Scene scene{{.screen = {140, 34}}};
+
+        shelved(desk);
+        stopped(desk);
+
+        Shown shown{desk, scene};
+        auto* folder = dynamic_cast<twa::FolderCard*>(shown.screen->workspace().active()->card());
+        tal::Node& view = *shown.screen->workspace().active()->view();
+
+        OUGHT(folder != nullptr && folder->interrupted() != nullptr);
+        SAME(folder->interrupted()->done(), std::size_t{3});
+        OUGHT(scene.where(twa::said::tidy::whole().substr(0, 20)).has_value());
+        OUGHT(scene.where(twa::said::tidy::finish("1")).has_value());
+        OUGHT(scene.where(twa::said::tidy::take_back("3")).has_value());
+
+        const std::size_t records = shown.screen->journal().records().size();
+
+        if (way == 0) {
+            desk.gone("/Filmy/Heat (1995)/Heat (1995).mkv");
+
+            OUGHT(pressed(view, twa::said::tidy::finish("1")));
+            QUIETED(desk.loop);
+            scene.wait(0ms);
+
+            OUGHT(folder->interrupted() == nullptr);
+            OUGHT(on_disk(desk, "/Filmy/Heat (1995)/Heat (1995).mkv"));
+            SAME(shown.screen->journal().records().size(), records + 1);
+            OUGHT(!scene.where(twa::said::tidy::finish("1")).has_value());
+        } else if (way == 1) {
+            OUGHT(pressed(view, twa::said::tidy::take_back("3")));
+            QUIETED(desk.loop);
+            scene.wait(0ms);
+
+            OUGHT(folder->interrupted() == nullptr);
+            OUGHT(on_disk(desk, "/Filmy/Diuna.2021.2160p.WEB-DL.mkv"));
+            OUGHT(!on_disk(desk, "/Filmy/Diuna (2021)"));
+            SAME(shown.screen->journal().records().size(), records);
+        } else {
+            OUGHT(pressed(view, twa::said::tidy::later()));
+            QUIETED(desk.loop);
+            scene.wait(0ms);
+
+            OUGHT(folder->interrupted() == nullptr);
+            OUGHT(!scene.where(twa::said::tidy::finish("1")).has_value());
+
+            folder->refresh();
+            QUIETED(desk.loop);
+
+            OUGHT(folder->interrupted() == nullptr);
+            OUGHT(tal::wait(desk.loop, twa::pending_tidy(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"})).has_value());
+        }
+    }
+}

@@ -18,6 +18,7 @@
 #include "layouts.hpp"
 #include "said.hpp"
 #include "about.hpp"
+#include "tidying.hpp"
 #include "tree.hpp"
 
 namespace twa {
@@ -208,10 +209,11 @@ Card& Workspace::add(std::shared_ptr<Card> card, Pane& into) {
 }
 
 // Gives every folder card the orders chosen by hand in the folders (`sortings`), which it takes on
-// as it shows a folder and keeps its own in.
+// as it shows a folder and keeps its own in, and the places of the network kept (`places`), which
+// this computer shows and a share gone into joins.
 void Workspace::remembered() {
     for (Card* one : cards())
-        if (auto* folder = dynamic_cast<FolderCard*>(one)) folder->remember(sortings_);
+        if (auto* folder = dynamic_cast<FolderCard*>(one)) folder->remember(sortings_, places_);
 }
 
 // Closes `card`: its pane shows the card before it (after it, for the first), or nothing when it
@@ -643,9 +645,11 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 
 // Listens to `pane`: what is dropped on it, its strip picking, closing, asking for, lifting and
 // landing cards, entries carried from it landing, files asked to be opened, filters given, options
-// and properties asked to be changed, places of a tree opened and pinned, licences asked for, and
-// "Open a card" (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`, `PropertyAsked`,
-// `TreeOpened`, `TreePinned`, `LicenceAsked`, `CardAsked` and `OpenAsked` of the workspace).
+// and properties asked to be changed, places of a tree opened and pinned, licences and places of
+// the network and the window "Go to" asked for, and "Open a card" (told on as `FileOpenAsked`,
+// `Filtered`, `OptionAsked`, `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`,
+// `PlaceAsked`, `GoAsked`, `CardAsked` and `OpenAsked` of the workspace), and tidyings done and
+// titles asked for (`Tidied`, `TitleAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -687,6 +691,26 @@ void Workspace::heard(Pane& pane) {
     }));
     hooks.add(pane.on<LicenceAsked>([this](LicenceAsked& what) {
         LicenceAsked told_on{what.licence};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<PlaceAsked>([this](PlaceAsked& what) {
+        PlaceAsked told_on{what.server};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<GoAsked>([this](GoAsked&) {
+        GoAsked told_on;
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<Tidied>([this](Tidied& what) {
+        Tidied told_on{what.traces};
+
+        notified(told_on);
+    }));
+    hooks.add(pane.on<TitleAsked>([this](TitleAsked& what) {
+        TitleAsked told_on{what.name};
 
         notified(told_on);
     }));

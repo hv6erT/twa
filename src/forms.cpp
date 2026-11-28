@@ -659,5 +659,52 @@ void RecordForm::chosen(ShortcutChosen::Way way) {
     notified(made);
 }
 
+// The window of the key of TMDB (in the class "keying"): what it takes, a field that hides what is
+// typed, where the key goes (`store`, the system's) and where a key is had for free; "Save" (Enter)
+// tells `KeyGiven` with it, which may be refused (`refused`); "Show" shows it and hides it again;
+// "Forget the key" tells `KeyForgotten`. twa holds the key only on its way to the store.
+KeyForm::KeyForm(std::string_view store) : Form(said::sources::key_title()) {
+    add_class("keying");
+
+    (void)body().children().add<tal::Label>(said::sources::key_label());
+    field_ = &body().children().add<tal::Field>();
+    field_->hidden = true;
+    field_->share(tal::Share{1, 40});
+    note_ = &body().children().add<tal::Label>(said::sources::key_goes(std::string{store}));
+    note_->wrap = true;
+    body().children().add<tal::Label>(said::sources::key_free()).add_class("hint");
+    save_ = std::make_shared<tal::Action>(said::sources::save(), std::nullopt, tal::Key{tal::Code::enter});
+    show_ = std::make_shared<tal::Action>(said::sources::show());
+    forget_ = std::make_shared<tal::Action>(said::sources::forget());
+    cancel_ = std::make_shared<tal::Action>(said::forms::cancel());
+    answer(save_);
+    answer(show_);
+    answer(forget_);
+    answer(cancel_);
+
+    heard_.add(save_->on<tal::Run>([this](tal::Run&) {
+        if (field_->text->empty()) return;
+
+        KeyGiven given{*field_->text};
+
+        notified(given);
+    }));
+    heard_.add(show_->on<tal::Run>([this](tal::Run&) {
+        field_->hidden = !*field_->hidden;
+        show_->text(*field_->hidden ? said::sources::show() : said::sources::hide());
+    }));
+    heard_.add(forget_->on<tal::Run>([this](tal::Run&) {
+        KeyForgotten forgotten;
+
+        notified(forgotten);
+    }));
+    heard_.add(cancel_->on<tal::Run>([this](tal::Run&) { close(); }));
 }
 
+// Says why the key was not kept; the window stays open.
+void KeyForm::refused(std::string why) { note_->text = std::move(why); }
+
+// The focus goes to the field once the window is shown.
+void KeyForm::focused() { standing_ = standing(*this, *field_); }
+
+}

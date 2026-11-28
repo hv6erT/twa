@@ -78,7 +78,10 @@ std::string named_layout(std::string_view id) {
 // "joins"). An id twa does not know is left out. The arrows move the cursor (up and down a row),
 // Tab the chosen cell, Enter or a click picks a tile (a click the cell under it), a digit from 1
 // picks that tile at once: `LayoutPicked` with its name and cell. The cursor starts on `current`.
-Gallery::Gallery(std::vector<std::string> offered, std::string current) : current_(std::move(current)) {
+// With the name of a card `carried`, its chosen cell shows "◆" and the name under its words (the
+// part "carried"), and the card carried over the gallery lights the cell under it; dropped on a
+// cell, it picks it.
+Gallery::Gallery(std::vector<std::string> offered, std::string current, std::optional<std::string> carried) : current_(std::move(current)), carried_(std::move(carried)) {
     add_class("gallery");
     focusable(true);
 
@@ -126,6 +129,25 @@ Gallery::Gallery(std::vector<std::string> offered, std::string current) : curren
         if (*at != now) cell_.reset();
 
         what.take();
+    }));
+
+    hooks_.add(on<tal::DragOver>([this](tal::DragOver& what) {
+        if (!carried_) return;
+
+        const std::optional<Pointed> under = pointed_at(what.screen);
+
+        if (under != pointed_) {
+            pointed_ = under;
+            repaint();
+        }
+
+        if (under && under->cell) what.accept(*this);
+    }));
+
+    hooks_.add(on<tal::Dropped>([this](tal::Dropped&) {
+        if (!carried_ || !pointed_ || !pointed_->cell) return;
+
+        pick(pointed_->tile, pointed_->cell);
     }));
 
     hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
@@ -218,9 +240,12 @@ void Gallery::paint(tal::Canvas& onto) const {
             const std::string said = shown ? said_of(seat, roomy) : std::string{};
             const int wide = tal::text::width(said, rendering());
             tal::Canvas inside = onto.within(area);
+            const bool landing = shown && carried_ && chosen() == at_cell;
 
             inside.fill(tal::Area{{0, 0}, area.size}, look_of);
-            (void)inside.put({std::max((area.size.wide - wide) / 2, 0), (area.size.high - 1) / 2}, said, look_of);
+            (void)inside.put({std::max((area.size.wide - wide) / 2, 0), (area.size.high - 1) / 2 - (landing ? 1 : 0)}, said, look_of);
+
+            if (landing) (void)inside.put({0, (area.size.high - 1) / 2 + 1}, "◆ " + *carried_, look("carried", states));
         }
     }
 }
@@ -275,10 +300,23 @@ std::optional<Gallery::Pointed> Gallery::pointed_at(tal::Spot screen) const {
 // The window of the layouts, large as no other (in the class "layouts"), loose: the gallery of the
 // layouts `offered`, the cursor on `current`. A layout picked goes to `chosen` with its cell, and
 // the window closes; Esc, or a press outside it (which goes on to what lies beneath), closes it.
-LayoutsForm::LayoutsForm(std::vector<std::string> offered, std::string current, std::function<void(std::string, std::optional<std::size_t>)> chosen)
-    : Window(said::layouts::title(), tal::Modal::loose), chosen_(std::move(chosen)) {
+// For a card `carried` (its name), the title asks where it should go, and a hint under the gallery
+// says how.
+LayoutsForm::LayoutsForm(std::vector<std::string> offered, std::string current, std::function<void(std::string, std::optional<std::size_t>)> chosen,
+                         std::optional<std::string> carried)
+    : Window(carried ? said::layouts::placing(*carried) : said::layouts::title(), tal::Modal::loose), chosen_(std::move(chosen)) {
     add_class("layouts");
-    gallery_ = &children().add<Gallery>(std::move(offered), std::move(current));
+
+    tal::Column& column = children().add<tal::Column>();
+
+    gallery_ = &column.children().add<Gallery>(std::move(offered), std::move(current), carried);
+
+    if (carried) {
+        tal::Label& hint = column.children().add<tal::Label>(said::layouts::place_hint());
+
+        hint.add_class("hint");
+        hint.elide = tal::Elide::end;
+    }
 
     heard_.add(gallery_->on<LayoutPicked>([this](LayoutPicked& what) {
         const std::string layout = what.layout;

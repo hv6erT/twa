@@ -4,6 +4,10 @@
     "order": ["one", "cols2", "rows2", "left1", "top1", "cols3", "grid4", "left3"],
     "hidden": []
   },
+  "sources": {
+    "order": ["tmdb", "wikidata", "tvmaze", "anilist", "imdb"],
+    "off": ["imdb"]
+  },
   "look": {
     "skin": "zmierzch"
   },
@@ -76,10 +80,12 @@
     "console-new": "Ctrl+O",
     "library-new": "Alt+B",
     "library-options": "",
+    "library-tidy": "Alt+U",
     "tree": "Alt+D",
     "card-next": "Ctrl+PgDn",
     "card-previous": "Ctrl+PgUp",
     "folder-up": "Backspace",
+    "folder-go": "Ctrl+L",
     "folder-back": "Alt+Left",
     "folder-forward": "Alt+Right",
     "folder-refresh": "Ctrl+R",

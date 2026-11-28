@@ -15,6 +15,7 @@
 #include "carried.hpp"
 #include "info.hpp"
 #include "said.hpp"
+#include "shelving.hpp"
 
 namespace twa {
 
@@ -38,6 +39,34 @@ std::string filled(const tal::fs::Volume& one) {
     std::string made;
 
     for (int cell = 0; cell < fill_cells; ++cell) made += cell < full ? "▰" : "▱";
+
+    return made;
+}
+
+// A column that takes the focus, so that the keys come to the view of a notice without answers.
+class Notice : public tal::Column {
+public:
+    Notice() : tal::Column(1) { focusable(true); }
+};
+
+// Whether `one` and `other` are the same share of the same server, in any case of letters.
+bool same_share(const tal::fs::Share& one, const tal::fs::Share& other) {
+    const auto lowered = [](std::string text) {
+        for (char& letter : text)
+            if (letter >= 'A' && letter <= 'Z') letter = static_cast<char>(letter - 'A' + 'a');
+
+        return text;
+    };
+
+    return lowered(one.server) == lowered(other.server) && lowered(one.name) == lowered(other.name);
+}
+
+// Takes the children of `one` out of it, kept alive in what comes back: one of them may be
+// telling an event that led here, so they go only at the next change.
+std::vector<std::shared_ptr<tal::Node>> emptied(tal::Node& one) {
+    std::vector<std::shared_ptr<tal::Node>> made;
+
+    while (!one.children().empty()) made.push_back(one.children().remove(*one.children().begin()));
 
     return made;
 }
@@ -121,6 +150,7 @@ public:
         tal::fs::Entry entry;
         bool up = false;
         std::optional<tal::fs::Volume> volume;
+        std::optional<Place> place{};
     };
 
     // Shows `made` in place of what it showed, the names marked where `filter` finds its text, in
@@ -132,6 +162,18 @@ public:
         bytes_ = bytes;
         told(tal::Changes{tal::Changes::Kind::reset});
     }
+
+    // Shows the rows as `one` recognizes them, in the columns of a library (the state first), or as
+    // plain entries without it.
+    void recognized(std::shared_ptr<const Recognition> one) { recognition_ = std::move(one); }
+
+    // Every row told changed, as the recognition went on.
+    void retold() {
+        if (!rows_.empty()) told(tal::Changes{tal::Changes::Kind::changed, 0, rows_.size()});
+    }
+
+    // The name of the row `row`, as the column of names shows it.
+    [[nodiscard]] std::string named(std::size_t row) const { return entry(row, recognition_ != nullptr && !rows_[row].place && !rows_[row].volume ? 1 : 0).text; }
 
     // The entries cut to the clipboard, as the system compares their paths (`compared`); every row
     // is told changed when they change.
@@ -153,6 +195,20 @@ public:
     [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override {
         const Row& one = rows_[row];
         const bool folder = one.up || foldered(one.entry);
+
+        if (one.place) return placed(*one.place, column);
+
+        if (recognition_ != nullptr && !one.volume) {
+            if (column == 0) {
+                const Recognized* known = one.up ? nullptr : recognition_->of(one.entry.where.name());
+
+                return tal::Entry{known != nullptr ? std::string{standing_sign(known->standing)} : std::string{}, "state", {}, tal::Elide::none, false};
+            }
+
+            if (column >= 2) return shelved(one, column);
+
+            --column;
+        }
 
         if (one.volume) {
             const bool known = one.volume->total != 0;
@@ -199,6 +255,32 @@ public:
 private:
     enum class Column { size, modified, created, attributes };
 
+    // The text of the place of the network `one` in the column `column` of this computer: a
+    // heading in the part "group"; a share as it is written, connected or remembered, the latter
+    // with what Enter does; a server, with what Enter does; the row that adds a place.
+    [[nodiscard]] static tal::Entry placed(const Place& one, std::size_t column) {
+        const auto plain = [](std::string text, std::string part = {}) { return tal::Entry{std::move(text), std::move(part), {}, tal::Elide::end, false}; };
+
+        switch (one.kind) {
+            case Place::Kind::heading: return column == 0 ? plain(one.text, "group") : tal::Entry{};
+            case Place::Kind::adding: return column == 0 ? plain(one.text, "folder") : tal::Entry{};
+            case Place::Kind::server:
+                if (column == 0) return plain(one.text, "folder");
+                if (column == 1) return plain(said::folder::server());
+                if (column == 4) return plain(said::folder::lists(), "hint");
+
+                return tal::Entry{};
+            case Place::Kind::share:
+                if (column == 0) return plain(one.text, "folder");
+                if (column == 1) return plain(one.connected ? said::folder::connected() : said::folder::remembered());
+                if (column == 4 && !one.connected) return plain(said::folder::connects(), "hint");
+
+                return tal::Entry{};
+        }
+
+        return tal::Entry{};
+    }
+
     // What the column `column` (from 1, after the name) of the rows shows, of those shown.
     [[nodiscard]] Column column_at(std::size_t column) const {
         std::vector<Column> shown;
@@ -214,7 +296,25 @@ private:
         return column - 1 < shown.size() ? shown[column - 1] : Column::attributes;
     }
 
+    // The title, the year and the length the recognition gives `one` in the column `column` of a
+    // library; a title to be decided with "?".
+    [[nodiscard]] tal::Entry shelved(const Row& one, std::size_t column) const {
+        const Recognized* known = one.up ? nullptr : recognition_->of(one.entry.where.name());
+
+        if (known == nullptr || known->name.title.empty()) return tal::Entry{};
+
+        const Named& name = known->name;
+        std::string text;
+
+        if (column == 2) text = known->standing == Standing::deciding ? said::shelf::undecided(name.title) : name.title;
+        else if (column == 3 && name.year) text = std::to_string(*name.year) + (name.last_year ? "–" + std::to_string(*name.last_year) : std::string{});
+        else if (column == 4) text = known->length;
+
+        return tal::Entry{std::move(text), column == 2 ? "" : "hint", {}, column == 2 ? tal::Elide::end : tal::Elide::none, false};
+    }
+
     std::vector<Row> rows_;
+    std::shared_ptr<const Recognition> recognition_;
     Columns columns_;
     bool bytes_ = false;
     std::set<std::string> cut_;
@@ -299,6 +399,51 @@ void Sortings::read(const tal::json::Value& record) {
     }
 }
 
+// Keeps the place of the network `one` (a share, or a server alone), without the rest of its
+// path, unless the same server and share are kept already, in any case of letters; whether it was
+// kept.
+bool Places::add(tal::fs::Share one) {
+    one.rest.clear();
+
+    if (std::any_of(kept_.begin(), kept_.end(), [&one](const tal::fs::Share& kept) { return same_share(kept, one); })) return false;
+
+    kept_.push_back(std::move(one));
+
+    return true;
+}
+
+// Forgets the place `one`; whether it was kept.
+bool Places::remove(const tal::fs::Share& one) {
+    const auto found = std::find_if(kept_.begin(), kept_.end(), [&one](const tal::fs::Share& kept) { return same_share(kept, one); });
+
+    if (found == kept_.end()) return false;
+
+    kept_.erase(found);
+
+    return true;
+}
+
+// The places as they are kept with the state: their addresses, as the system writes them.
+tal::json::Value Places::saved() const {
+    tal::json::Value made = tal::json::Value::array();
+
+    for (const tal::fs::Share& one : kept_) made.push(tal::fs::written(one));
+
+    return made;
+}
+
+// Takes the places kept from `record` (`saved`), in place of those there were; what is not the
+// address of a share or a server is passed over.
+void Places::read(const tal::json::Value& record) {
+    kept_.clear();
+
+    if (record.kind() != tal::json::Kind::array) return;
+
+    for (std::size_t at = 0; at < record.size(); ++at)
+        if (record.at(at).kind() == tal::json::Kind::string)
+            if (std::optional<tal::fs::Share> one = tal::fs::addressed(record.at(at).string())) (void)add(std::move(*one));
+}
+
 // A card out of its record in a layout (`saved`): its id, the folder (an empty one for this
 // computer), the order and the entry the cursor stood on. A record that is not such throws
 // `Trouble` of kind `malformed`.
@@ -328,8 +473,12 @@ std::shared_ptr<FolderCard> FolderCard::restored(tal::Port<tal::fs::Files> files
 }
 
 // Takes the orders chosen by hand in the folders from `kept` and keeps them there: a folder shown
-// anew takes its order, and an order chosen goes there for its folder.
-void FolderCard::remember(std::shared_ptr<Sortings> kept) { sortings_ = std::move(kept); }
+// anew takes its order, and an order chosen goes there for its folder. This computer shows the
+// places of the network kept in `places` too.
+void FolderCard::remember(std::shared_ptr<Sortings> kept, std::shared_ptr<Places> places) {
+    sortings_ = std::move(kept);
+    kept_places_ = std::move(places);
+}
 
 // The name of the folder shown, the whole path of a root, or "This computer".
 std::string FolderCard::title() const {
@@ -362,7 +511,7 @@ std::shared_ptr<tal::Model> FolderCard::rows() const { return rows_; }
 std::vector<std::string> FolderCard::names() const {
     std::vector<std::string> made;
 
-    for (std::size_t row = 0; row < rows_->rows(); ++row) made.push_back(rows_->entry(row, 0).text);
+    for (std::size_t row = 0; row < rows_->rows(); ++row) made.push_back(rows_->named(row));
 
     return made;
 }
@@ -407,12 +556,12 @@ std::vector<tal::fs::Entry> FolderCard::marked() const {
     return made;
 }
 
-// How many entries the card shows ("..", which is none, aside).
+// How many entries the card shows (".." and the places of the network of this computer aside).
 std::size_t FolderCard::count() const {
     std::size_t many = 0;
 
     for (std::size_t row = 0; row < rows_->rows(); ++row)
-        if (!rows_->at(row).up) ++many;
+        if (!rows_->at(row).up && !rows_->at(row).place) ++many;
 
     return many;
 }
@@ -604,12 +753,26 @@ std::vector<tal::fs::Entry> FolderCard::lifted(std::size_t row) const {
     return marked(row) ? marked() : std::vector<tal::fs::Entry>{rows_->at(row).entry};
 }
 
-// Enter or a double click on `row`: into a folder or a volume, or up from ".."; any other entry is
-// told on as `FileOpenAsked`, for the screen to open.
+// Enter or a double click on `row`: into a folder or a volume, or up from ".."; into a share of
+// the network (`reach`); a server, or the row that adds a place, asks for the window of a place
+// (`PlaceAsked`, with the server); a heading does nothing. Any other entry is told on as
+// `FileOpenAsked`, for the screen to open.
 void FolderCard::picked(std::size_t row) {
     if (row >= rows_->rows()) return;
 
     const Rows::Row& one = rows_->at(row);
+
+    if (one.place) {
+        if (one.place->kind == Place::Kind::share) {
+            reach(one.place->share);
+        } else if (one.place->kind != Place::Kind::heading) {
+            PlaceAsked asked{one.place->kind == Place::Kind::server ? std::optional<tal::fs::Share>{one.place->share} : std::nullopt};
+
+            told(asked);
+        }
+
+        return;
+    }
 
     if (one.up) {
         up();
@@ -626,6 +789,134 @@ void FolderCard::picked(std::size_t row) {
     FileOpenAsked asked{files_, one.entry};
 
     told(asked);
+}
+
+// The place of the network of `row` of this computer, or none.
+std::optional<Place> FolderCard::place(std::size_t row) const { return row < rows_->rows() ? rows_->at(row).place : std::nullopt; }
+
+// Goes into the share `one`, reached with the login the system holds or, when the server refuses
+// it, through the system's window asking for one (`Reaching::Stage::connecting` meanwhile); a
+// share that does not go shows why (`failed`), the card staying where it was. The place is kept
+// among those of this computer once it went.
+void FolderCard::reach(tal::fs::Share one) {
+    ++generation_;
+    reads_.cancel();
+    reaches_.cancel();
+    reading_ = false;
+    reaching_ = Reaching{Reaching::Stage::none, tal::fs::written(one), one};
+    reaches_.run(joined(std::move(one), false, generation_));
+}
+
+// Asks for the window "Go to" (`GoAsked`).
+void FolderCard::going() {
+    GoAsked asked;
+
+    told(asked);
+}
+
+// Asks to be closed (`CloseAsked`).
+void FolderCard::close() {
+    CloseAsked asked{*this};
+
+    told(asked);
+}
+
+// Tries again what did not go: the share that failed, or the folder unavailable.
+void FolderCard::retry() {
+    if (reaching_.stage == Reaching::Stage::failed) reach(reaching_.share);
+    else if (reaching_.stage == Reaching::Stage::offline) refresh();
+}
+
+// Connects to the share that failed through the system's window asking for a login anew.
+void FolderCard::relogin() {
+    if (reaching_.stage != Reaching::Stage::failed) return;
+
+    ++generation_;
+    reaching_.stage = Reaching::Stage::connecting;
+    restated();
+    reaches_.run(joined(reaching_.share, true, generation_));
+}
+
+// Gives up a share being connected to, or one that failed: the card shows what it showed.
+void FolderCard::unreached() {
+    if (reaching_.stage != Reaching::Stage::connecting && reaching_.stage != Reaching::Stage::failed) return;
+
+    ++generation_;
+    reaches_.cancel();
+    reaching_ = Reaching{};
+    restated();
+}
+
+// Reaches `one` with the login held, unless `again`; where that is refused, or with `again`,
+// connects through the system's window; then goes into it, keeping the place, or shows why not;
+// nothing once another read or reach began (`generation`).
+tal::Task<void> FolderCard::joined(tal::fs::Share one, bool again, std::uint64_t generation) {
+    std::optional<tal::Path> path;
+    tal::Kind kind = tal::Kind::other;
+    std::string why;
+
+    if (!again) {
+        try {
+            path = co_await files_->reach(one);
+        } catch (const tal::Trouble& trouble) {
+            kind = trouble.kind();
+            why = trouble.what();
+        }
+    }
+
+    if (generation != generation_) co_return;
+
+    if (!path && (again || kind == tal::Kind::denied)) {
+        reaching_.stage = Reaching::Stage::connecting;
+        restated();
+
+        try {
+            path = co_await files_->connect(one, again);
+        } catch (const tal::Trouble& trouble) {
+            kind = trouble.kind();
+            why = trouble.what();
+        }
+
+        if (generation != generation_) co_return;
+    }
+
+    if (!path) {
+        reaching_ = Reaching{Reaching::Stage::failed, tal::fs::written(one), one, kind, why};
+        restated();
+
+        co_return;
+    }
+
+    if (kept_places_ != nullptr) (void)kept_places_->add(one);
+
+    reaching_ = Reaching{};
+    started(*path, std::nullopt, Way::go, false);
+}
+
+// The places of the network of this computer under the heading "Network": the shares the system is
+// connected to or remembers (`connections`), then those kept and the servers kept, not among them,
+// then the row that adds a place.
+std::vector<Place> FolderCard::networked(const std::vector<tal::fs::Connection>& connections) const {
+    std::vector<Place> made{Place{Place::Kind::heading, said::folder::network()}};
+    std::vector<tal::fs::Share> listed;
+
+    for (const tal::fs::Connection& one : connections) {
+        made.push_back(Place{Place::Kind::share, tal::fs::written(one.share), one.share, one.connected});
+        listed.push_back(one.share);
+    }
+
+    if (kept_places_ != nullptr)
+        for (const tal::fs::Share& one : kept_places_->all()) {
+            if (std::any_of(listed.begin(), listed.end(), [&one](const tal::fs::Share& there) { return same_share(there, one); })) continue;
+
+            const bool server = one.name.empty();
+
+            made.push_back(Place{server ? Place::Kind::server : Place::Kind::share, server ? one.server : tal::fs::written(one), one, false});
+        }
+
+    made.push_back(Place{Place::Kind::adding, said::folder::place_add()});
+
+    return made;
 }
 
 // The entries cut to the clipboard, `paths`: their rows show so (the part "cut") in whatever
@@ -669,7 +960,7 @@ void FolderCard::searched(std::string_view start) {
 
         if (rows_->at(row).up) continue;
 
-        if (tal::text::folded(rows_->entry(row, 0).text).rfind(wanted, 0) == 0) {
+        if (tal::text::folded(rows_->named(row)).rfind(wanted, 0) == 0) {
             cursor(row);
 
             return;
@@ -683,18 +974,25 @@ void FolderCard::searched(std::string_view start) {
 void FolderCard::started(tal::Path to, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps) {
     ++generation_;
     reads_.cancel();
+
+    if (reaching_.stage != Reaching::Stage::offline) reaching_ = Reaching{};
+
     wanted_ = to;
     reading_ = true;
     restated();
     reads_.run(read(std::move(to), generation_, std::move(cursor), way, keep, steps));
 }
 
-// Reads `to` (the volumes, for this computer, an empty path) and shows it, unless another read
-// began meanwhile (`generation`); a read that fails leaves the card as it was, with the trouble.
+// Reads `to` (the volumes and the places of the network, for this computer, an empty path) and
+// shows it, unless another read began meanwhile (`generation`); a read that fails leaves the card
+// as it was, with the trouble, but one that fails as the network does not answer (`broken`) shows
+// `to` unavailable, empty and unwatched (`Reaching::Stage::offline`) until a read of it goes.
 tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps) {
     std::vector<tal::fs::Entry> entries;
     std::vector<tal::fs::Volume> volumes;
+    std::vector<tal::fs::Connection> connections;
     std::string failed;
+    tal::Kind kind = tal::Kind::other;
 
     try {
         if (to.empty()) {
@@ -704,13 +1002,23 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
         }
     } catch (const tal::Trouble& one) {
         failed = one.what();
+        kind = one.kind();
+    }
+
+    if (to.empty() && failed.empty()) {
+        try {
+            connections = co_await files_->connections();
+        } catch (const tal::Trouble&) {
+        }
     }
 
     if (generation != generation_) co_return;
 
     reading_ = false;
 
-    if (!failed.empty()) {
+    const bool offline = !failed.empty() && kind == tal::Kind::broken && !to.empty();
+
+    if (!failed.empty() && !offline) {
         trouble_ = said::folder::unreadable(to.text(), failed);
         restated();
 
@@ -718,6 +1026,11 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     }
 
     trouble_.clear();
+
+    const bool was_offline = reaching_.stage == Reaching::Stage::offline;
+
+    reaching_ = offline ? Reaching{Reaching::Stage::offline, to.text(), {}, kind, failed} : Reaching{};
+    places_ = to.empty() ? networked(connections) : std::vector<Place>{};
 
     const bool moved_away = !to.same(folder_);
     const std::optional<tal::fs::Entry> was = current();
@@ -748,7 +1061,7 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
         case Way::stay: break;
     }
 
-    const bool unwatched = watching_ == 0 || moved_away;
+    const bool unwatched = watching_ == 0 || moved_away || was_offline;
 
     if (moved_away) filter_ = Filter{{}, filter_.how()};
 
@@ -769,11 +1082,155 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
         watches_.cancel();
     }
 
-    if (unwatched && !computer()) {
+    if (unwatched && !computer() && !offline) {
         tal::fs::Watch watch = files_->watch(folder_);
 
         if (watch.held()) watches_.run(watched(std::move(watch), watching_));
     }
+
+    if (!offline) shelves_.run(shelved(folder_, generation_));
+}
+
+// Finds whether `folder` lies in a library of films and, when it does, recognizes its entries in
+// the background (`Recognition`, the one there was for the same library going on), the card
+// showing the columns of a library and telling `Tallied` as the recognition goes; else shows plain
+// entries again. Nothing once another read began (`generation`).
+tal::Task<void> FolderCard::shelved(tal::Path folder, std::uint64_t generation) {
+    std::optional<std::pair<tal::Path, Shelf>> found;
+
+    if (!folder.empty()) {
+        try {
+            found = co_await shelf_of(files_, folder);
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    if (generation != generation_) co_return;
+
+    const bool films = found && found->second.found == Found::library && found->second.library.holding == Holding::films;
+
+    if (!films) {
+        if (recognition_ == nullptr) co_return;
+
+        recognition_.reset();
+        recognizing_ = tal::Hook{};
+        sift_.reset();
+        shown(entries_, std::nullopt, true);
+        restated();
+        tallied();
+
+        co_return;
+    }
+
+    if (recognition_ == nullptr || !recognition_->root().same(found->first)) {
+        recognition_ = std::make_shared<Recognition>(files_, found->first, found->second.library);
+        recognizing_ = recognition_->on<Recognizing>([this](Recognizing&) { recognized(); });
+        sift_.reset();
+    }
+
+    recognition_->start(folder_, entries_);
+    shown(entries_, std::nullopt, true);
+    restated();
+
+    if (postponed_ || resuming_) co_return;
+
+    const tal::Path root = recognition_->root();
+    std::optional<TidyLog> log = co_await pending_tidy(files_, root);
+
+    if (generation != generation_ || recognition_ == nullptr || !recognition_->root().same(root)) co_return;
+
+    interrupted_ = log ? std::make_shared<TidyLog>(std::move(*log)) : nullptr;
+    restated();
+}
+
+// "Finish": carries out the rest of the tidying that stopped (`carried_out`), told to the journal
+// (`Tidied`) once done.
+void FolderCard::resume() {
+    if (interrupted_ == nullptr || resuming_) return;
+
+    resuming_ = true;
+    restated();
+    resumes_.run(resumed(true));
+}
+
+// "Undo": takes back what the tidying that stopped did (`taken_back`).
+void FolderCard::take_back() {
+    if (interrupted_ == nullptr || resuming_) return;
+
+    resuming_ = true;
+    restated();
+    resumes_.run(resumed(false));
+}
+
+// "Later": the card no longer says that the tidying stopped; it stays in the library for later.
+void FolderCard::postpone() {
+    if (interrupted_ == nullptr || resuming_) return;
+
+    interrupted_.reset();
+    postponed_ = true;
+    restated();
+}
+
+// Finishes the tidying that stopped (`forward`), or takes it back; then the card reads its folder
+// again. One that stops again says so anew.
+tal::Task<void> FolderCard::resumed(bool forward) {
+    const std::shared_ptr<TidyLog> log = interrupted_;
+    const tal::Path root = recognition_ != nullptr ? recognition_->root() : folder_;
+    std::vector<Operation::Trace> traces;
+    bool went = true;
+
+    try {
+        if (forward) traces = co_await carried_out(files_, root, log);
+        else co_await taken_back(files_, root, log);
+    } catch (const tal::Trouble&) {
+        went = false;
+    }
+
+    resuming_ = false;
+
+    if (went) {
+        interrupted_.reset();
+
+        if (forward) {
+            Tidied tidied{std::move(traces)};
+
+            told(tidied);
+        }
+    }
+
+    restated();
+    refresh();
+}
+
+// The recognition went on: every row shows anew, the rows sifted by a state sifted again, and the
+// card tells `Tallied`.
+void FolderCard::recognized() {
+    if (sift_) shown(entries_, std::nullopt, true);
+    else rows_->retold();
+
+    tallied();
+}
+
+// Shows only the entries that stand as `one` (a click on a count of the library), or all again
+// for none or the same once more; the card tells `Tallied`.
+void FolderCard::sift(std::optional<Standing> one) {
+    if (recognition_ == nullptr) return;
+
+    sift_ = one == sift_ ? std::nullopt : one;
+    shown(entries_, std::nullopt, true);
+    tallied();
+}
+
+// Gives up the recognition in the background; what waits stays waiting.
+void FolderCard::unrecognized() {
+    if (recognition_ != nullptr) recognition_->stop();
+}
+
+// Tells `Tallied`.
+void FolderCard::tallied() const {
+    Tallied made;
+
+    told(made);
 }
 
 // Reads the folder again whenever it changes, while it is the one watched (`generation`).
@@ -801,7 +1258,7 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
     if (keep) {
         for (const tal::fs::Entry& one : marked()) marked_names.emplace_back(one.where.name());
 
-        if (rows_->rows() != 0) at = rows_->entry(std::min(cursor_, rows_->rows() - 1), 0).text;
+        if (rows_->rows() != 0) at = rows_->named(std::min(cursor_, rows_->rows() - 1));
     }
 
     if (cursor) at = cursor;
@@ -829,6 +1286,8 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
 
     std::vector<Rows::Row> made;
 
+    if (computer()) made.push_back(Rows::Row{{}, false, std::nullopt, Place{Place::Kind::heading, said::folder::drives()}});
+
     for (const tal::fs::Volume& one : volumes_) {
         tal::fs::Entry place;
 
@@ -836,6 +1295,8 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
         place.type = tal::fs::Type::folder;
         made.push_back(Rows::Row{std::move(place), false, one});
     }
+
+    for (const Place& one : places_) made.push_back(Rows::Row{{}, false, std::nullopt, one});
 
     if (!computer()) {
         const bool topmost = folder_.root() || folder_.parent().empty() || folder_.parent().same(folder_);
@@ -846,10 +1307,20 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
         made.push_back(Rows::Row{std::move(up), true, std::nullopt});
     }
 
-    for (tal::fs::Entry& one : entries)
-        if (seen(one) && filter_.admits(one)) made.push_back(Rows::Row{std::move(one), false, std::nullopt});
+    for (tal::fs::Entry& one : entries) {
+        if (!seen(one) || !filter_.admits(one)) continue;
+
+        if (sift_ && recognition_ != nullptr) {
+            const Recognized* known = recognition_->of(one.where.name());
+
+            if (known == nullptr || known->standing != *sift_) continue;
+        }
+
+        made.push_back(Rows::Row{std::move(one), false, std::nullopt});
+    }
 
     settling_ = true;
+    rows_->recognized(recognition_);
     rows_->reset(std::move(made), filter_, listing_.columns, listing_.bytes);
     settling_ = false;
     marks_.clear();
@@ -858,6 +1329,8 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
         if (const std::optional<std::size_t> row = row_of(name)) marks_.insert(*row);
 
     std::optional<std::size_t> row = at ? row_of(*at) : std::nullopt;
+
+    if (!row && computer() && rows_->rows() > 1) row = 1;
 
     if (!filter_.empty() && (!row || rows_->at(*row).up))
         for (std::size_t one = 0; one < rows_->rows(); ++one)
@@ -897,13 +1370,14 @@ void FolderCard::moved() const {
 // has it.
 std::optional<std::size_t> FolderCard::row_of(std::string_view name) const {
     for (std::size_t row = 0; row < rows_->rows(); ++row)
-        if (rows_->entry(row, 0).text == name) return row;
+        if (rows_->named(row) == name) return row;
 
     return std::nullopt;
 }
 
-// Whether `row` is an entry that may be marked or carried: not the way up, nor a volume.
-bool FolderCard::markable(std::size_t row) const { return row < rows_->rows() && !rows_->at(row).up && !rows_->at(row).volume; }
+// Whether `row` is an entry that may be marked or carried: not the way up, a volume or a place of
+// this computer.
+bool FolderCard::markable(std::size_t row) const { return row < rows_->rows() && !rows_->at(row).up && !rows_->at(row).volume && !rows_->at(row).place; }
 
 // The table of a folder view, in the class "folder" too: a click with Ctrl or Shift held marks rows
 // as the card says (`FolderCard::clicked`), which needs the keys held and the row current before
@@ -1033,25 +1507,280 @@ private:
     tal::Hooks held_;
 };
 
-// A view of a folder card, in the class "folder-view": a table of its rows over a row of state. The
-// cursor and the marks are the card's, so every view of the card shows the same; the table moving
-// its cursor moves the card's. Enter or a double click on a folder (or "..") goes there; a click on
-// a column's title sorts by it, again the other way (not in this computer, whose columns are those
-// of volumes); letters typed within a second of each other move the cursor to the next name
-// starting with them. A read that takes over 150 ms shows a spinner and the button "Stop" in the
-// row of state, and a read that fails the trouble there.
+// The path of the folder shown over the table, in the class "crumbs": its root and the names down
+// to it, " › " between them (in the part "hint"), the first ones given up for "…" where they do not
+// all fit, and the hint that a click beside them goes to "Go to" at the right end while there is
+// room. A click on a piece goes to its folder (`FolderCard::go`), one beside them asks for the
+// window "Go to" (`FolderCard::going`).
+class FolderView::Crumbs : public tal::Node {
+public:
+    // The path of the card of `owner`.
+    explicit Crumbs(FolderView& owner) : owner_(owner) {
+        classes({"crumbs"});
+
+        hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
+            if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
+
+            const std::optional<tal::Spot> here = local(what.screen);
+
+            if (!here) return;
+
+            what.take();
+
+            for (const Span& one : spans(area().size.wide))
+                if (here->x >= one.from && here->x < one.to) {
+                    owner_.folder().go(pieces_[one.piece].second);
+
+                    return;
+                }
+
+            owner_.folder().going();
+        }));
+    }
+
+    // Shows the path of `folder`, this computer for an empty one.
+    void set(const tal::Path& folder) {
+        std::vector<std::pair<std::string, tal::Path>> made;
+
+        if (folder.empty()) {
+            made.emplace_back(said::folder::computer(), tal::Path{});
+        } else {
+            tal::Path at = folder;
+
+            while (!at.root() && !at.parent().empty() && !at.parent().same(at)) {
+                made.emplace_back(std::string{at.name()}, at);
+                at = at.parent();
+            }
+
+            made.emplace_back(at.text(), at);
+            std::reverse(made.begin(), made.end());
+        }
+
+        if (made == pieces_) return;
+
+        pieces_ = std::move(made);
+        repaint();
+    }
+
+protected:
+    // One row, as wide as it is given.
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{room.least.wide, 1}; }
+
+    // The pieces from one column in, the separators and "…" in the part "hint", the hint at the
+    // end.
+    void paint(tal::Canvas& onto) const override {
+        const std::vector<Span> laid = spans(onto.size().wide);
+        const tal::Look hint = look("hint");
+        int x = 1;
+
+        if (!laid.empty() && laid.front().piece != 0) x += onto.put({x, 0}, "… › ", hint);
+
+        for (std::size_t at = 0; at < laid.size(); ++at) {
+            x = laid[at].from;
+            x += onto.put({x, 0}, pieces_[laid[at].piece].first, look("folder"));
+
+            if (at + 1 < laid.size()) x += onto.put({x, 0}, " › ", hint);
+        }
+
+        const std::string beside = said::folder::beside();
+        const int wide = tal::text::width(beside, rendering());
+
+        if (x + 2 + wide <= onto.size().wide) (void)onto.put({onto.size().wide - wide, 0}, beside, hint);
+    }
+
+private:
+    struct Span {
+        std::size_t piece = 0;
+        int from = 0;
+        int to = 0;
+    };
+
+    // Where the pieces that fit in `wide` columns lie: the last ones, the first ones given up (and
+    // "… › " before them) while all do not fit; the last always.
+    [[nodiscard]] std::vector<Span> spans(int wide) const {
+        const auto width = [this](const std::string& text) { return tal::text::width(text, rendering()); };
+        std::size_t first = 0;
+
+        while (first + 1 < pieces_.size()) {
+            int needed = 1 + (first == 0 ? 0 : width("… › "));
+
+            for (std::size_t at = first; at < pieces_.size(); ++at) needed += width(pieces_[at].first) + (at + 1 < pieces_.size() ? 3 : 0);
+
+            if (needed <= wide) break;
+
+            ++first;
+        }
+
+        std::vector<Span> made;
+        int x = 1 + (first == 0 ? 0 : width("… › "));
+
+        for (std::size_t at = first; at < pieces_.size(); ++at) {
+            const int length = width(pieces_[at].first);
+
+            made.push_back(Span{at, x, x + length});
+            x += length + 3;
+        }
+
+        return made;
+    }
+
+    FolderView& owner_;
+    std::vector<std::pair<std::string, tal::Path>> pieces_;
+    tal::Hooks hooks_;
+};
+
+// The counts of a library under the table, in the class "tally": the entries in place, to be
+// moved, to be decided and unknown, each its sign and its words (the one the rows are sifted by in
+// the state `current`), and while the recognition goes, how far it is, under them; nothing outside
+// a library. A click on a count shows only those entries (`FolderCard::sift`), again all of them.
+class FolderView::Tally : public tal::Node {
+public:
+    // The counts of the card of `owner`.
+    explicit Tally(FolderView& owner) : owner_(owner) {
+        classes({"tally"});
+
+        hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
+            if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
+
+            const std::optional<tal::Spot> here = local(what.screen);
+
+            if (!here || here->y != 0) return;
+
+            for (const Span& one : spans())
+                if (here->x >= one.from && here->x < one.to) {
+                    what.take();
+                    owner_.folder().sift(one.standing);
+
+                    return;
+                }
+        }));
+    }
+
+    // The counts changed, or the recognition began or ended: laid out and painted again.
+    void retold() { relayout(); }
+
+protected:
+    // A row of the counts, and one of how far the recognition is while it goes; none outside a
+    // library.
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override {
+        const Recognition* known = owner_.folder().recognition();
+
+        if (known == nullptr) return tal::Size{0, 0};
+
+        return tal::Size{room.least.wide, known->running() ? 2 : 1};
+    }
+
+    // The counts a cell in, three cells apart, the one sifted by lit; how far the recognition is
+    // under them, in the part "hint".
+    void paint(tal::Canvas& onto) const override {
+        const Recognition* known = owner_.folder().recognition();
+
+        if (known == nullptr) return;
+
+        const std::optional<Standing> sifted = owner_.folder().sifted();
+
+        for (const Span& one : spans()) {
+            tal::States states;
+
+            states.set(tal::State::current, sifted == one.standing);
+            (void)onto.put({one.from, 0}, said_of(one.standing, known->counted(one.standing)), look("count", states));
+        }
+
+        if (known->running()) (void)onto.put({0, 1}, said::shelf::recognizing(std::to_string(known->done()), std::to_string(known->total())), look("hint"));
+    }
+
+private:
+    struct Span {
+        Standing standing = Standing::placed;
+        int from = 0;
+        int to = 0;
+    };
+
+    // The sign and the words of the count of `many` entries that stand as `one`.
+    [[nodiscard]] static std::string said_of(Standing one, std::size_t many) {
+        const std::string count = std::to_string(many);
+        std::string words;
+
+        switch (one) {
+            case Standing::placed: words = said::shelf::placed(count); break;
+            case Standing::moving: words = said::shelf::moving(count); break;
+            case Standing::deciding: words = said::shelf::deciding(count); break;
+            case Standing::unknown: words = said::shelf::unknown(count); break;
+            case Standing::waiting: break;
+        }
+
+        return std::string{standing_sign(one)} + " " + words;
+    }
+
+    // Where the counts lie in the row: a cell in, three cells apart.
+    [[nodiscard]] std::vector<Span> spans() const {
+        const Recognition* known = owner_.folder().recognition();
+        std::vector<Span> made;
+        int x = 1;
+
+        if (known == nullptr) return made;
+
+        for (const Standing one : tallied) {
+            const int wide = tal::text::width(said_of(one, known->counted(one)), rendering());
+
+            made.push_back(Span{one, x, x + wide});
+            x += wide + 3;
+        }
+
+        return made;
+    }
+
+    FolderView& owner_;
+    tal::Hooks hooks_;
+};
+
+// A view of a folder card, in the class "folder-view": the path of the folder (`Crumbs`) over a
+// table of its rows over a row of state; what the card says of the network in place of the table
+// (`noticed`), where Esc gives up a share being connected to or one that failed; in a library the
+// counts under the table (`Tally`), where Esc stops the recognition while it goes. The cursor and
+// the marks are the card's, so every view of the card shows the same; the table moving its cursor
+// moves the card's. Enter or a double click on a folder (or "..") goes there; a click on a column's
+// title sorts by it, again the other way (not in this computer, whose columns are those of
+// volumes); letters typed within a second of each other move the cursor to the next name starting
+// with them. A read that takes over 150 ms shows a spinner and the button "Stop" in the row of
+// state, and a read that fails the trouble there.
 FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_(std::make_shared<tal::Action>(said::folder::stop())) {
     add_class("folder-view");
 
     column_ = &children().add<tal::Column>();
     column_->share(tal::Share{1, 0});
+    crumbs_ = &column_->children().add<Crumbs>(*this);
+    banner_ = &column_->children().add<tal::Column>();
+    banner_->add_class("banner");
     table_ = &column_->children().add<Grid>(*this);
     table_->share(tal::Share{1, 0});
+    tally_ = &column_->children().add<Tally>(*this);
     bar_ = &column_->children().add<tal::Row>(1);
     status_ = &bar_->children().add<tal::Label>();
     status_->share(tal::Share{1, 0});
     status_->elide = tal::Elide::end;
     status_->add_class("status");
+
+    hooks_.add(on<tal::Arranged>([this](tal::Arranged&) {
+        retired_ = Retired{};
+
+        if (!refocus_) return;
+
+        refocus_ = false;
+        focus_in();
+    }));
+
+    hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        if (what.key != tal::Key{tal::Code::escape}) return;
+
+        if (noticing_ && *noticing_ != Reaching::Stage::offline) {
+            what.take();
+            folder().unreached();
+        } else if (!noticing_ && folder().recognition() != nullptr && folder().recognition()->running()) {
+            what.take();
+            folder().unrecognized();
+        }
+    }));
 
     hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
         what.take();
@@ -1102,6 +1831,7 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
     hooks_.add(card->on<Moved>([this](Moved&) { synced(); }));
     hooks_.add(card->on<Remarked>([this](Remarked&) { marked(); }));
     hooks_.add(card->on<Restated>([this](Restated&) { stated(); }));
+    hooks_.add(card->on<Tallied>([this](Tallied&) { tally_->retold(); }));
 
     headed();
     marked();
@@ -1273,8 +2003,23 @@ void FolderView::switched() {
     }
 }
 
-// The focus goes to the table.
-void FolderView::focus_in() { table_->focus(); }
+// The focus goes to the table, or to the first answer of a notice (to the notice, without one).
+void FolderView::focus_in() {
+    if (!noticing_) {
+        table_->focus();
+
+        return;
+    }
+
+    for (tal::Node& one : notice_->children())
+        if (auto* row = dynamic_cast<tal::Row*>(&one); row != nullptr && !row->children().empty()) {
+            (*row->children().begin()).focus();
+
+            return;
+        }
+
+    notice_->focus();
+}
 
 // The table of the rows.
 tal::Table& FolderView::table() const { return *table_; }
@@ -1330,9 +2075,12 @@ void FolderView::marked() {
 
 // The read, the trouble and the order of the card shown: a read under way shows the spinner after
 // 150 ms (once the view is in a document), one ended takes the spinner and the button away; the
-// titles of the columns show the order.
+// titles of the columns show the order; what the card says of the network shows (`noticed`).
 void FolderView::stated() {
     headed();
+    noticed();
+    bannered();
+    crumbs_->set(folder().folder());
 
     if (folder().reading()) {
         if (!spinner_.waiting()) {
@@ -1363,6 +2111,174 @@ void FolderView::stated() {
     }
 
     told();
+}
+
+// What the card says of a share or a folder of the network, in place of the table (in the class
+// "notice"): connecting, with what the system's window asks and that Esc gives it up; failed, with
+// why and "Try again", "Another login" and "Back"; unavailable, with why, that the card comes back
+// by itself (the folder read again every 10 s while it is shown) and "Connect again", "This
+// computer" and "Close". The focus, when it was in the view, goes to the first answer (or the
+// notice) and back to the table after, once they are laid out.
+void FolderView::noticed() {
+    const Reaching& now = folder().reaching();
+    const std::optional<Reaching::Stage> stage = now.stage == Reaching::Stage::none ? std::nullopt : std::optional<Reaching::Stage>{now.stage};
+
+    if (stage == noticing_ && stage != Reaching::Stage::failed) return;
+
+    const tal::Document* in = document();
+    bool focused = refocus_;
+
+    for (const tal::Node* at = in != nullptr ? in->focused() : nullptr; at != nullptr && !focused; at = at->parent()) focused = at == this;
+
+    retrying_ = tal::Timer{};
+    notice_hooks_ = tal::Hooks{};
+    if (notice_ == nullptr) {
+        notice_ = std::make_shared<Notice>();
+        notice_->add_class("notice");
+        notice_->share(tal::Share{1, 0});
+    }
+
+    retired(std::move(answers_), emptied(*notice_));
+    answers_.clear();
+
+    if (!stage) {
+        if (noticing_) {
+            (void)column_->children().remove(*notice_);
+            (void)column_->children().insert(2, std::move(parked_));
+        }
+
+        noticing_ = std::nullopt;
+        refocus_ = focused;
+
+        return;
+    }
+
+    if (!noticing_) parked_ = column_->children().remove(*table_);
+
+    if (!noticing_) (void)column_->children().insert(2, notice_);
+
+    noticing_ = stage;
+
+    const auto line = [this](std::string text, std::string_view part = {}) {
+        tal::Label& made = notice_->children().add<tal::Label>(std::move(text));
+
+        made.wrap = true;
+
+        if (!part.empty()) made.add_class(std::string{part});
+    };
+    const auto answer = [this](std::string text) {
+        answers_.push_back(std::make_shared<tal::Action>(std::move(text)));
+
+        return answers_.back();
+    };
+    const std::string where = now.address;
+    std::vector<std::shared_ptr<tal::Action>> offered;
+
+    switch (*stage) {
+        case Reaching::Stage::none: break;
+        case Reaching::Stage::connecting:
+            line(said::network::connecting(where), "heading");
+            line(said::network::asks());
+            line(said::network::stops(), "hint");
+            break;
+        case Reaching::Stage::failed: {
+            line(said::network::unconnected(where), "heading");
+
+            switch (now.kind) {
+                case tal::Kind::denied: line(said::network::denied()); break;
+                case tal::Kind::missing: line(said::network::missing()); break;
+                case tal::Kind::broken: line(said::network::broken()); break;
+                case tal::Kind::refused: line(said::network::refused()); break;
+                case tal::Kind::unsupported: line(said::network::unsupported()); break;
+                default: line(now.why); break;
+            }
+
+            offered = {answer(said::network::retry()), answer(said::network::relogin()), answer(said::network::back())};
+            notice_hooks_.add(offered[0]->on<tal::Run>([this](tal::Run&) { folder().retry(); }));
+            notice_hooks_.add(offered[1]->on<tal::Run>([this](tal::Run&) { folder().relogin(); }));
+            notice_hooks_.add(offered[2]->on<tal::Run>([this](tal::Run&) { folder().unreached(); }));
+            break;
+        }
+        case Reaching::Stage::offline:
+            line(said::network::unavailable(where), "heading");
+            line(said::network::offline());
+            offered = {answer(said::network::reconnect()), answer(said::folder::computer()), answer(said::network::close())};
+            notice_hooks_.add(offered[0]->on<tal::Run>([this](tal::Run&) { folder().retry(); }));
+            notice_hooks_.add(offered[1]->on<tal::Run>([this](tal::Run&) { folder().go(tal::Path{}); }));
+            notice_hooks_.add(offered[2]->on<tal::Run>([this](tal::Run&) {
+                folder().close();
+            }));
+
+            if (tal::Document* document_in = document())
+                retrying_ = document_in->after(10s, [this](tal::Timer& again) {
+                    if (!folder().reading()) folder().retry();
+
+                    again.again(10s);
+                });
+
+            break;
+    }
+
+    if (!offered.empty()) {
+        tal::Row& row = notice_->children().add<tal::Row>(2);
+
+        for (const std::shared_ptr<tal::Action>& one : offered) (void)row.children().add<tal::Button>(one);
+    }
+
+    refocus_ = focused;
+}
+
+// Keeps `answers` and `nodes`, taken out of a notice or the banner, until the view is laid out
+// again: an event that led to their going may still be told by one of them.
+void FolderView::retired(std::vector<std::shared_ptr<tal::Action>> answers, std::vector<std::shared_ptr<tal::Node>> nodes) {
+    for (std::shared_ptr<tal::Action>& one : answers) retired_.answers.push_back(std::move(one));
+
+    for (std::shared_ptr<tal::Node>& one : nodes) retired_.nodes.push_back(std::move(one));
+}
+
+// Over the table, while a tidying of the library stopped short (`FolderCard::interrupted`): when
+// and after how many steps, why, that the files are whole, and "Finish N", "Undo N" and "Later";
+// while it is being finished or taken back, that alone. Nothing otherwise.
+void FolderView::bannered() {
+    const TidyLog* log = folder().interrupted();
+
+    banner_hooks_ = tal::Hooks{};
+    retired(std::move(offers_), emptied(*banner_));
+    offers_.clear();
+
+    if (log == nullptr) return;
+
+    const auto line = [this](std::string text, std::string_view part = {}) {
+        tal::Label& made = banner_->children().add<tal::Label>(std::move(text));
+
+        made.wrap = true;
+
+        if (!part.empty()) made.add_class(std::string{part});
+    };
+
+    if (folder().resuming()) {
+        line(said::tidy::resuming(), "hint");
+
+        return;
+    }
+
+    const std::size_t done = log->done();
+    const std::size_t rest = log->steps.size() - done;
+
+    line("!  " + said::tidy::interrupted(tal::text::date(log->when, tal::text::Style::stamp), std::to_string(done), std::to_string(log->steps.size()), log->trouble), "heading");
+    line("   " + said::tidy::whole());
+
+    offers_ = {std::make_shared<tal::Action>(said::tidy::finish(std::to_string(rest))), std::make_shared<tal::Action>(said::tidy::take_back(std::to_string(done))),
+               std::make_shared<tal::Action>(said::tidy::later())};
+    banner_hooks_.add(offers_[0]->on<tal::Run>([this](tal::Run&) { folder().resume(); }));
+    banner_hooks_.add(offers_[1]->on<tal::Run>([this](tal::Run&) { folder().take_back(); }));
+    banner_hooks_.add(offers_[2]->on<tal::Run>([this](tal::Run&) { folder().postpone(); }));
+
+    tal::Row& row = banner_->children().add<tal::Row>(4);
+
+    (void)row.children().add<tal::Node>().share(tal::Share{1, 0});
+
+    for (const std::shared_ptr<tal::Action>& one : offers_) (void)row.children().add<tal::Button>(one);
 }
 
 // The spinner's next frame in the row of state, with the folder being read and the button "Stop".
@@ -1409,8 +2325,10 @@ void FolderView::told() {
 }
 
 // The titles of the columns, the one the rows are sorted by with an arrow of the way; in this
-// computer, those of volumes. In a narrow pane the columns give up their place from the right, the
-// name keeping 16 at least: attributes, created, modified, then size (used, size, then label).
+// computer, those of volumes; in a library of films, the state, the name and what the recognition
+// gives (the title, the year, the length). In a narrow pane the columns give up their place from
+// the right, the name keeping 16 at least: attributes, created, modified, then size (used, size,
+// then label; the length, the year, then the title).
 void FolderView::headed() {
     if (folder().computer()) {
         table_->columns = std::vector<tal::Heading>{
@@ -1418,7 +2336,7 @@ void FolderView::headed() {
             tal::Heading{said::folder::label(), tal::Share{1, 8, 1}, tal::Edge::start},
             tal::Heading{said::folder::free(), tal::Share{0, 10}, tal::Edge::end},
             tal::Heading{said::folder::size(), tal::Share{0, 10, 2}, tal::Edge::end},
-            tal::Heading{said::folder::used(), tal::Share{0, 10, 3}, tal::Edge::start},
+            tal::Heading{said::folder::used(), tal::Share{0, 14, 3}, tal::Edge::start},
         };
 
         return;
@@ -1427,6 +2345,19 @@ void FolderView::headed() {
     const Sorting sorting = folder().sorting();
     const Columns shown = folder().listing().columns;
     const auto titled = [sorting](std::string title, Order by) { return sorting.by == by ? title + (sorting.down ? " ↓" : " ↑") : title; };
+
+    if (folder().recognition() != nullptr) {
+        table_->columns = std::vector<tal::Heading>{
+            tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},
+            tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start},
+            tal::Heading{said::shelf::title(), tal::Share{1, 16, 1}, tal::Edge::start},
+            tal::Heading{said::shelf::year(), tal::Share{0, 9, 2}, tal::Edge::start},
+            tal::Heading{said::shelf::length(), tal::Share{0, 8, 3}, tal::Edge::end},
+        };
+
+        return;
+    }
+
     std::vector<tal::Heading> made{tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start}};
 
     if (shown.size) made.push_back(tal::Heading{titled(said::folder::size(), Order::size), tal::Share{0, folder().listing().bytes ? 15 : 10, 1}, tal::Edge::end});
@@ -1442,8 +2373,11 @@ void FolderView::headed() {
 
 // The order each column of the table sorts by when its title is clicked, as the card shows its
 // columns: the name, then the size and the day of change when shown; those after them (the day of
-// birth, the attributes) do not sort.
+// birth, the attributes) do not sort. In a library the state and the name sort by the name, and
+// what the recognition gives does not sort.
 std::vector<Order> FolderView::sortable() const {
+    if (folder().recognition() != nullptr) return {Order::name, Order::name};
+
     const Columns shown = folder().listing().columns;
     std::vector<Order> made{Order::name};
 

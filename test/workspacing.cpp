@@ -443,7 +443,7 @@ TRIAL("Workspace: a pane chosen") {
     for (int y = 0; y < 24; ++y) said = said || scene.row(y).find(twa::said::choose::new_card()) != std::string::npos;
 
     OUGHT(said);
-    OUGHT(scene.row(1).find(twa::said::folder::name()) != std::string::npos);
+    OUGHT(scene.row(2).find(twa::said::folder::name()) != std::string::npos);
 
     OUGHT(space.chosen(*space.panes()[1]));
     OUGHT(!space.choosing());

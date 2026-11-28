@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "tal/clipboard.hpp"
 #include "tal/desktop.hpp"
 #include "tal/process.hpp"
+#include "tal/secrets.hpp"
 #include "tal/executor.hpp"
 #include "tal/fs.hpp"
 #include "tal/path.hpp"
@@ -53,6 +55,22 @@ public:
     std::map<std::string, std::string> roots;
 
     std::vector<tal::fs::Volume> added;
+
+    std::vector<tal::fs::Connection> connected;
+
+    std::map<std::string, std::string> shared;
+
+    std::set<std::string> locked;
+
+    std::set<std::string> offline;
+
+    std::set<std::string> held_folders;
+
+    bool admits = true;
+
+    int prompted = 0;
+
+    int prompted_again = 0;
 
     [[nodiscard]] int waiting() const { return waiting_; }
 
@@ -96,6 +114,14 @@ public:
 
     [[nodiscard]] tal::fs::Watch watch(const tal::Path& folder, bool deep = false) override { return unwatched ? tal::fs::Watch{} : memory_->watch(folder, deep); }
 
+    [[nodiscard]] tal::Task<std::vector<tal::fs::Connection>> connections() override;
+
+    [[nodiscard]] tal::Task<tal::Path> reach(tal::fs::Share one) override;
+
+    [[nodiscard]] tal::Task<tal::Path> connect(tal::fs::Share one, bool again) override;
+
+    [[nodiscard]] tal::Task<std::vector<std::string>> shares(tal::fs::Share server) override;
+
 private:
     std::shared_ptr<tal::fs::Memory> memory_;
     [[nodiscard]] tal::Task<void> stalling();
@@ -129,6 +155,8 @@ struct Desk {
     std::shared_ptr<tal::Scripted> processes = std::make_shared<tal::Scripted>(loop);
     std::shared_ptr<tal::ScriptedDesktop> desktop = std::make_shared<tal::ScriptedDesktop>();
     std::shared_ptr<tal::fs::Files> before = tal::defaults().held<tal::fs::Files>();
+    std::shared_ptr<tal::MemorySecrets> secrets = std::make_shared<tal::MemorySecrets>();
+    std::shared_ptr<tal::Secrets> secrets_before = tal::defaults().held<tal::Secrets>();
 };
 
 [[nodiscard]] std::shared_ptr<tal::Settings> settings_of(Desk& desk, std::optional<std::string_view> text = std::nullopt);

@@ -739,7 +739,7 @@ TRIAL("Options: the layouts read back") {
 
 // The bar over the panes: "⊞ Layout" alone a cell from the right end, after its key F8 (a click on
 // either opens the window of layouts, elsewhere on the bar nothing), and while a card is carried "✕
-// Close" a cell left of it, lit under the card and unlit once it moves away (no pane aiming
+// Close" three cells left of it, lit under the card and unlit once it moves away (no pane aiming
 // meanwhile), the carrying given up with Esc; dropped there, the card closes, the pane's last one
 // too, which leaves the pane empty with "Open a card". Enter in the empty pane opens the window of
 // a new card's folder, the folder the pane showed last in its field; a folder not there keeps it
@@ -753,6 +753,59 @@ TRIAL("Options: the layouts read back") {
 // last. "This computer" chosen there goes into the field by that name, and opens a card of this
 // computer, where a new folder and the trash do nothing, and which the pane does not keep as the
 // folder it showed last.
+// A card carried over "⊞ Layout" opens the window of the layouts, which asks where it should go
+// and says how; carried over a cell of a layout, the cell shows it, and dropped there the panes are
+// laid out so and the card goes into the pane of that cell, which becomes active.
+TRIAL("Screen: a card carried onto the layout goes into the pane of the cell picked") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+
+    desk.folder("/home/A");
+
+    Shown shown{desk, scene};
+    twa::Workspace& space = shown.screen->workspace();
+
+    laid(space, "cols2", desk);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    twa::Card* carried = space.panes()[1]->card();
+    const Spot card{column_of(scene, 1, "┌2") + 5, 1};
+    const std::string layout = "⊞ " + twa::said::top::layout();
+
+    shown.document.mouse(Press::down, MouseButton::left, card);
+    shown.document.mouse(Press::move, MouseButton::left, Spot{card.x, 6});
+    scene.wait(0ms);
+    shown.document.mouse(Press::move, MouseButton::left, Spot{column_of(scene, 0, layout) + 1, 0});
+    scene.wait(0ms);
+
+    auto* form = dynamic_cast<twa::LayoutsForm*>(shown.layers->top());
+
+    OUGHT(form != nullptr);
+    OUGHT(scene.where(twa::said::layouts::placing(carried->title())).has_value());
+    OUGHT(scene.where(twa::said::layouts::place_hint().substr(0, 20)).has_value());
+
+    const std::vector<std::string>& offered = form->gallery().offered();
+    const auto three = static_cast<int>(std::find(offered.begin(), offered.end(), "cols3") - offered.begin());
+    const Spot corner = *form->gallery().local(Spot{0, 0});
+    const Spot cell{(three % 4) * 24 + 17 - corner.x, (three / 4) * 10 + 4 - corner.y};
+
+    shown.document.mouse(Press::move, MouseButton::left, cell);
+    scene.wait(0ms);
+
+    OUGHT(scene.where("◆ " + carried->title()).has_value());
+
+    shown.document.mouse(Press::up, MouseButton::left, cell);
+    QUIETED(desk.loop);
+    scene.wait(0ms);
+
+    OUGHT(shown.layers->top() == shown.screen.get());
+    SAME(space.layout(), std::string{"cols3"});
+    SAME(space.panes().size(), std::size_t{3});
+    SAME(space.panes()[2]->card(), carried);
+    SAME(space.active(), space.panes()[2]);
+}
+
 TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a card") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
@@ -798,7 +851,7 @@ TRIAL("Screen: the bar over the panes, an empty pane and the window that opens a
     const int at = column_of(scene, 0, close);
 
     OUGHT(at > 60);
-    OUGHT(scene.row(0).find(close + "  F8 " + layout) != std::string::npos);
+    OUGHT(scene.row(0).find(close + "    F8 " + layout) != std::string::npos);
     OUGHT(!scene.at({at + 2, 0}).look.bold);
 
     shown.document.mouse(Press::move, MouseButton::left, Spot{10, 1});

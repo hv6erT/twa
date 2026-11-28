@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <map>
@@ -39,6 +40,17 @@ struct TranslationsRead : tal::Event {};
 struct LayoutOption {
     std::string id;
     bool shown = true;
+};
+
+inline constexpr std::string_view tmdb_secret = "twa: TMDB";
+
+inline constexpr std::array<std::string_view, 5> source_ids{"tmdb", "wikidata", "tvmaze", "anilist", "imdb"};
+
+struct SourceOption {
+    std::string id;
+    bool on = true;
+
+    friend bool operator==(const SourceOption&, const SourceOption&) = default;
 };
 
 inline constexpr int fewest_kept = 10;
@@ -82,6 +94,14 @@ public:
     bool toggle(std::size_t at);
 
     bool shift(std::size_t at, bool up);
+
+    [[nodiscard]] std::vector<SourceOption> sources() const;
+
+    bool switch_source(std::size_t at);
+
+    bool move_source(std::size_t from, std::size_t to);
+
+    void touched() const;
 
     [[nodiscard]] std::map<std::string, Rule, std::less<>> rules() const;
 

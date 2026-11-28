@@ -53,6 +53,9 @@ add_library(twa-core STATIC
   src/filter.cpp
   src/founding.cpp
   src/forms.cpp
+  src/going.cpp
+  src/shelving.cpp
+  src/tidying.cpp
   src/gallery.cpp
   src/info.cpp
   src/journal.cpp

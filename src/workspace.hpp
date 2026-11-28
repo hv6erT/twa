@@ -98,6 +98,8 @@ public:
 
     [[nodiscard]] Sortings& sortings() const { return *sortings_; }
 
+    [[nodiscard]] Places& places() const { return *places_; }
+
     void choose(Choice one);
 
     [[nodiscard]] bool choosing() const { return choice_.has_value(); }
@@ -156,6 +158,7 @@ private:
     tal::Spot over_;
     std::vector<std::weak_ptr<tal::Node>> recent_;
     std::shared_ptr<Sortings> sortings_ = std::make_shared<Sortings>();
+    std::shared_ptr<Places> places_ = std::make_shared<Places>();
     std::optional<Choice> choice_;
     tal::Hooks hooks_;
 };

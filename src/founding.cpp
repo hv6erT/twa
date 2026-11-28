@@ -27,23 +27,6 @@ constexpr std::size_t told_every = 25;
 // An entry of `text` in the part `part`.
 tal::Entry entry_of(std::string text, std::string part = {}) { return tal::Entry{std::move(text), std::move(part), {}, tal::Elide::end, false}; }
 
-// `file` as it lies under `root`, its folders parted by "/", or its whole path when it lies
-// elsewhere.
-std::string under(const tal::Path& root, const tal::Path& file) {
-    const std::string whole = file.text();
-    const std::string base = root.text();
-
-    if (!file.within(root) || whole.size() <= base.size()) return whole;
-
-    std::string made = whole.substr(base.size());
-
-    while (!made.empty() && (made.front() == '/' || made.front() == '\\')) made.erase(made.begin());
-
-    std::replace(made.begin(), made.end(), '\\', '/');
-
-    return made;
-}
-
 }
 
 // The rows of the choices, given whole.

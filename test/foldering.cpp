@@ -114,7 +114,7 @@ TRIAL("FolderView: entries in order, folders first, the way up first") {
 
     scene.wait(0ms);
 
-    OUGHT(scene.row(0).find("↓") != std::string::npos);
+    OUGHT(scene.row(1).find("↓") != std::string::npos);
 
     const auto root = std::make_shared<FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/"});
 
@@ -234,12 +234,13 @@ TRIAL("FolderView: in and out, the cursor on the folder left, back and forward")
 
     OUGHT(folder.computer());
     SAME(folder.title(), twa::said::folder::computer());
-    SAME(folder.names(), std::vector<std::string>{"/"});
-    SAME(folder.cursor(), std::size_t{0});
+    SAME(folder.names(), (std::vector<std::string>{twa::said::folder::drives(), "/", twa::said::folder::network(), twa::said::folder::place_add()}));
+    SAME(folder.cursor(), std::size_t{1});
     OUGHT(!folder.current());
-    OUGHT(scene.row(0).find(twa::said::folder::volume()) != std::string::npos);
-    OUGHT(scene.row(0).find(twa::said::folder::label()) != std::string::npos);
-    OUGHT(scene.row(1).find("Memory") != std::string::npos);
+    OUGHT(scene.row(0).find(twa::said::folder::computer()) != std::string::npos);
+    OUGHT(scene.row(1).find(twa::said::folder::volume()) != std::string::npos);
+    OUGHT(scene.row(1).find(twa::said::folder::label()) != std::string::npos);
+    OUGHT(scene.row(3).find("Memory") != std::string::npos);
     SAME(view.status(), twa::said::folder::volumes(1, "1"));
 
     folder.toggle();
@@ -256,6 +257,7 @@ TRIAL("FolderView: in and out, the cursor on the folder left, back and forward")
     OUGHT(folder.computer());
     SAME(folder.sorting(), twa::Sorting{});
 
+    folder.point("/");
     scene.press(Key{tal::Code::enter});
     QUIETED(desk.loop);
 
@@ -271,7 +273,7 @@ TRIAL("FolderView: in and out, the cursor on the folder left, back and forward")
     QUIETED(desk.loop);
 
     OUGHT(again->computer());
-    SAME(again->names(), std::vector<std::string>{"/"});
+    SAME(again->names(), (std::vector<std::string>{twa::said::folder::drives(), "/", twa::said::folder::network(), twa::said::folder::place_add()}));
 }
 
 // Space marks the entry under the cursor (or unmarks it) and moves down; marking and stepping goes
@@ -305,8 +307,8 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
     scene.wait(0ms);
 
     SAME(marked_names(folder), (std::vector<std::string>{"A", "b"}));
-    OUGHT(!scene.at({0, 1}).look.bold);
-    OUGHT(scene.at({0, 2}).look.bold);
+    OUGHT(!scene.at({0, 2}).look.bold);
+    OUGHT(scene.at({0, 3}).look.bold);
 
     folder.point("b");
     folder.toggle();
@@ -335,21 +337,21 @@ TRIAL("FolderView: marks by keys and clicks, kept over a new read and a change o
     folder.select_all(false);
     folder.point("A");
     scene.wait(0ms);
-    document.mouse(tal::Press::down, tal::MouseButton::left, Spot{2, 5}, Mods{.ctrl = true});
-    document.mouse(tal::Press::up, tal::MouseButton::left, Spot{2, 5}, Mods{.ctrl = true});
+    document.mouse(tal::Press::down, tal::MouseButton::left, Spot{2, 6}, Mods{.ctrl = true});
+    document.mouse(tal::Press::up, tal::MouseButton::left, Spot{2, 6}, Mods{.ctrl = true});
     scene.wait(1s);
 
     SAME(marked_names(folder), (std::vector<std::string>{"a10.txt"}));
 
     folder.point("b");
-    document.mouse(tal::Press::down, tal::MouseButton::left, Spot{2, 6}, Mods{.shift = true});
-    document.mouse(tal::Press::up, tal::MouseButton::left, Spot{2, 6}, Mods{.shift = true});
+    document.mouse(tal::Press::down, tal::MouseButton::left, Spot{2, 7}, Mods{.shift = true});
+    document.mouse(tal::Press::up, tal::MouseButton::left, Spot{2, 7}, Mods{.shift = true});
     scene.wait(1s);
 
     SAME(marked_names(folder), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
     SAME(under(folder), std::string{"c.txt"});
 
-    scene.click({2, 1});
+    scene.click({2, 2});
     scene.wait(1s);
 
     SAME(marked_names(folder), (std::vector<std::string>{"b", "a9.txt", "a10.txt", "c.txt"}));
@@ -655,17 +657,17 @@ TRIAL("FolderView: this computer, its volumes") {
     QUIETED(desk.loop);
     scene.wait(0ms);
 
-    SAME(folder.names(), (std::vector<std::string>{"/media/stick", "/"}));
-    OUGHT(scene.row(1).find("Stick") != std::string::npos);
-    OUGHT(scene.row(1).find("▰▰▰▰▰▰▰▰▱▱") != std::string::npos);
-    OUGHT(scene.row(1).find(tal::text::size(250)) != std::string::npos);
+    SAME(folder.names(), (std::vector<std::string>{twa::said::folder::drives(), "/media/stick", "/", twa::said::folder::network(), twa::said::folder::place_add()}));
+    OUGHT(scene.row(3).find("Stick") != std::string::npos);
+    OUGHT(scene.row(3).find("▰▰▰▰▰▰▰▰▱▱") != std::string::npos);
+    OUGHT(scene.row(3).find(tal::text::size(250)) != std::string::npos);
     SAME(view.status(), twa::said::folder::volumes(2, "2"));
 
     folder.point("/");
     folder.refresh();
     QUIETED(desk.loop);
 
-    SAME(folder.cursor(), std::size_t{1});
+    SAME(folder.cursor(), std::size_t{2});
 
     folder.point("/media/stick");
     view.focus_in();

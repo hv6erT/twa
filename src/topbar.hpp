@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -8,9 +9,15 @@
 #include "tal/key.hpp"
 #include "tal/node.hpp"
 
+#include "card.hpp"
+
 namespace twa {
 
-struct LayoutAsked : tal::Event {};
+struct LayoutAsked : tal::Event {
+    explicit LayoutAsked(std::weak_ptr<Card> held = {}) : card(std::move(held)) {}
+
+    std::weak_ptr<Card> card;
+};
 
 class TopBar : public tal::Node {
 public:
@@ -50,6 +57,7 @@ private:
     std::optional<tal::Key> key_;
     bool carrying_ = false;
     bool lit_ = false;
+    bool offered_ = false;
     tal::Hooks hooks_;
 };
 

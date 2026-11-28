@@ -25,7 +25,7 @@ struct LayoutPicked : tal::Event {
 
 class Gallery : public tal::Node {
 public:
-    Gallery(std::vector<std::string> offered, std::string current);
+    Gallery(std::vector<std::string> offered, std::string current, std::optional<std::string> carried = std::nullopt);
 
     tal::Property<std::size_t> at{*this, tal::Effect::paint, 0};
 
@@ -63,12 +63,14 @@ private:
     std::size_t had_ = 0;
     std::optional<std::size_t> cell_;
     std::optional<Pointed> pointed_;
+    std::optional<std::string> carried_;
     tal::Hooks hooks_;
 };
 
 class LayoutsForm : public tal::Window {
 public:
-    LayoutsForm(std::vector<std::string> offered, std::string current, std::function<void(std::string, std::optional<std::size_t>)> chosen);
+    LayoutsForm(std::vector<std::string> offered, std::string current, std::function<void(std::string, std::optional<std::size_t>)> chosen,
+                std::optional<std::string> carried = std::nullopt);
 
     [[nodiscard]] Gallery& gallery() const { return *gallery_; }
 

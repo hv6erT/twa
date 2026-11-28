@@ -8,6 +8,8 @@
 #include <system_error>
 #include <utility>
 
+#include "tal/crypto.hpp"
+#include "tal/secrets.hpp"
 #include "tal/controls.hpp"
 #include "tal/json.hpp"
 #include "tal/key.hpp"
@@ -222,6 +224,71 @@ bool Options::shift(std::size_t at, bool up) {
 
     return true;
 }
+
+// The sources of the data of films in the order they come first (`sources.order`, the ids twa
+// knows, each once, those left out after them in twa's order), each on unless it is off
+// (`sources.off`).
+std::vector<SourceOption> Options::sources() const {
+    const std::vector<std::string> off = settings_->get(preset::sources::off);
+    std::vector<SourceOption> made;
+    const auto add = [&made, &off](std::string_view id) {
+        if (std::find(source_ids.begin(), source_ids.end(), id) == source_ids.end()) return;
+
+        if (std::any_of(made.begin(), made.end(), [id](const SourceOption& one) { return one.id == id; })) return;
+
+        made.push_back(SourceOption{std::string{id}, std::find(off.begin(), off.end(), id) == off.end()});
+    };
+
+    for (const std::string& id : settings_->get(preset::sources::order)) add(id);
+
+    for (const std::string_view id : source_ids) add(id);
+
+    return made;
+}
+
+// Turns the source at `at` on or off; false for a place there is not.
+bool Options::switch_source(std::size_t at) {
+    std::vector<SourceOption> all = sources();
+
+    if (at >= all.size()) return false;
+
+    all[at].on = !all[at].on;
+
+    std::vector<std::string> off;
+
+    for (const SourceOption& one : all)
+        if (!one.on) off.push_back(one.id);
+
+    settled(preset::sources::off, off);
+    altered();
+
+    return true;
+}
+
+// Moves the source at `from` to `to`, those between moving over by one; false where nothing moves.
+bool Options::move_source(std::size_t from, std::size_t to) {
+    std::vector<SourceOption> all = sources();
+
+    if (from >= all.size() || to >= all.size() || from == to) return false;
+
+    SourceOption moved = all[from];
+
+    all.erase(all.begin() + static_cast<std::ptrdiff_t>(from));
+    all.insert(all.begin() + static_cast<std::ptrdiff_t>(to), std::move(moved));
+
+    std::vector<std::string> order;
+
+    for (const SourceOption& one : all) order.push_back(one.id);
+
+    settled(preset::sources::order, order);
+    altered();
+
+    return true;
+}
+
+// Something the options show changed outside them (a key kept by the system): tells
+// `OptionsAltered`, so that they show it.
+void Options::touched() const { altered(); }
 
 // The rules of twa by extension (folded, without its dot): the program that opens files of each.
 // A record without an extension, a name, or exactly one of an application and a program is passed
@@ -1387,10 +1454,14 @@ private:
 // The library of the folder of the active pane (`OptionsCard::place`): its root and its choices
 // (`LibraryChoices`, put in once it is read), each change written at once to its library.json;
 // without a library a line says so and how to found one, for the old twa's or a broken one what is
-// wrong. Reading and writing go on in the background; what fails to be written is said.
+// wrong. Reading and writing go on in the background; what fails to be written is said. Under it
+// the sources of the data of films (`Options::sources`), in their order of precedence: each
+// "[x]" when on, what it gives and how it stands (for TMDB whether the system keeps its key);
+// dragged or moved with Alt+↑ ↓ they change places, Space turns one on or off, Enter on TMDB asks
+// for its key (`OptionAsked`). Where the keys are kept is said under them.
 class OptionsView::Library : public Part {
 public:
-    explicit Library(OptionsCard& card) : Part(card) {
+    explicit Library(OptionsCard& card) : Part(card), rows_(std::make_shared<Rows>()) {
         heading_ = &children().add<tal::Label>(said::options::library());
         heading_->add_class("heading");
         note_ = &children().add<tal::Label>(said::library::options_reading());
@@ -1398,7 +1469,33 @@ public:
         holder_ = &children().add<tal::Column>();
         holder_->share(tal::Share{1, 3});
         labeled(said::library::options_hint(), "hint");
+        labeled(said::sources::heading(), "heading");
+        sources_ = &children().add<tal::Table>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 16}, tal::Edge::start},
+                                                                             {std::string{}, tal::Share{1, 20, 1}, tal::Edge::start},
+                                                                             {std::string{}, tal::Share{0, 30, 2}, tal::Edge::start}});
+        sources_->heading = false;
+        sources_->reorderable = true;
+        sources_->share(tal::Share{1, 6});
+        labeled(said::sources::hint(), "hint");
+        labeled(said::sources::offline(), "hint");
+        labeled(said::sources::store(std::string{tal::Port<tal::Secrets>{}->store()}), "hint");
+
+        hooks_.add(sources_->on<tal::Reordered>([this](tal::Reordered& what) { (void)options().move_source(what.from, what.to); }));
+        hooks_.add(sources_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+            if (what.key != *tal::Key::from_string("Space")) return;
+
+            what.take();
+            (void)options().switch_source(*sources_->current);
+        }));
+        hooks_.add(sources_->on<tal::Picked>([this](tal::Picked& what) {
+            what.take();
+
+            const std::vector<SourceOption> all = options().sources();
+
+            if (what.row < all.size() && all[what.row].id == "tmdb") card_.ask(OptionAsked::What::secret, "tmdb");
+        }));
         reads_.run(read());
+        refreshed();
     }
 
     ~Library() override {
@@ -1411,10 +1508,14 @@ public:
 
     void focus_in() override {
         if (choices_ != nullptr) choices_->list().focus();
+        else sources_->focus();
     }
 
-    // Nothing of the options shows here.
-    void refreshed() override {}
+    // The sources as the options stand; whether the key of TMDB is kept is asked anew.
+    void refreshed() override {
+        shown_sources();
+        keys_.run(keyed());
+    }
 
     [[nodiscard]] tal::List* list() const override { return choices_ != nullptr ? &choices_->list() : nullptr; }
 
@@ -1464,13 +1565,88 @@ private:
         note_->text = trouble.empty() ? std::string{} : said::library::options_unwritten(trouble);
     }
 
+    // The rows of the sources, given whole.
+    class Rows : public tal::Model {
+    public:
+        [[nodiscard]] std::size_t rows() const override { return rows_.size(); }
+
+        [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override { return column < 3 ? rows_.at(row)[column] : tal::Entry{}; }
+
+        // Holds `made` in place of the rows there were.
+        void set(std::vector<std::array<tal::Entry, 3>> made) {
+            rows_ = std::move(made);
+            told(tal::Changes{tal::Changes::Kind::reset});
+        }
+
+    private:
+        std::vector<std::array<tal::Entry, 3>> rows_;
+    };
+
+    // Shows the sources: "⠿ [x] TMDB", what it gives, how it stands.
+    void shown_sources() {
+        std::vector<std::array<tal::Entry, 3>> made;
+
+        for (const SourceOption& one : options().sources()) {
+            std::string name;
+            std::string gives;
+
+            if (one.id == "tmdb") {
+                name = said::sources::tmdb();
+                gives = said::sources::gives_tmdb();
+            } else if (one.id == "wikidata") {
+                name = said::sources::wikidata();
+                gives = said::sources::gives_wikidata();
+            } else if (one.id == "tvmaze") {
+                name = said::sources::tvmaze();
+                gives = said::sources::gives_tvmaze();
+            } else if (one.id == "anilist") {
+                name = said::sources::anilist();
+                gives = said::sources::gives_anilist();
+            } else {
+                name = said::sources::imdb();
+                gives = said::sources::gives_imdb();
+            }
+
+            std::string state = one.on ? said::sources::on() : said::sources::off();
+
+            if (one.on && one.id == "tmdb") state = !keyed_ ? said::sources::unkeyed() : *keyed_ ? said::sources::keyed() : said::sources::no_key();
+
+            made.push_back({tal::Entry{std::string{"⠿ "} + (one.on ? "[x] " : "[ ] ") + name, {}, {}, tal::Elide::end, false}, tal::Entry{gives, "hint", {}, tal::Elide::end, false},
+                            tal::Entry{state, {}, {}, tal::Elide::end, false}});
+        }
+
+        rows_->set(std::move(made));
+    }
+
+    // Whether the system keeps the key of TMDB; none when its store cannot be asked. The key itself
+    // is wiped at once.
+    tal::Task<void> keyed() {
+        std::optional<bool> found;
+
+        try {
+            std::optional<std::string> key = co_await tal::Port<tal::Secrets>{}->read(std::string{tmdb_secret});
+
+            found = key.has_value() && !key->empty();
+
+            if (key) tal::crypto::wiped(*key);
+        } catch (const tal::Trouble&) {
+        }
+
+        keyed_ = found;
+        shown_sources();
+    }
+
     tal::Label* heading_ = nullptr;
     tal::Label* note_ = nullptr;
     tal::Column* holder_ = nullptr;
     LibraryChoices* choices_ = nullptr;
+    std::shared_ptr<Rows> rows_;
+    tal::Table* sources_ = nullptr;
+    std::optional<bool> keyed_;
     std::optional<tal::Path> root_;
     tal::Scope reads_;
     tal::Scope works_;
+    tal::Scope keys_;
 };
 
 // The view of the options, in the class "options": on the left the parts (look, language, layouts,

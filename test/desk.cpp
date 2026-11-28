@@ -28,7 +28,10 @@ void Slow::release() {
 tal::Task<std::vector<tal::fs::Entry>> Slow::list(const tal::Path& folder) {
     const tal::Path wanted = folder;
 
-    if (held_) {
+    for (const std::string& one : offline)
+        if (wanted.same(tal::Path{one}) || wanted.within(tal::Path{one})) throw tal::Trouble{tal::Kind::broken, "The server does not answer.", wanted.text()};
+
+    if (held_ || held_folders.contains(wanted.text())) {
         tal::Pending<void> gate;
 
         gates_.push_back(gate);
@@ -251,22 +254,27 @@ tal::Task<void> Slow::restore(const tal::fs::Trashed& one, tal::fs::Conflict how
     co_await std::move(restoring);
 }
 
-// A disk in memory with the folders a home has, its files reached through `slow` or `memory`.
+// A disk in memory with the folders a home has, its files reached through `slow` or `memory`, and
+// the store of keys in memory too (`secrets`), both the defaults of their ports.
 Desk::Desk() {
     tal::defaults().set<tal::fs::Files>(memory);
+    tal::defaults().set<tal::Secrets>(secrets);
     folder("/home");
 }
 
 // The work still on its way ends first: the loop turns until it waited a while with nothing to do,
 // so that no work of the pool comes back to a loop that is gone (an Info reads its files in the
-// background). Then the default files are again what they were before the desk, so that nothing of
-// a trial reaches the disk of the machine (`tal::Settings` writes through them).
+// background). Then the default files and secrets are again what they were before the desk, so
+// that nothing of a trial reaches the disk or the store of keys of the machine.
 Desk::~Desk() {
     while (loop.turn(std::chrono::steady_clock::now() + std::chrono::milliseconds{50})) {
     }
 
     if (before != nullptr) tal::defaults().set<tal::fs::Files>(before);
     else tal::defaults().clear<tal::fs::Files>();
+
+    if (secrets_before != nullptr) tal::defaults().set<tal::Secrets>(secrets_before);
+    else tal::defaults().clear<tal::Secrets>();
 }
 
 // Makes the folder `where`.
@@ -316,6 +324,55 @@ std::string kept(Desk& desk, const tal::Settings& settings) {
     tal::wait(desk.loop, settings.write());
 
     return tal::text::of(tal::wait(desk.loop, desk.memory->read(tal::Path{settings_file})));
+}
+
+// The connections set (`connected`).
+tal::Task<std::vector<tal::fs::Connection>> Slow::connections() { co_return connected; }
+
+// The folder of the memory that holds the share `one` (`shared`, by "server/name" in lowercase),
+// with its rest; missing for a share not there, denied for one locked until a login lets it in.
+tal::Task<tal::Path> Slow::reach(tal::fs::Share one) {
+    const std::string key = tal::text::lowered(one.server + "/" + one.name);
+    const auto found = shared.find(key);
+
+    if (found == shared.end()) throw tal::Trouble{tal::Kind::missing, "No such share.", key};
+
+    if (locked.contains(key)) throw tal::Trouble{tal::Kind::denied, "A login is wanted.", key};
+
+    tal::Path made{found->second};
+
+    if (!one.rest.empty()) made = made / one.rest;
+
+    co_return made;
+}
+
+// The system's window asked (`prompted`, `prompted_again` for another login): when it `admits`, the
+// share is let in and reached; else denied.
+tal::Task<tal::Path> Slow::connect(tal::fs::Share one, bool again) {
+    ++prompted;
+
+    if (again) ++prompted_again;
+
+    const std::string key = tal::text::lowered(one.server + "/" + one.name);
+
+    if (!admits) throw tal::Trouble{tal::Kind::denied, "The login was wrong.", key};
+
+    locked.erase(key);
+
+    tal::Task<tal::Path> reaching = reach(std::move(one));
+
+    co_return co_await std::move(reaching);
+}
+
+// The names of the shares of the server of `server` (`shared`), sorted.
+tal::Task<std::vector<std::string>> Slow::shares(tal::fs::Share server) {
+    const std::string start = tal::text::lowered(server.server) + "/";
+    std::vector<std::string> made;
+
+    for (const auto& [key, folder] : shared)
+        if (key.starts_with(start)) made.push_back(key.substr(start.size()));
+
+    co_return made;
 }
 
 }

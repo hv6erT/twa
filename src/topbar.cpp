@@ -24,9 +24,10 @@ std::string close_said() { return " ✕ " + said::top::close() + " "; }
 
 // The bar over the panes, in the class "top": "⊞ Layout" (the part "layout") a cell from its right
 // end, after its key (`shortcut`, in the part "key"), which a click on either asks for
-// (`LayoutAsked`); while a card is carried (`carrying`), "✕ Close" (the
-// part "close", in the state `current` while the card is over it) a cell left of that. A card
-// dropped on "✕ Close" is to be closed (`CloseAsked`).
+// (`LayoutAsked`); while a card is carried (`carrying`), "✕ Close" (the part "close", in the state
+// `current` while the card is over it) three cells left of that. A card dropped on "✕ Close" is to
+// be closed (`CloseAsked`); one carried over "⊞ Layout" asks for the window of the layouts with
+// it (`LayoutAsked`, once while it is carried), to be put in a pane of the layout picked.
 TopBar::TopBar() {
     classes({"top"});
 
@@ -49,6 +50,16 @@ TopBar::TopBar() {
         const std::optional<tal::Spot> here = local(what.screen);
         const std::optional<Span> close = close_span();
         const bool over = load != nullptr && !load->card.expired() && here && close && inside(*close, here->x);
+
+        if (load != nullptr && !load->card.expired() && here && inside(layout_span(), here->x) && !offered_) {
+            offered_ = true;
+
+            LayoutAsked asked{load->card};
+
+            notified(asked);
+
+            return;
+        }
 
         if (over != lit_) {
             lit_ = over;
@@ -77,6 +88,7 @@ void TopBar::carrying(bool on) {
     if (on == carrying_) return;
 
     carrying_ = on;
+    offered_ = false;
     relayout();
 }
 
@@ -97,14 +109,14 @@ void TopBar::shortcut(std::optional<tal::Key> key) {
 // The bar in the language spoken now: its words measured again.
 void TopBar::respoken() { relayout(); }
 
-// As wide as the key and "⊞ Layout" with a cell after them, and "✕ Close" with a cell before the
-// key while a card is carried.
+// As wide as the key and "⊞ Layout" with a cell after them, and "✕ Close" with three cells before
+// the key while a card is carried.
 tal::Size TopBar::measure(tal::Limits room) const {
     (void)room;
 
     const int layout = tal::text::width(key_said() + layout_said(), rendering()) + 1;
 
-    return tal::Size{carrying_ ? layout + tal::text::width(close_said(), rendering()) + 1 : layout, 1};
+    return tal::Size{carrying_ ? layout + tal::text::width(close_said(), rendering()) + 3 : layout, 1};
 }
 
 // The bar's look across, the key and "⊞ Layout" and, while a card is carried, "✕ Close".
@@ -131,13 +143,14 @@ TopBar::Span TopBar::layout_span() const {
     return Span{area().size.wide - wide - 1, wide};
 }
 
-// Where "✕ Close" stands, a cell left of the key, while a card is carried; else none.
+// Where "✕ Close" stands, three cells left of the key, so that a card is not dropped on it by a
+// slip, while a card is carried; else none.
 std::optional<TopBar::Span> TopBar::close_span() const {
     if (!carrying_) return std::nullopt;
 
     const int wide = tal::text::width(close_said(), rendering());
 
-    return Span{layout_span().x - wide - 1, wide};
+    return Span{layout_span().x - wide - 3, wide};
 }
 
 // The key of the window of the layouts as the bars write it ("F8"), or nothing.

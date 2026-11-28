@@ -323,6 +323,23 @@ tal::Task<tal::Path> set_aside(tal::Port<tal::fs::Files> files, tal::Path root) 
 // Whether `name` is a film by its ending.
 bool video(std::string_view name) { return ends_in(name, film_endings); }
 
+// `file` as it lies under `root`, its folders parted by "/", or its whole path when it lies
+// elsewhere.
+std::string under(const tal::Path& root, const tal::Path& file) {
+    const std::string whole = file.text();
+    const std::string base = root.text();
+
+    if (!file.within(root) || whole.size() <= base.size()) return whole;
+
+    std::string made = whole.substr(base.size());
+
+    while (!made.empty() && (made.front() == '/' || made.front() == '\\')) made.erase(made.begin());
+
+    std::replace(made.begin(), made.end(), '\\', '/');
+
+    return made;
+}
+
 // Whether `name` is sound by its ending.
 bool sound(std::string_view name) { return ends_in(name, sound_endings); }
 
