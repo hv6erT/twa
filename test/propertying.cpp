@@ -609,6 +609,7 @@ TRIAL("Carry: the properties marked carried onto the entries marked") {
     shown.info().pick(Field::name);
 
     scene.press(Key{U'p', Mods{.alt = true}});
+    UNTIL(desk.loop, shown.top<tal::Message>() != nullptr);
     Shown::settled(desk, scene);
 
     OUGHT(shown.top<tal::Message>() != nullptr);
@@ -1020,9 +1021,9 @@ TRIAL("Carry: the fields of a photo carried onto the photos marked") {
     Shown::settled(desk, scene);
 
     scene.press(Key{U'p', Mods{.alt = true}});
+    UNTIL(desk.loop, shown.top<tal::Message>() != nullptr);
     Shown::settled(desk, scene);
 
-    OUGHT(shown.top<tal::Message>() != nullptr);
     OUGHT(scene.where(twa::said::forms::carry_title("p.png")).has_value());
     OUGHT(scene.where("• " + twa::said::info::names::caption() + ": Morze").has_value());
     OUGHT(scene.where("• " + twa::said::info::names::rating() + ": ★★★☆☆").has_value());
@@ -1064,6 +1065,7 @@ TRIAL("Carry: the fields of a photo carried onto the photos marked") {
     shown.folder().point("c.txt");
     Shown::settled(desk, scene);
     scene.press(Key{U'p', Mods{.alt = true}});
+    UNTIL(desk.loop, shown.top<tal::Message>() != nullptr);
     Shown::settled(desk, scene);
 
     OUGHT(scene.where(twa::said::forms::carry_none().substr(0, 20)).has_value());

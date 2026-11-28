@@ -10,6 +10,7 @@
 #include "tal/clipboard.hpp"
 #include "tal/controls.hpp"
 #include "tal/event.hpp"
+#include "tal/image.hpp"
 #include "tal/json.hpp"
 #include "tal/model.hpp"
 #include "tal/path.hpp"
@@ -85,6 +86,8 @@ public:
 
     [[nodiscard]] tal::Table& table() const { return *table_; }
 
+    [[nodiscard]] tal::Image& logo() const { return *logo_; }
+
 private:
     class Rows;
 
@@ -94,6 +97,7 @@ private:
 
     std::shared_ptr<Rows> rows_;
     tal::Table* table_ = nullptr;
+    tal::Image* logo_ = nullptr;
     tal::Label* hint_ = nullptr;
     tal::Hooks hooks_;
 };

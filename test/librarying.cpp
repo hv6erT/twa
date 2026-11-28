@@ -607,7 +607,9 @@ TRIAL("Library: a choice made while counting outlasts the guess") {
 
 // Options → Library: of the folder of the active pane, from any depth in the library; "certain"
 // among the choices there; a change written at once. Without a library, with the old twa's or a
-// broken one, a line says so; the card already open follows the folder it is opened from.
+// broken one, a line says so; the card already open follows the folder it is opened from. Library
+// → Options of the library is grey, and does nothing, outside a library, Library → Tidy outside
+// one of films that has recognized everything.
 TRIAL("Library: the options of the library of the active folder") {
     Desk desk;
     Scene scene{{.screen = {120, 40}}};
@@ -622,6 +624,14 @@ TRIAL("Library: the options of the library of the active folder") {
     Shown shown{desk, scene};
 
     shown.folder().go(Path{"/home/Filmy/Heat (1995)"});
+    settled(desk, scene);
+    shown.screen->commands().find("menu")->run();
+    settled(desk, scene);
+
+    OUGHT(shown.screen->menu().position("library-options")->enabled());
+    OUGHT(shown.screen->menu().position("library-tidy")->enabled());
+
+    scene.press(Key{Code::escape});
     settled(desk, scene);
     shown.screen->commands().find("library-options")->run();
     settled(desk, scene);
@@ -651,6 +661,8 @@ TRIAL("Library: the options of the library of the active folder") {
     settled(desk, scene);
     shown.folder().go(Path{"/home/Dawne"});
     settled(desk, scene);
+    shown.screen->commands().find("menu")->run();
+    scene.press(Key{Code::escape});
     shown.screen->commands().find("library-options")->run();
     settled(desk, scene);
 
@@ -663,8 +675,27 @@ TRIAL("Library: the options of the library of the active folder") {
 
         again.folder().go(Path{folder});
         settled(desk, other);
+        again.screen->commands().find("menu")->run();
+        settled(desk, other);
+
+        const bool none = std::string_view{folder} == "/home";
+
+        SAME(again.screen->menu().position("library-options")->enabled(), !none);
+        OUGHT(!again.screen->menu().position("library-tidy")->enabled());
+
+        other.press(Key{Code::escape});
+        settled(desk, other);
         again.screen->commands().find("library-options")->run();
         settled(desk, other);
+
+        if (none) {
+            OUGHT(dynamic_cast<twa::FolderCard*>(again.card()) != nullptr);
+
+            again.screen->commands().find("options")->run();
+            settled(desk, other);
+            dynamic_cast<twa::OptionsCard&>(*again.card()).part(twa::OptionsPart::library);
+            settled(desk, other);
+        }
 
         auto& part = dynamic_cast<twa::OptionsView&>(*again.screen->workspace().active()->view());
 

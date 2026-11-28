@@ -93,8 +93,9 @@ void settled(Desk& desk, Scene& scene) {
 }
 
 // The library's options show the sources in their order, IMDb off, TMDB without a key, and where
-// keys are kept. Alt+↓ moves TMDB down, a drag moves it back; Space turns one off; the order and
-// what is off are kept in the settings. Enter on TMDB asks for its key, hidden as it is typed;
+// keys are kept. Alt+↓ moves TMDB down, a drag moves it back; Space turns one off, a click on the
+// box or the name too, one on the grip or what it gives only makes it current; the order and what
+// is off are kept in the settings. Enter on TMDB asks for its key, hidden as it is typed;
 // saved, the system keeps it as "twa: TMDB" and TMDB says so; a store that refuses keeps the window
 // open saying why; "Forget the key" takes it out.
 TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the system's store") {
@@ -102,7 +103,9 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     Scene scene{{.screen = {140, 34}}};
     Shown shown{desk, scene};
 
-    shown.screen->commands().find("library-options")->run();
+    shown.screen->commands().find("options")->run();
+    settled(desk, scene);
+    dynamic_cast<twa::OptionsCard&>(*shown.screen->workspace().active()->card()).part(twa::OptionsPart::library);
     settled(desk, scene);
 
     SAME(shown.sources(), (std::vector<std::string>{"tmdb", "wikidata", "tvmaze", "anilist", "-imdb"}));
@@ -137,6 +140,30 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
     SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb"}));
     OUGHT(twa::trial::kept(desk, shown.screen->options().settings()).find("wikidata") != std::string::npos);
 
+    const std::optional<tal::Spot> imdb = scene.where("⠿ [ ] " + twa::said::sources::imdb());
+
+    scene.click(tal::Spot{imdb->x + 3, imdb->y});
+    settled(desk, scene);
+
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "imdb"}));
+
+    scene.wait(1s);
+    scene.click(tal::Spot{imdb->x + 8, imdb->y});
+    settled(desk, scene);
+
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb"}));
+
+    scene.wait(1s);
+    scene.click(*imdb);
+    scene.wait(1s);
+    scene.click(tal::Spot{imdb->x + 40, imdb->y});
+    settled(desk, scene);
+
+    SAME(shown.sources(), (std::vector<std::string>{"tmdb", "-wikidata", "tvmaze", "anilist", "-imdb"}));
+
+    scene.wait(1s);
+    scene.click(*scene.where("⠿ [x] " + twa::said::sources::tmdb()));
+    scene.wait(1s);
     scene.press(Key{tal::Code::up});
     scene.press(Key{tal::Code::enter});
     settled(desk, scene);
@@ -145,6 +172,7 @@ TRIAL("Sourcing: the sources in order, on and off, and the key of TMDB in the sy
 
     OUGHT(form != nullptr);
     OUGHT(*form->field().hidden);
+    SAME(form->field().area().size.high, 1);
 
     desk.secrets->refusing = true;
     form->field().text = "abc123";

@@ -46,7 +46,7 @@ struct Delivered : tal::Event {
 struct Shown : tal::Event {};
 
 struct Choice {
-    enum class Kind { open, card };
+    enum class Kind { open, card, move };
 
     Kind kind = Kind::open;
     bool folder = false;
@@ -96,7 +96,7 @@ public:
 
     void arrowed();
 
-    [[nodiscard]] Sortings& sortings() const { return *sortings_; }
+    [[nodiscard]] Habits& habits() const { return *habits_; }
 
     [[nodiscard]] Places& places() const { return *places_; }
 
@@ -157,7 +157,7 @@ private:
     std::map<const Pane*, tal::Hooks> heard_;
     tal::Spot over_;
     std::vector<std::weak_ptr<tal::Node>> recent_;
-    std::shared_ptr<Sortings> sortings_ = std::make_shared<Sortings>();
+    std::shared_ptr<Habits> habits_ = std::make_shared<Habits>();
     std::shared_ptr<Places> places_ = std::make_shared<Places>();
     std::optional<Choice> choice_;
     tal::Hooks hooks_;

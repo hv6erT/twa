@@ -104,12 +104,13 @@ protected:
 // to 8 when the cards would not fit otherwise; when even then they do not, the strip shows them
 // from the first it scrolled to, with "‹" and "›" (the part "more") where more lie beyond, and
 // brings the shown card back into view when it changes. A click on a card tells `CardPicked`, the
-// middle button `CloseAsked`, a click on "+" `CardAsked`, one on "‹" or "›" and the wheel scroll. A
-// card pressed and moved more than a cell away is carried (`CardLifted`, then `CardLanded` once it
-// lands), the pane's only one too; entries carried off one of its cards landing are told on as
-// `EntriesLanded`. A pane without cards shows "Open a card" in the middle, a button that tells
-// `OpenAsked`. Over the view the veil of entries carried there (`receiving`) and of a choice of
-// panes (`target`); what is dropped on the veil of a choice is told on as dropped on the pane.
+// middle button `CloseAsked`, the right one `CardMenuAsked`, a click on "+" `CardAsked`, one on "‹"
+// or "›" and the wheel scroll. A card pressed and moved more than a cell away is carried
+// (`CardLifted`, then `CardLanded` once it lands), the pane's only one too; entries carried off one
+// of its cards landing are told on as `EntriesLanded`. A pane without cards shows "Open a card" in
+// the middle, a button that tells `OpenAsked`. Over the view the veil of entries carried there
+// (`receiving`) and of a choice of panes (`target`); what is dropped on the veil of a choice is
+// told on as dropped on the pane.
 Pane::Pane() : open_(std::make_shared<tal::Action>(said::panes::open())) {
     add_class("pane");
     share(tal::Share{1, 0});
@@ -660,6 +661,16 @@ void Pane::stripped(tal::MouseEvent& what) {
         what.take();
 
         CloseAsked asked{*cards_[piece->card]};
+
+        notified(asked);
+
+        return;
+    }
+
+    if (what.button == tal::MouseButton::right && piece->kind == Piece::Kind::card) {
+        what.take();
+
+        CardMenuAsked asked{*cards_[piece->card], what.screen};
 
         notified(asked);
 

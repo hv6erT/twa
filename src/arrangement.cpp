@@ -21,15 +21,12 @@ namespace twa {
 
 namespace {
 
-// Throws `Trouble` of kind `malformed` saying `what` is wrong with the layout.
-[[noreturn]] void wrong(std::string what) { throw tal::Trouble{tal::Kind::malformed, "The layout: " + std::move(what) + "."}; }
-
 // The member `name` of the object `one`, of the kind `kind`; none when it is missing, and a
-// member of another kind throws as `wrong` does.
+// member of another kind throws `Trouble` of kind `malformed`.
 const tal::json::Value* member(const tal::json::Value& one, std::string_view name, tal::json::Kind kind) {
     const tal::json::Value* found = one.find(name);
 
-    if (found != nullptr && found->kind() != kind) wrong("\"" + std::string{name} + "\" of the wrong kind");
+    if (found != nullptr && found->kind() != kind) throw tal::Trouble{tal::Kind::malformed, "The layout: \"" + std::string{name} + "\" of the wrong kind."};
 
     return found;
 }
@@ -40,11 +37,11 @@ const tal::json::Value* member(const tal::json::Value& one, std::string_view nam
 // record that is not an object, or of a kind twa does not know, throws `Trouble` of kind
 // `malformed`, as the card's own reading does.
 std::shared_ptr<Card> card_of(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options) {
-    if (record.kind() != tal::json::Kind::object) wrong("a card that is not an object");
+    if (record.kind() != tal::json::Kind::object) throw tal::Trouble{tal::Kind::malformed, "The layout: a card that is not an object."};
 
     const tal::json::Value* kind = member(record, "kind", tal::json::Kind::string);
 
-    if (kind == nullptr) wrong("a card without a kind");
+    if (kind == nullptr) throw tal::Trouble{tal::Kind::malformed, "The layout: a card without a kind."};
 
     if (kind->string() == "folder") return FolderCard::restored(std::move(files), record);
 
@@ -60,7 +57,7 @@ std::shared_ptr<Card> card_of(const tal::json::Value& record, tal::Port<tal::fs:
 
     if (kind->string() == "tree") return TreeCard::restored(std::move(files), options->favourites(), options->listing().hidden, record);
 
-    wrong("a card of the unknown kind \"" + kind->string() + "\"");
+    throw tal::Trouble{tal::Kind::malformed, "The layout: a card of the unknown kind \"" + kind->string() + "\"."};
 }
 
 namespace {
@@ -78,12 +75,12 @@ std::optional<std::size_t> counted(const tal::json::Value& one) {
 // ("across" or "down"). Anything else, a pane without tabs among it, throws `Trouble` of kind
 // `malformed`.
 void gathered(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options, Arrangement& into, std::string& axis) {
-    if (record.kind() != tal::json::Kind::object) wrong("a part that is not an object");
+    if (record.kind() != tal::json::Kind::object) throw tal::Trouble{tal::Kind::malformed, "The layout: a part that is not an object."};
 
     if (const tal::json::Value* pane = member(record, "pane", tal::json::Kind::object)) {
         const tal::json::Value* tabs = member(*pane, "tabs", tal::json::Kind::array);
 
-        if (tabs == nullptr || tabs->size() == 0) wrong("a pane without tabs");
+        if (tabs == nullptr || tabs->size() == 0) throw tal::Trouble{tal::Kind::malformed, "The layout: a pane without tabs."};
 
         Deck deck;
 
@@ -99,14 +96,14 @@ void gathered(const tal::json::Value& record, tal::Port<tal::fs::Files> files, c
 
     const tal::json::Value* split = member(record, "split", tal::json::Kind::object);
 
-    if (split == nullptr) wrong("a part that is neither a pane nor a split");
+    if (split == nullptr) throw tal::Trouble{tal::Kind::malformed, "The layout: a part that is neither a pane nor a split."};
 
     const tal::json::Value* direction = member(*split, "axis", tal::json::Kind::string);
     const tal::json::Value* children = member(*split, "children", tal::json::Kind::array);
 
-    if (direction == nullptr || (direction->string() != "across" && direction->string() != "down")) wrong("a split without its axis");
+    if (direction == nullptr || (direction->string() != "across" && direction->string() != "down")) throw tal::Trouble{tal::Kind::malformed, "The layout: a split without its axis."};
 
-    if (children == nullptr || children->size() < 2) wrong("a split of fewer than two parts");
+    if (children == nullptr || children->size() < 2) throw tal::Trouble{tal::Kind::malformed, "The layout: a split of fewer than two parts."};
 
     if (axis.empty()) axis = direction->string();
 
@@ -221,7 +218,7 @@ std::vector<Deck> shared(const tal::json::Value& cards, const std::vector<std::s
 // arrangement as one a newer twa saved (`newer`). Anything else throws `Trouble` of kind
 // `malformed`.
 Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> files, const std::shared_ptr<Options>& options) {
-    if (record.kind() != tal::json::Kind::object) wrong("not an object");
+    if (record.kind() != tal::json::Kind::object) throw tal::Trouble{tal::Kind::malformed, "The layout: not an object."};
 
     Arrangement made;
 
@@ -250,7 +247,7 @@ Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> f
     const tal::json::Value* layout = member(record, "layout", tal::json::Kind::string);
     const Layout* found = layout != nullptr ? layout_of(layout->string()) : nullptr;
 
-    if (found == nullptr) wrong("no layout twa knows");
+    if (found == nullptr) throw tal::Trouble{tal::Kind::malformed, "The layout: no layout twa knows."};
 
     const std::size_t need = panes_of(found->shape);
     const tal::json::Value* panes = member(record, "panes", tal::json::Kind::array);
@@ -259,7 +256,7 @@ Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> f
     made.parts = parted(member(record, "parts", tal::json::Kind::array));
 
     if (const tal::json::Value* cards = member(record, "cards", tal::json::Kind::array)) {
-        if (cards->size() == 0) wrong("no cards");
+        if (cards->size() == 0) throw tal::Trouble{tal::Kind::malformed, "The layout: no cards."};
 
         std::vector<std::size_t> shown;
 
@@ -267,7 +264,7 @@ Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> f
             for (std::size_t at = 0; at < panes->size(); ++at) {
                 const std::optional<std::size_t> one = counted(panes->at(at));
 
-                if (!one || *one >= cards->size()) wrong("a pane showing no card");
+                if (!one || *one >= cards->size()) throw tal::Trouble{tal::Kind::malformed, "The layout: a pane showing no card."};
 
                 shown.push_back(*one);
             }
@@ -277,16 +274,16 @@ Arrangement arranged(const tal::json::Value& record, tal::Port<tal::fs::Files> f
         return made;
     }
 
-    if (panes == nullptr || panes->size() < need) wrong("fewer panes than its layout has");
+    if (panes == nullptr || panes->size() < need) throw tal::Trouble{tal::Kind::malformed, "The layout: fewer panes than its layout has."};
 
     for (std::size_t at = 0; at < panes->size(); ++at) {
         const tal::json::Value& pane = panes->at(at);
 
-        if (pane.kind() != tal::json::Kind::object) wrong("a pane that is not an object");
+        if (pane.kind() != tal::json::Kind::object) throw tal::Trouble{tal::Kind::malformed, "The layout: a pane that is not an object."};
 
         const tal::json::Value* cards = member(pane, "cards", tal::json::Kind::array);
 
-        if (cards == nullptr) wrong("a pane without cards");
+        if (cards == nullptr) throw tal::Trouble{tal::Kind::malformed, "The layout: a pane without cards."};
 
         Deck deck;
 

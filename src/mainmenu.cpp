@@ -65,8 +65,8 @@ MainMenu::Planned coming(std::string id, std::string text) { return MainMenu::Pl
 // The menus of the bar `bar`, each position a command of `commands` with its text and key: File,
 // Edit, View (with Go and Window as its submenus, so that the bar keeps six titles), Library, Tools
 // and Help, as twa's texts name them. A position is an action of its own that runs the command, so
-// that its letter (the first free one of its menu) and whether it is enabled or checked are the
-// menu's and not the command's: a command disabled in the menu still runs on its key.
+// that its letter (the first free one of its menu) and whether it is checked are the menu's; it is
+// enabled while its command is.
 MainMenu::MainMenu(tal::MenuBar& bar, const Commands& commands) : bar_(bar), commands_(commands) {
     Plan panes{command("pane-left"), command("pane-right"), command("pane-up"), command("pane-down"), line()};
 
@@ -131,6 +131,7 @@ void MainMenu::filled(tal::Menu& menu, const std::vector<Planned>& plan) {
             made->shown->enable(false);
         } else {
             made->shown->key(made->command->key());
+            made->shown->enable(made->command->enabled());
 
             const std::weak_ptr<tal::Action> runs = made->command;
 
@@ -148,18 +149,12 @@ void MainMenu::filled(tal::Menu& menu, const std::vector<Planned>& plan) {
     }
 }
 
-// The position `one` follows its command: its text (with the mark of its check) and its key.
+// The position `one` follows its command: its text (with the mark of its check), its key and
+// whether it is enabled.
 void MainMenu::followed(Position& one) {
     one.shown->text(one.mark.empty() ? one.command->text() : one.command->text() + " " + one.mark);
     one.shown->key(one.command->key());
-}
-
-// Enables the position of the command `id`, or disables it while the command cannot do anything;
-// the command runs on its key all the same. A position for what twa does not have yet stays
-// disabled.
-void MainMenu::enable(std::string_view id, bool on) {
-    for (const std::unique_ptr<Position>& one : positions_)
-        if (one->id == id && one->command != nullptr) one->shown->enable(on);
+    one.shown->enable(one.command->enabled());
 }
 
 // Checks the position of the command `id` (true), unchecks it (false) or makes it an ordinary one

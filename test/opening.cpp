@@ -290,6 +290,8 @@ TRIAL("Following: a preview and Info follow the cursor, and come back with the l
         kept = shown.screen->layout();
 
         space.activate(*space.panes()[1]);
+        shown.screen->commands().find("menu")->run();
+        scene.press(Key{Code::escape});
         shown.screen->commands().find("unfollow")->run();
         space.activate(*space.panes()[0]);
         scene.press(Key{Code::down});

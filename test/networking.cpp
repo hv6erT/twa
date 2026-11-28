@@ -289,8 +289,9 @@ TRIAL("Networking: a share that does not answer waits in its card and comes back
 // so, ↑ and ↓ choose one, Tab completes, Enter goes there, a folder not there and a server alone
 // are refused in the window. An address of a share is reached; "\\server\" suggests its shares,
 // connected or not. The row that adds a place opens the window that adds, which keeps a server
-// alone among the places, shown in this computer. A piece of the path over the table goes to its
-// folder; a click beside the pieces opens "Go to".
+// alone among the places, shown in this computer. A piece of the path under the table goes to its
+// folder, a click beside the pieces nothing; "Go to" at the foot of the screen opens the window,
+// its field one row high.
 TRIAL("Networking: Go to takes paths and shares and suggests; places are added") {
     Desk desk;
     Scene scene{{.screen = {120, 34}}};
@@ -414,5 +415,14 @@ TRIAL("Networking: Go to takes paths and shares and suggests; places are added")
     scene.click(tal::Spot{piece->x + 40, piece->y});
     settled(desk, scene);
 
+    OUGHT(shown.going() == nullptr);
+
+    const std::optional<tal::Spot> foot = scene.where(twa::said::commands::folder_go());
+
+    OUGHT(foot.has_value() && foot->y == 33);
+    scene.click(*foot);
+    settled(desk, scene);
+
     OUGHT(shown.going() != nullptr && !shown.going()->adding());
+    OUGHT(shown.going()->field().area().size.high == 1);
 }

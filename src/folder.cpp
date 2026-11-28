@@ -23,11 +23,24 @@ using namespace std::chrono_literals;
 
 namespace {
 
+// How often the view of this computer reads the volumes again.
+constexpr auto measuring = 2s;
+
 // The frames of the spinner of a slow read, one every tenth of a second.
 constexpr std::array<std::string_view, 10> spinning{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"};
 
 // The cells of the fill of a volume in the view of this computer.
 constexpr int fill_cells = 10;
+
+// Whether `one` and `other` are the same volumes, each as the system tells it.
+bool same_volumes(const std::vector<tal::fs::Volume>& one, const std::vector<tal::fs::Volume>& other) {
+    const auto same = [](const tal::fs::Volume& was, const tal::fs::Volume& now) {
+        return was.where.text() == now.where.text() && was.source == now.source && was.label == now.label && was.format == now.format && was.remote == now.remote &&
+               was.removable == now.removable && was.total == now.total && was.free == now.free;
+    };
+
+    return std::equal(one.begin(), one.end(), other.begin(), other.end(), same);
+}
 
 // How full `one` is, in `fill_cells` cells: ▰ for what is used, ▱ for what is free; nothing for a
 // volume whose size is not known.
@@ -334,48 +347,100 @@ FolderCard::FolderCard(tal::Port<tal::fs::Files> files, tal::Path folder, Sortin
     started(std::move(folder), std::move(cursor), Way::stay, false);
 }
 
-// Stops the read and the watch before the rest goes.
+// Stops the reads and the watch before the rest goes.
 FolderCard::~FolderCard() {
     reads_.cancel();
+    measures_.cancel();
     watches_.cancel();
 }
 
-// The order last chosen by hand in `folder`, when one was.
-std::optional<Sorting> Sortings::of(const tal::Path& folder) const {
-    for (const auto& [where, how] : kept_)
-        if (where.same(folder)) return how;
+// The habit of `folder` kept, or none.
+const Habits::Habit* Habits::of(const tal::Path& folder) const {
+    for (const Habit& one : kept_)
+        if (one.folder.same(folder)) return &one;
 
-    return std::nullopt;
+    return nullptr;
 }
 
-// Keeps `how` as the order of `folder`, first among the folders kept; the one kept longest ago goes
-// once there are more than `most`.
-void Sortings::keep(const tal::Path& folder, Sorting how) {
-    std::erase_if(kept_, [&folder](const std::pair<tal::Path, Sorting>& one) { return one.first.same(folder); });
-    kept_.insert(kept_.begin(), {folder, how});
+// The habit of `folder`, made first among the folders kept (a new one when there was none); the one
+// kept longest ago goes once there are more than `most`.
+Habits::Habit& Habits::taken(const tal::Path& folder) {
+    Habit made{folder};
+
+    if (const Habit* was = of(folder)) made = *was;
+
+    std::erase_if(kept_, [&folder](const Habit& one) { return one.folder.same(folder); });
+    kept_.insert(kept_.begin(), std::move(made));
 
     if (kept_.size() > most) kept_.resize(most);
+
+    return kept_.front();
 }
 
-// The orders kept, as the state keeps them: each folder with its order and way, the newest first.
-tal::json::Value Sortings::saved() const {
+// The order last chosen by hand in `folder`, when one was.
+std::optional<Sorting> Habits::sorting(const tal::Path& folder) const {
+    const Habit* one = of(folder);
+
+    return one != nullptr ? one->sorting : std::nullopt;
+}
+
+// The columns chosen by hand in `folder`, when they were (else the options' stand there).
+std::optional<Columns> Habits::columns(const tal::Path& folder) const {
+    const Habit* one = of(folder);
+
+    return one != nullptr ? one->columns : std::nullopt;
+}
+
+// Keeps `how` as the order of `folder`, the folder first among those kept.
+void Habits::keep(const tal::Path& folder, Sorting how) { taken(folder).sorting = how; }
+
+// Keeps `shown` as the columns of `folder`, the folder first among those kept; none gives the
+// folder back to the options' columns, and a folder with nothing of its own left is forgotten.
+void Habits::keep(const tal::Path& folder, std::optional<Columns> shown) {
+    if (!shown && of(folder) == nullptr) return;
+
+    Habit& one = taken(folder);
+
+    one.columns = shown;
+
+    if (!one.sorting && !one.columns) kept_.erase(kept_.begin());
+}
+
+// The habits kept, as the state keeps them, the newest first: each folder with its order and way
+// when it has them, and its columns ("size", "modified", "created", "attributes") when it has its
+// own.
+tal::json::Value Habits::saved() const {
     tal::json::Value made = tal::json::Value::array();
 
-    for (const auto& [where, how] : kept_) {
+    for (const Habit& habit : kept_) {
         tal::json::Value one = tal::json::Value::object();
 
-        one.put("path", std::string{where.stored()});
-        one.put("sort", std::string{order_name(how.by)});
-        one.put("down", how.down);
+        one.put("path", std::string{habit.folder.stored()});
+
+        if (habit.sorting) {
+            one.put("sort", std::string{order_name(habit.sorting->by)});
+            one.put("down", habit.sorting->down);
+        }
+
+        if (habit.columns) {
+            tal::json::Value columns = tal::json::Value::array();
+
+            for (const auto& [name, on] : {std::pair{"size", habit.columns->size}, std::pair{"modified", habit.columns->modified}, std::pair{"created", habit.columns->created},
+                                           std::pair{"attributes", habit.columns->attributes}})
+                if (on) columns.push(std::string{name});
+
+            one.put("columns", std::move(columns));
+        }
+
         made.push(std::move(one));
     }
 
     return made;
 }
 
-// Takes the orders kept from `record` (`saved`), in place of those there were; what is not such a
-// record is passed over.
-void Sortings::read(const tal::json::Value& record) {
+// Takes the habits kept from `record` (`saved`), in place of those there were; what is not such a
+// record is passed over, and so is a column of a name twa does not know.
+void Habits::read(const tal::json::Value& record) {
     kept_.clear();
 
     if (record.kind() != tal::json::Kind::array) return;
@@ -386,16 +451,37 @@ void Sortings::read(const tal::json::Value& record) {
 
         if (path == nullptr || path->kind() != tal::json::Kind::string) continue;
 
-        Sorting how;
+        Habit made{tal::Path::restored(path->string())};
 
         if (const tal::json::Value* by = one.find("sort"); by != nullptr && by->kind() == tal::json::Kind::string) {
+            Sorting how;
+
             if (by->string() == "size") how.by = Order::size;
             else if (by->string() == "modified") how.by = Order::modified;
+
+            if (const tal::json::Value* down = one.find("down"); down != nullptr && down->kind() == tal::json::Kind::boolean) how.down = down->boolean();
+
+            made.sorting = how;
         }
 
-        if (const tal::json::Value* down = one.find("down"); down != nullptr && down->kind() == tal::json::Kind::boolean) how.down = down->boolean();
+        if (const tal::json::Value* columns = one.find("columns"); columns != nullptr && columns->kind() == tal::json::Kind::array) {
+            Columns shown{false, false, false, false};
 
-        kept_.emplace_back(tal::Path::restored(path->string()), how);
+            for (std::size_t name = 0; name < columns->size(); ++name) {
+                const tal::json::Value& column = columns->at(name);
+
+                if (column.kind() != tal::json::Kind::string) continue;
+
+                shown.size = shown.size || column.string() == "size";
+                shown.modified = shown.modified || column.string() == "modified";
+                shown.created = shown.created || column.string() == "created";
+                shown.attributes = shown.attributes || column.string() == "attributes";
+            }
+
+            made.columns = shown;
+        }
+
+        if (made.sorting || made.columns) kept_.push_back(std::move(made));
     }
 }
 
@@ -472,11 +558,11 @@ std::shared_ptr<FolderCard> FolderCard::restored(tal::Port<tal::fs::Files> files
     return made;
 }
 
-// Takes the orders chosen by hand in the folders from `kept` and keeps them there: a folder shown
-// anew takes its order, and an order chosen goes there for its folder. This computer shows the
-// places of the network kept in `places` too.
-void FolderCard::remember(std::shared_ptr<Sortings> kept, std::shared_ptr<Places> places) {
-    sortings_ = std::move(kept);
+// Takes the habits of the folders from `kept` and keeps them there: a folder shown anew takes its
+// order, an order chosen goes there for its folder, and so do columns chosen for it (`columns`).
+// This computer shows the places of the network kept in `places` too.
+void FolderCard::remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places) {
+    habits_ = std::move(kept);
     kept_places_ = std::move(places);
 }
 
@@ -584,6 +670,27 @@ void FolderCard::listing(Listing how) {
     restated();
 }
 
+// The columns the folder shown has: its own when they were chosen for it (`Habits`), else the
+// options'.
+Columns FolderCard::columns() const {
+    const std::optional<Columns> own = habits_ != nullptr ? habits_->columns(folder_) : std::nullopt;
+
+    return own.value_or(listing_.columns);
+}
+
+// Whether the folder shown has columns of its own.
+bool FolderCard::columned() const { return habits_ != nullptr && habits_->columns(folder_).has_value(); }
+
+// Gives the folder shown the columns `own`, kept for it, or none (`own` empty): the options' again.
+// The cursor and the marks stay, and the views take the new columns (`Restated`).
+void FolderCard::columns(std::optional<Columns> own) {
+    if (computer() || habits_ == nullptr) return;
+
+    habits_->keep(folder_, own);
+    shown(entries_, std::nullopt, true);
+    restated();
+}
+
 // Whether `one` is shown as the card shows entries: a hidden or system one only when it shows them.
 bool FolderCard::seen(const tal::fs::Entry& one) const { return listing_.hidden || (!one.attributes.hidden && !one.attributes.system); }
 
@@ -658,6 +765,35 @@ std::vector<tal::Path> FolderCard::ahead() const {
 // `cursor` when it is given (one just made or renamed).
 void FolderCard::refresh(std::optional<std::string> cursor) { started(folder_, std::move(cursor), Way::stay, true); }
 
+// In this computer, while no read goes on, reads the volumes again in the background, quietly
+// (`measured`): what the system says of the room on them changes with no change to watch.
+void FolderCard::measure() {
+    if (!computer() || reading_) return;
+
+    measures_.cancel();
+    measures_.run(measured(generation_));
+}
+
+// Shows the volumes the system gives now, when they are not those shown (one come or gone, the
+// room on one changed), the cursor and the marks kept by name; nothing while the read fails, or
+// once another read began (`generation`).
+tal::Task<void> FolderCard::measured(std::uint64_t generation) {
+    std::vector<tal::fs::Volume> volumes;
+    bool failed = false;
+
+    try {
+        volumes = co_await files_->volumes();
+    } catch (const tal::Trouble&) {
+        failed = true;
+    }
+
+    if (failed || generation != generation_ || reading_ || !computer() || same_volumes(volumes, volumes_)) co_return;
+
+    volumes_ = std::move(volumes);
+    shown(entries_, std::nullopt, true);
+    restated();
+}
+
 // Gives up the read under way: the card stays as it was.
 void FolderCard::stop() {
     if (!reading_) return;
@@ -675,7 +811,7 @@ void FolderCard::sort(Sorting how) {
 
     sorting_ = how;
 
-    if (sortings_ != nullptr) sortings_->keep(folder_, how);
+    if (habits_ != nullptr) habits_->keep(folder_, how);
 
     shown(entries_, std::nullopt, true);
     restated();
@@ -1065,8 +1201,8 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
 
     if (moved_away) filter_ = Filter{{}, filter_.how()};
 
-    if ((moved_away || fresh_) && sortings_ != nullptr)
-        if (const std::optional<Sorting> kept = sortings_->of(to)) sorting_ = *kept;
+    if ((moved_away || fresh_) && habits_ != nullptr)
+        if (const std::optional<Sorting> kept = habits_->sorting(to)) sorting_ = *kept;
 
     fresh_ = false;
     folder_ = to;
@@ -1091,7 +1227,8 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     if (!offline) shelves_.run(shelved(folder_, generation_));
 }
 
-// Finds whether `folder` lies in a library of films and, when it does, recognizes its entries in
+// Finds whether `folder` lies in a library (what was found kept, `shelf`) and, when it is one of
+// films, recognizes its entries in
 // the background (`Recognition`, the one there was for the same library going on), the card
 // showing the columns of a library and telling `Tallied` as the recognition goes; else shows plain
 // entries again. Nothing once another read began (`generation`).
@@ -1106,6 +1243,8 @@ tal::Task<void> FolderCard::shelved(tal::Path folder, std::uint64_t generation) 
     }
 
     if (generation != generation_) co_return;
+
+    shelf_ = found ? found->second.found : Found::none;
 
     const bool films = found && found->second.found == Found::library && found->second.library.holding == Holding::films;
 
@@ -1321,7 +1460,7 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
 
     settling_ = true;
     rows_->recognized(recognition_);
-    rows_->reset(std::move(made), filter_, listing_.columns, listing_.bytes);
+    rows_->reset(std::move(made), filter_, columns(), listing_.bytes);
     settling_ = false;
     marks_.clear();
 
@@ -1507,11 +1646,10 @@ private:
     tal::Hooks held_;
 };
 
-// The path of the folder shown over the table, in the class "crumbs": its root and the names down
-// to it, " › " between them (in the part "hint"), the first ones given up for "…" where they do not
-// all fit, and the hint that a click beside them goes to "Go to" at the right end while there is
-// room. A click on a piece goes to its folder (`FolderCard::go`), one beside them asks for the
-// window "Go to" (`FolderCard::going`).
+// The path of the folder shown, at the left of the row of state, in the class "crumbs": its root
+// and the names down to it, " › " between them (in the part "hint"), the first ones given up for
+// "…" where they do not all fit. A click on a piece goes to its folder (`FolderCard::go`); one
+// beside them does nothing.
 class FolderView::Crumbs : public tal::Node {
 public:
     // The path of the card of `owner`.
@@ -1525,16 +1663,13 @@ public:
 
             if (!here) return;
 
-            what.take();
-
             for (const Span& one : spans(area().size.wide))
                 if (here->x >= one.from && here->x < one.to) {
+                    what.take();
                     owner_.folder().go(pieces_[one.piece].second);
 
                     return;
                 }
-
-            owner_.folder().going();
         }));
     }
 
@@ -1566,8 +1701,7 @@ protected:
     // One row, as wide as it is given.
     [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{room.least.wide, 1}; }
 
-    // The pieces from one column in, the separators and "…" in the part "hint", the hint at the
-    // end.
+    // The pieces from one column in, the separators and "…" in the part "hint".
     void paint(tal::Canvas& onto) const override {
         const std::vector<Span> laid = spans(onto.size().wide);
         const tal::Look hint = look("hint");
@@ -1581,11 +1715,6 @@ protected:
 
             if (at + 1 < laid.size()) x += onto.put({x, 0}, " › ", hint);
         }
-
-        const std::string beside = said::folder::beside();
-        const int wide = tal::text::width(beside, rendering());
-
-        if (x + 2 + wide <= onto.size().wide) (void)onto.put({onto.size().wide - wide, 0}, beside, hint);
     }
 
 private:
@@ -1734,8 +1863,9 @@ private:
     tal::Hooks hooks_;
 };
 
-// A view of a folder card, in the class "folder-view": the path of the folder (`Crumbs`) over a
-// table of its rows over a row of state; what the card says of the network in place of the table
+// A view of a folder card, in the class "folder-view": a table of its rows over a row of state, the
+// path of the folder (`Crumbs`) at its left and how many entries there are at its right; what the
+// card says of the network in place of the table
 // (`noticed`), where Esc gives up a share being connected to or one that failed; in a library the
 // counts under the table (`Tally`), where Esc stops the recognition while it goes. The cursor and
 // the marks are the card's, so every view of the card shows the same; the table moving its cursor
@@ -1749,15 +1879,15 @@ FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_
 
     column_ = &children().add<tal::Column>();
     column_->share(tal::Share{1, 0});
-    crumbs_ = &column_->children().add<Crumbs>(*this);
     banner_ = &column_->children().add<tal::Column>();
     banner_->add_class("banner");
     table_ = &column_->children().add<Grid>(*this);
     table_->share(tal::Share{1, 0});
     tally_ = &column_->children().add<Tally>(*this);
     bar_ = &column_->children().add<tal::Row>(1);
+    crumbs_ = &bar_->children().add<Crumbs>(*this);
+    crumbs_->share(tal::Share{1, 0});
     status_ = &bar_->children().add<tal::Label>();
-    status_->share(tal::Share{1, 0});
     status_->elide = tal::Elide::end;
     status_->add_class("status");
 
@@ -2030,6 +2160,16 @@ const std::string& FolderView::status() const { return *status_->text; }
 // The row of the card under `screen`, a spot of the screen; none off the rows.
 std::optional<std::size_t> FolderView::row_at(tal::Spot screen) const { return table_->row_at(screen); }
 
+// Whether `screen`, a spot of the screen, lies on the titles of the columns of a folder that may
+// choose its columns (not this computer, not a library of films).
+bool FolderView::headed_at(tal::Spot screen) const {
+    const std::optional<tal::Spot> here = table_->local(screen);
+
+    if (!here || !*table_->heading || folder().computer() || folder().recognition() != nullptr) return false;
+
+    return here->y == 0 && here->x >= 0 && here->x < table_->area().size.wide;
+}
+
 // Shows `row` lit as the folder entries carried over it would go into (green); none for no row.
 void FolderView::aim(std::optional<std::size_t> row) { table_->aim(row); }
 
@@ -2074,7 +2214,8 @@ void FolderView::marked() {
 }
 
 // The read, the trouble and the order of the card shown: a read under way shows the spinner after
-// 150 ms (once the view is in a document), one ended takes the spinner and the button away; the
+// 150 ms (once the view is in a document), one ended takes the spinner and the button away; in
+// this computer the volumes are measured again every two seconds (`FolderCard::measure`); the
 // titles of the columns show the order; what the card says of the network shows (`noticed`).
 void FolderView::stated() {
     headed();
@@ -2098,6 +2239,17 @@ void FolderView::stated() {
     }
 
     spinner_ = tal::Timer{};
+
+    if (!folder().computer()) {
+        measuring_ = tal::Timer{};
+    } else if (!measuring_.waiting()) {
+        if (tal::Document* in = document()) {
+            measuring_ = in->after(measuring, [this](tal::Timer& again) {
+                folder().measure();
+                again.again(measuring);
+            });
+        }
+    }
 
     if (stop_ != nullptr) {
         (void)bar_->children().remove(*stop_);
@@ -2343,7 +2495,7 @@ void FolderView::headed() {
     }
 
     const Sorting sorting = folder().sorting();
-    const Columns shown = folder().listing().columns;
+    const Columns shown = folder().columns();
     const auto titled = [sorting](std::string title, Order by) { return sorting.by == by ? title + (sorting.down ? " ↓" : " ↑") : title; };
 
     if (folder().recognition() != nullptr) {
@@ -2378,7 +2530,7 @@ void FolderView::headed() {
 std::vector<Order> FolderView::sortable() const {
     if (folder().recognition() != nullptr) return {Order::name, Order::name};
 
-    const Columns shown = folder().listing().columns;
+    const Columns shown = folder().columns();
     std::vector<Order> made{Order::name};
 
     if (shown.size) made.push_back(Order::size);

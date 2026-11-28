@@ -16,6 +16,7 @@
 #include "tal/style.hpp"
 #include "tal/surface.hpp"
 #include "tal/text.hpp"
+#include "tal/views.hpp"
 
 #include "gallery.hpp"
 #include "layouts.hpp"
@@ -96,11 +97,13 @@ protected:
     }
 };
 
-// A list whose click on a row also tells `Clicked` with the row, after the list made it current.
+// A list whose click on a row also tells `Clicked` with the row and the column of the click
+// inside it, after the list made the row current.
 struct Clicked : tal::Event {
-    explicit Clicked(std::size_t at) : row(at) {}
+    Clicked(std::size_t at, int across) : row(at), x(across) {}
 
     std::size_t row;
+    int x;
 };
 
 class Clickable : public tal::List {
@@ -111,7 +114,23 @@ protected:
     void clicked(std::size_t row, int x) override {
         tal::List::clicked(row, x);
 
-        Clicked made{row};
+        Clicked made{row, x};
+
+        notified(made);
+    }
+};
+
+// A table whose click on a row also tells `Clicked` with the row and the column of the click
+// inside it, after the table made the row current.
+class ClickTable : public tal::Table {
+public:
+    using tal::Table::Table;
+
+protected:
+    void clicked(std::size_t row, int x) override {
+        tal::Table::clicked(row, x);
+
+        Clicked made{row, x};
 
         notified(made);
     }
@@ -129,6 +148,9 @@ protected:
         return tal::Size{parts_wide, static_cast<int>(model().rows())};
     }
 };
+
+// What a source is dragged by, before its box.
+constexpr std::string_view grip = "⠿ ";
 
 // The size the choice of sizes shows as an example.
 constexpr std::uint64_t sample_size = 1234567;
@@ -728,15 +750,21 @@ protected:
     tal::Hooks hooks_;
 };
 
-// The look: a heading and the skins as thumbnails (`SkinTiles`), and how to choose. The cursor on
+// The look: a heading and the skins as thumbnails (`SkinTiles`), a bar beside them where they do
+// not all fit, and how to choose. The cursor on
 // a skin shows it on the whole screen on trial (`Options::tried`); Enter, Space or a click chooses
 // it. Leaving the thumbnails gives up the trial, the cursor back on the skin chosen.
 class OptionsView::Look : public Part {
 public:
     explicit Look(OptionsCard& card) : Part(card) {
         labeled(said::options::skin(), "heading");
-        tiles_ = &children().add<SkinTiles>(options());
-        tiles_->share(tal::Share{1, 3});
+
+        tal::Row& row = children().add<tal::Row>(1);
+
+        row.share(tal::Share{1, 3});
+        tiles_ = &row.children().add<SkinTiles>(options());
+        tiles_->share(tal::Share{1, 0});
+        (void)row.children().add<tal::Scroll>(*tiles_);
         labeled(said::options::skins_hint(), "hint");
 
         hooks_.add(tiles_->on<tal::Changed>([this](tal::Changed& what) {
@@ -926,15 +954,21 @@ private:
     tal::Label* fill_hint_ = nullptr;
 };
 
-// The layouts: a heading, the layouts in order as tiles (`LayoutTiles`), and how to change them.
+// The layouts: a heading, the layouts in order as tiles (`LayoutTiles`), a bar beside them where
+// they do not all fit, and how to change them.
 // Enter, Space or a click offers a layout or not, Alt with an arrow moves it earlier (← ↑) or
 // later (→ ↓).
 class OptionsView::Layouts : public Part {
 public:
     explicit Layouts(OptionsCard& card) : Part(card) {
         labeled(said::options::offered(), "heading");
-        tiles_ = &children().add<LayoutTiles>(options());
-        tiles_->share(tal::Share{1, 3});
+
+        tal::Row& row = children().add<tal::Row>(1);
+
+        row.share(tal::Share{1, 3});
+        tiles_ = &row.children().add<LayoutTiles>(options());
+        tiles_->share(tal::Share{1, 0});
+        (void)row.children().add<tal::Scroll>(*tiles_);
         labeled(said::options::tiles_hint(), "hint");
 
         hooks_.add(tiles_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
@@ -1048,22 +1082,6 @@ private:
         std::string text;
         std::string hint;
         bool radio = false;
-    };
-
-    // A table whose click on a row also tells `Clicked` with the row, after the table made it
-    // current.
-    class ClickTable : public tal::Table {
-    public:
-        using tal::Table::Table;
-
-    protected:
-        void clicked(std::size_t row, int x) override {
-            tal::Table::clicked(row, x);
-
-            Clicked made{row};
-
-            notified(made);
-        }
     };
 
     // The lines of the panes and cards.
@@ -1457,8 +1475,9 @@ private:
 // wrong. Reading and writing go on in the background; what fails to be written is said. Under it
 // the sources of the data of films (`Options::sources`), in their order of precedence: each
 // "[x]" when on, what it gives and how it stands (for TMDB whether the system keeps its key);
-// dragged or moved with Alt+↑ ↓ they change places, Space turns one on or off, Enter on TMDB asks
-// for its key (`OptionAsked`). Where the keys are kept is said under them.
+// dragged by the grip (`grip`) or moved with Alt+↑ ↓ they change places, Space or a click on the
+// box or the name turns one on or off, Enter on TMDB asks for its key (`OptionAsked`). Where the
+// keys are kept is said under them.
 class OptionsView::Library : public Part {
 public:
     explicit Library(OptionsCard& card) : Part(card), rows_(std::make_shared<Rows>()) {
@@ -1470,7 +1489,7 @@ public:
         holder_->share(tal::Share{1, 3});
         labeled(said::library::options_hint(), "hint");
         labeled(said::sources::heading(), "heading");
-        sources_ = &children().add<tal::Table>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 16}, tal::Edge::start},
+        sources_ = &children().add<ClickTable>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{0, 16}, tal::Edge::start},
                                                                              {std::string{}, tal::Share{1, 20, 1}, tal::Edge::start},
                                                                              {std::string{}, tal::Share{0, 30, 2}, tal::Edge::start}});
         sources_->heading = false;
@@ -1486,6 +1505,13 @@ public:
 
             what.take();
             (void)options().switch_source(*sources_->current);
+        }));
+        hooks_.add(sources_->on<Clicked>([this](Clicked& what) {
+            if (what.row >= rows_->rows()) return;
+
+            const tal::text::Rendering how = rendering();
+
+            if (what.x >= tal::text::width(grip, how) && what.x < tal::text::width(rows_->entry(what.row, 0).text, how)) (void)options().switch_source(what.row);
         }));
         hooks_.add(sources_->on<tal::Picked>([this](tal::Picked& what) {
             what.take();
@@ -1611,7 +1637,7 @@ private:
 
             if (one.on && one.id == "tmdb") state = !keyed_ ? said::sources::unkeyed() : *keyed_ ? said::sources::keyed() : said::sources::no_key();
 
-            made.push_back({tal::Entry{std::string{"⠿ "} + (one.on ? "[x] " : "[ ] ") + name, {}, {}, tal::Elide::end, false}, tal::Entry{gives, "hint", {}, tal::Elide::end, false},
+            made.push_back({tal::Entry{std::string{grip} + (one.on ? "[x] " : "[ ] ") + name, {}, {}, tal::Elide::end, false}, tal::Entry{gives, "hint", {}, tal::Elide::end, false},
                             tal::Entry{state, {}, {}, tal::Elide::end, false}});
         }
 

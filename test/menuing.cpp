@@ -105,11 +105,12 @@ bool lettered(const tal::Action& one) {
 // and Esc closes it. Every position has a letter of its text no other position of its menu has, and
 // the key of its command, which no other command has built in; a letter runs its command. Positions
 // follow things as they stand each time the menu opens: "Open" only on an entry, "Open with" only
-// on a file, Back only with a way back, Paste only with something handed; Help waits for twa to
-// have it, the list of keys is there; the sorting of the card is checked with its way, and the
-// active pane among the panes there are. A press on a title opens its menu as things stand too.
-// About opens the card of the program, which tells twa's version. View holds Go and Window, Window
-// holds the panes. A key the command takes later shows on its position.
+// on a file, Back only with a way back (its command, and so the palette and its key, too), Paste on
+// any folder, as another program may have handed files; Help waits for twa to have it, the list of
+// keys is there; the sorting of the card is checked with its way, and the active pane among the
+// panes there are. A press on a title opens its menu as things stand too. About opens the card of
+// the program, which tells twa's version. View holds Go and Window, Window holds the panes. A key
+// the command takes later shows on its position.
 TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as things stand") {
     Desk desk;
     Scene scene{{.screen = {120, 30}}};
@@ -177,7 +178,8 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     OUGHT(!shown.at("open-with").enabled());
     OUGHT(shown.at("open").enabled());
     OUGHT(!shown.at("folder-back").enabled());
-    OUGHT(!shown.at("paste").enabled());
+    OUGHT(!shown.screen->commands().find("folder-back")->enabled());
+    OUGHT(shown.at("paste").enabled());
     OUGHT(!shown.at("help").enabled());
     OUGHT(shown.at("keys").enabled());
     SAME(shown.at("sort-name").checked(), std::optional<bool>{true});
@@ -267,24 +269,24 @@ TRIAL("Main menu: F10 opens it, letters and keys of the commands, positions as t
     SAME(shown.at("pane-2").checked(), std::optional<bool>{true});
 }
 
-// The menu by itself: a position for what twa does not have yet stays disabled whatever it is told,
-// and takes no check; one for a command takes both.
+// The menu by itself: a position for what twa does not have yet stays disabled and takes no check;
+// one for a command is enabled while its command is, and takes a check.
 TRIAL("Main menu: a coming position stays disabled") {
     Scene scene{{.screen = {80, 20}}};
     tal::MenuBar bar;
     twa::Commands commands;
 
-    (void)commands.add("open", "Open");
+    const std::shared_ptr<tal::Action> open = commands.add("open", "Open");
 
     twa::MainMenu menu{bar, commands};
 
-    menu.enable("help", true);
     menu.check("help", true);
 
     OUGHT(!menu.position("help")->enabled());
     OUGHT(!menu.position("help")->checked().has_value());
+    OUGHT(menu.position("open")->enabled());
 
-    menu.enable("open", false);
+    open->enable(false);
     menu.check("open", true, "*");
 
     OUGHT(!menu.position("open")->enabled());

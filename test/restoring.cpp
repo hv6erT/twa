@@ -23,14 +23,15 @@
 #include "screen.hpp"
 
 // What twa brings back at the start, as the options say: the layout with all its cards, with its
-// folder cards only, or one pane with the home folder; and the orders chosen by hand in folders,
-// kept with the state and taken on by the cards that show those folders again.
+// folder cards only, or one pane with the home folder; and the orders and columns chosen by hand
+// in folders, kept with the state and taken on by the cards that show those folders again.
 
 namespace {
 
 using namespace std::chrono_literals;
 using tal::Path;
 using tal::testing::Scene;
+using twa::Columns;
 using twa::FolderCard;
 using twa::Order;
 using twa::Sorting;
@@ -105,8 +106,10 @@ TRIAL("Restoring: the layout with its cards, with its folders only, or nothing")
 
 // An order chosen by hand in a folder is kept for it: the card takes it on whenever it shows that
 // folder again, another card too, and so does a card of the next start out of the state, where the
-// folders and their orders are kept; a folder without one keeps the order the card has.
-TRIAL("Restoring: the orders chosen in folders, kept with the state") {
+// folders and their orders are kept; a folder without one keeps the order the card has. Columns
+// chosen for a folder are kept the same way, the other folders keeping the options' columns; given
+// back to the options, a folder with no order of its own is forgotten.
+TRIAL("Restoring: the orders and columns chosen in folders, kept with the state") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
 
@@ -136,6 +139,11 @@ TRIAL("Restoring: the orders chosen in folders, kept with the state") {
         OUGHT(card.sorting() == (Sorting{Order::size, true}));
         SAME(card.names(), (std::vector<std::string>{"..", "large.txt", "small.txt"}));
 
+        card.columns(Columns{true, false, true, false});
+
+        OUGHT(card.columned());
+        OUGHT(card.columns() == (Columns{true, false, true, false}));
+
         shown.screen->commands().find("card-new")->run();
         QUIETED(desk.loop);
 
@@ -153,8 +161,10 @@ TRIAL("Restoring: the orders chosen in folders, kept with the state") {
     const tal::json::Value* folders = record.find("folders");
 
     OUGHT(folders != nullptr && folders->size() == 2);
-    SAME(folders->at(0).find("path")->string(), std::string{"/home/B"});
-    SAME(folders->at(1).find("sort")->string(), std::string{"size"});
+    SAME(folders->at(0).find("path")->string(), std::string{"/home/A"});
+    SAME(folders->at(0).find("sort")->string(), std::string{"size"});
+    SAME(tal::json::written(*folders->at(0).find("columns")), std::string{R"(["size","created"])"});
+    OUGHT(folders->at(1).find("columns") == nullptr);
 
     Shown again{desk, scene, state, "{}"};
     auto& card = dynamic_cast<FolderCard&>(*again.screen->workspace().active()->card());
@@ -163,24 +173,46 @@ TRIAL("Restoring: the orders chosen in folders, kept with the state") {
     QUIETED(desk.loop);
 
     OUGHT(card.sorting() == (Sorting{Order::name, false}));
+    OUGHT(!card.columned());
+    OUGHT(card.columns() == Columns{});
 
     card.go(Path{"/home/A"});
     QUIETED(desk.loop);
 
     OUGHT(card.sorting() == (Sorting{Order::size, true}));
+    OUGHT(card.columns() == (Columns{true, false, true, false}));
 
-    twa::Sortings many;
+    card.columns(std::nullopt);
+
+    OUGHT(!card.columned());
+    OUGHT(card.sorting() == (Sorting{Order::size, true}));
+
+    twa::Habits many;
 
     for (int at = 0; at < 205; ++at) many.keep(Path{"/f" + std::to_string(at)}, Sorting{Order::size, false});
 
-    SAME(many.count(), twa::Sortings::most);
-    OUGHT(many.of(Path{"/f204"}).has_value());
-    OUGHT(!many.of(Path{"/f0"}).has_value());
+    SAME(many.count(), twa::Habits::most);
+    OUGHT(many.sorting(Path{"/f204"}).has_value());
+    OUGHT(!many.sorting(Path{"/f0"}).has_value());
 
-    twa::Sortings read;
+    many.keep(Path{"/c"}, Columns{false, false, false, true});
 
-    read.read(tal::json::parsed(R"([{"path": "/x", "sort": "modified", "down": true}, {"sort": "size"}, 3])"));
+    OUGHT(many.columns(Path{"/c"}) == (Columns{false, false, false, true}));
+    OUGHT(!many.sorting(Path{"/c"}).has_value());
+    OUGHT(!many.sorting(Path{"/f5"}).has_value());
 
-    SAME(read.count(), std::size_t{1});
-    OUGHT(read.of(Path{"/x"}) == (Sorting{Order::modified, true}));
+    many.keep(Path{"/c"}, std::nullopt);
+
+    OUGHT(!many.columns(Path{"/c"}).has_value());
+    SAME(many.count(), twa::Habits::most - 1);
+
+    twa::Habits read;
+
+    read.read(tal::json::parsed(R"([{"path": "/x", "sort": "modified", "down": true}, {"sort": "size"}, 3, {"path": "/y", "columns": ["attributes", "colour", 4]}, {"path": "/z"}])"));
+
+    SAME(read.count(), std::size_t{2});
+    OUGHT(read.sorting(Path{"/x"}) == (Sorting{Order::modified, true}));
+    OUGHT(!read.columns(Path{"/x"}).has_value());
+    OUGHT(read.columns(Path{"/y"}) == (Columns{false, false, false, true}));
+    OUGHT(!read.sorting(Path{"/y"}).has_value());
 }

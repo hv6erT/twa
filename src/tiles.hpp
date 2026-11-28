@@ -10,6 +10,7 @@
 #include "tal/node.hpp"
 #include "tal/style.hpp"
 #include "tal/surface.hpp"
+#include "tal/views.hpp"
 
 #include "options.hpp"
 
@@ -21,7 +22,7 @@ struct TileChosen : tal::Event {
     std::size_t which;
 };
 
-class Tiles : public tal::Node {
+class Tiles : public tal::Scrollable {
 public:
     explicit Tiles(tal::Size inside);
 
@@ -37,8 +38,18 @@ public:
 
     void refreshed();
 
+    [[nodiscard]] std::size_t extent() const override;
+
+    [[nodiscard]] std::size_t window() const override;
+
+    [[nodiscard]] std::size_t top() const override;
+
+    void top(std::size_t row) override;
+
 protected:
     [[nodiscard]] tal::Size measure(tal::Limits room) const override;
+
+    void arrange(tal::Area inside) override;
 
     void paint(tal::Canvas& onto) const override;
 
@@ -57,9 +68,13 @@ protected:
 private:
     [[nodiscard]] std::size_t across_in(int wide) const;
 
-    [[nodiscard]] int first_row() const;
+    void followed();
+
+    void scrolled();
 
     tal::Size inside_;
+    std::size_t top_ = 0;
+    std::size_t window_ = 1;
     tal::Hooks hooks_;
 };
 

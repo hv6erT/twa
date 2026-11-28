@@ -23,8 +23,6 @@ public:
     MainMenu(const MainMenu&) = delete;
     MainMenu& operator=(const MainMenu&) = delete;
 
-    void enable(std::string_view id, bool on);
-
     void check(std::string_view id, std::optional<bool> on, std::string_view mark = {});
 
     [[nodiscard]] std::shared_ptr<tal::Action> position(std::string_view id) const;

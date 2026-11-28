@@ -699,7 +699,8 @@ TRIAL("Options: the skins as thumbnails, tried on the whole screen and chosen") 
 }
 
 // The tiles in rows as many as fit: the arrows move along a row and down and up by rows, staying
-// at the ends; the rows scroll to keep the cursor's in sight; a caption too long is cut with "…".
+// at the ends; the rows scroll to keep the cursor's in sight, and with the wheel, the cursor
+// staying, the bar beside them showing where; a caption too long is cut with "…".
 // The layouts are numbered; a click on one moves the cursor there and hides it, its panes shaded
 // and its caption faded.
 TRIAL("Options: tiles move by rows, scroll and cut their captions") {
@@ -739,6 +740,29 @@ TRIAL("Options: tiles move by rows, scroll and cut their captions") {
     settled(desk, scene);
 
     SAME(*tiles.at, 9 % across);
+    OUGHT(scene.where("(•) zmierzch").has_value());
+    OUGHT(tiles.extent() > tiles.window());
+    SAME(tiles.top(), std::size_t{0});
+
+    const tal::Spot inside = tiles.local({0, 0}).value_or(tal::Spot{});
+    const tal::Area box{{-inside.x, -inside.y}, tiles.area().size};
+    const auto bar = [&scene, &box](int y) { return scene.at({box.at.x + box.size.wide + 1, box.at.y + y}).cluster; };
+
+    SAME(bar(0), std::string{"█"});
+    SAME(bar(box.size.high - 1), std::string{"│"});
+
+    scene.wheel(*scene.where("(•) zmierzch"), -1);
+    settled(desk, scene);
+
+    SAME(tiles.top(), std::size_t{1});
+    SAME(*tiles.at, 9 % across);
+    OUGHT(!scene.where("(•) zmierzch").has_value());
+    SAME(bar(0), std::string{"│"});
+
+    scene.wheel(tal::Spot{box.at.x + 2, box.at.y + 2}, 1);
+    settled(desk, scene);
+
+    SAME(tiles.top(), std::size_t{0});
     OUGHT(scene.where("(•) zmierzch").has_value());
 
     scene.press(Key{Code::escape});

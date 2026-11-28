@@ -88,6 +88,10 @@ public:
 
     void tidying();
 
+    [[nodiscard]] bool shelved() const;
+
+    [[nodiscard]] bool tidiable() const;
+
     void keying();
 
     tal::Task<void> keyed(std::weak_ptr<KeyForm> form, std::optional<std::string> key);
@@ -97,6 +101,12 @@ public:
     void optioned(OptionsPart part = OptionsPart::look);
 
     void contexted(tal::Spot at);
+
+    void carded(Card& card, tal::Spot at);
+
+    void columned(FolderCard& card, tal::Spot at);
+
+    void moving(const std::weak_ptr<Card>& held);
 
     void travelled();
 

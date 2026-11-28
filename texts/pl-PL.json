@@ -78,7 +78,6 @@
     "wrong": "Błędne wyrażenie"
   },
   "folder": {
-    "beside": "kliknij obok: Idź do",
     "drives": "Dyski",
     "network": "Sieć",
     "connected": "połączony",
@@ -92,6 +91,8 @@
     "modified": "Modyfikacja",
     "created": "Utworzono",
     "attributes": "Atrybuty",
+    "columns": "Kolumny",
+    "columns-options": "Jak w opcjach",
     "up": "..",
     "dir": "<DIR>",
     "reading": "Wczytywanie {}…",
@@ -121,7 +122,6 @@
     }
   },
   "layout": {
-    "broken": "Nie udało się odczytać zapisanego układu ({}); plik zostaje, a twa startuje z jednym panelem.",
     "newer": "Układ zapisała nowsza wersja twa; ta wersja go odczytała, ale nie nadpisze."
   },
   "settings": {
@@ -207,6 +207,22 @@
     "erase": {
       "text": "Usuń trwale",
       "key": "U"
+    },
+    "card-close": {
+      "text": "Zamknij",
+      "key": "Z"
+    },
+    "card-others": {
+      "text": "Zamknij pozostałe",
+      "key": "P"
+    },
+    "card-move": {
+      "text": "Przenieś do panelu…",
+      "key": "R"
+    },
+    "card-unfollow": {
+      "text": "Odłącz",
+      "key": "O"
     }
   },
   "library": {
@@ -668,6 +684,7 @@
     "already": "Już tutaj",
     "move-here": "Przenieś tutaj",
     "open": "Gdzie otworzyć „{}”?",
+    "move": "Dokąd przenieść „{}”?",
     "key": "K"
   },
   "layouts": {

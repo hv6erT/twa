@@ -667,7 +667,7 @@ KeyForm::KeyForm(std::string_view store) : Form(said::sources::key_title()) {
     add_class("keying");
 
     (void)body().children().add<tal::Label>(said::sources::key_label());
-    field_ = &body().children().add<tal::Field>();
+    field_ = &body().children().add<tal::Row>().children().add<tal::Field>();
     field_->hidden = true;
     field_->share(tal::Share{1, 40});
     note_ = &body().children().add<tal::Label>(said::sources::key_goes(std::string{store}));

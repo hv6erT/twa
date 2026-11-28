@@ -208,12 +208,12 @@ Card& Workspace::add(std::shared_ptr<Card> card, Pane& into) {
     return made;
 }
 
-// Gives every folder card the orders chosen by hand in the folders (`sortings`), which it takes on
-// as it shows a folder and keeps its own in, and the places of the network kept (`places`), which
-// this computer shows and a share gone into joins.
+// Gives every folder card the habits of the folders (`habits`: the orders and the columns chosen by
+// hand in them), which it takes on as it shows a folder and keeps its own in, and the places of the
+// network kept (`places`), which this computer shows and a share gone into joins.
 void Workspace::remembered() {
     for (Card* one : cards())
-        if (auto* folder = dynamic_cast<FolderCard*>(one)) folder->remember(sortings_, places_);
+        if (auto* folder = dynamic_cast<FolderCard*>(one)) folder->remember(habits_, places_);
 }
 
 // Closes `card`: its pane shows the card before it (after it, for the first), or nothing when it
@@ -644,12 +644,13 @@ void Workspace::placed(std::vector<std::shared_ptr<Pane>> panes, const std::stri
 }
 
 // Listens to `pane`: what is dropped on it, its strip picking, closing, asking for, lifting and
-// landing cards, entries carried from it landing, files asked to be opened, filters given, options
-// and properties asked to be changed, places of a tree opened and pinned, licences and places of
-// the network and the window "Go to" asked for, and "Open a card" (told on as `FileOpenAsked`,
-// `Filtered`, `OptionAsked`, `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`,
-// `PlaceAsked`, `GoAsked`, `CardAsked` and `OpenAsked` of the workspace), and tidyings done and
-// titles asked for (`Tidied`, `TitleAsked`).
+// landing cards and asking for the menu of one (told on as `CardMenuAsked`), entries carried from
+// it landing, files asked to be opened, filters given, options and properties asked to be changed,
+// places of a tree opened and pinned, licences and places of the network and the window "Go to"
+// asked for, and "Open a card" (told on as `FileOpenAsked`, `Filtered`, `OptionAsked`,
+// `PropertyAsked`, `TreeOpened`, `TreePinned`, `LicenceAsked`, `PlaceAsked`, `GoAsked`, `CardAsked`
+// and `OpenAsked` of the workspace), and tidyings done and titles asked for (`Tidied`,
+// `TitleAsked`).
 void Workspace::heard(Pane& pane) {
     tal::Hooks& hooks = heard_[&pane];
 
@@ -658,6 +659,11 @@ void Workspace::heard(Pane& pane) {
     hooks.add(pane.on<CloseAsked>([this](CloseAsked& what) { (void)close(what.card); }));
     hooks.add(pane.on<CardLifted>([this](CardLifted& what) { lifted(what.card); }));
     hooks.add(pane.on<CardLanded>([this](CardLanded&) { landed(); }));
+    hooks.add(pane.on<CardMenuAsked>([this](CardMenuAsked& what) {
+        CardMenuAsked told_on{what.card, what.at};
+
+        notified(told_on);
+    }));
     hooks.add(pane.on<EntriesLanded>([this](EntriesLanded&) { bypassed(); }));
     hooks.add(pane.on<FileOpenAsked>([this](FileOpenAsked& what) {
         FileOpenAsked asked{what.files, what.entry};
@@ -922,7 +928,7 @@ tal::Area Workspace::located(const tal::Node& one) const {
 
 // The veils of the choice under way on the panes, or none: opening an entry, the active pane keeps
 // a folder in its card ("here") and a file in a new card there, the others take a new card; a card
-// carried moves to a pane, or is there already.
+// carried, or one to be moved, moves to a pane, or is there already.
 void Workspace::targeted() {
     const Pane* now = active();
 

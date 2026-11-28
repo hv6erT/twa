@@ -1,13 +1,16 @@
 #include "about.hpp"
 
+#include <algorithm>
 #include <utility>
 
+#include "tal/bytes.hpp"
 #include "tal/controls.hpp"
 #include "tal/key.hpp"
 #include "tal/layout.hpp"
 #include "tal/trouble.hpp"
 
 #include "licences.hpp"
+#include "pictures.hpp"
 #include "said.hpp"
 
 namespace twa {
@@ -33,6 +36,13 @@ std::vector<std::string> lines_of(std::string_view text) {
 
     return made;
 }
+
+// The logo of TMDB: a picture of 18 cells by 4 at most, whatever room it is given, so that the
+// words beside it keep theirs.
+class Logo : public tal::Image {
+protected:
+    [[nodiscard]] tal::Size measure(tal::Limits room) const override { return tal::Size{std::min(18, room.most.wide), std::min(4, room.most.high)}; }
+};
 
 }
 
@@ -156,7 +166,7 @@ private:
 
 // The view of the card, in the class "about": the name and the version, what twa is and who made
 // it, then the lines (a heading in the part "group", a note beside a line in the part "hint"), the
-// words TMDB asks for under the sources of the data of films, and a hint of the keys, which says
+// logo of TMDB with the words TMDB asks for beside it, and a hint of the keys, which says
 // too whether this copy went to the clipboard. Enter or a double click on a licence opens it;
 // Ctrl+C copies this copy.
 AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), rows_(std::make_shared<Rows>()) {
@@ -170,7 +180,14 @@ AboutView::AboutView(std::shared_ptr<AboutCard> card) : View(card), rows_(std::m
     table_ = &column.children().add<tal::Table>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 30}, tal::Edge::start}, {std::string{}, tal::Share{1, 20}, tal::Edge::start}});
     table_->heading = false;
     table_->share(tal::Share{1, 0});
-    column.children().add<tal::Label>(said::about_card::tmdb_notice()).wrap = true;
+    tal::Row& tmdb = column.children().add<tal::Row>(2);
+    logo_ = &tmdb.children().add<Logo>();
+
+    tal::Label& notice = tmdb.children().add<tal::Label>(said::about_card::tmdb_notice());
+
+    logo_->hold(tal::bytes(pictures::tmdb));
+    notice.wrap = true;
+    notice.share(tal::Share{1, 0});
     hint_ = &column.children().add<tal::Label>();
     hint_->add_class("hint");
     hint_->wrap = true;

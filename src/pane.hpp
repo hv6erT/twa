@@ -45,6 +45,13 @@ struct CardLifted : tal::Event {
 
 struct CardLanded : tal::Event {};
 
+struct CardMenuAsked : tal::Event {
+    CardMenuAsked(Card& one, tal::Spot screen) : card(one), at(screen) {}
+
+    Card& card;
+    tal::Spot at;
+};
+
 struct OpenAsked : tal::Event {
     explicit OpenAsked(Pane& one) : pane(one) {}
 

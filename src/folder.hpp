@@ -61,11 +61,15 @@ struct Listing {
     friend bool operator==(const Listing&, const Listing&) = default;
 };
 
-class Sortings {
+class Habits {
 public:
-    [[nodiscard]] std::optional<Sorting> of(const tal::Path& folder) const;
+    [[nodiscard]] std::optional<Sorting> sorting(const tal::Path& folder) const;
+
+    [[nodiscard]] std::optional<Columns> columns(const tal::Path& folder) const;
 
     void keep(const tal::Path& folder, Sorting how);
+
+    void keep(const tal::Path& folder, std::optional<Columns> shown);
 
     [[nodiscard]] tal::json::Value saved() const;
 
@@ -76,7 +80,17 @@ public:
     static constexpr std::size_t most = 200;
 
 private:
-    std::vector<std::pair<tal::Path, Sorting>> kept_;
+    struct Habit {
+        tal::Path folder;
+        std::optional<Sorting> sorting{};
+        std::optional<Columns> columns{};
+    };
+
+    Habit& taken(const tal::Path& folder);
+
+    [[nodiscard]] const Habit* of(const tal::Path& folder) const;
+
+    std::vector<Habit> kept_;
 };
 
 class Places {
@@ -132,7 +146,7 @@ public:
 
     [[nodiscard]] static std::shared_ptr<FolderCard> restored(tal::Port<tal::fs::Files> files, const tal::json::Value& record);
 
-    void remember(std::shared_ptr<Sortings> kept, std::shared_ptr<Places> places = nullptr);
+    void remember(std::shared_ptr<Habits> kept, std::shared_ptr<Places> places = nullptr);
 
     [[nodiscard]] std::string kind() const override { return "folder"; }
 
@@ -158,6 +172,12 @@ public:
 
     void listing(Listing how);
 
+    [[nodiscard]] Columns columns() const;
+
+    [[nodiscard]] bool columned() const;
+
+    void columns(std::optional<Columns> own);
+
     [[nodiscard]] const std::string& trouble() const { return trouble_; }
 
     [[nodiscard]] const Reaching& reaching() const { return reaching_; }
@@ -177,6 +197,8 @@ public:
     void going();
 
     [[nodiscard]] const Recognition* recognition() const { return recognition_.get(); }
+
+    [[nodiscard]] Found shelf() const { return shelf_; }
 
     [[nodiscard]] std::optional<Standing> sifted() const { return sift_; }
 
@@ -236,6 +258,8 @@ public:
 
     void refresh(std::optional<std::string> cursor = std::nullopt);
 
+    void measure();
+
     void stop();
 
     void sort(Sorting how);
@@ -290,6 +314,8 @@ private:
 
     [[nodiscard]] tal::Task<void> resumed(bool forward);
 
+    [[nodiscard]] tal::Task<void> measured(std::uint64_t generation);
+
     void shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep);
 
     void restated() const;
@@ -308,7 +334,7 @@ private:
     tal::Path folder_;
     tal::Path wanted_;
     Sorting sorting_;
-    std::shared_ptr<Sortings> sortings_;
+    std::shared_ptr<Habits> habits_;
     bool fresh_ = true;
     Listing listing_;
     Filter filter_;
@@ -327,6 +353,7 @@ private:
     std::uint64_t generation_ = 0;
     std::uint64_t watching_ = 0;
     bool reading_ = false;
+    Found shelf_ = Found::none;
     std::shared_ptr<Recognition> recognition_;
     std::shared_ptr<TidyLog> interrupted_;
     bool resuming_ = false;
@@ -334,6 +361,7 @@ private:
     std::optional<Standing> sift_;
     tal::Hook recognizing_;
     tal::Scope reads_;
+    tal::Scope measures_;
     tal::Scope reaches_;
     tal::Scope shelves_;
     tal::Scope resumes_;
@@ -378,6 +406,8 @@ public:
     [[nodiscard]] const std::string& status() const;
 
     [[nodiscard]] std::optional<std::size_t> row_at(tal::Spot screen) const;
+
+    [[nodiscard]] bool headed_at(tal::Spot screen) const;
 
     void aim(std::optional<std::size_t> row);
 
@@ -463,6 +493,7 @@ private:
     std::vector<std::shared_ptr<tal::Action>> answers_;
     tal::Hooks notice_hooks_;
     tal::Timer retrying_;
+    tal::Timer measuring_;
     tal::Hooks hooks_;
 };
 

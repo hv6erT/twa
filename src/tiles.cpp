@@ -63,10 +63,11 @@ std::string fitted(const std::string& text, int room, const tal::text::Rendering
 // part "faded" for one that is not marked when the kind says so, cut with "…" to leave room for a
 // tag after it, the part "tag"), and in the top edge its number (the part "number") when the kind
 // numbers them. The tile under the cursor (`at`) is in the state `current` (with `focus` while the
-// tiles have the focus) and framed twin; one the kind marks is in the state `mark`. The rows scroll
-// so that the cursor's shows. The arrows move the cursor (← at the start of a row is left to what
-// holds the tiles), Enter, Space or a click (which moves it there first) choose its tile:
-// `TileChosen`.
+// tiles have the focus) and framed twin; one the kind marks is in the state `mark`. The rows that
+// do not all fit scroll, a row of tiles a row of the view (a `tal::Scroll` beside them shows
+// where): the wheel moves the view only, a cursor moved brings its row into it. The arrows move the
+// cursor (← at the start of a row is left to what holds the tiles), Enter, Space or a click (which
+// moves it there first) choose its tile: `TileChosen`.
 Tiles::Tiles(tal::Size inside) : inside_(inside) {
     add_class("tiles");
     focusable(true);
@@ -109,7 +110,24 @@ Tiles::Tiles(tal::Size inside) : inside_(inside) {
         what.take();
     }));
 
+    hooks_.add(on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(at)) followed();
+    }));
+
     hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
+        if (what.press == tal::Press::wheel) {
+            if (what.axis != tal::Axis::vertical) return;
+
+            const std::size_t was = top_;
+            const long long made = static_cast<long long>(top_) - what.steps;
+
+            top(made < 0 ? 0 : static_cast<std::size_t>(made));
+
+            if (top_ != was) what.take();
+
+            return;
+        }
+
         if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
 
         const std::optional<std::size_t> which = under(what.screen);
@@ -149,7 +167,7 @@ tal::Area Tiles::tile(std::size_t which) const {
     const int wide = inside_.wide + 2;
     const int high = inside_.high + 2;
     const auto column = static_cast<int>(which % row);
-    const int line = static_cast<int>(which / row) - first_row();
+    const int line = static_cast<int>(which / row) - static_cast<int>(top_);
 
     return tal::Area{{column * (wide + gap), line * (high + 1)}, {wide, high}};
 }
@@ -232,14 +250,66 @@ std::size_t Tiles::across_in(int wide) const {
     return static_cast<std::size_t>(std::max((wide + gap) / one, 1));
 }
 
-// The first row shown: the one that keeps the cursor's row in the last place shown once it would
-// fall below, else the first.
-int Tiles::first_row() const {
-    const int high = inside_.high + 3;
-    const int shown = std::max(area().size.high / high, 1);
-    const int row = static_cast<int>(*at / across());
+// How many rows of tiles there are.
+std::size_t Tiles::extent() const {
+    const std::size_t row = across();
 
-    return row >= shown ? row - shown + 1 : 0;
+    return (count() + row - 1) / row;
+}
+
+// How many rows of tiles show whole, one at least.
+std::size_t Tiles::window() const { return window_; }
+
+// The first row of tiles shown.
+std::size_t Tiles::top() const { return top_; }
+
+// Shows the rows of tiles from `row` on, as far as the last row lets the view stay full; only a
+// paint, and the tiles tell `Scrolled`.
+void Tiles::top(std::size_t row) {
+    const std::size_t many = extent();
+    const std::size_t made = std::min(row, many > window_ ? many - window_ : 0);
+
+    if (made == top_) return;
+
+    top_ = made;
+    repaint();
+    scrolled();
+}
+
+// Takes how many rows of tiles show whole in the new size, keeps the view inside the rows and the
+// cursor's row in the view, and tells `Scrolled` when the window or the view moved.
+void Tiles::arrange(tal::Area inside) {
+    const std::size_t was = window_;
+    const std::size_t from = top_;
+    const std::size_t many = (count() + across_in(inside.size.wide) - 1) / across_in(inside.size.wide);
+
+    window_ = static_cast<std::size_t>(std::max(inside.size.high / (inside_.high + 3), 1));
+    top_ = std::min(top_, many > window_ ? many - window_ : 0);
+
+    const std::size_t row = *at / across_in(inside.size.wide);
+
+    if (row < top_) top_ = row;
+
+    if (row >= top_ + window_) top_ = row - window_ + 1;
+
+    if (window_ != was || top_ != from) scrolled();
+}
+
+// The cursor moved: its row comes into the view, the view moving as little as it can.
+void Tiles::followed() {
+    if (count() == 0) return;
+
+    const std::size_t row = *at / across();
+
+    if (row < top_) top(row);
+    else if (row >= top_ + window_) top(row - window_ + 1);
+}
+
+// Tells the bar beside the tiles that the rows, the window or the view moved.
+void Tiles::scrolled() {
+    tal::Scrolled one;
+
+    notified(one);
 }
 
 // The skins of `options` as tiles, in the class "skins": each a thumbnail of twa's screen in its

@@ -78,7 +78,6 @@
     "wrong": "A wrong expression"
   },
   "folder": {
-    "beside": "click beside: Go to",
     "drives": "Drives",
     "network": "Network",
     "connected": "connected",
@@ -92,6 +91,8 @@
     "modified": "Modified",
     "created": "Created",
     "attributes": "Attributes",
+    "columns": "Columns",
+    "columns-options": "As in the options",
     "up": "..",
     "dir": "<DIR>",
     "reading": "Reading {}…",
@@ -118,7 +119,6 @@
     }
   },
   "layout": {
-    "broken": "The saved layout could not be read ({}); it is kept, and twa starts with one pane.",
     "newer": "A newer version of twa saved the layout; this one read it but will not write over it."
   },
   "settings": {
@@ -204,6 +204,22 @@
     "erase": {
       "text": "Delete permanently",
       "key": "D"
+    },
+    "card-close": {
+      "text": "Close",
+      "key": "C"
+    },
+    "card-others": {
+      "text": "Close the others",
+      "key": "O"
+    },
+    "card-move": {
+      "text": "Move to a pane…",
+      "key": "M"
+    },
+    "card-unfollow": {
+      "text": "Stop following",
+      "key": "S"
     }
   },
   "library": {
@@ -650,6 +666,7 @@
     "already": "Here already",
     "move-here": "Move here",
     "open": "Where to open “{}”?",
+    "move": "Where to move “{}”?",
     "key": "N"
   },
   "layouts": {

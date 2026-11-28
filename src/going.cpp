@@ -79,7 +79,7 @@ GoForm::GoForm(tal::Port<tal::fs::Files> files, std::string start, bool adding)
     : Form(adding ? said::network::place() : said::network::go()), files_(std::move(files)), adding_(adding), rows_(std::make_shared<Rows>()) {
     add_class("going");
 
-    field_ = &body().children().add<tal::Field>(std::move(start));
+    field_ = &body().children().add<tal::Row>().children().add<tal::Field>(std::move(start));
     field_->share(tal::Share{1, 48});
     field_->cursor = field_->text->size();
     list_ = &body().children().add<tal::Table>(rows_, std::vector<tal::Heading>{{std::string{}, tal::Share{1, 24}, tal::Edge::start}, {std::string{}, tal::Share{0, 22}, tal::Edge::start}});

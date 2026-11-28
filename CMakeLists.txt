@@ -99,6 +99,9 @@ tal_settings(twa-core settings/defaults.json twa::preset)
 configure_file(LICENSE "${CMAKE_CURRENT_BINARY_DIR}/licences/twa.txt" COPYONLY)
 configure_file("${TWA_TAL}/LICENSE" "${CMAKE_CURRENT_BINARY_DIR}/licences/tal.txt" COPYONLY)
 tal_embedded(twa-core twa::licences "${CMAKE_CURRENT_BINARY_DIR}/licences/twa.txt" "${CMAKE_CURRENT_BINARY_DIR}/licences/tal.txt")
+# The pictures twa carries (twa::pictures): the logo of TMDB the card "About" shows beside the words
+# TMDB asks for, drawn from TMDB's own SVG at 240 pixels across.
+tal_embedded(twa-core twa::pictures images/tmdb.png)
 target_compile_definitions(twa-core PUBLIC TWA_VERSION="${PROJECT_VERSION}")
 target_include_directories(twa-core PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/tal-embedded/twa-core")
 

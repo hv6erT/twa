@@ -12,7 +12,7 @@ namespace twa {
 namespace {
 
 // The columns of the bar from which a command shows its text beside its key.
-constexpr int roomy = 100;
+constexpr int roomy = 120;
 
 // The key of `one` as the foot of the screen writes it ("Ctrl+P"), or nothing.
 std::string key_of(const tal::Action& one) { return one.key() ? tal::to_string(*one.key()) : std::string{}; }
@@ -20,7 +20,7 @@ std::string key_of(const tal::Action& one) { return one.key() ? tal::to_string(*
 }
 
 // A command at the foot of the screen, in the class "shortcut": its key in the look of the part
-// "key", then its text, which it follows when it changes; in a bar narrower than 100 columns its
+// "key", then its text, which it follows when it changes; in a bar narrower than 120 columns its
 // key alone. A click runs it (the document gives it the state `hover` under the mouse).
 Shortcut::Shortcut(std::shared_ptr<tal::Action> one) : action_(std::move(one)) {
     classes({"shortcut"});
@@ -34,7 +34,7 @@ Shortcut::Shortcut(std::shared_ptr<tal::Action> one) : action_(std::move(one)) {
     hooks_.add(action_->on<tal::Altered>([this](tal::Altered&) { relayout(); }));
 }
 
-// The key, a space, the text between spaces; in a bar narrower than 100 columns, the key and a
+// The key, a space, the text between spaces; in a bar narrower than 120 columns, the key and a
 // space, when the command has one.
 tal::Size Shortcut::measure(tal::Limits room) const {
     const std::string key = key_of(*action_);

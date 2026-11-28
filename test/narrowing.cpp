@@ -57,7 +57,7 @@ struct Shown {
 
 }
 
-// Wide, everything shows. Under 100 columns the commands at the foot show their keys alone, and in
+// Wide, everything shows. Under 120 columns the commands at the foot show their keys alone, and in
 // a pane too narrow for all its columns the modified time goes before the size. When the two
 // panes no longer have 24 columns each, the active one takes the screen, the other none, and the
 // main menu folds under "Menu"; another pane made active takes it. With fewer than 12 rows the
@@ -75,6 +75,13 @@ TRIAL("Narrowing: the menu, the shortcuts, the columns, the panes and the bars g
     OUGHT(scene.where(palette).has_value());
     OUGHT(scene.where(twa::said::folder::modified()).has_value());
     OUGHT(!shown.screen->menubar().folding());
+
+    scene.resize({119, 34});
+    scene.wait(0ms);
+
+    OUGHT(!scene.where(palette).has_value());
+    OUGHT(scene.where("Ctrl+P").has_value());
+    OUGHT(scene.where(twa::said::folder::modified()).has_value());
 
     scene.resize({76, 24});
     scene.wait(0ms);

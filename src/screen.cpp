@@ -205,20 +205,22 @@ private:
 // the languages from `translations` the same way (read from the folder "texts" beside the settings
 // when none come), that folder watched and a change in it read and spoken at once. The language the
 // options choose is the one spoken (main speaks it first); another chosen later is spoken at once,
-// every text of the screen with it, and a skin chosen or tried shows at once. The
-// panes and their cards come from `layout`, the text of a saved layout, when it reads and the
-// options bring it back (only its folder cards, when they say so); else, or when it does not
-// (`broken` then says why), one pane shows `home`. Files open through `desktop`,
-// programs run through `processes` (`launched`); a card whose program still runs asks before it
-// closes (`held`). Keys run the commands bound to them once nothing inside takes them, and F1–F20
-// before anything inside, so a program in a console never gets them; while panes are being chosen a
-// digit chooses that pane, Enter the active one, the letter of a new card a new card in the active
-// one, Esc gives up, and other keys do nothing; a press of the mouse chooses the pane under it ("+"
-// on its strip a new card there), or else gives up, and the rest of that click goes no further. A
-// click of the right button on a folder view opens the menu of the entry under it. Something
-// carried over anything besides the workspace leaves its panes neither taking nor aiming, and over
-// anything besides the bar over them leaves "✕ Close" unlit, whatever takes it (the screen hears it
-// before the rest). The cards of the layout that follow others follow them again.
+// every text of the screen with it, and a skin chosen or tried shows at once. The panes and their
+// cards come from `layout`, the text of a saved layout, when it reads and the options bring it back
+// (only its folder cards, when they say so); else, or when it does not (`broken` then knows why,
+// and nothing is said of it), one pane shows `home`. Files open through `desktop`, programs run
+// through `processes` (`launched`); a card whose program still runs asks before it closes (`held`).
+// Keys run the commands bound to them once nothing inside takes them, and F1–F20 before anything
+// inside, so a program in a console never gets them; while panes are being chosen a digit chooses
+// that pane, Enter the active one, the letter of a new card (to open an entry) a new card in the
+// active one, Esc gives up, and other keys do nothing; a press of the mouse chooses the pane under
+// it ("+" on its strip a new card there), or else gives up, and the rest of that click goes no
+// further. A click of the right button on a folder view opens the menu of the entry under it (on
+// the titles of its columns, the menu of the columns, `columned`), one on a card on a pane's strip
+// the menu of that card (`carded`). Something carried over
+// anything besides the workspace leaves its panes neither taking nor aiming, and over anything
+// besides the bar over them leaves "✕ Close" unlit, whatever takes it (the screen hears it before
+// the rest). The cards of the layout that follow others follow them again.
 Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipboard, tal::Port<tal::Processes> processes, tal::Port<tal::Desktop> desktop,
                tal::Path home, std::optional<std::string> layout, std::shared_ptr<tal::Settings> settings, std::shared_ptr<const Skins> skins,
                std::shared_ptr<const Translations> translations)
@@ -275,14 +277,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(options_->on<SkinTried>([this](SkinTried&) { skinned(); }));
     hooks_.add(on<tal::MouseEvent>(
         [this](tal::MouseEvent& what) {
-            if (what.press != tal::Press::down) return;
-
-            for (const tal::Node* at = &what.target(); at != nullptr && at != this; at = at->parent())
-                if (at == menubar_) {
-                    refreshed();
-
-                    return;
-                }
+            if (what.press == tal::Press::down) refreshed();
         },
         tal::Phase::capture));
     palette_ = std::make_shared<tal::Palette>(commands_.all(), said::palette());
@@ -290,7 +285,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
 
     if (const std::optional<tal::Key> key = commands_.find("menu")->key()) menu_key_->text = " " + tal::to_string(*key);
 
-    for (const char* id : {"palette", "open-in", "queue"}) (void)bar.children().add<Shortcut>(commands_.find(id));
+    for (const char* id : {"palette", "folder-go", "open-in", "queue"}) (void)bar.children().add<Shortcut>(commands_.find(id));
 
     hint_ = &bar.children().add<tal::Label>();
     hint_->share(tal::Share{0, 0});
@@ -308,7 +303,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         try {
             const tal::json::Value record = tal::json::parsed(*layout);
 
-            if (const tal::json::Value* kept = record.kind() == tal::json::Kind::object ? record.find("folders") : nullptr) workspace_->sortings().read(*kept);
+            if (const tal::json::Value* kept = record.kind() == tal::json::Kind::object ? record.find("folders") : nullptr) workspace_->habits().read(*kept);
 
             if (const tal::json::Value* kept = record.kind() == tal::json::Kind::object ? record.find("places") : nullptr) workspace_->places().read(*kept);
 
@@ -352,7 +347,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
                 (void)workspace_->chosen(*workspace_->active());
             } else if (letter >= U'1' && letter <= U'9' && static_cast<std::size_t>(letter - U'0') <= panes.size()) {
                 (void)workspace_->chosen(*panes[static_cast<std::size_t>(letter - U'1')]);
-            } else if (letter != 0) {
+            } else if (letter != 0 && kind == Choice::Kind::open) {
                 std::string typed;
 
                 tal::text::encoded(typed, letter);
@@ -396,6 +391,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         [this](tal::KeyEvent& what) {
             const tal::Code code = what.key.code();
 
+            refreshed();
+
             if (code < tal::Code::f1 || code > tal::Code::f20) return;
 
             what.take();
@@ -411,9 +408,11 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
         if (what.press != tal::Press::click || what.button != tal::MouseButton::right) return;
 
         for (tal::Node* at = &what.target(); at != nullptr && at != this; at = at->parent())
-            if (dynamic_cast<FolderView*>(at) != nullptr) {
+            if (auto* view = dynamic_cast<FolderView*>(at)) {
                 what.take();
-                contexted(what.screen);
+
+                if (view->headed_at(what.screen)) columned(view->folder(), what.screen);
+                else contexted(what.screen);
 
                 return;
             }
@@ -474,6 +473,7 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     hooks_.add(workspace_->on<OpenAsked>([this](OpenAsked& what) { opening(what.pane); }));
     hooks_.add(workspace_->on<FileOpenAsked>([this](FileOpenAsked& what) { works_.run(launched(what.entry.where)); }));
     hooks_.add(workspace_->on<CloseHeld>([this](CloseHeld& what) { held(what.card); }));
+    hooks_.add(workspace_->on<CardMenuAsked>([this](CardMenuAsked& what) { carded(what.card, what.at); }));
     hooks_.add(workspace_->on<Filtered>([this](Filtered& what) { options_->filtering(what.how); }));
     hooks_.add(workspace_->on<OptionAsked>([this](OptionAsked& what) { asked_option(what); }));
     hooks_.add(workspace_->on<PropertyAsked>([this](PropertyAsked& what) { propertied(what); }));
@@ -522,12 +522,12 @@ std::optional<std::string> Screen::layout() const {
     return made;
 }
 
-// The state as it is kept: the workspace's record, with the orders chosen by hand in the folders
-// and the places of the network kept.
+// The state as it is kept: the workspace's record, with the habits of the folders (the orders and
+// the columns chosen by hand in them) and the places of the network kept.
 tal::json::Value Screen::recorded() const {
     tal::json::Value made = workspace_->saved();
 
-    if (workspace_->sortings().count() > 0) made.put("folders", workspace_->sortings().saved());
+    if (workspace_->habits().count() > 0) made.put("folders", workspace_->habits().saved());
 
     if (!workspace_->places().all().empty()) made.put("places", workspace_->places().saved());
 
@@ -536,8 +536,8 @@ tal::json::Value Screen::recorded() const {
 
 // Once shown: the sheet of twa, the focus in the pane that was active when the layout was kept (the
 // first, for a number no pane has), the main menu as things stand, and one message with what the
-// start has to say: a saved layout that was broken, files of a newer twa, keys of the settings
-// passed over.
+// start has to say: files of a newer twa, keys of the settings passed over. A saved layout that
+// does not read, or none, is passed over in silence.
 void Screen::begun() {
     skinned();
 
@@ -548,8 +548,6 @@ void Screen::begun() {
     std::vector<std::string> told = notices_;
 
     if (journal_->newer()) told.push_back(said::journal_newer());
-
-    if (!broken_.empty()) told.insert(told.begin(), said::layout::broken(broken_));
 
     if (told.empty()) return;
 
@@ -583,6 +581,7 @@ void Screen::commanded() {
 
         if (above == nullptr || palette_->parent() != nullptr) return;
 
+        refreshed();
         (void)above->open(palette_);
     });
 
@@ -617,7 +616,9 @@ void Screen::commanded() {
     added("console-new", [=] { return said::commands::console_new(); }, [this] { shelled(); });
     added("tree", [=] { return said::commands::tree(); }, [this] { treed(); });
     added("library-new", [=] { return said::commands::library_new(); }, [this] { founding(); });
-    added("library-options", [=] { return said::commands::library_options(); }, [this] { optioned(OptionsPart::library); });
+    added("library-options", [=] { return said::commands::library_options(); }, [this] {
+        if (shelved()) optioned(OptionsPart::library);
+    });
     added("library-tidy", [=] { return said::commands::library_tidy(); }, [this] { tidying(); });
     added("card-close", [=] { return said::commands::card_close(); }, [this] {
         if (Pane* pane = workspace_->active(); pane != nullptr && pane->card() != nullptr) (void)workspace_->close(*pane->card());
@@ -969,6 +970,105 @@ void Screen::contexted(tal::Spot at) {
     popped(popup, at);
 }
 
+// The menu of `card`, asked for at `at` (the right button on its pane's strip): Close; Close the
+// others, while its pane holds others; Move to a pane…, while there are other panes; Stop
+// following, for a card that follows another. Each acts on that card, whichever is active.
+void Screen::carded(Card& card, tal::Spot at) {
+    const Pane* pane = workspace_->pane_of(card);
+
+    if (pane == nullptr) return;
+
+    const std::weak_ptr<Card> held = card.weak_from_this();
+    auto popup = std::make_shared<Popup>(card.title());
+    const auto choice = [&popup](std::string text, std::optional<char32_t> letter, auto what) {
+        auto made = std::make_shared<tal::Action>(std::move(text), letter);
+
+        popup->add(made, made->on<tal::Run>([what](tal::Run&) { what(); }));
+    };
+
+    choice(said::menu::card_close::text(), said::menu::card_close::key(), [this, held] {
+        if (const std::shared_ptr<Card> one = held.lock()) (void)workspace_->close(*one);
+    });
+
+    if (pane->cards().size() > 1) {
+        choice(said::menu::card_others::text(), said::menu::card_others::key(), [this, held] {
+            const std::shared_ptr<Card> one = held.lock();
+            const Pane* in = one != nullptr ? workspace_->pane_of(*one) : nullptr;
+
+            if (in == nullptr) return;
+
+            std::vector<std::weak_ptr<Card>> others;
+
+            for (const std::shared_ptr<Card>& other : in->cards())
+                if (other != one) others.push_back(other);
+
+            for (const std::weak_ptr<Card>& other : others)
+                if (const std::shared_ptr<Card> still = other.lock()) (void)workspace_->close(*still);
+        });
+    }
+
+    if (workspace_->panes().size() > 1) choice(said::menu::card_move::text(), said::menu::card_move::key(), [this, held] { moving(held); });
+
+    if (const auto* following = dynamic_cast<const Following*>(&card); following != nullptr && !following->source_id().empty()) {
+        choice(said::menu::card_unfollow::text(), said::menu::card_unfollow::key(), [this, held] {
+            const std::shared_ptr<Card> one = held.lock();
+
+            if (auto* still = dynamic_cast<Following*>(one.get())) {
+                still->unfollow();
+                workspace_->arrowed();
+            }
+        });
+    }
+
+    popped(popup, at);
+}
+
+// The menu of the columns of the folder `card` shows, asked for at `at` (the right button on the
+// titles of the columns): Size, Modified, Created and Attributes, each checked while it shows, a
+// choice showing it or not in this folder alone (`FolderCard::columns`), then "As in the options",
+// checked while the folder has no columns of its own, which gives it the options' again.
+void Screen::columned(FolderCard& card, tal::Spot at) {
+    const std::weak_ptr<Card> held = card.weak_from_this();
+    const Columns now = card.columns();
+    auto popup = std::make_shared<Popup>(said::folder::columns());
+    const auto choice = [&popup, held](std::string text, bool on, std::optional<Columns> made) {
+        auto one = std::make_shared<tal::Action>(std::move(text));
+
+        one->checked(on);
+        popup->add(one, one->on<tal::Run>([held, made](tal::Run&) {
+            if (const std::shared_ptr<Card> kept = held.lock()) static_cast<FolderCard&>(*kept).columns(made);
+        }));
+    };
+    const auto flipped = [now](bool Columns::*column) {
+        Columns made = now;
+
+        made.*column = !(now.*column);
+
+        return made;
+    };
+
+    choice(said::folder::size(), now.size, flipped(&Columns::size));
+    choice(said::folder::modified(), now.modified, flipped(&Columns::modified));
+    choice(said::folder::created(), now.created, flipped(&Columns::created));
+    choice(said::folder::attributes(), now.attributes, flipped(&Columns::attributes));
+    popup->separator();
+    choice(said::folder::columns_options(), !card.columned(), std::nullopt);
+    popped(popup, at);
+}
+
+// "Move to a pane…" of the card `held`: the panes are chosen (a digit, Enter for the active one, a
+// click), and the card goes after the cards of the one chosen; Esc gives it up.
+void Screen::moving(const std::weak_ptr<Card>& held) {
+    const std::shared_ptr<Card> card = held.lock();
+
+    if (card == nullptr) return;
+
+    choosing_ = said::choose::move(card->title());
+    workspace_->choose(Choice{Choice::Kind::move, false, card.get(), [this, held](Pane& pane, bool) {
+                                  if (const std::shared_ptr<Card> one = held.lock()) (void)workspace_->move(*one, pane, std::nullopt);
+                              }});
+}
+
 // The menu of the history of the active folder view: the folders behind it (the nearest first),
 // then those ahead; a choice goes there in one step.
 void Screen::travelled() {
@@ -1171,15 +1271,31 @@ tal::Path Screen::active_folder() const {
     return card != nullptr && !card->computer() ? card->folder() : pane->last_folder().value_or(home_);
 }
 
+// Whether the active card is a folder card in a library (one of the old twa's or a broken one too,
+// whose options say what is wrong): Library → Options of the library goes only there.
+bool Screen::shelved() const {
+    const FolderCard* card = folder_card();
+
+    return card != nullptr && card->shelf() != Found::none;
+}
+
+// Whether the active card is a folder card of a library of films that has recognized all its
+// entries: Library → Tidy goes only there.
+bool Screen::tidiable() const {
+    const FolderCard* card = folder_card();
+    const Recognition* known = card != nullptr ? card->recognition() : nullptr;
+
+    return known != nullptr && !known->running() && known->counted(Standing::waiting) == 0;
+}
+
 // Alt+U: the tidying of the folder of the library the active folder card shows (`TidyCard`), in a
 // pane other than the active one when there is one, which becomes active; its items are what the
 // card has recognized there. Nothing for a card outside a library of films, or one that has not
 // recognized everything yet.
 void Screen::tidying() {
-    FolderCard* card = folder_card();
-    const Recognition* known = card != nullptr ? card->recognition() : nullptr;
+    if (!tidiable()) return;
 
-    if (known == nullptr || known->running() || known->counted(Standing::waiting) > 0) return;
+    const Recognition* known = folder_card()->recognition();
 
     std::vector<TidyCard::Item> items;
 
@@ -1856,9 +1972,10 @@ void Screen::licenced(Licence which) {
     if (Pane* pane = workspace_->active()) (void)workspace_->add(std::make_shared<LicenceCard>(which), *pane);
 }
 
-// The positions of the main menu as things stand, before it shows (the command "menu", a press on
-// the bar): a position whose command would do nothing now is disabled, the sorting of the active
-// folder card, hidden files while they show and the active pane checked.
+// The commands as things stand, before anything can run one (a key, a press, the palette, the
+// menu): a command that would do nothing now is disabled, and with it its position in the menu,
+// while the palette leaves it out and its key goes on to what lies under it; in the menu the
+// sorting of the active folder card, hidden files while they show and the active pane checked.
 void Screen::refreshed() {
     FolderCard* card = folder_card();
     const std::optional<tal::fs::Entry> entry = card != nullptr ? card->current() : std::nullopt;
@@ -1866,22 +1983,24 @@ void Screen::refreshed() {
     const Pane* active = workspace_->active();
     const auto* following = active != nullptr ? dynamic_cast<const Following*>(active->card()) : nullptr;
     const std::vector<Pane*> panes = workspace_->panes();
-
-    menu_->enable("open", entry.has_value());
-    menu_->enable("open-with", file);
-    menu_->enable("folder-back", card != nullptr && !card->behind().empty());
-    menu_->enable("folder-forward", card != nullptr && !card->ahead().empty());
-    menu_->enable("paste", handed_.has_value());
-    menu_->enable("select-none", card != nullptr && !card->marks().empty());
-    menu_->enable("unfollow", following != nullptr && !following->source_id().empty());
     const auto& all = operations_->all();
+    const auto enable = [this](std::string_view id, bool on) { commands_.find(id)->enable(on); };
 
-    menu_->enable("queue-clear", std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& one) { return one->finished(); }));
-    menu_->enable("card-close", active != nullptr && active->card() != nullptr);
+    enable("open", entry.has_value());
+    enable("open-with", file);
+    enable("folder-back", card != nullptr && !card->behind().empty());
+    enable("folder-forward", card != nullptr && !card->ahead().empty());
+    enable("paste", tree_card() != nullptr ? tree_card()->place().has_value() : card != nullptr && !card->computer());
+    enable("select-none", card != nullptr && !card->marks().empty());
+    enable("unfollow", following != nullptr && !following->source_id().empty());
+    enable("queue-clear", std::any_of(all.begin(), all.end(), [](const std::shared_ptr<Operation>& one) { return one->finished(); }));
+    enable("card-close", active != nullptr && active->card() != nullptr);
+    enable("library-options", shelved());
+    enable("library-tidy", tidiable());
     menu_->check("hidden", options_->listing().hidden);
 
     for (const auto& [id, by] : {std::pair{"sort-name", Order::name}, std::pair{"sort-size", Order::size}, std::pair{"sort-modified", Order::modified}}) {
-        menu_->enable(id, card != nullptr && !card->computer());
+        enable(id, card != nullptr && !card->computer());
 
         const bool on = card != nullptr && card->sorting().by == by;
 
@@ -1891,7 +2010,7 @@ void Screen::refreshed() {
     for (std::size_t number = 1; number <= 9; ++number) {
         const std::string id = "pane-" + std::to_string(number);
 
-        menu_->enable(id, number <= panes.size());
+        enable(id, number <= panes.size());
         menu_->check(id, number <= panes.size() && panes[number - 1] == active);
     }
 }

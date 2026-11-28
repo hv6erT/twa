@@ -24,6 +24,7 @@
 #include "journal.hpp"
 #include "queue.hpp"
 #include "browse.hpp"
+#include "following.hpp"
 #include "forms.hpp"
 #include "said.hpp"
 #include "screen.hpp"
@@ -309,7 +310,7 @@ TRIAL("Screen: a pane chosen by keys and the mouse") {
 // the window of layouts with.
 TRIAL("Screen: the strips of cards and the foot of the screen with the mouse") {
     Desk desk;
-    Scene scene{{.screen = {100, 30}}};
+    Scene scene{{.screen = {120, 30}}};
 
     desk.folder("/home/A");
 
@@ -346,7 +347,7 @@ TRIAL("Screen: the strips of cards and the foot of the screen with the mouse") {
     const int options = column_of(scene, 29, "F9");
 
     OUGHT(foot.find(twa::said::commands::palette() + "    ") != std::string::npos || foot.find(twa::said::commands::palette() + "   ") != std::string::npos);
-    OUGHT(options > 85);
+    OUGHT(options > 105);
     OUGHT(foot.find(twa::said::commands::layouts()) == std::string::npos);
 
     scene.click({options + 4, 29});
@@ -356,12 +357,168 @@ TRIAL("Screen: the strips of cards and the foot of the screen with the mouse") {
 
     const int layout = column_of(scene, 0, "⊞ " + twa::said::top::layout());
 
-    OUGHT(layout > 85);
+    OUGHT(layout > 105);
 
     scene.click({layout + 1, 0});
     scene.wait(0ms);
 
     OUGHT(dynamic_cast<twa::LayoutsForm*>(shown.layers->top()) != nullptr);
+}
+
+// The right button on the titles of the columns of a folder opens the menu of its columns: a
+// column chosen there shows in that folder alone, the folder's own columns come back with it, and
+// "As in the options" gives it the options' columns again. This computer has no such menu.
+TRIAL("Screen: the columns of a folder chosen on the titles of its columns") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    desk.folder("/home/A");
+
+    Shown shown{desk, scene};
+    auto& card = dynamic_cast<twa::FolderCard&>(*shown.screen->workspace().active()->card());
+    const auto calm = [&desk, &scene] {
+        QUIETED(desk.loop);
+        scene.wait(0ms);
+        scene.wait(1s);
+    };
+    const auto titles = [&scene] { return scene.row(2); };
+    const auto menu = [&scene, &calm] {
+        scene.click(*scene.where(twa::said::folder::name()), tal::MouseButton::right);
+        calm();
+    };
+
+    OUGHT(titles().find(twa::said::folder::created()) == std::string::npos);
+
+    menu();
+
+    OUGHT(scene.where(twa::said::folder::columns_options()).has_value());
+
+    scene.click(*scene.where(twa::said::folder::created()));
+    calm();
+
+    OUGHT(titles().find(twa::said::folder::created()) != std::string::npos);
+    OUGHT(card.columned());
+
+    card.go(Path{"/home/A"});
+    calm();
+
+    OUGHT(titles().find(twa::said::folder::created()) == std::string::npos);
+
+    card.go(Path{"/home"});
+    calm();
+
+    OUGHT(titles().find(twa::said::folder::created()) != std::string::npos);
+
+    menu();
+    scene.click(*scene.where(twa::said::folder::columns_options()));
+    calm();
+
+    OUGHT(titles().find(twa::said::folder::created()) == std::string::npos);
+    OUGHT(!card.columned());
+
+    card.go(Path{});
+    calm();
+    scene.click(*scene.where(twa::said::folder::volume()), tal::MouseButton::right);
+    calm();
+
+    OUGHT(!scene.where(twa::said::folder::columns_options()).has_value());
+}
+
+// The right button on a card of a pane's strip opens the menu of that card, shown or not: Close
+// the others leaves it alone in its pane; Move to a pane… moves it after the cards of
+// the pane chosen (by its digit), Esc giving the choice up; Close closes it. A card alone in its
+// pane has no Close the others, one that follows nothing no Stop following (one that follows has
+// it, and stops), and with one pane none moves.
+TRIAL("Screen: the menu of a card on the strip of its pane") {
+    Desk desk;
+    Scene scene{{.screen = {120, 30}}};
+
+    desk.folder("/home/A");
+    desk.folder("/home/B");
+
+    Shown shown{desk, scene};
+    Screen& screen = *shown.screen;
+    twa::Workspace& space = screen.workspace();
+    const auto calm = [&desk, &scene] {
+        QUIETED(desk.loop);
+        scene.wait(0ms);
+        scene.wait(1s);
+    };
+    const auto menu_of = [&scene, &calm](std::string_view title) {
+        scene.click({column_of(scene, 1, " " + std::string{title} + " ") + 1, 1}, tal::MouseButton::right);
+        calm();
+    };
+    const auto chose = [&scene, &calm](auto key) {
+        scene.press(Key{static_cast<char32_t>(key)});
+        calm();
+    };
+
+    (void)space.add(std::make_shared<twa::FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/A"}), *space.panes()[0]);
+    calm();
+    menu_of("A");
+
+    OUGHT(scene.where(twa::said::menu::card_others::text()).has_value());
+    OUGHT(!scene.where(twa::said::menu::card_move::text()).has_value());
+    OUGHT(!scene.where(twa::said::menu::card_unfollow::text()).has_value());
+
+    scene.press(Key{Code::escape});
+    laid(space, "cols2", desk);
+    calm();
+    (void)space.add(std::make_shared<twa::FolderCard>(tal::Port<tal::fs::Files>{desk.memory}, Path{"/home/B"}), *space.panes()[0]);
+    space.activate(*space.panes()[1]);
+    calm();
+
+    SAME(pile(screen, 1), (std::vector<std::string>{"home", "A", "B"}));
+
+    menu_of("A");
+
+    SAME(space.panes()[0]->card()->title(), std::string{"B"});
+    OUGHT(scene.where(twa::said::menu::card_move::text()).has_value());
+
+    chose(twa::said::menu::card_others::key());
+
+    SAME(pile(screen, 1), std::vector<std::string>{"A"});
+
+    menu_of("A");
+
+    OUGHT(!scene.where(twa::said::menu::card_others::text()).has_value());
+
+    chose(twa::said::menu::card_move::key());
+
+    OUGHT(scene.where(twa::said::choose::move("A")).has_value());
+
+    scene.press(Key{Code::escape});
+    calm();
+
+    SAME(pile(screen, 1), std::vector<std::string>{"A"});
+
+    menu_of("A");
+    chose(twa::said::menu::card_move::key());
+    scene.press(Key{U'2'});
+    calm();
+
+    SAME(pile(screen, 1), std::vector<std::string>{});
+    SAME(pile(screen, 2), (std::vector<std::string>{"home", "A"}));
+
+    menu_of("A");
+    chose(twa::said::menu::card_close::key());
+
+    SAME(pile(screen, 2), std::vector<std::string>{"home"});
+
+    space.activate(*space.panes()[1]);
+    scene.press(Key{U'i', tal::Mods{.alt = true}});
+    calm();
+
+    const auto* info = dynamic_cast<const twa::Following*>(space.panes()[0]->card());
+
+    OUGHT(info != nullptr && !info->source_id().empty());
+
+    if (info == nullptr) return;
+
+    menu_of(info->title());
+    chose(twa::said::menu::card_unfollow::key());
+
+    OUGHT(info->source_id().empty());
 }
 
 // The window of layouts: the cursor on the current layout, the arrows moving it, Enter laying the
@@ -610,9 +767,9 @@ TRIAL("Screen: the palette keeps what was typed until a command runs") {
 
 // The layout of a screen read into another gives the same workspace, the card of the journal of
 // changes showing the screen's journal again; the layouts of the times before read too. A layout
-// that does not read is said in a message, the screen starts with one pane on the home folder, and
-// the broken text stays unwritten until the layout changes. The settings kept read back into the
-// same options.
+// that does not read is passed over in silence, the screen starts with one pane on the home folder,
+// and the broken text stays unwritten until the layout changes. The settings kept read back into
+// the same options.
 TRIAL("Screen: the layout and the settings kept and read back, a broken layout kept until it changes") {
     Desk desk;
     Scene scene{{.screen = {100, 30}}};
@@ -677,13 +834,8 @@ TRIAL("Screen: the layout and the settings kept and read back, a broken layout k
 
         OUGHT(!shown.screen->broken().empty());
         SAME(titles(*shown.screen), (std::vector<std::string>{"home"}));
-        OUGHT(shown.layers->top() != shown.screen.get());
-        OUGHT(!shown.screen->layout().has_value());
-
-        scene.press(Key{Code::enter});
-        scene.wait(0ms);
-
         OUGHT(shown.layers->top() == shown.screen.get());
+        OUGHT(!shown.screen->layout().has_value());
 
         laid(shown.screen->workspace(), "cols2", desk);
         scene.wait(0ms);
