@@ -20,3 +20,7 @@ in the history).
   paste (the paste of the terminal outside the fields, after the probe of the keys).
 - The main menu opened by a lone Alt, which needs a key of a lone modifier in tal (and a terminal
   that tells it).
+- The rest of the split of the screen: its constructor (the hooks of the workspace and of the
+  journal, some 300 lines) and `commanded` in parts of their own; the windows of places
+  (`destined`, `aimed`, `browsing`, `going`) and the popups (`delivered`, `contexted`, `carded`)
+  are still the screen's.

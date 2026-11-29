@@ -76,6 +76,12 @@ add_library(twa-core STATIC
   src/commands.cpp
   src/console.cpp
   src/folder.cpp
+  src/folderparts.cpp
+  src/folderreach.cpp
+  src/folderrows.cpp
+  src/foldershelf.cpp
+  src/folderview.cpp
+  src/habits.cpp
   src/evidence.cpp
   src/inquiry.cpp
   src/nfo.cpp
@@ -83,6 +89,7 @@ add_library(twa-core STATIC
   src/sources.cpp
   src/web.cpp
   src/following.cpp
+  src/fileactions.cpp
   src/filter.cpp
   src/founding.cpp
   src/forms.cpp
@@ -106,6 +113,7 @@ add_library(twa-core STATIC
   src/seen.cpp
   src/duplicates.cpp
   src/journal.cpp
+  src/librarydesk.cpp
   src/layouts.cpp
   src/library.cpp
   src/mainmenu.cpp
@@ -120,6 +128,9 @@ add_library(twa-core STATIC
   src/documents.cpp
   src/queue.cpp
   src/screen.cpp
+  src/screenoptions.cpp
+  src/screenpart.cpp
+  src/sharelogins.cpp
   src/shortcut.cpp
   src/speaking.cpp
   src/translations.cpp

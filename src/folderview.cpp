@@ -1,0 +1,788 @@
+#include "folder.hpp"
+
+#include <array>
+#include <chrono>
+#include <string_view>
+#include <utility>
+
+#include "tal/layout.hpp"
+#include "tal/views.hpp"
+
+#include "carried.hpp"
+#include "folderparts.hpp"
+#include "folderrows.hpp"
+#include "options.hpp"
+#include "said.hpp"
+
+namespace twa {
+
+using namespace std::chrono_literals;
+
+namespace {
+
+// How often the view of this computer reads the volumes again.
+constexpr auto measuring = 2s;
+
+// The frames of the spinner of a slow read, one every tenth of a second.
+constexpr std::array<std::string_view, 10> spinning{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"};
+
+// A column that takes the focus, so that the keys come to the view of a notice without answers.
+class Notice : public tal::Column {
+public:
+    Notice() : tal::Column(1) { focusable(true); }
+};
+
+// Takes the children of `one` out of it, kept alive in what comes back: one of them may be
+// telling an event that led here, so they go only at the next change.
+std::vector<std::shared_ptr<tal::Node>> emptied(tal::Node& one) {
+    std::vector<std::shared_ptr<tal::Node>> made;
+
+    while (!one.children().empty()) made.push_back(one.children().remove(*one.children().begin()));
+
+    return made;
+}
+
+// The signs of the switches of the filter's options: a mask, an expression, case, marks,
+// inverted, folders stay.
+constexpr std::array<std::string_view, 6> signs{"*?", ".*", "Aa", "ąa", "!", "▤"};
+
+}
+
+// A view of a folder card, in the class "folder-view": a table of its rows over a row of state, the
+// path of the folder (`Crumbs`) at its left and how many entries there are at its right; what the
+// card says of the network in place of the table
+// (`noticed`), where Esc gives up a share being connected to or one that failed; in a library the
+// counts under the table (`Tally`), where Esc stops the recognition while it goes. The cursor and
+// the marks are the card's, so every view of the card shows the same; the table moving its cursor
+// moves the card's. Enter or a double click on a folder (or "..") goes there; a click on a column's
+// title sorts by it, again the other way (not in this computer, whose columns are those of
+// volumes); letters typed within a second of each other move the cursor to the next name starting
+// with them. A read that takes over 150 ms shows a spinner and the button "Stop" in the row of
+// state, and a read that fails the trouble there.
+FolderView::FolderView(std::shared_ptr<FolderCard> card) : View(card), stopping_(std::make_shared<tal::Action>(said::folder::stop())) {
+    add_class("folder-view");
+
+    column_ = &children().add<tal::Column>();
+    column_->share(tal::Share{1, 0});
+    banner_ = &column_->children().add<tal::Column>();
+    banner_->add_class("banner");
+    table_ = &column_->children().add<Grid>(*this);
+    table_->share(tal::Share{1, 0});
+    tally_ = &column_->children().add<Tally>(*this);
+    bar_ = &column_->children().add<tal::Row>(1);
+    crumbs_ = &bar_->children().add<Crumbs>(*this);
+    crumbs_->share(tal::Share{1, 0});
+    status_ = &bar_->children().add<tal::Label>();
+    status_->elide = tal::Elide::end;
+    status_->add_class("status");
+
+    hooks_.add(on<tal::Arranged>([this](tal::Arranged&) {
+        retired_ = Retired{};
+
+        if (!refocus_) return;
+
+        refocus_ = false;
+        focus_in();
+    }));
+
+    hooks_.add(on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        if (what.key != tal::Key{tal::Code::escape}) return;
+
+        if (noticing_ && *noticing_ != Reaching::Stage::offline) {
+            what.take();
+            folder().unreached();
+        } else if (!noticing_ && folder().recognition() != nullptr && (folder().recognition()->running() || folder().recognition()->asking())) {
+            what.take();
+            folder().unrecognized();
+        }
+    }));
+
+    hooks_.add(table_->on<tal::Picked>([this](tal::Picked& what) {
+        what.take();
+        folder().picked(what.row);
+    }));
+
+    hooks_.add(table_->on<tal::Sorted>([this](tal::Sorted& what) {
+        what.take();
+
+        if (folder().computer()) return;
+
+        const std::vector<Order> orders = sortable();
+
+        if (what.column >= orders.size()) return;
+
+        const Order by = orders[what.column];
+        const Sorting now = folder().sorting();
+
+        folder().sort(Sorting{by, by == now.by && !now.down});
+    }));
+
+    hooks_.add(otherwise<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        const char32_t letter = what.key.letter();
+        const tal::Mods mods = what.key.mods();
+
+        if (what.key == tal::Key{tal::Code::escape} && !folder().filter().empty()) {
+            what.take();
+            folder().filter(Filter{{}, folder().filter().how()});
+
+            return;
+        }
+
+        if (letter == 0 || letter == U' ' || mods.ctrl || mods.alt) return;
+
+        what.take();
+        searched(letter);
+    }));
+
+    hooks_.add(stopping_->on<tal::Run>([this](tal::Run&) { folder().stop(); }));
+
+    hooks_.add(table_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(table_->current)) folder().cursor(*table_->current);
+    }));
+
+    hooks_.add(card->on<Retitled>([this](Retitled&) {
+        if (line_ != nullptr) closed(true);
+    }));
+    hooks_.add(card->on<Moved>([this](Moved&) { synced(); }));
+    hooks_.add(card->on<Remarked>([this](Remarked&) { marked(); }));
+    hooks_.add(card->on<Restated>([this](Restated&) { stated(); }));
+    hooks_.add(card->on<Tallied>([this](Tallied&) { tally_->retold(); }));
+
+    headed();
+    marked();
+    synced();
+    stated();
+}
+
+// The card shown.
+FolderCard& FolderView::folder() const { return static_cast<FolderCard&>(card()); }
+
+// A switch of the line of the filter shown as `sign`, in the class "switch": the sign between two
+// spaces, a capsule lit by the sheet when on (class "on"). It takes no focus, which stays in the
+// field; a click tells `Switched`.
+FilterSwitch::FilterSwitch(std::string sign) : sign_(std::move(sign)) {
+    classes({"switch"});
+
+    hooks_.add(on<tal::MouseEvent>([this](tal::MouseEvent& what) {
+        if (what.press != tal::Press::click || what.button != tal::MouseButton::left) return;
+
+        what.take();
+
+        Switched made;
+
+        notified(made);
+    }));
+}
+
+// The sign between two spaces.
+tal::Size FilterSwitch::measure(tal::Limits room) const {
+    (void)room;
+
+    return tal::Size{tal::text::width(sign_, rendering()) + 2, 1};
+}
+
+// The sign between two spaces, in its look.
+void FilterSwitch::paint(tal::Canvas& onto) const { (void)onto.put({0, 0}, " " + sign_ + " ", look()); }
+
+// Opens the line of the filter (class "filter") over the row of state, or goes back to it: the sign
+// "⌕", the field with the card's filter, how many entries it lets through of how many (class
+// "count"), and the switches of its options (`FilterSwitch`), lit when on: "*?" a mask, ".*" an
+// expression, "Aa" case, "ąa" marks, "!" inverted, "▤" folders stay. The options are the card's
+// filter's, or `how` when it has none. Each letter typed filters at once (`applied`); the keys
+// `keys` (in the order of the switches), or a click, switch an option; ↑ and ↓ move the cursor;
+// Enter closes the line, the filter staying; Esc takes the filter away as well. The focus goes to
+// the field once it is laid out.
+void FolderView::filtering(Filtering how, FilterKeys keys) {
+    keys_ = keys;
+
+    if (line_ != nullptr) {
+        field_->focus();
+
+        return;
+    }
+
+    how_ = folder().filter().empty() ? how : folder().filter().how();
+    line_ = &static_cast<tal::Row&>(column_->children().insert(1, std::make_shared<tal::Row>(1)));
+    line_->add_class("filter");
+    (void)line_->children().add<tal::Label>(said::filter::sign());
+    field_ = &line_->children().add<tal::Field>(folder().filter().text());
+    field_->share(tal::Share{1, 8});
+    count_ = &line_->children().add<tal::Label>();
+    count_->add_class("count");
+    switches_.clear();
+
+    for (std::size_t which = 0; which < signs.size(); ++which) {
+        FilterSwitch& made = line_->children().add<FilterSwitch>(std::string{signs[which]});
+
+        switches_.push_back(&made);
+        line_hooks_.add(made.on<Switched>([this, which](Switched&) { toggled(which); }));
+    }
+
+    line_hooks_.add(field_->on<tal::Changed>([this](tal::Changed& what) {
+        if (what.of(field_->text)) applied();
+    }));
+    line_hooks_.add(field_->on<tal::Arranged>([this](tal::Arranged&) {
+        if (std::exchange(focusing_, false)) field_->focus();
+    }));
+    line_hooks_.add(line_->on<tal::KeyEvent>([this](tal::KeyEvent& what) {
+        const tal::Mods mods = what.key.mods();
+        const std::size_t many = folder().rows()->rows();
+
+        if (what.key == tal::Key{tal::Code::enter} || what.key == tal::Key{tal::Code::escape}) {
+            what.take();
+            closed(what.key.code() == tal::Code::enter);
+
+            return;
+        }
+
+        if (mods == tal::Mods{} && (what.key.code() == tal::Code::up || what.key.code() == tal::Code::down) && many != 0) {
+            what.take();
+            folder().cursor(what.key.code() == tal::Code::up ? (folder().cursor() == 0 ? 0 : folder().cursor() - 1) : std::min(folder().cursor() + 1, many - 1));
+
+            return;
+        }
+
+        for (std::size_t which = 0; which < keys_.size(); ++which)
+            if (keys_[which] && tal::alike(*keys_[which], what.key)) {
+                what.take();
+                toggled(which);
+
+                return;
+            }
+    }));
+
+    switched();
+    told();
+    focusing_ = true;
+}
+
+// The filter as the field and the options give it, for the card at once; an expression that does
+// not compile turns the field red (class "wrong") and says why in the row of state, the card
+// keeping the filter it had.
+void FolderView::applied() {
+    Filter made{*field_->text, how_};
+
+    if (const auto fault = made.fault()) {
+        field_->add_class("wrong");
+        status_->text = fault_said(*fault);
+
+        return;
+    }
+
+    field_->drop_class("wrong");
+    folder().filter(std::move(made));
+}
+
+// Closes the line of the filter, the filter staying when `keep`, else taken away; the focus goes
+// to the table.
+void FolderView::closed(bool keep) {
+    if (!keep) folder().filter(Filter{{}, how_});
+
+    line_hooks_ = tal::Hooks{};
+    switches_.clear();
+    field_ = nullptr;
+    count_ = nullptr;
+    (void)column_->children().remove(*std::exchange(line_, nullptr));
+    told();
+    table_->focus();
+}
+
+// Switches the option `which` (as `signs` orders them): a mask and an expression each turn the
+// other off, and both off is plain text. The filter follows at once.
+void FolderView::toggled(std::size_t which) {
+    switch (which) {
+        case 0: how_.matching = how_.matching == Matching::mask ? Matching::text : Matching::mask; break;
+        case 1: how_.matching = how_.matching == Matching::pattern ? Matching::text : Matching::pattern; break;
+        case 2: how_.cased = !how_.cased; break;
+        case 3: how_.unmarked = !how_.unmarked; break;
+        case 4: how_.inverted = !how_.inverted; break;
+        default: how_.folders = !how_.folders; break;
+    }
+
+    switched();
+    applied();
+
+    if (field_ != nullptr) field_->focus();
+}
+
+// The switches lit as the options are.
+void FolderView::switched() {
+    const std::array<bool, 6> on{how_.matching == Matching::mask, how_.matching == Matching::pattern, how_.cased, how_.unmarked, how_.inverted, how_.folders};
+
+    for (std::size_t which = 0; which < switches_.size(); ++which) {
+        if (on[which]) {
+            switches_[which]->add_class("on");
+        } else {
+            switches_[which]->drop_class("on");
+        }
+    }
+}
+
+// The focus goes to the table, or to the first answer of a notice (to the notice, without one).
+void FolderView::focus_in() {
+    if (!noticing_) {
+        table_->focus();
+
+        return;
+    }
+
+    for (tal::Node& one : notice_->children())
+        if (auto* row = dynamic_cast<tal::Row*>(&one); row != nullptr && !row->children().empty()) {
+            (*row->children().begin()).focus();
+
+            return;
+        }
+
+    notice_->focus();
+}
+
+// The table of the rows.
+tal::Table& FolderView::table() const { return *table_; }
+
+// The text of the row of state.
+const std::string& FolderView::status() const { return *status_->text; }
+
+// The row of the card under `screen`, a spot of the screen; none off the rows.
+std::optional<std::size_t> FolderView::row_at(tal::Spot screen) const { return table_->row_at(screen); }
+
+// Whether `screen`, a spot of the screen, lies on the titles of the columns of a folder that may
+// choose its columns (not this computer, not a library of films).
+bool FolderView::headed_at(tal::Spot screen) const {
+    const std::optional<tal::Spot> here = table_->local(screen);
+
+    if (!here || !*table_->heading || folder().computer() || folder().recognition() != nullptr) return false;
+
+    return here->y == 0 && here->x >= 0 && here->x < table_->area().size.wide;
+}
+
+// Shows `row` lit as the folder entries carried over it would go into (green); none for no row.
+void FolderView::aim(std::optional<std::size_t> row) { table_->aim(row); }
+
+// The row lit as where carried entries would go, or none.
+std::optional<std::size_t> FolderView::aimed() const { return table_->aimed(); }
+
+// The entries of `row` carried away with the mouse, as the card gives them; the card hears when
+// the carrying ends (`FolderCard::landed`).
+void FolderView::lifted(std::size_t row) {
+    std::vector<tal::fs::Entry> chosen = folder().lifted(row);
+
+    if (chosen.empty()) return;
+
+    table_->carry(std::make_shared<EntriesCarried>(folder().files(), std::move(chosen), std::static_pointer_cast<FolderCard>(folder().shared_from_this())));
+}
+
+// A letter typed: with the letters typed before it within a second, the start of a name the card
+// puts the cursor on.
+void FolderView::searched(char32_t letter) {
+    const tal::Document* in = document();
+    const auto now = in != nullptr ? in->now() : std::chrono::steady_clock::time_point{};
+
+    if (now - typed_at_ > 1s) typed_.clear();
+
+    tal::text::encoded(typed_, letter);
+    typed_at_ = now;
+    folder().searched(typed_);
+}
+
+// The table's cursor where the card's is.
+void FolderView::synced() {
+    if (*table_->current != folder().cursor()) table_->current = folder().cursor();
+}
+
+// The table's marks as the card's, and the row of state.
+void FolderView::marked() {
+    table_->unmark();
+
+    for (std::size_t row : folder().marks()) table_->mark(row, true);
+
+    told();
+}
+
+// The read, the trouble and the order of the card shown: a read under way shows the spinner after
+// 150 ms (once the view is in a document), one ended takes the spinner and the button away; in
+// this computer the volumes are measured again every two seconds (`FolderCard::measure`); the
+// titles of the columns show the order; what the card says of the network shows (`noticed`).
+void FolderView::stated() {
+    headed();
+    noticed();
+    bannered();
+    crumbs_->set(folder().folder());
+
+    if (folder().reading() || folder().listing_more()) {
+        if (!spinner_.waiting()) {
+            spin_ = 0;
+
+            if (tal::Document* in = document()) {
+                spinner_ = in->after(150ms, [this](tal::Timer& again) {
+                    spun();
+                    again.again(100ms);
+                });
+            }
+        }
+
+        return;
+    }
+
+    spinner_ = tal::Timer{};
+
+    if (!folder().computer()) {
+        measuring_ = tal::Timer{};
+    } else if (!measuring_.waiting()) {
+        if (tal::Document* in = document()) {
+            measuring_ = in->after(measuring, [this](tal::Timer& again) {
+                folder().measure();
+                again.again(measuring);
+            });
+        }
+    }
+
+    if (stop_ != nullptr) {
+        (void)bar_->children().remove(*stop_);
+        stop_ = nullptr;
+    }
+
+    if (!folder().trouble().empty()) {
+        status_->text = folder().trouble();
+
+        return;
+    }
+
+    told();
+}
+
+// What the card says of a share or a folder of the network, in place of the table (in the class
+// "notice"): connecting, with what the system's window asks and that Esc gives it up; failed, with
+// why and "Try again", "Another login" and "Back"; unavailable, with why, that the card comes back
+// by itself (the folder read again every 10 s while it is shown) and "Connect again", "This
+// computer" and "Close". The focus, when it was in the view, goes to the first answer (or the
+// notice) and back to the table after, once they are laid out.
+void FolderView::noticed() {
+    const Reaching& now = folder().reaching();
+    const std::optional<Reaching::Stage> stage = now.stage == Reaching::Stage::none ? std::nullopt : std::optional<Reaching::Stage>{now.stage};
+
+    if (stage == noticing_ && stage != Reaching::Stage::failed) return;
+
+    const tal::Document* in = document();
+    bool focused = refocus_;
+
+    for (const tal::Node* at = in != nullptr ? in->focused() : nullptr; at != nullptr && !focused; at = at->parent()) focused = at == this;
+
+    retrying_ = tal::Timer{};
+    notice_hooks_ = tal::Hooks{};
+    if (notice_ == nullptr) {
+        notice_ = std::make_shared<Notice>();
+        notice_->add_class("notice");
+        notice_->share(tal::Share{1, 0});
+    }
+
+    retired(std::move(answers_), emptied(*notice_));
+    answers_.clear();
+
+    if (!stage) {
+        if (noticing_) {
+            (void)column_->children().remove(*notice_);
+            (void)column_->children().insert(2, std::move(parked_));
+        }
+
+        noticing_ = std::nullopt;
+        refocus_ = focused;
+
+        return;
+    }
+
+    if (!noticing_) parked_ = column_->children().remove(*table_);
+
+    if (!noticing_) (void)column_->children().insert(2, notice_);
+
+    noticing_ = stage;
+
+    const auto line = [this](std::string text, std::string_view part = {}) {
+        tal::Label& made = notice_->children().add<tal::Label>(std::move(text));
+
+        made.wrap = true;
+
+        if (!part.empty()) made.add_class(std::string{part});
+    };
+    const auto answer = [this](std::string text) {
+        answers_.push_back(std::make_shared<tal::Action>(std::move(text)));
+
+        return answers_.back();
+    };
+    const std::string where = now.address;
+    std::vector<std::shared_ptr<tal::Action>> offered;
+
+    switch (*stage) {
+        case Reaching::Stage::none: break;
+        case Reaching::Stage::asking:
+            line(said::network::connecting(where), "heading");
+            line(said::network::asks_twa());
+            line(said::network::stops(), "hint");
+            break;
+        case Reaching::Stage::connecting:
+            line(said::network::connecting(where), "heading");
+            line(said::network::asks());
+            line(said::network::stops(), "hint");
+            break;
+        case Reaching::Stage::failed: {
+            line(said::network::unconnected(where), "heading");
+
+            switch (now.kind) {
+                case tal::Kind::denied: line(said::network::denied()); break;
+                case tal::Kind::missing: line(said::network::missing()); break;
+                case tal::Kind::broken: line(said::network::broken()); break;
+                case tal::Kind::refused: line(said::network::refused()); break;
+                case tal::Kind::unsupported: line(said::network::unsupported()); break;
+                default: line(now.why); break;
+            }
+
+            offered = {answer(said::network::retry()), answer(said::network::relogin()), answer(said::network::back())};
+            notice_hooks_.add(offered[0]->on<tal::Run>([this](tal::Run&) { folder().retry(); }));
+            notice_hooks_.add(offered[1]->on<tal::Run>([this](tal::Run&) { folder().relogin(); }));
+            notice_hooks_.add(offered[2]->on<tal::Run>([this](tal::Run&) { folder().unreached(); }));
+            break;
+        }
+        case Reaching::Stage::offline:
+            line(said::network::unavailable(where), "heading");
+            line(said::network::offline());
+            offered = {answer(said::network::reconnect()), answer(said::folder::computer()), answer(said::network::close())};
+            notice_hooks_.add(offered[0]->on<tal::Run>([this](tal::Run&) { folder().retry(); }));
+            notice_hooks_.add(offered[1]->on<tal::Run>([this](tal::Run&) { folder().go(tal::Path{}); }));
+            notice_hooks_.add(offered[2]->on<tal::Run>([this](tal::Run&) {
+                folder().close();
+            }));
+
+            if (tal::Document* document_in = document())
+                retrying_ = document_in->after(10s, [this](tal::Timer& again) {
+                    if (!folder().reading()) folder().retry();
+
+                    again.again(10s);
+                });
+
+            break;
+    }
+
+    if (!offered.empty()) {
+        tal::Row& row = notice_->children().add<tal::Row>(2);
+
+        for (const std::shared_ptr<tal::Action>& one : offered) (void)row.children().add<tal::Button>(one);
+    }
+
+    refocus_ = focused;
+}
+
+// Keeps `answers` and `nodes`, taken out of a notice or the banner, until the view is laid out
+// again: an event that led to their going may still be told by one of them.
+void FolderView::retired(std::vector<std::shared_ptr<tal::Action>> answers, std::vector<std::shared_ptr<tal::Node>> nodes) {
+    for (std::shared_ptr<tal::Action>& one : answers) retired_.answers.push_back(std::move(one));
+
+    for (std::shared_ptr<tal::Node>& one : nodes) retired_.nodes.push_back(std::move(one));
+}
+
+// Over the table, while things lie in the library's trash past its days (`FolderCard::aged`): how
+// many, how long and how large, that what goes cannot come back, and "Erase for good" and
+// "Later"; while they are erased, that alone. Nothing otherwise.
+template <typename L>
+void FolderView::aged_bannered(const L& line) {
+    const std::optional<Aged>& aged = folder().aged();
+
+    if (!aged) return;
+
+    if (folder().erasing()) {
+        line(said::aged::erasing(), "hint");
+
+        return;
+    }
+
+    const std::size_t many = aged->entries.size();
+    line("!  " + said::aged::said(said::aged::count(many, std::to_string(many)), std::to_string(aged->days), tal::text::size(aged->bytes)), "heading");
+    line("   " + said::aged::hint());
+
+    offers_ = {std::make_shared<tal::Action>(said::aged::erase()), std::make_shared<tal::Action>(said::aged::later())};
+    banner_hooks_.add(offers_[0]->on<tal::Run>([this](tal::Run&) { folder().erase_aged(); }));
+    banner_hooks_.add(offers_[1]->on<tal::Run>([this](tal::Run&) { folder().spare_aged(); }));
+
+    tal::Row& row = banner_->children().add<tal::Row>(4);
+
+    (void)row.children().add<tal::Node>().share(tal::Share{1, 0});
+
+    for (const std::shared_ptr<tal::Action>& one : offers_) (void)row.children().add<tal::Button>(one);
+}
+
+// Over the table, while a tidying of the library, or a coming in, stopped short
+// (`FolderCard::interrupted`): when and after how many steps, why, that the files are whole, and
+// "Finish N", "Undo N" and "Later"; while it is being finished or taken back, that alone. Nothing
+// otherwise.
+void FolderView::bannered() {
+    const TidyLog* log = folder().interrupted();
+
+    banner_hooks_ = tal::Hooks{};
+    retired(std::move(offers_), emptied(*banner_));
+    offers_.clear();
+
+    const auto line = [this](std::string text, std::string_view part = {}) {
+        tal::Label& made = banner_->children().add<tal::Label>(std::move(text));
+
+        made.wrap = true;
+
+        if (!part.empty()) made.add_class(std::string{part});
+    };
+
+    if (log == nullptr) {
+        aged_bannered(line);
+
+        return;
+    }
+
+    if (folder().resuming()) {
+        line(log->shelving ? said::incoming::resuming() : said::tidy::resuming(), "hint");
+
+        return;
+    }
+
+    const std::size_t done = log->done();
+    const std::size_t rest = log->steps.size() - done;
+
+    const std::string when = tal::text::date(log->when, tal::text::Style::stamp);
+    const std::string all = std::to_string(log->steps.size());
+
+    if (log->shelving) line("!  " + said::incoming::interrupted(when, std::to_string(done), all, log->trouble), "heading");
+    else line("!  " + said::tidy::interrupted(when, std::to_string(done), all, log->trouble), "heading");
+    line("   " + said::tidy::whole());
+
+    offers_ = {std::make_shared<tal::Action>(said::tidy::finish(std::to_string(rest))), std::make_shared<tal::Action>(said::tidy::take_back(std::to_string(done))),
+               std::make_shared<tal::Action>(said::tidy::later())};
+    banner_hooks_.add(offers_[0]->on<tal::Run>([this](tal::Run&) { folder().resume(); }));
+    banner_hooks_.add(offers_[1]->on<tal::Run>([this](tal::Run&) { folder().take_back(); }));
+    banner_hooks_.add(offers_[2]->on<tal::Run>([this](tal::Run&) { folder().postpone(); }));
+
+    tal::Row& row = banner_->children().add<tal::Row>(4);
+
+    (void)row.children().add<tal::Node>().share(tal::Share{1, 0});
+
+    for (const std::shared_ptr<tal::Action>& one : offers_) (void)row.children().add<tal::Button>(one);
+}
+
+// The spinner's next frame in the row of state, with the folder being read (past its first entries,
+// with how many came) and the button "Stop".
+void FolderView::spun() {
+    if (!folder().reading() && !folder().listing_more()) return;
+
+    const std::string_view frame = spinning[spin_ % spinning.size()];
+    const std::size_t many = folder().count();
+
+    ++spin_;
+    status_->text = std::string{frame} + " " +
+                    (folder().reading() ? said::folder::reading(folder().wanted().text()) : said::folder::listing_more(many, folder().wanted().text(), std::to_string(many)));
+
+    if (stop_ == nullptr) stop_ = &bar_->children().add<tal::Button>(stopping_);
+}
+
+// The row of state: how many entries the folder holds (volumes, in this computer), with a filter
+// how many of how many it shows, or how many are marked and their size.
+void FolderView::told() {
+    if ((folder().reading() || folder().listing_more()) && stop_ != nullptr) return;
+
+    const std::size_t many = folder().count();
+    const std::vector<tal::fs::Entry> chosen = folder().marked();
+
+    if (folder().computer()) {
+        status_->text = said::folder::volumes(many, std::to_string(many));
+
+        return;
+    }
+
+    if (count_ != nullptr) count_->text = said::folder::counted(std::to_string(many), std::to_string(folder().total()));
+
+    if (chosen.empty()) {
+        status_->text = folder().filter().empty() || line_ != nullptr ? said::folder::summary(many, std::to_string(many))
+                                                                      : said::folder::filtered(folder().filter().text(), std::to_string(many), std::to_string(folder().total()));
+
+        return;
+    }
+
+    std::uint64_t bytes = 0;
+
+    for (const tal::fs::Entry& one : chosen)
+        if (!foldered(one)) bytes += one.size;
+
+    status_->text = said::folder::marked(chosen.size(), std::to_string(chosen.size()), tal::text::size(bytes));
+}
+
+// The titles of the columns, the one the rows are sorted by with an arrow of the way; in this
+// computer, those of volumes; in a library of films, the state, the name and what the recognition
+// gives (the title, the year, the length). In a narrow pane the columns give up their place from
+// the right, the name keeping 16 at least: attributes, created, modified, then size (used, size,
+// then label; the length, the year, then the title).
+void FolderView::headed() {
+    if (folder().computer()) {
+        table_->columns = std::vector<tal::Heading>{
+            tal::Heading{said::folder::volume(), tal::Share{1, 8}, tal::Edge::start},
+            tal::Heading{said::folder::label(), tal::Share{1, 8, 1}, tal::Edge::start},
+            tal::Heading{said::folder::free(), tal::Share{0, 10}, tal::Edge::end},
+            tal::Heading{said::folder::size(), tal::Share{0, 10, 2}, tal::Edge::end},
+            tal::Heading{said::folder::used(), tal::Share{0, 14, 3}, tal::Edge::start},
+        };
+
+        return;
+    }
+
+    const Sorting sorting = folder().sorting();
+    const Columns shown = folder().columns();
+    const auto titled = [sorting](std::string title, Order by) { return sorting.by == by ? title + (sorting.down ? " ↓" : " ↑") : title; };
+
+    if (folder().recognition() != nullptr && folder().recognition()->library().holding == Holding::music) {
+        table_->columns = std::vector<tal::Heading>{
+            tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},
+            tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start},
+            tal::Heading{said::shelf::album(), tal::Share{1, 20, 1}, tal::Edge::start},
+            tal::Heading{said::shelf::year(), tal::Share{0, 6, 2}, tal::Edge::start},
+            tal::Heading{said::shelf::count(), tal::Share{0, 11, 3}, tal::Edge::end},
+            tal::Heading{said::shelf::format(), tal::Share{0, 9, 4}, tal::Edge::start},
+        };
+
+        return;
+    }
+
+    if (folder().recognition() != nullptr) {
+        table_->columns = std::vector<tal::Heading>{
+            tal::Heading{said::shelf::state(), tal::Share{0, 2}, tal::Edge::start},
+            tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start},
+            tal::Heading{said::shelf::title(), tal::Share{1, 16, 1}, tal::Edge::start},
+            tal::Heading{said::shelf::year(), tal::Share{0, 9, 2}, tal::Edge::start},
+            tal::Heading{said::shelf::length(), tal::Share{0, 8, 3}, tal::Edge::end},
+        };
+
+        return;
+    }
+
+    std::vector<tal::Heading> made{tal::Heading{titled(said::folder::name(), Order::name), tal::Share{1, 16}, tal::Edge::start}};
+
+    if (shown.size) made.push_back(tal::Heading{titled(said::folder::size(), Order::size), tal::Share{0, folder().listing().bytes ? 15 : 10, 1}, tal::Edge::end});
+
+    if (shown.modified) made.push_back(tal::Heading{titled(said::folder::modified(), Order::modified), tal::Share{0, 12, 2}, tal::Edge::end});
+
+    if (shown.created) made.push_back(tal::Heading{said::folder::created(), tal::Share{0, 12, 3}, tal::Edge::end});
+
+    if (shown.attributes) made.push_back(tal::Heading{said::folder::attributes(), tal::Share{0, 10, 4}, tal::Edge::start});
+
+    table_->columns = std::move(made);
+}
+
+// The order each column of the table sorts by when its title is clicked, as the card shows its
+// columns: the name, then the size and the day of change when shown; those after them (the day of
+// birth, the attributes) do not sort. In a library the state and the name sort by the name, and
+// what the recognition gives does not sort.
+std::vector<Order> FolderView::sortable() const {
+    if (folder().recognition() != nullptr) return {Order::name, Order::name};
+
+    const Columns shown = folder().columns();
+    std::vector<Order> made{Order::name};
+
+    if (shown.size) made.push_back(Order::size);
+
+    if (shown.modified) made.push_back(Order::modified);
+
+    return made;
+}
+
+}

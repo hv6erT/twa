@@ -1122,7 +1122,7 @@ tal::Task<void> TidyView::thumbnail_fetched(std::string address) {
 TitleForm::TitleForm(std::string name) : Form(said::tidy::ask(name)), name_(std::move(name)) {
     add_class("titling");
 
-    field_ = &body().children().add<tal::Field>();
+    field_ = &body().children().add<tal::Row>().children().add<tal::Field>();
     field_->share(tal::Share{1, 40});
     note_ = &body().children().add<tal::Label>(said::tidy::example());
     note_->add_class("hint");

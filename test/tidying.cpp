@@ -227,9 +227,9 @@ TRIAL("Tidying: carried out through a log, stopped, finished and taken back") {
 
 // Alt+U on a folder of a library opens the tidying beside it: to be decided "Heat", ready the two
 // to be moved, chosen, and the count of those in place. Space leaves one out; Enter on "Heat" asks
-// for its title and year, a title without a year is refused, "Heat (1995)" makes it ready and
-// chosen. Carried out, the films are moved and the card says so; the journal has it as one entry,
-// and Ctrl+Z takes it all back.
+// for its title and year in a field of one line (the window no higher than it needs), a title
+// without a year is refused, "Heat (1995)" makes it ready and chosen. Carried out, the films are
+// moved and the card says so; the journal has it as one entry, and Ctrl+Z takes it all back.
 TRIAL("Tidying: the card, its choices and titles, carried out and taken back") {
     Desk desk;
     Scene scene{{.screen = {140, 34}}};
@@ -277,6 +277,8 @@ TRIAL("Tidying: the card, its choices and titles, carried out and taken back") {
     auto* form = dynamic_cast<twa::TitleForm*>(shown.layers->top());
 
     OUGHT(form != nullptr);
+    SAME(form->field().area().size.high, 1);
+    OUGHT(form->area().size.high < 12);
 
     form->field().text = "Heat";
     scene.press(tal::Key{tal::Code::enter});

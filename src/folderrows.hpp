@@ -1,0 +1,66 @@
+#pragma once
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "tal/fs.hpp"
+#include "tal/model.hpp"
+#include "tal/path.hpp"
+
+#include "filter.hpp"
+#include "folder.hpp"
+#include "shelving.hpp"
+
+namespace twa {
+
+[[nodiscard]] bool foldered(const tal::fs::Entry& one);
+
+[[nodiscard]] std::string compared(const tal::Path& one);
+
+class FolderCard::Rows : public tal::Model {
+public:
+    struct Row {
+        tal::fs::Entry entry;
+        bool up = false;
+        std::optional<tal::fs::Volume> volume;
+        std::optional<Place> place{};
+    };
+
+    void reset(std::vector<Row> made, Filter filter, Columns columns, bool bytes);
+
+    void recognized(std::shared_ptr<const Recognition> one);
+
+    void retold();
+
+    [[nodiscard]] std::string named(std::size_t row) const;
+
+    void cut(std::set<std::string> paths);
+
+    [[nodiscard]] const Row& at(std::size_t row) const;
+
+    [[nodiscard]] std::size_t rows() const override;
+
+    [[nodiscard]] tal::Entry entry(std::size_t row, std::size_t column) const override;
+
+private:
+    enum class Column { size, modified, created, attributes };
+
+    [[nodiscard]] static tal::Entry placed(const Place& one, std::size_t column);
+
+    [[nodiscard]] Column column_at(std::size_t column) const;
+
+    [[nodiscard]] tal::Entry shelved(const Row& one, std::size_t column) const;
+
+    std::vector<Row> rows_;
+    std::shared_ptr<const Recognition> recognition_;
+    Columns columns_;
+    bool bytes_ = false;
+    std::set<std::string> cut_;
+    Filter filter_;
+};
+
+}

@@ -31,6 +31,7 @@
 #include "album.hpp"
 #include "browse.hpp"
 #include "commands.hpp"
+#include "fileactions.hpp"
 #include "console.hpp"
 #include "folder.hpp"
 #include "forms.hpp"
@@ -40,10 +41,12 @@
 #include "info.hpp"
 #include "itemforms.hpp"
 #include "journal.hpp"
+#include "librarydesk.hpp"
 #include "mainmenu.hpp"
 #include "opening.hpp"
 #include "operations.hpp"
 #include "options.hpp"
+#include "sharelogins.hpp"
 #include "skins.hpp"
 #include "sources.hpp"
 #include "translations.hpp"
@@ -95,29 +98,11 @@ public:
 
     void going(std::string start, bool adding);
 
-    void tidying();
-
-    void historied();
-
-    void duplicated();
-
-    void printing_whole();
-
-    [[nodiscard]] tal::Task<void> printed_whole(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::Path> films);
-
-    [[nodiscard]] tal::Task<void> reverting(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
-
-    [[nodiscard]] bool shelved() const;
-
-    [[nodiscard]] bool tidiable() const;
-
     void keying();
 
     tal::Task<void> keyed(std::weak_ptr<KeyForm> form, std::optional<std::string> key, bool checked);
 
     [[nodiscard]] static std::string refusal_of(const tal::net::Response& answer);
-
-    void titling(const std::string& item);
 
     void optioned(OptionsPart part = OptionsPart::look);
 
@@ -139,21 +124,9 @@ public:
 
     void destined(Operation::Kind kind);
 
-    void discarded(bool erase);
-
-    void handed(tal::Handing how);
-
-    void pasted();
-
     void undone();
 
     void redone();
-
-    void journaled();
-
-    void renamed();
-
-    void created();
 
     void queued();
 
@@ -177,18 +150,6 @@ private:
     [[nodiscard]] tal::Task<void> kept_settings();
 
     void showed();
-
-    void forgetting(const FolderCard& card);
-
-    void forgetting(const tal::fs::Share& share);
-
-    void logging_in(FolderCard& card, const tal::fs::Share& share, bool system);
-
-    void gio_login(FolderCard& card, const tal::fs::Share& share);
-
-    [[nodiscard]] tal::Task<void> gio_ended(std::weak_ptr<ConsoleCard> console, std::weak_ptr<FolderCard> asking, tal::fs::Share share);
-
-    void placed_anew();
 
     [[nodiscard]] std::vector<std::shared_ptr<Source>> consulted(bool music) const;
 
@@ -242,16 +203,6 @@ private:
 
     [[nodiscard]] tal::Task<void> filled(std::weak_ptr<FillForm> form, std::weak_ptr<InfoCard> info, std::shared_ptr<Inquiry> inquiry);
 
-    void propertied(const PropertyAsked& what);
-
-    void carried_over();
-
-    void carried_none();
-
-    [[nodiscard]] tal::Task<void> carrying(std::weak_ptr<InfoCard> info, tal::Port<tal::fs::Files> files, tal::fs::Entry from, std::vector<tal::fs::Entry> onto, std::vector<Field> fields, std::size_t pane);
-
-    [[nodiscard]] tal::Task<void> altered(std::weak_ptr<InfoCard> info, tal::Port<tal::fs::Files> files, std::vector<std::pair<tal::Path, Alteration>> changes);
-
     void recording(const std::string& id);
 
     [[nodiscard]] tal::Task<void> reruled(std::string extension);
@@ -269,8 +220,6 @@ private:
     void consoled(const tal::Command& command, const tal::Path& file);
 
     void shelled();
-
-    void founding();
 
     [[nodiscard]] tal::Path active_folder() const;
 
@@ -302,22 +251,13 @@ private:
 
     void hinted();
 
-    [[nodiscard]] std::vector<tal::fs::Entry> chosen() const;
+    void parted();
 
     [[nodiscard]] std::vector<Offer> offered(const FolderCard& from) const;
 
-    void asked(std::shared_ptr<Operation> one = nullptr);
-
-    void summed();
-
-    void clipped();
-
-    tal::Task<void> pasting(tal::Port<tal::fs::Files> files, tal::Path to);
-
     void delivered(const Delivered& what);
 
-    template <typename W>
-    std::shared_ptr<W> shown(std::shared_ptr<W> window);
+    std::shared_ptr<tal::Window> shown(std::shared_ptr<tal::Window> window);
 
     tal::Task<void> aimed(Operation::Kind kind, tal::Port<tal::fs::Files> files, std::vector<tal::fs::Entry> entries, tal::Path to);
 
@@ -331,15 +271,10 @@ private:
 
     tal::Task<void> gone(std::weak_ptr<GoForm> form, std::string typed);
 
-    tal::Task<void> named(std::weak_ptr<NameForm> form, tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to);
-
-    [[nodiscard]] tal::Task<std::string> renaming(tal::Port<tal::fs::Files> files, std::weak_ptr<Card> card, std::optional<tal::Path> from, tal::Path to);
-
     tal::Port<tal::fs::Files> files_;
     tal::Port<tal::Clipboard> clipboard_;
     tal::Port<tal::Processes> processes_;
     tal::Port<tal::Desktop> desktop_;
-    std::optional<tal::Handed> handed_;
     tal::Path home_;
     Commands commands_;
     std::vector<std::pair<std::string, std::function<std::string()>>> wording_;
@@ -362,11 +297,12 @@ private:
     std::unique_ptr<Chronicle> chronicle_;
     std::unique_ptr<Printer> printer_;
     std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();
-    std::weak_ptr<QuestionForm> asking_;
-    std::weak_ptr<Operation> waived_;
     std::vector<std::string> targets_;
     bool quitting_ = false;
     bool swallowing_ = false;
+    std::unique_ptr<LibraryDesk> library_;
+    std::unique_ptr<ShareLogins> logins_;
+    std::unique_ptr<FileActions> actions_;
     tal::Scope works_;
     std::string broken_;
     std::string first_;

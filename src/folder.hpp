@@ -28,100 +28,15 @@
 
 #include "card.hpp"
 #include "filter.hpp"
+#include "folderreach.hpp"
+#include "foldershelf.hpp"
+#include "habits.hpp"
 #include "item.hpp"
 #include "shelving.hpp"
 #include "tidying.hpp"
 #include "view.hpp"
 
 namespace twa {
-
-enum class Order { name, size, modified };
-
-struct Sorting {
-    Order by = Order::name;
-    bool down = false;
-
-    friend bool operator==(const Sorting&, const Sorting&) = default;
-};
-
-struct Columns {
-    bool size = true;
-    bool modified = true;
-    bool created = false;
-    bool attributes = false;
-
-    friend bool operator==(const Columns&, const Columns&) = default;
-};
-
-struct Listing {
-    bool hidden = true;
-    bool folders_first = true;
-    Columns columns;
-    bool bytes = false;
-
-    friend bool operator==(const Listing&, const Listing&) = default;
-};
-
-class Habits {
-public:
-    [[nodiscard]] std::optional<Sorting> sorting(const tal::Path& folder) const;
-
-    [[nodiscard]] std::optional<Columns> columns(const tal::Path& folder) const;
-
-    void keep(const tal::Path& folder, Sorting how);
-
-    void keep(const tal::Path& folder, std::optional<Columns> shown);
-
-    [[nodiscard]] tal::json::Value saved() const;
-
-    void read(const tal::json::Value& record);
-
-    [[nodiscard]] std::size_t count() const { return kept_.size(); }
-
-    static constexpr std::size_t most = 200;
-
-private:
-    struct Habit {
-        tal::Path folder;
-        std::optional<Sorting> sorting{};
-        std::optional<Columns> columns{};
-    };
-
-    Habit& taken(const tal::Path& folder);
-
-    [[nodiscard]] const Habit* of(const tal::Path& folder) const;
-
-    std::vector<Habit> kept_;
-};
-
-class Places {
-public:
-    [[nodiscard]] const std::vector<tal::fs::Share>& all() const { return kept_; }
-
-    bool add(tal::fs::Share one);
-
-    bool remove(const tal::fs::Share& one);
-
-    [[nodiscard]] bool holds(const tal::fs::Share& one) const;
-
-    [[nodiscard]] tal::json::Value saved() const;
-
-    void read(const tal::json::Value& record);
-
-private:
-    std::vector<tal::fs::Share> kept_;
-};
-
-struct Place {
-    enum class Kind { heading, share, server, adding };
-
-    Kind kind = Kind::heading;
-    std::string text;
-    tal::fs::Share share{};
-    bool connected = false;
-};
-
-enum class Login { twa, system };
 
 class FolderCard;
 
@@ -133,26 +48,10 @@ struct LoginAsked : tal::Event {
     bool system;
 };
 
-struct Reaching {
-    enum class Stage { none, asking, connecting, failed, offline };
-
-    Stage stage = Stage::none;
-    std::string address{};
-    tal::fs::Share share{};
-    tal::Kind kind = tal::Kind::other;
-    std::string why{};
-};
-
 struct PlaceForgetAsked : tal::Event {
     explicit PlaceForgetAsked(tal::fs::Share one) : share(std::move(one)) {}
 
     tal::fs::Share share;
-};
-
-struct LoginAnswered : tal::Event {
-    explicit LoginAnswered(std::string why = {}) : refused(std::move(why)) {}
-
-    std::string refused;
 };
 
 struct PlaceAsked : tal::Event {
@@ -162,8 +61,6 @@ struct PlaceAsked : tal::Event {
 };
 
 struct GoAsked : tal::Event {};
-
-struct Tallied : tal::Event {};
 
 class FolderCard : public Card {
 public:
@@ -211,7 +108,7 @@ public:
 
     [[nodiscard]] const std::string& trouble() const { return trouble_; }
 
-    [[nodiscard]] const Reaching& reaching() const { return reaching_; }
+    [[nodiscard]] const Reaching& reaching() const { return reach_.reaching(); }
 
     [[nodiscard]] std::optional<Place> place(std::size_t row) const;
 
@@ -225,27 +122,27 @@ public:
 
     void unreached();
 
-    [[nodiscard]] Login login() const { return login_; }
+    [[nodiscard]] Login login() const { return reach_.login(); }
 
-    void login(Login how) { login_ = how; }
+    void login(Login how) { reach_.login(how); }
 
     void close();
 
     void going();
 
-    [[nodiscard]] const Recognition* recognition() const { return recognition_.get(); }
+    [[nodiscard]] const Recognition* recognition() const { return shelf_.recognition(); }
 
-    [[nodiscard]] Found shelf() const { return shelf_; }
+    [[nodiscard]] Found shelf() const { return shelf_.found(); }
 
-    [[nodiscard]] std::optional<Standing> sifted() const { return sift_; }
+    [[nodiscard]] std::optional<Standing> sifted() const { return shelf_.sifted(); }
 
     void sift(std::optional<Standing> one);
 
     void unrecognized();
 
-    [[nodiscard]] const TidyLog* interrupted() const { return interrupted_.get(); }
+    [[nodiscard]] const TidyLog* interrupted() const { return shelf_.interrupted(); }
 
-    [[nodiscard]] bool resuming() const { return resuming_; }
+    [[nodiscard]] bool resuming() const { return shelf_.resuming(); }
 
     void resume();
 
@@ -253,9 +150,9 @@ public:
 
     void postpone();
 
-    [[nodiscard]] const std::optional<Aged>& aged() const { return aged_; }
+    [[nodiscard]] const std::optional<Aged>& aged() const { return shelf_.aged(); }
 
-    [[nodiscard]] bool erasing() const { return erasing_; }
+    [[nodiscard]] bool erasing() const { return shelf_.erasing(); }
 
     void erase_aged();
 
@@ -309,7 +206,7 @@ public:
 
     void reading(Reads how);
 
-    [[nodiscard]] const Reads& at_once() const { return at_once_; }
+    [[nodiscard]] const Reads& at_once() const { return shelf_.at_once(); }
 
     [[nodiscard]] bool listing_more() const { return listing_more_; }
 
@@ -359,27 +256,11 @@ private:
 
     [[nodiscard]] tal::Task<void> watched(tal::fs::Watch watch, std::uint64_t generation);
 
-    [[nodiscard]] tal::Task<void> joined(tal::fs::Share one, bool again, std::uint64_t generation);
-
-    [[nodiscard]] tal::Task<void> logging_in(tal::fs::Share one, std::string user, std::string password, bool remember, std::uint64_t generation);
-
-    void asked_login(bool again);
-
-    [[nodiscard]] std::vector<Place> networked(const std::vector<tal::fs::Connection>& connections) const;
-
-    [[nodiscard]] tal::Task<void> shelved(tal::Path folder, std::uint64_t generation);
-
-    void recognized();
-
-    void tallied() const;
-
-    [[nodiscard]] tal::Task<void> resumed(bool forward);
-
-    [[nodiscard]] tal::Task<void> erased_aged(Aged aged);
-
     [[nodiscard]] tal::Task<void> measured(std::uint64_t generation);
 
     void shown(std::vector<tal::fs::Entry> entries, std::optional<std::string> cursor, bool keep);
+
+    void parted();
 
     void restated() const;
 
@@ -400,17 +281,11 @@ private:
     std::shared_ptr<Habits> habits_;
     bool fresh_ = true;
     Listing listing_;
-    std::vector<std::shared_ptr<Source>> sources_;
-    Reads at_once_;
-    bool again_ = false;
     bool listing_more_ = false;
     Filter filter_;
     std::vector<tal::fs::Entry> entries_;
     std::vector<tal::fs::Volume> volumes_;
     std::vector<Place> places_;
-    std::shared_ptr<Places> kept_places_;
-    Reaching reaching_;
-    Login login_ = Login::twa;
     std::shared_ptr<Rows> rows_;
     std::size_t cursor_ = 0;
     std::set<std::size_t> marks_;
@@ -421,22 +296,12 @@ private:
     std::uint64_t generation_ = 0;
     std::uint64_t watching_ = 0;
     bool reading_ = false;
-    Found shelf_ = Found::none;
-    std::shared_ptr<Recognition> recognition_;
-    std::shared_ptr<TidyLog> interrupted_;
-    bool resuming_ = false;
-    bool postponed_ = false;
-    std::optional<Aged> aged_;
-    bool erasing_ = false;
-    std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();
-    std::optional<Standing> sift_;
-    tal::Hook recognizing_;
     tal::Scope reads_;
     tal::Scope measures_;
-    tal::Scope reaches_;
-    tal::Scope shelves_;
-    tal::Scope resumes_;
     tal::Scope watches_;
+    FolderReach reach_;
+    FolderShelf shelf_;
+    tal::Hooks parts_;
 };
 
 using FilterKeys = std::array<std::optional<tal::Key>, 6>;
