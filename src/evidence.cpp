@@ -261,7 +261,7 @@ std::string normalized(std::string_view title) {
     std::string made;
 
     for (std::string& word : words) {
-        if (const auto* roman = std::find(romans.begin(), romans.end(), word); roman != romans.end()) word = std::to_string(roman - romans.begin() + 2);
+        if (const auto roman = std::find(romans.begin(), romans.end(), word); roman != romans.end()) word = std::to_string(roman - romans.begin() + 2);
 
         made += (made.empty() ? "" : " ") + word;
     }
