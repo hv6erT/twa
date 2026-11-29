@@ -13,6 +13,13 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# The runtime of C++ of MSVC linked in statically, as talcite links it: one runtime in the whole
+# program (two would each keep their own heap, and what one gave the other could not take back),
+# and twa.exe needs no redistributable of Visual C++ on the machine it runs on.
+if(MSVC)
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 get_property(multi GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 
 if(NOT multi AND NOT CMAKE_BUILD_TYPE)
