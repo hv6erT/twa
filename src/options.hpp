@@ -58,6 +58,10 @@ struct SourceOption {
 inline constexpr int fewest_kept = 10;
 inline constexpr int most_kept = 10000;
 
+inline constexpr int fewest_reads = 1;
+
+inline constexpr int most_reads = 32;
+
 struct KeyEntry {
     std::string id;
     std::string text;
@@ -138,6 +142,10 @@ public:
     [[nodiscard]] int journal_most() const;
 
     void journal_most(int most);
+
+    [[nodiscard]] int reads(bool network) const;
+
+    void reads(bool network, int many);
 
     [[nodiscard]] std::vector<tal::Path> favourites() const;
 
@@ -226,7 +234,7 @@ private:
 
 [[nodiscard]] tal::Path texts_folder(const Options& options);
 
-enum class OptionsPart { look, language, layouts, panes, removing, library, network, keys, opening, journal, console };
+enum class OptionsPart { look, language, layouts, panes, removing, library, network, keys, opening, journal, console, reading };
 
 class OptionsCard : public Card {
 public:
@@ -298,6 +306,7 @@ private:
     class Opening;
     class Journal;
     class Console;
+    class Reading;
 
     [[nodiscard]] OptionsCard& options_card() const;
 

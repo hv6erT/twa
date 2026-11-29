@@ -48,6 +48,14 @@ public:
 
     bool trashless = false;
 
+    std::chrono::milliseconds late{0};
+
+    std::size_t portion = 0;
+
+    bool rest_held = false;
+
+    bool remote = false;
+
     bool rightless = false;
 
     bool volumes_held = false;
@@ -94,7 +102,9 @@ public:
 
     [[nodiscard]] tal::Task<tal::fs::Entry> look(const tal::Path& one) override;
 
-    [[nodiscard]] tal::Task<tal::Bytes> read(const tal::Path& file, tal::fs::Range part = {}) override { return memory_->read(file, part); }
+    [[nodiscard]] tal::fs::Listing listing(const tal::Path& folder, std::size_t most = 256) override;
+
+    [[nodiscard]] tal::Task<tal::Bytes> read(const tal::Path& file, tal::fs::Range part = {}) override;
 
     [[nodiscard]] tal::Task<void> write(const tal::Path& file, tal::Bytes what, tal::fs::Writing how = {}) override;
 
@@ -139,6 +149,10 @@ public:
 private:
     std::shared_ptr<tal::fs::Memory> memory_;
     [[nodiscard]] tal::Task<void> stalling();
+
+    [[nodiscard]] tal::Task<void> gated();
+
+    friend class Parted;
 
     std::vector<tal::Pending<void>> gates_;
     std::vector<tal::Pending<void>> dams_;

@@ -690,6 +690,75 @@ void cut_short(Desk& desk) {
 
 }
 
+// A coming in that throws the film there was into the trash, cut short past it: the log keeps where
+// the trash keeps the film, so that taking the coming in back brings it back. One given up at a
+// clash, by the answer, leaves no log: there is nothing to finish.
+TRIAL("Arriving: cut short past the trash, taken back with the film there was") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.slow};
+
+    furnished(desk);
+    desk.folder("/Filmy/Diuna (2021)");
+    desk.file("/Filmy/Diuna (2021)/Diuna (2021).mkv", "stary");
+
+    twa::Operation::Shelving coming = diuna_coming(desk, files);
+
+    coming.before = {twa::Operation::Trace{twa::Operation::Deed::trashed, Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"}, {}, {}, {}, {}}};
+
+    auto queue = std::make_shared<twa::Operations>();
+
+    desk.slow->freeze();
+    (void)queue->shelve(twa::Operation::Kind::move, files, coming);
+
+    const auto arrived = [&desk] {
+        try {
+            return tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"}))) == "dddd";
+        } catch (const tal::Trouble&) {
+            return false;
+        }
+    };
+
+    for (int turns = 0; turns < 40 && !arrived(); ++turns) {
+        desk.slow->thaw();
+        desk.slow->freeze();
+        QUIETED(desk.loop);
+    }
+
+    queue.reset();
+    desk.slow->thaw();
+    QUIETED(desk.loop);
+
+    const std::optional<twa::TidyLog> log = tal::wait(desk.loop, twa::pending_tidy(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}));
+
+    OUGHT(log.has_value());
+
+    if (!log) return;
+
+    SAME(log->steps.front().deed, twa::TidyStep::Deed::trash);
+    OUGHT(log->steps.front().done && !log->steps.front().to.empty());
+
+    tal::wait(desk.loop, twa::taken_back(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"}, std::make_shared<twa::TidyLog>(*log)));
+
+    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Diuna (2021)/Diuna (2021).mkv"}))), std::string{"stary"});
+    OUGHT(on_disk(desk, "/Oczekujące/Diuna.2021.2160p.WEB-DL.mkv"));
+
+    twa::Operation::Shelving onto = diuna_coming(desk, tal::Port<tal::fs::Files>{desk.memory});
+
+    onto.before.clear();
+    onto.placings.resize(1);
+    onto.placings.front().to = Path{"/Filmy/Alien (1979)/Alien (1979).mkv"};
+
+    auto again = std::make_shared<twa::Operations>();
+    const std::shared_ptr<twa::Operation> clashing = again->shelve(twa::Operation::Kind::move, tal::Port<tal::fs::Files>{desk.memory}, onto);
+
+    UNTIL(desk.loop, clashing->question().has_value());
+    clashing->answer(twa::Answer::abort);
+    QUIETED(desk.loop);
+
+    OUGHT(clashing->finished());
+    OUGHT(!tal::wait(desk.loop, twa::pending_tidy(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Filmy"})).has_value());
+}
+
 // A coming in into a library keeps a log of its steps there: cut short, the log says how far it
 // went; the folder card of the library says it stopped, "Finish" carries in the rest and the
 // journal gets it, the log gone; cut short again, "Undo" takes back what was done. A coming in

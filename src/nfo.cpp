@@ -73,10 +73,9 @@ std::vector<Identity> identities_of(std::string_view nfo) {
 
         if (!one.id.empty() && std::find(made.begin(), made.end(), one) == made.end()) made.push_back(std::move(one));
     };
-    const std::regex tmdb{R"(<uniqueid[^>]*type\s*=\s*"tmdb"[^>]*>\s*(\d{1,9})\s*<|<tmdbid>\s*(\d{1,9})\s*<|themoviedb\.org/(?:movie|tv)/(\d{1,9}))", std::regex::icase};
-    const std::regex imdb{R"(<uniqueid[^>]*type\s*=\s*"imdb"[^>]*>\s*(tt\d{7,9})\s*<|<imdbid>\s*(tt\d{7,9})\s*<|<id>\s*(tt\d{7,9})\s*<|imdb\.com/title/(tt\d{7,9}))", std::regex::icase};
-
-    const std::regex wikidata{R"(<uniqueid[^>]*type\s*=\s*"wikidata"[^>]*>\s*([Qq]\d{1,10})\s*<|wikidata\.org/wiki/([Qq]\d{1,10}))", std::regex::icase};
+    static const std::regex tmdb{R"(<uniqueid[^>]*type\s*=\s*"tmdb"[^>]*>\s*(\d{1,9})\s*<|<tmdbid>\s*(\d{1,9})\s*<|themoviedb\.org/(?:movie|tv)/(\d{1,9}))", std::regex::icase};
+    static const std::regex imdb{R"(<uniqueid[^>]*type\s*=\s*"imdb"[^>]*>\s*(tt\d{7,9})\s*<|<imdbid>\s*(tt\d{7,9})\s*<|<id>\s*(tt\d{7,9})\s*<|imdb\.com/title/(tt\d{7,9}))", std::regex::icase};
+    static const std::regex wikidata{R"(<uniqueid[^>]*type\s*=\s*"wikidata"[^>]*>\s*([Qq]\d{1,10})\s*<|wikidata\.org/wiki/([Qq]\d{1,10}))", std::regex::icase};
 
     for (const auto& [pattern, kind] : {std::pair{&tmdb, "tmdb"}, std::pair{&imdb, "imdb"}, std::pair{&wikidata, "wikidata"}})
         for (auto at = std::sregex_iterator{text.begin(), text.end(), *pattern}; at != std::sregex_iterator{}; ++at)

@@ -78,6 +78,10 @@ add_library(twa-core STATIC
   src/album.cpp
   src/history.cpp
   src/historycard.cpp
+  src/measured.cpp
+  src/prints.cpp
+  src/seen.cpp
+  src/duplicates.cpp
   src/journal.cpp
   src/layouts.cpp
   src/library.cpp
@@ -204,6 +208,12 @@ include(CPack)
 add_executable(twa-keys tools/keys.cpp)
 target_link_libraries(twa-keys PRIVATE tal-ui)
 twa_warned(twa-keys)
+
+# The measure of a folder of a library (tools/measure.cpp): how long its list and its recognition
+# from the disk take, reading only; a tool for development, outside the release.
+add_executable(twa-measure tools/measure.cpp)
+target_link_libraries(twa-measure PRIVATE twa-core)
+twa_warned(twa-measure)
 
 if(TWA_TESTS)
   file(GLOB TWA_TEST_SOURCES CONFIGURE_DEPENDS "test/*.cpp")

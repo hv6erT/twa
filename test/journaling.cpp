@@ -5,6 +5,7 @@
 
 #include "tal/bytes.hpp"
 #include "tal/fs.hpp"
+#include "tal/meta.hpp"
 #include "tal/model.hpp"
 #include "tal/path.hpp"
 #include "tal/port.hpp"
@@ -283,10 +284,10 @@ TRIAL("Journal: a replaced file comes back; a gone folder is made again; no tras
     SAME(journal.entry(0, 2).text, twa::said::journal::yes());
 }
 
-// The journal as its file keeps it reads back the same, and records added later get ids of their
-// own; a text that is not one changes nothing; past the most it keeps, the oldest records go. Kept
-// in a file, it is written there after every change, the last state too when changes come while it
-// writes.
+// The journal as its file keeps it reads back the same, the tags of an alteration with it, and
+// records added later get ids of their own; a text that is not one changes nothing; past the most
+// it keeps, the oldest records go. Kept in a file, it is written there after every change, the last
+// state too when changes come while it writes.
 TRIAL("Journal: written, read back, kept in its file, no more than the most") {
     Desk desk;
 
@@ -329,6 +330,20 @@ TRIAL("Journal: written, read back, kept in its file, no more than the most") {
 
     SAME(read.records().size(), std::size_t{3});
     OUGHT(read.records()[2].id > read.records()[1].id && read.records()[1].id > read.records()[0].id);
+
+    Operation::Trace tagged{Operation::Deed::altered, Path{"/home/a.mp3"}, Path{"/home/a.mp3"}, {}, {}, {}};
+    Journal altered;
+    Journal back;
+
+    tagged.before.tags = tal::meta::Edit{};
+    tagged.before.tags->title = "Przed";
+    tagged.after.tags = tal::meta::Edit{};
+    tagged.after.tags->title = "Po";
+    altered.noted(Journal::Act::alter, {tagged});
+
+    OUGHT(back.read(altered.written()));
+    OUGHT(back.records().size() == 1 && back.records()[0].steps.front().trace.before.tags == tagged.before.tags);
+    OUGHT(back.records()[0].steps.front().trace.after.tags == tagged.after.tags);
 
     Journal kept;
     const tal::Port<tal::fs::Files> slow{desk.slow};

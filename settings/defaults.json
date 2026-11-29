@@ -33,6 +33,10 @@
     "trashless": "ask"
   },
   "rules": [],
+  "reading": {
+    "local": 4,
+    "network": 8
+  },
   "journal": {
     "most": 500
   },
@@ -86,6 +90,8 @@
     "library-tidy": "Alt+U",
     "library-poster": "Alt+K",
     "library-history": "Alt+L",
+    "library-duplicates": "",
+    "library-print": "",
     "tree": "Alt+D",
     "card-next": "Ctrl+PgDn",
     "card-previous": "Ctrl+PgUp",

@@ -1,4 +1,5 @@
 #include <chrono>
+#include <cstdio>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -148,8 +149,9 @@ private:
 }
 
 // An entry as its file keeps it: its places under the library relative to it, others whole, and
-// back again; two twa writing at once take two numbers; a file cut short or of another name is
-// passed; an entry reverted is undone, and done again when its revert is reverted.
+// back again; two twa writing at once take two numbers, as does one that could not list the
+// history (finding the numbers taken, it takes the next free); a file cut short or of
+// another name is passed; an entry reverted is undone, and done again when its revert is reverted.
 TRIAL("History: entries kept a file each, numbered without clashes") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
@@ -168,14 +170,25 @@ TRIAL("History: entries kept a file each, numbered without clashes") {
     tal::Scope both;
     std::vector<std::uint64_t> numbers;
 
+    desk.slow->hold();
+
     for (int twa = 0; twa < 2; ++twa)
         both.run([](tal::Port<tal::fs::Files> through, HistoryEntry entry, std::vector<std::uint64_t>& into) -> tal::Task<void> {
             into.push_back(co_await twa::chronicled(through, Path{"/Filmy"}, std::move(entry)));
-        }(files, one, numbers));
+        }(tal::Port<tal::fs::Files>{desk.slow}, one, numbers));
 
+    UNTIL(desk.loop, desk.slow->waiting() == 2);
+    desk.slow->release();
     QUIETED(desk.loop);
 
     SAME(std::set<std::uint64_t>(numbers.begin(), numbers.end()), (std::set<std::uint64_t>{1, 2}));
+
+    desk.slow->offline = {"/Filmy/.twa/history"};
+
+    SAME(tal::wait(desk.loop, twa::chronicled(tal::Port<tal::fs::Files>{desk.slow}, Path{"/Filmy"}, one)), std::uint64_t{3});
+
+    desk.slow->offline.clear();
+    desk.gone("/Filmy/.twa/history/00000003.json");
 
     desk.file("/Filmy/.twa/history/00000003.json", "{\"number\": 3, \"wh");
     desk.file("/Filmy/.twa/history/notes.txt", "n");
@@ -313,7 +326,8 @@ TRIAL("History: the card, an entry taken back, a state returned to") {
     SAME(card->undone(), (std::set<std::uint64_t>{2, 3}));
 }
 
-// What lies in the library's trash longer than its days: said over the folder card with how many,
+// What lies in the library's trash longer than its days (a day of it put there just as many days
+// ago not yet): said over the folder card with how many,
 // how long and how large; "Later" spares it while this twa runs (another folder card does not ask),
 // a twa started anew asks again, "Erase for good" erases what is old and leaves what is new. A
 // library that never asks says nothing.
@@ -330,6 +344,23 @@ TRIAL("History: the library's trash past its days, erased only with consent") {
     SAME(twa::stamped_day("20200101-120000-000-was-old.mkv"), std::optional<std::chrono::sys_days>{std::chrono::sys_days{std::chrono::year{2020} / 1 / 1}});
     SAME(twa::stamped_day("old.mkv"), std::optional<std::chrono::sys_days>{});
     SAME(twa::stamped_day("20201399-120000-000-was-old.mkv"), std::optional<std::chrono::sys_days>{});
+
+    const auto stamp = [](int ago) {
+        const std::chrono::year_month_day day{std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now()) - std::chrono::days{ago}};
+        char made[16];
+
+        (void)std::snprintf(made, sizeof made, "%04d%02u%02u", static_cast<int>(day.year()), static_cast<unsigned>(day.month()), static_cast<unsigned>(day.day()));
+
+        return std::string{made} + "-120000-000-was-";
+    };
+
+    desk.folder("/Inny/.twa/trash");
+    desk.file("/Inny/.twa/trash/" + stamp(30) + "a.mkv", "a");
+    desk.file("/Inny/.twa/trash/" + stamp(31) + "b.mkv", "b");
+
+    const twa::Aged edge = tal::wait(desk.loop, twa::aged_in_trash(tal::Port<tal::fs::Files>{desk.memory}, Path{"/Inny"}, 30, {}));
+
+    SAME(edge.entries.size(), std::size_t{1});
 
     const std::string said = twa::said::aged::said(twa::said::aged::count(2, "2"), "30", tal::text::size(9));
 

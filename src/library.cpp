@@ -80,18 +80,20 @@ Named titled(std::string_view stem, int now) {
 
     Named made;
     std::smatch found;
-    const std::regex lone{R"((?=(?:^|\s)(\d{4})(?:\s|$)))"};
+    static const std::regex lone{R"((?=(?:^|\s)(\d{4})(?:\s|$)))"};
     const auto year_like = [now](const std::string& digits) {
         const std::optional<int> year = number_of(digits);
 
         return year && plausible_year(*year, now);
     };
+    static const std::regex bracketed{R"(\((\d{4})(?:\s*(?:-|–)\s*(\d{4}))?\))"};
+    static const std::regex squared{R"(\s*\[[^\]]*\]\s*)"};
     std::optional<std::smatch> last;
 
     for (auto at = std::sregex_iterator{text.begin(), text.end(), lone}; at != std::sregex_iterator{}; ++at)
         if (at->position(1) > 0 && year_like(at->str(1))) last = *at;
 
-    if (std::regex_search(text, found, std::regex{R"(\((\d{4})(?:\s*(?:-|–)\s*(\d{4}))?\))"}) && year_like(found.str(1))) {
+    if (std::regex_search(text, found, bracketed) && year_like(found.str(1))) {
         made.title = trimmed(std::string_view{text}.substr(0, static_cast<std::size_t>(found.position(0))));
         made.year = number_of(found.str(1));
 
@@ -103,7 +105,7 @@ Named titled(std::string_view stem, int now) {
         made.title = trimmed(text);
     }
 
-    made.title = std::regex_replace(made.title, std::regex{R"(\s*\[[^\]]*\]\s*)"}, " ");
+    made.title = std::regex_replace(made.title, squared, " ");
     made.title = trimmed(made.title);
 
     return made;
@@ -114,9 +116,11 @@ std::optional<int> season_of(std::string_view folder) {
     std::smatch found;
     const std::string text{folder};
 
+    static const std::regex seasoned{R"((?:[Ss]eason|[Ss]ezon|S)\s*(\d{1,2}))"};
+
     if (tal::text::lowered(text) == "specials") return 0;
 
-    if (std::regex_match(text, found, std::regex{R"((?:[Ss]eason|[Ss]ezon|S)\s*(\d{1,2}))"})) return number_of(found.str(1));
+    if (std::regex_match(text, found, seasoned)) return number_of(found.str(1));
 
     return std::nullopt;
 }
@@ -374,13 +378,15 @@ Named named(const tal::Path& file, int now) {
     std::string stem{file.stem()};
     std::optional<int> part;
     std::smatch found;
+    static const std::regex parted{R"((?:\s*-\s*|[._])(?:part|pt|cd|disc|disk)[\s._-]?(\d{1,2})$)", std::regex::icase};
+    static const std::regex episodic{R"([Ss](\d{1,2})[Ee](\d{1,3})|(?:^|[\s._])(\d{1,2})x(\d{2,3})(?=$|[\s._]))"};
 
-    if (std::regex_search(stem, found, std::regex{R"((?:\s*-\s*|[._])(?:part|pt|cd|disc|disk)[\s._-]?(\d{1,2})$)", std::regex::icase})) {
+    if (std::regex_search(stem, found, parted)) {
         part = number_of(found.str(1));
         stem = found.prefix().str();
     }
 
-    if (std::regex_search(stem, found, std::regex{R"([Ss](\d{1,2})[Ee](\d{1,3})|(?:^|[\s._])(\d{1,2})x(\d{2,3})(?=$|[\s._]))"})) {
+    if (std::regex_search(stem, found, episodic)) {
         const bool lettered = found[1].matched;
         const std::string after = found.suffix().str();
         const std::size_t dash = after.find(" - ");

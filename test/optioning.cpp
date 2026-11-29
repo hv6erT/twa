@@ -534,6 +534,68 @@ TRIAL("Options: how many changes the journal keeps") {
     }
 }
 
+// The reading of the disk: how many entries the recognition of a folder of a library reads at
+// once, 4 on this computer and 8 on the network at first; a number outside 1 to 32 turns its field
+// red on Enter, the number kept staying; one inside is kept, goes to the file and to the folder
+// cards at once. Down goes to the field of the network, Up back.
+TRIAL("Options: how many entries the recognition reads at once") {
+    Desk desk;
+    Scene scene{{.screen = {120, 34}}};
+    Shown shown{desk, scene, twa::trial::settings_of(desk)};
+    twa::Options& options = shown.screen->options();
+    auto& home = dynamic_cast<twa::FolderCard&>(*shown.screen->workspace().active()->card());
+
+    SAME(home.at_once(), (twa::Reads{4, 8}));
+
+    shown.screen->optioned(OptionsPart::reading);
+    settled(desk, scene);
+    shown.view().focus_in();
+    settled(desk, scene);
+
+    tal::Field& local = *shown.view().field();
+
+    SAME(*local.text, std::string{"4"});
+    SAME(shown.document.focused(), static_cast<tal::Node*>(&local));
+
+    for (const char* wrong : {"0", "33", "", "4x"}) {
+        local.text = std::string{wrong};
+        scene.press(Key{Code::enter});
+        settled(desk, scene);
+
+        OUGHT(local.has_class("wrong"));
+        SAME(options.reads(false), 4);
+    }
+
+    local.text = std::string{"6"};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    OUGHT(!local.has_class("wrong"));
+    SAME(options.reads(false), 6);
+    SAME(home.at_once(), (twa::Reads{6, 8}));
+
+    scene.press(Key{Code::down});
+    settled(desk, scene);
+
+    tal::Field& network = *shown.view().field();
+
+    OUGHT(&network != &local);
+    SAME(*network.text, std::string{"8"});
+
+    network.text = std::string{"16"};
+    scene.press(Key{Code::enter});
+    settled(desk, scene);
+
+    SAME(options.reads(true), 16);
+    SAME(home.at_once(), (twa::Reads{6, 16}));
+    UNTIL(desk.loop, settings_text(desk).find(R"("network": 16)") != std::string::npos && settings_text(desk).find(R"("local": 6)") != std::string::npos);
+
+    scene.press(Key{Code::up});
+    settled(desk, scene);
+
+    SAME(shown.view().field(), &local);
+}
+
 // The options change only what differs: the same options of filtering, and taking away a rule
 // there is not, tell nothing; a key given as the built-in one leaves nothing in the file; the
 // journal's number stays within its bounds, given or read.

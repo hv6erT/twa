@@ -35,7 +35,7 @@ namespace {
 constexpr int parts_wide = 18;
 
 // The names of the parts in the settings of a layout, in the order of `OptionsPart`.
-constexpr std::array<std::string_view, 11> part_ids{"look", "language", "layouts", "panes", "removing", "library", "network", "keys", "opening", "journal", "console"};
+constexpr std::array<std::string_view, 12> part_ids{"look", "language", "layouts", "panes", "removing", "library", "network", "keys", "opening", "journal", "console", "reading"};
 
 // The names of the starts of a new card, the columns, the orders and the ways where there is no
 // trash, as the settings write them, in the order of their enums.
@@ -497,6 +497,19 @@ void Options::key_reset(std::string_view id) {
     const std::string road = "keys." + std::string{id};
 
     settings_->reset(tal::Setting<std::string>{road});
+    altered();
+}
+
+// How many entries of a folder of a library its recognition reads at once, on the network or on
+// this computer, from `fewest_reads` to `most_reads`.
+int Options::reads(bool network) const {
+    return std::clamp(settings_->get(network ? preset::reading::network : preset::reading::local), fewest_reads, most_reads);
+}
+
+// Keeps `many` (within `fewest_reads` and `most_reads`) as how many entries the recognition reads
+// at once, on the network or on this computer.
+void Options::reads(bool network, int many) {
+    settled(network ? preset::reading::network : preset::reading::local, std::clamp(many, fewest_reads, most_reads));
     altered();
 }
 
@@ -1586,6 +1599,85 @@ private:
     tal::Field* field_ = nullptr;
 };
 
+// The reading of the disk: a heading and the fields of how many entries the recognition of a
+// folder of a library reads at once, on this computer and on the network, each a number at the
+// right of its field from `fewest_reads` to `most_reads`. Enter keeps what a field holds, as does
+// leaving it; a number out of bounds or none is marked wrong and given up on leaving. Down and Up
+// go from one field to the other.
+class OptionsView::Reading : public Part {
+public:
+    explicit Reading(OptionsCard& card) : Part(card) {
+        labeled(said::options::reading_heading(), "heading");
+        local_ = &added(false, said::options::reading_local(std::to_string(fewest_reads), std::to_string(most_reads)));
+        network_ = &added(true, said::options::reading_network(std::to_string(fewest_reads), std::to_string(most_reads)));
+        labeled(said::options::reading_hint(), "hint");
+    }
+
+    void focus_in() override { local_->focus(); }
+
+    // The fields as the options give the numbers, unless one is being typed.
+    void refreshed() override {
+        if (!local_->focused()) local_->text = std::to_string(options().reads(false));
+
+        if (!network_->focused()) network_->text = std::to_string(options().reads(true));
+    }
+
+    [[nodiscard]] tal::Field* field() const override { return network_->focused() ? network_ : local_; }
+
+private:
+    // A line of the field of the number for the network or this computer, `said` beside it.
+    tal::Field& added(bool network, std::string said) {
+        tal::Row& line = children().add<tal::Row>(1);
+        tal::Field& made = line.children().add<tal::Field>(std::to_string(options().reads(network)));
+
+        made.justify = tal::Edge::end;
+        made.share(tal::Share{0, 8});
+        line.children().add<tal::Label>(std::move(said));
+
+        hooks_.add(made.on<tal::KeyEvent>([this, network](tal::KeyEvent& what) {
+            if (what.key == tal::Key{tal::Code::enter}) {
+                what.take();
+                (void)applied(network);
+            } else if (what.key == tal::Key{network ? tal::Code::up : tal::Code::down}) {
+                what.take();
+                (network ? local_ : network_)->focus();
+            }
+        }));
+        hooks_.add(made.on<tal::Blurred>([this, network](tal::Blurred&) {
+            tal::Field& one = network ? *network_ : *local_;
+
+            if (!applied(network)) one.text = std::to_string(options().reads(network));
+
+            one.drop_class("wrong");
+        }));
+
+        return made;
+    }
+
+    // Keeps the number of the field for the network or this computer when it is one in bounds,
+    // and says whether it was.
+    bool applied(bool network) {
+        tal::Field& one = network ? *network_ : *local_;
+        const std::string& text = *one.text;
+        int made = 0;
+        const auto [end, fault] = std::from_chars(text.data(), text.data() + text.size(), made);
+
+        if (text.empty() || fault != std::errc{} || end != text.data() + text.size() || made < fewest_reads || made > most_reads) {
+            one.add_class("wrong");
+
+            return false;
+        }
+
+        one.drop_class("wrong");
+        options().reads(network, made);
+
+        return true;
+    }
+
+    tal::Field* local_ = nullptr;
+    tal::Field* network_ = nullptr;
+};
+
 // The console: a heading and the field of the program a new console runs, empty for the system's
 // shell, which the hint names. Enter keeps what the field holds, as does leaving it.
 class OptionsView::Console : public Part {
@@ -1837,7 +1929,8 @@ OptionsView::OptionsView(std::shared_ptr<OptionsCard> card) : View(card) {
                 {entry_of(said::options::keys())},
                 {entry_of(said::options::opening())},
                 {entry_of(said::options::journal())},
-                {entry_of(said::options::console())}});
+                {entry_of(said::options::console())},
+                {entry_of(said::options::reading())}});
     parts_ = &row.children().add<Parts>(names);
     parts_->add_class("parts");
     parts_->current = static_cast<std::size_t>(card->part());
@@ -1901,6 +1994,7 @@ void OptionsView::shown() {
         case OptionsPart::removing: part_ = &content_->children().add<Choices>(card, OptionsPart::removing); break;
         case OptionsPart::library: part_ = &content_->children().add<Library>(card); break;
         case OptionsPart::network: part_ = &content_->children().add<Network>(card); break;
+        case OptionsPart::reading: part_ = &content_->children().add<Reading>(card); break;
     }
 
     part_->share(tal::Share{1, 1});

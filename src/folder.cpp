@@ -217,7 +217,9 @@ public:
             if (column == 0) {
                 const Recognized* known = one.up ? nullptr : recognition_->of(one.entry.where.name());
 
-                return tal::Entry{known != nullptr ? std::string{standing_sign(known->standing)} : std::string{}, "state", {}, tal::Elide::none, false};
+                const std::string twinned = known != nullptr && !known->twin.empty() ? std::string{twin_sign} : std::string{};
+
+                return tal::Entry{known != nullptr ? std::string{standing_sign(known->standing)} + twinned : std::string{}, "state", {}, tal::Elide::none, false};
             }
 
             if (column >= 2) return shelved(one, column);
@@ -793,6 +795,21 @@ std::vector<tal::Path> FolderCard::ahead() const {
 // `cursor` when it is given (one just made or renamed).
 void FolderCard::refresh(std::optional<std::string> cursor) { started(folder_, std::move(cursor), Way::stay, true); }
 
+// "Refresh": the folder read again, and in a library what it holds recognized anew from the disk,
+// past what was seen of it (`Recognition::start`).
+void FolderCard::reread() {
+    again_ = true;
+    refresh();
+}
+
+// How many entries the recognition of a library reads at once, on this computer and on the
+// network, from now on.
+void FolderCard::reading(Reads how) {
+    at_once_ = how;
+
+    if (recognition_ != nullptr) recognition_->reads(how);
+}
+
 // In this computer, while no read goes on, reads the volumes again in the background, quietly
 // (`measured`): what the system says of the room on them changes with no change to watch.
 void FolderCard::measure() {
@@ -822,13 +839,17 @@ tal::Task<void> FolderCard::measured(std::uint64_t generation) {
     restated();
 }
 
-// Gives up the read under way: the card stays as it was.
+// Gives up the read under way: the card stays as it was, or, past the first entries of a folder
+// listed a part at a time, with those that came and a word that the list is short.
 void FolderCard::stop() {
-    if (!reading_) return;
+    if (!reading_ && !listing_more_) return;
+
+    if (listing_more_) trouble_ = said::folder::short_list(folder_.text());
 
     ++generation_;
     reads_.cancel();
     reading_ = false;
+    listing_more_ = false;
     restated();
 }
 
@@ -1236,6 +1257,7 @@ void FolderCard::started(tal::Path to, std::optional<std::string> cursor, Way wa
 
     wanted_ = to;
     reading_ = true;
+    listing_more_ = false;
     restated();
     reads_.run(read(std::move(to), generation_, std::move(cursor), way, keep, steps));
 }
@@ -1248,6 +1270,7 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     std::vector<tal::fs::Entry> entries;
     std::vector<tal::fs::Volume> volumes;
     std::vector<tal::fs::Connection> connections;
+    tal::fs::Listing listing;
     std::string failed;
     tal::Kind kind = tal::Kind::other;
 
@@ -1255,7 +1278,8 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
         if (to.empty()) {
             volumes = co_await files_->volumes();
         } else {
-            entries = co_await files_->list(to);
+            listing = files_->listing(to);
+            entries = co_await listing.next();
         }
     } catch (const tal::Trouble& one) {
         failed = one.what();
@@ -1334,6 +1358,20 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
 
     if (moved_away) retitled();
 
+    if (!entries_.empty() && listing.held()) {
+        listing_more_ = true;
+        restated();
+
+        const bool whole = co_await listed_rest(listing, generation);
+
+        if (generation != generation_) co_return;
+
+        listing_more_ = false;
+        restated();
+
+        if (!whole) co_return;
+    }
+
     if (unwatched) {
         ++watching_;
         watches_.cancel();
@@ -1346,6 +1384,47 @@ tal::Task<void> FolderCard::read(tal::Path to, std::uint64_t generation, std::op
     }
 
     if (!offline) shelves_.run(shelved(folder_, generation_));
+}
+
+// Reads the rest of the folder from `listing` after its first portion, the entries shown as they
+// come, at most every `showing` and at the end; says whether it was read to the end. A listing
+// broken off shows why, the entries that came staying shown (a list known to be short). Nothing
+// once another read began (`generation`).
+tal::Task<bool> FolderCard::listed_rest(tal::fs::Listing listing, std::uint64_t generation) {
+    constexpr std::chrono::milliseconds showing{200};
+    auto shown_at = std::chrono::steady_clock::now();
+    bool waiting = false;
+
+    while (true) {
+        std::vector<tal::fs::Entry> portion;
+        std::string broke;
+
+        try {
+            portion = co_await listing.next();
+        } catch (const tal::Trouble& one) {
+            broke = one.what();
+        }
+
+        if (generation != generation_) co_return false;
+
+        if (!broke.empty() || portion.empty()) {
+            if (waiting) shown(entries_, std::nullopt, true);
+
+            if (!broke.empty()) trouble_ = said::folder::unreadable(folder_.text(), broke);
+
+            co_return broke.empty();
+        }
+
+        entries_.insert(entries_.end(), std::make_move_iterator(portion.begin()), std::make_move_iterator(portion.end()));
+        waiting = true;
+
+        if (std::chrono::steady_clock::now() - shown_at < showing) continue;
+
+        shown(entries_, std::nullopt, true);
+        restated();
+        shown_at = std::chrono::steady_clock::now();
+        waiting = false;
+    }
 }
 
 // Finds whether `folder` lies in a library (what was found kept, `shelf`) and, when it does,
@@ -1370,6 +1449,8 @@ tal::Task<void> FolderCard::shelved(tal::Path folder, std::uint64_t generation) 
     const bool library = found && found->second.found == Found::library;
 
     if (!library) {
+        again_ = false;
+
         if (recognition_ == nullptr) co_return;
 
         recognition_.reset();
@@ -1384,13 +1465,14 @@ tal::Task<void> FolderCard::shelved(tal::Path folder, std::uint64_t generation) 
 
     if (recognition_ == nullptr || !recognition_->root().same(found->first)) {
         recognition_ = std::make_shared<Recognition>(files_, found->first, found->second.library);
+        recognition_->reads(at_once_);
         recognizing_ = recognition_->on<Recognizing>([this](Recognizing&) { recognized(); });
         sift_.reset();
 
         if (found->second.library.holding == Holding::films) recognition_->consult(sources_);
     }
 
-    recognition_->start(folder_, entries_);
+    recognition_->start(folder_, entries_, std::exchange(again_, false));
     shown(entries_, std::nullopt, true);
     restated();
 
@@ -1582,7 +1664,15 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
     const Sorting how = sorting_;
     const bool folders_first = listing_.folders_first;
 
-    std::stable_sort(entries.begin(), entries.end(), [&](const tal::fs::Entry& one, const tal::fs::Entry& two) {
+    std::vector<std::pair<std::string, std::size_t>> keyed;
+
+    keyed.reserve(entries.size());
+
+    for (std::size_t index = 0; index < entries.size(); ++index) keyed.emplace_back(collation.key(entries[index].where.name()), index);
+
+    std::stable_sort(keyed.begin(), keyed.end(), [&](const std::pair<std::string, std::size_t>& left, const std::pair<std::string, std::size_t>& right) {
+        const tal::fs::Entry& one = entries[left.second];
+        const tal::fs::Entry& two = entries[right.second];
         const bool first = foldered(one);
         const bool second = foldered(two);
 
@@ -1594,10 +1684,18 @@ void FolderCard::shown(std::vector<tal::fs::Entry> entries, std::optional<std::s
         else if (how.by == Order::size && first != second) order = first ? std::strong_ordering::less : std::strong_ordering::greater;
         else if (how.by == Order::modified) order = one.modified <=> two.modified;
 
-        if (order == std::strong_ordering::equal) order = collation.compare(one.where.name(), two.where.name());
+        if (order == std::strong_ordering::equal) order = left.first <=> right.first;
 
         return how.down ? order > 0 : order < 0;
     });
+
+    std::vector<tal::fs::Entry> sorted;
+
+    sorted.reserve(entries.size());
+
+    for (const auto& [key, index] : keyed) sorted.push_back(std::move(entries[index]));
+
+    entries = std::move(sorted);
 
     std::vector<Rows::Row> made;
 
@@ -2416,7 +2514,7 @@ void FolderView::stated() {
     bannered();
     crumbs_->set(folder().folder());
 
-    if (folder().reading()) {
+    if (folder().reading() || folder().listing_more()) {
         if (!spinner_.waiting()) {
             spin_ = 0;
 
@@ -2670,14 +2768,17 @@ void FolderView::bannered() {
     for (const std::shared_ptr<tal::Action>& one : offers_) (void)row.children().add<tal::Button>(one);
 }
 
-// The spinner's next frame in the row of state, with the folder being read and the button "Stop".
+// The spinner's next frame in the row of state, with the folder being read (past its first entries,
+// with how many came) and the button "Stop".
 void FolderView::spun() {
-    if (!folder().reading()) return;
+    if (!folder().reading() && !folder().listing_more()) return;
 
     const std::string_view frame = spinning[spin_ % spinning.size()];
+    const std::size_t many = folder().count();
 
     ++spin_;
-    status_->text = std::string{frame} + " " + said::folder::reading(folder().wanted().text());
+    status_->text = std::string{frame} + " " +
+                    (folder().reading() ? said::folder::reading(folder().wanted().text()) : said::folder::listing_more(many, folder().wanted().text(), std::to_string(many)));
 
     if (stop_ == nullptr) stop_ = &bar_->children().add<tal::Button>(stopping_);
 }
@@ -2685,7 +2786,7 @@ void FolderView::spun() {
 // The row of state: how many entries the folder holds (volumes, in this computer), with a filter
 // how many of how many it shows, or how many are marked and their size.
 void FolderView::told() {
-    if (folder().reading() && stop_ != nullptr) return;
+    if ((folder().reading() || folder().listing_more()) && stop_ != nullptr) return;
 
     const std::size_t many = folder().count();
     const std::vector<tal::fs::Entry> chosen = folder().marked();

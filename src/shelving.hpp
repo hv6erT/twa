@@ -5,9 +5,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "tal/clock.hpp"
@@ -20,6 +22,7 @@
 #include "inquiry.hpp"
 #include "library.hpp"
 #include "music.hpp"
+#include "prints.hpp"
 #include "nfo.hpp"
 
 namespace twa {
@@ -45,6 +48,8 @@ struct Recognized {
     std::size_t albums = 0;
     std::string artist{};
     std::string format{};
+    std::string printed{};
+    std::string twin{};
 
     [[nodiscard]] bool askable() const;
 
@@ -56,6 +61,15 @@ struct Recognized {
 };
 
 struct Recognizing : tal::Event {};
+
+struct Reads {
+    int local = 4;
+    int network = 8;
+
+    friend bool operator==(const Reads&, const Reads&) = default;
+};
+
+class Seen;
 
 [[nodiscard]] std::string_view standing_sign(Standing one);
 
@@ -75,6 +89,8 @@ struct Recognizing : tal::Event {};
 
 [[nodiscard]] tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path folder, std::vector<Track> tracks, int now);
 
+inline constexpr std::string_view twin_sign = "⧉";
+
 class Recognition {
 public:
     Recognition(tal::Port<tal::fs::Files> files, tal::Path root, Library library, tal::Port<tal::Clock> clock = {});
@@ -90,7 +106,11 @@ public:
 
     [[nodiscard]] const std::map<std::string, Recognized>& all() const { return results_; }
 
-    void start(const tal::Path& folder, const std::vector<tal::fs::Entry>& entries);
+    void start(const tal::Path& folder, const std::vector<tal::fs::Entry>& entries, bool again = false);
+
+    void reads(Reads how) { reads_ = how; }
+
+    [[nodiscard]] const Reads& reads() const { return reads_; }
 
     void stop();
 
@@ -124,13 +144,23 @@ public:
     }
 
 private:
-    [[nodiscard]] tal::Task<void> recognizing(std::vector<tal::fs::Entry> waiting, std::uint64_t generation);
+    struct Batch;
+
+    [[nodiscard]] tal::Task<void> recognizing(std::vector<tal::fs::Entry> waiting, std::uint64_t generation, bool again);
+
+    [[nodiscard]] tal::Task<void> reading(std::shared_ptr<Batch> batch, std::uint64_t generation);
+
+    [[nodiscard]] tal::Task<void> finished(std::uint64_t generation);
+
+    void found(const std::string& name, Recognized made);
 
     [[nodiscard]] tal::Task<Recognized> examined(tal::fs::Entry one);
 
     [[nodiscard]] tal::Task<Recognized> foldered(tal::Path folder);
 
     [[nodiscard]] tal::Task<Recognized> sounded(tal::fs::Entry one);
+
+    [[nodiscard]] tal::Task<std::optional<std::uint64_t>> reprinted(tal::fs::Entry one, Recognized& made, std::optional<std::uint64_t> inner);
 
     [[nodiscard]] tal::Task<void> described(Recognized& one, tal::Path video, std::vector<tal::Path> parts);
 
@@ -149,6 +179,10 @@ private:
     int now_;
     std::vector<std::shared_ptr<Source>> sources_;
     std::shared_ptr<Inquiry> inquiry_;
+    std::shared_ptr<Prints> prints_;
+    std::shared_ptr<Seen> seen_;
+    Reads reads_;
+    std::map<std::string, std::pair<std::uint64_t, std::chrono::system_clock::time_point>> stamps_;
     bool asking_ = false;
     std::size_t to_ask_ = 0;
     std::size_t asked_ = 0;

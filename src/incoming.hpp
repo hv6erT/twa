@@ -90,6 +90,8 @@ struct Arrival {
     std::optional<Clash> clash{};
 };
 
+[[nodiscard]] tal::Task<bool> same_as_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path one, tal::Path there);
+
 [[nodiscard]] std::string version_label(const Clash& clash, std::string_view stem);
 
 [[nodiscard]] tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now);

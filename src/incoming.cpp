@@ -392,6 +392,39 @@ tal::Task<bool> same_bytes(tal::Port<tal::fs::Files> files, tal::Path one, tal::
     co_return true;
 }
 
+// Whether `one` holds the same bytes as `there`, the film in the library at `root` of `files`: by
+// the print of `there` the library keeps (`Prints`), so that only `one` is read, when its size is
+// that of the print; else, or when `one` cannot be printed (no digests), by their samples
+// (`same_bytes`).
+tal::Task<bool> same_as_there(tal::Port<tal::fs::Files> files, tal::Path root, tal::Path one, tal::Path there) {
+    Prints prints{files, root};
+
+    co_await prints.read();
+
+    const Printed* kept = prints.at(under(root, there));
+    std::optional<tal::fs::Entry> present;
+
+    if (kept != nullptr) {
+        try {
+            present = co_await files->look(there);
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    if (kept == nullptr || !present || present->size != kept->print.size) co_return co_await same_bytes(files, one, there);
+
+    std::optional<Print> coming;
+
+    try {
+        coming = co_await print_of(files, one);
+    } catch (const tal::Trouble&) {
+    }
+
+    if (!coming) co_return co_await same_bytes(files, one, there);
+
+    co_return same_print(*coming, kept->print);
+}
+
 // The words that tell a second version of a film from the first, for its name ("Solaris (1972) -
 // 1080p"): what the name `stem` of the one coming says after its last " - ", else the tier of its
 // picture where that differs from the one there, else "2".
@@ -409,7 +442,7 @@ std::string version_label(const Clash& clash, std::string_view stem) {
 // copied) meets what is there already: for a series, its folder there, with the episodes there,
 // coming and in both counted (both stay, the missing ones added); for a film, the file of its
 // target, else the film in the folder of its target, else a film of the same title and year in
-// the root, compared (`compared`, the bytes `same_bytes`), settled as the comparison proposes.
+// the root, compared (`compared`, the bytes `same_as_there`), settled as the comparison proposes.
 // None where nothing is there, for what is not recognized, and for music, whose files there
 // already stay (`album_shelved`).
 tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::Path root, tal::fs::Entry entry, Recognized known, bool moving, int now) {
@@ -491,7 +524,7 @@ tal::Task<std::optional<Clash>> clash_of(tal::Port<tal::fs::Files> files, tal::P
     made.coming = co_await release_of(files, *film, std::move(own));
     made.there = co_await release_of(files, *present, std::move(theirs));
 
-    const bool same = co_await same_bytes(files, *film, *present);
+    const bool same = co_await same_as_there(files, root, *film, *present);
 
     made.comparison = compared(made.coming, made.there, same, moving);
     made.settling = made.comparison.proposed;

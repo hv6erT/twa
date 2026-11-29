@@ -468,6 +468,8 @@ Screen::Screen(tal::Port<tal::fs::Files> files, tal::Port<tal::Clipboard> clipbo
     journal_->follow(operations_);
     chronicle_ = std::make_unique<Chronicle>(files_);
     chronicle_->follow(journal_);
+    printer_ = std::make_unique<Printer>(files_);
+    printer_->follow(journal_);
     hooks_.add(journal_->on<PlaceTurned>([this](PlaceTurned& what) {
         const std::optional<tal::fs::Share> share = tal::fs::addressed(what.address);
 
@@ -648,6 +650,8 @@ void Screen::commanded() {
     added("library-tidy", [=] { return said::commands::library_tidy(); }, [this] { tidying(); });
     added("library-poster", [=] { return said::commands::library_poster(); }, [this] { postering(); });
     added("library-history", [=] { return said::commands::library_history(); }, [this] { historied(); });
+    added("library-duplicates", [=] { return said::commands::library_duplicates(); }, [this] { duplicated(); });
+    added("library-print", [=] { return said::commands::library_print(); }, [this] { printing_whole(); });
     added("card-close", [=] { return said::commands::card_close(); }, [this] {
         if (Pane* pane = workspace_->active(); pane != nullptr && pane->card() != nullptr) (void)workspace_->close(*pane->card());
     });
@@ -658,7 +662,7 @@ void Screen::commanded() {
     added("folder-go", [=] { return said::commands::folder_go(); }, with_folder([this](FolderCard& card) { going(card.computer() ? std::string{} : card.folder().text(), false); }));
     added("folder-back", [=] { return said::commands::folder_back(); }, with_folder([](FolderCard& card) { card.back(); }));
     added("folder-forward", [=] { return said::commands::folder_forward(); }, with_folder([](FolderCard& card) { card.forward(); }));
-    added("folder-refresh", [=] { return said::commands::folder_refresh(); }, with_folder([](FolderCard& card) { card.refresh(); }));
+    added("folder-refresh", [=] { return said::commands::folder_refresh(); }, with_folder([](FolderCard& card) { card.reread(); }));
     added("select-toggle", [=] { return said::commands::select_toggle(); }, with_folder([](FolderCard& card) { card.toggle(); }));
     added("select-up", [=] { return said::commands::select_up(); }, with_folder([](FolderCard& card) { card.stepped(true); }));
     added("select-down", [=] { return said::commands::select_down(); }, with_folder([](FolderCard& card) { card.stepped(false); }));
@@ -1375,6 +1379,96 @@ void Screen::historied() {
     workspace_->activate(*into);
 }
 
+// The duplicates of the library the active folder card shows (`DuplicatesCard`), in a pane other
+// than the active one when there is one, which becomes active; nothing outside a library.
+void Screen::duplicated() {
+    const FolderCard* card = folder_card();
+    const Recognition* known = card != nullptr ? card->recognition() : nullptr;
+
+    if (known == nullptr) return;
+
+    Pane* into = workspace_->active();
+
+    for (Pane* one : workspace_->panes())
+        if (one != into) {
+            into = one;
+
+            break;
+        }
+
+    (void)workspace_->add(std::make_shared<DuplicatesCard>(files_, known->root()), *into);
+    workspace_->activate(*into);
+}
+
+// "Print of the whole file": the films marked in the active folder card of a library (else the one
+// under its cursor) printed whole in the background (`printed_whole`).
+void Screen::printing_whole() {
+    const FolderCard* card = folder_card();
+    const Recognition* known = card != nullptr ? card->recognition() : nullptr;
+
+    if (known == nullptr) return;
+
+    std::vector<tal::Path> films;
+    std::vector<tal::fs::Entry> chosen = card->marked();
+
+    if (chosen.empty())
+        if (const std::optional<tal::fs::Entry> under_cursor = card->current()) chosen.push_back(*under_cursor);
+
+    for (const tal::fs::Entry& one : chosen)
+        if (one.type == tal::fs::Type::file && video(one.where.name())) films.push_back(one.where);
+
+    if (films.empty()) return;
+
+    works_.run(printed_whole(card->files(), known->root(), std::move(films)));
+}
+
+// The prints of all the bytes of `films` in the library at `root` of `files`, kept with what the
+// library knew of each (else what its name says) and written; the line under the panes says how
+// many were printed.
+tal::Task<void> Screen::printed_whole(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::Path> films) {
+    Prints prints{files, root};
+    std::size_t done = 0;
+
+    co_await prints.read();
+
+    for (const tal::Path& one : films) {
+        Printed made;
+
+        try {
+            made.print = co_await print_of(files, one, true);
+        } catch (const tal::Trouble&) {
+            continue;
+        }
+
+        made.place = under(root, one);
+
+        if (const Printed* kept = prints.at(made.place)) {
+            made.title = kept->title;
+            made.year = kept->year;
+            made.season = kept->season;
+            made.episode = kept->episode;
+        } else {
+            const Named name = twa::named(one, this_year(tal::Port<tal::Clock>{}));
+
+            made.title = name.title;
+            made.year = name.year;
+            made.season = name.season;
+            made.episode = name.episode;
+        }
+
+        made.when = std::chrono::system_clock::now();
+        prints.keep(std::move(made));
+        ++done;
+    }
+
+    try {
+        co_await prints.write();
+    } catch (const tal::Trouble&) {
+    }
+
+    summary_->text = said::prints::whole_done(std::to_string(done), std::to_string(films.size()));
+}
+
 // Takes back the entries `numbers` of the history `card` shows, one after another: each checked
 // first (`unreversible`), then replayed backwards by the queue, and once all of it came back noted
 // in the history as reverted (`chronicled`). The first that cannot be taken back, or does
@@ -1736,6 +1830,7 @@ void Screen::showed() {
     for (Card* one : workspace_->cards())
         if (auto* folder = dynamic_cast<FolderCard*>(one)) {
             folder->listing(how);
+            folder->reading(Reads{options_->reads(false), options_->reads(true)});
             folder->consult(sources);
             folder->login(options_->login());
             folder->spare(spared_);
@@ -2182,6 +2277,8 @@ void Screen::refreshed() {
     enable("library-options", shelved());
     enable("library-tidy", tidiable());
     enable("library-history", shelved());
+    enable("library-duplicates", shelved());
+    enable("library-print", shelved());
     const auto* info_active = dynamic_cast<const InfoCard*>(active != nullptr ? active->card() : nullptr);
     const auto* album_active = dynamic_cast<const AlbumCard*>(active != nullptr ? active->card() : nullptr);
 

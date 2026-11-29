@@ -24,7 +24,9 @@
 #include "tal/window.hpp"
 
 #include "about.hpp"
+#include "duplicates.hpp"
 #include "history.hpp"
+#include "prints.hpp"
 #include "historycard.hpp"
 #include "album.hpp"
 #include "browse.hpp"
@@ -96,6 +98,12 @@ public:
     void tidying();
 
     void historied();
+
+    void duplicated();
+
+    void printing_whole();
+
+    [[nodiscard]] tal::Task<void> printed_whole(tal::Port<tal::fs::Files> files, tal::Path root, std::vector<tal::Path> films);
 
     [[nodiscard]] tal::Task<void> reverting(std::weak_ptr<HistoryCard> card, std::vector<std::uint64_t> numbers);
 
@@ -352,6 +360,7 @@ private:
     std::shared_ptr<Operations> operations_ = std::make_shared<Operations>();
     std::shared_ptr<Journal> journal_ = std::make_shared<Journal>();
     std::unique_ptr<Chronicle> chronicle_;
+    std::unique_ptr<Printer> printer_;
     std::shared_ptr<std::set<std::string>> spared_ = std::make_shared<std::set<std::string>>();
     std::weak_ptr<QuestionForm> asking_;
     std::weak_ptr<Operation> waived_;

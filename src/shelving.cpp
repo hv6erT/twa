@@ -12,6 +12,7 @@
 
 #include "evidence.hpp"
 #include "said.hpp"
+#include "seen.hpp"
 
 namespace twa {
 
@@ -489,15 +490,35 @@ tal::Task<Recognized> album_recognized(tal::Port<tal::fs::Files> files, tal::Pat
 Recognition::Recognition(tal::Port<tal::fs::Files> files, tal::Path root, Library library, tal::Port<tal::Clock> clock)
     : files_(std::move(files)), root_(std::move(root)), library_(library), clock_(std::move(clock)), now_(this_year(clock_)) {}
 
+namespace {
+
+// Writes what was seen of the disk so far, in the background; a write that fails is passed (what
+// is seen is a cache of what the disk says).
+tal::Task<void> seen_written(std::shared_ptr<Seen> seen) {
+    try {
+        co_await seen->write();
+    } catch (const tal::Trouble&) {
+    }
+}
+
+}
+
 // Recognizes the entries of `folder`, `entries` as they stand: what was recognized of them before
-// stays (another folder starts anew), those gone go, and those not yet recognized wait for their
-// turn, which comes in the background.
-void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entry>& entries) {
-    if (!folder.same(folder_)) results_.clear();
+// stays while they stay as they were (the same size and time of change; another folder starts
+// anew), those gone go, and the rest wait for their turn, which comes in the background (with
+// `again`, every one: "Refresh" reads the disk anew past what was seen of it).
+void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entry>& entries, bool again) {
+    if (!folder.same(folder_)) {
+        results_.clear();
+        stamps_.clear();
+    }
 
     folder_ = folder;
 
+    if (running_ && seen_ != nullptr) saving_.run(seen_written(seen_));
+
     std::map<std::string, Recognized> kept;
+    std::map<std::string, std::pair<std::uint64_t, std::chrono::system_clock::time_point>> stamped;
     std::vector<tal::fs::Entry> waiting;
 
     for (const tal::fs::Entry& one : entries) {
@@ -505,21 +526,25 @@ void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entr
 
         const std::string name{one.where.name()};
         const auto found = results_.find(name);
-        const bool known = found != results_.end() && found->second.standing != Standing::waiting;
+        const auto stamp = stamps_.find(name);
+        const std::pair<std::uint64_t, std::chrono::system_clock::time_point> now{one.size, one.modified};
+        const bool known = !again && found != results_.end() && found->second.standing != Standing::waiting && stamp != stamps_.end() && stamp->second == now;
 
         kept[name] = known ? found->second : Recognized{};
+        stamped[name] = now;
 
         if (!known) waiting.push_back(one);
     }
 
     results_ = std::move(kept);
+    stamps_ = std::move(stamped);
     keep_replies();
     ++generation_;
     works_.cancel();
     asking_ = false;
     running_ = !waiting.empty();
 
-    if (running_) works_.run(recognizing(std::move(waiting), generation_));
+    if (running_) works_.run(recognizing(std::move(waiting), generation_, again));
     else begin_asking(false);
 
     rang();
@@ -529,6 +554,8 @@ void Recognition::start(const tal::Path& folder, const std::vector<tal::fs::Entr
 // stays and is kept in the library.
 void Recognition::stop() {
     if (!running_ && !asking_) return;
+
+    if (running_ && seen_ != nullptr) saving_.run(seen_written(seen_));
 
     keep_replies();
     ++generation_;
@@ -611,29 +638,154 @@ std::size_t Recognition::counted(Standing one) const {
 // How many entries are recognized already.
 std::size_t Recognition::done() const { return results_.size() - counted(Standing::waiting); }
 
-// Recognizes `waiting` one after another, telling each; nothing once another start or a stop came
-// (`generation`). An entry that cannot be read is unknown.
-tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, std::uint64_t generation) {
-    for (tal::fs::Entry& one : waiting) {
+// What waits to be read from the disk, shared by those reading it: the entries, the next to read
+// and how many readers have not ended yet.
+struct Recognition::Batch {
+    std::vector<tal::fs::Entry> entries;
+    std::size_t next = 0;
+    std::size_t left = 0;
+};
+
+// Recognizes `waiting`: first from what was seen of the disk before (`Seen`, unless `again`), for
+// the entries still as they were then, the prints of the library read anew; the rest from the
+// disk, several at once (`Reads`: more on the network, where every operation waits on the server),
+// each told as it is recognized. Nothing once another start or a stop came (`generation`).
+tal::Task<void> Recognition::recognizing(std::vector<tal::fs::Entry> waiting, std::uint64_t generation, bool again) {
+    if (seen_ == nullptr) seen_ = std::make_shared<Seen>(files_, root_, library_);
+
+    const std::shared_ptr<Seen> seen = seen_;
+
+    try {
+        co_await seen->read();
+    } catch (const tal::Trouble&) {
+    }
+
+    if (library_.holding == Holding::films) {
+        const auto prints = std::make_shared<Prints>(files_, root_);
+
+        try {
+            co_await prints->read();
+        } catch (const tal::Trouble&) {
+        }
+
+        prints_ = prints;
+    }
+
+    if (generation != generation_) co_return;
+
+    const auto batch = std::make_shared<Batch>();
+
+    for (const tal::fs::Entry& one : waiting) {
+        const Glimpse* kept = again ? nullptr : seen->of(glimpsed(root_, one));
+
+        if (kept == nullptr) {
+            batch->entries.push_back(one);
+
+            continue;
+        }
+
+        Recognized made = kept->recognized;
+
+        try {
+            (void)co_await reprinted(one, made, kept->inner);
+        } catch (const tal::Trouble&) {
+        }
+
+        if (generation != generation_) co_return;
+
+        found(std::string{one.where.name()}, std::move(made));
+    }
+
+    rang();
+
+    if (batch->entries.empty()) {
+        co_await finished(generation);
+
+        co_return;
+    }
+
+    bool remote = false;
+
+    try {
+        const tal::fs::Volume volume = co_await files_->volume(root_);
+
+        remote = volume.remote;
+    } catch (const tal::Trouble&) {
+    }
+
+    if (generation != generation_) co_return;
+
+    const int wanted = remote ? reads_.network : reads_.local;
+    const std::size_t many = std::min(batch->entries.size(), static_cast<std::size_t>(std::max(wanted, 1)));
+
+    batch->left = many;
+
+    for (std::size_t at = 0; at < many; ++at) works_.run(reading(batch, generation));
+}
+
+// Reads from the disk the entries of `batch` one after another, the next one not taken yet each
+// time, telling each and keeping what the disk said of it (`Seen`; not of an entry that could not
+// be read, which is unknown for now); the last reader to end ends the recognition (`finished`).
+// Nothing once another start or a stop came (`generation`).
+tal::Task<void> Recognition::reading(std::shared_ptr<Batch> batch, std::uint64_t generation) {
+    while (batch->next < batch->entries.size()) {
+        const tal::fs::Entry one = batch->entries[batch->next++];
         Recognized made;
+        bool failed = false;
 
         try {
             made = co_await examined(one);
         } catch (const tal::Trouble&) {
             made = Recognized{Standing::unknown};
+            failed = true;
+        }
+
+        Glimpse glimpse = glimpsed(root_, one);
+
+        glimpse.recognized = made;
+
+        try {
+            glimpse.inner = co_await reprinted(one, made, std::nullopt);
+        } catch (const tal::Trouble&) {
         }
 
         if (generation != generation_) co_return;
 
-        if (const auto found = results_.find(std::string{one.where.name()}); found != results_.end()) found->second = std::move(made);
+        if (!failed && seen_ != nullptr) seen_->keep(std::move(glimpse));
 
+        found(std::string{one.where.name()}, std::move(made));
         rang();
     }
 
+    if (--batch->left > 0) co_return;
+
+    co_await finished(generation);
+}
+
+// Ends the recognition from the disk: told, what was seen written to the library, then the sources
+// asked of what the disk does not settle. Nothing once another start or a stop came
+// (`generation`).
+tal::Task<void> Recognition::finished(std::uint64_t generation) {
     running_ = false;
     rang();
 
+    if (seen_ != nullptr) {
+        const std::shared_ptr<Seen> seen = seen_;
+
+        try {
+            co_await seen->write();
+        } catch (const tal::Trouble&) {
+        }
+    }
+
+    if (generation != generation_) co_return;
+
     if (inquiry_ != nullptr) co_await consulting(generation, false);
+}
+
+// Puts `made` as what is recognized of the entry `name`, when it is still one of the folder.
+void Recognition::found(const std::string& name, Recognized made) {
+    if (const auto at = results_.find(name); at != results_.end()) at->second = std::move(made);
 }
 
 // Asks the sources of every entry the disk does not settle (`Recognized::askable`; `again`: of
@@ -910,6 +1062,79 @@ tal::Task<Recognized> Recognition::sounded(tal::fs::Entry one) {
     made.length = said::shelf::albums(made.albums, std::to_string(made.albums));
 
     co_return made;
+}
+
+// What the prints of the library (`Prints`) say of the film `made` recognized of `one`, in a
+// library of films: its samples read only when some print is of its size. A print of it at another
+// place that is still there makes it the twin of that file (`twin`); one whose place is gone is
+// the file moved or renamed outside twa, recognized as that place names it (`printed`) unless its
+// own name puts it in place already. Nothing for a series, or what has no film, or in a library
+// without prints (no look at the disk then, which on a share is a trip to the server). Gives the
+// size of the film of a folder, looked at unless `inner` gives it (what was seen of it), or none.
+tal::Task<std::optional<std::uint64_t>> Recognition::reprinted(tal::fs::Entry one, Recognized& made, std::optional<std::uint64_t> inner) {
+    if (library_.holding != Holding::films || made.episodes > 0 || made.now.empty() || prints_ == nullptr || prints_->all().empty()) co_return std::nullopt;
+
+    const tal::Path file = folder_like(one) ? root_ / made.now : one.where;
+
+    if (!video(file.name())) co_return std::nullopt;
+
+    std::uint64_t size = one.size;
+
+    if (folder_like(one) && inner) {
+        size = *inner;
+    } else if (folder_like(one)) {
+        const tal::fs::Entry entry = co_await files_->look(file);
+
+        size = entry.size;
+    }
+
+    const std::optional<std::uint64_t> sized = folder_like(one) ? std::optional<std::uint64_t>{size} : std::nullopt;
+
+    std::vector<const Printed*> alike = prints_->sized(size);
+
+    std::erase_if(alike, [&made](const Printed* other) { return other->place == made.now; });
+
+    if (alike.empty()) co_return sized;
+
+    const Print print = co_await print_of(files_, file);
+    const Printed* found = prints_->of(print);
+
+    if (found == nullptr || found->place == made.now) co_return sized;
+
+    const std::string place = found->place;
+    tal::Path there_now = root_;
+    std::size_t at = 0;
+
+    while (at <= place.size()) {
+        const std::size_t slash = std::min(place.find('/', at), place.size());
+
+        if (slash > at) there_now = there_now / place.substr(at, slash - at);
+
+        at = slash + 1;
+    }
+
+    bool standing = true;
+
+    try {
+        (void)co_await files_->look(there_now);
+    } catch (const tal::Trouble&) {
+        standing = false;
+    }
+
+    if (standing) {
+        made.twin = place;
+
+        co_return sized;
+    }
+
+    if (made.standing == Standing::placed) co_return sized;
+
+    Recognized again = standing_of(named(there_now, now_), made.now, file, library_.server);
+
+    again.printed = place;
+    made = std::move(again);
+
+    co_return sized;
 }
 
 // Tells `Recognizing`.

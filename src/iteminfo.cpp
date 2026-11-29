@@ -381,11 +381,12 @@ std::string InfoCard::standing_said() const {
     }
 }
 
-// The rows of the item: its state; its description, each field changing in its row where a
-// description can be written (and "fill from the source" where there are numbers to ask by), or
-// that its description is a release's; its numbers at the sources; its files; its poster; for a
-// series its seasons, each with its episodes on the disk against those of the source and, open,
-// the episodes (their titles changing in their rows) and those missing.
+// The rows of the item: its state (and the file it is the twin of, or the place its print says it
+// had); its description, each field changing in its row where a description can be written (and
+// "fill from the source" where there are numbers to ask by), or that its description is a
+// release's; its numbers at the sources; its files; its poster; for a series its seasons, each with
+// its episodes on the disk against those of the source and, open, the episodes (their titles
+// changing in their rows) and those missing.
 std::vector<Property> InfoCard::item_properties() const {
     std::vector<Property> made;
 
@@ -399,6 +400,10 @@ std::vector<Property> InfoCard::item_properties() const {
     const std::vector<Identity> numbers = identities();
 
     made.push_back(Property{Field::item, one != nullptr ? std::string{standing_sign(one->standing)} : std::string{"·"}, standing_said(), false, {}});
+
+    if (one != nullptr && !one->twin.empty()) made.push_back(Property{Field::twin, std::string{twin_sign}, said::prints::twin(one->twin), false, {}});
+
+    if (one != nullptr && !one->printed.empty()) made.push_back(Property{Field::twin, {}, said::prints::from(one->printed), false, {}});
     made.push_back(Property{Field::group, said::item::description(), {}, false, {}});
 
     if (item.nfo_there && !item.described) {

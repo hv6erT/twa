@@ -79,10 +79,12 @@ std::string undecided_said(const std::optional<Consulted>& said) {
     return said::tidy::unsure();
 }
 
-// What the line under an item to be moved says of where its name comes from: the disk alone, a
-// source certain of it (with what speaks for it), the number in its description, or a candidate
-// chosen by hand.
+// What the line under an item to be moved says of where its name comes from: its print (the place
+// it had before it was moved outside twa), the disk alone, a source certain of it (with what speaks
+// for it), the number in its description, or a candidate chosen by hand.
 std::string ready_said(const Recognized& known) {
+    if (!known.printed.empty()) return said::prints::from(known.printed);
+
     const Candidate* best = known.consulted ? known.consulted->best() : nullptr;
 
     if (best == nullptr || known.consulted->judged.verdict != Verdict::certain) return said::tidy::from_name();

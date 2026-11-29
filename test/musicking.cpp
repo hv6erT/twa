@@ -257,6 +257,39 @@ TRIAL("Music: albums recognized from tags and names") {
     OUGHT(known.of("notatki.txt") == nullptr);
 }
 
+// What sends an album to be decided: tracks of which only half agree on the album, tracks that
+// would land on the same file; an artist with an album in place and one not moves only the files
+// of the one not in place.
+TRIAL("Music: an album half agreeing, tracks landing on one file, an artist partly in place") {
+    Desk desk;
+    const tal::Port<tal::fs::Files> files{desk.memory};
+
+    desk.folder("/Muzyka/Pół");
+    desk.file("/Muzyka/Pół/a.mp3", tagged("Band", "Jeden", "a", "1"));
+    desk.file("/Muzyka/Pół/b.mp3", tagged("Band", "Jeden", "b", "2"));
+    desk.file("/Muzyka/Pół/c.mp3", tagged("Band", "Dwa", "c", "3"));
+    desk.file("/Muzyka/Pół/d.mp3", tagged("Band", "Trzy", "d", "4"));
+    desk.folder("/Muzyka/Dwa razy");
+    desk.file("/Muzyka/Dwa razy/a.mp3", tagged("Band", "Album", "To samo", "1"));
+    desk.file("/Muzyka/Dwa razy/b.mp3", tagged("Band", "Album", "To samo", "1"));
+    desk.folder("/Muzyka/Chopin/Nokturny (1996)");
+    desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Nokturn.mp3", tagged("Chopin", "Nokturny", "Nokturn", "1", "1996"));
+    desk.folder("/Muzyka/Chopin/Etiudy");
+    desk.file("/Muzyka/Chopin/Etiudy/01.mp3", tagged("Chopin", "Etiudy", "Etiuda", "1", "1990"));
+    tal::wait(desk.loop, twa::founded(files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}));
+
+    twa::Recognition known{files, Path{"/Muzyka"}, twa::Library{twa::Holding::music}};
+
+    known.start(Path{"/Muzyka"}, tal::wait(desk.loop, desk.memory->list(Path{"/Muzyka"})));
+    QUIETED(desk.loop);
+
+    SAME(known.of("Pół")->standing, Standing::deciding);
+    SAME(known.of("Dwa razy")->standing, Standing::deciding);
+    SAME(known.of("Chopin")->standing, Standing::moving);
+    SAME(known.of("Chopin")->albums, std::size_t{2});
+    SAME(known.of("Chopin")->inside, (std::vector<std::pair<std::string, std::string>>{{"Chopin/Etiudy/01.mp3", "Chopin/Etiudy (1990)/01 - Etiuda.mp3"}}));
+}
+
 // An album put in place file by file through the log: the folders of its target made, its tracks
 // and cover moved, the folder it left cleared; the log read back with the clearing; taken back,
 // all of it goes back, the folder cleared made again.
@@ -383,9 +416,10 @@ TRIAL("Music: an album coming into the library") {
 }
 
 // The releases of an album weighed: two of one group told apart by the lengths of their tracks;
-// a reissue by the year its group first came out; a year one off as evidence against; a track
-// missing, or one the release does not have; of releases weighed the same, the CD of the first
-// country. The tags the chosen release would give.
+// a reissue by the year its group first came out; a year one off, of the release or of its
+// group, as evidence against; a track missing (each halving the weight), or one the release does
+// not have (each a quarter of it); of releases weighed the same, the CD of the first country. The
+// tags the chosen release would give.
 TRIAL("Music: the releases of an album weighed") {
     const twa::AlbumClues disk = album_clues(1979, {201, 179, 241});
     const twa::AlbumRelease uk = release("uk", 1979, 1979, {200, 180, 240});
@@ -405,6 +439,9 @@ TRIAL("Music: the releases of an album weighed") {
     OUGHT(reissue.score() > later.score() * 10.0);
     OUGHT(twa::album_weighed(disk, uk).score() > reissue.score());
 
+    SAME(twa::album_weighed(disk, release("near", 2011, 1978, {200, 180, 240})).year_fit, twa::ReleaseYearFit::other);
+    SAME(twa::album_weighed(album_clues(1979, {201}), uk).by_count, 0.25);
+    SAME(twa::album_weighed(album_clues(1979, {201, 179, 241, 100, 90}), uk).by_count, 0.0625);
     SAME(twa::album_weighed(album_clues(1979, {201, 179}), uk).count_fit, twa::CountFit::fewer);
     SAME(twa::album_weighed(album_clues(1979, {201, 179, 241, 100}), uk).count_fit, twa::CountFit::more);
     OUGHT(twa::album_weighed(album_clues(1979, {201, 179}), uk).score() < twa::album_weighed(disk, uk).score());
@@ -480,4 +517,8 @@ TRIAL("Music: MusicBrainz and the Cover Art Archive") {
     const std::vector<twa::Poster> covers = tal::wait(desk.loop, inquiry.covers({twa::Identity{"musicbrainz", "r-1"}, twa::Identity{"musicbrainz-group", "g-1"}}));
 
     SAME(covers, (std::vector<twa::Poster>{{"https://c/front-250.jpg", "https://c/front-1200.jpg", {}, 0, 0}}));
+
+    twa::CoverArtSource archive;
+
+    OUGHT(tal::wait(desk.loop, archive.covers(twa::Identity{"musicbrainz", "r-1"})).empty());
 }

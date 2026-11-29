@@ -38,7 +38,7 @@ enum class Field {
     duration, sampling, channels, bitrate, title, artist, album, year, genre, cover,
     video, audio, subtitles, version, pages, page_size, text_pages, bookmarks, encrypted,
     item, nfo_title, nfo_original, nfo_year, nfo_director, nfo_genre, nfo_runtime, nfo_plot, nfo_foreign, nfo_fill,
-    identity, companion, poster, season, episode, missing
+    identity, companion, poster, season, episode, missing, twin
 };
 
 struct Property {

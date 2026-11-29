@@ -21,6 +21,7 @@
 #include "tal/window.hpp"
 
 #include "tal/testing.hpp"
+#include "tal/text.hpp"
 
 #include "desk.hpp"
 #include "evidence.hpp"
@@ -96,11 +97,34 @@ struct Shown {
 
 }
 
-// A loose film goes into the folder of its target, made first; a folder of a film takes the name
-// of the target's folder and its film the target's name; a series keeps its episodes' names; what
-// is in place has no steps.
+// The files of an album go one by one, the folders of the target made first; the folder of the
+// album they left is cleared, but not the folder above it, nor one a target lies in. A loose film
+// goes into the folder of its target, made first; a folder of a film takes the name of the
+// target's folder and its film the target's name; a series keeps its episodes' names; what is in
+// place has no steps.
 TRIAL("Tidying: the steps that put a film in place") {
     const Path root{"/Filmy"};
+    const Path music{"/Muzyka"};
+    Recognized nested{Standing::moving};
+
+    nested.inside = {{"Inne/zle/01.mp3", "Kult/Spokojnie (1988)/01 - A.mp3"}};
+
+    SAME(twa::planned(music, music / "Inne" / "zle", true, nested),
+         (std::vector<TidyStep>{{TidyStep::Deed::make, {}, music / "Kult"},
+                                {TidyStep::Deed::make, {}, music / "Kult" / "Spokojnie (1988)"},
+                                {TidyStep::Deed::move, music / "Inne" / "zle" / "01.mp3", music / "Kult" / "Spokojnie (1988)" / "01 - A.mp3"},
+                                {TidyStep::Deed::clear, {}, music / "Inne" / "zle"}}));
+
+    Recognized within{Standing::moving};
+
+    within.inside = {{"Kult/Spokojnie (1988)/CD/01.mp3", "Kult/Spokojnie (1988)/01 - A.mp3"}};
+
+    SAME(twa::planned(music, music / "Kult" / "Spokojnie (1988)", true, within),
+         (std::vector<TidyStep>{{TidyStep::Deed::make, {}, music / "Kult"},
+                                {TidyStep::Deed::make, {}, music / "Kult" / "Spokojnie (1988)"},
+                                {TidyStep::Deed::move, music / "Kult" / "Spokojnie (1988)" / "CD" / "01.mp3", music / "Kult" / "Spokojnie (1988)" / "01 - A.mp3"},
+                                {TidyStep::Deed::clear, {}, music / "Kult" / "Spokojnie (1988)" / "CD"}}));
+
     Recognized loose{Standing::moving, {}, "Diuna.2021.mkv", "Diuna (2021)/Diuna (2021).mkv"};
 
     SAME(twa::planned(root, root / "Diuna.2021.mkv", false, loose),
@@ -133,8 +157,9 @@ TRIAL("Tidying: the steps that put a film in place") {
 // The steps go through a log in the library, written before each: one that fails stops the tidying,
 // the log keeping how far it went and why, where a later start finds it; once the way is free, the
 // rest is done, the log goes and the traces of all the steps come back. A step begun whose result
-// is there and whose source is gone counts as done. Taken back, what was done goes back and an
-// empty folder made goes.
+// is there and whose source is gone counts as done; a copy begun whose result is there was cut
+// short, and is made again whole. Taken back, what was done goes back and an empty folder made
+// goes.
 TRIAL("Tidying: carried out through a log, stopped, finished and taken back") {
     Desk desk;
     const tal::Port<tal::fs::Files> files{desk.memory};
@@ -183,6 +208,15 @@ TRIAL("Tidying: carried out through a log, stopped, finished and taken back") {
     tal::wait(desk.loop, desk.memory->move(Path{"/Filmy/Solaris.1972.DVD"}, Path{"/Filmy/Solaris (1972)"}));
 
     SAME(tal::wait(desk.loop, twa::carried_out(files, root, cut)).size(), std::size_t{1});
+
+    auto copied = std::make_shared<TidyLog>();
+
+    desk.folder("/Filmy/Kopia (2000)");
+    desk.file("/Filmy/Kopia (2000)/Kopia (2000).mkv", "pół kopii");
+    copied->steps = {TidyStep{TidyStep::Deed::copy, root / "Heat (1995)" / "Heat (1995).mkv", root / "Kopia (2000)" / "Kopia (2000).mkv", true, false}};
+
+    SAME(tal::wait(desk.loop, twa::carried_out(files, root, copied)).size(), std::size_t{1});
+    SAME(tal::text::of(tal::wait(desk.loop, desk.memory->read(Path{"/Filmy/Kopia (2000)/Kopia (2000).mkv"}))), std::string{"h"});
 
     tal::wait(desk.loop, twa::taken_back(files, root, again));
 

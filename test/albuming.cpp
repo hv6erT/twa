@@ -246,6 +246,37 @@ TRIAL("Album: the card of an album, its tags written and taken back") {
     SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3").title, std::string{"Nokturn Es-dur op. 9 nr 2"});
 }
 
+// A track that cannot be written stops the writing there: its trouble said, the tracks after it
+// left as they were, nothing for the journal when nothing was written.
+TRIAL("Album: a track that cannot be written stops the writing") {
+    Desk desk;
+    Scene scene{{.screen = {150, 44}}};
+
+    stocked(desk);
+    scripted(desk);
+
+    Shown shown{desk, scene};
+
+    shown.opened("Nokturny (1996)");
+
+    AlbumCard* card = shown.album();
+
+    OUGHT(card != nullptr);
+
+    if (card == nullptr) return;
+
+    SAME(card->changes(), std::size_t{2});
+
+    desk.file("/Muzyka/Chopin/Nokturny (1996)/01 - Track 1.mp3", "nie dźwięk");
+    scene.press(Key{U's', Mods{.ctrl = true}});
+    shown.settled();
+
+    OUGHT(!card->trouble().empty());
+    SAME(card->written(), std::size_t{0});
+    SAME(track_at(desk, "/Muzyka/Chopin/Nokturny (1996)/02 - Track 2.mp3").title, std::string{"Track 2"});
+    SAME(shown.screen->journal().records().size(), std::size_t{0});
+}
+
 // Alt+K on the album card: the window of the covers of the release from the Cover Art Archive,
 // its thumbnail fetched; Enter keeps the cover of 1200 as cover.jpg, the one there was in the
 // library's trash, and the card shows it; Ctrl+Z gives the old one back. Outside a library of

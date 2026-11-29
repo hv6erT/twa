@@ -305,6 +305,14 @@ public:
 
     void refresh(std::optional<std::string> cursor = std::nullopt);
 
+    void reread();
+
+    void reading(Reads how);
+
+    [[nodiscard]] const Reads& at_once() const { return at_once_; }
+
+    [[nodiscard]] bool listing_more() const { return listing_more_; }
+
     void measure();
 
     void stop();
@@ -344,6 +352,8 @@ private:
     enum class Way { stay, go, travel };
 
     void started(tal::Path to, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps = 0);
+
+    [[nodiscard]] tal::Task<bool> listed_rest(tal::fs::Listing listing, std::uint64_t generation);
 
     [[nodiscard]] tal::Task<void> read(tal::Path to, std::uint64_t generation, std::optional<std::string> cursor, Way way, bool keep, std::ptrdiff_t steps);
 
@@ -391,6 +401,9 @@ private:
     bool fresh_ = true;
     Listing listing_;
     std::vector<std::shared_ptr<Source>> sources_;
+    Reads at_once_;
+    bool again_ = false;
+    bool listing_more_ = false;
     Filter filter_;
     std::vector<tal::fs::Entry> entries_;
     std::vector<tal::fs::Volume> volumes_;

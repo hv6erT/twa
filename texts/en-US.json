@@ -61,6 +61,8 @@
     "library-tidy": "Tidy the library…",
     "library-poster": "Poster from the source…",
     "library-history": "Library history…",
+    "library-duplicates": "Find duplicates…",
+    "library-print": "Print of the whole file",
     "library-options": "Library settings",
     "tree": "Tree",
     "card-next": "Next card",
@@ -98,6 +100,11 @@
     "up": "..",
     "dir": "<DIR>",
     "reading": "Reading {}…",
+    "listing-more": {
+      "one": "Reading {}… {} entry",
+      "other": "Reading {}… {} entries"
+    },
+    "short-list": "The list of “{}” is short: the reading was stopped (Ctrl+R reads it anew)",
     "stop": "Stop",
     "filtered": "Filter “{}”: {} of {}",
     "counted": "{} of {}",
@@ -770,6 +777,11 @@
     "program": "Program",
     "no-rules": "No rules; they come from “Open with…” with “always” ticked.",
     "rules-hint": "Enter changes the program · Del takes the rule away",
+    "reading": "Disk reading",
+    "reading-heading": "The recognition of a folder of a library reads at once",
+    "reading-local": "entries on this computer (from {} to {})",
+    "reading-network": "entries on the network (from {} to {})",
+    "reading-hint": "The nfo, the header of a film, the folders of seasons. On the network every operation waits on the server, so more at once waits less. Enter keeps it.",
     "kept": "The journal of changes keeps",
     "changes": "last changes (from {} to {})",
     "journal-hint": "Older records go at once; only what the journal keeps can be undone.",
@@ -938,6 +950,15 @@
     "erase": "Erase for good",
     "later": "Later",
     "erasing": "Erasing from the library's trash…"
+  },
+  "prints": {
+    "from": "from its print: was {}",
+    "twin": "the same file as {}",
+    "whole_done": "Whole print: {} of {} files",
+    "duplicates_title": "Duplicates: {}",
+    "duplicates_none": "No two files of this library are the same.",
+    "duplicates_reading": "Looking: files of one size, then their samples…",
+    "group": "⧉ {} × {}"
   },
   "shelf": {
     "state": "St",

@@ -61,6 +61,8 @@
     "library-tidy": "Porządkuj bibliotekę…",
     "library-poster": "Plakat ze źródła…",
     "library-history": "Historia biblioteki…",
+    "library-duplicates": "Szukaj duplikatów…",
+    "library-print": "Odcisk całego pliku",
     "library-options": "Ustawienia biblioteki",
     "tree": "Drzewo",
     "card-next": "Następna karta",
@@ -98,6 +100,12 @@
     "up": "..",
     "dir": "<DIR>",
     "reading": "Wczytywanie {}…",
+    "listing-more": {
+      "one": "Wczytywanie {}… {} pozycja",
+      "few": "Wczytywanie {}… {} pozycje",
+      "many": "Wczytywanie {}… {} pozycji"
+    },
+    "short-list": "Lista „{}” jest niepełna: przerwano wczytywanie (Ctrl+R wczytuje od nowa)",
     "stop": "Przerwij",
     "filtered": "Filtr „{}”: {} z {}",
     "counted": "{} z {}",
@@ -788,6 +796,11 @@
     "program": "Program",
     "no-rules": "Brak reguł; powstają w „Otwórz za pomocą…” z zaznaczonym „zawsze”.",
     "rules-hint": "Enter zmienia program · Del usuwa regułę",
+    "reading": "Czytanie dysku",
+    "reading-heading": "Rozpoznanie folderu biblioteki czyta naraz",
+    "reading-local": "pozycji na tym komputerze (od {} do {})",
+    "reading-network": "pozycji w sieci (od {} do {})",
+    "reading-hint": "Nfo, nagłówek filmu, foldery sezonów. W sieci każda operacja czeka na serwer, więc więcej naraz skraca czekanie. Enter zapamiętuje.",
     "kept": "Dziennik zmian pamięta",
     "changes": "ostatnich zmian (od {} do {})",
     "journal-hint": "Starsze wpisy wypadają od razu; cofnąć można tylko to, co dziennik pamięta.",
@@ -960,6 +973,15 @@
     "erase": "Usuń na zawsze",
     "later": "Później",
     "erasing": "Usuwam z kosza biblioteki…"
+  },
+  "prints": {
+    "from": "z odcisku: był {}",
+    "twin": "ten sam plik co {}",
+    "whole_done": "Odcisk całości: {} z {} plików",
+    "duplicates_title": "Duplikaty: {}",
+    "duplicates_none": "W tej bibliotece nie ma dwóch takich samych plików.",
+    "duplicates_reading": "Szukam: pliki o tym samym rozmiarze, potem ich próbki…",
+    "group": "⧉ {} × {}"
   },
   "shelf": {
     "state": "St",

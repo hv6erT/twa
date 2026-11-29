@@ -1,6 +1,8 @@
 #include "desk.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <memory>
 #include <utility>
 
 #include "tal/executor.hpp"
@@ -55,6 +57,77 @@ tal::Task<std::vector<tal::fs::Entry>> Slow::list(const tal::Path& folder) {
     co_return made;
 }
 
+// Waits until released, counted among those waiting.
+tal::Task<void> Slow::gated() {
+    tal::Pending<void> gate;
+
+    gates_.push_back(gate);
+    ++waiting_;
+
+    tal::Task<void> waited = gate.task();
+
+    co_await std::move(waited);
+    --waiting_;
+}
+
+// The listing of a folder of a slow disk in portions of `portion`: the folder listed whole first
+// (`Slow::list`), then given a portion at a time, each after `late`; with `rest_held`, the portions
+// after the first once released.
+class Parted : public tal::fs::Listed {
+public:
+    Parted(Slow& slow, tal::Path folder) : slow_(slow), folder_(std::move(folder)) {}
+
+    // The next portion, none at the end.
+    tal::Task<std::vector<tal::fs::Entry>> next() override {
+        if (!listed_) {
+            tal::Task<std::vector<tal::fs::Entry>> listing = slow_.list(folder_);
+
+            all_ = co_await std::move(listing);
+            listed_ = true;
+        }
+
+        if (slow_.late.count() > 0) co_await tal::after(slow_.late);
+
+        if (given_ > 0 && slow_.rest_held && given_ < all_.size()) {
+            tal::Task<void> waited = slow_.gated();
+
+            co_await std::move(waited);
+        }
+
+        const std::size_t end = std::min(all_.size(), given_ + slow_.portion);
+        std::vector<tal::fs::Entry> made(all_.begin() + static_cast<std::ptrdiff_t>(given_), all_.begin() + static_cast<std::ptrdiff_t>(end));
+
+        given_ = end;
+
+        co_return made;
+    }
+
+private:
+    Slow& slow_;
+    tal::Path folder_;
+    std::vector<tal::fs::Entry> all_;
+    std::size_t given_ = 0;
+    bool listed_ = false;
+};
+
+// The entries of `folder` a part at a time when `portion` asks for parts (`Parted`), else whole.
+tal::fs::Listing Slow::listing(const tal::Path& folder, std::size_t most) {
+    if (portion == 0) return tal::fs::Files::listing(folder, most);
+
+    return tal::fs::Listing{std::make_shared<Parted>(*this, folder)};
+}
+
+// The bytes `part` of `file` of the disk in memory, after `late`.
+tal::Task<tal::Bytes> Slow::read(const tal::Path& file, tal::fs::Range part) {
+    const tal::Path wanted = file;
+
+    if (late.count() > 0) co_await tal::after(late);
+
+    tal::Task<tal::Bytes> reading = memory_->read(wanted, part);
+
+    co_return co_await std::move(reading);
+}
+
 // Lets every copy, move and removal held so far go on, and stops holding the next ones.
 void Slow::thaw() {
     frozen_ = false;
@@ -101,6 +174,8 @@ tal::Task<std::vector<tal::fs::Entry>> Slow::walk(const tal::Path& folder) {
 // The entry at `one` on the disk in memory, without rights when `rightless`, as on Windows.
 tal::Task<tal::fs::Entry> Slow::look(const tal::Path& one) {
     const tal::Path wanted = one;
+    if (late.count() > 0) co_await tal::after(late);
+
     tal::Task<tal::fs::Entry> looking = memory_->look(wanted);
     tal::fs::Entry made = co_await std::move(looking);
 
@@ -169,6 +244,8 @@ tal::Task<tal::fs::Volume> Slow::volume(const tal::Path& one) {
     tal::fs::Volume made = co_await std::move(asking);
 
     if (!root.empty()) made.where = tal::Path{root};
+
+    made.remote = made.remote || remote;
 
     co_return made;
 }
